@@ -41,7 +41,7 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
     public static async Task<ApiFactory> CreateMigratedAsync(PostgresFixture postgres,
         IReadOnlyDictionary<string, string>? settings = null, Action<IServiceCollection>? configureServices = null)
     {
-        var factory = new ApiFactory(await postgres.CreateDatabaseAsync(), settings, configureServices);
+        var factory = new ApiFactory(await postgres.CreateMigratedDatabaseAsync(), settings, configureServices);
         await factory.MigrateAsync();
         return factory;
     }
