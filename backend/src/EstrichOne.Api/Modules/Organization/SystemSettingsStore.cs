@@ -128,7 +128,7 @@ internal static class SystemSettingsEndpoints
         // Nicht verfügbare Module zeigt GET als aus; ihr gespeicherter Schalter bleibt beim Speichern unverändert.
         var unavailable = availability.Value.Unavailable;
         var normalized = request.Settings.Normalize();
-        normalized = normalized with { Modules = normalized.Modules.KeepUnavailable(before.Modules, unavailable) };
+        normalized = normalized with { Modules = normalized.Modules.KeepUnavailable(before.Modules, unavailable).WithSubModuleDefaults(before.Modules) };
         row.Update(JsonSerializer.Serialize(normalized, SystemSettingsStore.Json));
         audit.Record("settings.saved", currentUser.UserId, "settings", "system");
         ModuleEndpoints.RecordChanges(audit, currentUser.UserId, before.Modules, normalized.Modules);

@@ -183,6 +183,24 @@ public sealed class ModuleSwitchTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PurchasesUpload_FollowsPurchases_EvenAfterSavingAllSettingsWhileOff()
+    {
+        using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
+        // Formular speichert alle Einstellungen, solange Eingangsbelege aus sind (Hochladen dabei als aus übermittelt).
+        var settings = (await admin.GetFromJsonAsync<SystemSettingsResponse>("/api/v1/settings", TestJson.Options, Ct))!;
+        var changed = settings.Settings with { Modules = settings.Settings.Modules with { PurchasesUpload = false } };
+        (await admin.PutAsJsonAsync("/api/v1/settings", new { settings = changed, version = settings.Version }, Ct)).EnsureSuccessStatusCode();
+
+        using var on = await admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["lexware"] = true, ["purchases"] = true } }, Ct);
+        on.StatusCode.ShouldBe(HttpStatusCode.OK, await on.Content.ReadAsStringAsync(Ct));
+        (await ReadAsync(on)).Modules.Single(m => m.Key == AppModules.PurchasesUpload).Enabled.ShouldBeTrue();
+
+        // Ausdrücklich aus bleibt aus.
+        using var off = await admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["purchasesUpload"] = false } }, Ct);
+        (await ReadAsync(off)).Modules.Single(m => m.Key == AppModules.PurchasesUpload).Enabled.ShouldBeFalse();
+    }
+
+    [Fact]
     public void Notifications_OfDisabledModules_AreDropped()
     {
         var modules = new ModuleSettings { Planning = false, Tasks = false };

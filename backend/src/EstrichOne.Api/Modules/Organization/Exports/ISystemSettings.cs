@@ -554,6 +554,21 @@ public sealed record ModuleSettings
         return result;
     }
 
+    /// <summary>
+    /// Untermodul „Eingangsbelege: Hochladen“ beim Speichern: Solange „Eingangsbelege“ aus ist, bleibt sein gespeicherter Schalter
+    /// (Oberflächen melden ihn dann als aus); wird „Eingangsbelege“ eingeschaltet, ist Hochladen wie bisher an, sofern nicht
+    /// ausdrücklich anders gewählt (<paramref name="explicitUpload"/>).
+    /// </summary>
+    public ModuleSettings WithSubModuleDefaults(ModuleSettings stored, bool explicitUpload = false)
+    {
+        if (!Purchases)
+        {
+            return this with { PurchasesUpload = stored.PurchasesUpload };
+        }
+
+        return !stored.Purchases && !explicitUpload ? this with { PurchasesUpload = true } : this;
+    }
+
     /// <summary>Gespeicherte Schalter nicht verfügbarer Module aus <paramref name="stored"/> übernehmen (beim Speichern).</summary>
     public ModuleSettings KeepUnavailable(ModuleSettings stored, IEnumerable<string> unavailable)
     {

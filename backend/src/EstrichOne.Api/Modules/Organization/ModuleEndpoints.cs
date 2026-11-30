@@ -120,6 +120,7 @@ internal static class ModuleEndpoints
             modules = modules.With(key, on);
         }
 
+        modules = modules.WithSubModuleDefaults(settings.Modules, request.Modules.ContainsKey(AppModules.PurchasesUpload));
         if (DependencyProblem(modules.Effective(availability.Value.Unavailable)) is { } problem)
         {
             return Invalid("MODULE_DEPENDENCY", problem);
