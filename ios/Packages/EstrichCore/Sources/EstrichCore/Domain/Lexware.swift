@@ -368,9 +368,15 @@ public extension AuthorizedClient {
         return try await send(APIRequest(method: "POST", path: "purchases/documents", query: query, body: data, contentType: "application/octet-stream"))
     }
 
-    /// Rechnungsplan der Bauakte (Modul „Verkauf“); ohne Modul oder Recht liefert der Server einen Fehler.
+    /// Rechnungsplan der Bauakte aus den zugeordneten Belegen (`bauakten/{id}/lexware/plan`, auch ohne Modul „Verkauf“);
+    /// ältere Server kennen nur den Plan des Verkaufs. Ohne Modul oder Recht liefert der Server einen Fehler.
     func salesPlan(_ bauakteId: UUID) async throws(APIError) -> SalesPlan {
-        try await get("sales/bauakten/\(bauakteId.uuidString.lowercased())/plan")
+        let id = bauakteId.uuidString.lowercased()
+        do {
+            return try await get("bauakten/\(id)/lexware/plan")
+        } catch {
+            return try await get("sales/bauakten/\(id)/plan")
+        }
     }
 
     /// Lexware-Daten der Bauakte: Kontakt des verknüpften Kunden, Abgleichstand und zugeordnete Belege.

@@ -23,7 +23,7 @@ import { isoDay, parseDay } from "../../util/days";
 import { address, area, cmNumber, date } from "../../util/format";
 import { openForm } from "../../util/forms";
 import { archiveAfterCompletion, askComplete } from "../../util/completeDialog";
-import { allPhases, assignmentKinds, bauaktePhase, nextPhases, phaseOf, phaseSteps } from "../../util/labels";
+import { allPhases, assignmentKinds, bauaktePhase, nextPhaseAction, nextPhases, phaseOf, phaseSteps } from "../../util/labels";
 import { openPhaseDialog } from "../../util/phaseDialog";
 import type {
 	BauakteDetail, BauakteHint, BauakteMember, BauaktePhase, ContactResponse, DirectoryUser,
@@ -194,7 +194,10 @@ export default class ObjectController extends BaseController {
 		const phase = phaseOf(b);
 		m.setProperty("/phase", phase);
 		m.setProperty("/flow", phaseSteps(phase));
-		m.setProperty("/nextPhases", nextPhases(phase).map((key) => ({ key, text: bauaktePhase[key].text, description: bauaktePhase[key].description })));
+		m.setProperty("/nextPhases", nextPhases(phase).map((key) => ({
+			key, text: nextPhaseAction(key), icon: bauaktePhase[key].icon, type: "Default",
+			description: `Status auf „${bauaktePhase[key].text}“ setzen. ${bauaktePhase[key].description}`,
+		})));
 		this.applyAccess();
 		const place = address(b);
 		m.setProperty("/routeUrl", b.latitude !== null && b.longitude !== null

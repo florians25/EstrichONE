@@ -46,6 +46,9 @@ if [[ -n "${WEB_IMAGE:-}" && "${E2E_PROXY:-}" == "npm" ]]; then EstrichOne__Publ
 export EstrichOne__ServerName="Estrichbau E2E GmbH"
 export EstrichOne__Files__RootPath="$WORK/files"
 export Serilog__MinimumLevel__Default=Warning
+# Belege in EstrichONE erstellen (Verkauf, Belegeingang) ist ab Werk aus; die Tests 27 bis 31 prüfen den abschaltbaren Code
+# weiter, daher hier freigeschaltet. Die Abrechnung in Lexware Office prüfen die Backend-Tests (LexwareBillingInLexwareTests).
+export EstrichOne__Lexware__VoucherCreation=true
 # Systemhinweise wie von der Hosting-Konsole setzen (Instanz-Schlüssel nur für den Test).
 export EstrichOne__Notices__ManagementToken="e2e-notices-token"
 export E2E_NOTICES_TOKEN="$EstrichOne__Notices__ManagementToken"

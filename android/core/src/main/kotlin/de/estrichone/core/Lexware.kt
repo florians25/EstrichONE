@@ -31,7 +31,7 @@ data class LexwareVoucher(
     val currency: String = "EUR", val status: String = "draft", val url: String = "",
 )
 
-/** Rechnungsplan der Bauakte (Modul „Verkauf“, nur lesend): `GET sales/bauakten/{id}/plan`. */
+/** Rechnungsplan der Bauakte (nur lesend): `GET bauakten/{id}/lexware/plan`, bei älteren Servern `GET sales/bauakten/{id}/plan`. */
 @Serializable
 data class SalesPlan(
     val orderNet: Double? = null, val invoicedNet: Double = 0.0, val text: String = "", val progressPercent: Double? = null,
@@ -217,8 +217,13 @@ suspend fun EstrichOneApi.uploadPurchase(bytes: ByteArray, fileName: String, bau
 
 suspend fun EstrichOneApi.bauakteLexware(bauakteId: String): BauakteLexware = send("GET", "bauakten/$bauakteId/lexware", null)
 
-/** Rechnungsplan der Bauakte (Modul „Verkauf“); ohne Modul oder Recht ein Fehler. */
-suspend fun EstrichOneApi.salesPlan(bauakteId: String): SalesPlan = send("GET", "sales/bauakten/$bauakteId/plan", null)
+/**
+ * Rechnungsplan der Bauakte aus den zugeordneten Belegen (`GET bauakten/{id}/lexware/plan`, Recht „Belege sehen“, auch ohne
+ * Modul „Verkauf“); ältere Server kennen nur den Plan des Verkaufs. Ohne Modul oder Recht ein Fehler.
+ */
+suspend fun EstrichOneApi.salesPlan(bauakteId: String): SalesPlan =
+    runCatching { send<SalesPlan>("GET", "bauakten/$bauakteId/lexware/plan", null) }
+        .getOrElse { send("GET", "sales/bauakten/$bauakteId/plan", null) }
 
 /** Beleg-PDF, vom Server aus Lexware Office durchgereicht; für Entwürfe meldet der Server, dass es kein PDF gibt. */
 suspend fun EstrichOneApi.lexwareVoucherPdf(bauakteId: String, linkId: String): ByteArray? = bytes("bauakten/$bauakteId/lexware/vouchers/$linkId/document")

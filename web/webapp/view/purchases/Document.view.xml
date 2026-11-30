@@ -112,7 +112,7 @@
 				<ToolbarSpacer/>
 				<Button id="docSave" text="Speichern" press=".onSave" visible="{view>/d/canEdit}"/>
 				<Button id="docSend" text="An Lexware Office übergeben" type="Emphasized" icon="sap-icon://paper-plane" press=".onSend"
-					visible="{= ${view>/d/canEdit} &amp;&amp; ${view>/d/document/state} !== 'sent' }"/>
+					visible="{= ${view>/d/canEdit} &amp;&amp; ${view>/canSend} &amp;&amp; ${view>/d/document/state} !== 'sent' }"/>
 				<Button id="docDiscard" text="Verwerfen" type="Transparent" icon="sap-icon://delete" press=".onDiscard"
 					visible="{= ${view>/d/canEdit} &amp;&amp; ${view>/d/document/state} !== 'sent' &amp;&amp; ${view>/d/document/state} !== 'sending' }"/>
 			</OverflowToolbar>

@@ -2,6 +2,7 @@ import BaseController from "../BaseController";
 import { apiUrl, del, get, post, put } from "../../util/api";
 import { dateTime, money } from "../../util/format";
 import type { RouteMatch } from "../../util/router";
+import { session } from "../../util/session";
 import { documentState, headerFacts, lineRows, totalsText, type PurchaseDocument } from "../../util/purchases";
 
 /**
@@ -44,6 +45,8 @@ export default class Document extends BaseController {
 		const data = doc.data;
 		const isEInvoice = data.format !== "none";
 		m.setProperty("/d", doc);
+		// Übergabe an Lexware Office nur mit „Eingangsbelege: Hochladen“ (aus, solange Belege in Lexware Office entstehen).
+		m.setProperty("/canSend", session.moduleOn("purchasesUpload"));
 		m.setProperty("/title", isEInvoice
 			? `${data.creditNote ? "Gutschrift" : "Rechnung"} ${data.number ?? "ohne Nummer"}${data.sellerName ? ` von ${data.sellerName}` : ""}`
 			: d.fileName);

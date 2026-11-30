@@ -50,6 +50,30 @@ export interface SalesPlan {
 	orderSource: string | null; orderVoucherId: string | null; downPaymentsNet: number; downPaymentCount: number; invoicedNet: number; paidGross: number;
 	openGross: number; notBilledNet: number | null; progressPercent: number | null; suggestedPercent: number | null; serviceDate: string | null;
 	serviceEndDate: string | null; finalInvoiceExists: boolean; text: string; vouchers: SalesListItem[]; hints: string[];
+	/** Schlussrechnung netto und brutto (zugeordnet, nicht storniert); ältere Server liefern die Felder nicht. */
+	finalInvoiceNet?: number | null; finalInvoiceGross?: number | null;
+	/** Belege lassen sich in EstrichONE erstellen; sonst ist der Plan eine Übersicht der zugeordneten Belege aus Lexware Office. */
+	voucherCreation?: boolean;
+}
+
+/** Zeile der Übersicht im Rechnungsplan (ohne Erstellen): nur Belege, die für Auftrag und Abrechnung zählen. */
+export interface PlanRow {
+	key: string; type: SalesType; role: string; number: string; dateText: string; net: number | null; gross: number | null; status: string; lexwareUrl: string | null;
+}
+
+/**
+ * Belege des Rechnungsplans in der Reihenfolge des Auftrags: Auftragsbestätigungen und angenommene Angebote, dann Rechnungen
+ * (Abschläge, Schlussrechnung, sonstige) und Gutschriften, jeweils nach Datum. Offene und abgelehnte Angebote zählen nicht.
+ */
+export function planRows(plan: Pick<SalesPlan, "vouchers">, formatDate: (iso: string) => string): PlanRow[] {
+	const rank = (v: SalesListItem) => (v.type === "orderconfirmation" || v.type === "quotation" ? 0 : v.type === "invoice" ? 1 : 2);
+	return plan.vouchers
+		.filter((v) => v.lexwareId && v.status !== "voided" && (v.type === "orderconfirmation" ? v.status !== "draft" : v.type !== "quotation" || v.status === "accepted"))
+		.sort((a, b) => rank(a) - rank(b) || (a.voucherDate ?? "").localeCompare(b.voucherDate ?? ""))
+		.map((v) => ({
+			key: v.lexwareId ?? v.id ?? "", type: v.type, role: v.type === "quotation" ? "Angebot (angenommen)" : v.typeName, number: v.number || "ohne Nummer",
+			dateText: v.voucherDate ? formatDate(v.voucherDate) : "", net: v.net, gross: v.gross, status: v.status, lexwareUrl: v.lexwareUrl,
+		}));
 }
 
 export const salesTypes: { key: SalesType; text: string; plural: string; module: string }[] = [

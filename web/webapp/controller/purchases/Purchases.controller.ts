@@ -18,6 +18,7 @@ import {
 	type PurchaseList,
 } from "../../util/purchases";
 import { attachDrop, uploadPurchases, uploadText } from "../../util/purchaseUpload";
+import { session } from "../../util/session";
 
 /**
  * Eingangsbelege (SAP List Report): Reiter „Aus Lexware Office“ (Belegliste der Lieferanten, Zuordnung zur Bauakte und zum
@@ -30,7 +31,7 @@ export default class Purchases extends BaseController {
 
 	onInit(): void {
 		this.local({
-			busy: false, items: [], documents: [], summary: "", lexwareError: null, suppliers: [], bauakten: [], canEdit: false, lexwareCount: "", inboxCount: "",
+			busy: false, items: [], documents: [], summary: "", lexwareError: null, suppliers: [], bauakten: [], canEdit: false, canUpload: false, lexwareCount: "", inboxCount: "",
 			filter: { tab: "lexware", query: "", supplier: "", bauakte: "", status: "all" } as PurchaseFilter,
 		});
 	}
@@ -39,7 +40,7 @@ export default class Purchases extends BaseController {
 		const dom = this.v().byId("purchaseContent")?.getDomRef() as HTMLElement | null;
 		if (!dom || this.dropReady) return;
 		this.dropReady = true;
-		attachDrop(dom, () => this.model().getProperty("/canEdit") === true, (files) => void this.upload(files));
+		attachDrop(dom, () => this.model().getProperty("/canUpload") === true, (files) => void this.upload(files));
 	}
 
 	async onRouteMatched(match: RouteMatch): Promise<void> {
@@ -58,6 +59,8 @@ export default class Purchases extends BaseController {
 			this.list = list;
 			m.setProperty("/lexwareError", list.lexwareError);
 			m.setProperty("/canEdit", list.canEdit);
+			// Hochladen nur mit „Eingangsbelege: Hochladen“ (aus, solange Belege in Lexware Office entstehen).
+			m.setProperty("/canUpload", list.canEdit && session.moduleOn("purchasesUpload"));
 			const unique = <T extends { key: string }>(rows: T[]) => [...new Map(rows.map((r) => [r.key, r])).values()].sort((a, b) =>
 				(a as unknown as { text: string }).text.localeCompare((b as unknown as { text: string }).text, "de"));
 			m.setProperty("/suppliers", unique(list.items.filter((i) => i.contactName).map((i) => ({ key: i.lexwareContactId ?? i.contactName!, text: i.contactName! }))));

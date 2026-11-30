@@ -24,7 +24,7 @@ import type { NumberRangeResponse } from "../../util/models";
 import { capacity, formatNumber, isYearly, rangeError, rangeText, remainingLevel, remainingText } from "../../util/numberRanges";
 import type Switch from "sap/m/Switch";
 import type { Switch$ChangeEvent } from "sap/m/Switch";
-import { MODULE_AREAS, dependencyHint, dependentsToDisable, disableQuestion, requirementsToEnable, type ModuleInfo } from "../../util/modules";
+import { MODULE_AREAS, availableModules, dependencyHint, dependentsToDisable, disableQuestion, requirementsToEnable, type ModuleInfo } from "../../util/modules";
 
 /** Symbol je Modul (Einstellungen › Module). */
 const moduleIcons: Record<string, string> = {
@@ -33,7 +33,8 @@ const moduleIcons: Record<string, string> = {
 	machines: "sap-icon://shipping-status", materials: "sap-icon://product", orders: "sap-icon://cart", staff: "sap-icon://employee-lookup",
 	absence: "sap-icon://general-leave-request", inspections: "sap-icon://inspection", diary: "sap-icon://notes", acceptance: "sap-icon://signature",
 	tasks: "sap-icon://task", defects: "sap-icon://warning2", approvals: "sap-icon://approvals", dossiers: "sap-icon://folder-blank",
-	helpdesk: "sap-icon://headset", feedback: "sap-icon://feedback", chat: "sap-icon://discussion-2",
+	helpdesk: "sap-icon://headset", feedback: "sap-icon://feedback", chat: "sap-icon://discussion-2", lexware: "sap-icon://chain-link",
+	lexwareArticles: "sap-icon://product", purchases: "sap-icon://expense-report", sales: "sap-icon://sales-document", fuel: "sap-icon://mileage",
 };
 
 /** Chat hat eigene Einstellungen (Löschfrist, Datenschutz) und erscheint als Karte unter „Kommunikation und Service“. */
@@ -276,9 +277,11 @@ export default class Company extends BaseController {
 
 	/** Module mit Zustand vom Server (dazu der Chat) nach Bereichen für die Karten. */
 	private async loadModules(): Promise<void> {
-		const response = await get<{ modules: ModuleInfo[]; version: number }>("settings/modules").catch(() => null);
+		const response = await get<{ modules: ModuleInfo[]; version: number; voucherCreation?: boolean }>("settings/modules").catch(() => null);
 		if (!response) return;
-		this.modules = response.modules;
+		// Auf diesem Server nicht verfügbare Module (z. B. Verkauf, solange Belege in Lexware Office entstehen) erscheinen nicht.
+		this.modules = availableModules(response.modules);
+		this.model().setProperty("/voucherCreation", response.voucherCreation !== false);
 		this.showModules();
 	}
 
@@ -325,7 +328,7 @@ export default class Company extends BaseController {
 		try {
 			const saved = await put<{ modules: ModuleInfo[]; version: number }>("settings/modules", { modules: changes, version: this.version });
 			this.version = saved.version;
-			this.modules = saved.modules;
+			this.modules = availableModules(saved.modules);
 			// Stand im Formular nachziehen (ohne „ungespeichert“), damit „Speichern“ die Schalter nicht zurücksetzt.
 			const s = m.getProperty("/s") as SystemSettings | null;
 			if (s) m.setProperty("/s/modules", { ...s.modules, ...Object.fromEntries(saved.modules.filter((x) => !x.core).map((x) => [x.key, x.enabled])) });

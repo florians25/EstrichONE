@@ -74,7 +74,7 @@ internal static class PurchaseEndpoints
         group.MapPut("/suppliers/{lexwareContactId}", LinkSupplierAsync).WithName("LinkPurchaseSupplier")
             .WithSummary("Lieferant aus Lexware Office mit einem Lieferanten des Materialstamms verknüpfen (ohne supplierId lösen)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
-        group.MapPost("/documents", UploadAsync).WithName("UploadPurchaseDocument")
+        group.MapPost("/documents", UploadAsync).WithName("UploadPurchaseDocument").RequireModule(AppModules.PurchasesUpload)
             .WithSummary("Eingangsbeleg hochladen: Inhalt der Datei als Rohdaten im Body (PDF, JPEG, PNG, XRechnung als XML; höchstens 5 MB). Gleiche Datei ein zweites Mal liefert den vorhandenen Beleg")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge).ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
@@ -89,7 +89,7 @@ internal static class PurchaseEndpoints
         group.MapDelete("/documents/{id:guid}", DeleteAsync).WithName("DiscardPurchaseDocument")
             .WithSummary("Hochgeladenen Eingangsbeleg verwerfen (nur vor der Übergabe an Lexware Office)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPost("/documents/{id:guid}/send", SendAsync).WithName("SendPurchaseDocumentToLexware")
+        group.MapPost("/documents/{id:guid}/send", SendAsync).WithName("SendPurchaseDocumentToLexware").RequireModule(AppModules.PurchasesUpload)
             .WithSummary("An Lexware Office übergeben (POST /v1/files, type voucher). Ein übergebener Beleg wird nicht ein zweites Mal gesendet")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status424FailedDependency).ProducesProblem(StatusCodes.Status503ServiceUnavailable);

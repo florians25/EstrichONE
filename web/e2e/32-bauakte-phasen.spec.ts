@@ -23,11 +23,15 @@ test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async 
   await expect(page.getByRole('button', { name: /Status: Anfrage/ })).toBeVisible();
 
   const flow = page.locator('[id$="phaseFlow"]');
+  // Stepper: geordnete Liste mit elf Schritten, aktueller Schritt mit aria-current, Tooltip mit Bezeichnung und Bedeutung.
+  const steps = flow.getByRole('list', { name: 'Statusverlauf der Bauakte' }).getByRole('listitem');
+  await expect(steps).toHaveCount(11);
   await expect(flow).toContainText('Angebot erstellt');
-  await expect(flow).toContainText('Zur Abschlussprüfung');
-  await expect(flow.locator('[data-state="current"]')).toContainText('Anfrage');
+  await expect(flow.locator('li[title^="Zur Abschlussprüfung:"]')).toHaveCount(1);
+  await expect(flow.locator('[aria-current="step"]')).toContainText('Anfrage');
+  await expect(flow.locator('[aria-current="step"]')).toContainText('aktueller Status');
   await expect(flow).toContainText('Nächster Schritt:');
-  await flow.getByRole('link', { name: 'Angebot erstellt' }).click();
+  await flow.getByRole('button', { name: 'Angebot erstellt' }).click();
   await expect(toast(page)).toContainText('Status: Angebot erstellt');
   await expect(flow.locator('[data-state="current"]')).toContainText('Angebot erstellt');
   await expect(flow.locator('[data-state="done"]')).toContainText('Anfrage');
@@ -47,7 +51,11 @@ test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async 
   const detail = (await apiCall<{ phase: string; status: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json;
   expect(detail.phase).toBe('paused');
   expect(detail.status).toBe('planned'); // ältere Apps: „Geplant“
-  await expect(page.locator('[id$="phaseFlow"] [data-state="current"]')).toContainText('Pausiert');
+  // Sonderstatus als eigener, abgesetzter Schritt am Ende; „Pausieren“ steht nicht mehr unter „Nächster Schritt“.
+  const special = page.locator('[id$="phaseFlow"] [data-state="special"]');
+  await expect(special).toContainText('Pausiert');
+  await expect(special).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('[id$="phaseFlow"]').getByRole('button', { name: 'In Ausführung' })).toBeVisible();
 });
 
 test('Bauaktenliste mit Reitern je Phase, ohne Zählerkarten', async ({ page }) => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allPhases, autoPhaseRules, bauaktePhase, closedPhases, nextPhases, phaseFlow, phaseFromStatus, phaseGroups, phaseOf, phaseSteps,
+  allPhases, autoPhaseRules, bauaktePhase, closedPhases, nextPhases, phaseFlow, phaseFromStatus, phaseGroups, phaseOf, phaseSteps, nextPhaseAction,
 } from '../webapp/util/labels';
-import { materialMasterHidden, navHidden } from '../webapp/util/modules';
+import { availableModules, materialMasterHidden, navHidden } from '../webapp/util/modules';
 
 const dash = /[–—·]/;
 
@@ -34,9 +34,17 @@ describe('Phasen der Bauakte', () => {
     expect(steps.find((s) => s.state === 'current')?.key).toBe('inProgress');
     expect(steps.filter((s) => s.state === 'done').map((s) => s.key)).toEqual(['inquiry', 'quoted', 'ordered', 'planned']);
     expect(steps.at(-1)?.last).toBe(true);
+    expect(steps.every((s) => !s.special)).toBe(true);
+    expect(steps.find((s) => s.key === 'review')?.label).toBe('Zur Abschluss\u00ADprüfung');
+    expect(steps.find((s) => s.key === 'ordered')?.stateText).toBe('erledigt');
     const paused = phaseSteps('paused');
-    expect(paused.at(-1)).toMatchObject({ key: 'paused', state: 'current', last: true });
+    expect(paused.at(-1)).toMatchObject({ key: 'paused', state: 'current', last: true, special: true, stateText: 'Sonderstatus, aktueller Status' });
     expect(paused.some((s) => s.state === 'done')).toBe(false);
+    const declined = phaseSteps('declined');
+    expect(declined.filter((s) => s.state === 'done').map((s) => s.key)).toEqual(['inquiry', 'quoted']);
+    expect(declined.at(-1)).toMatchObject({ key: 'declined', special: true });
+    expect(nextPhaseAction('paused')).toBe('Pausieren');
+    expect(nextPhaseAction('review')).toBe('Zur Abschlussprüfung');
   });
 
   it('nächste Phasen: vorwärts im Ablauf, Pausieren möglich, Abschließen nur aus der Prüfung', () => {
@@ -63,6 +71,15 @@ describe('Materialstamm neben Lexware Office', () => {
     expect(materialMasterHidden({ lexware: true }, false)).toBe(false);
     expect(materialMasterHidden({ lexware: false, sales: true }, false)).toBe(false);
     expect(materialMasterHidden({ lexware: true, sales: true }, true)).toBe(false);
+    // Belege in Lexware Office: Der Server meldet Verkauf als aus, es zählt nur der Artikelabgleich.
+    expect(materialMasterHidden({ lexware: true, sales: false, lexwareArticles: false }, false)).toBe(false);
+    expect(materialMasterHidden({ lexware: true, sales: false, lexwareArticles: true }, false)).toBe(true);
+  });
+
+  it('Einstellungen › Module: nicht verfügbare Module erscheinen nicht', () => {
+    const base = { area: 'office', title: 'x', description: 'x', enabled: false, core: false, requires: [], requiredBy: [] };
+    expect(availableModules([{ ...base, key: 'sales', available: false }, { ...base, key: 'purchases' }, { ...base, key: 'lexware', available: true }])
+      .map((m) => m.key)).toEqual(['purchases', 'lexware']);
   });
 
   it('nur der Eintrag Materialstamm verschwindet, Bestellungen, Lieferanten und Artikel bleiben', () => {

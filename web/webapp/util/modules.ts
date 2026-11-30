@@ -17,6 +17,16 @@ export interface ModuleInfo {
 	core: boolean;
 	requires: string[];
 	requiredBy: string[];
+	/**
+	 * Auf diesem Server verfügbar (fehlt bei älteren Servern: verfügbar). Nicht verfügbar sind z. B. Verkauf, Festschreiben und
+	 * das Hochladen von Eingangsbelegen, solange Belege in Lexware Office entstehen; sie gelten als aus und erscheinen nicht.
+	 */
+	available?: boolean;
+}
+
+/** Module für Einstellungen › Module: ohne die auf diesem Server nicht verfügbaren. */
+export function availableModules(modules: ModuleInfo[]): ModuleInfo[] {
+	return modules.filter((m) => m.available !== false);
 }
 
 /** Bereiche in Anzeigereihenfolge. */
@@ -178,7 +188,8 @@ export function disableQuestion(module: ModuleInfo, dependents: ModuleInfo[]): s
 
 /**
  * Materialstamm ausblenden, wenn Lexware Office mit Artikelabgleich oder Verkauf aktiv ist: Dann sind „Artikel und Leistungen“
- * der Katalog. Die Daten bleiben, die Seite bleibt über Links erreichbar; Einstellung zum Wiedereinblenden unter Module.
+ * der Katalog. Solange Belege in Lexware Office entstehen, meldet der Server „Verkauf“ als aus; dann entscheidet allein der
+ * Artikelabgleich. Die Daten bleiben, die Seite bleibt über Links erreichbar; Einstellung zum Wiedereinblenden unter Module.
  */
 export function materialMasterHidden(states: ModuleStates, showWithLexware: boolean | null | undefined): boolean {
 	return showWithLexware !== true && states.lexware === true && (states.lexwareArticles === true || states.sales === true);

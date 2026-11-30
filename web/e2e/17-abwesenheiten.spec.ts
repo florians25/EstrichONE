@@ -208,6 +208,12 @@ test('Warnungen bei Krankmeldungen: betroffene Einsätze, AU fehlt, eAU abgerufe
   await expect(strip).not.toContainText('krank');
   await strip.getByText('Betroffene Einsätze anzeigen').click();
   const list = await dialog(page, 'Abwesenheit betrifft Einsätze');
+  // Andere Tests planen am selben Tag weitere Einsätze für Anna Admin ein (z. B. Anfrage Familie Kraus). Die Liste kürzt lange
+  // Beschreibungen mit „Mehr anzeigen“; daher die Einträge von Anna Admin gezielt aufklappen und dort den eigenen Einsatz suchen.
+  const annaItems = list.getByRole('listitem').filter({ hasText: 'Anna Admin' });
+  await expect(annaItems.first()).toBeVisible();
+  for (const more of await annaItems.getByText('Mehr anzeigen', { exact: true }).all()) await more.click();
+  await expect(annaItems.filter({ hasText: 'E2E Halle Warnung' })).not.toHaveCount(0);
   await expect(list).toContainText('E2E Halle Warnung');
   await shot(page, 'web-planung-abwesenheit');
   await list.getByRole('button', { name: 'Alle zur Kenntnis genommen' }).click();

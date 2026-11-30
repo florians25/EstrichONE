@@ -386,18 +386,49 @@ export function options<K extends string>(labels: Record<K, string | { text: str
 }
 
 /** Ein Schritt des Statusflusses in der Bauakte. */
-export interface PhaseStep { key: BauaktePhase; text: string; icon: string; tone: Tone; description: string; state: "done" | "current" | "todo"; last: boolean }
+export interface PhaseStep {
+	key: BauaktePhase; text: string; icon: string; tone: Tone; description: string; state: "done" | "current" | "todo"; last: boolean;
+	/** Sonderstatus (Pausiert, Angebot abgelehnt, Storniert): eigener Schritt außerhalb des üblichen Ablaufs. */
+	special: boolean;
+	/** Beschriftung unter dem Kreis; lange Wörter mit weichem Trennstrich, damit elf Schritte in eine Zeile passen. */
+	label: string;
+	/** Zustand für Screenreader, z. B. „erledigt“. */
+	stateText: string;
+}
+
+/** Weiche Trennstellen für die Beschriftung im Statusfluss. */
+const stepLabels: Partial<Record<BauaktePhase, string>> = {
+	review: "Zur Abschluss\u00ADprüfung", inProgress: "In Aus\u00ADführung", readyForCovering: "Beleg\u00ADreif", completed: "Abge\u00ADschlossen",
+	accepted: "Abge\u00ADnommen", invoiced: "Abge\u00ADrechnet", declined: "Angebot abge\u00ADlehnt",
+};
+
+/** Phasen, die vor einem abgelehnten Angebot erledigt waren. */
+const declinedDone: BauaktePhase[] = ["inquiry", "quoted"];
 
 /**
  * Statusfluss für die Anzeige: üblicher Ablauf mit erledigten, aktuellen und folgenden Schritten. Eine Sonderphase (Pausiert,
- * Angebot abgelehnt, Storniert) erscheint als eigener, aktueller Schritt am Ende.
+ * Angebot abgelehnt, Storniert) erscheint als eigener, hervorgehobener Schritt am Ende; bei „Angebot abgelehnt“ gelten Anfrage
+ * und Angebot als erledigt, sonst ist unbekannt, wie weit der Ablauf war.
  */
 export function phaseSteps(phase: BauaktePhase): PhaseStep[] {
 	const index = phaseFlow.indexOf(phase);
 	const keys: BauaktePhase[] = index >= 0 ? phaseFlow : [...phaseFlow, phase];
 	return keys.map((key, i) => {
 		const info = bauaktePhase[key];
-		const state = key === phase ? "current" : index >= 0 && i < index ? "done" : "todo";
-		return { key, text: info.text, icon: info.icon, tone: info.tone, description: info.description, state, last: i === keys.length - 1 };
+		const special = index < 0 && key === phase;
+		const state = key === phase ? "current" : (index >= 0 && i < index) || (phase === "declined" && declinedDone.includes(key)) ? "done" : "todo";
+		const stateText = special ? "Sonderstatus, aktueller Status" : state === "current" ? "aktueller Status" : state === "done" ? "erledigt" : "noch offen";
+		return { key, text: info.text, icon: info.icon, tone: info.tone, description: info.description, state, last: i === keys.length - 1, special,
+			label: stepLabels[key] ?? info.text, stateText };
 	});
+}
+
+/** Beschriftung der Knöpfe „Nächster Schritt“: Handlung statt Zustand, wo es verständlicher ist. */
+export function nextPhaseAction(phase: BauaktePhase): string {
+	switch (phase) {
+		case "paused": return "Pausieren";
+		case "completed": return "Abschließen";
+		case "declined": return "Angebot abgelehnt";
+		default: return bauaktePhase[phase].text;
+	}
 }

@@ -87,7 +87,8 @@ public sealed partial class EstrichOneClient : IDisposable
 
     /// <summary>
     /// Materialstamm ausgeblendet: Lexware Office mit Artikelabgleich oder Verkauf ist aktiv und die Verwaltung hat ihn nicht
-    /// wieder eingeblendet. Dann sind „Artikel und Leistungen“ der Katalog (Daten bleiben erhalten).
+    /// wieder eingeblendet. Dann sind „Artikel und Leistungen“ der Katalog (Daten bleiben erhalten). Solange Belege in Lexware
+    /// Office entstehen, meldet der Server „Verkauf“ als aus; dann entscheidet allein der Artikelabgleich.
     /// </summary>
     public bool MaterialMasterHidden { get; private set; }
 

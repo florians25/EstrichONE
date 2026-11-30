@@ -11,6 +11,7 @@ public sealed class OrganizationModule : IModule
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         services.AddScoped<ICompanyProfiles, CompanyProfiles>();
+        services.AddOptions<ModuleAvailabilityOptions>().Bind(configuration.GetSection(ModuleAvailabilityOptions.SectionName));
         services.AddScoped<ISystemSettings, SystemSettingsStore>();
         services.AddScoped<NumberRangeService>();
         services.AddScoped<INumberRanges>(provider => provider.GetRequiredService<NumberRangeService>());

@@ -23,6 +23,7 @@ public struct AppModules: Codable, Sendable, Equatable {
     public static let fuel = "fuel"
     public static let lexware = "lexware"
     public static let purchases = "purchases"
+    public static let purchasesUpload = "purchasesUpload"
     /// Kein Modul: Vorgabe „Mit Lexware Office abgleichen“ für neue Kunden, zusammen mit den Schaltern gespeichert.
     static let lexwareSyncDefaultKey = "lexwareSyncDefault"
 
@@ -41,6 +42,10 @@ public struct AppModules: Codable, Sendable, Equatable {
 
     /// Eingangsbelege: nur mit Lexware Office und nur, wenn der Server das Modul ausdrücklich meldet.
     public var purchasesOn: Bool { lexwareOn && states[Self.purchases] == true }
+
+    /// Eingangsbelege hochladen: mit „Eingangsbelege“ und „Eingangsbelege: Hochladen“. Ältere Server kennen das Untermodul nicht
+    /// (dann an); solange Belege in Lexware Office entstehen, meldet der Server es als aus.
+    public var purchasesUploadOn: Bool { purchasesOn && isOn(Self.purchasesUpload) }
 
     /// Vorbelegung des Schalters „Mit Lexware Office abgleichen“ bei neuen Kunden.
     public var lexwareSyncDefault: Bool { lexwareOn && states[Self.lexwareSyncDefaultKey] == true }

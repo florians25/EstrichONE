@@ -119,11 +119,13 @@ public sealed record SalesTypeAccess(string Type, string Name, bool Enabled, boo
 /// <param name="ProgressPercent">Fortschritt laut „Räume und Flächen“ (eingebrachte Fläche zur Gesamtfläche), falls erfasst.</param>
 /// <param name="SuggestedPercent">Vorschlag für den nächsten Abschlag in Prozent der Auftragssumme (Fortschritt abzüglich bisheriger Abschläge).</param>
 /// <param name="Text">Zusammenfassung als Textzeile.</param>
+/// <param name="FinalInvoiceNet">Schlussrechnung netto (zugeordnet, nicht storniert), sonst leer.</param>
+/// <param name="VoucherCreation">Belege lassen sich in EstrichONE erstellen; sonst ist der Plan eine Übersicht der zugeordneten Belege aus Lexware Office.</param>
 public sealed record SalesPlanResponse(
     Guid BauakteId, bool CustomerLinked, Guid? CustomerId, string? CustomerName, decimal? OrderNet, decimal? OrderGross, string? OrderSource, Guid? OrderVoucherId,
     decimal DownPaymentsNet, int DownPaymentCount, decimal InvoicedNet, decimal PaidGross, decimal OpenGross, decimal? NotBilledNet, decimal? ProgressPercent,
     decimal? SuggestedPercent, DateOnly? ServiceDate, DateOnly? ServiceEndDate, bool FinalInvoiceExists, string Text, IReadOnlyList<SalesListItem> Vouchers,
-    IReadOnlyList<string> Hints);
+    IReadOnlyList<string> Hints, decimal? FinalInvoiceNet = null, decimal? FinalInvoiceGross = null, bool VoucherCreation = true);
 
 /// <summary>
 /// Modul „Verkauf“: Angebote, Auftragsbestätigungen, Rechnungen (auch Abschlags- und Schlussrechnung) und Gutschriften in
@@ -183,6 +185,30 @@ internal static class SalesEndpoints
             .WithSummary("Schlussrechnung anlegen: Positionen des Auftrags, bisherige Abschläge als Abzugszeilen mit Nummer und Datum")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    /// <summary>
+    /// Rechnungsplan als Übersicht der zugeordneten Belege, unabhängig vom Modul „Verkauf“: Recht <c>invoices.read</c> und
+    /// Modul Lexware Office. Erstellt wird nichts; jeder Beleg führt mit „In Lexware Office öffnen“ zum Original.
+    /// </summary>
+    public static void MapOverview(IEndpointRouteBuilder api) =>
+        api.MapGet("/bauakten/{id:guid}/lexware/plan", OverviewAsync).WithTags(Tag).WithName("GetBauakteLexwarePlan")
+            .WithSummary("Rechnungsplan der Bauakte aus den zugeordneten Belegen: Auftragssumme, Abschlagsrechnungen, Schlussrechnung, bezahlt, offen")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireModule(AppModules.Lexware).RequirePermission(Permissions.InvoicesRead).AddEndpointFilter(LexwareEndpoints.GuardAsync);
+
+    private static async Task<Results<Ok<SalesPlanResponse>, ProblemHttpResult>> OverviewAsync(Guid id, LexwareService lexware, IBauakteAccess bauakten,
+        IBauakteRooms rooms, IBauakteAssignments assignments, ISystemSettings system, CancellationToken cancellationToken)
+    {
+        if (!await bauakten.CanReadAsync(id, cancellationToken)
+            || await lexware.Db.Set<Bauakte>().AsNoTracking().SingleOrDefaultAsync(b => b.Id == id, cancellationToken) is not { } bauakte)
+        {
+            return BauakteWriteProblems.NotFound();
+        }
+
+        var creation = (await system.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Sales);
+        return TypedResults.Ok(await SalesPlans.BuildAsync(lexware, bauakte, _ => true, await rooms.AreasAsync(id, cancellationToken),
+            await assignments.ListAsync(id, cancellationToken), cancellationToken, creation));
     }
 
     // ---------- Rechte und Module ----------
@@ -1033,8 +1059,31 @@ internal static class SalesEndpoints
 /// <summary>Rechnungsplan der Bauakte aus den Belegen in EstrichONE und den zugeordneten Belegen aus Lexware Office.</summary>
 internal static class SalesPlans
 {
+    /// <summary>
+    /// Zweck einer Rechnung: aus dem Verkauf von EstrichONE bekannt, sonst aus Titel bzw. Nummer des Belegs in Lexware Office
+    /// („Abschlagsrechnung“, „1. Abschlag“, „Schlussrechnung“). Ohne Hinweis eine normale Rechnung.
+    /// </summary>
+    public static string InvoicePurpose(LexwareVoucherLink link, SalesVoucher? own)
+    {
+        if (own?.Purpose is { Length: > 0 } purpose)
+        {
+            return purpose;
+        }
+
+        var text = $"{link.Title} {link.Number}";
+        if (text.Contains("Abschlag", StringComparison.OrdinalIgnoreCase) || text.Contains("Anzahlung", StringComparison.OrdinalIgnoreCase))
+        {
+            return SalesTypes.PurposeDownPayment;
+        }
+
+        return text.Contains("Schlussrechnung", StringComparison.OrdinalIgnoreCase) || text.Contains("Schlußrechnung", StringComparison.OrdinalIgnoreCase)
+            ? SalesTypes.PurposeFinal
+            : SalesTypes.PurposeStandard;
+    }
+
     public static async Task<SalesPlanResponse> BuildAsync(LexwareService lexware, Bauakte bauakte, Func<string, bool> canRead,
-        IReadOnlyList<BauakteRoomArea> rooms, IReadOnlyList<BauakteAssignmentInfo> assignments, CancellationToken cancellationToken)
+        IReadOnlyList<BauakteRoomArea> rooms, IReadOnlyList<BauakteAssignmentInfo> assignments, CancellationToken cancellationToken,
+        bool creation = true)
     {
         var db = lexware.Db;
         var local = await db.Set<SalesVoucher>().AsNoTracking().Where(v => v.BauakteId == bauakte.Id).ToListAsync(cancellationToken);
@@ -1055,15 +1104,18 @@ internal static class SalesPlans
 
         var invoices = links.Where(l => l.VoucherType == SalesTypes.Invoice && l.Status != "voided").ToList();
         var credits = links.Where(l => l.VoucherType == SalesTypes.CreditNote && l.Status != "voided").ToList();
-        bool IsDown(LexwareVoucherLink l) => byLexware.GetValueOrDefault(l.LexwareId)?.Purpose == SalesTypes.PurposeDownPayment;
-        var downLinks = invoices.Where(IsDown).ToList();
+        string Purpose(LexwareVoucherLink l) => l.VoucherType == SalesTypes.Invoice ? InvoicePurpose(l, byLexware.GetValueOrDefault(l.LexwareId)) : SalesTypes.PurposeStandard;
+        var downLinks = invoices.Where(l => Purpose(l) == SalesTypes.PurposeDownPayment).ToList();
+        var finalLinks = invoices.Where(l => Purpose(l) == SalesTypes.PurposeFinal).ToList();
         var localDowns = local.Where(v => v.Purpose == SalesTypes.PurposeDownPayment && v.LexwareId is null).ToList();
         var downNet = downLinks.Sum(l => l.NetAmount ?? 0m);
         var invoicedNet = invoices.Sum(l => l.NetAmount ?? 0m) - credits.Sum(l => l.NetAmount ?? 0m);
         var paid = invoices.Where(l => l.Status is "paid" or "paidoff").Sum(l => l.GrossAmount ?? 0m);
         var open = invoices.Where(l => Status(l) is "open" or "overdue").Sum(l => byLexware.GetValueOrDefault(l.LexwareId)?.OpenAmount ?? l.GrossAmount ?? 0m);
         decimal? notBilled = orderNet is { } o ? Math.Max(0m, o - invoicedNet) : null;
-        var finalExists = local.Any(v => v.Purpose == SalesTypes.PurposeFinal && v.LexwareStatus != "voided");
+        var finalExists = finalLinks.Count > 0 || (creation && local.Any(v => v.Purpose == SalesTypes.PurposeFinal && v.LexwareStatus != "voided"));
+        decimal? finalNet = finalLinks.Count > 0 ? finalLinks.Sum(l => l.NetAmount ?? 0m) : null;
+        decimal? finalGross = finalLinks.Count > 0 ? finalLinks.Sum(l => l.GrossAmount ?? 0m) : null;
 
         // Fortschritt: eingebrachte Fläche laut „Räume und Flächen“ zur Gesamtfläche.
         var measured = rooms.Where(r => r.AreaSquareMeters is > 0).ToList();
@@ -1080,15 +1132,19 @@ internal static class SalesPlans
         var hints = new List<string>();
         if (!linked)
         {
-            hints.Add("Der Kunde der Bauakte ist nicht mit Lexware Office verknüpft. Verknüpfen Sie ihn am Kunden, dann lassen sich Belege erstellen.");
+            hints.Add(creation
+                ? "Der Kunde der Bauakte ist nicht mit Lexware Office verknüpft. Verknüpfen Sie ihn am Kunden, dann lassen sich Belege erstellen."
+                : "Der Kunde der Bauakte ist nicht mit Lexware Office verknüpft. Verknüpfen Sie ihn am Kunden, damit Belege vorgeschlagen und automatisch zugeordnet werden.");
         }
 
         if (order is null)
         {
-            hints.Add("Es gibt noch keine Auftragssumme: Sie ergibt sich aus einer Auftragsbestätigung oder einem angenommenen Angebot dieser Bauakte.");
+            hints.Add(creation
+                ? "Es gibt noch keine Auftragssumme: Sie ergibt sich aus einer Auftragsbestätigung oder einem angenommenen Angebot dieser Bauakte."
+                : "Es gibt noch keine Auftragssumme: Sie ergibt sich aus einer zugeordneten Auftragsbestätigung oder einem angenommenen Angebot aus Lexware Office.");
         }
 
-        if (progress is null)
+        if (creation && progress is null)
         {
             hints.Add("Ohne Flächen in „Räume und Flächen“ schlägt EstrichONE keinen Abschlag nach Leistungsstand vor; Sie können den Prozentsatz selbst wählen.");
         }
@@ -1096,6 +1152,11 @@ internal static class SalesPlans
         var parts = new List<string>();
         parts.Add(orderNet is { } on ? $"Auftragssumme {SalesRules.Euro(on)} netto" : "Auftragssumme noch offen");
         parts.Add($"{downLinks.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)} {(downLinks.Count == 1 ? "Abschlag" : "Abschläge")} {SalesRules.Euro(downNet)}");
+        if (finalNet is { } fn)
+        {
+            parts.Add($"Schlussrechnung {SalesRules.Euro(fn)}");
+        }
+
         parts.Add($"bezahlt {SalesRules.Euro(paid)}");
         parts.Add($"offen {SalesRules.Euro(open)}");
         if (notBilled is { } nb)
@@ -1108,7 +1169,7 @@ internal static class SalesPlans
         var vouchers = links.Where(l => canRead(l.VoucherType)).Select(l =>
         {
             var own = byLexware.GetValueOrDefault(l.LexwareId);
-            return new SalesListItem(own?.Id, l.LexwareId, l.VoucherType, SalesTypes.Name(l.VoucherType, own?.Purpose), l.Number, l.Title, own?.ContactId, l.ContactName,
+            return new SalesListItem(creation ? own?.Id : null, l.LexwareId, l.VoucherType, SalesTypes.Name(l.VoucherType, Purpose(l)), l.Number, l.Title, own?.ContactId, l.ContactName,
                 l.BauakteId, bauakte.Number, bauakte.Title, l.VoucherDate, l.DueDate, l.NetAmount, l.GrossAmount,
                 LexwareVoucherTypes.Payable(l.VoucherType) ? own?.OpenAmount : null, Status(l), lexware.VoucherUrl(row, l.VoucherType, l.LexwareId, l.Status));
         }).Concat(local.Where(v => v.LexwareId is null && canRead(v.VoucherType)).Select(v =>
@@ -1116,10 +1177,10 @@ internal static class SalesPlans
             var totals = SalesRules.Totals(v.Lines, v.TaxType);
             return new SalesListItem(v.Id, null, v.VoucherType, SalesTypes.Name(v.VoucherType, v.Purpose), null, v.Title, v.ContactId, customerName, v.BauakteId,
                 bauakte.Number, bauakte.Title, v.VoucherDate, SalesRules.DueDate(v), totals.Net, totals.Gross, null, SalesRules.StatusKey(v, today), null);
-        })).OrderBy(i => i.VoucherDate ?? DateOnly.MaxValue).ToList();
+        }).Where(_ => creation)).OrderBy(i => i.VoucherDate ?? DateOnly.MaxValue).ToList();
 
         return new SalesPlanResponse(bauakte.Id, linked, bauakte.CustomerId, customerName, orderNet, order?.GrossAmount, orderSource, orderVoucher?.Id, downNet,
-            downLinks.Count + localDowns.Count, invoicedNet, paid, open, notBilled, progress, suggested, period?.Start, period?.End, finalExists,
-            string.Join(", ", parts), vouchers, hints);
+            downLinks.Count + (creation ? localDowns.Count : 0), invoicedNet, paid, open, notBilled, progress, suggested, period?.Start, period?.End, finalExists,
+            string.Join(", ", parts), vouchers, hints, finalNet, finalGross, creation);
     }
 }

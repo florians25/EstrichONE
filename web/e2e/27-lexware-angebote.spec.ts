@@ -126,7 +126,7 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   const vouchers = page.locator('[id$="invoiceTable"]');
   const row = vouchers.getByRole('row').filter({ hasText: 'Angebot' }).filter({ hasText: 'Entwurf' });
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button', { name: 'In Lexware öffnen' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'In Lexware Office öffnen' })).toBeVisible();
   await page.screenshot({ path: 'test-results/angebot-bauakte.png' });
 
   // Angebot gesendet: „Angebot erstellt“; in Lexware Office angenommen: „Beauftragt“.

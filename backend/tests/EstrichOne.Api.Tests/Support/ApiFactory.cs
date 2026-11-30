@@ -23,6 +23,9 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // Die bestehenden Tests des Verkaufs und des Belegeingangs laufen mit freigeschalteter Belegerstellung; Tests mit
+        // Abrechnung in Lexware Office setzen den Schalter selbst auf „false“.
+        builder.UseSetting("EstrichOne:Lexware:VoucherCreation", "true");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);

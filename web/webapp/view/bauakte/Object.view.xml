@@ -124,24 +124,15 @@
 				<Button id="reviewDismiss" text="Prüfung zurückstellen" type="Transparent" icon="sap-icon://undo" press=".onDismissReview"
 					tooltip="Zurück auf „Abgerechnet“. Die Prüfung kommt erneut, wenn sich der Zahlstatus der Rechnungen ändert."/>
 			</HBox>
-			<!-- Statusfluss: üblicher Ablauf mit der aktuellen Phase hervorgehoben, dazu die nächsten möglichen Phasen -->
+			<!-- Statusfluss: Stepper mit erledigten, aktuellen und folgenden Phasen; Sonderstatus abgesetzt. Darunter „Nächster Schritt“ als Knöpfe. -->
 			<VBox id="phaseFlow" class="eoPhaseFlow sapUiTinyMarginBottom" renderType="Bare">
-				<HBox items="{akte>/flow}" wrap="Wrap" alignItems="Center" class="eoPhaseSteps" renderType="Bare">
-					<customData><core:CustomData key="role" value="list" writeToDom="true"/></customData>
-					<HBox alignItems="Center" renderType="Bare" class="eoPhaseStep">
-						<customData>
-							<core:CustomData key="role" value="listitem" writeToDom="true"/>
-							<core:CustomData key="state" value="{akte>state}" writeToDom="true"/>
-						</customData>
-						<ObjectStatus text="{akte>text}" icon="{akte>icon}" state="{= ${akte>state} === 'current' ? ${akte>tone} : 'None' }"
-							inverted="{= ${akte>state} === 'current' }" tooltip="{akte>description}" class="eoPhaseStepStatus"/>
-						<core:Icon src="sap-icon://navigation-right-arrow" visible="{= !${akte>last} }" class="eoPhaseArrow" decorative="true"/>
-					</HBox>
-				</HBox>
-				<HBox alignItems="Center" wrap="Wrap" visible="{= ${akte>/nextPhases}.length > 0 &amp;&amp; ${akte>/canEdit} === true }" class="eoPhaseNext">
-					<Text text="Nächster Schritt:" class="sapUiTinyMarginEnd eoMuted"/>
-					<HBox items="{akte>/nextPhases}" wrap="Wrap" renderType="Bare">
-						<Link text="{akte>text}" press=".onNextPhase" tooltip="{akte>description}" class="sapUiSmallMarginEnd"/>
+				<eo:PhaseStepper id="phaseStepper" steps="{akte>/flow}"/>
+				<HBox id="phaseNext" alignItems="Center" wrap="Wrap" class="eoPhaseNext" renderType="Bare"
+					visible="{= ${akte>/nextPhases}.length > 0 &amp;&amp; ${akte>/canEdit} === true &amp;&amp; ${akte>/phase} !== 'review' }">
+					<Label id="phaseNextLabel" text="Nächster Schritt:" class="sapUiTinyMarginEnd"/>
+					<HBox items="{akte>/nextPhases}" wrap="Wrap" renderType="Bare" class="eoPhaseNextButtons">
+						<Button text="{akte>text}" icon="{akte>icon}" type="{akte>type}" press=".onNextPhase" tooltip="{akte>description}"
+							ariaDescribedBy="phaseNextLabel"/>
 					</HBox>
 				</HBox>
 			</VBox>

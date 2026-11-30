@@ -7,20 +7,30 @@ using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace EstrichOne.Api.Modules.Organization;
 
 /// <param name="Requires">Voraussetzungen (Schlüssel).</param>
 /// <param name="RequiredBy">Module, die dieses Modul voraussetzen (Schlüssel).</param>
+/// <param name="Available">
+/// Auf diesem Server verfügbar. Nicht verfügbare Module (z. B. Verkauf, solange Belege in Lexware Office entstehen) gelten als
+/// aus, erscheinen nicht in den Einstellungen und lassen sich nicht einschalten.
+/// </param>
 public sealed record ModuleStateResponse(
-    string Key, string Area, string Title, string Description, bool Enabled, bool Core, IReadOnlyList<string> Requires, IReadOnlyList<string> RequiredBy);
+    string Key, string Area, string Title, string Description, bool Enabled, bool Core, IReadOnlyList<string> Requires, IReadOnlyList<string> RequiredBy,
+    bool Available = true);
 
 /// <param name="Version">Version der Einstellungen (für <see cref="SaveModulesRequest.Version"/>).</param>
+/// <param name="VoucherCreation">
+/// Belege in EstrichONE erstellen und an Lexware Office übergeben (Serverschalter). Aus: Angebote, Rechnungen und
+/// Eingangsbelege entstehen in Lexware Office, EstrichONE verknüpft sie nur mit Bauakten.
+/// </param>
 /// <param name="LexwareSyncDefault">
 /// Vorgabe für „Mit Lexware Office abgleichen“ bei neuen Kunden (Modul Lexware Office eingeschaltet und Einstellung gesetzt).
 /// Web und Apps belegen damit den Schalter im Kunden-Formular vor.
 /// </param>
-public sealed record ModulesResponse(IReadOnlyList<ModuleStateResponse> Modules, long Version, bool LexwareSyncDefault = false);
+public sealed record ModulesResponse(IReadOnlyList<ModuleStateResponse> Modules, long Version, bool LexwareSyncDefault = false, bool VoucherCreation = true);
 
 /// <param name="Modules">Zu ändernde Schalter (Schlüssel → an/aus); nicht genannte Module bleiben unverändert.</param>
 public sealed record SaveModulesRequest([property: Required] IReadOnlyDictionary<string, bool> Modules, long? Version = null);
@@ -39,21 +49,27 @@ internal static class ModuleEndpoints
             .RequirePermission(Permissions.SettingsManage);
     }
 
-    internal static ModulesResponse Overview(ModuleSettings settings, long version, bool lexwareSyncPreference = false) => new(
-        AppModules.All.Select(m => new ModuleStateResponse(m.Key, m.Area, m.Title, m.Description, m.Core || settings.IsEnabled(m.Key), m.Core,
-            m.Requires, AppModules.Dependents(m.Key).Select(d => d.Key).ToList())).ToList(),
-        version, settings.IsEnabled(AppModules.Lexware) && lexwareSyncPreference);
+    internal static ModulesResponse Overview(ModuleSettings stored, long version, ModuleAvailabilityOptions availability, bool lexwareSyncPreference = false)
+    {
+        var settings = stored.Effective(availability.Unavailable);
+        return new(
+            AppModules.All.Select(m => new ModuleStateResponse(m.Key, m.Area, m.Title, m.Description, m.Core || settings.IsEnabled(m.Key), m.Core,
+                m.Requires, AppModules.Dependents(m.Key).Where(d => availability.IsAvailable(d.Key)).Select(d => d.Key).ToList(),
+                availability.IsAvailable(m.Key))).ToList(),
+            version, settings.IsEnabled(AppModules.Lexware) && lexwareSyncPreference, availability.VoucherCreation);
+    }
 
     private static async Task<Ok<ModulesResponse>> GetAsync(EstrichOneDbContext db, Contacts.Exports.ICustomerSyncDefault syncDefault,
-        CancellationToken cancellationToken)
+        IOptions<ModuleAvailabilityOptions> availability, CancellationToken cancellationToken)
     {
         var row = await db.Set<SystemSettingsRow>().AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        return TypedResults.Ok(Overview(SystemSettingsStore.Parse(row?.Data).Modules, row?.Version ?? 0, await syncDefault.PreferenceAsync(cancellationToken)));
+        return TypedResults.Ok(Overview(SystemSettingsStore.Parse(row?.Data).Modules, row?.Version ?? 0, availability.Value,
+            await syncDefault.PreferenceAsync(cancellationToken)));
     }
 
     private static async Task<Results<Ok<ModulesResponse>, ProblemHttpResult>> SaveAsync(
         SaveModulesRequest request, EstrichOneDbContext db, IAuditLog audit, ICurrentUser currentUser, Contacts.Exports.ICustomerSyncDefault syncDefault,
-        CancellationToken cancellationToken)
+        IOptions<ModuleAvailabilityOptions> availability, CancellationToken cancellationToken)
     {
         var row = await db.Set<SystemSettingsRow>().SingleOrDefaultAsync(cancellationToken);
         if (row is not null && request.Version is { } version && version != row.Version)
@@ -79,6 +95,18 @@ internal static class ModuleEndpoints
                 return Invalid("UNKNOWN_MODULE", $"Unbekanntes Modul „{key}“.");
             }
 
+            if (!availability.Value.IsAvailable(key))
+            {
+                if (on)
+                {
+                    return Invalid(AppModules.UnavailableCode,
+                        $"„{module.Title}“ ist auf diesem Server nicht verfügbar. Angebote, Rechnungen und Eingangsbelege erstellen Sie in Lexware Office; EstrichONE verknüpft die Belege mit den Bauakten.");
+                }
+
+                // Aus bleibt aus; der gespeicherte Schalter bleibt für ein späteres Freischalten erhalten.
+                continue;
+            }
+
             if (module.Core)
             {
                 if (!on)
@@ -92,7 +120,7 @@ internal static class ModuleEndpoints
             modules = modules.With(key, on);
         }
 
-        if (DependencyProblem(modules) is { } problem)
+        if (DependencyProblem(modules.Effective(availability.Value.Unavailable)) is { } problem)
         {
             return Invalid("MODULE_DEPENDENCY", problem);
         }
@@ -107,7 +135,7 @@ internal static class ModuleEndpoints
         RecordChanges(audit, currentUser.UserId, settings.Modules, modules);
         row.Update(JsonSerializer.Serialize(saved, SystemSettingsStore.Json));
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(Overview(modules, row.Version, await syncDefault.PreferenceAsync(cancellationToken)));
+        return TypedResults.Ok(Overview(modules, row.Version, availability.Value, await syncDefault.PreferenceAsync(cancellationToken)));
     }
 
     /// <summary>Erste verletzte Abhängigkeit als verständlicher Satz, sonst <c>null</c>.</summary>
@@ -153,6 +181,10 @@ internal static class ModuleEndpoints
 /// </summary>
 internal static class ModuleGate
 {
+    /// <summary>Antwort schreibender Endpunkte, solange Belege in Lexware Office entstehen.</summary>
+    public const string UnavailableText =
+        "Angebote, Rechnungen und Eingangsbelege werden in Lexware Office erstellt. EstrichONE verknüpft diese Belege mit den Bauakten und übernimmt Status und Zahlstand. Vorhandene Daten bleiben erhalten.";
+
     public static IApplicationBuilder UseModuleGate(this IApplicationBuilder app) => app.Use(async (context, next) =>
     {
         var requirements = context.GetEndpoint()?.Metadata.GetOrderedMetadata<ModuleRequirement>();
@@ -179,6 +211,8 @@ internal static class ModuleGate
 
         var key = blocked.AnyOf[0];
         var title = string.Join(" / ", blocked.AnyOf.Select(k => AppModules.Find(k)?.Title ?? k));
+        var availability = context.RequestServices.GetRequiredService<IOptions<ModuleAvailabilityOptions>>().Value;
+        var unavailable = blocked.AnyOf.All(k => !availability.IsAvailable(k));
         context.Response.StatusCode = StatusCodes.Status409Conflict;
         await context.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
         {
@@ -186,9 +220,11 @@ internal static class ModuleGate
             ProblemDetails =
             {
                 Status = StatusCodes.Status409Conflict,
-                Title = "Modul deaktiviert",
-                Detail = $"Das Modul „{title}“ ist deaktiviert (Einstellungen › Module). Vorhandene Daten bleiben erhalten.",
-                Extensions = { ["code"] = AppModules.DisabledCode, ["module"] = key },
+                Title = unavailable ? "In Lexware Office erstellen" : "Modul deaktiviert",
+                Detail = unavailable
+                    ? UnavailableText
+                    : $"Das Modul „{title}“ ist deaktiviert (Einstellungen › Module). Vorhandene Daten bleiben erhalten.",
+                Extensions = { ["code"] = unavailable ? AppModules.UnavailableCode : AppModules.DisabledCode, ["module"] = key },
             },
         });
     });

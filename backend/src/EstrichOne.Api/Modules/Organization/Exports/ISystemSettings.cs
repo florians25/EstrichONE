@@ -460,6 +460,9 @@ public sealed record ModuleSettings
     /// <summary>Eingangsbelege aus Lexware Office (setzt Lexware Office voraus). Zunächst aus.</summary>
     public bool Purchases { get; init; }
 
+    /// <summary>Eingangsbelege hochladen (setzt Eingangsbelege voraus). Vorgabe an, damit bisherige Nutzer es behalten.</summary>
+    public bool PurchasesUpload { get; init; } = true;
+
     /// <summary>Lexware Office: Status der Bauakte automatisch aus Angebots- und Rechnungsstatus (setzt Lexware Office voraus). Zunächst aus.</summary>
     public bool LexwareStatus { get; init; }
 
@@ -494,6 +497,8 @@ public sealed record ModuleSettings
         AppModules.SalesFinalize => SalesFinalize,
         AppModules.SalesPayments => SalesPayments,
         AppModules.Purchases => Purchases,
+        // Untermodul: wirkt nur mit „Eingangsbelege“; der eigene Schalter bleibt dabei gespeichert (Vorgabe an).
+        AppModules.PurchasesUpload => Purchases && PurchasesUpload,
         AppModules.LexwareStatus => LexwareStatus,
         _ => true,
     };
@@ -529,9 +534,37 @@ public sealed record ModuleSettings
         AppModules.SalesFinalize => this with { SalesFinalize = on },
         AppModules.SalesPayments => this with { SalesPayments = on },
         AppModules.Purchases => this with { Purchases = on },
+        AppModules.PurchasesUpload => this with { PurchasesUpload = on },
         AppModules.LexwareStatus => this with { LexwareStatus = on },
         _ => this,
     };
+
+    /// <summary>
+    /// Wirksamer Stand: Auf diesem Server nicht verfügbare Module (<see cref="ModuleAvailabilityOptions"/>) gelten als aus.
+    /// Gespeichert bleibt der eigene Schalter, damit das Modul nach dem Freischalten wieder so ist wie vorher.
+    /// </summary>
+    public ModuleSettings Effective(IEnumerable<string> unavailable)
+    {
+        var result = this;
+        foreach (var key in unavailable)
+        {
+            result = result.With(key, false);
+        }
+
+        return result;
+    }
+
+    /// <summary>Gespeicherte Schalter nicht verfügbarer Module aus <paramref name="stored"/> übernehmen (beim Speichern).</summary>
+    public ModuleSettings KeepUnavailable(ModuleSettings stored, IEnumerable<string> unavailable)
+    {
+        var result = this;
+        foreach (var key in unavailable)
+        {
+            result = result.With(key, stored.IsEnabled(key));
+        }
+
+        return result;
+    }
 
     /// <summary>Abhängigkeiten durchsetzen: Ist eine Voraussetzung aus, ist auch das abhängige Modul aus (z. B. Urlaub ohne Personal).</summary>
     public ModuleSettings Normalize()

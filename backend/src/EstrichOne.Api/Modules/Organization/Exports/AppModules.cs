@@ -50,11 +50,26 @@ public static class AppModules
     public const string SalesFinalize = "salesFinalize";
     public const string SalesPayments = "salesPayments";
     public const string Purchases = "purchases";
+
+    /// <summary>Eingangsbelege hochladen und an Lexware Office übergeben (Belegeingang); setzt „Eingangsbelege“ voraus.</summary>
+    public const string PurchasesUpload = "purchasesUpload";
     /// <summary>
     /// Früheres Modul „Lexware Office: Status der Bauakte automatisch“. Seit den automatischen Statuswechseln (Einstellungen ›
     /// Bauakten) nicht mehr schaltbar; der Schlüssel bleibt für gespeicherte Einstellungen und ältere Clients erhalten.
     /// </summary>
     public const string LexwareStatus = "lexwareStatus";
+
+    /// <summary>
+    /// Module, die Belege in EstrichONE erstellen und an Lexware Office übergeben: Verkauf mit allen Belegarten, Festschreiben,
+    /// Zahlungen und das Hochladen von Eingangsbelegen. Solange der Serverschalter
+    /// <see cref="ModuleAvailabilityOptions.VoucherCreation"/> aus ist, gelten sie als aus, erscheinen nicht in den
+    /// Einstellungen und lassen sich nicht einschalten. Gespeicherte Schalter und Daten bleiben erhalten.
+    /// </summary>
+    public static IReadOnlyList<string> VoucherCreation { get; } =
+        [Sales, Quotations, SalesOrderConfirmations, SalesInvoices, SalesCreditNotes, SalesFinalize, SalesPayments, PurchasesUpload];
+
+    /// <summary>Fehlercode beim Versuch, ein auf diesem Server nicht verfügbares Modul einzuschalten.</summary>
+    public const string UnavailableCode = "MODULE_UNAVAILABLE";
 
     /// <summary>Fehlercode der Endpunkte abgeschalteter Module.</summary>
     public const string DisabledCode = "MODULE_DISABLED";
@@ -99,8 +114,10 @@ public static class AppModules
         new(SalesPayments, "office", "Verkauf: Zahlungen und Mahnstufe", "Offenen Betrag, Zahlstatus und Mahnstufe der Rechnungen aus Lexware Office anzeigen.",
             [SalesInvoices]),
         new(Purchases, "office", "Eingangsbelege",
-            "Eingangsrechnungen und Gutschriften von Lieferanten aus Lexware Office anzeigen, Bauakten zuordnen (Kosten der Bauakte) und neue Belege hochladen (PDF, Foto, XRechnung, ZUGFeRD), die an Lexware Office weitergegeben werden.",
+            "Eingangsrechnungen und Gutschriften von Lieferanten aus Lexware Office anzeigen und Bauakten zuordnen (Kosten der Bauakte).",
             [Lexware]),
+        new(PurchasesUpload, "office", "Eingangsbelege: Hochladen",
+            "Neue Belege hochladen (PDF, Foto, XRechnung, ZUGFeRD), die an Lexware Office weitergegeben werden.", [Purchases]),
 
         new(Materials, "material", "Material und Lieferanten", "Materialstamm, Lieferanten und Materialhinweise in Bauakten.", []),
         new(Orders, "material", "Bestellungen", "Materialbestellungen mit Bestell-PDF und Lieferstatus.", [Materials]),
@@ -167,6 +184,24 @@ public static class AppModules
     /// </summary>
     public static TBuilder RequireModule<TBuilder>(this TBuilder builder, params string[] anyOf)
         where TBuilder : IEndpointConventionBuilder => builder.WithMetadata(new ModuleRequirement(anyOf));
+}
+
+/// <summary>
+/// Serverschalter zu Modulen (Abschnitt <c>EstrichOne:Lexware</c>). <see cref="VoucherCreation"/> aus (Vorgabe): Angebote,
+/// Rechnungen und Eingangsbelege entstehen in Lexware Office; EstrichONE verknüpft nur Belege mit Bauakten und leitet daraus
+/// Status und Zahlstand ab.
+/// </summary>
+public sealed class ModuleAvailabilityOptions
+{
+    public const string SectionName = "EstrichOne:Lexware";
+
+    /// <summary>Belege in EstrichONE erstellen und an Lexware Office übergeben (Module in <see cref="AppModules.VoucherCreation"/>).</summary>
+    public bool VoucherCreation { get; set; }
+
+    /// <summary>Auf diesem Server nicht verfügbare Module.</summary>
+    public IReadOnlyCollection<string> Unavailable => VoucherCreation ? [] : AppModules.VoucherCreation;
+
+    public bool IsAvailable(string key) => !Unavailable.Contains(key);
 }
 
 /// <summary>Metadaten für <see cref="AppModules.RequireModule{TBuilder}"/>.</summary>

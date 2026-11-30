@@ -127,6 +127,8 @@ class LexwareTests {
     fun purchaseUpload_moduleSizeAndMessage() {
         assertTrue(!AppModules(mapOf("purchases" to true)).purchasesOn)
         assertTrue(AppModules(mapOf("lexware" to true, "purchases" to true)).purchasesOn)
+        assertTrue(AppModules(mapOf("lexware" to true, "purchases" to true)).purchasesUploadOn)
+        assertTrue(!AppModules(mapOf("lexware" to true, "purchases" to true, "purchasesUpload" to false)).purchasesUploadOn)
         assertEquals("Die Datei ist leer.", PurchaseUpload.problem(0))
         assertTrue(PurchaseUpload.problem(6 * 1024 * 1024)!!.contains("5 MB"))
         assertEquals(null, PurchaseUpload.problem(1000))

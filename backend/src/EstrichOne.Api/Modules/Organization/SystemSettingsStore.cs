@@ -8,6 +8,7 @@ using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.Extensions.Options;
 
 namespace EstrichOne.Api.Modules.Organization;
 
@@ -37,7 +38,7 @@ internal sealed class SystemSettingsRowConfiguration : IEntityTypeConfiguration<
     }
 }
 
-internal sealed class SystemSettingsStore(EstrichOneDbContext db) : ISystemSettings
+internal sealed class SystemSettingsStore(EstrichOneDbContext db, IOptions<ModuleAvailabilityOptions> availability) : ISystemSettings
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -47,8 +48,12 @@ internal sealed class SystemSettingsStore(EstrichOneDbContext db) : ISystemSetti
     public async Task<SystemSettings> GetAsync(CancellationToken cancellationToken)
     {
         var row = await db.Set<SystemSettingsRow>().AsNoTracking().SingleOrDefaultAsync(cancellationToken);
-        return await NumberRangeService.OverlayAsync(db, Parse(row?.Data), cancellationToken);
+        return Effective(await NumberRangeService.OverlayAsync(db, Parse(row?.Data), cancellationToken), availability.Value);
     }
+
+    /// <summary>Wirksamer Stand: Module, die dieser Server nicht anbietet, gelten als aus (gespeichert bleibt der Schalter).</summary>
+    internal static SystemSettings Effective(SystemSettings settings, ModuleAvailabilityOptions availability) =>
+        availability.Unavailable.Count == 0 ? settings : settings with { Modules = settings.Modules.Effective(availability.Unavailable) };
 
     internal static SystemSettings Parse(string? data)
     {
@@ -84,16 +89,17 @@ internal static class SystemSettingsEndpoints
             .RequirePermission(Permissions.SettingsManage);
     }
 
-    private static async Task<Ok<SystemSettingsResponse>> GetAsync(EstrichOneDbContext db, CancellationToken cancellationToken)
+    private static async Task<Ok<SystemSettingsResponse>> GetAsync(EstrichOneDbContext db, IOptions<ModuleAvailabilityOptions> availability,
+        CancellationToken cancellationToken)
     {
         var row = await db.Set<SystemSettingsRow>().AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         var settings = await NumberRangeService.OverlayAsync(db, SystemSettingsStore.Parse(row?.Data), cancellationToken);
-        return TypedResults.Ok(new SystemSettingsResponse(settings, row?.Version ?? 0));
+        return TypedResults.Ok(new SystemSettingsResponse(SystemSettingsStore.Effective(settings, availability.Value), row?.Version ?? 0));
     }
 
     private static async Task<Results<Ok<SystemSettingsResponse>, ProblemHttpResult>> SaveAsync(
         SaveSystemSettingsRequest request, EstrichOneDbContext db, IAuditLog audit, ICurrentUser currentUser, ITwoFactorState twoFactor,
-        NumberRangeService numberRanges, CancellationToken cancellationToken)
+        NumberRangeService numberRanges, IOptions<ModuleAvailabilityOptions> availability, CancellationToken cancellationToken)
     {
         var row = await db.Set<SystemSettingsRow>().SingleOrDefaultAsync(cancellationToken);
         // Zwei-Faktor-Pflicht nur einschalten, wer sie selbst nutzt – sonst sperrt man sich die Einstellungen sofort selbst.
@@ -119,7 +125,10 @@ internal static class SystemSettingsEndpoints
         }
 
         var before = SystemSettingsStore.Parse(row.Data);
+        // Nicht verfügbare Module zeigt GET als aus; ihr gespeicherter Schalter bleibt beim Speichern unverändert.
+        var unavailable = availability.Value.Unavailable;
         var normalized = request.Settings.Normalize();
+        normalized = normalized with { Modules = normalized.Modules.KeepUnavailable(before.Modules, unavailable) };
         row.Update(JsonSerializer.Serialize(normalized, SystemSettingsStore.Json));
         audit.Record("settings.saved", currentUser.UserId, "settings", "system");
         ModuleEndpoints.RecordChanges(audit, currentUser.UserId, before.Modules, normalized.Modules);
@@ -132,6 +141,7 @@ internal static class SystemSettingsEndpoints
             }
         }
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(new SystemSettingsResponse(await NumberRangeService.OverlayAsync(db, normalized, cancellationToken), row.Version));
+        return TypedResults.Ok(new SystemSettingsResponse(
+            SystemSettingsStore.Effective(await NumberRangeService.OverlayAsync(db, normalized, cancellationToken), availability.Value), row.Version));
     }
 }

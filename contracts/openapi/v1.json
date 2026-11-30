@@ -980,6 +980,56 @@
         ]
       }
     },
+    "/api/v1/bauakten/{id}/lexware/plan": {
+      "get": {
+        "tags": [
+          "Verkauf"
+        ],
+        "summary": "Rechnungsplan der Bauakte aus den zugeordneten Belegen: Auftragssumme, Abschlagsrechnungen, Schlussrechnung, bezahlt, offen",
+        "operationId": "GetBauakteLexwarePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesPlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/system/updates": {
       "get": {
         "tags": [
@@ -45985,6 +46035,9 @@
           "purchases": {
             "type": "boolean"
           },
+          "purchasesUpload": {
+            "type": "boolean"
+          },
           "lexwareStatus": {
             "type": "boolean"
           }
@@ -46010,6 +46063,10 @@
           "lexwareSyncDefault": {
             "type": "boolean",
             "default": false
+          },
+          "voucherCreation": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -46055,6 +46112,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "available": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -50766,6 +50827,24 @@
             "items": {
               "type": "string"
             }
+          },
+          "finalInvoiceNet": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "finalInvoiceGross": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "voucherCreation": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -59569,6 +59648,9 @@
       "name": "Lexware Office"
     },
     {
+      "name": "Verkauf"
+    },
+    {
       "name": "Backup Center"
     },
     {
@@ -59645,9 +59727,6 @@
     },
     {
       "name": "Chat"
-    },
-    {
-      "name": "Verkauf"
     },
     {
       "name": "Eingangsbelege"

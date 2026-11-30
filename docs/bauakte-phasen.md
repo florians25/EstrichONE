@@ -53,6 +53,17 @@ Apps als „In Ausführung“: Die Bauakte ist dort weiter offen und nicht fäls
   `inProgress`). Abgeschlossene und stornierte bleiben so. Wer die Lexware-Regeln bisher ausgeschaltet hatte (Modul an, Regel
   aus), behält das in den neuen Einstellungen; „Geplant → In Ausführung“ übernimmt die frühere Auswahl.
 
+## Statusfluss in der Bauakte (Web)
+
+Seit 1.0.46 ein Stepper im Stil von SAP Fiori (`control/PhaseStepper.ts`): Kreise mit Symbol, verbunden durch Linien,
+Beschriftung unter dem Kreis. Erledigte Phasen mit Häkchen in Erfolgsfarbe, die aktuelle gefüllt, größer und fett, künftige
+gedämpft. Ein Sonderstatus (Pausiert, Angebot abgelehnt, Storniert) steht abgesetzt als eigener Schritt am Ende (Pausiert
+kritisch, die anderen negativ); bei „Angebot abgelehnt“ gelten Anfrage und Angebot als erledigt. Farben nur aus Theme-Parametern
+(alle acht angebotenen Themes). Unter 54rem Breite (Container-Abfrage) nur Kreise mit Tooltip und eine Zeile „Schritt n von 11“
+mit dem aktuellen Status, sehr schmal waagerecht scrollbar. Für Screenreader eine Liste mit Zustand je Schritt und
+`aria-current="step"`. „Nächster Schritt“ als Schaltflächen; in „Zur Abschlussprüfung“ übernehmen „Abschließen“ und
+„Prüfung zurückstellen“.
+
 ## Automatische Statuswechsel
 
 Einstellungen › Statuswechsel (`settings.bauakte.autoPhase`). Jede Regel ist einzeln schaltbar, schaltet nur vorwärts und
@@ -78,7 +89,9 @@ Belegreif, Abgenommen, Zur Abschlussprüfung) erhält die zuständige Person ein
 | `paid` | an | alle Rechnungen bezahlt (wie bisher), erst ab In Ausführung; nach „Prüfung zurückstellen“ erst bei geändertem Zahlstand | In Ausführung bis Abgerechnet | Zur Abschlussprüfung |
 
 Regeln zu Angeboten, Auftragsbestätigungen und Rechnungen wirken nur mit dem Modul Lexware Office (eingerichtet); die
-übrigen arbeiten ohne Lexware Office. Ausgewertet werden die Lexware-Regeln nach dem Senden im Verkauf, nach dem Zuordnen
+übrigen arbeiten ohne Lexware Office. Sie hängen nicht am Modul „Verkauf“: Seit 1.0.46 entstehen Belege in Lexware Office
+(Serverschalter `VoucherCreation`, docs/lexware-office.md), und alle Lexware-Regeln laufen über von Hand oder automatisch
+zugeordnete Belege. Ausgewertet werden die Lexware-Regeln nach dem Senden im Verkauf, nach dem Zuordnen
 eines Belegs, beim Aktualisieren der Belege in der Bauakte und im Hintergrund (alle 15 Minuten, auch für „Angebot
 abgelehnt“). Die frühere Einstellung „Nach Abnahme abschließen“ entfällt.
 
@@ -88,7 +101,8 @@ die Räume. Ein „Angekommen“ der Kolonne gibt es nicht; „In Ausführung“
 ## Materialstamm neben Lexware Office
 
 Ist Lexware Office an und dazu Artikelabgleich (`lexwareArticles`) oder Verkauf (`sales`), sind „Artikel und Leistungen“
-der Katalog. Der Navigationseintrag **Materialstamm** ist dann in Web (Navigation, Startseite, Suche) und Desktop (Menüband
+der Katalog. Solange Belege in Lexware Office entstehen, meldet der Server „Verkauf“ als aus; dann entscheidet allein der
+Artikelabgleich. Der Navigationseintrag **Materialstamm** ist dann in Web (Navigation, Startseite, Suche) und Desktop (Menüband
 zeigt „Artikel und Leistungen“) ausgeblendet; die Apps haben keinen eigenen Eintrag. Die Seite bleibt über Links erreichbar,
 die Daten bleiben erhalten; Bestellungen und das Material der Bauakte lesen und wählen weiter die vorhandenen Materialien.
 Einstellungen › Module › „Materialstamm trotz Lexware Office zeigen“ (`settings.materials.showMaterialMasterWithLexware`)

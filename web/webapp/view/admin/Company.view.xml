@@ -332,6 +332,8 @@
 						<!-- Alle Module der Suite nach Bereichen; Schalter wirken sofort (mit Rückfrage beim Ausschalten). -->
 						<MessageStrip text="Ausgeschaltete Module verschwinden für alle Benutzer aus Navigation, Startseite, Suche, Bauakten und den Apps; ihre Benachrichtigungen entfallen. Die Daten bleiben erhalten und sind nach dem Einschalten wieder da. Schalter wirken sofort."
 							showIcon="true" type="Information" class="sapUiSmallMarginBottom"/>
+						<MessageStrip id="moduleVoucherCreationOff" visible="{= ${view>/voucherCreation} === false }" showIcon="true" type="Information" class="sapUiSmallMarginBottom"
+							text="Angebote, Rechnungen und Eingangsbelege werden in Lexware Office erstellt. EstrichONE ordnet die Belege den Bauakten zu und übernimmt daraus Status und Zahlstand. Verkauf, Festschreiben und das Hochladen von Eingangsbelegen sind auf diesem Server deshalb nicht verfügbar."/>
 						<VBox id="moduleAreas" renderType="Bare" class="eoModuleAreas" items="{path: 'view>/moduleAreas', templateShareable: false}">
 							<items>
 								<VBox renderType="Bare" class="eoModuleArea">

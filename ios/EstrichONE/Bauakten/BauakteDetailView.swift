@@ -213,7 +213,7 @@ struct BauakteDetailView: View {
                     LexwareBauakteSections(bauakteId: bauakteId, data: lexware)
                         .id("lexware")
                 }
-                if modules.purchasesOn {
+                if modules.purchasesUploadOn {
                     PurchaseUploadSection(bauakteId: bauakteId)
                 }
             }

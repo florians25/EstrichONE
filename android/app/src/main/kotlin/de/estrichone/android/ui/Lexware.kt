@@ -83,7 +83,7 @@ fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = nul
     var loaded by remember(b.id) { mutableStateOf<BauakteLexware?>(null) }
     if (loadSelf) LaunchedEffect(b.id) { loaded = runCatching { session.api.bauakteLexware(b.id) }.getOrNull() }
     val data = if (loadSelf) loaded else provided
-    // Rechnungsplan (Modul „Verkauf“, nur lesend); ohne Modul oder Recht bleibt er leer.
+    // Rechnungsplan aus den zugeordneten Belegen (nur lesend); ohne Recht bleibt er leer.
     var plan by remember(b.id) { mutableStateOf<SalesPlan?>(null) }
     LaunchedEffect(b.id) { plan = runCatching { session.api.salesPlan(b.id) }.getOrNull() }
     val contact = data?.contact ?: return
@@ -285,7 +285,7 @@ fun LexwareCustomerCheck(
 fun PurchaseUploadSection(session: Session, b: Bauakte) {
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
-    if (!modules.purchasesOn || "purchases.edit" !in permissions) return
+    if (!modules.purchasesUploadOn || "purchases.edit" !in permissions) return
     val model = LocalModel.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

@@ -4,7 +4,7 @@
 			text="Lexware Office ist noch nicht eingerichtet. Der API-Schlüssel wird unter Verwaltung › Integrationen › Lexware Office hinterlegt."/>
 		<MessageStrip id="invoicesSyncError" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" visible="{= !!${inv>/syncError} }"
 			text="{= 'Der Status konnte nicht mit Lexware Office abgeglichen werden. Angezeigt wird der zuletzt gespeicherte Stand. ' + ${inv>/syncError} }"/>
-		<!-- Rechnungsplan (Modul Verkauf): Auftragssumme, Abschläge, bezahlt, offen, noch nicht berechnet als Text und schlichter Balken. -->
+		<!-- Rechnungsplan: mit Modul Verkauf auch Erstellen; ohne Verkauf eine Übersicht der zugeordneten Belege aus Lexware Office. -->
 		<Panel id="billingPlan" headerText="Rechnungsplan" visible="{= ${inv>/plan} !== null }" class="sapUiSmallMarginBottom eoBillingPlan">
 			<headerToolbar>
 				<OverflowToolbar>
@@ -19,10 +19,62 @@
 				</OverflowToolbar>
 			</headerToolbar>
 			<VBox renderType="Bare">
-				<Text id="billingPlanText" text="{inv>/plan/text}"/>
+				<Text id="billingPlanText" text="{inv>/plan/text}" visible="{= ${inv>/planOverview} !== true }"/>
+				<!-- Übersicht ohne Erstellen: Beträge als Feldgruppe (keine Kacheln), darunter die zählenden Belege. -->
+				<FlexBox id="billingPlanFields" class="eoPlanFields" visible="{= ${inv>/planOverview} === true }" renderType="Bare">
+					<VBox class="eoPlanField">
+						<Label text="Auftragssumme netto" labelFor="planOrder"/>
+						<Text id="planOrder" text="{inv>/planFields/order}" class="eoTabular eoStrong"/>
+						<Text text="{inv>/planFields/orderSource}" class="eoMuted" visible="{= !!${inv>/planFields/orderSource} }"/>
+					</VBox>
+					<VBox class="eoPlanField">
+						<Label text="Abschlagsrechnungen netto" labelFor="planDown"/>
+						<Text id="planDown" text="{inv>/planFields/down}" class="eoTabular"/>
+					</VBox>
+					<VBox class="eoPlanField">
+						<Label text="Schlussrechnung netto" labelFor="planFinal"/>
+						<Text id="planFinal" text="{inv>/planFields/final}" class="eoTabular"/>
+					</VBox>
+					<VBox class="eoPlanField">
+						<Label text="Bezahlt brutto" labelFor="planPaid"/>
+						<Text id="planPaid" text="{inv>/planFields/paid}" class="eoTabular"/>
+					</VBox>
+					<VBox class="eoPlanField">
+						<Label text="Offen brutto" labelFor="planOpen"/>
+						<ObjectStatus id="planOpen" text="{inv>/planFields/open}" state="{inv>/planFields/openState}" class="eoTabular"/>
+					</VBox>
+					<VBox class="eoPlanField" visible="{= !!${inv>/planFields/notBilled} }">
+						<Label text="Noch nicht berechnet netto" labelFor="planNotBilled"/>
+						<Text id="planNotBilled" text="{inv>/planFields/notBilled}" class="eoTabular"/>
+					</VBox>
+				</FlexBox>
 				<ProgressIndicator id="billingPlanBar" percentValue="{inv>/planBar/billed}" displayValue="{inv>/planBar/label}" showValue="true" state="None"
 					visible="{= !!${inv>/plan/orderNet} }" class="sapUiTinyMarginTop" width="100%"/>
 				<Text text="{inv>/planDetail}" class="eoMuted" visible="{= !!${inv>/planDetail} }"/>
+				<Table id="billingPlanVouchers" items="{inv>/planRows}" visible="{= ${inv>/planOverview} === true }" popinLayout="GridSmall" contextualWidth="Auto"
+					class="sapUiSmallMarginTop" noDataText="Noch keine Auftragsbestätigung, kein angenommenes Angebot und keine Rechnung zugeordnet.">
+					<columns>
+						<Column width="12rem"><Text text="Beleg"/></Column>
+						<Column width="10rem"><Text text="Nummer"/></Column>
+						<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Datum"/></Column>
+						<Column hAlign="End" width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Netto"/></Column>
+						<Column hAlign="End" width="8rem"><Text text="Brutto"/></Column>
+						<Column width="8rem"><Text text="Status"/></Column>
+						<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true"/>
+					</columns>
+					<items>
+						<ColumnListItem>
+							<Text text="{inv>role}" class="eoStrong"/>
+							<Text text="{inv>number}" class="eoTabular"/>
+							<Text text="{inv>dateText}" class="eoTabular"/>
+							<Text text="{inv>netText}" class="eoTabular"/>
+							<Text text="{inv>grossText}" class="eoTabular eoStrong"/>
+							<ObjectStatus text="{inv>statusText}" state="{inv>statusState}"/>
+							<Button text="In Lexware Office öffnen" icon="sap-icon://action" type="Transparent" press=".onOpenPlanRow" visible="{= !!${inv>lexwareUrl} }"
+								tooltip="{= 'Beleg ' + ${inv>number} + ' in Lexware Office öffnen (neues Fenster)' }"/>
+						</ColumnListItem>
+					</items>
+				</Table>
 				<VBox items="{inv>/plan/hints}" renderType="Bare">
 					<Text text="{inv>}" class="eoHelpText"/>
 				</VBox>
@@ -73,7 +125,7 @@
 					<HBox justifyContent="End" renderType="Bare" wrap="Wrap">
 						<Button text="PDF anzeigen" icon="sap-icon://pdf-attachment" type="Transparent" press=".onPdf" enabled="{inv>pdf}" tooltip="{inv>pdfHint}"/>
 						<Button icon="sap-icon://download" type="Transparent" press=".onDownload" enabled="{inv>pdf}" tooltip="{= ${inv>pdf} ? 'PDF herunterladen' : ${inv>pdfHint} }"/>
-						<Button text="In Lexware öffnen" icon="sap-icon://action" type="Transparent" press=".onOpen"/>
+						<Button text="In Lexware Office öffnen" icon="sap-icon://action" type="Transparent" press=".onOpen"/>
 						<Button icon="sap-icon://broken-link" type="Transparent" tooltip="Zuordnung zur Bauakte lösen (der Beleg bleibt in Lexware Office unverändert)" press=".onUnassign"
 							visible="{= ${inv>/canAssign} === true }"/>
 					</HBox>
@@ -108,13 +160,13 @@
 		</Table>
 		<!-- Eingangsbelege (Modul Eingangsbelege): Erlöse, Kosten und Differenz als Textzeile, zugeordnete und hochgeladene Belege. -->
 		<Table id="purchaseCostsTable" items="{inv>/costRows}" visible="{= ${inv>/costs} !== null }" popinLayout="GridSmall" class="sapUiMediumMarginTop eoDropTarget"
-			noDataText="Noch keine Eingangsbelege. Ordnen Sie Belege unter „Eingangsbelege“ zu oder ziehen Sie PDF, Fotos oder XRechnungen hierher.">
+			noDataText="{= ${inv>/canUpload} ? 'Noch keine Eingangsbelege. Ordnen Sie Belege unter „Eingangsbelege“ zu oder ziehen Sie PDF, Fotos oder XRechnungen hierher.' : 'Noch keine Eingangsbelege. Ordnen Sie Belege aus Lexware Office unter „Eingangsbelege“ dieser Bauakte zu.' }">
 			<headerToolbar>
 				<OverflowToolbar>
 					<Title text="Eingangsbelege und Kosten" level="H3"/>
 					<ToolbarSpacer/>
 					<Button id="purchaseCostsOpen" text="Alle Eingangsbelege" icon="sap-icon://expense-report" press=".onPurchases"/>
-					<Button id="purchaseCostsUpload" text="Beleg hochladen" icon="sap-icon://upload" press=".onPurchaseUpload" visible="{= ${inv>/costs/canEdit} === true }"
+					<Button id="purchaseCostsUpload" text="Beleg hochladen" icon="sap-icon://upload" press=".onPurchaseUpload" visible="{= ${inv>/canUpload} === true }"
 						tooltip="PDF, Foto oder XRechnung zu dieser Bauakte hochladen"/>
 				</OverflowToolbar>
 			</headerToolbar>
@@ -140,6 +192,6 @@
 				</ColumnListItem>
 			</items>
 		</Table>
-		<Text text="{= ${inv>/plan} !== null ? 'Belege erfassen Sie in EstrichONE und senden sie an Lexware Office. Nummer, Buchhaltung und Belegarchiv bleiben in Lexware Office. Für Entwürfe stellt Lexware Office kein PDF bereit.' : 'Rechnungen werden in Lexware Office erstellt und bearbeitet. EstrichONE zeigt Nummer, Betrag und Status, zeigt den Beleg als PDF an und führt Sie zum Beleg. Für Entwürfe stellt Lexware Office kein PDF bereit.' }" class="eoHelpText sapUiTinyMarginTop"/>
+		<Text text="{= ${inv>/canQuote} || ${inv>/canInvoice} ? 'Belege erfassen Sie in EstrichONE und senden sie an Lexware Office. Nummer, Buchhaltung und Belegarchiv bleiben in Lexware Office. Für Entwürfe stellt Lexware Office kein PDF bereit.' : 'Angebote und Rechnungen werden in Lexware Office erstellt und bearbeitet. EstrichONE ordnet die Belege der Bauakte zu (von Hand oder automatisch, wenn die Zuordnung sicher ist), zeigt Nummer, Betrag und Status und leitet daraus den Status der Bauakte ab. Für Entwürfe stellt Lexware Office kein PDF bereit.' }" class="eoHelpText sapUiTinyMarginTop"/>
 	</VBox>
 </mvc:View>

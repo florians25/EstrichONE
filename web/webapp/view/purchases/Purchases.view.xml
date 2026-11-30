@@ -5,11 +5,11 @@
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.purchases}" level="H1"/></f:heading>
 				<f:expandedContent>
-					<Text text="Rechnungen und Gutschriften Ihrer Lieferanten aus Lexware Office. Ordnen Sie sie Bauakten zu, dann erscheinen sie dort als Kosten. Neue Belege laden Sie hier hoch; EstrichONE liest E-Rechnungen und gibt die Datei an Lexware Office weiter."/>
+					<Text text="{= ${view>/canUpload} ? 'Rechnungen und Gutschriften Ihrer Lieferanten aus Lexware Office. Ordnen Sie sie Bauakten zu, dann erscheinen sie dort als Kosten. Neue Belege laden Sie hier hoch; EstrichONE liest E-Rechnungen und gibt die Datei an Lexware Office weiter.' : 'Rechnungen und Gutschriften Ihrer Lieferanten aus Lexware Office. Ordnen Sie sie Bauakten zu, dann erscheinen sie dort als Kosten. Neue Belege erfassen Sie in Lexware Office.' }"/>
 				</f:expandedContent>
 				<f:actions>
 					<u:FileUploader id="purchaseUpload" buttonOnly="true" buttonText="Beleg hochladen" icon="sap-icon://upload" iconFirst="true" multiple="true"
-						sameFilenameAllowed="true" fileType="pdf,jpg,jpeg,png,xml" style="Emphasized" change=".onPick" visible="{view>/canEdit}"
+						sameFilenameAllowed="true" fileType="pdf,jpg,jpeg,png,xml" style="Emphasized" change=".onPick" visible="{view>/canUpload}"
 						tooltip="PDF, Foto oder XRechnung hochladen (höchstens 5 MB je Datei)"/>
 					<Button id="purchaseRefresh" text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onRefresh" tooltip="Belegliste neu aus Lexware Office laden"/>
 				</f:actions>
@@ -46,7 +46,7 @@
 				<IconTabHeader id="purchaseTabs" selectedKey="{view>/filter/tab}" select=".onFilter" mode="Inline">
 					<items>
 						<IconTabFilter key="lexware" text="Aus Lexware Office" count="{view>/lexwareCount}"/>
-						<IconTabFilter key="inbox" text="Belegeingang" count="{view>/inboxCount}"/>
+						<IconTabFilter key="inbox" text="Belegeingang" count="{view>/inboxCount}" visible="{= ${view>/canUpload} || ${view>/documents}.length > 0 }"/>
 					</items>
 				</IconTabHeader>
 
@@ -100,7 +100,7 @@
 						<headerToolbar>
 							<OverflowToolbar>
 								<Text text="Dateien hierher ziehen oder „Beleg hochladen“ wählen. E-Rechnungen (XRechnung, ZUGFeRD) werden gelesen und geprüft." class="eoMuted"
-									visible="{view>/canEdit}"/>
+									visible="{view>/canUpload}"/>
 							</OverflowToolbar>
 						</headerToolbar>
 						<columns>

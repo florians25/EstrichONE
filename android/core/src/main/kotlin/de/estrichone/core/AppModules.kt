@@ -20,6 +20,12 @@ data class AppModules(val states: Map<String, Boolean> = emptyMap()) {
     /** Eingangsbelege: nur mit Lexware Office und nur, wenn der Server das Modul ausdrücklich meldet. */
     val purchasesOn: Boolean get() = lexwareOn && states[PURCHASES] == true
 
+    /**
+     * Eingangsbelege hochladen: mit „Eingangsbelege“ und dem Untermodul „Eingangsbelege: Hochladen“. Ältere Server kennen das
+     * Untermodul nicht (dann an); solange Belege in Lexware Office entstehen, meldet der Server es als aus.
+     */
+    val purchasesUploadOn: Boolean get() = purchasesOn && isOn(PURCHASES_UPLOAD)
+
     /** Vorbelegung des Schalters „Mit Lexware Office abgleichen“ bei neuen Kunden. */
     val lexwareSyncDefault: Boolean get() = lexwareOn && states[LEXWARE_SYNC_DEFAULT] == true
 
@@ -47,6 +53,7 @@ data class AppModules(val states: Map<String, Boolean> = emptyMap()) {
         const val FUEL = "fuel"
         const val LEXWARE = "lexware"
         const val PURCHASES = "purchases"
+        const val PURCHASES_UPLOAD = "purchasesUpload"
 
         /** Kein Modul: Vorgabe „Mit Lexware Office abgleichen“ für neue Kunden, zusammen mit den Schaltern gespeichert. */
         const val LEXWARE_SYNC_DEFAULT = "lexwareSyncDefault"

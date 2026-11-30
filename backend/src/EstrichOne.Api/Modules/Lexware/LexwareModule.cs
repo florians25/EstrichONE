@@ -38,6 +38,7 @@ public sealed class LexwareModule : IModule
         LexwareEndpoints.Map(api);
         LexwareArticleEndpoints.Map(api);
         SalesEndpoints.Map(api);
+        SalesEndpoints.MapOverview(api);
         PurchaseEndpoints.Map(api);
     }
 }

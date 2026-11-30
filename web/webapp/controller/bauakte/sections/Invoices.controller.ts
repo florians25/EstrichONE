@@ -10,7 +10,7 @@ import {
 } from "../../../util/lexware";
 import { session } from "../../../util/session";
 import { startPlanVoucher, startVoucher } from "../../../util/salesStart";
-import { planProgress, statusText, type SalesPlan, type SalesListItem } from "../../../util/sales";
+import { planProgress, planRows, statusText, type PlanRow, type SalesPlan, type SalesListItem } from "../../../util/sales";
 import Dialog from "sap/m/Dialog";
 import Button from "sap/m/Button";
 import RadioButton from "sap/m/RadioButton";
@@ -31,8 +31,8 @@ export default class Invoices extends SectionBase {
 	protected init(): void {
 		this.v().setModel(new JSONModel({
 			loaded: false, configured: false, canAssign: false, vouchers: [], summary: "", syncError: "", drafts: [], canQuote: false, canInvoice: false, plan: null,
-			costs: null, costRows: [],
-			planBar: { billed: 0, label: "" }, planDetail: "",
+			costs: null, costRows: [], canUpload: false,
+			planBar: { billed: 0, label: "" }, planDetail: "", planOverview: false, planFields: {}, planRows: [],
 		}), "inv");
 	}
 
@@ -51,7 +51,7 @@ export default class Invoices extends SectionBase {
 		const dom = this.v().byId("purchaseCostsTable")?.getDomRef() as HTMLElement | null;
 		if (!dom || this.dropReady) return;
 		this.dropReady = true;
-		attachDrop(dom, () => this.inv().getProperty("/costs/canEdit") === true, (files) => void this.uploadPurchases(files));
+		attachDrop(dom, () => this.inv().getProperty("/canUpload") === true, (files) => void this.uploadPurchases(files));
 	}
 
 	/** Eingangsbelege und Kosten der Bauakte (Modul Eingangsbelege). */
@@ -60,6 +60,8 @@ export default class Invoices extends SectionBase {
 		const on = session.moduleOn("lexware") && session.moduleOn("purchases") && (this.has("purchases.read") || this.has("purchases.edit"));
 		const costs = on ? await get<BauakteCosts>(`purchases/bauakten/${this.bauakteId}/costs`).catch(() => null) : null;
 		m.setProperty("/costs", costs);
+		// Hochladen nur mit dem Untermodul „Eingangsbelege: Hochladen“ (aus, solange Belege in Lexware Office entstehen).
+		m.setProperty("/canUpload", !!costs?.canEdit && session.moduleOn("purchasesUpload"));
 		if (!costs) { m.setProperty("/costRows", []); return; }
 		m.setProperty("/costRows", [
 			...costs.vouchers.map((v) => {
@@ -108,25 +110,51 @@ export default class Invoices extends SectionBase {
 		return session.moduleOn("lexware") && session.moduleOn("sales");
 	}
 
-	/** Rechnungsplan und Belege in Vorbereitung (Modul Verkauf). */
+	/**
+	 * Rechnungsplan: mit Modul Verkauf und seinen Rechten wie bisher (mit Erstellen und Belegen in Vorbereitung), sonst mit
+	 * dem Recht „Belege sehen“ als Übersicht der zugeordneten Belege aus Lexware Office.
+	 */
 	private async loadPlan(): Promise<void> {
 		const m = this.inv();
 		const canQuote = this.salesOn() && session.moduleOn("quotations") && this.has("quotations.prepare");
 		const canInvoice = this.salesOn() && session.moduleOn("salesInvoices") && this.has("salesinvoices.edit");
 		m.setProperty("/canQuote", canQuote);
 		m.setProperty("/canInvoice", canInvoice);
-		const canRead = this.salesOn() && ["quotations.read", "quotations.prepare", "orderconfirmations.read", "salesinvoices.read", "creditnotes.read"].some((p) => this.has(p));
-		if (!canRead) { m.setProperty("/plan", null); m.setProperty("/drafts", []); return; }
-		const plan = await get<SalesPlan>(`sales/bauakten/${this.bauakteId}/plan`).catch(() => null);
+		const salesRead = this.salesOn() && ["quotations.read", "quotations.prepare", "orderconfirmations.read", "salesinvoices.read", "creditnotes.read"].some((p) => this.has(p));
+		const overview = !salesRead && session.moduleOn("lexware") && this.has("invoices.read");
+		if (!salesRead && !overview) { m.setProperty("/plan", null); m.setProperty("/drafts", []); return; }
+		const plan = await get<SalesPlan>(salesRead ? `sales/bauakten/${this.bauakteId}/plan` : `bauakten/${this.bauakteId}/lexware/plan`).catch(() => null);
 		m.setProperty("/plan", plan);
+		m.setProperty("/planOverview", !!plan && (overview || plan.voucherCreation === false));
 		if (!plan) { m.setProperty("/drafts", []); return; }
 		const bar = planProgress(plan);
 		m.setProperty("/planBar", { billed: bar.billed, label: `${bar.billed} % der Auftragssumme berechnet` });
-		m.setProperty("/planDetail", plan.progressPercent !== null ? `Leistungsstand laut Räume und Flächen: ${plan.progressPercent.toLocaleString("de-DE")} % der Fläche eingebracht.` : "");
+		m.setProperty("/planDetail", plan.voucherCreation !== false && plan.progressPercent !== null
+			? `Leistungsstand laut Räume und Flächen: ${plan.progressPercent.toLocaleString("de-DE")} % der Fläche eingebracht.` : "");
+		const finalNet = plan.finalInvoiceNet ?? null;
+		m.setProperty("/planFields", {
+			order: plan.orderNet !== null ? euro(plan.orderNet) : "noch offen",
+			orderSource: plan.orderSource ?? "",
+			down: plan.downPaymentCount > 0 ? `${euro(plan.downPaymentsNet)} (${plan.downPaymentCount} ${plan.downPaymentCount === 1 ? "Rechnung" : "Rechnungen"})` : "keine",
+			final: finalNet !== null ? euro(finalNet) : "noch nicht gestellt",
+			paid: euro(plan.paidGross),
+			open: euro(plan.openGross),
+			openState: plan.openGross > 0 ? "Information" : "None",
+			notBilled: plan.notBilledNet !== null && plan.notBilledNet > 0 ? euro(plan.notBilledNet) : "",
+		});
+		m.setProperty("/planRows", planRows(plan, date).map((r: PlanRow) => {
+			const state = statusText(r.status, r.type);
+			return { ...r, netText: euro(r.net), grossText: euro(r.gross), statusText: state.text, statusState: state.state };
+		}));
 		m.setProperty("/drafts", plan.vouchers.filter((v) => !v.lexwareId).map((v: SalesListItem) => {
 			const state = statusText(v.status, v.type);
 			return { ...v, stateText: state.text, stateState: state.state, netText: euro(v.net), grossText: euro(v.gross) };
 		}));
+	}
+
+	onOpenPlanRow(e: Event): void {
+		const row = (e.getSource() as Control).getBindingContext("inv")?.getObject() as PlanRow;
+		if (row.lexwareUrl) openExternal(row.lexwareUrl);
 	}
 
 	async onCreateQuotation(): Promise<void> {

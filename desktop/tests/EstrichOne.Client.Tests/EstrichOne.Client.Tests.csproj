@@ -22,6 +22,7 @@
     <!-- Gleiche Testinfrastruktur wie backend/tests (eine Quelle, verlinkt). -->
     <Compile Include="..\..\..\backend\tests\EstrichOne.Api.Tests\Support\PostgresFixture.cs" Link="Support\PostgresFixture.cs" />
     <Compile Include="..\..\..\backend\tests\EstrichOne.Api.Tests\Support\ApiFactory.cs" Link="Support\ApiFactory.cs" />
+    <Compile Include="..\..\..\backend\tests\EstrichOne.Api.Tests\Support\RateLimiterCleanup.cs" Link="Support\RateLimiterCleanup.cs" />
     <Compile Include="..\..\..\backend\tests\EstrichOne.Api.Tests\Support\AuthClient.cs" Link="Support\AuthClient.cs" />
     <Compile Include="..\..\..\backend\tests\EstrichOne.Api.Tests\Support\TestJson.cs" Link="Support\TestJson.cs" />
   </ItemGroup>

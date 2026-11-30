@@ -38,6 +38,38 @@ Kontakte und Artikel werden dort nie archiviert oder gelöscht. Abgesichert ist 
 
 Die Zuordnung eines Belegs zu einer Bauakte liegt nur in EstrichONE (Tabelle `lexware_voucher_links`).
 
+## Abrechnung in Lexware Office (Serverschalter `VoucherCreation`)
+
+Seit 1.0.46 entstehen Angebote, Auftragsbestätigungen, Rechnungen, Gutschriften und Eingangsbelege in Lexware Office.
+EstrichONE verknüpft diese Belege mit Bauakten (von Hand über „Beleg zuordnen“ und automatisch, wenn die Zuordnung sicher
+ist) und leitet daraus Status und Zahlstand ab. Gesteuert wird das über den Serverschalter
+`EstrichOne:Lexware:VoucherCreation` (Umgebungsvariable `EstrichOne__Lexware__VoucherCreation`, Vorgabe `false`,
+`ModuleAvailabilityOptions`).
+
+Solange der Schalter aus ist:
+
+- Die Module in `AppModules.VoucherCreation` gelten als aus: `sales`, `quotations`, `salesOrderConfirmations`,
+  `salesInvoices`, `salesCreditNotes`, `salesFinalize`, `salesPayments` und das neue Untermodul `purchasesUpload`
+  („Eingangsbelege: Hochladen“, setzt `purchases` voraus, Vorgabe an). `GET settings/modules` meldet sie mit
+  `available: false` und `enabled: false` und `voucherCreation: false`; Web und Apps blenden sie aus. `GET settings` und
+  `ISystemSettings` liefern den wirksamen Stand (aus). Der gespeicherte Schalter bleibt erhalten, auch beim Speichern aller
+  Einstellungen (`KeepUnavailable`), damit nach dem Freischalten alles wie vorher ist.
+- `PUT settings/modules` mit einem dieser Module auf `true` antwortet 422 `MODULE_UNAVAILABLE`; `false` bleibt ohne Wirkung.
+- Endpunkte dieser Module (alle unter `/sales`, dazu `POST purchases/documents` und `POST purchases/documents/{id}/send`)
+  antworten 409 `MODULE_UNAVAILABLE` mit dem Hinweis, dass Belege in Lexware Office erstellt werden. Lesend bleiben
+  Eingangsbelege (Liste, Zuordnung zur Bauakte, Kosten) und hochgeladene Belege.
+- Der Rechnungsplan der Bauakte kommt aus `GET bauakten/{id}/lexware/plan` (Recht `invoices.read`, Modul `lexware`, unabhängig
+  vom Verkauf): Auftragssumme aus zugeordneten Auftragsbestätigungen bzw. angenommenen Angeboten, Abschlagsrechnungen,
+  Schlussrechnung, bezahlt, offen, noch nicht berechnet; je Beleg „In Lexware Office öffnen“. Ohne Erstellen-Knöpfe und
+  ohne Vorschlag nach Leistungsstand (`voucherCreation: false` in der Antwort).
+- Zweck einer Rechnung aus Lexware Office (`SalesPlans.InvoicePurpose`): Titel oder Nummer mit „Abschlag“ bzw. „Anzahlung“
+  ist eine Abschlagsrechnung, mit „Schlussrechnung“ eine Schlussrechnung, sonst eine normale Rechnung. Für die Statusregeln
+  ändert das nichts (siehe unten).
+- Statusregeln, automatische Zuordnung und Abgleich laufen unverändert, denn sie werten nur `lexware_voucher_links` aus und
+  setzen das Modul `lexware` voraus, nicht den Verkauf. Abgesichert durch `LexwareBillingInLexwareTests`.
+- Code, Tabellen (`sales_vouchers`, `purchase_documents`) und Daten bleiben. Mit `VoucherCreation=true` ist der frühere
+  Funktionsumfang wieder da; die Module schaltet die Verwaltung danach wie gewohnt unter Einstellungen, Module.
+
 Die öffentliche Dokumentation (https://developers.lexware.io/docs/) war beim Bau aus der Entwicklungsumgebung nicht
 erreichbar, auch nicht bei der Erweiterung um Änderungsabgleich und Beleg-PDF. Endpunkte und Feldnamen sind nach bestem
 Wissen umgesetzt und stehen gebündelt in `LexwareClient.cs`; der Abschnitt „Gegen ein echtes Konto zu prüfen“ nennt, was
@@ -294,7 +326,7 @@ noch storniert sind (ältester Abgleich zuerst; auch „Angebot abgelehnt“, da
 | `quoteSent` | mindestens ein zugeordnetes Angebot, nicht `voided` | `inquiry` wird `quoted` |
 | `ordered` | ein Angebot `accepted` oder eine Auftragsbestätigung (nicht `voided`) | `inquiry`, `quoted` oder `declined` wird `ordered` |
 | `quoteDeclined` | alle Angebote `rejected`, keine Auftragsbestätigung | `inquiry` oder `quoted` wird `declined` |
-| `invoiced` | Rechnung aus dem Verkauf mit Zweck `final` oder `standard`; oder eine nicht im Verkauf erstellte, nicht mehr im Entwurf stehende Rechnung (dann erst ab `inProgress`) | `ordered` bis `accepted` wird `invoiced` |
+| `invoiced` | Rechnung aus dem Verkauf mit Zweck `final` oder `standard`; oder eine nicht im Verkauf erstellte, nicht mehr im Entwurf stehende Rechnung aus Lexware Office (dann erst ab `inProgress`; das ist bei Abrechnung in Lexware Office der übliche Weg) | `ordered` bis `accepted` wird `invoiced` |
 | `paid` | mindestens eine Rechnung, alle nicht stornierten Rechnungen `paid` oder `paidoff`, keine Gutschrift `open`; Phase ab `inProgress` | `review` |
 
 Die Phase `review` ersetzt das frühere Merkmal. `review_requested_at` und `review_reason` bleiben für ältere Apps gefüllt,

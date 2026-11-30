@@ -99,6 +99,8 @@ struct LexwareTests {
         #expect(!AppModules(states: ["purchases": true]).purchasesOn, "ohne Lexware Office aus")
         #expect(AppModules(states: ["lexware": true, "purchases": true]).purchasesOn)
         #expect(!AppModules(states: ["lexware": true]).purchasesOn, "ältere Server kennen das Modul nicht")
+        #expect(AppModules(states: ["lexware": true, "purchases": true]).purchasesUploadOn, "ältere Server: Hochladen an")
+        #expect(!AppModules(states: ["lexware": true, "purchases": true, "purchasesUpload": false]).purchasesUploadOn, "Belege in Lexware Office")
         #expect(Lexware.purchaseUploadProblem(byteCount: 0) == "Die Datei ist leer.")
         #expect(Lexware.purchaseUploadProblem(byteCount: 6 * 1024 * 1024)?.contains("5 MB") == true)
         #expect(Lexware.purchaseUploadProblem(byteCount: 1000) == nil)
