@@ -187,7 +187,7 @@ public struct TicketEvent: Decodable, Equatable, Sendable {
         switch kind {
         case "created": return "\(who) hat die Meldung erstellt."
         case "status", "statusChanged":
-            return "\(who) hat den Status auf „\(Self.status(toValue)?.title ?? toValue ?? "–")“ gesetzt."
+            return "\(who) hat den Status auf „\(Self.status(toValue)?.title ?? toValue ?? "unbekannt")“ gesetzt."
         case "assigned", "assignee", "assigneeChanged":
             return toValue.map { "\(who) hat die Meldung \($0) zugewiesen." } ?? "\(who) hat die Zuweisung aufgehoben."
         case "priority", "priorityChanged": return "\(who) hat die Priorität geändert."

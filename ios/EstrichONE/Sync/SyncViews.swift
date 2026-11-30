@@ -350,7 +350,7 @@ struct SyncView: View {
         case "setStatus":
             operation.payload["status"]?.string == "cancelled"
                 ? "\(object) storniert"
-                : "Status auf „\(operation.payload["status"]?.string.flatMap(BauakteStatus.init(rawValue:))?.title ?? "–")“ gesetzt"
+                : "Status auf „\(operation.payload["status"]?.string.flatMap(BauakteStatus.init(rawValue:))?.title ?? "unbekannt")“ gesetzt"
         default: object
         }
     }
@@ -367,7 +367,7 @@ struct SyncView: View {
         case let .string(text): text
         case let .number(number): number.formatted()
         case let .bool(flag): flag ? "ja" : "nein"
-        case .none, .null: "–"
+        case .none, .null: "leer"
         default: "…"
         }
     }

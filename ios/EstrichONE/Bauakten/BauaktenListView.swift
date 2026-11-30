@@ -149,7 +149,9 @@ struct BauaktenListView: View {
             ToolbarItem(placement: .secondaryAction) {
                 Picker("Status", selection: $phaseFilter) {
                     Text("Alle Status").tag(BauaktePhase?.none)
-                    ForEach(BauaktePhase.allCases, id: \.self) { Text($0.title).tag(BauaktePhase?.some($0)) }
+                    ForEach(BauaktePhase.allCases, id: \.self) { phase in
+                        Label(phase.title, systemImage: phase.symbol).tag(BauaktePhase?.some(phase))
+                    }
                 }
                 .accessibilityIdentifier("phaseFilter")
             }
@@ -171,10 +173,25 @@ struct BauaktenListView: View {
         }
     }
 
-    /// Filter als Segment über der Liste (nicht bei der Suche).
+    /// Filter als Segment über der Liste (nicht bei der Suche); mit Filter je Status stattdessen eine Zeile zum Aufheben.
     @ViewBuilder
     private var filterBar: some View {
-        if search.isEmpty {
+        if search.isEmpty, let phaseFilter {
+            Section {
+                HStack(spacing: Space.s) {
+                    Text("Gefiltert nach")
+                        .font(Typo.subhead)
+                        .foregroundStyle(Theme.textSecondary)
+                    BauaktePhaseBadge(phase: phaseFilter)
+                    Spacer(minLength: Space.s)
+                    Button("Aufheben") { self.phaseFilter = nil }
+                        .font(Typo.subheadStrong)
+                        .accessibilityLabel("Filter aufheben")
+                        .accessibilityIdentifier("clearPhaseFilter")
+                }
+                .frame(minHeight: Size.minTap)
+            }
+        } else if search.isEmpty {
             Section {
                 Picker("Filter", selection: $scope) {
                     ForEach(Scope.segments) { Text($0.segmentTitle).tag($0) }
@@ -239,7 +256,17 @@ struct BauaktenListView: View {
             }
             .pulsing()
         } else if shown.isEmpty {
-            if search.isEmpty {
+            if search.isEmpty, let phaseFilter {
+                ContentUnavailableView {
+                    Label("Keine Bauakten mit diesem Status", systemImage: phaseFilter.symbol)
+                } description: {
+                    Text("Zurzeit hat keine Bauakte auf diesem Gerät den Status „\(phaseFilter.title)“.")
+                } actions: {
+                    Button("Filter aufheben") { self.phaseFilter = nil }
+                        .estrichButton(.secondary, size: .regular)
+                }
+                .listRowBackground(Color.clear)
+            } else if search.isEmpty {
                 ContentUnavailableView {
                     Label(scope == .archive ? "Keine abgeschlossenen Bauakten" : scope == .today ? "Heute kein Einsatz" : "Keine laufenden Baustellen",
                           systemImage: scope == .today ? "calendar" : "building.2")
@@ -270,7 +297,17 @@ struct BauaktenListView: View {
             ForEach(Self.groups, id: \.self) { phase in
                 let group = sorted(shown.filter { $0.phase == phase && today[$0.id] == nil })
                 if !group.isEmpty {
-                    Section("\(phase.title) (\(group.count))") { rows(group) }
+                    Section {
+                        rows(group)
+                    } header: {
+                        // Überschrift mit Symbol in der Farbe der Phase, wie das Kennzeichen in den Zeilen.
+                        Label {
+                            Text("\(phase.title) (\(group.count))")
+                        } icon: {
+                            Image(systemName: phase.symbol).foregroundStyle(phase.tint)
+                        }
+                        .labelStyle(TightLabelStyle())
+                    }
                 }
             }
             let archived = all.count - shown.count
@@ -327,9 +364,9 @@ struct BauaktenListView: View {
         }
     }
 
-    /// „Einplanen“ nur für die Planung und nicht für stornierte Bauakten.
+    /// „Einplanen“ nur für die Planung und nicht für Altakten (abgeschlossen, storniert, abgelehnt).
     private func plans(_ bauakte: Bauakte) -> Bool {
-        canPlan && bauakte.status != .cancelled
+        canPlan && !bauakte.phase.isClosed
     }
 
     private func open(_ id: UUID) {

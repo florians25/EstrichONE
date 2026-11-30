@@ -82,9 +82,12 @@ struct DispatchSiteRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(slot?.startText ?? site.startText ?? "–")
-                    .font(Typo.bodyStrong.monospacedDigit())
+                let start = slot?.startText ?? site.startText
+                Text(start ?? "ganztägig")
+                    .font(start == nil ? Typo.metaStrong : Typo.bodyStrong.monospacedDigit())
                     .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 if let end = slot?.endText {
                     Text("bis \(end)")
                         .font(Typo.meta.monospacedDigit())

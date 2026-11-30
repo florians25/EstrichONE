@@ -421,8 +421,8 @@ struct AcceptanceDetailView: View {
                     if let location = acceptance.location { LabeledContent("Ort", value: location) }
                 }
                 Section("Teilnehmer") {
-                    LabeledContent("Auftraggeber", value: acceptance.clientName ?? "–")
-                    LabeledContent("Auftragnehmer", value: acceptance.contractorName ?? "–")
+                    LabeledContent("Auftraggeber", value: acceptance.clientName ?? "nicht angegeben")
+                    LabeledContent("Auftragnehmer", value: acceptance.contractorName ?? "nicht angegeben")
                 }
                 if let scope = acceptance.scope {
                     Section("Abgenommene Leistung") { Text(scope.compactText ?? "") }

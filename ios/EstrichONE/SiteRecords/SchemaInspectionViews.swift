@@ -406,7 +406,7 @@ struct SchemaInspectionResultSections: View {
         case let .string(text): text
         case let .number(number): number.formatted()
         case let .bool(flag): flag ? "ja" : "nein"
-        default: "–"
+        default: "keine Angabe"
         }
     }
 }

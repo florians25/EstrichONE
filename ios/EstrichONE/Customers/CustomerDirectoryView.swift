@@ -216,7 +216,7 @@ struct CustomerDirectoryView: View {
         contacts = (try? await service.contacts(search: query.isEmpty ? nil : query)) ?? []
         let bauakten = (try? await service.bauakten()) ?? []
         var counts: [UUID: Int] = [:]
-        for bauakte in bauakten where bauakte.status != .completed && bauakte.status != .cancelled {
+        for bauakte in bauakten where !bauakte.phase.isClosed {
             if let customer = bauakte.customerId { counts[customer, default: 0] += 1 }
         }
         running = counts
@@ -728,7 +728,7 @@ struct CustomerEditView: View {
                 }
                 Section("Weitere Angaben") {
                     Picker("Bevorzugter Kontaktweg", selection: $edit.preferredChannel) {
-                        Text("–").tag(ContactChannel?.none)
+                        Text("Keine Angabe").tag(ContactChannel?.none)
                         ForEach(ContactChannel.allCases) { Text($0.title).tag(Optional($0)) }
                     }
                     TextField("Website", text: $edit.website).keyboardType(.URL).textInputAutocapitalization(.never)

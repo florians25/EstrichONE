@@ -22,7 +22,7 @@ rechts **Offene Aufgaben** und **Morgen**.
 ## Baustellen und Bauakte
 
 Im Tab **Baustellen** steht links die Liste, rechts die gewählte Bauakte. Im Querformat teilt sich die Bauakte noch
-einmal: links die Übersicht, rechts der gewählte Bereich, z. B. **Fotos & Dokumente** oder **Kontakte**, ohne die
+einmal: links die Übersicht, rechts der gewählte Bereich, z. B. **Fotos, Videos und Dokumente** oder **Kontakte**, ohne die
 Übersicht zu verlassen.
 
 ![Bauakte auf dem iPad](bilder/ipad-bauakte.jpg "Baustellenliste links, Bauakte rechts"){ipadhoch}

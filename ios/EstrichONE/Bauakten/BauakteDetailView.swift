@@ -2,11 +2,12 @@ import EstrichCore
 import QuickLook
 import SwiftUI
 
-/// Bauakte, das Herzstück: Kopf (Nummer, Titel, Status, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Teams) und
-/// Schnellzugriff, heute bzw. nächster Termin (für die Planung mit „Einplanen“ und „Verschieben“), Basisdaten, Beschreibung
-/// und Hinweise, Fotos und Dokumente, Kontakte, offene Aufgaben und Mängel, Verlauf, Lexware Office am Ende. Erfasst wird über „+“ oben
-/// rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts verdeckt Inhalt.
-/// Breite Darstellung (iPad quer): Übersicht links, gewählter Bereich rechts. Alles offline aus der lokalen Ablage.
+/// Bauakte, das Herzstück: Kopf (Nummer, Titel, Phase, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Teams),
+/// danach nach Vorrang: Basisdaten und Beschreibung, Bemerkungen und Hinweise, Fotos und Videos, Dokumente aus Lexware
+/// Office, dann der Rest (Termin, Bautagebuch und Prüfungen, Kontakte, offene Aufgaben und Mängel, Verlauf). Erfasst wird
+/// über „+“ oben rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts
+/// verdeckt Inhalt. Breite Darstellung (iPad quer): Übersicht links, gewählter Bereich rechts. Alles offline aus der
+/// lokalen Ablage.
 struct BauakteDetailView: View {
     let bauakteId: UUID
     /// Gleich diesen Bereich öffnen (z. B. aus einer Benachrichtigung „Mangel zugewiesen“).
@@ -188,31 +189,30 @@ struct BauakteDetailView: View {
 
     // MARK: Übersicht
 
-    /// Reihenfolge nach Vorrang auf der Baustelle: 1. Kopf mit Aktionsleiste und Schnellzugriff, 2. heute bzw. nächster
-    /// Termin, 3. Basisdaten (Leistung und Kennwerte), 4. Beschreibung, Hinweise und Zugang, 5. Fotos und Dokumente,
-    /// 6. Kontakte, 7. offene Aufgaben und Mängel, 8. Verlauf, 9. Lexware Office ganz am Ende. Erfasst wird über „+“.
+    /// Reihenfolge nach Vorrang: 1. Kopf mit Aktionsleiste, Hinweise (Storno, Prüfung, Warnungen), 2. Basisdaten und
+    /// Beschreibung, 3. Bemerkungen und Hinweise, 4. Fotos und Videos, 5. Dokumente aus Lexware Office, danach der Rest:
+    /// heute bzw. nächster Termin, Bautagebuch und Prüfungen, Kontakte, offene Aufgaben und Mängel, Verlauf, Eingangsbelege.
+    /// Erfasst wird über „+“.
     private func overview(_ content: BauakteContent, wide: Bool) -> some View {
         ScrollViewReader { proxy in
             List {
                 Section {
                     header(content)
                     actionBar(content)
-                        .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.s, trailing: Space.l))
-                    quickAccess(content, wide: wide, proxy: proxy)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Space.s, trailing: 0))
+                        .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.m, trailing: Space.l))
                 }
                 highlights(content)
-                appointment(content)
                 keyData(content, wide: wide)
                 siteNotes(content)
-                documentation(content, wide: wide)
+                media(content, wide: wide)
+                if let lexware, lexware.contact != nil {
+                    LexwareBauakteSections(bauakteId: bauakteId, data: lexware)
+                }
+                appointment(content)
+                records(content, wide: wide)
                 contacts(content, wide: wide)
                 openPoints(content, wide: wide)
                 history(content, wide: wide)
-                if let lexware, lexware.contact != nil {
-                    LexwareBauakteSections(bauakteId: bauakteId, data: lexware)
-                        .id("lexware")
-                }
                 if modules.purchasesOn {
                     PurchaseUploadSection(bauakteId: bauakteId)
                 }
@@ -222,8 +222,8 @@ struct BauakteDetailView: View {
             .scrolledPastHeader($showsNavigationTitle)
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
             .task(id: loaded) {
-                // Screenshot-Modus: Mitte (Kennwerte, Beschreibung und Hinweise) bzw. unten (Dokumentation, Kontakte, Verlauf).
-                guard loaded, let target = shotScene == "bauakte-unten" ? "documentation" : shotScene == "bauakte-mitte" ? "keyData" : nil else { return }
+                // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office) bzw. unten (Kontakte, Aufgaben, Verlauf).
+                guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media" : nil else { return }
                 try? await Task.sleep(for: .milliseconds(300))
                 proxy.scrollTo(target, anchor: .top)
             }
@@ -408,7 +408,7 @@ struct BauakteDetailView: View {
     @ViewBuilder
     private func appointment(_ content: BauakteContent) -> some View {
         let today = CalendarDay.string(.now)
-        let plans = canPlan && content.bauakte.status != .cancelled
+        let plans = canPlan && !content.bauakte.phase.isClosed
         if let next = nextAppointment(content) {
             Section {
                 VStack(alignment: .leading, spacing: Space.s) {
@@ -554,15 +554,12 @@ struct BauakteDetailView: View {
         var tint: Color = Theme.accent
     }
 
-    /// Ein zusammenhängender Block direkt nach den Kennwerten: Beschreibung, Hinweise und Zugang (ein Block, auch wenn ein
-    /// älterer Server den Zugang noch getrennt liefert), weitere mehrzeilige Felder des Büros, angeheftete Notizen,
-    /// Hinweise der Disposition für heute.
+    /// Bemerkungen und Hinweise direkt nach den Basisdaten: Hinweise und Zugang (ein Block, auch wenn ein älterer Server
+    /// den Zugang noch getrennt liefert), weitere mehrzeilige Felder des Büros, angeheftete Notizen, Hinweise der
+    /// Disposition für heute. Die Beschreibung steht bei den Basisdaten.
     private func siteNoteItems(_ content: BauakteContent) -> [SiteNote] {
         var list: [SiteNote] = []
         let description = FreeText.clean(content.bauakte.description)
-        if let description {
-            list.append(SiteNote(id: "description", title: "Beschreibung", text: description, symbol: "doc.text", tint: Theme.textSecondary))
-        }
         if let notes = content.bauakte.siteNotesAndAccess {
             list.append(SiteNote(id: "siteNotesAndAccess", title: "Hinweise und Zugang", text: notes, symbol: "exclamationmark.triangle", tint: Theme.warning))
         }
@@ -586,13 +583,13 @@ struct BauakteDetailView: View {
         let notes = siteNoteItems(content)
         if !notes.isEmpty {
             Section {
-                ForEach(Array(notes.enumerated()), id: \.element.id) { index, note in
+                ForEach(notes) { note in
                     FreeTextBlock(title: note.title, text: note.text, symbol: note.symbol, tint: note.tint)
                         .id(note.id)
                 }
             } header: {
                 HStack {
-                    Text("Beschreibung und Hinweise")
+                    Text("Bemerkungen und Hinweise")
                     Spacer()
                     if !content.viewOnly {
                         Button("Bearbeiten") { action = .project }
@@ -653,7 +650,7 @@ struct BauakteDetailView: View {
         }
     }
 
-    // MARK: Leistung und Kennwerte
+    // MARK: Basisdaten und Beschreibung
 
     private func projectItems(_ bauakte: Bauakte) -> [InfoItem] {
         let rows = schema.map { ProjectSection.items(bauakte, schema: $0, lists: lists) } ?? ProjectSection.items(bauakte)
@@ -677,10 +674,12 @@ struct BauakteDetailView: View {
         }.map(\.element)
     }
 
-    /// Die vier wichtigsten Kennwerte direkt, Räume mit Fortschritt, alle Basisdaten als eigener Bereich.
+    /// Die vier wichtigsten Kennwerte direkt, darunter die Beschreibung, Räume mit Fortschritt und alle Basisdaten als
+    /// eigener Bereich.
     private func keyData(_ content: BauakteContent, wide: Bool) -> some View {
         let items = projectItems(content.bauakte)
         let first = Array(items.prefix(4))
+        let description = FreeText.clean(content.bauakte.description)
         return Section {
             if items.isEmpty {
                 Button("Basisdaten erfassen", systemImage: "pencil") { action = .project }
@@ -693,6 +692,10 @@ struct BauakteDetailView: View {
                         .id(index == 0 ? "keyData" : item.id)
                 }
             }
+            if let description {
+                FreeTextBlock(title: "Beschreibung", text: description, symbol: "doc.text", tint: Theme.textSecondary)
+                    .id("description")
+            }
             areaRow(.rooms, content: content, wide: wide)
             if items.count > first.count {
                 areaRow(.project, content: content, wide: wide, title: "Alle Basisdaten (\(items.count))")
@@ -700,9 +703,9 @@ struct BauakteDetailView: View {
             }
         } header: {
             HStack {
-                Text("Leistung und Kennwerte")
+                Text("Basisdaten und Beschreibung")
                 Spacer()
-                if !items.isEmpty, !content.viewOnly {
+                if !items.isEmpty || description != nil, !content.viewOnly {
                     Button("Bearbeiten") { action = .project }
                         .font(Typo.subhead)
                         .textCase(nil)
@@ -767,9 +770,10 @@ struct BauakteDetailView: View {
         }
     }
 
-    // MARK: Fotos, Videos und Dokumente
+    // MARK: Fotos und Videos
 
-    private func documentation(_ content: BauakteContent, wide: Bool) -> some View {
+    /// Vorschaubilder (die letzten zwölf) und der Bereich mit allen Fotos, Videos und Dokumenten.
+    private func media(_ content: BauakteContent, wide: Bool) -> some View {
         Section {
             if !content.photos.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -791,78 +795,34 @@ struct BauakteDetailView: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .id("photos")
+            } else if !content.viewOnly {
+                // Leerzustand mit dem nächsten Schritt statt einer leeren Fläche.
+                Button { action = .photo } label: {
+                    Label("Erstes Foto aufnehmen", systemImage: "camera")
+                        .frame(minHeight: Size.minTap)
+                }
+                .accessibilityIdentifier("firstPhotoButton")
             }
             areaRow(.media, content: content, wide: wide)
-                .id("documentation")
-            if BauakteArea.diary.isAvailable(modules) { areaRow(.diary, content: content, wide: wide) }
-            if BauakteArea.initialInspection.isAvailable(modules) { areaRow(.initialInspection, content: content, wide: wide) }
-            if BauakteArea.protocols.isAvailable(modules) { areaRow(.protocols, content: content, wide: wide) }
+                .id("media")
         } header: {
-            Text("Fotos, Videos und Dokumente")
+            Text("Fotos und Videos")
         }
     }
 
-    // MARK: Schnellzugriff
+    // MARK: Bautagebuch und Prüfungen
 
-    private struct QuickTarget: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        let go: () -> Void
-    }
-
-    /// Ziele in fester Reihenfolge: Basisdaten, Beschreibung, Hinweise und Zugang, Fotos und Videos, Dokumente, Kontakte, Lexware
-    /// (nur mit Modul und verknüpftem Kunden), danach „Mehr“. Ein Tipp springt zum Abschnitt bzw. öffnet die Unteransicht.
-    private func quickTargets(_ content: BauakteContent, wide: Bool, proxy: ScrollViewProxy) -> [QuickTarget] {
-        func jump(_ id: String) -> () -> Void { { withAnimation(.snappy) { proxy.scrollTo(id, anchor: .top) } } }
-        let notes = siteNoteItems(content)
-        var list = [QuickTarget(id: "keyData", title: "Basisdaten", symbol: "list.bullet.rectangle", go: jump("keyData"))]
-        list.append(QuickTarget(id: "description", title: "Beschreibung", symbol: "doc.text",
-                                go: notes.contains(where: { $0.id == "description" }) ? jump("description") : { action = .project }))
-        list.append(QuickTarget(id: "siteNotesAndAccess", title: "Hinweise und Zugang", symbol: "exclamationmark.triangle",
-                                go: notes.contains(where: { $0.id == "siteNotesAndAccess" }) ? jump("siteNotesAndAccess") : { action = .project }))
-        list.append(QuickTarget(id: "photos", title: "Fotos und Videos", symbol: "photo.on.rectangle", go: { select(.media, wide: wide) }))
-        list.append(QuickTarget(id: "documents", title: "Dokumente", symbol: "doc.on.doc", go: { select(.media, wide: wide) }))
-        list.append(QuickTarget(id: "contacts", title: "Kontakte", symbol: "person.2", go: jump("contactsSection")))
-        if let lexware, lexware.contact != nil {
-            list.append(QuickTarget(id: "lexware", title: "Lexware", symbol: "eurosign.circle", go: jump("lexware")))
-        }
-        return list
-    }
-
-    private func quickAccess(_ content: BauakteContent, wide: Bool, proxy: ScrollViewProxy) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
-                ForEach(quickTargets(content, wide: wide, proxy: proxy)) { target in
-                    Button(action: target.go) {
-                        Label(target.title, systemImage: target.symbol)
-                            .font(Typo.subhead)
-                            .padding(.horizontal, Space.m)
-                            .frame(minHeight: Size.minTap)
-                            .background(Capsule().fill(Theme.accentSoft))
-                            .foregroundStyle(Theme.accent)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("quick-\(target.id)")
-                }
-                Menu {
-                    ForEach(BauakteArea.allCases.filter { $0 != .media && $0 != .project && $0.isAvailable(modules) }) { item in
-                        Button(item.title, systemImage: item.symbol) { select(item, wide: wide) }
-                    }
-                } label: {
-                    Label("Mehr", systemImage: "ellipsis.circle")
-                        .font(Typo.subhead)
-                        .padding(.horizontal, Space.m)
-                        .frame(minHeight: Size.minTap)
-                        .background(Capsule().strokeBorder(Theme.accent.opacity(0.4)))
-                        .foregroundStyle(Theme.accent)
-                }
-                .accessibilityIdentifier("quick-more")
+    /// Bautagebuch, Erstbegehung, Abnahme und Messungen (nur eingeschaltete Module).
+    @ViewBuilder
+    private func records(_ content: BauakteContent, wide: Bool) -> some View {
+        let areas = [BauakteArea.diary, .initialInspection, .protocols].filter { $0.isAvailable(modules) }
+        if !areas.isEmpty {
+            Section {
+                ForEach(areas) { item in areaRow(item, content: content, wide: wide) }
+            } header: {
+                Text("Bautagebuch und Prüfungen")
             }
-            .padding(.horizontal, Space.l)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Schnellzugriff")
     }
 
     // MARK: Kontakte
@@ -1034,7 +994,10 @@ struct BauakteDetailView: View {
                 .accessibilityIdentifier("cancelBauakteButton")
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: bauakte.phase.symbol)
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityHidden(true)
                 Text(bauakte.phase.title)
                     .font(Typo.subheadStrong)
                     .lineLimit(1)
@@ -1073,7 +1036,7 @@ struct BauakteDetailView: View {
                 Button("Verlauf", systemImage: "clock.arrow.circlepath") { show(.notes) }
             }
             }
-            if canPlan, bauakte.status != .cancelled {
+            if canPlan, !bauakte.phase.isClosed {
                 Section {
                     Button("Einplanen", systemImage: "calendar.badge.plus") { planning = .plan }
                         .accessibilityIdentifier("planBauakteMenuItem")
@@ -1351,8 +1314,7 @@ struct MissingBauakteView: View {
                             .font(Typo.subhead.monospacedDigit())
                             .foregroundStyle(Theme.textSecondary)
                         Spacer(minLength: Space.s)
-                        StatusDot(color: bauakte.phase.tint)
-                        Text(bauakte.phase.title).font(Typo.subhead)
+                        BauaktePhaseBadge(phase: bauakte.phase)
                     }
                     Text(bauakte.title)
                         .font(Typo.title)
