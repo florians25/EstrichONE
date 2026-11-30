@@ -4,6 +4,11 @@
     <IsPackable>false</IsPackable>
     <!-- Testmethoden folgen der Schreibweise Methode_Bedingung_Ergebnis. -->
     <NoWarn>$(NoWarn);CA1707;CA2234;CA1001</NoWarn>
+    <!-- Laufzeit der Testsuite: Jeder Test startet einen eigenen Host und übersetzt alle Endpunkte neu (viel JIT, viel
+         kurzlebiger Speicher, vier Testklassen parallel). Ohne PGO-Instrumentierung und mit Server-GC lief die Suite lokal
+         in rund 10 statt 15,5 Minuten. Betrifft nur den Testprozess, nicht die API. -->
+    <TieredPGO>false</TieredPGO>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

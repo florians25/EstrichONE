@@ -21,8 +21,11 @@ jobs:
   test:
     name: Build und Tests
     runs-on: ubuntu-24.04
-    # Je Testklasse eine eigene Datenbank, Zugriffstest über alle Routen. Auf den Runnern zuletzt rund 80 Minuten, daher Luft bis 120.
-    timeout-minutes: 120
+    # Jeder Test startet einen eigenen Host mit eigener Datenbank. Bis 1.0.44 blieb jeder Host nach dem Test im Speicher
+    # (Ratenbegrenzer der ASP.NET-Core-Middleware, siehe Support/RateLimiterCleanup.cs), der Lauf wurde mit jedem Test
+    # langsamer (zuletzt 67 bis über 114 Minuten). Seitdem lokal rund 10 Minuten; die Grenze lässt Luft für langsame Runner.
+    # Laufzeiten je Test stehen im Artefakt "testergebnisse" (TRX).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -33,7 +36,15 @@ jobs:
       - name: Bauen (Warnungen sind Fehler)
         run: dotnet build backend/EstrichOne.slnx --configuration Release --no-restore
       - name: Tests (PostgreSQL per Testcontainers)
-        run: dotnet test --solution backend/EstrichOne.slnx --configuration Release --no-build
+        run: dotnet test --solution backend/EstrichOne.slnx --configuration Release --no-build --report-xunit-trx --results-directory "${{ github.workspace }}/testergebnisse"
+      - name: Testergebnisse mit Laufzeiten hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testergebnisse
+          path: testergebnisse/*.trx
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Schwachstellen in Abhängigkeiten
         run: |
           dotnet list backend/EstrichOne.slnx package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt

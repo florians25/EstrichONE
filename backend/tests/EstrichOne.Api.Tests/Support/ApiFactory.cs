@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
@@ -30,12 +31,29 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         builder.ConfigureServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+            RemoveAuthorizationPolicyCache(services);
             configureServices?.Invoke(services);
         });
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("EstrichOne:ServerName", "Estrichbau Test GmbH");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
         builder.UseSetting("EstrichOne:Files:RootPath", FilesRoot);
+    }
+
+    /// <summary>
+    /// Laufzeit der Tests: Jeder Test startet einen eigenen Host, und jeder Host übersetzt alle rund 560 Minimal-API-Endpunkte
+    /// (RequestDelegateFactory, Expression.Compile, JIT). Der interne Richtlinien-Cache der Autorisierung
+    /// (<c>AuthorizationPolicyCache</c>) liest die Endpunkte über eine eigene Datenquelle und lässt sie dadurch beim Start ein
+    /// zweites Mal vollständig übersetzen; das kostete je Test rund 3 Sekunden Rechenzeit. Der Cache ist eine reine
+    /// Beschleunigung: Ohne ihn berechnet die AuthorizationMiddleware die Richtlinie je Anfrage, mit demselben Ergebnis.
+    /// Nur in den Tests entfernt; der Produktivbetrieb startet einmal und behält ihn.
+    /// </summary>
+    private static void RemoveAuthorizationPolicyCache(IServiceCollection services)
+    {
+        foreach (var descriptor in services.Where(d => d.ServiceType.FullName == "Microsoft.AspNetCore.Authorization.Policy.AuthorizationPolicyCache").ToList())
+        {
+            services.Remove(descriptor);
+        }
     }
 
     public static async Task<ApiFactory> CreateMigratedAsync(PostgresFixture postgres,
@@ -46,8 +64,25 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         return factory;
     }
 
+    private bool _hostStarted;
+
+    /// <summary>Anzahl der beim Aufräumen freigegebenen Ratenbegrenzer (für den Test der Aufräumlogik).</summary>
+    internal int ReleasedRateLimiters { get; private set; }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+        _hostStarted = true;
+        return host;
+    }
+
     public override async ValueTask DisposeAsync()
     {
+        if (_hostStarted)
+        {
+            ReleasedRateLimiters = await RateLimiterCleanup.ReleaseAsync(Server);
+        }
+
         await base.DisposeAsync();
         await using (var connection = new Npgsql.NpgsqlConnection(connectionString))
         {
