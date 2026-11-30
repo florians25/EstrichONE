@@ -234,13 +234,19 @@ struct BauakteDetailView: View {
     private func header(_ content: BauakteContent) -> some View {
         let bauakte = content.bauakte
         return VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .center, spacing: Space.s) {
-                Text(bauakte.number ?? "Neu, noch ohne Nummer")
-                    .font(Typo.subhead.monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("bauakteNumber")
-                SyncStateBadge(state: bauakte.syncState)
-                Spacer(minLength: Space.s)
+            // Sehr große Schrift: Status in eigener Zeile, damit er nicht abgeschnitten wird.
+            let large = typeSize.isAccessibilitySize
+            let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                               : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
+            layout {
+                HStack(spacing: Space.s) {
+                    Text(bauakte.number ?? "Neu, noch ohne Nummer")
+                        .font(Typo.subhead.monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("bauakteNumber")
+                    SyncStateBadge(state: bauakte.syncState)
+                }
+                if !large { Spacer(minLength: Space.s) }
                 statusMenu(bauakte)
                     .disabled(content.viewOnly)
             }
@@ -287,6 +293,12 @@ struct BauakteDetailView: View {
         .padding(.vertical, 3)
         .frame(minHeight: 26)
         .background(background, in: Capsule())
+    }
+
+    /// Abschnittsüberschrift mit „Bearbeiten“ rechts; bei sehr großer Schrift untereinander (keine Silbentrennung).
+    private var sectionTitleLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xxs))
+                                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
     }
 
     // MARK: Aktionsleiste
@@ -588,9 +600,9 @@ struct BauakteDetailView: View {
                         .id(note.id)
                 }
             } header: {
-                HStack {
+                sectionTitleLayout {
                     Text("Bemerkungen und Hinweise")
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     if !content.viewOnly {
                         Button("Bearbeiten") { action = .project }
                             .font(Typo.subhead)
@@ -702,9 +714,9 @@ struct BauakteDetailView: View {
                     .accessibilityIdentifier("allKeyDataButton")
             }
         } header: {
-            HStack {
+            sectionTitleLayout {
                 Text("Basisdaten und Beschreibung")
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 if !items.isEmpty || description != nil, !content.viewOnly {
                     Button("Bearbeiten") { action = .project }
                         .font(Typo.subhead)
