@@ -11,11 +11,13 @@ const shot = async (page: Page, name: string) => {
 };
 
 let bauakte = '';
+// Eindeutig je Lauf (lokal mehrfach ausführbar).
+const title = `Phasen Doppelhaus Ahornweg ${Date.now().toString(36).slice(-4)}`;
 
 test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   bauakte = crypto.randomUUID();
-  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: bauakte, title: 'Phasen Doppelhaus Ahornweg', status: 'inquiry', city: 'Landshut' })).status)
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: bauakte, title, status: 'inquiry', city: 'Landshut' })).status)
     .toBe(201);
   await page.goto(`/bauakten/${bauakte}`);
   await expect(page.getByRole('button', { name: /Status: Anfrage/ })).toBeVisible();
@@ -57,12 +59,12 @@ test('Bauaktenliste mit Reitern je Phase, ohne Zählerkarten', async ({ page }) 
   // Reiter je Phase; was nicht in die Breite passt, steht im Überlauf. Direkt per Adresse:
   await page.goto('/bauakten?status=paused');
   await expect(tabs.getByRole('tab', { selected: true })).toContainText('Pausiert');
-  const row = page.getByRole('row').filter({ hasText: 'Phasen Doppelhaus Ahornweg' });
+  const row = page.getByRole('row').filter({ hasText: title });
   await expect(row).toContainText('Pausiert');
   await shot(page, 'web-bauaktenliste-phasen');
   await tabs.getByText('Beauftragt', { exact: true }).click();
   await expect(page).toHaveURL(/status=ordered/);
-  await expect(page.getByRole('row').filter({ hasText: 'Phasen Doppelhaus Ahornweg' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: title })).toHaveCount(0);
 });
 
 test('Einstellungen: Regeln der automatischen Statuswechsel einzeln schaltbar', async ({ page }) => {

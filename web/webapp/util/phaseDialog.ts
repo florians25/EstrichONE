@@ -49,7 +49,7 @@ export function openPhaseDialog(current: BauaktePhase, onSettings?: () => void):
 			},
 		});
 		const dialog = new Dialog("phaseDialog", {
-			title: "Status der Bauakte", contentWidth: "36rem", contentHeight: "70vh", verticalScrolling: true, content: [box],
+			title: "Status der Bauakte", contentWidth: "36rem", contentHeight: "70vh", verticalScrolling: true, content: [box], initialFocus: list,
 			beginButton: apply, endButton: new Button({ text: "Abbrechen", press: () => dialog.close() }),
 			afterClose: () => { dialog.destroy(); resolve(chosen === current ? null : chosen); },
 		});
