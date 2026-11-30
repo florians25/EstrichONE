@@ -187,7 +187,7 @@ struct StatusBadge: View {
 }
 
 /// Phase als kleine farbige Kennzeichnung (getönte Kapsel mit Text) für Listen und Köpfe.
-struct PhaseBadge: View {
+struct BauaktePhaseBadge: View {
     let phase: BauaktePhase
     @Environment(\.backgroundProminence) private var prominence
 
@@ -239,7 +239,7 @@ struct BauakteRow: View {
                 if bauakte.syncState != .synced {
                     SyncStateBadge(state: bauakte.syncState)
                 }
-                PhaseBadge(phase: bauakte.phase)
+                BauaktePhaseBadge(phase: bauakte.phase)
             }
             Text(meta)
                 .font(Typo.subhead)
