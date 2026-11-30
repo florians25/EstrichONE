@@ -134,7 +134,7 @@ Maßgeblich sind die Dateien in `AppStore/texte/de-DE/` (englisch: `texte/en-US/
 >
 > HEUTE AUF EINEN BLICK
 > • Mein Einsatz mit Adresse, Route und Ansprechpartner
-> • Schnellzugriff auf Meine Aufgaben, Wer fährt wohin und Meine Woche
+> • Meine Aufgaben, Wer fährt wohin und Meine Woche direkt auf der Startseite
 > • Benachrichtigungen, wenn der Plan freigegeben oder geändert wird
 >
 > BAUAKTE IMMER DABEI

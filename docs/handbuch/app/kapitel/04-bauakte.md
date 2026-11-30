@@ -219,7 +219,7 @@ zusätzlich unter **Meine Aufgaben** (Kapitel 3).
 
 **Notiz schreiben** legt eine kurze Notiz an, die alle in der Bauakte sehen, z. B. „Schlüssel beim Nachbarn
 (Nr. 5)“. Das Feld ist mehrzeilig, Zeilenumbrüche bleiben erhalten. Notizen, die im Büro **angeheftet** wurden,
-stehen in der Übersicht unter **Beschreibung und Hinweise** und auf der Heute-Seite in der Karte des Einsatzes. Der **Änderungsverlauf**
+stehen in der Übersicht unter **Bemerkungen und Hinweise** und auf der Heute-Seite in der Karte des Einsatzes. Der **Änderungsverlauf**
 in **Notizen und Verlauf** zeigt, wer was wann geändert hat; er ist nur mit Verbindung zum Server verfügbar.
 
 ## Erstbegehung

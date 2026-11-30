@@ -23,7 +23,7 @@ struct BauaktenListView: View {
             switch self {
             case .today: "Heute im Einsatz"
             case .running: "Laufende"
-            case .archive: "Abgeschlossen und storniert"
+            case .archive: "Abgeschlossen, storniert, abgelehnt"
             case .all: "Alle"
             case .company: "Alle im Betrieb (online)"
             }
@@ -271,7 +271,7 @@ struct BauaktenListView: View {
                     Label(scope == .archive ? "Keine abgeschlossenen Bauakten" : scope == .today ? "Heute kein Einsatz" : "Keine laufenden Baustellen",
                           systemImage: scope == .today ? "calendar" : "building.2")
                 } description: {
-                    Text(scope == .archive ? "Abgeschlossene und stornierte Bauakten erscheinen hier."
+                    Text(scope == .archive ? "Abgeschlossene, stornierte und abgelehnte Bauakten erscheinen hier."
                          : scope == .today ? "Baustellen, auf denen Sie heute eingeplant sind, erscheinen hier."
                          : "Neue Bauakten legen Sie mit „+“ an, auch ohne Verbindung.")
                 } actions: {
@@ -315,7 +315,7 @@ struct BauaktenListView: View {
                 Section {
                     Button { scope = .archive } label: {
                         HStack {
-                            Label("Abgeschlossen und storniert", systemImage: "archivebox")
+                            Label("Archiv: abgeschlossen, storniert, abgelehnt", systemImage: "archivebox")
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
                             Text("\(archived)").foregroundStyle(Theme.textSecondary)

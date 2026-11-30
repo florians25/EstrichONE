@@ -240,6 +240,7 @@ struct BauakteRow: View {
     /// Nächster Termin: „Heute, 07:00, Kolonne Huber“ bzw. „Morgen, 07:30“.
     var today: String?
     @Environment(\.backgroundProminence) private var prominence
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Ausgewählte Zeile (iPad-Seitenleiste): weiß auf Akzentfarbe statt Grau auf Blau.
     private var selected: Bool { prominence == .increased }
@@ -254,17 +255,22 @@ struct BauakteRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            // Sehr große Schrift: Kennzeichen unter der Bezeichnung, damit sie nicht auf ein Wort zusammengedrückt wird.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                                      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
+            layout {
                 Text(bauakte.title)
                     .font(Typo.headline)
                     .foregroundStyle(selected ? Color.white : Theme.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: Space.xs)
-                if bauakte.syncState != .synced {
-                    SyncStateBadge(state: bauakte.syncState)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: Space.xs) }
+                HStack(spacing: Space.s) {
+                    if bauakte.syncState != .synced {
+                        SyncStateBadge(state: bauakte.syncState)
+                    }
+                    BauaktePhaseBadge(phase: bauakte.phase)
                 }
-                BauaktePhaseBadge(phase: bauakte.phase)
             }
             Text(meta)
                 .font(Typo.subhead)
