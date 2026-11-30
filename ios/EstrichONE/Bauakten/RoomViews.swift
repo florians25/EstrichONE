@@ -110,7 +110,7 @@ struct RoomEditView: View {
         let digits = decimals ? 2 : 0
         return LabeledContent(title) {
             HStack(spacing: Space.xs) {
-                TextField("–", value: value, format: .number.precision(.fractionLength(0...digits)))
+                TextField("Wert", value: value, format: .number.precision(.fractionLength(0...digits)))
                     .keyboardType(decimals ? .decimalPad : .numberPad)
                     .multilineTextAlignment(.trailing)
                     .font(Typo.bodyStrong.monospacedDigit())

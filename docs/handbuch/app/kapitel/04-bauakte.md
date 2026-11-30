@@ -54,37 +54,38 @@ es an derselben Adresse schon eine Bauakte, weist die App darauf hin und bietet 
 
 ## Die Bauakte im Überblick
 
-![Bauakte oben](bilder/iphone-bauakte.jpg "Kopf mit Stand und Adresse, Aktionsleiste, nächster Termin")
-![Bauakte Mitte](bilder/iphone-bauakte-mitte.jpg "Leistung und Kennwerte, Beschreibung und Hinweise")
-![Bauakte unten](bilder/iphone-bauakte-unten.jpg "Fotos und Dokumentation, Kontakte, Verlauf")
+![Bauakte oben](bilder/iphone-bauakte.jpg "Kopf mit Status und Adresse, Aktionsleiste, Basisdaten und Beschreibung")
+![Bauakte Mitte](bilder/iphone-bauakte-mitte.jpg "Fotos und Videos, Dokumente aus Lexware Office")
+![Bauakte unten](bilder/iphone-bauakte-unten.jpg "Kontakte, offene Aufgaben und Mängel, Verlauf")
 
-Die Bauakte ist nach dem Arbeitsablauf aufgebaut. Ganz oben in der Leiste zeigt ein kleines **Wolkensymbol** den
-Stand auf dem Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. Von oben nach unten:
+Die Bauakte zeigt das Wichtigste zuerst. Ganz oben in der Leiste zeigt ein kleines **Wolkensymbol** den Stand auf dem
+Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. Von oben nach unten:
 
-1. **Kopf**: Nummer, **Stand** als farbige Kennzeichnung (antippen zum Ändern, Abschnitt 4.16), Bauvorhaben und
-   **Adresse**, bei Bedarf **Heute im Einsatz** und eine hohe Priorität. Darunter die **Aktionsleiste**: **Route**,
-   **Anrufen** (bei mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere),
-   **Chat** (Chat der Baustelle im Tab **Chat**), **Foto** und, wenn verknüpft, **Teams**.
-2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, nur ansehen.
-3. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit mit Leistung, Kolonne mit
+1. **Kopf**: Nummer, **Status** als farbige Kennzeichnung mit Symbol (antippen zum Ändern, Abschnitt 4.16),
+   Bauvorhaben und **Adresse**, bei Bedarf **Heute im Einsatz** und eine hohe Priorität. Darunter die
+   **Aktionsleiste**: **Route**, **Anrufen** (bei mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort,
+   Bauleiter und weitere), **Chat** (Chat der Baustelle im Tab **Chat**), **Foto** und, wenn verknüpft, **Teams**.
+2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
+3. **Basisdaten und Beschreibung**: die vier wichtigsten Kennwerte, zuerst **Estrichart**, **Dicke**, **Fläche** und
+   **Termin** (soweit erfasst), darunter die **Beschreibung**, **Räume und Flächen** mit Fortschritt und **Alle
+   Basisdaten**. **Bearbeiten** ändert sie.
+4. **Bemerkungen und Hinweise**: gut lesbare Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für
+   Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen), weitere mehrzeilige Felder Ihres Betriebs,
+   angeheftete Notizen und der Hinweis der Disposition für heute. Zeilenumbrüche bleiben erhalten, Telefonnummern,
+   E-Mail-Adressen und Links lassen sich antippen, lange Texte öffnet **Mehr anzeigen**.
+5. **Fotos und Videos**: die neuesten Aufnahmen, darunter **Fotos, Videos und Dokumente** mit allen Dateien der Bauakte.
+6. **Lexware Office**: Kontakt, Abgleich und die zugeordneten Belege (nur mit Verbindung und verknüpftem Kunden).
+7. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit mit Leistung, Kolonne mit
    Besetzung, Fahrzeuge und Geräte. Ohne Einsatz der geplante Ausführungszeitraum. Wer planen darf, findet hier
    **Einplanen** und **Verschieben** (Abschnitt „Aus der Bauakte einplanen“).
-4. **Leistung und Kennwerte**: die vier wichtigsten Kennwerte, zuerst **Estrichart**, **Dicke**, **Fläche** und
-   **Termin** (soweit erfasst), dazu **Räume & Flächen** mit Fortschritt und **Alle Basisdaten**.
-5. **Beschreibung und Hinweise**: direkt nach den Kennwerten als gut lesbare Textblöcke mit Überschrift: die
-   **Beschreibung**, **Hinweise und Zugang** (ein Feld für Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und
-   Behinderungen), weitere mehrzeilige Felder Ihres Betriebs, angeheftete Notizen und der Hinweis der Disposition für heute. Zeilenumbrüche bleiben erhalten,
-   Telefonnummern, E-Mail-Adressen und Links lassen sich antippen, lange Texte öffnet **Mehr anzeigen**.
-   **Bearbeiten** ändert sie.
-6. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
-7. **Fotos und Dokumentation**: die neuesten Fotos, darunter **Fotos & Dokumente**, **Bautagebuch**, **Erstbegehung**
-   und **Abnahme & Messungen** mit Kurzinfo.
-8. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
+8. **Bautagebuch und Prüfungen**: **Bautagebuch**, **Erstbegehung** und **Abnahme und Messungen** mit Kurzinfo.
+9. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
    Telefonsymbol rechts ruft an. **Alle Kontakte** öffnet den Bereich.
-9. **Verlauf**: **Notizen & Verlauf** (letzte Aktivität).
+10. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
+11. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
 
-Erstbegehung, CM-Messung und Abnahme erfassen Sie über **„+“** oder in den Bereichen unter **Fotos und
-Dokumentation**; den Fortschritt der Räume zeigt **Räume & Flächen**.
+Erstbegehung, CM-Messung und Abnahme erfassen Sie über **„+“** oder in den Bereichen unter **Bautagebuch und
+Prüfungen**; den Fortschritt der Räume zeigt **Räume und Flächen**.
 
 ### Aus der Bauakte einplanen
 
@@ -114,7 +115,7 @@ gespeichert und übertragen“.
 
 ## Fotos aufnehmen
 
-![Fotos und Dokumente](bilder/iphone-bereich-fotos.jpg "Fotos & Dokumente: Fotos, Videos und Dokumente der Bauakte"){rechts}
+![Fotos und Dokumente](bilder/iphone-bereich-fotos.jpg "Fotos, Videos und Dokumente: Fotos, Videos und Dokumente der Bauakte"){rechts}
 
 1. Tippen Sie in der Bauakte in der Aktionsleiste auf **Foto** (auf der Heute-Seite: **…** in der Karte des Einsatzes
    → **Foto aufnehmen**).
@@ -143,7 +144,7 @@ EstrichONE“) und (auf iPhones mit Aktionstaste) über **Einstellungen** → **
 immer der laufende Einsatz von heute, sonst der nächste heute, sonst die zuletzt geöffnete Bauakte, sonst wählen Sie die
 Baustelle; oben in der Kamera lässt sie sich wechseln.
 
-In **Fotos & Dokumente** tippen Sie ein Foto an, um es groß zu sehen (Doppeltippen vergrößert). Dort können Sie es
+In **Fotos, Videos und Dokumente** tippen Sie ein Foto an, um es groß zu sehen (Doppeltippen vergrößert). Dort können Sie es
 **beschriften** oder **löschen**, ein bereits übertragenes Foto wird dann auch im Büro gelöscht, ein noch nicht
 übertragenes nur auf diesem Gerät.
 
@@ -157,7 +158,7 @@ Werkzeuge. Blättern und Vergrößern bleiben möglich; das **X** oben rechts be
 **bis 2 Minuten** lang, z. B. „Estrich wird eingebracht“. Alternativ wählen Sie ein Video aus der Mediathek; längere
 Videos werden auf die ersten 2 Minuten gekürzt. Die App verkleinert das Video vor der Übertragung (720p, H.264, rund
 15 MB je Minute, im Browser überall abspielbar) und zeigt die Größe an.
-Mit **Video speichern** landet es in **Fotos & Dokumente**.
+Mit **Video speichern** landet es in **Fotos, Videos und Dokumente**.
 
 ## Dokumente scannen
 
@@ -171,7 +172,7 @@ Lieferscheine, Pläne oder unterschriebene Formulare scannen Sie direkt als **PD
    Texterkennung läuft auf dem Gerät, auch ohne Verbindung.
 4. Tippen Sie auf **Als PDF ablegen**.
 
-Dokumente öffnen Sie in **Fotos & Dokumente** mit einem Tipp in der Vorschau; von dort lassen sie sich auch teilen.
+Dokumente öffnen Sie in **Fotos, Videos und Dokumente** mit einem Tipp in der Vorschau; von dort lassen sie sich auch teilen.
 
 ## Bautagebuch
 
@@ -201,7 +202,7 @@ erhalten und liegen verschlüsselt auf dem Gerät.
 
 ## Mängel und Aufgaben
 
-![Aufgaben und Mängel](bilder/iphone-bereich-aufgaben.jpg "Aufgaben & Mängel: offen und erledigt")
+![Aufgaben und Mängel](bilder/iphone-bereich-aufgaben.jpg "Aufgaben und Mängel: offen und erledigt")
 ![Neuer Mangel](bilder/iphone-mangel-neu.jpg "Neuer Mangel mit Frist")
 
 **Mangel melden** bzw. **Aufgabe anlegen** erfasst einen Punkt mit:
@@ -210,7 +211,7 @@ erhalten und liegen verschlüsselt auf dem Gerät.
 - **Frist**: **Ohne Frist**, **Heute**, **Morgen**, **In 3 Tagen**, **In 1 Woche** oder ein **Datum …**,
 - **Zuständig**: eine Person aus Ihrem Betrieb oder **Niemand**.
 
-In **Aufgaben & Mängel** schalten Sie zwischen **Offen** und **Erledigt** um. Ein Tipp auf den Kreis markiert einen
+In **Aufgaben und Mängel** schalten Sie zwischen **Offen** und **Erledigt** um. Ein Tipp auf den Kreis markiert einen
 Punkt **als erledigt**; **Wieder öffnen** macht das rückgängig. Alle Punkte, für die Sie zuständig sind, sehen Sie
 zusätzlich unter **Meine Aufgaben** (Kapitel 3).
 
@@ -218,8 +219,8 @@ zusätzlich unter **Meine Aufgaben** (Kapitel 3).
 
 **Notiz schreiben** legt eine kurze Notiz an, die alle in der Bauakte sehen, z. B. „Schlüssel beim Nachbarn
 (Nr. 5)“. Das Feld ist mehrzeilig, Zeilenumbrüche bleiben erhalten. Notizen, die im Büro **angeheftet** wurden,
-stehen in der Übersicht unter **Beschreibung und Hinweise** und auf der Heute-Seite in der Karte des Einsatzes. Der **Änderungsverlauf**
-in **Notizen & Verlauf** zeigt, wer was wann geändert hat; er ist nur mit Verbindung zum Server verfügbar.
+stehen in der Übersicht unter **Bemerkungen und Hinweise** und auf der Heute-Seite in der Karte des Einsatzes. Der **Änderungsverlauf**
+in **Notizen und Verlauf** zeigt, wer was wann geändert hat; er ist nur mit Verbindung zum Server verfügbar.
 
 ## Erstbegehung
 
@@ -250,7 +251,7 @@ Protokoll öffnen Sie mit **Als PDF ansehen**, das PDF erstellt der Server, daf�
 
 Mit der **CM-Messung** halten Sie die Restfeuchte des Estrichs fest und sehen sofort, ob er **belegreif** ist:
 
-1. Öffnen Sie **CM-Messung** (Bauakte → **Erfassen** oder **Abnahme & Messungen**).
+1. Öffnen Sie **CM-Messung** (Bauakte → **Erfassen** oder **Abnahme und Messungen**).
 2. Wählen Sie die **Estrichart** (**Zementestrich (CT)** oder **Calciumsulfatestrich (CA)**) und ob er **beheizt**
    ist (Fußbodenheizung).
 3. Tragen Sie den **Messort** (z. B. „Bad OG“) und den **Messwert** in CM-% ein, optional eine Bemerkung und Fotos
@@ -269,13 +270,13 @@ fasst sie Messort, Messwert, Grenzwert und Estrich noch einmal zusammen; mit **M
 
 ## Abnahme mit Unterschrift
 
-![Abnahme und Messungen](bilder/iphone-bereich-protokolle.jpg "Abnahme & Messungen: Abnahme und CM-Messungen")
+![Abnahme und Messungen](bilder/iphone-bereich-protokolle.jpg "Abnahme und Messungen: Abnahme und CM-Messungen")
 ![Abnahme](bilder/iphone-abnahme.jpg "Abnahme: Ergebnis, Teilnehmer und Ort, abgenommene Leistung")
 
 Das **Abnahmeprotokoll** erfassen Sie vollständig in der App, mit Mängeln, Fotos und Unterschriften, auch ohne
 Verbindung:
 
-1. Öffnen Sie **Abnahme** (Bauakte → **Erfassen** oder **Abnahme & Messungen** → **Abnahme erfassen**).
+1. Öffnen Sie **Abnahme** (Bauakte → **Erfassen** oder **Abnahme und Messungen** → **Abnahme erfassen**).
 2. Wählen Sie das **Ergebnis**: **Abgenommen**, **Mit Vorbehalt** oder **Verweigert**.
 3. Tragen Sie **Teilnehmer und Ort** (Auftraggeber, Auftragnehmer, Adresse der Baustelle) und die **abgenommene
    Leistung** ein (z. B. „Zementestrich CT-C25-F4, 65 mm, EG und OG“).
@@ -304,10 +305,10 @@ selbst ab.
 
 ## Räume und Flächen
 
-![Räume](bilder/iphone-bereich-raeume.jpg "Räume & Flächen: Summen und Räume nach Geschoss")
+![Räume](bilder/iphone-bereich-raeume.jpg "Räume und Flächen: Summen und Räume nach Geschoss")
 ![Raum](bilder/iphone-raum.jpg "Raum mit Fläche, Aufbau und Stand")
 
-Unter **Räume & Flächen** erfassen Sie die Räume mit **Geschoss**, **Fläche**, **Estrichdicke**, **Dämmung** und
+Unter **Räume und Flächen** erfassen Sie die Räume mit **Geschoss**, **Fläche**, **Estrichdicke**, **Dämmung** und
 **Fußbodenheizung** sowie dem **Stand**: **Geplant**, **Eingebracht** oder **Belegreif**. Oben rechnet die App die
 Summen: Fläche gesamt, davon mit Heizung, und wie viele Räume bereits eingebracht sind, abgeglichen mit der Fläche aus
 den Basisdaten.

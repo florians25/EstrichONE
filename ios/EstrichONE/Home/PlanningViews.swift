@@ -16,6 +16,15 @@ struct MyWeekView: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
+            if loaded, snapshot == nil {
+                // Noch nie geladen und keine Verbindung: ehrlich sagen statt sieben Tage „Nichts eingeplant“.
+                ContentUnavailableView {
+                    Label("Planung nicht verfügbar", systemImage: "icloud.slash")
+                } description: {
+                    Text("Ihre Einsätze werden geladen, sobald eine Verbindung besteht. Zum erneuten Laden nach unten ziehen.")
+                }
+                .listRowBackground(Color.clear)
+            } else {
             ForEach(days, id: \.self) { day in
                 let items = snapshot?.assignments(on: day) ?? []
                 Section {
@@ -29,9 +38,10 @@ struct MyWeekView: View {
                     ForEach(items) { assignment in
                         NavigationLink(value: HomeRoute.bauakte(assignment.bauakteId)) {
                             HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                                Text(assignment.startText ?? "–")
-                                    .font(Typo.bodyStrong.monospacedDigit())
-                                    .frame(width: 52, alignment: .leading)
+                                Text(assignment.startText ?? "ganztägig")
+                                    .font(assignment.startText == nil ? Typo.subhead : Typo.bodyStrong.monospacedDigit())
+                                    .fixedSize()
+                                    .frame(minWidth: 52, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(assignment.bauakteTitle).font(Typo.body)
                                     Text([assignment.activity, assignment.crewName].compactMap { $0 }.joined(separator: ", "))
@@ -48,6 +58,7 @@ struct MyWeekView: View {
                 } header: {
                     Text(title(of: day))
                 }
+            }
             }
         }
         .listStyle(.insetGrouped)

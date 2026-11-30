@@ -12,7 +12,7 @@ struct ProjectFields: View {
     var body: some View {
         Section {
             Picker("Objektart", selection: $project.objectType) {
-                Text("–").tag(BauakteProject.ObjectType?.none)
+                Text("Keine Angabe").tag(BauakteProject.ObjectType?.none)
                 ForEach(BauakteProject.ObjectType.allCases) { Text($0.title).tag(Optional($0)) }
             }
             .accessibilityIdentifier("projectObjectType")
@@ -23,7 +23,7 @@ struct ProjectFields: View {
             }
             LabeledTextField(title: "Geschosse", prompt: "z. B. KG, EG, OG", text: text(\.floors))
             Picker("Priorität", selection: $project.priority) {
-                Text("–").tag(BauakteProject.Priority?.none)
+                Text("Keine Angabe").tag(BauakteProject.Priority?.none)
                 ForEach(BauakteProject.Priority.allCases) { Text($0.title).tag(Optional($0)) }
             }
         } header: {
@@ -31,11 +31,11 @@ struct ProjectFields: View {
         }
         Section("Estrich") {
             Picker("Estrichart", selection: $project.screedType) {
-                Text("–").tag(BauakteProject.ScreedType?.none)
+                Text("Keine Angabe").tag(BauakteProject.ScreedType?.none)
                 ForEach(BauakteProject.ScreedType.allCases) { Text($0.title).tag(Optional($0)) }
             }
             Picker("Aufbau", selection: $project.construction) {
-                Text("–").tag(BauakteProject.Construction?.none)
+                Text("Keine Angabe").tag(BauakteProject.Construction?.none)
                 ForEach(BauakteProject.Construction.allCases) { Text($0.title).tag(Optional($0)) }
             }
             UnitField(title: "Nenndicke", unit: "mm") {
@@ -348,7 +348,7 @@ struct SchemaProjectFields: View {
         switch field.type {
         case .text:
             // Bezeichnung links, Wert rechts wie bei Zahlen und Auswahl – die Bezeichnung bleibt sichtbar, wenn ein Wert steht.
-            LabeledTextField(title: title(field), prompt: field.help ?? "–", text: text(field))
+            LabeledTextField(title: title(field), prompt: field.help ?? "Keine Angabe", text: text(field))
                 .accessibilityIdentifier("schemaField-\(field.key)")
         case .textarea:
             // Freitext: mehrzeilig und ausreichend hoch, Zeilenumbrüche bleiben erhalten.
@@ -356,7 +356,7 @@ struct SchemaProjectFields: View {
         case .number, .integer:
             LabeledContent(title(field)) {
                 HStack(spacing: 4) {
-                    TextField("–", text: number(field))
+                    TextField("Wert", text: number(field))
                         .keyboardType(field.type == .integer ? .numberPad : .decimalPad)
                         .multilineTextAlignment(.trailing)
                         .accessibilityIdentifier("schemaField-\(field.key)")
@@ -367,7 +367,7 @@ struct SchemaProjectFields: View {
             Picker(title(field), selection: Binding<String> {
                 current.string ?? ""
             } set: { values = FormSchema.setting($0.isEmpty ? .null : .string($0), for: field, in: values) }) {
-                Text("–").tag("")
+                Text("Keine Angabe").tag("")
                 ForEach(lists.options(field.list ?? "", keeping: current.string)) { item in
                     Text(item.isActive ? item.label : "\(item.label) (nicht mehr verwendet)").tag(item.key)
                 }

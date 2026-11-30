@@ -107,6 +107,6 @@ struct ServerDetails: View {
             default: method
             }
         }
-        return names.isEmpty ? "–" : names.joined(separator: ", ")
+        return names.isEmpty ? "keine" : names.joined(separator: ", ")
     }
 }

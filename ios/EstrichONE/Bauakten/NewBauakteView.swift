@@ -291,8 +291,8 @@ struct NewBauakteView: View {
     @ViewBuilder
     private var summarySection: some View {
         Section {
-            LabeledContent("Bauvorhaben", value: input.title.isEmpty ? "–" : input.title)
-            LabeledContent("Kunde", value: customer?.name ?? newCustomer.map { "\($0.name) (neu)" } ?? "–")
+            LabeledContent("Bauvorhaben", value: input.title.isEmpty ? "nicht angegeben" : input.title)
+            LabeledContent("Kunde", value: customer?.name ?? newCustomer.map { "\($0.name) (neu)" } ?? "nicht gewählt")
             LabeledContent("Baustelle", value: addressLine ?? "noch ohne Adresse")
             if !projectBadges.isEmpty {
                 LabeledContent("Kenndaten", value: projectBadges.joined(separator: ", "))

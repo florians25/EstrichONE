@@ -160,15 +160,15 @@ enum BauakteArea: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .media: "Fotos & Dokumente"
-        case .work: "Aufgaben & Mängel"
+        case .media: "Fotos, Videos und Dokumente"
+        case .work: "Aufgaben und Mängel"
         case .diary: "Bautagebuch"
-        case .rooms: "Räume & Flächen"
+        case .rooms: "Räume und Flächen"
         case .initialInspection: "Erstbegehung"
-        case .protocols: "Abnahme & Messungen"
+        case .protocols: "Abnahme und Messungen"
         case .project: "Basisdaten"
         case .contacts: "Kontakte"
-        case .notes: "Notizen & Verlauf"
+        case .notes: "Notizen und Verlauf"
         }
     }
 

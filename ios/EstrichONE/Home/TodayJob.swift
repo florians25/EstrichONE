@@ -24,7 +24,8 @@ struct TodayJob: Identifiable {
     /// Telefonnummer zum Lesen („0171 2345678“).
     let phoneText: String?
     let route: URL?
-    let status: BauakteStatus?
+    /// Phase der Bauakte (wie in Liste und Bauakte), falls die Bauakte auf dem Gerät liegt.
+    let phase: BauaktePhase?
     /// Koordinaten der Baustelle (für die Entfernung), falls bekannt.
     var latitude: Double?
     var longitude: Double?
@@ -71,7 +72,7 @@ struct TodayJob: Identifiable {
                     people: assignment.people.map(\.name), resources: assignment.resources.map(\.name),
                     warnings: assignment.warnings + (site?.warnings ?? []).filter { !assignment.warnings.contains($0) },
                     notes: assignment.notes ?? job?.notes, contactName: name, phone: phone, phoneText: phoneText, route: route,
-                    status: bauakte?.status, latitude: bauakte?.latitude, longitude: bauakte?.longitude)
+                    phase: bauakte?.phase, latitude: bauakte?.latitude, longitude: bauakte?.longitude)
             }
         }
         // Ohne eigene Einsätze: Baustellen, auf denen ich (z. B. über meine Kolonne) heute eingeplant bin.
@@ -85,7 +86,7 @@ struct TodayJob: Identifiable {
                     activity: job.activity, number: site.number, title: site.title, address: site.address,
                     crewName: job.crewName, crewColor: color(job, crewName: job.crewName),
                     people: site.people.map(\.name), resources: site.vehicles.map(\.name), warnings: site.warnings, notes: job.notes,
-                    contactName: name, phone: phone, phoneText: phoneText, route: route, status: bauakte?.status,
+                    contactName: name, phone: phone, phoneText: phoneText, route: route, phase: bauakte?.phase,
                     latitude: bauakte?.latitude, longitude: bauakte?.longitude)
             }
         }
@@ -237,7 +238,7 @@ struct TodayJobCard: View {
                             .foregroundStyle(Theme.textSecondary)
                             .fixedSize()
                     }
-                    if let status = job.status { StatusBadge(status: status) }
+                    if let phase = job.phase { BauaktePhaseBadge(phase: phase) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

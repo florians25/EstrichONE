@@ -56,23 +56,42 @@ extension BauakteStatus {
 }
 
 extension BauaktePhase {
-    /// Farbe der Phase: wie der grobe Status, mit eigenen Tönen für Belegreif und Abschluss (grün), Prüfung und Pausiert
-    /// (Bernstein) sowie abgelehnte Angebote (rot). Immer zusammen mit dem Text.
+    /// Farbe der Phase wie im Web (docs/bauakte-phasen.md): Anfrage grau, Angebot violett, Beauftragt blau, Geplant
+    /// hellblau, In Ausführung dunkelblau, Trocknung orange, Belegreif türkis, Abgenommen und Abgeschlossen grün,
+    /// Abgerechnet hellgrün, Prüfung Bernstein, abgelehnt rot, Pausiert ocker, Storniert hellgrau. Immer zusammen mit Text
+    /// und Symbol; Kontrast der Schrift auf der getönten Fläche mindestens 4,5 : 1, hell wie dunkel.
     var tint: Color {
         switch self {
-        case .readyForCovering, .accepted, .invoiced: Theme.success
-        case .review, .paused: Theme.warning
+        case .inquiry: Theme.textSecondary
+        case .quoted: Color.dynamic(light: 0x6B3FB8, dark: 0xB79CF5)
+        case .ordered: Theme.accent
+        case .planned: Color.dynamic(light: 0x00739E, dark: 0x5CC2EA)
+        case .inProgress: Color.dynamic(light: 0x26419C, dark: 0x9DB2FF)
+        case .drying: Color.dynamic(light: 0xA34F00, dark: 0xFFA65C)
+        case .readyForCovering: Color.dynamic(light: 0x00756E, dark: 0x4FD1C5)
+        case .accepted, .completed: Theme.success
+        case .invoiced: Color.dynamic(light: 0x3D7A14, dark: 0x9BD86A)
+        case .review: Theme.warning
         case .declined: Theme.danger
-        default: status.tint
+        case .paused: Color.dynamic(light: 0x82641A, dark: 0xD9B65A)
+        case .cancelled: Theme.textTertiary
         }
     }
 
     var softTint: Color {
         switch self {
-        case .readyForCovering, .accepted, .invoiced: Theme.successSoft
-        case .review, .paused: Theme.warningSoft
+        case .inquiry, .cancelled: Theme.fill
+        case .quoted: Color.dynamic(light: 0xF1EBFB, dark: 0x2A2140)
+        case .ordered: Theme.accentSoft
+        case .planned: Color.dynamic(light: 0xE3F3FA, dark: 0x10262F)
+        case .inProgress: Color.dynamic(light: 0xE8ECFA, dark: 0x1B2140)
+        case .drying: Color.dynamic(light: 0xFFEEDD, dark: 0x33220F)
+        case .readyForCovering: Color.dynamic(light: 0xE0F4F2, dark: 0x0F2A28)
+        case .accepted, .completed: Theme.successSoft
+        case .invoiced: Color.dynamic(light: 0xEDF6E4, dark: 0x1C2A12)
+        case .review: Theme.warningSoft
         case .declined: Theme.dangerSoft
-        default: status.softTint
+        case .paused: Color.dynamic(light: 0xF6EFDC, dark: 0x2B2512)
         }
     }
 
@@ -186,24 +205,30 @@ struct StatusBadge: View {
     }
 }
 
-/// Phase als kleine farbige Kennzeichnung (getönte Kapsel mit Text) für Listen und Köpfe.
+/// Phase als kleine farbige Kennzeichnung (getönte Kapsel mit Symbol und Text) für Listen und Köpfe.
 struct BauaktePhaseBadge: View {
     let phase: BauaktePhase
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         let selected = prominence == .increased
-        Text(phase.title)
-            .strikethrough(phase == .cancelled)
-            .font(Typo.labelStrong)
-            .foregroundStyle(selected ? Color.white : phase.tint)
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, 3)
-            .background(selected ? Color.white.opacity(0.2) : phase.softTint, in: Capsule())
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityLabel("Status: \(phase.title)")
-            .accessibilityIdentifier("phaseBadge")
+        HStack(spacing: 4) {
+            Image(systemName: phase.symbol)
+                .imageScale(.small)
+                .accessibilityHidden(true)
+            Text(phase.title)
+                .strikethrough(phase == .cancelled)
+        }
+        .font(Typo.labelStrong)
+        .foregroundStyle(selected ? Color.white : phase.tint)
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, 3)
+        .background(selected ? Color.white.opacity(0.2) : phase.softTint, in: Capsule())
+        .lineLimit(1)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Status: \(phase.title)")
+        .accessibilityIdentifier("phaseBadge")
     }
 }
 
@@ -215,6 +240,7 @@ struct BauakteRow: View {
     /// Nächster Termin: „Heute, 07:00, Kolonne Huber“ bzw. „Morgen, 07:30“.
     var today: String?
     @Environment(\.backgroundProminence) private var prominence
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Ausgewählte Zeile (iPad-Seitenleiste): weiß auf Akzentfarbe statt Grau auf Blau.
     private var selected: Bool { prominence == .increased }
@@ -229,17 +255,22 @@ struct BauakteRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            // Sehr große Schrift: Kennzeichen unter der Bezeichnung, damit sie nicht auf ein Wort zusammengedrückt wird.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                                      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
+            layout {
                 Text(bauakte.title)
                     .font(Typo.headline)
                     .foregroundStyle(selected ? Color.white : Theme.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: Space.xs)
-                if bauakte.syncState != .synced {
-                    SyncStateBadge(state: bauakte.syncState)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: Space.xs) }
+                HStack(spacing: Space.s) {
+                    if bauakte.syncState != .synced {
+                        SyncStateBadge(state: bauakte.syncState)
+                    }
+                    BauaktePhaseBadge(phase: bauakte.phase)
                 }
-                BauaktePhaseBadge(phase: bauakte.phase)
             }
             Text(meta)
                 .font(Typo.subhead)

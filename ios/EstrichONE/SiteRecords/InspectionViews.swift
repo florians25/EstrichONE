@@ -340,7 +340,7 @@ struct InitialInspectionView: View {
         if !notRequired {
             Section("Ergebnis") {
                 ForEach(InitialCheck.allCases) { check in
-                    LabeledContent(check.title, value: checks[check]?.title ?? "–")
+                    LabeledContent(check.title, value: checks[check]?.title ?? "nicht geprüft")
                         .font(.subheadline)
                 }
             }

@@ -230,7 +230,7 @@ final class DemoHelpdesk {
         if body["clearSubcategory"] as? Bool == true { tickets[index].subcategoryId = nil }
         if let group = (body["groupId"] as? String)?.lowercased() {
             tickets[index].groupId = group
-            tickets[index].timeline.append(event(now, "group", "Max Huber", "Gruppe: \(Self.groups[group] ?? "–")"))
+            tickets[index].timeline.append(event(now, "group", "Max Huber", "Gruppe: \(Self.groups[group] ?? "keine")"))
         }
         if body["clearGroup"] as? Bool == true { tickets[index].groupId = nil }
         if let assignee = (body["assigneeUserId"] as? String)?.lowercased() {
