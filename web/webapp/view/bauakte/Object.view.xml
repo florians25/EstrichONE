@@ -41,7 +41,7 @@
 					<Button text="{i18n>akte.takeOver}" type="Emphasized" icon="sap-icon://accept" press=".onTakeOver"
 						visible="{= ${akte>/canEdit} &amp;&amp; (${akte>/phase} === 'inquiry' || ${akte>/phase} === 'quoted') }"/>
 					<Button text="{i18n>akte.complete}" type="Success" icon="sap-icon://complete" press=".onComplete"
-						visible="{= ${akte>/canEdit} &amp;&amp; ['planned','inProgress','drying','readyForCovering','accepted','invoiced'].indexOf(${akte>/phase}) >= 0 }"/>
+						visible="{= ${akte>/canEdit} &amp;&amp; ['ordered','planned','inProgress','drying','readyForCovering','accepted','invoiced','review','paused'].indexOf(${akte>/phase}) >= 0 }"/>
 					<Button id="assignMeButton" text="{i18n>akte.join}" icon="sap-icon://add-employee" press=".onAssignMe"
 						type="{= ${akte>/readOnly} ? 'Emphasized' : 'Default' }" visible="{= ${akte>/canAssignMe} === true }"/>
 					<Button id="chatGroupButton" text="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat' : 'Baustellen-Chat anlegen' }"
