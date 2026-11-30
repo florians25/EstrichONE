@@ -85,6 +85,23 @@ public sealed partial class EstrichOneClient : IDisposable
 
     public bool Has(string permission) => Permissions.Contains(permission);
 
+    /// <summary>
+    /// Materialstamm ausgeblendet: Lexware Office mit Artikelabgleich oder Verkauf ist aktiv und die Verwaltung hat ihn nicht
+    /// wieder eingeblendet. Dann sind „Artikel und Leistungen“ der Katalog (Daten bleiben erhalten).
+    /// </summary>
+    public bool MaterialMasterHidden { get; private set; }
+
+    /// <summary>Aus den Einstellungen der Installation (Module, Materialstamm); ältere Server ohne Angabe: sichtbar.</summary>
+    public static bool HidesMaterialMaster(JsonElement settings)
+    {
+        static bool On(JsonElement parent, string name) =>
+            parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+        var modules = settings.TryGetProperty("modules", out var m) ? m : default;
+        var materials = settings.TryGetProperty("materials", out var mat) ? mat : default;
+        return On(modules, "lexware") && (On(modules, "lexwareArticles") || On(modules, "sales")) && !On(materials, "showMaterialMasterWithLexware");
+    }
+
     public Task<ServerInfo> GetServerInfoAsync(CancellationToken cancellationToken = default) =>
         SendAsync<ServerInfo>(HttpMethod.Get, "server-info", null, authenticated: false, cancellationToken: cancellationToken);
 
@@ -161,8 +178,20 @@ public sealed partial class EstrichOneClient : IDisposable
     /// <summary>Serverseitige Pflicht zum Passwortwechsel (Einmalpasswort der Administration).</summary>
     public const string PasswordChangeRequired = "PASSWORD_CHANGE_REQUIRED";
 
-    private async Task LoadPermissionsAsync(CancellationToken cancellationToken) =>
+    private async Task LoadPermissionsAsync(CancellationToken cancellationToken)
+    {
         Permissions = (await GetAsync<List<string>>("access/me/permissions", cancellationToken: cancellationToken)).ToHashSet();
+        try
+        {
+            var settings = await GetAsync<JsonElement>("settings", cancellationToken: cancellationToken);
+            MaterialMasterHidden = settings.TryGetProperty("settings", out var inner) && HidesMaterialMaster(inner);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Einstellungen sind Zusatz: Ohne sie bleibt der Materialstamm sichtbar.
+            MaterialMasterHidden = false;
+        }
+    }
 
     private void Clear()
     {

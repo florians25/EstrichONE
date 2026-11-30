@@ -4,6 +4,32 @@ namespace EstrichOne.Client;
 
 public enum BauakteStatus { Inquiry, Planned, InProgress, Drying, Completed, Cancelled }
 
+/// <summary>
+/// Phase der Bauakte (feines Statusmodell, docs/bauakte-phasen.md). Neue Server liefern sie zusätzlich zum groben Status;
+/// ohne Phase gilt <see cref="BauaktePhases.FromStatus"/>.
+/// </summary>
+public enum BauaktePhase
+{
+    Inquiry, Quoted, Ordered, Planned, InProgress, Drying, ReadyForCovering, Accepted, Invoiced, Review, Completed, Declined, Paused, Cancelled,
+}
+
+public static class BauaktePhases
+{
+    /// <summary>Rückfall für ältere Server ohne Phase.</summary>
+    public static BauaktePhase FromStatus(BauakteStatus status) => status switch
+    {
+        BauakteStatus.Inquiry => BauaktePhase.Inquiry,
+        BauakteStatus.Planned => BauaktePhase.Planned,
+        BauakteStatus.InProgress => BauaktePhase.InProgress,
+        BauakteStatus.Drying => BauaktePhase.Drying,
+        BauakteStatus.Completed => BauaktePhase.Completed,
+        _ => BauaktePhase.Cancelled,
+    };
+
+    /// <summary>Altakte: abgeschlossen, storniert oder Angebot abgelehnt.</summary>
+    public static bool IsClosed(BauaktePhase phase) => phase is BauaktePhase.Completed or BauaktePhase.Cancelled or BauaktePhase.Declined;
+}
+
 public enum WorkItemKind { Task, Defect }
 
 public enum WorkItemStatus { Open, InProgress, Done }
@@ -43,7 +69,12 @@ public sealed record DirectoryUser(Guid Id, string DisplayName, bool IsActive)
 
 public sealed record BauakteListItem(
     Guid Id, string? Number, string Title, BauakteStatus Status, string? Street, string? PostalCode, string? City,
-    Guid? CustomerId, DateTimeOffset UpdatedAt, long Version, Guid? ResponsibleUserId, double? Latitude, double? Longitude);
+    Guid? CustomerId, DateTimeOffset UpdatedAt, long Version, Guid? ResponsibleUserId, double? Latitude, double? Longitude,
+    BauaktePhase? Phase = null)
+{
+    /// <summary>Phase; ältere Server ohne Phase: aus dem Status.</summary>
+    public BauaktePhase CurrentPhase => Phase ?? BauaktePhases.FromStatus(Status);
+}
 
 public sealed record BauaktePage(IReadOnlyList<BauakteListItem> Items, string? NextCursor);
 
@@ -52,7 +83,11 @@ public sealed record BauakteDetail(
     double? Latitude, double? Longitude, string? Description, Guid? CustomerId, string? TemplateKey,
     Guid? ResponsibleUserId, Guid CreatedByUserId, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, long Version,
     DateOnly? PlannedStart = null, DateOnly? PlannedEnd = null, string? SiteContactName = null, string? SiteContactPhone = null,
-    string? SiteContactEmail = null, string? SiteNotes = null, string? CancellationReason = null);
+    string? SiteContactEmail = null, string? SiteNotes = null, string? CancellationReason = null, BauaktePhase? Phase = null)
+{
+    /// <summary>Phase; ältere Server ohne Phase: aus dem Status.</summary>
+    public BauaktePhase CurrentPhase => Phase ?? BauaktePhases.FromStatus(Status);
+}
 
 public enum BauakteHintSeverity { Info, Success, Warning, Danger }
 
@@ -67,11 +102,15 @@ public sealed record CreateBauakteRequest(
     Guid Id, string Title, string? Street = null, string? PostalCode = null, string? City = null, double? Latitude = null,
     double? Longitude = null, string? Description = null, Guid? CustomerId = null, string? TemplateKey = null, BauakteStatus? Status = null);
 
-/// <summary>Ersetzt alle bearbeitbaren Felder – deshalb immer mit <see cref="From"/> vom gelesenen Stand ausgehen.</summary>
+/// <summary>
+/// Ersetzt alle bearbeitbaren Felder – deshalb immer mit <see cref="From"/> vom gelesenen Stand ausgehen. Ohne
+/// <see cref="Phase"/> gilt der grobe Status (gleicher Status lässt die Phase auf dem Server unverändert).
+/// </summary>
 public sealed record UpdateBauakteRequest(
     string Title, BauakteStatus Status, string? Street, string? PostalCode, string? City, double? Latitude, double? Longitude,
     string? Description, Guid? CustomerId, Guid? ResponsibleUserId, DateOnly? PlannedStart, DateOnly? PlannedEnd,
-    string? SiteContactName, string? SiteContactPhone, string? SiteContactEmail, string? SiteNotes, string? CancellationReason)
+    string? SiteContactName, string? SiteContactPhone, string? SiteContactEmail, string? SiteNotes, string? CancellationReason,
+    BauaktePhase? Phase = null)
 {
     /// <summary>Alle bearbeitbaren Felder aus dem gelesenen Stand übernehmen.</summary>
     public static UpdateBauakteRequest From(BauakteDetail b) =>
@@ -81,7 +120,7 @@ public sealed record UpdateBauakteRequest(
 
 public sealed record BauakteMapPoint(
     Guid Id, string? Number, string Title, BauakteStatus Status, string? Street, string? City, double Latitude, double Longitude,
-    Guid? ResponsibleUserId);
+    Guid? ResponsibleUserId, BauaktePhase? Phase = null);
 
 public sealed record BauakteHistoryEntry(DateTimeOffset At, string Action, Guid? ActorUserId, string? ActorName, string Text);
 

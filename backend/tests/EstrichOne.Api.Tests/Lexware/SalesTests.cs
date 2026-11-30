@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access;
+using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Lexware;
 using EstrichOne.Api.Tests.Support;
@@ -77,11 +78,11 @@ public sealed class SalesTests(PostgresFixture postgres) : IAsyncLifetime
         return (id, lexwareId);
     }
 
-    private async Task<Guid> BauakteAsync(Guid customerId, object? project = null)
+    private async Task<Guid> BauakteAsync(Guid customerId, object? project = null, string status = "planned")
     {
         var id = Guid.CreateVersion7();
         await SendAsync<JsonObject>(_admin, HttpMethod.Post, "/api/v1/bauakten",
-            new { id, title = "Halle Huber", customerId, status = "planned", street = "Gewerbering 3", postalCode = "83026", city = "Rosenheim", project },
+            new { id, title = "Halle Huber", customerId, status, street = "Gewerbering 3", postalCode = "83026", city = "Rosenheim", project },
             HttpStatusCode.Created);
         return id;
     }
@@ -156,6 +157,47 @@ public sealed class SalesTests(PostgresFixture postgres) : IAsyncLifetime
         SalesRules.Problems(credit).ShouldContain("Position 2: Abzüge gibt es nur in Rechnungen.");
         var quotation = new SalesVoucher { VoucherType = SalesTypes.Quotation, Title = "Angebot", Lines = [L("item", 1m, 50m, 1)] };
         SalesRules.Problems(quotation).ShouldContain("Bitte geben Sie an, bis wann das Angebot gültig ist.");
+    }
+
+    // ---------- Automatische Statuswechsel ----------
+
+    [Fact]
+    public async Task SalesVouchers_AdvancePhase_QuoteSent_OrderConfirmation_Invoice_OnlyForward()
+    {
+        await ConfigureAsync();
+        var (customer, _) = await LinkedCustomerAsync();
+        var bauakte = await BauakteAsync(customer, status: "inquiry");
+        async Task<JsonObject> Detail() => await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}");
+        (await Detail())["phase"]!.GetValue<string>().ShouldBe("inquiry");
+
+        var quotation = await SaveAsync(await CreateAsync("quotation", bauakte), [Item("Zementestrich CT-C25-F4", 100m, 20m)]);
+        await SendAsync<SalesVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/sales/vouchers/{quotation.Id}/send");
+        var quoted = await Detail();
+        quoted["phase"]!.GetValue<string>().ShouldBe("quoted");
+        quoted["status"]!.GetValue<string>().ShouldBe("inquiry"); // ältere Apps: weiter „Anfrage“
+
+        var order = await SendAsync<SalesVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/sales/vouchers/{quotation.Id}/copy",
+            new { id = Guid.CreateVersion7(), type = "orderconfirmation" }, HttpStatusCode.Created);
+        await SendAsync<SalesVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/sales/vouchers/{order.Id}/send");
+        var ordered = await Detail();
+        ordered["phase"]!.GetValue<string>().ShouldBe("ordered");
+        ordered["status"]!.GetValue<string>().ShouldBe("planned");
+
+        var invoice = await SendAsync<SalesVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/sales/vouchers/{quotation.Id}/copy",
+            new { id = Guid.CreateVersion7(), type = "invoice" }, HttpStatusCode.Created);
+        await SendAsync<SalesVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/sales/vouchers/{invoice.Id}/send");
+        (await Detail())["phase"]!.GetValue<string>().ShouldBe("invoiced");
+
+        var history = string.Join("\n", (await SendAsync<List<BauakteHistoryEntry>>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/history"))
+            .Select(h => h.Text));
+        history.ShouldContain("Automatisch: Angebot erstellt (Lexware Office).");
+        history.ShouldContain("Automatisch: Auftragsbestätigung");
+        history.ShouldContain("Automatisch: Schlussrechnung erstellt (Lexware Office).");
+
+        // Nur vorwärts: Ein weiteres Angebot setzt eine abgerechnete Bauakte nicht zurück.
+        var again = await SaveAsync(await CreateAsync("quotation", bauakte), [Item("Nachtrag", 1m, 50m)]);
+        await SendAsync<SalesVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/sales/vouchers/{again.Id}/send");
+        (await Detail())["phase"]!.GetValue<string>().ShouldBe("invoiced");
     }
 
     // ---------- Belegarten, Festschreiben, Belegkette ----------

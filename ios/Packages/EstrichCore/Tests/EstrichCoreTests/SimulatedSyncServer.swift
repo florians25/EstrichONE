@@ -4,6 +4,9 @@ import Foundation
 /// Vereinfachter Server für Zustandsautomaten-Tests der Synchronisation (15, Abschnitt 5) mit Fehlerinjektion.
 /// Das echte Protokoll prüft `LiveServerTests` gegen den richtigen Server.
 final class SimulatedSyncServer: SyncTransport, @unchecked Sendable {
+    /// Älterer Server ohne Phase der Bauakte (nur der grobe Status).
+    var withoutPhase = false
+
     enum Failure {
         /// Anfrage kommt nicht an.
         case beforeReceipt
@@ -218,6 +221,8 @@ final class SimulatedSyncServer: SyncTransport, @unchecked Sendable {
                                   version: nil, conflicts: nil, entity: nil)
             }
             current = current.merging(["status": status, "cancellationReason": payload["reason"] ?? .null])
+            // Neuer Server: Phase mitführen (ältere Server kennen sie nicht, siehe `withoutPhase`).
+            if !withoutPhase, let phase = payload["phase"], phase != .null { current = current.merging(["phase": phase]) }
             record(type, id: id, data: current)
             return PushResult(opId: operation.opId, status: .applied, code: nil, message: nil, version: 2, conflicts: nil, entity: current)
         case "update":

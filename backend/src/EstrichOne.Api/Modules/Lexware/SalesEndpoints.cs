@@ -750,7 +750,7 @@ internal static class SalesEndpoints
 
     private static async Task<Results<Ok<SalesVoucherResponse>, ProblemHttpResult>> SendAsync(Guid id, SendSalesVoucherRequest? request, LexwareService lexware,
         SalesVoucherService sales, IBauakteAccess bauakten, ISystemSettings system, IUserPermissions permissions, ICurrentUser currentUser,
-        CancellationToken cancellationToken)
+        LexwareBauakteStatusService automation, CancellationToken cancellationToken)
     {
         var access = await AccessAsync(system, permissions, cancellationToken);
         if (await FindAsync(lexware, bauakten, id, cancellationToken) is not { } voucher || !access.CanRead(voucher.VoucherType))
@@ -778,6 +778,12 @@ internal static class SalesEndpoints
         try
         {
             var result = await sales.SendAsync(voucher.Id, currentUser.UserId, finalize, cancellationToken);
+            if (result.Voucher.BauakteId is { } bauakteId && result.Voucher.LexwareId is not null)
+            {
+                // Angebot gesendet, Auftragsbestätigung oder Schlussrechnung erstellt: automatische Statuswechsel der Bauakte.
+                await automation.EvaluateStoredAsync(bauakteId, cancellationToken);
+            }
+
             return TypedResults.Ok(await ResponseAsync(lexware, result.Voucher, access, cancellationToken));
         }
         catch (LexwareException exception) when (exception.Code == "SALES_INCOMPLETE")

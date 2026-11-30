@@ -251,7 +251,8 @@ struct DemoContent: Sendable {
                               "nominalThicknessMm": 45, "strengthClass": "CA-C25-F4", "underfloorHeating": true, "heatingType": "water"],
                     start: -12, end: -10,
                     // Sanierung im Bestand: Untergrund aus dem Vorauftrag bekannt, daher keine Erstbegehung.
-                    extra: ["latitude": 48.5359, "longitude": 12.1508, "initialInspectionWaived": true, "initialInspectionWaivedReason": "Untergrund aus dem Vorauftrag bekannt",
+                    // Phase vom Server: belegreif laut CM-Messung (grober Status für ältere Apps: Trocknung).
+                    extra: ["phase": "readyForCovering", "latitude": 48.5359, "longitude": 12.1508, "initialInspectionWaived": true, "initialInspectionWaivedReason": "Untergrund aus dem Vorauftrag bekannt",
                             "initialInspectionWaivedByName": "Max Huber", "initialInspectionWaivedAt": time(-14 * 86400)]),
             bauakte(Self.isarpark, number: "2026-044", title: "MFH Isarpark, Haus B", status: "planned", street: "Am Isarpark 7",
                     postalCode: "84034", city: "Landshut", customer: Self.wohnbau,
@@ -260,7 +261,7 @@ struct DemoContent: Sendable {
                     start: 2, end: 9),
             bauakte(Self.weber, number: "2026-047", title: "Anbau Weber", status: "inquiry", street: "Lindenstr. 8",
                     postalCode: "84137", city: "Vilsbiburg", customer: Self.tWeber,
-                    project: ["objectType": "efh", "totalArea": 38], start: nil, end: nil),
+                    project: ["objectType": "efh", "totalArea": 38], start: nil, end: nil, extra: ["phase": "quoted"]),
             bauakte(Self.kita, number: "2026-021", title: "Kindergarten Sonnenschein", status: "completed", street: "Schulweg 4",
                     postalCode: "84030", city: "Ergolding", customer: Self.gemeinde,
                     project: ["objectType": "public", "totalArea": 410, "screedType": "caf", "construction": "floating",

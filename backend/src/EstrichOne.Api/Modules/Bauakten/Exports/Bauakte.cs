@@ -15,6 +15,116 @@ public enum BauakteStatus
 }
 
 /// <summary>
+/// Phase der Bauakte (feines Statusmodell, docs/bauakte-phasen.md). Führend für Web, neue Apps, Filter und Berichte;
+/// <see cref="Bauakte.Status"/> bleibt als grobe Abbildung für ältere Apps und den Desktop-Client erhalten
+/// (<see cref="BauaktePhases.ToStatus"/>). Reihenfolge = fachlicher Ablauf; Sonderphasen am Ende.
+/// </summary>
+public enum BauaktePhase
+{
+    /// <summary>Anfrage eingegangen, noch kein Angebot.</summary>
+    Inquiry,
+
+    /// <summary>Angebot erstellt bzw. an den Kunden gegangen.</summary>
+    Quoted,
+
+    /// <summary>Beauftragt: Angebot angenommen oder Auftragsbestätigung erstellt, noch kein Einsatz geplant.</summary>
+    Ordered,
+
+    /// <summary>Mindestens ein Einsatz geplant.</summary>
+    Planned,
+
+    /// <summary>Arbeiten auf der Baustelle laufen.</summary>
+    InProgress,
+
+    /// <summary>Estrich eingebracht, Trocknung bis zur Belegreife.</summary>
+    Drying,
+
+    /// <summary>Belegreif laut CM-Messung (Oberbelag kann folgen).</summary>
+    ReadyForCovering,
+
+    /// <summary>Abnahme unterschrieben.</summary>
+    Accepted,
+
+    /// <summary>Schlussrechnung gestellt.</summary>
+    Invoiced,
+
+    /// <summary>Alle Rechnungen bezahlt: im Büro prüfen und abschließen (ersetzt das frühere Merkmal).</summary>
+    Review,
+
+    /// <summary>Abgeschlossen (immer von Hand).</summary>
+    Completed,
+
+    /// <summary>Sonderphase: Angebot abgelehnt.</summary>
+    Declined,
+
+    /// <summary>Sonderphase: vorübergehend angehalten (z. B. Baustelle nicht frei).</summary>
+    Paused,
+
+    /// <summary>Sonderphase: storniert (mit Grund).</summary>
+    Cancelled,
+}
+
+/// <summary>Abbildung zwischen <see cref="BauaktePhase"/> und dem groben <see cref="BauakteStatus"/> sowie Reihenfolge und Namen.</summary>
+public static class BauaktePhases
+{
+    /// <summary>Grober Status für ältere Clients.</summary>
+    public static BauakteStatus ToStatus(BauaktePhase phase) => phase switch
+    {
+        BauaktePhase.Inquiry or BauaktePhase.Quoted => BauakteStatus.Inquiry,
+        BauaktePhase.Ordered or BauaktePhase.Planned or BauaktePhase.Paused => BauakteStatus.Planned,
+        BauaktePhase.InProgress or BauaktePhase.Accepted or BauaktePhase.Invoiced or BauaktePhase.Review => BauakteStatus.InProgress,
+        BauaktePhase.Drying or BauaktePhase.ReadyForCovering => BauakteStatus.Drying,
+        BauaktePhase.Completed => BauakteStatus.Completed,
+        _ => BauakteStatus.Cancelled,
+    };
+
+    /// <summary>Phase zu einem Status, den ein älterer Client schreibt.</summary>
+    public static BauaktePhase FromStatus(BauakteStatus status) => status switch
+    {
+        BauakteStatus.Inquiry => BauaktePhase.Inquiry,
+        BauakteStatus.Planned => BauaktePhase.Planned,
+        BauakteStatus.InProgress => BauaktePhase.InProgress,
+        BauakteStatus.Drying => BauaktePhase.Drying,
+        BauakteStatus.Completed => BauaktePhase.Completed,
+        _ => BauaktePhase.Cancelled,
+    };
+
+    /// <summary>Position im Ablauf (0 Anfrage bis 10 Abgeschlossen); Sonderphasen haben keine.</summary>
+    public static int? Rank(BauaktePhase phase) => phase <= BauaktePhase.Completed ? (int)phase : null;
+
+    /// <summary>Altakte: abgeschlossen, storniert oder Angebot abgelehnt.</summary>
+    public static bool IsClosed(BauaktePhase phase) => phase is BauaktePhase.Completed or BauaktePhase.Cancelled or BauaktePhase.Declined;
+
+    /// <summary>Phasen laufender Bauakten (ohne Altakten), z. B. für Listen „Laufend“.</summary>
+    public static IReadOnlyList<BauaktePhase> Open { get; } = Enum.GetValues<BauaktePhase>().Where(p => !IsClosed(p)).ToArray();
+
+    /// <summary>Phasen der Altakten.</summary>
+    public static IReadOnlyList<BauaktePhase> Closed { get; } = [BauaktePhase.Completed, BauaktePhase.Cancelled, BauaktePhase.Declined];
+
+    public static string Name(BauaktePhase phase) => phase switch
+    {
+        BauaktePhase.Inquiry => "Anfrage",
+        BauaktePhase.Quoted => "Angebot erstellt",
+        BauaktePhase.Ordered => "Beauftragt",
+        BauaktePhase.Planned => "Geplant",
+        BauaktePhase.InProgress => "In Ausführung",
+        BauaktePhase.Drying => "Trocknung",
+        BauaktePhase.ReadyForCovering => "Belegreif",
+        BauaktePhase.Accepted => "Abgenommen",
+        BauaktePhase.Invoiced => "Abgerechnet",
+        BauaktePhase.Review => "Zur Abschlussprüfung",
+        BauaktePhase.Completed => "Abgeschlossen",
+        BauaktePhase.Declined => "Angebot abgelehnt",
+        BauaktePhase.Paused => "Pausiert",
+        _ => "Storniert",
+    };
+
+    /// <summary>Phase aus Text (JSON-Name wie „readyForCovering“ oder Enum-Name), sonst <c>null</c>.</summary>
+    public static BauaktePhase? Parse(string? value) =>
+        value is not null && !int.TryParse(value, out _) && Enum.TryParse<BauaktePhase>(value, ignoreCase: true, out var phase) ? phase : null;
+}
+
+/// <summary>
 /// Bauakte = Bauvorhaben mit Baustellenadresse (ADR 0005). Einziges Pflichtfeld ist <see cref="Title"/>,
 /// damit eine Bauakte auf der Baustelle in Sekunden angelegt werden kann (docs/reengineering/09).
 /// Die <see cref="Number"/> vergibt ausschließlich der Server.
@@ -28,7 +138,17 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
     /// <summary>Bauaktennummer <c>JJJJ-NNN</c>; <c>null</c>, solange eine offline angelegte Akte nicht übertragen ist.</summary>
     public string? Number { get; private set; }
     public string Title { get; private set; } = string.Empty;
+    /// <summary>Grober Status für ältere Clients; folgt immer <see cref="Phase"/> (<see cref="BauaktePhases.ToStatus"/>).</summary>
     public BauakteStatus Status { get; private set; } = BauakteStatus.Planned;
+
+    /// <summary>Phase der Bauakte (führend).</summary>
+    public BauaktePhase Phase { get; private set; } = BauaktePhase.Ordered;
+
+    /// <summary>
+    /// Schon angewendete Regeln der automatischen Statuswechsel (kommagetrennt): Jede Regel greift je Bauakte höchstens einmal,
+    /// damit eine von Hand zurückgesetzte Phase nicht erneut weitergeschaltet wird.
+    /// </summary>
+    public string? AutoPhaseRules { get; private set; }
     public string? Street { get; private set; }
     public string? PostalCode { get; private set; }
     public string? City { get; private set; }
@@ -129,18 +249,50 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
         Longitude = longitude;
     }
 
+    /// <summary>
+    /// Status setzen, wie ihn ältere Clients schreiben: Bleibt der grobe Status gleich, bleibt auch die Phase (z. B. „Belegreif“
+    /// bei „Trocknung“); sonst gilt die passende Phase.
+    /// </summary>
     public void ChangeStatus(BauakteStatus status)
     {
-        Status = status;
-        if (status != BauakteStatus.Cancelled)
+        if (status == Status)
+        {
+            return;
+        }
+
+        ChangePhase(BauaktePhases.FromStatus(status));
+    }
+
+    /// <summary>Phase setzen; Status, Stornogrund und Merkmal „Zur Abschlussprüfung“ folgen.</summary>
+    public void ChangePhase(BauaktePhase phase, DateTimeOffset? at = null)
+    {
+        Phase = phase;
+        Status = BauaktePhases.ToStatus(phase);
+        if (phase != BauaktePhase.Cancelled)
         {
             CancellationReason = null;
         }
 
-        if (status is BauakteStatus.Completed or BauakteStatus.Cancelled)
+        if (phase == BauaktePhase.Review)
+        {
+            ReviewRequestedAt ??= at ?? DateTimeOffset.UtcNow;
+        }
+        else
         {
             ReviewRequestedAt = null;
             ReviewReason = null;
+        }
+    }
+
+    /// <summary>Wurde die Regel <paramref name="rule"/> schon angewendet?</summary>
+    public bool HasAutoRule(string rule) => AutoPhaseRules?.Split(',').Contains(rule, StringComparer.Ordinal) == true;
+
+    /// <summary>Regel als angewendet vermerken.</summary>
+    public void MarkAutoRule(string rule)
+    {
+        if (!HasAutoRule(rule))
+        {
+            AutoPhaseRules = AutoPhaseRules is { Length: > 0 } current ? $"{current},{rule}" : rule;
         }
     }
 
@@ -161,30 +313,33 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
     /// </summary>
     public string? ReviewStamp { get; private set; }
 
-    /// <summary>Zur Abschlussprüfung stellen; liefert <c>false</c>, wenn nichts zu tun ist (schon gesetzt, gleicher Stand, abgeschlossen oder storniert).</summary>
+    /// <summary>
+    /// Zur Abschlussprüfung stellen (Phase <see cref="BauaktePhase.Review"/>); liefert <c>false</c>, wenn nichts zu tun ist:
+    /// schon zur Prüfung, gleicher Stand wie zuletzt, Sonderphase oder Ausführung noch nicht begonnen. Nur vorwärts.
+    /// </summary>
     public bool RequestReview(string reason, string stamp, DateTimeOffset at)
     {
-        if (Status is BauakteStatus.Completed or BauakteStatus.Cancelled || ReviewRequestedAt is not null || ReviewStamp == stamp)
+        if (BauaktePhases.Rank(Phase) is not { } rank || rank < (int)BauaktePhase.InProgress || rank >= (int)BauaktePhase.Review || ReviewStamp == stamp)
         {
             return false;
         }
 
+        ChangePhase(BauaktePhase.Review, at);
         ReviewRequestedAt = at;
         ReviewReason = reason.Length > MaxReviewReasonLength ? reason[..MaxReviewReasonLength] : reason;
         ReviewStamp = stamp.Length > 1000 ? stamp[..1000] : stamp;
         return true;
     }
 
-    /// <summary>„Prüfung zurückstellen“: Merkmal entfernen, der Stand bleibt gemerkt.</summary>
+    /// <summary>„Prüfung zurückstellen“: zurück auf „Abgerechnet“, der Stand bleibt gemerkt.</summary>
     public bool DismissReview()
     {
-        if (ReviewRequestedAt is null)
+        if (Phase != BauaktePhase.Review)
         {
             return false;
         }
 
-        ReviewRequestedAt = null;
-        ReviewReason = null;
+        ChangePhase(BauaktePhase.Invoiced);
         return true;
     }
 
@@ -206,10 +361,8 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
             throw new ArgumentException("Bitte einen Stornogrund angeben.", nameof(reason));
         }
 
-        Status = BauakteStatus.Cancelled;
+        ChangePhase(BauaktePhase.Cancelled);
         CancellationReason = trimmed.Length > 500 ? trimmed[..500] : trimmed;
-        ReviewRequestedAt = null;
-        ReviewReason = null;
     }
 
     public void Schedule(DateOnly? start, DateOnly? end)

@@ -16,7 +16,7 @@ public sealed record AssignmentView(
     string? BauakteAddress, Guid? CrewId, string? CrewName, string? CrewColor, IReadOnlyList<PersonRef> People,
     IReadOnlyList<ResourceRef> Resources, string? Notes, IReadOnlyList<string> Warnings, long Version,
     AssignmentKind Kind = AssignmentKind.Screed, TimeOnly? EndTime = null, BauakteStatus? BauakteStatus = null,
-    IReadOnlyList<Guid>? ExcludedUserIds = null, int Sequence = 0, string? Change = null);
+    IReadOnlyList<Guid>? ExcludedUserIds = null, int Sequence = 0, string? Change = null, BauaktePhase? BauaktePhase = null);
 
 /// <param name="TypeId">Abwesenheitsart (Krankheitsarten ohne Recht als „Sonstige Abwesenheit“).</param>
 /// <param name="Label">Bezeichnung der Art für die Anzeige (Krankheit ohne Recht: „Abwesend“).</param>
@@ -154,7 +154,8 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
                 people.Select(id => new PersonRef(id, Name(id))).OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList(),
                 a.ResourceIds.Where(resources.ContainsKey).Select(id => new ResourceRef(id, resources[id].Name, resources[id].Kind)).ToList(),
                 a.Notes, warnings.Distinct().ToList(), a.Version, a.Kind, a.EndTime, bauakte?.Status, a.ExcludedUserIds, a.Sequence,
-                releases.TryGetValue(a.Day, out var released) ? released.TryGetValue(a.Id, out var version) ? version == a.Version ? null : "changed" : "new" : null);
+                releases.TryGetValue(a.Day, out var released) ? released.TryGetValue(a.Id, out var version) ? version == a.Version ? null : "changed" : "new" : null,
+                bauakte?.Phase);
         }).ToList();
 
         return new PlanningRange(from, to, views,

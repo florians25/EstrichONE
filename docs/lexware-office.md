@@ -10,7 +10,9 @@ alle untergeordnet zum Modul `lexware` und nach der Installation aus, dazu das M
 - `lexwareArticles` („Lexware Office: Artikel“): Abgleich von „Artikel und Leistungen“ mit `/v1/articles`.
 - `sales` („Verkauf“) mit den Untermodulen `quotations`, `salesOrderConfirmations`, `salesInvoices`, `salesCreditNotes`,
   `salesFinalize`, `salesPayments`: Belege in EstrichONE erfassen und an Lexware Office senden.
-- `lexwareStatus` („Lexware Office: Status der Bauakte automatisch“): Statusregeln aus Angebots- und Rechnungsstatus.
+- `lexwareStatus` (früher „Lexware Office: Status der Bauakte automatisch“): seit 1.0.45 nicht mehr schaltbar. Die Regeln
+  gehören zu den automatischen Statuswechseln (`settings.bauakte.autoPhase`, siehe [bauakte-phasen.md](bauakte-phasen.md))
+  und wirken mit dem Modul `lexware`.
 
 **Grundsatz: Belege werden nur angelegt.** EstrichONE legt Verkaufsbelege an (Modul „Verkauf“), ändert keinen Beleg,
 schreibt nur mit Modul, Recht und ausdrücklicher Bestätigung fest und löscht nichts. Geschrieben wird in Lexware Office nur
@@ -278,32 +280,36 @@ Belege mit Grund (Verwaltung › Lexware Office).
 
 ## Status der Bauakte aus Lexware Office
 
-Modul `lexwareStatus`; Regeln `statusOnQuotationAccepted` und `statusOnInvoicesPaid` (Vorgabe jeweils an) in
-`PUT settings/integrations/lexware`. Ausgewertet nach jedem Statusabgleich der einer Bauakte zugeordneten Belege
-(`GET bauakten/{id}/lexware`, auch mit `refresh=true`) und im Hintergrund alle 15 Minuten für bis zu 30 laufende Bauakten
-mit Belegen (ältester Abgleich zuerst; Abruf je Beleg nur, wenn der kurze Cache abgelaufen ist).
+Regeln `quoteSent`, `ordered`, `quoteDeclined`, `invoiced` und `paid` der automatischen Statuswechsel
+(`settings.bauakte.autoPhase`, Vorgabe an; Phasenmodell und Kompatibilität in [bauakte-phasen.md](bauakte-phasen.md)).
+Aktiv mit Modul `lexware` und eingerichtetem Schlüssel. Die früheren Felder `statusOnQuotationAccepted` und
+`statusOnInvoicesPaid` in `PUT settings/integrations/lexware` bleiben im Vertrag, sind aber ohne Wirkung. Ausgewertet
+(`LexwareBauakteStatusService`) nach dem Senden im Verkauf (`POST sales/vouchers/{id}/send`), nach dem Zuordnen
+(`POST bauakten/{id}/lexware/vouchers/assign`), nach jedem Statusabgleich der zugeordneten Belege (`GET bauakten/{id}/lexware`,
+auch mit `refresh=true`) und im Hintergrund alle 15 Minuten für bis zu 30 Bauakten mit Belegen, die weder abgeschlossen
+noch storniert sind (ältester Abgleich zuerst; auch „Angebot abgelehnt“, damit ein später angenommenes Angebot greift).
 
-| Regel | Bedingung | Wirkung |
+| Regel | Bedingung (`LexwareStatusRules.Facts`) | Wirkung |
 |---|---|---|
-| Angebot angenommen | ein zugeordnetes Angebot hat Status `accepted`, Bauakte steht auf `Inquiry` | Status `Planned` (nur aus `Inquiry`) |
-| Rechnungen bezahlt | mindestens eine Rechnung, alle nicht stornierten Rechnungen `paid` oder `paidoff`, keine Gutschrift `open`; Bauakte weder `Completed` noch `Cancelled` | Kennzeichen „Zur Abschlussprüfung“ |
+| `quoteSent` | mindestens ein zugeordnetes Angebot, nicht `voided` | `inquiry` wird `quoted` |
+| `ordered` | ein Angebot `accepted` oder eine Auftragsbestätigung (nicht `voided`) | `inquiry`, `quoted` oder `declined` wird `ordered` |
+| `quoteDeclined` | alle Angebote `rejected`, keine Auftragsbestätigung | `inquiry` oder `quoted` wird `declined` |
+| `invoiced` | Rechnung aus dem Verkauf mit Zweck `final` oder `standard`; oder eine nicht im Verkauf erstellte, nicht mehr im Entwurf stehende Rechnung (dann erst ab `inProgress`) | `ordered` bis `accepted` wird `invoiced` |
+| `paid` | mindestens eine Rechnung, alle nicht stornierten Rechnungen `paid` oder `paidoff`, keine Gutschrift `open`; Phase ab `inProgress` | `review` |
 
-**Kein neuer Statuswert.** Die Apps lesen `status` als feste Werteliste und setzen unbekannte Werte still auf „Geplant“
-(Android `bauakteStatus()` in `Domain.kt`, iOS `BauakteStatus(rawValue:) ?? .planned` in `Bauakte.swift`). Ein neuer Wert
-würde in älteren Apps als „Geplant“ erscheinen und könnte beim Bearbeiten zurückgeschrieben werden. Das Kennzeichen ist
-deshalb ein eigenes Merkmal der Bauakte: `review_requested_at`, `review_reason`, dazu `review_stamp` (Zahlstand, zu dem es
-gesetzt bzw. zurückgestellt wurde). API: `reviewRequestedAt`, `reviewReason` an `BauakteDetail` (auch im Sync) und
-`reviewRequestedAt` an `BauakteListItem`. Ältere Apps ignorieren die Felder.
+Die Phase `review` ersetzt das frühere Merkmal. `review_requested_at` und `review_reason` bleiben für ältere Apps gefüllt,
+solange die Phase `review` ist; `review_stamp` merkt den Zahlstand.
 
-- „Prüfung zurückstellen“ (`POST bauakten/{id}/review/dismiss`) entfernt das Kennzeichen; der Zahlstand bleibt gemerkt.
-  Erneut gesetzt wird es erst bei anderem Zahlstand (andere Rechnungen oder Status). Entfällt die Bedingung (neue offene
-  Rechnung), wird der gemerkte Stand verworfen.
-- Abschließen und Stornieren entfernen das Kennzeichen. Abgeschlossen wird nie automatisch.
-- Nur vorwärts: Keine Regel setzt einen Status zurück, keine ändert eine Bauakte, die nicht mehr auf „Anfrage“ steht.
-- Verlauf und Protokoll: `bauakte.status_changed` mit `auto=true`, `trigger=LexwareQuotationAccepted`,
-  `source=Lexware Office` („Automatisch durch Lexware Office: …“) bzw. `bauakte.review_requested`; „Prüfung zurückstellen“
-  als `bauakte.review_dismissed` mit Benutzer.
-- Benachrichtigung `bauakte.lexware_status` („Status aus Lexware Office“) an die zuständige Person der Bauakte.
+- „Prüfung zurückstellen“ (`POST bauakten/{id}/review/dismiss`) setzt die Phase auf `invoiced`; der Zahlstand bleibt
+  gemerkt. Erneut zur Prüfung kommt die Bauakte erst bei anderem Zahlstand (andere Rechnungen oder Status). Entfällt die
+  Bedingung (neue offene Rechnung), wird der gemerkte Stand verworfen.
+- Abgeschlossen wird nie automatisch; Abschließen und Stornieren beenden die Prüfung.
+- Nur vorwärts und je Bauakte einmal je Regel (`auto_phase_rules`); eine von Hand weitergeschaltete Bauakte bleibt.
+- Verlauf und Protokoll: `bauakte.status_changed` mit `auto=true`, `rule`, `reason` und `source=Lexware Office`
+  („Automatisch: Angebot AG0001 angenommen (Lexware Office). Status von … auf … gesetzt.“); „Prüfung zurückstellen“ als
+  `bauakte.review_dismissed` mit Benutzer.
+- Benachrichtigung `bauakte.lexware_status` (heute „Automatischer Statuswechsel“) an die zuständige Person bei Beauftragt,
+  Angebot abgelehnt und Zur Abschlussprüfung.
 
 ## Drosselung, Zeitlimit, Fehler
 
@@ -374,7 +380,7 @@ gesetzt bzw. zurückgestellt wurde). API: `reviewRequestedAt`, `reviewReason` an
 | `POST lexware/articles/{id}/resolve` | `materials.manage` | Abweichungen je Feld entscheiden; „EstrichONE“ nur bei Richtung „beide“ |
 | `…/sales/…` | je Belegart | siehe Abschnitt „Verkauf“ |
 | `POST bauakten/{id}/review/dismiss` | `bauakten.edit` | „Prüfung zurückstellen“ |
-| `GET bauakten?review=true` | `bauakten.read` | nur Bauakten mit Kennzeichen „Zur Abschlussprüfung“ |
+| `GET bauakten?review=true` | `bauakten.read` | nur Bauakten in der Phase „Zur Abschlussprüfung“ (gleich `phase=review`) |
 
 Die Angebotsendpunkte verlangen die Module `lexware` und `quotations`. Einen Endpunkt, der eine Rechnung anlegt oder einen
 Beleg ändert, gibt es nicht.

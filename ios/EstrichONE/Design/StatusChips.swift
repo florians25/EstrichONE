@@ -55,6 +55,67 @@ extension BauakteStatus {
     }
 }
 
+extension BauaktePhase {
+    /// Farbe der Phase: wie der grobe Status, mit eigenen Tönen für Belegreif und Abschluss (grün), Prüfung und Pausiert
+    /// (Bernstein) sowie abgelehnte Angebote (rot). Immer zusammen mit dem Text.
+    var tint: Color {
+        switch self {
+        case .readyForCovering, .accepted, .invoiced: Theme.success
+        case .review, .paused: Theme.warning
+        case .declined: Theme.danger
+        default: status.tint
+        }
+    }
+
+    var softTint: Color {
+        switch self {
+        case .readyForCovering, .accepted, .invoiced: Theme.successSoft
+        case .review, .paused: Theme.warningSoft
+        case .declined: Theme.dangerSoft
+        default: status.softTint
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .inquiry: "questionmark.circle"
+        case .quoted: "doc.text"
+        case .ordered: "signature"
+        case .planned: "calendar"
+        case .inProgress: "hammer"
+        case .drying: "hourglass"
+        case .readyForCovering: "checkmark.seal"
+        case .accepted: "hand.thumbsup"
+        case .invoiced: "eurosign.circle"
+        case .review: "magnifyingglass.circle"
+        case .completed: "checkmark.circle"
+        case .declined: "hand.thumbsdown"
+        case .paused: "pause.circle"
+        case .cancelled: "xmark.circle"
+        }
+    }
+
+    /// Reihenfolge in Listen: was gerade läuft, zuerst.
+    var sortRank: Int {
+        switch self {
+        case .inProgress: 0
+        case .drying: 1
+        case .readyForCovering: 2
+        case .planned: 3
+        case .ordered: 4
+        case .accepted: 5
+        case .invoiced: 6
+        case .review: 7
+        case .paused: 8
+        case .quoted: 9
+        case .inquiry: 10
+        case .completed: 11
+        case .declined: 12
+        case .cancelled: 13
+        }
+    }
+}
+
 /// Status als Punkt und Text (ohne Fläche) – für Zeilen.
 struct StatusLabel: View {
     let status: BauakteStatus
@@ -125,6 +186,27 @@ struct StatusBadge: View {
     }
 }
 
+/// Phase als kleine farbige Kennzeichnung (getönte Kapsel mit Text) für Listen und Köpfe.
+struct PhaseBadge: View {
+    let phase: BauaktePhase
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        let selected = prominence == .increased
+        Text(phase.title)
+            .strikethrough(phase == .cancelled)
+            .font(Typo.labelStrong)
+            .foregroundStyle(selected ? Color.white : phase.tint)
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, 3)
+            .background(selected ? Color.white.opacity(0.2) : phase.softTint, in: Capsule())
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityLabel("Status: \(phase.title)")
+            .accessibilityIdentifier("phaseBadge")
+    }
+}
+
 /// Zeile einer Bauakte, kompakt in drei Zeilen: Bezeichnung mit farbigem Status rechts, Nummer und Ort (optional Kunde),
 /// nächster Termin in Akzentfarbe. Überall gleich (Baustellen, Heute, Kunden, Auswahl).
 struct BauakteRow: View {
@@ -157,7 +239,7 @@ struct BauakteRow: View {
                 if bauakte.syncState != .synced {
                     SyncStateBadge(state: bauakte.syncState)
                 }
-                StatusBadge(status: bauakte.status)
+                PhaseBadge(phase: bauakte.phase)
             }
             Text(meta)
                 .font(Typo.subhead)

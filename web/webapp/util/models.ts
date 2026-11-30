@@ -27,6 +27,10 @@ export interface ServerInfo {
 
 export type BauakteStatus = "inquiry" | "planned" | "inProgress" | "drying" | "completed" | "cancelled";
 
+/** Phase der Bauakte (führend); „status“ bleibt als grobe Abbildung für ältere Apps (docs/bauakte-phasen.md). */
+export type BauaktePhase = "inquiry" | "quoted" | "ordered" | "planned" | "inProgress" | "drying" | "readyForCovering" | "accepted" | "invoiced"
+  | "review" | "completed" | "declined" | "paused" | "cancelled";
+
 export interface BauakteListItem {
   id: string;
   number: string | null;
@@ -45,8 +49,10 @@ export interface BauakteListItem {
   isAssigned?: boolean | null;
   /** Darf der Benutzer die Bauakte ändern (zugeteilt oder „Alle Bauakten bearbeiten“)? Sonst „Nur ansehen“. */
   canEdit?: boolean | null;
-  /** Merkmal „Zur Abschlussprüfung“ (z. B. alle Rechnungen in Lexware Office bezahlt); kein eigener Status. */
+  /** Seit der Phase „Zur Abschlussprüfung“ gesetzt (ältere Apps lesen das frühere Merkmal). */
   reviewRequestedAt?: string | null;
+  /** Phase; ältere Server liefern sie nicht (dann aus „status“ abgeleitet, siehe phaseOf). */
+  phase?: BauaktePhase;
 }
 
 export interface BauakteMapPoint {
@@ -59,6 +65,7 @@ export interface BauakteMapPoint {
   latitude: number;
   longitude: number;
   responsibleUserId: string | null;
+  phase?: BauaktePhase;
 }
 
 export interface AuditLogItem {
@@ -519,6 +526,7 @@ export interface AssignmentView {
   kind: AssignmentKind;
   endTime: string | null;
   bauakteStatus: BauakteStatus | null;
+  bauaktePhase?: BauaktePhase | null;
 }
 
 export type AssignmentKind = "screed" | "initialInspection" | "secondInspection" | "cmMeasurement" | "acceptance" | "survey" | "check"
@@ -529,6 +537,7 @@ export interface BacklogItem {
   number: string | null;
   title: string;
   status: BauakteStatus;
+  phase?: BauaktePhase;
   street: string | null;
   postalCode: string | null;
   city: string | null;

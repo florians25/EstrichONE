@@ -70,6 +70,8 @@ public sealed partial class BauaktePage : Page, IRefreshable, INotifyPropertyCha
 
     public void SetStatus(BauakteStatus status) => ViewModel.SetStatusCommand.Execute(status);
 
+    public void SetPhase(BauaktePhase phase) => ViewModel.SetPhaseCommand.Execute(phase);
+
     public void OpenRoute()
     {
         if (ViewModel.Bauakte is { } b)

@@ -40,7 +40,7 @@ test('Anfrage mit neuem Kunden im Assistenten, Dublettenprüfung, als Auftrag ü
   await expect(page.getByRole('button', { name: /Status: Anfrage/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Familie Kraus' })).toBeVisible();
   await page.getByRole('button', { name: 'Als Auftrag übernehmen' }).click();
-  await expect(page.getByRole('button', { name: /Status: Geplant/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Status: Beauftragt/ })).toBeVisible();
   await expect(page.locator('.eoHintBadges').getByText('Erstbegehung noch nicht ausgeführt', { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
   // Gleicher Kunde frei eingegeben: Dublettenprüfung bietet den vorhandenen Kunden an.
@@ -534,7 +534,7 @@ test('Kontakte, Zuweisung, Storno mit Begründung, Löschen mit Passwort', async
   await expect(page.locator('.eoHintBadges').getByText('Storniert: Kunde hat verschoben', { exact: false }).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Aktionen' }).click();
   await page.getByRole('menuitem', { name: 'Storno aufheben' }).click();
-  await expect(page.getByRole('button', { name: /Status: Geplant/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Status: Beauftragt/ })).toBeVisible();
 
   await openAkte(page, 'Garage Kraus');
   await page.getByRole('button', { name: 'Aktionen' }).click();

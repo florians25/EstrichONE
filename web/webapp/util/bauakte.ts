@@ -1,12 +1,14 @@
 /** Bauakte speichern: immer der vollständige Stand mit der gelesenen Version (If-Match). */
 import EventBus from "sap/ui/core/EventBus";
 import { ApiError, put } from "./api";
-import type { BauakteDetail, BauakteStatus } from "./models";
+import type { BauakteDetail, BauaktePhase, BauakteStatus } from "./models";
 import type { BauakteProject } from "./project";
 
 export interface BauakteChanges {
 	title?: string;
+	/** Älterer Weg: grober Status (der Server setzt dann die passende Phase). */
 	status?: BauakteStatus;
+	phase?: BauaktePhase;
 	customerId?: string | null;
 	street?: string | null;
 	postalCode?: string | null;
@@ -35,6 +37,8 @@ export async function saveBauakte(b: BauakteDetail, changes: BauakteChanges): Pr
 			description: b.description, customerId: b.customerId, responsibleUserId: b.responsibleUserId, plannedStart: b.plannedStart,
 			plannedEnd: b.plannedEnd, siteContactName: b.siteContactName, siteContactPhone: b.siteContactPhone, siteContactEmail: b.siteContactEmail,
 			siteNotes: b.siteNotes, cancellationReason: b.cancellationReason,
+			// Phase führt; nur wer ausdrücklich einen Status setzt, überlässt die Phase dem Server.
+			phase: changes.status && !changes.phase ? undefined : b.phase,
 			...changes,
 		}, { "If-Match": `"${b.version}"` });
 		EventBus.getInstance().publish("bauakte", "updated", { bauakte: updated });

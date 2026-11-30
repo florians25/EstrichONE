@@ -53,7 +53,7 @@ public sealed class BauakteHistoryTests(PostgresFixture postgres) : IAsyncLifeti
         var texts = history!.Select(e => e.Text).ToList();
         texts[..2].ShouldBe([
             "Max Huber hat die Straße und den Ort geändert.",
-            "Max Huber hat den Status von „Geplant“ auf „In Ausführung“ gesetzt.",
+            "Max Huber hat den Status von „Beauftragt“ auf „In Ausführung“ gesetzt.",
         ], ignoreOrder: true);
         texts[2].ShouldBe("Max Huber hat einen Mangel als behoben markiert.");
         texts[3..5].ShouldBe(["Max Huber hat einen Mangel erfasst.", "Max Huber hat eine Notiz geschrieben."], ignoreOrder: true);
@@ -67,7 +67,7 @@ public sealed class BauakteHistoryTests(PostgresFixture postgres) : IAsyncLifeti
         updated.Changes!.Single(c => c.Field == "street").ShouldBe(new BauakteFieldChange("street", "Straße", null, "Musterstr. 1"));
         updated.Changes!.Single(c => c.Field == "city").To.ShouldBe("Landshut");
         history!.Single(e => e.Action == "bauakte.status_changed").Changes!.ShouldHaveSingleItem()
-            .ShouldBe(new BauakteFieldChange("status", "Status", "Geplant", "In Ausführung"));
+            .ShouldBe(new BauakteFieldChange("status", "Status", "Beauftragt", "In Ausführung"));
     }
 
     [Fact]

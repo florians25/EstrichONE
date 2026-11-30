@@ -50,7 +50,7 @@ public sealed partial class BauakteViewModel(AppSession session, Guid id) : Page
 
     public string Heading => Bauakte is null ? string.Empty : $"{Bauakte.Number ?? "neu"}, {Bauakte.Title}";
 
-    public string StatusLabel => Bauakte is null ? string.Empty : Labels.Of(Bauakte.Status);
+    public string StatusLabel => Bauakte is null ? string.Empty : Labels.Of(Bauakte.CurrentPhase);
 
     public string Address => Bauakte is null ? string.Empty : Labels.Address(Bauakte.Street, Bauakte.PostalCode, Bauakte.City);
 
@@ -63,7 +63,7 @@ public sealed partial class BauakteViewModel(AppSession session, Guid id) : Page
 
     public string Responsible => Bauakte?.ResponsibleUserId is { } r ? _people.GetValueOrDefault(r, "–") : "–";
 
-    public bool CanComplete => Bauakte is { Status: not (BauakteStatus.Completed or BauakteStatus.Cancelled) } && session.Client.Has("bauakten.edit");
+    public bool CanComplete => Bauakte is { } b && !BauaktePhases.IsClosed(b.CurrentPhase) && session.Client.Has("bauakten.edit");
 
     public ObservableCollection<BauakteHint> Hints { get; } = [];
 
@@ -183,6 +183,22 @@ public sealed partial class BauakteViewModel(AppSession session, Guid id) : Page
         await RunAsync(async () =>
         {
             Bauakte = await session.Client.UpdateBauakteAsync(current.Id, current.Version, UpdateBauakteRequest.From(current) with { Status = status });
+            Replace(Hints, await session.Client.GetHintsAsync(Id));
+        });
+    }
+
+    /// <summary>Phase setzen (Statusauswahl). Speichert den vollständigen Stand mit Versionsprüfung.</summary>
+    [RelayCommand]
+    private async Task SetPhaseAsync(BauaktePhase phase)
+    {
+        if (Bauakte is not { } current)
+        {
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            Bauakte = await session.Client.UpdateBauakteAsync(current.Id, current.Version, UpdateBauakteRequest.From(current) with { Phase = phase });
             Replace(Hints, await session.Client.GetHintsAsync(Id));
         });
     }

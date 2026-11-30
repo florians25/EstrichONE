@@ -612,7 +612,7 @@ struct BauakteDetailView: View {
         let warnings = Array(Set(content.todayAssignments.flatMap(\.warnings))).sorted()
         let inspectionMissing = InitialInspectionState.showsMissingHint(bauakte: bauakte, inspections: content.inspections,
                                                                         enabled: content.warnMissingInspection)
-        if content.viewOnly || bauakte.status == .cancelled || statusError != nil || !warnings.isEmpty || inspectionMissing {
+        if content.viewOnly || bauakte.status == .cancelled || bauakte.phase == .review || statusError != nil || !warnings.isEmpty || inspectionMissing {
             Section {
                 Group {
                     if content.viewOnly {
@@ -621,10 +621,13 @@ struct BauakteDetailView: View {
                                 actionTitle: joining ? nil : BauakteViewOnly.join) { Task { await join() } }
                             .accessibilityIdentifier("viewOnlyBanner")
                     }
-                    if bauakte.status == .cancelled {
+                    if bauakte.phase == .cancelled {
                         Callout(tone: .danger, title: "Storniert", message: bauakte.cancellationReason ?? "ohne Angabe eines Grundes", symbol: "xmark.circle.fill")
                     }
-                    if bauakte.reviewRequestedAt != nil {
+                    if bauakte.phase == .declined {
+                        Callout(tone: .warning, title: "Angebot abgelehnt", message: "Der Kunde hat das Angebot abgelehnt.", symbol: "hand.thumbsdown")
+                    }
+                    if bauakte.phase == .review {
                         // Kennzeichen vom Server (z. B. Rechnungen in Lexware Office bezahlt); abgeschlossen wird im Büro.
                         Callout(tone: .warning, title: "Zur Abschlussprüfung", message: bauakte.reviewReason ?? "Bitte prüfen und abschließen.",
                                 symbol: "checkmark.seal")
@@ -1011,15 +1014,19 @@ struct BauakteDetailView: View {
 
     // MARK: Status und Menü
 
+    /// Statusauswahl: alle Phasen in Gruppen (Vor dem Auftrag, Ausführung, Abschluss, Sonderstatus); Storno mit Grund.
     private func statusMenu(_ bauakte: Bauakte) -> some View {
         Menu {
-            Section("Status ändern") {
-                ForEach(BauakteStatus.allCases.filter { $0 != bauakte.status && $0 != .cancelled
-                                                         && !(bauakte.status == .cancelled && $0 == .completed) }, id: \.self) { status in
-                    Button(status.title, systemImage: status.symbol) { Task { await change(to: status) } }
+            Text("Viele Wechsel macht EstrichONE automatisch.")
+            ForEach(BauaktePhaseGroup.allCases, id: \.self) { group in
+                Section(group.title) {
+                    ForEach(BauaktePhase.allCases.filter { $0.group == group && $0 != bauakte.phase && $0 != .cancelled
+                                                           && !(bauakte.phase == .cancelled && $0 == .completed) }, id: \.self) { phase in
+                        Button(phase.title, systemImage: phase.symbol) { Task { await change(to: phase) } }
+                    }
                 }
             }
-            if bauakte.status != .cancelled {
+            if bauakte.phase != .cancelled {
                 Button("Stornieren …", systemImage: "xmark.circle", role: .destructive) {
                     cancelReason = ""
                     cancelling = true
@@ -1028,22 +1035,22 @@ struct BauakteDetailView: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text(bauakte.status.shortTitle)
+                Text(bauakte.phase.title)
                     .font(Typo.subheadStrong)
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
             }
-            .foregroundStyle(bauakte.status.tint)
+            .foregroundStyle(bauakte.phase.tint)
             .padding(.horizontal, Space.m)
             .padding(.vertical, 5)
-            .background(bauakte.status.softTint, in: Capsule())
+            .background(bauakte.phase.softTint, in: Capsule())
             .frame(minHeight: Size.minTap)
             .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.borderless)
-        .accessibilityLabel("Status: \(bauakte.status.title). Ändern")
+        .accessibilityLabel("Status: \(bauakte.phase.title). Ändern")
         .accessibilityIdentifier("statusMenu")
     }
 
@@ -1204,9 +1211,9 @@ struct BauakteDetailView: View {
     }
 
     /// Status ändern bzw. stornieren – sofort lokal, Übertragung und Konfliktprüfung über die Synchronisation.
-    private func change(to status: BauakteStatus, reason: String? = nil) async {
+    private func change(to phase: BauaktePhase, reason: String? = nil) async {
         do throws(BauakteError) {
-            try await model.active?.service?.changeStatus(status, reason: reason, of: bauakteId)
+            try await model.active?.service?.changePhase(phase, reason: reason, of: bauakteId)
             statusError = nil
             model.active?.sync?.localChangeMade()
             await reload()
@@ -1344,8 +1351,8 @@ struct MissingBauakteView: View {
                             .font(Typo.subhead.monospacedDigit())
                             .foregroundStyle(Theme.textSecondary)
                         Spacer(minLength: Space.s)
-                        StatusDot(color: bauakte.status.tint)
-                        Text(bauakte.status.shortTitle).font(Typo.subhead)
+                        StatusDot(color: bauakte.phase.tint)
+                        Text(bauakte.phase.title).font(Typo.subhead)
                     }
                     Text(bauakte.title)
                         .font(Typo.title)

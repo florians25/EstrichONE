@@ -175,3 +175,17 @@ export function disableQuestion(module: ModuleInfo, dependents: ModuleInfo[]): s
 	return `„${module.title}“ ausschalten?${also} Das Modul verschwindet für alle Benutzer aus Web und Apps; Benachrichtigungen des Moduls werden nicht mehr verschickt. `
 		+ "Vorhandene Daten bleiben erhalten und sind nach dem Einschalten wieder da.";
 }
+
+/**
+ * Materialstamm ausblenden, wenn Lexware Office mit Artikelabgleich oder Verkauf aktiv ist: Dann sind „Artikel und Leistungen“
+ * der Katalog. Die Daten bleiben, die Seite bleibt über Links erreichbar; Einstellung zum Wiedereinblenden unter Module.
+ */
+export function materialMasterHidden(states: ModuleStates, showWithLexware: boolean | null | undefined): boolean {
+	return showWithLexware !== true && states.lexware === true && (states.lexwareArticles === true || states.sales === true);
+}
+
+/** Navigationsziele, die ausgeblendet sind, obwohl ihr Modul an ist (z. B. Materialstamm neben Lexware Office). */
+export function navHidden(target: string, hiddenMaterialMaster: boolean): boolean {
+	const url = new URL(target, "http://local");
+	return hiddenMaterialMaster && segmentMatch(url.pathname, "/material");
+}

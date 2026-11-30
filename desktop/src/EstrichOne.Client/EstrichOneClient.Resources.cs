@@ -10,12 +10,12 @@ public sealed partial class EstrichOneClient
     // Bauakten
 
     public Task<BauaktePage> ListBauaktenAsync(string? search = null, BauakteStatus? status = null, string? cursor = null, int limit = 100,
-        Guid? responsibleUserId = null, Guid? customerId = null, CancellationToken cancellationToken = default) =>
+        Guid? responsibleUserId = null, Guid? customerId = null, BauaktePhase? phase = null, CancellationToken cancellationToken = default) =>
         GetAsync<BauaktePage>("bauakten", new Dictionary<string, string?>
         {
-            ["search"] = search, ["status"] = status is null ? null : JsonEnum(status.Value), ["cursor"] = cursor,
+            ["search"] = search, ["status"] = status is null ? phase is null ? null : "all" : JsonEnum(status.Value), ["cursor"] = cursor,
             ["limit"] = limit.ToString(CultureInfo.InvariantCulture), ["responsibleUserId"] = responsibleUserId?.ToString(),
-            ["customerId"] = customerId?.ToString(),
+            ["customerId"] = customerId?.ToString(), ["phase"] = phase is null ? null : JsonEnum(phase.Value),
         }, cancellationToken);
 
     public Task<BauakteDetail> GetBauakteAsync(Guid id, CancellationToken cancellationToken = default) =>

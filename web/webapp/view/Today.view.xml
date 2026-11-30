@@ -246,7 +246,7 @@
 									<CustomListItem type="Navigation" press=".onBauakte">
 										<HBox class="eoDayItem" renderType="Bare">
 											<VBox class="eoDayItemText" renderType="Bare"><Text text="{view>number} {view>title}" class="eoStrong"/><Text text="{path: 'view>updatedAt', formatter: 'fmt.dateTime'}" class="eoMuted eoDayItemSub"/></VBox>
-											<ObjectStatus text="{path: 'view>status', formatter: 'fmt.bauakteStatusText'}" state="{path: 'view>status', formatter: 'fmt.bauakteStatusState'}" class="eoNoShrink"/>
+											<ObjectStatus text="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseText'}" state="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseState'}" class="eoNoShrink"/>
 										</HBox>
 									</CustomListItem>
 								</List>

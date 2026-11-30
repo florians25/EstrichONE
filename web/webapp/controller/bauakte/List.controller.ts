@@ -7,7 +7,7 @@ import Item from "sap/ui/core/Item";
 import { get } from "../../util/api";
 import { customerInput } from "../../util/forms";
 import { address, dateTime } from "../../util/format";
-import { bauakteStatus } from "../../util/labels";
+import { bauaktePhase, phaseOf } from "../../util/labels";
 import type { BauakteListItem, BauaktePage, BauakteStatus } from "../../util/models";
 import type { RouteMatch } from "../../util/router";
 import { session } from "../../util/session";
@@ -71,9 +71,11 @@ export default class List extends BaseController {
 		const m = this.model();
 		m.setProperty("/busy", true);
 		try {
+			// Reiter: „Laufend“ (offene Phasen), „Altakten“ oder eine Phase; ältere Links mit status=… bleiben gültig.
+			const key = String(m.getProperty("/status") || "");
+			const scope = key === "old" ? "old" : key && key !== "all" ? "all" : "active";
 			const page = await get<BauaktePage>("bauakten", {
-				limit: 50, status: m.getProperty("/status") === "review" ? "active" : m.getProperty("/status") || "active", search: m.getProperty("/search") || undefined,
-				review: m.getProperty("/status") === "review" ? true : undefined,
+				limit: 50, status: scope, phase: scope === "all" ? key : undefined, search: m.getProperty("/search") || undefined,
 				cursor: more ? m.getProperty("/cursor") : undefined, responsibleUserId: m.getProperty("/responsible") || undefined,
 				customerId: m.getProperty("/customer") || undefined, assigned: m.getProperty("/scope") === "mine" ? true : undefined,
 			});
@@ -153,7 +155,7 @@ export default class List extends BaseController {
 	/** Geladene Treffer als CSV (Excel, Semikolon, UTF-8 mit BOM). */
 	onExport(): void {
 		const rows = (this.model().getProperty("/items") as BauakteListItem[]).map((b) => [
-			b.number ?? "", b.title, address(b), session.name(b.responsibleUserId), bauakteStatus[b.status]?.text ?? b.status, dateTime(b.updatedAt),
+			b.number ?? "", b.title, address(b), session.name(b.responsibleUserId), bauaktePhase[phaseOf(b)]?.text ?? b.status, dateTime(b.updatedAt),
 		]);
 		const csv = [["Nummer", "Bauvorhaben", "Baustelle", "Zuständig", "Status", "Geändert"], ...rows]
 			.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");

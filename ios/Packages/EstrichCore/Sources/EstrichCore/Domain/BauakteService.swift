@@ -197,12 +197,19 @@ public struct BauakteService: Sendable {
         return id
     }
 
-    /// Status ändern; Stornieren verlangt eine Begründung (wie im Büro). Offline möglich, der Server prüft Konflikte.
+    /// Status ändern über den groben Status (älterer Weg); setzt die passende Phase.
     public func changeStatus(_ status: BauakteStatus, reason: String? = nil, of id: UUID) async throws(BauakteError) {
+        try await changePhase(BauaktePhase(status: status), reason: reason, of: id)
+    }
+
+    /// Phase ändern; Stornieren verlangt eine Begründung (wie im Büro). Offline möglich, der Server prüft Konflikte. Der grobe
+    /// Status geht mit, damit ein älterer Server die Änderung ebenfalls versteht.
+    public func changePhase(_ phase: BauaktePhase, reason: String? = nil, of id: UUID) async throws(BauakteError) {
         let reason = reason?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if status == .cancelled, reason?.isEmpty ?? true { throw .cancellationReasonRequired }
+        if phase == .cancelled, reason?.isEmpty ?? true { throw .cancellationReasonRequired }
         do {
-            try await store.setStatus(status.rawValue, reason: status == .cancelled ? reason.map { String($0.prefix(500)) } : nil, of: id)
+            try await store.setStatus(phase.status.rawValue, phase: phase.rawValue,
+                                      reason: phase == .cancelled ? reason.map { String($0.prefix(500)) } : nil, of: id)
         } catch {
             throw .from(error)
         }

@@ -51,7 +51,7 @@ public sealed record MoveAssignmentRequest(
 public sealed record BacklogItem(
     Guid BauakteId, string? Number, string Title, BauakteStatus Status, string? Street, string? PostalCode, string? City,
     DateOnly? PlannedStart, DateOnly? PlannedEnd, string? CustomerName, decimal TotalAreaSquareMeters, IReadOnlyList<string> ScreedTypes,
-    int UpcomingAssignments, DateOnly? NextAssignment);
+    int UpcomingAssignments, DateOnly? NextAssignment, BauaktePhase Phase = BauaktePhase.Ordered);
 
 internal static class PlanningEndpoints
 {
@@ -259,7 +259,7 @@ internal static class PlanningEndpoints
 
     private static async Task<Results<Ok<AssignmentView>, ProblemHttpResult>> SaveAssignmentAsync(
         Guid id, SaveAssignmentRequest request, PlanningService planning, IBauakteAccess access, EstrichOneDbContext db,
-        CancellationToken cancellationToken)
+        IBauakteAutoStatus autoStatus, CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(request.BauakteId, cancellationToken))
         {
@@ -299,6 +299,7 @@ internal static class PlanningEndpoints
             assignment.MoveTo(request.BauakteId);
             assignment.Update(request.Day, request.StartTime, request.Activity, request.CrewId, users, resources, request.Notes,
                 request.Kind ?? AssignmentKind.Screed, request.EndTime, request.ExcludedUserIds);
+            await autoStatus.TryAdvanceAsync(request.BauakteId, BauakteAutoRule.Scheduled, "Erster Einsatz eingeplant", null, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (ArgumentException exception)
@@ -368,7 +369,7 @@ internal static class PlanningEndpoints
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Berlin).DateTime);
         var query = (await access.VisibleAsync(db.Set<Bauakte>().AsNoTracking(), cancellationToken))
-            .Where(b => b.Status == BauakteStatus.Planned || b.Status == BauakteStatus.InProgress);
+            .Where(b => b.Phase == BauaktePhase.Ordered || b.Phase == BauaktePhase.Planned || b.Phase == BauaktePhase.InProgress);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var pattern = $"%{search.Trim()}%";
@@ -388,7 +389,7 @@ internal static class PlanningEndpoints
             var plan = upcoming.GetValueOrDefault(b.Id);
             var summary = details.GetValueOrDefault(b.Id);
             return new BacklogItem(b.Id, b.Number, b.Title, b.Status, b.Street, b.PostalCode, b.City, b.PlannedStart, b.PlannedEnd,
-                summary?.CustomerName, summary?.TotalAreaSquareMeters ?? 0, summary?.ScreedTypes ?? [], plan?.Count ?? 0, plan?.Next);
+                summary?.CustomerName, summary?.TotalAreaSquareMeters ?? 0, summary?.ScreedTypes ?? [], plan?.Count ?? 0, plan?.Next, b.Phase);
         }).ToList());
     }
 

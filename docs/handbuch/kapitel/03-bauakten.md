@@ -6,20 +6,52 @@ Verlauf. Büro, Bauleitung und Kolonnen arbeiten an derselben Akte, im Web wie i
 
 ## Der Lebenslauf einer Bauakte
 
-Jede Bauakte hat einen **Status**. Er steuert, wo die Akte erscheint, und wird teils automatisch gesetzt:
+Jede Bauakte hat einen **Status** (Phase). Er zeigt, wo der Auftrag steht, steuert, wo die Akte erscheint, und wechselt
+an vielen Stellen automatisch. Die Status sind in vier Gruppen geordnet:
 
-| Status | Bedeutung |
+| Gruppe | Status | Bedeutung |
+|---|---|---|
+| Vor dem Auftrag | **Anfrage** | Ein Interessent hat angefragt, ein Angebot gibt es noch nicht. |
+| | **Angebot erstellt** | Das Angebot ist beim Kunden. Wir warten auf die Antwort. |
+| | **Beauftragt** | Der Kunde hat beauftragt (Angebot angenommen oder Auftragsbestätigung). Noch kein Einsatz geplant. |
+| Ausführung | **Geplant** | Mindestens ein Einsatz ist eingeplant. |
+| | **In Ausführung** | Die Kolonne arbeitet auf der Baustelle. |
+| | **Trocknung** | Der Estrich ist eingebracht und trocknet bis zur Belegreife. |
+| | **Belegreif** | Die CM-Messung hat die Belegreife bestätigt. Der Oberbelag kann folgen. |
+| Abschluss | **Abgenommen** | Das Abnahmeprotokoll ist unterschrieben. |
+| | **Abgerechnet** | Die Schlussrechnung ist gestellt. Wir warten auf die Zahlung. |
+| | **Zur Abschlussprüfung** | Alle Rechnungen sind bezahlt. Bitte prüfen und abschließen. |
+| | **Abgeschlossen** | Die Bauakte ist erledigt. Abschließen ist immer Ihre Entscheidung. |
+| Sonderstatus | **Angebot abgelehnt** | Der Kunde hat abgelehnt. Die Bauakte zählt zu den Altakten. |
+| | **Pausiert** | Vorübergehend angehalten, z. B. weil die Baustelle nicht frei ist. |
+| | **Storniert** | Der Auftrag ist entfallen (mit Grund). Mit **Storno aufheben** lässt er sich wiederherstellen. |
+
+Abgeschlossene, stornierte und abgelehnte Bauakten heißen **Altakten**. Sie bleiben vollständig erhalten und sind über die
+Suche und **Auftragsbearbeitung** → **Altakten** jederzeit erreichbar.
+
+### Automatische Statuswechsel {#automatische-statuswechsel}
+
+EstrichONE schaltet den Status weiter, sobald ein Ereignis eindeutig ist. Jede Regel schaltet nur vorwärts und greift je
+Bauakte nur einmal: Haben Sie eine Bauakte von Hand weitergeschaltet oder zurückgesetzt, ändert die Automatik daran nichts
+mehr zurück. Im Verlauf steht jeder Wechsel als **Automatisch:** mit Grund; bei wichtigen Wechseln erhält die zuständige
+Person eine Benachrichtigung.
+
+| Ereignis | Neuer Status |
 |---|---|
-| **Anfrage** | Ein Interessent hat angefragt; noch kein Auftrag. Mit **Als Auftrag übernehmen** wird daraus eine Bauakte. |
-| **Geplant** | Auftrag erteilt, Einsätze werden geplant. |
-| **In Ausführung** | Die Kolonne arbeitet auf der Baustelle. Auf Wunsch automatisch am ersten Einsatztag oder bei der ersten Aktivität vor Ort (Foto, Bautagebuch, Erstbegehung). |
-| **Belegreif / Trocknung** | Der Estrich liegt und trocknet bis zur Belegreife. |
-| **Abgeschlossen** | Arbeiten beendet und abgenommen. Auf Wunsch automatisch nach der Abnahme. |
-| **Storniert** | Der Auftrag ist entfallen. Mit **Storno aufheben** lässt er sich wiederherstellen. |
+| Angebot an Lexware Office gesendet oder aus Lexware Office zugeordnet | Angebot erstellt |
+| Angebot in Lexware Office angenommen, Auftragsbestätigung erstellt oder zugeordnet | Beauftragt |
+| Alle Angebote abgelehnt, keines offen oder angenommen | Angebot abgelehnt |
+| Erster Einsatz eingeplant | Geplant |
+| Erster Einsatztag erreicht oder Bautagebuch geschrieben | In Ausführung |
+| Alle Räume unter **Räume & Flächen** eingebracht | Trocknung |
+| CM-Messung belegreif oder alle Räume belegreif | Belegreif |
+| Abnahmeprotokoll unterschrieben | Abgenommen |
+| Schlussrechnung erstellt oder Rechnung aus Lexware Office zugeordnet | Abgerechnet |
+| Alle Rechnungen bezahlt | Zur Abschlussprüfung |
 
-Abgeschlossene und stornierte Bauakten heißen **Altakten**. Sie bleiben vollständig erhalten und sind über die Suche und
-**Auftragsbearbeitung** → **Altakten** jederzeit erreichbar. Wie der Status automatisch wechselt, legt die Administration
-unter **Verwaltung** → **Systemeinstellungen** → **Bauakten** fest.
+Regeln zu Angeboten, Auftragsbestätigungen und Rechnungen wirken nur mit Lexware Office. Welche Regeln gelten, legt die
+Administration unter **Verwaltung** → **Systemeinstellungen** → **Statuswechsel** fest ([Kapitel
+9](09-administration.md)).
 
 ## Neue Bauakte anlegen {#bauakte-anlegen}
 
@@ -65,8 +97,8 @@ lässt sie sich weder eingeben noch ändern.
 
 ## Bauaktenliste
 
-**Auftragsbearbeitung** → **Bauakten** zeigt alle laufenden Bauakten. Die Reiter filtern nach Status (**Laufend**,
-**Anfrage**, **Geplant**, **In Ausführung**, **Belegreif / Trocknung**, **Altakten**). Darüber suchen Sie nach Nummer,
+**Auftragsbearbeitung** → **Bauakten** zeigt alle laufenden Bauakten. Die Reiter filtern nach Status: **Laufend** (alle
+offenen Bauakten), je ein Reiter für jeden Status von **Anfrage** bis **Pausiert** und **Altakten**. Darüber suchen Sie nach Nummer,
 Bauvorhaben und Adresse und filtern nach **Zuständig** und **Kunde**. **Anzeigen** schaltet zwischen **Alle Bauakten**
 und **Meine (zugeteilt)** um. **Filter zurücksetzen** hebt alle Filter auf.
 
@@ -96,9 +128,14 @@ Kennwerten (z. B. Objektart, Priorität, Estrichart, Dicke, Fußbodenheizung) un
 Lieferung. Die Kennzahlenleiste nennt Kunde, Baustelle, Zuständige, nächsten Einsatz, Anlagedatum, offene Punkte,
 Fläche und die Zahl der Fotos und Dokumente.
 
+Unter den Hinweisen zeigt der **Statusfluss** den üblichen Ablauf von der Anfrage bis zum Abschluss: erledigte Schritte
+gedämpft, der aktuelle Status hervorgehoben. Darunter stehen unter **Nächster Schritt** die sinnvollen nächsten
+Status zum direkten Anklicken.
+
 Die Schaltflächen im Kopf:
 
-- **Status**: ändert den Status von Hand.
+- **Status**: öffnet die Statusauswahl mit allen Status in Gruppen, jeweils mit kurzer Erklärung. Abschließen und
+  Stornieren führen über ihre eigenen Dialoge.
 - **Als Auftrag übernehmen** (bei Anfragen) bzw. **Abschließen** (bei laufenden Bauakten). Ist ein Archivserver
   eingerichtet, bietet der Abschlussdialog zusätzlich **Abschließen & Archivieren** an: Die Bauakte wird abgeschlossen
   und alle ihre Dokumente werden sofort revisionssicher archiviert (Fortschritt im Dialog, Nachweis unter

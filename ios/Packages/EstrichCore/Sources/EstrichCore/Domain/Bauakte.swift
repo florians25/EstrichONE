@@ -21,6 +21,81 @@ public enum BauakteStatus: String, CaseIterable, Sendable {
     }
 }
 
+/// Gruppe der Phasen in der Auswahl (wie im Web).
+public enum BauaktePhaseGroup: String, CaseIterable, Sendable {
+    case sales, execution, closing, special
+
+    public var title: String {
+        switch self {
+        case .sales: "Vor dem Auftrag"
+        case .execution: "Ausführung"
+        case .closing: "Abschluss"
+        case .special: "Sonderstatus"
+        }
+    }
+}
+
+/// Phase der Bauakte (feines Statusmodell, docs/bauakte-phasen.md). Der Server führt sie zusätzlich zum groben
+/// `BauakteStatus`; ältere Server liefern sie nicht, dann gilt `init(status:)`. `status` ist die Abbildung für ältere Clients.
+public enum BauaktePhase: String, CaseIterable, Sendable {
+    case inquiry, quoted, ordered, planned, inProgress, drying, readyForCovering, accepted, invoiced, review, completed, declined, paused, cancelled
+
+    public var title: String {
+        switch self {
+        case .inquiry: "Anfrage"
+        case .quoted: "Angebot erstellt"
+        case .ordered: "Beauftragt"
+        case .planned: "Geplant"
+        case .inProgress: "In Ausführung"
+        case .drying: "Trocknung"
+        case .readyForCovering: "Belegreif"
+        case .accepted: "Abgenommen"
+        case .invoiced: "Abgerechnet"
+        case .review: "Zur Abschlussprüfung"
+        case .completed: "Abgeschlossen"
+        case .declined: "Angebot abgelehnt"
+        case .paused: "Pausiert"
+        case .cancelled: "Storniert"
+        }
+    }
+
+    public var group: BauaktePhaseGroup {
+        switch self {
+        case .inquiry, .quoted, .ordered: .sales
+        case .planned, .inProgress, .drying, .readyForCovering: .execution
+        case .accepted, .invoiced, .review, .completed: .closing
+        case .declined, .paused, .cancelled: .special
+        }
+    }
+
+    /// Grober Status für ältere Server und Clients.
+    public var status: BauakteStatus {
+        switch self {
+        case .inquiry, .quoted: .inquiry
+        case .ordered, .planned, .paused: .planned
+        case .inProgress, .accepted, .invoiced, .review: .inProgress
+        case .drying, .readyForCovering: .drying
+        case .completed: .completed
+        case .declined, .cancelled: .cancelled
+        }
+    }
+
+    /// Altakte: abgeschlossen, storniert oder Angebot abgelehnt.
+    public var isClosed: Bool { self == .completed || self == .cancelled || self == .declined }
+
+    /// Rückfall für ältere Server ohne Phase.
+    public init(status: BauakteStatus) {
+        switch status {
+        case .inquiry: self = .inquiry
+        case .planned: self = .planned
+        case .inProgress: self = .inProgress
+        case .drying: self = .drying
+        case .completed: self = .completed
+        case .cancelled: self = .cancelled
+        }
+    }
+}
+
 /// Art der Bauakte bei der Schnellanlage (09, Abschnitt 2). Wird als `templateKey` gespeichert.
 public enum BauakteTemplate: String, CaseIterable, Sendable {
     case standard
@@ -45,6 +120,8 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     public let number: String?
     public let title: String
     public let status: BauakteStatus
+    /// Phase (führend); ältere Server ohne „phase“: aus dem Status abgeleitet, unbekannte Werte ebenso.
+    public let phase: BauaktePhase
     public let street: String?
     public let postalCode: String?
     public let city: String?
@@ -86,6 +163,7 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
         number = data["number"]?.string
         title = data["title"]?.string ?? ""
         status = data["status"]?.string.flatMap(BauakteStatus.init(rawValue:)) ?? .planned
+        phase = data["phase"]?.string.flatMap(BauaktePhase.init(rawValue:)) ?? BauaktePhase(status: status)
         street = data["street"]?.string
         postalCode = data["postalCode"]?.string
         city = data["city"]?.string

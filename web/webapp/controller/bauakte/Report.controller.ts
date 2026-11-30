@@ -3,7 +3,7 @@ import { get } from "../../util/api";
 import { akte } from "../../util/akteStore";
 import { isoDay } from "../../util/days";
 import { area, cmNumber, date, dateTime, longDay, timeRange, weatherLine } from "../../util/format";
-import { bauakteStatus, binderNames, checkResults, checkTitles, inspectionResult, roomStatus } from "../../util/labels";
+import { bauaktePhase, binderNames, phaseOf, checkResults, checkTitles, inspectionResult, roomStatus } from "../../util/labels";
 import type { BauakteDetail, BauakteMember, ContactResponse, FileResponse } from "../../util/models";
 import { escape as e } from "../../util/orders";
 import { loadCompany } from "../../util/orderDialogs";
@@ -92,7 +92,7 @@ export default class Report extends BaseController {
 <div class="muted">${e([company?.phone && `Tel. ${company.phone}`, company?.email].filter(Boolean).join(", "))}</div>
 <div class="muted">Stand ${e(dateTime(new Date().toISOString()))}</div></div></div>`;
 		const facts = `<h2>Stammdaten</h2><div class="grid">
-<div>Kunde: <strong>${e(customer?.name ?? "–")}</strong></div><div>Status: ${e(bauakteStatus[b.status]?.text)}</div>
+<div>Kunde: <strong>${e(customer?.name ?? "–")}</strong></div><div>Status: ${e(bauaktePhase[phaseOf(b)]?.text)}</div>
 <div>Zuständig: ${e(session.name(b.responsibleUserId))}</div><div>Ausführung: ${e(b.plannedStart || b.plannedEnd ? `${date(b.plannedStart)} bis ${date(b.plannedEnd)}` : "–")}</div>
 <div>Ansprechpartner vor Ort: ${e(b.siteContactName ?? "–")} ${e(b.siteContactPhone ?? "")}</div><div>Mitarbeiter: ${e(members.map((m) => m.displayName).join(", ") || "–")}</div>
 </div>${b.siteNotes ? `<p class="pre"><strong>Hinweise und Zugang:</strong> ${e(b.siteNotes)}</p>` : ""}`;

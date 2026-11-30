@@ -1166,3 +1166,14 @@ li[data-dot] { display: flex; align-items: center; }
 .eoFreeTextBody { line-height: 1.45; overflow-wrap: anywhere; color: var(--sapTextColor); }
 .eoFreeText[data-clamp="yes"] .eoFreeTextBody { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
 .eoFreeTextMore { margin-top: 0.25rem; }
+
+/* Statusfluss der Bauakte: Ablauf als schlichte Kette, aktuelle Phase hervorgehoben, erledigte gedämpft, folgende blass */
+.eoPhaseFlow { gap: 0.25rem; }
+.eoPhaseSteps { gap: 0.125rem 0; }
+.eoPhaseStep { white-space: nowrap; }
+.eoPhaseStep[data-state="done"] .sapMObjStatus { opacity: 0.75; }
+.eoPhaseStep[data-state="todo"] .sapMObjStatus { opacity: 0.45; }
+.eoPhaseStep[data-state="current"] .sapMObjStatus { font-weight: 600; }
+.eoPhaseArrow { margin: 0 0.25rem; font-size: 0.625rem; color: var(--sapContent_LabelColor); }
+.eoPhaseNext { gap: 0.25rem; }
+.eoAutoPhaseRules .sapMLIB { padding: 0; }

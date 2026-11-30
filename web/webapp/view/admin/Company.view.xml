@@ -22,6 +22,7 @@
 						<StandardListItem title="PDF-Layout" icon="sap-icon://pdf-attachment"><customData><core:CustomData key="tab" value="pdf"/></customData></StandardListItem>
 						<GroupHeaderListItem title="Arbeitsweise"/>
 						<StandardListItem title="Bauakten" icon="sap-icon://folder-full"><customData><core:CustomData key="tab" value="bauakte"/></customData></StandardListItem>
+						<StandardListItem title="Statuswechsel" icon="sap-icon://process"><customData><core:CustomData key="tab" value="statuswechsel"/></customData></StandardListItem>
 						<StandardListItem title="Nummernkreise" icon="sap-icon://number-sign"><customData><core:CustomData key="tab" value="nummernkreise"/></customData></StandardListItem>
 						<StandardListItem title="Dokumente und Freigaben" icon="sap-icon://approvals"><customData><core:CustomData key="tab" value="dokumente"/></customData></StandardListItem>
 						<StandardListItem title="Module" icon="sap-icon://puzzle"><customData><core:CustomData key="tab" value="module"/></customData></StandardListItem>
@@ -74,18 +75,37 @@
 							<Select id="setTemplate" selectedKey="{view>/s/bauakte/defaultTemplateId}" items="{view>/templates}" forceSelection="false">
 								<core:Item key="{view>key}" text="{view>text}"/>
 							</Select>
-							<core:Title text="Status automatisch"/>
-							<Label text="„Geplant“ → „In Ausführung“" labelFor="setAutoStart"/>
-							<Select id="setAutoStart" selectedKey="{view>/s/bauakte/autoStart}">
-								<core:Item key="both" text="Erster Einsatztag oder erste Aktivität vor Ort"/>
-								<core:Item key="firstAssignmentDay" text="Am ersten Einsatztag (geplanter Einsatz heute)"/>
-								<core:Item key="firstSiteActivity" text="Bei erster Aktivität vor Ort (Foto, Bautagebuch, Erstbegehung)"/>
-								<core:Item key="manual" text="Nur von Hand"/>
-							</Select>
-							<Label text="Nach Abnahme abschließen"/><Switch id="setAutoComplete" state="{view>/s/bauakte/autoCompleteAfterAcceptance}" customTextOn=" " customTextOff=" "/>
+							<core:Title text="Status"/>
+							<Label text="Automatische Statuswechsel"/>
+							<Link id="setAutoPhaseLink" text="Regeln im Bereich „Statuswechsel“ einstellen" press=".onAutoPhaseTab"/>
 							<Label text="Freigabelink für Kunden gültig" labelFor="setLinkDays"/>
 							<StepInput id="setLinkDays" value="{view>/s/bauakte/acceptanceLinkDays}" min="1" max="60" description="Tage" width="12rem"/>
 						</form:SimpleForm>
+					</IconTabFilter>
+					<IconTabFilter key="statuswechsel" text="Statuswechsel">
+						<!-- Automatische Statuswechsel: jede Regel einzeln; nur vorwärts, nie zurück, Abschließen bleibt eine Handlung im Büro -->
+						<MessageStrip id="autoPhaseInfo" showIcon="true" type="Information" class="sapUiSmallMarginBottom"
+							text="EstrichONE schaltet den Status einer Bauakte automatisch weiter, wenn ein Ereignis eindeutig ist. Jede Regel greift je Bauakte nur einmal und nur vorwärts: Eine von Hand weitergeschaltete Bauakte wird nie zurückgesetzt. Abschließen bleibt immer Ihre Entscheidung. Im Verlauf der Bauakte steht jeder Wechsel als „Automatisch: Grund“; bei wichtigen Wechseln erhält die zuständige Person eine Benachrichtigung."/>
+						<MessageStrip id="autoPhaseLexware" showIcon="true" type="Warning" class="sapUiSmallMarginBottom"
+							visible="{= ${session>/modules/lexware} !== true }"
+							text="Regeln mit dem Hinweis „Lexware Office“ wirken erst mit eingeschaltetem Modul Lexware Office. Die übrigen Regeln arbeiten ohne Lexware Office."/>
+						<List id="autoPhaseRules" items="{view>/autoPhaseRules}" class="eoAutoPhaseRules" showSeparators="Inner" ariaLabelledBy="autoPhaseTitle"
+							headerText="Regeln">
+							<CustomListItem>
+								<HBox alignItems="Center" justifyContent="SpaceBetween" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+									<VBox class="sapUiSmallMarginEnd">
+										<HBox alignItems="Center" wrap="Wrap">
+											<core:Icon src="{view>icon}" class="sapUiTinyMarginEnd" decorative="true"/>
+											<Title text="{view>title}" level="H4" titleStyle="H6" wrapping="true"/>
+											<ObjectStatus text="Lexware Office" state="Information" visible="{view>lexware}" class="sapUiTinyMarginBegin"/>
+										</HBox>
+										<Text text="{view>description}" wrapping="true" class="eoMuted"/>
+									</VBox>
+									<Switch state="{view>on}" change=".onAutoPhaseRule" customTextOn=" " customTextOff=" " tooltip="{view>title}"/>
+								</HBox>
+							</CustomListItem>
+						</List>
+						<core:InvisibleText id="autoPhaseTitle" text="Automatische Statuswechsel"/>
 					</IconTabFilter>
 					<IconTabFilter key="nummernkreise" text="Nummernkreise">
 						<VBox renderType="Bare" class="sapUiSmallMarginTop">
@@ -367,6 +387,15 @@
 							<Text text="{view>/chat/conversations} Unterhaltungen, {view>/chat/messages} Nachrichten (verschlüsselt){= ${view>/chat/lastCleanupAt} ? ', letzte Löschung ' + ${view>/chat/cleanupText} : '' }"/>
 							<Label text="Betroffenenrechte"/>
 							<Text text="Auskunft und Löschung je Person: Verwaltung › Benutzer › Sprechblase in der Zeile der Person. Rechte: „Chat nutzen“ und „Chat verwalten“ (Rollen)." class="eoMuted"/>
+						</form:SimpleForm>
+						<form:SimpleForm id="materialMasterForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" maxContainerCols="1" width="56rem"
+							class="sapUiMediumMarginTop">
+							<core:Title text="Materialstamm und Lexware Office"/>
+							<Label text="Materialstamm trotz Lexware Office zeigen" labelFor="setShowMaterials"/>
+							<VBox>
+								<Switch id="setShowMaterials" state="{view>/s/materials/showMaterialMasterWithLexware}" customTextOn=" " customTextOff=" "/>
+								<Text class="eoMuted" text="Mit Lexware Office (Artikelabgleich oder Verkauf) sind „Artikel und Leistungen“ der Katalog, der Materialstamm ist in der Navigation ausgeblendet. Seine Daten bleiben erhalten und sind in Bestellungen und Bauakten weiter lesbar. Hier blenden Sie ihn wieder ein (nach dem Speichern)."/>
+							</VBox>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="system" text="Weitere Bereiche">

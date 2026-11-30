@@ -133,14 +133,21 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
         store.update(EntityTypes.BAUAKTE, id, mapOf("initialInspectionWaived" to toJson(false), "initialInspectionWaivedReason" to JsonNull))
     }
 
-    /** Status ändern (`bauakte.setStatus`); Storno braucht eine Begründung. */
-    fun setStatus(id: String, status: BauakteStatus, reason: String? = null) {
+    /** Status ändern über den groben Status (älterer Weg); setzt die passende Phase. Storno braucht eine Begründung. */
+    fun setStatus(id: String, status: BauakteStatus, reason: String? = null) = setPhase(id, BauaktePhase.fromStatus(status), reason)
+
+    /**
+     * Phase ändern (`bauakte.setStatus` mit `phase` und `basePhase`). Der grobe Status geht mit, damit ein älterer Server die
+     * Änderung ebenfalls versteht. Storno braucht eine Begründung.
+     */
+    fun setPhase(id: String, phase: BauaktePhase, reason: String? = null) {
         val current = bauakte(id) ?: return
-        if (status == BauakteStatus.Cancelled) require(!reason.isNullOrBlank()) { "Bitte den Grund für das Storno angeben." }
+        if (phase == BauaktePhase.Cancelled) require(!reason.isNullOrBlank()) { "Bitte den Grund für das Storno angeben." }
         store.operation(
             EntityTypes.BAUAKTE, id, "bauakte.setStatus",
-            json("status" to status.raw, "baseStatus" to current.status.raw, "reason" to reason.clean()),
-            mapOf("status" to toJson(status.raw)),
+            json("phase" to phase.raw, "basePhase" to current.phase.raw, "status" to phase.status.raw, "baseStatus" to current.status.raw,
+                "reason" to reason.clean()),
+            mapOf("phase" to toJson(phase.raw), "status" to toJson(phase.status.raw)),
         )
     }
 

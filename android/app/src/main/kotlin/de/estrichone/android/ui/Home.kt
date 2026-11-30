@@ -403,7 +403,7 @@ fun TodayJobCard(job: PlannedJob, session: Session, phase: TodayGlance.Phase = T
             Text(job.bauakteTitle, style = MaterialTheme.typography.titleLarge)
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(job.bauakteNumber ?: "Neu", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-                bauakte?.let { StatusChip(it.status, Modifier.padding(start = 8.dp)) }
+                bauakte?.let { PhaseChip(it.phase, Modifier.padding(start = 8.dp)) }
             }
             job.bauakteAddress?.let { Secondary(it, Modifier.padding(top = 4.dp)) }
         }

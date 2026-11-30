@@ -7,8 +7,8 @@ klar getrennt:
   erfassen Sie mit dem Modul „Verkauf“ in EstrichONE, passend zur Bauakte, und senden sie an Lexware Office. Lexware
   Office bleibt Buchhaltung, Nummernkreis und Belegarchiv; dort versenden und buchen Sie die Belege (siehe „Verkauf“).
 - **Artikel und Leistungen** gleicht EstrichONE mit den Artikeln in Lexware Office ab (Modul „Lexware Office: Artikel“).
-- **Status der Bauakte** folgt auf Wunsch dem Angebots- und Rechnungsstatus (Modul „Lexware Office: Status der Bauakte
-  automatisch“).
+- **Status der Bauakte** folgt dem Angebots- und Rechnungsstatus (automatische Statuswechsel, Einstellungen ›
+  Statuswechsel).
 - **EstrichONE zeigt die Belege an**: am Kunden alle Rechnungen und Angebote, in der Bauakte die zugeordneten, jeweils
   mit Nummer, Datum, Betrag und Status. Abgeschlossene Belege öffnen Sie direkt als PDF; ein Klick führt zum Beleg in
   Lexware Office.
@@ -469,25 +469,35 @@ zweiten Beleg. Solange ein Beleg noch nicht übergeben ist, können Sie ihn verw
 
 ## Status der Bauakte aus Lexware Office
 
-Mit dem Modul **Lexware Office: Status der Bauakte automatisch** (setzt Lexware Office voraus, nach der Installation aus)
-folgt die Bauakte dem Stand der zugeordneten Belege. Die Regeln schalten Sie unter **Verwaltung** → **Integrationen** →
-**Lexware Office** bei **Status der Bauakte** einzeln ein und aus:
+Angebote, Auftragsbestätigungen und Rechnungen schalten den Status der Bauakte automatisch weiter. Die Regeln gehören zu
+den **automatischen Statuswechseln** und stehen unter **Verwaltung** → **Systemeinstellungen** → **Statuswechsel**
+(Vorgabe: an). Sie wirken, sobald das Modul Lexware Office eingeschaltet und eingerichtet ist; ein eigenes Modul ist dafür
+nicht mehr nötig.
 
-- **Angenommenes Angebot:** Ist ein zugeordnetes Angebot in Lexware Office angenommen und steht die Bauakte auf
-  „Anfrage“, setzt EstrichONE sie auf „Geplant“.
-- **Alle Rechnungen bezahlt:** Sind alle zugeordneten Rechnungen bezahlt (mindestens eine, keine offen oder überfällig,
-  keine offene Gutschrift) und ist die Bauakte weder abgeschlossen noch storniert, erhält sie das Kennzeichen
-  **Zur Abschlussprüfung** mit dem Hinweis „Rechnungen vollständig bezahlt, bitte prüfen und abschließen“.
+- **Angebot erstellt:** Ein Angebot wird aus dem Verkauf an Lexware Office gesendet oder aus Lexware Office der Bauakte
+  zugeordnet. Eine **Anfrage** wird **Angebot erstellt**.
+- **Beauftragt:** Ein zugeordnetes Angebot ist in Lexware Office angenommen, oder eine Auftragsbestätigung ist gesendet
+  bzw. zugeordnet. Die Bauakte wird **Beauftragt**.
+- **Angebot abgelehnt:** Alle zugeordneten Angebote sind abgelehnt, keines ist offen oder angenommen und es gibt keine
+  Auftragsbestätigung.
+- **Abgerechnet:** Eine Schluss- oder Einzelrechnung ist im Verkauf gesendet. Eine aus Lexware Office zugeordnete Rechnung
+  zählt erst ab **In Ausführung**, weil ihr Zweck (Abschlag oder Schluss) dort nicht erkennbar ist.
+- **Zur Abschlussprüfung:** Alle zugeordneten Rechnungen sind bezahlt (mindestens eine, keine offen oder überfällig, keine
+  offene Gutschrift), frühestens ab **In Ausführung**. Hinweis: „Rechnungen vollständig bezahlt, bitte prüfen und
+  abschließen“.
 
-Die Regeln laufen beim Statusabgleich der Belege (beim Öffnen der Bauakte, mit **Aktualisieren** und regelmäßig im
-Hintergrund). Sie gehen nur vorwärts: Kein Status wird zurückgesetzt, und eine Bauakte, die jemand schon weitergeschaltet
-hat, bleibt unverändert. Die zuständige Person erhält eine Benachrichtigung; der Verlauf vermerkt „automatisch durch
-Lexware Office“.
+Die Regeln laufen nach dem Senden, nach dem Zuordnen, beim Öffnen der Bauakte, mit **Aktualisieren** und regelmäßig im
+Hintergrund. Sie gehen nur vorwärts: Kein Status wird zurückgesetzt, und eine Bauakte, die jemand schon weitergeschaltet
+hat, bleibt unverändert. Bei wichtigen Wechseln erhält die zuständige Person eine Benachrichtigung; der Verlauf vermerkt
+„Automatisch: Grund (Lexware Office)“.
 
 **Abschließen bleibt eine bewusste Handlung.** Im Kopf der Bauakte stehen dafür **Abschließen** (der gewohnte Ablauf) und
-**Prüfung zurückstellen**. Zurückgestellt wird das Kennzeichen erst wieder gesetzt, wenn sich der Zahlstand ändert, etwa
-durch eine weitere bezahlte Rechnung. In der Bauaktenliste zeigt der Reiter **Zur Abschlussprüfung** alle betroffenen
-Bauakten. Die Apps zeigen das Kennzeichen in der Bauakte an.
+**Prüfung zurückstellen** (zurück auf **Abgerechnet**). Zurückgestellt kommt die Prüfung erst wieder, wenn sich der
+Zahlstand ändert, etwa durch eine weitere bezahlte Rechnung. In der Bauaktenliste zeigt der Reiter **Zur
+Abschlussprüfung** alle betroffenen Bauakten; die Apps zeigen den Status in der Bauakte an.
+
+Mit Lexware Office und Artikelabgleich oder Verkauf ist der **Materialstamm** in der Navigation ausgeblendet; **Artikel und
+Leistungen** sind dann der Katalog. Unter **Module** lässt er sich wieder einblenden ([Kapitel 9](09-administration.md)).
 
 ![Zur Abschlussprüfung](bilder/lexware-abschlusspruefung.png "Kennzeichen und Aktionen im Kopf der Bauakte")
 

@@ -102,11 +102,11 @@ fun BauaktenScreen(selected: String?) {
     val customers by session.local { session.service.contacts().associateBy { it.id } }
     val list = remember(all, customers, search, filter, next) {
         SiteList.ordered(
-            all.filter { it.matches(search, customers[it.customerId]) && (search.isNotBlank() || SiteList.matches(filter, it.status, it.id.lowercase() in todayIds)) },
+            all.filter { it.matches(search, customers[it.customerId]) && (search.isNotBlank() || SiteList.matches(filter, it.phase, it.id.lowercase() in todayIds)) },
             { it.id.lowercase() }, { it.status }, { it.number }, next, today.toString(),
         )
     }
-    val counts = remember(all, next) { SiteList.Filter.entries.associateWith { f -> all.count { SiteList.matches(f, it.status, it.id.lowercase() in todayIds) } } }
+    val counts = remember(all, next) { SiteList.Filter.entries.associateWith { f -> all.count { SiteList.matches(f, it.phase, it.id.lowercase() in todayIds) } } }
     val status by session.status.collectAsState()
     val scope = rememberCoroutineScope()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -133,7 +133,8 @@ fun BauaktenScreen(selected: String?) {
                 OfflineBanner(session)
                 SearchField(search, { search = it }, "Nummer, Bauvorhaben, Ort, Kunde")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SiteList.Filter.entries.filter { it != SiteList.Filter.Today || (counts[it] ?: 0) > 0 || filter == it }.forEach { f ->
+                    // Filter je Phase: nur Phasen mit Bauakten (und der gewählte Filter), dazu Laufend, Altakten, Alle.
+                    SiteList.Filter.entries.filter { it.always || (counts[it] ?: 0) > 0 || filter == it }.forEach { f ->
                         FilterChip(selected = filter == f && search.isBlank(), onClick = { filter = f }, label = { Text("${f.title} ${counts[f] ?: 0}") },
                             colors = FilterChipDefaults.filterChipColors(containerColor = tones.card), modifier = Modifier.heightIn(min = 40.dp))
                     }
@@ -170,7 +171,7 @@ fun BauaktenScreen(selected: String?) {
                                 Text(b.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Secondary(listOfNotNull(b.street, b.city).joinToString(", "), maxLines = 1)
                             }
-                            StatusChip(b.status)
+                            PhaseChip(b.phase)
                             Icon(Icons.Outlined.Visibility, "Nur ansehen", tint = tones.textSecondary, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
@@ -201,7 +202,7 @@ fun BauakteRow(b: Bauakte, customer: de.estrichone.core.Contact?, job: PlannedJo
                 Spacer(Modifier.width(8.dp))
                 SyncMark(b.syncState)
                 Spacer(Modifier.weight(1f))
-                StatusChip(b.status)
+                PhaseChip(b.phase)
             }
             Text(b.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Secondary(listOfNotNull(listOfNotNull(b.postalCode, b.city).joinToString(" ").ifBlank { null } ?: b.addressLine, customer?.name).joinToString(", "), maxLines = 1)

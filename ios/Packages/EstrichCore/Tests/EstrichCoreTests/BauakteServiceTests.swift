@@ -365,6 +365,40 @@ struct BauakteServiceTests {
         #expect(try await service.bauakte(other)?.status == .cancelled)
     }
 
+    @Test("Phase: setzen mit grobem Status für ältere Server, Rückfall auf den Status ohne Phase vom Server")
+    func phaseChange() async throws {
+        let server = SimulatedSyncServer()
+        let (service, engine, _, _) = try makeService(server: server)
+        let id = try await service.create(NewBauakte(title: "Phase"))
+        #expect(await engine.synchronize() == .completed)
+        try await service.changePhase(.readyForCovering, of: id)
+        let local = try #require(try await service.bauakte(id))
+        #expect(local.phase == .readyForCovering && local.status == .drying, "sofort lokal, vor der Übertragung")
+        let payload = try #require(try await service.store.operations().first?.payload)
+        #expect(payload["phase"]?.string == "readyForCovering" && payload["status"]?.string == "drying")
+        #expect(await engine.synchronize() == .completed)
+        #expect(server.entity(id)?["phase"]?.string == "readyForCovering")
+        #expect(try await service.bauakte(id)?.phase == .readyForCovering)
+
+        // Älterer Server: kennt nur den Status, die App zeigt die passende Phase statt still „Geplant“.
+        server.withoutPhase = true
+        let old = try await service.create(NewBauakte(title: "Alt"))
+        #expect(await engine.synchronize() == .completed)
+        server.serverSideChange("bauakte", id: old, data: (server.entity(old) ?? [:]).merging(["status": "inquiry"]))
+        #expect(await engine.synchronize() == .completed)
+        #expect(try await service.bauakte(old)?.phase == .inquiry)
+        try await service.changePhase(.paused, of: old)
+        #expect(await engine.synchronize() == .completed)
+        #expect(server.entity(old)?["status"]?.string == "planned", "Pausiert kommt beim älteren Server als „Geplant“ an")
+
+        // Unbekannte Phase (neuerer Server): Rückfall auf den Status.
+        server.serverSideChange("bauakte", id: old, data: (server.entity(old) ?? [:]).merging(["status": "drying", "phase": "spaeterNeu"]))
+        #expect(await engine.synchronize() == .completed)
+        #expect(try await service.bauakte(old)?.phase == .drying)
+        #expect(BauaktePhase.allCases.count == 14)
+        #expect(BauaktePhase.allCases.allSatisfy { BauaktePhase(status: $0.status).status == $0.status })
+    }
+
     @Test("Erstbegehung nicht erforderlich: offline vermerken, Hinweis entfällt, Server setzt Name und Datum, rückgängig")
     func initialInspectionWaiver() async throws {
         let server = SimulatedSyncServer()

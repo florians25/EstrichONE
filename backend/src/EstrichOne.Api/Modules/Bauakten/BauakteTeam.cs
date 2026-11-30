@@ -275,7 +275,17 @@ internal sealed class BauakteOwnHints : IBauakteHintSource
     public Task<IReadOnlyList<BauakteHint>> GetHintsAsync(Bauakte bauakte, DateOnly today, CancellationToken cancellationToken)
     {
         var hints = new List<BauakteHint>();
-        if (bauakte.Status == BauakteStatus.Cancelled)
+        if (bauakte.Phase == BauaktePhase.Declined)
+        {
+            hints.Add(new("declined", BauakteHintSeverity.Warning, "Angebot abgelehnt."));
+        }
+
+        if (bauakte.Phase == BauaktePhase.Paused)
+        {
+            hints.Add(new("paused", BauakteHintSeverity.Info, "Pausiert."));
+        }
+
+        if (bauakte.Phase == BauaktePhase.Cancelled)
         {
             hints.Add(new("cancelled", BauakteHintSeverity.Danger,
                 bauakte.CancellationReason is null ? "Storniert." : $"Storniert: {bauakte.CancellationReason}"));
@@ -288,7 +298,7 @@ internal sealed class BauakteOwnHints : IBauakteHintSource
             hints.Add(new("address_missing", BauakteHintSeverity.Info, "Keine Baustellenadresse hinterlegt."));
         }
 
-        if (bauakte.PlannedEnd is { } end && end < today && bauakte.Status is BauakteStatus.Planned or BauakteStatus.InProgress)
+        if (bauakte.PlannedEnd is { } end && end < today && bauakte.Phase is BauaktePhase.Ordered or BauaktePhase.Planned or BauaktePhase.InProgress)
         {
             hints.Add(new("period_exceeded", BauakteHintSeverity.Warning, $"Geplantes Ende ({end:dd.MM.yyyy}) ist überschritten."));
         }

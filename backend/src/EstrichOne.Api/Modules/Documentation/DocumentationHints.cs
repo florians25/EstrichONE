@@ -22,7 +22,7 @@ internal sealed class DocumentationHints(EstrichOneDbContext db, Organization.Ex
             .OrderByDescending(i => i.PerformedAt).ToListAsync(cancellationToken);
 
         // „Erstbegehung nicht erforderlich“ zählt wie eine erfasste Erstbegehung.
-        if (bauakte.Status is BauakteStatus.Planned or BauakteStatus.InProgress
+        if (bauakte.Phase is BauaktePhase.Ordered or BauaktePhase.Planned or BauaktePhase.InProgress
             && !bauakte.InitialInspectionWaived
             && inspections.All(i => i.Kind != InspectionKind.InitialInspection)
             && (await settings.GetAsync(cancellationToken)).Bauakte.WarnMissingInspection)
@@ -31,7 +31,7 @@ internal sealed class DocumentationHints(EstrichOneDbContext db, Organization.Ex
         }
 
         var lastCm = inspections.FirstOrDefault(i => i.Kind == InspectionKind.CmMeasurement);
-        if (lastCm is not null && bauakte.Status is BauakteStatus.InProgress or BauakteStatus.Drying)
+        if (lastCm is not null && bauakte.Phase is BauaktePhase.InProgress or BauaktePhase.Drying or BauaktePhase.ReadyForCovering)
         {
             var measured = lastCm.MeasuredCmPercent?.ToString("0.0#", German) ?? "–";
             var limit = lastCm.LimitCmPercent?.ToString("0.0#", German) ?? "–";

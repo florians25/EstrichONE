@@ -1,6 +1,7 @@
 import BaseController from "../BaseController";
 import type View from "sap/ui/core/mvc/View";
 import type Event from "sap/ui/base/Event";
+import type Control from "sap/ui/core/Control";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type MenuItem from "sap/m/MenuItem";
@@ -22,9 +23,10 @@ import { isoDay, parseDay } from "../../util/days";
 import { address, area, cmNumber, date } from "../../util/format";
 import { openForm } from "../../util/forms";
 import { archiveAfterCompletion, askComplete } from "../../util/completeDialog";
-import { assignmentKinds, bauakteStatus, flowStatuses, statusMarkerColors } from "../../util/labels";
+import { allPhases, assignmentKinds, bauaktePhase, nextPhases, phaseOf, phaseSteps } from "../../util/labels";
+import { openPhaseDialog } from "../../util/phaseDialog";
 import type {
-	BauakteDetail, BauakteHint, BauakteMember, BauakteStatus, ContactResponse, DirectoryUser,
+	BauakteDetail, BauakteHint, BauakteMember, BauaktePhase, ContactResponse, DirectoryUser,
 } from "../../util/models";
 import type { RouteMatch } from "../../util/router";
 import { session } from "../../util/session";
@@ -188,6 +190,11 @@ export default class ObjectController extends BaseController {
 	private apply(b: BauakteDetail): void {
 		const m = this.m();
 		m.setProperty("/bauakte", b);
+		// Phase (ältere Server: aus dem Status), Statusfluss und nächste mögliche Phasen.
+		const phase = phaseOf(b);
+		m.setProperty("/phase", phase);
+		m.setProperty("/flow", phaseSteps(phase));
+		m.setProperty("/nextPhases", nextPhases(phase).map((key) => ({ key, text: bauaktePhase[key].text, description: bauaktePhase[key].description })));
 		this.applyAccess();
 		const place = address(b);
 		m.setProperty("/routeUrl", b.latitude !== null && b.longitude !== null
@@ -212,7 +219,7 @@ export default class ObjectController extends BaseController {
 		}
 		m.setProperty("/periodText", b.plannedStart || b.plannedEnd ? `${date(b.plannedStart)} bis ${date(b.plannedEnd)}` : "–");
 		m.setProperty("/markers", b.latitude !== null && b.longitude !== null
-			? [{ id: b.id, latitude: b.latitude, longitude: b.longitude, color: statusMarkerColors[b.status], label: b.title }] : []);
+			? [{ id: b.id, latitude: b.latitude, longitude: b.longitude, color: bauaktePhase[phaseOf(b)].color, label: b.title }] : []);
 		this.updateContactFacts();
 		document.title = `${b.number ?? ""} ${b.title} (EstrichONE)`.trim();
 		void this.loadChatGroup(b.id);
@@ -449,16 +456,27 @@ export default class ObjectController extends BaseController {
 		}
 	}
 
-	onStatusMenu(event: Event): void {
-		const item = (event as unknown as { getParameter(n: string): MenuItem }).getParameter("item");
-		const status = item.getKey() as BauakteStatus;
-		if (status !== this.cur().status) {
-			void this.save({ status }, `Status: ${bauakteStatus[status].text}`);
-		}
+	/** Statusauswahl: alle Phasen in Gruppen; Abschließen und Stornieren laufen über ihre Dialoge. */
+	async onStatusDialog(): Promise<void> {
+		const phase = await openPhaseDialog(phaseOf(this.cur()), () => this.nav("/system/firmendaten?bereich=statuswechsel"));
+		if (phase) await this.changePhase(phase);
+	}
+
+	/** „Nächster Schritt“ im Statusfluss. */
+	onNextPhase(event: Event): void {
+		const key = (event.getSource() as Control).getBindingContext("akte")?.getProperty("key") as BauaktePhase;
+		if (key) void this.changePhase(key);
+	}
+
+	private async changePhase(phase: BauaktePhase): Promise<void> {
+		if (phase === phaseOf(this.cur())) return;
+		if (phase === "completed") return this.onComplete();
+		if (phase === "cancelled") return this.onCancel();
+		await this.save({ phase }, `Status: ${bauaktePhase[phase].text}`);
 	}
 
 	onTakeOver(): void {
-		void this.save({ status: "planned" }, this.t("akte.takenOver"));
+		void this.save({ phase: "ordered" }, this.t("akte.takenOver"));
 	}
 
 	/** Abschlussdialog: „Abschließen“ bzw. – mit eingerichtetem Archivserver – „Abschließen & Archivieren“. */
@@ -466,11 +484,11 @@ export default class ObjectController extends BaseController {
 		const choice = await askComplete({ question: this.t("akte.completeConfirm"), complete: this.t("akte.complete") });
 		if (!choice) return;
 		const b = this.cur();
-		if (!await this.save({ status: "completed" }, this.t("akte.completed"))) return;
+		if (!await this.save({ phase: "completed" }, this.t("akte.completed"))) return;
 		if (choice === "completeAndArchive") await archiveAfterCompletion(b.id, b.title);
 	}
 
-	/** „Prüfung zurückstellen“: Kennzeichen „Zur Abschlussprüfung“ entfernen (wird bei geändertem Zahlstatus erneut gesetzt). */
+	/** „Prüfung zurückstellen“: zurück auf „Abgerechnet“ (wird bei geändertem Zahlstatus erneut zur Prüfung gestellt). */
 	async onDismissReview(): Promise<void> {
 		const done = await this.run(() => post<BauakteDetail>(`bauakten/${this.id}/review/dismiss`), "Prüfung zurückgestellt");
 		if (done) {
@@ -480,7 +498,7 @@ export default class ObjectController extends BaseController {
 	}
 
 	onReactivate(): void {
-		void this.save({ status: "planned", cancellationReason: null }, this.t("akte.reactivated"));
+		void this.save({ phase: "ordered", cancellationReason: null }, this.t("akte.reactivated"));
 	}
 
 	async onCancel(): Promise<void> {
@@ -489,7 +507,7 @@ export default class ObjectController extends BaseController {
 			intro: this.t("akte.cancelIntro"),
 			fields: [{ key: "reason", label: this.t("akte.cancelReason"), type: "textarea", required: true, maxLength: 500, placeholder: "z. B. Kunde hat abgesagt" }],
 			submit: async (v) => {
-				await saveBauakte(this.cur(), { status: "cancelled", cancellationReason: String(v.reason) });
+				await saveBauakte(this.cur(), { phase: "cancelled", cancellationReason: String(v.reason) });
 				akte.invalidate(this.id);
 				this.toast(this.t("akte.cancelled"));
 			},
@@ -502,11 +520,12 @@ export default class ObjectController extends BaseController {
 		const customer = this.m().getProperty("/customer") as ContactResponse | null;
 		await openForm({
 			title: this.t("akte.editTitle"), large: true,
-			initial: { ...b, status: b.status === "cancelled" ? "planned" : b.status },
+			initial: { ...b, phase: phaseOf(b) },
 			fields: [
 				{ key: "base", label: "Basisdaten", type: "section" },
 				{ key: "title", label: "Bauvorhaben", required: true, maxLength: 200 },
-				{ key: "status", label: "Status", type: "select", required: true, options: flowStatuses.map((s) => ({ key: s, text: bauakteStatus[s].text })) },
+				{ key: "phase", label: "Status", type: "select", required: true,
+					options: allPhases.filter((p) => p !== "cancelled" || phaseOf(b) === "cancelled").map((p) => ({ key: p, text: bauaktePhase[p].text })) },
 				{ key: "customerId", label: "Kunde", type: "customer", displayText: customer?.name },
 				{ key: "responsibleUserId", label: "Zuständig", type: "select", options: people.map((p: DirectoryUser) => ({ key: p.id, text: p.displayName })) },
 				{ key: "plannedStart", label: "Ausführung ab", type: "date" },
@@ -522,7 +541,7 @@ export default class ObjectController extends BaseController {
 			submit: async (v) => {
 				const text = (key: string) => (v[key] ? String(v[key]) : null);
 				await saveBauakte(b, {
-					title: String(v.title), status: (b.status === "cancelled" ? b.status : v.status) as BauakteStatus, customerId: text("customerId"),
+					title: String(v.title), phase: (phaseOf(b) === "cancelled" ? "cancelled" : v.phase) as BauaktePhase, customerId: text("customerId"),
 					responsibleUserId: text("responsibleUserId"), plannedStart: text("plannedStart"), plannedEnd: text("plannedEnd"),
 					street: text("street"), postalCode: text("postalCode"), city: text("city"), siteNotes: text("siteNotes"), description: text("description"),
 				});

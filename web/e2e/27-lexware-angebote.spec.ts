@@ -4,7 +4,7 @@ import { LexwareStub, STUB_KEY } from './lexwareStub';
 
 // Artikelabgleich, Angebote (Beta) und Status der Bauakte gegen die nachgebildete Lexware-API dieses Testprozesses:
 // Artikel übernehmen, Angebot aus der Bauakte mit Vorschlägen vorbereiten, als Entwurf senden (ohne finalize, nur einmal),
-// Beleg in der Bauakte, angenommenes Angebot setzt die Anfrage auf „Geplant“, bezahlte Rechnungen stellen zur Abschlussprüfung.
+// Beleg in der Bauakte, angenommenes Angebot setzt die Anfrage auf „Beauftragt“, bezahlte Rechnungen stellen zur Abschlussprüfung.
 test.describe.configure({ mode: 'serial' });
 
 const stub = new LexwareStub();
@@ -33,8 +33,7 @@ test('Artikel und Leistungen: Abgleich aus Lexware Office', async ({ page }) => 
   // Einstellungen: Richtung des Artikelabgleichs (Vorgabe aus Lexware Office) und Regeln des Bauaktenstatus.
   await page.goto('/system/lexware-office');
   await expect(page.locator('[id$="lxArticleSync"]').first()).toContainText('Aus Lexware Office nach EstrichONE');
-  await expect(page.locator('[id$="lxRuleQuotation"]').first()).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('[id$="lxRuleInvoices"]').first()).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[id$="lxAutoPhaseLink"]').first()).toBeVisible();
 
   await page.goto('/artikel');
   await expect(page.locator('[id$="articleTable"]')).toContainText('Noch keine Einträge');
@@ -130,12 +129,23 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   await expect(row.getByRole('button', { name: 'In Lexware öffnen' })).toBeVisible();
   await page.screenshot({ path: 'test-results/angebot-bauakte.png' });
 
-  // Angebot in Lexware Office angenommen: Die Anfrage wird „Geplant“.
+  // Angebot gesendet: „Angebot erstellt“; in Lexware Office angenommen: „Beauftragt“.
+  expect((await apiCall<{ phase: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json.phase).toBe('quoted');
   const lexwareId = [...stub.vouchers.values()].find((v) => v.voucherType === 'quotation')!.id as string;
   stub.change(lexwareId, { status: 'accepted', number: 'AG-2026-0042' });
   await page.locator('[id$="invoiceRefresh"]').click();
   await expect(vouchers).toContainText('AG-2026-0042');
   await expect.poll(async () => (await apiCall<{ status: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json.status).toBe('planned');
+  expect((await apiCall<{ phase: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json.phase).toBe('ordered');
+
+  // Von Hand „In Ausführung“ über die Statusauswahl (Zahlungen zählen erst ab Beginn der Ausführung).
+  await page.reload();
+  await page.locator('[id$="statusButton"]').click();
+  const choice = page.getByRole('dialog', { name: 'Status der Bauakte' });
+  await expect(choice).toContainText('Viele Wechsel macht EstrichONE automatisch');
+  await choice.getByText('In Ausführung', { exact: true }).click();
+  await choice.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.getByRole('button', { name: /Status: In Ausführung/ })).toBeVisible();
 
   // Alle Rechnungen bezahlt: zur Abschlussprüfung, Abschließen bleibt von Hand.
   const invoice = stub.addVoucher({ type: 'invoice', status: 'paid', number: 'RE-2026-0100', date: '2026-11-20', dueDate: '2026-12-04', net: 7000, gross: 8330, contactId: contact });
@@ -144,9 +154,11 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   await page.locator('[id$="invoiceRefresh"]').click();
   await page.reload();
   await expect(page.locator('[id$="reviewStrip"]')).toContainText('Rechnungen vollständig bezahlt, bitte prüfen und abschließen');
-  await expect(page.locator('[id$="reviewBadge"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Status: Zur Abschlussprüfung/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/bauakte-abschlusspruefung.png' });
-  expect((await apiCall<{ status: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json.status).toBe('planned');
+  const reviewed = (await apiCall<{ status: string; phase: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json;
+  expect(reviewed.phase).toBe('review');
+  expect(reviewed.status).toBe('inProgress');
 
   await page.goto('/bauakten?status=review');
   await expect(page.getByRole('row').filter({ hasText: 'Reihenhäuser Sonnenhang' })).toContainText('Zur Abschlussprüfung');
@@ -155,6 +167,7 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   await page.locator('[id$="reviewDismiss"]').click();
   await expect(toast(page)).toContainText('Prüfung zurückgestellt');
   await expect(page.locator('[id$="reviewStrip"]')).toBeHidden();
+  await expect(page.getByRole('button', { name: /Status: Abgerechnet/ })).toBeVisible();
 
   // Module wieder aus, damit die übrigen Tests unverändert laufen.
   expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', {

@@ -63,12 +63,6 @@ internal sealed class BauakteReportBuilder(
     public static readonly IReadOnlySet<string> AllParts =
         new HashSet<string>(["uebersicht", "raeume", "tagebuch", "pruefungen", "maengel", "fotos"], StringComparer.OrdinalIgnoreCase);
 
-    private static readonly Dictionary<BauakteStatus, string> StatusText = new()
-    {
-        [BauakteStatus.Inquiry] = "Anfrage", [BauakteStatus.Planned] = "Geplant", [BauakteStatus.InProgress] = "In Ausführung",
-        [BauakteStatus.Drying] = "Trocknung", [BauakteStatus.Completed] = "Abgeschlossen", [BauakteStatus.Cancelled] = "Storniert",
-    };
-
     private static readonly Dictionary<DiaryWeather, string> Weather = new()
     {
         [DiaryWeather.Sunny] = "sonnig", [DiaryWeather.Cloudy] = "bewölkt", [DiaryWeather.Rain] = "Regen", [DiaryWeather.Snow] = "Schnee",
@@ -126,7 +120,7 @@ internal sealed class BauakteReportBuilder(
             section.AddPageBreak();
             section.AddParagraph("Übersicht", StyleNames.Heading1);
             AddFacts(section, width,
-                ("Bauvorhaben", info.Title), ("Aktennummer", info.Number), ("Status", StatusText.GetValueOrDefault(info.Status, info.Status.ToString())),
+                ("Bauvorhaben", info.Title), ("Aktennummer", info.Number), ("Status", BauaktePhases.Name(info.Phase)),
                 ("Baustelle", Address(info.Street, info.PostalCode, info.City)), ("Ausführung", Period(info.PlannedStart, info.PlannedEnd)),
                 ("Zuständig", info.ResponsibleName), ("Team", info.Team.Count > 0 ? string.Join(", ", info.Team) : null),
                 ("Ansprechpartner vor Ort", string.Join(", ", new[] { info.SiteContactName, info.SiteContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)))),
@@ -395,7 +389,7 @@ internal sealed class BauakteReportBuilder(
         title.Format.Font.Bold = true;
         title.Format.Font.Color = Brand;
         title.Format.SpaceAfter = Unit.FromPoint(4);
-        var number = section.AddParagraph(string.Join(", ", new[] { info.Number, StatusText.GetValueOrDefault(info.Status) }.Where(v => v is not null)));
+        var number = section.AddParagraph(string.Join(", ", new[] { info.Number, BauaktePhases.Name(info.Phase) }.Where(v => v is not null)));
         number.Format.Font.Size = 12;
         number.Format.SpaceAfter = Unit.FromCentimeter(1.2);
         AddFacts(section, width,

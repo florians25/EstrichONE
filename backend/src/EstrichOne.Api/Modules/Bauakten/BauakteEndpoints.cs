@@ -16,12 +16,12 @@ namespace EstrichOne.Api.Modules.Bauakten;
 public sealed record BauakteListItem(
     Guid Id, string? Number, string Title, BauakteStatus Status, string? Street, string? PostalCode, string? City,
     Guid? CustomerId, DateTimeOffset UpdatedAt, long Version, Guid? ResponsibleUserId, double? Latitude, double? Longitude,
-    bool IsAssigned = false, bool CanEdit = false, DateTimeOffset? ReviewRequestedAt = null);
+    bool IsAssigned = false, bool CanEdit = false, DateTimeOffset? ReviewRequestedAt = null, BauaktePhase Phase = BauaktePhase.Ordered);
 
 /// <summary>Baustelle mit Standort für die Kartenansicht.</summary>
 public sealed record BauakteMapPoint(
     Guid Id, string? Number, string Title, BauakteStatus Status, string? Street, string? City, double Latitude, double Longitude,
-    Guid? ResponsibleUserId);
+    Guid? ResponsibleUserId, BauaktePhase Phase = BauaktePhase.Ordered);
 
 public sealed record BauaktePage(IReadOnlyList<BauakteListItem> Items, string? NextCursor);
 
@@ -33,7 +33,8 @@ public sealed record BauakteDetail(
     string? SiteContactEmail = null, string? SiteNotes = null, string? CancellationReason = null, BauakteProject? Project = null,
     bool InitialInspectionWaived = false, string? InitialInspectionWaivedReason = null, Guid? InitialInspectionWaivedByUserId = null,
     string? InitialInspectionWaivedByName = null, DateTimeOffset? InitialInspectionWaivedAt = null,
-    bool? IsAssigned = null, bool? CanEdit = null, DateTimeOffset? ReviewRequestedAt = null, string? ReviewReason = null);
+    bool? IsAssigned = null, bool? CanEdit = null, DateTimeOffset? ReviewRequestedAt = null, string? ReviewReason = null,
+    BauaktePhase Phase = BauaktePhase.Ordered);
 
 /// <summary>„Erstbegehung nicht erforderlich“ setzen (<see cref="Waived"/> = true, Begründung optional) oder aufheben.</summary>
 public sealed record InitialInspectionWaiverRequest(bool Waived, [property: MaxLength(Bauakte.MaxWaiverReasonLength)] string? Reason = null);
@@ -54,9 +55,13 @@ public sealed record CreateBauakteRequest(
     BauakteProject? Project = null,
     DateOnly? PlannedStart = null,
     DateOnly? PlannedEnd = null,
-    [property: MaxLength(Bauakte.MaxSiteNotesLength)] string? SiteNotes = null);
+    [property: MaxLength(Bauakte.MaxSiteNotesLength)] string? SiteNotes = null,
+    BauaktePhase? Phase = null);
 
-/// <summary>Ersetzt alle bearbeitbaren Felder. Version per <c>If-Match</c>.</summary>
+/// <summary>
+/// Ersetzt alle bearbeitbaren Felder. Version per <c>If-Match</c>. Neue Clients senden <see cref="Phase"/>; ältere nur
+/// <see cref="Status"/> (gleicher grober Status lässt die Phase unverändert).
+/// </summary>
 public sealed record UpdateBauakteRequest(
     [property: Required, MaxLength(Bauakte.MaxTitleLength)] string Title,
     BauakteStatus Status,
@@ -75,7 +80,8 @@ public sealed record UpdateBauakteRequest(
     [property: MaxLength(320), EmailAddress] string? SiteContactEmail = null,
     [property: MaxLength(Bauakte.MaxSiteNotesLength)] string? SiteNotes = null,
     [property: MaxLength(500)] string? CancellationReason = null,
-    BauakteProject? Project = null);
+    BauakteProject? Project = null,
+    BauaktePhase? Phase = null);
 
 /// <summary>Löschen bestätigt der Benutzer mit seinem Passwort (02: „Löschen mit Passwortbestätigung“).</summary>
 public sealed record DeleteBauakteRequest([property: Required, MaxLength(1024)] string Password);
@@ -90,7 +96,7 @@ internal static class BauakteEndpoints
         var group = api.MapGroup("/bauakten").WithTags("Bauakten");
 
         group.MapGet("/", ListAsync).WithName("ListBauakten")
-            .WithSummary("Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile")
+            .WithSummary("Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), phase (eine oder mehrere, kommagetrennt), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile")
             .RequirePermission(Permissions.BauaktenRead);
 
         group.MapGet("/map", MapPointsAsync).WithName("ListBauakteMapPoints")
@@ -125,7 +131,7 @@ internal static class BauakteEndpoints
             .RequirePermission(Permissions.BauaktenEdit);
 
         group.MapPost("/{id:guid}/review/dismiss", DismissReviewAsync).WithName("DismissBauakteReview")
-            .WithSummary("„Prüfung zurückstellen“: Merkmal „Zur Abschlussprüfung“ entfernen (wird bei geändertem Zahlstatus erneut gesetzt)")
+            .WithSummary("„Prüfung zurückstellen“: Phase „Zur Abschlussprüfung“ zurück auf „Abgerechnet“ (wird bei geändertem Zahlstatus erneut gesetzt)")
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .RequirePermission(Permissions.BauaktenEdit);
@@ -142,7 +148,7 @@ internal static class BauakteEndpoints
         [FromQuery] string? search = null, [FromQuery] string? status = null,
         [FromQuery] string? cursor = null, [FromQuery] int? limit = null,
         [FromQuery] Guid? responsibleUserId = null, [FromQuery] Guid? customerId = null, [FromQuery] string? postalCode = null,
-        [FromQuery] bool? assigned = null, [FromQuery] bool? review = null)
+        [FromQuery] bool? assigned = null, [FromQuery] bool? review = null, [FromQuery] string? phase = null)
     {
         var pageSize = Math.Clamp(limit ?? DefaultPageSize, 1, MaxPageSize);
         var query = assigned == true
@@ -166,13 +172,31 @@ internal static class BauakteEndpoints
         }
         else if (status == "active")
         {
-            query = query.Where(b => b.Status != BauakteStatus.Completed && b.Status != BauakteStatus.Cancelled);
+            var open = BauaktePhases.Open.ToArray();
+            query = query.Where(b => open.Contains(b.Phase));
             status = null;
         }
         else if (status == "old")
         {
-            query = query.Where(b => b.Status == BauakteStatus.Completed || b.Status == BauakteStatus.Cancelled);
+            var closed = BauaktePhases.Closed.ToArray();
+            query = query.Where(b => closed.Contains(b.Phase));
             status = null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(phase))
+        {
+            var phases = new List<BauaktePhase>();
+            foreach (var part in phase.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (BauaktePhases.Parse(part) is not { } parsed)
+                {
+                    return Validation($"Unbekannte Phase „{part}“.");
+                }
+
+                phases.Add(parsed);
+            }
+
+            query = query.Where(b => phases.Contains(b.Phase));
         }
 
         if (status is not null)
@@ -197,7 +221,7 @@ internal static class BauakteEndpoints
 
         if (review == true)
         {
-            query = query.Where(b => b.ReviewRequestedAt != null);
+            query = query.Where(b => b.Phase == BauaktePhase.Review);
         }
 
         // Baustellen an derselben Adresse (Hinweis beim Anlegen einer Bauakte).
@@ -221,7 +245,7 @@ internal static class BauakteEndpoints
         var rows = await query.OrderByDescending(b => b.UpdatedAt).ThenByDescending(b => b.Id)
             .Take(pageSize + 1)
             .Select(b => new BauakteListItem(b.Id, b.Number, b.Title, b.Status, b.Street, b.PostalCode, b.City, b.CustomerId, b.UpdatedAt, b.Version,
-                b.ResponsibleUserId, b.Latitude, b.Longitude, false, false, b.ReviewRequestedAt))
+                b.ResponsibleUserId, b.Latitude, b.Longitude, false, false, b.ReviewRequestedAt, b.Phase))
             .ToListAsync(cancellationToken);
 
         var hasMore = rows.Count > pageSize;
@@ -243,12 +267,13 @@ internal static class BauakteEndpoints
             .Where(b => b.Latitude != null && b.Longitude != null);
         if (!all)
         {
-            query = query.Where(b => b.Status != BauakteStatus.Completed && b.Status != BauakteStatus.Cancelled);
+            var open = BauaktePhases.Open.ToArray();
+            query = query.Where(b => open.Contains(b.Phase));
         }
 
         var points = await query.OrderByDescending(b => b.UpdatedAt).Take(MaxMapPoints)
             .Select(b => new BauakteMapPoint(b.Id, b.Number, b.Title, b.Status, b.Street, b.City, b.Latitude!.Value, b.Longitude!.Value,
-                b.ResponsibleUserId))
+                b.ResponsibleUserId, b.Phase))
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(points);
     }
@@ -297,7 +322,7 @@ internal static class BauakteEndpoints
         var (bauakte, outcome) = await commands.CreateAsync(new NewBauakte(request.Id, request.Title, request.Street,
             request.PostalCode, request.City, request.Latitude, request.Longitude, request.Description, request.CustomerId,
             request.TemplateKey, request.Status == BauakteStatus.Inquiry ? BauakteStatus.Inquiry : BauakteStatus.Planned,
-            request.Project, request.PlannedStart, request.PlannedEnd, request.SiteNotes), cancellationToken);
+            request.Project, request.PlannedStart, request.PlannedEnd, request.SiteNotes, request.Phase), cancellationToken);
 
         switch (outcome)
         {
@@ -358,20 +383,28 @@ internal static class BauakteEndpoints
             return Validation("Das Ende darf nicht vor dem Beginn liegen.", "INVALID_PERIOD");
         }
 
-        if (request.Status == BauakteStatus.Cancelled && bauakte.Status != BauakteStatus.Cancelled && string.IsNullOrWhiteSpace(request.CancellationReason))
+        // Neue Clients senden die Phase, ältere nur den groben Status (gleicher Status lässt die Phase unverändert).
+        var targetPhase = request.Phase ?? (request.Status == bauakte.Status ? bauakte.Phase : BauaktePhases.FromStatus(request.Status));
+        if (targetPhase == BauaktePhase.Cancelled && bauakte.Phase != BauaktePhase.Cancelled && string.IsNullOrWhiteSpace(request.CancellationReason))
         {
             return Validation("Bitte einen Stornogrund angeben.", "CANCELLATION_REASON_REQUIRED");
         }
 
+        if (!BauakteStatusRules.CanChangePhase(bauakte.Phase, targetPhase) && targetPhase != BauaktePhase.Cancelled)
+        {
+            return Validation($"Von „{BauaktePhases.Name(bauakte.Phase)}“ ist der Wechsel auf „{BauaktePhases.Name(targetPhase)}“ nicht möglich.",
+                "STATUS_NOT_ALLOWED");
+        }
+
         var before = ToDetail(bauakte);
         bauakte.Rename(request.Title);
-        if (request.Status == BauakteStatus.Cancelled && !string.IsNullOrWhiteSpace(request.CancellationReason))
+        if (targetPhase == BauaktePhase.Cancelled && !string.IsNullOrWhiteSpace(request.CancellationReason))
         {
             bauakte.Cancel(request.CancellationReason);
         }
-        else
+        else if (targetPhase != bauakte.Phase)
         {
-            bauakte.ChangeStatus(request.Status);
+            bauakte.ChangePhase(targetPhase);
         }
 
         bauakte.Schedule(request.PlannedStart, request.PlannedEnd);
@@ -519,10 +552,10 @@ internal static class BauakteEndpoints
     /// <summary>Statuswechsel und geänderte Felder als Verlaufseinträge (ohne Inhalte).</summary>
     internal static void RecordChanges(IBauakteHistory history, BauakteDetail before, BauakteDetail after)
     {
-        if (before.Status != after.Status)
+        if (before.Phase != after.Phase)
         {
             history.Record(after.Id, BauakteHistoryActions.StatusChanged,
-                new Dictionary<string, string?> { ["from"] = before.Status.ToString(), ["to"] = after.Status.ToString() });
+                new Dictionary<string, string?> { ["from"] = before.Phase.ToString(), ["to"] = after.Phase.ToString() });
         }
 
         var details = new Dictionary<string, string?>();
@@ -575,7 +608,7 @@ internal static class BauakteEndpoints
         b.CustomerId, b.TemplateKey, b.ResponsibleUserId, b.CreatedByUserId, b.CreatedAt, b.UpdatedAt, b.Version,
         b.PlannedStart, b.PlannedEnd, b.SiteContactName, b.SiteContactPhone, b.SiteContactEmail, b.SiteNotes, b.CancellationReason, b.Project,
         b.InitialInspectionWaived, b.InitialInspectionWaivedReason, b.InitialInspectionWaivedByUserId, b.InitialInspectionWaivedByName,
-        b.InitialInspectionWaivedAt, null, null, b.ReviewRequestedAt, b.ReviewReason);
+        b.InitialInspectionWaivedAt, null, null, b.ReviewRequestedAt, b.ReviewReason, b.Phase);
 
     /// <summary>Nicht sichtbare und nicht vorhandene Bauakten sind von außen nicht unterscheidbar.</summary>
     private static ProblemHttpResult NotFound() =>

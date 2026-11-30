@@ -20,6 +20,7 @@ public sealed record SystemSettings
     public MediaSettings Media { get; init; } = new();
     public AppUpdateSettings AppUpdates { get; init; } = new();
     public MonitoringSettings Monitoring { get; init; } = new();
+    public MaterialSettings Materials { get; init; } = new();
 
     /// <summary>Werte auf erlaubte Bereiche begrenzen (auch für alte oder von Hand geänderte Daten).</summary>
     public SystemSettings Normalize() => this with
@@ -36,6 +37,7 @@ public sealed record SystemSettings
         Media = (Media ?? new()).Normalize(),
         AppUpdates = (AppUpdates ?? new()).Normalize(),
         Monitoring = (Monitoring ?? new()).Normalize(),
+        Materials = Materials ?? new(),
     };
 
     internal static string? Text(string? value, int max) =>
@@ -231,16 +233,108 @@ public sealed record BauakteDefaults
     /// <summary>Vorgeschlagene Bauakten-Vorlage im Anlage-Assistenten (Stammdaten).</summary>
     public Guid? DefaultTemplateId { get; init; }
 
-    /// <summary>„Geplant“ automatisch auf „In Ausführung“ setzen – Auslöser siehe <see cref="AutoStartTrigger"/>.</summary>
+    /// <summary>
+    /// Früher: „Geplant“ automatisch auf „In Ausführung“. Nur noch Ausgangswert für <see cref="AutoPhase"/>, wenn diese
+    /// Einstellung noch nicht gespeichert ist (ältere Installationen).
+    /// </summary>
     public AutoStartTrigger AutoStart { get; init; } = AutoStartTrigger.Both;
 
-    /// <summary>Nach freigegebener Abnahme ohne Vorbehalt und ohne offene Mängel automatisch abschließen.</summary>
-    public bool AutoCompleteAfterAcceptance { get; init; } = true;
+    /// <summary>Früher: nach Abnahme automatisch abschließen. Entfällt: Abschließen ist immer eine Handlung im Büro.</summary>
+    public bool AutoCompleteAfterAcceptance { get; init; }
+
+    /// <summary>Automatische Statuswechsel, je Regel schaltbar (docs/bauakte-phasen.md).</summary>
+    public AutoPhaseSettings? AutoPhase { get; init; }
 
     /// <summary>Gültigkeit des Freigabelinks für Kunden (Abnahmeprotokoll) in Tagen.</summary>
     public int AcceptanceLinkDays { get; init; } = 14;
 
-    public BauakteDefaults Normalize() => this with { AcceptanceLinkDays = Math.Clamp(AcceptanceLinkDays, 1, 60) };
+    public BauakteDefaults Normalize() => this with
+    {
+        AcceptanceLinkDays = Math.Clamp(AcceptanceLinkDays, 1, 60),
+        AutoPhase = AutoPhase ?? AutoPhaseSettings.FromLegacy(AutoStart),
+        AutoCompleteAfterAcceptance = false,
+    };
+}
+
+/// <summary>
+/// Automatische Statuswechsel der Bauakte, jede Regel einzeln. Vorgabe: an für alle eindeutig sicheren Regeln. Regeln zu
+/// Angeboten, Auftragsbestätigungen und Rechnungen wirken nur mit dem Modul Lexware Office.
+/// </summary>
+public sealed record AutoPhaseSettings
+{
+    /// <summary>Angebot gesendet oder zugeordnet: Anfrage wird „Angebot erstellt“.</summary>
+    public bool QuoteSent { get; init; } = true;
+
+    /// <summary>Angebot angenommen oder Auftragsbestätigung erstellt bzw. zugeordnet: „Beauftragt“.</summary>
+    public bool Ordered { get; init; } = true;
+
+    /// <summary>Angebot abgelehnt (kein anderes offen oder angenommen): „Angebot abgelehnt“.</summary>
+    public bool QuoteDeclined { get; init; } = true;
+
+    /// <summary>Erster Einsatz eingeplant: „Beauftragt“ wird „Geplant“.</summary>
+    public bool Scheduled { get; init; } = true;
+
+    /// <summary>Erster Einsatz eingeplant: auch eine Anfrage bzw. „Angebot erstellt“ wird „Geplant“.</summary>
+    public bool ScheduledFromInquiry { get; init; }
+
+    /// <summary>Erster Einsatztag erreicht oder Bautagebuch geschrieben: „In Ausführung“.</summary>
+    public bool Started { get; init; } = true;
+
+    /// <summary>Erstes Foto oder Erstbegehung vor Ort: „In Ausführung“ (nicht eindeutig, daher zunächst aus).</summary>
+    public bool SiteActivity { get; init; }
+
+    /// <summary>Alle Räume eingebracht: „Trocknung“.</summary>
+    public bool ScreedPlaced { get; init; } = true;
+
+    /// <summary>CM-Messung belegreif oder alle Räume belegreif: „Belegreif“.</summary>
+    public bool ReadyForCovering { get; init; } = true;
+
+    /// <summary>Abnahme unterschrieben: „Abgenommen“.</summary>
+    public bool Accepted { get; init; } = true;
+
+    /// <summary>Schlussrechnung erstellt bzw. zugeordnet: „Abgerechnet“.</summary>
+    public bool Invoiced { get; init; } = true;
+
+    /// <summary>Alle Rechnungen bezahlt: „Zur Abschlussprüfung“.</summary>
+    public bool Paid { get; init; } = true;
+
+    /// <summary>Regel nach Schlüssel (wie <c>BauakteAutoRules.Key</c>) eingeschaltet?</summary>
+    public bool IsOn(string key) => key switch
+    {
+        "quoteSent" => QuoteSent,
+        "ordered" => Ordered,
+        "quoteDeclined" => QuoteDeclined,
+        "scheduled" => Scheduled,
+        "started" => Started,
+        "siteActivity" => SiteActivity,
+        "screedPlaced" => ScreedPlaced,
+        "readyForCovering" => ReadyForCovering,
+        "accepted" => Accepted,
+        "invoiced" => Invoiced,
+        "paid" => Paid,
+        _ => false,
+    };
+
+    /// <summary>Ausgangswerte aus der früheren Einstellung „Geplant → In Ausführung“.</summary>
+    public static AutoPhaseSettings FromLegacy(AutoStartTrigger autoStart) => new()
+    {
+        Started = autoStart is AutoStartTrigger.Both or AutoStartTrigger.FirstAssignmentDay,
+        SiteActivity = autoStart == AutoStartTrigger.FirstSiteActivity,
+    };
+}
+
+/// <summary>
+/// Materialstamm neben Lexware Office: Ist Lexware Office mit Artikelabgleich oder Verkauf aktiv, sind „Artikel und
+/// Leistungen“ der Katalog und der Eintrag „Materialstamm“ ist in Web, Apps und Desktop ausgeblendet (Daten bleiben).
+/// </summary>
+public sealed record MaterialSettings
+{
+    /// <summary>Materialstamm trotz Lexware Office in der Navigation zeigen.</summary>
+    public bool ShowMaterialMasterWithLexware { get; init; }
+
+    /// <summary>Materialstamm ausblenden? (Lexware Office an und Artikelabgleich oder Verkauf an, nicht wieder eingeblendet.)</summary>
+    public bool HideMaterialMaster(ModuleSettings modules) =>
+        !ShowMaterialMasterWithLexware && modules.Lexware && (modules.LexwareArticles || modules.Sales);
 }
 
 /// <summary>Wann eine geplante Bauakte automatisch „In Ausführung“ wird.</summary>

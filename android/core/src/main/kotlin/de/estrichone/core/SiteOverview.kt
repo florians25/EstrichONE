@@ -72,21 +72,36 @@ object TodayOverview {
 
 /** Liste der Baustellen: Filter, Reihenfolge (heute und aktiv zuerst) und nächster Termin. */
 object SiteList {
-    enum class Filter(val title: String, val statuses: Set<BauakteStatus>?) {
+    /** Filter der Baustellenliste: Heute, Laufend, je Phase, Altakten, Alle. */
+    enum class Filter(val title: String, val phases: Set<BauaktePhase>?) {
         Today("Heute", null),
-        Running("Laufend", setOf(BauakteStatus.InProgress, BauakteStatus.Drying, BauakteStatus.Planned, BauakteStatus.Inquiry)),
-        Active("In Ausführung", setOf(BauakteStatus.InProgress, BauakteStatus.Drying)),
-        Planned("Geplant", setOf(BauakteStatus.Planned)),
-        Inquiry("Anfrage", setOf(BauakteStatus.Inquiry)),
-        Done("Abgeschlossen", setOf(BauakteStatus.Completed, BauakteStatus.Cancelled)),
-        All("Alle", null),
+        Running("Laufend", BauaktePhase.entries.filter { !it.isClosed }.toSet()),
+        Inquiry("Anfrage", setOf(BauaktePhase.Inquiry)),
+        Quoted("Angebot erstellt", setOf(BauaktePhase.Quoted)),
+        Ordered("Beauftragt", setOf(BauaktePhase.Ordered)),
+        Planned("Geplant", setOf(BauaktePhase.Planned)),
+        Active("In Ausführung", setOf(BauaktePhase.InProgress)),
+        Drying("Trocknung", setOf(BauaktePhase.Drying)),
+        Ready("Belegreif", setOf(BauaktePhase.ReadyForCovering)),
+        Accepted("Abgenommen", setOf(BauaktePhase.Accepted)),
+        Invoiced("Abgerechnet", setOf(BauaktePhase.Invoiced)),
+        Review("Zur Abschlussprüfung", setOf(BauaktePhase.Review)),
+        Paused("Pausiert", setOf(BauaktePhase.Paused)),
+        Done("Altakten", setOf(BauaktePhase.Completed, BauaktePhase.Cancelled, BauaktePhase.Declined)),
+        All("Alle", null);
+
+        /** Immer sichtbar; Filter einer Phase nur, wenn es Bauakten in ihr gibt. */
+        val always: Boolean get() = this == Running || this == Done || this == All
     }
 
-    fun matches(filter: Filter, status: BauakteStatus, isToday: Boolean): Boolean = when (filter) {
+    fun matches(filter: Filter, phase: BauaktePhase, isToday: Boolean): Boolean = when (filter) {
         Filter.Today -> isToday
         Filter.All -> true
-        else -> status in filter.statuses.orEmpty()
+        else -> phase in filter.phases.orEmpty()
     }
+
+    /** Älterer Weg über den groben Status (Server ohne Phase). */
+    fun matches(filter: Filter, status: BauakteStatus, isToday: Boolean): Boolean = matches(filter, BauaktePhase.fromStatus(status), isToday)
 
     /**
      * Reihenfolge: heute im Einsatz (nach Uhrzeit), dann nach Status (In Ausführung, Trocknung, Geplant, Anfrage,

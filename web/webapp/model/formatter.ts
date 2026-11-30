@@ -4,6 +4,7 @@
 import * as f from "../util/format";
 import * as l from "../util/labels";
 import { session } from "../util/session";
+import type { BauaktePhase, BauakteStatus } from "../util/models";
 
 const state = (tone: l.Tone | undefined) => tone ?? "None";
 
@@ -31,6 +32,10 @@ export default {
 	bauakteStatusText: (s: keyof typeof l.bauakteStatus) => l.bauakteStatus[s]?.text ?? s,
 	bauakteStatusState: (s: keyof typeof l.bauakteStatus) => state(l.bauakteStatus[s]?.tone),
 	bauakteStatusIcon: (s: keyof typeof l.bauakteStatus) => l.bauakteStatus[s]?.icon ?? "",
+	/** Phase der Bauakte (zweiter Teil: Status als Rückfall für ältere Server). */
+	phaseText: (p: BauaktePhase | null, s?: BauakteStatus | null) => l.bauaktePhase[l.phaseOf({ phase: p, status: s })]?.text ?? p ?? s ?? "",
+	phaseState: (p: BauaktePhase | null, s?: BauakteStatus | null) => state(l.bauaktePhase[l.phaseOf({ phase: p, status: s })]?.tone),
+	phaseIcon: (p: BauaktePhase | null, s?: BauakteStatus | null) => l.bauaktePhase[l.phaseOf({ phase: p, status: s })]?.icon ?? "",
 	documentCategoryText: (c: keyof typeof l.documentCategories | null) => l.documentCategories[c ?? "other"]?.text ?? c,
 	documentCategoryIcon: (c: keyof typeof l.documentCategories | null) => l.documentCategories[c ?? "other"]?.icon ?? "sap-icon://document",
 	roomStatusText: (s: keyof typeof l.roomStatus) => l.roomStatus[s]?.text ?? s,

@@ -50,6 +50,9 @@ data class Bauakte(val entity: LocalEntity) {
     val number: String? = d.str("number")
     val title: String = d.str("title") ?: ""
     val status: BauakteStatus = bauakteStatus(d.str("status"))
+
+    /** Phase (führend); ältere Server ohne „phase“: aus dem Status abgeleitet. */
+    val phase: BauaktePhase = BauaktePhase.of(d.str("phase")) ?: BauaktePhase.fromStatus(status)
     val street: String? = d.str("street")
     val postalCode: String? = d.str("postalCode")
     val city: String? = d.str("city")
