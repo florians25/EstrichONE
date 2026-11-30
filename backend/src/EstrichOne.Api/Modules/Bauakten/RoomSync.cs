@@ -25,7 +25,8 @@ public sealed record RoomDto(
 /// <c>base</c>), <c>room.delete</c>. Recht wie im Büro: Bauakten bearbeiten; sichtbar wie die Bauakte.
 /// </summary>
 internal sealed class RoomSync(
-    EstrichOneDbContext db, IBauakteAccess access, IUserPermissions permissions, IBauakteHistory history, TimeProvider clock) : ISyncOperationHandler
+    EstrichOneDbContext db, IBauakteAccess access, IUserPermissions permissions, IBauakteHistory history, TimeProvider clock,
+    IBauakteAutoStatus autoStatus) : ISyncOperationHandler
 {
     private static readonly HashSet<string> EditableFields =
         ["name", "floor", "areaSquareMeters", "thicknessMillimeters", "insulationMillimeters", "underfloorHeating", "status", "notes",
@@ -86,6 +87,7 @@ internal sealed class RoomSync(
         db.Add(room);
         history.Record(bauakteId, BauakteHistoryActions.RoomAdded);
         await db.SaveChangesAsync(cancellationToken);
+        await RoomPhase.EvaluateAsync(db, autoStatus, bauakteId, cancellationToken);
         return Applied(op, room);
     }
 
@@ -113,6 +115,11 @@ internal sealed class RoomSync(
 
         await ApplyFieldsAsync(room, merged, all: false, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        if (accepted.Contains("status"))
+        {
+            await RoomPhase.EvaluateAsync(db, autoStatus, room.BauakteId, cancellationToken);
+        }
+
         return new SyncOperationResult(op.OpId, conflicts.Count == 0 ? SyncOperationStatus.Applied : SyncOperationStatus.Conflict,
             Code: conflicts.Count == 0 ? null : "FIELD_CONFLICT",
             Message: conflicts.Count == 0 ? null : "Einige Angaben zum Raum wurden inzwischen von jemand anderem geändert.",
@@ -188,4 +195,35 @@ internal sealed class RoomSource(EstrichOneDbContext db) : ISyncEntitySource
     public async Task<IReadOnlyDictionary<Guid, JsonNode>> LoadAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         (await db.Set<Room>().AsNoTracking().Where(r => ids.Contains(r.Id)).ToListAsync(cancellationToken))
             .ToDictionary(r => r.Id, r => SyncPayload.ToNode(RoomDto.From(r))!);
+}
+
+/// <summary>Regeln aus Räumen und Flächen: alle eingebracht („Trocknung“), alle belegreif („Belegreif“).</summary>
+internal static class RoomPhase
+{
+    public static async Task<bool> EvaluateAsync(EstrichOneDbContext db, IBauakteAutoStatus auto, Guid bauakteId, CancellationToken cancellationToken)
+    {
+        var statuses = await db.Set<Room>().AsNoTracking().Where(r => r.BauakteId == bauakteId).Select(r => r.Status).ToListAsync(cancellationToken);
+        if (statuses.Count == 0)
+        {
+            return false;
+        }
+
+        var changed = false;
+        if (statuses.All(s => s is RoomStatus.Laid or RoomStatus.Ready))
+        {
+            changed |= await auto.TryAdvanceAsync(bauakteId, BauakteAutoRule.ScreedPlaced, "Estrich in allen Räumen eingebracht", null, cancellationToken);
+        }
+
+        if (statuses.All(s => s == RoomStatus.Ready))
+        {
+            changed |= await auto.TryAdvanceAsync(bauakteId, BauakteAutoRule.ReadyForCovering, "Alle Räume belegreif", null, cancellationToken);
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return changed;
+    }
 }

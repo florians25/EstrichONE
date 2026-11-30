@@ -91,7 +91,7 @@ public sealed class ViewModelTests(PostgresFixture postgres) : IAsyncLifetime
         await vm.LoadCommand.ExecuteAsync(null);
         var found = vm.Items.ToList();
         vm.Search = string.Empty;
-        vm.Status = BauaktenViewModel.StatusOptions.Single(o => o.Status == BauakteStatus.Inquiry);
+        vm.Status = BauaktenViewModel.StatusOptions.Single(o => o.Phase == BauaktePhase.Inquiry);
         await vm.LoadCommand.ExecuteAsync(null);
 
         all.Count.ShouldBe(2);
@@ -127,6 +127,30 @@ public sealed class ViewModelTests(PostgresFixture postgres) : IAsyncLifetime
         vm.CanComplete.ShouldBeFalse();
         (await session.Client.GetNotesAsync(created.Id, Ct)).ShouldHaveSingleItem();
         (await session.Client.GetBauakteAsync(created.Id, Ct)).Status.ShouldBe(BauakteStatus.Completed);
+    }
+
+    [Fact]
+    public async Task Bauakte_PhaseIsShownAndSet_StatusFollowsForOlderClients()
+    {
+        using var session = await SignedInAsync();
+        var created = await session.Client.CreateBauakteAsync(new CreateBauakteRequest(Guid.CreateVersion7(), "Halle Phase", City: "Landshut"), Ct);
+        var vm = new BauakteViewModel(session, created.Id);
+        await vm.LoadCommand.ExecuteAsync(null);
+        vm.StatusLabel.ShouldBe("Beauftragt");
+
+        await vm.SetPhaseCommand.ExecuteAsync(BauaktePhase.ReadyForCovering);
+
+        vm.Error.ShouldBeNull();
+        vm.StatusLabel.ShouldBe("Belegreif");
+        vm.CanComplete.ShouldBeTrue();
+        var stored = await session.Client.GetBauakteAsync(created.Id, Ct);
+        stored.Phase.ShouldBe(BauaktePhase.ReadyForCovering);
+        stored.Status.ShouldBe(BauakteStatus.Drying);
+
+        var list = new BauaktenViewModel(session) { Status = BauaktenViewModel.StatusOptions.Single(o => o.Phase == BauaktePhase.ReadyForCovering) };
+        await list.LoadCommand.ExecuteAsync(null);
+        list.Items.ShouldHaveSingleItem().StatusLabel.ShouldBe("Belegreif");
+        BauaktenViewModel.StatusOptions.Count.ShouldBe(Enum.GetValues<BauaktePhase>().Length + 1);
     }
 
     [Fact]

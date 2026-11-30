@@ -9,6 +9,7 @@ import { session } from "../../util/session";
 import { loadSystemSettings, saveSystemSettings, type SystemSettings } from "../../util/systemSettings";
 import { themes } from "../../util/theme";
 import { dateTime } from "../../util/format";
+import { autoPhaseRules, bauaktePhase } from "../../util/labels";
 import type { RouteMatch } from "../../util/router";
 import { currentRoute } from "../../util/navigation";
 import { sendTest, type PushSettings } from "../../util/notifications";
@@ -86,7 +87,8 @@ const tabInfo: Record<string, { title: string; text: string }> = {
 	firma: { title: "Firma", text: "Briefkopf und Logo für Weboberfläche und alle PDF-Dokumente." },
 	darstellung: { title: "Darstellung und Karte", text: "Farbschema und Dichte als Vorgabe für neue Benutzer, Kartenkacheln für Baustellenkarte und Bauakten." },
 	pdf: { title: "PDF-Layout", text: "Logo, Akzentfarbe, Fußzeile und Fotos je Zeile in Ausdrucken (Bauakte, Abnahme, Planung, Benutzerbrief)." },
-	bauakte: { title: "Bauakten", text: "Vorgaben für neue Bauakten und automatischer Statuswechsel." },
+	bauakte: { title: "Bauakten", text: "Vorgaben für neue Bauakten." },
+	statuswechsel: { title: "Automatische Statuswechsel", text: "Welche Ereignisse den Status einer Bauakte automatisch weiterschalten." },
 	nummernkreise: { title: "Nummernkreise", text: "Nummern aller Datensätze: Kunden, Lieferanten, Personal, Maschinen, Material, Bauakten, Bestellungen, Anfragen, Aufgaben, Mängel." },
 	dokumente: { title: "Dokumente und Freigaben", text: "Vorschläge für Frist und Rolle bei Freigaben; Ordner und Aufbewahrung." },
 	module: { title: "Module", text: "Funktionen der Suite für alle Benutzer ein- oder ausschalten. Daten bleiben beim Ausschalten erhalten." },
@@ -257,6 +259,7 @@ export default class Company extends BaseController {
 			const m = this.model();
 			m.setProperty("/c", c);
 			m.setProperty("/s", this.editable(settings?.settings ?? null));
+			this.fillAutoPhase();
 			m.setProperty("/logo", logo);
 			m.setProperty("/logoUrl", `/api/v1/company/logo?v=${encodeURIComponent(logo.updatedAt ?? "")}`);
 			m.setProperty("/templates", [{ key: "", text: "Keine Vorlage" }, ...templates.map((t) => ({ key: t.id, text: t.name }))]);
@@ -498,6 +501,7 @@ export default class Company extends BaseController {
 			this.version = savedSettings.version;
 			m.setProperty("/c", savedCompany);
 			m.setProperty("/s", this.editable(savedSettings.settings));
+			this.fillAutoPhase();
 			// Firmenname erscheint sofort in Kopfzeile, Statuszeile und Anmeldung (server-info liefert ihn als serverName).
 			await Promise.all([session.reloadPermissions(), session.loadServer(), this.loadModules()]);
 			m.setProperty("/dirty", false);
@@ -552,6 +556,29 @@ export default class Company extends BaseController {
 	onLink(event: Event): void {
 		const path = (event.getSource() as Control).data("path") as string;
 		this.nav(path);
+	}
+
+	/** Regeln der automatischen Statuswechsel als Liste mit Schaltern (Stand aus /s/bauakte/autoPhase). */
+	private fillAutoPhase(): void {
+		const m = this.model();
+		const rules = (m.getProperty("/s/bauakte/autoPhase") as Record<string, boolean> | null | undefined) ?? {};
+		m.setProperty("/autoPhaseRules", autoPhaseRules.map((r) => ({
+			...r, icon: bauaktePhase[r.target].icon, on: rules[r.key] ?? !["siteActivity", "scheduledFromInquiry"].includes(r.key),
+		})));
+	}
+
+	onAutoPhaseRule(event: Event): void {
+		const context = (event.getSource() as Control).getBindingContext("view");
+		const key = String(context?.getProperty("key"));
+		const m = this.model();
+		const rules = { ...((m.getProperty("/s/bauakte/autoPhase") as Record<string, boolean> | null) ?? {}) };
+		rules[key] = context?.getProperty("on") === true;
+		m.setProperty("/s/bauakte/autoPhase", rules);
+		m.setProperty("/dirty", true);
+	}
+
+	onAutoPhaseTab(): void {
+		this.selectTab("statuswechsel");
 	}
 
 	/** Für die Auswahlfelder: „Keine Vorlage“/„Keine“ ist der Eintrag mit leerem Schlüssel (gespeichert wird null). */

@@ -1,0 +1,117 @@
+import { expect, test, type Page } from '@playwright/test';
+import { adminPassword, apiCall, nav, signIn, toast } from './helpers';
+
+// Phasen der Bauakte: Statusauswahl mit allen Phasen, Statusfluss in der Bauakte, Reiter je Phase in der Liste, Einstellungen der
+// automatischen Statuswechsel und Materialstamm neben Lexware Office.
+test.describe.configure({ mode: 'serial' });
+
+const shot = async (page: Page, name: string) => {
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${process.env['SCREENSHOT_DIR'] ?? 'test-results'}/${name}.png` });
+};
+
+let bauakte = '';
+// Eindeutig je Lauf (lokal mehrfach ausführbar).
+const title = `Phasen Doppelhaus Ahornweg ${Date.now().toString(36).slice(-4)}`;
+
+test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  bauakte = crypto.randomUUID();
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: bauakte, title, status: 'inquiry', city: 'Landshut' })).status)
+    .toBe(201);
+  await page.goto(`/bauakten/${bauakte}`);
+  await expect(page.getByRole('button', { name: /Status: Anfrage/ })).toBeVisible();
+
+  const flow = page.locator('[id$="phaseFlow"]');
+  await expect(flow).toContainText('Angebot erstellt');
+  await expect(flow).toContainText('Zur Abschlussprüfung');
+  await expect(flow.locator('[data-state="current"]')).toContainText('Anfrage');
+  await expect(flow).toContainText('Nächster Schritt:');
+  await flow.getByRole('link', { name: 'Angebot erstellt' }).click();
+  await expect(toast(page)).toContainText('Status: Angebot erstellt');
+  await expect(flow.locator('[data-state="current"]')).toContainText('Angebot erstellt');
+  await expect(flow.locator('[data-state="done"]')).toContainText('Anfrage');
+  await shot(page, 'web-bauakte-statusfluss');
+
+  await page.locator('[id$="statusButton"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Status der Bauakte' });
+  await expect(dialog).toContainText('Vor dem Auftrag');
+  await expect(dialog).toContainText('Ausführung');
+  await expect(dialog).toContainText('Sonderstatus');
+  await expect(dialog).toContainText('Viele Wechsel macht EstrichONE automatisch');
+  await expect(dialog).toContainText('Die CM-Messung hat die Belegreife bestätigt');
+  await shot(page, 'web-statusauswahl');
+  await dialog.getByText('Pausiert', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.getByRole('button', { name: /Status: Pausiert/ })).toBeVisible();
+  const detail = (await apiCall<{ phase: string; status: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json;
+  expect(detail.phase).toBe('paused');
+  expect(detail.status).toBe('planned'); // ältere Apps: „Geplant“
+  await expect(page.locator('[id$="phaseFlow"] [data-state="current"]')).toContainText('Pausiert');
+});
+
+test('Bauaktenliste mit Reitern je Phase, ohne Zählerkarten', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await page.goto('/bauakten');
+  const tabs = page.locator('[id$="statusTabs"]');
+  await expect(tabs).toContainText('Laufend');
+  await expect(tabs).toContainText('Beauftragt');
+  // Reiter je Phase; was nicht in die Breite passt, steht im Überlauf. Direkt per Adresse:
+  await page.goto('/bauakten?status=paused');
+  await expect(tabs.getByRole('tab', { selected: true })).toContainText('Pausiert');
+  const row = page.getByRole('row').filter({ hasText: title });
+  await expect(row).toContainText('Pausiert');
+  await shot(page, 'web-bauaktenliste-phasen');
+  await tabs.getByText('Beauftragt', { exact: true }).click();
+  await expect(page).toHaveURL(/status=ordered/);
+  await expect(page.getByRole('row').filter({ hasText: title })).toHaveCount(0);
+});
+
+test('Einstellungen: Regeln der automatischen Statuswechsel einzeln schaltbar', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await page.goto('/system/firmendaten?bereich=statuswechsel');
+  const rules = page.locator('[id$="autoPhaseRules"]');
+  await expect(rules).toContainText('Angebot erstellt');
+  await expect(rules).toContainText('Zur Abschlussprüfung');
+  await expect(rules).toContainText('Lexware Office');
+  await expect(page.locator('[id$="autoPhaseInfo"]')).toContainText('nie zurückgesetzt');
+  await shot(page, 'web-statuswechsel-einstellungen');
+  const site = rules.getByRole('listitem').filter({ hasText: 'In Ausführung bei Fotos und Erstbegehung' }).getByRole('switch');
+  await expect(site).toHaveAttribute('aria-checked', 'false');
+  await site.click();
+  await page.locator('[id$="settingsSaveFooter"]').click();
+  await expect(toast(page)).toContainText('Einstellungen gespeichert');
+  const saved = (await apiCall<{ settings: { bauakte: { autoPhase: Record<string, boolean> } } }>(page, 'GET', '/api/v1/settings')).json;
+  expect(saved.settings.bauakte.autoPhase['siteActivity']).toBe(true);
+  // Zurück auf die Vorgabe.
+  await page.reload();
+  await rules.getByRole('listitem').filter({ hasText: 'In Ausführung bei Fotos und Erstbegehung' }).getByRole('switch').click();
+  await page.locator('[id$="settingsSaveFooter"]').click();
+  await expect(toast(page)).toContainText('Einstellungen gespeichert');
+});
+
+test('Materialstamm ausgeblendet mit Lexware Office und Verkauf, Einstellung blendet ihn wieder ein', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  try {
+    expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { lexware: true, sales: true } })).status).toBe(200);
+    await page.goto('/start');
+    await expect(nav(page, 'Bestellungen')).toHaveCount(1);
+    await expect(nav(page, 'Materialstamm')).toHaveCount(0);
+    // Die Seite bleibt erreichbar, die Daten bleiben.
+    await page.goto('/material');
+    await expect(page.locator('.sapFDynamicPageTitle .sapMTitle').first()).toContainText('Material');
+
+    const settings = (await apiCall<{ settings: Record<string, unknown>; version: number }>(page, 'GET', '/api/v1/settings')).json;
+    expect((await apiCall(page, 'PUT', '/api/v1/settings', {
+      settings: { ...settings.settings, materials: { showMaterialMasterWithLexware: true } }, version: settings.version,
+    })).status).toBe(200);
+    await page.goto('/start');
+    await expect(nav(page, 'Materialstamm')).toHaveCount(1);
+    const back = (await apiCall<{ settings: Record<string, unknown>; version: number }>(page, 'GET', '/api/v1/settings')).json;
+    expect((await apiCall(page, 'PUT', '/api/v1/settings', {
+      settings: { ...back.settings, materials: { showMaterialMasterWithLexware: false } }, version: back.version,
+    })).status).toBe(200);
+  } finally {
+    await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { lexware: false, sales: false, quotations: false } });
+  }
+});

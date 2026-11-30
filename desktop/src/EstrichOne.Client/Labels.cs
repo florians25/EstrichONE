@@ -18,6 +18,24 @@ public static class Labels
         _ => status.ToString(),
     };
 
+    public static string Of(BauaktePhase phase) => phase switch
+    {
+        BauaktePhase.Inquiry => "Anfrage",
+        BauaktePhase.Quoted => "Angebot erstellt",
+        BauaktePhase.Ordered => "Beauftragt",
+        BauaktePhase.Planned => "Geplant",
+        BauaktePhase.InProgress => "In Ausführung",
+        BauaktePhase.Drying => "Trocknung",
+        BauaktePhase.ReadyForCovering => "Belegreif",
+        BauaktePhase.Accepted => "Abgenommen",
+        BauaktePhase.Invoiced => "Abgerechnet",
+        BauaktePhase.Review => "Zur Abschlussprüfung",
+        BauaktePhase.Completed => "Abgeschlossen",
+        BauaktePhase.Declined => "Angebot abgelehnt",
+        BauaktePhase.Paused => "Pausiert",
+        _ => "Storniert",
+    };
+
     public static string Of(TicketStatus status) => status switch
     {
         TicketStatus.New => "Neu",

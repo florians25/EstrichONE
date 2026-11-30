@@ -23,6 +23,8 @@ internal sealed class BauakteConfiguration : IEntityTypeConfiguration<Bauakte>
         builder.Property(bauakte => bauakte.Number).HasMaxLength(20);
         builder.Property(bauakte => bauakte.Title).HasMaxLength(Bauakte.MaxTitleLength);
         builder.Property(bauakte => bauakte.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(bauakte => bauakte.Phase).HasConversion<string>().HasMaxLength(30);
+        builder.Property(bauakte => bauakte.AutoPhaseRules).HasMaxLength(500);
         builder.Property(bauakte => bauakte.Street).HasMaxLength(200);
         builder.Property(bauakte => bauakte.PostalCode).HasMaxLength(10);
         builder.Property(bauakte => bauakte.City).HasMaxLength(100);
@@ -44,6 +46,7 @@ internal sealed class BauakteConfiguration : IEntityTypeConfiguration<Bauakte>
 
         builder.HasIndex(bauakte => bauakte.Number).IsUnique().HasFilter("number IS NOT NULL");
         builder.HasIndex(bauakte => bauakte.Status);
+        builder.HasIndex(bauakte => bauakte.Phase);
         builder.HasIndex(bauakte => bauakte.CustomerId);
         builder.HasIndex(bauakte => bauakte.UpdatedAt);
 

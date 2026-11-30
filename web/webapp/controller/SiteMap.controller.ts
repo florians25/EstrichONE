@@ -2,11 +2,11 @@ import BaseController from "./BaseController";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { get } from "../util/api";
-import { bauakteStatus, statusMarkerColors } from "../util/labels";
-import type { BauakteMapPoint, BauakteStatus } from "../util/models";
+import { allPhases, bauaktePhase, closedPhases, phaseOf } from "../util/labels";
+import type { BauakteMapPoint, BauaktePhase } from "../util/models";
 import { session } from "../util/session";
 
-const active: BauakteStatus[] = ["inquiry", "planned", "inProgress", "drying"];
+const active: BauaktePhase[] = allPhases.filter((p) => !closedPhases.includes(p));
 
 /** Baustellenkarte (FixFlex: Filter oben fest, Karte füllt den Rest), Liste daneben. @namespace estrichone.controller */
 export default class SiteMap extends BaseController {
@@ -17,7 +17,7 @@ export default class SiteMap extends BaseController {
 	}
 
 	private options(all: boolean) {
-		return (all ? [...active, "completed", "cancelled"] as BauakteStatus[] : active).map((s) => ({ key: s, text: bauakteStatus[s].text, selected: s !== "cancelled" }));
+		return (all ? allPhases : active).map((s) => ({ key: s, text: bauaktePhase[s].text, selected: s !== "cancelled" && s !== "declined" }));
 	}
 
 	async onRouteMatched(): Promise<void> {
@@ -37,16 +37,16 @@ export default class SiteMap extends BaseController {
 
 	refresh(): void {
 		const m = this.model();
-		const statuses = (m.getProperty("/statusOptions") as { key: BauakteStatus; selected: boolean }[]).filter((o) => o.selected).map((o) => o.key);
+		const statuses = (m.getProperty("/statusOptions") as { key: BauaktePhase; selected: boolean }[]).filter((o) => o.selected).map((o) => o.key);
 		const q = String(m.getProperty("/search") ?? "").trim().toLowerCase();
-		const shown = this.points.filter((p) => statuses.includes(p.status) && (!q || [p.number, p.title, p.street, p.city].some((v) => v?.toLowerCase().includes(q))));
+		const shown = this.points.filter((p) => statuses.includes(phaseOf(p)) && (!q || [p.number, p.title, p.street, p.city].some((v) => v?.toLowerCase().includes(q))));
 		m.setProperty("/shown", shown);
 		m.setProperty("/subtitle", `${shown.length} von ${this.points.length} Baustellen mit Standort`);
 		m.setProperty("/markers", shown.map((p) => ({
-			id: p.id, latitude: p.latitude, longitude: p.longitude, color: statusMarkerColors[p.status], label: `${p.number ?? "neu"}, ${p.title}`,
+			id: p.id, latitude: p.latitude, longitude: p.longitude, color: bauaktePhase[phaseOf(p)].color, label: `${p.number ?? "neu"}, ${p.title}`,
 			popup: [
 				{ text: p.number ?? "noch ohne Nummer" }, { text: p.title, href: `/bauakten/${p.id}`, strong: true },
-				{ text: [p.street, p.city].filter(Boolean).join(", ") || "–" }, { text: bauakteStatus[p.status].text },
+				{ text: [p.street, p.city].filter(Boolean).join(", ") || "–" }, { text: bauaktePhase[phaseOf(p)].text },
 				...(p.responsibleUserId ? [{ text: `Zuständig: ${session.name(p.responsibleUserId)}` }] : []),
 			],
 		})));

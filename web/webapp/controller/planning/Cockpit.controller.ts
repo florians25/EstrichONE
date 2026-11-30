@@ -31,7 +31,7 @@ import type { RouteMatch } from "../../util/router";
 import { del, get, post, put } from "../../util/api";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
-import { assignmentKinds, bauakteStatus, flowStatuses } from "../../util/labels";
+import { allPhases, assignmentKinds, bauaktePhase, phaseOf } from "../../util/labels";
 import { uuidv7 } from "../../util/ids";
 import { draftOf, newDraft, openAssignment, planningLookups } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
@@ -82,7 +82,7 @@ export default class CockpitController extends BaseController {
 			kpi: { unplanned: 0, overdue: 0, assignments: 0, loadText: "–", loadState: "None", releaseText: "–", releaseState: "None", conflicts: 0, changed: 0 },
 			undoText: "", redoText: "", selectedCount: 0,
 		});
-		this.model().setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...flowStatuses.map((s) => ({ key: s, text: bauakteStatus[s].text }))]);
+		this.model().setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...allPhases.map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
 		try {
 			// Vorrat eingeklappt, wenn so gewählt – oder ohne eigene Wahl bei schmalem Fenster (z. B. 1280 px mit 150 %),
 			// damit die Plantafel Mo–Fr ohne waagerechten Bildlauf passt.
@@ -270,7 +270,7 @@ export default class CockpitController extends BaseController {
 		m.setProperty("/filterCount", (crewFilter.size ? 1 : 0) + (f.region ? 1 : 0) + (f.status ? 1 : 0));
 		const dimmed = board.assignments.filter((a) => (q && ![a.bauakteNumber, a.bauakteTitle, a.bauakteAddress, a.activity, a.crewName, ...a.people.map((p) => p.name)]
 			.some((v) => v?.toLowerCase().includes(q)))
-			|| (f.status && a.bauakteStatus !== f.status) || (f.region && this.regionOf(a) !== f.region)).map((a) => a.id);
+			|| (f.status && phaseOf({ phase: a.bauaktePhase, status: a.bauakteStatus }) !== f.status) || (f.region && this.regionOf(a) !== f.region)).map((a) => a.id);
 		const mode = this.mode();
 		const days = mode === "day" ? board.days : visibleDays(board.days, board.assignments, this.showWeekend());
 		this.header(board.days.map((d) => d.day));
@@ -458,7 +458,7 @@ export default class CockpitController extends BaseController {
 					id: op.id, day: s.day, startTime: s.startTime, endTime: s.endTime, activity: s.activity, bauakteId: s.bauakteId,
 					bauakteNumber: template?.bauakteNumber ?? null, bauakteTitle: template?.bauakteTitle ?? "…", bauakteAddress: template?.bauakteAddress ?? null,
 					crewId: s.crewId, ...this.crewInfo(s.crewId), people: template?.people ?? [], resources: template?.resources ?? [], notes: s.notes,
-					warnings: [], version: 0, kind: s.kind, bauakteStatus: template?.bauakteStatus ?? null, sequence: op.sequence ?? 0, change: null,
+					warnings: [], version: 0, kind: s.kind, bauakteStatus: template?.bauakteStatus ?? null, bauaktePhase: template?.bauaktePhase ?? null, sequence: op.sequence ?? 0, change: null,
 				};
 				if (i >= 0) board.assignments[i] = view;
 				else board.assignments.push(view);
@@ -613,7 +613,7 @@ export default class CockpitController extends BaseController {
 		};
 		const view = {
 			id, bauakteNumber: b?.number ?? null, bauakteTitle: b?.title ?? "…", bauakteAddress: b ? [b.street, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") : null,
-			people: [], resources: [], bauakteStatus: b?.status ?? null,
+			people: [], resources: [], bauakteStatus: b?.status ?? null, bauaktePhase: b?.phase ?? null,
 		} as unknown as PlanAssignment;
 		if (b) b.upcomingAssignments += 1;
 		this.renderPool();
@@ -711,7 +711,7 @@ export default class CockpitController extends BaseController {
 			items: [
 				new HBox({ renderType: "Bare", items: [new Icon({ src: kind?.icon ?? "sap-icon://appointment-2", size: "0.875rem" }), new Text({ text: kind?.text ?? "Einsatz" })] }).addStyleClass("eoCkQvKind"),
 				new Title({ text: a.bauakteTitle, level: "H3", wrapping: true }).addStyleClass("eoCkQvTitle"),
-				new Text({ text: [a.bauakteNumber, a.bauakteStatus ? bauakteStatus[a.bauakteStatus]?.text : ""].filter(Boolean).join(", ") }).addStyleClass("eoCkQvSub"),
+				new Text({ text: [a.bauakteNumber, a.bauakteStatus ? bauaktePhase[phaseOf({ phase: a.bauaktePhase, status: a.bauakteStatus })]?.text : ""].filter(Boolean).join(", ") }).addStyleClass("eoCkQvSub"),
 			],
 		}).addStyleClass("eoCkQvHead");
 		const close = () => popover.close();

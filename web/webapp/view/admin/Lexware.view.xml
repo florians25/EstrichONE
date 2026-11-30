@@ -79,17 +79,11 @@
 									<Text text="Abgeglichen werden Bezeichnung, Beschreibung, Art, Artikelnummer, GTIN, Einheit, Preis netto und Steuersatz. Mögliche Dubletten (gleiche Artikelnummer oder Bezeichnung) werden nicht automatisch übernommen, sondern unter Material › Artikel und Leistungen zur Entscheidung angezeigt."/>
 									<ObjectStatus id="lxArticleSyncStand" text="{view>/articleSyncStand/text}" state="{view>/articleSyncStand/state}" visible="{= !!${view>/articleSyncStand/text} }"/>
 								</VBox>
-								<core:Title text="Status der Bauakte" visible="{= ${session>/modules/lexwareStatus} === true }"/>
-								<Label text="Angenommenes Angebot" labelFor="lxRuleQuotation" visible="{= ${session>/modules/lexwareStatus} === true }"/>
-								<VBox visible="{= ${session>/modules/lexwareStatus} === true }">
-									<Switch id="lxRuleQuotation" state="{view>/s/statusOnQuotationAccepted}" customTextOn=" " customTextOff=" "/>
-									<Text text="{view>/ruleTexts/quotation}"/>
-								</VBox>
-								<Label text="Alle Rechnungen bezahlt" labelFor="lxRuleInvoices" visible="{= ${session>/modules/lexwareStatus} === true }"/>
-								<VBox visible="{= ${session>/modules/lexwareStatus} === true }">
-									<Switch id="lxRuleInvoices" state="{view>/s/statusOnInvoicesPaid}" customTextOn=" " customTextOff=" "/>
-									<Text text="{view>/ruleTexts/invoices}"/>
-									<Text text="Beide Regeln laufen beim Statusabgleich der Belege, die einer Bauakte zugeordnet sind (beim Öffnen der Bauakte und regelmäßig im Hintergrund). Die zuständige Person erhält eine Benachrichtigung; der Verlauf der Bauakte vermerkt „automatisch durch Lexware Office“."/>
+								<core:Title text="Status der Bauakte"/>
+								<Label text="Automatische Statuswechsel"/>
+								<VBox>
+									<Text text="Angebote, Auftragsbestätigungen und Rechnungen schalten den Status der Bauakte automatisch weiter (z. B. „Beauftragt“ nach angenommenem Angebot, „Zur Abschlussprüfung“ nach bezahlten Rechnungen). Die Regeln stehen gesammelt in den Einstellungen."/>
+									<Link id="lxAutoPhaseLink" text="Regeln einstellen" href="/system/firmendaten?bereich=statuswechsel"/>
 								</VBox>
 								<core:Title text="Belege zuordnen"/>
 								<Label text="Belege automatisch zuordnen" labelFor="lxAutoAssign"/>

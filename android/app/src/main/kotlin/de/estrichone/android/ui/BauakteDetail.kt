@@ -114,6 +114,7 @@ import de.estrichone.android.Session
 import de.estrichone.android.support.Links
 import de.estrichone.core.AppModules
 import de.estrichone.core.Bauakte
+import de.estrichone.core.BauaktePhase
 import de.estrichone.core.BauakteStatus
 import de.estrichone.core.Dates
 import de.estrichone.core.FileItem
@@ -356,23 +357,30 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false) {
         }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                StatusChip(b.status, short = false, modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = !viewOnly, onClickLabel = "Status ändern") { statusMenu = true },
+                PhaseChip(b.phase, modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = !viewOnly, onClickLabel = "Status ändern") { statusMenu = true }
+                    .testTag("phaseChip"),
                     dropDown = !viewOnly)
+                // Alle Phasen in Gruppen (Storno mit Grund über das Menü der Bauakte). Viele Wechsel erledigt der Server automatisch.
                 DropdownMenu(statusMenu, { statusMenu = false }) {
-                    BauakteStatus.entries.filter { it != BauakteStatus.Cancelled }.forEach { status ->
-                        DropdownMenuItem(text = { StatusLabel(status, short = false) }, onClick = {
-                            statusMenu = false
-                            if (status != b.status) session.service.setStatus(b.id, status)
-                        })
+                    Text("Viele Wechsel geschehen automatisch.", style = MaterialTheme.typography.labelSmall, color = tones.textSecondary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                    de.estrichone.core.PhaseGroup.entries.forEach { group ->
+                        Text(group.title, style = MaterialTheme.typography.labelMedium, color = tones.textSecondary,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp))
+                        BauaktePhase.entries.filter { it.group == group && it != BauaktePhase.Cancelled }.forEach { phase ->
+                            DropdownMenuItem(text = { PhaseLabel(phase) }, onClick = {
+                                statusMenu = false
+                                if (phase != b.phase) session.service.setPhase(b.id, phase)
+                            })
+                        }
                     }
                 }
             }
         }
         b.addressLine?.let { Secondary(it, Modifier.padding(top = 8.dp)) }
         if (b.status == BauakteStatus.Cancelled && b.cancellationReason != null) Secondary("Storniert: ${b.cancellationReason}", Modifier.padding(top = 4.dp))
-        if (b.reviewRequestedAt != null) {
-            Pill("Zur Abschlussprüfung", tones.warning, tones.warningSoft, modifier = Modifier.padding(top = 8.dp))
+        if (b.phase == BauaktePhase.Review) {
             Secondary(b.reviewReason ?: "Bitte prüfen und abschließen.", Modifier.padding(top = 4.dp))
         }
     }

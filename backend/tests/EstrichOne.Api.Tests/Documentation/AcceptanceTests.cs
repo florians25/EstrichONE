@@ -36,11 +36,14 @@ public sealed class AcceptanceTests(PostgresFixture postgres) : IAsyncLifetime
     private static async Task<BauakteStatus> StatusAsync(HttpClient client, Guid id) =>
         (await client.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{id}", TestJson.Options, Ct))!.Status;
 
+    private static async Task<BauaktePhase> PhaseAsync(HttpClient client, Guid id) =>
+        (await client.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{id}", TestJson.Options, Ct))!.Phase;
+
     private static async Task<List<string>> HistoryAsync(HttpClient client, Guid id) =>
         (await client.GetFromJsonAsync<List<BauakteHistoryEntry>>($"/api/v1/bauakten/{id}/history", TestJson.Options, Ct))!.Select(h => h.Text).ToList();
 
     [Fact]
-    public async Task SignedAcceptance_StoresPdfUnderAcceptances_AndCompletesTheBauakte()
+    public async Task SignedAcceptance_StoresPdfUnderAcceptances_AndSetsPhaseAccepted_NeverCompletes()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var bauakte = await CreateBauakteAsync(office);
@@ -63,8 +66,10 @@ public sealed class AcceptanceTests(PostgresFixture postgres) : IAsyncLifetime
         var file = await office.GetFromJsonAsync<FileResponse>($"/api/v1/files/{protocol.PdfFileId}", TestJson.Options, Ct);
         file!.Category.ShouldBe("acceptance");
 
-        (await StatusAsync(office, bauakte)).ShouldBe(BauakteStatus.Completed);
-        (await HistoryAsync(office, bauakte)).ShouldContain("Automatisch: Status von „Geplant“ auf „Abgeschlossen“ gesetzt (Auslöser: Abnahme ohne Vorbehalt).");
+        // Abschließen bleibt eine Handlung im Büro: Die Abnahme setzt die Phase „Abgenommen“.
+        (await PhaseAsync(office, bauakte)).ShouldBe(BauaktePhase.Accepted);
+        (await StatusAsync(office, bauakte)).ShouldBe(BauakteStatus.InProgress);
+        (await HistoryAsync(office, bauakte)).ShouldContain("Automatisch: Abnahme unterschrieben. Status von „Beauftragt“ auf „Abgenommen“ gesetzt.");
         (await office.GetAsync(new Uri($"/api/v1/acceptances/{id}/signatures/client", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
@@ -101,6 +106,7 @@ public sealed class AcceptanceTests(PostgresFixture postgres) : IAsyncLifetime
         protocol.CustomerDecisionName.ShouldBe("Peter Kraus");
         protocol.PdfFileId.ShouldNotBeNull();
         (await StatusAsync(office, bauakte)).ShouldNotBe(BauakteStatus.Completed);
+        (await PhaseAsync(office, bauakte)).ShouldBe(BauaktePhase.Accepted);
         (await HistoryAsync(office, bauakte)).ShouldContain("Der Kunde (Peter Kraus) hat das Abnahmeprotokoll online freigegeben.");
         // Link ist verbraucht.
         (await anonymous.GetAsync(new Uri($"/api/v1/public/acceptances/{token}", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -129,10 +135,13 @@ public sealed class AcceptanceTests(PostgresFixture postgres) : IAsyncLifetime
         var first = await CreateBauakteAsync(site);
         Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new { bauakteId = first, day = "2026-10-20", text = "Estrich EG" })));
         (await StatusAsync(site, first)).ShouldBe(BauakteStatus.InProgress);
-        (await HistoryAsync(site, first)).ShouldContain("Automatisch: Status von „Geplant“ auf „In Ausführung“ gesetzt (Auslöser: erster Bautagebucheintrag).");
+        (await HistoryAsync(site, first)).ShouldContain("Automatisch: Bautagebuch geschrieben. Status von „Beauftragt“ auf „In Ausführung“ gesetzt.");
 
         var settings = await admin.GetFromJsonAsync<SystemSettingsResponse>("/api/v1/settings", TestJson.Options, Ct);
-        var manual = settings!.Settings with { Bauakte = settings.Settings.Bauakte with { AutoStart = Modules.Organization.Exports.AutoStartTrigger.Manual } };
+        var manual = settings!.Settings with
+        {
+            Bauakte = settings.Settings.Bauakte with { AutoPhase = settings.Settings.Bauakte.AutoPhase! with { Started = false } },
+        };
         (await admin.PutAsJsonAsync("/api/v1/settings", new { settings = manual, version = settings.Version }, Ct)).EnsureSuccessStatusCode();
         var second = await CreateBauakteAsync(site);
         Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new { bauakteId = second, day = "2026-10-20", text = "Estrich OG" })));

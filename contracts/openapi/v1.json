@@ -5175,7 +5175,7 @@
         "tags": [
           "Bauakten"
         ],
-        "summary": "Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile",
+        "summary": "Alle Bauakten, neueste Änderung zuerst; Filter: search, status (all|active|old|Status), phase (eine oder mehrere, kommagetrennt), responsibleUserId, customerId, postalCode, assigned (nur zugeteilte), review (nur „Zur Abschlussprüfung“). isAssigned/canEdit je Zeile",
         "operationId": "ListBauakten",
         "parameters": [
           {
@@ -5242,6 +5242,13 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -5609,7 +5616,7 @@
         "tags": [
           "Bauakten"
         ],
-        "summary": "„Prüfung zurückstellen“: Merkmal „Zur Abschlussprüfung“ entfernen (wird bei geändertem Zahlstatus erneut gesetzt)",
+        "summary": "„Prüfung zurückstellen“: Phase „Zur Abschlussprüfung“ zurück auf „Abgerechnet“ (wird bei geändertem Zahlstatus erneut gesetzt)",
         "operationId": "DismissBauakteReview",
         "parameters": [
           {
@@ -32043,6 +32050,16 @@
               "null",
               "string"
             ]
+          },
+          "bauaktePhase": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BauaktePhase"
+              }
+            ]
           }
         }
       },
@@ -32181,6 +32198,47 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "AutoPhaseSettings": {
+        "type": "object",
+        "properties": {
+          "quoteSent": {
+            "type": "boolean"
+          },
+          "ordered": {
+            "type": "boolean"
+          },
+          "quoteDeclined": {
+            "type": "boolean"
+          },
+          "scheduled": {
+            "type": "boolean"
+          },
+          "scheduledFromInquiry": {
+            "type": "boolean"
+          },
+          "started": {
+            "type": "boolean"
+          },
+          "siteActivity": {
+            "type": "boolean"
+          },
+          "screedPlaced": {
+            "type": "boolean"
+          },
+          "readyForCovering": {
+            "type": "boolean"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "invoiced": {
+            "type": "boolean"
+          },
+          "paid": {
+            "type": "boolean"
           }
         }
       },
@@ -32344,6 +32402,9 @@
               "string"
             ],
             "format": "date"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/BauaktePhase"
           }
         }
       },
@@ -32957,6 +33018,16 @@
           "autoCompleteAfterAcceptance": {
             "type": "boolean"
           },
+          "autoPhase": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AutoPhaseSettings"
+              }
+            ]
+          },
           "acceptanceLinkDays": {
             "type": "integer",
             "format": "int32"
@@ -33183,6 +33254,9 @@
               "null",
               "string"
             ]
+          },
+          "phase": {
+            "$ref": "#/components/schemas/BauaktePhase"
           }
         }
       },
@@ -33449,6 +33523,9 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/BauaktePhase"
           }
         }
       },
@@ -33508,6 +33585,9 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/BauaktePhase"
           }
         }
       },
@@ -33711,6 +33791,25 @@
           "subcontractor",
           "other"
         ]
+      },
+      "BauaktePhase": {
+        "enum": [
+          "inquiry",
+          "quoted",
+          "ordered",
+          "planned",
+          "inProgress",
+          "drying",
+          "readyForCovering",
+          "accepted",
+          "invoiced",
+          "review",
+          "completed",
+          "declined",
+          "paused",
+          "cancelled"
+        ],
+        "default": "ordered"
       },
       "BauakteProject": {
         "type": "object",
@@ -37368,6 +37467,16 @@
               "null",
               "string"
             ]
+          },
+          "phase": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BauaktePhase"
+              }
+            ]
           }
         }
       },
@@ -39486,6 +39595,9 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "phase": {
+            "$ref": "#/components/schemas/BauaktePhase"
           }
         }
       },
@@ -45680,6 +45792,14 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "MaterialSettings": {
+        "type": "object",
+        "properties": {
+          "showMaterialMasterWithLexware": {
+            "type": "boolean"
           }
         }
       },
@@ -55513,6 +55633,9 @@
           },
           "monitoring": {
             "$ref": "#/components/schemas/MonitoringSettings"
+          },
+          "materials": {
+            "$ref": "#/components/schemas/MaterialSettings"
           }
         }
       },
@@ -57810,6 +57933,16 @@
               },
               {
                 "$ref": "#/components/schemas/BauakteProject"
+              }
+            ]
+          },
+          "phase": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BauaktePhase"
               }
             ]
           }

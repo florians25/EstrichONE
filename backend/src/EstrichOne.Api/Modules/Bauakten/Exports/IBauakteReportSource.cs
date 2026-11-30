@@ -9,7 +9,7 @@ public sealed record BauakteReportInfo(
     Guid Id, string? Number, string Title, BauakteStatus Status, string? Street, string? PostalCode, string? City, string? Description,
     DateOnly? PlannedStart, DateOnly? PlannedEnd, string? SiteContactName, string? SiteContactPhone, string? SiteNotes,
     CustomerReportInfo? Customer, string CreatedByName, DateTimeOffset CreatedAt, string? ResponsibleName, IReadOnlyList<string> Team,
-    IReadOnlyList<RoomReportRow> Rooms, InitialInspectionWaiverInfo? InitialInspectionWaiver = null);
+    IReadOnlyList<RoomReportRow> Rooms, InitialInspectionWaiverInfo? InitialInspectionWaiver = null, BauaktePhase Phase = BauaktePhase.Ordered);
 
 /// <summary>Vermerk „Erstbegehung nicht erforderlich“ für Ausdrucke.</summary>
 public sealed record InitialInspectionWaiverInfo(string? ByName, DateTimeOffset? At, string? Reason);

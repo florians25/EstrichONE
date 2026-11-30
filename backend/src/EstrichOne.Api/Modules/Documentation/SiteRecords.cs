@@ -262,6 +262,13 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
             await autoStatus.TryStartAsync(bauakteId, BauakteAutoTrigger.Inspection, cancellationToken);
         }
 
+        if (inspection.Kind == InspectionKind.CmMeasurement && inspection.IsReadyForCovering == true)
+        {
+            await autoStatus.TryAdvanceAsync(bauakteId, BauakteAutoRule.ReadyForCovering,
+                $"CM-Messung belegreif ({inspection.MeasuredCmPercent?.ToString("0.0#", CultureInfo.GetCultureInfo("de-DE"))} CM-%, Grenzwert {inspection.LimitCmPercent?.ToString("0.0#", CultureInfo.GetCultureInfo("de-DE"))})",
+                null, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         if (inspection.Kind == InspectionKind.InitialInspection)
         {

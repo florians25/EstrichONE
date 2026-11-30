@@ -1,6 +1,6 @@
 /** Fachliche Bezeichnungen und Farbbedeutungen (ohne UI5-Abhängigkeit). */
 import type {
-	AssignmentKind, BauakteStatus, CallPriority, CallSource, DeviceStatus, DocumentCategory, InquiryStatus, MaterialCategory, OrderStatus,
+	AssignmentKind, BauaktePhase, BauakteStatus, CallPriority, CallSource, DeviceStatus, DocumentCategory, InquiryStatus, MaterialCategory, OrderStatus,
 	RoomStatus, TicketCategory, TicketPriority, TicketStatus,
 } from "./models";
 
@@ -21,6 +21,119 @@ export const flowStatuses: BauakteStatus[] = ["inquiry", "planned", "inProgress"
 export const statusMarkerColors: Record<BauakteStatus, string> = {
 	inquiry: "#8C8C8C", planned: "#1677FF", inProgress: "#0B2D5B", drying: "#FA8C16", completed: "#52C41A", cancelled: "#BFBFBF",
 };
+
+/** Gruppen der Phasen in der Statusauswahl (verständlich auch für neue Mitarbeiter). */
+export type PhaseGroup = "sales" | "execution" | "closing" | "special";
+export const phaseGroups: { key: PhaseGroup; text: string; description: string }[] = [
+	{ key: "sales", text: "Vor dem Auftrag", description: "Anfrage, Angebot und Beauftragung" },
+	{ key: "execution", text: "Ausführung", description: "Einsätze auf der Baustelle bis zur Belegreife" },
+	{ key: "closing", text: "Abschluss", description: "Abnahme, Rechnung und Abschluss im Büro" },
+	{ key: "special", text: "Sonderstatus", description: "Abweichungen vom üblichen Ablauf" },
+];
+
+/**
+ * Phasen der Bauakte: Bezeichnung, Bedeutung, Farbe (Ton und Kartenfarbe), Symbol und Gruppe. Der Server führt die Phase,
+ * ältere Apps lesen weiter den groben Status (docs/bauakte-phasen.md).
+ */
+export const bauaktePhase: Record<BauaktePhase, { text: string; tone: Tone; icon: string; color: string; group: PhaseGroup; description: string }> = {
+	inquiry: { text: "Anfrage", tone: "None", icon: "sap-icon://inbox", color: "#8C8C8C", group: "sales",
+		description: "Eine Anfrage ist eingegangen, ein Angebot gibt es noch nicht." },
+	quoted: { text: "Angebot erstellt", tone: "Information", icon: "sap-icon://sales-quote", color: "#9254DE", group: "sales",
+		description: "Ein Angebot ist erstellt und beim Kunden. Wir warten auf die Antwort." },
+	ordered: { text: "Beauftragt", tone: "Information", icon: "sap-icon://sales-order", color: "#2F54EB", group: "sales",
+		description: "Der Kunde hat beauftragt (Angebot angenommen oder Auftragsbestätigung). Noch kein Einsatz geplant." },
+	planned: { text: "Geplant", tone: "Information", icon: "sap-icon://appointment-2", color: "#1677FF", group: "execution",
+		description: "Mindestens ein Einsatz ist eingeplant." },
+	inProgress: { text: "In Ausführung", tone: "Information", icon: "sap-icon://process", color: "#0B2D5B", group: "execution",
+		description: "Die Arbeiten auf der Baustelle laufen." },
+	drying: { text: "Trocknung", tone: "Warning", icon: "sap-icon://temperature", color: "#FA8C16", group: "execution",
+		description: "Der Estrich ist eingebracht und trocknet bis zur Belegreife." },
+	readyForCovering: { text: "Belegreif", tone: "Success", icon: "sap-icon://measure", color: "#13C2C2", group: "execution",
+		description: "Die CM-Messung hat die Belegreife bestätigt. Der Oberbelag kann folgen." },
+	accepted: { text: "Abgenommen", tone: "Success", icon: "sap-icon://signature", color: "#389E0D", group: "closing",
+		description: "Das Abnahmeprotokoll ist unterschrieben." },
+	invoiced: { text: "Abgerechnet", tone: "Success", icon: "sap-icon://receipt", color: "#7CB305", group: "closing",
+		description: "Die Schlussrechnung ist gestellt. Wir warten auf die Zahlung." },
+	review: { text: "Zur Abschlussprüfung", tone: "Warning", icon: "sap-icon://inspection", color: "#D48806", group: "closing",
+		description: "Alle Rechnungen sind bezahlt. Bitte prüfen und abschließen." },
+	completed: { text: "Abgeschlossen", tone: "Success", icon: "sap-icon://complete", color: "#52C41A", group: "closing",
+		description: "Die Bauakte ist erledigt (immer von Hand)." },
+	declined: { text: "Angebot abgelehnt", tone: "Error", icon: "sap-icon://decline", color: "#CF1322", group: "special",
+		description: "Der Kunde hat das Angebot abgelehnt. Die Bauakte zählt zu den Altakten." },
+	paused: { text: "Pausiert", tone: "Warning", icon: "sap-icon://pause", color: "#AD8B00", group: "special",
+		description: "Vorübergehend angehalten, z. B. weil die Baustelle nicht frei ist." },
+	cancelled: { text: "Storniert", tone: "Error", icon: "sap-icon://cancel", color: "#BFBFBF", group: "special",
+		description: "Der Auftrag ist storniert (mit Grund)." },
+};
+
+/** Üblicher Ablauf in Reihenfolge (ohne Sonderstatus). */
+export const phaseFlow: BauaktePhase[] = ["inquiry", "quoted", "ordered", "planned", "inProgress", "drying", "readyForCovering", "accepted", "invoiced",
+	"review", "completed"];
+
+/** Alle Phasen in Anzeigereihenfolge (Ablauf, dann Sonderstatus). */
+export const allPhases: BauaktePhase[] = [...phaseFlow, "declined", "paused", "cancelled"];
+
+/** Altakten: abgeschlossen, storniert oder Angebot abgelehnt. */
+export const closedPhases: BauaktePhase[] = ["completed", "cancelled", "declined"];
+
+/** Phase aus dem groben Status (ältere Server ohne „phase“). */
+export const phaseFromStatus: Record<BauakteStatus, BauaktePhase> = {
+	inquiry: "inquiry", planned: "planned", inProgress: "inProgress", drying: "drying", completed: "completed", cancelled: "cancelled",
+};
+
+/** Phase eines Datensatzes; ohne „phase“ (älterer Server) aus dem Status abgeleitet. */
+export function phaseOf(item: { phase?: BauaktePhase | null; status?: BauakteStatus | null } | null | undefined): BauaktePhase {
+	return item?.phase ?? (item?.status ? phaseFromStatus[item.status] : "ordered");
+}
+
+/**
+ * Nächste sinnvolle Phasen von Hand: die folgende Phase im Ablauf (bei Anfrage auch direkt „Beauftragt“), dazu „Pausiert“ bzw.
+ * zurück aus „Pausiert“ und „Angebot abgelehnt“. Abschließen und Stornieren haben eigene Knöpfe.
+ */
+export function nextPhases(phase: BauaktePhase): BauaktePhase[] {
+	switch (phase) {
+		case "inquiry": return ["quoted", "ordered", "declined"];
+		case "quoted": return ["ordered", "declined"];
+		case "declined": return ["ordered"];
+		case "paused": return ["planned", "inProgress"];
+		case "cancelled": return [];
+		case "completed": return [];
+		case "review": return ["completed"];
+		default: {
+			const next = phaseFlow[phaseFlow.indexOf(phase) + 1];
+			return [...(next ? [next] : []), "paused"];
+		}
+	}
+}
+
+/** Regeln der automatischen Statuswechsel (Einstellungen › Bauakten). Schlüssel wie auf dem Server (bauakte.autoPhase). */
+export interface AutoPhaseRule { key: string; title: string; description: string; target: BauaktePhase; lexware: boolean }
+export const autoPhaseRules: AutoPhaseRule[] = [
+	{ key: "quoteSent", target: "quoted", lexware: true, title: "Angebot erstellt",
+		description: "Ein Angebot wird aus EstrichONE an Lexware Office gesendet oder aus Lexware Office der Bauakte zugeordnet: Anfrage wird „Angebot erstellt“." },
+	{ key: "ordered", target: "ordered", lexware: true, title: "Beauftragt",
+		description: "Das Angebot ist in Lexware Office angenommen oder eine Auftragsbestätigung ist erstellt bzw. zugeordnet." },
+	{ key: "quoteDeclined", target: "declined", lexware: true, title: "Angebot abgelehnt",
+		description: "Alle Angebote der Bauakte sind abgelehnt, keines ist offen oder angenommen." },
+	{ key: "scheduled", target: "planned", lexware: false, title: "Geplant",
+		description: "Der erste Einsatz ist eingeplant: „Beauftragt“ wird „Geplant“." },
+	{ key: "scheduledFromInquiry", target: "planned", lexware: false, title: "Geplant auch aus Anfrage",
+		description: "Zusatz zur Regel „Geplant“: Auch eine Anfrage oder ein offenes Angebot wird mit dem ersten Einsatz „Geplant“. Nur sinnvoll, wenn Sie vor dem Auftrag keine Termine wie Aufmaß oder Erstbegehung einplanen." },
+	{ key: "started", target: "inProgress", lexware: false, title: "In Ausführung",
+		description: "Der erste Einsatztag ist erreicht oder jemand schreibt das Bautagebuch." },
+	{ key: "siteActivity", target: "inProgress", lexware: false, title: "In Ausführung bei Fotos und Erstbegehung",
+		description: "Auch das erste Foto oder die Erstbegehung vor Ort startet die Ausführung. Nicht immer eindeutig, daher zunächst aus." },
+	{ key: "screedPlaced", target: "drying", lexware: false, title: "Trocknung",
+		description: "In „Räume und Flächen“ sind alle Räume eingebracht." },
+	{ key: "readyForCovering", target: "readyForCovering", lexware: false, title: "Belegreif",
+		description: "Eine CM-Messung ergibt belegreif oder alle Räume sind belegreif." },
+	{ key: "accepted", target: "accepted", lexware: false, title: "Abgenommen",
+		description: "Das Abnahmeprotokoll ist unterschrieben (auch mit Vorbehalt)." },
+	{ key: "invoiced", target: "invoiced", lexware: true, title: "Abgerechnet",
+		description: "Eine Schlussrechnung ist im Verkauf erstellt oder eine Rechnung aus Lexware Office zugeordnet (dann ab „In Ausführung“)." },
+	{ key: "paid", target: "review", lexware: true, title: "Zur Abschlussprüfung",
+		description: "Alle Rechnungen sind bezahlt (ab „In Ausführung“). Abschließen bleibt Ihre Entscheidung." },
+];
 
 export const documentCategories: Record<DocumentCategory, { text: string; icon: string }> = {
 	offer: { text: "Angebote", icon: "sap-icon://sales-quote" },
@@ -269,5 +382,22 @@ export function options<K extends string>(labels: Record<K, string | { text: str
 	return (Object.keys(labels) as K[]).map((key) => {
 		const label = labels[key];
 		return { key, text: typeof label === "string" ? label : label.text };
+	});
+}
+
+/** Ein Schritt des Statusflusses in der Bauakte. */
+export interface PhaseStep { key: BauaktePhase; text: string; icon: string; tone: Tone; description: string; state: "done" | "current" | "todo"; last: boolean }
+
+/**
+ * Statusfluss für die Anzeige: üblicher Ablauf mit erledigten, aktuellen und folgenden Schritten. Eine Sonderphase (Pausiert,
+ * Angebot abgelehnt, Storniert) erscheint als eigener, aktueller Schritt am Ende.
+ */
+export function phaseSteps(phase: BauaktePhase): PhaseStep[] {
+	const index = phaseFlow.indexOf(phase);
+	const keys: BauaktePhase[] = index >= 0 ? phaseFlow : [...phaseFlow, phase];
+	return keys.map((key, i) => {
+		const info = bauaktePhase[key];
+		const state = key === phase ? "current" : index >= 0 && i < index ? "done" : "todo";
+		return { key, text: info.text, icon: info.icon, tone: info.tone, description: info.description, state, last: i === keys.length - 1 };
 	});
 }

@@ -153,7 +153,7 @@ internal static class OfficeEndpoints
 
     private static async Task<Results<Ok<RoomOverview>, ProblemHttpResult>> SaveRoomAsync(
         Guid id, Guid roomId, SaveRoomRequest request, IBauakteAccess access, IBauakteHistory history, EstrichOneDbContext db,
-        CancellationToken cancellationToken)
+        IBauakteAutoStatus autoStatus, CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(id, cancellationToken))
         {
@@ -200,6 +200,7 @@ internal static class OfficeEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await RoomPhase.EvaluateAsync(db, autoStatus, id, cancellationToken);
         return TypedResults.Ok(await OverviewAsync(id, db, cancellationToken));
     }
 

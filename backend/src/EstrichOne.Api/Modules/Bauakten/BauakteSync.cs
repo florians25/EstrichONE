@@ -25,7 +25,7 @@ internal sealed class BauakteSync(
     BauakteProjectValidator projectValidator) : ISyncOperationHandler
 {
     private static readonly HashSet<string> EditableFields =
-        ["title", "status", "street", "postalCode", "city", "latitude", "longitude", "description", "customerId", "responsibleUserId",
+        ["title", "status", "phase", "street", "postalCode", "city", "latitude", "longitude", "description", "customerId", "responsibleUserId",
             "siteContactName", "siteContactPhone", "siteContactEmail", "siteNotes", "project",
             "initialInspectionWaived", "initialInspectionWaivedReason"];
 
@@ -155,7 +155,8 @@ internal sealed class BauakteSync(
 
         // „project“ zuletzt: Ein älteres Gerät kann darin noch „Zugang / Besonderheiten“ senden; der Text wird an die
         // (ggf. im selben Vorgang geänderten) Hinweise angehängt.
-        foreach (var field in accepted.OrderBy(f => f == "project"))
+        // „phase“ nach „status“: Neue Apps senden die Phase, sie gilt vor dem groben Status.
+        foreach (var field in accepted.OrderBy(f => f == "project" ? 2 : f == "phase" ? 1 : 0))
         {
             var value = changes[field];
             switch (field)
@@ -178,6 +179,24 @@ internal sealed class BauakteSync(
                     }
 
                     bauakte.ChangeStatus(status);
+                    break;
+                case "phase":
+                    var phase = SyncPayload.Value<BauaktePhase>(value, field);
+                    if (phase == BauaktePhase.Cancelled && bauakte.Phase != BauaktePhase.Cancelled)
+                    {
+                        throw new SyncValidationException("Stornieren ist nur im Büro mit Begründung möglich.");
+                    }
+
+                    if (!BauakteStatusRules.CanChangePhase(bauakte.Phase, phase))
+                    {
+                        throw new SyncValidationException($"Von „{BauaktePhases.Name(bauakte.Phase)}“ ist der Wechsel auf „{BauaktePhases.Name(phase)}“ nicht möglich.");
+                    }
+
+                    if (phase != bauakte.Phase)
+                    {
+                        bauakte.ChangePhase(phase);
+                    }
+
                     break;
                 case "street":
                     bauakte.ChangeAddress(SyncPayload.Value<string>(value, field), bauakte.PostalCode, bauakte.City, bauakte.Latitude, bauakte.Longitude);
@@ -304,6 +323,26 @@ internal sealed class BauakteSync(
             return NotFound(op);
         }
 
+        var reason = SyncPayload.Read<string>(op.Payload, "reason")?.Trim();
+        var entity = SyncPayload.ToNode(BauakteEndpoints.ToDetail(bauakte));
+        BauaktePhase? phase;
+        BauaktePhase? basePhase;
+        try
+        {
+            phase = SyncPayload.Read<BauaktePhase?>(op.Payload, "phase");
+            basePhase = SyncPayload.Read<BauaktePhase?>(op.Payload, "basePhase");
+        }
+        catch (JsonException)
+        {
+            throw new SyncValidationException("Unbekannte Phase.");
+        }
+
+        if (phase is { } wanted)
+        {
+            // Neue Apps: Phase mit dem Stand des Geräts (basePhase).
+            return await SetPhaseAsync(op, bauakte, wanted, basePhase, reason, entity, cancellationToken);
+        }
+
         BauakteStatus status;
         BauakteStatus? baseStatus;
         try
@@ -316,8 +355,6 @@ internal sealed class BauakteSync(
             throw new SyncValidationException("Unbekannter Status.");
         }
 
-        var reason = SyncPayload.Read<string>(op.Payload, "reason")?.Trim();
-        var entity = SyncPayload.ToNode(BauakteEndpoints.ToDetail(bauakte));
         if (bauakte.Status == status)
         {
             // Schon so (z. B. doppelt gesendet oder parallel gleich entschieden).
@@ -355,6 +392,53 @@ internal sealed class BauakteSync(
         else
         {
             bauakte.ChangeStatus(status);
+        }
+
+        BauakteEndpoints.RecordChanges(history, before, BauakteEndpoints.ToDetail(bauakte));
+        await db.SaveChangesAsync(cancellationToken);
+        return new SyncOperationResult(op.OpId, SyncOperationStatus.Applied, Version: bauakte.Version,
+            Entity: SyncPayload.ToNode(BauakteEndpoints.ToDetail(bauakte)));
+    }
+
+    private async Task<SyncOperationResult> SetPhaseAsync(SyncOperation op, Bauakte bauakte, BauaktePhase phase, BauaktePhase? basePhase, string? reason,
+        System.Text.Json.Nodes.JsonNode? entity, CancellationToken cancellationToken)
+    {
+        if (bauakte.Phase == phase)
+        {
+            return new SyncOperationResult(op.OpId, SyncOperationStatus.Applied, Version: bauakte.Version, Entity: entity);
+        }
+
+        if (bauakte.Phase == BauaktePhase.Cancelled && basePhase != BauaktePhase.Cancelled)
+        {
+            return SyncOperationResult.Rejected(op.OpId, "ALREADY_CANCELLED",
+                $"Die Bauakte wurde inzwischen storniert ({bauakte.CancellationReason ?? "ohne Angabe"}). Der Status bleibt „Storniert“.") with { Entity = entity };
+        }
+
+        if (basePhase is { } expected && expected != bauakte.Phase)
+        {
+            return SyncOperationResult.Rejected(op.OpId, "STATUS_CHANGED",
+                $"Der Status wurde inzwischen auf „{BauaktePhases.Name(bauakte.Phase)}“ geändert. Bitte prüfen und erneut wählen.") with { Entity = entity };
+        }
+
+        if (phase != BauaktePhase.Cancelled && !BauakteStatusRules.CanChangePhase(bauakte.Phase, phase))
+        {
+            return SyncOperationResult.Rejected(op.OpId, "STATUS_NOT_ALLOWED",
+                $"Von „{BauaktePhases.Name(bauakte.Phase)}“ ist der Wechsel auf „{BauaktePhases.Name(phase)}“ nicht möglich.") with { Entity = entity };
+        }
+
+        var before = BauakteEndpoints.ToDetail(bauakte);
+        if (phase == BauaktePhase.Cancelled)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                throw new SyncValidationException("Bitte einen Stornogrund angeben.");
+            }
+
+            bauakte.Cancel(reason);
+        }
+        else
+        {
+            bauakte.ChangePhase(phase);
         }
 
         BauakteEndpoints.RecordChanges(history, before, BauakteEndpoints.ToDetail(bauakte));

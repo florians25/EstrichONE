@@ -116,7 +116,7 @@ public sealed class AcceptanceService(
                 Event: Notifications.Exports.NotificationEvents.AcceptanceSigned), cancellationToken);
     }
 
-    /// <summary>PDF erzeugen, unter „Abnahmen“ ablegen und – ohne Vorbehalt und offene Mängel – die Bauakte abschließen.</summary>
+    /// <summary>PDF erzeugen, unter „Abnahmen“ ablegen und die Bauakte auf „Abgenommen“ setzen (Regel der automatischen Statuswechsel).</summary>
     public async Task FinalizeAsync(AcceptanceProtocol protocol, Guid? actor, CancellationToken cancellationToken)
     {
         var info = await bauakten.GetAsync(protocol.BauakteId, cancellationToken)
@@ -130,10 +130,11 @@ public sealed class AcceptanceService(
         audit.Record("bauakte.file_added", actor, EntityType, protocol.BauakteId.ToString(), new Dictionary<string, string?> { ["kind"] = "Document" });
         audit.Record("bauakte.acceptance_completed", actor, EntityType, protocol.BauakteId.ToString(), new Dictionary<string, string?> { ["result"] = protocol.Result.ToString() });
 
-        var openDefects = rows.Any(r => r.IsDefect && r.IsOpen);
-        if (protocol.Result == AcceptanceResult.Accepted && !openDefects)
+        // Abnahme unterschrieben (auch mit Vorbehalt): Phase „Abgenommen“. Abschließen bleibt eine Handlung im Büro.
+        if (protocol.Result is AcceptanceResult.Accepted or AcceptanceResult.AcceptedWithReservations)
         {
-            await autoStatus.TryCompleteAsync(protocol.BauakteId, cancellationToken);
+            await autoStatus.TryAdvanceAsync(protocol.BauakteId, BauakteAutoRule.Accepted,
+                protocol.Result == AcceptanceResult.Accepted ? "Abnahme unterschrieben" : "Abnahme mit Vorbehalt unterschrieben", null, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);

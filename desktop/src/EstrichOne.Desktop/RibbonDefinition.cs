@@ -82,9 +82,13 @@ internal static class RibbonDefinition
 
         if (client.Has("materials.read"))
         {
+            // Mit Lexware Office (Artikel oder Verkauf) ist „Artikel und Leistungen“ der Katalog, der Materialstamm bleibt verborgen.
+            var catalog = client.MaterialMasterHidden
+                ? new RibbonCommand("Artikel und Leistungen", Box, () => MainWindow.OpenInBrowser("/artikel"), "M")
+                : new RibbonCommand("Materialstamm", Box, () => MainWindow.OpenInBrowser("/material"), "M");
             office.Add(new("Material", [
                 new("Bestellungen", Cart, () => window.Navigate("orders"), "B"),
-                new("Materialstamm", Box, () => MainWindow.OpenInBrowser("/material"), "M"),
+                catalog,
                 new("Lieferanten", People, () => MainWindow.OpenInBrowser("/lieferanten"), "L"),
             ]));
         }
@@ -113,8 +117,8 @@ internal static class RibbonDefinition
                 new("Räume", Room, () => window.CurrentBauakte?.ShowTab("raeume"), "R"),
             ]),
             new("Status", Only(client, "bauakten.edit",
-                new RibbonCommand("Als Auftrag übernehmen", Check, () => window.CurrentBauakte?.SetStatus(BauakteStatus.Planned), "U"),
-                new RibbonCommand("Abschließen", Check, () => window.CurrentBauakte?.SetStatus(BauakteStatus.Completed), "S")).ToList()),
+                new RibbonCommand("Als Auftrag übernehmen", Check, () => window.CurrentBauakte?.SetPhase(BauaktePhase.Ordered), "U"),
+                new RibbonCommand("Abschließen", Check, () => window.CurrentBauakte?.SetPhase(BauaktePhase.Completed), "S")).ToList()),
             new("Ausgabe", [
                 new("Route planen", Route, () => window.CurrentBauakte?.OpenRoute(), "P"),
                 new("Im Browser öffnen", Globe, () => window.CurrentBauakte?.OpenInBrowser(), "W"),

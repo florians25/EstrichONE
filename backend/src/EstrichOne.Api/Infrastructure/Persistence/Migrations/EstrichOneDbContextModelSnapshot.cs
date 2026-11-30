@@ -829,6 +829,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AutoPhaseRules")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("auto_phase_rules");
+
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -894,6 +899,12 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("number");
+
+                    b.Property<string>("Phase")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phase");
 
                     b.Property<DateOnly?>("PlannedEnd")
                         .HasColumnType("date")
@@ -995,6 +1006,9 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_bauakten_number")
                         .HasFilter("number IS NOT NULL");
+
+                    b.HasIndex("Phase")
+                        .HasDatabaseName("ix_bauakten_phase");
 
                     b.HasIndex("PlannedStart")
                         .HasDatabaseName("ix_bauakten_planned_start");

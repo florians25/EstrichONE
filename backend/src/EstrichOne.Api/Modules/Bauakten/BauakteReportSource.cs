@@ -48,6 +48,6 @@ internal sealed class BauakteReportSource(EstrichOneDbContext db) : IBauakteRepo
             bauakte.Members.Select(m => names.GetValueOrDefault(m.UserId)).OfType<string>().Order(StringComparer.CurrentCulture).ToList(), rooms,
             bauakte.InitialInspectionWaived
                 ? new InitialInspectionWaiverInfo(bauakte.InitialInspectionWaivedByName, bauakte.InitialInspectionWaivedAt, bauakte.InitialInspectionWaivedReason)
-                : null);
+                : null, bauakte.Phase);
     }
 }

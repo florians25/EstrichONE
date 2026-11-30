@@ -137,9 +137,52 @@ public sealed class ClientAgainstServerTests(PostgresFixture postgres) : IAsyncL
     }
 
     [Fact]
+    public async Task Phase_ReadAndWritten_OlderStatusWriteKeepsPhase()
+    {
+        await _factory.CreateUserAsync("buero", roleIds: StandardRoles.OfficeId);
+        using var client = NewClient();
+        var ct = TestContext.Current.CancellationToken;
+        await client.SignInAsync("buero", AuthClient.DefaultPassword, ct);
+
+        var created = await client.CreateBauakteAsync(new CreateBauakteRequest(Guid.CreateVersion7(), "EFH Phase", City: "Landshut"), ct);
+        created.Phase.ShouldBe(BauaktePhase.Ordered);
+        created.Status.ShouldBe(BauakteStatus.Planned);
+        var paused = await client.UpdateBauakteAsync(created.Id, created.Version, UpdateBauakteRequest.From(created) with { Phase = BauaktePhase.Paused }, ct);
+        paused.Phase.ShouldBe(BauaktePhase.Paused);
+        paused.Status.ShouldBe(BauakteStatus.Planned);
+
+        // Wie ein älterer Desktop-Client: ganzer Stand ohne Phase, gleicher Status. Die Phase bleibt.
+        var renamed = await client.UpdateBauakteAsync(created.Id, paused.Version, UpdateBauakteRequest.From(paused) with { Title = "EFH Phase neu" }, ct);
+        renamed.Phase.ShouldBe(BauaktePhase.Paused);
+        // Älterer Client setzt einen anderen Status: passende Phase.
+        var started = await client.UpdateBauakteAsync(created.Id, renamed.Version, UpdateBauakteRequest.From(renamed) with { Status = BauakteStatus.InProgress }, ct);
+        started.Phase.ShouldBe(BauaktePhase.InProgress);
+
+        (await client.ListBauaktenAsync(phase: BauaktePhase.InProgress, cancellationToken: ct)).Items.ShouldHaveSingleItem().CurrentPhase
+            .ShouldBe(BauaktePhase.InProgress);
+        (await client.ListBauaktenAsync(phase: BauaktePhase.Paused, cancellationToken: ct)).Items.ShouldBeEmpty();
+        client.MaterialMasterHidden.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void MaterialMaster_HiddenWithLexwareArticlesOrSales_UnlessShownAgain()
+    {
+        static System.Text.Json.JsonElement Settings(string json) => System.Text.Json.JsonDocument.Parse(json).RootElement;
+        EstrichOneClient.HidesMaterialMaster(Settings("""{"modules":{"lexware":true,"sales":true}}""")).ShouldBeTrue();
+        EstrichOneClient.HidesMaterialMaster(Settings("""{"modules":{"lexware":true,"lexwareArticles":true}}""")).ShouldBeTrue();
+        EstrichOneClient.HidesMaterialMaster(Settings("""{"modules":{"lexware":true}}""")).ShouldBeFalse();
+        EstrichOneClient.HidesMaterialMaster(Settings("""{"modules":{"lexware":true,"sales":true},"materials":{"showMaterialMasterWithLexware":true}}"""))
+            .ShouldBeFalse();
+        EstrichOneClient.HidesMaterialMaster(Settings("{}")).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Labels_AreGerman()
     {
         Labels.Of(BauakteStatus.Drying).ShouldBe("Belegreif / Trocknung");
+        Labels.Of(BauaktePhase.ReadyForCovering).ShouldBe("Belegreif");
+        Labels.Of(BauaktePhase.Review).ShouldBe("Zur Abschlussprüfung");
+        Enum.GetValues<BauaktePhase>().ShouldAllBe(p => Labels.Of(p).Length > 3);
         Labels.Of(TicketStatus.WaitingForReporter).ShouldBe("Rückfrage");
         Labels.Area(42.5m).ShouldBe("42,50 m²");
         await Task.CompletedTask;

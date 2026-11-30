@@ -67,6 +67,12 @@ internal static class ModuleEndpoints
         var modules = settings.Modules;
         foreach (var (key, on) in request.Modules)
         {
+            // Früheres Modul „Status der Bauakte automatisch“: heute Einstellungen › Bauakten › Automatische Statuswechsel.
+            if (key == AppModules.LexwareStatus)
+            {
+                continue;
+            }
+
             var module = AppModules.Find(key);
             if (module is null)
             {

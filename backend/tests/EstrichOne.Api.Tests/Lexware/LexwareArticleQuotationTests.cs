@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access;
+using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Lexware;
@@ -459,9 +460,32 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
     }
 
     [Fact]
-    public async Task AutoStatus_AcceptedQuotationPlansInquiry_PaidInvoicesRequestReview_OnlyForward()
+    public void StatusFacts_QuoteOrderDeclineInvoice()
     {
-        await ConfigureAsync(null, "lexwareStatus");
+        LexwareVoucherLink L(string type, string status, string id) => new() { VoucherType = type, Status = status, LexwareId = id, Number = id.ToUpperInvariant() };
+        var none = LexwareStatusRules.Facts([]);
+        none.QuoteSent.ShouldBeFalse();
+        none.OrderedReason.ShouldBeNull();
+        LexwareStatusRules.Facts([L("quotation", "open", "a")]).QuoteSent.ShouldBeTrue();
+        LexwareStatusRules.Facts([L("quotation", "accepted", "ag1")]).OrderedReason.ShouldBe("Angebot AG1 angenommen");
+        LexwareStatusRules.Facts([L("orderconfirmation", "draft", "ab1")]).OrderedReason.ShouldBe("Auftragsbestätigung AB1 erstellt");
+        LexwareStatusRules.Facts([L("quotation", "rejected", "a"), L("quotation", "rejected", "b")]).Declined.ShouldBeTrue();
+        LexwareStatusRules.Facts([L("quotation", "rejected", "a"), L("quotation", "open", "b")]).Declined.ShouldBeFalse();
+        LexwareStatusRules.Facts([L("quotation", "rejected", "a"), L("orderconfirmation", "open", "c")]).Declined.ShouldBeFalse();
+        // Abschlagsrechnung aus dem Verkauf ist keine Schlussrechnung; Rechnungen aus Lexware Office zählen erst festgeschrieben.
+        var purposes = new Dictionary<string, string> { ["d"] = "downPayment", ["f"] = "final" };
+        var down = LexwareStatusRules.Facts([L("invoice", "open", "d")], purposes);
+        down.FinalInvoiceFromSales.ShouldBeFalse();
+        down.InvoiceFromLexware.ShouldBeFalse();
+        LexwareStatusRules.Facts([L("invoice", "draft", "f")], purposes).FinalInvoiceFromSales.ShouldBeTrue();
+        LexwareStatusRules.Facts([L("invoice", "draft", "x")], purposes).InvoiceFromLexware.ShouldBeFalse();
+        LexwareStatusRules.Facts([L("invoice", "open", "x")], purposes).InvoiceFromLexware.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task AutoStatus_QuoteAssigned_Accepted_Paid_Review_OnlyForward()
+    {
+        await ConfigureAsync();
         using var office = await _factory.CreateClientAsAsync("bauleitung", StandardRoles.OfficeId);
         var officeId = await DbAsync(db => db.Set<User>().Where(u => u.UserName == "bauleitung").Select(u => u.Id).SingleAsync(Ct));
         var (customer, contact) = await LinkedCustomerAsync();
@@ -472,48 +496,62 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
             entity.AssignResponsible(officeId);
             return await db.SaveChangesAsync(Ct);
         });
+        Task<JsonObject> Detail() => SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}");
         var quotation = _lexware.AddVoucher("quotation", "open", "AG0001", "2026-11-01", "2026-12-01", 1000m, 1190m, contact);
         var invoice = _lexware.AddVoucher("invoice", "open", "RE0001", "2026-11-20", "2026-12-04", 1000m, 1190m, contact);
-        foreach (var (lexwareId, type) in new[] { (quotation, "quotation"), (invoice, "invoice") })
-        {
-            await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign", new { lexwareId, type },
-                HttpStatusCode.Created);
-        }
-
-        Task<JsonObject> Detail() => SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}");
-        await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
-        (await Detail())["status"]!.GetValue<string>().ShouldBe("inquiry");
+        await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign",
+            new { lexwareId = quotation, type = "quotation" }, HttpStatusCode.Created);
+        var quoted = await Detail();
+        quoted["phase"]!.GetValue<string>().ShouldBe("quoted");
+        quoted["status"]!.GetValue<string>().ShouldBe("inquiry");
+        await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign",
+            new { lexwareId = invoice, type = "invoice" }, HttpStatusCode.Created);
+        (await Detail())["phase"]!.GetValue<string>().ShouldBe("quoted"); // Rechnung aus Lexware Office erst ab „In Ausführung“
 
         _lexware.Vouchers[quotation]["voucherStatus"] = "accepted";
         await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
-        var planned = await Detail();
-        planned["status"]!.GetValue<string>().ShouldBe("planned");
-        planned["reviewRequestedAt"].ShouldBeNull();
+        var ordered = await Detail();
+        ordered["phase"]!.GetValue<string>().ShouldBe("ordered");
+        ordered["status"]!.GetValue<string>().ShouldBe("planned");
+        ordered["reviewRequestedAt"].ShouldBeNull();
 
+        // Bezahlt, aber noch nicht in Ausführung: keine Abschlussprüfung.
         _lexware.Vouchers[invoice]["voucherStatus"] = "paid";
         await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
+        (await Detail())["phase"]!.GetValue<string>().ShouldBe("ordered");
+
+        await DbAsync(async db =>
+        {
+            (await db.Set<Bauakte>().SingleAsync(b => b.Id == bauakte, Ct)).ChangePhase(BauaktePhase.InProgress);
+            return await db.SaveChangesAsync(Ct);
+        });
+        await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
         var review = await Detail();
-        review["status"]!.GetValue<string>().ShouldBe("planned"); // Abschließen nie automatisch
+        review["phase"]!.GetValue<string>().ShouldBe("review"); // Abschließen nie automatisch
+        review["status"]!.GetValue<string>().ShouldBe("inProgress");
         review["reviewRequestedAt"].ShouldNotBeNull();
         review["reviewReason"]!.GetValue<string>().ShouldBe("Rechnungen vollständig bezahlt, bitte prüfen und abschließen");
         var listed = await SendAsync<JsonObject>(_admin, HttpMethod.Get, "/api/v1/bauakten?review=true");
         listed["items"]!.AsArray().ShouldHaveSingleItem()!["id"]!.GetValue<Guid>().ShouldBe(bauakte);
+        var byPhase = await SendAsync<JsonObject>(_admin, HttpMethod.Get, "/api/v1/bauakten?phase=review,invoiced");
+        byPhase["items"]!.AsArray().ShouldHaveSingleItem();
 
-        var history = await _admin.GetStringAsync(new Uri($"/api/v1/bauakten/{bauakte}/history", UriKind.Relative), Ct);
-        history.ShouldContain("Automatisch durch Lexware Office");
+        var history = (await SendAsync<List<BauakteHistoryEntry>>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/history")).Select(h => h.Text).ToList();
+        history.ShouldContain("Automatisch: Angebot AG0001 angenommen (Lexware Office). Status von „Angebot erstellt“ auf „Beauftragt“ gesetzt.");
+        history.ShouldContain("Automatisch: Rechnungen vollständig bezahlt, bitte prüfen und abschließen (Lexware Office). Status von „Abgerechnet“ auf „Zur Abschlussprüfung“ gesetzt.");
         var inbox = await office.GetStringAsync(new Uri("/api/v1/notifications/", UriKind.Relative), Ct);
-        inbox.ShouldContain("Angebot angenommen");
-        inbox.ShouldContain("Zur Abschlussprüfung");
+        inbox.ShouldContain("Beauftragt");
+        inbox.ShouldContain("Zur Abschlusspr");
 
-        // Zurückstellen: beim gleichen Zahlstand nicht erneut, bei geändertem Stand wieder.
-        await SendAsync<JsonObject>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/review/dismiss");
+        // Zurückstellen: zurück auf „Abgerechnet“; beim gleichen Zahlstand nicht erneut, bei geändertem Stand wieder.
+        var dismissed = await SendAsync<JsonObject>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/review/dismiss");
+        dismissed["phase"]!.GetValue<string>().ShouldBe("invoiced");
         await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
         (await Detail())["reviewRequestedAt"].ShouldBeNull();
         var second = _lexware.AddVoucher("invoice", "paid", "RE0002", "2026-11-25", "2026-12-09", 200m, 238m, contact);
         await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign", new { lexwareId = second, type = "invoice" },
             HttpStatusCode.Created);
-        await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
-        (await Detail())["reviewRequestedAt"].ShouldNotBeNull();
+        (await Detail())["phase"]!.GetValue<string>().ShouldBe("review");
 
         // Nur vorwärts: Eine von Hand weitergeschaltete Bauakte bleibt, ein angenommenes Angebot setzt nichts zurück.
         var other = await BauakteAsync(customer, "inquiry");
@@ -526,27 +564,39 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
         await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{other}/lexware/vouchers/assign", new { lexwareId = accepted, type = "quotation" },
             HttpStatusCode.Created);
         await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{other}/lexware?refresh=true");
-        (await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{other}"))["status"]!.GetValue<string>().ShouldBe("inProgress");
+        (await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{other}"))["phase"]!.GetValue<string>().ShouldBe("inProgress");
     }
 
     [Fact]
-    public async Task AutoStatus_RulesSwitchable_AndModuleOffDoesNothing()
+    public async Task AutoStatus_DeclinedQuote_ThenAccepted_AndRulesSwitchable()
     {
-        await ConfigureAsync(new { statusOnInvoicesPaid = false });
+        await ConfigureAsync();
         var (customer, contact) = await LinkedCustomerAsync();
         var bauakte = await BauakteAsync(customer, "inquiry");
-        var quotation = _lexware.AddVoucher("quotation", "accepted", "AG0003", "2026-11-01", null, 10m, 11.9m, contact);
-        await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign", new { lexwareId = quotation, type = "quotation" },
+        var rejected = _lexware.AddVoucher("quotation", "rejected", "AG0003", "2026-11-01", null, 10m, 11.9m, contact);
+        await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign", new { lexwareId = rejected, type = "quotation" },
             HttpStatusCode.Created);
-        await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
-        (await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}"))["status"]!.GetValue<string>().ShouldBe("inquiry"); // Modul aus
+        var declined = await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}");
+        declined["phase"]!.GetValue<string>().ShouldBe("declined");
+        declined["status"]!.GetValue<string>().ShouldBe("cancelled"); // ältere Apps: Altakte
+        (await SendAsync<JsonObject>(_admin, HttpMethod.Get, "/api/v1/bauakten?status=old"))["items"]!.AsArray()
+            .Select(i => i!["id"]!.GetValue<Guid>()).ShouldContain(bauakte);
 
-        await ModulesAsync("lexwareStatus");
-        var settings = await SendAsync<LexwareSettingsResponse>(_admin, HttpMethod.Get, "/api/v1/settings/integrations/lexware");
-        settings.StatusOnInvoicesPaid.ShouldBeFalse();
-        settings.StatusOnQuotationAccepted.ShouldBeTrue();
+        // Regel „Beauftragt“ aus: Ein angenommenes Angebot ändert nichts; wieder an: „Beauftragt“.
+        var settings = await SendAsync<JsonObject>(_admin, HttpMethod.Get, "/api/v1/settings");
+        var data = settings["settings"]!.AsObject();
+        data["bauakte"]!["autoPhase"]!["ordered"] = false;
+        await SendAsync<JsonObject>(_admin, HttpMethod.Put, "/api/v1/settings", new JsonObject { ["settings"] = data.DeepClone(), ["version"] = settings["version"]!.DeepClone() });
+        var accepted = _lexware.AddVoucher("quotation", "accepted", "AG0004", "2026-11-02", null, 10m, 11.9m, contact);
+        await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign", new { lexwareId = accepted, type = "quotation" },
+            HttpStatusCode.Created);
+        (await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}"))["phase"]!.GetValue<string>().ShouldBe("declined");
+
+        settings = await SendAsync<JsonObject>(_admin, HttpMethod.Get, "/api/v1/settings");
+        data = settings["settings"]!.AsObject();
+        data["bauakte"]!["autoPhase"]!["ordered"] = true;
+        await SendAsync<JsonObject>(_admin, HttpMethod.Put, "/api/v1/settings", new JsonObject { ["settings"] = data.DeepClone(), ["version"] = settings["version"]!.DeepClone() });
         await SendAsync<BauakteLexwareResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware?refresh=true");
-        (await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}"))["status"]!.GetValue<string>().ShouldBe("planned");
-        (await DbAsync(db => db.Set<Bauakte>().AsNoTracking().SingleAsync(b => b.Id == bauakte, Ct))).ReviewRequestedAt.ShouldBeNull();
+        (await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}"))["phase"]!.GetValue<string>().ShouldBe("ordered");
     }
 }

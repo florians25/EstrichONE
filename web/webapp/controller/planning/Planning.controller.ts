@@ -10,7 +10,7 @@ import type { RouteMatch } from "../../util/router";
 import { get, post, put } from "../../util/api";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
-import { assignmentKinds, bauakteStatus, flowStatuses } from "../../util/labels";
+import { allPhases, assignmentKinds, bauaktePhase, phaseOf } from "../../util/labels";
 import { draftOf, newDraft, openAssignment, planningChanged, planningLookups } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
 import { startDrag, type BoardData, type Lane } from "../../control/PlanBoard";
@@ -67,7 +67,7 @@ export default class Planning extends BaseController {
 			backlogOpen: false, backlogMode: "free", backlogSearch: "", backlogShown: [], backlogCounts: { free: 0, planned: 0, all: 0 },
 		});
 		const m = this.model();
-		m.setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...flowStatuses.map((s) => ({ key: s, text: bauakteStatus[s].text }))]);
+		m.setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...allPhases.map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
 		m.setProperty("/kindOptions", [{ key: "", text: "Alle Terminarten" }, ...Object.entries(assignmentKinds).map(([key, k]) => ({ key, text: k.text }))]);
 		m.setProperty("/legend", Object.values(assignmentKinds).map((k) => ({ color: k.color, text: k.text })));
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
@@ -228,7 +228,7 @@ export default class Planning extends BaseController {
 		const q = (f.search ?? "").trim().toLowerCase();
 		return (this.range?.assignments ?? []).filter((a) => (!f.bauakte || a.bauakteId === f.bauakte)
 			&& (!f.crew || (f.crew === "none" ? !a.crewId : a.crewId === f.crew))
-			&& (!f.status || a.bauakteStatus === f.status)
+			&& (!f.status || phaseOf({ phase: a.bauaktePhase, status: a.bauakteStatus }) === f.status)
 			&& (!f.kind || a.kind === f.kind)
 			&& (!q || [a.bauakteNumber, a.bauakteTitle, a.bauakteAddress, a.activity, a.crewName, ...a.people.map((p) => p.name)].some((v) => v?.toLowerCase().includes(q))));
 	}
@@ -397,7 +397,7 @@ export default class Planning extends BaseController {
 				...b,
 				meta: [b.customerName, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "–",
 				meta2: [b.number ?? "neu", b.totalAreaSquareMeters > 0 ? area(b.totalAreaSquareMeters) : "", b.screedTypes.join(", ")].filter(Boolean).join(", "),
-				statusText: bauakteStatus[b.status]?.text ?? b.status,
+				statusText: bauaktePhase[phaseOf(b)]?.text ?? b.status,
 				planText: b.nextAssignment ? `ab ${short(b.nextAssignment)}` : "frei",
 			})));
 	}

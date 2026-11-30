@@ -116,6 +116,8 @@ struct ContractTests {
         #expect(Set(ticketCategory) == Set(TicketCategory.allCases.map(\.rawValue)))
         let bauakteStatus = try #require(schemas["BauakteStatus"]?["enum"] as? [String])
         #expect(Set(bauakteStatus) == Set(BauakteStatus.allCases.map(\.rawValue)))
+        let bauaktePhase = try #require(schemas["BauaktePhase"]?["enum"] as? [String])
+        #expect(Set(bauaktePhase) == Set(BauaktePhase.allCases.map(\.rawValue)))
         // Aufgaben und Mängel laufen nur über den Sync (kein REST-Schema); ihre Werte prüft der Live-Test.
     }
 }

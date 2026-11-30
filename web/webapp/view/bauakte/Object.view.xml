@@ -16,9 +16,9 @@
 						<HBox alignItems="Center" wrap="Wrap" class="eoTitleLine">
 							<Text text="{= ${akte>/bauakte/number} || 'ohne Nummer' }" class="eoAkteNumber"/>
 							<Title id="bauakteTitle" text="{akte>/bauakte/title}" level="H1" wrapping="true" titleStyle="H3"/>
-							<ObjectStatus text="{path: 'akte>/bauakte/status', formatter: 'fmt.bauakteStatusText'}"
-								state="{path: 'akte>/bauakte/status', formatter: 'fmt.bauakteStatusState'}" inverted="true"
-								icon="{path: 'akte>/bauakte/status', formatter: 'fmt.bauakteStatusIcon'}"/>
+							<ObjectStatus text="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"
+								state="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseState'}" inverted="true"
+								icon="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseIcon'}"/>
 						</HBox>
 						<Text text="{akte>/subtitle}" class="eoMuted" visible="{= !!${akte>/subtitle} }"/>
 					</VBox>
@@ -30,27 +30,18 @@
 					</HBox>
 				</uxap:snappedHeading>
 				<uxap:snappedContent>
-					<ObjectStatus text="{path: 'akte>/bauakte/status', formatter: 'fmt.bauakteStatusText'}"
-						state="{path: 'akte>/bauakte/status', formatter: 'fmt.bauakteStatusState'}" inverted="true"/>
+					<ObjectStatus text="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"
+						state="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseState'}" inverted="true"/>
 				</uxap:snappedContent>
 				<uxap:actions>
-					<MenuButton id="statusButton" text="Status: {path: 'akte>/bauakte/status', formatter: 'fmt.bauakteStatusText'}"
-						icon="sap-icon://flag" enabled="{= ${akte>/canEdit} &amp;&amp; ${akte>/bauakte/status} !== 'cancelled' }"
-						ariaLabelledBy="statusLabel">
-						<menu>
-							<Menu itemSelected=".onStatusMenu">
-								<MenuItem text="Anfrage" key="inquiry" icon="sap-icon://inbox"/>
-								<MenuItem text="Geplant" key="planned" icon="sap-icon://appointment-2"/>
-								<MenuItem text="In Ausführung" key="inProgress" icon="sap-icon://process"/>
-								<MenuItem text="Belegreif / Trocknung" key="drying" icon="sap-icon://temperature"/>
-								<MenuItem text="Abgeschlossen" key="completed" icon="sap-icon://complete"/>
-							</Menu>
-						</menu>
-					</MenuButton>
+					<!-- Status (Phase) wählen: Dialog mit allen Phasen in Gruppen und Hinweis auf die automatischen Wechsel -->
+					<Button id="statusButton" text="Status: {parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"
+						icon="sap-icon://flag" enabled="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }" press=".onStatusDialog"
+						ariaLabelledBy="statusLabel"/>
 					<Button text="{i18n>akte.takeOver}" type="Emphasized" icon="sap-icon://accept" press=".onTakeOver"
-						visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/bauakte/status} === 'inquiry' }"/>
+						visible="{= ${akte>/canEdit} &amp;&amp; (${akte>/phase} === 'inquiry' || ${akte>/phase} === 'quoted') }"/>
 					<Button text="{i18n>akte.complete}" type="Success" icon="sap-icon://complete" press=".onComplete"
-						visible="{= ${akte>/canEdit} &amp;&amp; ['planned','inProgress','drying'].indexOf(${akte>/bauakte/status}) >= 0 }"/>
+						visible="{= ${akte>/canEdit} &amp;&amp; ['ordered','planned','inProgress','drying','readyForCovering','accepted','invoiced','review','paused'].indexOf(${akte>/phase}) >= 0 }"/>
 					<Button id="assignMeButton" text="{i18n>akte.join}" icon="sap-icon://add-employee" press=".onAssignMe"
 						type="{= ${akte>/readOnly} ? 'Emphasized' : 'Default' }" visible="{= ${akte>/canAssignMe} === true }"/>
 					<Button id="chatGroupButton" text="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat' : 'Baustellen-Chat anlegen' }"
@@ -96,9 +87,9 @@
 								<MenuItem text="{i18n>akte.mail}" icon="sap-icon://email" press=".onMail" visible="{= !!${akte>/mail} }"/>
 								<MenuItem text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onReload"/>
 								<MenuItem text="{i18n>akte.cancel}" icon="sap-icon://cancel" press=".onCancel" startsSection="true"
-									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/bauakte/status} !== 'cancelled' }"/>
+									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }"/>
 								<MenuItem text="{i18n>akte.reactivate}" icon="sap-icon://undo" press=".onReactivate"
-									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/bauakte/status} === 'cancelled' }"/>
+									visible="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} === 'cancelled' }"/>
 								<MenuItem id="leaveMenuItem" text="{i18n>akte.leave}" icon="sap-icon://employee-rejections" press=".onLeave" startsSection="true"
 									visible="{= ${akte>/canLeave} === true }"/>
 								<MenuItem text="{i18n>akte.delete}" icon="sap-icon://delete" press=".onDelete"
@@ -123,21 +114,41 @@
 				<link><Link text="{i18n>akte.join}" press=".onAssignMe" visible="{= ${akte>/canAssignMe} === true }"/></link>
 			</MessageStrip>
 			<VBox id="dossierBox" renderType="Bare"/>
-			<!-- Merkmal „Zur Abschlussprüfung“ (z. B. alle Rechnungen in Lexware Office bezahlt). Abschließen bleibt eine Handlung im Büro. -->
+			<!-- Phase „Zur Abschlussprüfung“ (alle Rechnungen bezahlt). Abschließen bleibt eine Handlung im Büro. -->
 			<MessageStrip id="reviewStrip" type="Warning" showIcon="true" customIcon="sap-icon://inspection" class="sapUiTinyMarginBottom"
-				visible="{= !!${akte>/bauakte/reviewRequestedAt} }"
-				text="{= 'Zur Abschlussprüfung: ' + (${akte>/bauakte/reviewReason} || 'bitte prüfen und abschließen') + '. Automatisch durch Lexware Office gesetzt.' }"/>
+				visible="{= ${akte>/phase} === 'review' }"
+				text="{= 'Zur Abschlussprüfung: ' + (${akte>/bauakte/reviewReason} || 'bitte prüfen und abschließen') + '.' }"/>
 			<HBox id="reviewActions" renderType="Bare" class="sapUiTinyMarginBottom"
-				visible="{= !!${akte>/bauakte/reviewRequestedAt} &amp;&amp; ${session>/permissions/bauakten.edit} === true &amp;&amp; ${akte>/writable} !== false }">
+				visible="{= ${akte>/phase} === 'review' &amp;&amp; ${session>/permissions/bauakten.edit} === true &amp;&amp; ${akte>/writable} !== false }">
 				<Button id="reviewCompleteButton" text="Abschließen" type="Emphasized" icon="sap-icon://complete" press=".onComplete" class="sapUiTinyMarginEnd"/>
 				<Button id="reviewDismiss" text="Prüfung zurückstellen" type="Transparent" icon="sap-icon://undo" press=".onDismissReview"
-					tooltip="Kennzeichen entfernen. Es wird erneut gesetzt, wenn sich der Zahlstatus der Rechnungen ändert."/>
+					tooltip="Zurück auf „Abgerechnet“. Die Prüfung kommt erneut, wenn sich der Zahlstatus der Rechnungen ändert."/>
 			</HBox>
+			<!-- Statusfluss: üblicher Ablauf mit der aktuellen Phase hervorgehoben, dazu die nächsten möglichen Phasen -->
+			<VBox id="phaseFlow" class="eoPhaseFlow sapUiTinyMarginBottom" renderType="Bare">
+				<HBox items="{akte>/flow}" wrap="Wrap" alignItems="Center" class="eoPhaseSteps" renderType="Bare">
+					<customData><core:CustomData key="role" value="list" writeToDom="true"/></customData>
+					<HBox alignItems="Center" renderType="Bare" class="eoPhaseStep">
+						<customData>
+							<core:CustomData key="role" value="listitem" writeToDom="true"/>
+							<core:CustomData key="state" value="{akte>state}" writeToDom="true"/>
+						</customData>
+						<ObjectStatus text="{akte>text}" icon="{akte>icon}" state="{= ${akte>state} === 'current' ? ${akte>tone} : 'None' }"
+							inverted="{= ${akte>state} === 'current' }" tooltip="{akte>description}" class="eoPhaseStepStatus"/>
+						<core:Icon src="sap-icon://navigation-right-arrow" visible="{= !${akte>last} }" class="eoPhaseArrow" decorative="true"/>
+					</HBox>
+				</HBox>
+				<HBox alignItems="Center" wrap="Wrap" visible="{= ${akte>/nextPhases}.length > 0 &amp;&amp; ${akte>/canEdit} === true }" class="eoPhaseNext">
+					<Text text="Nächster Schritt:" class="sapUiTinyMarginEnd eoMuted"/>
+					<HBox items="{akte>/nextPhases}" wrap="Wrap" renderType="Bare">
+						<Link text="{akte>text}" press=".onNextPhase" tooltip="{akte>description}" class="sapUiSmallMarginEnd"/>
+					</HBox>
+				</HBox>
+			</VBox>
 			<HBox wrap="Wrap" alignItems="Center" class="eoHintBadges eoBadgeRow">
 				<HBox items="{akte>/projectBadges}" wrap="Wrap" class="eoHintBadges">
 					<ObjectStatus text="{akte>text}" state="{akte>state}" icon="{akte>icon}" inverted="true"/>
 				</HBox>
-				<ObjectStatus id="reviewBadge" text="Zur Abschlussprüfung" state="Warning" inverted="true" icon="sap-icon://inspection" visible="{= !!${akte>/bauakte/reviewRequestedAt} }"/>
 				<ObjectStatus text="{akte>/approvalsText}" state="Warning" inverted="true" icon="sap-icon://pending" visible="{= !!${akte>/approvalsText} }"/>
 				<HBox items="{akte>/hints}" wrap="Wrap" class="eoHintBadges">
 					<customData><core:CustomData key="role" value="list" writeToDom="true"/></customData>
@@ -252,5 +263,5 @@
 			</uxap:ObjectPageSection>
 		</uxap:sections>
 	</uxap:ObjectPageLayout>
-	<core:InvisibleText id="statusLabel" text="Status: {path: 'akte>/bauakte/status', formatter: 'fmt.bauakteStatusText'}"/>
+	<core:InvisibleText id="statusLabel" text="Status: {parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"/>
 </mvc:View>

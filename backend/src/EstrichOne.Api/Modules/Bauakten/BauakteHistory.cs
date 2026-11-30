@@ -50,6 +50,9 @@ internal static class BauakteHistoryEndpoints
     /// <summary>Deutscher Name eines Status (für Meldungen).</summary>
     internal static string StatusName(BauakteStatus status) => StatusNames.GetValueOrDefault(status.ToString(), status.ToString());
 
+    /// <summary>Deutscher Name einer Phase (für Meldungen).</summary>
+    internal static string PhaseName(BauaktePhase phase) => BauaktePhases.Name(phase);
+
     public static void Map(IEndpointRouteBuilder api)
     {
         api.MapGet("/bauakten/{id:guid}/history", GetAsync).WithName("GetBauakteHistory").WithTags("Bauakten")
@@ -115,6 +118,8 @@ internal static class BauakteHistoryEndpoints
         {
             "bauakte.created" => $"{actor} hat die Bauakte angelegt.",
             "bauakte.updated" => $"{actor} hat {DescribeFields(Detail("fields"))} geändert.",
+            "bauakte.status_changed" when Detail("auto") == "true" && Detail("rule").Length > 0 =>
+                $"Automatisch: {Detail("reason")}{(Detail("source").Length > 0 ? $" ({Detail("source")})" : string.Empty)}. Status von „{Status(Detail("from"))}“ auf „{Status(Detail("to"))}“ gesetzt.",
             "bauakte.status_changed" when Detail("auto") == "true" && Detail("source").Length > 0 =>
                 $"Automatisch durch {Detail("source")}: Status von „{Status(Detail("from"))}“ auf „{Status(Detail("to"))}“ gesetzt (Auslöser: {Trigger(Detail("trigger"))}).",
             "bauakte.review_requested" =>
@@ -127,7 +132,7 @@ internal static class BauakteHistoryEndpoints
             "lexware.purchase_sent" => $"{actor} hat den Eingangsbeleg „{Detail("file")}“ an Lexware Office übergeben.",
             "bauakte.lexware_auto_assigned" =>
                 $"Lexware Office: {VoucherKind(Detail("kind"))} {(Detail("number").Length > 0 ? Detail("number") : "ohne Nummer")} {Detail("reason")}.",
-            "bauakte.review_dismissed" => $"{actor} hat die Abschlussprüfung zurückgestellt.",
+            "bauakte.review_dismissed" => $"{actor} hat die Abschlussprüfung zurückgestellt (Status „Abgerechnet“).",
             "bauakte.status_changed" when Detail("auto") == "true" =>
                 $"Automatisch: Status von „{Status(Detail("from"))}“ auf „{Status(Detail("to"))}“ gesetzt (Auslöser: {Trigger(Detail("trigger"))}).",
             "bauakte.status_changed" => $"{actor} hat den Status von „{Status(Detail("from"))}“ auf „{Status(Detail("to"))}“ gesetzt.",
@@ -227,7 +232,9 @@ internal static class BauakteHistoryEndpoints
             ? number.ToString("0.0#", CultureInfo.GetCultureInfo("de-DE"))
             : value;
 
-    private static string Status(string value) => StatusNames.TryGetValue(value, out var name) ? name : value;
+    /// <summary>Phase bzw. (ältere Einträge) Status als deutscher Name.</summary>
+    private static string Status(string value) => BauaktePhases.Parse(value) is { } phase ? BauaktePhases.Name(phase)
+        : StatusNames.TryGetValue(value, out var name) ? name : value;
 
     private static string DescribeFields(string fields)
     {

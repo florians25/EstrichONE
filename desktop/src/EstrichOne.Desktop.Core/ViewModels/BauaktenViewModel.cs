@@ -7,9 +7,10 @@ namespace EstrichOne.Desktop.ViewModels;
 
 /// <summary>Zeile der Bauaktenliste – fertig formatiert für die Tabelle.</summary>
 public sealed record BauakteRow(Guid Id, string Number, string Title, BauakteStatus Status, string StatusLabel, string Address, string Responsible,
-    string Updated);
+    string Updated, BauaktePhase Phase = BauaktePhase.Ordered);
 
-public sealed record StatusOption(BauakteStatus? Status, string Label)
+/// <summary>Filter der Liste: alle oder eine Phase (der grobe Status bleibt für ältere Aufrufer).</summary>
+public sealed record StatusOption(BauakteStatus? Status, string Label, BauaktePhase? Phase = null)
 {
     public override string ToString() => Label;
 }
@@ -22,7 +23,7 @@ public sealed partial class BauaktenViewModel(AppSession session) : PageViewMode
 
     public static IReadOnlyList<StatusOption> StatusOptions { get; } =
     [
-        new(null, "Alle"), .. Enum.GetValues<BauakteStatus>().Select(s => new StatusOption(s, Labels.Of(s))),
+        new(null, "Alle"), .. Enum.GetValues<BauaktePhase>().Select(p => new StatusOption(null, Labels.Of(p), p)),
     ];
 
     public ObservableCollection<BauakteRow> Items { get; } = [];
@@ -47,6 +48,7 @@ public sealed partial class BauaktenViewModel(AppSession session) : PageViewMode
     {
         var search = string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
         var status = Status.Status;
+        var phase = Status.Phase;
         await LoadLatestAsync(async () =>
         {
             if (_people.Count == 0)
@@ -54,7 +56,7 @@ public sealed partial class BauaktenViewModel(AppSession session) : PageViewMode
                 _people = (await session.Client.GetDirectoryAsync()).ToDictionary(p => p.Id, p => p.DisplayName);
             }
 
-            return await session.Client.ListBauaktenAsync(search, status);
+            return await session.Client.ListBauaktenAsync(search, status, phase: phase);
         }, page =>
         {
             Items.Clear();
@@ -66,15 +68,15 @@ public sealed partial class BauaktenViewModel(AppSession session) : PageViewMode
     private async Task LoadMoreAsync()
     {
         await RunAsync(async () => Append(await session.Client.ListBauaktenAsync(string.IsNullOrWhiteSpace(Search) ? null : Search.Trim(),
-            Status.Status, _cursor)));
+            Status.Status, _cursor, phase: Status.Phase)));
     }
 
     private void Append(BauaktePage page)
     {
         foreach (var b in page.Items)
         {
-            Items.Add(new BauakteRow(b.Id, b.Number ?? "neu", b.Title, b.Status, Labels.Of(b.Status), Labels.Address(b.Street, b.PostalCode, b.City),
-                b.ResponsibleUserId is { } r ? _people.GetValueOrDefault(r, "–") : "–", Labels.DateTime(b.UpdatedAt)));
+            Items.Add(new BauakteRow(b.Id, b.Number ?? "neu", b.Title, b.Status, Labels.Of(b.CurrentPhase), Labels.Address(b.Street, b.PostalCode, b.City),
+                b.ResponsibleUserId is { } r ? _people.GetValueOrDefault(r, "–") : "–", Labels.DateTime(b.UpdatedAt), b.CurrentPhase));
         }
 
         _cursor = page.NextCursor;

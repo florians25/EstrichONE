@@ -50,8 +50,8 @@ public sealed record LexwareTaxTypeRejectionResponse(string VoucherType, string 
 /// <param name="ChangeSync">Richtung des Änderungsabgleichs verknüpfter Kunden; ohne Angabe unverändert.</param>
 /// <param name="AutoCreate">Neue Kunden ohne Treffer automatisch in Lexware Office anlegen; ohne Angabe unverändert.</param>
 /// <param name="ArticleSync">Richtung des Artikelabgleichs; ohne Angabe unverändert.</param>
-/// <param name="StatusOnQuotationAccepted">Regel „Angebot angenommen: Anfrage wird Geplant“; ohne Angabe unverändert.</param>
-/// <param name="StatusOnInvoicesPaid">Regel „Alle Rechnungen bezahlt: zur Abschlussprüfung“; ohne Angabe unverändert.</param>
+/// <param name="StatusOnQuotationAccepted">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
+/// <param name="StatusOnInvoicesPaid">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
 public sealed record SaveLexwareSettingsRequest(
     [property: MaxLength(500)] string? ApiKey = null, bool ClearApiKey = false, [property: MaxLength(LexwareSettingsRow.MaxUrl)] string? BaseUrl = null,
     long? Version = null, bool? NewCustomersSync = null, LexwareChangeSync? ChangeSync = null, bool? AutoCreate = null, LexwareArticleSync? ArticleSync = null,
@@ -1588,7 +1588,8 @@ internal static class LexwareEndpoints
     }
 
     private static async Task<Results<Created<LexwareVoucherResponse>, ProblemHttpResult>> AssignVoucherAsync(Guid id, AssignLexwareVoucherRequest request,
-        LexwareService lexware, IBauakteAccess access, IAuditLog audit, ICurrentUser currentUser, CancellationToken cancellationToken)
+        LexwareService lexware, IBauakteAccess access, IAuditLog audit, ICurrentUser currentUser, LexwareBauakteStatusService automation,
+        CancellationToken cancellationToken)
     {
         if (await BauakteEntityAsync(lexware, access, id, cancellationToken) is not { } bauakte)
         {
@@ -1620,6 +1621,8 @@ internal static class LexwareEndpoints
             ["bauakte"] = bauakte.Number ?? bauakte.Title, ["kind"] = link.VoucherType, ["number"] = link.Number,
         });
         await db.SaveChangesAsync(cancellationToken);
+        // Angebot, Auftragsbestätigung oder Rechnung zugeordnet: automatische Statuswechsel der Bauakte.
+        await automation.EvaluateStoredAsync(id, cancellationToken);
         return TypedResults.Created($"/api/v1/bauakten/{id}/lexware", ToResponse(lexware, row, link));
     }
 

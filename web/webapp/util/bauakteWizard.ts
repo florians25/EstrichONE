@@ -23,7 +23,7 @@ import { candidateUsable, useCandidateText } from "./customerRemoval";
 import { ensureActive } from "./customerRemovalDialog";
 import { session } from "./session";
 import { AUTO_NUMBER } from "./numberField";
-import { bauakteStatus } from "./labels";
+import { bauaktePhase, phaseOf } from "./labels";
 import { bauakteSchema, displayValue, fieldsOf, writeValues, type FormSchema } from "./formSchema";
 import Dialog from "sap/m/Dialog";
 import { loadSystemSettings } from "./systemSettings";
@@ -370,7 +370,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 			const found = atSameAddress(page.items, a);
 			addressLinks.destroyItems();
 			for (const b of found.slice(0, 5)) {
-				addressLinks.addItem(new Link({ text: `${b.number ? `${b.number}, ` : ""}${b.title} (${bauakteStatus[b.status]?.text ?? b.status})`,
+				addressLinks.addItem(new Link({ text: `${b.number ? `${b.number}, ` : ""}${b.title} (${bauaktePhase[phaseOf(b)]?.text ?? b.status})`,
 					href: `/bauakten/${b.id}`, target: "_blank", tooltip: "Bauakte in neuem Fenster öffnen" }));
 			}
 			addressHint.setText(found.length === 1

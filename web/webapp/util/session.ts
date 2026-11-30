@@ -6,7 +6,7 @@ import { valueLists } from "./valueLists";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import { api, ApiError, get, post } from "./api";
 import { loadSystemSettings } from "./systemSettings";
-import { disabledModuleOfPath, filterPermissions, moduleOn, pathEnabled, type ModuleStates } from "./modules";
+import { disabledModuleOfPath, filterPermissions, materialMasterHidden, moduleOn, navHidden, pathEnabled, type ModuleStates } from "./modules";
 import type { DirectoryUser, ServerInfo, UserSummary, WebSessionResponse } from "./models";
 import type { TeamsStatus } from "./teams";
 import type { LexwareStatus } from "./lexware";
@@ -24,6 +24,8 @@ export interface SessionData {
 	teams?: TeamsStatus | null;
 	/** Lexware Office: Modul, Schlüssel, Vorgabe für neue Kunden. */
 	lexware?: LexwareStatus | null;
+	/** Materialstamm ausgeblendet (Lexware Office mit Artikeln oder Verkauf; Einstellungen › Module). */
+	materialMasterHidden?: boolean;
 }
 
 const empty = (): SessionData => ({ ready: false, user: null, permissions: {}, mustChangePassword: false, server: null, people: [], modules: {} });
@@ -47,7 +49,7 @@ class Session {
 
 	/** Ziel (Pfad mit Query) gehört zu keinem abgeschalteten Modul – für Kacheln, Karten, Navigation und Suche. */
 	pathEnabled(target: string): boolean {
-		return pathEnabled(this.data.modules ?? {}, target);
+		return pathEnabled(this.data.modules ?? {}, target) && !navHidden(target, this.data.materialMasterHidden === true);
 	}
 
 	/** Abgeschaltetes Modul der Seite, sonst null. */
@@ -82,6 +84,7 @@ class Session {
 		// Abgeschaltete Module (Einstellungen → Module): Rechte des Moduls ausblenden – Navigation, Reiter und Kacheln verschwinden.
 		const modules: ModuleStates = { ...(settings?.settings.modules ?? {}), chat: chat.enabled };
 		this.model.setProperty("/modules", modules);
+		this.model.setProperty("/materialMasterHidden", materialMasterHidden(modules, settings?.settings.materials?.showMaterialMasterWithLexware));
 		this.model.setProperty("/permissions", Object.fromEntries(filterPermissions(modules, list).map((p) => [p, true])));
 	}
 

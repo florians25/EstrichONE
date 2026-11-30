@@ -8,7 +8,7 @@ import { akte } from "../../../util/akteStore";
 import { saveBauakte } from "../../../util/bauakte";
 import { isoDay, parseDay } from "../../../util/days";
 import { cmNumber, date, dateTime } from "../../../util/format";
-import { assignmentKinds, statusMarkerColors } from "../../../util/labels";
+import { assignmentKinds, bauaktePhase, phaseOf } from "../../../util/labels";
 import type { BauakteDetail, FileResponse } from "../../../util/models";
 import { navTo } from "../../../util/navigation";
 import { session } from "../../../util/session";
@@ -46,7 +46,7 @@ export default class Overview extends SectionBase {
 		const m = this.ov();
 		const position = picked ?? (b.latitude !== null && b.longitude !== null ? [b.latitude, b.longitude] as [number, number] : null);
 		m.setProperty("/hasLocation", !!position);
-		m.setProperty("/markers", position ? [{ id: b.id, latitude: position[0], longitude: position[1], color: statusMarkerColors[b.status], label: b.title }] : []);
+		m.setProperty("/markers", position ? [{ id: b.id, latitude: position[0], longitude: position[1], color: bauaktePhase[phaseOf(b)].color, label: b.title }] : []);
 		m.setProperty("/coordinates", position
 			? `${position[0].toLocaleString("de-DE", { maximumFractionDigits: 5 })}, ${position[1].toLocaleString("de-DE", { maximumFractionDigits: 5 })}` : "");
 	}

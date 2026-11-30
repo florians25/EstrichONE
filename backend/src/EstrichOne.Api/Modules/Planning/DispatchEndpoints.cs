@@ -22,7 +22,8 @@ public sealed record DispatchPerson(Guid Id, string Name, Guid? CrewId, string? 
 public sealed record DispatchSiteCrew(Guid Id, string Name, string? Color, Guid AssignmentId, string Activity, TimeOnly? StartTime, TimeOnly? EndTime = null);
 
 /// <summary>Vorrat „Baustellen“: alle aktiven Bauakten (Anfrage bis Trocknung) mit den Kolonnen, die dort am Tag eingeteilt sind.</summary>
-public sealed record DispatchPoolSite(Guid BauakteId, string? Number, string Title, string? Address, BauakteStatus Status, IReadOnlyList<Guid> CrewIds);
+public sealed record DispatchPoolSite(Guid BauakteId, string? Number, string Title, string? Address, BauakteStatus Status, IReadOnlyList<Guid> CrewIds,
+    BauaktePhase Phase = BauaktePhase.Ordered);
 
 public sealed record DispatchAbsentMember(Guid Id, string Name, string Note);
 
@@ -151,7 +152,7 @@ internal static class DispatchEndpoints
         }
 
         var akten = await query.OrderByDescending(b => b.UpdatedAt).Take(Math.Clamp(limit ?? 200, 1, 500))
-            .Select(b => new { b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City, b.Status }).ToListAsync(cancellationToken);
+            .Select(b => new { b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City, b.Status, b.Phase }).ToListAsync(cancellationToken);
         var ids = akten.Select(a => a.Id).ToList();
         var crews = (await db.Set<Assignment>().AsNoTracking().Where(a => a.Day == date && a.CrewId != null && ids.Contains(a.BauakteId))
                 .Select(a => new { a.BauakteId, CrewId = a.CrewId!.Value }).ToListAsync(cancellationToken))
@@ -160,7 +161,7 @@ internal static class DispatchEndpoints
         {
             var place = string.Join(" ", new[] { b.PostalCode, b.City }.Where(s => !string.IsNullOrEmpty(s)));
             var address = string.Join(", ", new[] { b.Street, place }.Where(s => !string.IsNullOrEmpty(s)));
-            return new DispatchPoolSite(b.Id, b.Number, b.Title, address.Length > 0 ? address : null, b.Status, crews[b.Id].Distinct().ToList());
+            return new DispatchPoolSite(b.Id, b.Number, b.Title, address.Length > 0 ? address : null, b.Status, crews[b.Id].Distinct().ToList(), b.Phase);
         }).OrderBy(s => s.CrewIds.Count > 0 ? 0 : 1).ToList());
     }
 

@@ -24,7 +24,7 @@ public sealed record NewBauakte(
     Guid Id, string Title, string? Street = null, string? PostalCode = null, string? City = null, double? Latitude = null,
     double? Longitude = null, string? Description = null, Guid? CustomerId = null, string? TemplateKey = null,
     BauakteStatus InitialStatus = BauakteStatus.Planned, BauakteProject? Project = null, DateOnly? PlannedStart = null,
-    DateOnly? PlannedEnd = null, string? SiteNotes = null);
+    DateOnly? PlannedEnd = null, string? SiteNotes = null, BauaktePhase? InitialPhase = null);
 
 /// <summary>Anlage einer Bauakte – gemeinsam für REST-API und Synchronisation.</summary>
 public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser currentUser, BauakteNumberGenerator numbers, IBauakteHistory history)
@@ -72,7 +72,12 @@ public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser current
         {
             bauakte.Schedule(request.PlannedStart, request.PlannedEnd);
         }
-        if (request.InitialStatus == BauakteStatus.Inquiry)
+        if (request.InitialPhase is { } phase && !BauaktePhases.IsClosed(phase) && phase != BauaktePhase.Review)
+        {
+            // Neue Clients wählen die Phase direkt (z. B. „Angebot erstellt“ oder „Geplant“).
+            bauakte.ChangePhase(phase);
+        }
+        else if (request.InitialStatus == BauakteStatus.Inquiry)
         {
             // Anfrage aus dem Büro: wird später per Statuswechsel zum Auftrag (02: „Anfragen → Bauakte“).
             bauakte.ChangeStatus(BauakteStatus.Inquiry);

@@ -40,15 +40,23 @@
 						</VBox>
 						<Button text="{i18n>bauakten.resetFilters}" type="Transparent" icon="sap-icon://clear-filter" press=".onReset"/>
 					</FlexBox>
-					<IconTabHeader id="statusTabs" selectedKey="{view>/statusKey}" select=".onStatus" mode="Inline" backgroundDesign="Transparent">
+					<!-- Reiter je Phase (kein Zähler): „Laufend“ zeigt alle offenen Bauakten, „Altakten“ abgeschlossene, stornierte und abgelehnte -->
+					<IconTabHeader id="statusTabs" selectedKey="{view>/statusKey}" select=".onStatus" mode="Inline" backgroundDesign="Transparent"
+						ariaTexts="{headerLabel: 'Bauakten nach Status'}">
 						<items>
 							<IconTabFilter key="all" text="Laufend"/>
+							<IconTabSeparator/>
 							<IconTabFilter key="inquiry" text="Anfrage"/>
+							<IconTabFilter key="quoted" text="Angebot erstellt"/>
+							<IconTabFilter key="ordered" text="Beauftragt"/>
 							<IconTabFilter key="planned" text="Geplant"/>
 							<IconTabFilter key="inProgress" text="In Ausführung"/>
-							<IconTabFilter key="drying" text="Belegreif / Trocknung"/>
-							<IconTabFilter key="review" text="Zur Abschlussprüfung" icon="sap-icon://inspection" iconColor="Critical"
-								visible="{= ${session>/modules/lexwareStatus} === true }"/>
+							<IconTabFilter key="drying" text="Trocknung"/>
+							<IconTabFilter key="readyForCovering" text="Belegreif"/>
+							<IconTabFilter key="accepted" text="Abgenommen"/>
+							<IconTabFilter key="invoiced" text="Abgerechnet"/>
+							<IconTabFilter key="review" text="Zur Abschlussprüfung"/>
+							<IconTabFilter key="paused" text="Pausiert"/>
 							<IconTabSeparator/>
 							<IconTabFilter key="old" text="Altakten" icon="sap-icon://attachment-zip-file" iconColor="Neutral"/>
 						</items>
@@ -76,7 +84,7 @@
 						<Column minScreenWidth="Desktop" demandPopin="true" width="9rem" hAlign="End"><Text text="{i18n>bauakten.updated}"/></Column>
 					</columns>
 					<items>
-						<ColumnListItem type="Navigation" press=".onOpen" highlight="{path: 'view>status', formatter: 'fmt.bauakteStatusState'}">
+						<ColumnListItem type="Navigation" press=".onOpen" highlight="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseState'}">
 							<Text text="{= ${view>number} || 'neu' }" class="eoTabular"/>
 							<HBox alignItems="Center" renderType="Bare">
 								<Link text="{view>title}" href="/bauakten/{view>id}" wrapping="true" emphasized="true"/>
@@ -91,9 +99,8 @@
 							</HBox>
 							<Text text="{path: 'view>responsibleUserId', formatter: 'fmt.person'}"/>
 							<VBox renderType="Bare">
-								<ObjectStatus text="{path: 'view>status', formatter: 'fmt.bauakteStatusText'}" state="{path: 'view>status', formatter: 'fmt.bauakteStatusState'}"
-									icon="{path: 'view>status', formatter: 'fmt.bauakteStatusIcon'}" inverted="true"/>
-								<ObjectStatus text="Zur Abschlussprüfung" state="Warning" icon="sap-icon://inspection" visible="{= !!${view>reviewRequestedAt} }"/>
+								<ObjectStatus text="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseText'}" state="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseState'}"
+									icon="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseIcon'}" inverted="true"/>
 							</VBox>
 							<Text text="{path: 'view>updatedAt', formatter: 'fmt.dateTime'}" class="eoTabular"/>
 						</ColumnListItem>

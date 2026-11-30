@@ -36,6 +36,8 @@ struct BauaktenListView: View {
     @Environment(\.openURL) private var openURL
     @State private var search = ""
     @State private var scope: Scope = .running
+    /// Filter je Phase; `nil` = nach Bereich (Heute, Laufend, Archiv, Alle).
+    @State private var phaseFilter: BauaktePhase?
     @State private var all: [Bauakte] = []
     @State private var customers: [UUID: String] = [:]
     @State private var today: [UUID: String] = [:]
@@ -54,7 +56,8 @@ struct BauaktenListView: View {
     @State private var planFor: Bauakte?
     @State private var toast: String?
 
-    private static let groups: [BauakteStatus] = [.inProgress, .drying, .planned, .inquiry]
+    /// Gruppen der laufenden Bauakten nach Phase (was läuft, zuerst).
+    private static let groups: [BauaktePhase] = BauaktePhase.allCases.filter { !$0.isClosed }.sorted { $0.sortRank < $1.sortRank }
 
     var body: some View {
         Group {
@@ -142,14 +145,23 @@ struct BauaktenListView: View {
                 }
                 .accessibilityIdentifier("archiveToggle")
             }
+            // Filter je Phase (alle Phasen, auch Altakten).
+            ToolbarItem(placement: .secondaryAction) {
+                Picker("Status", selection: $phaseFilter) {
+                    Text("Alle Status").tag(BauaktePhase?.none)
+                    ForEach(BauaktePhase.allCases, id: \.self) { Text($0.title).tag(BauaktePhase?.some($0)) }
+                }
+                .accessibilityIdentifier("phaseFilter")
+            }
         }
         .rootToolbar()
         .refreshable { await model.active?.sync?.run() }
     }
 
     private var visible: [Bauakte] {
-        let archived: (Bauakte) -> Bool = { $0.status == .completed || $0.status == .cancelled }
+        let archived: (Bauakte) -> Bool = { $0.phase.isClosed }
         if !search.isEmpty { return all }
+        if let phaseFilter { return all.filter { $0.phase == phaseFilter } }
         switch scope {
         case .today: return all.filter { today[$0.id] != nil }
         case .running: return all.filter { !archived($0) }
@@ -179,8 +191,8 @@ struct BauaktenListView: View {
     /// Sortierung: heute im Einsatz zuerst, dann nach Stand (laufend vor geplant), dann nach nächstem Termin und Nummer.
     private func sorted(_ list: [Bauakte]) -> [Bauakte] {
         list.sorted { lhs, rhs in
-            let left = (today[lhs.id] == nil ? 1 : 0, lhs.status.sortRank, upcoming[lhs.id]?.day ?? "9999", lhs.number ?? "")
-            let right = (today[rhs.id] == nil ? 1 : 0, rhs.status.sortRank, upcoming[rhs.id]?.day ?? "9999", rhs.number ?? "")
+            let left = (today[lhs.id] == nil ? 1 : 0, lhs.phase.sortRank, upcoming[lhs.id]?.day ?? "9999", lhs.number ?? "")
+            let right = (today[rhs.id] == nil ? 1 : 0, rhs.phase.sortRank, upcoming[rhs.id]?.day ?? "9999", rhs.number ?? "")
             return left < right
         }
     }
@@ -246,8 +258,8 @@ struct BauaktenListView: View {
                 ContentUnavailableView.search(text: search)
                     .listRowBackground(Color.clear)
             }
-        } else if !search.isEmpty || scope != .running {
-            Section(search.isEmpty ? "\(scope.title) (\(shown.count))" : "Treffer (\(shown.count))") {
+        } else if !search.isEmpty || scope != .running || phaseFilter != nil {
+            Section(!search.isEmpty ? "Treffer (\(shown.count))" : phaseFilter.map { "\($0.title) (\(shown.count))" } ?? "\(scope.title) (\(shown.count))") {
                 rows(sorted(shown))
             }
         } else {
@@ -255,10 +267,10 @@ struct BauaktenListView: View {
             if !todays.isEmpty {
                 Section("Heute im Einsatz (\(todays.count))") { rows(sorted(todays)) }
             }
-            ForEach(Self.groups, id: \.self) { status in
-                let group = sorted(shown.filter { $0.status == status && today[$0.id] == nil })
+            ForEach(Self.groups, id: \.self) { phase in
+                let group = sorted(shown.filter { $0.phase == phase && today[$0.id] == nil })
                 if !group.isEmpty {
-                    Section("\(status.shortTitle) (\(group.count))") { rows(group) }
+                    Section("\(phase.title) (\(group.count))") { rows(group) }
                 }
             }
             let archived = all.count - shown.count

@@ -215,7 +215,7 @@ public actor LocalStore {
 
     /// Status einer Bauakte ändern bzw. stornieren (`bauakte.setStatus`). `baseStatus` ist der Stand des Geräts –
     /// der Server lehnt ab, wenn sich der Status inzwischen anders geändert hat.
-    public func setStatus(_ status: String, reason: String?, of bauakteId: UUID) throws {
+    public func setStatus(_ status: String, phase: String? = nil, reason: String?, of bauakteId: UUID) throws {
         try ensureWritable()
         try db.write { db in
             try ensureAssigned(db, .bauakte, id: bauakteId)
@@ -223,6 +223,12 @@ public actor LocalStore {
                   let localText = row["local"]?.string else { return }
             let local = try JSONValue.decode(localText)
             var payload: [String: JSONValue] = ["status": .string(status), "baseStatus": local["status"] ?? .null]
+            if let phase {
+                // Phase mit dem Stand des Geräts; ohne Phase vom Server (älterer Stand) aus dem Status.
+                let base = local["phase"]?.string ?? local["status"]?.string.flatMap(BauakteStatus.init(rawValue:)).map { BauaktePhase(status: $0).rawValue }
+                payload["phase"] = .string(phase)
+                payload["basePhase"] = base.map(JSONValue.string) ?? .null
+            }
             if let reason { payload["reason"] = .string(reason) }
             try insertOperation(db, type: "bauakte.setStatus", entityType: .bauakte, entityId: bauakteId, baseVersion: nil, payload: .object(payload))
             try recompute(db, .bauakte, bauakteId)
@@ -628,7 +634,9 @@ public actor LocalStore {
             return local.merging(operation.payload.object ?? [:])
         }
         if operation.type.hasSuffix(".setStatus"), let status = operation.payload["status"] {
-            return local.merging(["status": status, "cancellationReason": status.string == "cancelled" ? operation.payload["reason"] ?? .null : .null])
+            var changes: [String: JSONValue] = ["status": status, "cancellationReason": status.string == "cancelled" ? operation.payload["reason"] ?? .null : .null]
+            if let phase = operation.payload["phase"], phase != .null { changes["phase"] = phase }
+            return local.merging(changes)
         }
         return local
     }

@@ -20,8 +20,9 @@ public sealed class BauaktenModule : IModule
         services.AddScoped<IBauakteHintSource, BauakteOwnHints>();
         services.AddScoped<IBauakteSummaries, BauakteSummaries>();
         services.AddScoped<IBauakteFactory, BauakteFactory>();
-        services.AddScoped<IBauakteAutoStatus, BauakteAutoStatus>();
-        services.AddScoped<IBauakteExternalStatus, BauakteExternalStatus>();
+        services.AddScoped<BauakteAutoStatus>();
+        services.AddScoped<IBauakteAutoStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());
+        services.AddScoped<IBauakteExternalStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());
         services.AddSingleton<BauakteAutoStartJob>();
         services.AddHostedService(sp => sp.GetRequiredService<BauakteAutoStartJob>());
         services.AddScoped<IBauakteRooms, BauakteRooms>();

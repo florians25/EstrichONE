@@ -11,8 +11,13 @@ export interface SystemSettings {
 	numbering: { bauaktePattern: string; customerPattern: string };
 	bauakte: {
 		assignCreator: boolean; warnMissingInspection: boolean; defaultTemplateId: string | null;
+		/** Früher „Geplant → In Ausführung“; nur noch Ausgangswert für autoPhase. */
 		autoStart: "manual" | "firstAssignmentDay" | "firstSiteActivity" | "both"; autoCompleteAfterAcceptance: boolean; acceptanceLinkDays: number;
+		/** Automatische Statuswechsel je Regel (Schlüssel wie autoPhaseRules in labels.ts). */
+		autoPhase?: Record<string, boolean> | null;
 	};
+	/** Materialstamm neben Lexware Office wieder einblenden. */
+	materials?: { showMaterialMasterWithLexware: boolean };
 	approvals: { defaultDueDays: number; defaultRoleId: string | null; requireCommentOnApprove: boolean };
 	notifications: { approvalRequested: boolean; approvalDecided: boolean; helpdeskUpdates: boolean; newUserLetterByEmail: boolean };
 	appearance: { defaultTheme: string; density: "compact" | "cozy"; showCompanyLogo: boolean };

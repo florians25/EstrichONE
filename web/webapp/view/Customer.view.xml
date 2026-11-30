@@ -97,7 +97,7 @@
 							<ColumnListItem type="Navigation" press=".onBauakte">
 								<Text text="{= ${view>number} || '–' }" class="eoTabular"/><Text text="{view>title}" class="eoStrong"/>
 								<Text text="{view>place}"/>
-								<ObjectStatus text="{path: 'view>status', formatter: 'fmt.bauakteStatusText'}" state="{path: 'view>status', formatter: 'fmt.bauakteStatusState'}" inverted="true"/>
+								<ObjectStatus text="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseText'}" state="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseState'}" inverted="true"/>
 								<Text text="{path: 'view>updatedAt', formatter: 'fmt.date'}"/>
 							</ColumnListItem>
 						</items>

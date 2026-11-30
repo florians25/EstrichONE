@@ -212,7 +212,8 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
                     if (entityType == EntityTypes.FILE) data = data.merged(mapOf("state" to JsonPrimitive("pending")))
                     data
                 }
-                action == "setStatus" -> (existing ?: JsonObject(emptyMap())).merged(mapOf("status" to (payload["status"] ?: JsonNull)))
+                action == "setStatus" -> (existing ?: JsonObject(emptyMap())).merged(
+                    mapOf("status" to (payload["status"] ?: JsonNull), "phase" to (payload["phase"] ?: JsonNull)))
                 action == "update" && entityType == EntityTypes.NOTE -> (existing ?: JsonObject(emptyMap())).merged(
                     payload.mapKeys { if (it.key == "pinned") "isPinned" else it.key })
                 else -> {

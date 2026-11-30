@@ -239,7 +239,8 @@ internal static class CockpitEndpoints
     }
 
     private static async Task<Results<Ok<PlanBatchResult>, ProblemHttpResult>> BatchAsync(
-        PlanBatchRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, CancellationToken cancellationToken)
+        PlanBatchRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, IBauakteAutoStatus autoStatus,
+        CancellationToken cancellationToken)
     {
         if (request.Operations is not { Count: > 0 and <= 200 })
         {
@@ -261,6 +262,18 @@ internal static class CockpitEndpoints
                 }
 
                 touched.Add(op.Id);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            // Erster Einsatz eingeplant: „Beauftragt“ wird „Geplant“ (automatische Statuswechsel).
+            if (!request.DryRun)
+            {
+                foreach (var bauakteId in request.Operations.Where(o => o.Op == PlanOperationKind.Upsert && o.Assignment is not null)
+                    .Select(o => o.Assignment!.BauakteId).Distinct())
+                {
+                    await autoStatus.TryAdvanceAsync(bauakteId, BauakteAutoRule.Scheduled, "Erster Einsatz eingeplant", null, cancellationToken);
+                }
+
                 await db.SaveChangesAsync(cancellationToken);
             }
         }
@@ -294,11 +307,11 @@ internal static class CockpitEndpoints
     }
 
     private static async Task<Results<Ok<PlanCheckResult>, ProblemHttpResult>> CheckAsync(
-        SaveAssignmentRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, CancellationToken cancellationToken,
-        [FromQuery] Guid? id = null)
+        SaveAssignmentRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, IBauakteAutoStatus autoStatus,
+        CancellationToken cancellationToken, [FromQuery] Guid? id = null)
     {
         var result = await BatchAsync(new PlanBatchRequest([new PlanOperation(PlanOperationKind.Upsert, id ?? Guid.CreateVersion7(), request)], true),
-            db, access, planning, cancellationToken);
+            db, access, planning, autoStatus, cancellationToken);
         return result.Result is Ok<PlanBatchResult> ok ? TypedResults.Ok(new PlanCheckResult(ok.Value!.Warnings)) : (ProblemHttpResult)result.Result;
     }
 

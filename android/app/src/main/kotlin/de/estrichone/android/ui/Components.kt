@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
 import de.estrichone.core.ApiException
+import de.estrichone.core.BauaktePhase
 import de.estrichone.core.BauakteStatus
 import de.estrichone.core.ChatLimits
 import de.estrichone.core.SyncState
@@ -292,6 +293,49 @@ fun StatusChip(status: BauakteStatus, modifier: Modifier = Modifier, short: Bool
         Spacer(Modifier.width(6.dp))
         Text(if (short && status == BauakteStatus.Drying) "Trocknung" else status.label, style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
+        if (dropDown) Icon(Icons.Filled.ArrowDropDown, "Status ändern", tint = color, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Farbe einer Phase (feines Statusmodell); Phasen ohne eigene Farbe wie ihr grober Status. */
+@Composable
+fun phaseColor(phase: BauaktePhase): Color = when (phase) {
+    BauaktePhase.Quoted, BauaktePhase.Inquiry -> statusColor(BauakteStatus.Inquiry)
+    BauaktePhase.ReadyForCovering, BauaktePhase.Accepted, BauaktePhase.Invoiced -> tones.success
+    BauaktePhase.Review, BauaktePhase.Paused -> tones.warning
+    BauaktePhase.Declined -> tones.danger
+    else -> statusColor(phase.status)
+}
+
+@Composable
+fun phaseSoft(phase: BauaktePhase): Color = when (phase) {
+    BauaktePhase.Quoted, BauaktePhase.Inquiry -> statusSoft(BauakteStatus.Inquiry)
+    BauaktePhase.ReadyForCovering, BauaktePhase.Accepted, BauaktePhase.Invoiced -> tones.successSoft
+    BauaktePhase.Review, BauaktePhase.Paused -> tones.warningSoft
+    BauaktePhase.Declined -> tones.dangerSoft
+    else -> statusSoft(phase.status)
+}
+
+/** „● Belegreif“ (Phase). */
+@Composable
+fun PhaseLabel(phase: BauaktePhase, modifier: Modifier = Modifier) {
+    val color = phaseColor(phase)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(6.dp))
+        Text(phase.label, style = MaterialTheme.typography.labelLarge, color = color)
+    }
+}
+
+/** Phase als Kennzeichen mit heller Fläche (Listen, Kopf der Bauakte, Heute). */
+@Composable
+fun PhaseChip(phase: BauaktePhase, modifier: Modifier = Modifier, dropDown: Boolean = false) {
+    val color = phaseColor(phase)
+    Row(modifier.clip(RoundedCornerShape(8.dp)).background(phaseSoft(phase)).padding(start = 8.dp, end = if (dropDown) 2.dp else 8.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(6.dp))
+        Text(phase.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
         if (dropDown) Icon(Icons.Filled.ArrowDropDown, "Status ändern", tint = color, modifier = Modifier.size(18.dp))
     }
 }

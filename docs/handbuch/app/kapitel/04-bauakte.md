@@ -9,8 +9,10 @@ Sie können sie ohne Netz öffnen und ergänzen. Was Sie erfassen, wird übertra
 ![Baustellen](bilder/iphone-baustellen.jpg "Tab Baustellen: Filter, heute im Einsatz, laufende Bauakten nach Stand"){rechts}
 
 Der Tab **Baustellen** zeigt unter der Suche einen **Filter**: **Heute** (wo Sie heute eingeplant sind), **Laufend**
-(Standard), **Archiv** (abgeschlossen und storniert) und **Alle**. Unter **Laufend** stehen oben **Heute im Einsatz**
-und darunter die laufenden Bauakten, gruppiert nach Stand (z. B. „In Ausführung“, „Trocknung“, „Geplant“, „Anfrage“),
+(Standard), **Archiv** (abgeschlossen, storniert und abgelehnt) und **Alle**; im Menü oben rechts filtert **Status** nach
+einem einzelnen Status (iPhone und iPad), auf Android stehen die Status als eigene Filter. Unter **Laufend** stehen oben
+**Heute im Einsatz** und darunter die laufenden Bauakten, gruppiert nach Status (z. B. „In Ausführung“, „Trocknung“,
+„Belegreif“, „Geplant“, „Beauftragt“),
 innerhalb einer Gruppe nach dem nächsten Termin. Jede Zeile nennt Bauvorhaben, den **Stand als farbige Kennzeichnung**,
 Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne Huber“, „Morgen, 07:30“).
 
@@ -353,10 +355,14 @@ nichts; das geschieht im Büro bzw. in Lexware Office.
 
 ## Stand, PDF und Stornieren
 
-- **Status ändern** (Weitere Aktionen oder Antippen des Stands im Kopf): **Anfrage**, **Geplant**, **In Ausführung**,
-  **Belegreif / Trocknung** oder **Abgeschlossen**.
+- **Status ändern** (Antippen des Status im Kopf): alle Status in Gruppen, **Vor dem Auftrag** (Anfrage, Angebot erstellt,
+  Beauftragt), **Ausführung** (Geplant, In Ausführung, Trocknung, Belegreif), **Abschluss** (Abgenommen, Abgerechnet, Zur
+  Abschlussprüfung, Abgeschlossen) und **Sonderstatus** (Angebot abgelehnt, Pausiert). Viele Wechsel macht EstrichONE
+  automatisch, z. B. **In Ausführung** mit dem Bautagebuch, **Belegreif** mit einer belegreifen CM-Messung und
+  **Abgenommen** mit der unterschriebenen Abnahme. Mit einem älteren Server zeigt die App die bisherigen Status.
 - **Stornieren …** verlangt einen **Grund**. Die Bauakte bleibt mit Verlauf erhalten; Löschen ist nur im Büro möglich.
-  Abgeschlossene und stornierte Bauakten finden Sie in der Baustellenliste unter **Abgeschlossen und storniert**.
+  Abgeschlossene, stornierte und abgelehnte Bauakten finden Sie in der Baustellenliste unter **Abgeschlossen und
+  storniert** bzw. **Altakten**.
 - **Bauakte als PDF** lädt die vollständige Bauakte als PDF vom Server (nur mit Verbindung) und zeigt sie in der
   Vorschau, von wo aus Sie sie teilen können.
 

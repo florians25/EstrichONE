@@ -198,7 +198,8 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | Bereich | Einstellungen |
 |---|---|
 | **Firma** | Firmendaten (Briefkopf) und Firmenlogo |
-| **Bauakten** | Hinweis „Erstbegehung fehlt“, vorgeschlagene Vorlage, Status-Automatik („Geplant“ → „In Ausführung“ am ersten Einsatztag oder bei erster Aktivität vor Ort, nach Abnahme abschließen), Gültigkeit des Freigabelinks für Kunden |
+| **Bauakten** | Hinweis „Erstbegehung fehlt“, vorgeschlagene Vorlage, Gültigkeit des Freigabelinks für Kunden |
+| **Statuswechsel** | Automatische Statuswechsel der Bauakte, jede Regel einzeln mit Schalter und Erklärung (siehe unten) |
 | **Nummernkreise** | Nummern aller Datensätze in einer Tabelle (Datensatz, Muster, nächste Nummer, Bereich, Vorschau, verbleibend mit Warnung): Bauakten `{JJJJ}-{NNN}`, Kunden `60{NNNN}`, Lieferanten `70{NNNN}`, Personal `10{NNN}`, Maschinen und Fahrzeuge `20{NNN}`, Kolonnen `K{NN}`, Material `50{NNNN}`, Bestellungen `B-{JJJJ}-{NNNN}`, Anfragen `A-{JJJJ}-{NNNN}`, Aufgaben `AU-{JJJJ}-{NNNN}`, Mängel `M-{JJJJ}-{NNNN}`, Helpdesk-Tickets `T-{JJJJ}-{NNNN}`, Fehler und Wünsche `F-{JJJJ}-{NNNN}`, Tankbelege `TB-{JJJJ}-{NNNN}`. Muster mit Jahr zählen jedes Jahr neu. Die Nummer vergibt der Server beim Anlegen (Web, App, Import); vergebene Nummern werden übersprungen, vorhandene nie geändert. Von Hand lassen sich Nummern nicht eingeben oder ändern, auch nicht von Administratoren; Nummernfelder in den Formularen sind schreibgeschützt („wird automatisch vergeben“). Nur der **Kunden-Import** übernimmt vorhandene Kundennummern aus der Datei. Änderungen stehen im Protokoll. |
 | **Dokumente und Freigaben** | Vorgeschlagene Frist und Rolle für Freigaben, Kommentar beim Freigeben verlangen, Verweis auf Ordner- und Bauakten-Vorlagen und Aufbewahrungsfristen |
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
@@ -206,8 +207,26 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer, Kachelserver und Quellenangabe der Karte |
 | **PDF-Layout** | Firmenlogo im Kopf, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (Bankverbindung, Registergericht, USt-IdNr.), Fotos je Zeile |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
-| **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten |
+| **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
+
+### Statuswechsel
+
+**Statuswechsel** listet alle Regeln der automatischen Statuswechsel mit Schalter und kurzer Erklärung. Vorgabe: an für
+alle eindeutigen Regeln; **Geplant auch aus Anfrage** und **In Ausführung bei Fotos und Erstbegehung** sind zunächst aus,
+weil eine Erstbegehung oder ein Aufmaß oft vor dem Auftrag stattfindet. Regeln mit dem Hinweis **Lexware Office** wirken nur
+mit eingeschaltetem und eingerichtetem Modul Lexware Office. Jede Regel schaltet nur vorwärts und je Bauakte nur einmal;
+Abschließen bleibt eine Handlung im Büro. Die frühere Einstellung „Nach Abnahme abschließen“ gibt es nicht mehr: Eine
+unterschriebene Abnahme setzt den Status **Abgenommen**. Die einzelnen Regeln beschreibt [Kapitel
+3](03-bauakten.md#automatische-statuswechsel).
+
+### Materialstamm und Lexware Office
+
+Ist Lexware Office mit **Artikel** (Artikelabgleich) oder **Verkauf** eingeschaltet, sind **Artikel und Leistungen** der
+Katalog für Angebote und Rechnungen. Der Eintrag **Materialstamm** verschwindet dann aus Navigation, Startseite und Suche
+(im Desktop zeigt das Menüband **Artikel und Leistungen**). Die Materialien bleiben erhalten; Bestellungen und das Material
+der Bauakte lesen und wählen sie weiter. Unter **Module** blendet **Materialstamm trotz Lexware Office zeigen** den Eintrag
+wieder ein (nach dem Speichern).
 
 ### Anmeldung
 

@@ -33,6 +33,18 @@ public static class Palette
         _ => Red,
     };
 
+    /// <summary>Farbe einer Phase: wie der grobe Status, eigene Töne für Belegreif und Abschluss, Prüfung, Pausiert und Abgelehnt.</summary>
+    public static string Of(BauaktePhase phase) => phase switch
+    {
+        BauaktePhase.Inquiry or BauaktePhase.Quoted => Violet,
+        BauaktePhase.Ordered or BauaktePhase.Planned => BrandLight,
+        BauaktePhase.InProgress => Amber,
+        BauaktePhase.Drying => Teal,
+        BauaktePhase.ReadyForCovering or BauaktePhase.Accepted or BauaktePhase.Invoiced or BauaktePhase.Completed => Success,
+        BauaktePhase.Review or BauaktePhase.Paused => Amber,
+        _ => Red,
+    };
+
     public static string Of(OrderStatus status) => status switch
     {
         OrderStatus.Draft => Slate,

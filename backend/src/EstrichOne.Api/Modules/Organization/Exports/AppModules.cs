@@ -50,6 +50,10 @@ public static class AppModules
     public const string SalesFinalize = "salesFinalize";
     public const string SalesPayments = "salesPayments";
     public const string Purchases = "purchases";
+    /// <summary>
+    /// Früheres Modul „Lexware Office: Status der Bauakte automatisch“. Seit den automatischen Statuswechseln (Einstellungen ›
+    /// Bauakten) nicht mehr schaltbar; der Schlüssel bleibt für gespeicherte Einstellungen und ältere Clients erhalten.
+    /// </summary>
     public const string LexwareStatus = "lexwareStatus";
 
     /// <summary>Fehlercode der Endpunkte abgeschalteter Module.</summary>
@@ -80,9 +84,6 @@ public static class AppModules
         new(LexwareArticles, "office", "Lexware Office: Artikel",
             "Artikel und Leistungen mit den Artikeln in Lexware Office abgleichen (Vorgabe: Übernahme aus Lexware Office), regelmäßig im Hintergrund und auf Knopfdruck.",
             [Lexware]),
-        new(LexwareStatus, "office", "Lexware Office: Status der Bauakte automatisch",
-            "Angenommenes Angebot setzt eine Anfrage auf „Geplant“; sind alle Rechnungen bezahlt, wird die Bauakte zur Abschlussprüfung gestellt. Abschließen bleibt eine Handlung im Büro. Regeln einzeln unter Verwaltung › Integrationen › Lexware Office.",
-            [Lexware], NotificationEvents: ["bauakte.lexware_status"]),
         new(Sales, "office", "Verkauf",
             "Angebote, Auftragsbestätigungen, Rechnungen und Gutschriften in EstrichONE erfassen, passend zur Bauakte, und an Lexware Office senden. Lexware Office bleibt Buchhaltung, Nummernkreis und Belegarchiv. Die Belegarten schalten Sie einzeln zu.",
             [Lexware]),
