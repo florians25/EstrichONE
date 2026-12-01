@@ -73,6 +73,32 @@ export const phaseFlow: BauaktePhase[] = ["inquiry", "quoted", "ordered", "plann
 /** Alle Phasen in Anzeigereihenfolge (Ablauf, dann Sonderstatus). */
 export const allPhases: BauaktePhase[] = [...phaseFlow, "declined", "paused", "cancelled"];
 
+/** Pflichtstatus, die sich in der Statuskonfiguration nicht abschalten lassen (wie BauaktePhaseKeys.Required auf dem Server). */
+export const requiredPhases: BauaktePhase[] = ["ordered", "inProgress", "completed", "cancelled"];
+
+let enabledSet: Set<BauaktePhase> | null = null;
+
+/**
+ * Aktivierte Status (Einstellungen › Status und Statuswechsel), vom Server als settings.bauakte.enabledPhases geliefert.
+ * Ohne Angabe (älterer Server) sind alle aktiviert; Pflichtstatus gelten immer als aktiviert.
+ */
+export function setEnabledPhases(keys: readonly string[] | null | undefined): void {
+	enabledSet = keys ? new Set([...keys.filter((k): k is BauaktePhase => (allPhases as string[]).includes(k)), ...requiredPhases]) : null;
+}
+
+/** Status aktiviert? */
+export function phaseEnabled(phase: BauaktePhase): boolean {
+	return !enabledSet || enabledSet.has(phase);
+}
+
+/**
+ * Status für Auswahl, Reiter und Filter: nur aktivierte, dazu der aktuelle Status einer Bauakte, auch wenn er inzwischen
+ * deaktiviert ist (er bleibt erhalten und wird angezeigt).
+ */
+export function visiblePhases(current?: BauaktePhase | null, phases: BauaktePhase[] = allPhases): BauaktePhase[] {
+	return phases.filter((p) => phaseEnabled(p) || p === current);
+}
+
 /** Altakten: abgeschlossen, storniert oder Angebot abgelehnt. */
 export const closedPhases: BauaktePhase[] = ["completed", "cancelled", "declined"];
 
@@ -91,6 +117,18 @@ export function phaseOf(item: { phase?: BauaktePhase | null; status?: BauakteSta
  * zurück aus „Pausiert“ und „Angebot abgelehnt“. Abschließen und Stornieren haben eigene Knöpfe.
  */
 export function nextPhases(phase: BauaktePhase): BauaktePhase[] {
+	return defaultNextPhases(phase).map((p) => (phaseEnabled(p) ? p : nextEnabled(p))).filter((p): p is BauaktePhase => !!p && p !== phase)
+		.filter((p, i, list) => list.indexOf(p) === i);
+}
+
+/** Nächster aktivierter Status im Ablauf ab <code>phase</code> (einschließlich); Sonderstatus ohne Ersatz. */
+function nextEnabled(phase: BauaktePhase): BauaktePhase | null {
+	const index = phaseFlow.indexOf(phase);
+	if (index < 0) return null;
+	return phaseFlow.slice(index).find(phaseEnabled) ?? null;
+}
+
+function defaultNextPhases(phase: BauaktePhase): BauaktePhase[] {
 	switch (phase) {
 		case "inquiry": return ["quoted", "ordered", "declined"];
 		case "quoted": return ["ordered", "declined"];
@@ -411,8 +449,10 @@ const declinedDone: BauaktePhase[] = ["inquiry", "quoted"];
  * und Angebot als erledigt, sonst ist unbekannt, wie weit der Ablauf war.
  */
 export function phaseSteps(phase: BauaktePhase): PhaseStep[] {
-	const index = phaseFlow.indexOf(phase);
-	const keys: BauaktePhase[] = index >= 0 ? phaseFlow : [...phaseFlow, phase];
+	// Nur aktivierte Status; der aktuelle bleibt sichtbar, auch wenn er deaktiviert ist.
+	const flow = visiblePhases(phase, phaseFlow);
+	const index = flow.indexOf(phase);
+	const keys: BauaktePhase[] = index >= 0 ? flow : [...flow, phase];
 	return keys.map((key, i) => {
 		const info = bauaktePhase[key];
 		const special = index < 0 && key === phase;

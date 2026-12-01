@@ -106,6 +106,7 @@ fun BauaktenScreen(selected: String?) {
             { it.id.lowercase() }, { it.status }, { it.number }, next, today.toString(),
         )
     }
+    val enabledPhases by session.enabledPhases.collectAsState()
     val counts = remember(all, next) { SiteList.Filter.entries.associateWith { f -> all.count { SiteList.matches(f, it.phase, it.id.lowercase() in todayIds) } } }
     val status by session.status.collectAsState()
     val scope = rememberCoroutineScope()
@@ -134,7 +135,8 @@ fun BauaktenScreen(selected: String?) {
                 SearchField(search, { search = it }, "Nummer, Bauvorhaben, Ort, Kunde")
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Filter je Phase: nur Phasen mit Bauakten (und der gewählte Filter), dazu Laufend, Altakten, Alle.
-                    SiteList.Filter.entries.filter { it.always || (counts[it] ?: 0) > 0 || filter == it }.forEach { f ->
+                    // Filter je Status nur für aktivierte Status (Statuskonfiguration); Bauakten in deaktivierten stehen unter „Laufend“ und „Alle“.
+                    SiteList.Filter.entries.filter { it.always || ((counts[it] ?: 0) > 0 && SiteList.enabled(it, enabledPhases)) || filter == it }.forEach { f ->
                         FilterChip(selected = filter == f && search.isBlank(), onClick = { filter = f }, label = { Text("${f.title} ${counts[f] ?: 0}") },
                             colors = FilterChipDefaults.filterChipColors(containerColor = tones.card), modifier = Modifier.heightIn(min = 40.dp))
                     }

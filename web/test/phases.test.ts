@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allPhases, autoPhaseRules, bauaktePhase, closedPhases, nextPhases, phaseFlow, phaseFromStatus, phaseGroups, phaseOf, phaseSteps, nextPhaseAction,
+  allPhases, autoPhaseRules, bauaktePhase, closedPhases, nextPhases, phaseFlow, phaseFromStatus, phaseGroups, phaseOf, phaseSteps, nextPhaseAction, setEnabledPhases, visiblePhases, phaseEnabled,
 } from '../webapp/util/labels';
 import { availableModules, materialMasterHidden, navHidden } from '../webapp/util/modules';
 
@@ -45,6 +45,26 @@ describe('Phasen der Bauakte', () => {
     expect(declined.at(-1)).toMatchObject({ key: 'declined', special: true });
     expect(nextPhaseAction('paused')).toBe('Pausieren');
     expect(nextPhaseAction('review')).toBe('Zur Abschlussprüfung');
+  });
+
+  it('Statuskonfiguration: nur aktivierte Status, aktueller bleibt sichtbar, nächster Schritt überspringt deaktivierte', () => {
+    try {
+      setEnabledPhases(['inquiry', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'completed', 'paused', 'cancelled']);
+      expect(phaseEnabled('drying')).toBe(false);
+      expect(phaseEnabled('ordered')).toBe(true);
+      expect(phaseSteps('inProgress').map((s) => s.key)).toEqual(['inquiry', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'completed']);
+      expect(phaseSteps('drying').map((s) => s.key)).toContain('drying');
+      expect(nextPhases('inProgress')).toEqual(['accepted', 'paused']);
+      expect(nextPhases('inquiry')).toEqual(['ordered']);
+      expect(visiblePhases('review')).toContain('review');
+      expect(visiblePhases()).not.toContain('declined');
+      // Pflichtstatus bleiben aktiviert, auch wenn der Server sie nicht nennt.
+      setEnabledPhases(['inquiry']);
+      expect(phaseEnabled('cancelled')).toBe(true);
+    } finally {
+      setEnabledPhases(null);
+    }
+    expect(phaseSteps('inProgress')).toHaveLength(11);
   });
 
   it('nächste Phasen: vorwärts im Ablauf, Pausieren möglich, Abschließen nur aus der Prüfung', () => {

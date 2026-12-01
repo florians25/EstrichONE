@@ -15,6 +15,10 @@ export interface SystemSettings {
 		autoStart: "manual" | "firstAssignmentDay" | "firstSiteActivity" | "both"; autoCompleteAfterAcceptance: boolean; acceptanceLinkDays: number;
 		/** Automatische Statuswechsel je Regel (Schlüssel wie autoPhaseRules in labels.ts). */
 		autoPhase?: Record<string, boolean> | null;
+		/** Deaktivierte Status (Statuskonfiguration); leer: alle aktiviert. Pflichtstatus entfernt der Server. */
+		disabledPhases?: string[] | null;
+		/** Aktivierte Status in Ablaufreihenfolge (vom Server berechnet; ältere Server liefern es nicht). */
+		enabledPhases?: string[];
 	};
 	/** Materialstamm neben Lexware Office wieder einblenden. */
 	materials?: { showMaterialMasterWithLexware: boolean };

@@ -18,6 +18,38 @@ public static class Labels
         _ => status.ToString(),
     };
 
+    /// <summary>Nicht abschaltbar (wie auf dem Server): Beauftragt, In Ausführung, Abgeschlossen, Storniert.</summary>
+    public static IReadOnlySet<BauaktePhase> RequiredPhases { get; } =
+        new HashSet<BauaktePhase> { BauaktePhase.Ordered, BauaktePhase.InProgress, BauaktePhase.Completed, BauaktePhase.Cancelled };
+
+    /// <summary>
+    /// Aktivierte Status laut Statuskonfiguration (<c>settings.bauakte.enabledPhases</c>), nach der Anmeldung gesetzt;
+    /// <c>null</c>: alle (älterer Server).
+    /// </summary>
+    public static IReadOnlySet<BauaktePhase>? EnabledPhases { get; set; }
+
+    /// <summary>Status aktiviert? Pflichtstatus immer.</summary>
+    public static bool IsEnabled(BauaktePhase phase) => IsEnabled(phase, EnabledPhases);
+
+    /// <summary>Status in <paramref name="enabled"/> aktiviert? <c>null</c>: alle; Pflichtstatus immer.</summary>
+    public static bool IsEnabled(BauaktePhase phase, IReadOnlySet<BauaktePhase>? enabled) =>
+        enabled is null || enabled.Contains(phase) || RequiredPhases.Contains(phase);
+
+    /// <summary>Aktivierte Status aus den Einstellungen (<c>settings</c>-Objekt); <c>null</c>, wenn der Server sie nicht liefert.</summary>
+    public static IReadOnlySet<BauaktePhase>? EnabledPhasesOf(System.Text.Json.JsonElement settings)
+    {
+        if (settings.ValueKind != System.Text.Json.JsonValueKind.Object || !settings.TryGetProperty("bauakte", out var bauakte)
+            || bauakte.ValueKind != System.Text.Json.JsonValueKind.Object || !bauakte.TryGetProperty("enabledPhases", out var list)
+            || list.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        return list.EnumerateArray().Select(e => e.GetString()).Where(s => s is not null)
+            .Select(s => Enum.TryParse<BauaktePhase>(s, ignoreCase: true, out var phase) ? phase : (BauaktePhase?)null)
+            .OfType<BauaktePhase>().ToHashSet();
+    }
+
     public static string Of(BauaktePhase phase) => phase switch
     {
         BauaktePhase.Inquiry => "Anfrage",

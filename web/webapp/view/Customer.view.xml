@@ -215,7 +215,7 @@
 							busy="{view>/lexware/vouchersBusy}" busyIndicatorDelay="0" growing="true" growingThreshold="50" class="sapUiSmallMarginTop"
 							noDataText="{= ${view>/lexware/vouchersError} || 'Zu diesem Kunden gibt es in Lexware Office noch keine Rechnungen oder Angebote.' }">
 							<headerToolbar><OverflowToolbar>
-								<Title text="Rechnungen und Angebote" level="H3"/>
+								<Title text="Belege aus Lexware Office" level="H3"/>
 								<ToolbarSpacer/>
 								<Button id="customerVouchersRefresh" text="Aktualisieren" icon="sap-icon://refresh" press=".onLexwareVouchersRefresh"
 									tooltip="Belege neu aus Lexware Office laden"/>

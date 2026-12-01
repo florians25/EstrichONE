@@ -75,7 +75,7 @@ struct LexwareBauakteSections: View {
                 }
             }
             if !data.vouchers.isEmpty {
-                Section("Rechnungen und Angebote") {
+                Section("Belege aus Lexware Office") {
                     ForEach(data.vouchers) { voucher in
                         Button {
                             Task { await open(voucher) }

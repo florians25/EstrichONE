@@ -27243,6 +27243,60 @@
         ]
       }
     },
+    "/api/v1/purchases/vouchers/{lexwareId}/document": {
+      "get": {
+        "tags": [
+          "Eingangsbelege"
+        ],
+        "summary": "Eingangsbeleg aus Lexware Office als PDF (Anzeige oder mit download=true als Anhang; nur lesend, unabhängig vom Hochladen)",
+        "operationId": "GetPurchaseVoucherDocument",
+        "parameters": [
+          {
+            "name": "lexwareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/purchases/suppliers/{lexwareContactId}": {
       "put": {
         "tags": [
@@ -33081,6 +33135,24 @@
           "acceptanceLinkDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "disabledPhases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabledPhases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

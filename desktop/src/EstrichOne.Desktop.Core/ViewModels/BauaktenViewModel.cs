@@ -21,9 +21,10 @@ public sealed partial class BauaktenViewModel(AppSession session) : PageViewMode
     private string? _cursor;
     private Dictionary<Guid, string> _people = [];
 
-    public static IReadOnlyList<StatusOption> StatusOptions { get; } =
+    /// <summary>„Alle“ und die aktivierten Status (Statuskonfiguration), beim Öffnen der Seite nach der Anmeldung berechnet.</summary>
+    public static IReadOnlyList<StatusOption> StatusOptions =>
     [
-        new(null, "Alle"), .. Enum.GetValues<BauaktePhase>().Select(p => new StatusOption(null, Labels.Of(p), p)),
+        new(null, "Alle"), .. Enum.GetValues<BauaktePhase>().Where(Labels.IsEnabled).Select(p => new StatusOption(null, Labels.Of(p), p)),
     ];
 
     public ObservableCollection<BauakteRow> Items { get; } = [];
@@ -32,7 +33,9 @@ public sealed partial class BauaktenViewModel(AppSession session) : PageViewMode
     public partial string Search { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial StatusOption Status { get; set; } = StatusOptions[0];
+    public partial StatusOption Status { get; set; } = AllOption;
+
+    private static readonly StatusOption AllOption = new(null, "Alle");
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoadMoreCommand))]

@@ -349,7 +349,7 @@ Kennwerte** den Abschnitt **Lexware Office**: Name und Kundennummer des Kontakts
 aus Lexware Office, den Stand des Abgleichs und eine Zeile mit den Summen der Belege. Weicht eine Angabe von EstrichONE
 ab, steht das darunter.
 
-Darunter stehen unter **Rechnungen und Angebote** die Belege, die das Büro dieser Bauakte zugeordnet hat, mit Art, Nummer,
+Darunter stehen unter **Belege aus Lexware Office** die Belege (Angebote, Auftragsbestätigungen, Rechnungen, Gutschriften, Lieferscheine), die das Büro dieser Bauakte zugeordnet hat, mit Art, Nummer,
 Datum, Betrag und Status. Tippen Sie auf einen Beleg, öffnet sich das PDF. Für Entwürfe stellt Lexware Office kein PDF
 bereit. Der Abschnitt ist nur mit Verbindung zum Server sichtbar. In der App ordnen Sie keine Belege zu und bearbeiten
 nichts; das geschieht im Büro bzw. in Lexware Office.

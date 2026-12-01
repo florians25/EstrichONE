@@ -35,7 +35,7 @@ test('Lexware Office: ausgeschaltet unsichtbar, einrichten, Verbindung testen', 
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: probe, title: 'Probe ohne Lexware' })).status).toBe(201);
   await page.goto(`/bauakten/${probe}?abschnitt=rechnungen`);
   await expect(page.getByRole('tab', { name: 'Übersicht', exact: true }).first()).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: 'Rechnungen und Angebote', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Lexware Office', exact: true })).toHaveCount(0);
 
   await page.goto('/verwaltung');
   await page.locator('.eoAdminTile').filter({ has: page.getByRole('heading', { name: 'Lexware Office', exact: true }) }).first().click();
@@ -161,10 +161,10 @@ test('Lexware Office: Kunde mit Dublettenprüfung verknüpfen, Rechnungen und An
   await expect(page.locator('[id$="customerVoucherSummary"]')).toContainText('2 Rechnungen');
   await expect(page.locator('[id$="customerVoucherSummary"]')).toContainText('1 Angebot');
 
-  // Bauakte: Abschnitt „Rechnungen und Angebote“. Es gibt keine Aktion, die einen Beleg erstellt.
+  // Bauakte: Abschnitt „Lexware Office“. Es gibt keine Aktion, die einen Beleg erstellt.
   await page.goto(`/bauakten/${bauakte}`);
-  await openSection(page, 'Rechnungen und Angebote');
-  await expect(page.getByText('Dieser Bauakte ist noch keine Rechnung und kein Angebot zugeordnet.')).toBeVisible();
+  await openSection(page, 'Lexware Office');
+  await expect(page.getByText('Dieser Bauakte ist noch kein Beleg aus Lexware Office zugeordnet.')).toBeVisible();
   await expect(page.getByText('Rechnungen werden in Lexware Office erstellt', { exact: false })).toBeVisible();
   // Ohne das Modul „Angebote (Beta)“ gibt es keine Schaltfläche, die einen Beleg erstellt.
   await expect(page.getByRole('button', { name: /Rechnung erstellen|Angebot erstellen|Entwurf/ })).toHaveCount(0);
@@ -441,8 +441,8 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   await expect(block.locator('.sapMObjStatus[id$="overviewLexwareState"]')).toContainText('Abgeglichen');
   await expect(block.locator('span[id$="overviewLexwareSummary"]')).toContainText('1 Rechnung: offen 5.407,66 €, davon überfällig 5.407,66 €. 1 Angebot: angenommen 5.355,00 €');
   await expect(block.getByRole('link', { name: 'In Lexware öffnen' })).toHaveAttribute('href', new RegExp(`/permalink/contacts/view/${lexwareHuber}$`));
-  await block.getByRole('link', { name: 'Rechnungen und Angebote' }).click();
-  await expect(page.getByRole('tab', { name: 'Rechnungen und Angebote', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await block.getByRole('link', { name: 'Belege anzeigen' }).click();
+  await expect(page.getByRole('tab', { name: 'Lexware Office', exact: true })).toHaveAttribute('aria-selected', 'true');
   const table = page.locator('[id$="invoiceTable"]');
   await table.getByRole('row').filter({ hasText: 'AG0311' }).getByRole('button', { name: 'PDF anzeigen' }).click();
   await expect(viewer.getByRole('heading', { name: 'Angebot AG0311' })).toBeVisible();

@@ -46,17 +46,17 @@
 						<items>
 							<IconTabFilter key="all" text="Laufend"/>
 							<IconTabSeparator/>
-							<IconTabFilter key="inquiry" text="Anfrage"/>
-							<IconTabFilter key="quoted" text="Angebot erstellt"/>
-							<IconTabFilter key="ordered" text="Beauftragt"/>
-							<IconTabFilter key="planned" text="Geplant"/>
-							<IconTabFilter key="inProgress" text="In Ausführung"/>
-							<IconTabFilter key="drying" text="Trocknung"/>
-							<IconTabFilter key="readyForCovering" text="Belegreif"/>
-							<IconTabFilter key="accepted" text="Abgenommen"/>
-							<IconTabFilter key="invoiced" text="Abgerechnet"/>
-							<IconTabFilter key="review" text="Zur Abschlussprüfung"/>
-							<IconTabFilter key="paused" text="Pausiert"/>
+							<IconTabFilter key="inquiry" text="Anfrage" visible="{= ${session>/phases/inquiry} !== false || ${view>/statusKey} === 'inquiry' }"/>
+							<IconTabFilter key="quoted" text="Angebot erstellt" visible="{= ${session>/phases/quoted} !== false || ${view>/statusKey} === 'quoted' }"/>
+							<IconTabFilter key="ordered" text="Beauftragt" visible="{= ${session>/phases/ordered} !== false || ${view>/statusKey} === 'ordered' }"/>
+							<IconTabFilter key="planned" text="Geplant" visible="{= ${session>/phases/planned} !== false || ${view>/statusKey} === 'planned' }"/>
+							<IconTabFilter key="inProgress" text="In Ausführung" visible="{= ${session>/phases/inProgress} !== false || ${view>/statusKey} === 'inProgress' }"/>
+							<IconTabFilter key="drying" text="Trocknung" visible="{= ${session>/phases/drying} !== false || ${view>/statusKey} === 'drying' }"/>
+							<IconTabFilter key="readyForCovering" text="Belegreif" visible="{= ${session>/phases/readyForCovering} !== false || ${view>/statusKey} === 'readyForCovering' }"/>
+							<IconTabFilter key="accepted" text="Abgenommen" visible="{= ${session>/phases/accepted} !== false || ${view>/statusKey} === 'accepted' }"/>
+							<IconTabFilter key="invoiced" text="Abgerechnet" visible="{= ${session>/phases/invoiced} !== false || ${view>/statusKey} === 'invoiced' }"/>
+							<IconTabFilter key="review" text="Zur Abschlussprüfung" visible="{= ${session>/phases/review} !== false || ${view>/statusKey} === 'review' }"/>
+							<IconTabFilter key="paused" text="Pausiert" visible="{= ${session>/phases/paused} !== false || ${view>/statusKey} === 'paused' }"/>
 							<IconTabSeparator/>
 							<IconTabFilter key="old" text="Altakten" icon="sap-icon://attachment-zip-file" iconColor="Neutral"/>
 						</items>

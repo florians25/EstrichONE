@@ -33,6 +33,7 @@ import de.estrichone.core.modules
 import de.estrichone.core.healthBanners
 import de.estrichone.core.myPermissions
 import de.estrichone.core.warnMissingInspection
+import de.estrichone.core.enabledPhases
 import de.estrichone.core.myTickets
 import de.estrichone.core.notifications
 import de.estrichone.core.systemNotices
@@ -134,6 +135,10 @@ class Session(
     /** Einstellung „Hinweis Erstbegehung fehlt“ des Büros, zwischengespeichert; ohne Angabe eingeschaltet. */
     private val _warnMissingInspection = MutableStateFlow(store.backend.meta("warn_missing_inspection") != "false")
     val warnMissingInspection: StateFlow<Boolean> = _warnMissingInspection
+
+    /** Aktivierte Status der Bauakte (Statuskonfiguration); `null`: alle (älterer Server oder noch nicht geladen). */
+    private val _enabledPhases = MutableStateFlow(store.backend.meta("enabled_phases")?.split(',')?.filter { it.isNotEmpty() }?.toSet())
+    val enabledPhases: StateFlow<Set<String>?> = _enabledPhases
 
     /** Module der Suite (Systemeinstellungen › Module), zwischengespeichert; ohne Angabe alles an. */
     private val _modules = MutableStateFlow(AppModules.decode(store.backend.meta("app_modules")))
@@ -329,6 +334,10 @@ class Session(
         runCatching { api.warnMissingInspection() }.onSuccess {
             _warnMissingInspection.value = it
             store.backend.setMeta("warn_missing_inspection", it.toString())
+        }
+        runCatching { api.enabledPhases() }.onSuccess {
+            _enabledPhases.value = it
+            store.backend.setMeta("enabled_phases", it?.joinToString(","))
         }
     }
 

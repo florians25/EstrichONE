@@ -6,6 +6,7 @@ import { valueLists } from "./valueLists";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import { api, ApiError, get, post } from "./api";
 import { loadSystemSettings } from "./systemSettings";
+import { allPhases, phaseEnabled, setEnabledPhases } from "./labels";
 import { disabledModuleOfPath, filterPermissions, materialMasterHidden, moduleOn, navHidden, pathEnabled, type ModuleStates } from "./modules";
 import type { DirectoryUser, ServerInfo, UserSummary, WebSessionResponse } from "./models";
 import type { TeamsStatus } from "./teams";
@@ -84,6 +85,9 @@ class Session {
 		// Abgeschaltete Module (Einstellungen → Module): Rechte des Moduls ausblenden – Navigation, Reiter und Kacheln verschwinden.
 		const modules: ModuleStates = { ...(settings?.settings.modules ?? {}), chat: chat.enabled };
 		this.model.setProperty("/modules", modules);
+		// Statuskonfiguration: nur aktivierte Status in Auswahl, Statusfluss, Reitern und Filtern.
+		setEnabledPhases(settings?.settings.bauakte?.enabledPhases);
+		this.model.setProperty("/phases", Object.fromEntries(allPhases.map((p) => [p, phaseEnabled(p)])));
 		this.model.setProperty("/materialMasterHidden", materialMasterHidden(modules, settings?.settings.materials?.showMaterialMasterWithLexware));
 		this.model.setProperty("/permissions", Object.fromEntries(filterPermissions(modules, list).map((p) => [p, true])));
 	}

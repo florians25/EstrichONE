@@ -78,7 +78,7 @@ public struct InspectionHintSetting: Sendable {
 
     struct Response: Decodable, Sendable {
         struct Settings: Decodable, Sendable {
-            struct BauakteSettings: Decodable, Sendable { let warnMissingInspection: Bool? }
+            struct BauakteSettings: Decodable, Sendable { let warnMissingInspection: Bool?; let enabledPhases: [String]? }
             let bauakte: BauakteSettings?
         }
         let settings: Settings?
@@ -93,8 +93,36 @@ public struct InspectionHintSetting: Sendable {
         if let client, let response: Response = try? await client.get("settings") {
             let enabled = response.settings?.bauakte?.warnMissingInspection ?? true
             try? await store.setMeta("warn_missing_inspection", enabled ? "true" : "false")
+            // Statuskonfiguration gleich mit zwischenspeichern (ältere Server liefern sie nicht: alle aktiviert).
+            try? await store.setMeta(PhaseConfiguration.key, response.settings?.bauakte?.enabledPhases?.joined(separator: ",") ?? "")
             return enabled
         }
         return await cached()
+    }
+}
+
+/// Aktivierte Status der Bauakte (Einstellungen › Status und Statuswechsel, `settings.bauakte.enabledPhases`), mit den
+/// Einstellungen zwischengespeichert (`InspectionHintSetting.load`). `nil`: alle aktiviert (älterer Server).
+public struct PhaseConfiguration: Sendable {
+    static let key = "enabled_phases"
+    public let store: LocalStore
+
+    public init(store: LocalStore) { self.store = store }
+
+    public func cached() async -> Set<String>? {
+        // Leer: Server ohne Statuskonfiguration (Pflichtstatus sind immer enthalten, eine echte Liste ist nie leer).
+        guard let value = (try? await store.meta(Self.key)) ?? nil, !value.isEmpty else { return nil }
+        return Set(value.split(separator: ",").map(String.init))
+    }
+}
+
+public extension BauaktePhase {
+    /// Nicht abschaltbar (wie auf dem Server): Beauftragt, In Ausführung, Abgeschlossen, Storniert.
+    static let required: Set<BauaktePhase> = [.ordered, .inProgress, .completed, .cancelled]
+
+    /// Aktiviert laut Statuskonfiguration? `nil`: alle.
+    func isEnabled(in enabled: Set<String>?) -> Bool {
+        guard let enabled else { return true }
+        return enabled.contains(rawValue) || Self.required.contains(self)
     }
 }

@@ -412,6 +412,13 @@ struct BauakteServiceTests {
         #expect(await InspectionHintSetting(store: service.store).cached(), "ohne geladene Einstellung eingeschaltet")
         try await service.store.setMeta("warn_missing_inspection", "false")
         #expect(await InspectionHintSetting(store: service.store).cached() == false)
+        // Statuskonfiguration: ohne Angabe alle Status, sonst nur aktivierte und immer die Pflichtstatus.
+        #expect(await PhaseConfiguration(store: service.store).cached() == nil)
+        try await service.store.setMeta("enabled_phases", "inquiry,inProgress")
+        let enabled = await PhaseConfiguration(store: service.store).cached()
+        #expect(!BauaktePhase.drying.isEnabled(in: enabled))
+        #expect(BauaktePhase.ordered.isEnabled(in: enabled))
+        #expect(BauaktePhase.drying.isEnabled(in: nil))
 
         await #expect(throws: BauakteError.tooLong("Begründung")) {
             try await service.waiveInitialInspection(of: id, reason: String(repeating: "x", count: 501))

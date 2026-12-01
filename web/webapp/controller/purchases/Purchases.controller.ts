@@ -19,6 +19,8 @@ import {
 } from "../../util/purchases";
 import { attachDrop, uploadPurchases, uploadText } from "../../util/purchaseUpload";
 import { session } from "../../util/session";
+import { purchasePdfPath } from "../../util/lexware";
+import { downloadVoucherPdf, openVoucherPdf, type VoucherPdf } from "../../util/lexwareDialogs";
 
 /**
  * Eingangsbelege (SAP List Report): Reiter „Aus Lexware Office“ (Belegliste der Lieferanten, Zuordnung zur Bauakte und zum
@@ -130,6 +132,10 @@ export default class Purchases extends BaseController {
 	}
 
 	/** Eingangsbeleg aus Lexware Office: Bauakte zuordnen, Lieferant verknüpfen, in Lexware Office öffnen. */
+	private pdf(row: PurchaseItem): VoucherPdf {
+		return { path: purchasePdfPath(row.lexwareId, row.type), title: `${row.typeName} ${row.number ?? "ohne Nummer"}`, lexwareUrl: row.lexwareUrl ?? "" };
+	}
+
 	async onVoucher(e: Event): Promise<void> {
 		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as PurchaseItem;
 		const list = this.list!;
@@ -172,7 +178,9 @@ export default class Purchases extends BaseController {
 					dialog.close();
 					await this.load(false);
 				} })] : []),
-				...(row.lexwareUrl ? [new Button({ text: "In Lexware öffnen", icon: "sap-icon://action", press: () => window.open(row.lexwareUrl!, "_blank", "noopener") })] : []),
+				new Button({ text: "PDF anzeigen", icon: "sap-icon://pdf-attachment", press: () => void openVoucherPdf(this.pdf(row)) }),
+				new Button({ icon: "sap-icon://download", tooltip: "PDF herunterladen", press: () => void downloadVoucherPdf(this.pdf(row)) }),
+				...(row.lexwareUrl ? [new Button({ text: "In Lexware Office öffnen", icon: "sap-icon://action", press: () => window.open(row.lexwareUrl!, "_blank", "noopener") })] : []),
 				new Button({ text: "Schließen", press: () => dialog.close() }),
 			],
 			afterClose: () => dialog.destroy(),

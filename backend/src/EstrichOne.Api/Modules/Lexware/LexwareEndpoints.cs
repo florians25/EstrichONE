@@ -1657,7 +1657,7 @@ internal static class LexwareEndpoints
     private static readonly LexwareException DraftWithoutDocument = new("NO_DOCUMENT", "Für Entwürfe stellt Lexware Office kein PDF bereit.");
 
     /// <summary>PDF durchreichen: zur Anzeige im Browser oder mit <paramref name="download"/> als Anhang. Gespeichert wird es nicht.</summary>
-    private static FileContentHttpResult Pdf(HttpContext http, LexwareDocument document, string type, string? number, bool download)
+    internal static FileContentHttpResult Pdf(HttpContext http, LexwareDocument document, string type, string? number, bool download)
     {
         var kind = type switch
         {
@@ -1666,6 +1666,8 @@ internal static class LexwareEndpoints
             LexwareVoucherTypes.CreditNote => "Gutschrift",
             LexwareVoucherTypes.OrderConfirmation => "Auftragsbestaetigung",
             LexwareVoucherTypes.DeliveryNote => "Lieferschein",
+            LexwareVoucherTypes.PurchaseInvoice => "Eingangsrechnung",
+            LexwareVoucherTypes.PurchaseCreditNote => "Gutschrift-Lieferant",
             _ => "Beleg",
         };
         var safe = new string((number ?? string.Empty).Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').ToArray());

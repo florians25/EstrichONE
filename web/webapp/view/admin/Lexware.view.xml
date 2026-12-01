@@ -32,7 +32,7 @@
 								<VBox>
 									<Switch id="lxModule" state="{view>/s/moduleEnabled}" customTextOn=" " customTextOff=" " change=".onModule"
 										enabled="{= ${session>/permissions/settings.manage} === true }"/>
-									<Text text="Schaltet die Abschnitte „Lexware Office“ beim Kunden und „Rechnungen und Angebote“ in der Bauakte ein. Derselbe Schalter steht unter Systemeinstellungen › Module. Vorhandene Verknüpfungen bleiben beim Ausschalten erhalten."/>
+									<Text text="Schaltet die Abschnitte „Lexware Office“ beim Kunden und in der Bauakte ein. Derselbe Schalter steht unter Systemeinstellungen › Module. Vorhandene Verknüpfungen bleiben beim Ausschalten erhalten."/>
 								</VBox>
 								<core:Title text="Zugang"/>
 								<Label text="API-Schlüssel" labelFor="lxKey"/>

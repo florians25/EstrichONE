@@ -186,6 +186,7 @@ public sealed partial class EstrichOneClient : IDisposable
         {
             var settings = await GetAsync<JsonElement>("settings", cancellationToken: cancellationToken);
             MaterialMasterHidden = settings.TryGetProperty("settings", out var inner) && HidesMaterialMaster(inner);
+            Labels.EnabledPhases = settings.TryGetProperty("settings", out var all) ? Labels.EnabledPhasesOf(all) : null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

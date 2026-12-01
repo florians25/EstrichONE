@@ -2,7 +2,7 @@ import BaseController from "./BaseController";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { get } from "../util/api";
-import { allPhases, bauaktePhase, closedPhases, phaseOf } from "../util/labels";
+import { allPhases, bauaktePhase, closedPhases, phaseOf, visiblePhases } from "../util/labels";
 import type { BauakteMapPoint, BauaktePhase } from "../util/models";
 import { session } from "../util/session";
 
@@ -17,7 +17,7 @@ export default class SiteMap extends BaseController {
 	}
 
 	private options(all: boolean) {
-		return (all ? allPhases : active).map((s) => ({ key: s, text: bauaktePhase[s].text, selected: s !== "cancelled" && s !== "declined" }));
+		return visiblePhases(null, all ? allPhases : active).map((s) => ({ key: s, text: bauaktePhase[s].text, selected: s !== "cancelled" && s !== "declined" }));
 	}
 
 	async onRouteMatched(): Promise<void> {

@@ -10,7 +10,7 @@ import GroupHeaderListItem from "sap/m/GroupHeaderListItem";
 import MessageStrip from "sap/m/MessageStrip";
 import Link from "sap/m/Link";
 import VBox from "sap/m/VBox";
-import { allPhases, bauaktePhase, phaseGroups } from "./labels";
+import { bauaktePhase, phaseGroups, visiblePhases } from "./labels";
 import type { BauaktePhase } from "./models";
 import { session } from "./session";
 
@@ -20,7 +20,7 @@ export function openPhaseDialog(current: BauaktePhase, onSettings?: () => void):
 		const list = new List("phaseList", { mode: "SingleSelectMaster", includeItemInSelection: true, ariaLabelledBy: [] });
 		for (const group of phaseGroups) {
 			list.addItem(new GroupHeaderListItem({ title: `${group.text}: ${group.description}` }));
-			for (const key of allPhases.filter((p) => bauaktePhase[p].group === group.key)) {
+			for (const key of visiblePhases(current).filter((p) => bauaktePhase[p].group === group.key)) {
 				const info = bauaktePhase[key];
 				const item = new StandardListItem({
 					title: key === current ? `${info.text} (aktuell)` : info.text, description: info.description, icon: info.icon,

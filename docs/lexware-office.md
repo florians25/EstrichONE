@@ -279,7 +279,8 @@ Bauleitung“ hat bei neuen Installationen beide Rechte; bestehende Rollen ergä
   („Belege“, „zu prüfen“). Lexware Office liest den Beleg danach selbst aus; nach dem Buchen erscheint er in der Belegliste
   und lässt sich der Bauakte zuordnen. Gelöscht oder geändert wird in Lexware Office nichts.
 
-Endpunkte: `GET /purchases/vouchers`, `PUT /purchases/vouchers/{lexwareId}/bauakte`, `PUT /purchases/suppliers/{lexwareContactId}`,
+Endpunkte: `GET /purchases/vouchers`, `GET /purchases/vouchers/{lexwareId}/document` (PDF; `type=purchasecreditnote` für
+Gutschriften, `download=true` als Anhang), `PUT /purchases/vouchers/{lexwareId}/bauakte`, `PUT /purchases/suppliers/{lexwareContactId}`,
 `POST /purchases/documents`, `GET /purchases/documents/{id}`, `GET /purchases/documents/{id}/file`,
 `PUT /purchases/documents/{id}`, `DELETE /purchases/documents/{id}` (nur vor der Übergabe),
 `POST /purchases/documents/{id}/send`, `GET /purchases/bauakten/{id}/costs`.
@@ -752,6 +753,9 @@ wird als „Erstellt“ angezeigt, neutral (Web `voucherStatus(status, type)`, i
 43. Permalink für Eingangsbelege (angenommen `permalink/vouchers/view/{id}`).
 44. Eingangsbelege mit echten E-Rechnungen verschiedener Lieferanten lesen (XRechnung UBL und CII, ZUGFeRD 2.x, Factur-X),
     insbesondere eingebettete Dateien mit anderen Filtern als `FlateDecode` und Objektströme.
+
+45. PDF eines Eingangsbelegs: `GET /v1/vouchers/{id}` liefert `files` (IDs), die erste Datei über `GET /v1/files/{id}`
+    (angenommen; Feldname `files` und Art in `type` bestätigen). Seit 1.0.47 zeigt EstrichONE so das PDF der Eingangsbelege an.
 
 ## Nicht Teil dieser Runde
 

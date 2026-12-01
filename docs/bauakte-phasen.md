@@ -64,9 +64,30 @@ mit dem aktuellen Status, sehr schmal waagerecht scrollbar. Für Screenreader ei
 `aria-current="step"`. „Nächster Schritt“ als Schaltflächen; in „Zur Abschlussprüfung“ übernehmen „Abschließen“ und
 „Prüfung zurückstellen“.
 
+## Statuskonfiguration (seit 1.0.47)
+
+Einstellungen › Status und Statuswechsel. `settings.bauakte.disabledPhases` (Liste der Schlüssel wie `phase`, Vorgabe leer:
+alle aktiviert) und berechnet `settings.bauakte.enabledPhases` (aktivierte Status in Ablaufreihenfolge, nur lesend) in
+`GET settings`. Ältere Clients ignorieren beide Felder und zeigen weiter alle Status.
+
+- **Pflicht** (`BauaktePhaseKeys.Required`, beim Speichern aus der Liste entfernt): `ordered` (Ziel von „Übernehmen“,
+  „Reaktivieren“ und Standard für neue Aufträge), `inProgress` (grober Status von Abgenommen, Abgerechnet und Zur
+  Abschlussprüfung für ältere Apps, Ziel der Ausführungsregeln), `completed` (Abschließen und Archiv) und `cancelled`
+  (Stornieren mit Grund, Altakte). Alle übrigen sind abschaltbar. Unbekannte Schlüssel werden verworfen.
+- **Anzeige:** Statusfluss, Statusauswahl, Bearbeiten, Reiter der Bauaktenliste, Filter in Planung, Cockpit und Karte zeigen
+  nur aktivierte Status. Der aktuelle Status einer Bauakte erscheint immer, auch wenn er deaktiviert ist; die Bauakte behält
+  ihn. „Nächster Schritt“ überspringt deaktivierte Status (In Ausführung führt bei deaktivierter Trocknung und Belegreife
+  direkt zu Abgenommen). Ist „Anfrage“ deaktiviert, legt der Assistent nur Aufträge an.
+- **Automatik:** Eine Regel, deren Ziel deaktiviert ist, schaltet nicht (`BauakteAutoStatus.TryAdvanceAsync`, für
+  „Zur Abschlussprüfung“ `RequestReviewAsync`) und springt auch nicht auf einen späteren Status, weil der etwas behaupten würde,
+  das nicht eingetreten ist (etwa „Beauftragt“ ohne Auftrag). Die Einstellungen kennzeichnen sie als „Nicht wirksam“; der
+  Schalter der Regel bleibt gespeichert.
+- **Schreiben:** Der Server lehnt deaktivierte Status beim Schreiben nicht ab, damit ältere Apps mit dem groben Status
+  weiterarbeiten.
+
 ## Automatische Statuswechsel
 
-Einstellungen › Statuswechsel (`settings.bauakte.autoPhase`). Jede Regel ist einzeln schaltbar, schaltet nur vorwärts und
+Einstellungen › Status und Statuswechsel (`settings.bauakte.autoPhase`). Jede Regel ist einzeln schaltbar, schaltet nur vorwärts und
 greift je Bauakte höchstens einmal (`auto_phase_rules`). Eine von Hand weitergeschaltete Bauakte wird nie zurückgesetzt,
 Sonderphasen (Pausiert, Storniert) und Abgeschlossen bleiben unberührt. Abschließen ist immer eine Handlung im Büro. Der
 Verlauf zeigt „Automatisch: Grund. Status von … auf … gesetzt.“; bei wichtigen Wechseln (Beauftragt, Angebot abgelehnt,

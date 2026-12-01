@@ -94,6 +94,9 @@ object SiteList {
         val always: Boolean get() = this == Running || this == Done || this == All
     }
 
+    /** Filter eines Status nur, wenn der Status aktiviert ist (Statuskonfiguration); Sammelfilter immer. */
+    fun enabled(filter: Filter, enabledPhases: Set<String>?): Boolean = filter.phases == null || filter.always || filter.phases.any { it.enabledIn(enabledPhases) }
+
     fun matches(filter: Filter, phase: BauaktePhase, isToday: Boolean): Boolean = when (filter) {
         Filter.Today -> isToday
         Filter.All -> true

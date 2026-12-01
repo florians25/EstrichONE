@@ -440,6 +440,11 @@ export function voucherPdfPath(owner: { customerId: string; lexwareId: string } 
 		: `bauakten/${owner.bauakteId}/lexware/vouchers/${owner.linkId}/document`;
 }
 
+/** PDF eines Eingangsbelegs aus Lexware Office (Recht „Eingangsbelege sehen“, unabhängig vom Hochladen und vom Verkauf). */
+export function purchasePdfPath(lexwareId: string, type: string): string {
+	return `purchases/vouchers/${encodeURIComponent(lexwareId)}/document${type === "purchasecreditnote" ? "?type=purchasecreditnote" : ""}`;
+}
+
 /** Titel der PDF-Anzeige, z. B. „Rechnung RE1042“. */
 export function voucherTitle(v: { type: string; number: string | null }): string {
 	return v.number ? `${voucherTypeText(v.type)} ${v.number}` : voucherTypeText(v.type);

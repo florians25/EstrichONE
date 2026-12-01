@@ -38,6 +38,8 @@ struct BauaktenListView: View {
     @State private var scope: Scope = .running
     /// Filter je Phase; `nil` = nach Bereich (Heute, Laufend, Archiv, Alle).
     @State private var phaseFilter: BauaktePhase?
+    /// Aktivierte Status (Statuskonfiguration); `nil`: alle.
+    @State private var enabledPhases: Set<String>?
     @State private var all: [Bauakte] = []
     @State private var customers: [UUID: String] = [:]
     @State private var today: [UUID: String] = [:]
@@ -149,7 +151,7 @@ struct BauaktenListView: View {
             ToolbarItem(placement: .secondaryAction) {
                 Picker("Status", selection: $phaseFilter) {
                     Text("Alle Status").tag(BauaktePhase?.none)
-                    ForEach(BauaktePhase.allCases, id: \.self) { phase in
+                    ForEach(BauaktePhase.allCases.filter { $0.isEnabled(in: enabledPhases) || $0 == phaseFilter }, id: \.self) { phase in
                         Label(phase.title, systemImage: phase.symbol).tag(BauaktePhase?.some(phase))
                     }
                 }
@@ -389,6 +391,7 @@ struct BauaktenListView: View {
         let contacts = (try? await service.contacts()) ?? []
         customers = Dictionary(contacts.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         if let store = model.active?.sync?.store {
+            enabledPhases = await PhaseConfiguration(store: store).cached()
             let granted = await MyPermissions(store: store).cached()
             let modules: AppModules = model.active?.sync?.modules ?? .allOn
             canPlan = modules.isOn(AppModules.planning) && granted.contains("planning.manage")

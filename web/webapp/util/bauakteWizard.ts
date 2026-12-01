@@ -23,7 +23,7 @@ import { candidateUsable, useCandidateText } from "./customerRemoval";
 import { ensureActive } from "./customerRemovalDialog";
 import { session } from "./session";
 import { AUTO_NUMBER } from "./numberField";
-import { bauaktePhase, phaseOf } from "./labels";
+import { bauaktePhase, phaseEnabled, phaseOf } from "./labels";
 import { bauakteSchema, displayValue, fieldsOf, writeValues, type FormSchema } from "./formSchema";
 import Dialog from "sap/m/Dialog";
 import { loadSystemSettings } from "./systemSettings";
@@ -310,6 +310,11 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		selectedKey: options.status,
 		items: [new SegmentedButtonItem({ key: "planned", text: "Bauakte (Auftrag)" }), new SegmentedButtonItem({ key: "inquiry", text: "Anfrage" })],
 	});
+	// Status „Anfrage“ deaktiviert (Statuskonfiguration): nur Aufträge anlegen.
+	if (!phaseEnabled("inquiry")) {
+		kind.setSelectedKey("planned");
+		kind.setVisible(false);
+	}
 	const site = {
 		street: new Input("newStreet", { width: "100%", maxLength: 200 }),
 		postalCode: new Input("newPostalCode", { width: "100%", maxLength: 10 }),
@@ -455,7 +460,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 				form([
 					formTitle("Bauvorhaben"),
 					new Label({ text: "Bauvorhaben", labelFor: title, required: true }), title,
-					new Label({ text: "Anlegen als", labelFor: kind }), kind,
+					new Label({ text: "Anlegen als", labelFor: kind, visible: kind.getVisible() }), kind,
 					new Label({ text: "Vorlage", labelFor: template }), template,
 					new Label({ text: "Zuständig", labelFor: responsible }), responsible,
 					new Label({ text: "Beschreibung", labelFor: site.description }), site.description,

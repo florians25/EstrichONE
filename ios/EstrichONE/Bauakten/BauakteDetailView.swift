@@ -21,6 +21,8 @@ struct BauakteDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var content: BauakteContent?
     @State private var loaded = false
+    /// Aktivierte Status (Statuskonfiguration); `nil`: alle.
+    @State private var enabledPhases: Set<String>?
     @State private var schema: FormSchema?
     @State private var lists = ValueLists([])
     @State private var action: BauakteAction?
@@ -167,6 +169,7 @@ struct BauakteDetailView: View {
             if let store = model.active?.sync?.store {
                 _ = await MyPermissions(store: store).load(using: model.active?.client)
                 _ = await InspectionHintSetting(store: store).load(using: model.active?.client)
+                enabledPhases = await PhaseConfiguration(store: store).cached()
                 await reload()
                 if !canPlan { await loadPlanned() }
             }
@@ -992,7 +995,8 @@ struct BauakteDetailView: View {
             Text("Viele Wechsel macht EstrichONE automatisch.")
             ForEach(BauaktePhaseGroup.allCases, id: \.self) { group in
                 Section(group.title) {
-                    ForEach(BauaktePhase.allCases.filter { $0.group == group && $0 != bauakte.phase && $0 != .cancelled
+                    // Nur aktivierte Status (Statuskonfiguration).
+                    ForEach(BauaktePhase.allCases.filter { $0.group == group && $0 != bauakte.phase && $0 != .cancelled && $0.isEnabled(in: enabledPhases)
                                                            && !(bauakte.phase == .cancelled && $0 == .completed) }, id: \.self) { phase in
                         Button(phase.title, systemImage: phase.symbol) { Task { await change(to: phase) } }
                     }

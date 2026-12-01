@@ -179,6 +179,18 @@ public sealed class ClientAgainstServerTests(PostgresFixture postgres) : IAsyncL
     }
 
     [Fact]
+    public void StatusConfiguration_EnabledPhasesFromSettings_RequiredAlwaysOn()
+    {
+        static System.Text.Json.JsonElement Settings(string json) => System.Text.Json.JsonDocument.Parse(json).RootElement;
+        Labels.EnabledPhasesOf(Settings("""{"bauakte":{}}""")).ShouldBeNull();
+        var enabled = Labels.EnabledPhasesOf(Settings("""{"bauakte":{"enabledPhases":["inquiry","readyForCovering","inProgress"]}}""")).ShouldNotBeNull();
+        enabled.ShouldContain(BauaktePhase.ReadyForCovering);
+        Labels.IsEnabled(BauaktePhase.Drying, enabled).ShouldBeFalse();
+        Labels.IsEnabled(BauaktePhase.Ordered, enabled).ShouldBeTrue();
+        Labels.IsEnabled(BauaktePhase.Drying, null).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Labels_AreGerman()
     {
         Labels.Of(BauakteStatus.Drying).ShouldBe("Belegreif / Trocknung");

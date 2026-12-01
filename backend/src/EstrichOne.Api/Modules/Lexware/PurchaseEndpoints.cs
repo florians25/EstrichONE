@@ -71,6 +71,9 @@ internal static class PurchaseEndpoints
         group.MapPut("/vouchers/{lexwareId}/bauakte", AssignAsync).WithName("AssignPurchaseVoucher")
             .WithSummary("Eingangsbeleg einer Bauakte zuordnen oder die Zuordnung lösen (ohne bauakteId)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapGet("/vouchers/{lexwareId}/document", DocumentAsync).WithName("GetPurchaseVoucherDocument")
+            .WithSummary("Eingangsbeleg aus Lexware Office als PDF (Anzeige oder mit download=true als Anhang; nur lesend, unabhängig vom Hochladen)")
+            .ProducesProblem(StatusCodes.Status404NotFound);
         group.MapPut("/suppliers/{lexwareContactId}", LinkSupplierAsync).WithName("LinkPurchaseSupplier")
             .WithSummary("Lieferant aus Lexware Office mit einem Lieferanten des Materialstamms verknüpfen (ohne supplierId lösen)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
@@ -96,6 +99,15 @@ internal static class PurchaseEndpoints
         group.MapGet("/bauakten/{id:guid}/costs", CostsAsync).WithName("GetBauakteCosts")
             .WithSummary("Erlöse, Kosten und Differenz der Bauakte mit den zugeordneten und hochgeladenen Eingangsbelegen")
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>PDF eines Eingangsbelegs aus Lexware Office, auch bei ausgeschaltetem Hochladen und ohne Modul „Verkauf“.</summary>
+    private static async Task<FileContentHttpResult> DocumentAsync(string lexwareId, LexwareService lexware, HttpContext http, CancellationToken cancellationToken,
+        [Microsoft.AspNetCore.Mvc.FromQuery] bool download = false, [Microsoft.AspNetCore.Mvc.FromQuery] string? type = null)
+    {
+        var row = await lexware.SettingsAsync(cancellationToken);
+        var kind = type == LexwareVoucherTypes.PurchaseCreditNote ? LexwareVoucherTypes.PurchaseCreditNote : LexwareVoucherTypes.PurchaseInvoice;
+        return LexwareEndpoints.Pdf(http, await lexware.VoucherDocumentAsync(row, kind, lexwareId, cancellationToken), kind, null, download);
     }
 
     // ---------- Abbildung ----------

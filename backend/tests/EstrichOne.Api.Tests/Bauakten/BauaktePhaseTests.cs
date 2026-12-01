@@ -5,6 +5,7 @@ using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Organization;
+using EstrichOne.Api.Modules.Organization.Exports;
 using EstrichOne.Api.Modules.Sync.Exports;
 using EstrichOne.Api.Tests.Support;
 using EstrichOne.Api.Tests.Sync;
@@ -325,6 +326,51 @@ public sealed class BauaktePhaseTests(PostgresFixture postgres) : IAsyncLifetime
         rules.ScheduledFromInquiry.ShouldBeFalse();
         settings.Bauakte.AutoCompleteAfterAcceptance.ShouldBeFalse();
         settings.Materials.ShowMaterialMasterWithLexware.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void PhaseKeys_MatchTheEnum_InFlowOrder()
+    {
+        Enum.GetValues<BauaktePhase>().Select(BauakteAutoStatus.PhaseKey).ShouldBe(BauaktePhaseKeys.All);
+        BauaktePhaseKeys.Required.ShouldBe(["ordered", "inProgress", "completed", "cancelled"]);
+    }
+
+    [Fact]
+    public async Task StatusConfiguration_DefaultAllEnabled_RequiredStay_DisabledTargetsDoNotSwitch_ExistingPhaseKept()
+    {
+        using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
+        var response = (await admin.GetFromJsonAsync<SystemSettingsResponse>("/api/v1/settings", TestJson.Options, Ct))!;
+        response.Settings.Bauakte.EnabledPhases.ShouldBe(BauaktePhaseKeys.All);
+
+        // Schon in „Trocknung“: Die Bauakte behält den Status, auch wenn er danach deaktiviert wird.
+        var drying = await CreateAsync(title: "EFH Trocknung");
+        drying = await PutAsync(drying, new { phase = "drying" });
+
+        // Deaktivieren: Pflichtstatus und unbekannte Schlüssel werden ignoriert.
+        var changed = response.Settings with
+        {
+            Bauakte = response.Settings.Bauakte with { DisabledPhases = ["drying", "readyForCovering", "ordered", "completed", "unbekannt"] },
+        };
+        using (var saved = await admin.PutAsJsonAsync("/api/v1/settings", new { settings = changed, version = response.Version }, Ct))
+        {
+            saved.IsSuccessStatusCode.ShouldBeTrue(await saved.Content.ReadAsStringAsync(Ct));
+        }
+
+        var read = (await _office.GetFromJsonAsync<JsonObject>("/api/v1/settings", TestJson.Options, Ct))!["settings"]!["bauakte"]!;
+        read["disabledPhases"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(["drying", "readyForCovering"]);
+        var enabled = read["enabledPhases"]!.AsArray().Select(n => n!.GetValue<string>()).ToList();
+        enabled.ShouldNotContain("drying");
+        enabled.ShouldContain("ordered");
+        enabled.ShouldContain("completed");
+        (await GetAsync(drying.Id)).Phase.ShouldBe(BauaktePhase.Drying);
+
+        // Regel „Trocknung“ (alle Räume eingebracht) hat ein deaktiviertes Ziel: kein Wechsel, auch kein Sprung weiter.
+        var bauakte = await CreateAsync();
+        await PutAsync(bauakte, new { phase = "inProgress" });
+        var room = Guid.CreateVersion7();
+        (await _office.PutAsJsonAsync($"/api/v1/bauakten/{bauakte.Id}/rooms/{room}", new { id = room, name = "Wohnen", areaSquareMeters = 20m, status = "laid" }, Ct))
+            .EnsureSuccessStatusCode();
+        (await GetAsync(bauakte.Id)).Phase.ShouldBe(BauaktePhase.InProgress);
     }
 
     // ---------- Migration ----------

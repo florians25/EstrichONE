@@ -30,6 +30,19 @@ class PhaseTests {
     }
 
     @Test
+    @DisplayName("Statuskonfiguration: ohne Angabe alle aktiviert, Pflichtstatus immer, Filter nur für aktivierte Status")
+    fun enabledPhases() {
+        assertTrue(BauaktePhase.Drying.enabledIn(null))
+        val enabled = setOf("inquiry", "inProgress", "accepted")
+        assertFalse(BauaktePhase.Drying.enabledIn(enabled))
+        assertTrue(BauaktePhase.Ordered.enabledIn(enabled))
+        assertTrue(BauaktePhase.Cancelled.enabledIn(enabled))
+        assertFalse(SiteList.enabled(SiteList.Filter.Drying, enabled))
+        assertTrue(SiteList.enabled(SiteList.Filter.Running, enabled))
+        assertTrue(SiteList.enabled(SiteList.Filter.Done, enabled))
+    }
+
+    @Test
     @DisplayName("Phase setzen: phase und basePhase mit grobem Status für ältere Server, Vorschau lokal")
     fun setPhase() {
         val store = store("status" to "planned", "phase" to "ordered")

@@ -124,7 +124,7 @@ fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = nul
         }
     }
     if (vouchers.isNotEmpty()) {
-        SectionHeader("Rechnungen und Angebote")
+        SectionHeader("Belege aus Lexware Office")
         SectionCard(Modifier.testTag("lexwareVouchers")) {
             vouchers.forEachIndexed { index, voucher ->
                 if (index > 0) RowDivider(16.dp)

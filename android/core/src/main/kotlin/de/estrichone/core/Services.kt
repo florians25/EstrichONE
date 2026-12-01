@@ -159,6 +159,14 @@ suspend fun EstrichOneApi.myPermissions(): List<String> = send("GET", "access/me
 suspend fun EstrichOneApi.warnMissingInspection(): Boolean =
     (send<JsonElement>("GET", "settings", null) as? JsonObject)?.obj("settings")?.obj("bauakte")?.bool("warnMissingInspection") ?: true
 
+/**
+ * Aktivierte Status der Bauakte (Einstellungen › Status und Statuswechsel, `settings.bauakte.enabledPhases`); `null`, wenn der
+ * Server sie nicht liefert (älterer Server: alle aktiviert).
+ */
+suspend fun EstrichOneApi.enabledPhases(): Set<String>? =
+    ((send<JsonElement>("GET", "settings", null) as? JsonObject)?.obj("settings")?.obj("bauakte")?.get("enabledPhases") as? kotlinx.serialization.json.JsonArray)
+        ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }?.toSet()
+
 /** „Mich als Beteiligten eintragen“: danach darf man die Bauakte bearbeiten; per Snapshot aufs Gerät laden. */
 suspend fun EstrichOneApi.assignToMe(bauakteId: String) = send<JsonElement>("POST", "bauakten/$bauakteId/members/me", JsonObject(emptyMap()))
 

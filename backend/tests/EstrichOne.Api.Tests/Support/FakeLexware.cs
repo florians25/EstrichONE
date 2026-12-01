@@ -526,6 +526,18 @@ public sealed class FakeLexware : HttpMessageHandler
                 : Json(HttpStatusCode.OK, new JsonObject { ["documentFileId"] = "file-" + parts[2] });
         }
 
+        // Eingangsbelege (Buchhaltungsbelege): Abruf mit den Dateien des Belegs.
+        if (method == "GET" && parts.Length == 3 && parts[1] == "vouchers")
+        {
+            return Vouchers.TryGetValue(parts[2], out var purchase) && purchase["voucherType"]!.GetValue<string>() is "purchaseinvoice" or "purchasecreditnote"
+                ? Json(HttpStatusCode.OK, new JsonObject
+                {
+                    ["id"] = parts[2], ["type"] = purchase["voucherType"]!.DeepClone(), ["voucherStatus"] = purchase["voucherStatus"]!.DeepClone(),
+                    ["files"] = new JsonArray("file-" + parts[2]),
+                })
+                : NotFound();
+        }
+
         if (method == "GET" && parts.Length == 3 && parts[1] == "files" && parts[2].StartsWith("file-", StringComparison.Ordinal))
         {
             return new HttpResponseMessage(HttpStatusCode.OK)

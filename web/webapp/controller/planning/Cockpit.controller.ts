@@ -31,7 +31,7 @@ import type { RouteMatch } from "../../util/router";
 import { del, get, post, put } from "../../util/api";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
-import { allPhases, assignmentKinds, bauaktePhase, phaseOf } from "../../util/labels";
+import { assignmentKinds, bauaktePhase, phaseOf, visiblePhases } from "../../util/labels";
 import { uuidv7 } from "../../util/ids";
 import { draftOf, newDraft, openAssignment, planningLookups } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
@@ -82,7 +82,7 @@ export default class CockpitController extends BaseController {
 			kpi: { unplanned: 0, overdue: 0, assignments: 0, loadText: "–", loadState: "None", releaseText: "–", releaseState: "None", conflicts: 0, changed: 0 },
 			undoText: "", redoText: "", selectedCount: 0,
 		});
-		this.model().setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...allPhases.map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
+		this.model().setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...visiblePhases().map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
 		try {
 			// Vorrat eingeklappt, wenn so gewählt – oder ohne eigene Wahl bei schmalem Fenster (z. B. 1280 px mit 150 %),
 			// damit die Plantafel Mo–Fr ohne waagerechten Bildlauf passt.

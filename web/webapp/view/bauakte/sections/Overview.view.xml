@@ -179,7 +179,7 @@
 				<Label text="Belege"/><Text id="overviewLexwareSummary" text="{ov>/lx/summary}"/>
 				<Label text=""/>
 				<HBox renderType="Bare" wrap="Wrap">
-					<Link text="Rechnungen und Angebote" press=".onToInvoices" class="sapUiSmallMarginEnd"/>
+					<Link text="Belege anzeigen" press=".onToInvoices" class="sapUiSmallMarginEnd"/>
 					<Link text="In Lexware öffnen" href="{ov>/lx/url}" target="_blank" class="sapUiSmallMarginEnd"/>
 					<Link text="Zum Kunden" press=".onToLexwareCustomer"/>
 				</HBox>

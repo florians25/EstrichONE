@@ -23,7 +23,7 @@ import { isoDay, parseDay } from "../../util/days";
 import { address, area, cmNumber, date } from "../../util/format";
 import { openForm } from "../../util/forms";
 import { archiveAfterCompletion, askComplete } from "../../util/completeDialog";
-import { allPhases, assignmentKinds, bauaktePhase, nextPhaseAction, nextPhases, phaseOf, phaseSteps } from "../../util/labels";
+import { assignmentKinds, bauaktePhase, nextPhaseAction, nextPhases, phaseOf, phaseSteps, visiblePhases } from "../../util/labels";
 import { openPhaseDialog } from "../../util/phaseDialog";
 import type {
 	BauakteDetail, BauakteHint, BauakteMember, BauaktePhase, ContactResponse, DirectoryUser,
@@ -528,7 +528,7 @@ export default class ObjectController extends BaseController {
 				{ key: "base", label: "Basisdaten", type: "section" },
 				{ key: "title", label: "Bauvorhaben", required: true, maxLength: 200 },
 				{ key: "phase", label: "Status", type: "select", required: true,
-					options: allPhases.filter((p) => p !== "cancelled" || phaseOf(b) === "cancelled").map((p) => ({ key: p, text: bauaktePhase[p].text })) },
+					options: visiblePhases(phaseOf(b)).filter((p) => p !== "cancelled" || phaseOf(b) === "cancelled").map((p) => ({ key: p, text: bauaktePhase[p].text })) },
 				{ key: "customerId", label: "Kunde", type: "customer", displayText: customer?.name },
 				{ key: "responsibleUserId", label: "Zuständig", type: "select", options: people.map((p: DirectoryUser) => ({ key: p.id, text: p.displayName })) },
 				{ key: "plannedStart", label: "Ausführung ab", type: "date" },

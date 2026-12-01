@@ -410,6 +410,11 @@ public sealed class LexwareClient(IHttpClientFactory http, IOptions<LexwareOptio
     /// </summary>
     public async Task<LexwareDocument> GetVoucherDocumentAsync(LexwareConnection connection, string type, string id, CancellationToken cancellationToken)
     {
+        if (LexwareVoucherTypes.Purchase.Contains(type))
+        {
+            return await PurchaseDocumentAsync(connection, id, cancellationToken);
+        }
+
         var segment = LexwareVoucherTypes.Segment(type)
             ?? throw new LexwareException("UNKNOWN_VOUCHER_TYPE", "Diese Belegart zeigt EstrichONE nicht an.");
         var resource = $"/v1/{segment}/{Uri.EscapeDataString(id)}";
@@ -436,6 +441,23 @@ public sealed class LexwareClient(IHttpClientFactory http, IOptions<LexwareOptio
         {
             throw new LexwareException("NO_DOCUMENT", "Für Entwürfe stellt Lexware Office kein PDF bereit.", 406);
         }
+    }
+
+    /// <summary>
+    /// Eingangsbeleg (Buchhaltungsbeleg) als PDF: <c>GET /v1/vouchers/{id}</c> liefert die Dateien des Belegs (<c>files</c>), die
+    /// erste davon kommt über <c>GET /v1/files/{id}</c>. Nur lesend; andere Belegarten unter derselben ID gelten als nicht gefunden.
+    /// </summary>
+    private async Task<LexwareDocument> PurchaseDocumentAsync(LexwareConnection connection, string id, CancellationToken cancellationToken)
+    {
+        var voucher = await SendAsync(connection, HttpMethod.Get, $"/v1/vouchers/{Uri.EscapeDataString(id)}", null, cancellationToken);
+        if (Str(voucher?["type"] ?? voucher?["voucherType"]) is { } kind && !LexwareVoucherTypes.Purchase.Contains(kind))
+        {
+            throw new LexwareException("NOT_FOUND", "Dieser Eingangsbeleg wurde in Lexware Office nicht gefunden.", 404);
+        }
+
+        var fileId = (voucher?["files"] as System.Text.Json.Nodes.JsonArray)?.Select(f => Str(f)).FirstOrDefault(f => !string.IsNullOrWhiteSpace(f))
+            ?? throw new LexwareException("NO_DOCUMENT", "Zu diesem Eingangsbeleg liegt in Lexware Office keine Datei vor.");
+        return Pdf(await SendRawAsync(connection, HttpMethod.Get, $"/v1/files/{Uri.EscapeDataString(fileId)}", null, "application/pdf", cancellationToken));
     }
 
     private LexwareDocument Pdf((byte[] Content, string? ContentType) response)

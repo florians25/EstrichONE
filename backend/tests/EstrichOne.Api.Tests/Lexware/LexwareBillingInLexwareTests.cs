@@ -176,6 +176,55 @@ public sealed class LexwareBillingInLexwareTests(PostgresFixture postgres) : IAs
     }
 
     [Fact]
+    public async Task VoucherPdfs_StayVisibleWithoutSales_ForEveryLinkedVoucherType_CustomerAndPurchases()
+    {
+        await ConfigureAsync("purchases");
+        (await SendAsync<ModulesResponse>(_admin, HttpMethod.Get, "/api/v1/settings/modules")).Modules.Single(m => m.Key == "sales").Enabled.ShouldBeFalse();
+        var (customer, contact) = await CustomerAsync("Familie Kraus");
+        var (bauakte, _) = await BauakteAsync(customer, "planned");
+        using var office = await _factory.CreateClientAsAsync("bauleitung", StandardRoles.OfficeId);
+
+        foreach (var type in new[] { "quotation", "orderconfirmation", "invoice", "creditnote", "deliverynote" })
+        {
+            var id = _lexware.AddVoucher(type, type == "quotation" ? "accepted" : "open", $"NR-{type}", "2026-11-20", null, 100m, 119m, contact, "Kraus");
+            var link = await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{bauakte}/lexware/vouchers/assign",
+                new { lexwareId = id, type }, HttpStatusCode.Created);
+            foreach (var client in new[] { _admin, office })
+            {
+                using var shown = await client.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/lexware/vouchers/{link.Id}/document", UriKind.Relative), Ct);
+                shown.StatusCode.ShouldBe(HttpStatusCode.OK, $"{type}: {await shown.Content.ReadAsStringAsync(Ct)}");
+                shown.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+            }
+
+            using var download = await office.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/lexware/vouchers/{link.Id}/document?download=true", UriKind.Relative), Ct);
+            download.StatusCode.ShouldBe(HttpStatusCode.OK);
+            download.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("attachment");
+
+            using var atCustomer = await office.GetAsync(new Uri($"/api/v1/lexware/customers/{customer}/vouchers/{id}/document", UriKind.Relative), Ct);
+            atCustomer.StatusCode.ShouldBe(HttpStatusCode.OK, $"{type} am Kunden: {await atCustomer.Content.ReadAsStringAsync(Ct)}");
+        }
+
+        // Eingangsbeleg aus Lexware Office: PDF, auch ohne „Eingangsbelege: Hochladen“.
+        var supplier = _lexware.AddContact("Estrichwerk Süd", email: "info@estrichwerk.example");
+        var purchase = _lexware.AddVoucher("purchaseinvoice", "open", "ER-77", "2026-11-18", null, 500m, 595m, supplier, "Estrichwerk Süd");
+        using (var pdf = await office.GetAsync(new Uri($"/api/v1/purchases/vouchers/{purchase}/document", UriKind.Relative), Ct))
+        {
+            pdf.StatusCode.ShouldBe(HttpStatusCode.OK, await pdf.Content.ReadAsStringAsync(Ct));
+            pdf.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        }
+
+        // Kein Eingangsbeleg unter dieser ID (z. B. eine Rechnung): Lexware Office meldet ihn nicht (wie alle Fehler von dort mit 424).
+        var invoice = _lexware.Vouchers.Single(v => v.Value["voucherType"]!.GetValue<string>() == "invoice").Key;
+        using (var wrong = await office.GetAsync(new Uri($"/api/v1/purchases/vouchers/{invoice}/document", UriKind.Relative), Ct))
+        {
+            wrong.StatusCode.ShouldBe(HttpStatusCode.FailedDependency);
+            (await wrong.Content.ReadAsStringAsync(Ct)).ShouldContain("NOT_FOUND");
+        }
+
+        _lexware.Calls.ShouldAllBe(c => c.Method == "GET" || c.Path.StartsWith("/v1/contacts", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task StatusRules_WithoutSales_RunOverAutoAssignedAndAssignedLexwareVouchers_PlanShowsLinkedVouchers()
     {
         await ConfigureAsync();

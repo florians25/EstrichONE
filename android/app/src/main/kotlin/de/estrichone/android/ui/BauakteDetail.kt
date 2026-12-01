@@ -329,6 +329,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
 @Composable
 private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false) {
     var statusMenu by remember { mutableStateOf(false) }
+    val enabledPhases by session.enabledPhases.collectAsState()
     Column(Modifier.padding(horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
@@ -348,7 +349,9 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false) {
                     de.estrichone.core.PhaseGroup.entries.forEach { group ->
                         Text(group.title, style = MaterialTheme.typography.labelMedium, color = tones.textSecondary,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp))
-                        BauaktePhase.entries.filter { it.group == group && it != BauaktePhase.Cancelled }.forEach { phase ->
+                        // Nur aktivierte Status (Statuskonfiguration); der aktuelle bleibt wählbar sichtbar.
+                        BauaktePhase.entries.filter { it.group == group && it != BauaktePhase.Cancelled && (it.enabledIn(enabledPhases) || it == b.phase) }
+                            .forEach { phase ->
                             DropdownMenuItem(text = { PhaseLabel(phase) }, onClick = {
                                 statusMenu = false
                                 if (phase != b.phase) session.service.setPhase(b.id, phase)

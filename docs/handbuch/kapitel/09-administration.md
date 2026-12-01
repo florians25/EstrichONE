@@ -199,7 +199,7 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 |---|---|
 | **Firma** | Firmendaten (Briefkopf) und Firmenlogo |
 | **Bauakten** | Hinweis „Erstbegehung fehlt“, vorgeschlagene Vorlage, Gültigkeit des Freigabelinks für Kunden |
-| **Statuswechsel** | Automatische Statuswechsel der Bauakte, jede Regel einzeln mit Schalter und Erklärung (siehe unten) |
+| **Status und Statuswechsel** | Welche Status Bauakten haben können, dazu die automatischen Statuswechsel, jede Regel einzeln mit Schalter und Erklärung (siehe unten) |
 | **Nummernkreise** | Nummern aller Datensätze in einer Tabelle (Datensatz, Muster, nächste Nummer, Bereich, Vorschau, verbleibend mit Warnung): Bauakten `{JJJJ}-{NNN}`, Kunden `60{NNNN}`, Lieferanten `70{NNNN}`, Personal `10{NNN}`, Maschinen und Fahrzeuge `20{NNN}`, Kolonnen `K{NN}`, Material `50{NNNN}`, Bestellungen `B-{JJJJ}-{NNNN}`, Anfragen `A-{JJJJ}-{NNNN}`, Aufgaben `AU-{JJJJ}-{NNNN}`, Mängel `M-{JJJJ}-{NNNN}`, Helpdesk-Tickets `T-{JJJJ}-{NNNN}`, Fehler und Wünsche `F-{JJJJ}-{NNNN}`, Tankbelege `TB-{JJJJ}-{NNNN}`. Muster mit Jahr zählen jedes Jahr neu. Die Nummer vergibt der Server beim Anlegen (Web, App, Import); vergebene Nummern werden übersprungen, vorhandene nie geändert. Von Hand lassen sich Nummern nicht eingeben oder ändern, auch nicht von Administratoren; Nummernfelder in den Formularen sind schreibgeschützt („wird automatisch vergeben“). Nur der **Kunden-Import** übernimmt vorhandene Kundennummern aus der Datei. Änderungen stehen im Protokoll. |
 | **Dokumente und Freigaben** | Vorgeschlagene Frist und Rolle für Freigaben, Kommentar beim Freigeben verlangen, Verweis auf Ordner- und Bauakten-Vorlagen und Aufbewahrungsfristen |
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
@@ -210,13 +210,22 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
 
-### Statuswechsel
+### Status und Statuswechsel
 
-**Statuswechsel** listet alle Regeln der automatischen Statuswechsel mit Schalter und kurzer Erklärung. Vorgabe: an für
+**Status der Bauakte:** Jeder Status hat einen Schalter (Vorgabe: alle aktiviert). Deaktivierte Status erscheinen nicht mehr in
+der Statusauswahl, im Statusfluss der Bauakte, in den Reitern der Bauaktenliste, in den Filtern von Planung und Karte und in
+den Apps. **Beauftragt**, **In Ausführung**, **Abgeschlossen** und **Storniert** sind Pflicht und lassen sich nicht
+abschalten: Sie sind Ziel von „Übernehmen“ und „Reaktivieren“, der grobe Status vieler Phasen für ältere Apps, Abschluss
+und Archiv bzw. das Stornieren mit Grund. Bauakten, die bereits in einem deaktivierten Status stehen, behalten ihn und
+zeigen ihn weiter an. Ist **Anfrage** deaktiviert, legt der Assistent nur Bauakten als Auftrag an.
+
+**Automatische Statuswechsel:** Die Liste enthält alle Regeln der automatischen Statuswechsel mit Schalter und kurzer Erklärung. Vorgabe: an für
 alle eindeutigen Regeln; **Geplant auch aus Anfrage** und **In Ausführung bei Fotos und Erstbegehung** sind zunächst aus,
 weil eine Erstbegehung oder ein Aufmaß oft vor dem Auftrag stattfindet. Regeln mit dem Hinweis **Lexware Office** wirken nur
 mit eingeschaltetem und eingerichtetem Modul Lexware Office. Jede Regel schaltet nur vorwärts und je Bauakte nur einmal;
-Abschließen bleibt eine Handlung im Büro. Die frühere Einstellung „Nach Abnahme abschließen“ gibt es nicht mehr: Eine
+Abschließen bleibt eine Handlung im Büro. Ist der Zielstatus einer Regel deaktiviert, steht an der Regel **Nicht wirksam**:
+Sie schaltet dann nicht, auch nicht auf einen späteren Status, weil der etwas behaupten würde, das nicht eingetreten ist.
+Die frühere Einstellung „Nach Abnahme abschließen“ gibt es nicht mehr: Eine
 unterschriebene Abnahme setzt den Status **Abgenommen**. Die einzelnen Regeln beschreibt [Kapitel
 3](03-bauakten.md#automatische-statuswechsel).
 

@@ -5,7 +5,7 @@ import type Control from "sap/ui/core/Control";
 import { del, get } from "../../../util/api";
 import { date } from "../../../util/format";
 import {
-	euro, pdfAvailable, PDF_DRAFT_HINT, voucherNumber, voucherPdfPath, voucherStatus, voucherSummary, voucherTitle, voucherTypeText, type BauakteLexware,
+	euro, pdfAvailable, PDF_DRAFT_HINT, purchasePdfPath, voucherNumber, voucherPdfPath, voucherStatus, voucherSummary, voucherTitle, voucherTypeText, type BauakteLexware,
 	type LexwareVoucher,
 } from "../../../util/lexware";
 import { session } from "../../../util/session";
@@ -66,7 +66,7 @@ export default class Invoices extends SectionBase {
 		m.setProperty("/costRows", [
 			...costs.vouchers.map((v) => {
 				const state = purchaseStatus(v.status);
-				return { key: v.lexwareId, url: v.lexwareUrl, kind: v.typeName, supplier: v.contactName ?? "", number: v.number ?? "ohne Nummer",
+				return { key: v.lexwareId, type: v.type, url: v.lexwareUrl, kind: v.typeName, supplier: v.contactName ?? "", number: v.number ?? "ohne Nummer",
 					dateText: v.voucherDate ? day(v.voucherDate) : "", grossText: money(v.type === "purchasecreditnote" ? -(v.gross ?? 0) : v.gross), stateText: state.text,
 					stateState: state.state };
 			}),
@@ -82,10 +82,12 @@ export default class Invoices extends SectionBase {
 		this.nav(`/eingangsbelege?bauakte=${this.bauakteId}`);
 	}
 
+	/** Hochgeladener Beleg: Detailseite; Beleg aus Lexware Office: PDF in EstrichONE (auch ohne Verkauf und ohne Hochladen). */
 	onPurchaseRow(e: Event): void {
-		const row = (e.getSource() as Control).getBindingContext("inv")?.getObject() as { document?: string; url?: string | null };
+		const row = (e.getSource() as Control).getBindingContext("inv")?.getObject() as
+			{ document?: string; url?: string | null; key: string; type?: string; kind: string; number: string };
 		if (row.document) this.nav(`/eingangsbelege/${row.document}`);
-		else if (row.url) openExternal(row.url);
+		else void openVoucherPdf({ path: purchasePdfPath(row.key, row.type ?? "purchaseinvoice"), title: `${row.kind} ${row.number}`, lexwareUrl: row.url ?? "" });
 	}
 
 	onPurchaseUpload(): void {

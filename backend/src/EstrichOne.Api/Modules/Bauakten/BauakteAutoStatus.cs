@@ -19,9 +19,12 @@ internal sealed class BauakteAutoStatus(EstrichOneDbContext db, ISystemSettings 
     public async Task<bool> TryAdvanceAsync(Guid bauakteId, BauakteAutoRule rule, string reason, string? source, CancellationToken cancellationToken,
         BauaktePhase? minimum = null)
     {
-        var config = (await settings.GetAsync(cancellationToken)).Bauakte.AutoPhase ?? new AutoPhaseSettings();
+        var defaults = (await settings.GetAsync(cancellationToken)).Bauakte;
+        var config = defaults.AutoPhase ?? new AutoPhaseSettings();
         var key = BauakteAutoRules.Key(rule);
-        if (!config.IsOn(key))
+        // Ziel deaktiviert (Statuskonfiguration): Die Regel ist nicht wirksam und überspringt auch nicht auf einen späteren
+        // Status, denn der würde etwas behaupten, das nicht eingetreten ist (z. B. „Beauftragt“ ohne Auftrag).
+        if (!config.IsOn(key) || !defaults.PhaseEnabled(PhaseKey(BauakteAutoRules.Target(rule))))
         {
             return false;
         }
@@ -55,8 +58,9 @@ internal sealed class BauakteAutoStatus(EstrichOneDbContext db, ISystemSettings 
 
     public async Task<bool> RequestReviewAsync(Guid bauakteId, string reason, string stamp, string source, CancellationToken cancellationToken)
     {
-        var config = (await settings.GetAsync(cancellationToken)).Bauakte.AutoPhase ?? new AutoPhaseSettings();
-        if (!config.Paid)
+        var defaults = (await settings.GetAsync(cancellationToken)).Bauakte;
+        var config = defaults.AutoPhase ?? new AutoPhaseSettings();
+        if (!config.Paid || !defaults.PhaseEnabled(PhaseKey(BauaktePhase.Review)))
         {
             return false;
         }
@@ -78,6 +82,9 @@ internal sealed class BauakteAutoStatus(EstrichOneDbContext db, ISystemSettings 
         await NotifyAsync(bauakte, reason, source, cancellationToken);
         return true;
     }
+
+    /// <summary>Schlüssel wie in JSON (camelCase), z. B. „readyForCovering“.</summary>
+    internal static string PhaseKey(BauaktePhase phase) => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(phase.ToString());
 
     public async Task ForgetReviewStampAsync(Guid bauakteId, CancellationToken cancellationToken)
     {

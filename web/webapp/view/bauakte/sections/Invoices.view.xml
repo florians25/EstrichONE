@@ -81,10 +81,10 @@
 			</VBox>
 		</Panel>
 		<Table id="invoiceTable" items="{inv>/vouchers}" popinLayout="GridSmall" contextualWidth="Auto"
-			noDataText="Dieser Bauakte ist noch keine Rechnung und kein Angebot zugeordnet.">
+			noDataText="Dieser Bauakte ist noch kein Beleg aus Lexware Office zugeordnet.">
 			<headerToolbar>
 				<OverflowToolbar>
-					<Title text="Rechnungen und Angebote" level="H3"/>
+					<Title text="Belege aus Lexware Office" level="H3"/>
 					<ToolbarSpacer/>
 					<Button id="invoiceRefresh" text="Aktualisieren" icon="sap-icon://refresh" press=".onRefresh" enabled="{= ${inv>/configured} === true }"
 						tooltip="Status aller Belege jetzt mit Lexware Office abgleichen"/>

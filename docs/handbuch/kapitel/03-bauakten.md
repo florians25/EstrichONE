@@ -50,7 +50,8 @@ Person eine Benachrichtigung.
 | Alle Rechnungen bezahlt | Zur Abschlussprüfung |
 
 Regeln zu Angeboten, Auftragsbestätigungen und Rechnungen wirken nur mit Lexware Office. Welche Regeln gelten, legt die
-Administration unter **Verwaltung** → **Systemeinstellungen** → **Statuswechsel** fest ([Kapitel
+Administration unter **Verwaltung** → **Systemeinstellungen** → **Status und Statuswechsel** fest; dort lassen sich
+auch einzelne Status abschalten ([Kapitel
 9](09-administration.md)).
 
 ## Neue Bauakte anlegen {#bauakte-anlegen}

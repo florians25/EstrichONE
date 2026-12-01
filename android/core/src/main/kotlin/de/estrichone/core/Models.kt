@@ -114,7 +114,16 @@ enum class BauaktePhase(val raw: String, val label: String, val group: PhaseGrou
             Cancelled -> 13
         }
 
+    /**
+     * Aktiviert laut Statuskonfiguration (`settings.bauakte.enabledPhases`)? `null` (älterer Server): alle. Pflichtstatus gelten
+     * immer als aktiviert.
+     */
+    fun enabledIn(enabled: Set<String>?): Boolean = enabled == null || raw in enabled || this in REQUIRED
+
     companion object {
+        /** Nicht abschaltbar: Beauftragt, In Ausführung, Abgeschlossen, Storniert (wie auf dem Server). */
+        val REQUIRED: Set<BauaktePhase> = setOf(Ordered, InProgress, Completed, Cancelled)
+
         /** Phase aus dem Server-Wert; unbekannte oder fehlende Werte: `null` (dann gilt der Status). */
         fun of(raw: String?): BauaktePhase? = entries.firstOrNull { it.raw == raw }
 

@@ -9,7 +9,7 @@ import { session } from "../../util/session";
 import { loadSystemSettings, saveSystemSettings, type SystemSettings } from "../../util/systemSettings";
 import { themes } from "../../util/theme";
 import { dateTime } from "../../util/format";
-import { autoPhaseRules, bauaktePhase } from "../../util/labels";
+import { allPhases, autoPhaseRules, bauaktePhase, phaseGroups, requiredPhases } from "../../util/labels";
 import type { RouteMatch } from "../../util/router";
 import { currentRoute } from "../../util/navigation";
 import { sendTest, type PushSettings } from "../../util/notifications";
@@ -89,7 +89,7 @@ const tabInfo: Record<string, { title: string; text: string }> = {
 	darstellung: { title: "Darstellung und Karte", text: "Farbschema und Dichte als Vorgabe für neue Benutzer, Kartenkacheln für Baustellenkarte und Bauakten." },
 	pdf: { title: "PDF-Layout", text: "Logo, Akzentfarbe, Fußzeile und Fotos je Zeile in Ausdrucken (Bauakte, Abnahme, Planung, Benutzerbrief)." },
 	bauakte: { title: "Bauakten", text: "Vorgaben für neue Bauakten." },
-	statuswechsel: { title: "Automatische Statuswechsel", text: "Welche Ereignisse den Status einer Bauakte automatisch weiterschalten." },
+	statuswechsel: { title: "Status und Statuswechsel", text: "Welche Status Bauakten haben können und welche Ereignisse den Status automatisch weiterschalten." },
 	nummernkreise: { title: "Nummernkreise", text: "Nummern aller Datensätze: Kunden, Lieferanten, Personal, Maschinen, Material, Bauakten, Bestellungen, Anfragen, Aufgaben, Mängel." },
 	dokumente: { title: "Dokumente und Freigaben", text: "Vorschläge für Frist und Rolle bei Freigaben; Ordner und Aufbewahrung." },
 	module: { title: "Module", text: "Funktionen der Suite für alle Benutzer ein- oder ausschalten. Daten bleiben beim Ausschalten erhalten." },
@@ -565,9 +565,31 @@ export default class Company extends BaseController {
 	private fillAutoPhase(): void {
 		const m = this.model();
 		const rules = (m.getProperty("/s/bauakte/autoPhase") as Record<string, boolean> | null | undefined) ?? {};
+		const disabled = new Set((m.getProperty("/s/bauakte/disabledPhases") as string[] | null | undefined) ?? []);
+		// Statuskonfiguration: jeder Status mit Schalter, Pflichtstatus fest aktiviert, Gruppen wie in der Statusauswahl.
+		m.setProperty("/phaseConfig", allPhases.map((key) => ({
+			key, text: bauaktePhase[key].text, description: bauaktePhase[key].description, icon: bauaktePhase[key].icon,
+			group: phaseGroups.find((g) => g.key === bauaktePhase[key].group)?.text ?? "", required: requiredPhases.includes(key),
+			on: requiredPhases.includes(key) || !disabled.has(key),
+		})));
 		m.setProperty("/autoPhaseRules", autoPhaseRules.map((r) => ({
 			...r, icon: bauaktePhase[r.target].icon, on: rules[r.key] ?? !["siteActivity", "scheduledFromInquiry"].includes(r.key),
+			// Ziel deaktiviert: Die Regel bleibt gespeichert, schaltet aber nicht (auch nicht auf einen späteren Status).
+			targetOff: disabled.has(r.target), targetText: bauaktePhase[r.target].text,
 		})));
+	}
+
+	/** Status aktivieren oder deaktivieren (Pflichtstatus haben keinen Schalter). */
+	onPhaseConfig(event: Event): void {
+		const context = (event.getSource() as Control).getBindingContext("view");
+		const key = String(context?.getProperty("key"));
+		const on = context?.getProperty("on") === true;
+		const m = this.model();
+		const disabled = new Set((m.getProperty("/s/bauakte/disabledPhases") as string[] | null | undefined) ?? []);
+		if (on) disabled.delete(key); else disabled.add(key);
+		m.setProperty("/s/bauakte/disabledPhases", allPhases.filter((p) => disabled.has(p)));
+		m.setProperty("/dirty", true);
+		this.fillAutoPhase();
 	}
 
 	onAutoPhaseRule(event: Event): void {

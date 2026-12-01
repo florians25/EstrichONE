@@ -248,12 +248,46 @@ public sealed record BauakteDefaults
     /// <summary>Gültigkeit des Freigabelinks für Kunden (Abnahmeprotokoll) in Tagen.</summary>
     public int AcceptanceLinkDays { get; init; } = 14;
 
+    /// <summary>
+    /// Deaktivierte Status der Bauakte (Schlüssel wie <c>phase</c>, z. B. „quoted“). Leer bzw. fehlend: alle aktiviert (Vorgabe,
+    /// ältere Einstellungen). Pflichtstatus (<see cref="BauaktePhaseKeys.Required"/>) und unbekannte Schlüssel werden beim
+    /// Speichern entfernt. Auswahl, Statusfluss, Listen und Apps zeigen nur aktivierte Status; Bauakten in einem deaktivierten
+    /// Status behalten ihn. Automatische Statuswechsel mit deaktiviertem Ziel schalten nicht.
+    /// </summary>
+    public IReadOnlyList<string>? DisabledPhases { get; init; }
+
+    /// <summary>Aktivierte Status in Ablaufreihenfolge (berechnet, für Clients; beim Speichern ohne Wirkung).</summary>
+    public IReadOnlyList<string> EnabledPhases => BauaktePhaseKeys.All.Where(PhaseEnabled).ToList();
+
+    /// <summary>Status aktiviert? Unbekannte Schlüssel gelten als aktiviert.</summary>
+    public bool PhaseEnabled(string key) => DisabledPhases?.Contains(key) != true;
+
     public BauakteDefaults Normalize() => this with
     {
         AcceptanceLinkDays = Math.Clamp(AcceptanceLinkDays, 1, 60),
         AutoPhase = AutoPhase ?? AutoPhaseSettings.FromLegacy(AutoStart),
         AutoCompleteAfterAcceptance = false,
+        DisabledPhases = (DisabledPhases ?? []).Where(k => BauaktePhaseKeys.All.Contains(k) && !BauaktePhaseKeys.Required.Contains(k)).Distinct()
+            .OrderBy(k => BauaktePhaseKeys.All.ToList().IndexOf(k)).ToList(),
     };
+}
+
+/// <summary>
+/// Schlüssel der Status (Phasen) der Bauakte für die Statuskonfiguration, gleich den JSON-Werten von <c>phase</c>, in
+/// Ablaufreihenfolge mit den Sonderstatus am Ende.
+/// </summary>
+public static class BauaktePhaseKeys
+{
+    public static IReadOnlyList<string> All { get; } =
+        ["inquiry", "quoted", "ordered", "planned", "inProgress", "drying", "readyForCovering", "accepted", "invoiced", "review", "completed",
+            "declined", "paused", "cancelled"];
+
+    /// <summary>
+    /// Nicht abschaltbar: Beauftragt (Ziel von „Übernehmen“ und „Reaktivieren“, Standard für neue Aufträge), In Ausführung (grober
+    /// Status vieler Phasen für ältere Apps, Ziel der Ausführungsregeln), Abgeschlossen (Abschließen und Archivieren) und
+    /// Storniert (Stornieren mit Grund, Altakte).
+    /// </summary>
+    public static IReadOnlyList<string> Required { get; } = ["ordered", "inProgress", "completed", "cancelled"];
 }
 
 /// <summary>

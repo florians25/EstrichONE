@@ -571,7 +571,7 @@ export async function openVoucherPdf(voucher: VoucherPdf): Promise<void> {
 			new Title({ text: voucher.title, level: "H2" }), new ToolbarSpacer(),
 			new Button({ text: "Herunterladen", icon: "sap-icon://download", press: () => save(blob, voucher.title) }),
 			new Button({ text: "Neuer Tab", icon: "sap-icon://action", tooltip: "PDF in neuem Tab öffnen", press: () => window.open(url, "_blank", "noopener") }),
-			new Button({ text: "In Lexware öffnen", press: () => openExternal(voucher.lexwareUrl) }),
+			new Button({ text: "In Lexware öffnen", visible: !!voucher.lexwareUrl, press: () => openExternal(voucher.lexwareUrl) }),
 			new Button({ icon: "sap-icon://decline", tooltip: "Schließen", type: "Transparent", press: () => dialog.close() }),
 		] }),
 		content: [new VBox({ height: "100%", renderType: "Bare", items: [
