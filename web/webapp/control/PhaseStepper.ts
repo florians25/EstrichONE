@@ -86,11 +86,13 @@ function renderStep(rm: RenderManager, step: PhaseStep, index: number, count: nu
 	rm.icon(step.state === "done" ? DONE_ICON : step.icon, ["eoStepIcon"], { "aria-hidden": "true", title: null });
 	rm.close("span");
 
-	rm.openStart("span").class("eoStepLabel").openEnd();
+	// Sichtbare Beschriftung ohne Vorlesen; Screenreader lesen Name und Zustand aus dem unsichtbaren Text (auch in der
+	// kompakten Ansicht, in der die sichtbare Beschriftung entfällt).
+	rm.openStart("span").class("eoStepLabel").attr("aria-hidden", "true").openEnd();
 	rm.text(step.label);
 	rm.close("span");
 	rm.openStart("span").class("sapUiInvisibleText").openEnd();
-	rm.text(step.special ? `, ${step.stateText}` : `, Schritt ${index + 1} von ${count}, ${step.stateText}`);
+	rm.text(step.special ? `${step.text}, ${step.stateText}` : `${step.text}, Schritt ${index + 1} von ${count}, ${step.stateText}`);
 	rm.close("span");
 	rm.close("li");
 }
