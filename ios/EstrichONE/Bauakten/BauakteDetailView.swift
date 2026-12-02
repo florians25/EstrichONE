@@ -219,6 +219,9 @@ struct BauakteDetailView: View {
                 if modules.purchasesUploadOn {
                     PurchaseUploadSection(bauakteId: bauakteId)
                 }
+                if modules.isOn(AppModules.orders) {
+                    MaterialRequestsSection(bauakte: content.bauakte, readOnly: content.bauakte.status == .cancelled)
+                }
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
@@ -226,7 +229,8 @@ struct BauakteDetailView: View {
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
             .task(id: loaded) {
                 // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office) bzw. unten (Kontakte, Aufgaben, Verlauf).
-                guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media" : nil else { return }
+                guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
+                    : shotScene == "bauakte-anforderung" || shotScene == "bauakte-material" ? "materialSection" : nil else { return }
                 try? await Task.sleep(for: .milliseconds(300))
                 proxy.scrollTo(target, anchor: .top)
             }

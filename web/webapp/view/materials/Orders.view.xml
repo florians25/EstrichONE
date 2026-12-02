@@ -4,57 +4,75 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.orders}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="Materialbestellungen nach Liefertermin, Bestellschein, Status"/></f:expandedContent>
+				<f:expandedContent><Text text="Materialbestellungen je Lieferant: Status, Liefertermin, Lieferadresse und Bauakte. Bestellen mit PDF-Vorschau und E-Mail an den Lieferanten."/></f:expandedContent>
 				<f:actions>
-					<Button text="Material bestellen" icon="sap-icon://cart" type="Emphasized" press=".onNew" visible="{= ${session>/permissions/materials.manage} === true }"/>
+					<Button id="orderNew" text="Material bestellen" icon="sap-icon://cart" type="Emphasized" press=".onNew" visible="{= ${session>/permissions/materials.manage} === true }"/>
 					<Button text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onRefresh"/>
 				</f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header>
 			<f:DynamicPageHeader pinnable="false">
-				<FlexBox class="eoKpiBar" items="{view>/kpis}" wrap="Wrap" renderType="Bare">
-					<VBox class="eoKpiItem" renderType="Bare">
-						<Label text="{view>title}" wrapping="true"/>
-						<ObjectNumber number="{view>value}" class="eoKpiFigure"
-							state="{= ${view>color} === 'Error' ? 'Error' : ${view>color} === 'Critical' ? 'Warning' : ${view>color} === 'Good' ? 'Success' : 'None' }"/>
+				<!-- Filterleiste wie im SAP List Report -->
+				<FlexBox wrap="Wrap" alignItems="End" class="eoSalesFilters">
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Suche" labelFor="orderSearch"/>
+						<SearchField id="orderSearch" width="18rem" placeholder="Nummer, Artikel, Lieferant, Ort" search=".onRefresh" value="{view>/search}"/>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Status" labelFor="orderStatus"/>
+						<Select id="orderStatus" selectedKey="{view>/view}" change=".onRefresh" width="13rem">
+							<core:Item key="open" text="Offen beim Lieferanten"/>
+							<core:Item key="draft" text="Entwurf"/>
+							<core:Item key="ordered" text="Bestellt"/>
+							<core:Item key="confirmed" text="Bestätigt"/>
+							<core:Item key="partiallyDelivered" text="Teilweise geliefert"/>
+							<core:Item key="delivered" text="Geliefert"/>
+							<core:Item key="cancelled" text="Storniert"/>
+							<core:Item key="all" text="Alle"/>
+						</Select>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Lieferant" labelFor="orderSupplier"/>
+						<Select id="orderSupplier" selectedKey="{view>/supplier}" change=".onRefresh" items="{view>/suppliers}" width="14rem">
+							<core:Item key="{view>key}" text="{view>text}"/>
+						</Select>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Liefertermin ab" labelFor="orderFrom"/>
+						<DatePicker id="orderFrom" value="{view>/from}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" change=".onRefresh" width="10rem"/>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Gruppierung" labelFor="orderGroup"/>
+						<Select id="orderGroup" selectedKey="{view>/group}" change=".onGroup" width="11rem">
+							<core:Item key="supplier" text="Je Lieferant"/>
+							<core:Item key="none" text="Ohne"/>
+						</Select>
 					</VBox>
 				</FlexBox>
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<Table contextualWidth="Auto" items="{view>/items}" busy="{view>/busy}" noDataText="Keine Bestellungen in dieser Ansicht." sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall">
+			<Table id="orderTable" contextualWidth="Auto" items="{path: 'view>/items', sorter: {path: 'supplierName', group: true}}" busy="{view>/busy}"
+				noDataText="Keine Bestellungen in dieser Ansicht." sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall" growing="true" growingThreshold="100">
 				<headerToolbar>
 					<OverflowToolbar>
-						<Title text="{= ${view>/items}.length === 1 ? '1 Bestellung' : ${view>/items}.length + ' Bestellungen' }" level="H2"/>
+						<Title text="{= ${view>/items}.length === 1 ? 'Bestellungen (1)' : 'Bestellungen (' + ${view>/items}.length + ')' }" level="H2"/>
 						<ToolbarSpacer/>
-						<SegmentedButton selectedKey="{view>/view}" selectionChange=".onRefresh">
-							<items>
-								<SegmentedButtonItem key="open" text="Offen"/>
-								<SegmentedButtonItem key="draft" text="Entwürfe"/>
-								<SegmentedButtonItem key="delivered" text="Geliefert"/>
-								<SegmentedButtonItem key="cancelled" text="Storniert"/>
-								<SegmentedButtonItem key="all" text="Alle"/>
-							</items>
-						</SegmentedButton>
-						<Select selectedKey="{view>/supplier}" change=".onRefresh" items="{view>/suppliers}" ariaLabelledBy="supplierLabel">
-							<core:Item key="{view>key}" text="{view>text}"/>
-						</Select>
-						<SearchField width="14rem" placeholder="Nummer, Material, Ort" search=".onRefresh" value="{view>/search}"/>
 					</OverflowToolbar>
 				</headerToolbar>
 				<columns>
-					<Column width="8rem"><Text text="Nummer"/></Column>
-					<Column width="9rem"><Text text="Liefertermin"/></Column>
+					<Column width="9rem"><Text text="Bestellung"/></Column>
+					<Column width="10rem"><Text text="Liefertermin"/></Column>
 					<Column width="11rem" minScreenWidth="52rem" demandPopin="true"><Text text="Lieferant"/></Column>
-					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Bauakte / Lieferadresse"/></Column>
+					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Bauakte und Lieferadresse"/></Column>
 					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen"/></Column>
-					<Column width="7rem" hAlign="End"><Text text="Summe"/></Column>
-					<Column width="8rem"><Text text="Status"/></Column>
+					<Column width="7rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Summe"/></Column>
+					<Column width="10rem"><Text text="Status"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen" highlight="{= ${view>overdue} ? 'Error' : 'None' }">
-						<Text text="{view>number}" class="eoTabular"/>
+						<ObjectIdentifier title="{view>number}" text="{view>sourceText}"/>
 						<VBox>
 							<Text text="{view>deliveryText}" class="eoTabular"/>
 							<Text text="{view>deliveryTime}" visible="{= !!${view>deliveryTime} }" class="eoMuted"/>
@@ -62,8 +80,7 @@
 						<Text text="{view>supplierName}"/>
 						<VBox>
 							<Link text="{view>bauakteNumber}, {view>bauakteTitle}" wrapping="true" href="/bauakten/{view>bauakteId}?abschnitt=material" visible="{= !!${view>bauakteId} }"/>
-							<Text text="Lager / ohne Bauakte" visible="{= !${view>bauakteId} }"/>
-							<Text text="{view>address}" class="eoMuted"/>
+							<Text text="{view>targetText}: {view>address}" class="eoMuted"/>
 						</VBox>
 						<Text text="{view>linesText}" maxLines="2"/>
 						<Text text="{view>totalText}" class="eoTabular"/>
@@ -73,5 +90,4 @@
 			</Table>
 		</f:content>
 	</f:DynamicPage>
-	<core:InvisibleText id="supplierLabel" text="Lieferant"/>
 </mvc:View>

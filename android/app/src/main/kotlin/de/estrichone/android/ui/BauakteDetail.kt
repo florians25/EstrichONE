@@ -319,6 +319,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             item(key = "lexware") { LexwareSection(session, b, lexware, loadSelf = false) }
             // 10. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
             item(key = "purchases") { PurchaseUploadSection(session, b) }
+            // 11. Materialanforderungen mit Stand je Position, „Material anfordern“, Materialliste (Modul „Bestellungen“, mit Recht)
+            item(key = "material") { MaterialRequestsSection(session, b) }
         }
         }
     }

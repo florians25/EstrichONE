@@ -131,6 +131,8 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Urlaub: Vertretung wählen, Änderungsantrag zu genehmigtem Urlaub | ✅ | ✅ | Demomodus rechnet Feiertage (Bayern) heraus |
 | Tankbelege: Beleg fotografieren, Fahrzeug vorbelegt (Dispo), offline über die Outbox, eigene Belege mit Status | ✅ | ✅ | iOS Dokumentkamera, Android Kamera-App bzw. Galerie |
 | Tankbelege: Betrag, Liter, Datum aus dem Foto vorschlagen (Texterkennung auf dem Gerät) | ✅ Vision | ❌ | bräuchte Google ML Kit (neue, schwere Abhängigkeit) |
+| Materialanforderung aus der Bauakte: Artikel suchen (Lexware Office bzw. Materialstamm), Mengen, benötigt bis, offline über die Outbox, Stand je Position | ✅ | ✅ | Disposition und Bestellung im Büro (Web) |
+| Materialliste der Bauakte als PDF ansehen und teilen | ✅ QuickLook | ✅ Teilen | braucht Verbindung |
 
 ## Kommunikation
 

@@ -195,7 +195,7 @@ final class ScreenshotDirector {
         // Übertragungszeile erscheint erst nach einem Moment (kurze Übertragungen blenden sie nicht ein).
         if scene == "uebertragung" || scene == "sync-warteschlange" { return 5200 }
         if scene == "abnahme-unterschrift" { return 3800 }
-        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "raum", "basisdaten-neu", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg"]
+        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "raum", "basisdaten-neu", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung"]
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }
@@ -204,6 +204,8 @@ final class ScreenshotDirector {
         // Bauakte: Inhalt, Formular und Planung laden nacheinander (sonst stand teils noch der Platzhalter im Bild).
         // Blatt „Einplanen“: Kolonnen und Auslastung des Tages laden nach dem Öffnen.
         if scene == "bauakte-einplanen" { return 4200 }
+        // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
+        if scene == "bauakte-anforderung" || scene == "bauakte-material" { return 4200 }
         if scene.hasPrefix("bauakte") { return 3000 }
         if scene == "kontakt-neu" || scene.hasPrefix("dispo-") { return 3400 }
         // Helpdesk der IT: Ticket bzw. Anleitung öffnen sich nach dem Laden der Liste (Anleitung zusätzlich nach den Stammdaten).

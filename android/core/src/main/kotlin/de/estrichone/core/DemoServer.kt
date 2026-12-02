@@ -30,6 +30,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private val tickets = DemoTickets()
     private val absences = DemoAbsences()
     private val fuel = DemoFuel()
+    private val requests = DemoRequests()
     private val planning = DemoPlanning()
 
     /** Störungen vorführen (Menü „Demo“). */
@@ -102,7 +103,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "auth/two-factor" -> 200 to json("enabled" to false, "recoveryCodesRemaining" to 0, "requiredByPolicy" to false)
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "notes.write", "files.upload", "work.edit",
                 "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage",
-                "invoices.read", "invoices.assign") + (if (itAgent) listOf("helpdesk.agent") else emptyList())
+                "invoices.read", "invoices.assign", "materials.request") + (if (itAgent) listOf("helpdesk.agent") else emptyList())
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
                 "modules" to listOf(mapOf("key" to "lexware", "enabled" to true, "core" to false)))
@@ -151,6 +152,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path.startsWith("notifications/devices") -> 204 to null
             path.startsWith("chat/") -> chat.handle(method, path.removePrefix("chat/"), query, body, raw, content)
             path.startsWith("hr/") -> absences.handle(method, path, query, body)
+            path == "material-orders/catalog" -> 200 to requests.catalog()
+            path == "material-requests" -> 200 to requests.list(query["bauakteId"])
+            path == "material-requests/list.pdf" -> content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
             path == "fuel-receipts/options" -> 200 to fuel.options()
             path == "fuel-receipts/mine" -> 200 to fuel.mine()
             path == "tickets/mine" -> 200 to tickets.list()
@@ -189,6 +193,10 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private fun push(body: JsonObject): JsonObject {
         val results = (body.arr("operations") ?: JsonArray(emptyList())).mapNotNull { it as? JsonObject }.map { op ->
             val type = op.str("type") ?: ""
+            if (type == "materialRequest.create") {
+                val created = requests.add((op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
+                return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1, "entity" to created)
+            }
             if (type == "fuelReceipt.create") {
                 val created = fuel.add((op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
                 return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1, "entity" to created)
@@ -695,5 +703,54 @@ private class DemoFuel {
         ))
         receipts.add(0, entity)
         return entity
+    }
+}
+
+/** Materialanforderungen im Demomodus (wie DemoRequests.swift): Artikel, eine Anforderung in jeder Bauakte, neue aus der App. */
+private class DemoRequests {
+    private fun id(number: Int) = "0193a1b2-de00-7000-8000-0000000d%04d".format(number)
+    private val added = mutableListOf<JsonObject>()
+
+    private fun line(n: Int, position: Int, description: String, number: String?, quantity: Double, unit: String, status: String, order: String? = null,
+                     delivery: String? = null, note: String? = null, id: String = id(n), notes: String? = null) = json(
+        "id" to id, "position" to position, "articleNumber" to number, "description" to description, "quantity" to quantity, "unit" to unit,
+        "notes" to notes, "status" to status, "orderNumber" to order, "deliveryDate" to delivery, "decisionNote" to note)
+
+    private fun seed(bauakteId: String): JsonObject {
+        val day = LocalDate.now(Dates.zone).plusDays(2).toString()
+        return json("id" to id(101), "bauakteId" to bauakteId, "requestedByName" to "Max Huber", "requestedAt" to ApiDate.format(Instant.now().minusSeconds(86_400)),
+            "neededBy" to day, "notes" to "Für den Heizestrich im EG", "canEdit" to false,
+            "lines" to listOf(
+                line(201, 1, "Zementestrich CT-C25-F4 Sackware 40 kg", "ZE-2540", 60.0, "Sack", "ordered", order = "B-2026-0012", delivery = day),
+                line(202, 2, "Randdämmstreifen 10 mm", "RD-10", 8.0, "Rolle", "fromStock", note = "Regal 4"),
+                line(203, 3, "PE-Folie 0,2 mm", "PE-02", 2.0, "Rolle", "requested"),
+            ))
+    }
+
+    fun catalog() = json(
+        "source" to "both", "allowFreeLines" to true,
+        "articles" to listOf(
+            json("id" to id(301), "source" to "lexware", "name" to "Zementestrich CT-C25-F4 Sackware 40 kg", "articleNumber" to "ZE-2540", "unit" to "Sack",
+                "supplierName" to "Baustoffhandel Isartal KG"),
+            json("id" to id(302), "source" to "lexware", "name" to "Randdämmstreifen 10 mm", "articleNumber" to "RD-10", "unit" to "Rolle",
+                "supplierName" to "Baustoffhandel Isartal KG"),
+            json("id" to id(303), "source" to "lexware", "name" to "PE-Folie 0,2 mm", "articleNumber" to "PE-02", "unit" to "Rolle"),
+            json("id" to id(304), "source" to "material", "name" to "EPS 035 DEO 40 mm", "articleNumber" to "EPS-40", "unit" to "m²",
+                "supplierName" to "Dämmstoffe Süd GmbH"),
+        ),
+    )
+
+    fun list(bauakteId: String?): List<JsonObject> =
+        added.filter { it.str("bauakteId") == bauakteId?.lowercase() } + listOfNotNull(bauakteId?.let { seed(it.lowercase()) })
+
+    fun add(id: String, payload: JsonObject): JsonObject {
+        val lines = payload.arr("lines")?.mapNotNull { it as? JsonObject }.orEmpty().mapIndexed { index, l ->
+            line(900 + index, index + 1, l.str("description") ?: "", l.str("articleNumber"), l.num("quantity") ?: 0.0, l.str("unit") ?: "Stk", "requested",
+                id = l.str("id") ?: Ids.v7(), notes = l.str("notes"))
+        }
+        val created = json("id" to id.lowercase(), "bauakteId" to payload.str("bauakteId")?.lowercase(), "requestedByName" to "Max Huber",
+            "requestedAt" to ApiDate.format(Instant.now()), "neededBy" to payload.str("neededBy"), "notes" to payload.str("notes"), "canEdit" to true, "lines" to lines)
+        added.add(0, created)
+        return created
     }
 }

@@ -1,0 +1,120 @@
+<mvc:View controllerName="estrichone.controller.materials.Order" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:form="sap.ui.layout.form"
+	xmlns:layout="sap.ui.layout" xmlns:core="sap.ui.core" core:require="{fmt: 'estrichone/model/formatter'}" height="100%">
+	<uxap:ObjectPageLayout id="orderPage" upperCaseAnchorBar="false" busy="{view>/busy}" busyIndicatorDelay="200" headerContentPinnable="false" toggleHeaderOnTitleClick="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs currentLocationText="{view>/o/number}"><Link text="Bestellungen" press=".onBack" visible="{view>/canList}"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="orderTitle" text="Bestellung {view>/o/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:expandedContent><Text text="{view>/subtitle}"/></uxap:expandedContent>
+				<uxap:snappedContent><Text text="{view>/subtitle}"/></uxap:snappedContent>
+				<uxap:actions>
+					<Button id="orderSend" text="Vorschau und bestellen" type="Emphasized" icon="sap-icon://paper-plane" press=".onSend" visible="{= ${view>/o/status} === 'draft' &amp;&amp; ${view>/canWrite} }"/>
+					<Button id="orderEdit" text="Bearbeiten" icon="sap-icon://edit" press=".onEdit" visible="{= ${view>/o/canEdit} === true }"/>
+					<Button id="orderConfirm" text="Bestätigt" icon="sap-icon://accept" press=".onConfirm" visible="{= ${view>/o/status} === 'ordered' &amp;&amp; ${view>/canManage} }"/>
+					<Button id="orderReceive" text="Wareneingang erfassen" icon="sap-icon://shipping-status" press=".onReceive"
+						visible="{= ['ordered', 'confirmed', 'partiallyDelivered'].indexOf(${view>/o/status}) >= 0 &amp;&amp; ${view>/canWrite} }"/>
+					<Button id="orderPreview" text="PDF" icon="sap-icon://pdf-attachment" press=".onPdf" tooltip="Bestellung als PDF ansehen"/>
+					<MenuButton id="orderMore" text="Weitere" visible="{= ${view>/canWrite} }">
+						<menu>
+							<Menu>
+								<MenuItem text="Erneut per E-Mail senden" icon="sap-icon://email" press=".onResend"
+									visible="{= ['ordered', 'confirmed', 'partiallyDelivered'].indexOf(${view>/o/status}) >= 0 }"/>
+								<MenuItem text="Nur als bestellt markieren" icon="sap-icon://complete" press=".onMarkOrdered" visible="{= ${view>/o/status} === 'draft' &amp;&amp; ${view>/canManage} }"/>
+								<MenuItem text="Zurück zum Entwurf" icon="sap-icon://undo" press=".onStatus" visible="{= ${view>/o/status} === 'ordered' &amp;&amp; ${view>/canManage} }">
+									<customData><core:CustomData key="status" value="draft"/></customData>
+								</MenuItem>
+								<MenuItem text="Lieferung zurücknehmen" icon="sap-icon://undo" press=".onStatus" visible="{= ['delivered', 'partiallyDelivered'].indexOf(${view>/o/status}) >= 0 &amp;&amp; ${view>/canManage} }">
+									<customData><core:CustomData key="status" value="confirmed"/></customData>
+								</MenuItem>
+								<MenuItem text="Wieder als Entwurf öffnen" icon="sap-icon://undo" press=".onStatus" visible="{= ${view>/o/status} === 'cancelled' &amp;&amp; ${view>/canManage} }">
+									<customData><core:CustomData key="status" value="draft"/></customData>
+								</MenuItem>
+								<MenuItem text="Stornieren" icon="sap-icon://cancel" press=".onStatus"
+									visible="{= ['draft', 'ordered', 'confirmed', 'partiallyDelivered'].indexOf(${view>/o/status}) >= 0 &amp;&amp; ${view>/canManage} }">
+									<customData><core:CustomData key="status" value="cancelled"/></customData>
+								</MenuItem>
+								<MenuItem text="Löschen" icon="sap-icon://delete" press=".onDelete" visible="{= ['draft', 'cancelled'].indexOf(${view>/o/status}) >= 0 }"/>
+							</Menu>
+						</menu>
+					</MenuButton>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<layout:HorizontalLayout allowWrapping="true">
+				<layout:VerticalLayout class="sapUiMediumMarginEnd">
+					<ObjectStatus id="orderStatusField" title="Status" text="{path: 'view>/o/status', formatter: 'fmt.orderStatusText'}" state="{path: 'view>/o/status', formatter: 'fmt.orderStatusState'}"/>
+					<ObjectAttribute title="Lieferant" text="{view>/o/supplierName}"/>
+				</layout:VerticalLayout>
+				<layout:VerticalLayout class="sapUiMediumMarginEnd">
+					<ObjectAttribute title="Liefertermin" text="{view>/deliveryText}"/>
+					<ObjectAttribute title="Liefern an" text="{view>/targetText}"/>
+				</layout:VerticalLayout>
+				<layout:VerticalLayout class="sapUiMediumMarginEnd">
+					<ObjectAttribute title="Bauakte" text="{= ${view>/o/bauakteId} ? ${view>/o/bauakteNumber} + ', ' + ${view>/o/bauakteTitle} : 'ohne Bauakte' }" active="{= !!${view>/o/bauakteId} }" press=".onBauakte"/>
+					<ObjectAttribute title="Summe netto" text="{view>/totalText}"/>
+				</layout:VerticalLayout>
+			</layout:HorizontalLayout>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection title="Positionen" titleUppercase="false">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<Table id="orderLines" items="{view>/lines}" contextualWidth="Auto" popinLayout="GridSmall" noDataText="Noch keine Positionen.">
+						<columns>
+							<Column width="3.5rem"><Text text="Pos."/></Column>
+							<Column><Text text="Bezeichnung"/></Column>
+							<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Artikelnummer"/></Column>
+							<Column width="8rem" hAlign="End"><Text text="Menge"/></Column>
+							<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Geliefert"/></Column>
+							<Column width="8rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Einzelpreis"/></Column>
+							<Column width="8rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Gesamt"/></Column>
+						</columns>
+						<items>
+							<ColumnListItem>
+								<Text text="{view>position}" class="eoTabular"/>
+								<ObjectIdentifier title="{view>description}" text="{view>sourceText}"/>
+								<Text text="{view>articleNumber}"/>
+								<ObjectNumber number="{view>quantityText}" unit="{view>unit}"/>
+								<ObjectStatus text="{view>receivedText}" state="{view>receivedState}"/>
+								<Text text="{view>priceText}" class="eoTabular"/>
+								<Text text="{view>totalText}" class="eoTabular"/>
+							</ColumnListItem>
+						</items>
+					</Table>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection title="Lieferung" titleUppercase="false">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<form:SimpleForm editable="false" layout="ColumnLayout" columnsM="2" columnsL="2">
+						<Label text="Liefern an"/><Text text="{view>/targetText}"/>
+						<Label text="Lieferadresse"/><Text text="{view>/addressText}"/>
+						<Label text="Ansprechpartner vor Ort"/><Text text="{= ${view>/o/siteContact} || 'keiner angegeben' }"/>
+						<Label text="Liefertermin"/><Text text="{view>/deliveryText}"/>
+						<Label text="Versandart"/><Text text="{= ${view>/o/shippingMethod} || 'keine angegeben' }"/>
+						<Label text="Hinweise an den Lieferanten"/><Text text="{= ${view>/o/notes} || 'keine' }"/>
+					</form:SimpleForm>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection title="Lieferant" titleUppercase="false">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<form:SimpleForm editable="false" layout="ColumnLayout" columnsM="2" columnsL="2">
+						<Label text="Lieferant"/><Text text="{view>/o/supplierName}"/>
+						<Label text="Ansprechpartner"/><Text text="{= ${view>/o/supplierContactName} || 'keiner hinterlegt' }"/>
+						<Label text="Telefon"/><Link text="{view>/o/supplierPhone}" href="tel:{view>/o/supplierPhone}" visible="{= !!${view>/o/supplierPhone} }"/>
+						<Label text="E-Mail"/><Link text="{view>/o/supplierEmail}" href="mailto:{view>/o/supplierEmail}" visible="{= !!${view>/o/supplierEmail} }"/>
+						<Label text="Unsere Kundennummer"/><Text text="{= ${view>/o/supplierCustomerNumber} || 'keine' }"/>
+						<Label text="Ihr Zeichen"/><Text text="{= ${view>/o/supplierReference} || 'keines' }"/>
+						<Label text="Zuletzt gesendet"/><Text text="{view>/sentText}"/>
+					</form:SimpleForm>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection title="Verlauf" titleUppercase="false">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<List id="orderHistory" items="{view>/history}" noDataText="Noch keine Einträge.">
+						<StandardListItem title="{view>text}" description="{view>meta}" icon="{view>icon}" wrapping="true"/>
+					</List>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+</mvc:View>

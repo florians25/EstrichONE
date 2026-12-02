@@ -36,6 +36,7 @@ import {
 } from "../../util/teamsAkte";
 import type { BauakteTeams } from "../../util/teams";
 import { openActivityDialog } from "../../util/activityDialog";
+import { openRequestEditor } from "../../util/requestDialogs";
 import { runAcceptance } from "../../util/acceptanceFlow";
 import { openInitialInspectionWizard } from "../../util/inspectionWizard";
 import { askWaiveInitialInspection } from "../../util/inspectionWaiverDialog";
@@ -356,6 +357,19 @@ export default class ObjectController extends BaseController {
 	}
 
 	/** Letzte Aktivitäten im eigenen Fenster (Wer/Wann/Was, alt → neu). */
+	/** Materialanforderung: Artikel und Mengen, benötigt bis; Lager oder Bestellung entscheidet das Büro. */
+	async onOrderMaterial(): Promise<void> {
+		const b = this.cur();
+		try {
+			const request = await openRequestEditor({ id: b.id, label: `${b.number ?? "neu"}, ${b.title}` });
+			if (!request) return;
+			akte.invalidate(b.id, "history");
+			this.setQuery({ abschnitt: "material" });
+		} catch (error) {
+			this.showError(error);
+		}
+	}
+
 	async onActivities(): Promise<void> {
 		const b = this.cur();
 		try {

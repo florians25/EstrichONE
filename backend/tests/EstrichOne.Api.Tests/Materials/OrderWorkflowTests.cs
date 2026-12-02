@@ -1,0 +1,450 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json.Nodes;
+using EstrichOne.Api.Infrastructure.Persistence;
+using EstrichOne.Api.Modules.Access;
+using EstrichOne.Api.Modules.Bauakten;
+using EstrichOne.Api.Modules.Lexware;
+using EstrichOne.Api.Modules.Mail;
+using EstrichOne.Api.Modules.Materials;
+using EstrichOne.Api.Modules.Sync;
+using EstrichOne.Api.Modules.Sync.Exports;
+using EstrichOne.Api.Tests.Support;
+using EstrichOne.Api.Tests.Sync;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EstrichOne.Api.Tests.Materials;
+
+/// <summary>
+/// Bestellmodul: Material ausschließlich aus Lexware Office, Schnellbestellung aus der Bauakte (auch offline aus der App),
+/// PDF-Vorschau, Bestellmail mit PDF im Anhang, Wareneingang und Verlauf in Bestellung und Bauakte.
+/// </summary>
+public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetime
+{
+    private ApiFactory _factory = null!;
+    private HttpClient _admin = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        _factory = await ApiFactory.CreateMigratedAsync(postgres);
+        _admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _admin.Dispose();
+        await _factory.DisposeAsync();
+    }
+
+    private static async Task<T> SendAsync<T>(HttpClient client, HttpMethod method, string path, object? body = null, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body, options: TestJson.Options) };
+        using var response = await client.SendAsync(request, Ct);
+        response.StatusCode.ShouldBe(expected, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<T>(TestJson.Options, Ct))!;
+    }
+
+    private static async Task<string> ProblemAsync(HttpClient client, HttpMethod method, string path, HttpStatusCode expected, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body, options: TestJson.Options) };
+        using var response = await client.SendAsync(request, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.ShouldBe(expected, text);
+        var problem = JsonNode.Parse(text)!;
+        return $"{problem["code"]} {problem["detail"]}";
+    }
+
+    private async Task MaterialSettingsAsync(Action<JsonObject> change)
+    {
+        var current = (await _admin.GetFromJsonAsync<JsonObject>("/api/v1/settings", Ct))!;
+        var settings = current["settings"]!.AsObject();
+        var materials = settings["materials"] as JsonObject ?? new JsonObject();
+        settings["materials"] = materials;
+        change(materials);
+        using var saved = await _admin.PutAsJsonAsync("/api/v1/settings", new { settings, version = current["version"]!.GetValue<long>() }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+    }
+
+    private Task<JsonObject> ModulesAsync(params string[] keys) =>
+        SendAsync<JsonObject>(_admin, HttpMethod.Put, "/api/v1/settings/modules", new { modules = keys.ToDictionary(k => k, _ => true) });
+
+    private async Task<Guid> SupplierAsync(string? email = "bestellung@baustoffe.example", string name = "Baustoffe Nord GmbH")
+    {
+        var id = Guid.CreateVersion7();
+        await SendAsync<SupplierResponse>(_admin, HttpMethod.Put, $"/api/v1/suppliers/{id}", new
+        {
+            id, name, customerNumber = "K-1001", contactName = "Frau Beispiel", email, phone = "0800 123456",
+        });
+        return id;
+    }
+
+    private async Task<Guid> MaterialAsync(Guid supplierId)
+    {
+        var id = Guid.CreateVersion7();
+        await SendAsync<MaterialResponse>(_admin, HttpMethod.Put, $"/api/v1/materials/{id}", new
+        {
+            id, name = "Randdämmstreifen 8 mm", articleNumber = "RD-8", category = "edgeStrip", unit = "Rolle", supplierId, price = 3.20m,
+        });
+        return id;
+    }
+
+    private async Task<Guid> BauakteAsync()
+    {
+        var id = Guid.CreateVersion7();
+        await SendAsync<JsonObject>(_admin, HttpMethod.Post, "/api/v1/bauakten",
+            new { id, title = "MFH Lindenstraße", street = "Lindenstraße 5", postalCode = "84028", city = "Landshut" }, HttpStatusCode.Created);
+        return id;
+    }
+
+    private async Task<Guid> CatalogItemAsync(string title, string articleNumber, bool linked = true, CatalogItemKind kind = CatalogItemKind.Product)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+        var item = new CatalogItem
+        {
+            Id = Guid.CreateVersion7(), Title = title, ArticleNumber = articleNumber, Unit = "Sack", NetPrice = 9.90m, Kind = kind,
+            Origin = CatalogItem.OriginLexware, LexwareId = linked ? Guid.NewGuid().ToString() : null,
+        };
+        db.Add(item);
+        await db.SaveChangesAsync(Ct);
+        return item.Id;
+    }
+
+    private static object Line(Guid? materialId = null, Guid? catalogItemId = null, string description = "Zementestrich CT-C25-F4", decimal quantity = 40,
+        string unit = "Sack", Guid? id = null) =>
+        new { id = id ?? Guid.CreateVersion7(), materialId, catalogItemId, description, quantity, unit };
+
+    [Fact]
+    public async Task LexwareOnly_OrdersUseLinkedLexwareArticles_MaterialMasterHidden_OldOrdersStayReadable()
+    {
+        var supplier = await SupplierAsync();
+        var material = await MaterialAsync(supplier);
+        var bauakte = await BauakteAsync();
+
+        // Vor der Umstellung: Bestellung mit Materialstamm-Position.
+        var oldId = Guid.CreateVersion7();
+        var oldLine = Guid.CreateVersion7();
+        await SendAsync<OrderResponse>(_admin, HttpMethod.Put, $"/api/v1/material-orders/{oldId}", new
+        {
+            id = oldId, supplierId = supplier, bauakteId = bauakte, lines = new[] { Line(material, description: "Randdämmstreifen 8 mm", unit: "Rolle", id: oldLine) },
+        });
+
+        var cement = await CatalogItemAsync("Zementestrich CT-C25-F4 Sackware", "ZE-25");
+        await CatalogItemAsync("Fließestrich CA-C30 lose", "FE-30", linked: false);
+        await CatalogItemAsync("Estrich einbringen je m²", "L-100", kind: CatalogItemKind.Service);
+
+        // Ohne Lexware Office: Materialstamm wie bisher.
+        var before = await SendAsync<OrderCatalogResponse>(_admin, HttpMethod.Get, "/api/v1/material-orders/catalog");
+        before.Source.ShouldBe(OrderSources.Materials);
+        before.Articles.ShouldHaveSingleItem().Source.ShouldBe("material");
+
+        await ModulesAsync("lexware", "lexwareArticles");
+        await MaterialSettingsAsync(m => m["ordersFromLexwareOnly"] = true);
+        var catalog = await SendAsync<OrderCatalogResponse>(_admin, HttpMethod.Get, "/api/v1/material-orders/catalog");
+        catalog.Source.ShouldBe(OrderSources.Lexware);
+        catalog.AllowFreeLines.ShouldBeFalse();
+        catalog.Articles.ShouldHaveSingleItem().Id.ShouldBe(cement); // nur abgeglichene Ware, keine Leistungen
+        (await SendAsync<OrderCatalogResponse>(_admin, HttpMethod.Get, "/api/v1/material-orders/catalog?search=ZE-25")).Articles.Count.ShouldBe(1);
+        (await SendAsync<OrderCatalogResponse>(_admin, HttpMethod.Get, "/api/v1/material-orders/catalog?search=Anhydrit")).Articles.ShouldBeEmpty();
+
+        var id = Guid.CreateVersion7();
+        (await ProblemAsync(_admin, HttpMethod.Put, $"/api/v1/material-orders/{id}", HttpStatusCode.UnprocessableEntity,
+            new { id, supplierId = supplier, bauakteId = bauakte, lines = new[] { Line(material) } })).ShouldContain("ausschließlich aus Lexware Office");
+        (await ProblemAsync(_admin, HttpMethod.Put, $"/api/v1/material-orders/{id}", HttpStatusCode.UnprocessableEntity,
+            new { id, supplierId = supplier, bauakteId = bauakte, lines = new[] { Line() } })).ShouldContain("Freie Positionen sind ausgeschaltet");
+
+        var order = await SendAsync<OrderResponse>(_admin, HttpMethod.Put, $"/api/v1/material-orders/{id}",
+            new { id, supplierId = supplier, bauakteId = bauakte, lines = new[] { Line(catalogItemId: cement) } });
+        order.Lines.ShouldHaveSingleItem().Source.ShouldBe("lexware");
+        order.Lines[0].ArticleNumber.ShouldBe("ZE-25");
+
+        // Freie Positionen zuschaltbar.
+        await MaterialSettingsAsync(m => m["allowFreeOrderLines"] = true);
+        var free = await SendAsync<OrderResponse>(_admin, HttpMethod.Put, $"/api/v1/material-orders/{id}",
+            new { id, supplierId = supplier, bauakteId = bauakte, lines = new[] { Line(catalogItemId: cement), Line(description: "Kantenschutz") } });
+        free.Lines.Select(l => l.Source).ShouldBe(["lexware", "free"]);
+
+        // Alte Bestellung: lesbar und ohne Änderung der Materialstamm-Position weiter speicherbar.
+        var old = await SendAsync<OrderResponse>(_admin, HttpMethod.Get, $"/api/v1/material-orders/{oldId}");
+        old.Lines.ShouldHaveSingleItem().Source.ShouldBe("material");
+        old.Lines[0].ArticleNumber.ShouldBe("RD-8");
+        await SendAsync<OrderResponse>(_admin, HttpMethod.Put, $"/api/v1/material-orders/{oldId}", new
+        {
+            id = oldId, supplierId = supplier, bauakteId = bauakte, notes = "Bitte vormittags", lines = new[] { Line(material, description: "Randdämmstreifen 8 mm", unit: "Rolle", id: oldLine) },
+        });
+
+        var settings = (await _admin.GetFromJsonAsync<JsonObject>("/api/v1/settings", Ct))!;
+        settings["settings"]!["materials"]!["ordersFromLexwareOnly"]!.GetValue<bool>().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task OfficeOrder_PreviewPdf_SendsMailWithPdfAttachment_LogsHistory()
+    {
+        await using var smtp = new SmtpSink("buero@firma.example", "smtp-geheim-1");
+        using var mailSaved = await _admin.PutAsJsonAsync("/api/v1/mail/settings", new
+        {
+            enabled = true, host = "127.0.0.1", port = smtp.Port, security = "none", userName = "buero@firma.example", password = "smtp-geheim-1",
+            clearPassword = false, fromAddress = "buero@firma.example", fromName = "Estrichbau Test", replyTo = (string?)null,
+        }, Ct);
+        mailSaved.EnsureSuccessStatusCode();
+        var supplier = await SupplierAsync();
+        var material = await MaterialAsync(supplier);
+        var bauakte = await BauakteAsync();
+        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+
+        // Bestellen ist Sache des Büros; auf der Baustelle wird angefordert.
+        (await ProblemAsync(worker, HttpMethod.Get, "/api/v1/material-orders", HttpStatusCode.Forbidden)).ShouldContain("PERMISSION_DENIED");
+        var catalog = await SendAsync<OrderCatalogResponse>(worker, HttpMethod.Get, "/api/v1/material-orders/catalog");
+        catalog.Suppliers.ShouldHaveSingleItem().Email.ShouldBe("bestellung@baustoffe.example");
+        catalog.MailConfigured.ShouldBeTrue();
+        catalog.CanManage.ShouldBeFalse();
+        var loose = Guid.CreateVersion7();
+        (await ProblemAsync(worker, HttpMethod.Put, $"/api/v1/material-orders/{loose}", HttpStatusCode.Forbidden,
+            new { id = loose, supplierId = supplier, bauakteId = bauakte, lines = new[] { Line(material) } })).ShouldContain("PERMISSION_DENIED");
+
+        var id = Guid.CreateVersion7();
+        var order = await SendAsync<OrderResponse>(_admin, HttpMethod.Put, $"/api/v1/material-orders/{id}", new
+        {
+            id, supplierId = supplier, bauakteId = bauakte, deliveryTarget = "site", deliveryDate = "2026-12-07", notes = "Anfahrt über die Hofeinfahrt",
+            supplierReference = "AN-2026-77", shippingMethod = "Lieferung frei Baustelle", lines = new[] { Line(material, description: "Randdämmstreifen 8 mm", quantity: 12, unit: "Rolle") },
+        });
+        order.DeliveryTarget.ShouldBe(DeliveryTarget.Site);
+        order.DeliveryStreet.ShouldBe("Lindenstraße 5");
+        order.CanEdit.ShouldBeTrue();
+        order.History!.ShouldHaveSingleItem().Kind.ShouldBe("created");
+
+        // Vorschau: echtes PDF, wird nicht in der Bauakte abgelegt.
+        using var preview = await _admin.GetAsync($"/api/v1/material-orders/{id}/pdf?preview=true", Ct);
+        preview.StatusCode.ShouldBe(HttpStatusCode.OK);
+        preview.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        var previewBytes = await preview.Content.ReadAsByteArrayAsync(Ct);
+        Encoding.ASCII.GetString(previewBytes, 0, 5).ShouldBe("%PDF-");
+        preview.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("inline");
+        preview.Headers.GetValues("X-Frame-Options").ShouldBe(["SAMEORIGIN"]); // Vorschau im Rahmen des Web-Dialogs
+        preview.Content.Headers.ContentDisposition.FileNameStar.ShouldBe("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+        (await FilesAsync(bauakte)).ShouldBe(0);
+
+        var draft = await SendAsync<OrderMailDraft>(_admin, HttpMethod.Get, $"/api/v1/material-orders/{id}/mail");
+        draft.To.ShouldBe("bestellung@baustoffe.example");
+        draft.Subject.ShouldStartWith("Bestellung B-2026-0001 von ");
+        draft.Body.ShouldStartWith("Guten Tag Frau Beispiel,");
+        draft.Body.ShouldContain("Lindenstraße 5, 84028 Landshut");
+        draft.FileName.ShouldBe("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+
+        var sent = await SendAsync<SendOrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{id}/send", new
+        {
+            to = "disposition@baustoffe.example", subject = draft.Subject, body = draft.Body + "\nBitte mit Kran.",
+        });
+        sent.Emailed.ShouldBeTrue();
+        sent.Order.Status.ShouldBe(OrderStatus.Ordered);
+        sent.Order.SentTo.ShouldBe("disposition@baustoffe.example");
+        sent.Order.History!.ShouldContain(e => e.Kind == "sent" && e.Text.Contains("disposition@baustoffe.example") && e.Text.Contains(draft.FileName));
+
+        // Mail mit dem Bestell-PDF als Anhang.
+        (await smtp.WaitForAsync(1, TimeSpan.FromSeconds(20))).ShouldBe(1);
+        var message = smtp.Messages.Single();
+        message.To.ShouldBe(["disposition@baustoffe.example"]);
+        message.Data.ShouldContain("application/pdf");
+        message.Data.ShouldContain("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+        message.Data.ShouldContain("JVBERi0"); // Base64 von „%PDF-“
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var log = await scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>().Set<MailLogEntry>().AsNoTracking().SingleAsync(Ct);
+            log.AttachmentNames.ShouldBe("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
+            log.RelatedEntity.ShouldBe($"material-order:{id}");
+        }
+
+        // Bestellung im Verlauf der Bauakte, gesendete Fassung unter Büro, Bestellungen.
+        var history = (await _admin.GetFromJsonAsync<List<BauakteHistoryEntry>>($"/api/v1/bauakten/{bauakte}/history", TestJson.Options, Ct))!;
+        history.ShouldContain(h => h.Action == "bauakte.order_created" && h.Text.Contains("B-2026-0001"));
+        history.ShouldContain(h => h.Action == "bauakte.order_sent" && h.Text.Contains("per E-Mail an Baustoffe Nord GmbH gesendet"));
+        (await FilesAsync(bauakte)).ShouldBe(1);
+
+    }
+
+    [Fact]
+    public async Task Send_WithoutMailAccount_OffersMarkingOnly_AndGoodsReceiptGoesPartialThenDelivered()
+    {
+        var supplier = await SupplierAsync(email: null);
+        var material = await MaterialAsync(supplier);
+        var bauakte = await BauakteAsync();
+        var id = Guid.CreateVersion7();
+        var first = Guid.CreateVersion7();
+        var second = Guid.CreateVersion7();
+        await SendAsync<OrderResponse>(_admin, HttpMethod.Put, $"/api/v1/material-orders/{id}", new
+        {
+            id, supplierId = supplier, bauakteId = bauakte, deliveryTarget = "warehouse",
+            lines = new[] { Line(material, quantity: 10, unit: "Rolle", id: first), Line(description: "Folie PE 0,2 mm", quantity: 2, unit: "Rolle", id: second) },
+        });
+
+        (await ProblemAsync(_admin, HttpMethod.Post, $"/api/v1/material-orders/{id}/send", HttpStatusCode.Conflict, new { sendEmail = true }))
+            .ShouldContain("MAIL_NOT_CONFIGURED");
+        var marked = await SendAsync<SendOrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{id}/send", new { sendEmail = false });
+        marked.Emailed.ShouldBeFalse();
+        marked.Order.Status.ShouldBe(OrderStatus.Ordered);
+
+        var partial = await SendAsync<OrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{id}/receipts", new
+        {
+            lines = new[] { new { lineId = first, quantity = 6m }, new { lineId = second, quantity = 2m } }, note = "Rest folgt Freitag",
+        });
+        partial.Status.ShouldBe(OrderStatus.PartiallyDelivered);
+        partial.StatusText.ShouldBe("Teilweise geliefert");
+        partial.Lines.Single(l => l.Id == first).ReceivedQuantity.ShouldBe(6m);
+        partial.History!.ShouldContain(e => e.Kind == "received" && e.Text.Contains("Rest folgt Freitag"));
+        (await SendAsync<List<OrderResponse>>(_admin, HttpMethod.Get, "/api/v1/material-orders?open=true")).ShouldContain(o => o.Id == id);
+
+        var done = await SendAsync<OrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{id}/receipts", new
+        {
+            lines = new[] { new { lineId = first, quantity = 4m } },
+        });
+        done.Status.ShouldBe(OrderStatus.Delivered);
+        done.DeliveredAt.ShouldNotBeNull();
+        var history = (await _admin.GetFromJsonAsync<List<BauakteHistoryEntry>>($"/api/v1/bauakten/{bauakte}/history", TestJson.Options, Ct))!;
+        history.Count(h => h.Action == "bauakte.order_received").ShouldBe(2);
+        history.ShouldContain(h => h.Text.Contains("(Geliefert)"));
+    }
+
+    private async Task<Guid> BauakteAsync(string title, string street)
+    {
+        var id = Guid.CreateVersion7();
+        await SendAsync<JsonObject>(_admin, HttpMethod.Post, "/api/v1/bauakten",
+            new { id, title, street, postalCode = "84034", city = "Landshut" }, HttpStatusCode.Created);
+        return id;
+    }
+
+    [Fact]
+    public async Task MaterialRequests_FromSiteAndApp_DisposedFromStockOrOrderedAcrossBauakten_ReceiptUpdatesRequest()
+    {
+        var supplier = await SupplierAsync();
+        var material = await MaterialAsync(supplier);
+        var first = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
+        var second = await BauakteAsync("Halle Ost", "Gewerbering 2");
+        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+
+        // Baustelle: anfordern ohne Lieferant und Lager.
+        var requestId = Guid.CreateVersion7();
+        var edge = Guid.CreateVersion7();
+        var foil = Guid.CreateVersion7();
+        var request = await SendAsync<MaterialRequestResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/{requestId}", new
+        {
+            id = requestId, bauakteId = first, neededBy = "2026-12-10", notes = "Für den 1. Bauabschnitt",
+            lines = new object[]
+            {
+                new { id = edge, materialId = material, description = "Randdämmstreifen 8 mm", quantity = 12, unit = "Rolle" },
+                new { id = foil, description = "PE-Folie 0,2 mm", quantity = 2, unit = "Rolle", notes = "Breite 4 m" },
+            },
+        });
+        request.Lines.Select(l => l.Status).ShouldBe([MaterialRequestStatus.Requested, MaterialRequestStatus.Requested]);
+        request.Lines[0].ArticleNumber.ShouldBe("RD-8");
+        request.CanEdit.ShouldBeTrue();
+        request.RequestedByName.ShouldNotBeNull();
+
+        // App offline: Anforderung über die Outbox.
+        var appRequest = Guid.CreateVersion7();
+        var appLine = Guid.CreateVersion7();
+        var pushed = await worker.PushAsync(SyncClient.Op("materialRequest.create", appRequest, new
+        {
+            bauakteId = second, neededBy = "2026-12-08", source = "android",
+            lines = new[] { new { id = appLine, materialId = material, description = "Randdämmstreifen 8 mm", quantity = 6, unit = "Rolle" } },
+        }));
+        pushed.Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied, pushed.Results[0].Message);
+
+        // Disponieren nur im Büro.
+        (await ProblemAsync(worker, HttpMethod.Get, "/api/v1/material-requests/lines", HttpStatusCode.Forbidden)).ShouldContain("PERMISSION_DENIED");
+        (await ProblemAsync(worker, HttpMethod.Post, "/api/v1/material-requests/lines/decide", HttpStatusCode.Forbidden,
+            new { lineIds = new[] { foil }, decision = "fromStock" })).ShouldContain("PERMISSION_DENIED");
+        var open = await SendAsync<List<MaterialRequestLineView>>(_admin, HttpMethod.Get, "/api/v1/material-requests/lines");
+        open.Count.ShouldBe(3);
+        open[0].Line.Id.ShouldBe(appLine); // früherer Bedarfstermin zuerst
+        (await SendAsync<List<MaterialRequestLineView>>(_admin, HttpMethod.Get, "/api/v1/material-requests/lines?search=Halle")).ShouldHaveSingleItem();
+
+        await SendAsync<int>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/decide",
+            new { lineIds = new[] { foil }, decision = "fromStock", note = "Lager Regal 4" });
+        (await ProblemAsync(worker, HttpMethod.Put, $"/api/v1/material-requests/{requestId}", HttpStatusCode.Conflict, new
+        {
+            id = requestId, bauakteId = first, lines = new[] { new { id = edge, description = "Randdämmstreifen 8 mm", quantity = 20, unit = "Rolle" } },
+        })).ShouldContain("REQUEST_NOT_EDITABLE");
+
+        // Zwei Bauakten zusammen bestellen: nicht auf eine Baustelle, ins Lager schon.
+        (await ProblemAsync(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/order", HttpStatusCode.UnprocessableEntity,
+            new { lineIds = new[] { edge, appLine }, supplierId = supplier, deliveryTarget = "site" })).ShouldContain("mehreren Bauakten");
+        var order = await SendAsync<OrderResponse>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/order",
+            new { lineIds = new[] { edge, appLine }, supplierId = supplier, deliveryTarget = "warehouse" });
+        order.Status.ShouldBe(OrderStatus.Draft);
+        order.BauakteId.ShouldBeNull();
+        order.DeliveryTarget.ShouldBe(DeliveryTarget.Warehouse);
+        order.DeliveryDate.ShouldBe(new DateOnly(2026, 12, 8));
+        order.Lines.Count.ShouldBe(2);
+        order.Lines.Select(l => l.RequestBauakteId).ShouldBe([first, second], ignoreOrder: true);
+        (await ProblemAsync(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/order", HttpStatusCode.Conflict,
+            new { lineIds = new[] { edge }, supplierId = supplier, deliveryTarget = "site" })).ShouldContain("bereits disponiert");
+
+        var mine = await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={first}");
+        var lines = mine.ShouldHaveSingleItem().Lines;
+        lines.Single(l => l.Id == edge).Status.ShouldBe(MaterialRequestStatus.Ordered);
+        lines.Single(l => l.Id == edge).OrderNumber.ShouldBe(order.Number);
+        lines.Single(l => l.Id == foil).Status.ShouldBe(MaterialRequestStatus.FromStock);
+        lines.Single(l => l.Id == foil).DecisionNote.ShouldBe("Lager Regal 4");
+        mine[0].CanEdit.ShouldBeFalse();
+
+        // Bestellen und Wareneingang: die Anforderung folgt der Bestellung.
+        await SendAsync<SendOrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{order.Id}/send", new { sendEmail = false });
+        var firstLine = order.Lines.Single(l => l.RequestBauakteId == first);
+        await SendAsync<OrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{order.Id}/receipts", new
+        {
+            lines = new[] { new { lineId = firstLine.Id, quantity = 12m } },
+        });
+        var after = (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={first}"))[0].Lines;
+        after.Single(l => l.Id == edge).Status.ShouldBe(MaterialRequestStatus.Delivered);
+        var other = (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={second}"))[0].Lines;
+        other.ShouldHaveSingleItem().Status.ShouldBe(MaterialRequestStatus.Ordered);
+
+        // Stornieren gibt offene Positionen wieder frei.
+        await SendAsync<OrderResponse>(_admin, HttpMethod.Post, $"/api/v1/material-orders/{order.Id}/status", new { status = "cancelled" });
+        other = (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={second}"))[0].Lines;
+        other.ShouldHaveSingleItem().Status.ShouldBe(MaterialRequestStatus.Requested);
+        other[0].OrderId.ShouldBeNull();
+
+        var history = (await _admin.GetFromJsonAsync<List<BauakteHistoryEntry>>($"/api/v1/bauakten/{first}/history", TestJson.Options, Ct))!;
+        history.ShouldContain(h => h.Action == "bauakte.material_requested" && h.Text.Contains("12 Rolle Randdämmstreifen 8 mm"));
+        history.ShouldContain(h => h.Action == "bauakte.material_decided" && h.Text.Contains("aus dem Lager") && h.Text.Contains("Lager Regal 4"));
+        history.ShouldContain(h => h.Action == "bauakte.material_ordered" && h.Text.Contains(order.Number));
+        history.ShouldContain(h => h.Action == "bauakte.material_delivered");
+    }
+
+    [Fact]
+    public async Task MaterialList_PerBauakte_AndPickingList_AsPdf()
+    {
+        var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
+        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+        var id = Guid.CreateVersion7();
+        await SendAsync<MaterialRequestResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/{id}", new
+        {
+            id, bauakteId = bauakte, lines = new[] { new { id = Guid.CreateVersion7(), description = "Kantenschutz", quantity = 4, unit = "Stk" } },
+        });
+
+        using var list = await worker.GetAsync($"/api/v1/material-requests/list.pdf?bauakteId={bauakte}", Ct);
+        list.StatusCode.ShouldBe(HttpStatusCode.OK);
+        Encoding.ASCII.GetString(await list.Content.ReadAsByteArrayAsync(Ct), 0, 5).ShouldBe("%PDF-");
+        list.Content.Headers.ContentDisposition!.FileNameStar!.ShouldStartWith("Materialliste");
+
+        (await ProblemAsync(worker, HttpMethod.Get, "/api/v1/material-requests/list.pdf", HttpStatusCode.Forbidden)).ShouldContain("PERMISSION_DENIED");
+        using var picking = await _admin.GetAsync("/api/v1/material-requests/list.pdf?status=requested", Ct);
+        picking.StatusCode.ShouldBe(HttpStatusCode.OK);
+        picking.Content.Headers.ContentDisposition!.FileNameStar!.ShouldStartWith("Kommissionierliste");
+
+        // Zurückziehen, solange nicht disponiert.
+        using var deleted = await worker.DeleteAsync(new Uri($"/api/v1/material-requests/{id}", UriKind.Relative), Ct);
+        deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    private async Task<int> FilesAsync(Guid bauakteId)
+    {
+        var files = (await _admin.GetFromJsonAsync<JsonArray>($"/api/v1/bauakten/{bauakteId}/files", Ct))!;
+        return files.Count(f => f!["originalName"]?.GetValue<string>().StartsWith("Bestellung", StringComparison.Ordinal) == true);
+    }
+}

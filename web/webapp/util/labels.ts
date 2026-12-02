@@ -1,6 +1,6 @@
 /** Fachliche Bezeichnungen und Farbbedeutungen (ohne UI5-Abhängigkeit). */
 import type {
-	AssignmentKind, BauaktePhase, BauakteStatus, CallPriority, CallSource, DeviceStatus, DocumentCategory, InquiryStatus, MaterialCategory, OrderStatus,
+	AssignmentKind, BauaktePhase, DeliveryTarget, MaterialRequestStatus, BauakteStatus, CallPriority, CallSource, DeviceStatus, DocumentCategory, InquiryStatus, MaterialCategory, OrderStatus,
 	RoomStatus, TicketCategory, TicketPriority, TicketStatus,
 } from "./models";
 
@@ -239,8 +239,16 @@ export const materialCategories: Record<MaterialCategory, string> = {
 };
 export const orderStatus: Record<OrderStatus, { text: string; tone: Tone }> = {
 	draft: { text: "Entwurf", tone: "None" }, ordered: { text: "Bestellt", tone: "Information" }, confirmed: { text: "Bestätigt", tone: "Information" },
-	delivered: { text: "Geliefert", tone: "Success" }, cancelled: { text: "Storniert", tone: "Error" },
+	partiallyDelivered: { text: "Teilweise geliefert", tone: "Warning" }, delivered: { text: "Geliefert", tone: "Success" }, cancelled: { text: "Storniert", tone: "Error" },
 };
+/** Stand einer angeforderten Position (Materialanforderung). */
+export const requestStatus: Record<MaterialRequestStatus, { text: string; tone: Tone }> = {
+	requested: { text: "Angefordert", tone: "Information" }, fromStock: { text: "Aus Lager bereitgestellt", tone: "Success" },
+	ordered: { text: "Bestellt", tone: "Warning" }, delivered: { text: "Geliefert", tone: "Success" }, done: { text: "Erledigt", tone: "None" },
+	rejected: { text: "Abgelehnt", tone: "Error" },
+};
+/** Lieferziel einer Bestellung. */
+export const deliveryTargets: Record<DeliveryTarget, string> = { site: "Baustelle", warehouse: "Lager", other: "Andere Adresse" };
 /** Übliche Einheiten im Estrichbau; frei erweiterbar. */
 export const units = ["t", "m³", "Sack", "Palette", "m²", "lfm", "Rolle", "Stk", "kg", "l", "Eimer"];
 export const deliveryWindows = ["6 bis 7 Uhr", "7 bis 8 Uhr", "8 bis 10 Uhr", "vormittags", "nachmittags", "nach telefonischer Absprache"];
@@ -354,6 +362,10 @@ export const auditTexts: Record<string, string> = {
 	"lexware.tax_types_checked": "Lexware Office: erlaubte Steuerarten geprüft", "bauakte.lexware_auto_assigned": "Beleg aus Lexware Office automatisch zugeordnet",
 	"lexware.quotation_discarded": "Angebotsentwurf verworfen", "bauakte.review_requested": "Zur Abschlussprüfung gestellt",
 	"bauakte.review_dismissed": "Abschlussprüfung zurückgestellt",
+	"bauakte.material_requested": "Material angefordert", "bauakte.material_decided": "Materialanforderung disponiert",
+	"bauakte.material_ordered": "Angefordertes Material bestellt", "bauakte.material_delivered": "Angefordertes Material geliefert",
+	"bauakte.order_created": "Bestellung angelegt", "bauakte.order_sent": "Bestellung per E-Mail gesendet",
+	"bauakte.order_status": "Status einer Bestellung geändert", "bauakte.order_received": "Wareneingang erfasst",
 	"bauakte.purchase_assigned": "Eingangsbeleg der Bauakte zugeordnet", "bauakte.purchase_unassigned": "Zuordnung des Eingangsbelegs gelöst",
 	"bauakte.purchase_uploaded": "Eingangsbeleg hochgeladen", "lexware.purchase_sent": "Eingangsbeleg an Lexware Office übergeben",
 };

@@ -142,6 +142,7 @@ public static class Labels
         OrderStatus.Ordered => "Bestellt",
         OrderStatus.Confirmed => "Bestätigt",
         OrderStatus.Delivered => "Geliefert",
+        OrderStatus.PartiallyDelivered => "Teilweise geliefert",
         _ => "Storniert",
     };
 

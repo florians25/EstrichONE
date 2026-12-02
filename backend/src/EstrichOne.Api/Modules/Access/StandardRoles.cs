@@ -27,7 +27,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
         [
             P.BauaktenRead, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenDelete, P.BauaktenAssign,
             P.ContactsRead, P.ContactsEdit, P.ContactsDelete, P.FilesUpload, P.FilesDelete, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
-            P.PlanningRead, P.PlanningManage, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.MaterialsRead, P.MaterialsManage, P.DevicesRead, P.DevicesSelfEnroll,
+            P.PlanningRead, P.PlanningManage, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.DevicesRead, P.DevicesSelfEnroll,
             P.NotificationsSend, P.ChatUse, P.ChatAdmin, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.InvoicesAssign,
             P.QuotationsPrepare, P.QuotationsRead, P.OrderConfirmationsRead, P.OrderConfirmationsEdit, P.SalesInvoicesRead, P.SalesInvoicesEdit,
             P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit,
@@ -35,7 +35,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
         (SiteWorkerId, "Baustelle", "Alle Bauakten sehen; zugeteilte anlegen, bearbeiten und dokumentieren.",
         [
             P.BauaktenRead, P.BauaktenCreate, P.BauaktenEdit, P.ContactsRead, P.FilesUpload, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite,
-            P.WorkRead, P.WorkEdit, P.PlanningRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord,
+            P.WorkRead, P.WorkEdit, P.PlanningRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord, P.MaterialsRequest,
         ]),
         (ItAdministratorId, "IT-Administration", "Geräte, Support und Backups verwalten.",
         [

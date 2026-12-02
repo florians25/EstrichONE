@@ -94,6 +94,10 @@ describe('Materialstamm neben Lexware Office', () => {
     // Belege in Lexware Office: Der Server meldet Verkauf als aus, es zählt nur der Artikelabgleich.
     expect(materialMasterHidden({ lexware: true, sales: false, lexwareArticles: false }, false)).toBe(false);
     expect(materialMasterHidden({ lexware: true, sales: false, lexwareArticles: true }, false)).toBe(true);
+    // „Material ausschließlich aus Lexware Office“ blendet den Materialstamm auch bei „trotzdem zeigen“ aus, aber nur mit Artikelabgleich.
+    expect(materialMasterHidden({ lexware: true, lexwareArticles: true }, true, true)).toBe(true);
+    expect(materialMasterHidden({ lexware: true, sales: true }, true, true)).toBe(false);
+    expect(materialMasterHidden({}, false, true)).toBe(false);
   });
 
   it('Einstellungen › Module: nicht verfügbare Module erscheinen nicht', () => {

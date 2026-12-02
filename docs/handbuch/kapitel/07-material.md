@@ -22,39 +22,131 @@ Ansprechpartner, Telefon, E-Mail, Anschrift und **Bestellhinweisen** wie Bestell
 
 ![Lieferanten](bilder/lieferanten.png "Lieferanten mit Kundennummer und Kontakt")
 
+## Materialanforderungen
+
+Auf der Baustelle steht oft nicht fest, ob Material im Lager liegt und wer es bestellt. Deshalb wird in der Bauakte
+nicht direkt bestellt, sondern **Material angefordert**. Das Büro entscheidet danach je Position: **aus dem Lager**
+bereitstellen oder **bestellen**.
+
+### Material anfordern (Bauakte, Web und Apps)
+
+1. In der Bauakte oben auf **Material anfordern** klicken (oder im Abschnitt **Material** auf **Material anfordern**
+   bzw. beim Bedarf aus Räumen und Flächen auf **Auswahl anfordern**).
+2. **Artikel hinzufügen** öffnet die Suche nach Bezeichnung, Artikelnummer oder Lieferant. Mehrere Artikel lassen sich
+   auf einmal übernehmen. Ist **Material ausschließlich aus Lexware Office** eingeschaltet, stehen nur die mit Lexware
+   Office abgeglichenen Artikel zur Wahl.
+3. Je Position **Menge**, **Einheit** und optional eine **Bemerkung** (z. B. „Breite 4 m“).
+4. **Benötigt bis** und eine **Bemerkung** zur Anforderung, dann **Anfordern**.
+
+Lieferant und Lager müssen Sie nicht kennen. Solange keine Position disponiert ist, können Sie die Anforderung über das
+Stiftsymbol ändern. In der Bauakte zeigt der Abschnitt **Material** alle angeforderten Positionen mit ihrem **Stand**:
+
+| Stand | Bedeutung |
+|---|---|
+| **Angefordert** | Noch nicht disponiert |
+| **Aus Lager bereitgestellt** | Kommt aus dem Lager, mit Vermerk (z. B. Lagerentnahme) |
+| **Bestellt** | In einer Bestellung beim Lieferanten (mit Bestellnummer und Liefertermin) |
+| **Geliefert** | Der Wareneingang der Bestellung ist vollständig |
+| **Erledigt** | Ohne Lieferung erledigt, z. B. auf der Baustelle vorhanden |
+| **Abgelehnt** | Abgelehnt, mit Grund |
+
+**Materialliste (PDF)** erstellt eine Liste aller angeforderten Positionen mit Menge, Einheit, Stand, Quelle (Lager oder
+Bestellung) und Termin im Briefstil Ihrer Firma, zum Drucken oder Weitergeben. In den Apps lässt sie sich teilen.
+
+In den Apps (iOS und Android) finden Sie die Anforderungen in der Bauakte unter **Material**. **Material anfordern**
+funktioniert auch ohne Verbindung: Die Anforderung wird auf dem Gerät gespeichert und übertragen, sobald eine
+Verbindung besteht.
+
+### Disposition im Büro
+
+**Material** → **Materialanforderungen** zeigt die angeforderten Positionen aller Bauakten, gruppiert nach Bauakte und
+sortiert nach dem Bedarfstermin. Filtern Sie nach **Status**, **Benötigt bis** und Suche (Artikel, Artikelnummer,
+Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
+
+![Materialanforderungen](bilder/materialanforderungen.png "Disposition der Materialanforderungen über alle Bauakten")
+
+- **Aus Lager**: Die gewählten Positionen werden bereitgestellt; optional vermerken Sie die Lagerentnahme.
+- **Bestellen**: Die gewählten Positionen, auch aus verschiedenen Bauakten, werden zu einer **Bestellung** bei einem
+  Lieferanten. Lieferung auf die **Baustelle** (nur bei Positionen einer Bauakte), ins **Lager** oder an eine **andere
+  Adresse**. Es entsteht ein Entwurf, der mit den Anforderungen verknüpft bleibt.
+- **Weitere**: **Erledigt**, **Ablehnen** oder **Zurück auf angefordert**.
+- **Kommissionierliste (PDF)**: die gefilterten Positionen als Liste fürs Lager.
+
+Der Wareneingang einer Bestellung setzt die Anforderung auf **Geliefert**. Wird eine Bestellung storniert oder gelöscht,
+sind die Positionen wieder **angefordert**. Alle Schritte stehen im Verlauf der Bauakte.
+
 ## Bestellungen
 
-**Material** → **Bestellungen** listet alle Materialbestellungen nach Liefertermin. Oben stehen die Kennzahlen
-**Lieferungen heute**, **Offene Bestellungen**, **Noch nicht abgeschickt** und **Lieferung überfällig**.
+**Material** → **Bestellungen** ist der List Report aller Bestellungen, gruppiert **je Lieferant**. Filtern Sie nach
+**Status**, **Lieferant** und **Liefertermin ab**, suchen Sie nach Nummer, Artikel, Lieferant oder Ort. Ein Klick öffnet
+die **Objektseite** der Bestellung.
 
-![Bestellungen](bilder/bestellungen.png "Bestellungen mit Liefertermin, Lieferant, Lieferadresse, Summe und Status")
+![Bestellungen](bilder/bestellungen.png "Bestellungen je Lieferant mit Liefertermin, Lieferadresse, Summe und Status")
 
-### Material bestellen
+### Bestellung anlegen
 
-1. Klicken Sie auf **Material bestellen** (oder in der Bauakte unter **Material** auf **Auswahl bestellen** bzw.
-   **Material bestellen**. Dann sind Bauakte und Positionen schon vorbelegt).
-2. Wählen Sie den **Lieferanten** und optional die **Bauakte**. Ohne Bauakte gilt die Bestellung für das Lager.
-3. **Liefertermin** und **Zeitfenster** (oder „nach Absprache“).
-4. **Lieferadresse** und **Ansprechpartner vor Ort**, leer bedeutet: Baustelle bzw. Ansprechpartner der Bauakte.
-5. **Positionen**: Artikel aus dem Materialstamm oder ein freier Artikel, Menge, Einheit, Einzelpreis. **Position
-   hinzufügen** für weitere Zeilen; die Summe wird mitgerechnet.
-6. **Hinweise an den Lieferanten**, z. B. „Anfahrt nur über Hofeinfahrt, Kran nötig“.
-7. **Speichern**. Die Bestellung ist zunächst ein **Entwurf**.
+Bestellungen entstehen aus Materialanforderungen (siehe oben) oder über **Material bestellen** in der Liste:
 
-Den Bestellschein schicken Sie per E-Mail an den Lieferanten oder drucken ihn (**Drucken / PDF**). Danach fragt
-EstrichONE: „E-Mail gesendet?“ Mit **Nur als bestellt markieren** setzen Sie den Status ohne erneuten Versand. Der
-Bestellschein wird zusätzlich in der Bauakte abgelegt.
+1. **Lieferant**, optional **Ihr Zeichen** (z. B. Angebotsnummer des Lieferanten) und **Bauakte**.
+2. **Liefern an**: **Baustelle** (Adresse der Bauakte), **Lager** (Lageradresse aus den Einstellungen, sonst die
+   Firmenanschrift) oder **Andere Adresse**; dazu **Ansprechpartner vor Ort**.
+3. **Liefertermin**, **Zeitfenster** und **Versandart** (z. B. „Lieferung frei Baustelle“, „Abholung“).
+4. **Artikel hinzufügen** übernimmt Artikel aus der Suche; mit eingeschalteter Einstellung auch **Freie Position**.
+5. **Hinweise an den Lieferanten**, dann **Weiter zur Vorschau** oder **Als Entwurf speichern**.
 
-### Status einer Bestellung
+### Vorschau und bestellen
+
+**Vorschau und bestellen** zeigt links das echte Bestell-PDF und rechts die E-Mail an den Lieferanten: Empfänger aus dem
+Lieferanten (änderbar), Betreff und Text aus der Vorlage **Bestellung an Lieferanten** (Einstellungen, E-Mail,
+Vorlagen). Das PDF hängt immer an, mit sprechendem Dateinamen wie „Bestellung B-2026-0012 Baustoffhandel Isartal KG.pdf“.
+**Bestellen und senden** verschickt die Mail über das E-Mail-Konto der Installation, setzt die Bestellung auf
+**Bestellt** und legt das PDF in der Bauakte unter Büro, Bestellungen ab. Ohne E-Mail-Konto oder bei telefonischer
+Bestellung wählen Sie **Nur als bestellt markieren**. **Weitere** → **Erneut per E-Mail senden** schickt eine bestellte
+Bestellung noch einmal.
+
+Das Bestell-PDF ist ein Geschäftsformular nach DIN 5008: Ihr Logo rechts oben, Anschrift des Lieferanten im Fenster,
+rechts Bestell-Nr. und Datum, Ihr Zeichen, Kundennummer, Ansprechpartner, Durchwahl und Versand, darunter Lieferadresse
+und Liefertermin, die Positionen mit Artikelnummer, Menge und Einheit sowie ein Hinweiskasten.
+
+![Bestellung als PDF](bilder/bestellung-pdf.png "Bestellung im Briefstil mit Logo, Informationsblock und Positionen")
+
+### Objektseite und Wareneingang
+
+Die Objektseite zeigt Status, Lieferant, Liefertermin, Lieferziel und Bauakte, die **Positionen** (mit Herkunft
+Lexware Office, Materialstamm oder frei und der Bauakte der Anforderung), **Lieferung**, **Lieferant** und den
+**Verlauf** (angelegt, gesendet an wen, Statuswechsel, Wareneingang).
+
+**Wareneingang erfassen** bucht die gelieferten Mengen je Position (vorbelegt mit der offenen Menge). Danach ist die
+Bestellung **Teilweise geliefert** oder **Geliefert**; auf Wunsch schließen Sie sie trotz fehlender Mengen ab.
 
 | Status | Bedeutung |
 |---|---|
 | **Entwurf** | Angelegt, noch nicht an den Lieferanten geschickt |
 | **Bestellt** | An den Lieferanten verschickt |
 | **Bestätigt** | Der Lieferant hat bestätigt |
-| **Geliefert** | Ware ist angekommen |
+| **Teilweise geliefert** | Ein Teil ist angekommen |
+| **Geliefert** | Ware ist vollständig angekommen |
 | **Storniert** | Bestellung entfällt |
 
-Die Reiter **Offen**, **Entwürfe**, **Geliefert**, **Storniert** und **Alle** filtern die Liste; zusätzlich filtern Sie
-nach Lieferant und suchen nach Nummer, Material oder Ort. Anstehende Lieferungen erscheinen auch im Kopf der Bauakte
-(z. B. „Lieferung Mittwoch, 04.11. (07:00): Baustoff Huber KG“).
+Anstehende Lieferungen erscheinen auch im Kopf der Bauakte.
+
+### Material ausschließlich aus Lexware Office
+
+Unter **Systemeinstellungen** → **Module** → **Materialstamm, Lexware Office und Bestellungen** schalten Sie
+**Material ausschließlich aus Lexware Office** ein. Dann kommen Positionen in Anforderungen und Bestellungen nur aus den
+mit Lexware Office abgeglichenen Artikeln (Artikel und Leistungen, Art „Material“), der Materialstamm ist ausgeblendet.
+**Freie Positionen erlauben** lässt zusätzlich Positionen ohne Artikel zu. Bestehende Bestellungen mit Positionen aus dem
+Materialstamm bleiben lesbar. Der Schalter wirkt nur mit den Modulen **Lexware Office** und **Lexware Office: Artikel**;
+ohne Lexware Office gilt der Materialstamm wie bisher. Dort hinterlegen Sie auch die **Lageradresse**.
+
+Einkaufspreise kommen nur aus dem Materialstamm; Verkaufspreise aus Lexware Office werden nicht in Bestellungen übernommen.
+
+### Rechte
+
+| Recht | Wofür |
+|---|---|
+| **Material anfordern** | Material für Bauakten anfordern (Web und Apps), Materialliste ansehen |
+| **Material sehen** | Bestellungen, Materialanforderungen und Lieferanten sehen |
+| **Material bestellen** | Materialstamm pflegen, Anforderungen disponieren, bestellen, Wareneingang |
+
+Die Standardrolle **Baustelle** erhält **Material anfordern**, **Büro und Bauleitung** alle drei Rechte.

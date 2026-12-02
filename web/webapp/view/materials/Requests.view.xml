@@ -1,0 +1,91 @@
+<mvc:View controllerName="estrichone.controller.materials.Requests" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+	core:require="{fmt: 'estrichone/model/formatter'}" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>nav.requests}" level="H1"/></f:heading>
+				<f:expandedContent><Text text="Angefordertes Material aller Bauakten: je Position aus dem Lager bereitstellen oder bestellen. Mehrere Positionen, auch aus verschiedenen Bauakten, werden zu einer Bestellung."/></f:expandedContent>
+				<f:actions>
+					<Button id="requestPicking" text="Kommissionierliste (PDF)" icon="sap-icon://pdf-attachment" press=".onPickingList"/>
+					<Button text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onRefresh"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" alignItems="End" class="eoSalesFilters">
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Suche" labelFor="requestSearch"/>
+						<SearchField id="requestSearch" width="18rem" placeholder="Artikel, Artikelnummer, Bauakte" search=".onRefresh" value="{view>/search}"/>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Status" labelFor="requestStatus"/>
+						<Select id="requestStatus" selectedKey="{view>/status}" change=".onRefresh" width="14rem">
+							<core:Item key="open" text="Angefordert (offen)"/>
+							<core:Item key="fromStock" text="Aus Lager bereitgestellt"/>
+							<core:Item key="ordered" text="Bestellt"/>
+							<core:Item key="delivered" text="Geliefert"/>
+							<core:Item key="done" text="Erledigt"/>
+							<core:Item key="rejected" text="Abgelehnt"/>
+							<core:Item key="all" text="Alle"/>
+						</Select>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd sapUiTinyMarginBottom">
+						<Label text="Benötigt bis" labelFor="requestNeeded"/>
+						<DatePicker id="requestNeeded" value="{view>/neededTo}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" change=".onRefresh" width="10rem"/>
+					</VBox>
+				</FlexBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="requestTable" contextualWidth="Auto" items="{path: 'view>/items', sorter: {path: 'bauakteText', group: true}}" busy="{view>/busy}"
+				mode="{= ${view>/canManage} ? 'MultiSelect' : 'None' }" selectionChange=".onSelection" growing="true" growingThreshold="200"
+				noDataText="Keine Materialanforderungen in dieser Ansicht." sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="{= 'Positionen (' + ${view>/items}.length + ')' }" level="H2"/>
+						<ToolbarSpacer/>
+						<Button id="requestStock" text="Aus Lager" icon="sap-icon://retail-store" press=".onStock" enabled="{= ${view>/selected} > 0 }" visible="{view>/canManage}"/>
+						<Button id="requestOrder" text="Bestellen" icon="sap-icon://cart" type="Emphasized" press=".onOrder" enabled="{= ${view>/selected} > 0 }" visible="{view>/canManage}"/>
+						<MenuButton text="Weitere" visible="{view>/canManage}" enabled="{= ${view>/selected} > 0 }">
+							<menu>
+								<Menu>
+									<MenuItem text="Erledigt" icon="sap-icon://accept" press=".onDone"/>
+									<MenuItem text="Ablehnen" icon="sap-icon://decline" press=".onReject"/>
+									<MenuItem text="Zurück auf angefordert" icon="sap-icon://undo" press=".onReset"/>
+								</Menu>
+							</menu>
+						</MenuButton>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column><Text text="Material"/></Column>
+					<Column width="8rem" hAlign="End"><Text text="Menge"/></Column>
+					<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Benötigt bis"/></Column>
+					<Column width="11rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Angefordert von"/></Column>
+					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Quelle"/></Column>
+					<Column width="11rem"><Text text="Status"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem highlight="{= ${view>overdue} ? 'Error' : 'None' }">
+						<VBox>
+							<Text text="{view>line/description}"/>
+							<Text text="{view>meta}" class="eoMuted" visible="{= !!${view>meta} }"/>
+						</VBox>
+						<ObjectNumber number="{view>quantityText}" unit="{view>line/unit}"/>
+						<Text text="{view>neededText}" class="eoTabular"/>
+						<VBox>
+							<Text text="{view>requestedByName}"/>
+							<Text text="{view>requestedText}" class="eoMuted"/>
+						</VBox>
+						<VBox>
+							<Link text="Bestellung {view>line/orderNumber}" href="/bestellungen/{view>line/orderId}" visible="{= !!${view>line/orderId} }"/>
+							<Text text="{view>line/decisionNote}" class="eoMuted" visible="{= !!${view>line/decisionNote} }"/>
+						</VBox>
+						<ObjectStatus text="{path: 'view>line/status', formatter: 'fmt.requestStatusText'}" state="{path: 'view>line/status', formatter: 'fmt.requestStatusState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -354,6 +354,24 @@ Datum, Betrag und Status. Tippen Sie auf einen Beleg, öffnet sich das PDF. Für
 bereit. Der Abschnitt ist nur mit Verbindung zum Server sichtbar. In der App ordnen Sie keine Belege zu und bearbeiten
 nichts; das geschieht im Büro bzw. in Lexware Office.
 
+## Material anfordern
+
+Ganz unten in der Bauakte steht der Bereich **Material** (Modul „Bestellungen“, Recht **Material anfordern**):
+
+1. **Material anfordern** antippen.
+2. **Artikel suchen** nach Bezeichnung, Artikelnummer oder Lieferant und antippen; mehrere hintereinander sind möglich.
+   Ohne passenden Artikel hilft **Freie Position** (wenn im Büro erlaubt).
+3. Je Position **Menge** und optional eine **Bemerkung** eintragen.
+4. **Benötigt bis** und eine **Bemerkung** zur Anforderung, dann **Anfordern**.
+
+Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Die Anforderung wird zuerst auf dem Gerät
+gespeichert und auch ohne Verbindung übertragen, sobald das Netz wieder da ist („wird übertragen“). Darunter sehen Sie
+jede angeforderte Position mit ihrem Stand: **Angefordert**, **Aus Lager bereitgestellt**, **Bestellt** (mit
+Bestellnummer und Liefertermin), **Geliefert**, **Erledigt** oder **Abgelehnt**.
+
+**Materialliste (PDF)** öffnet die Liste aller angeforderten Positionen der Baustelle mit Stand und Quelle zum Ansehen,
+Drucken oder Teilen (z. B. per Mail oder Messenger). Sie braucht eine Verbindung zum Server.
+
 ## Stand, PDF und Stornieren
 
 - **Status ändern** (Antippen des Status im Kopf): alle Status in Gruppen, **Vor dem Auftrag** (Anfrage, Angebot erstellt,

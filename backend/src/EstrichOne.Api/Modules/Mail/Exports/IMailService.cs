@@ -26,6 +26,9 @@ public interface IMailService
     /// </summary>
     Task<Guid?> QueueTemplateAsync(string templateKey, string recipient, IReadOnlyDictionary<string, string?> values,
         string? relatedEntity = null, IReadOnlyList<MailAttachment>? attachments = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Betreff und Text einer Vorlage mit ersetzten Platzhaltern (z. B. zur Vorbelegung eines Mailformulars).</summary>
+    Task<(string Subject, string Body)> RenderAsync(string templateKey, IReadOnlyDictionary<string, string?> values, CancellationToken cancellationToken);
 }
 
 /// <summary>Vorlagen, die andere Module verwenden. Texte sind in Einstellungen → E-Mail → Vorlagen anpassbar.</summary>
@@ -50,6 +53,12 @@ public static class MailTemplateKeys
 
     /// <summary>Abnahme zur Freigabe an den Kunden (Platzhalter: name, bauakte, link, frist). Anhang optional: Abnahmeprotokoll (PDF).</summary>
     public const string AcceptanceCustomerApproval = "acceptance.customer_approval";
+
+    /// <summary>
+    /// Bestellung an den Lieferanten (Platzhalter: anrede, lieferant, bestellnummer, bauvorhaben, liefertermin, lieferadresse, absender, telefon).
+    /// Anhang: Bestell-PDF.
+    /// </summary>
+    public const string MaterialOrder = "material.order";
 
     /// <summary>Archivierung fehlgeschlagen (Platzhalter: dokument, bauakte, fehler, link).</summary>
     public const string ArchiveFailed = "archive.failed";

@@ -828,7 +828,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Bestellschein als PDF (DIN 5008); mit Bezug zur Bauakte wird er dort unter Büro / Bestellungen abgelegt",
+        "summary": "Bestellung als PDF (DIN 5008). preview=true: nur ansehen (z. B. vor dem Bestellen), sonst mit Bezug zur Bauakte dort unter Büro, Bestellungen abgelegt",
         "operationId": "MaterialOrderPdf",
         "parameters": [
           {
@@ -838,6 +838,14 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -17669,7 +17677,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Bestellungen; open=true nur Bestellt/Bestätigt; from/to auf den Liefertag",
+        "summary": "Bestellungen; open=true nur Bestellt, Bestätigt, Teilweise geliefert; from/to auf den Liefertag",
         "operationId": "ListMaterialOrders",
         "parameters": [
           {
@@ -17745,6 +17753,52 @@
                   "items": {
                     "$ref": "#/components/schemas/OrderResponse"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-orders/catalog": {
+      "get": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Lieferanten und Artikel für Bestellungen je nach Einstellung (Lexware Office, Materialstamm oder beides); search sucht in Name und Artikelnummer",
+        "operationId": "GetMaterialOrderCatalog",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCatalogResponse"
                 }
               }
             }
@@ -17842,6 +17896,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -17978,6 +18042,676 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-orders/{id}/mail": {
+      "get": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Vorbelegung der Bestellmail (Empfänger, Betreff, Text, Dateiname des PDF)",
+        "operationId": "GetMaterialOrderMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderMailDraft"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-orders/{id}/send": {
+      "post": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Bestellen: per E-Mail mit Bestell-PDF im Anhang an den Lieferanten (oder nur als bestellt markieren); bei bestellten Bestellungen erneut senden",
+        "operationId": "SendMaterialOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendOrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-orders/{id}/receipts": {
+      "post": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Wareneingang erfassen: gelieferte Mengen je Position; danach Teilweise geliefert oder Geliefert",
+        "operationId": "ReceiveMaterialOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-requests": {
+      "get": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Materialanforderungen einer Bauakte (bauakteId) mit Stand je Position",
+        "operationId": "ListMaterialRequests",
+        "parameters": [
+          {
+            "name": "bauakteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialRequestResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-requests/{id}": {
+      "put": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Material anfordern bzw. Anforderung ändern (solange keine Position disponiert ist)",
+        "operationId": "SaveMaterialRequisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMaterialRequisition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialRequestResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Noch nicht disponierte Anforderung zurückziehen",
+        "operationId": "DeleteMaterialRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-requests/lines": {
+      "get": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Disposition: angeforderte Positionen aller Bauakten; status=open (Vorgabe: angefordert), all oder ein Status; bauakteId, search, neededTo",
+        "operationId": "ListMaterialRequestLines",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bauakteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "neededTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialRequestLineView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-requests/lines/decide": {
+      "post": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Je Position: aus dem Lager bereitstellen (fromStock), erledigt, abgelehnt oder zurück auf angefordert",
+        "operationId": "DecideMaterialRequestLines",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideRequestLinesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-requests/lines/order": {
+      "post": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Positionen (auch aus mehreren Bauakten) in eine Bestellung bei einem Lieferanten umwandeln (Entwurf)",
+        "operationId": "OrderMaterialRequestLines",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequestLinesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/material-requests/list.pdf": {
+      "get": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Materialliste einer Bauakte (bauakteId) bzw. Kommissionierliste der Disposition (Filter wie /lines) als PDF",
+        "operationId": "MaterialListPdf",
+        "parameters": [
+          {
+            "name": "bauakteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "neededTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -38961,6 +39695,32 @@
           }
         }
       },
+      "DecideRequestLinesRequest": {
+        "required": [
+          "lineIds",
+          "decision"
+        ],
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "decision": {
+            "$ref": "#/components/schemas/MaterialRequestStatus"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DeleteBauakteRequest": {
         "required": [
           "password"
@@ -38984,6 +39744,14 @@
             ]
           }
         }
+      },
+      "DeliveryTarget": {
+        "enum": [
+          "other",
+          "site",
+          "warehouse"
+        ],
+        "default": "other"
       },
       "DeviceKind": {
         "enum": [
@@ -45841,6 +46609,288 @@
           "other"
         ]
       },
+      "MaterialRequestLineResponse": {
+        "required": [
+          "id",
+          "position",
+          "catalogItemId",
+          "materialId",
+          "articleNumber",
+          "description",
+          "quantity",
+          "unit",
+          "notes",
+          "status",
+          "statusText",
+          "source",
+          "orderId",
+          "orderNumber",
+          "orderStatus",
+          "deliveryDate",
+          "decisionNote",
+          "supplierName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "catalogItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "materialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "articleNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/MaterialRequestStatus"
+          },
+          "statusText": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderStatus"
+              }
+            ]
+          },
+          "deliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "decisionNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MaterialRequestLineView": {
+        "required": [
+          "line",
+          "requestId",
+          "bauakteId",
+          "bauakteNumber",
+          "bauakteTitle",
+          "bauakteAddress",
+          "requestedByName",
+          "requestedAt",
+          "neededBy",
+          "requestNotes"
+        ],
+        "type": "object",
+        "properties": {
+          "line": {
+            "$ref": "#/components/schemas/MaterialRequestLineResponse"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "neededBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "requestNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MaterialRequestResponse": {
+        "required": [
+          "id",
+          "bauakteId",
+          "bauakteNumber",
+          "bauakteTitle",
+          "requestedByUserId",
+          "requestedByName",
+          "requestedAt",
+          "neededBy",
+          "notes",
+          "source",
+          "lines",
+          "canEdit",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "neededBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialRequestLineResponse"
+            }
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MaterialRequestStatus": {
+        "enum": [
+          "requested",
+          "fromStock",
+          "ordered",
+          "delivered",
+          "done",
+          "rejected"
+        ]
+      },
       "MaterialResponse": {
         "required": [
           "id",
@@ -45922,6 +46972,36 @@
         "properties": {
           "showMaterialMasterWithLexware": {
             "type": "boolean"
+          },
+          "ordersFromLexwareOnly": {
+            "type": "boolean"
+          },
+          "allowFreeOrderLines": {
+            "type": "boolean"
+          },
+          "warehouseName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warehouseStreet": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warehousePostalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warehouseCity": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -47643,6 +48723,178 @@
           }
         }
       },
+      "OrderAddress": {
+        "required": [
+          "name",
+          "street",
+          "postalCode",
+          "city"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OrderArticle": {
+        "required": [
+          "id",
+          "source",
+          "name",
+          "articleNumber",
+          "description",
+          "unit",
+          "price",
+          "supplierId",
+          "supplierName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "articleNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "price": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OrderCatalogResponse": {
+        "required": [
+          "source",
+          "allowFreeLines",
+          "lexwareOnlyRequested",
+          "suppliers",
+          "articles",
+          "warehouse",
+          "mailConfigured",
+          "shippingMethods",
+          "canManage"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "allowFreeLines": {
+            "type": "boolean"
+          },
+          "lexwareOnlyRequested": {
+            "type": "boolean"
+          },
+          "suppliers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderSupplierOption"
+            }
+          },
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderArticle"
+            }
+          },
+          "warehouse": {
+            "$ref": "#/components/schemas/OrderAddress"
+          },
+          "mailConfigured": {
+            "type": "boolean"
+          },
+          "shippingMethods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canManage": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderEventResponse": {
+        "required": [
+          "at",
+          "kind",
+          "text",
+          "userName"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "userName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "OrderLineResponse": {
         "required": [
           "id",
@@ -47701,6 +48953,123 @@
               "number"
             ],
             "format": "double"
+          },
+          "catalogItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "default": "free"
+          },
+          "receivedQuantity": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "requestLineId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "requestBauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "requestBauakte": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OrderMailDraft": {
+        "required": [
+          "to",
+          "subject",
+          "body",
+          "fileName",
+          "mailConfigured"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mailConfigured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderRequestLinesRequest": {
+        "required": [
+          "lineIds",
+          "supplierId"
+        ],
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryTarget": {
+            "$ref": "#/components/schemas/DeliveryTarget"
+          },
+          "deliveryDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "deliveryStreet": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryPostalCode": {
+            "maxLength": 10,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryCity": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -47876,6 +49245,61 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "deliveryTarget": {
+            "$ref": "#/components/schemas/DeliveryTarget"
+          },
+          "supplierReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shippingMethod": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "default": "web"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sentTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplierContactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusText": {
+            "type": "string",
+            "default": ""
+          },
+          "history": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OrderEventResponse"
+            }
+          },
+          "canEdit": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -47885,7 +49309,8 @@
           "ordered",
           "confirmed",
           "delivered",
-          "cancelled"
+          "cancelled",
+          "partiallyDelivered"
         ]
       },
       "OrderStopsRequest": {
@@ -47914,6 +49339,64 @@
               ],
               "format": "time"
             }
+          }
+        }
+      },
+      "OrderSupplierOption": {
+        "required": [
+          "id",
+          "name",
+          "number",
+          "customerNumber",
+          "contactName",
+          "email",
+          "phone",
+          "orderNotes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customerNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orderNotes": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -49436,6 +50919,50 @@
       },
       "ReadOnlyMemoryOfbyte": {
         "type": "string"
+      },
+      "ReceiveOrderLineRequest": {
+        "required": [
+          "lineId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ReceiveOrderRequest": {
+        "required": [
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiveOrderLineRequest"
+            }
+          },
+          "complete": {
+            "type": "boolean",
+            "default": false
+          },
+          "note": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "RecurrenceFrequency": {
         "enum": [
@@ -53418,6 +54945,44 @@
           }
         }
       },
+      "SaveMaterialRequisition": {
+        "required": [
+          "id",
+          "bauakteId",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveRequestLine"
+            }
+          },
+          "neededBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SaveModulesRequest": {
         "required": [
           "modules"
@@ -53540,6 +55105,20 @@
               "number"
             ],
             "format": "double"
+          },
+          "catalogItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "articleNumber": {
+            "maxLength": 50,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -53622,6 +55201,30 @@
             "items": {
               "$ref": "#/components/schemas/SaveOrderLineRequest"
             }
+          },
+          "deliveryTarget": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeliveryTarget"
+              }
+            ]
+          },
+          "supplierReference": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shippingMethod": {
+            "maxLength": 100,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -53730,6 +55333,63 @@
               "string"
             ],
             "format": "date"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SaveRequestLine": {
+        "required": [
+          "id",
+          "description",
+          "quantity",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "quantity": {
+            "maximum": 1000000,
+            "minimum": 0.001,
+            "type": "number",
+            "format": "double"
+          },
+          "unit": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "materialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "articleNumber": {
+            "maxLength": 50,
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "notes": {
             "maxLength": 500,
@@ -54730,6 +56390,66 @@
           "all": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "SendOrderRequest": {
+        "type": "object",
+        "properties": {
+          "sendEmail": {
+            "type": "boolean",
+            "default": true
+          },
+          "to": {
+            "maxLength": 320,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "maxLength": 300,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "body": {
+            "maxLength": 20000,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SendOrderResponse": {
+        "required": [
+          "order",
+          "emailed",
+          "mailId",
+          "fileName"
+        ],
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderResponse"
+          },
+          "emailed": {
+            "type": "boolean"
+          },
+          "mailId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

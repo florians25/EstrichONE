@@ -132,6 +132,20 @@ internal static class BauakteHistoryEndpoints
             "lexware.purchase_sent" => $"{actor} hat den Eingangsbeleg „{Detail("file")}“ an Lexware Office übergeben.",
             "bauakte.lexware_auto_assigned" =>
                 $"Lexware Office: {VoucherKind(Detail("kind"))} {(Detail("number").Length > 0 ? Detail("number") : "ohne Nummer")} {Detail("reason")}.",
+            "bauakte.material_requested" => $"{actor} hat Material angefordert: {Detail("items")}.",
+            "bauakte.material_decided" => Detail("status") switch
+            {
+                "FromStock" => $"{actor} hat Material aus dem Lager bereitgestellt: {Detail("items")}.",
+                "Done" => $"{actor} hat angefordertes Material als erledigt vermerkt: {Detail("items")}.",
+                "Rejected" => $"{actor} hat angefordertes Material abgelehnt: {Detail("items")}.",
+                _ => $"{actor} hat angefordertes Material wieder auf „Angefordert“ gesetzt: {Detail("items")}.",
+            } + (Detail("note").Length > 0 ? $" Vermerk: {Detail("note")}" : string.Empty),
+            "bauakte.material_ordered" => $"{actor} hat angefordertes Material bei {Detail("supplier")} bestellt (Bestellung {Detail("number")}): {Detail("items")}.",
+            "bauakte.material_delivered" => $"Angefordertes Material ist geliefert (Bestellung {Detail("number")}): {Detail("items")}.",
+            "bauakte.order_created" => $"{actor} hat die Bestellung {Detail("number")} bei {Detail("supplier")} angelegt.",
+            "bauakte.order_sent" => $"{actor} hat die Bestellung {Detail("number")} per E-Mail an {Detail("supplier")} gesendet ({Detail("to")}, Anhang {Detail("file")}).",
+            "bauakte.order_status" => $"{actor} hat die Bestellung {Detail("number")} bei {Detail("supplier")} auf „{OrderStatusName(Detail("to"))}“ gesetzt.",
+            "bauakte.order_received" => $"{actor} hat einen Wareneingang zur Bestellung {Detail("number")} von {Detail("supplier")} erfasst ({Detail("state")}).",
             "bauakte.review_dismissed" => $"{actor} hat die Abschlussprüfung zurückgestellt (Status „Abgerechnet“).",
             "bauakte.status_changed" when Detail("auto") == "true" =>
                 $"Automatisch: Status von „{Status(Detail("from"))}“ auf „{Status(Detail("to"))}“ gesetzt (Auslöser: {Trigger(Detail("trigger"))}).",
@@ -179,6 +193,17 @@ internal static class BauakteHistoryEndpoints
             _ => $"{actor}: {entry.Action}",
         };
     }
+
+    private static string OrderStatusName(string status) => status switch
+    {
+        "Draft" => "Entwurf",
+        "Ordered" => "Bestellt",
+        "Confirmed" => "Bestätigt",
+        "PartiallyDelivered" => "Teilweise geliefert",
+        "Delivered" => "Geliefert",
+        "Cancelled" => "Storniert",
+        _ => status,
+    };
 
     private static string VoucherKind(string kind) => kind switch
     {

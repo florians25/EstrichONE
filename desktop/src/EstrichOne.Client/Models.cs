@@ -344,7 +344,7 @@ public sealed record ConvertInquiryResponse(CallRecord Inquiry, Guid BauakteId, 
 
 public enum MaterialCategory { Screed, Binder, Aggregate, Insulation, Membrane, EdgeStrip, Additive, Other }
 
-public enum OrderStatus { Draft, Ordered, Confirmed, Delivered, Cancelled }
+public enum OrderStatus { Draft, Ordered, Confirmed, Delivered, Cancelled, PartiallyDelivered }
 
 public sealed record Supplier(
     Guid Id, string Name, string? CustomerNumber, string? ContactName, string? Phone, string? Email, string? Street, string? PostalCode,

@@ -176,6 +176,11 @@ public sealed class ClientAgainstServerTests(PostgresFixture postgres) : IAsyncL
         EstrichOneClient.HidesMaterialMaster(Settings("{}")).ShouldBeFalse();
         // Belege in Lexware Office: Der Server meldet Verkauf als aus, es zählt nur der Artikelabgleich.
         EstrichOneClient.HidesMaterialMaster(Settings("""{"modules":{"lexware":true,"sales":false,"lexwareArticles":false}}""")).ShouldBeFalse();
+        // Material ausschließlich aus Lexware Office: immer ausgeblendet, aber nur mit Artikelabgleich.
+        EstrichOneClient.HidesMaterialMaster(Settings(
+            """{"modules":{"lexware":true,"lexwareArticles":true},"materials":{"showMaterialMasterWithLexware":true,"ordersFromLexwareOnly":true}}""")).ShouldBeTrue();
+        EstrichOneClient.HidesMaterialMaster(Settings("""{"modules":{"lexware":true,"sales":true},"materials":{"ordersFromLexwareOnly":true,"showMaterialMasterWithLexware":true}}"""))
+            .ShouldBeFalse();
     }
 
     [Fact]

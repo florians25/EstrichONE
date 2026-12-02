@@ -1238,3 +1238,10 @@ li[data-dot] { display: flex; align-items: center; }
 .eoPlanFields { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 1.5rem; }
 .eoPlanField { min-width: 0; }
 .eoAutoPhaseRules .sapMLIB { padding: 0; }
+
+/* Bestellen: links das Bestell-PDF als Vorschau, rechts die E-Mail an den Lieferanten; schmal untereinander. */
+.eoOrderSend { gap: 1rem; }
+.eoOrderPdfPane { flex: 3 1 32rem; min-width: 0; }
+.eoOrderMailPane { flex: 2 1 20rem; min-width: 0; }
+.eoOrderPdf { width: 100%; height: calc(86vh - 9rem); min-height: 24rem; border: 1px solid var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius); background: var(--sapBackgroundColor); }
+@media (max-width: 600px) { .eoOrderPdf { height: 60vh; } }

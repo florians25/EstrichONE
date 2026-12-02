@@ -27,35 +27,65 @@
 			</Table>
 			<Text text="{i18n>material.needsHint}" class="eoHelpText sapUiTinyMarginTop"/>
 			<Button text="{i18n>material.orderSelection}" icon="sap-icon://cart" type="Emphasized" press=".onOrderNeeds" class="sapUiSmallMarginTop"
-				enabled="{= ${mt>/selectedNeeds} > 0 }" visible="{= ${session>/permissions/materials.manage} === true &amp;&amp; ${mt>/needs}.length > 0 &amp;&amp; ${session>/modules/orders} !== false }"/>
+				enabled="{= ${mt>/selectedNeeds} > 0 }" visible="{= ${mt>/canOrder} &amp;&amp; ${mt>/needs}.length > 0 &amp;&amp; ${session>/modules/orders} !== false }"/>
 		</VBox>
-		<Table items="{mt>/orders}" noDataText="{i18n>material.noOrders}" visible="{= ${session>/modules/orders} !== false }">
+		<VBox>
 			<layoutData><l:GridData span="XL7 L7 M12 S12"/></layoutData>
-			<headerToolbar>
-				<OverflowToolbar>
-					<Title text="{i18n>material.orders}" level="H3"/>
-					<ToolbarSpacer/>
-					<Button text="{i18n>material.order}" icon="sap-icon://add" press=".onOrder" visible="{= ${session>/permissions/materials.manage} === true }"/>
-				</OverflowToolbar>
-			</headerToolbar>
-			<columns>
-				<Column width="8rem"><Text text="Nummer"/></Column>
-				<Column width="11rem"><Text text="Liefertermin"/></Column>
-				<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Lieferant"/></Column>
-				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen"/></Column>
-				<Column width="7rem" hAlign="End"><Text text="Summe"/></Column>
-				<Column width="7rem"><Text text="Status"/></Column>
-			</columns>
-			<items>
-				<ColumnListItem type="Navigation" press=".onOpenOrder">
-					<Text text="{mt>number}" class="eoTabular"/>
-					<Text text="{mt>deliveryText}" class="eoTabular"/>
-					<Text text="{mt>supplierName}"/>
-					<Text text="{mt>linesText}"/>
-					<Text text="{mt>totalText}" class="eoTabular"/>
-					<ObjectStatus text="{path: 'mt>status', formatter: 'fmt.orderStatusText'}" state="{path: 'mt>status', formatter: 'fmt.orderStatusState'}"/>
-				</ColumnListItem>
-			</items>
-		</Table>
+			<Table id="requestLines" items="{mt>/requests}" noDataText="Noch kein Material angefordert." visible="{= ${session>/modules/orders} !== false }">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="Materialanforderungen" level="H3"/>
+						<ToolbarSpacer/>
+						<Button id="materialListPdf" text="Materialliste (PDF)" icon="sap-icon://pdf-attachment" press=".onMaterialList"/>
+						<Button id="sectionRequestButton" text="{i18n>material.order}" icon="sap-icon://request" type="Emphasized" press=".onOrder" visible="{mt>/canOrder}"/>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column><Text text="Material"/></Column>
+					<Column width="7rem" hAlign="End"><Text text="Menge"/></Column>
+					<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Benötigt bis"/></Column>
+					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Quelle"/></Column>
+					<Column width="10rem"><Text text="Status"/></Column>
+					<Column width="3rem"/>
+				</columns>
+				<items>
+					<ColumnListItem>
+						<VBox>
+							<Text text="{mt>description}"/>
+							<Text text="{mt>meta}" class="eoMuted" visible="{= !!${mt>meta} }"/>
+						</VBox>
+						<ObjectNumber number="{mt>quantityText}" unit="{mt>unit}"/>
+						<Text text="{mt>neededText}" class="eoTabular"/>
+						<Text text="{mt>sourceText}"/>
+						<ObjectStatus text="{path: 'mt>status', formatter: 'fmt.requestStatusText'}" state="{path: 'mt>status', formatter: 'fmt.requestStatusState'}"/>
+						<Button icon="sap-icon://edit" type="Transparent" tooltip="Anforderung bearbeiten" press=".onEditRequest" visible="{= ${mt>canEdit} === true }"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+			<Table items="{mt>/orders}" noDataText="{i18n>material.noOrders}" visible="{= ${session>/modules/orders} !== false &amp;&amp; ${session>/permissions/materials.read} === true }"
+				class="sapUiMediumMarginTop">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="{i18n>material.orders}" level="H3"/>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column width="8rem"><Text text="Nummer"/></Column>
+					<Column width="11rem"><Text text="Liefertermin"/></Column>
+					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Lieferant"/></Column>
+					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen"/></Column>
+					<Column width="9rem"><Text text="Status"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpenOrder" highlight="{= ${mt>overdue} ? 'Error' : 'None' }">
+						<Text text="{mt>number}" class="eoTabular"/>
+						<Text text="{mt>deliveryText}" class="eoTabular"/>
+						<Text text="{mt>supplierName}"/>
+						<Text text="{mt>linesText}"/>
+						<ObjectStatus text="{path: 'mt>status', formatter: 'fmt.orderStatusText'}" state="{path: 'mt>status', formatter: 'fmt.orderStatusState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</VBox>
 	</l:Grid>
 </mvc:View>

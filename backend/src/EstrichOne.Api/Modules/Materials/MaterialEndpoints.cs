@@ -125,7 +125,7 @@ internal static class MaterialEndpoints
             return Problems.NotFound("SUPPLIER_NOT_FOUND");
         }
 
-        if (await db.Set<MaterialOrder>().AnyAsync(o => o.SupplierId == id && (o.Status == OrderStatus.Ordered || o.Status == OrderStatus.Confirmed),
+        if (await db.Set<MaterialOrder>().AnyAsync(o => o.SupplierId == id && MaterialOrder.OpenStatuses.Contains(o.Status),
                 cancellationToken))
         {
             return Problems.Conflict("SUPPLIER_HAS_OPEN_ORDERS", "Beim Lieferanten sind noch Bestellungen offen.");

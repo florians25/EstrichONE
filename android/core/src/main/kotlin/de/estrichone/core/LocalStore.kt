@@ -25,6 +25,8 @@ object EntityTypes {
     const val PARTY = "bauakteParty"
     /** Nur ausgehend (eigene Tankbelege bis zur Übertragung); nicht Teil des Änderungsfeeds. */
     const val FUEL_RECEIPT = "fuelReceipt"
+    /** Nur ausgehend (Materialanforderung aus der Bauakte bis zur Übertragung); den Stand lädt die App direkt vom Server. */
+    const val MATERIAL_REQUEST = "materialRequest"
 
     val all = listOf(BAUAKTE, NOTE, FILE, WORK_ITEM, CONTACT, SCREED_TYPE, DIARY, INSPECTION, ACCEPTANCE, VALUE_LIST, FORM_SCHEMA, TICKET, ROOM, PARTY)
 
