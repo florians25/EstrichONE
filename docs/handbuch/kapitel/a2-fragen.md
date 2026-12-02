@@ -23,11 +23,13 @@ typische Ursachen sind der private Modus, strenger Tracking-Schutz oder Browser-
 Datum und Uhrzeit des Geräts; eine falsch gehende Uhr lässt Sitzungen sofort ablaufen.
 
 **„Anmeldename oder Passwort ist nicht korrekt.“**
-Prüfen Sie Groß- und Kleinschreibung und die Feststelltaste. Nach mehreren Fehlversuchen kann das Konto vorübergehend
-gesperrt sein. Die Administration setzt das Passwort in der Benutzerverwaltung zurück.
+Prüfen Sie Groß- und Kleinschreibung und die Feststelltaste. Nach mehreren Fehlversuchen ist das Konto vorübergehend
+gesperrt. Die Sperre endet nach 15 Minuten von selbst; die Administration kann sie in der Benutzerverwaltung mit
+**Entsperren** sofort aufheben und bei Bedarf das Passwort zurücksetzen.
 
 **„Das Benutzerkonto ist gesperrt.“**
-Ihr Konto wurde in der Benutzerverwaltung gesperrt. Wenden Sie sich an die Administration.
+Ihr Konto wurde in der Benutzerverwaltung deaktiviert. Wenden Sie sich an die Administration; sie kann es mit
+**Aktivieren** wieder einschalten.
 
 **Der Bestätigungscode der Zwei-Faktor-Anmeldung wird nicht angenommen.**
 Die Codes hängen von der Uhrzeit ab: Stellen Sie auf dem Smartphone die automatische Uhrzeit ein. Jeder Code gilt etwa
