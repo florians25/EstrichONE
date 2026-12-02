@@ -276,6 +276,8 @@ export async function openOrderDetail(orderId: string, canManage: boolean): Prom
 		status.setText(orderStatus[o.status].text);
 		status.setState(orderStatus[o.status].tone);
 		sheet.setContent(orderSheet(o, comp));
+		// Den Status behalten: destroyItems würde ihn zerstören und beim nächsten Aufbau fehlschlagen.
+		info.removeItem(status);
 		info.destroyItems();
 		info.addItem(status);
 		if (o.bauakteId) info.addItem(new Link({ text: `Bauakte ${o.bauakteNumber ?? ""} öffnen`, press: () => { dialog.close(); navTo(`/bauakten/${o.bauakteId}?abschnitt=material`); } }).addStyleClass("sapUiSmallMarginBegin"));
