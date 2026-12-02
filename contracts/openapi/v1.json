@@ -18519,7 +18519,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Einkaufsliste der Bauakte: Zeile anlegen oder ändern, abhaken (Stand); nach Übernahme in eine Bestellung nur durch das Büro",
+        "summary": "Materialbedarf der Bauakte: Zeile anlegen oder ändern, abhaken (Stand); nach Übernahme in eine Bestellung nur durch das Büro",
         "operationId": "SaveShoppingListLine",
         "parameters": [
           {
@@ -18597,7 +18597,7 @@
         "tags": [
           "Material"
         ],
-        "summary": "Einkaufsliste: Zeile entfernen (nicht, sobald sie in einer Bestellung ist)",
+        "summary": "Materialbedarf: Zeile entfernen (nicht, sobald sie in einer Bestellung ist)",
         "operationId": "DeleteShoppingListLine",
         "parameters": [
           {

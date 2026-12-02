@@ -28,11 +28,11 @@ internal static class RequestEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
         requests.MapPut("/lines/{id:guid}", SaveLineAsync).WithName("SaveShoppingListLine")
-            .WithSummary("Einkaufsliste der Bauakte: Zeile anlegen oder ändern, abhaken (Stand); nach Übernahme in eine Bestellung nur durch das Büro")
+            .WithSummary("Materialbedarf der Bauakte: Zeile anlegen oder ändern, abhaken (Stand); nach Übernahme in eine Bestellung nur durch das Büro")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
         requests.MapDelete("/lines/{id:guid}", DeleteLineAsync).WithName("DeleteShoppingListLine")
-            .WithSummary("Einkaufsliste: Zeile entfernen (nicht, sobald sie in einer Bestellung ist)")
+            .WithSummary("Materialbedarf: Zeile entfernen (nicht, sobald sie in einer Bestellung ist)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
         requests.MapGet("/lines", LinesAsync).WithName("ListMaterialRequestLines")

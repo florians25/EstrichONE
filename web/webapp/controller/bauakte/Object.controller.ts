@@ -357,7 +357,7 @@ export default class ObjectController extends BaseController {
 	}
 
 	/** Letzte Aktivitäten im eigenen Fenster (Wer/Wann/Was, alt → neu). */
-	/** Material anfordern: zur Einkaufsliste der Bauakte (Abschnitt Material), Eingabezeile bereit. */
+	/** Material anfordern: zur Materialbedarf der Bauakte (Abschnitt Material), Eingabezeile bereit. */
 	onOrderMaterial(): void {
 		this.select("material");
 		this.setQuery({ abschnitt: "material" });

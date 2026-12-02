@@ -28,12 +28,12 @@ Auf der Baustelle steht oft nicht fest, ob Material im Lager liegt und wer es be
 nicht direkt bestellt, sondern **Material angefordert**. Das Büro entscheidet danach je Position: **aus dem Lager**
 bereitstellen oder **bestellen**.
 
-### Einkaufsliste der Bauakte (Web und Apps)
+### Materialbedarf der Bauakte (Web und Apps)
 
-Jede Bauakte hat unter **Material** eine fortlaufende **Einkaufsliste**. Oben in der Bauakte führt **Material anfordern**
+Jede Bauakte hat unter **Material** eine fortlaufende Liste **Materialbedarf**. Oben in der Bauakte führt **Material anfordern**
 direkt dorthin, die Eingabezeile ist sofort bereit.
 
-![Einkaufsliste](bilder/einkaufsliste.png "Einkaufsliste der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
+![Materialbedarf](bilder/einkaufsliste.png "Materialbedarf der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
 
 - **Hinzufügen**: In die Eingabezeile tippen. Passende Artikel (Bezeichnung, Artikelnummer, Lieferant) erscheinen zur
   Auswahl; ohne Auswahl wird der Text als freie Zeile übernommen. Menge und Einheit daneben, **Enter** übernimmt, die
@@ -49,10 +49,10 @@ Jeder mit dem Recht **Material anfordern** ergänzt die Liste; Lieferant und Lag
 Büro eine Zeile in eine Bestellung übernommen hat, ist sie gesperrt (Hinweis „In Bestellung …, Änderungen nur durch das
 Büro“); ihr Stand folgt dann dem Wareneingang.
 
-**Materialliste (PDF)** erstellt die Einkaufsliste mit Menge, Einheit, Stand, Quelle (Lager oder Bestellung) und Termin
+**Materialliste (PDF)** erstellt den Materialbedarf mit Menge, Einheit, Stand, Quelle (Lager oder Bestellung) und Termin
 im Briefstil Ihrer Firma, zum Drucken oder Weitergeben.
 
-In den Apps (iOS und Android) steht die Einkaufsliste in der Bauakte unter **Einkaufsliste**: Eingabezeile mit Return,
+In den Apps (iOS und Android) steht der Materialbedarf in der Bauakte unter **Materialbedarf**: Eingabezeile mit Return,
 Lupe für die Artikelsuche, Mengen mit Plus und Minus, Kreis links zum Abhaken, Antippen der Zeile zum Bearbeiten,
 Wischen (iOS) bzw. Menü (Android) zum Entfernen. Alles funktioniert auch ohne Verbindung und wird übertragen, sobald
 das Netz wieder da ist.
@@ -145,7 +145,7 @@ Einkaufspreise kommen nur aus dem Materialstamm; Verkaufspreise aus Lexware Offi
 
 | Recht | Wofür |
 |---|---|
-| **Material anfordern** | Einkaufsliste der Bauakten pflegen (Web und Apps), Materialliste ansehen |
+| **Material anfordern** | Materialbedarf der Bauakten pflegen (Web und Apps), Materialliste ansehen |
 | **Material sehen** | Bestellungen, Materialanforderungen und Lieferanten sehen |
 | **Material bestellen** | Materialstamm pflegen, Anforderungen disponieren, bestellen, Wareneingang |
 

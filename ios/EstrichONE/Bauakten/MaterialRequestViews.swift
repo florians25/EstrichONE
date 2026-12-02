@@ -87,7 +87,7 @@ struct ShoppingListSection: View {
                         .accessibilityIdentifier("materialListButton")
                     }
                 } header: {
-                    Text("Einkaufsliste")
+                    Text("Materialbedarf")
                 } footer: {
                     if canRequest {
                         Text("Lager oder Bestellung entscheidet das Büro. Zeilen in einer Bestellung ändert nur noch das Büro. Funktioniert auch ohne Verbindung.")

@@ -1,13 +1,13 @@
 <mvc:View controllerName="estrichone.controller.bauakte.sections.Material" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:l="sap.ui.layout"
 	xmlns:core="sap.ui.core" core:require="{fmt: 'estrichone/model/formatter'}">
 	<l:Grid defaultSpan="XL12 L12 M12 S12" containerQuery="true">
-		<!-- Einkaufsliste der Baustelle: fortlaufend, direkt bearbeitbar; Lager oder Bestellung entscheidet das Büro -->
+		<!-- Materialbedarf der Baustelle: fortlaufend, direkt bearbeitbar; Lager oder Bestellung entscheidet das Büro -->
 		<VBox visible="{= ${session>/modules/orders} !== false }">
-			<Table id="shoppingList" items="{mt>/shop}"
+			<Table id="shoppingList" items="{mt>/shop}" class="eoShopList"
 				noDataText="Noch kein Material auf der Liste. Tragen Sie oben ein, was auf der Baustelle gebraucht wird." contextualWidth="Auto" popinLayout="GridSmall">
 				<headerToolbar>
 					<OverflowToolbar>
-						<Title text="Einkaufsliste" level="H3"/>
+						<Title text="Materialbedarf" level="H3"/>
 						<ToolbarSpacer/>
 						<Label text="Anzeige" labelFor="shopGrouping"/>
 						<Select id="shopGrouping" selectedKey="{mt>/grouping}" change=".onGrouping" width="11rem">
@@ -19,7 +19,7 @@
 				</headerToolbar>
 				<infoToolbar>
 					<OverflowToolbar visible="{mt>/canOrder}" design="Solid" height="auto" class="eoShopAdd">
-						<Input id="shopAdd" value="{mt>/add/text}" placeholder="Material hinzufügen: Artikel suchen oder frei eintragen, Enter übernimmt" width="100%"
+						<Input id="shopAdd" value="{mt>/add/text}" placeholder="Material: Artikel suchen oder frei eintragen, Enter übernimmt" class="eoShopAddText"
 							showSuggestion="true" filterSuggests="false" startSuggestion="2" suggest=".onSuggest" suggestionItemSelected=".onSuggestionSelected" submit=".onAdd" maxSuggestionWidth="36rem"
 							ariaLabelledBy="shopAddLabel">
 							<layoutData><OverflowToolbarLayoutData shrinkable="true" minWidth="14rem" priority="NeverOverflow"/></layoutData>
@@ -38,16 +38,16 @@
 					</OverflowToolbar>
 				</infoToolbar>
 				<columns>
-					<Column width="10.5rem"><Text text="Stand"/></Column>
+					<Column width="10rem"><Text text="Stand"/></Column>
 					<Column><Text text="Material"/></Column>
-					<Column width="9.5rem" hAlign="End"><Text text="Menge"/></Column>
+					<Column width="9rem" hAlign="End"><Text text="Menge"/></Column>
 					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit"/></Column>
 					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis"/></Column>
-					<Column width="12rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bemerkung"/></Column>
+					<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bemerkung"/></Column>
 					<Column width="3rem"/>
 				</columns>
 				<items>
-					<ColumnListItem highlight="{mt>highlight}">
+					<ColumnListItem highlight="{mt>highlight}" vAlign="Top">
 						<MenuButton text="{mt>statusText}" icon="{mt>statusIcon}" enabled="{mt>canTick}" type="{= ${mt>done} ? 'Accept' : 'Default' }"
 							tooltip="Abhaken: Auf Lager, Bestellt, Erhalten oder Erledigt">
 							<menu>
@@ -66,7 +66,7 @@
 							<ObjectStatus text="{mt>lockText}" icon="sap-icon://locked" state="Information" visible="{= !!${mt>lockText} }"/>
 						</VBox>
 						<StepInput value="{mt>quantity}" min="0.001" max="1000000" step="1" displayValuePrecision="{mt>precision}" editable="{mt>editable}"
-							change=".onLineChange" width="9rem" ariaLabelledBy="shopColQuantity" textAlign="End"/>
+							change=".onLineChange" width="100%" ariaLabelledBy="shopColQuantity" textAlign="End"/>
 						<ComboBox value="{mt>unit}" items="{path: 'mt>/units', templateShareable: false}" editable="{mt>editable}" change=".onLineChange"
 							width="100%" ariaLabelledBy="shopColUnit">
 							<core:Item key="{mt>}" text="{mt>}"/>

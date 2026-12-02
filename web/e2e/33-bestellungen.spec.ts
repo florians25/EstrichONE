@@ -47,7 +47,7 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
     id: bauakteId, title: 'Wohnanlage Isarauen', street: 'Auenweg 12', postalCode: '84034', city: 'Landshut', status: 'planned',
   })).status).toBe(201);
 
-  // Bauakte: Einkaufsliste. Material anfordern ohne Lieferant und Lager, Enter übernimmt, die nächste Zeile ist sofort bereit.
+  // Bauakte: Materialbedarf. Material anfordern ohne Lieferant und Lager, Enter übernimmt, die nächste Zeile ist sofort bereit.
   await page.goto(`/bauakten/${bauakteId}`);
   // „Material anfordern“ steht im Kopf; wird es eng, liegt es im Überlauf der Kopfaktionen.
   await expect(page.locator('[data-sap-ui$="--statusButton"]')).toBeVisible();
@@ -75,6 +75,7 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   await add.fill('Kantenschutz');
   await add.press('Enter');
   const shop = page.locator('[data-sap-ui$="--shoppingList"]');
+  await expect(shop.getByRole('heading', { name: 'Materialbedarf' })).toBeVisible();
   await expect(shop.getByRole('row').filter({ has: page.locator('input[value="Kantenschutz"]') })).toHaveCount(1);
   // Menge in der Liste ändern und abhaken.
   const edge = shop.getByRole('row').filter({ has: page.locator('input[value="Kantenschutz"]') });

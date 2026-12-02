@@ -23,7 +23,7 @@ import { openMaterialList } from "../../../util/requestDialogs";
 import { session } from "../../../util/session";
 import { showToast } from "../../../util/toast";
 
-/** Zeile der Einkaufsliste in der Ansicht. */
+/** Zeile der Materialbedarf in der Ansicht. */
 interface ShopRow {
 	id: string;
 	catalogItemId: string | null;
@@ -48,7 +48,7 @@ interface ShopRow {
 	precision: number;
 }
 
-/** Abhaken in der Liste: kurze Bezeichnungen wie auf einer Einkaufsliste. */
+/** Abhaken in der Liste: kurze Bezeichnungen wie auf einer Materialbedarf. */
 const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: number }> = {
 	requested: { text: "Angefordert", icon: "sap-icon://request", order: 0 },
 	ordered: { text: "Bestellt", icon: "sap-icon://cart", order: 1 },
@@ -59,7 +59,7 @@ const tick: Record<MaterialRequestStatus, { text: string; icon: string; order: n
 };
 
 /**
- * Material der Baustelle als Einkaufsliste: Zeilen schnell hinzufügen (Artikel suchen oder Freitext, Enter übernimmt), Mengen und
+ * Material der Baustelle als Materialbedarf: Zeilen schnell hinzufügen (Artikel suchen oder Freitext, Enter übernimmt), Mengen und
  * Bemerkungen direkt in der Liste ändern, abhaken (Auf Lager, Bestellt, Erhalten, Erledigt), entfernen; Anzeige nach Stand gruppiert.
  * Zeilen in einer Bestellung ändert nur das Büro. Dazu Bedarf aus Räumen und Flächen, Materialliste als PDF, Bestellungen der Bauakte.
  * @namespace estrichone.controller.bauakte.sections
@@ -76,7 +76,7 @@ export default class Material extends SectionBase {
 		const refresh = () => { if (this.bauakteId) akte.invalidate(this.bauakteId, "orders"); };
 		EventBus.getInstance().subscribe("estrichone", "ordersChanged", refresh);
 		EventBus.getInstance().subscribe("estrichone", "requestsChanged", refresh);
-		// „Material anfordern“ im Kopf der Bauakte: Eingabezeile der Einkaufsliste bereitstellen.
+		// „Material anfordern“ im Kopf der Bauakte: Eingabezeile der Materialbedarf bereitstellen.
 		EventBus.getInstance().subscribe("estrichone", "shoppingListFocus", () => setTimeout(() => (this.v().byId("shopAdd") as Input | undefined)?.focus(), 300));
 	}
 
@@ -253,14 +253,14 @@ export default class Material extends SectionBase {
 		this.mt().setProperty("/selectedNeeds", (this.v().byId("needsTable") as Table).getSelectedItems().length);
 	}
 
-	/** Bedarf aus Räumen und Flächen auf die Einkaufsliste setzen. */
+	/** Bedarf aus Räumen und Flächen auf die Materialbedarf setzen. */
 	async onOrderNeeds(): Promise<void> {
 		const picked = (this.v().byId("needsTable") as Table).getSelectedItems().map((i) => i.getBindingContext("mt")?.getObject() as Need);
 		let count = 0;
 		for (const n of picked) {
 			if (await this.saveLine(uuidv7(), { description: n.description, quantity: Math.round(n.amount * 1000) / 1000, unit: n.unit, notes: "aus dem Bedarf" })) count++;
 		}
-		if (count) showToast(`${count} ${count === 1 ? "Position" : "Positionen"} auf die Einkaufsliste gesetzt`);
+		if (count) showToast(`${count} ${count === 1 ? "Position" : "Positionen"} in den Materialbedarf übernommen`);
 	}
 
 	onMaterialList(): void {

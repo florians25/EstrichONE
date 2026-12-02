@@ -122,7 +122,7 @@ fun ShoppingListSection(session: de.estrichone.android.Session, b: Bauakte) {
         text = ""
     }
 
-    SectionHeader("Einkaufsliste")
+    SectionHeader("Materialbedarf")
     SectionCard(Modifier.testTag("shoppingList")) {
         if (canRequest) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

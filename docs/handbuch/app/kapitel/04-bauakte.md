@@ -354,9 +354,9 @@ Datum, Betrag und Status. Tippen Sie auf einen Beleg, öffnet sich das PDF. Für
 bereit. Der Abschnitt ist nur mit Verbindung zum Server sichtbar. In der App ordnen Sie keine Belege zu und bearbeiten
 nichts; das geschieht im Büro bzw. in Lexware Office.
 
-## Einkaufsliste
+## Materialbedarf
 
-Ganz unten in der Bauakte steht die **Einkaufsliste** (Modul „Bestellungen“, Recht **Material anfordern**). Sie ist
+Ganz unten in der Bauakte steht der **Materialbedarf** (Modul „Bestellungen“, Recht **Material anfordern**). Er ist
 eine fortlaufende Liste je Baustelle:
 
 - **Hinzufügen**: in **Material hinzufügen** tippen und mit Return übernehmen; die Zeile ist danach sofort wieder frei.
@@ -370,7 +370,7 @@ eine fortlaufende Liste je Baustelle:
 Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen, die das Büro bestellt hat, sind mit einem
 Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
 
-**Materialliste (PDF)** öffnet die Einkaufsliste als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
+**Materialliste (PDF)** öffnet den Materialbedarf als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
 
 ## Stand, PDF und Stornieren
 
