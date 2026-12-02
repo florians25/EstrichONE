@@ -52,8 +52,12 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   // „Material anfordern“ steht im Kopf; wird es eng, liegt es im Überlauf der Kopfaktionen.
   await expect(page.locator('[data-sap-ui$="--statusButton"]')).toBeVisible();
   const orderMaterial = page.locator('[data-sap-ui$="--orderMaterialButton"]');
-  if (!(await orderMaterial.isVisible())) await page.locator('.sapUxAPObjectPageHeaderTitle .sapMOTBOverflowButton, .sapFDynamicPageTitle .sapMOTBOverflowButton').first().click();
-  await orderMaterial.click();
+  const overflow = page.getByRole('toolbar', { name: 'Kopfbereichsaktionen' }).filter({ has: page.locator('[data-sap-ui$="--statusButton"]') })
+    .getByRole('button', { name: 'Zusätzliche Optionen' });
+  await expect(async () => {
+    if (!(await orderMaterial.isVisible()) && (await overflow.count()) > 0) await overflow.click({ timeout: 2_000 });
+    await orderMaterial.click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   const add = page.locator('[data-sap-ui$="--shopAdd"] input');
   await expect(add).toBeFocused();
   await expect(page.locator('[data-sap-ui$="--needsTable"]')).toBeVisible();
