@@ -79,7 +79,7 @@ export function importItemsText(items: FuelImportItem[]): string {
 		if (i.kind === "carWash") return `Wäsche ${i.amount !== null ? money(i.amount) : ""}`.trim();
 		const amount = i.amount !== null ? money(i.amount) : "Preis fehlt";
 		return `${i.liters !== null ? `${liters(i.liters)} ` : ""}${itemKinds[i.kind]}${i.use === "canister" ? " (Kanister)" : ""} ${amount}`;
-	}).join(", ");
+	}).join("\n");
 }
 
 /**
@@ -163,9 +163,10 @@ export async function importFuelList(): Promise<boolean> {
 		: new ObjectStatus({ text: "Bereit", state: "Success" });
 	const rowsTable = (rows: FuelImportRow[], noData: string) => new Table({
 		noDataText: noData, contextualWidth: "Auto", popinLayout: "GridSmall", sticky: ["ColumnHeaders"],
-		columns: [column("Zeile", { width: "4.5rem", hAlign: "End" }), column("Datum", { width: "8rem" }), column("Name", { width: "9rem" }),
-			column("Positionen", { minScreenWidth: "40rem" }), column("Ort", { minScreenWidth: "56rem" }), column("Kilometerstand", { hAlign: "End", width: "8rem", minScreenWidth: "56rem" }),
-			column("Summe", { hAlign: "End", width: "7rem" }), column("Prüfung", { width: "18rem" })],
+		columns: [column("Zeile", { width: "4.5rem", hAlign: "End" }), column("Datum", { width: "7.5rem" }), column("Name", { width: "7rem" }),
+			column("Positionen", { width: "15rem", minScreenWidth: "40rem" }), column("Ort", { width: "8rem", minScreenWidth: "56rem" }),
+			column("Kilometerstand", { hAlign: "End", width: "7rem", minScreenWidth: "56rem" }),
+			column("Summe", { hAlign: "End", width: "6.5rem" }), column("Prüfung")],
 		items: rows.map((r) => new ColumnListItem({
 			highlight: r.alreadyImported ? "None" : r.errors.length ? "Error" : r.warnings.length ? "Warning" : "Success",
 			cells: [new Text({ text: String(r.row) }), new Text({ text: r.date ? `${date(r.date)}${r.time ? `, ${r.time.slice(0, 5)}` : ""}` : "" }),

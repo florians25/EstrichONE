@@ -232,7 +232,9 @@ export async function editFuelReceipt(receipt: FuelReceiptResponse | null, manag
 	const model = new JSONModel({ items: rows, totalText: "", busy: false });
 
 	const labels = ["Art", "Für", "Menge in Litern", "Betrag brutto", "Literpreis laut Beleg"].map((text) => new InvisibleText({ text }).toStatic());
-	const number = new Input({ value: receipt?.number ?? "", placeholder: receipt ? "" : AUTO_NUMBER, editable: false });
+	const number = new Input({ placeholder: receipt ? "" : AUTO_NUMBER, editable: false });
+	// Schreibgeschützte Inputs zeigen keinen Platzhalter: „wird automatisch vergeben“ als Anzeigewert.
+	number.setValue(receipt?.number ?? AUTO_NUMBER);
 	const person = new Select({ width: "100%", visible: manage, items: [
 		new Item({ key: "", text: receipt ? receipt.userName : "Ich selbst" }),
 		...people.filter((p) => p.isActive && p.id !== receipt?.userId).map((p) => new Item({ key: p.id, text: p.displayName })),

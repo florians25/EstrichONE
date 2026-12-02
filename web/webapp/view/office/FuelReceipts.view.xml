@@ -103,7 +103,7 @@
 								<Column width="3.5rem"><Text text="Beleg"/></Column>
 								<Column width="9rem"><Text text="Datum / Nummer"/></Column>
 								<Column width="11rem" minScreenWidth="40rem" demandPopin="true"><Text text="Mitarbeiter"/></Column>
-								<Column minScreenWidth="48rem" demandPopin="true"><Text text="Positionen / Literpreis"/></Column>
+								<Column width="14rem" minScreenWidth="48rem" demandPopin="true"><Text text="Positionen / Literpreis"/></Column>
 								<Column minScreenWidth="56rem" demandPopin="true"><Text text="Fahrzeug / Tankstelle"/></Column>
 								<Column width="9rem" hAlign="End" minScreenWidth="48rem" demandPopin="true"><Text text="Kilometerstand"/></Column>
 								<Column width="8rem" hAlign="End"><Text text="Summe"/></Column>
