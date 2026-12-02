@@ -170,6 +170,27 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     }
 
     @Test
+    fun portalDokumente() {
+        val model = demo()
+        val session = model.session.value!!
+        shot("portal-dokumente") { PortalScreen(model, session, initialSite = DemoPortal.SITE, initialTab = de.estrichone.android.ui.PortalTab.Documents) }
+    }
+
+    @Test
+    fun portalTermine() {
+        val model = demo()
+        val session = model.session.value!!
+        shot("portal-termine") { PortalScreen(model, session, initialSite = DemoPortal.SITE, initialTab = de.estrichone.android.ui.PortalTab.Appointments) }
+    }
+
+    @Test
+    fun portalNachrichten() {
+        val model = demo()
+        val session = model.session.value!!
+        shot("portal-nachrichten") { PortalScreen(model, session, initialSite = DemoPortal.SITE, initialTab = de.estrichone.android.ui.PortalTab.Messages) }
+    }
+
+    @Test
     fun heute() = main("heute", Tab.Today)
 
     /** Heute: nur die Einsätze (laufender aufgeklappt, nächster kompakt), ohne die Hinweise darüber. */
