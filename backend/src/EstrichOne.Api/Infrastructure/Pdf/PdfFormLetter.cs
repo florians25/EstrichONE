@@ -5,7 +5,7 @@ using MigraDoc.DocumentObjectModel.Tables;
 namespace EstrichOne.Api.Infrastructure.Pdf;
 
 /// <summary>
-/// Geschäftsformular nach DIN 5008 (Form B) für Belege an Geschäftspartner (z. B. Bestellung): Firmenlogo rechts oben,
+/// Geschäftsformular nach DIN 5008 (Form B) für Belege an Geschäftspartner (Bestellung, Materialliste, Schreiben): Firmenlogo rechts oben,
 /// Belegtitel mit Linie darunter, Rücksendeangabe über dem Anschriftfeld (Fenster 20 mm von links, 45 mm von oben, 85 × 45 mm),
 /// Kontaktzeile des Empfängers unter dem Fenster, rechts der Informationsblock (Bezeichnung klein über dem Wert), Falz- und
 /// Lochmarken, Betreff fett ab etwa 98 mm. Folgeseiten mit schmaler Kopfzeile; Fußzeile mit Firmendaten in Spalten und Seitenzahl.
@@ -16,17 +16,14 @@ public static class PdfFormLetter
     private const double Left = 25;
     private const double Right = 20;
 
-    public static readonly Color Text = Color.FromRgb(0x1D, 0x23, 0x2A);
+    public static readonly Color Text = PdfReport.Text;
 
-    public static (Document Document, Section Section) Create(string title, string documentTitle, PdfCompany company, IReadOnlyList<string> recipient,
+    public static (Document Document, Section Section) Create(string title, string? documentTitle, PdfCompany company, IReadOnlyList<string> recipient,
         string? recipientContact, IReadOnlyList<(string Label, string? Value)> info, string subject)
     {
         PdfReport.EnsureFonts();
         var (document, section) = PdfReport.Create(title, title, company);
         var accent = PdfReport.Accent(company);
-        var normal = document.Styles[StyleNames.Normal]!;
-        normal.Font.Size = 9.5;
-        normal.Font.Color = Text;
         var setup = section.PageSetup;
         setup.LeftMargin = Unit.FromMillimeter(Left);
         setup.RightMargin = Unit.FromMillimeter(Right);
@@ -37,37 +34,8 @@ public static class PdfFormLetter
         setup.DifferentFirstPageHeaderFooter = true;
         var usable = (PageWidth - Left - Right) / 10.0;
 
-        // Kopf der ersten Seite: Logo rechts oben (ohne Logo der Firmenname als Text).
-        section.Headers.FirstPage.Elements.Clear();
-        var logo = section.Headers.FirstPage.AddParagraph();
-        logo.Format.Alignment = ParagraphAlignment.Right;
-        if (company.Logo is { } image)
-        {
-            PdfImages.Add(logo, image, 6.5, 1.6);
-        }
-        else
-        {
-            logo.AddFormattedText(company.Name, new Font { Size = 15, Bold = true, Color = accent });
-        }
-
-        // Folgeseiten: schmale Kopfzeile mit Firma und Beleg.
-        section.Headers.Primary.Elements.Clear();
-        var head = section.Headers.Primary.AddTable();
-        head.Borders.Visible = false;
-        head.AddColumn(Unit.FromCentimeter(usable * 0.6));
-        head.AddColumn(Unit.FromCentimeter(usable * 0.4));
-        var headRow = head.AddRow();
-        headRow.Cells[0].AddParagraph(company.Name).Format.Font.Bold = true;
-        var headRight = headRow.Cells[1].AddParagraph(documentTitle);
-        headRight.Format.Alignment = ParagraphAlignment.Right;
-        headRight.Style = "Muted";
-        headRow.Borders.Bottom.Width = 0.5;
-        headRow.Borders.Bottom.Color = PdfReport.Line;
-
-        section.Footers.Primary.Elements.Clear();
-        section.Footers.FirstPage.Elements.Clear();
-        AddFooter(section.Footers.FirstPage, company, usable);
-        AddFooter(section.Footers.Primary, company, usable);
+        // Kopf (Logo rechts oben, Folgeseiten schmal) und Fußzeile wie bei allen Ausdrucken.
+        PdfReport.Decorate(section, company, documentTitle ?? title, usable, 1.6);
 
         foreach (var y in new[] { 105.0, 148.5, 210.0 })
         {
@@ -76,14 +44,17 @@ public static class PdfFormLetter
             mark.LineFormat.Color = PdfReport.Muted;
         }
 
-        // Belegtitel rechts, mit Linie darunter.
-        var titleFrame = Frame(section, 125, 31, PageWidth - Right - 125, 10);
-        var heading = titleFrame.AddParagraph(documentTitle);
-        heading.Format.Font.Size = 15;
-        heading.Format.Font.Bold = true;
-        heading.Format.Borders.Bottom.Width = 1;
-        heading.Format.Borders.Bottom.Color = accent;
-        heading.Format.Borders.DistanceFromBottom = Unit.FromPoint(3);
+        // Belegtitel rechts, mit Linie darunter (Briefe ohne Belegtitel).
+        if (documentTitle is not null)
+        {
+            var titleFrame = Frame(section, 125, 31, PageWidth - Right - 125, 10);
+            var heading = titleFrame.AddParagraph(documentTitle);
+            heading.Format.Font.Size = 15;
+            heading.Format.Font.Bold = true;
+            heading.Format.Borders.Bottom.Width = 1;
+            heading.Format.Borders.Bottom.Color = accent;
+            heading.Format.Borders.DistanceFromBottom = Unit.FromPoint(3);
+        }
 
         // Anschriftfeld mit Rücksendeangabe (unterstrichen) und Empfänger.
         var address = Frame(section, 20, 45, 85, 45);
@@ -152,89 +123,9 @@ public static class PdfFormLetter
         table.RightPadding = Unit.FromPoint(5);
     }
 
-    /// <summary>Positionstabelle: Kopf mit Linien oben und unten, Zeilen mit feiner Linie; Breiten in mm.</summary>
-    public static Table AddPositions(Section section, params (string Title, double Width, ParagraphAlignment Align)[] columns)
-    {
-        var table = section.AddTable();
-        table.Borders.Width = 0;
-        table.Rows.LeftIndent = 0;
-        table.TopPadding = Unit.FromPoint(3);
-        table.BottomPadding = Unit.FromPoint(3);
-        table.LeftPadding = Unit.FromPoint(2);
-        table.RightPadding = Unit.FromPoint(2);
-        foreach (var (_, width, align) in columns)
-        {
-            table.AddColumn(Unit.FromMillimeter(width)).Format.Alignment = align;
-        }
-
-        var head = table.AddRow();
-        head.HeadingFormat = true;
-        head.Format.Font.Size = 8;
-        head.Format.Font.Bold = true;
-        head.Borders.Top.Width = 0.75;
-        head.Borders.Top.Color = Text;
-        head.Borders.Bottom.Width = 0.75;
-        head.Borders.Bottom.Color = Text;
-        for (var i = 0; i < columns.Length; i++)
-        {
-            head.Cells[i].AddParagraph(columns[i].Title);
-        }
-
-        return table;
-    }
-
-    private static void AddFooter(HeaderFooter footer, PdfCompany company, double usable)
-    {
-        var table = footer.AddTable();
-        table.Borders.Visible = false;
-        table.AddColumn(Unit.FromCentimeter(usable * 0.34));
-        table.AddColumn(Unit.FromCentimeter(usable * 0.34));
-        table.AddColumn(Unit.FromCentimeter(usable * 0.32));
-        var row = table.AddRow();
-        row.Borders.Top.Width = 0.5;
-        row.Borders.Top.Color = PdfReport.Line;
-        row.TopPadding = Unit.FromPoint(4);
-        row.Format.Font.Size = 7;
-        row.Format.Font.Color = PdfReport.Muted;
-
-        var first = row.Cells[0];
-        first.AddParagraph(company.Name).Format.Font.Bold = true;
-        if (!string.IsNullOrWhiteSpace(company.Street))
-        {
-            first.AddParagraph(company.Street);
-        }
-
-        var city = string.Join(' ', new[] { company.PostalCode, company.City }.Where(v => !string.IsNullOrWhiteSpace(v)));
-        if (city.Length > 0)
-        {
-            first.AddParagraph(city);
-        }
-
-        var second = row.Cells[1];
-        foreach (var line in new[] { company.Phone is null ? null : $"Telefon {company.Phone}", company.Email, company.Website }.Where(v => !string.IsNullOrWhiteSpace(v)))
-        {
-            second.AddParagraph(line!);
-        }
-
-        var third = row.Cells[2];
-        if (!string.IsNullOrWhiteSpace(company.FooterText))
-        {
-            third.AddParagraph(company.FooterText);
-        }
-
-        if (company.ShowEstrichOneLogo)
-        {
-            third.AddParagraph("Erstellt mit EstrichONE");
-        }
-
-        var pages = third.AddParagraph();
-        pages.Format.Alignment = ParagraphAlignment.Right;
-        pages.Format.SpaceBefore = Unit.FromPoint(2);
-        pages.AddText("Seite ");
-        pages.AddPageField();
-        pages.AddText(" von ");
-        pages.AddNumPagesField();
-    }
+    /// <summary>Positionstabelle: Kopf mit Linien oben und unten, Zeilen mit feiner Linie (gemeinsamer Tabellenstil); Breiten in mm.</summary>
+    public static Table AddPositions(Section section, params (string Title, double Width, ParagraphAlignment Align)[] columns) =>
+        PdfReport.AddTable(section, [.. columns.Select(c => (c.Title, c.Width / 10.0, c.Align))]);
 
     private static TextFrame Frame(Section section, double left, double top, double width, double height)
     {

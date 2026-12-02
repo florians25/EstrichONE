@@ -508,6 +508,63 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
+    [Fact]
+    public async Task MaterialList_Pdf_ShowsEveryLineOfTheMaterialNeed_WithAllColumns()
+    {
+        var supplier = await SupplierAsync();
+        var material = await MaterialAsync(supplier);
+        var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
+        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+
+        // Materialbedarf wie in der Liste der Bauakte (Web) und offline aus der App erfasst.
+        var edge = Guid.CreateVersion7();
+        await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{edge}",
+            new { bauakteId = bauakte, materialId = material, description = "Randdämmstreifen 8 mm", quantity = 12, unit = "Rolle", notes = "für das Erdgeschoss",
+                neededBy = "2026-12-09" });
+        await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{Guid.CreateVersion7()}",
+            new { bauakteId = bauakte, description = "PE-Folie 0,2 mm", quantity = 2.5m, unit = "Rolle", status = "fromStock" });
+        (await worker.PushAsync(SyncClient.Op("materialRequestLine.save", Guid.CreateVersion7(),
+            new { bauakteId = bauakte, description = "Estrichzusatz Fließmittel", quantity = 3, unit = "Eimer", articleNumber = "EZ-30", source = "ios" })))
+            .Results.ShouldAllBe(r => r.Status == SyncOperationStatus.Applied);
+        await SendAsync<OrderResponse>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/order",
+            new { lineIds = new[] { edge }, supplierId = supplier, deliveryTarget = "site" });
+
+        // Schnell nacheinander eingetragen (Enter, nächste Zeile) und gleichzeitig gespeichert: Keine Zeile geht verloren.
+        var quick = Enumerable.Range(1, 8).Select(i => (Id: Guid.CreateVersion7(), Name: $"Dübel Größe {i}")).ToList();
+        await Task.WhenAll(quick.Select(q => SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{q.Id}",
+            new { bauakteId = bauakte, description = q.Name, quantity = 1, unit = "Pck" })));
+        await Task.WhenAll(quick.Select(q => SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{q.Id}",
+            new { bauakteId = bauakte, description = q.Name, quantity = 2, unit = "Pck", notes = "nachbestellt" })));
+        var all = (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={bauakte}"))
+            .SelectMany(r => r.Lines).ToList();
+        all.Count.ShouldBe(11);
+        all.Where(l => l.Description.StartsWith("Dübel", StringComparison.Ordinal)).ShouldAllBe(l => l.Quantity == 2m && l.Notes == "nachbestellt");
+
+        foreach (var client in new[] { worker, _admin })
+        {
+            using var response = await client.GetAsync($"/api/v1/material-requests/list.pdf?bauakteId={bauakte}", Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var text = PdfText.Of(await response.Content.ReadAsByteArrayAsync(Ct), client == worker ? "materialliste" : null);
+            foreach (var expected in new[]
+            {
+                "Randdämmstreifen 8 mm", "12", "Rolle", "Bestellt", "09.12.2026", "für das Erdgeschoss", "RD-8",
+                "PE-Folie 0,2 mm", "2,5", "Aus Lager bereitgestellt",
+                "Estrichzusatz Fließmittel", "Eimer", "EZ-30", "Angefordert",
+                "Positionen", "Benötigt bis", "Bemerkung", "Artikelnummer",
+                "Dübel Größe 1", "Dübel Größe 8", "Pck", "nachbestellt",
+            })
+            {
+                // Mehrzeilige Zellen: Wörter stehen je Textzeile, deshalb Wort für Wort.
+                foreach (var word in expected.Split(' '))
+                {
+                    text.ShouldContain(word, customMessage: $"{expected}: {text}");
+                }
+            }
+
+            text.ShouldNotContain("Keine Positionen");
+        }
+    }
+
     private async Task<int> FilesAsync(Guid bauakteId)
     {
         var files = (await _admin.GetFromJsonAsync<JsonArray>($"/api/v1/bauakten/{bauakteId}/files", Ct))!;

@@ -371,6 +371,8 @@ Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen,
 Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
 
 **Materialliste (PDF)** öffnet den Materialbedarf als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
+Zuerst überträgt die App die eben eingetragenen Zeilen, damit sie im PDF stehen. Ohne Verbindung weist ein Hinweis darauf hin,
+dass noch nicht übertragene Zeilen fehlen.
 
 ## Stand, PDF und Stornieren
 

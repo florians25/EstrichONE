@@ -114,8 +114,9 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
             r.Borders.Bottom.Width = 0.4;
             r.Borders.Bottom.Color = PdfReport.Line;
             r.Cells[0].AddParagraph(line.Position.ToString(PdfReport.German));
-            r.Cells[1].AddParagraph(line.Description).Format.Font.Bold = true;
-            r.Cells[2].AddParagraph(line.ArticleNumber ?? (line.MaterialId is { } m ? articleNumbers.GetValueOrDefault(m) : null) ?? "");
+            r.Cells[1].AddParagraph(PdfReport.Breakable(line.Description, table.Columns[1].Width.Centimeter)).Format.Font.Bold = true;
+            r.Cells[2].AddParagraph(PdfReport.Breakable(line.ArticleNumber ?? (line.MaterialId is { } m ? articleNumbers.GetValueOrDefault(m) : null) ?? "",
+                table.Columns[2].Width.Centimeter));
             r.Cells[3].AddParagraph(PdfReport.Number(line.Quantity, line.Quantity % 1 == 0 ? 0 : 2));
             r.Cells[4].AddParagraph(line.Unit);
             if (priced)
@@ -211,6 +212,7 @@ internal static class OrderPdfEndpoints
             // Vorschau im Browser (Rahmen bzw. PDF-Ansicht der App) statt Herunterladen.
             // Anzeige im Rahmen derselben Herkunft (PDF-Vorschau im Web).
             http.Items[EstrichOne.Api.Infrastructure.Http.SecurityHeadersMiddleware.AllowSameOriginFramingKey] = true;
+            http.Response.Headers.CacheControl = "private, no-store";
             var disposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
             disposition.SetHttpFileName(name);
             http.Response.Headers.ContentDisposition = disposition.ToString();

@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, signIn, toast } from './helpers';
+import { fetchPdfText } from './pdfText';
 
 // Bestellmodul: Materialanforderung aus der Bauakte mit Artikelsuche (Materialstamm und Lexware Office), Materialliste als PDF,
 // Disposition (Lager oder Bestellung), Bestellung mit PDF-Vorschau und E-Mail mit PDF im Anhang, Wareneingang, Einstellung
@@ -80,15 +81,32 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   // Menge in der Liste ändern und abhaken.
   const edge = shop.getByRole('row').filter({ has: page.locator('input[value="Kantenschutz"]') });
   await edge.getByRole('spinbutton').fill('5');
+  // Gespeichert, bevor abgehakt wird (sonst baut die gespeicherte Zeile das geöffnete Menü neu auf).
+  const quantitySaved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/material-requests/lines/'));
   await edge.getByRole('spinbutton').press('Tab');
-  await expect(toast(page)).toBeVisible();
+  expect((await quantitySaved).status()).toBe(200);
   await edge.getByRole('button', { name: /Angefordert/ }).click();
   await page.getByRole('menuitem', { name: 'Auf Lager' }).click();
   await expect(toast(page)).toContainText('Kantenschutz: Auf Lager');
   await expect(shop).toContainText('Auf Lager');
   if (shots) await page.screenshot({ path: `${shots}/einkaufsliste-web.png` });
 
-  // Materialliste als PDF.
+  // Materialliste als PDF: enthält alle eingetragenen Positionen, auch eine eben geänderte Bemerkung (Speichern wird abgewartet).
+  await edge.getByRole('textbox', { name: 'Bemerkung' }).fill('Ecken im Treppenhaus');
+  await page.locator('[data-sap-ui$="--materialListPdf"]').click();
+  const preview = page.getByRole('dialog', { name: 'Materialliste' });
+  const frame = preview.locator('iframe.eoOrderPdf');
+  await expect(frame).toBeVisible();
+  const src = (await frame.getAttribute('src'))!;
+  expect(src).toContain(`bauakteId=${bauakteId}`);
+  const text = await fetchPdfText(page, src);
+  for (const expected of ['Zementestrich CT-C25-F4', 'ZE-2540', '60', 'Sack', 'Randdämmstreifen 10 mm', 'RD-10', 'Rolle', 'Kantenschutz', 'Stk',
+    'Aus Lager bereitgestellt', 'Angefordert', 'Ecken im Treppenhaus', 'Benötigt bis', 'Bemerkung', 'Artikelnummer']) {
+    expect(text).toContain(expected);
+  }
+  expect(text).not.toContain('Keine Positionen');
+  if (shots) await page.screenshot({ path: `${shots}/materialliste-vorschau.png` });
+  await preview.getByRole('button', { name: 'Schließen' }).click();
   const list = await page.evaluate(async (id) => {
     const r = await fetch(`/api/v1/material-requests/list.pdf?bauakteId=${id}`);
     return { status: r.status, type: r.headers.get('content-type'), start: new TextDecoder().decode((await r.arrayBuffer()).slice(0, 5)) };

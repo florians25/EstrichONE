@@ -289,6 +289,21 @@ final class SyncController {
         }
     }
 
+    /// Ausstehende Änderungen sofort übertragen und auf das Ergebnis warten, etwa bevor ein Ausdruck vom Server geholt wird, der die
+    /// eben erfassten Zeilen enthalten soll (Materialliste). Ein laufender Abgleich wird abgewartet (höchstens 30 Sekunden).
+    @discardableResult
+    func pushNow() async -> SyncOutcome? {
+        debounce?.cancel()
+        debounce = nil
+        var waited = 0
+        while isRunning, waited < 150 {
+            try? await Task.sleep(for: .milliseconds(200))
+            waited += 1
+        }
+        await run(includeScope: false)
+        return lastOutcome
+    }
+
     func run(includeScope: Bool = true) async {
         if isRunning {
             rerunRequested = true

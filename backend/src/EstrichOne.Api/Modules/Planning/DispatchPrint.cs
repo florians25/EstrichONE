@@ -11,7 +11,7 @@ namespace EstrichOne.Api.Modules.Planning;
 internal static class DispatchPrint
 {
     public static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CreateAsync(
-        string day, DispatchService service, ICompanyProfiles companies, TimeProvider clock, CancellationToken cancellationToken)
+        string day, DispatchService service, IPdfBranding branding, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (!DispatchEndpoints.TryDay(day, clock, out var date))
         {
@@ -20,8 +20,7 @@ internal static class DispatchPrint
         }
 
         var board = await service.BoardAsync(date, cancellationToken);
-        var profile = await companies.GetProfileAsync(cancellationToken);
-        var company = new PdfCompany(profile?.Name ?? "EstrichONE", profile?.Street, profile?.PostalCode, profile?.City, profile?.Phone, profile?.Email, profile?.Website);
+        var company = await branding.GetAsync(cancellationToken);
         var title = $"Wer fährt wohin: {date.ToString("dddd, dd.MM.yyyy", German)}";
         var (document, section) = Create(title, "Planung", company, landscape: true);
         section.AddParagraph(title, StyleNames.Heading1);

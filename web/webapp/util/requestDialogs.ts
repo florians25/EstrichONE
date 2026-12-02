@@ -14,6 +14,7 @@ import MessageStrip from "sap/m/MessageStrip";
 import SegmentedButton from "sap/m/SegmentedButton";
 import SegmentedButtonItem from "sap/m/SegmentedButtonItem";
 import VBox from "sap/m/VBox";
+import HTML from "sap/ui/core/HTML";
 import Item from "sap/ui/core/Item";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
 import EventBus from "sap/ui/core/EventBus";
@@ -22,6 +23,7 @@ import { showToast } from "./toast";
 import { post, problemMessage } from "./api";
 import type { DeliveryTarget, MaterialRequestLineView, MaterialRequestStatus, OrderResponse } from "./models";
 import { loadOrderCatalog } from "./orderDialogs";
+import { escape, materialListUrl } from "./orders";
 
 export const requestsChanged = () => EventBus.getInstance().publish("estrichone", "requestsChanged");
 
@@ -144,8 +146,31 @@ export async function orderLines(lines: MaterialRequestLineView[]): Promise<Orde
 	});
 }
 
-/** Materialliste (Bauakte) bzw. Kommissionierliste (Disposition) als PDF in einem neuen Tab. */
-export function openMaterialList(query: Record<string, string | null | undefined>): void {
-	const params = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => !!e[1]));
-	window.open(`/api/v1/material-requests/list.pdf?${params.toString()}`, "_blank", "noopener");
+/**
+ * Materialliste (Bauakte) bzw. Kommissionierliste (Disposition) als PDF-Vorschau im Dialog, mit Herunterladen und Öffnen im neuen Tab.
+ * Vorher werden noch laufende Speicherungen der Liste abgewartet (z. B. eine gerade geänderte Menge), damit das PDF alle Zeilen enthält.
+ */
+export async function openMaterialList(query: Record<string, string | null | undefined>, pending: Promise<unknown> = Promise.resolve()): Promise<void> {
+	await pending.catch(() => undefined);
+	const url = materialListUrl(query);
+	const title = query.bauakteId ? "Materialliste" : "Kommissionierliste";
+	const pdf = new HTML({ sanitizeContent: false, preferDOM: false,
+		content: `<iframe class="eoOrderPdf" title="Vorschau ${escape(title)}" src="${escape(url)}"></iframe>` });
+	const dialog = new Dialog({
+		title, contentWidth: "60rem", contentHeight: "86vh", resizable: true, draggable: true, stretch: window.innerWidth < 600,
+		content: [new VBox({ items: [pdf], renderType: "Bare" }).addStyleClass("sapUiSmallMargin")],
+		buttons: [
+			new Button({ text: "Herunterladen", icon: "sap-icon://download", type: "Emphasized", press: () => {
+				const a = document.createElement("a");
+				a.href = url;
+				a.download = `${title}.pdf`;
+				a.click();
+			} }),
+			new Button({ text: "In neuem Tab öffnen", icon: "sap-icon://action", press: () => window.open(url, "_blank", "noopener") }),
+			new Button({ text: "Schließen", press: () => dialog.close() }),
+		],
+		afterClose: () => dialog.destroy(),
+	});
+	dialog.addStyleClass("eoMaterialListDialog");
+	dialog.open();
 }

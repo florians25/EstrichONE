@@ -152,7 +152,7 @@ struct ShoppingListSection: View {
         toast = "\(line.description) von der Liste entfernt"
     }
 
-    /// Materialliste als PDF (Vorschau mit Teilen und Drucken).
+    /// Materialliste als PDF (Vorschau mit Teilen und Drucken). Zuerst werden die eben erfassten Zeilen übertragen, sonst fehlen sie im PDF.
     private func openList() async {
         guard let client = model.active?.client else {
             toast = .warning("Die Materialliste gibt es nur mit Verbindung zum Server.")
@@ -160,11 +160,18 @@ struct ShoppingListSection: View {
         }
         loadingPDF = true
         defer { loadingPDF = false }
+        let outcome = await model.active?.sync?.pushNow()
         do throws(APIError) {
             let data = try await client.materialListPDF(bauakteId: bauakte.id)
-            let url = FileManager.default.temporaryDirectory.appending(path: "Materialliste \(bauakte.number ?? bauakte.title).pdf")
+            // Je Abruf eine eigene Datei: Die Vorschau zeigt sonst unter Umständen den vorigen Stand.
+            let folder = FileManager.default.temporaryDirectory.appending(path: "Materialliste-\(UUID().uuidString)")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appending(path: "Materialliste \(bauakte.number ?? bauakte.title).pdf")
             try? data.write(to: url)
             pdfURL = url
+            if let outcome, outcome != .completed {
+                toast = .warning("Noch nicht übertragene Zeilen fehlen in der Materialliste. Bitte mit Verbindung erneut öffnen.")
+            }
         } catch {
             toast = .error(error.message)
         }

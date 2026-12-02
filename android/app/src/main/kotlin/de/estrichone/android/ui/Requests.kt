@@ -60,6 +60,7 @@ import de.estrichone.core.OrderArticle
 import de.estrichone.core.OrderCatalog
 import de.estrichone.core.ShoppingLine
 import de.estrichone.core.ShoppingListRecorder
+import de.estrichone.core.SyncOutcome
 import de.estrichone.core.materialListPdf
 import de.estrichone.core.materialRequests
 import de.estrichone.core.orderCatalog
@@ -149,9 +150,13 @@ fun ShoppingListSection(session: de.estrichone.android.Session, b: Bauakte) {
             RowDivider(16.dp)
             RowItem("Materialliste (PDF)", icon = Icons.Outlined.Description, onClick = {
                 scope.launch {
+                    // Zuerst die eben erfassten Zeilen übertragen (Ausgang), sonst fehlen sie in der Materialliste vom Server.
+                    val outcome = runCatching { session.synchronize() }.getOrNull()
                     val pdf = runCatching { withContext(Dispatchers.IO) { session.api.materialListPdf(b.id) } }.getOrNull()
-                    if (pdf != null) Links.open(context, pdf, "Materialliste ${b.numberText} ${b.title}.pdf", "application/pdf")
-                    else model.message("Die Materialliste gibt es nur mit Verbindung zum Server.")
+                    if (pdf != null) {
+                        Links.open(context, pdf, "Materialliste ${b.numberText} ${b.title}.pdf", "application/pdf")
+                        if (outcome != SyncOutcome.Completed) model.message("Noch nicht übertragene Zeilen fehlen in der Materialliste. Bitte mit Verbindung erneut öffnen.")
+                    } else model.message("Die Materialliste gibt es nur mit Verbindung zum Server.")
                 }
             }, modifier = Modifier.testTag("materialListButton"))
         }
