@@ -8457,6 +8457,48 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.PortalPasswordReset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character(64)")
+                        .HasColumnName("token_hash")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_portal_password_resets");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_portal_password_resets_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_portal_password_resets_user_id");
+
+                    b.ToTable("portal_password_resets", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.Subcontractor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8490,6 +8532,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("notes");
+
+                    b.Property<bool>("NotifyByEmail")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notify_by_email");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
@@ -8696,6 +8742,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(3000)")
                         .HasColumnName("info");
 
+                    b.Property<DateTimeOffset?>("LastNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_notified_at");
+
                     b.Property<bool>("ShowAppointments")
                         .HasColumnType("boolean")
                         .HasColumnName("show_appointments");
@@ -8748,6 +8798,29 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_subcontractor_shares_subcontractor_id_bauakte_id");
 
                     b.ToTable("subcontractor_shares", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorVisit", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("BauakteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bauakte_id");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.HasKey("UserId", "BauakteId")
+                        .HasName("pk_subcontractor_visits");
+
+                    b.HasIndex("BauakteId")
+                        .HasDatabaseName("ix_subcontractor_visits_bauakte_id");
+
+                    b.ToTable("subcontractor_visits", (string)null);
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Sync.ProcessedOperation", b =>
@@ -10163,6 +10236,16 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_vacation_accounts_employees_employee_id");
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.PortalPasswordReset", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_portal_password_resets_users_user_id");
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorAccount", b =>
                 {
                     b.HasOne("EstrichOne.Api.Modules.Subcontractors.Subcontractor", null)
@@ -10222,6 +10305,23 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_subcontractor_shares_subcontractors_subcontractor_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorVisit", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Bauakten.Exports.Bauakte", null)
+                        .WithMany()
+                        .HasForeignKey("BauakteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_visits_bauakten_bauakte_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_visits_users_user_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Sync.ProcessedOperation", b =>

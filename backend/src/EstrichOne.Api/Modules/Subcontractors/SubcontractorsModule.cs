@@ -13,6 +13,10 @@ public sealed class SubcontractorsModule : IModule
         services.AddScoped<PortalScope>();
         services.AddScoped<PortalFeedback>();
         services.AddScoped<AccountActions>();
+        services.AddScoped<PortalView>();
+        services.AddScoped<PortalMail>();
+        services.AddSingleton<PortalDigestJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<PortalDigestJob>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)

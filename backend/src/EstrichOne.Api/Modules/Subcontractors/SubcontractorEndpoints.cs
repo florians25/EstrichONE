@@ -16,7 +16,8 @@ using Microsoft.EntityFrameworkCore;
 namespace EstrichOne.Api.Modules.Subcontractors;
 
 public sealed record SubcontractorListItem(
-    Guid Id, string Name, string? Trade, string? Email, string? Phone, bool IsActive, int Accounts, int ActiveShares, int UnreadMessages, long Version);
+    Guid Id, string Name, string? Trade, string? Email, string? Phone, bool IsActive, int Accounts, int ActiveShares, int UnreadMessages, long Version,
+    bool NotifyByEmail = true);
 
 public sealed record SubcontractorAccountResponse(Guid UserId, string DisplayName, string UserName, string? Email, bool IsActive, DateTimeOffset? LastLoginAt);
 
@@ -28,11 +29,11 @@ public sealed record SubcontractorShareResponse(
     Guid Id, Guid SubcontractorId, string SubcontractorName, Guid BauakteId, string? BauakteNumber, string BauakteTitle, DateOnly? ValidFrom,
     DateOnly? ValidUntil, bool Active, bool ShowPlans, bool ShowDocuments, bool ShowInfo, bool ShowAppointments, bool ShowPhotos, bool AllowUpload,
     bool AllowMessages, string? Info, IReadOnlyList<Guid> DocumentFileIds, IReadOnlyList<SubcontractorAppointmentResponse> Appointments,
-    int UnreadMessages, int Messages, long Version);
+    int UnreadMessages, int Messages, long Version, int? EndsInDays = null, DateTimeOffset? LastVisitAt = null, bool Planned = false);
 
 public sealed record SubcontractorDetail(
     Guid Id, string Name, string? Trade, string? Email, string? Phone, string? Notes, Guid? ContactId, Guid? SupplierId, bool IsActive,
-    IReadOnlyList<SubcontractorAccountResponse> Accounts, IReadOnlyList<SubcontractorShareResponse> Shares, long Version);
+    IReadOnlyList<SubcontractorAccountResponse> Accounts, IReadOnlyList<SubcontractorShareResponse> Shares, long Version, bool NotifyByEmail = true);
 
 public sealed record SaveSubcontractorRequest(
     [property: Required, MaxLength(Subcontractor.MaxNameLength)] string Name,
@@ -43,7 +44,8 @@ public sealed record SaveSubcontractorRequest(
     Guid? ContactId,
     Guid? SupplierId,
     bool IsActive = true,
-    long? Version = null);
+    long? Version = null,
+    bool NotifyByEmail = true);
 
 /// <param name="UserName">Leer: aus der E-Mail-Adresse.</param>
 public sealed record CreateSubcontractorAccountRequest(
@@ -108,6 +110,10 @@ internal static class SubcontractorEndpoints
         group.MapPost("/{id:guid}/accounts/{userId:guid}/activate", (Guid id, Guid userId, AccountActions actions, CancellationToken ct) =>
             actions.SetActiveAsync(id, userId, true, ct)).WithName("ActivateSubcontractorAccount").ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapGet("/shares/active", ActiveSharesAsync).WithName("ListActiveSubcontractorShares")
+            .WithSummary("Alle laufenden und geplanten Freigaben (Ablaufdatum, bald ablaufende zuerst)");
+        group.MapGet("/shares/{shareId:guid}/preview", PreviewAsync).WithName("PreviewSubcontractorShare")
+            .WithSummary("So sieht der Subunternehmer die Baustelle (ohne den Besuch zu vermerken)").ProducesProblem(StatusCodes.Status404NotFound);
         group.MapGet("/shares", ListSharesAsync).WithName("ListSubcontractorShares").WithSummary("Freigaben einer Bauakte (bauakteId)")
             .ProducesProblem(StatusCodes.Status404NotFound);
         group.MapPut("/shares/{shareId:guid}", SaveShareAsync).WithName("SaveSubcontractorShare")
@@ -138,7 +144,7 @@ internal static class SubcontractorEndpoints
         var unread = await db.Set<SubcontractorMessage>().AsNoTracking().Where(m => !m.FromOffice && m.ReadAt == null).GroupBy(m => m.SubcontractorId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
         return TypedResults.Ok(list.Select(s => new SubcontractorListItem(s.Id, s.Name, s.Trade, s.Email, s.Phone, s.IsActive,
-            accounts.GetValueOrDefault(s.Id), shares.GetValueOrDefault(s.Id), unread.GetValueOrDefault(s.Id), s.Version)).ToList());
+            accounts.GetValueOrDefault(s.Id), shares.GetValueOrDefault(s.Id), unread.GetValueOrDefault(s.Id), s.Version, s.NotifyByEmail)).ToList());
     }
 
     private static async Task<Results<Ok<SubcontractorDetail>, ProblemHttpResult>> GetAsync(
@@ -158,7 +164,8 @@ internal static class SubcontractorEndpoints
             .Select(u => new SubcontractorAccountResponse(u.Id, u.DisplayName, u.UserName, u.Email, u.IsActive, u.LastLoginAt))
             .ToListAsync(cancellationToken);
         var shares = await SharesAsync(db, clock, db.Set<SubcontractorShare>().Where(x => x.SubcontractorId == id), cancellationToken);
-        return new SubcontractorDetail(s.Id, s.Name, s.Trade, s.Email, s.Phone, s.Notes, s.ContactId, s.SupplierId, s.IsActive, accounts, shares, s.Version);
+        return new SubcontractorDetail(s.Id, s.Name, s.Trade, s.Email, s.Phone, s.Notes, s.ContactId, s.SupplierId, s.IsActive, accounts, shares, s.Version,
+            s.NotifyByEmail);
     }
 
     private static async Task<List<SubcontractorShareResponse>> SharesAsync(EstrichOneDbContext db, TimeProvider clock, IQueryable<SubcontractorShare> query,
@@ -176,12 +183,21 @@ internal static class SubcontractorEndpoints
             .OrderBy(a => a.Date).ThenBy(a => a.StartTime).ToListAsync(cancellationToken)).ToLookup(a => a.ShareId);
         var messages = (await db.Set<SubcontractorMessage>().AsNoTracking().Where(m => shareIds.Contains(m.ShareId))
             .Select(m => new { m.ShareId, m.FromOffice, m.ReadAt }).ToListAsync(cancellationToken)).ToLookup(m => m.ShareId);
+        var accounts = (await db.Set<SubcontractorAccount>().AsNoTracking().Where(a => firmIds.Contains(a.SubcontractorId))
+            .Select(a => new { a.UserId, a.SubcontractorId }).ToListAsync(cancellationToken)).ToLookup(a => a.SubcontractorId, a => a.UserId);
+        var accountIds = accounts.SelectMany(g => g).ToList();
+        var visits = await db.Set<SubcontractorVisit>().AsNoTracking().Where(v => accountIds.Contains(v.UserId) && bauakteIds.Contains(v.BauakteId))
+            .ToListAsync(cancellationToken);
+        DateTimeOffset? LastVisit(SubcontractorShare s) => visits.Where(v => v.BauakteId == s.BauakteId && accounts[s.SubcontractorId].Contains(v.UserId))
+            .Select(v => (DateTimeOffset?)v.LastSeenAt).Max();
         return shares.Where(s => bauakten.ContainsKey(s.BauakteId)).Select(s => new SubcontractorShareResponse(
                 s.Id, s.SubcontractorId, firms[s.SubcontractorId].Name, s.BauakteId, bauakten[s.BauakteId].Number, bauakten[s.BauakteId].Title,
                 s.ValidFrom, s.ValidUntil, s.IsActiveOn(today) && firms[s.SubcontractorId].IsActive, s.ShowPlans, s.ShowDocuments, s.ShowInfo,
                 s.ShowAppointments, s.ShowPhotos, s.AllowUpload, s.AllowMessages, s.Info, s.DocumentFileIds,
                 appointments[s.Id].Select(a => new SubcontractorAppointmentResponse(a.Id, a.Date, a.EndDate, a.StartTime, a.EndTime, a.Title, a.Note, a.Version)).ToList(),
-                messages[s.Id].Count(m => !m.FromOffice && m.ReadAt == null), messages[s.Id].Count(), s.Version))
+                messages[s.Id].Count(m => !m.FromOffice && m.ReadAt == null), messages[s.Id].Count(), s.Version,
+                s.ValidUntil is { } until && until.DayNumber - today.DayNumber is >= 0 and <= 7 ? until.DayNumber - today.DayNumber : null,
+                LastVisit(s), s.ValidFrom is { } from && from > today))
             .OrderBy(s => s.BauakteNumber).ToList();
     }
 
@@ -216,6 +232,7 @@ internal static class SubcontractorEndpoints
         }
 
         firm.SetActive(request.IsActive);
+        firm.SetNotifications(request.NotifyByEmail);
         audit.Record(created ? "subcontractors.created" : "subcontractors.updated", current.UserId, "subcontractor", id.ToString(),
             new Dictionary<string, string?> { ["name"] = firm.Name, ["active"] = firm.IsActive ? "true" : "false" });
         await db.SaveChangesAsync(cancellationToken);
@@ -312,7 +329,7 @@ internal static class SubcontractorEndpoints
 
     private static async Task<Results<Ok<SubcontractorShareResponse>, ProblemHttpResult>> SaveShareAsync(
         Guid shareId, SaveShareRequest request, EstrichOneDbContext db, IBauakteAccess access, IBauakteHistory history, IPortalFiles files,
-        ICurrentUser current, TimeProvider clock, CancellationToken cancellationToken)
+        ICurrentUser current, TimeProvider clock, PortalMail mail, CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(request.BauakteId, cancellationToken))
         {
@@ -344,6 +361,8 @@ internal static class SubcontractorEndpoints
 
         var share = await db.Set<SubcontractorShare>().SingleOrDefaultAsync(s => s.Id == shareId, cancellationToken);
         var created = share is null;
+        var before = share?.DocumentFileIds.ToHashSet() ?? [];
+        var documentsBefore = share?.ShowDocuments ?? false;
         if (share is null)
         {
             if (await db.Set<SubcontractorShare>().AnyAsync(s => s.SubcontractorId == request.SubcontractorId && s.BauakteId == request.BauakteId, cancellationToken))
@@ -381,7 +400,36 @@ internal static class SubcontractorEndpoints
                 ["until"] = share.ValidUntil?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 ["areas"] = Areas(share),
             });
+        if (created)
+        {
+            // Ab jetzt meldet „Neue Dokumente“ nur, was nach der Freigabe dazukommt (die Einladung zur Baustelle geht gleich raus).
+            share.Notified(clock.GetUtcNow());
+        }
+
         await db.SaveChangesAsync(cancellationToken);
+        var firmEntity = await db.Set<Subcontractor>().AsNoTracking().SingleAsync(s => s.Id == share.SubcontractorId, cancellationToken);
+        var today = PortalScope.Day(clock);
+        if (share.IsActiveOn(today) || share.ValidFrom > today)
+        {
+            if (created)
+            {
+                await mail.SharedAsync(firmEntity, share, cancellationToken);
+            }
+            else if (share.ShowDocuments && share.IsActiveOn(today))
+            {
+                // Neu freigegebene Dokumente sofort melden (sie sind meist älter als die letzte Meldung).
+                var added = share.DocumentFileIds.Where(id => !documentsBefore || !before.Contains(id)).ToHashSet();
+                if (added.Count > 0)
+                {
+                    var names = (await files.ListAsync(share.BauakteId, cancellationToken)).Where(f => added.Contains(f.Id)).Select(f => f.Name).ToList();
+                    if (names.Count > 0)
+                    {
+                        await mail.DocumentsAsync(firmEntity, share, names, cancellationToken);
+                    }
+                }
+            }
+        }
+
         return TypedResults.Ok((await SharesAsync(db, clock, db.Set<SubcontractorShare>().Where(s => s.Id == share.Id), cancellationToken)).Single());
     }
 
@@ -397,6 +445,29 @@ internal static class SubcontractorEndpoints
         if (share.AllowUpload) areas.Add("Upload");
         if (share.AllowMessages) areas.Add("Nachrichten");
         return areas.Count == 0 ? "nur Adresse und Ansprechpartner" : string.Join(", ", areas);
+    }
+
+    private static async Task<Ok<List<SubcontractorShareResponse>>> ActiveSharesAsync(EstrichOneDbContext db, IBauakteAccess access, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var today = PortalScope.Day(clock);
+        var visible = await access.VisibleAsync(db.Set<Bauakte>(), cancellationToken);
+        var shares = await SharesAsync(db, clock, db.Set<SubcontractorShare>().Where(s => (s.ValidUntil == null || s.ValidUntil >= today)
+            && visible.Any(b => b.Id == s.BauakteId)), cancellationToken);
+        return TypedResults.Ok(shares.OrderBy(s => s.EndsInDays is null ? 1 : 0).ThenBy(s => s.ValidUntil ?? DateOnly.MaxValue)
+            .ThenBy(s => s.SubcontractorName).ThenBy(s => s.BauakteNumber).ToList());
+    }
+
+    private static async Task<Results<Ok<PortalSiteDetail>, ProblemHttpResult>> PreviewAsync(Guid shareId, EstrichOneDbContext db, IBauakteAccess access,
+        PortalView view, CancellationToken cancellationToken)
+    {
+        var share = await db.Set<SubcontractorShare>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == shareId, cancellationToken);
+        if (share is null || !await access.CanReadAsync(share.BauakteId, cancellationToken))
+        {
+            return ShareNotFound();
+        }
+
+        return TypedResults.Ok(await view.DetailAsync(share, DateTimeOffset.MaxValue, cancellationToken));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteShareAsync(
@@ -486,7 +557,7 @@ internal static class SubcontractorEndpoints
 
     private static async Task<Results<Ok<List<SubcontractorMessageResponse>>, ProblemHttpResult>> ReplyAsync(
         Guid shareId, OfficeMessageRequest request, EstrichOneDbContext db, IBauakteAccess access, ICurrentUser current, TimeProvider clock,
-        CancellationToken cancellationToken)
+        PortalMail mail, CancellationToken cancellationToken)
     {
         var share = await db.Set<SubcontractorShare>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == shareId, cancellationToken);
         if (share is null || !await access.CanReadAsync(share.BauakteId, cancellationToken))
@@ -501,6 +572,11 @@ internal static class SubcontractorEndpoints
 
         db.Add(SubcontractorMessage.Create(Guid.CreateVersion7(clock.GetUtcNow()), share, current.UserId, fromOffice: true, request.Text, clock.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
+        var firm = await db.Set<Subcontractor>().AsNoTracking().SingleAsync(s => s.Id == share.SubcontractorId, cancellationToken);
+        if (share.IsActiveOn(PortalScope.Day(clock)))
+        {
+            await mail.ReplyAsync(firm, share, cancellationToken);
+        }
         var messages = await db.Set<SubcontractorMessage>().AsNoTracking().Where(m => m.ShareId == shareId).OrderBy(m => m.CreatedAt).ToListAsync(cancellationToken);
         return TypedResults.Ok(await MessageResponsesAsync(db, messages, cancellationToken));
     }

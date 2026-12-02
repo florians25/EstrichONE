@@ -14,6 +14,13 @@ public interface IUserAccounts
     /// </summary>
     Task<string> ResetPasswordAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Neues, selbst gewähltes Passwort (z. B. nach „Passwort vergessen“ mit geprüftem Link); prüft die Passwortregeln und
+    /// beendet alle Sitzungen. Speichert noch nicht.
+    /// </summary>
+    /// <exception cref="PasswordRejectedException">Passwort verletzt die Passwortregeln.</exception>
+    Task SetPasswordAsync(Guid userId, string password, CancellationToken cancellationToken);
+
     /// <summary>Sperrt bzw. entsperrt ein Konto; Sperren beendet alle Sitzungen sofort. Speichert noch nicht.</summary>
     Task SetActiveAsync(Guid userId, bool active, CancellationToken cancellationToken);
 

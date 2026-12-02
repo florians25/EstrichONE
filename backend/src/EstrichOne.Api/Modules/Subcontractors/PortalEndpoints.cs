@@ -16,24 +16,32 @@ public sealed record PortalMap(string TileUrl, string Attribution, int MaxZoom);
 
 /// <param name="CompanyName">Betrieb, der das Portal anbietet.</param>
 /// <param name="SubcontractorName">Firma des angemeldeten Subunternehmers.</param>
-public sealed record PortalProfile(string CompanyName, string SubcontractorName, string? Trade, string DisplayName, PortalMap Map);
+/// <param name="HasLogo">Firmenlogo des Betriebs vorhanden (GET /company/logo).</param>
+public sealed record PortalProfile(string CompanyName, string SubcontractorName, string? Trade, string DisplayName, PortalMap Map, bool HasLogo = false);
 
 /// <summary>Freigegebene Bereiche einer Baustelle.</summary>
 public sealed record PortalAreas(bool Plans, bool Documents, bool Info, bool Appointments, bool Photos, bool Upload, bool Messages);
 
 public sealed record PortalAppointment(Guid Id, DateOnly Date, DateOnly? EndDate, TimeOnly? StartTime, TimeOnly? EndTime, string Title, string? Note);
 
+/// <param name="NewFiles">Pläne, Dokumente und Fotos, die seit dem letzten Besuch dazugekommen sind.</param>
+/// <param name="UnreadMessages">Ungelesene Antworten des Büros.</param>
+/// <param name="EndsInDays">Freigabe endet in höchstens 7 Tagen: Tage bis zum letzten Tag (0 = heute), sonst <c>null</c>.</param>
 public sealed record PortalSite(
     Guid Id, string? Number, string Title, string? Street, string? PostalCode, string? City, double? Latitude, double? Longitude,
-    DateOnly? ValidFrom, DateOnly? ValidUntil, PortalAreas Areas, PortalAppointment? NextAppointment);
+    DateOnly? ValidFrom, DateOnly? ValidUntil, PortalAreas Areas, PortalAppointment? NextAppointment, int NewFiles = 0, int UnreadMessages = 0,
+    int? EndsInDays = null);
 
 public sealed record PortalContact(string Role, string Name, string? Phone, string? Email);
 
 /// <param name="Own">Von der eigenen Firma hochgeladen.</param>
+/// <param name="Group">Gruppe in der Liste: Ordner, sonst Dokumentart (z. B. „Pläne“).</param>
+/// <param name="IsNew">Seit dem letzten Besuch dazugekommen.</param>
 public sealed record PortalFile(Guid Id, string Kind, string Name, string ContentType, long SizeBytes, string? Caption, string? Folder,
-    DateTimeOffset CreatedAt, bool HasPreview, bool Own);
+    DateTimeOffset CreatedAt, bool HasPreview, bool Own, string? Category = null, string? Group = null, bool IsNew = false);
 
-public sealed record PortalMessage(Guid Id, bool FromOffice, string AuthorName, string Text, DateTimeOffset CreatedAt);
+/// <param name="ReadAt">Vom Empfänger gelesen (eigene Nachricht vom Büro, Antwort des Büros vom Subunternehmer).</param>
+public sealed record PortalMessage(Guid Id, bool FromOffice, string AuthorName, string Text, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt = null);
 
 /// <summary>
 /// Baustelle im Portal. Nur freigegebene Bereiche sind gefüllt; ohne Freigabe bleiben Listen leer und Texte <c>null</c>.
@@ -45,7 +53,11 @@ public sealed record PortalMessage(Guid Id, bool FromOffice, string AuthorName, 
 public sealed record PortalSiteDetail(
     PortalSite Site, IReadOnlyList<PortalContact> Contacts, string? SiteNotes, string? Info, IReadOnlyList<PortalAppointment> Appointments,
     IReadOnlyList<PortalFile> Plans, IReadOnlyList<PortalFile> Documents, IReadOnlyList<PortalFile> Photos, IReadOnlyList<PortalFile> Uploads,
-    IReadOnlyList<PortalMessage> Messages);
+    IReadOnlyList<PortalMessage> Messages, DateTimeOffset? LastVisitAt = null);
+
+public sealed record PortalPasswordResetRequest([property: Required, MaxLength(User.MaxEmailLength)] string Login);
+
+public sealed record PortalPasswordResetConfirm([property: Required, MaxLength(200)] string Token, [property: Required, MaxLength(200)] string NewPassword);
 
 public sealed record PortalMessageRequest([property: Required, MaxLength(SubcontractorMessage.MaxTextLength)] string Text);
 
@@ -90,83 +102,102 @@ internal static class PortalEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .WithMetadata(new DisableRequestSizeLimitAttribute());
+        portal.MapGet("/sites/{id:guid}/appointments.ics", SiteCalendarAsync).WithName("GetPortalSiteCalendar")
+            .WithSummary("Termine der Baustelle als Kalenderdatei (iCalendar)").Produces(StatusCodes.Status200OK, contentType: "text/calendar")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        portal.MapGet("/appointments.ics", CalendarAsync).WithName("GetPortalCalendar")
+            .WithSummary("Alle Termine der freigegebenen Baustellen als Kalenderdatei (iCalendar)").Produces(StatusCodes.Status200OK, contentType: "text/calendar");
+
+        // Passwort vergessen: ohne Anmeldung, nur für Portalkonten, gleiche Antwort für unbekannte Adressen.
+        var reset = api.MapGroup("/portal/password-reset").WithTags("Subunternehmerportal").AllowAnonymous().RequireRateLimiting("auth");
+        reset.MapPost("/request", PortalPasswordResets.RequestAsync).WithName("RequestPortalPasswordReset")
+            .WithSummary("Link zum Zurücksetzen des Passworts per E-Mail anfordern (Antwort immer 202)");
+        reset.MapPost("/confirm", PortalPasswordResets.ConfirmAsync).WithName("ConfirmPortalPasswordReset")
+            .WithSummary("Neues Passwort mit dem Link aus der E-Mail setzen").ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem();
+
         portal.MapPost("/sites/{id:guid}/messages", MessageAsync).WithName("SendPortalMessage")
             .WithSummary("Rückmeldung bzw. Nachricht an das Büro")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static async Task<Ok<PortalProfile>> ProfileAsync(PortalScope scope, ICompanyProfiles company, ISystemSettings settings,
-        EstrichOneDbContext db, ICurrentUser current, CancellationToken cancellationToken)
+        EstrichOneDbContext db, ICurrentUser current, IPdfBranding branding, CancellationToken cancellationToken)
     {
         var firm = (await scope.CompanyAsync(cancellationToken))!;
         var map = (await settings.GetAsync(cancellationToken)).Map;
         var name = await db.Set<User>().AsNoTracking().Where(u => u.Id == current.UserId).Select(u => u.DisplayName).SingleAsync(cancellationToken);
         return TypedResults.Ok(new PortalProfile(await company.GetDisplayNameAsync(cancellationToken), firm.Name, firm.Trade, name,
-            new PortalMap(map.TileUrl, map.Attribution, map.MaxZoom)));
+            new PortalMap(map.TileUrl, map.Attribution, map.MaxZoom), await branding.HasLogoAsync(cancellationToken)));
     }
 
-    private static async Task<Ok<List<PortalSite>>> SitesAsync(PortalScope scope, EstrichOneDbContext db, CancellationToken cancellationToken)
-    {
-        var shares = await scope.SharesAsync(cancellationToken);
-        var ids = shares.Select(s => s.BauakteId).ToList();
-        var bauakten = await db.Set<Bauakte>().AsNoTracking().Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, cancellationToken);
-        var shareIds = shares.Where(s => s.ShowAppointments).Select(s => s.Id).ToList();
-        var today = scope.Today;
-        var next = (await db.Set<SubcontractorAppointment>().AsNoTracking()
-                .Where(a => shareIds.Contains(a.ShareId) && (a.EndDate ?? a.Date) >= today).ToListAsync(cancellationToken))
-            .GroupBy(a => a.ShareId).ToDictionary(g => g.Key, g => g.OrderBy(a => a.Date).ThenBy(a => a.StartTime).First());
-        return TypedResults.Ok(shares.Where(s => bauakten.ContainsKey(s.BauakteId))
-            .Select(s => Site(bauakten[s.BauakteId], s, next.GetValueOrDefault(s.Id)))
-            .OrderBy(s => s.NextAppointment?.Date ?? DateOnly.MaxValue).ThenBy(s => s.Number).ToList());
-    }
+    private static async Task<Ok<List<PortalSite>>> SitesAsync(PortalScope scope, PortalView view, ICurrentUser current, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await view.SitesAsync(await scope.SharesAsync(cancellationToken), current.UserId, cancellationToken));
 
     private static async Task<Results<Ok<PortalSiteDetail>, ProblemHttpResult>> SiteAsync(
-        Guid id, PortalScope scope, EstrichOneDbContext db, IPortalFiles files, CancellationToken cancellationToken)
+        Guid id, PortalScope scope, PortalView view, EstrichOneDbContext db, ICurrentUser current, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (await scope.ShareForAsync(id, cancellationToken) is not { } share)
         {
             return NotFound();
         }
 
-        var bauakte = await db.Set<Bauakte>().AsNoTracking().SingleAsync(b => b.Id == id, cancellationToken);
-        var appointments = share.ShowAppointments
-            ? (await db.Set<SubcontractorAppointment>().AsNoTracking().Where(a => a.ShareId == share.Id).OrderBy(a => a.Date).ThenBy(a => a.StartTime)
-                .ToListAsync(cancellationToken)).Select(ToPortal).ToList()
-            : [];
-        var today = scope.Today;
-        var next = appointments.FirstOrDefault(a => (a.EndDate ?? a.Date) >= today);
-
-        var contacts = new List<PortalContact>();
-        if (bauakte.ResponsibleUserId is { } responsible
-            && await db.Set<User>().AsNoTracking().SingleOrDefaultAsync(u => u.Id == responsible && u.IsActive, cancellationToken) is { } lead)
+        // Besuch vermerken: Antwort zeigt „Neu“ gegenüber dem vorigen Besuch; Antworten des Büros gelten als gelesen.
+        var now = clock.GetUtcNow();
+        var visit = await db.Set<SubcontractorVisit>().SingleOrDefaultAsync(v => v.UserId == current.UserId && v.BauakteId == id, cancellationToken);
+        var previous = visit?.LastSeenAt;
+        var detail = await view.DetailAsync(share, previous, cancellationToken);
+        if (visit is null)
         {
-            contacts.Add(new PortalContact("Bauleitung", lead.DisplayName, lead.Phone, lead.Email));
+            db.Add(SubcontractorVisit.Create(current.UserId, id, now));
+        }
+        else
+        {
+            visit.Seen(now);
         }
 
-        if (!string.IsNullOrWhiteSpace(bauakte.SiteContactName) || !string.IsNullOrWhiteSpace(bauakte.SiteContactPhone))
-        {
-            contacts.Add(new PortalContact("Ansprechpartner vor Ort", bauakte.SiteContactName ?? "Ansprechpartner", bauakte.SiteContactPhone,
-                bauakte.SiteContactEmail));
-        }
-
-        var visible = await VisibleFilesAsync(scope, share, files, cancellationToken);
-        var messages = new List<PortalMessage>();
         if (share.AllowMessages)
         {
-            var list = await db.Set<SubcontractorMessage>().AsNoTracking().Where(m => m.ShareId == share.Id).OrderBy(m => m.CreatedAt)
-                .ToListAsync(cancellationToken);
-            var authors = list.Select(m => m.AuthorUserId).Distinct().ToList();
-            var names = await db.Set<User>().AsNoTracking().Where(u => authors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
-            messages = list.Select(m => new PortalMessage(m.Id, m.FromOffice, names.GetValueOrDefault(m.AuthorUserId, "?"), m.Text, m.CreatedAt)).ToList();
+            await db.Set<SubcontractorMessage>().Where(m => m.ShareId == share.Id && m.FromOffice && m.ReadAt == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(m => m.ReadAt, now), cancellationToken);
         }
 
-        return TypedResults.Ok(new PortalSiteDetail(Site(bauakte, share, next), contacts,
-            share.ShowInfo ? bauakte.SiteNotes : null, share.ShowInfo ? share.Info : null, appointments,
-            visible.Plans, visible.Documents, visible.Photos, visible.Uploads, messages));
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(detail);
+    }
+
+    private static async Task<Results<ContentHttpResult, ProblemHttpResult>> SiteCalendarAsync(
+        Guid id, PortalScope scope, EstrichOneDbContext db, ICompanyProfiles company, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (await scope.ShareForAsync(id, cancellationToken) is not { } share)
+        {
+            return NotFound();
+        }
+
+        return await CalendarOfAsync([share], db, company, clock, cancellationToken);
+    }
+
+    private static async Task<Results<ContentHttpResult, ProblemHttpResult>> CalendarAsync(
+        PortalScope scope, EstrichOneDbContext db, ICompanyProfiles company, TimeProvider clock, CancellationToken cancellationToken) =>
+        await CalendarOfAsync(await scope.SharesAsync(cancellationToken), db, company, clock, cancellationToken);
+
+    private static async Task<Results<ContentHttpResult, ProblemHttpResult>> CalendarOfAsync(IReadOnlyList<SubcontractorShare> shares, EstrichOneDbContext db,
+        ICompanyProfiles company, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var visible = shares.Where(s => s.ShowAppointments).ToList();
+        var shareIds = visible.Select(s => s.Id).ToList();
+        var bauakteIds = visible.Select(s => s.BauakteId).ToList();
+        var bauakten = await db.Set<Bauakte>().AsNoTracking().Where(b => bauakteIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, cancellationToken);
+        var byShare = visible.ToDictionary(s => s.Id, s => s.BauakteId);
+        var appointments = await db.Set<SubcontractorAppointment>().AsNoTracking().Where(a => shareIds.Contains(a.ShareId)).OrderBy(a => a.Date)
+            .ToListAsync(cancellationToken);
+        var text = PortalView.Calendar(appointments.Where(a => bauakten.ContainsKey(byShare[a.ShareId]))
+            .Select(a => (PortalView.ToPortal(a), bauakten[byShare[a.ShareId]])), await company.GetDisplayNameAsync(cancellationToken), clock.GetUtcNow());
+        return TypedResults.Text(text, "text/calendar; charset=utf-8", System.Text.Encoding.UTF8);
     }
 
     private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> ContentAsync(
-        Guid id, Guid fileId, PortalScope scope, IPortalFiles files, HttpContext http, CancellationToken cancellationToken,
+        Guid id, Guid fileId, PortalScope scope, PortalView view, IPortalFiles files, HttpContext http, CancellationToken cancellationToken,
         [FromQuery] string variant = "original", [FromQuery] bool download = false)
     {
         if (variant is not ("original" or "display" or "thumb"))
@@ -179,7 +210,7 @@ internal static class PortalEndpoints
             return NotFound();
         }
 
-        var visible = await VisibleFilesAsync(scope, share, files, cancellationToken);
+        var visible = await view.FilesAsync(share, null, cancellationToken);
         if (!visible.All.Contains(fileId))
         {
             return FileNotFound();
@@ -236,7 +267,9 @@ internal static class PortalEndpoints
         }
 
         await feedback.UploadedAsync(share, company, file, cancellationToken);
-        return TypedResults.Created($"/api/v1/portal/sites/{id}/files/{file.Id}/content", ToPortal(file, true));
+        return TypedResults.Created($"/api/v1/portal/sites/{id}/files/{file.Id}/content", new PortalFile(file.Id, file.Kind, file.Name, file.ContentType,
+            file.SizeBytes, file.Caption, file.Kind == "document" ? file.Folder : null, file.CreatedAt, file.HasPreview, true, file.Category,
+            file.Kind == "document" ? file.Folder : null));
     }
 
     private static async Task<Results<Created<PortalMessage>, ProblemHttpResult>> MessageAsync(
@@ -263,48 +296,6 @@ internal static class PortalEndpoints
         var author = await db.Set<User>().AsNoTracking().Where(u => u.Id == current.UserId).Select(u => u.DisplayName).SingleAsync(cancellationToken);
         return TypedResults.Created($"/api/v1/portal/sites/{id}", new PortalMessage(message.Id, false, author, message.Text, message.CreatedAt));
     }
-
-    internal sealed record VisibleFiles(
-        List<PortalFile> Plans, List<PortalFile> Documents, List<PortalFile> Photos, List<PortalFile> Uploads, HashSet<Guid> All);
-
-    /// <summary>
-    /// Sichtbare Dateien einer Freigabe: Pläne (Dokumentart „Plan“), einzeln freigegebene Dokumente (auch deren neue Fassung),
-    /// Fotos der Bauakte ohne Uploads anderer Subunternehmer, eigene Uploads immer.
-    /// </summary>
-    internal static async Task<VisibleFiles> VisibleFilesAsync(PortalScope scope, SubcontractorShare share, IPortalFiles files,
-        CancellationToken cancellationToken)
-    {
-        var all = await files.ListAsync(share.BauakteId, cancellationToken);
-        var own = await scope.CompanyUsersAsync(share.SubcontractorId, cancellationToken);
-        var otherPortalUploads = await scope.OtherPortalUploadersAsync(all.Select(f => f.UploadedByUserId).Distinct().ToList(), own, cancellationToken);
-        var shared = share.DocumentFileIds.ToHashSet();
-
-        var uploads = all.Where(f => own.Contains(f.UploadedByUserId)).Select(f => ToPortal(f, true)).ToList();
-        var foreign = all.Where(f => !own.Contains(f.UploadedByUserId) && !otherPortalUploads.Contains(f.UploadedByUserId)).ToList();
-        var plans = share.ShowPlans
-            ? foreign.Where(f => f.Kind == "document" && f.Category == "plan").Select(f => ToPortal(f, false)).ToList()
-            : [];
-        var documents = share.ShowDocuments
-            ? foreign.Where(f => f.Kind == "document" && f.Category is not ("offer" or "order" or "invoice")
-                    && (shared.Contains(f.Id) || (f.PreviousVersionId is { } previous && shared.Contains(previous))))
-                .Where(f => plans.All(p => p.Id != f.Id)).Select(f => ToPortal(f, false)).ToList()
-            : [];
-        var photos = share.ShowPhotos ? foreign.Where(f => f.Kind == "photo").Select(f => ToPortal(f, false)).ToList() : [];
-        var ids = plans.Concat(documents).Concat(photos).Concat(uploads).Select(f => f.Id).ToHashSet();
-        return new VisibleFiles(plans, documents, photos, uploads, ids);
-    }
-
-    private static PortalSite Site(Bauakte b, SubcontractorShare s, PortalAppointment? next) => new(
-        b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City, b.Latitude, b.Longitude, s.ValidFrom, s.ValidUntil,
-        new PortalAreas(s.ShowPlans, s.ShowDocuments, s.ShowInfo, s.ShowAppointments, s.ShowPhotos, s.AllowUpload, s.AllowMessages),
-        s.ShowAppointments ? next : null);
-
-    private static PortalSite Site(Bauakte b, SubcontractorShare s, SubcontractorAppointment? next) => Site(b, s, next is null ? null : ToPortal(next));
-
-    internal static PortalAppointment ToPortal(SubcontractorAppointment a) => new(a.Id, a.Date, a.EndDate, a.StartTime, a.EndTime, a.Title, a.Note);
-
-    private static PortalFile ToPortal(PortalFileInfo f, bool own) =>
-        new(f.Id, f.Kind, f.Name, f.ContentType, f.SizeBytes, f.Caption, f.Kind == "document" ? f.Folder : null, f.CreatedAt, f.HasPreview, own);
 
     private static ProblemHttpResult NotFound() => Problem(StatusCodes.Status404NotFound, "PORTAL_SITE_NOT_FOUND", "Baustelle nicht gefunden oder nicht (mehr) freigegeben.");
 

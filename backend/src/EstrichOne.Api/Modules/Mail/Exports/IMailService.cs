@@ -54,6 +54,18 @@ public static class MailTemplateKeys
     /// <summary>Einladung ins Subunternehmerportal (Platzhalter: name, subunternehmer, benutzername, passwort, link).</summary>
     public const string SubcontractorInvitation = "subcontractor.invitation";
 
+    /// <summary>Subunternehmerportal: neue Freigabe (Platzhalter: name, subunternehmer, baustelle, anschrift, zeitraum, pfad).</summary>
+    public const string SubcontractorShared = "subcontractor.shared";
+
+    /// <summary>Subunternehmerportal: neue Pläne, Dokumente oder Fotos (Platzhalter: name, baustelle, anzahl, dokumente, pfad).</summary>
+    public const string SubcontractorDocuments = "subcontractor.documents";
+
+    /// <summary>Subunternehmerportal: Antwort des Büros (Platzhalter: name, baustelle, pfad; ohne Inhalt).</summary>
+    public const string SubcontractorReply = "subcontractor.reply";
+
+    /// <summary>Subunternehmerportal: Passwort vergessen (Platzhalter: name, benutzername, pfad, gueltig).</summary>
+    public const string SubcontractorPasswordReset = "subcontractor.password_reset";
+
     /// <summary>Archivierung fehlgeschlagen (Platzhalter: dokument, bauakte, fehler, link).</summary>
     public const string ArchiveFailed = "archive.failed";
 }

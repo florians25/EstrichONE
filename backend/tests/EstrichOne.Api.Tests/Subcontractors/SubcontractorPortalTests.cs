@@ -6,9 +6,14 @@ using System.Text.Json.Nodes;
 using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Access.Exports;
 using EstrichOne.Api.Modules.Bauakten;
+using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Identity;
+using EstrichOne.Api.Modules.Mail;
+using EstrichOne.Api.Modules.Mail.Exports;
 using EstrichOne.Api.Modules.Subcontractors;
 using EstrichOne.Api.Tests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 #pragma warning disable CA1861 // Anfragekörper im Test
 
@@ -423,5 +428,154 @@ public sealed class SubcontractorPortalTests(PostgresFixture postgres) : IAsyncL
             HttpStatusCode.NotFound);
         await ExpectAsync(await _admin.PostAsync(new Uri($"/api/v1/subcontractors/{firm}/accounts/{other.Id}/reset-password", UriKind.Relative), null, Ct),
             HttpStatusCode.NotFound);
+    }
+
+    private async Task<SmtpSink> MailAsync()
+    {
+        var smtp = new SmtpSink();
+        (await _admin.PutAsJsonAsync("/api/v1/mail/settings", new
+        {
+            enabled = true, host = "127.0.0.1", port = smtp.Port, security = "none", userName = (string?)null, password = (string?)null,
+            clearPassword = false, fromAddress = "buero@firma.example", fromName = "Estrichbau Test", replyTo = (string?)null,
+        }, Ct)).EnsureSuccessStatusCode();
+        return smtp;
+    }
+
+    private async Task<List<MailLogEntry>> MailsAsync(string template)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>().Set<MailLogEntry>().AsNoTracking()
+            .Where(m => m.TemplateKey == template).OrderBy(m => m.CreatedAt).ToListAsync(Ct);
+    }
+
+    [Fact]
+    public async Task NewSinceLastVisit_UnreadReplies_ReadStatus_AndCalendar()
+    {
+        await EnableModuleAsync();
+        var bauakte = await BauakteAsync("EFH Neuigkeiten");
+        await OfficeFileAsync(bauakte, Pdf("plan1"), "document", "Grundriss.pdf", "plan");
+        var (firm, _, sub) = await SubcontractorAsync("Neu GmbH", "neu@example.org");
+        var share = await ShareAsync(firm, bauakte);
+        (await _admin.PutAsJsonAsync($"/api/v1/subcontractors/shares/{share.Id}/appointments/{Guid.CreateVersion7()}", new
+        {
+            date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3)), startTime = "07:30", endTime = "16:00", title = "Fliesen Bad, EG; Teil 1", note = "Zeile 1\nZeile 2",
+        }, Ct)).EnsureSuccessStatusCode();
+
+        // Erster Besuch: alles neu; danach nichts mehr.
+        (await sub.GetFromJsonAsync<List<PortalSite>>("/api/v1/portal/sites", TestJson.Options, Ct))!.Single().NewFiles.ShouldBe(1);
+        var first = (await sub.GetFromJsonAsync<PortalSiteDetail>($"/api/v1/portal/sites/{bauakte}", TestJson.Options, Ct))!;
+        first.LastVisitAt.ShouldBeNull();
+        first.Plans.Single().IsNew.ShouldBeTrue();
+        first.Plans.Single().Group.ShouldBe("Pläne");
+        (await sub.GetFromJsonAsync<List<PortalSite>>("/api/v1/portal/sites", TestJson.Options, Ct))!.Single().NewFiles.ShouldBe(0);
+
+        _factory.Clock.Advance(TimeSpan.FromMinutes(5));
+        await OfficeFileAsync(bauakte, Pdf("plan2"), "document", "Schnitt.pdf", "plan");
+        (await _admin.PostAsJsonAsync($"/api/v1/subcontractors/shares/{share.Id}/messages", new { text = "Bitte Fliesenspiegel beachten." }, Ct)).EnsureSuccessStatusCode();
+        var site = (await sub.GetFromJsonAsync<List<PortalSite>>("/api/v1/portal/sites", TestJson.Options, Ct))!.Single();
+        site.NewFiles.ShouldBe(1);
+        site.UnreadMessages.ShouldBe(1);
+        var second = (await sub.GetFromJsonAsync<PortalSiteDetail>($"/api/v1/portal/sites/{bauakte}", TestJson.Options, Ct))!;
+        second.LastVisitAt.ShouldNotBeNull();
+        second.Plans.Single(p => p.Name == "Schnitt.pdf").IsNew.ShouldBeTrue();
+        second.Plans.Single(p => p.Name == "Grundriss.pdf").IsNew.ShouldBeFalse();
+        (await sub.GetFromJsonAsync<List<PortalSite>>("/api/v1/portal/sites", TestJson.Options, Ct))!.Single().UnreadMessages.ShouldBe(0);
+
+        // Lesestatus: die Antwort des Büros gilt jetzt als gelesen, die eigene Nachricht nach dem Öffnen durch das Büro.
+        (await sub.PostAsJsonAsync($"/api/v1/portal/sites/{bauakte}/messages", new { text = "Verstanden." }, Ct)).EnsureSuccessStatusCode();
+        var office = (await _admin.GetFromJsonAsync<List<SubcontractorMessageResponse>>($"/api/v1/subcontractors/shares/{share.Id}/messages", TestJson.Options, Ct))!;
+        office.Single(m => m.FromOffice).ReadAt.ShouldNotBeNull();
+        var messages = (await sub.GetFromJsonAsync<PortalSiteDetail>($"/api/v1/portal/sites/{bauakte}", TestJson.Options, Ct))!.Messages;
+        messages.Single(m => !m.FromOffice).ReadAt.ShouldNotBeNull();
+
+        // Kalender (iCalendar) mit maskierten Sonderzeichen; fremde Baustellen nicht.
+        using var ics = await sub.GetAsync(new Uri($"/api/v1/portal/sites/{bauakte}/appointments.ics", UriKind.Relative), Ct);
+        ics.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ics.Content.Headers.ContentType!.MediaType.ShouldBe("text/calendar");
+        var text = await ics.Content.ReadAsStringAsync(Ct);
+        text.ShouldContain("BEGIN:VCALENDAR");
+        text.ShouldContain("SUMMARY:Fliesen Bad\\, EG\\; Teil 1");
+        text.ShouldContain("DTSTART;TZID=Europe/Berlin:");
+        text.ShouldContain("LOCATION:Hauptstraße 1\\, 84028 Landshut");
+        (await sub.GetStringAsync(new Uri("/api/v1/portal/appointments.ics", UriKind.Relative), Ct)).ShouldContain("BEGIN:VEVENT");
+        var foreign = await BauakteAsync("Fremd");
+        await ExpectAsync(await sub.GetAsync(new Uri($"/api/v1/portal/sites/{foreign}/appointments.ics", UriKind.Relative), Ct), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Office_SeesActiveShares_ExpiringSoon_AndPreview()
+    {
+        await EnableModuleAsync();
+        var bauakte = await BauakteAsync("EFH Vorschau");
+        await OfficeFileAsync(bauakte, Pdf("p"), "document", "Plan.pdf", "plan");
+        var hidden = await OfficeFileAsync(bauakte, Pdf("k"), "document", "Kalkulation.pdf", "office");
+        var (firm, _, _) = await SubcontractorAsync("Vorschau KG", "vorschau@example.org");
+        var soon = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3));
+        var share = await ShareAsync(firm, bauakte, new { validUntil = soon });
+        var active = (await _admin.GetFromJsonAsync<List<SubcontractorShareResponse>>("/api/v1/subcontractors/shares/active", TestJson.Options, Ct))!;
+        active.Single(s => s.Id == share.Id).EndsInDays.ShouldNotBeNull().ShouldBeInRange(2, 4);
+        var preview = (await _admin.GetFromJsonAsync<PortalSiteDetail>($"/api/v1/subcontractors/shares/{share.Id}/preview", TestJson.Options, Ct))!;
+        preview.Plans.Select(p => p.Name).ShouldBe(["Plan.pdf"]);
+        (await _admin.GetStringAsync(new Uri($"/api/v1/subcontractors/shares/{share.Id}/preview", UriKind.Relative), Ct)).ShouldNotContain(hidden.ToString());
+        using var site = await _factory.CreateClientAsAsync("baustelle2", StandardRoles.SiteWorkerId);
+        await ExpectAsync(await site.GetAsync(new Uri($"/api/v1/subcontractors/shares/{share.Id}/preview", UriKind.Relative), Ct), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Emails_OnShare_NewDocuments_AndReply_CanBeSwitchedOff()
+    {
+        await EnableModuleAsync();
+        await using var smtp = await MailAsync();
+        var bauakte = await BauakteAsync("EFH Mail");
+        var (firm, _, _) = await SubcontractorAsync("Mail GmbH", "mail@example.org");
+        var share = await ShareAsync(firm, bauakte);
+        (await MailsAsync(MailTemplateKeys.SubcontractorShared)).Single().To.ShouldBe("mail@example.org");
+
+        _factory.Clock.Advance(TimeSpan.FromMinutes(5));
+        await OfficeFileAsync(bauakte, Pdf("neu"), "document", "Neuer Plan.pdf", "plan");
+        var job = _factory.Services.GetRequiredService<PortalDigestJob>();
+        (await job.RunOnceAsync(Ct)).ShouldBe(1);
+        (await MailsAsync(MailTemplateKeys.SubcontractorDocuments)).Single().Body.ShouldContain("Neuer Plan.pdf");
+        (await job.RunOnceAsync(Ct)).ShouldBe(0, "Bereits gemeldet.");
+
+        (await _admin.PostAsJsonAsync($"/api/v1/subcontractors/shares/{share.Id}/messages", new { text = "Vertraulicher Inhalt" }, Ct)).EnsureSuccessStatusCode();
+        var reply = (await MailsAsync(MailTemplateKeys.SubcontractorReply)).Single();
+        reply.Body.ShouldNotContain("Vertraulicher Inhalt");
+        reply.Body.ShouldContain($"/portal/baustellen/{bauakte}");
+
+        (await _admin.PutAsJsonAsync($"/api/v1/subcontractors/{firm}", new { name = "Mail GmbH", notifyByEmail = false }, Ct)).EnsureSuccessStatusCode();
+        (await _admin.PostAsJsonAsync($"/api/v1/subcontractors/shares/{share.Id}/messages", new { text = "Noch eine" }, Ct)).EnsureSuccessStatusCode();
+        (await MailsAsync(MailTemplateKeys.SubcontractorReply)).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task PasswordForgotten_SendsOneTimeLink_OnlyForPortalAccounts()
+    {
+        await EnableModuleAsync();
+        await using var smtp = await MailAsync();
+        var (_, userId, _) = await SubcontractorAsync("Reset GmbH", "reset@example.org");
+        await _factory.CreateUserAsync("buero.reset", roleIds: StandardRoles.OfficeId);
+        using var anonymous = _factory.CreateClient();
+
+        // Unbekannt und Mitarbeiter: gleiche Antwort, keine E-Mail.
+        foreach (var login in new[] { "unbekannt@example.org", "buero.reset@example.org" })
+        {
+            await ExpectAsync(await anonymous.PostAsJsonAsync("/api/v1/portal/password-reset/request", new { login }, Ct), HttpStatusCode.Accepted);
+        }
+
+        (await MailsAsync(MailTemplateKeys.SubcontractorPasswordReset)).ShouldBeEmpty();
+        await ExpectAsync(await anonymous.PostAsJsonAsync("/api/v1/portal/password-reset/request", new { login = "RESET@example.org" }, Ct), HttpStatusCode.Accepted);
+        var body = (await MailsAsync(MailTemplateKeys.SubcontractorPasswordReset)).Single().Body;
+        var token = System.Text.RegularExpressions.Regex.Match(body, "reset=([A-Za-z0-9_-]+)").Groups[1].Value;
+        token.Length.ShouldBeGreaterThan(30);
+
+        await ExpectAsync(await anonymous.PostAsJsonAsync("/api/v1/portal/password-reset/confirm", new { token, newPassword = "kurz" }, Ct), HttpStatusCode.BadRequest);
+        await ExpectAsync(await anonymous.PostAsJsonAsync("/api/v1/portal/password-reset/confirm", new { token = "falsch", newPassword = "Fliese-Neu-2026-xy!" }, Ct),
+            HttpStatusCode.BadRequest, "RESET_LINK_INVALID");
+        await ExpectAsync(await anonymous.PostAsJsonAsync("/api/v1/portal/password-reset/confirm", new { token, newPassword = "Kachel-Neu-2026-xy!" }, Ct),
+            HttpStatusCode.NoContent);
+        (await anonymous.LoginOkAsync("reset@example.org", "Kachel-Neu-2026-xy!")).User.Id.ShouldBe(userId);
+        await ExpectAsync(await anonymous.PostAsJsonAsync("/api/v1/portal/password-reset/confirm", new { token, newPassword = "Kachel-Noch-2026-xy!" }, Ct),
+            HttpStatusCode.BadRequest, "RESET_LINK_INVALID");
     }
 }
