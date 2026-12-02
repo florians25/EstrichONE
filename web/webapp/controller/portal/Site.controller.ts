@@ -1,38 +1,60 @@
 import PortalBase from "./PortalBase";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
-import type FeedInput from "sap/m/FeedInput";
-import MessageBox from "sap/m/MessageBox";
+import GroupHeaderListItem from "sap/m/GroupHeaderListItem";
+import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
+import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { problemMessage } from "../../util/api";
 import { fileSize } from "../../util/format";
-import { portalMessage, portalSite, portalUpload, routeUrl } from "../../util/portal";
+import { calendarUrl, mapsUrl, portalMessage, portalSite } from "../../util/portal";
+import { openFileViewer, openGallery, openUploadDialog } from "../../util/portalDialogs";
 import type { RouteMatch } from "../../util/router";
 import {
-	appointmentText, day, periodText, portalFileUrl, siteAddress, type PortalFile, type PortalSiteDetail, type SubcontractorAppointment,
+	agendaDay, appointmentText, appointmentTime, day, matchesFile, messageTime, periodText, portalFileUrl, siteAddress,
+	type PortalContact, type PortalFile, type PortalSiteDetail,
 } from "../../util/subcontractors";
 
-/** Subunternehmerportal: eine Baustelle mit Karte, Ansprechpartnern, Hinweisen, Terminen, Plänen, Dokumenten, Uploads, Nachrichten. @namespace estrichone.controller.portal */
+interface FileRow extends PortalFile { meta: string; icon: string; section: "plans" | "documents" | "mine" }
+
+const iconOf = (f: PortalFile) => f.kind === "photo" ? "sap-icon://camera" : f.contentType === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")
+	? "sap-icon://pdf-attachment" : f.contentType.startsWith("image/") ? "sap-icon://attachment-photo" : "sap-icon://document";
+
+/**
+ * Subunternehmerportal: Baustelle als Objektseite mit Reitern (Übersicht, Pläne und Dokumente, Fotos, Termine, Nachrichten), Vorschau
+ * im Portal, Galerie, Hochladen per Ziehen und Ablegen, Chatverlauf mit Lesestatus, Kalenderexport und Route.
+ * @namespace estrichone.controller.portal
+ */
 export default class Site extends PortalBase {
 	private id = "";
+	private files: FileRow[] = [];
 
 	onInit(): void {
-		this.local({ d: null, busy: false, address: "", period: "", next: "", contact: null, markers: [], appointments: [], plans: [], documents: [],
-			photos: [], uploads: [], messages: [], route: null });
+		this.local({ d: null, busy: false, address: "", period: "", next: "", markers: [], route: null, news: [], upcoming: [], docs: [], docFilter: "all",
+			docQuery: "", docNew: 0, myDocs: 0, photos: [], photoNew: 0, agenda: [], messages: [], message: "" });
 		this.portalModel();
 	}
 
 	async onRouteMatched(match: RouteMatch): Promise<void> {
+		const changed = this.id !== match.params.id;
 		this.id = match.params.id;
+		if (changed) {
+			this.model().setProperty("/docQuery", "");
+			this.model().setProperty("/docFilter", "all");
+		}
 		await this.loadProfile().catch(() => undefined);
 		await this.load();
+		const tab = match.query.get("reiter");
+		const page = this.v().byId("portalObjectPage") as ObjectPageLayout;
+		const target = { dokumente: "psDocuments", fotos: "psPhotos", termine: "psAppointments", nachrichten: "psMessages" }[tab ?? ""];
+		if (target) page.setSelectedSection(this.v().byId(target) as ObjectPageSection);
+		else if (changed) page.setSelectedSection(this.v().byId("psOverview") as ObjectPageSection);
 	}
 
 	private async load(): Promise<void> {
 		const m = this.model();
 		m.setProperty("/busy", true);
 		try {
-			const d = await portalSite(this.id);
-			this.apply(d);
+			this.apply(await portalSite(this.id));
 		} catch (error) {
 			this.showError(error);
 			this.nav("/portal", true);
@@ -41,38 +63,85 @@ export default class Site extends PortalBase {
 		}
 	}
 
-	private file(f: PortalFile): Record<string, unknown> {
-		return {
-			...f, meta: `${fileSize(f.sizeBytes)}, ${day(f.createdAt.slice(0, 10))}`, url: portalFileUrl(this.id, f.id),
-			downloadUrl: portalFileUrl(this.id, f.id, "download"), thumbUrl: f.hasPreview ? portalFileUrl(this.id, f.id, "thumb") : portalFileUrl(this.id, f.id),
-		};
+	private row(f: PortalFile, section: FileRow["section"]): FileRow {
+		return { ...f, section, icon: iconOf(f), meta: [f.own ? "Von Ihnen hochgeladen" : null, fileSize(f.sizeBytes), day(f.createdAt.slice(0, 10))].filter(Boolean).join(", ") };
 	}
 
 	private apply(d: PortalSiteDetail): void {
 		const m = this.model();
 		const today = new Date().toISOString().slice(0, 10);
-		const upcoming = (a: SubcontractorAppointment) => (a.endDate ?? a.date) >= today;
-		const next = d.appointments.find(upcoming);
+		const upcoming = d.appointments.filter((a) => (a.endDate ?? a.date) >= today);
+		const next = upcoming[0];
+		const docUploads = d.uploads.filter((f) => f.kind !== "photo");
+		this.files = [...d.plans.map((f) => this.row(f, "plans")), ...d.documents.map((f) => this.row(f, "documents")),
+			...docUploads.map((f) => this.row({ ...f, group: "Meine Uploads" }, "mine"))];
+		const photos = [...d.photos, ...d.uploads.filter((f) => f.kind === "photo")]
+			.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+			.map((f) => ({ ...f, thumbUrl: portalFileUrl(this.id, f.id, f.hasPreview ? "thumb" : "original") }));
 		m.setData({
 			...m.getData(),
 			d,
 			address: siteAddress(d.site) || "Adresse folgt",
-			period: periodText(d.site.validFrom, d.site.validUntil),
+			period: periodText(d.site.validFrom, d.site.validUntil) + (d.site.endsInDays != null ? (d.site.endsInDays === 0 ? ", endet heute" : `, endet in ${d.site.endsInDays} Tag${d.site.endsInDays === 1 ? "" : "en"}`) : ""),
 			next: next ? `${appointmentText(next)}: ${next.title}` : "",
-			contact: d.contacts[0] ?? null,
-			route: routeUrl(d.site),
+			route: mapsUrl(d.site),
 			markers: d.site.latitude != null && d.site.longitude != null
 				? [{ id: d.site.id, latitude: d.site.latitude, longitude: d.site.longitude, label: d.site.title, popup: [{ text: d.site.title, strong: true }, { text: siteAddress(d.site) }] }]
 				: [],
-			appointments: d.appointments.map((a) => ({ ...a, when: appointmentText(a), stateText: upcoming(a) ? "Geplant" : "Vergangen", stateState: upcoming(a) ? "Information" : "None" })),
-			plans: d.plans.map((f) => this.file(f)),
-			documents: d.documents.map((f) => this.file(f)),
-			photos: d.photos.map((f) => this.file(f)),
-			uploads: d.uploads.map((f) => this.file(f)),
-			messages: [...d.messages].reverse().map((msg) => ({
-				...msg, sender: msg.fromOffice ? `${msg.authorName} (Büro)` : msg.authorName,
-				time: new Date(msg.createdAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }),
+			news: [...this.files.filter((f) => f.isNew), ...photos.filter((f) => f.isNew).map((f) => this.row(f, "documents"))],
+			upcoming: upcoming.slice(0, 3).map((a) => ({ ...a, when: `${appointmentText(a)}${a.note ? `. ${a.note}` : ""}` })),
+			docNew: this.files.filter((f) => f.isNew).length,
+			myDocs: docUploads.length,
+			photos,
+			photoNew: photos.filter((f) => f.isNew).length,
+			agenda: d.appointments.map((a) => ({ ...a, dayKey: a.date, past: (a.endDate ?? a.date) < today,
+				timeText: [appointmentTime(a), a.note].filter(Boolean).join(". ") })),
+			messages: d.messages.map((msg) => ({
+				...msg, sender: msg.fromOffice ? `${msg.authorName}, Büro` : msg.authorName,
+				meta: msg.fromOffice ? messageTime(msg.createdAt) : `${messageTime(msg.createdAt)}, ${msg.readAt ? "gelesen" : "gesendet"}`,
 			})),
+		});
+		this.applyDocs();
+	}
+
+	applyDocs(): void {
+		const m = this.model();
+		const filter = String(m.getProperty("/docFilter"));
+		const q = String(m.getProperty("/docQuery") ?? "");
+		m.setProperty("/docs", this.files.filter((f) => matchesFile(f, q)
+			&& (filter === "all" || (filter === "new" ? !!f.isNew : f.section === filter))));
+	}
+
+	onDocSearch(event: Event): void {
+		this.model().setProperty("/docQuery", String((event.getParameters() as { newValue?: string }).newValue ?? ""));
+		this.applyDocs();
+	}
+
+	agendaHeader(group: { key: string }): GroupHeaderListItem {
+		return new GroupHeaderListItem({ title: agendaDay(group.key) });
+	}
+
+	onOpenFile(event: Event): void {
+		const file = (event.getSource() as Control).getBindingContext("view")?.getObject() as FileRow;
+		if (file.kind === "photo") {
+			const photos = this.model().getProperty("/photos") as PortalFile[];
+			openGallery(this.id, photos, Math.max(0, photos.findIndex((p) => p.id === file.id)));
+			return;
+		}
+		const list = (this.model().getProperty("/docs") as FileRow[]).some((f) => f.id === file.id) ? this.model().getProperty("/docs") as FileRow[] : this.files;
+		openFileViewer(this.id, list, Math.max(0, list.findIndex((f) => f.id === file.id)));
+	}
+
+	onPhoto(event: Event): void {
+		const photo = (event.getSource() as Control).getBindingContext("view")?.getObject() as PortalFile;
+		const photos = this.model().getProperty("/photos") as PortalFile[];
+		openGallery(this.id, photos, Math.max(0, photos.findIndex((p) => p.id === photo.id)));
+	}
+
+	onUpload(): void {
+		openUploadDialog(this.id, (count) => {
+			this.toast(count === 1 ? "Datei hochgeladen. Das Büro wird benachrichtigt." : `${count} Dateien hochgeladen. Das Büro wird benachrichtigt.`);
+			void this.load();
 		});
 	}
 
@@ -81,60 +150,31 @@ export default class Site extends PortalBase {
 		if (url) window.open(url, "_blank", "noopener");
 	}
 
-	onPhoto(event: Event): void {
-		const photo = (event.getSource() as Control).getBindingContext("view")?.getObject() as { url: string };
-		window.open(photo.url, "_blank", "noopener");
+	onCalendar(): void {
+		window.location.assign(calendarUrl(this.id));
 	}
 
-	onUploadPhoto(): void {
-		this.pick("image/*", true, "photo");
+	onCall(event: Event): void {
+		const c = (event.getSource() as Control).getBindingContext("view")?.getObject() as PortalContact;
+		if (c.phone) window.location.href = `tel:${c.phone.replace(/[^\d+]/g, "")}`;
 	}
 
-	onUploadDocument(): void {
-		this.pick(".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx,.txt", true, "document");
+	onMail(event: Event): void {
+		const c = (event.getSource() as Control).getBindingContext("view")?.getObject() as PortalContact;
+		const d = this.model().getProperty("/d") as PortalSiteDetail;
+		if (c.email) window.location.href = `mailto:${c.email}?subject=${encodeURIComponent(`Baustelle ${[d.site.number, d.site.title].filter(Boolean).join(" ")}`)}`;
 	}
 
-	/** Dateiauswahl des Browsers (am Handy auch Kamera) und Upload nacheinander. */
-	private pick(accept: string, multiple: boolean, kind: "photo" | "document"): void {
-		const input = document.createElement("input");
-		input.type = "file";
-		input.accept = accept;
-		input.multiple = multiple;
-		input.addEventListener("change", () => {
-			const files = Array.from(input.files ?? []);
-			if (files.length) void this.upload(files, kind);
-		});
-		input.click();
-	}
-
-	private async upload(files: File[], kind: "photo" | "document"): Promise<void> {
-		const m = this.model();
-		m.setProperty("/busy", true);
-		const failed: string[] = [];
-		for (const file of files) {
-			try {
-				await portalUpload(this.id, file, kind);
-			} catch (error) {
-				failed.push(`${file.name}: ${problemMessage(error)}`);
-			}
-		}
-		m.setProperty("/busy", false);
-		const done = files.length - failed.length;
-		if (done > 0) this.toast(done === 1 ? "Datei hochgeladen. Das Büro wird benachrichtigt." : `${done} Dateien hochgeladen. Das Büro wird benachrichtigt.`);
-		if (failed.length) MessageBox.error(failed.join("\n"), { title: "Nicht hochgeladen" });
-		await this.load();
-	}
-
-	async onPost(event: Event): Promise<void> {
-		const text = String(event.getParameter("value" as never) ?? "").trim();
+	async onSend(): Promise<void> {
+		const text = String(this.model().getProperty("/message") ?? "").trim();
 		if (!text) return;
 		try {
 			await portalMessage(this.id, text);
-			(this.v().byId("portalFeedInput") as FeedInput).setValue("");
-			this.toast("Nachricht gesendet");
+			this.model().setProperty("/message", "");
+			this.toast("Nachricht gesendet. Das Büro wird benachrichtigt.");
 			await this.load();
 		} catch (error) {
-			this.showError(error);
+			this.showError(new Error(problemMessage(error)));
 		}
 	}
 }

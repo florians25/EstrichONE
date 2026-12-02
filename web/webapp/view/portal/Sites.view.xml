@@ -1,30 +1,77 @@
-<mvc:View controllerName="estrichone.controller.portal.Sites" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
-	xmlns:eo="estrichone.control" height="100%">
+<mvc:View controllerName="estrichone.controller.portal.Sites" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:card="sap.f.cards"
+	xmlns:grid="sap.ui.layout.cssgrid" xmlns:core="sap.ui.core" xmlns:eo="estrichone.control" height="100%">
 	<Page id="portalSitesPage" showHeader="true" enableScrolling="true" class="eoPortal" title="{i18n>portal.title}">
 		<customHeader>
-			<f:ShellBar id="portalShell" title="{= ${portal>/profile/companyName} || 'EstrichONE' }" secondTitle="Subunternehmerportal" homeIcon="/logo.svg"
+			<f:ShellBar id="portalShell" title="{portal>/company}" secondTitle="Subunternehmerportal" homeIcon="{portal>/logo}"
 				homeIconTooltip="Meine Baustellen" homeIconPressed=".onHome" avatarPressed=".onAccount" showNotifications="false" showProductSwitcher="false">
 				<f:profile><Avatar initials="{portal>/initials}" displaySize="XS" tooltip="Konto"/></f:profile>
 			</f:ShellBar>
 		</customHeader>
 		<content>
 			<VBox class="eoPortalContent" renderType="Bare">
-				<Title text="Meine Baustellen" level="H1" class="sapUiSmallMarginBottom"/>
-				<Text text="{= 'Angemeldet für ' + (${portal>/profile/subcontractorName} || '') + '. Sie sehen nur Baustellen, die ' + (${portal>/profile/companyName} || 'der Betrieb') + ' für Sie freigegeben hat.' }"
-					wrapping="true" class="sapUiSmallMarginBottom"/>
-				<eo:LeafletMap id="portalMap" height="16rem" width="100%" zoom="9" markers="{view>/markers}" visible="{= ${view>/markers}.length > 0 }"
-					markerPress=".onMarker" class="sapUiSmallMarginBottom"/>
-				<List id="portalSiteList" items="{view>/sites}" busy="{view>/busy}" growing="true" growingThreshold="50" headerText="{view>/countText}"
-					noDataText="Zurzeit ist keine Baustelle für Sie freigegeben. Bei Fragen wenden Sie sich bitte an Ihren Ansprechpartner im Büro.">
-					<ObjectListItem title="{= (${view>number} ? ${view>number} + ' ' : '') + ${view>title} }" type="Navigation" press=".onOpen" icon="sap-icon://building">
-						<attributes>
-							<ObjectAttribute text="{view>address}"/>
-							<ObjectAttribute title="Freigabe" text="{view>period}"/>
-							<ObjectAttribute title="Nächster Termin" text="{view>next}" visible="{= !!${view>next} }"/>
-						</attributes>
-						<firstStatus><ObjectStatus text="{= ${view>nextAppointment} ? 'Termin' : '' }" state="Information" icon="{= ${view>nextAppointment} ? 'sap-icon://appointment-2' : '' }"/></firstStatus>
-					</ObjectListItem>
-				</List>
+				<VBox class="eoPortalHello" renderType="Bare">
+					<Title id="portalGreeting" text="{view>/greeting}" level="H1" wrapping="true" class="eoPortalHelloTitle"/>
+					<Text text="{view>/intro}" wrapping="true" class="eoPortalHelloText"/>
+				</VBox>
+				<OverflowToolbar class="eoPortalToolbar" style="Clear">
+					<SearchField id="portalSiteSearch" width="18rem" placeholder="Baustelle, Ort oder Nummer suchen" liveChange=".onSearch" search=".onSearch"/>
+					<SegmentedButton id="portalSiteFilter" selectedKey="{view>/filter}" selectionChange=".onFilter">
+						<items>
+							<SegmentedButtonItem key="all" text="Alle"/>
+							<SegmentedButtonItem key="news" text="Mit Neuigkeiten"/>
+							<SegmentedButtonItem key="week" text="Termine in 7 Tagen"/>
+						</items>
+					</SegmentedButton>
+					<ToolbarSpacer/>
+					<ToggleButton id="portalMapToggle" icon="sap-icon://map-2" text="Karte" pressed="{view>/showMap}" visible="{= ${view>/markers}.length > 0 }"/>
+					<Button id="portalCalendarAll" icon="sap-icon://appointment-2" text="Alle Termine in den Kalender" press=".onCalendar"
+						tooltip="Kalenderdatei (ICS) für Outlook, Google Kalender oder das Handy" visible="{= ${view>/sites}.length > 0 }"/>
+				</OverflowToolbar>
+				<eo:LeafletMap id="portalMap" height="18rem" width="100%" zoom="9" markers="{view>/markers}" visible="{= ${view>/showMap} &amp;&amp; ${view>/markers}.length > 0 }"
+					markerPress=".onMarker" class="eoPortalMap"/>
+				<f:GridContainer id="portalSiteGrid" items="{view>/visible}" busy="{view>/busy}" snapToRow="false" class="eoPortalGrid"
+					visible="{= ${view>/visible}.length > 0 }">
+					<f:layout><f:GridContainerSettings columnSize="22rem" gap="1rem"/></f:layout>
+					<f:layoutS><f:GridContainerSettings columnSize="100%" gap="0.75rem"/></f:layoutS>
+					<f:items>
+						<f:Card class="eoPortalSiteCard">
+							<f:layoutData><f:GridContainerItemLayoutData minRows="1" columns="1"/></f:layoutData>
+							<f:header>
+								<card:Header title="{view>title}" subtitle="{view>address}" iconSrc="sap-icon://building" iconBackgroundColor="Accent6"
+									statusText="{view>number}" press=".onOpen"/>
+							</f:header>
+							<f:content>
+								<VBox class="eoPortalCardBody" renderType="Bare">
+									<HBox alignItems="Center" class="eoPortalFact" renderType="Bare">
+										<core:Icon src="sap-icon://date-time" class="eoPortalFactIcon"/>
+										<VBox renderType="Bare">
+											<Label text="Freigabe"/>
+											<Text text="{view>period}"/>
+										</VBox>
+									</HBox>
+									<HBox alignItems="Center" class="eoPortalFact" renderType="Bare">
+										<core:Icon src="sap-icon://appointment-2" class="eoPortalFactIcon"/>
+										<VBox renderType="Bare">
+											<Label text="Nächster Termin"/>
+											<Text text="{= ${view>next} || 'Kein Termin geplant' }" wrapping="true"/>
+										</VBox>
+									</HBox>
+									<HBox items="{view>badges}" wrap="Wrap" class="eoPortalBadges" renderType="Bare">
+										<ObjectStatus text="{view>text}" state="{view>state}" icon="{view>icon}" inverted="true"/>
+									</HBox>
+									<HBox justifyContent="End" class="eoPortalCardActions" renderType="Bare">
+										<Button text="Öffnen" type="Emphasized" icon="sap-icon://navigation-right-arrow" iconFirst="false" press=".onOpen"/>
+									</HBox>
+								</VBox>
+							</f:content>
+						</f:Card>
+					</f:items>
+				</f:GridContainer>
+				<IllustratedMessage id="portalEmpty" visible="{= !${view>/busy} &amp;&amp; ${view>/visible}.length === 0 }"
+					illustrationType="{= ${view>/sites}.length === 0 ? 'sapIllus-NoEntries' : 'sapIllus-NoSearchResults' }"
+					title="{= ${view>/sites}.length === 0 ? 'Zurzeit keine Baustelle freigegeben' : 'Keine passende Baustelle' }"
+					description="{= ${view>/sites}.length === 0 ? 'Sobald das Büro Ihnen eine Baustelle freigibt, erscheint sie hier. Bei Fragen wenden Sie sich an Ihren Ansprechpartner.' : 'Bitte passen Sie Suche oder Filter an.' }"
+					enableVerticalResponsiveness="true"/>
 			</VBox>
 		</content>
 	</Page>

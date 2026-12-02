@@ -28,6 +28,9 @@ public sealed class Subcontractor : IVersionedEntity
     public Guid? SupplierId { get; private set; }
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>E-Mail an die Zugänge bei neuer Freigabe, neuen Dokumenten und Antworten des Büros.</summary>
+    public bool NotifyByEmail { get; private set; } = true;
+
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -50,6 +53,8 @@ public sealed class Subcontractor : IVersionedEntity
     }
 
     public void SetActive(bool active) => IsActive = active;
+
+    public void SetNotifications(bool byEmail) => NotifyByEmail = byEmail;
 
     internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
@@ -101,6 +106,11 @@ public sealed class SubcontractorShare : IVersionedEntity
     /// <summary>Einzeln freigegebene Dokumente der Bauakte (Bereich „Dokumente“).</summary>
     public List<Guid> DocumentFileIds { get; private set; } = [];
     public Guid CreatedByUserId { get; private set; }
+
+    /// <summary>Stand der E-Mail „Neue Dokumente“: Dateien danach werden beim nächsten Lauf gemeldet.</summary>
+    public DateTimeOffset? LastNotifiedAt { get; private set; }
+
+    public void Notified(DateTimeOffset at) => LastNotifiedAt = at;
 
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -194,7 +204,7 @@ public sealed class SubcontractorMessage
     public string Text { get; private set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>Vom Büro gelesen (nur Nachrichten des Subunternehmers).</summary>
+    /// <summary>Vom Empfänger gelesen: Nachrichten des Subunternehmers vom Büro, Antworten des Büros vom Subunternehmer.</summary>
     public DateTimeOffset? ReadAt { get; private set; }
 
     private SubcontractorMessage()
@@ -208,11 +218,78 @@ public sealed class SubcontractorMessage
         {
             Id = id, ShareId = share.Id, BauakteId = share.BauakteId, SubcontractorId = share.SubcontractorId, AuthorUserId = author,
             FromOffice = fromOffice, Text = clean.Length > MaxTextLength ? clean[..MaxTextLength] : clean, CreatedAt = at,
-            ReadAt = fromOffice ? at : null,
         };
     }
 
     public void MarkRead(DateTimeOffset at) => ReadAt ??= at;
+}
+
+/// <summary>Letzter Besuch einer Baustelle im Portal (je Zugang): Grundlage für „Neu seit letztem Besuch“.</summary>
+public sealed class SubcontractorVisit
+{
+    public Guid UserId { get; private set; }
+    public Guid BauakteId { get; private set; }
+    public DateTimeOffset LastSeenAt { get; private set; }
+
+    private SubcontractorVisit()
+    {
+    }
+
+    public static SubcontractorVisit Create(Guid userId, Guid bauakteId, DateTimeOffset at) => new() { UserId = userId, BauakteId = bauakteId, LastSeenAt = at };
+
+    public void Seen(DateTimeOffset at) => LastSeenAt = at;
+}
+
+/// <summary>
+/// „Passwort vergessen“ im Portal: einmaliger Link mit Ablauf. Gespeichert wird nur der SHA-256 des Schlüssels.
+/// </summary>
+public sealed class PortalPasswordReset
+{
+    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(60);
+
+    public Guid Id { get; private set; }
+    public Guid UserId { get; private set; }
+    public string TokenHash { get; private set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public DateTimeOffset? UsedAt { get; private set; }
+
+    private PortalPasswordReset()
+    {
+    }
+
+    public static PortalPasswordReset Create(Guid userId, string tokenHash, DateTimeOffset now) => new()
+    {
+        Id = Guid.CreateVersion7(now), UserId = userId, TokenHash = tokenHash, CreatedAt = now, ExpiresAt = now + Lifetime,
+    };
+
+    public bool IsValid(DateTimeOffset now) => UsedAt is null && ExpiresAt > now;
+
+    public void Use(DateTimeOffset now) => UsedAt = now;
+}
+
+internal sealed class SubcontractorVisitConfiguration : IEntityTypeConfiguration<SubcontractorVisit>
+{
+    public void Configure(EntityTypeBuilder<SubcontractorVisit> builder)
+    {
+        builder.ToTable("subcontractor_visits");
+        builder.HasKey(v => new { v.UserId, v.BauakteId });
+        builder.HasOne<User>().WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Bauakte>().WithMany().HasForeignKey(v => v.BauakteId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class PortalPasswordResetConfiguration : IEntityTypeConfiguration<PortalPasswordReset>
+{
+    public void Configure(EntityTypeBuilder<PortalPasswordReset> builder)
+    {
+        builder.ToTable("portal_password_resets");
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.TokenHash).HasMaxLength(64).IsFixedLength();
+        builder.HasIndex(r => r.TokenHash).IsUnique();
+        builder.HasIndex(r => r.UserId);
+        builder.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
 }
 
 internal sealed class SubcontractorConfiguration : IEntityTypeConfiguration<Subcontractor>

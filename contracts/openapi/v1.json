@@ -25009,6 +25009,88 @@
         ]
       }
     },
+    "/api/v1/subcontractors/shares/active": {
+      "get": {
+        "tags": [
+          "Subunternehmerportal"
+        ],
+        "summary": "Alle laufenden und geplanten Freigaben (Ablaufdatum, bald ablaufende zuerst)",
+        "operationId": "ListActiveSubcontractorShares",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SubcontractorShareResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/subcontractors/shares/{shareId}/preview": {
+      "get": {
+        "tags": [
+          "Subunternehmerportal"
+        ],
+        "summary": "So sieht der Subunternehmer die Baustelle (ohne den Besuch zu vermerken)",
+        "operationId": "PreviewSubcontractorShare",
+        "parameters": [
+          {
+            "name": "shareId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalSiteDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/subcontractors/shares": {
       "get": {
         "tags": [
@@ -25730,6 +25812,71 @@
         ]
       }
     },
+    "/api/v1/portal/sites/{id}/appointments.ics": {
+      "get": {
+        "tags": [
+          "Subunternehmerportal"
+        ],
+        "summary": "Termine der Baustelle als Kalenderdatei (iCalendar)",
+        "operationId": "GetPortalSiteCalendar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/portal/appointments.ics": {
+      "get": {
+        "tags": [
+          "Subunternehmerportal"
+        ],
+        "summary": "Alle Termine der freigegebenen Baustellen als Kalenderdatei (iCalendar)",
+        "operationId": "GetPortalCalendar",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/portal/sites/{id}/messages": {
       "post": {
         "tags": [
@@ -25798,6 +25945,64 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/api/v1/portal/password-reset/request": {
+      "post": {
+        "tags": [
+          "Subunternehmerportal"
+        ],
+        "summary": "Link zum Zurücksetzen des Passworts per E-Mail anfordern (Antwort immer 202)",
+        "operationId": "RequestPortalPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalPasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/password-reset/confirm": {
+      "post": {
+        "tags": [
+          "Subunternehmerportal"
+        ],
+        "summary": "Neues Passwort mit dem Link aus der E-Mail setzen",
+        "operationId": "ConfirmPortalPasswordReset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalPasswordResetConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/teams/people": {
@@ -53974,6 +54179,22 @@
           },
           "own": {
             "type": "boolean"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "group": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isNew": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -54023,6 +54244,13 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -54034,6 +54262,35 @@
         "properties": {
           "text": {
             "maxLength": 4000,
+            "type": "string"
+          }
+        }
+      },
+      "PortalPasswordResetConfirm": {
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "newPassword": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        }
+      },
+      "PortalPasswordResetRequest": {
+        "required": [
+          "login"
+        ],
+        "type": "object",
+        "properties": {
+          "login": {
+            "maxLength": 320,
             "type": "string"
           }
         }
@@ -54065,6 +54322,10 @@
           },
           "map": {
             "$ref": "#/components/schemas/PortalMap"
+          },
+          "hasLogo": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -54156,6 +54417,23 @@
                 "$ref": "#/components/schemas/PortalAppointment"
               }
             ]
+          },
+          "newFiles": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "unreadMessages": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "endsInDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -54230,6 +54508,13 @@
             "items": {
               "$ref": "#/components/schemas/PortalMessage"
             }
+          },
+          "lastVisitAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -60452,6 +60737,10 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "notifyByEmail": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -62041,6 +62330,10 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "notifyByEmail": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -62102,6 +62395,10 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "notifyByEmail": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -62266,6 +62563,24 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "endsInDays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "lastVisitAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "planned": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

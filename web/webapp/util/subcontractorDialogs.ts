@@ -17,12 +17,21 @@ import FeedListItem from "sap/m/FeedListItem";
 import MultiComboBox from "sap/m/MultiComboBox";
 import ListItem from "sap/ui/core/ListItem";
 import { del, get, post, problemMessage, put } from "./api";
-import { openForm, type Field, type FormHandle } from "./forms";
+import { bauakteInput, openForm, type Field, type FormHandle } from "./forms";
+import Title from "sap/m/Title";
+import Label from "sap/m/Label";
+import Switch from "sap/m/Switch";
+import DatePicker from "sap/m/DatePicker";
+import Select from "sap/m/Select";
+import FlexBox from "sap/m/FlexBox";
+import HBox from "sap/m/HBox";
+import Icon from "sap/ui/core/Icon";
+import Item from "sap/ui/core/Item";
 import { uuidv7 } from "./ids";
 import type { ContactResponse, FileResponse } from "./models";
 import { session } from "./session";
 import {
-	appointmentText, SHARE_AREAS, shareableDocument, type SubcontractorAccountCreated, type SubcontractorAppointment, type SubcontractorDetail,
+	appointmentText, periodText, SHARE_AREAS, shareableDocument, siteAddress, type PortalSiteDetail, type SubcontractorAccountCreated, type SubcontractorAppointment, type SubcontractorDetail,
 	type SubcontractorListItem, type SubcontractorMessage, type SubcontractorShare,
 } from "./subcontractors";
 
@@ -57,17 +66,20 @@ export async function editSubcontractor(item: SubcontractorDetail | null): Promi
 		{ key: "phone", label: "Telefon", maxLength: 50 },
 		{ key: "notes", label: "Interne Notiz", type: "textarea", rows: 2, maxLength: 2000, help: "Nur für das Büro sichtbar, nie im Portal." },
 		{ key: "isActive", label: "Aktiv", type: "switch", help: "Inaktive Subunternehmer sehen im Portal nichts mehr." },
+		{ key: "notifyByEmail", label: "Benachrichtigungen", type: "switch",
+			help: "Die Zugänge erhalten bei neuer Freigabe, neuen Dokumenten und Antworten des Büros eine E-Mail und in der App eine Pushnachricht." },
 	];
 	return openForm<SubcontractorDetail>({
 		title: item ? "Subunternehmer bearbeiten" : "Subunternehmer anlegen", width: "40rem",
-		initial: item ? { ...item } : { isActive: true },
+		initial: item ? { ...item, notifyByEmail: item.notifyByEmail !== false } : { isActive: true, notifyByEmail: true },
 		fields,
 		submit: async (v) => {
 			const id = item?.id ?? uuidv7();
 			const text = (k: string) => (v[k] ? String(v[k]).trim() || null : null);
 			return put<SubcontractorDetail>(`subcontractors/${id}`, {
 				name: v.name, trade: text("trade"), email: text("email"), phone: text("phone"), notes: text("notes"),
-				contactId: text("contactId"), supplierId: text("supplierId"), isActive: !!v.isActive, version: item?.version,
+				contactId: text("contactId"), supplierId: text("supplierId"), isActive: !!v.isActive,
+				notifyByEmail: !!v.notifyByEmail, version: item?.version,
 			});
 		},
 	});
@@ -109,89 +121,208 @@ export async function setAccountActive(firm: SubcontractorDetail, userId: string
 	await post(`subcontractors/${firm.id}/accounts/${userId}/${active ? "activate" : "deactivate"}`);
 }
 
-/** Dokumente der Bauakte, die freigegeben werden dürfen (ohne Angebote, Aufträge, Rechnungen). */
-async function shareableDocuments(bauakteId: string): Promise<{ key: string; text: string; additionalText?: string }[]> {
-	const files = await get<FileResponse[]>(`bauakten/${bauakteId}/files`, { kind: "document" }).catch(() => [] as FileResponse[]);
+interface DocOption { key: string; text: string; additionalText?: string }
+
+/** Dateien der Bauakte für die Freigabe: freigebbare Dokumente (ohne Pläne und Belege mit Preisen), Zahl der Pläne und Fotos. */
+async function bauakteFiles(bauakteId: string): Promise<{ documents: DocOption[]; plans: number; photos: number }> {
+	const files = await get<FileResponse[]>(`bauakten/${bauakteId}/files`).catch(() => [] as FileResponse[]);
 	const superseded = new Set(files.map((f) => f.previousVersionId).filter(Boolean));
-	return files.filter((f) => f.state === "stored" && !superseded.has(f.id) && shareableDocument(f.category) && f.category !== "plan")
-		.map((f) => ({ key: f.id, text: f.originalName, additionalText: f.folder ?? undefined }));
+	const current = files.filter((f) => f.state === "stored" && !superseded.has(f.id));
+	return {
+		documents: current.filter((f) => f.kind === "document" && shareableDocument(f.category) && f.category !== "plan")
+			.map((f) => ({ key: f.id, text: f.originalName, additionalText: f.folder ?? undefined })),
+		plans: current.filter((f) => f.kind === "document" && f.category === "plan").length,
+		photos: current.filter((f) => f.kind === "photo").length,
+	};
 }
 
+/** Erklärung der Bereiche einer Freigabe. */
+export const AREA_HELP: Record<string, string> = {
+	showPlans: "Alle Dokumente der Art „Plan“ in der aktuellen Fassung ansehen und herunterladen.",
+	showDocuments: "Nur die unten ausgewählten Dokumente. Angebote, Aufträge und Rechnungen sind wegen der Preise ausgeschlossen.",
+	showInfo: "„Hinweise und Zugang“ der Bauakte und Ihr Hinweis an den Subunternehmer.",
+	showAppointments: "Termine dieser Freigabe, auch als Kalenderdatei.",
+	showPhotos: "Fotos der Bauakte (ohne Uploads anderer Subunternehmer).",
+	allowUpload: "Der Subunternehmer darf Fotos und Dokumente hochladen. Sie liegen in der Bauakte im Ordner des Subunternehmers.",
+	allowMessages: "Der Subunternehmer schreibt Rückmeldungen an das Büro, Sie antworten hier.",
+};
+
 /**
- * Bauakte für einen Subunternehmer freigeben bzw. Freigabe ändern. Aus der Bauakte (bauakteId) wird der Subunternehmer
- * gewählt, aus der Verwaltung (firmId) die Bauakte.
+ * Bauakte für einen Subunternehmer freigeben bzw. Freigabe ändern: Zeitraum, Bereiche als Schalter mit Erklärung, einzelne Dokumente,
+ * Hinweis, daneben „So sieht der Subunternehmer die Baustelle“. Aus der Bauakte (bauakteId) wird der Subunternehmer gewählt, aus der
+ * Verwaltung (firmId) die Bauakte.
  */
 export async function editShare(options: { share?: SubcontractorShare; firmId?: string; bauakteId?: string; bauakteTitle?: string }):
 	Promise<SubcontractorShare | null> {
 	const share = options.share;
-	const bauakteId = share?.bauakteId ?? options.bauakteId;
-	const firms = !share && !options.firmId
-		? (await get<SubcontractorListItem[]>("subcontractors")).filter((f) => f.isActive) : [];
+	const firms = !share && !options.firmId ? (await get<SubcontractorListItem[]>("subcontractors")).filter((f) => f.isActive) : [];
 	if (!share && !options.firmId && firms.length === 0) {
 		MessageBox.information("Bitte legen Sie zuerst unter Verwaltung › Subunternehmer einen Subunternehmer an.", { title: "Kein Subunternehmer" });
 		return null;
 	}
-	const documents = bauakteId ? await shareableDocuments(bauakteId) : [];
-	const fields: Field[] = [
-		...(share ? [{ key: "info0", type: "info" as const, label: `${share.subcontractorName}: ${[share.bauakteNumber, share.bauakteTitle].filter(Boolean).join(" ")}` }]
-			: options.firmId
-				? [{ key: "bauakteId", label: "Bauakte", type: "bauakte" as const, required: true,
-					onChange: (value: unknown, form: FormHandle) => {
-						const multi = form.control("documentFileIds") as MultiComboBox | undefined;
-						if (!multi || typeof value !== "string" || !value) return;
-						void shareableDocuments(value).then((list) => {
-							multi.removeAllItems();
-							for (const d of list) multi.addItem(new ListItem({ key: d.key, text: d.text, additionalText: d.additionalText }));
-						});
-					} }]
-				: [{ key: "subcontractorId", label: "Subunternehmer", type: "select" as const, required: true,
-					options: firms.map((f) => ({ key: f.id, text: f.trade ? `${f.name} (${f.trade})` : f.name })) }]),
-		{ key: "validFrom", label: "Freigabe ab", type: "date", help: "Leer: ab sofort." },
-		{ key: "validUntil", label: "Freigabe bis", type: "date", help: "Leer: unbefristet. Nach dem letzten Tag sieht der Subunternehmer die Baustelle nicht mehr.",
-			validate: (value, values) => value && values.validFrom && String(value) < String(values.validFrom) ? "Das Ende liegt vor dem Beginn." : null },
-		{ key: "areas", label: "Bereiche", type: "section" },
-		...SHARE_AREAS.map((a) => ({ key: a.key, label: a.label, type: "checkbox" as const, placeholder: areaHelp(a.key) })),
-		{ key: "documentFileIds", label: "Freigegebene Dokumente", type: "multi", options: documents,
-			placeholder: documents.length ? "Dokumente auswählen" : "Keine freigebbaren Dokumente",
-			help: "Nur mit Bereich „Dokumente“. Angebote, Aufträge und Rechnungen (Preise) lassen sich nicht freigeben; Pläne sind über „Pläne“ freigegeben." },
-		{ key: "info", label: "Hinweis an den Subunternehmer", type: "textarea", rows: 3, maxLength: 3000,
-			placeholder: "z. B. Leistungsumfang, Ansprechpartner, Besonderheiten. Erscheint unter „Infos und Hinweise“." },
-	];
-	const initial: Record<string, unknown> = share
-		? { ...share }
-		: { showPlans: true, showDocuments: false, showInfo: true, showAppointments: true, showPhotos: false, allowUpload: true, allowMessages: true,
-			documentFileIds: [], bauakteId: options.bauakteId, subcontractorId: firms[0]?.id };
-	return openForm<SubcontractorShare>({
-		title: share ? "Freigabe bearbeiten" : "Für Subunternehmer freigeben", width: "42rem",
-		intro: share ? undefined : "Der Subunternehmer sieht im Portal und in der App nur diese Baustelle mit den gewählten Bereichen. Keine Preise, keine internen Notizen.",
-		initial, fields,
-		submitText: share ? undefined : "Freigeben",
-		submit: async (v) => {
-			const date = (k: string) => (v[k] ? String(v[k]) : null);
-			const body = {
-				subcontractorId: share?.subcontractorId ?? options.firmId ?? v.subcontractorId,
-				bauakteId: share?.bauakteId ?? options.bauakteId ?? v.bauakteId,
-				validFrom: date("validFrom"), validUntil: date("validUntil"),
-				...Object.fromEntries(SHARE_AREAS.map((a) => [a.key, !!v[a.key]])),
-				info: v.info ? String(v.info) : null,
-				documentFileIds: v.showDocuments ? (v.documentFileIds as string[] | undefined) ?? [] : [],
-				version: share?.version,
-			};
-			return put<SubcontractorShare>(`subcontractors/shares/${share?.id ?? uuidv7()}`, body);
-		},
+	let bauakteId = share?.bauakteId ?? options.bauakteId ?? "";
+	let info = bauakteId ? await bauakteFiles(bauakteId) : { documents: [] as DocOption[], plans: 0, photos: 0 };
+	const values: Record<string, unknown> = share ? { ...share } : {
+		showPlans: true, showDocuments: false, showInfo: true, showAppointments: true, showPhotos: false, allowUpload: true, allowMessages: true,
+		documentFileIds: [], subcontractorId: firms[0]?.id, validFrom: null, validUntil: null, info: "",
+	};
+
+	return new Promise((resolve) => {
+		let result: SubcontractorShare | null = null;
+		const error = new MessageStrip({ type: "Error", showIcon: true, visible: false }).addStyleClass("sapUiSmallMarginBottom");
+		const left = new VBox({ renderType: "Bare" }).addStyleClass("eoShareForm");
+		const summary = new VBox({ renderType: "Bare" }).addStyleClass("eoSharePreview");
+		const docs = new MultiComboBox({ width: "100%", placeholder: "Dokumente auswählen", showSelectAll: false,
+			selectionFinish: () => { values.documentFileIds = docs.getSelectedKeys(); refresh(); } });
+		const fillDocs = () => {
+			docs.removeAllItems();
+			for (const d of info.documents) docs.addItem(new ListItem({ key: d.key, text: d.text, additionalText: d.additionalText }));
+			docs.setSelectedKeys((values.documentFileIds as string[]) ?? []);
+			docs.setPlaceholder(info.documents.length ? "Dokumente auswählen" : "Keine freigebbaren Dokumente");
+		};
+		fillDocs();
+
+		if (share) {
+			left.addItem(new Title({ text: `${share.subcontractorName}: ${[share.bauakteNumber, share.bauakteTitle].filter(Boolean).join(" ")}`, level: "H3", wrapping: true })
+				.addStyleClass("sapUiSmallMarginBottom"));
+		} else if (options.firmId) {
+			const picker = bauakteInput(`shareBauakte${Date.now()}`, null, undefined, (v) => {
+				bauakteId = v ?? "";
+				if (!bauakteId) return;
+				void bauakteFiles(bauakteId).then((loaded) => { info = loaded; fillDocs(); refresh(); });
+			});
+			left.addItem(new Label({ text: "Bauakte", required: true, labelFor: picker.control }));
+			left.addItem(picker.control);
+		} else {
+			const select = new Select({ width: "100%", selectedKey: String(values.subcontractorId ?? ""), change: () => { values.subcontractorId = select.getSelectedKey(); refresh(); },
+				items: firms.map((f) => new Item({ key: f.id, text: f.trade ? `${f.name} (${f.trade})` : f.name })) });
+			left.addItem(new Label({ text: "Subunternehmer", required: true, labelFor: select }));
+			left.addItem(select);
+		}
+
+		const from = new DatePicker({ value: (values.validFrom as string) ?? "", valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy", placeholder: "ab sofort",
+			change: () => { values.validFrom = from.getValue() || null; refresh(); } });
+		const until = new DatePicker({ value: (values.validUntil as string) ?? "", valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy", placeholder: "unbefristet",
+			change: () => { values.validUntil = until.getValue() || null; refresh(); } });
+		left.addItem(new Title({ text: "Zeitraum", level: "H4" }).addStyleClass("sapUiSmallMarginTop"));
+		left.addItem(new HBox({ renderType: "Bare", wrap: "Wrap", items: [
+			new VBox({ items: [new Label({ text: "Freigabe ab", labelFor: from }), from] }).addStyleClass("eoShareDate"),
+			new VBox({ items: [new Label({ text: "Freigabe bis", labelFor: until }), until] }).addStyleClass("eoShareDate"),
+		] }).addStyleClass("eoShareDates"));
+		left.addItem(new Text({ text: "Außerhalb des Zeitraums sieht der Subunternehmer die Baustelle nicht." }).addStyleClass("eoHelpText"));
+
+		left.addItem(new Title({ text: "Was der Subunternehmer sieht und darf", level: "H4" }).addStyleClass("sapUiSmallMarginTop"));
+		for (const area of SHARE_AREAS) {
+			const sw = new Switch({ state: values[area.key] === true, customTextOn: " ", customTextOff: " ",
+				change: () => { values[area.key] = sw.getState(); refresh(); } }).data("area", area.key, true);
+			left.addItem(new HBox({ alignItems: "Start", justifyContent: "SpaceBetween", renderType: "Bare", items: [
+				new VBox({ renderType: "Bare", items: [new Label({ text: area.label, labelFor: sw, design: "Bold" }), new Text({ text: AREA_HELP[area.key] ?? "" }).addStyleClass("eoHelpText")] }),
+				sw,
+			] }).addStyleClass("eoShareArea"));
+			if (area.key === "showDocuments") left.addItem(new VBox({ renderType: "Bare", items: [docs] }).addStyleClass("eoShareDocs"));
+		}
+		const note = new TextArea({ value: String(values.info ?? ""), rows: 3, width: "100%", maxLength: 3000, growing: true,
+			placeholder: "z. B. Leistungsumfang, Besonderheiten, Ansprechpartner. Erscheint unter „Infos und Hinweise“.",
+			liveChange: () => { values.info = note.getValue(); refresh(); } });
+		left.addItem(new Label({ text: "Hinweis an den Subunternehmer", labelFor: note }).addStyleClass("sapUiSmallMarginTop"));
+		left.addItem(note);
+
+		const refresh = () => {
+			docs.setEnabled(values.showDocuments === true);
+			summary.destroyItems();
+			summary.addItem(new Title({ text: "So sieht der Subunternehmer die Baustelle", level: "H4" }));
+			const firmName = share?.subcontractorName ?? firms.find((f) => f.id === values.subcontractorId)?.name;
+			if (firmName) summary.addItem(new Text({ text: firmName }).addStyleClass("eoMuted"));
+			const lines: { icon: string; text: string; on: boolean }[] = [
+				{ icon: "sap-icon://date-time", text: `Zeitraum: ${periodText((values.validFrom as string) || null, (values.validUntil as string) || null)}`, on: true },
+				{ icon: "sap-icon://map", text: "Adresse, Karte und Route", on: true },
+				{ icon: "sap-icon://person-placeholder", text: "Bauleitung und Ansprechpartner mit Telefon", on: true },
+				{ icon: "sap-icon://pdf-attachment", text: bauakteId ? `Pläne (${info.plans})` : "Pläne", on: values.showPlans === true },
+				{ icon: "sap-icon://documents", text: `Dokumente (${((values.documentFileIds as string[]) ?? []).length} ausgewählt)`, on: values.showDocuments === true },
+				{ icon: "sap-icon://message-information", text: values.info ? "Infos und Hinweise mit Ihrem Hinweis" : "Infos und Hinweise", on: values.showInfo === true },
+				{ icon: "sap-icon://appointment-2", text: "Termine und Kalenderdatei", on: values.showAppointments === true },
+				{ icon: "sap-icon://camera", text: bauakteId ? `Fotos (${info.photos})` : "Fotos", on: values.showPhotos === true },
+				{ icon: "sap-icon://upload", text: "Fotos und Dokumente hochladen", on: values.allowUpload === true },
+				{ icon: "sap-icon://post", text: "Nachrichten an das Büro", on: values.allowMessages === true },
+			];
+			for (const l of lines) {
+				summary.addItem(new HBox({ alignItems: "Center", renderType: "Bare", items: [
+					new Icon({ src: l.on ? l.icon : "sap-icon://hide", color: l.on ? "Default" : "NonInteractive" }).addStyleClass("eoSharePreviewIcon"),
+					new Text({ text: l.on ? l.text : `${l.text}: nicht sichtbar` }).addStyleClass(l.on ? "eoSharePreviewOn" : "eoSharePreviewOff"),
+				] }).addStyleClass("eoSharePreviewLine"));
+			}
+			summary.addItem(new Text({ text: "Nie sichtbar: Preise, Belege, Kundendaten, interne Notizen und andere Bauakten." }).addStyleClass("eoHelpText sapUiSmallMarginTop"));
+			if (share) {
+				summary.addItem(new Button({ text: "Vollständige Vorschau", icon: "sap-icon://show", type: "Transparent", press: () => void openSharePreview(share) })
+					.addStyleClass("sapUiSmallMarginTop"));
+			}
+		};
+		refresh();
+
+		const dialog = new Dialog({
+			title: share ? "Freigabe bearbeiten" : "Für Subunternehmer freigeben", contentWidth: "60rem", resizable: true, draggable: true,
+			content: [new VBox({ renderType: "Bare", items: [error, new FlexBox({ wrap: "Wrap", renderType: "Bare", items: [left, summary] }).addStyleClass("eoShareLayout")] })
+				.addStyleClass("sapUiSmallMargin")],
+			beginButton: new Button({ text: share ? "Speichern" : "Freigeben", type: "Emphasized", press: async () => {
+				error.setVisible(false);
+				const target = share?.bauakteId ?? options.bauakteId ?? bauakteId;
+				if (!target) {
+					error.setText("Bitte wählen Sie eine Bauakte.").setVisible(true);
+					return;
+				}
+				if (values.validFrom && values.validUntil && String(values.validUntil) < String(values.validFrom)) {
+					error.setText("Das Ende der Freigabe liegt vor dem Beginn.").setVisible(true);
+					return;
+				}
+				dialog.setBusy(true);
+				try {
+					result = await put<SubcontractorShare>(`subcontractors/shares/${share?.id ?? uuidv7()}`, {
+						subcontractorId: share?.subcontractorId ?? options.firmId ?? values.subcontractorId, bauakteId: target,
+						validFrom: values.validFrom || null, validUntil: values.validUntil || null,
+						...Object.fromEntries(SHARE_AREAS.map((a) => [a.key, values[a.key] === true])),
+						info: values.info ? String(values.info) : null,
+						documentFileIds: values.showDocuments === true ? (values.documentFileIds as string[]) ?? [] : [],
+						version: share?.version,
+					});
+					dialog.close();
+				} catch (e) {
+					error.setText(problemMessage(e)).setVisible(true);
+				} finally {
+					dialog.setBusy(false);
+				}
+			} }),
+			endButton: new Button({ text: "Abbrechen", press: () => dialog.close() }),
+			afterClose: () => { dialog.destroy(); resolve(result); },
+		}).addStyleClass("eoShareDialog");
+		dialog.open();
 	});
 }
 
-function areaHelp(key: string): string {
-	switch (key) {
-		case "showPlans": return "Dokumente der Art „Plan“ ansehen und herunterladen";
-		case "showDocuments": return "Einzeln ausgewählte Dokumente";
-		case "showInfo": return "Hinweise und Zugang der Bauakte sowie Ihr Hinweis";
-		case "showAppointments": return "Termine dieser Freigabe";
-		case "showPhotos": return "Fotos der Bauakte (ohne Uploads anderer Subunternehmer)";
-		case "allowUpload": return "Fotos und Dokumente hochladen";
-		default: return "Rückmeldungen an das Büro schreiben";
-	}
+/** „So sieht der Subunternehmer die Baustelle“: die Baustelle mit den Augen des Subunternehmers (Inhalte vom Server). */
+export async function openSharePreview(share: SubcontractorShare): Promise<void> {
+	const d = await get<PortalSiteDetail>(`subcontractors/shares/${share.id}/preview`);
+	const box = new VBox({ renderType: "Bare" }).addStyleClass("sapUiSmallMargin eoSharePreviewFull");
+	box.addItem(new Title({ text: [d.site.number, d.site.title].filter(Boolean).join(" "), level: "H2", wrapping: true }));
+	box.addItem(new Text({ text: `${siteAddress(d.site) || "Adresse folgt"}. Freigabe: ${periodText(d.site.validFrom, d.site.validUntil)}` }).addStyleClass("eoMuted"));
+	const section = (title: string, lines: string[], empty: string) => {
+		box.addItem(new Title({ text: title, level: "H4" }).addStyleClass("sapUiSmallMarginTop"));
+		box.addItem(new Text({ text: lines.length ? lines.join("\n") : empty, renderWhitespace: true }));
+	};
+	section("Ansprechpartner", d.contacts.map((c) => `${c.role}: ${c.name}${c.phone ? `, ${c.phone}` : ""}`), "keine");
+	if (d.site.areas.info) section("Infos und Hinweise", [d.info, d.siteNotes].filter((x): x is string => !!x), "keine Hinweise");
+	if (d.site.areas.appointments) section("Termine", d.appointments.map((a) => `${appointmentText(a)}: ${a.title}`), "keine Termine");
+	if (d.site.areas.plans) section("Pläne", d.plans.map((f) => f.name), "keine Pläne");
+	if (d.site.areas.documents) section("Dokumente", d.documents.map((f) => f.name), "keine Dokumente");
+	if (d.site.areas.photos) section("Fotos", d.photos.length ? [`${d.photos.length} Fotos`] : [], "keine Fotos");
+	section("Uploads des Subunternehmers", d.uploads.map((f) => f.name), "keine");
+	const dialog = new Dialog({
+		title: `Vorschau: ${share.subcontractorName}`, contentWidth: "40rem", resizable: true, draggable: true,
+		content: [new MessageStrip({ text: "So sieht der Subunternehmer diese Baustelle heute im Portal und in der App.", type: "Information", showIcon: true })
+			.addStyleClass("sapUiSmallMargin"), box],
+		endButton: new Button({ text: "Schließen", press: () => dialog.close() }),
+		afterClose: () => dialog.destroy(),
+	});
+	dialog.open();
 }
 
 /** Freigabe beenden (mit Rückfrage). */

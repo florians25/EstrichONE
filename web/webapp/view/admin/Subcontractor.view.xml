@@ -59,15 +59,16 @@
 								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum"/></Column>
 								<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Bereiche"/></Column>
 								<Column width="8rem"><Text text="Status"/></Column>
-								<Column width="12rem" hAlign="End"><Text text=""/></Column>
+								<Column width="14rem" hAlign="End"><Text text=""/></Column>
 							</columns>
 							<items>
 								<ColumnListItem>
 									<Link text="{= (${view>bauakteNumber} ? ${view>bauakteNumber} + ' ' : '') + ${view>bauakteTitle} }" href="/bauakten/{view>bauakteId}?abschnitt=subunternehmer" wrapping="true"/>
 									<Text text="{view>periodText}"/>
 									<Text text="{view>areasText}" wrapping="true"/>
-									<ObjectStatus text="{view>stateText}" state="{view>stateState}"/>
+									<VBox renderType="Bare"><ObjectStatus text="{view>stateText}" state="{view>stateState}"/><Text text="{view>visitText}" class="eoMuted"/></VBox>
 									<HBox justifyContent="End" renderType="Bare">
+										<Button icon="sap-icon://show" type="Transparent" tooltip="So sieht der Subunternehmer die Baustelle" press=".onPreview"/>
 										<Button icon="sap-icon://edit" type="Transparent" tooltip="Freigabe bearbeiten" press=".onEditShare"/>
 										<Button icon="sap-icon://appointment-2" type="Transparent" tooltip="Termine" press=".onAppointments"/>
 										<Button icon="sap-icon://post" type="{= ${view>unreadMessages} > 0 ? 'Emphasized' : 'Transparent' }"

@@ -58,6 +58,28 @@ internal sealed class UserAccounts(EstrichOneDbContext db, PasswordHasher hasher
         return password;
     }
 
+    public async Task SetPasswordAsync(Guid userId, string password, CancellationToken cancellationToken)
+    {
+        var user = await db.Set<User>().SingleAsync(u => u.Id == userId, cancellationToken);
+        var problem = PasswordPolicy.Validate(password, user.UserName, user.Email);
+        if (problem is not null)
+        {
+            throw new PasswordRejectedException(problem);
+        }
+
+        var credential = await db.Set<LocalCredential>().SingleOrDefaultAsync(c => c.UserId == userId, cancellationToken);
+        if (credential is null)
+        {
+            db.Add(new LocalCredential(userId, hasher.Hash(password), clock.GetUtcNow(), mustChange: false));
+        }
+        else
+        {
+            credential.Change(hasher.Hash(password), clock.GetUtcNow(), mustChange: false);
+        }
+
+        await sessions.RevokeAllAsync(userId, null, "password_reset", cancellationToken);
+    }
+
     public async Task SetActiveAsync(Guid userId, bool active, CancellationToken cancellationToken)
     {
         var user = await db.Set<User>().SingleAsync(u => u.Id == userId, cancellationToken);

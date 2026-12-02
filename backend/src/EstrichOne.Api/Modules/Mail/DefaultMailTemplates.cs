@@ -42,6 +42,21 @@ public static class DefaultMailTemplates
             "Benutzername: {{benutzername}}\nEinmalpasswort: {{passwort}}\n\nBitte vergeben Sie bei der ersten Anmeldung ein eigenes Passwort. " +
             "Das Portal steht auch in der App EstrichONE für iPhone und Android zur Verfügung; melden Sie sich dort mit denselben Daten an.\n\n" +
             "Mit freundlichen Grüßen\n{{firma}}", ["name", "subunternehmer", "benutzername", "passwort", "link", "firma", "adresse"]),
+        new(MailTemplateKeys.SubcontractorShared, "Subunternehmerportal: neue Baustelle", "Neue Baustelle im Portal: {{baustelle}}",
+            "Guten Tag {{name}},\n\n{{firma}} hat Ihnen die Baustelle {{baustelle}} ({{anschrift}}) im Subunternehmerportal freigegeben, Zeitraum: {{zeitraum}}.\n\n" +
+            "Pläne, Hinweise und Termine finden Sie hier:\n{{adresse}}{{pfad}}\n\nMit freundlichen Grüßen\n{{firma}}",
+            ["name", "subunternehmer", "baustelle", "anschrift", "zeitraum", "pfad", "firma", "adresse"]),
+        new(MailTemplateKeys.SubcontractorDocuments, "Subunternehmerportal: neue Dokumente", "Neue Unterlagen zur Baustelle {{baustelle}}",
+            "Guten Tag {{name}},\n\nzur Baustelle {{baustelle}} gibt es Neues im Subunternehmerportal:\n\n{{dokumente}}\n\n" +
+            "Ansehen und herunterladen:\n{{adresse}}{{pfad}}\n\nMit freundlichen Grüßen\n{{firma}}",
+            ["name", "subunternehmer", "baustelle", "anzahl", "dokumente", "pfad", "firma", "adresse"]),
+        new(MailTemplateKeys.SubcontractorReply, "Subunternehmerportal: Antwort des Büros", "Antwort zur Baustelle {{baustelle}}",
+            "Guten Tag {{name}},\n\n{{firma}} hat Ihnen zur Baustelle {{baustelle}} geantwortet. Die Nachricht lesen Sie im Subunternehmerportal:\n" +
+            "{{adresse}}{{pfad}}\n\nMit freundlichen Grüßen\n{{firma}}", ["name", "subunternehmer", "baustelle", "pfad", "firma", "adresse"]),
+        new(MailTemplateKeys.SubcontractorPasswordReset, "Subunternehmerportal: Passwort vergessen", "Neues Passwort für das Subunternehmerportal",
+            "Guten Tag {{name}},\n\nfür Ihren Zugang {{benutzername}} wurde ein neues Passwort angefordert. Über diesen Link vergeben Sie ein neues Passwort " +
+            "(gültig {{gueltig}}, nur einmal verwendbar):\n{{adresse}}{{pfad}}\n\nHaben Sie das nicht angefordert, können Sie diese E-Mail ignorieren; " +
+            "Ihr bisheriges Passwort bleibt gültig.\n\nMit freundlichen Grüßen\n{{firma}}", ["name", "benutzername", "pfad", "gueltig", "firma", "adresse"]),
         new(MailTemplateKeys.ArchiveFailed, "Archivierung fehlgeschlagen", "EstrichONE: Archivierung fehlgeschlagen",
             "Guten Tag,\n\ndas Dokument „{{dokument}}“ (Bauakte {{bauakte}}) konnte nicht archiviert werden.\n\nFehler: {{fehler}}\n\n" +
             "Die Archivierung wird automatisch erneut versucht. Status: {{link}}\n\nMit freundlichen Grüßen\nEstrichONE", ["dokument", "bauakte", "fehler", "link"]),

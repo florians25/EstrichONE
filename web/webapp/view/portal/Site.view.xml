@@ -2,15 +2,15 @@
 	xmlns:core="sap.ui.core" xmlns:eo="estrichone.control" height="100%">
 	<Page id="portalSitePage" showHeader="true" enableScrolling="false" class="eoPortal" title="{i18n>portal.title}">
 		<customHeader>
-			<f:ShellBar id="portalSiteShell" title="{= ${portal>/profile/companyName} || 'EstrichONE' }" secondTitle="Subunternehmerportal" homeIcon="/logo.svg"
+			<f:ShellBar id="portalSiteShell" title="{portal>/company}" secondTitle="Subunternehmerportal" homeIcon="{portal>/logo}"
 				homeIconTooltip="Meine Baustellen" homeIconPressed=".onHome" avatarPressed=".onAccount" showNavButton="true" navButtonPressed=".onHome"
 				showNotifications="false" showProductSwitcher="false">
 				<f:profile><Avatar initials="{portal>/initials}" displaySize="XS" tooltip="Konto"/></f:profile>
 			</f:ShellBar>
 		</customHeader>
 		<content>
-			<uxap:ObjectPageLayout id="portalObjectPage" upperCaseAnchorBar="false" busy="{view>/busy}" busyIndicatorDelay="200" headerContentPinnable="false"
-				height="100%">
+			<uxap:ObjectPageLayout id="portalObjectPage" useIconTabBar="true" upperCaseAnchorBar="false" busy="{view>/busy}" busyIndicatorDelay="200"
+				headerContentPinnable="false" height="100%" class="eoPortalObject">
 				<uxap:headerTitle>
 					<uxap:ObjectPageDynamicHeaderTitle>
 						<uxap:breadcrumbs><Breadcrumbs currentLocationText="{view>/d/site/title}"><Link text="Meine Baustellen" href="/portal"/></Breadcrumbs></uxap:breadcrumbs>
@@ -18,167 +18,161 @@
 						<uxap:expandedContent><Text text="{view>/address}"/></uxap:expandedContent>
 						<uxap:snappedContent><Text text="{view>/address}"/></uxap:snappedContent>
 						<uxap:actions>
-							<Button id="portalUploadPhoto" text="Fotos hochladen" icon="sap-icon://add-photo" type="Emphasized" press=".onUploadPhoto"
-								visible="{= ${view>/d/site/areas/upload} === true }"/>
-							<Button id="portalUploadDocument" text="Dokument hochladen" icon="sap-icon://upload" press=".onUploadDocument"
-								visible="{= ${view>/d/site/areas/upload} === true }"/>
-							<Button text="Route" icon="sap-icon://map-3" press=".onRoute" visible="{= !!${view>/route} }" tooltip="Route zur Baustelle planen"/>
+							<Button id="portalUpload" text="Hochladen" icon="sap-icon://upload" type="Emphasized" press=".onUpload" visible="{= ${view>/d/site/areas/upload} === true }"/>
+							<Button id="portalRoute" text="Route" icon="sap-icon://map-3" press=".onRoute" visible="{= !!${view>/route} }" tooltip="Route in der Karten-App"/>
+							<Button id="portalCalendar" text="Kalender" icon="sap-icon://appointment-2" press=".onCalendar"
+								visible="{= ${view>/d/site/areas/appointments} === true &amp;&amp; ${view>/d/appointments}.length > 0 }"
+								tooltip="Termine als Kalenderdatei (ICS) für Outlook, Google Kalender oder das Handy"/>
 						</uxap:actions>
 					</uxap:ObjectPageDynamicHeaderTitle>
 				</uxap:headerTitle>
 				<uxap:headerContent>
-					<FlexBox wrap="Wrap" class="eoStaffHeaderFacts">
-						<VBox>
+					<FlexBox wrap="Wrap" class="eoPortalHeaderFacts" renderType="Bare">
+						<VBox class="eoPortalHeaderFact" renderType="Bare">
 							<Label text="Freigabe"/>
-							<Text text="{view>/period}"/>
+							<ObjectStatus text="{view>/period}" state="{= typeof ${view>/d/site/endsInDays} === 'number' ? 'Warning' : 'None' }"
+								icon="{= typeof ${view>/d/site/endsInDays} === 'number' ? 'sap-icon://lateness' : '' }"/>
 						</VBox>
-						<VBox visible="{= ${view>/d/site/areas/appointments} === true }">
+						<VBox class="eoPortalHeaderFact" renderType="Bare" visible="{= ${view>/d/site/areas/appointments} === true }">
 							<Label text="Nächster Termin"/>
-							<Text text="{= ${view>/next} || 'kein Termin geplant' }"/>
+							<Text text="{= ${view>/next} || 'Kein Termin geplant' }" wrapping="true"/>
 						</VBox>
-						<VBox visible="{= ${view>/contact} !== null }">
-							<Label text="{= ${view>/contact/role} || 'Ansprechpartner' }"/>
-							<Link text="{= (${view>/contact/name} || '') + ', ' + ${view>/contact/phone} }" href="{= 'tel:' + ${view>/contact/phone} }"
-								visible="{= !!${view>/contact/phone} }"/>
-							<Text text="{view>/contact/name}" visible="{= !${view>/contact/phone} }"/>
-						</VBox>
+						<HBox items="{view>/d/contacts}" wrap="Wrap" renderType="Bare" class="eoPortalHeaderContacts">
+							<VBox class="eoPortalHeaderFact eoPortalContact" renderType="Bare">
+								<Label text="{view>role}"/>
+								<Text text="{view>name}"/>
+								<HBox renderType="Bare" class="eoPortalContactActions">
+									<Button icon="sap-icon://call" type="Transparent" tooltip="{= 'Anrufen: ' + ${view>phone} }" visible="{= !!${view>phone} }" press=".onCall"/>
+									<Button icon="sap-icon://email" type="Transparent" tooltip="{= 'E-Mail: ' + ${view>email} }" visible="{= !!${view>email} }" press=".onMail"/>
+								</HBox>
+							</VBox>
+						</HBox>
 					</FlexBox>
 				</uxap:headerContent>
 				<uxap:sections>
-					<uxap:ObjectPageSection id="psOverview" title="Baustelle" titleUppercase="false">
+					<uxap:ObjectPageSection id="psOverview" title="Übersicht" titleUppercase="false">
 						<uxap:subSections><uxap:ObjectPageSubSection>
-							<VBox renderType="Bare">
-								<eo:LeafletMap id="portalSiteMap" height="18rem" width="100%" zoom="15" markers="{view>/markers}" visible="{= ${view>/markers}.length > 0 }"
+							<VBox renderType="Bare" class="eoPortalOverview">
+								<MessageStrip text="{view>/d/info}" visible="{= !!${view>/d/info} }" type="Information" showIcon="true" customIcon="sap-icon://message-information"
 									class="sapUiSmallMarginBottom"/>
-								<MessageStrip text="Für diese Baustelle ist kein Standort hinterlegt." visible="{= ${view>/markers}.length === 0 }" showIcon="true"
-									class="sapUiSmallMarginBottom"/>
-								<Title text="Ansprechpartner" level="H3" class="sapUiTinyMarginBottom"/>
-								<List items="{view>/d/contacts}" noDataText="Kein Ansprechpartner hinterlegt." showSeparators="Inner">
-									<CustomListItem>
-										<HBox alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom" wrap="Wrap">
-											<core:Icon src="sap-icon://person-placeholder" class="sapUiSmallMarginEnd"/>
-											<VBox>
-												<Text text="{view>name}" class="sapMTextBold"/>
-												<Text text="{view>role}" class="eoMuted"/>
-												<HBox renderType="Bare" wrap="Wrap">
-													<Link text="{view>phone}" href="tel:{view>phone}" visible="{= !!${view>phone} }" class="sapUiSmallMarginEnd"/>
-													<Link text="{view>email}" href="mailto:{view>email}" visible="{= !!${view>email} }"/>
-												</HBox>
-											</VBox>
-										</HBox>
-									</CustomListItem>
-								</List>
+								<Panel headerText="Hinweise und Zugang" backgroundDesign="Solid" visible="{= !!${view>/d/siteNotes} }" class="eoPortalCardPanel sapUiSmallMarginBottom">
+									<Text text="{view>/d/siteNotes}" wrapping="true" renderWhitespace="true"/>
+								</Panel>
+								<Panel headerText="{= 'Neu seit Ihrem letzten Besuch (' + ${view>/news}.length + ')' }" backgroundDesign="Solid"
+									visible="{= ${view>/news}.length > 0 }" class="eoPortalCardPanel sapUiSmallMarginBottom">
+									<List items="{view>/news}" showSeparators="Inner" backgroundDesign="Transparent">
+										<StandardListItem title="{view>name}" description="{view>meta}" icon="{view>icon}" type="Active" press=".onOpenFile"
+											info="Neu" infoState="Information"/>
+									</List>
+								</Panel>
+								<Panel headerText="Nächste Termine" backgroundDesign="Solid" visible="{= ${view>/upcoming}.length > 0 }" class="eoPortalCardPanel sapUiSmallMarginBottom">
+									<List items="{view>/upcoming}" showSeparators="Inner" backgroundDesign="Transparent">
+										<StandardListItem title="{view>title}" description="{view>when}" icon="sap-icon://appointment-2"/>
+									</List>
+								</Panel>
+								<Panel headerText="Lage" backgroundDesign="Solid" class="eoPortalCardPanel">
+									<eo:LeafletMap id="portalSiteMap" height="16rem" width="100%" zoom="15" markers="{view>/markers}" visible="{= ${view>/markers}.length > 0 }"/>
+									<Text text="Für diese Baustelle ist kein Standort hinterlegt." visible="{= ${view>/markers}.length === 0 }"/>
+									<HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginTop" renderType="Bare">
+										<Text text="{view>/address}"/>
+										<Button text="Route in der Karten-App" icon="sap-icon://map-3" type="Transparent" press=".onRoute" visible="{= !!${view>/route} }"/>
+									</HBox>
+								</Panel>
 							</VBox>
 						</uxap:ObjectPageSubSection></uxap:subSections>
 					</uxap:ObjectPageSection>
-					<uxap:ObjectPageSection id="psInfo" title="Infos und Hinweise" titleUppercase="false" visible="{= ${view>/d/site/areas/info} === true }">
+					<uxap:ObjectPageSection id="psDocuments" title="{= 'Pläne und Dokumente' + (${view>/docNew} > 0 ? ' (' + ${view>/docNew} + ' neu)' : '') }" titleUppercase="false"
+						visible="{= ${view>/d/site/areas/plans} === true || ${view>/d/site/areas/documents} === true || ${view>/myDocs} > 0 }">
 						<uxap:subSections><uxap:ObjectPageSubSection>
 							<VBox renderType="Bare">
-								<MessageStrip text="{view>/d/info}" visible="{= !!${view>/d/info} }" type="Information" showIcon="true" customIcon="sap-icon://message-information"
-									class="sapUiSmallMarginBottom"/>
-								<Title text="Hinweise und Zugang" level="H3" class="sapUiTinyMarginBottom"/>
-								<Text text="{view>/d/siteNotes}" visible="{= !!${view>/d/siteNotes} }" wrapping="true" renderWhitespace="true"/>
-								<Text text="Keine Hinweise hinterlegt." visible="{= !${view>/d/siteNotes} &amp;&amp; !${view>/d/info} }"/>
+								<OverflowToolbar style="Clear" class="eoPortalToolbar">
+									<SearchField id="portalDocSearch" width="16rem" placeholder="Datei oder Ordner suchen" liveChange=".onDocSearch"/>
+									<SegmentedButton id="portalDocFilter" selectedKey="{view>/docFilter}" selectionChange=".applyDocs">
+										<items>
+											<SegmentedButtonItem key="all" text="Alle"/>
+											<SegmentedButtonItem key="plans" text="Pläne"/>
+											<SegmentedButtonItem key="documents" text="Dokumente"/>
+											<SegmentedButtonItem key="mine" text="Meine Uploads"/>
+											<SegmentedButtonItem key="new" text="Neu"/>
+										</items>
+									</SegmentedButton>
+									<ToolbarSpacer/>
+									<Button text="Dokument hochladen" icon="sap-icon://upload" press=".onUpload" visible="{= ${view>/d/site/areas/upload} === true }"/>
+								</OverflowToolbar>
+								<List id="portalDocList" items="{path: 'view>/docs', sorter: {path: 'group', group: true}}" showSeparators="Inner"
+									visible="{= ${view>/docs}.length > 0 }" class="eoPortalDocList">
+									<StandardListItem title="{view>name}" description="{view>meta}" icon="{view>icon}" type="Active" press=".onOpenFile"
+										info="{= ${view>isNew} ? 'Neu' : ${view>own} ? 'Hochgeladen' : '' }" infoState="{= ${view>isNew} ? 'Information' : 'None' }"
+										highlight="{= ${view>isNew} ? 'Information' : 'None' }"/>
+								</List>
+								<IllustratedMessage visible="{= ${view>/docs}.length === 0 }" illustrationType="sapIllus-NoData" illustrationSize="Spot"
+									title="Keine Dokumente" description="{= ${view>/docQuery} ? 'Keine Datei passt zur Suche.' : 'Hier erscheinen Pläne und Unterlagen, sobald das Büro sie freigibt.' }"/>
+							</VBox>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psPhotos" title="{= 'Fotos' + (${view>/photoNew} > 0 ? ' (' + ${view>/photoNew} + ' neu)' : '') }" titleUppercase="false"
+						visible="{= ${view>/d/site/areas/photos} === true || ${view>/d/site/areas/upload} === true || ${view>/photos}.length > 0 }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<VBox renderType="Bare">
+								<OverflowToolbar style="Clear" class="eoPortalToolbar">
+									<Title text="{= ${view>/photos}.length === 1 ? '1 Foto' : ${view>/photos}.length + ' Fotos' }" level="H3"/>
+									<ToolbarSpacer/>
+									<Button text="Fotos hochladen" icon="sap-icon://add-photo" type="Emphasized" press=".onUpload" visible="{= ${view>/d/site/areas/upload} === true }"/>
+								</OverflowToolbar>
+								<FlexBox wrap="Wrap" items="{view>/photos}" class="eoPortalPhotos" renderType="Bare">
+									<VBox class="eoPortalPhotoTile" renderType="Bare">
+										<Image src="{view>thumbUrl}" alt="{= ${view>caption} || ${view>name} }" width="100%" height="100%" densityAware="false" press=".onPhoto"
+											decorative="false" class="eoPortalPhoto"/>
+										<ObjectStatus text="Neu" state="Information" inverted="true" visible="{view>isNew}" class="eoPortalPhotoBadge"/>
+									</VBox>
+								</FlexBox>
+								<IllustratedMessage visible="{= ${view>/photos}.length === 0 }" illustrationType="sapIllus-NoData" illustrationSize="Spot" title="Noch keine Fotos"
+									description="{= ${view>/d/site/areas/upload} === true ? 'Laden Sie Fotos vom Baufortschritt hoch, sie gehen direkt an das Büro.' : 'Hier erscheinen freigegebene Fotos.' }"/>
 							</VBox>
 						</uxap:ObjectPageSubSection></uxap:subSections>
 					</uxap:ObjectPageSection>
 					<uxap:ObjectPageSection id="psAppointments" title="Termine" titleUppercase="false" visible="{= ${view>/d/site/areas/appointments} === true }">
 						<uxap:subSections><uxap:ObjectPageSubSection>
-							<List items="{view>/appointments}" noDataText="Noch keine Termine eingetragen.">
-								<ObjectListItem title="{view>title}" icon="sap-icon://appointment-2">
-									<attributes>
-										<ObjectAttribute text="{view>when}"/>
-										<ObjectAttribute text="{view>note}" visible="{= !!${view>note} }"/>
-									</attributes>
-									<firstStatus><ObjectStatus text="{view>stateText}" state="{view>stateState}"/></firstStatus>
-								</ObjectListItem>
-							</List>
-						</uxap:ObjectPageSubSection></uxap:subSections>
-					</uxap:ObjectPageSection>
-					<uxap:ObjectPageSection id="psPlans" title="Pläne" titleUppercase="false" visible="{= ${view>/d/site/areas/plans} === true }">
-						<uxap:subSections><uxap:ObjectPageSubSection>
-							<Table items="{view>/plans}" noDataText="Keine Pläne vorhanden." contextualWidth="Auto" popinLayout="GridSmall">
-								<columns>
-									<Column><Text text="Plan"/></Column>
-									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Größe, Datum"/></Column>
-									<Column width="12rem" hAlign="End"><Text text=""/></Column>
-								</columns>
-								<items>
-									<ColumnListItem>
-										<VBox><Text text="{view>name}" wrapping="true"/><Text text="{view>folder}" visible="{= !!${view>folder} }" class="eoMuted"/></VBox>
-										<Text text="{view>meta}"/>
-										<HBox justifyContent="End" renderType="Bare">
-											<Link text="Ansehen" href="{view>url}" target="_blank" class="sapUiSmallMarginEnd"/>
-											<Link text="Herunterladen" href="{view>downloadUrl}" target="_blank"/>
-										</HBox>
-									</ColumnListItem>
-								</items>
-							</Table>
-						</uxap:ObjectPageSubSection></uxap:subSections>
-					</uxap:ObjectPageSection>
-					<uxap:ObjectPageSection id="psDocuments" title="Dokumente" titleUppercase="false" visible="{= ${view>/d/site/areas/documents} === true }">
-						<uxap:subSections><uxap:ObjectPageSubSection>
-							<Table items="{view>/documents}" noDataText="Keine Dokumente freigegeben." contextualWidth="Auto" popinLayout="GridSmall">
-								<columns>
-									<Column><Text text="Dokument"/></Column>
-									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Größe, Datum"/></Column>
-									<Column width="12rem" hAlign="End"><Text text=""/></Column>
-								</columns>
-								<items>
-									<ColumnListItem>
-										<VBox><Text text="{view>name}" wrapping="true"/><Text text="{view>folder}" visible="{= !!${view>folder} }" class="eoMuted"/></VBox>
-										<Text text="{view>meta}"/>
-										<HBox justifyContent="End" renderType="Bare">
-											<Link text="Ansehen" href="{view>url}" target="_blank" class="sapUiSmallMarginEnd"/>
-											<Link text="Herunterladen" href="{view>downloadUrl}" target="_blank"/>
-										</HBox>
-									</ColumnListItem>
-								</items>
-							</Table>
-						</uxap:ObjectPageSubSection></uxap:subSections>
-					</uxap:ObjectPageSection>
-					<uxap:ObjectPageSection id="psPhotos" title="Fotos" titleUppercase="false" visible="{= ${view>/d/site/areas/photos} === true }">
-						<uxap:subSections><uxap:ObjectPageSubSection>
 							<VBox renderType="Bare">
-								<Text text="Noch keine Fotos." visible="{= ${view>/photos}.length === 0 }"/>
-								<FlexBox wrap="Wrap" items="{view>/photos}" class="eoPortalPhotos" renderType="Bare">
-									<Image src="{view>thumbUrl}" alt="{= ${view>caption} || ${view>name} }" width="9rem" height="9rem" densityAware="false" press=".onPhoto"
-										decorative="false" class="eoPortalPhoto"/>
-								</FlexBox>
+								<OverflowToolbar style="Clear" class="eoPortalToolbar">
+									<Title text="Agenda" level="H3"/>
+									<ToolbarSpacer/>
+									<Button text="In den Kalender übernehmen" icon="sap-icon://appointment-2" press=".onCalendar" visible="{= ${view>/agenda}.length > 0 }"/>
+								</OverflowToolbar>
+								<List items="{path: 'view>/agenda', sorter: {path: 'dayKey', group: true}}" showSeparators="Inner" visible="{= ${view>/agenda}.length > 0 }"
+									groupHeaderFactory=".agendaHeader">
+									<StandardListItem title="{view>title}" description="{view>timeText}" icon="sap-icon://appointment-2"
+										info="{= ${view>past} ? 'Vergangen' : '' }" highlight="{= ${view>past} ? 'None' : 'Information' }"/>
+								</List>
+								<IllustratedMessage visible="{= ${view>/agenda}.length === 0 }" illustrationType="sapIllus-NoActivities" illustrationSize="Spot"
+									title="Keine Termine" description="Das Büro trägt Ihre Termine für diese Baustelle hier ein."/>
 							</VBox>
 						</uxap:ObjectPageSubSection></uxap:subSections>
 					</uxap:ObjectPageSection>
-					<uxap:ObjectPageSection id="psUploads" title="Meine Uploads" titleUppercase="false"
-						visible="{= ${view>/d/site/areas/upload} === true || ${view>/uploads}.length > 0 }">
+					<uxap:ObjectPageSection id="psMessages" title="{= 'Nachrichten' + (${view>/d/site/unreadMessages} > 0 ? ' (' + ${view>/d/site/unreadMessages} + ' neu)' : '') }"
+						titleUppercase="false" visible="{= ${view>/d/site/areas/messages} === true }">
 						<uxap:subSections><uxap:ObjectPageSubSection>
-							<Table items="{view>/uploads}" contextualWidth="Auto" popinLayout="GridSmall"
-								noDataText="Noch nichts hochgeladen. Über „Fotos hochladen“ oder „Dokument hochladen“ geben Sie Fotos und Unterlagen an das Büro.">
-								<columns>
-									<Column><Text text="Datei"/></Column>
-									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Größe, Datum"/></Column>
-									<Column width="8rem" hAlign="End"><Text text=""/></Column>
-								</columns>
-								<items>
-									<ColumnListItem>
-										<HBox alignItems="Center" renderType="Bare">
-											<core:Icon src="{= ${view>kind} === 'photo' ? 'sap-icon://camera' : 'sap-icon://document' }" class="sapUiSmallMarginEnd"/>
-											<Text text="{view>name}" wrapping="true"/>
-										</HBox>
-										<Text text="{view>meta}"/>
-										<Link text="Ansehen" href="{view>url}" target="_blank"/>
-									</ColumnListItem>
-								</items>
-							</Table>
-						</uxap:ObjectPageSubSection></uxap:subSections>
-					</uxap:ObjectPageSection>
-					<uxap:ObjectPageSection id="psMessages" title="Nachrichten" titleUppercase="false" visible="{= ${view>/d/site/areas/messages} === true }">
-						<uxap:subSections><uxap:ObjectPageSubSection>
-							<VBox renderType="Bare">
-								<FeedInput id="portalFeedInput" post=".onPost" placeholder="Rückmeldung an das Büro schreiben, z. B. fertig, Behinderung, Rückfrage" showIcon="false"
-									maxLength="4000" class="sapUiSmallMarginBottom"/>
-								<List items="{view>/messages}" noDataText="Noch keine Nachrichten." showSeparators="Inner">
-									<FeedListItem sender="{view>sender}" text="{view>text}" timestamp="{view>time}" showIcon="false"/>
-								</List>
+							<VBox renderType="Bare" class="eoPortalChat">
+								<VBox items="{view>/messages}" renderType="Bare" class="eoChatList">
+									<HBox justifyContent="{= ${view>fromOffice} ? 'Start' : 'End' }" renderType="Bare" class="eoChatRow">
+										<VBox renderType="Bare" class="eoChatBubble">
+											<customData><core:CustomData key="side" value="{= ${view>fromOffice} ? 'office' : 'own' }" writeToDom="true"/></customData>
+											<Text text="{view>sender}" class="eoChatSender"/>
+											<Text text="{view>text}" wrapping="true" renderWhitespace="true"/>
+											<Text text="{view>meta}" class="eoChatMeta"/>
+										</VBox>
+									</HBox>
+								</VBox>
+								<IllustratedMessage visible="{= ${view>/messages}.length === 0 }" illustrationType="sapIllus-NoMail" illustrationSize="Spot"
+									title="Noch keine Nachrichten" description="Schreiben Sie dem Büro, zum Beispiel: fertig, Behinderung oder Rückfrage."/>
+								<HBox alignItems="End" class="eoChatInput" renderType="Bare">
+									<TextArea id="portalMessageInput" value="{view>/message}" valueLiveUpdate="true" rows="2" growing="true" growingMaxLines="6" width="100%"
+										placeholder="Nachricht an das Büro" maxLength="4000">
+										<layoutData><FlexItemData growFactor="1"/></layoutData>
+									</TextArea>
+									<Button id="portalSend" icon="sap-icon://paper-plane" text="Senden" type="Emphasized" press=".onSend" enabled="{= !!${view>/message} }"
+										class="sapUiTinyMarginBegin"/>
+								</HBox>
 							</VBox>
 						</uxap:ObjectPageSubSection></uxap:subSections>
 					</uxap:ObjectPageSection>

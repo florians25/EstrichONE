@@ -16,7 +16,7 @@
 				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Bereiche"/></Column>
 				<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Termine"/></Column>
 				<Column width="8rem"><Text text="Status"/></Column>
-				<Column width="12rem" hAlign="End"><Text text=""/></Column>
+				<Column width="14rem" hAlign="End"><Text text=""/></Column>
 			</columns>
 			<items>
 				<ColumnListItem>
@@ -24,9 +24,10 @@
 					<Text text="{sub>periodText}"/>
 					<Text text="{sub>areasText}" wrapping="true"/>
 					<Text text="{sub>nextText}" wrapping="true"/>
-					<ObjectStatus text="{sub>stateText}" state="{sub>stateState}"/>
+					<VBox renderType="Bare"><ObjectStatus text="{sub>stateText}" state="{sub>stateState}"/><Text text="{sub>visitText}" class="eoMuted"/></VBox>
 					<HBox justifyContent="End" renderType="Bare">
-						<Button icon="sap-icon://edit" type="Transparent" tooltip="Freigabe bearbeiten" press=".onEdit"/>
+						<Button icon="sap-icon://show" type="Transparent" tooltip="So sieht der Subunternehmer die Baustelle" press=".onPreview"/>
+										<Button icon="sap-icon://edit" type="Transparent" tooltip="Freigabe bearbeiten" press=".onEdit"/>
 						<Button icon="sap-icon://appointment-2" type="Transparent" tooltip="Termine" press=".onAppointments"/>
 						<Button icon="sap-icon://post" type="{= ${sub>unreadMessages} > 0 ? 'Emphasized' : 'Transparent' }"
 							tooltip="{= ${sub>unreadMessages} > 0 ? 'Nachrichten (' + ${sub>unreadMessages} + ' ungelesen)' : 'Nachrichten' }" press=".onMessages"/>

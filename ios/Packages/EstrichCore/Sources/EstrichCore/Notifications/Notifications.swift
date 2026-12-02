@@ -173,6 +173,8 @@ public enum NotificationRoute: Equatable, Sendable, Hashable, Identifiable {
         let day = components.queryItems?.first { $0.name == "day" || $0.name == "tag" }?.value
         switch head {
         case "bauakte", "bauakten": return id.map { .bauakte($0) }
+        // Subunternehmerportal: /portal/baustellen/{id} öffnet die Baustelle im Portal (gleiche ID wie die Bauakte).
+        case "portal": return parts.count > 2 && parts[1] == "baustellen" ? UUID(uuidString: parts[2]).map { .bauakte($0) } : nil
         case "helpdesk", "tickets", "ticket", "meldungen": return id.map { .ticket($0) }
         case "planung", "planning", "plan", "disposition": return .planning(day: day ?? parts.dropFirst().last.flatMap { $0.count == 10 ? $0 : nil })
         case "aufgaben", "tasks", "work-items", "maengel": return .tasks

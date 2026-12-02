@@ -96,6 +96,8 @@ struct ContractTests {
         try checkResponse("PortalContact", sample: portal.contacts[0])
         try checkResponse("PortalFile", sample: portal.plans[0])
         try checkResponse("PortalMessage", sample: portal.messages[0])
+        try checkResponse("PortalProfile", sample: try JSONCoding.decoder.decode(PortalProfile.self, from: Data(
+            #"{"companyName":"a","subcontractorName":"b","trade":null,"displayName":"c","map":{"tileUrl":"t","attribution":"a","maxZoom":19},"hasLogo":true}"#.utf8)))
         try checkResponse("UserSummary", sample: UserSummary(id: UUID(), displayName: "a", userName: "a", email: nil, isPortalUser: true))
         try checkResponse("BauakteHistoryEntry", sample: try JSONCoding.decoder.decode(BauakteHistoryEntry.self, from: Data("""
             {"at":"2026-10-20T07:00:00.0000000+00:00","action":"bauakte.created","actorUserId":null,"actorName":null,"text":"x"}

@@ -2,7 +2,7 @@
  * Subunternehmerportal im Browser: Profil (einmal je Sitzung), Baustellen, Upload und Nachrichten. Alle Prüfungen
  * (Freigabe, Zeitraum, Bereiche) macht der Server; hier nur Abruf und Darstellung.
  */
-import { api, get, post } from "./api";
+import { api, csrfHeaders, get, post } from "./api";
 import { contentTypeOf } from "./looseUpload";
 import type { PortalFile, PortalProfile, PortalSite, PortalSiteDetail, SubcontractorMessage } from "./subcontractors";
 
@@ -43,4 +43,68 @@ export function routeUrl(site: Pick<PortalSite, "latitude" | "longitude" | "stre
 	}
 	const address = [site.street, site.postalCode, site.city].filter(Boolean).join(" ");
 	return address ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}` : null;
+}
+
+/** Verständliche Meldung zur Anmeldung im Portal. */
+export function loginMessage(code: string | undefined, fallback: string): string {
+	switch (code) {
+		case "INVALID_CREDENTIALS": return "E-Mail-Adresse oder Passwort ist nicht korrekt. Bitte prüfen Sie die Eingabe (Groß- und Kleinschreibung beim Passwort).";
+		case "LOGIN_LOCKED": return "Zu viele Fehlversuche. Die Anmeldung ist für einige Minuten gesperrt. Über „Passwort vergessen?“ legen Sie ein neues Passwort fest.";
+		case "USER_DISABLED": return "Ihr Zugang ist gesperrt. Bitte wenden Sie sich an Ihren Ansprechpartner im Büro.";
+		case "TWO_FACTOR_INVALID": return "Der Bestätigungscode ist falsch oder abgelaufen. Bitte geben Sie den aktuellen Code ein.";
+		default: return fallback;
+	}
+}
+
+/** Kalenderdatei (ICS) aller Termine bzw. einer Baustelle. */
+export function calendarUrl(siteId?: string): string {
+	return siteId ? `/api/v1/portal/sites/${encodeURIComponent(siteId)}/appointments.ics` : "/api/v1/portal/appointments.ics";
+}
+
+/** Route in der Karten-App: auf Apple-Geräten Apple Karten, sonst Google Maps (öffnet auf Android die App). */
+export function mapsUrl(site: { latitude: number | null; longitude: number | null; street: string | null; postalCode: string | null; city: string | null },
+	agent = typeof navigator === "undefined" ? "" : navigator.userAgent): string | null {
+	const target = site.latitude != null && site.longitude != null ? `${site.latitude},${site.longitude}`
+		: [site.street, site.postalCode, site.city].filter(Boolean).join(" ");
+	if (!target) return null;
+	return /iPhone|iPad|Macintosh/.test(agent) ? `https://maps.apple.com/?daddr=${encodeURIComponent(target)}`
+		: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`;
+}
+
+/** Hochladen mit Fortschritt (XMLHttpRequest statt fetch, damit der Fortschritt messbar ist). */
+export function portalUploadWithProgress(siteId: string, file: File, kind: "photo" | "document", onProgress: (fraction: number) => void,
+	caption?: string): Promise<PortalFile> {
+	return new Promise((resolve, reject) => {
+		const query = new URLSearchParams({ kind, name: file.name });
+		if (caption) query.set("caption", caption);
+		const xhr = new XMLHttpRequest();
+		xhr.open("POST", `/api/v1/portal/sites/${encodeURIComponent(siteId)}/files?${query.toString()}`);
+		xhr.withCredentials = true;
+		xhr.setRequestHeader("Content-Type", contentTypeOf(file));
+		xhr.setRequestHeader("Accept", "application/json");
+		for (const [k, v] of Object.entries(csrfHeaders("POST"))) xhr.setRequestHeader(k, v);
+		xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+		xhr.onerror = () => reject(new Error("Verbindung beim Hochladen unterbrochen. Bitte erneut versuchen."));
+		xhr.onload = () => {
+			if (xhr.status >= 200 && xhr.status < 300) {
+				onProgress(1);
+				resolve(JSON.parse(xhr.responseText) as PortalFile);
+				return;
+			}
+			let message = xhr.status === 413 ? "Die Datei ist zu groß." : `Hochladen fehlgeschlagen (Status ${xhr.status}).`;
+			try {
+				const problem = JSON.parse(xhr.responseText) as { title?: string; detail?: string };
+				message = problem.detail ?? problem.title ?? message;
+			} catch {
+				// keine Problembeschreibung
+			}
+			reject(new Error(message));
+		};
+		xhr.send(file);
+	});
+}
+
+/** Art eines Uploads: Bilder als Foto, alles andere als Dokument. */
+export function uploadKind(file: Pick<File, "type" | "name">): "photo" | "document" {
+	return /^image\/(jpeg|png|heic|heif|webp)$/i.test(file.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(file.name) ? "photo" : "document";
 }

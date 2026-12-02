@@ -38,6 +38,8 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         ["GET /api/v1/public/acceptances/{token}/"] = "token", ["GET /api/v1/public/acceptances/{token}/photos/{fileId:guid}"] = "token",
         ["GET /api/v1/public/acceptances/{token}/signature"] = "token", ["POST /api/v1/public/acceptances/{token}/decision"] = "token",
         ["POST /api/v1/tickets/device"] = "token", // Gerät ohne Konto meldet ein Problem (Geräteschlüssel, Rate-Limit)
+        // Subunternehmerportal: Passwort vergessen (Antwort immer 202) und Link aus der E-Mail.
+        ["POST /api/v1/portal/password-reset/request"] = "public", ["POST /api/v1/portal/password-reset/confirm"] = "token",
         ["GET /api/v1/setup/status"] = "public", ["POST /api/v1/setup/"] = "token", // Einrichtungscode, nur einmal
         ["GET /api/v1/system/notices/"] = "public", ["PUT /api/v1/system/notices/"] = "token", // Hosting-Konsole
         ["GET /api/v1/system/modules"] = "token", // Hosting-Konsole: Modulkatalog mit Zustand
@@ -162,7 +164,9 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         "POST /api/v1/devices/register", "POST /api/v1/devices/attach", "GET /api/v1/devices/me",
         "GET /api/v1/portal/me", "GET /api/v1/portal/sites", "GET /api/v1/portal/sites/{id:guid}",
         "GET /api/v1/portal/sites/{id:guid}/files/{fileId:guid}/content", "POST /api/v1/portal/sites/{id:guid}/files",
-        "POST /api/v1/portal/sites/{id:guid}/messages",
+        "POST /api/v1/portal/sites/{id:guid}/messages", "GET /api/v1/portal/sites/{id:guid}/appointments.ics", "GET /api/v1/portal/appointments.ics",
+        "GET /api/v1/notifications/push-config", "GET /api/v1/notifications/devices", "POST /api/v1/notifications/devices",
+        "DELETE /api/v1/notifications/devices/{id:guid}", "DELETE /api/v1/notifications/devices",
     ];
 
     [Fact]

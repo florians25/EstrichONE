@@ -108,14 +108,14 @@ internal static class NotificationEndpoints
         group.MapPost("/read-all", ReadAllAsync).WithName("MarkAllNotificationsRead");
         group.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteNotification").ProducesProblem(StatusCodes.Status404NotFound);
 
-        group.MapGet("/push-config", ClientConfigAsync).WithName("GetPushClientConfig")
+        group.MapGet("/push-config", ClientConfigAsync).WithName("GetPushClientConfig").AllowPortalUser()
             .WithSummary("Öffentlicher VAPID-Schlüssel und ob APNs eingerichtet ist");
-        group.MapGet("/devices", DevicesAsync).WithName("ListPushDevices").WithSummary("Eigene Geräte und Browser mit Pushnachrichten");
-        group.MapPost("/devices", RegisterAsync).WithName("RegisterPushDevice")
+        group.MapGet("/devices", DevicesAsync).WithName("ListPushDevices").AllowPortalUser().WithSummary("Eigene Geräte und Browser mit Pushnachrichten");
+        group.MapPost("/devices", RegisterAsync).WithName("RegisterPushDevice").AllowPortalUser()
             .WithSummary("Gerätetoken (iOS/Android) bzw. Web-Push-Abo registrieren oder auffrischen")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequireRateLimiting(NotificationsModule.DeviceRateLimitPolicy);
-        group.MapDelete("/devices/{id:guid}", RemoveDeviceAsync).WithName("RemovePushDevice").ProducesProblem(StatusCodes.Status404NotFound);
-        group.MapDelete("/devices", RemoveDeviceByTokenAsync).WithName("RemovePushDeviceByToken")
+        group.MapDelete("/devices/{id:guid}", RemoveDeviceAsync).WithName("RemovePushDevice").AllowPortalUser().ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapDelete("/devices", RemoveDeviceByTokenAsync).WithName("RemovePushDeviceByToken").AllowPortalUser()
             .WithSummary("Abmelden per Token (z. B. beim Abmelden in der App)");
         group.MapGet("/preferences", PreferencesAsync).WithName("GetNotificationPreferences")
             .WithSummary("Eigene Auswahl je Ereignis: aus, nur Postfach oder Postfach und Push");
