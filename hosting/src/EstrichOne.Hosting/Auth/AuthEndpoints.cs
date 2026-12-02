@@ -24,8 +24,10 @@ public sealed record RoleRequest(AdminRole? Role);
 public sealed record UserInfo(Guid Id, string UserName, string? DisplayName, bool TotpEnabled, JsonElement? Preferences, AdminRole Role = AdminRole.Administrator);
 public sealed record SessionState(bool SetupRequired, bool Authenticated, UserInfo? User, string? CsrfToken, bool Simulation, string ConsoleVersion);
 public sealed record TotpSetup(string Secret, string Uri, string QrSvg);
+/// <param name="Locked">Automatisch gesperrt nach zu vielen Fehlversuchen (bis <paramref name="LockedUntil"/>).</param>
+/// <param name="FailedLogins">Fehlversuche seit der letzten erfolgreichen Anmeldung bzw. Sperre.</param>
 public sealed record AdminListItem(Guid Id, string UserName, string? DisplayName, bool TotpEnabled, DateTime CreatedAt, DateTime? LastLoginAt, bool Locked,
-    AdminRole Role = AdminRole.Administrator, bool MustChangePassword = false);
+    AdminRole Role = AdminRole.Administrator, bool MustChangePassword = false, DateTime? LockedUntil = null, int FailedLogins = 0);
 
 public static class AuthEndpoints
 {
@@ -72,7 +74,7 @@ public static class AuthEndpoints
             var now = clock.GetUtcNow().UtcDateTime;
             var list = await db.Admins.AsNoTracking().OrderBy(a => a.UserName).ToListAsync(ct);
             return Results.Ok(list.Select(a => new AdminListItem(a.Id, a.UserName, a.DisplayName, a.TotpEnabled, a.CreatedAt, a.LastLoginAt,
-                a.LockedUntil > now, a.Role, a.MustChangePassword)));
+                a.LockedUntil > now, a.Role, a.MustChangePassword, a.LockedUntil > now ? a.LockedUntil : null, a.FailedLogins)));
         });
         admins.MapPost("/", CreateAdminAsync);
         admins.MapDelete("/{id:guid}", DeleteAdminAsync);
@@ -85,9 +87,12 @@ public static class AuthEndpoints
                 return ApiErrors.NotFound();
             }
 
+            // Sperre nach Fehlversuchen sofort aufheben und Zähler zurücksetzen (Audit speichert die Änderung mit).
+            var wasLocked = admin.LockedUntil;
             admin.LockedUntil = null;
             admin.FailedLogins = 0;
-            await audit.WriteAsync("Administrator entsperrt", details: admin.UserName, cancellationToken: ct);
+            await audit.WriteAsync("Administrator entsperrt",
+                details: wasLocked is null ? admin.UserName : $"{admin.UserName}, war gesperrt bis {wasLocked.Value:yyyy-MM-dd HH:mm} UTC", cancellationToken: ct);
             return Results.NoContent();
         });
     }

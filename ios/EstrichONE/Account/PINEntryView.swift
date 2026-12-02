@@ -23,16 +23,12 @@ struct PINEntryView: View {
                         Text("Geräte-PIN eingeben").font(.callout).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                if let errorMessage {
-                    StatusMessage(kind: .error, text: errorMessage)
-                        .padding(.horizontal, 24)
-                        .accessibilityIdentifier("pinError")
-                }
                 PINPad(pin: $pin, isDisabled: isWorking, onComplete: { value in Task { await unlock(value) } })
                 Spacer(minLength: 12)
             }
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
+            .errorBanner($errorMessage, identifier: "pinError")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Zurück") { model.cancelSignIn() }
@@ -43,7 +39,6 @@ struct PINEntryView: View {
                     }
                 }
             }
-            .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
         }
     }
 

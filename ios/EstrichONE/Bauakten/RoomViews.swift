@@ -24,9 +24,6 @@ struct RoomEditView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error {
-                    Section { StatusMessage(kind: .error, text: error) }
-                }
                 Section {
                     TextField("z. B. Bad, Küche, Flur", text: $input.name)
                         .font(Typo.bodyStrong)
@@ -76,6 +73,7 @@ struct RoomEditView: View {
                     }
                 }
             }
+            .errorBanner($error)
             .navigationTitle(room == nil ? "Neuer Raum" : "Raum")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -91,7 +89,6 @@ struct RoomEditView: View {
             } message: {
                 Text("Der Raum wird aus der Bauakte entfernt, auch für das Büro.")
             }
-            .sensoryFeedback(.error, trigger: error) { _, new in new != nil }
             .onAppear {
                 guard !loaded else { return }
                 loaded = true

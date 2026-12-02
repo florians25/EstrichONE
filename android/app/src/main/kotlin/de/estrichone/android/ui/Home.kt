@@ -283,7 +283,7 @@ private fun HomeOverflow() {
             teams?.takeIf { it.available }?.homeTargets?.let { target ->
                 DropdownMenuItem(text = { Text("In Teams öffnen") }, leadingIcon = { Icon(Icons.Filled.Groups, null) }, onClick = {
                     open = false
-                    if (!Links.teams(context, target)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
+                    if (!Links.teams(context, target)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
                 })
             }
         }

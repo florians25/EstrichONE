@@ -7,7 +7,7 @@ struct WaiveInitialInspectionAlert: ViewModifier {
     @Binding var isPresented: Bool
     let bauakteId: UUID
     /// Meldung für die Rückmeldung (Toast); danach neu laden.
-    let done: (String) -> Void
+    let done: (BannerMessage) -> Void
 
     @Environment(AppModel.self) private var model
     @State private var reason = ""
@@ -33,15 +33,15 @@ struct WaiveInitialInspectionAlert: ViewModifier {
         do throws(BauakteError) {
             try await service.waiveInitialInspection(of: bauakteId, reason: text)
             model.active?.sync?.localChangeMade()
-            done("Vermerkt: Keine Erstbegehung erforderlich")
+            done(.success("Vermerkt: Keine Erstbegehung erforderlich"))
         } catch {
-            done(error.message)
+            done(.error(error.message))
         }
     }
 }
 
 extension View {
-    func waiveInitialInspectionAlert(isPresented: Binding<Bool>, bauakteId: UUID, done: @escaping (String) -> Void) -> some View {
+    func waiveInitialInspectionAlert(isPresented: Binding<Bool>, bauakteId: UUID, done: @escaping (BannerMessage) -> Void) -> some View {
         modifier(WaiveInitialInspectionAlert(isPresented: isPresented, bauakteId: bauakteId, done: done))
     }
 }

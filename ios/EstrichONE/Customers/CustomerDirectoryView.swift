@@ -661,9 +661,6 @@ struct CustomerEditView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error {
-                    Section { StatusMessage(kind: .error, text: error).accessibilityIdentifier("customerEditError") }
-                }
                 Section {
                     Picker("Art", selection: $edit.isCompany) {
                         Text("Privat").tag(false)
@@ -736,6 +733,7 @@ struct CustomerEditView: View {
                 }
                 lexwareSection
             }
+            .errorBanner($error, identifier: "customerEditError")
             .navigationTitle(contact == nil ? "Neuer Kunde" : "Kunde bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

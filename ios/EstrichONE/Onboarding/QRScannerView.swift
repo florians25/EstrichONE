@@ -101,19 +101,16 @@ struct EnrollmentScannerSheet: View {
             .ignoresSafeArea()
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
-                    if let errorMessage {
-                        StatusMessage(kind: .error, text: errorMessage)
-                    } else {
-                        Text("Richten Sie die Kamera auf den Einrichtungscode aus dem IT Center.")
-                            .font(.callout.weight(.medium))
-                            .multilineTextAlignment(.center)
-                            .padding(12)
-                            .frame(maxWidth: .infinity)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
+                    Text("Richten Sie die Kamera auf den Einrichtungscode aus dem IT Center.")
+                        .font(.callout.weight(.medium))
+                        .multilineTextAlignment(.center)
+                        .padding(12)
+                        .frame(maxWidth: .infinity)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .padding(16)
             }
+            .errorBanner($errorMessage, identifier: "scannerError")
             .navigationTitle("QR-Code scannen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -121,7 +118,6 @@ struct EnrollmentScannerSheet: View {
                     Button("Abbrechen") { dismiss() }
                 }
             }
-            .sensoryFeedback(.warning, trigger: errorMessage) { _, new in new != nil }
         }
     }
 }

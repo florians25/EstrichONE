@@ -34,10 +34,6 @@ struct ServerConfirmView: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
 
-                if let errorMessage {
-                    StatusMessage(kind: .error, text: errorMessage)
-                }
-
                 VStack(spacing: 12) {
                     Button {
                         do {
@@ -64,6 +60,7 @@ struct ServerConfirmView: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        .errorBanner($errorMessage)
         .navigationTitle("Server bestätigen")
         .navigationBarTitleDisplayMode(.inline)
     }

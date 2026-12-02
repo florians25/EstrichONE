@@ -87,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Links
 import de.estrichone.core.CheckResult
+import de.estrichone.core.FeedbackKind
 import de.estrichone.core.Dates
 import de.estrichone.core.DiaryWeather
 import de.estrichone.core.DocumentCategory
@@ -181,6 +182,7 @@ private fun NotesArea(id: String) {
 
 @Composable
 private fun PhotosArea(id: String) {
+    val model = LocalModel.current
     val session = LocalSession.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -199,7 +201,7 @@ private fun PhotosArea(id: String) {
             session.content(file)?.let { Triple(it, file.shareName, file.shareMime) }
         }
         sharing = null
-        if (loaded.size < files.size) nav.snackbar.showSnackbar("${files.size - loaded.size} Datei(en) noch nicht übertragen und daher nicht verfügbar.")
+        if (loaded.size < files.size) model.message("${files.size - loaded.size} Datei(en) noch nicht übertragen und daher nicht verfügbar.", FeedbackKind.Warning)
         if (loaded.isNotEmpty() && Links.shareAll(context, loaded)) selected = emptySet()
     }
     ScreenScaffold(if (selecting) "${selected.size} ausgewählt" else AreaKind.Photos.title, actions = {
@@ -255,6 +257,7 @@ private fun PhotosArea(id: String) {
 /** Großansicht eines Fotos mit Beschriftung, Teilen und Löschen. */
 @Composable
 fun PhotoScreen(fileId: String) {
+    val model = LocalModel.current
     val session = LocalSession.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -276,7 +279,7 @@ fun PhotoScreen(fileId: String) {
                 loading = if (f.isVideo) "Video wird vorbereitet …" else "Wird vorbereitet …"
                 val bytes = session.content(f)
                 loading = null
-                if (bytes == null) nav.snackbar.showSnackbar("Noch nicht verfügbar, die Übertragung steht aus.")
+                if (bytes == null) model.message("Noch nicht verfügbar, die Übertragung steht aus.", FeedbackKind.Warning)
                 else Links.share(context, bytes, f.shareName, f.shareMime)
             }
         }, enabled = loading == null) {
@@ -299,7 +302,7 @@ fun PhotoScreen(fileId: String) {
                             val bytes = session.content(f)
                             loading = null
                             if (bytes == null || !Links.open(context, bytes, f.shareName, f.shareMime)) {
-                                nav.snackbar.showSnackbar(if (bytes == null) "Noch nicht verfügbar, die Übertragung steht aus." else "Keine App zum Abspielen gefunden.")
+                                if (bytes == null) model.message("Noch nicht verfügbar, die Übertragung steht aus.", FeedbackKind.Warning) else model.error("Keine App zum Abspielen gefunden.")
                             }
                         }
                     }, modifier = Modifier.size(72.dp)) {
@@ -357,7 +360,7 @@ private fun DocumentsArea(id: String) {
                                     scope.launch {
                                         val bytes = session.content(file)
                                         if (bytes == null || !Links.open(context, bytes, file.originalName.ifBlank { "Dokument.pdf" }, file.contentType)) {
-                                            model.message("Das Dokument kann gerade nicht geöffnet werden.")
+                                            model.error("Das Dokument kann gerade nicht geöffnet werden.")
                                         }
                                     }
                                 }, trailing = { SyncMark(file.syncState) })
@@ -512,7 +515,7 @@ private fun InitialInspectionArea(id: String) {
                                     scope.launch {
                                         val bytes = session.content(file)
                                         if (bytes == null || !Links.open(context, bytes, file.originalName.ifBlank { "Erstbegehungsprotokoll.pdf" }, file.contentType)) {
-                                            model.message("Das Dokument kann gerade nicht geöffnet werden.")
+                                            model.error("Das Dokument kann gerade nicht geöffnet werden.")
                                         }
                                     }
                                 }, trailing = { SyncMark(file.syncState) })

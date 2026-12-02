@@ -56,6 +56,9 @@
 						</Panel>
 					</IconTabFilter>
 					<IconTabFilter key="admins" text="Konten und Rollen" icon="sap-icon://group">
+						<MessageStrip id="lockedAdmins" type="Warning" showIcon="true" class="sapUiSmallMarginBottom"
+							visible="{= ${settings>/lockedAdmins} > 0 }"
+							text="{= ${settings>/lockedAdmins} === 1 ? 'Ein Konto ist nach zu vielen Fehlversuchen gesperrt. Mit „Sperre aufheben“ ist die Anmeldung sofort wieder möglich.' : ${settings>/lockedAdmins} + ' Konten sind nach zu vielen Fehlversuchen gesperrt. Mit „Sperre aufheben“ ist die Anmeldung sofort wieder möglich.' }"/>
 						<Table id="adminTable" items="{settings>/admins}">
 							<headerToolbar>
 								<OverflowToolbar>
@@ -77,11 +80,15 @@
 									<ObjectStatus text="{= ${settings>role} === 'Viewer' ? 'Nur lesen' : 'Administrator' }{= ${settings>mustChangePassword} ? ', Startpasswort' : '' }"
 										icon="{= ${settings>role} === 'Viewer' ? 'sap-icon://show' : 'sap-icon://key-user-settings' }" />
 									<ObjectStatus text="{= ${settings>totpEnabled} ? 'an' : 'aus' }" state="{= ${settings>totpEnabled} ? 'Success' : 'Warning' }" />
-									<Text text="{path: 'settings>lastLoginAt', formatter: '.formatter.dateTime'}{= ${settings>locked} ? ', gesperrt' : '' }" />
+									<VBox>
+										<Text text="{path: 'settings>lastLoginAt', formatter: '.formatter.dateTime'}" />
+										<ObjectStatus text="{settings>lockText}" icon="sap-icon://locked" state="Error" visible="{settings>locked}"
+											tooltip="Zu viele Fehlversuche bei der Anmeldung" />
+									</VBox>
 									<HBox justifyContent="End" class="eoWrite">
 										<Button icon="sap-icon://switch-views" type="Transparent" tooltip="{= ${settings>role} === 'Viewer' ? 'Zum Administrator machen' : 'Auf „nur lesen“ setzen' }"
 											press=".onToggleRole" enabled="{= ${settings>id} !== ${session>/user/id} }" />
-										<Button icon="sap-icon://unlocked" type="Transparent" tooltip="Sperre aufheben" press=".onUnlockAdmin" visible="{settings>locked}" />
+										<Button icon="sap-icon://unlocked" text="Sperre aufheben" type="Emphasized" tooltip="Sperre nach Fehlversuchen sofort aufheben" press=".onUnlockAdmin" visible="{settings>locked}" />
 										<Button icon="sap-icon://delete" type="Transparent" tooltip="Löschen" press=".onDeleteAdmin" enabled="{= ${settings>id} !== ${session>/user/id} }" />
 									</HBox>
 								</ColumnListItem>

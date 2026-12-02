@@ -35,7 +35,7 @@ struct HomeView: View {
     @State private var visits: [UUID: SiteVisit] = [:]
     /// Vorschlag, Ankunft bzw. Abschluss als Eintrag im Bautagebuch festzuhalten.
     @State private var visitProposal: VisitProposal?
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @State private var push = PushCenter.shared
     /// Kennzahlen der heutigen Baustellen (lokal).
     @State private var glances: [UUID: SiteGlance] = [:]
@@ -440,7 +440,7 @@ struct HomeView: View {
         case .arrived, .finished:
             guard let bauakte else { return }
             if model.active?.sync?.isReadOnly == true {
-                toast = "Nur Ansicht: Erfassen ist gerade gesperrt."
+                toast = .warning("Nur Ansicht: Erfassen ist gerade gesperrt.")
                 return
             }
             let time = Date.now
@@ -457,7 +457,7 @@ struct HomeView: View {
         do throws(SiteRecordError) {
             try await service.addDiaryEntry(NewDiaryEntry(day: CalendarDay.string(proposal.time), text: proposal.text), to: proposal.bauakteId)
         } catch {
-            toast = error.message
+            toast = .error(error.message)
             return
         }
         let visitStore = SiteVisitStore(store: store)

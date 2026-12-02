@@ -21,7 +21,7 @@ struct NotificationInboxView: View {
     @State private var target: NotificationRoute?
     @State private var detail: UUID?
     @State private var showsPreferences = false
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @State private var width: CGFloat = 0
 
     private static let groupingKey = "inboxGrouping"
@@ -285,7 +285,7 @@ struct NotificationInboxView: View {
 
     private func sendDemo() {
         push.scheduleDemoNotification()
-        toast = "Beispiel kommt in wenigen Sekunden"
+        toast = .info("Beispiel kommt in wenigen Sekunden")
     }
 
     private func load() async {
@@ -298,7 +298,7 @@ struct NotificationInboxView: View {
             offline = false
         } catch {
             offline = error == .offline
-            if !offline, error.status != 404 { toast = error.serverMessage ?? error.message }
+            if !offline, error.status != 404 { toast = .error(error.serverMessage ?? error.message) }
         }
         if !loaded { applyShotScene() }
         loaded = true
@@ -314,7 +314,7 @@ struct NotificationInboxView: View {
             items += page.items.filter { !known.contains($0.id) }.sorted { $0.createdAt > $1.createdAt }
             hasMore = page.items.count >= Self.pageSize
         } catch {
-            toast = error.serverMessage ?? error.message
+            toast = .error(error.serverMessage ?? error.message)
         }
     }
 
@@ -335,7 +335,7 @@ struct NotificationInboxView: View {
         do throws(APIError) {
             if read { try await client.markNotificationRead(item.id) } else { try await client.markNotificationUnread(item.id) }
         } catch {
-            if error != .offline { toast = error.serverMessage ?? error.message }
+            if error != .offline { toast = .error(error.serverMessage ?? error.message) }
         }
     }
 
@@ -350,7 +350,7 @@ struct NotificationInboxView: View {
             if error.status != 404 {
                 items.insert(removed, at: min(index, items.count))
                 if !removed.isRead { push.setUnread(push.unreadCount + 1) }
-                toast = error == .offline ? "Nicht gelöscht, keine Verbindung" : (error.serverMessage ?? error.message)
+                toast = .error(error == .offline ? "Nicht gelöscht, keine Verbindung" : (error.serverMessage ?? error.message))
             }
         }
     }

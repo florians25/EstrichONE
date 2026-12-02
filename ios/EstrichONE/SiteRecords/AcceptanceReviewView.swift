@@ -95,15 +95,13 @@ struct AcceptanceReviewView: View {
                         Callout(tone: .neutral, title: "Hinweise", message: review.hints.joined(separator: "\n"), symbol: "info.circle")
                             .accessibilityIdentifier("acceptanceHints")
                     }
-                    if let error {
-                        StatusMessage(kind: .error, text: error).accessibilityIdentifier("acceptanceError")
-                    }
                 }
                 .padding(Space.l)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.canvas)
+            .errorBanner($error, identifier: "acceptanceError")
             .navigationTitle("Zusammenfassung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

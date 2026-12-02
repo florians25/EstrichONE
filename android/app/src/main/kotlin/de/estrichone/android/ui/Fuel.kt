@@ -357,7 +357,7 @@ fun FuelReceiptNewScreen() {
                 }
             }
             if (status.offline) Banner("Keine Verbindung: Der Beleg wird gespeichert und automatisch übertragen.", Icons.Outlined.CloudUpload, tones.warning, tones.warningSoft)
-            error?.let { Text(it, color = tones.danger) }
+            ErrorToBanner(error) { error = null }
             Button(onClick = {
                 saving = true
                 scope.launch {

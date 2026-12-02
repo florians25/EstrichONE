@@ -21,11 +21,6 @@ struct ChangePasswordView: View {
                     SecureField("Neues Passwort", text: $new).textContentType(.newPassword)
                     SecureField("Neues Passwort wiederholen", text: $repeated).textContentType(.newPassword)
                 }
-                if let errorMessage {
-                    Section {
-                        StatusMessage(kind: .error, text: errorMessage)
-                    }
-                }
                 Section {
                     Button {
                         Task { await save() }
@@ -38,6 +33,7 @@ struct ChangePasswordView: View {
                     .listRowInsets(EdgeInsets())
                 }
             }
+            .errorBanner($errorMessage)
             .navigationTitle("Neues Passwort")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

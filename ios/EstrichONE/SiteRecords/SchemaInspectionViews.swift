@@ -75,9 +75,6 @@ struct SchemaInspectionView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error {
-                    Section { StatusMessage(kind: .error, text: error).accessibilityIdentifier("inspectionError") }
-                }
                 if let restoredAt {
                     DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                 }
@@ -123,6 +120,7 @@ struct SchemaInspectionView: View {
                     Text("Fotos und Unterschrift")
                 }
             }
+            .errorBanner($error, identifier: "inspectionError")
             .navigationTitle(correcting == nil ? "Erstbegehung" : "Erstbegehung korrigieren")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -140,7 +138,6 @@ struct SchemaInspectionView: View {
                 .padding(.bottom, Space.s)
                 .background(.bar)
             }
-            .sensoryFeedback(.error, trigger: error) { _, new in new != nil }
             .autosavesDraft(keeper, value: draft)
             .fullScreenCover(item: Binding(get: { capturingFor.map(CaptureTarget.init) }, set: { capturingFor = $0?.id })) { target in
                 CameraView(bauakte: bauakte, allowsChangingBauakte: false, caption: caption(for: target.id)) { _ in

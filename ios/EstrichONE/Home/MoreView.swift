@@ -285,7 +285,7 @@ struct DeviceAndAppView: View {
     @State private var deletionRequested = false
     @State private var usage: StorageUsage?
     @State private var clearing = false
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
 
     var body: some View {
         List {
