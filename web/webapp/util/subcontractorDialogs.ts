@@ -230,7 +230,7 @@ export async function editShare(options: { share?: SubcontractorShare; firmId?: 
 		const refresh = () => {
 			docs.setEnabled(values.showDocuments === true);
 			summary.destroyItems();
-			summary.addItem(new Title({ text: "So sieht der Subunternehmer die Baustelle", level: "H4" }));
+			summary.addItem(new Title({ text: "So sieht der Subunternehmer die Baustelle", level: "H4", wrapping: true }));
 			const firmName = share?.subcontractorName ?? firms.find((f) => f.id === values.subcontractorId)?.name;
 			if (firmName) summary.addItem(new Text({ text: firmName }).addStyleClass("eoMuted"));
 			const lines: { icon: string; text: string; on: boolean }[] = [

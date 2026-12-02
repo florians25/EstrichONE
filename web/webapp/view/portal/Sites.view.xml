@@ -13,7 +13,7 @@
 					<Title id="portalGreeting" text="{view>/greeting}" level="H1" wrapping="true" class="eoPortalHelloTitle"/>
 					<Text text="{view>/intro}" wrapping="true" class="eoPortalHelloText"/>
 				</VBox>
-				<OverflowToolbar class="eoPortalToolbar" style="Clear">
+				<FlexBox wrap="Wrap" alignItems="Center" renderType="Bare" class="eoPortalToolbar">
 					<SearchField id="portalSiteSearch" width="18rem" placeholder="Baustelle, Ort oder Nummer suchen" liveChange=".onSearch" search=".onSearch"/>
 					<SegmentedButton id="portalSiteFilter" selectedKey="{view>/filter}" selectionChange=".onFilter">
 						<items>
@@ -22,20 +22,18 @@
 							<SegmentedButtonItem key="week" text="Termine in 7 Tagen"/>
 						</items>
 					</SegmentedButton>
-					<ToolbarSpacer/>
+					<HBox renderType="Bare" class="eoPortalToolbarEnd">
 					<ToggleButton id="portalMapToggle" icon="sap-icon://map-2" text="Karte" pressed="{view>/showMap}" visible="{= ${view>/markers}.length > 0 }"/>
 					<Button id="portalCalendarAll" icon="sap-icon://appointment-2" text="Alle Termine in den Kalender" press=".onCalendar"
-						tooltip="Kalenderdatei (ICS) für Outlook, Google Kalender oder das Handy" visible="{= ${view>/sites}.length > 0 }"/>
-				</OverflowToolbar>
+						tooltip="Kalenderdatei (ICS) für Outlook, Google Kalender oder das Handy" visible="{= ${view>/sites}.length > 0 }" type="Transparent"/>
+					</HBox>
+				</FlexBox>
 				<eo:LeafletMap id="portalMap" height="18rem" width="100%" zoom="9" markers="{view>/markers}" visible="{= ${view>/showMap} &amp;&amp; ${view>/markers}.length > 0 }"
 					markerPress=".onMarker" class="eoPortalMap"/>
-				<f:GridContainer id="portalSiteGrid" items="{view>/visible}" busy="{view>/busy}" snapToRow="false" class="eoPortalGrid"
+				<FlexBox id="portalSiteGrid" items="{view>/visible}" busy="{view>/busy}" renderType="Bare" class="eoPortalGrid"
 					visible="{= ${view>/visible}.length > 0 }">
-					<f:layout><f:GridContainerSettings columnSize="22rem" gap="1rem"/></f:layout>
-					<f:layoutS><f:GridContainerSettings columnSize="100%" gap="0.75rem"/></f:layoutS>
-					<f:items>
+					<items>
 						<f:Card class="eoPortalSiteCard">
-							<f:layoutData><f:GridContainerItemLayoutData minRows="1" columns="1"/></f:layoutData>
 							<f:header>
 								<card:Header title="{view>title}" subtitle="{view>address}" iconSrc="sap-icon://building" iconBackgroundColor="Accent6"
 									statusText="{view>number}" press=".onOpen"/>
@@ -65,8 +63,8 @@
 								</VBox>
 							</f:content>
 						</f:Card>
-					</f:items>
-				</f:GridContainer>
+					</items>
+				</FlexBox>
 				<IllustratedMessage id="portalEmpty" visible="{= !${view>/busy} &amp;&amp; ${view>/visible}.length === 0 }"
 					illustrationType="{= ${view>/sites}.length === 0 ? 'sapIllus-NoEntries' : 'sapIllus-NoSearchResults' }"
 					title="{= ${view>/sites}.length === 0 ? 'Zurzeit keine Baustelle freigegeben' : 'Keine passende Baustelle' }"

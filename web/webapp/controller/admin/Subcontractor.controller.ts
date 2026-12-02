@@ -8,7 +8,7 @@ import {
 	createAccount, editShare, editSubcontractor, endShare, openAppointments, openMessages, resetAccount, setAccountActive,
 	openSharePreview,
 } from "../../util/subcontractorDialogs";
-import { areasText, messageTime, periodText, shareState, type SubcontractorAccount, type SubcontractorDetail, type SubcontractorShare } from "../../util/subcontractors";
+import { areasText, visitText, periodText, shareState, type SubcontractorAccount, type SubcontractorDetail, type SubcontractorShare } from "../../util/subcontractors";
 
 /** Subunternehmer (Objektseite): Freigaben, Zugänge, Angaben. @namespace estrichone.controller.admin */
 export default class Subcontractor extends BaseController {
@@ -40,7 +40,7 @@ export default class Subcontractor extends BaseController {
 		const shares = s.shares.map((share) => {
 			const state = shareState(share);
 			return { ...share, periodText: periodText(share.validFrom, share.validUntil), areasText: areasText(share), stateText: state.text, stateState: state.state,
-				visitText: share.lastVisitAt ? `Besucht ${messageTime(share.lastVisitAt)}` : share.active ? "Noch nicht besucht" : "" };
+				visitText: share.lastVisitAt ? `Besucht ${visitText(share.lastVisitAt)}` : share.active ? "Noch nicht besucht" : "" };
 		});
 		const accounts = s.accounts.map((a) => ({ ...a, lastLoginText: a.lastLoginAt
 			? new Date(a.lastLoginAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "noch nie" }));

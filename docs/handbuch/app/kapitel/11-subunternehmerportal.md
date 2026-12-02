@@ -13,20 +13,32 @@ Gerät eines Subunternehmers ist ohne Freigabe durch die IT sofort nutzbar, weil
 
 ## Meine Baustellen
 
-Die Startseite listet die heute freigegebenen Baustellen mit Adresse, Zeitraum der Freigabe und dem nächsten Termin.
-Ziehen nach unten lädt neu. Über das Kontosymbol oben rechts meldet er sich ab.
+Die Startseite begrüßt den Subunternehmer mit Namen und zeigt oben das Logo und den Namen Ihres Betriebs. Darunter stehen
+die heute freigegebenen Baustellen als Karten mit Adresse, Zeitraum der Freigabe und dem nächsten Termin. Kleine
+Kennzeichen weisen auf Neues hin: **neue Datei** seit dem letzten Besuch, **neue Antwort** vom Büro und **Freigabe endet in
+… Tagen**. Suche und die Filter **Alle**, **Neuigkeiten** und **7 Tage** (Termine in den nächsten 7 Tagen) helfen bei
+vielen Baustellen. Ziehen nach unten lädt neu.
 
-Eine Baustelle zeigt je nach Freigabe:
+Das Kontomenü oben rechts bietet **Alle Termine in den Kalender** (Kalenderdatei mit allen Terminen), auf dem iPhone
+**Mitteilungen einschalten** und **Abmelden**. Mit eingeschalteten Mitteilungen meldet das iPhone neue Freigaben, neue
+Dokumente und Antworten des Büros; Antippen öffnet die Baustelle. Die Android-App zeigt Neues beim Öffnen über die
+Kennzeichen an.
 
-| Abschnitt | Inhalt |
+## Eine Baustelle
+
+Oben stehen Titel, Adresse, Zeitraum (mit Hinweis, wenn die Freigabe bald endet), **Route** (Karten-App) und die
+Ansprechpartner mit **Anrufen** und **E-Mail**. Darunter wählt der Subunternehmer den Bereich:
+
+| Bereich | Inhalt |
 |---|---|
-| **Baustelle** | Karte (iPhone, iPad), Adresse mit **Route**, Ansprechpartner mit **Anrufen** |
-| **Foto aufnehmen**, **Fotos**, **Dokument** | Foto mit der Kamera, Fotos aus der Mediathek oder ein Dokument (z. B. PDF) an das Büro senden |
-| **Infos und Hinweise** | Hinweis des Büros und „Hinweise und Zugang“ der Bauakte |
-| **Termine** | eigene Termine auf dieser Baustelle |
-| **Pläne**, **Dokumente** | antippen öffnet die Datei; von dort lässt sie sich teilen oder sichern |
-| **Meine Uploads** | was die eigene Firma hochgeladen hat |
-| **Nachrichten** | Rückmeldung an das Büro (z. B. fertig, Behinderung, Rückfrage) und Antworten des Büros |
+| **Übersicht** | Hinweis des Büros, „Hinweise und Zugang“, **Neu seit Ihrem letzten Besuch**, nächste Termine, Karte |
+| **Dokumente** | Pläne und Dokumente gruppiert nach Ordner bzw. Art, Suche, **Neu** markiert; antippen öffnet die Vorschau (iPhone: Quick Look, Android: eingebaute PDF- und Bildansicht), von dort teilen oder sichern |
+| **Fotos** | Fotos als Raster; antippen öffnet die Galerie im Vollbild, wischen blättert, **Teilen** gibt das Foto weiter |
+| **Termine** | Agenda nach Tagen (Heute, Morgen, Wochentag) mit Uhrzeit und Hinweis, **In den Kalender übernehmen** |
+| **Nachrichten** | Verlauf als Sprechblasen mit Uhrzeit; bei eigenen Nachrichten „gesendet“ bzw. „gelesen“, Eingabe unten |
+
+**Hochladen** (Symbol oben rechts) bietet **Foto aufnehmen**, **Fotos auswählen** (mehrere aus der Mediathek) und
+**Dokumente auswählen**. Ein Fortschritt zeigt, wie viele Dateien schon beim Büro sind.
 
 > **Hinweis:** Das Portal braucht eine Internetverbindung. Endet die Freigabe oder sperrt das Büro den Zugang, ist die
 > Baustelle sofort nicht mehr sichtbar.

@@ -130,9 +130,10 @@ test('Subunternehmerportal: Subunternehmer sieht nur die freigegebene Baustelle,
   await expect(page.locator('[id$="portalLoginError"]')).toContainText('nicht korrekt');
   await shot(page, 'web-portal-anmeldung');
   await page.locator('[id$="portalLoginPassword"] input').fill(oneTimePassword);
+  await expect(page.locator('[id$="portalLoginPassword"] input')).toHaveValue(oneTimePassword);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  // Einmalpasswort: erst ein eigenes Passwort, im Stil des Portals.
-  await expect(page).toHaveURL(/\/portal\/passwort/);
+  // Einmalpasswort: erst ein eigenes Passwort, im Stil des Portals (Anmeldung mit Passwortprüfung kann dauern).
+  await expect(page).toHaveURL(/\/portal\/passwort/, { timeout: 30_000 });
   await page.locator('[id$="portalPwCurrent"] input').fill(oneTimePassword);
   await page.locator('[id$="portalPwNew"] input').fill(portalPassword);
   await page.locator('[id$="portalPwRepeat"] input').fill(portalPassword);
@@ -190,7 +191,7 @@ test('Subunternehmerportal: Subunternehmer sieht nur die freigegebene Baustelle,
   await page.locator('[id$="portalMessageInput"] textarea').fill('Bad EG verfliest, Fugen folgen morgen.');
   await page.locator('[id$="portalSend"]').click();
   await expect(toast(page)).toContainText('Nachricht gesendet');
-  await expect(page.locator('.eoChatBubble').filter({ hasText: 'Bad EG verfliest, Fugen folgen morgen.' })).toContainText('gesendet');
+  await expect(page.locator('.eoPortalBubble').filter({ hasText: 'Bad EG verfliest, Fugen folgen morgen.' })).toContainText('gesendet');
   await shot(page, 'web-portal-rueckmeldung');
 });
 

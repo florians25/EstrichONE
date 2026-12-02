@@ -139,8 +139,8 @@
 									<ToolbarSpacer/>
 									<Button text="In den Kalender übernehmen" icon="sap-icon://appointment-2" press=".onCalendar" visible="{= ${view>/agenda}.length > 0 }"/>
 								</OverflowToolbar>
-								<List items="{path: 'view>/agenda', sorter: {path: 'dayKey', group: true}}" showSeparators="Inner" visible="{= ${view>/agenda}.length > 0 }"
-									groupHeaderFactory=".agendaHeader">
+								<List items="{path: 'view>/agenda', sorter: {path: 'dayKey', group: true}, groupHeaderFactory: '.agendaHeader'}" showSeparators="Inner"
+									visible="{= ${view>/agenda}.length > 0 }">
 									<StandardListItem title="{view>title}" description="{view>timeText}" icon="sap-icon://appointment-2"
 										info="{= ${view>past} ? 'Vergangen' : '' }" highlight="{= ${view>past} ? 'None' : 'Information' }"/>
 								</List>
@@ -153,19 +153,20 @@
 						titleUppercase="false" visible="{= ${view>/d/site/areas/messages} === true }">
 						<uxap:subSections><uxap:ObjectPageSubSection>
 							<VBox renderType="Bare" class="eoPortalChat">
-								<VBox items="{view>/messages}" renderType="Bare" class="eoChatList">
-									<HBox justifyContent="{= ${view>fromOffice} ? 'Start' : 'End' }" renderType="Bare" class="eoChatRow">
-										<VBox renderType="Bare" class="eoChatBubble">
+								<VBox items="{view>/messages}" renderType="Bare" class="eoPortalMsgList">
+									<HBox justifyContent="{= ${view>fromOffice} ? 'Start' : 'End' }" renderType="Bare" class="eoPortalMsgRow">
+										<customData><core:CustomData key="side" value="{= ${view>fromOffice} ? 'office' : 'own' }" writeToDom="true"/></customData>
+										<VBox renderType="Bare" class="eoPortalBubble">
 											<customData><core:CustomData key="side" value="{= ${view>fromOffice} ? 'office' : 'own' }" writeToDom="true"/></customData>
-											<Text text="{view>sender}" class="eoChatSender"/>
+											<Text text="{view>sender}" class="eoPortalMsgSender"/>
 											<Text text="{view>text}" wrapping="true" renderWhitespace="true"/>
-											<Text text="{view>meta}" class="eoChatMeta"/>
+											<Text text="{view>meta}" class="eoPortalMsgMeta"/>
 										</VBox>
 									</HBox>
 								</VBox>
 								<IllustratedMessage visible="{= ${view>/messages}.length === 0 }" illustrationType="sapIllus-NoMail" illustrationSize="Spot"
 									title="Noch keine Nachrichten" description="Schreiben Sie dem Büro, zum Beispiel: fertig, Behinderung oder Rückfrage."/>
-								<HBox alignItems="End" class="eoChatInput" renderType="Bare">
+								<HBox alignItems="End" class="eoPortalMsgInput" renderType="Bare">
 									<TextArea id="portalMessageInput" value="{view>/message}" valueLiveUpdate="true" rows="2" growing="true" growingMaxLines="6" width="100%"
 										placeholder="Nachricht an das Büro" maxLength="4000">
 										<layoutData><FlexItemData growFactor="1"/></layoutData>

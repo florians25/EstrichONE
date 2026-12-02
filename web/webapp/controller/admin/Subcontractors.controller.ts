@@ -4,7 +4,7 @@ import type Control from "sap/ui/core/Control";
 import { get } from "../../util/api";
 import type { RouteMatch } from "../../util/router";
 import { editShare, editSubcontractor, openSharePreview } from "../../util/subcontractorDialogs";
-import { expiryInfo, messageTime, periodText, type SubcontractorListItem, type SubcontractorShare } from "../../util/subcontractors";
+import { expiryInfo, visitText, periodText, type SubcontractorListItem, type SubcontractorShare } from "../../util/subcontractors";
 
 interface ShareRow extends SubcontractorShare { periodText: string; expiryText: string; expiryState: string; expiryIcon: string; visitText: string }
 
@@ -31,7 +31,7 @@ export default class Subcontractors extends BaseController {
 			]);
 			this.all = firms ?? [];
 			this.shares = shares.map((s) => ({ ...s, periodText: periodText(s.validFrom, s.validUntil), ...expiryInfo(s),
-				visitText: s.lastVisitAt ? messageTime(s.lastVisitAt) : "noch nicht besucht" }));
+				visitText: s.lastVisitAt ? visitText(s.lastVisitAt) : "noch nicht besucht" }));
 			const m = this.model();
 			m.setProperty("/all", this.all);
 			m.setProperty("/items", this.all);

@@ -134,20 +134,20 @@ export function openUploadDialog(siteId: string, onDone: (count: number) => void
 		start.setEnabled(pending.some((p) => !p.done));
 	};
 	const drop = new VBox({ alignItems: "Center", justifyContent: "Center", renderType: "Bare", items: [
-		new Text({ text: "Dateien hierher ziehen" }).addStyleClass("eoDropTitle"),
+		new Text({ text: "Dateien hierher ziehen" }).addStyleClass("eoPortalDropTitle"),
 		new Text({ text: "oder" }).addStyleClass("eoMuted"),
 		new Button({ text: "Dateien auswählen", icon: "sap-icon://open-folder", press: () => input.click() }),
 		new Text({ text: "Fotos (JPEG, PNG, HEIC) und Dokumente (z. B. PDF), mehrere auf einmal." }).addStyleClass("eoMuted"),
-	] }).addStyleClass("eoDropZone");
+	] }).addStyleClass("eoPortalDropZone");
 	drop.addEventDelegate({ onAfterRendering: () => {
 		const el = drop.getDomRef() as HTMLElement | null;
 		if (!el || el.dataset.eoDrop) return;
 		el.dataset.eoDrop = "1";
-		el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("eoDropActive"); });
-		el.addEventListener("dragleave", () => el.classList.remove("eoDropActive"));
+		el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("eoPortalDropActive"); });
+		el.addEventListener("dragleave", () => el.classList.remove("eoPortalDropActive"));
 		el.addEventListener("drop", (e) => {
 			e.preventDefault();
-			el.classList.remove("eoDropActive");
+			el.classList.remove("eoPortalDropActive");
 			add(Array.from(e.dataTransfer?.files ?? []));
 		});
 	} });
