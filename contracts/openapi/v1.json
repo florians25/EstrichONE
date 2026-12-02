@@ -18628,6 +18628,11 @@
               "schema": {
                 "$ref": "#/components/schemas/Stream"
               }
+            },
+            "*/*": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
             }
           },
           "required": true
