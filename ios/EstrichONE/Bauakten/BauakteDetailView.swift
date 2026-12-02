@@ -30,7 +30,7 @@ struct BauakteDetailView: View {
     @State private var area: BauakteArea?
     /// Breite Darstellung: Bereich in der rechten Spalte.
     @State private var wideArea: BauakteArea = .media
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @State private var cancelling = false
     @State private var cancelReason = ""
     @State private var waivingInspection = false
@@ -93,7 +93,7 @@ struct BauakteDetailView: View {
                     }
                 }
                 .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
-                    if let message { toast = message }
+                    if let message { toast = .success(message) }
                     Task { await reload() }
                 }
                 .navigationDestination(item: $area) { area in
@@ -139,11 +139,7 @@ struct BauakteDetailView: View {
                 } message: {
                     Text("Die Bauakte bleibt mit Verlauf erhalten. Löschen ist nur im Büro möglich.")
                 }
-                .alert("PDF nicht verfügbar", isPresented: Binding(get: { pdfMessage != nil }, set: { if !$0 { pdfMessage = nil } })) {
-                    Button("OK", role: .cancel) {}
-                } message: {
-                    Text(pdfMessage ?? "")
-                }
+                .errorBanner($pdfMessage)
                 .quickLookPreview($pdfURL)
                 .waiveInitialInspectionAlert(isPresented: $waivingInspection, bauakteId: bauakteId) { message in
                     toast = message
@@ -508,7 +504,7 @@ struct BauakteDetailView: View {
     /// Einplanen bzw. Verschieben senden (ohne Verbindung vormerken), danach „Nächster Termin“ neu laden.
     private func applyPlan(_ change: PlanChange, confirmation: String) async {
         let outcome = await QuickPlanRunner.perform(change, confirmation: confirmation, model: model)
-        toast = outcome.message
+        toast = outcome.banner
         guard outcome.sent else { return }
         await reload()
         await loadPlanned(fallback: change.day)
@@ -1224,7 +1220,7 @@ struct BauakteDetailView: View {
             toast = "Als Beteiligter eingetragen. Bearbeiten ist freigeschaltet."
             await reload()
         } catch {
-            toast = error == .offline ? "Ohne Verbindung nicht möglich. Bitte später erneut versuchen." : error.message
+            toast = .error(error == .offline ? "Ohne Verbindung nicht möglich. Bitte später erneut versuchen." : error.message)
         }
     }
 
@@ -1238,7 +1234,7 @@ struct BauakteDetailView: View {
             toast = "Als Beteiligter ausgetragen."
             await reload()
         } catch {
-            toast = error == .offline ? "Ohne Verbindung nicht möglich. Bitte später erneut versuchen." : error.message
+            toast = .error(error == .offline ? "Ohne Verbindung nicht möglich. Bitte später erneut versuchen." : error.message)
         }
     }
 

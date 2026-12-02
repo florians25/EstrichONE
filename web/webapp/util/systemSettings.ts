@@ -63,6 +63,14 @@ export async function saveSystemSettings(settings: SystemSettings, version: numb
 	return saved;
 }
 
+let portalTiles: typeof DEFAULT_TILES | null = null;
+
+/** Kartenkacheln für das Subunternehmerportal (aus dem Portalprofil; die Einstellungen sind dort gesperrt). */
+export function setTiles(tiles: typeof DEFAULT_TILES | null): void {
+	portalTiles = tiles;
+}
+
 export async function mapTiles(): Promise<typeof DEFAULT_TILES> {
+	if (portalTiles) return portalTiles;
 	return (await loadSystemSettings())?.settings.map ?? DEFAULT_TILES;
 }

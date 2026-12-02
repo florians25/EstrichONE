@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
 import de.estrichone.android.support.Images
 import de.estrichone.android.support.Links
+import de.estrichone.core.FeedbackKind
 import de.estrichone.core.ApiException
 import de.estrichone.core.ChatAttachment
 import de.estrichone.core.ChatComposerPolicy
@@ -304,7 +305,7 @@ fun ConversationScreen(id: String) {
         val edit = editing
         if (edit != null) {
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { session.api.editChatMessage(edit.id, body) } }.onFailure { model.message((it as? ApiException)?.message ?: "Nicht gespeichert.") }
+                runCatching { withContext(Dispatchers.IO) { session.api.editChatMessage(edit.id, body) } }.onFailure { model.error((it as? ApiException)?.message ?: "Nicht gespeichert.") }
                 editing = null
                 text = ""
                 reload()
@@ -324,7 +325,7 @@ fun ConversationScreen(id: String) {
             val result = runCatching { withContext(Dispatchers.IO) { session.api.sendChatMessage(id, body, clientId, reply, emptyList()) } }
             val index = messages.indexOfFirst { it.clientMessageId == clientId }
             if (index >= 0) messages[index] = result.getOrNull() ?: local.copy(localState = "failed")
-            if (result.isFailure) model.message("Nachricht nicht gesendet. Bitte erneut versuchen.")
+            if (result.isFailure) model.error("Nachricht nicht gesendet. Bitte erneut versuchen.")
         }
     }
 
@@ -338,7 +339,7 @@ fun ConversationScreen(id: String) {
             val result = runCatching { withContext(Dispatchers.IO) { session.api.sendChatMessage(id, null, clientId, location = location) } }
             val index = messages.indexOfFirst { it.clientMessageId == clientId }
             if (index >= 0) messages[index] = result.getOrNull() ?: local.copy(localState = "failed")
-            if (result.isFailure) model.message("Standort nicht gesendet. Bitte erneut versuchen.")
+            if (result.isFailure) model.error("Standort nicht gesendet. Bitte erneut versuchen.")
         }
     }
 
@@ -589,13 +590,13 @@ private fun LocationButton(site: de.estrichone.core.ChatLocation?, onLocation: (
     fun shareOwn() {
         scope.launch {
             val position = de.estrichone.android.support.DeviceLocation.current(context)
-            if (position == null) model.message("Standort nicht verfügbar. Bitte Ortung einschalten und erneut versuchen.")
+            if (position == null) model.error("Standort nicht verfügbar. Bitte Ortung einschalten und erneut versuchen.")
             else onLocation(de.estrichone.core.ChatLocation(position.latitude, position.longitude, "Mein Standort"))
         }
     }
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
-    ) { result -> if (result.values.any { it }) shareOwn() else model.message("Ohne Freigabe der Ortung lässt sich der Standort nicht teilen.") }
+    ) { result -> if (result.values.any { it }) shareOwn() else model.message("Ohne Freigabe der Ortung lässt sich der Standort nicht teilen.", FeedbackKind.Warning) }
     Box {
         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("chatLocation")) {
             Icon(Icons.Filled.Place, "Standort teilen", tint = MaterialTheme.colorScheme.primary)
@@ -623,7 +624,7 @@ private fun FileExchangeHint(targets: TeamsTargets?) {
         Spacer(Modifier.width(6.dp))
         Text(ChatComposerPolicy.FILE_EXCHANGE_HINT, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, modifier = Modifier.weight(1f))
         if (targets != null) {
-            TextButton(onClick = { if (!Links.teams(context, targets)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") }) {
+            TextButton(onClick = { if (!Links.teams(context, targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") }) {
                 Text("In Teams öffnen", style = MaterialTheme.typography.labelLarge)
             }
         }

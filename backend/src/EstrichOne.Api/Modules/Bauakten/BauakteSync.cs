@@ -259,7 +259,7 @@ internal sealed class BauakteSync(
                     break;
                 case "responsibleUserId":
                     var userId = SyncPayload.Value<Guid?>(value, field);
-                    if (userId is { } uid && !await db.Set<User>().AnyAsync(u => u.Id == uid, cancellationToken))
+                    if (userId is { } uid && !await db.Set<User>().AnyAsync(u => u.Id == uid && !u.IsPortalUser, cancellationToken))
                     {
                         throw new SyncValidationException("Der Benutzer existiert nicht.");
                     }

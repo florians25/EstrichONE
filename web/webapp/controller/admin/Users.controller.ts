@@ -14,6 +14,9 @@ import MessageStrip from "sap/m/MessageStrip";
 import Button from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
 
+/** Rolle der Portalkonten (Subunternehmerportal), nicht frei vergebbar. */
+const SUBCONTRACTOR_ROLE = "01a00000-0000-7000-8000-000000000005";
+
 /** Verwaltung › Benutzer: Einmalpasswort und Zwangswechsel, keine Passwörter per E-Mail. @namespace estrichone.controller.admin */
 export default class Users extends BaseController {
 	private roles: RoleResponse[] = [];
@@ -104,7 +107,9 @@ export default class Users extends BaseController {
 	onCloseOneTime(): void { this.model().setProperty("/oneTime", null); }
 
 	private roleField() {
-		return { key: "roleIds", label: "Rollen", type: "multi" as const, options: this.roles.map((r) => ({ key: r.id, text: r.name, additionalText: r.description ?? "" })) };
+		// Die Rolle „Subunternehmer“ vergibt nur das Subunternehmerportal (Verwaltung › Subunternehmer).
+		return { key: "roleIds", label: "Rollen", type: "multi" as const, options: this.roles.filter((r) => r.id !== SUBCONTRACTOR_ROLE)
+			.map((r) => ({ key: r.id, text: r.name, additionalText: r.description ?? "" })) };
 	}
 
 	private async ensureRoles(): Promise<void> {
@@ -147,11 +152,12 @@ export default class Users extends BaseController {
 				{ key: "userName", label: "Anmeldename", editable: false },
 				{ key: "email", label: "E-Mail (optional)", type: "email" },
 				{ key: "phone", label: "Telefon (optional)" },
-				this.roleField(),
+				...(u.isPortalUser ? [{ key: "portalInfo", type: "info" as const,
+					help: "Zugang zum Subunternehmerportal: Rolle „Subunternehmer“, Freigaben unter Verwaltung › Subunternehmer." }] : [this.roleField()]),
 			],
 			submit: async (v) => {
 				await put(`users/${u.id}`, { displayName: String(v.displayName).trim(), email: v.email || null, phone: v.phone || null });
-				await put(`access/users/${u.id}/roles`, { roleIds: v.roleIds ?? [] });
+				if (!u.isPortalUser) await put(`access/users/${u.id}/roles`, { roleIds: v.roleIds ?? [] });
 				return true;
 			},
 		});

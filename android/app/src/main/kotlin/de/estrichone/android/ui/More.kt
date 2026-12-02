@@ -155,11 +155,11 @@ fun MoreScreen() {
                     // Microsoft Teams (Modus „Teams“ oder „beides“): öffnet die Teams-App; dazu die Teams-Chats der eigenen Kolonnen.
                     teams?.takeIf { it.available }?.let { teamsStatus ->
                         RowItem("Microsoft Teams", icon = Icons.Filled.Groups, value = teamsStatus.siteTeamName, showChevron = true,
-                            onClick = { if (!Links.teams(context, teamsStatus.homeTargets)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
+                            onClick = { if (!Links.teams(context, teamsStatus.homeTargets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
                         RowDivider()
                         crewChats.forEach { crewChat ->
                             RowItem(crewChat.title, icon = Icons.Filled.Groups, value = "Teams-Chat", showChevron = true,
-                                onClick = { if (!Links.teams(context, crewChat.targets)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
+                                onClick = { if (!Links.teams(context, crewChat.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") })
                             RowDivider()
                         }
                     }
@@ -452,7 +452,7 @@ private fun ChangePasswordSheet(onDismiss: () -> Unit) {
     FormSheet("Passwort ändern", null, onDismiss, save = "Ändern", canSave = current.isNotBlank() && new.length >= 8 && new == repeated, onSave = {
         scope.launch {
             val result = attempt { session.api.changePassword(current, new) }
-            model.message(if (result is Load.Done) "Passwort geändert." else (result as? Load.Failed)?.message ?: "Nicht geändert.")
+            if (result is Load.Done) model.message("Passwort geändert.") else model.error((result as? Load.Failed)?.message ?: "Nicht geändert.")
         }
     }) {
         val hidden = androidx.compose.ui.text.input.PasswordVisualTransformation()

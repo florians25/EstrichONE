@@ -101,6 +101,7 @@ import de.estrichone.android.support.Images
 import de.estrichone.android.support.Links
 import de.estrichone.android.support.Videos
 import de.estrichone.android.support.DeviceLocation
+import de.estrichone.core.FeedbackKind
 import de.estrichone.core.AppModules
 import de.estrichone.core.PhotoKind
 import de.estrichone.core.PhotoSeries
@@ -328,7 +329,7 @@ fun VideoCapture(bauakteId: String, onDone: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(CaptureLimitedVideo()) { ok ->
         val source = target.first
         if (ok && source.length() > 0) {
-            model.message("Video wird für die Übertragung verkleinert …")
+            model.message("Video wird für die Übertragung verkleinert …", FeedbackKind.Info)
             session.scope.launch {
                 val small = Videos.compress(context.applicationContext, Uri.fromFile(source))
                 withContext(Dispatchers.IO) {
@@ -422,7 +423,7 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         locationOn = result.values.any { it }
         backend.transaction { backend.setMeta("photo_location", if (locationOn) "on" else "off") }
-        if (!locationOn) model.message("Ohne Freigabe werden Fotos ohne Standort gespeichert.")
+        if (!locationOn) model.message("Ohne Freigabe werden Fotos ohne Standort gespeichert.", FeedbackKind.Warning)
     }
     LaunchedEffect(locationOn) {
         position = null
@@ -459,7 +460,7 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
                         }
                         savedCount++
                     } catch (e: Exception) {
-                        model.message("Das Foto konnte nicht gespeichert werden: ${e.message}")
+                        model.error("Das Foto konnte nicht gespeichert werden: ${e.message}")
                     } finally {
                         busy = false
                         pendingShots = pendingShots.settled()
@@ -470,7 +471,7 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
             override fun onError(exception: ImageCaptureException) {
                 busy = false
                 pendingShots = pendingShots.settled()
-                model.message("Die Aufnahme ist fehlgeschlagen: ${exception.message}")
+                model.error("Die Aufnahme ist fehlgeschlagen: ${exception.message}")
             }
         })
     }

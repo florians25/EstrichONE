@@ -128,7 +128,7 @@ public sealed partial class NoticesModule : IModule
                 var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
                 var start = TimeZoneInfo.ConvertTime(window.StartsAt, berlin);
                 var end = window.EndsAt is { } e ? TimeZoneInfo.ConvertTime(e, berlin) : (DateTimeOffset?)null;
-                var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive).Select(u => u.Id).ToListAsync(ct);
+                var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && !u.IsPortalUser).Select(u => u.Id).ToListAsync(ct);
                 await notifier.NotifyAsync(users, new Notifications.Exports.NotificationRequest(Notifications.Exports.NotificationCategory.System,
                     "Wartung angekündigt",
                     start.ToString("ddd dd.MM., HH:mm", german) + (end is { } x ? " bis " + x.ToString("HH:mm", german) : string.Empty) + " Uhr: "
@@ -171,7 +171,7 @@ public sealed partial class NoticesModule : IModule
         var sent = 0;
         if (request.SendEmail && await mail.IsConfiguredAsync(ct))
         {
-            var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && u.Email != null).Select(u => new { u.Id, u.Email }).ToListAsync(ct);
+            var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && !u.IsPortalUser && u.Email != null).Select(u => new { u.Id, u.Email }).ToListAsync(ct);
             foreach (var user in users)
             {
                 if (announcement.RoleIds is { Count: > 0 } target && !(await roles.GetRoleIdsAsync(user.Id, ct)).Any(target.Contains))

@@ -17,7 +17,7 @@ internal static class DirectoryEndpoints
     }
 
     private static async Task<List<DirectoryUser>> ListAsync(EstrichOneDbContext db, CancellationToken cancellationToken) =>
-        (await db.Set<User>().AsNoTracking()
+        (await db.Set<User>().AsNoTracking().Where(u => !u.IsPortalUser) // Subunternehmer sind keine Kollegen
             .Select(u => new DirectoryUser(u.Id, u.DisplayName, u.IsActive))
             .ToListAsync(cancellationToken))
         .OrderByDescending(u => u.IsActive)

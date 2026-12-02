@@ -17,7 +17,7 @@ internal static class SessionEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
     {
-        var group = api.MapGroup("/auth/sessions").WithTags("Anmeldung");
+        var group = api.MapGroup("/auth/sessions").WithTags("Anmeldung").AllowPortalUser();
         group.MapGet("/", ListAsync).WithName("ListMySessions").WithSummary("Aktive Anmeldungen des eigenen Kontos (Browser, Apps, Desktop)");
         group.MapDelete("/{id:guid}", RevokeAsync).WithName("RevokeMySession")
             .WithSummary("Eine eigene Anmeldung beenden (wirkt sofort, auch für Apps)").ProducesProblem(StatusCodes.Status404NotFound);

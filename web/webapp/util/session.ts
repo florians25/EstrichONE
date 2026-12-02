@@ -58,6 +58,11 @@ class Session {
 		return disabledModuleOfPath(this.data.modules ?? {}, target);
 	}
 
+	/** Portalkonto eines Subunternehmers (sieht nur das Subunternehmerportal). */
+	get isPortalUser(): boolean {
+		return this.data.user?.isPortalUser === true;
+	}
+
 	get userId(): string | null {
 		return this.data.user?.id ?? null;
 	}
@@ -74,6 +79,13 @@ class Session {
 	}
 
 	private async loadPermissionsNow(): Promise<void> {
+		// Portalkonten haben keine Rechte und keinen Zugriff auf Einstellungen, Chat oder Integrationen (Server: 403 PORTAL_ONLY).
+		if (this.isPortalUser) {
+			await get<string[]>("access/me/permissions");
+			this.model.setProperty("/permissions", {});
+			this.model.setProperty("/modules", {});
+			return;
+		}
 		const [list, settings, , chat, twoFactor, teams, lexware] = await Promise.all([get<string[]>("access/me/permissions"), loadSystemSettings(true), valueLists(true),
 			get<{ enabled: boolean }>("chat/status").catch(() => ({ enabled: false })),
 			get<{ restricted: boolean }>("auth/two-factor").catch(() => ({ restricted: false })),
@@ -156,6 +168,7 @@ class Session {
 
 	/** Mitarbeiterverzeichnis (Namen zu IDs), einmal je Sitzung geladen. */
 	people(): Promise<DirectoryUser[]> {
+		if (this.isPortalUser) return Promise.resolve([]);
 		this.peopleLoaded ??= get<DirectoryUser[]>("directory/users").then((list) => {
 			this.model.setProperty("/people", list);
 			return list;

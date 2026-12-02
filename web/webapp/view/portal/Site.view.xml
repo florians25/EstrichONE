@@ -1,0 +1,189 @@
+<mvc:View controllerName="estrichone.controller.portal.Site" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:uxap="sap.uxap"
+	xmlns:core="sap.ui.core" xmlns:eo="estrichone.control" height="100%">
+	<Page id="portalSitePage" showHeader="true" enableScrolling="false" class="eoPortal" title="{i18n>portal.title}">
+		<customHeader>
+			<f:ShellBar id="portalSiteShell" title="{= ${portal>/profile/companyName} || 'EstrichONE' }" secondTitle="Subunternehmerportal" homeIcon="/logo.svg"
+				homeIconTooltip="Meine Baustellen" homeIconPressed=".onHome" avatarPressed=".onAccount" showNavButton="true" navButtonPressed=".onHome"
+				showNotifications="false" showProductSwitcher="false">
+				<f:profile><Avatar initials="{portal>/initials}" displaySize="XS" tooltip="Konto"/></f:profile>
+			</f:ShellBar>
+		</customHeader>
+		<content>
+			<uxap:ObjectPageLayout id="portalObjectPage" upperCaseAnchorBar="false" busy="{view>/busy}" busyIndicatorDelay="200" headerContentPinnable="false"
+				height="100%">
+				<uxap:headerTitle>
+					<uxap:ObjectPageDynamicHeaderTitle>
+						<uxap:breadcrumbs><Breadcrumbs currentLocationText="{view>/d/site/title}"><Link text="Meine Baustellen" href="/portal"/></Breadcrumbs></uxap:breadcrumbs>
+						<uxap:heading><Title text="{= (${view>/d/site/number} ? ${view>/d/site/number} + ' ' : '') + (${view>/d/site/title} || '') }" level="H1" wrapping="true"/></uxap:heading>
+						<uxap:expandedContent><Text text="{view>/address}"/></uxap:expandedContent>
+						<uxap:snappedContent><Text text="{view>/address}"/></uxap:snappedContent>
+						<uxap:actions>
+							<Button id="portalUploadPhoto" text="Fotos hochladen" icon="sap-icon://add-photo" type="Emphasized" press=".onUploadPhoto"
+								visible="{= ${view>/d/site/areas/upload} === true }"/>
+							<Button id="portalUploadDocument" text="Dokument hochladen" icon="sap-icon://upload" press=".onUploadDocument"
+								visible="{= ${view>/d/site/areas/upload} === true }"/>
+							<Button text="Route" icon="sap-icon://map-3" press=".onRoute" visible="{= !!${view>/route} }" tooltip="Route zur Baustelle planen"/>
+						</uxap:actions>
+					</uxap:ObjectPageDynamicHeaderTitle>
+				</uxap:headerTitle>
+				<uxap:headerContent>
+					<FlexBox wrap="Wrap" class="eoStaffHeaderFacts">
+						<VBox>
+							<Label text="Freigabe"/>
+							<Text text="{view>/period}"/>
+						</VBox>
+						<VBox visible="{= ${view>/d/site/areas/appointments} === true }">
+							<Label text="Nächster Termin"/>
+							<Text text="{= ${view>/next} || 'kein Termin geplant' }"/>
+						</VBox>
+						<VBox visible="{= ${view>/contact} !== null }">
+							<Label text="{= ${view>/contact/role} || 'Ansprechpartner' }"/>
+							<Link text="{= (${view>/contact/name} || '') + ', ' + ${view>/contact/phone} }" href="{= 'tel:' + ${view>/contact/phone} }"
+								visible="{= !!${view>/contact/phone} }"/>
+							<Text text="{view>/contact/name}" visible="{= !${view>/contact/phone} }"/>
+						</VBox>
+					</FlexBox>
+				</uxap:headerContent>
+				<uxap:sections>
+					<uxap:ObjectPageSection id="psOverview" title="Baustelle" titleUppercase="false">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<VBox renderType="Bare">
+								<eo:LeafletMap id="portalSiteMap" height="18rem" width="100%" zoom="15" markers="{view>/markers}" visible="{= ${view>/markers}.length > 0 }"
+									class="sapUiSmallMarginBottom"/>
+								<MessageStrip text="Für diese Baustelle ist kein Standort hinterlegt." visible="{= ${view>/markers}.length === 0 }" showIcon="true"
+									class="sapUiSmallMarginBottom"/>
+								<Title text="Ansprechpartner" level="H3" class="sapUiTinyMarginBottom"/>
+								<List items="{view>/d/contacts}" noDataText="Kein Ansprechpartner hinterlegt." showSeparators="Inner">
+									<CustomListItem>
+										<HBox alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom" wrap="Wrap">
+											<core:Icon src="sap-icon://person-placeholder" class="sapUiSmallMarginEnd"/>
+											<VBox>
+												<Text text="{view>name}" class="sapMTextBold"/>
+												<Text text="{view>role}" class="eoMuted"/>
+												<HBox renderType="Bare" wrap="Wrap">
+													<Link text="{view>phone}" href="tel:{view>phone}" visible="{= !!${view>phone} }" class="sapUiSmallMarginEnd"/>
+													<Link text="{view>email}" href="mailto:{view>email}" visible="{= !!${view>email} }"/>
+												</HBox>
+											</VBox>
+										</HBox>
+									</CustomListItem>
+								</List>
+							</VBox>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psInfo" title="Infos und Hinweise" titleUppercase="false" visible="{= ${view>/d/site/areas/info} === true }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<VBox renderType="Bare">
+								<MessageStrip text="{view>/d/info}" visible="{= !!${view>/d/info} }" type="Information" showIcon="true" customIcon="sap-icon://message-information"
+									class="sapUiSmallMarginBottom"/>
+								<Title text="Hinweise und Zugang" level="H3" class="sapUiTinyMarginBottom"/>
+								<Text text="{view>/d/siteNotes}" visible="{= !!${view>/d/siteNotes} }" wrapping="true" renderWhitespace="true"/>
+								<Text text="Keine Hinweise hinterlegt." visible="{= !${view>/d/siteNotes} &amp;&amp; !${view>/d/info} }"/>
+							</VBox>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psAppointments" title="Termine" titleUppercase="false" visible="{= ${view>/d/site/areas/appointments} === true }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<List items="{view>/appointments}" noDataText="Noch keine Termine eingetragen.">
+								<ObjectListItem title="{view>title}" icon="sap-icon://appointment-2">
+									<attributes>
+										<ObjectAttribute text="{view>when}"/>
+										<ObjectAttribute text="{view>note}" visible="{= !!${view>note} }"/>
+									</attributes>
+									<firstStatus><ObjectStatus text="{view>stateText}" state="{view>stateState}"/></firstStatus>
+								</ObjectListItem>
+							</List>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psPlans" title="Pläne" titleUppercase="false" visible="{= ${view>/d/site/areas/plans} === true }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<Table items="{view>/plans}" noDataText="Keine Pläne vorhanden." contextualWidth="Auto" popinLayout="GridSmall">
+								<columns>
+									<Column><Text text="Plan"/></Column>
+									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Größe, Datum"/></Column>
+									<Column width="12rem" hAlign="End"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<VBox><Text text="{view>name}" wrapping="true"/><Text text="{view>folder}" visible="{= !!${view>folder} }" class="eoMuted"/></VBox>
+										<Text text="{view>meta}"/>
+										<HBox justifyContent="End" renderType="Bare">
+											<Link text="Ansehen" href="{view>url}" target="_blank" class="sapUiSmallMarginEnd"/>
+											<Link text="Herunterladen" href="{view>downloadUrl}" target="_blank"/>
+										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psDocuments" title="Dokumente" titleUppercase="false" visible="{= ${view>/d/site/areas/documents} === true }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<Table items="{view>/documents}" noDataText="Keine Dokumente freigegeben." contextualWidth="Auto" popinLayout="GridSmall">
+								<columns>
+									<Column><Text text="Dokument"/></Column>
+									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Größe, Datum"/></Column>
+									<Column width="12rem" hAlign="End"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<VBox><Text text="{view>name}" wrapping="true"/><Text text="{view>folder}" visible="{= !!${view>folder} }" class="eoMuted"/></VBox>
+										<Text text="{view>meta}"/>
+										<HBox justifyContent="End" renderType="Bare">
+											<Link text="Ansehen" href="{view>url}" target="_blank" class="sapUiSmallMarginEnd"/>
+											<Link text="Herunterladen" href="{view>downloadUrl}" target="_blank"/>
+										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psPhotos" title="Fotos" titleUppercase="false" visible="{= ${view>/d/site/areas/photos} === true }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<VBox renderType="Bare">
+								<Text text="Noch keine Fotos." visible="{= ${view>/photos}.length === 0 }"/>
+								<FlexBox wrap="Wrap" items="{view>/photos}" class="eoPortalPhotos" renderType="Bare">
+									<Image src="{view>thumbUrl}" alt="{= ${view>caption} || ${view>name} }" width="9rem" height="9rem" densityAware="false" press=".onPhoto"
+										decorative="false" class="eoPortalPhoto"/>
+								</FlexBox>
+							</VBox>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psUploads" title="Meine Uploads" titleUppercase="false"
+						visible="{= ${view>/d/site/areas/upload} === true || ${view>/uploads}.length > 0 }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<Table items="{view>/uploads}" contextualWidth="Auto" popinLayout="GridSmall"
+								noDataText="Noch nichts hochgeladen. Über „Fotos hochladen“ oder „Dokument hochladen“ geben Sie Fotos und Unterlagen an das Büro.">
+								<columns>
+									<Column><Text text="Datei"/></Column>
+									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Größe, Datum"/></Column>
+									<Column width="8rem" hAlign="End"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<HBox alignItems="Center" renderType="Bare">
+											<core:Icon src="{= ${view>kind} === 'photo' ? 'sap-icon://camera' : 'sap-icon://document' }" class="sapUiSmallMarginEnd"/>
+											<Text text="{view>name}" wrapping="true"/>
+										</HBox>
+										<Text text="{view>meta}"/>
+										<Link text="Ansehen" href="{view>url}" target="_blank"/>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+					<uxap:ObjectPageSection id="psMessages" title="Nachrichten" titleUppercase="false" visible="{= ${view>/d/site/areas/messages} === true }">
+						<uxap:subSections><uxap:ObjectPageSubSection>
+							<VBox renderType="Bare">
+								<FeedInput id="portalFeedInput" post=".onPost" placeholder="Rückmeldung an das Büro schreiben, z. B. fertig, Behinderung, Rückfrage" showIcon="false"
+									maxLength="4000" class="sapUiSmallMarginBottom"/>
+								<List items="{view>/messages}" noDataText="Noch keine Nachrichten." showSeparators="Inner">
+									<FeedListItem sender="{view>sender}" text="{view>text}" timestamp="{view>time}" showIcon="false"/>
+								</List>
+							</VBox>
+						</uxap:ObjectPageSubSection></uxap:subSections>
+					</uxap:ObjectPageSection>
+				</uxap:sections>
+			</uxap:ObjectPageLayout>
+		</content>
+	</Page>
+</mvc:View>

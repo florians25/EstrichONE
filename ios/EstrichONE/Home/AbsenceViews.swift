@@ -80,9 +80,7 @@ struct AbsenceOverviewView: View {
         } message: {
             Text(cancelling.map { "\($0.typeName ?? "Abwesenheit") \($0.rangeText)" } ?? "")
         }
-        .alert("Nicht möglich", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(error ?? "") }
+        .errorBanner($error)
         .sensoryFeedback(.success, trigger: sent)
         .task { await load() }
         .refreshable { await load() }
@@ -526,10 +524,7 @@ struct AbsenceRequestSheet: View {
                     .accessibilityIdentifier("sendAbsenceRequest")
             }
         }
-        .alert("Nicht möglich", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(error ?? "") }
-        .sensoryFeedback(.error, trigger: error != nil) { _, failed in failed }
+        .errorBanner($error)
         .onAppear(perform: prepare)
         .task { people = await DirectoryCache.load(model) }
         .task(id: draft) {
@@ -628,9 +623,7 @@ struct AbsenceApprovalsView: View {
         } message: {
             Text(rejecting.map { "\($0.userName): \($0.typeName ?? "Abwesenheit") \($0.rangeText)" } ?? "")
         }
-        .alert("Nicht möglich", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(error ?? "") }
+        .errorBanner($error)
         .task { await load() }
         .refreshable { await load() }
     }

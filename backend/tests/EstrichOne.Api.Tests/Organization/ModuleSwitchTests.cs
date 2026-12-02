@@ -33,7 +33,7 @@ public sealed class ModuleSwitchTests(PostgresFixture postgres) : IAsyncLifetime
         // Lexware Office braucht einen API-Schlüssel und ist deshalb mit seinen Zusatzmodulen zunächst aus.
         string[] lexware = [AppModules.Lexware, AppModules.LexwareArticles, AppModules.Quotations, AppModules.LexwareStatus, AppModules.Sales,
             AppModules.SalesOrderConfirmations, AppModules.SalesInvoices, AppModules.SalesCreditNotes, AppModules.SalesFinalize, AppModules.SalesPayments, AppModules.Purchases,
-            AppModules.PurchasesUpload];
+            AppModules.PurchasesUpload, AppModules.Subcontractors]; // Subunternehmerportal ebenfalls ab Werk aus
         modules.Modules.Where(m => !m.Core && !lexware.Contains(m.Key)).ShouldAllBe(m => m.Enabled);
         modules.Modules.Where(m => lexware.Contains(m.Key)).ShouldAllBe(m => !m.Enabled);
         modules.Modules.Single(m => m.Key == AppModules.Quotations).Requires.ShouldBe([AppModules.Sales]);
@@ -153,6 +153,8 @@ public sealed class ModuleSwitchTests(PostgresFixture postgres) : IAsyncLifetime
 
             using var response = await user.SendAsync(request, Ct);
             var settingsOnly = endpoint.RoutePattern.RawText == "/api/v1/archive/dossiers/{bauakteId:guid}" && method == "POST"; // braucht settings.manage
+            // Subunternehmerportal: nur Portalkonten (Mitarbeiter 403); die Sperre bei abgeschaltetem Modul prüft SubcontractorPortalTests.
+            settingsOnly |= endpoint.RoutePattern.RawText!.StartsWith("/api/v1/portal/", StringComparison.Ordinal);
             if (response.StatusCode != (settingsOnly ? HttpStatusCode.Forbidden : HttpStatusCode.Conflict))
             {
                 problems.Add($"{method} {endpoint.RoutePattern.RawText}: {(int)response.StatusCode}");

@@ -194,10 +194,12 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
         // Der ältere Stand kennt die Spalten späterer Migrationen nicht; für das Lesen des Änderungsfeeds kurz ergänzen.
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE bauakten ADD COLUMN review_requested_at timestamptz, ADD COLUMN review_reason varchar(300), ADD COLUMN review_stamp varchar(1000), "
-            + "ADD COLUMN phase varchar(30) NOT NULL DEFAULT 'Ordered', ADD COLUMN auto_phase_rules varchar(500)", Ct);
+            + "ADD COLUMN phase varchar(30) NOT NULL DEFAULT 'Ordered', ADD COLUMN auto_phase_rules varchar(500); "
+            + "ALTER TABLE users ADD COLUMN is_portal_user boolean NOT NULL DEFAULT false", Ct);
         var cursor = (await office.PullUntilAsync(null, changes => changes.Any(c => c.Id == longTexts.Id))).Cursor;
         await db.Database.ExecuteSqlRawAsync(
-            "ALTER TABLE bauakten DROP COLUMN review_requested_at, DROP COLUMN review_reason, DROP COLUMN review_stamp, DROP COLUMN phase, DROP COLUMN auto_phase_rules", Ct);
+            "ALTER TABLE bauakten DROP COLUMN review_requested_at, DROP COLUMN review_reason, DROP COLUMN review_stamp, DROP COLUMN phase, DROP COLUMN auto_phase_rules; "
+            + "ALTER TABLE users DROP COLUMN is_portal_user", Ct);
 
         await migrator.MigrateAsync(cancellationToken: Ct);
         await AssertMigratedAsync();

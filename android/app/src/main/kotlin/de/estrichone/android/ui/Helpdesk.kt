@@ -237,7 +237,7 @@ fun TicketScreen(id: String) {
         scope.launch {
             when (val result = attempt(call)) {
                 is Load.Done -> { ticket = result; message?.let(model::message) }
-                is Load.Failed -> model.message(result.message)
+                is Load.Failed -> model.error(result.message)
                 Load.Loading -> Unit
             }
         }
@@ -461,7 +461,7 @@ fun ReportProblemScreen() {
                 }
             }
             if (status.offline) Banner("Keine Verbindung: Die Meldung wird gespeichert und automatisch gesendet.", Icons.Outlined.CloudUpload, tones.warning, tones.warningSoft)
-            error?.let { Text(it, color = tones.danger) }
+            ErrorToBanner(error) { error = null }
             Button(onClick = {
                 sending = true
                 scope.launch {
@@ -710,7 +710,7 @@ fun RecordTicketScreen() {
                 }
                 Switch(assignToMe, { assignToMe = it })
             }
-            error?.let { Text(it, color = tones.danger) }
+            ErrorToBanner(error) { error = null }
             val name = query.trim()
             Button(onClick = {
                 sending = true

@@ -97,6 +97,41 @@ public sealed class AuthTests
     }
 
     [Fact]
+    public async Task GesperrtesKonto_WirdAngezeigt_UndSofortEntsperrt()
+    {
+        await using var console = await ConsoleApp.StartAsync();
+        var admin = await console.AdminClientAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var created = await admin.PostAsJsonAsync("/api/admins", new { userName = "bereitschaft", displayName = "Bereitschaft", password = ConsoleApp.Password }, ct);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(ct));
+
+        var client = console.Client();
+        for (var i = 0; i < AuthEndpoints.MaxFailedLogins; i++)
+        {
+            await client.PostAsJsonAsync("/api/auth/login", new { userName = "bereitschaft", password = "falsch-falsch-falsch" }, ct);
+        }
+
+        var list = await admin.GetFromJsonAsync<JsonElement>("/api/admins", ct);
+        var entry = list.EnumerateArray().Single(a => a.GetProperty("userName").GetString() == "bereitschaft");
+        entry.GetProperty("locked").GetBoolean().ShouldBeTrue();
+        entry.GetProperty("lockedUntil").GetDateTime().ShouldBeGreaterThan(DateTime.UtcNow.AddMinutes(10));
+        var id = entry.GetProperty("id").GetGuid();
+
+        var unlock = await admin.PostAsync($"/api/admins/{id}/unlock", null, ct);
+        unlock.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var after = (await admin.GetFromJsonAsync<JsonElement>("/api/admins", ct)).EnumerateArray()
+            .Single(a => a.GetProperty("userName").GetString() == "bereitschaft");
+        after.GetProperty("locked").GetBoolean().ShouldBeFalse();
+        after.GetProperty("lockedUntil").ValueKind.ShouldBe(JsonValueKind.Null);
+        after.GetProperty("failedLogins").GetInt32().ShouldBe(0);
+
+        var login = await console.Client().PostAsJsonAsync("/api/auth/login", new { userName = "bereitschaft", password = ConsoleApp.Password }, ct);
+        login.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var audit = await admin.GetFromJsonAsync<JsonElement>("/api/audit?q=entsperrt", ct);
+        audit.GetProperty("items").EnumerateArray().ShouldContain(a => a.GetRawText().Contains("bereitschaft, war gesperrt bis"));
+    }
+
+    [Fact]
     public async Task Login_RateLimit_GreiftJeAdresse()
     {
         await using var console = await ConsoleApp.StartAsync();
