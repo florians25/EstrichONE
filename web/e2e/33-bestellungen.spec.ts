@@ -49,7 +49,11 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
 
   // Bauakte: Einkaufsliste. Material anfordern ohne Lieferant und Lager, Enter übernimmt, die nächste Zeile ist sofort bereit.
   await page.goto(`/bauakten/${bauakteId}`);
-  await page.locator('[data-sap-ui$="--orderMaterialButton"]').click();
+  // „Material anfordern“ steht im Kopf; wird es eng, liegt es im Überlauf der Kopfaktionen.
+  await expect(page.locator('[data-sap-ui$="--statusButton"]')).toBeVisible();
+  const orderMaterial = page.locator('[data-sap-ui$="--orderMaterialButton"]');
+  if (!(await orderMaterial.isVisible())) await page.locator('.sapUxAPObjectPageHeaderTitle .sapMOTBOverflowButton, .sapFDynamicPageTitle .sapMOTBOverflowButton').first().click();
+  await orderMaterial.click();
   const add = page.locator('[data-sap-ui$="--shopAdd"] input');
   await expect(add).toBeFocused();
   await expect(page.locator('[data-sap-ui$="--needsTable"]')).toBeVisible();
@@ -58,7 +62,8 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   await page.locator('[data-sap-ui$="--shopAddQuantity"] input').fill('60');
   await add.press('Enter');
   await expect(toast(page)).toContainText('auf die Liste gesetzt');
-  await add.fill('Randdämm');
+  // Suche über die Artikelnummer: gleichnamige Artikel (z. B. aus Lexware Office) bleiben außen vor.
+  await add.fill('RD-10');
   await page.getByRole('option', { name: /Randdämmstreifen 10 mm/ }).click();
   await page.locator('[data-sap-ui$="--shopAddQuantity"] input').fill('8');
   await add.press('Enter');
