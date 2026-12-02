@@ -115,6 +115,39 @@ public sealed class BauakteDetailsTests(PostgresFixture postgres) : IAsyncLifeti
         history!.Count(h => h.Text == "Max Huber hat die zugewiesenen Mitarbeiter geändert.").ShouldBe(2);
     }
 
+    /// <summary>Dialog „Mitarbeiter zuweisen“ (Abschnitt Kontakte im Web): erst die zuständige Person, dann die Mitarbeiter ohne sie.</summary>
+    [Fact]
+    public async Task AssignDialog_ChangesResponsibleAndMembers_AsTheWebSendsIt()
+    {
+        using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        using var lead = await _factory.CreateClientAsAsync("bauleitung", StandardRoles.SiteWorkerId);
+        using var worker = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var officeId = (await office.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
+        var leadId = (await lead.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
+        var workerId = (await worker.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, Ct))!.Id;
+        var bauakte = await CreateAsync(office, "Reihenhaus Am Hang");
+
+        using var responsible = await PutAsync(office, bauakte, new { responsibleUserId = leadId });
+        responsible.EnsureSuccessStatusCode();
+        using var set = await office.PutAsJsonAsync($"/api/v1/bauakten/{bauakte.Id}/members", new { userIds = new[] { workerId, officeId } }, Ct);
+        set.EnsureSuccessStatusCode();
+        var members = (await set.Content.ReadFromJsonAsync<List<BauakteMemberResponse>>(TestJson.Options, Ct))!;
+
+        members.Single(m => m.Role == BauakteMemberRole.Responsible).UserId.ShouldBe(leadId);
+        members.Where(m => m.Role == BauakteMemberRole.Member).Select(m => m.UserId).ShouldBe([officeId, workerId], ignoreOrder: true);
+        (await office.GetFromJsonAsync<List<BauakteMemberResponse>>($"/api/v1/bauakten/{bauakte.Id}/members", TestJson.Options, Ct))!
+            .Select(m => m.UserId).ShouldBe(members.Select(m => m.UserId));
+        (await worker.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{bauakte.Id}", TestJson.Options, Ct))!.CanEdit.ShouldBe(true);
+        (await lead.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{bauakte.Id}", TestJson.Options, Ct))!.CanEdit.ShouldBe(true);
+
+        // Mitarbeiter wieder abwählen: nur die zuständige Person bleibt, ein unbekannter Benutzer wird abgelehnt.
+        (await office.PutAsJsonAsync($"/api/v1/bauakten/{bauakte.Id}/members", new { userIds = Array.Empty<Guid>() }, Ct)).EnsureSuccessStatusCode();
+        (await office.GetFromJsonAsync<List<BauakteMemberResponse>>($"/api/v1/bauakten/{bauakte.Id}/members", TestJson.Options, Ct))!
+            .Select(m => m.UserId).ShouldBe([leadId]);
+        using var unknown = await office.PutAsJsonAsync($"/api/v1/bauakten/{bauakte.Id}/members", new { userIds = new[] { Guid.CreateVersion7() } }, Ct);
+        unknown.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
     [Fact]
     public async Task Notes_CanBePinnedColoredAndUnpinned()
     {
