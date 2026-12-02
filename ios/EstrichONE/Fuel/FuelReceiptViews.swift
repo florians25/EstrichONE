@@ -111,8 +111,9 @@ private struct FuelReceiptRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(FuelText.money(receipt.amountGross)), \(FuelText.liters(receipt.liters)) \(receipt.fuelType.title)").font(Typo.body)
-                Text("\(FuelText.day(receipt.date)), \(receipt.vehicleText)").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                Text("\(FuelText.money(receipt.amountGross)), \(receipt.itemsText)").font(Typo.body)
+                Text("\(FuelText.day(receipt.date))\(receipt.time.map { ", \($0.prefix(5))" } ?? ""), \(receipt.vehicleText)")
+                    .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                 if let reason = receipt.rejectionReason, receipt.status == .rejected {
                     Text(reason).font(Typo.meta).foregroundStyle(Theme.danger)
                 }
@@ -141,10 +142,18 @@ struct FuelReceiptDetailView: View {
             }
             Section("Beleg") {
                 LabeledContent("Datum", value: FuelText.day(receipt.date))
+                if let time = receipt.time { LabeledContent("Uhrzeit", value: "\(time.prefix(5)) Uhr") }
                 LabeledContent("Fahrzeug", value: receipt.vehicleText)
-                LabeledContent("Kraftstoff", value: receipt.fuelType.title)
-                LabeledContent("Menge", value: FuelText.liters(receipt.liters))
-                LabeledContent("Betrag brutto", value: FuelText.money(receipt.amountGross))
+                if let items = receipt.items, !items.isEmpty {
+                    ForEach(items, id: \.position) { item in
+                        LabeledContent(item.text, value: FuelText.money(item.amount))
+                    }
+                    LabeledContent("Summe brutto", value: FuelText.money(receipt.amountGross))
+                } else {
+                    LabeledContent("Kraftstoff", value: receipt.fuelType.title)
+                    LabeledContent("Menge", value: FuelText.liters(receipt.liters))
+                    LabeledContent("Betrag brutto", value: FuelText.money(receipt.amountGross))
+                }
                 LabeledContent("Bezahlt mit", value: receipt.paymentMethod.title)
                 if let km = receipt.odometerKm { LabeledContent("Kilometerstand", value: "\(km.formatted()) km") }
                 if let consumption = receipt.consumptionPer100Km {
@@ -166,7 +175,8 @@ struct FuelReceiptDetailView: View {
 }
 
 /// Neuer Tankbeleg: Beleg fotografieren (Dokumentkamera oder Foto), Vorschläge aus der Texterkennung, Fahrzeug (vorbelegt mit
-/// dem heutigen Dispo-Fahrzeug), Datum, Kilometerstand, Liter, Betrag, Kraftstoff, Zahlart, Tankstelle. Speichern geht offline.
+/// dem heutigen Dispo-Fahrzeug; ohne gepflegte Fahrzeuge keins), Datum und Uhrzeit (jetzt), Kilometerstand (zuletzt als Vorschlag),
+/// Liter, Betrag, Kraftstoff, optional Kanister bzw. Maschine und Wäsche, Zahlart, Tankstelle mit Vorschlägen. Speichern geht offline.
 struct NewFuelReceiptView: View {
     let onDone: (Bool) -> Void
 
@@ -183,8 +193,11 @@ struct NewFuelReceiptView: View {
     @State private var saving = false
     @State private var error: String?
     @State private var loaded = false
+    @State private var canister = false
+    @State private var wash = false
 
     private var vehicle: FuelVehicleOption? { options?.vehicles.first { $0.id == draft.vehicleId } }
+    private var lastKm: Int? { options?.lastOdometer(for: draft.vehicleId) }
 
     var body: some View {
         NavigationStack {
@@ -198,12 +211,16 @@ struct NewFuelReceiptView: View {
                             ForEach(vehicles) { Text($0.title).tag(Optional($0.id)) }
                         }
                         .accessibilityIdentifier("fuelVehiclePicker")
-                    } else if loaded {
+                    } else if loaded && options == nil {
                         Text("Keine Fahrzeuge verfügbar. Bitte einmal mit Verbindung öffnen.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                    } else if loaded {
+                        LabeledContent("Fahrzeug", value: "Ohne Fahrzeug")
                     }
                     DatePicker("Datum", selection: $draft.date, in: ...Date(), displayedComponents: .date)
+                    DatePicker("Uhrzeit", selection: Binding(get: { draft.time ?? draft.date }, set: { draft.time = $0 }), displayedComponents: .hourAndMinute)
+                        .accessibilityIdentifier("fuelTimePicker")
                     LabeledContent("Kilometerstand") {
-                        TextField(vehicle?.lastOdometerKm.map { "zuletzt \($0.formatted())" } ?? "km", text: $draft.odometer)
+                        TextField(lastKm.map { "zuletzt \($0.formatted())" } ?? "km", text: $draft.odometer)
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("fuelOdometerField")
@@ -240,18 +257,71 @@ struct NewFuelReceiptView: View {
                 }
 
                 Section {
+                    Toggle("Zusätzlich Kanister bzw. Maschine", isOn: $canister)
+                        .onChange(of: canister) { _, on in
+                            if !on {
+                                draft.canisterLiters = ""
+                                draft.canisterAmount = ""
+                            }
+                        }
+                    if canister {
+                        LabeledContent("Kanister (Liter)") {
+                            TextField("0,00", text: $draft.canisterLiters)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                                .accessibilityIdentifier("fuelCanisterLitersField")
+                        }
+                        LabeledContent("Betrag (€)") {
+                            TextField("0,00", text: $draft.canisterAmount)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                    Toggle("Wäsche", isOn: $wash)
+                        .onChange(of: wash) { _, on in
+                            if !on { draft.washAmount = "" }
+                        }
+                    if wash {
+                        LabeledContent("Wäsche (€)") {
+                            TextField("0,00", text: $draft.washAmount)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                    if canister || wash {
+                        LabeledContent("Summe", value: FuelText.money(draft.total)).font(Typo.bodyStrong)
+                    }
+                } header: {
+                    Text("Weitere Positionen")
+                } footer: {
+                    Text("Kanister für Estrichpumpe, Kompressor oder Maschinen und die Wäsche stehen mit auf demselben Beleg.")
+                }
+
+                Section {
                     Picker("Bezahlt mit", selection: $draft.paymentMethod) {
                         ForEach(FuelPaymentMethod.allCases) { Text($0.title).tag($0) }
                     }
                     TextField("Tankstelle (optional)", text: $draft.station)
                         .textContentType(.organizationName)
+                    let stations = options?.stationSuggestions(draft.station) ?? []
+                    if !stations.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Space.s) {
+                                ForEach(stations, id: \.self) { name in
+                                    Button(name) { draft.station = name }
+                                        .buttonStyle(.bordered)
+                                        .font(Typo.subhead)
+                                }
+                            }
+                        }
+                    }
                 } footer: {
                     if draft.paymentMethod == .privatelyPaid {
                         Text("Privat ausgelegt: Das Büro erstattet den Betrag nach der Prüfung.")
                     }
                 }
 
-                let hints = draft.hints(for: vehicle)
+                let hints = draft.hints(for: vehicle, lastKm: lastKm)
                 if !hints.isEmpty {
                     Section {
                         ForEach(hints, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(Typo.subhead).foregroundStyle(Theme.warning) }
@@ -348,6 +418,9 @@ struct NewFuelReceiptView: View {
             draft.liters = "61,37"
             draft.amount = "104,27"
             draft.station = "Aral Landshut Nord"
+            draft.canisterLiters = "20"
+            draft.canisterAmount = "33,98"
+            canister = true
             suggested = true
             let image = DemoReceipt.image()
             preview = image

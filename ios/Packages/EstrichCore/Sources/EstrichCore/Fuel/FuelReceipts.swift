@@ -32,6 +32,67 @@ public enum FuelPaymentMethod: String, Codable, CaseIterable, Identifiable, Send
     }
 }
 
+/// Art einer Position auf dem Beleg: Kraftstoff, AdBlue, Fahrzeugwäsche oder Sonstiges.
+public enum FuelItemKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case diesel, petrol, adBlue, carWash, other
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .diesel: "Diesel"
+        case .petrol: "Benzin"
+        case .adBlue: "AdBlue"
+        case .carWash: "Wäsche"
+        case .other: "Sonstiges"
+        }
+    }
+
+    public init(_ type: FuelType) {
+        switch type {
+        case .diesel: self = .diesel
+        case .petrol: self = .petrol
+        case .adBlue: self = .adBlue
+        case .other: self = .other
+        }
+    }
+}
+
+/// Wofür getankt wurde: Tank des Fahrzeugs oder Kanister (z. B. Estrichpumpe, Kompressor, Maschine).
+public enum FuelItemUse: String, Codable, CaseIterable, Identifiable, Sendable {
+    case vehicle, canister
+
+    public var id: String { rawValue }
+
+    public var title: String { self == .vehicle ? "Fahrzeug" : "Kanister bzw. Maschine" }
+}
+
+/// Position eines Tankbelegs, wie der Server sie liefert.
+public struct FuelReceiptItem: Codable, Equatable, Sendable {
+    public let position: Int
+    public let kind: FuelItemKind
+    public let use: FuelItemUse
+    public let liters: Double?
+    public let amount: Double
+    public let pricePerLiter: Double?
+
+    public init(position: Int, kind: FuelItemKind, use: FuelItemUse = .vehicle, liters: Double?, amount: Double, pricePerLiter: Double? = nil) {
+        self.position = position
+        self.kind = kind
+        self.use = use
+        self.liters = liters
+        self.amount = amount
+        self.pricePerLiter = pricePerLiter
+    }
+
+    /// „40 l Diesel (Kanister)“, „Wäsche“.
+    public var text: String {
+        if kind == .carWash { return "Wäsche" }
+        let amount = liters.map { "\(FuelReceiptDraft.text($0)) l " } ?? ""
+        return "\(amount)\(kind.title)\(use == .canister ? " (Kanister)" : "")"
+    }
+}
+
 public enum FuelReceiptStatus: String, Codable, CaseIterable, Sendable {
     case new, checked, settled, rejected
 }
@@ -51,7 +112,8 @@ public struct FuelWarning: Codable, Equatable, Sendable {
 public struct FuelReceipt: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let number: String
-    public let vehicleId: UUID
+    /// Leer, wenn kein Fahrzeug angegeben ist.
+    public let vehicleId: UUID?
     public let vehicleName: String
     public let vehicleIdentifier: String?
     public let date: String
@@ -67,11 +129,15 @@ public struct FuelReceipt: Codable, Equatable, Identifiable, Sendable {
     public let imageFileId: UUID?
     public let consumptionPer100Km: Double?
     public let warnings: [FuelWarning]
+    /// Uhrzeit laut Beleg („HH:mm:ss“); ältere Server liefern keine.
+    public let time: String?
+    /// Positionen; ältere Server liefern keine.
+    public let items: [FuelReceiptItem]?
 
-    public init(id: UUID, number: String, vehicleId: UUID, vehicleName: String, vehicleIdentifier: String?, date: String, odometerKm: Int?,
+    public init(id: UUID, number: String, vehicleId: UUID?, vehicleName: String, vehicleIdentifier: String?, date: String, odometerKm: Int?,
                 liters: Double, amountGross: Double, fuelType: FuelType, paymentMethod: FuelPaymentMethod, station: String?,
                 status: FuelReceiptStatus, statusText: String, rejectionReason: String? = nil, imageFileId: UUID? = nil,
-                consumptionPer100Km: Double? = nil, warnings: [FuelWarning] = []) {
+                consumptionPer100Km: Double? = nil, warnings: [FuelWarning] = [], time: String? = nil, items: [FuelReceiptItem]? = nil) {
         self.id = id
         self.number = number
         self.vehicleId = vehicleId
@@ -90,9 +156,17 @@ public struct FuelReceipt: Codable, Equatable, Identifiable, Sendable {
         self.imageFileId = imageFileId
         self.consumptionPer100Km = consumptionPer100Km
         self.warnings = warnings
+        self.time = time
+        self.items = items
     }
 
     public var vehicleText: String { vehicleIdentifier.map { "\(vehicleName) (\($0))" } ?? vehicleName }
+
+    /// Positionen als Text („40 l Diesel, 25 l Diesel (Kanister), Wäsche“); ohne Positionen Liter und Kraftstoff.
+    public var itemsText: String {
+        guard let items, !items.isEmpty else { return "\(FuelReceiptDraft.text(liters)) l \(fuelType.title)" }
+        return items.map(\.text).joined(separator: ", ")
+    }
 }
 
 /// Fahrzeug zur Auswahl (aus „Geräte & Fahrzeuge“) mit letztem bekannten Kilometerstand.
@@ -119,16 +193,33 @@ public struct FuelVehicleOption: Codable, Equatable, Identifiable, Sendable {
     public var title: String { identifier.map { "\(name) (\($0))" } ?? name }
 }
 
-/// `GET fuel-receipts/options`: Fahrzeuge und das heutige Dispo-Fahrzeug (Vorbelegung).
+/// `GET fuel-receipts/options`: Fahrzeuge, das heutige Dispo-Fahrzeug (Vorbelegung), Tankstellen aus bisherigen Belegen und der
+/// letzte eigene Kilometerstand ohne Fahrzeug.
 public struct FuelOptions: Codable, Equatable, Sendable {
     public let vehicles: [FuelVehicleOption]
     public let suggestedVehicleId: UUID?
     public let today: String
+    public let stations: [String]?
+    public let lastOwnOdometerKm: Int?
 
-    public init(vehicles: [FuelVehicleOption], suggestedVehicleId: UUID?, today: String) {
+    public init(vehicles: [FuelVehicleOption], suggestedVehicleId: UUID?, today: String, stations: [String]? = nil, lastOwnOdometerKm: Int? = nil) {
         self.vehicles = vehicles
         self.suggestedVehicleId = suggestedVehicleId
         self.today = today
+        self.stations = stations
+        self.lastOwnOdometerKm = lastOwnOdometerKm
+    }
+
+    /// Letzter bekannter Kilometerstand: des Fahrzeugs, ohne Fahrzeug der eigene.
+    public func lastOdometer(for vehicleId: UUID?) -> Int? {
+        guard let vehicleId else { return lastOwnOdometerKm }
+        return vehicles.first { $0.id == vehicleId }?.lastOdometerKm
+    }
+
+    /// Tankstellen passend zur Eingabe (höchstens fünf, häufigste zuerst).
+    public func stationSuggestions(_ text: String) -> [String] {
+        let query = text.trimmingCharacters(in: .whitespaces).lowercased()
+        return Array((stations ?? []).filter { query.isEmpty || ($0.lowercased().contains(query) && $0.lowercased() != query) }.prefix(5))
     }
 }
 
@@ -138,6 +229,8 @@ public enum FuelReceiptError: Error, Equatable, Sendable {
     case amountRequired
     case invalidDate
     case invalidOdometer
+    case canisterIncomplete
+    case washAmount
     case storage
 
     public var message: String {
@@ -147,15 +240,25 @@ public enum FuelReceiptError: Error, Equatable, Sendable {
         case .amountRequired: "Bitte den Betrag brutto angeben."
         case .invalidDate: "Das Datum des Belegs liegt in der Zukunft."
         case .invalidOdometer: "Bitte einen gültigen Kilometerstand angeben."
+        case .canisterIncomplete: "Bitte Menge und Betrag für Kanister bzw. Maschine angeben."
+        case .washAmount: "Bitte den Betrag der Wäsche angeben."
         case .storage: "Der Beleg konnte auf diesem Gerät nicht gespeichert werden."
         }
     }
 }
 
-/// Eingaben in der App (Formular „Tankbeleg“). Zahlen als Text, wie getippt (Komma oder Punkt).
+/// Eingaben in der App (Formular „Tankbeleg“). Zahlen als Text, wie getippt (Komma oder Punkt). Neben der Hauptposition (Tank des
+/// Fahrzeugs) optional Kanister bzw. Maschine und eine Wäsche auf demselben Beleg.
 public struct FuelReceiptDraft: Equatable, Sendable {
     public var vehicleId: UUID?
     public var date: Date
+    /// Uhrzeit laut Beleg (vorbelegt mit jetzt).
+    public var time: Date?
+    public var canisterLiters: String = ""
+    public var canisterAmount: String = ""
+    public var washAmount: String = ""
+    /// Ohne gepflegte Fahrzeuge ist kein Fahrzeug nötig.
+    public var requiresVehicle: Bool = true
     public var odometer: String
     public var liters: String
     public var amount: String
@@ -168,6 +271,7 @@ public struct FuelReceiptDraft: Equatable, Sendable {
                 fuelType: FuelType = .diesel, paymentMethod: FuelPaymentMethod = .fuelCard, station: String = "", notes: String = "") {
         self.vehicleId = vehicleId
         self.date = date
+        self.time = date
         self.odometer = odometer
         self.liters = liters
         self.amount = amount
@@ -181,6 +285,7 @@ public struct FuelReceiptDraft: Equatable, Sendable {
     public static func prefilled(from options: FuelOptions?, now: Date = Date()) -> FuelReceiptDraft {
         var draft = FuelReceiptDraft(date: now)
         guard let options else { return draft }
+        draft.requiresVehicle = !options.vehicles.isEmpty
         draft.vehicleId = options.suggestedVehicleId ?? (options.vehicles.count == 1 ? options.vehicles.first?.id : nil)
         if let vehicle = options.vehicles.first(where: { $0.id == draft.vehicleId }), let last = vehicle.lastFuelType {
             draft.fuelType = last
@@ -201,21 +306,43 @@ public struct FuelReceiptDraft: Equatable, Sendable {
         return (amount / liters * 1000).rounded() / 1000
     }
 
+    public var canisterLitersValue: Double? { Self.number(canisterLiters) }
+    public var canisterAmountValue: Double? { Self.number(canisterAmount) }
+    public var washAmountValue: Double? { Self.number(washAmount) }
+    public var hasCanister: Bool { !canisterLiters.trimmingCharacters(in: .whitespaces).isEmpty || !canisterAmount.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// Summe aller Positionen.
+    public var total: Double {
+        let sum = (amountValue ?? 0) + (hasCanister ? canisterAmountValue ?? 0 : 0) + (washAmountValue ?? 0)
+        return (sum * 100).rounded() / 100
+    }
+
     /// Erster Fehler oder `nil`.
     public func validate(now: Date = Date(), calendar: Calendar = .current) -> FuelReceiptError? {
-        if vehicleId == nil { return .vehicleRequired }
+        if vehicleId == nil && requiresVehicle { return .vehicleRequired }
         guard let liters = litersValue, liters > 0, liters <= 5000 else { return .litersRequired }
         guard let amount = amountValue, amount > 0, amount <= 50000 else { return .amountRequired }
+        if hasCanister {
+            guard let l = canisterLitersValue, l > 0, l <= 5000, let a = canisterAmountValue, a > 0, a <= 50000 else { return .canisterIncomplete }
+        }
+        if !washAmount.trimmingCharacters(in: .whitespaces).isEmpty {
+            guard let wash = washAmountValue, wash > 0, wash <= 1000 else { return .washAmount }
+        }
         if calendar.startOfDay(for: date) > calendar.startOfDay(for: now) { return .invalidDate }
         if !odometer.trimmingCharacters(in: .whitespaces).isEmpty, odometerValue == nil || (odometerValue ?? 0) > 5_000_000 { return .invalidOdometer }
         return nil
     }
 
     /// Hinweise vor dem Speichern (blockieren nicht): Kilometerstand kleiner als zuletzt, mehr als der Tank fasst, Literpreis auffällig.
-    public func hints(for vehicle: FuelVehicleOption?) -> [String] {
+    /// `lastKm`: letzter bekannter Stand (Fahrzeug oder eigene Belege ohne Fahrzeug).
+    public func hints(for vehicle: FuelVehicleOption?, lastKm: Int? = nil) -> [String] {
         var result: [String] = []
-        if let km = odometerValue, let last = vehicle?.lastOdometerKm, km < last {
+        let last = lastKm ?? vehicle?.lastOdometerKm
+        if let km = odometerValue, let last, km < last {
             result.append("Der Kilometerstand ist kleiner als zuletzt (\(Self.grouped(last)) km).")
+        }
+        if let km = odometerValue, let last, km - last > 2500 {
+            result.append("Mehr als 2.500 km seit dem letzten Stand (\(Self.grouped(last)) km). Bitte prüfen.")
         }
         if fuelType != .adBlue, let liters = litersValue, let tank = vehicle?.tankCapacityLiters, liters > tank {
             result.append("Mehr Liter, als in den Tank passen (\(Self.text(tank)) l).")
@@ -223,13 +350,37 @@ public struct FuelReceiptDraft: Equatable, Sendable {
         if fuelType != .adBlue, let price = pricePerLiter, price < 0.8 || price > 3.5 {
             result.append("Der Preis je Liter (\(Self.text(price)) €) wirkt ungewöhnlich. Bitte Menge und Betrag prüfen.")
         }
+        if hasCanister, let l = canisterLitersValue, let a = canisterAmountValue, l > 0, a / l < 0.8 || a / l > 3.5 {
+            result.append("Der Preis je Liter für Kanister bzw. Maschine (\(Self.text((a / l * 1000).rounded() / 1000)) €) wirkt ungewöhnlich.")
+        }
         return result
+    }
+
+    /// Positionen für den Server: Fahrzeugtank, optional Kanister bzw. Maschine (gleicher Kraftstoff) und Wäsche.
+    public func items() -> [JSONValue] {
+        func rounded(_ value: Double?) -> JSONValue { JSONValue(value.map { ($0 * 100).rounded() / 100 }) }
+        let kind = JSONValue.string(FuelItemKind(fuelType).rawValue)
+        var result: [JSONValue] = [["kind": kind, "use": "vehicle", "liters": rounded(litersValue), "amount": rounded(amountValue)]]
+        if hasCanister {
+            result.append(["kind": kind, "use": "canister", "liters": rounded(canisterLitersValue), "amount": rounded(canisterAmountValue)])
+        }
+        if let wash = washAmountValue {
+            result.append(["kind": "carWash", "use": "vehicle", "liters": .null, "amount": rounded(wash)])
+        }
+        return result
+    }
+
+    /// Uhrzeit als „HH:mm:00“.
+    static func timeText(_ time: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: time)
+        return String(format: "%02d:%02d:00", parts.hour ?? 0, parts.minute ?? 0)
     }
 
     /// Nutzdaten für `fuelReceipt.create` (Datum als Kalendertag, Zahlen gerundet).
     public func payload(imageFileId: UUID?, source: String, calendar: Calendar = .current) -> [String: JSONValue] {
         [
             "vehicleId": JSONValue(vehicleId), "date": .string(CalendarDay.string(date, calendar: calendar)),
+            "time": time.map { JSONValue.string(Self.timeText($0, calendar: calendar)) } ?? JSONValue.null, "items": JSONValue.array(items()),
             "odometerKm": odometerValue.map { .number(Double($0)) } ?? .null,
             "liters": JSONValue(litersValue.map { ($0 * 100).rounded() / 100 }), "amountGross": JSONValue(amountValue.map { ($0 * 100).rounded() / 100 }),
             "fuelType": .string(fuelType.rawValue), "paymentMethod": .string(paymentMethod.rawValue),
@@ -399,7 +550,8 @@ public struct FuelReceiptService: Sendable {
         let payload = draft.payload(imageFileId: imageId, source: source)
         let local = JSONValue.object(payload).merging([
             "id": JSONValue(id), "number": .null, "status": .string(FuelReceiptStatus.new.rawValue), "statusText": "Neu",
-            "vehicleName": JSONValue(vehicle?.name), "vehicleIdentifier": JSONValue(vehicle?.identifier), "createdAt": .string(APIDate.format(now())),
+            "vehicleName": JSONValue(vehicle?.name ?? "Ohne Fahrzeug"), "vehicleIdentifier": JSONValue(vehicle?.identifier),
+            "createdAt": .string(APIDate.format(now())), "amountGross": .number(draft.total),
         ])
         do {
             try await store.create(.fuelReceipt, id: id, data: local, payload: payload)
@@ -459,7 +611,8 @@ extension AuthorizedClient {
         try await get("fuel-receipts/options")
     }
 
+    /// Eigene Belege, auch ohne Fahrzeug (z. B. aus der übernommenen Excel-Tankliste).
     public func myFuelReceipts() async throws(APIError) -> [FuelReceipt] {
-        try await get("fuel-receipts/mine")
+        try await get("fuel-receipts/mine", query: [URLQueryItem(name: "withoutVehicle", value: "true")])
     }
 }
