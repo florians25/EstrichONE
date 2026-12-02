@@ -1,6 +1,7 @@
 /** Seiten der Anwendung mit Pfad, View, Recht und Navigationseintrag. */
 import type { RouteDef } from "./router";
 import { adminAreas } from "./adminCatalog";
+import { timesheetsAny } from "./timesheets";
 
 /** Rechte, mit denen der Verkauf sichtbar ist (ansehen bzw. erfassen einer Belegart). */
 export const purchasesRead = ["purchases.read", "purchases.edit"];
@@ -55,6 +56,8 @@ export const routes: RouteDef[] = [
 	{ name: "dispatch", pattern: "/planung/wer-faehrt-wohin", view: "planning.Cockpit", permission: "planning.read", nav: "cockpit", title: "nav.cockpit",
 		redirect: (query) => `/planung/cockpit${query.get("tag") ? `?ansicht=day&datum=${encodeURIComponent(query.get("tag")!)}` : ""}` },
 	{ name: "vacation", pattern: "/personal/urlaub", view: "staff.Vacation", permission: "absence.request", nav: "vacation", title: "nav.vacation" },
+	{ name: "timesheets", pattern: "/stundenzettel", view: "staff.Timesheets", anyPermission: timesheetsAny, nav: "timesheets", title: "nav.timesheets" },
+	{ name: "timesheet", pattern: "/stundenzettel/:id", view: "staff.Timesheet", anyPermission: timesheetsAny, nav: "timesheets", title: "nav.timesheets" },
 	{ name: "staff", pattern: "/personal", view: "staff.Staff", permission: "hr.read", nav: "staff", title: "nav.staff" },
 	{ name: "employee", pattern: "/personal/:id", view: "staff.Employee", permission: "hr.read", nav: "staff", title: "nav.staff" },
 	{ name: "dayPlan", pattern: "/planung/tageseinteilung", view: "planning.Planning", permission: "planning.read", nav: "planning", title: "nav.planning" },
@@ -171,6 +174,7 @@ export const navigation: NavEntry[] = [
 			{ key: "vacationRequests", path: "/personal/urlaub?reiter=antraege", icon: "sap-icon://approvals", permission: "absence.approve" },
 			{ key: "sickNotes", path: "/personal/urlaub?reiter=krank", icon: "sap-icon://stethoscope", permission: "hr.manage" },
 			{ key: "hrReminders", path: "/personal/urlaub?reiter=fristen", icon: "sap-icon://lateness", permission: "hr.read" },
+			{ key: "timesheets", path: "/stundenzettel", icon: "sap-icon://time-account", anyPermission: timesheetsAny },
 			{ key: "vacation", path: "/personal/urlaub", icon: "sap-icon://general-leave-request", permission: "absence.request" },
 		],
 	},

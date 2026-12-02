@@ -91,4 +91,36 @@ class FuelTests {
         assertEquals(FuelPaymentMethod.Private, receipts[0].paymentMethod)
         assertEquals("Sprinter 3 (LA-EB 300)", receipts[0].vehicleText)
     }
+
+    @Test
+    fun `Kanister und Wäsche auf demselben Beleg, Uhrzeit, ohne Fahrzeug, letzter Kilometerstand`() {
+        val today = LocalDate.of(2026, 11, 20)
+        val options = FuelOptions(emptyList(), null, "2026-11-20", stations = listOf("Tankstelle Nord", "Tankstelle Süd", "Waschpark"), lastOwnOdometerKm = 52_400)
+        var draft = FuelReceiptDraft.prefilled(options, today).copy(liters = "40", amount = "81,20", time = java.time.LocalTime.of(7, 15))
+        assertNull(draft.vehicleId)
+        assertNull(draft.validate(today), "Ohne gepflegte Fahrzeuge ist kein Fahrzeug nötig")
+        draft = draft.copy(canisterLiters = "25")
+        assertEquals("Bitte den Betrag für Kanister bzw. Maschine angeben.", draft.validate(today))
+        draft = draft.copy(canisterAmount = "50,75", washAmount = "12")
+        assertNull(draft.validate(today))
+        assertEquals(143.95, draft.total)
+        val items = draft.items()
+        assertEquals(listOf("vehicle", "canister", "vehicle"), items.map { it["use"] })
+        assertEquals(listOf("diesel", "diesel", "carWash"), items.map { it["kind"] })
+        assertNull(items[2]["liters"])
+        val payload = draft.payload(null)
+        assertEquals("07:15:00", payload["time"]!!.toString().trim('"'))
+        assertEquals(3, (payload["items"] as kotlinx.serialization.json.JsonArray).size)
+        assertEquals(52_400, options.lastOdometer(null))
+        assertTrue(draft.copy(odometer = "56000").hints(null, options.lastOdometer(null)).any { it.contains("2.500 km") })
+        assertEquals(listOf("Tankstelle Nord", "Tankstelle Süd"), options.stationSuggestions("tank"))
+        assertEquals("Bitte das Fahrzeug wählen.", FuelReceiptDraft.prefilled(null, today).copy(liters = "1", amount = "2").validate(today))
+        val receipt = EstrichOneApi.json.decodeFromString(FuelReceipt.serializer(), """
+            {"id":"r","vehicleId":null,"vehicleName":"Ohne Fahrzeug","liters":65,"amountGross":131.95,"fuelType":"diesel","time":"07:15:00",
+             "items":[{"position":1,"kind":"diesel","use":"vehicle","liters":40,"amount":81.2},{"position":2,"kind":"diesel","use":"canister","liters":25,"amount":50.75},
+                      {"position":3,"kind":"carWash","use":"vehicle","liters":null,"amount":12}]}
+            """.trimIndent())
+        assertNull(receipt.vehicleId)
+        assertEquals("40 l Diesel, 25 l Diesel (Kanister), Wäsche", receipt.itemsText)
+    }
 }

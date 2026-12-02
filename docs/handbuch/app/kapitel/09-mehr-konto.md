@@ -36,12 +36,17 @@ So erfassen Sie einen Beleg direkt an der Tankstelle:
    Alternativ **Foto aus der Mediathek** bzw. das Galerie-Symbol. Das Foto wird wie alle Fotos verkleinert gespeichert.
 3. Auf dem iPhone und iPad liest die App den Beleg auf dem Gerät (Texterkennung, ohne Internet) und **schlägt Betrag,
    Liter, Datum und Kraftstoff vor**. Bitte prüfen Sie die Werte kurz. Android hat keine Texterkennung; dort tippen Sie die Werte ein.
-4. **Fahrzeug** ist mit Ihrem Fahrzeug aus der heutigen Disposition vorbelegt. Dazu **Datum**, **Kilometerstand**
-   (Tacho beim Tanken), **Kraftstoff** (Diesel, Benzin, AdBlue, Sonstiges), **Menge** in Litern, **Betrag brutto**,
+4. **Fahrzeug** ist mit Ihrem Fahrzeug aus der heutigen Disposition vorbelegt. Pflegt Ihr Betrieb keine Fahrzeuge,
+   entfällt die Auswahl (**Ohne Fahrzeug**). Dazu **Datum** und **Uhrzeit** (vorbelegt mit jetzt, bei einem älteren
+   Beleg bitte anpassen), **Kilometerstand** (Tacho beim Tanken; das Feld zeigt den zuletzt bekannten Stand als
+   Vorschlag), **Kraftstoff** (Diesel, Benzin, AdBlue, Sonstiges), **Menge** in Litern, **Betrag brutto**,
    **Bezahlt mit** (Tankkarte, Firmenkarte, **Privat ausgelegt**: dann erstattet das Büro den Betrag) und optional die
-   **Tankstelle**.
-5. **Speichern**. Die App zeigt vorher Hinweise, wenn der Kilometerstand kleiner als zuletzt ist, mehr getankt wurde,
-   als in den Tank passt, oder der Literpreis ungewöhnlich wirkt.
+   **Tankstelle**. Unter dem Feld stehen Tankstellen aus bisherigen Belegen zum Antippen.
+5. Steht auf dem Beleg mehr als das Tanken des Fahrzeugs, nutzen Sie **Weitere Positionen**: **Zusätzlich Kanister bzw.
+   Maschine** (z. B. Diesel für Estrichpumpe oder Kompressor, mit eigener Menge und eigenem Betrag) und **Wäsche** (nur
+   Betrag). Die App zeigt dann die **Summe** des Belegs.
+6. **Speichern**. Die App zeigt vorher Hinweise, wenn der Kilometerstand kleiner als zuletzt ist oder mehr als 2.500 km
+   darüber liegt, mehr getankt wurde, als in den Tank passt, oder der Literpreis ungewöhnlich wirkt.
 
 Der Beleg ist sofort auf dem Gerät gespeichert und wird mit dem Foto übertragen, sobald eine Verbindung besteht. Auch
 ohne Netz an der Tankstelle geht nichts verloren. Die **Belegnummer** (z. B. TB-2026-0017) vergibt der Server. Lehnt

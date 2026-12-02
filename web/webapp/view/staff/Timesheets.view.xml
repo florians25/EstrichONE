@@ -1,0 +1,111 @@
+<mvc:View controllerName="estrichone.controller.staff.Timesheets" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+	height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{view>/title}" level="H1"/></f:heading>
+				<f:expandedContent><Text text="{view>/subtitle}"/></f:expandedContent>
+				<f:actions>
+					<Button id="tsCreateMonth" text="Fehlende anlegen" icon="sap-icon://add" type="Emphasized" press=".onCreateMonth" visible="{view>/canEdit}"
+						tooltip="Für alle Mitarbeiter des Monats ohne Stundenzettel einen Stundenzettel anlegen und vorbelegen"/>
+					<Button id="tsAdvisorPdf" text="PDF für den Steuerberater" icon="sap-icon://pdf-attachment" press=".onAdvisorPdf" visible="{view>/canRelease}"/>
+					<Button id="tsAdvisorSend" text="An Steuerberater senden" icon="sap-icon://email" press=".onAdvisorSend" visible="{view>/canRelease}"/>
+					<Button id="tsAdvisorExcel" text="Excel" icon="sap-icon://excel-attachment" press=".onAdvisorExcel" visible="{view>/canRelease}"
+						tooltip="Alle abgeschlossenen Stundenzettel des Monats als Excel im Aufbau der Vorlage"/>
+					<Button id="tsRates" text="Stundenlöhne" icon="sap-icon://lead" press=".onRates" visible="{view>/canEdit}"/>
+					<Button id="tsSettings" text="Einstellungen" icon="sap-icon://action-settings" press=".onSettings" visible="{view>/canRelease}"/>
+					<Button text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onRefresh"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false" visible="{view>/office}">
+				<FlexBox wrap="Wrap" alignItems="End" class="sapUiSmallMarginBottom">
+					<VBox class="sapUiSmallMarginEnd">
+						<Label text="Monat" labelFor="tsMonth"/>
+						<DatePicker id="tsMonth" value="{view>/monthKey}" valueFormat="yyyy-MM" displayFormat="MMMM yyyy" change=".onMonth" width="12rem"/>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd">
+						<Label text="Status" labelFor="tsStatus"/>
+						<Select id="tsStatus" selectedKey="{view>/filter/status}" change=".onFilter" width="15rem">
+							<core:Item key="" text="Alle"/>
+							<core:Item key="none" text="Nicht angelegt"/>
+							<core:Item key="draft" text="In Bearbeitung"/>
+							<core:Item key="piecework" text="Zur Akkordpflege übergeben"/>
+							<core:Item key="pieceworkDone" text="Akkord gepflegt"/>
+							<core:Item key="closed" text="Abgeschlossen"/>
+						</Select>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd">
+						<Label text="Suche" labelFor="tsSearch"/>
+						<SearchField id="tsSearch" value="{view>/filter/search}" liveChange=".onFilter" width="14rem" placeholder="Name oder Personalnummer"/>
+					</VBox>
+				</FlexBox>
+				<Text text="{view>/progress}" class="eoMuted"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare">
+				<Table id="tsTable" items="{view>/rows}" busy="{view>/busy}" mode="{= ${view>/office} ? 'MultiSelect' : 'None' }" visible="{view>/office}"
+					selectionChange=".onSelection" sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall" contextualWidth="Auto"
+					noDataText="Keine Mitarbeiter für diesen Filter. Mitarbeiter pflegen Sie unter Personal.">
+					<headerToolbar>
+						<OverflowToolbar>
+							<Title text="{view>/countText}" level="H2"/>
+							<ToolbarSpacer/>
+							<Button id="tsBulkHandOver" text="Zur Akkordpflege übergeben" icon="sap-icon://forward" press=".onBulkHandOver" visible="{view>/canEdit}"
+								enabled="{view>/selectedOpen}"/>
+							<Button id="tsBulkClose" text="Abschließen" icon="sap-icon://complete" press=".onBulkClose" visible="{view>/canRelease}"
+								enabled="{view>/selectedOpen}"/>
+						</OverflowToolbar>
+					</headerToolbar>
+					<columns>
+						<Column><Text text="Mitarbeiter"/></Column>
+						<Column width="16rem"><Text text="Status"/></Column>
+						<Column width="7rem" hAlign="End" minScreenWidth="40rem" demandPopin="true"><Text text="Stunden"/></Column>
+						<Column width="8rem" hAlign="End" minScreenWidth="48rem" demandPopin="true"><Text text="Akkord"/></Column>
+						<Column width="9rem" hAlign="End" minScreenWidth="48rem" demandPopin="true"><Text text="Lohn/Gehalt"/></Column>
+						<Column width="9rem" hAlign="End" minScreenWidth="64rem" demandPopin="true"><Text text="Urlaub / Krank"/></Column>
+						<Column width="11rem" minScreenWidth="64rem" demandPopin="true"><Text text="Akkordpflege"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem type="Navigation" press=".onOpen">
+							<VBox>
+								<Text text="{view>employeeName}" class="eoStrong"/>
+								<Text text="{view>personnelNumber}" class="eoMuted" visible="{= !!${view>personnelNumber} }"/>
+							</VBox>
+							<VBox>
+								<ObjectStatus text="{view>statusText}" state="{view>statusState}" inverted="{= !!${view>status} }"/>
+								<Text text="{view>sentText}" class="eoMuted" visible="{= !!${view>sentText} }"/>
+							</VBox>
+							<Text text="{view>hoursText}" class="eoTabular"/>
+							<Text text="{view>pieceText}" class="eoTabular"/>
+							<Text text="{view>grossText}" class="eoTabular"/>
+							<Text text="{view>absenceText}" class="eoTabular"/>
+							<Text text="{view>pieceworkUserName}"/>
+						</ColumnListItem>
+					</items>
+				</Table>
+				<Table id="tsMine" items="{view>/mine}" busy="{view>/busy}" visible="{= !${view>/office} }" sticky="ColumnHeaders" popinLayout="GridSmall"
+					noDataText="Für Sie gibt es noch keine Stundenzettel. Das Büro legt sie monatlich an.">
+					<columns>
+						<Column><Text text="Monat"/></Column>
+						<Column width="14rem"><Text text="Status"/></Column>
+						<Column width="7rem" hAlign="End"><Text text="Stunden"/></Column>
+						<Column width="8rem" hAlign="End" minScreenWidth="40rem" demandPopin="true"><Text text="Akkord"/></Column>
+						<Column width="10rem" hAlign="End" minScreenWidth="40rem" demandPopin="true"><Text text="Resturlaub"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem type="Navigation" press=".onOpenMine">
+							<Text text="{view>monthTitle}" class="eoStrong"/>
+							<ObjectStatus text="{view>statusText}" state="{view>statusState}" inverted="true"/>
+							<Text text="{view>hoursText}" class="eoTabular"/>
+							<Text text="{view>pieceText}" class="eoTabular"/>
+							<Text text="{view>remainingText}" class="eoTabular"/>
+						</ColumnListItem>
+					</items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

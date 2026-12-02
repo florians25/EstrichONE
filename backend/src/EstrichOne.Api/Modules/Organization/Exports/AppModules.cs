@@ -30,6 +30,9 @@ public static class AppModules
     public const string Orders = "orders";
     public const string Staff = "staff";
     public const string Absence = "absence";
+
+    /// <summary>Stundenzettel je Mitarbeiter und Monat (wie die bisherige Excel), Akkordpflege, PDF für den Steuerberater.</summary>
+    public const string Timesheets = "timesheets";
     public const string Inspections = "inspections";
     public const string Diary = "diary";
     public const string Acceptance = "acceptance";
@@ -128,6 +131,9 @@ public static class AppModules
         new(Staff, "hr", "Personal", "Mitarbeiter, Qualifikationen, Ausstattung, Unterlagen und Fristen.", []),
         new(Absence, "hr", "Urlaub und Abwesenheit", "Urlaubskonten, Anträge mit Genehmigung, Krankmeldungen, Betriebsferien und Teamkalender.", [Staff],
             NotificationEvents: ["absence.decided", "absence.requested", "absence.cancelled"]),
+        new(Timesheets, "hr", "Stundenzettel",
+            "Monatliche Stundenzettel je Mitarbeiter im Aufbau der bisherigen Excel: Zeiten, Baustellen, Akkord, Urlaub, Krankheit und Lohnarten. Ablauf Büro, Akkordpflege und Abschluss, PDF und Excel für den Steuerberater.",
+            [Staff], NotificationEvents: ["timesheet.handed_over", "timesheet.returned"]),
 
         new(Inspections, "site", "Erstbegehung und Protokolle", "Erstbegehung mit Prüfungen, Messwerten und Protokoll-PDF.", []),
         new(Diary, "site", "Bautagebuch", "Tägliche Einträge zu Wetter, Arbeiten und Personal je Bauakte.", []),

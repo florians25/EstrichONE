@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allowedDecisions, consumption, defaultRange, fuelKpis, fuelQuery, fuelStatus, km, liters, monthText, settleText, statisticRows, warningSummary,
+  allowedDecisions, checkItem, consumption, defaultRange, fuelQuery, fuelStatus, itemsTotal, itemsText, km, liters, monthText, parseNumber, pricesText,
+  settleText, statisticRows, summaryTable, timeText, warningSummary,
   type FuelReceiptResponse,
 } from '../webapp/util/fuel';
 import { navigation, routes } from '../webapp/util/routes';
@@ -11,7 +12,7 @@ const r = (over: Partial<FuelReceiptResponse>): FuelReceiptResponse => ({
   date: '2026-11-18', odometerKm: 48210, liters: 61.37, amountGross: 104.27, pricePerLiter: 1.699, fuelType: 'diesel', paymentMethod: 'fuelCard',
   station: null, notes: null, imageFileId: 'f', imageStored: true, status: 'new', statusText: 'Neu', rejectionReason: null, checkedByName: null,
   checkedAt: null, settledByName: null, settledAt: null, distanceKm: null, consumptionPer100Km: null, warnings: [], source: 'ios', canEdit: true,
-  createdAt: '2026-11-18T10:00:00Z', version: 1, ...over,
+  createdAt: '2026-11-18T10:00:00Z', version: 1, time: '07:12:00', items: [], ...over,
 });
 
 describe('Tankbelege', () => {
@@ -32,25 +33,43 @@ describe('Tankbelege', () => {
     expect(allowedDecisions([r({ status: 'settled' })])).toEqual([]);
   });
 
-  it('Kennzahlen: offene Erstattungen, Kosten ohne abgelehnte, Liter ohne AdBlue', () => {
-    const k = fuelKpis([
-      r({ paymentMethod: 'private', amountGross: 50.5 }), r({ paymentMethod: 'private', status: 'checked', amountGross: 20 }),
-      r({ status: 'rejected', amountGross: 999 }), r({ fuelType: 'adBlue', liters: 10, amountGross: 9, status: 'checked' }),
-      r({ warnings: [{ code: 'duplicate', text: 'doppelt' }] }), r({ warnings: [{ code: 'missing_image', text: 'ohne Foto' }] }),
-    ]);
-    expect(k.refundOpen).toBe(2);
-    expect(k.refundAmount).toBe(70.5);
-    expect(k.cost).toBe(Math.round((50.5 + 20 + 9 + 104.27 * 2) * 100) / 100);
-    expect(k.liters).toBe(Math.round(61.37 * 4 * 100) / 100);
-    expect(k.flagged).toBe(1);
-    expect(k.open).toBe(3);
+  it('Positionen: Zahlen wie getippt, Literpreis und Plausibilität, Summe', () => {
+    expect(parseNumber('41,20 L')).toBe(41.2);
+    expect(parseNumber('1.234,56 €')).toBe(1234.56);
+    expect(parseNumber('81.2')).toBe(81.2);
+    expect(parseNumber('')).toBeNull();
+    expect(checkItem({ kind: 'diesel', use: 'vehicle', liters: '40', amount: '81,20', stated: '2,03' })).toEqual({ error: null, hint: null });
+    expect(checkItem({ kind: 'diesel', use: 'vehicle', liters: '60', amount: '30', stated: '' }).hint).toContain('ungewöhnlich');
+    expect(checkItem({ kind: 'diesel', use: 'vehicle', liters: '40', amount: '81,20', stated: '1,95' }).hint).toContain('laut Beleg 1,950 €/l');
+    expect(checkItem({ kind: 'diesel', use: 'canister', liters: '', amount: '50' }).error).toBe('Bitte die Menge in Litern angeben.');
+    expect(checkItem({ kind: 'carWash', use: 'vehicle', liters: '5', amount: '12', stated: '' }).error).toBe('Bei einer Wäsche gibt es keine Liter.');
+    expect(checkItem({ kind: 'carWash', use: 'vehicle', liters: '', amount: '12', stated: '' })).toEqual({ error: null, hint: null });
+    expect(checkItem({ kind: 'adBlue', use: 'vehicle', liters: '10', amount: '', stated: '' }).error).toBe('Bitte den Betrag angeben.');
+    expect(itemsTotal([{ amount: '81,20' }, { amount: '50,75' }, { amount: '' }])).toBe(131.95);
+    expect(itemsText([{ kind: 'diesel', use: 'vehicle', liters: 40 }, { kind: 'diesel', use: 'canister', liters: 25 }, { kind: 'carWash', use: 'vehicle', liters: null }]))
+      .toBe('40 l Diesel, 25 l Diesel (Kanister), Wäsche');
+    expect(pricesText([{ pricePerLiter: 2.03, statedPricePerLiter: null }, { pricePerLiter: 2.031, statedPricePerLiter: 2.03 }, { pricePerLiter: null, statedPricePerLiter: null }]))
+      .toBe('2,030 €/l');
+    expect(timeText('07:12:00')).toBe('07:12');
+    expect(timeText(null)).toBe('');
+  });
+
+  it('Summen je Mitarbeiter und Monat mit Summenzeile', () => {
+    const t = summaryTable({ from: '2026-10-01', to: '2026-11-30', months: ['2026-10', '2026-11'], receipts: 3, liters: 100, total: 300,
+      monthTotals: [200, 100], rows: [{ userId: 'a', userName: 'Anton Beispiel', months: [200, 0], total: 200, liters: 60, receipts: 2 },
+        { userId: 'b', userName: 'Berta Muster', months: [0, 100], total: 100, liters: 40, receipts: 1 }] });
+    expect(t.columns).toEqual(['Oktober', 'November']);
+    expect(t.rows.map((r) => r.name)).toEqual(['Anton Beispiel', 'Berta Muster', 'Summe']);
+    expect(t.rows[2]).toEqual({ name: 'Summe', values: [200, 100], total: 300, isTotal: true });
+    expect(summaryTable({ from: '2025-12-01', to: '2026-01-31', months: ['2025-12', '2026-01'], receipts: 0, liters: 0, total: 0, monthTotals: [0, 0], rows: [] }))
+      .toEqual({ columns: ['Dezember 2025', 'Januar 2026'], rows: [] });
   });
 
   it('Filter und Zeitraum', () => {
     expect(defaultRange('2026-11-20')).toEqual({ from: '2026-10-01', to: '2026-11-20' });
     expect(defaultRange('2026-01-05')).toEqual({ from: '2025-12-01', to: '2026-01-05' });
-    expect(fuelQuery({ from: '2026-10-01', to: null, vehicleId: '', userId: 'u', status: 'open', paymentMethod: '', warningsOnly: false }))
-      .toEqual({ from: '2026-10-01', to: undefined, vehicleId: undefined, userId: 'u', status: 'open', paymentMethod: undefined, warningsOnly: undefined });
+    expect(fuelQuery({ from: '2026-10-01', to: null, vehicleId: '', userId: 'u', status: 'open', paymentMethod: '', warningsOnly: false, station: ' Nord ' }))
+      .toEqual({ from: '2026-10-01', to: undefined, vehicleId: undefined, userId: 'u', status: 'open', paymentMethod: undefined, warningsOnly: undefined, station: 'Nord' });
   });
 
   it('Anzeige: Liter, Kilometer, Verbrauch, Monate, Hinweise', () => {

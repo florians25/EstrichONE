@@ -3,21 +3,28 @@ using System.Globalization;
 namespace EstrichOne.Api.Modules.Fuel;
 
 /// <summary>Hinweis zu einem Tankbeleg (blockiert nichts; das Büro entscheidet).</summary>
-/// <param name="Code">odometer_backwards, consumption_unusual, duplicate, exceeds_tank, missing_image.</param>
+/// <param name="Code">odometer_backwards, odometer_jump, consumption_unusual, duplicate, exceeds_tank, price_mismatch, price_unusual,
+/// sum_mismatch, missing_liters, missing_image.</param>
 public sealed record FuelWarning(string Code, string Text);
 
 /// <summary>Beleg in der Form, die die Plausibilitätsprüfung braucht.</summary>
+/// <param name="Liters">Liter Kraftstoff in den Tank des Fahrzeugs (Kanister, AdBlue und Wäsche zählen nicht zum Verbrauch).</param>
 internal sealed record FuelEntry(
-    Guid Id, string Number, Guid VehicleId, DateOnly Date, int? OdometerKm, decimal Liters, decimal AmountGross, FuelType FuelType,
-    FuelReceiptStatus Status, Guid? ImageFileId, DateTimeOffset CreatedAt)
+    Guid Id, string Number, Guid? VehicleId, Guid UserId, DateOnly Date, TimeOnly? Time, int? OdometerKm, decimal Liters, decimal AdBlueLiters,
+    decimal AmountGross, FuelType FuelType, FuelReceiptStatus Status, Guid? ImageFileId, DateTimeOffset CreatedAt, string Source,
+    IReadOnlyList<FuelReceiptItem> Items)
 {
-    public static FuelEntry Of(FuelReceipt r) => new(r.Id, r.Number, r.VehicleId, r.Date, r.OdometerKm, r.Liters, r.AmountGross, r.FuelType, r.Status,
-        r.ImageFileId, r.CreatedAt);
+    public static FuelEntry Of(FuelReceipt r) => new(r.Id, r.Number, r.VehicleId, r.UserId, r.Date, r.Time, r.OdometerKm, r.TankLiters,
+        r.Items.Where(i => i.Kind == FuelItemKind.AdBlue).Sum(i => i.Liters ?? 0), r.AmountGross, r.FuelType, r.Status, r.ImageFileId, r.CreatedAt,
+        r.Source, r.Items.OrderBy(i => i.Position).ToList());
 
-    /// <summary>Kraftstoff für den Motor (AdBlue zählt nicht zum Verbrauch).</summary>
-    public bool IsFuel => FuelType != FuelType.AdBlue;
+    /// <summary>Kraftstoff in den Tank des Fahrzeugs (nur dann zählt der Beleg zum Verbrauch).</summary>
+    public bool IsFuel => Liters > 0;
 
     public bool Counts => Status != FuelReceiptStatus.Rejected;
+
+    /// <summary>Vergleichsgruppe: das Fahrzeug, ohne Fahrzeug die Person.</summary>
+    public Guid Group => VehicleId ?? UserId;
 }
 
 /// <summary>Gefahrene Strecke seit dem vorigen Tanken, Verbrauch und Hinweise eines Belegs.</summary>
@@ -43,10 +50,19 @@ internal static class FuelAnalysis
     public const decimal PlausibleMin = 3m;
     public const decimal PlausibleMax = 45m;
 
+    /// <summary>Plausible Literpreise in Euro (brutto) für Kraftstoff und AdBlue.</summary>
+    public const decimal FuelPriceMin = 1.00m;
+    public const decimal FuelPriceMax = 3.50m;
+    public const decimal AdBluePriceMin = 0.30m;
+    public const decimal AdBluePriceMax = 4.00m;
+
+    /// <summary>Mehr Kilometer seit dem vorigen Tanken gelten als auffällig (Tippfehler im Kilometerstand oder fehlender Beleg).</summary>
+    public const int DistanceMax = 2500;
+
     public static IReadOnlyDictionary<Guid, FuelEvaluation> Evaluate(IReadOnlyCollection<FuelEntry> entries, IReadOnlyDictionary<Guid, decimal?> tankCapacities)
     {
         var result = new Dictionary<Guid, FuelEvaluation>();
-        foreach (var vehicle in entries.GroupBy(e => e.VehicleId))
+        foreach (var vehicle in entries.GroupBy(e => e.Group))
         {
             var ordered = vehicle.OrderBy(e => e.Date).ThenBy(e => e.OdometerKm ?? int.MaxValue).ThenBy(e => e.CreatedAt).ToList();
             var counted = ordered.Where(e => e.Counts).ToList();
@@ -83,7 +99,15 @@ internal static class FuelAnalysis
                         warnings.Add(new("odometer_backwards",
                             $"Kilometerstand {Km(km)} ist größer als beim späteren Beleg {laterLower.Number} ({Km(laterLower.OdometerKm!.Value)} am {Day(laterLower.Date)})."));
                     }
+                    else if (withOdometer.Where(e => e.Date < entry.Date || (e.Date == entry.Date && e.OdometerKm <= km)).MaxBy(e => e.OdometerKm) is { } previous
+                        && km - previous.OdometerKm!.Value > DistanceMax)
+                    {
+                        warnings.Add(new("odometer_jump",
+                            $"Seit dem Beleg {previous.Number} ({Km(previous.OdometerKm!.Value)} am {Day(previous.Date)}) wären es {Km(km - previous.OdometerKm!.Value)}. Bitte den Kilometerstand prüfen."));
+                    }
                 }
+
+                warnings.AddRange(ItemWarnings(entry.Items));
 
                 segments.TryGetValue(entry.Id, out var segment);
                 var hasSegment = segments.ContainsKey(entry.Id);
@@ -94,10 +118,13 @@ internal static class FuelAnalysis
                         : $"Verbrauch {Number(segment.Consumption)} l/100 km ist auffällig (Strecke {Km(segment.Distance)} seit dem vorigen Tanken)."));
                 }
 
-                var duplicate = ordered.FirstOrDefault(e => e.Id != entry.Id && e.Counts && e.Date == entry.Date && e.AmountGross == entry.AmountGross);
+                var duplicate = ordered.FirstOrDefault(e => e.Id != entry.Id && e.Counts && e.Date == entry.Date && e.AmountGross == entry.AmountGross
+                    && (e.Time is null || entry.Time is null || e.Time == entry.Time));
                 if (duplicate is not null)
                 {
-                    warnings.Add(new("duplicate", $"Möglicher Doppelbeleg: {duplicate.Number} hat denselben Betrag am selben Tag für dieses Fahrzeug."));
+                    warnings.Add(new("duplicate", entry.VehicleId is null
+                        ? $"Möglicher Doppelbeleg: {duplicate.Number} hat denselben Betrag am selben Tag für diese Person."
+                        : $"Möglicher Doppelbeleg: {duplicate.Number} hat denselben Betrag am selben Tag für dieses Fahrzeug."));
                 }
 
                 if (entry.IsFuel && tank is { } capacity && entry.Liters > capacity)
@@ -105,7 +132,7 @@ internal static class FuelAnalysis
                     warnings.Add(new("exceeds_tank", $"{Number(entry.Liters)} l sind mehr, als in den Tank passt ({Number(capacity)} l)."));
                 }
 
-                if (entry.ImageFileId is null)
+                if (entry.ImageFileId is null && entry.Source != "import")
                 {
                     warnings.Add(new("missing_image", "Kein Belegfoto vorhanden."));
                 }
@@ -117,6 +144,48 @@ internal static class FuelAnalysis
         return result;
     }
 
+    /// <summary>
+    /// Hinweise zu den Positionen: Literpreis außerhalb des üblichen Bereichs, Abweichung vom Literpreis laut Beleg (mehr als
+    /// 2 Cent), Kraftstoff ohne Menge.
+    /// </summary>
+    internal static IEnumerable<FuelWarning> ItemWarnings(IReadOnlyList<FuelReceiptItem> items)
+    {
+        foreach (var item in items)
+        {
+            var label = items.Count > 1 ? $"Position {item.Position}: " : string.Empty;
+            if (item.Kind is FuelItemKind.Diesel or FuelItemKind.Petrol or FuelItemKind.AdBlue && item.Liters is null)
+            {
+                yield return new("missing_liters", $"{label}Menge in Litern fehlt, der Literpreis lässt sich nicht prüfen.");
+                continue;
+            }
+
+            if (item.PricePerLiter is not { } price)
+            {
+                continue;
+            }
+
+            if (item.StatedPricePerLiter is { } stated && Math.Abs(stated - price) > 0.02m)
+            {
+                yield return new("price_mismatch",
+                    $"{label}Literpreis laut Beleg {Price(stated)}, aus Menge und Betrag ergeben sich {Price(price)}. Bitte Menge und Betrag prüfen.");
+            }
+            else if (IsUnusualPrice(item.Kind, price))
+            {
+                yield return new("price_unusual", $"{label}Literpreis {Price(price)} ist ungewöhnlich. Bitte Menge und Betrag prüfen.");
+            }
+        }
+    }
+
+    /// <summary>Kraftstoff außerhalb 1,00 bis 3,50 €/l, AdBlue außerhalb 0,30 bis 4,00 €/l.</summary>
+    internal static bool IsUnusualPrice(FuelItemKind kind, decimal price) => kind switch
+    {
+        FuelItemKind.Diesel or FuelItemKind.Petrol => price is < FuelPriceMin or > FuelPriceMax,
+        FuelItemKind.AdBlue => price is < AdBluePriceMin or > AdBluePriceMax,
+        _ => false,
+    };
+
+    internal static string Price(decimal value) => value.ToString("0.000", German) + " €/l";
+
     /// <summary>Auffällig: unter der Hälfte bzw. über dem 1,6-Fachen des üblichen Werts (ab drei Vergleichswerten), sonst außerhalb 3–45 l/100 km.</summary>
     internal static bool IsUnusual(decimal consumption, decimal? typical, int comparisons) =>
         typical is { } t && comparisons >= 3
@@ -126,8 +195,8 @@ internal static class FuelAnalysis
     public static IReadOnlyList<FuelVehicleStatistics> Statistics(IReadOnlyCollection<FuelEntry> entries, IReadOnlyDictionary<Guid, FuelEvaluation> evaluations,
         IReadOnlyDictionary<Guid, (string Name, string? Identifier)> vehicles, DateOnly from, DateOnly to)
     {
-        var inRange = entries.Where(e => e.Counts && e.Date >= from && e.Date <= to).ToList();
-        return inRange.GroupBy(e => e.VehicleId).Select(group =>
+        var inRange = entries.Where(e => e.Counts && e.VehicleId != null && e.Date >= from && e.Date <= to).ToList();
+        return inRange.GroupBy(e => e.VehicleId!.Value).Select(group =>
         {
             var months = group.GroupBy(e => e.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture)).OrderBy(m => m.Key)
                 .Select(m => Summarize(m.Key, m.ToList(), evaluations)).ToList();
@@ -145,7 +214,7 @@ internal static class FuelAnalysis
         var measured = fuel.Where(e => evaluations.TryGetValue(e.Id, out var ev) && ev.DistanceKm is not null).ToList();
         var distance = measured.Sum(e => evaluations[e.Id].DistanceKm!.Value);
         decimal? average = distance > 0 ? Math.Round(measured.Sum(e => e.Liters) / distance * 100m, 1) : null;
-        return new FuelMonthStatistics(month, entries.Count, fuel.Sum(e => e.Liters), entries.Where(e => !e.IsFuel).Sum(e => e.Liters),
+        return new FuelMonthStatistics(month, entries.Count, fuel.Sum(e => e.Liters), entries.Sum(e => e.AdBlueLiters),
             entries.Sum(e => e.AmountGross), distance, average);
     }
 

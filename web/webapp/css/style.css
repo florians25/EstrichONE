@@ -1255,3 +1255,11 @@ li[data-dot] { display: flex; align-items: center; }
 
 /* Einkaufsliste: Eingabezeile über der Liste (Material, Menge, Einheit, Hinzufügen), auf schmalen Bildschirmen umbrechend. */
 .eoShopAdd.sapMTB { padding: 0.5rem 0.75rem; gap: 0.5rem; flex-wrap: wrap; }
+
+/* Stundenzettel: Erfassung wie in Excel (dichte Zeilen, Wochenenden und Feiertage gekennzeichnet). */
+.eoTimesheetGrid .sapMListTblCell { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+.eoTimesheetGrid tr[data-day="weekend"] > td { background-color: var(--sapList_AlternatingBackground); }
+.eoTimesheetGrid tr[data-day="holiday"] > td { background-color: var(--sapWarningBackground); }
+.eoTimesheetGrid .eoTsHint { font-size: var(--sapFontSmallSize); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eoTimesheetGrid .sapMInputBaseReadonlyWrapper, .eoTimesheetGrid .sapMInputBaseReadonly .sapMInputBaseContentWrapper { background: transparent; border-color: transparent; }
+.eoTimesheetGrid .sapMInputBaseInner { padding-left: 0.25rem; padding-right: 0.25rem; }
