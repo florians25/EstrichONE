@@ -26,13 +26,29 @@ internal sealed class FuelSync(FuelService service, IUserPermissions permissions
 
         var p = op.Payload;
         var source = SyncPayload.Read<string>(p, "source");
+        // Neuere Apps schicken Positionen und Uhrzeit, ältere nur Liter, Betrag und Kraftstoff (eine Position).
+        var items = SyncPayload.Read<List<FuelReceiptItemRequest>>(p, "items");
+        IReadOnlyList<FuelReceiptItemInput> inputs;
+        try
+        {
+            inputs = items is { Count: > 0 }
+                ? items.Select(i => i.ToInput()).ToList()
+                : [FuelReceipt.LegacyItem(
+                    SyncPayload.Read<decimal?>(p, "liters") ?? throw new SyncValidationException("Bitte die getankte Menge in Litern angeben."),
+                    SyncPayload.Read<decimal?>(p, "amountGross") ?? throw new SyncValidationException("Bitte den Betrag brutto angeben."),
+                    SyncPayload.Read<FuelType?>(p, "fuelType") ?? FuelType.Diesel)];
+        }
+        catch (ArgumentException exception)
+        {
+            throw new SyncValidationException(exception.Message);
+        }
+
         var input = new FuelReceiptInput(
-            SyncPayload.Read<Guid?>(p, "vehicleId") ?? throw new SyncValidationException("Bitte das Fahrzeug wählen."),
+            SyncPayload.Read<Guid?>(p, "vehicleId"),
             SyncPayload.Read<DateOnly?>(p, "date") ?? throw new SyncValidationException("Bitte das Datum des Belegs angeben."),
+            SyncPayload.Read<TimeOnly?>(p, "time"),
             SyncPayload.Read<int?>(p, "odometerKm"),
-            SyncPayload.Read<decimal?>(p, "liters") ?? throw new SyncValidationException("Bitte die getankte Menge in Litern angeben."),
-            SyncPayload.Read<decimal?>(p, "amountGross") ?? throw new SyncValidationException("Bitte den Betrag brutto angeben."),
-            SyncPayload.Read<FuelType?>(p, "fuelType") ?? FuelType.Diesel,
+            inputs,
             SyncPayload.Read<FuelPaymentMethod?>(p, "paymentMethod") ?? FuelPaymentMethod.FuelCard,
             SyncPayload.Read<string>(p, "station"), SyncPayload.Read<string>(p, "notes"), SyncPayload.Read<Guid?>(p, "imageFileId"), null,
             source is "ios" or "android" ? source : "android");

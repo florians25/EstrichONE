@@ -12,12 +12,34 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Fuel;
 
+/// <param name="VehicleId">Fahrzeug aus „Geräte &amp; Fahrzeuge“; leer, wenn keines gepflegt oder bekannt ist.</param>
+/// <param name="Liters">Nur ohne <paramref name="Items"/> (ältere Clients): Menge der einzigen Position.</param>
+/// <param name="AmountGross">Nur ohne <paramref name="Items"/> (ältere Clients): Betrag der einzigen Position.</param>
+/// <param name="FuelType">Nur ohne <paramref name="Items"/> (ältere Clients): Kraftstoff der einzigen Position.</param>
 /// <param name="UserId">Nur mit <c>fuel.manage</c>: Beleg einer anderen Person nachtragen (sonst die eigene).</param>
 /// <param name="Number">Nur zur Kontrolle: Nummern vergibt der Nummernkreis „Tankbelege“ (leer oder unverändert).</param>
+/// <param name="Time">Uhrzeit laut Beleg (HH:mm:ss).</param>
+/// <param name="Items">Positionen des Belegs (Fahrzeug, Kanister bzw. Maschine, AdBlue, Wäsche); ersetzt Liter, Betrag und Kraftstoff.</param>
 public sealed record SaveFuelReceiptRequest(
-    Guid VehicleId, DateOnly Date, int? OdometerKm, decimal Liters, decimal AmountGross, FuelType FuelType, FuelPaymentMethod PaymentMethod,
+    Guid? VehicleId, DateOnly Date, int? OdometerKm, decimal? Liters, decimal? AmountGross, FuelType? FuelType, FuelPaymentMethod PaymentMethod,
     [property: MaxLength(FuelReceipt.MaxStationLength)] string? Station = null, [property: MaxLength(FuelReceipt.MaxNotesLength)] string? Notes = null,
-    Guid? ImageFileId = null, Guid? UserId = null, [property: MaxLength(30)] string? Number = null, long? Version = null);
+    Guid? ImageFileId = null, Guid? UserId = null, [property: MaxLength(30)] string? Number = null, long? Version = null, TimeOnly? Time = null,
+    [property: MaxLength(FuelReceipt.MaxItems)] IReadOnlyList<FuelReceiptItemRequest>? Items = null)
+{
+    /// <summary>Positionen aus der Anfrage; ältere Clients schicken nur Liter, Betrag und Kraftstoff.</summary>
+    internal IReadOnlyList<FuelReceiptItemInput> ItemInputs() => Items is { Count: > 0 } items
+        ? items.Select(i => i.ToInput()).ToList()
+        : [FuelReceipt.LegacyItem(Liters ?? 0, AmountGross ?? 0, FuelType ?? global::EstrichOne.Api.Modules.Fuel.FuelType.Diesel)];
+}
+
+/// <param name="Use">Fahrzeug (Tank) oder Kanister bzw. Maschine.</param>
+/// <param name="Liters">Pflicht für Diesel, Benzin und AdBlue; leer bei Wäsche.</param>
+/// <param name="StatedPricePerLiter">Literpreis laut Beleg (optional, wird mit dem berechneten verglichen).</param>
+public sealed record FuelReceiptItemRequest(FuelItemKind Kind, decimal Amount, FuelItemUse Use = FuelItemUse.Vehicle, decimal? Liters = null,
+    decimal? StatedPricePerLiter = null, [property: MaxLength(FuelReceiptItem.MaxNoteLength)] string? Note = null)
+{
+    internal FuelReceiptItemInput ToInput() => new(Kind, Use, Liters, Amount, StatedPricePerLiter, Note);
+}
 
 /// <param name="Reason">Pflicht beim Ablehnen.</param>
 public sealed record FuelDecisionRequest([property: Required, MinLength(1), MaxLength(500)] IReadOnlyList<Guid> Ids, FuelDecision Action,
@@ -28,7 +50,11 @@ public sealed record FuelVehicleOption(Guid Id, string Kind, string Name, string
     FuelType? LastFuelType);
 
 /// <param name="SuggestedVehicleId">Heutiges Dispo-Fahrzeug der Person (Vorbelegung in der App).</param>
-public sealed record FuelOptionsResponse(IReadOnlyList<FuelVehicleOption> Vehicles, Guid? SuggestedVehicleId, DateOnly Today);
+/// <param name="Stations">Tankstellen aus bisherigen Belegen, häufigste zuerst (Vorschläge bei der Eingabe).</param>
+/// <param name="LastOwnOdometerKm">Letzter Kilometerstand der eigenen Belege ohne Fahrzeug (Vorschlag, wenn keine Fahrzeuge gepflegt sind).</param>
+/// <param name="Now">Uhrzeit jetzt (Europe/Berlin, Vorbelegung).</param>
+public sealed record FuelOptionsResponse(IReadOnlyList<FuelVehicleOption> Vehicles, Guid? SuggestedVehicleId, DateOnly Today,
+    IReadOnlyList<string> Stations, int? LastOwnOdometerKm, TimeOnly Now);
 
 /// <summary>Tankbelege: Erfassen (App, Web), Prüfen und Freigeben, Auswertung je Fahrzeug, CSV für die Buchhaltung.</summary>
 internal static class FuelEndpoints
@@ -40,10 +66,13 @@ internal static class FuelEndpoints
             .WithSummary("Fahrzeuge zur Auswahl mit letztem Kilometerstand und das heutige Dispo-Fahrzeug (Vorbelegung)")
             .RequirePermission(Permissions.FuelRecord);
         fuel.MapGet("/mine", MineAsync).WithName("ListMyFuelReceipts")
-            .WithSummary("Eigene Tankbelege (neueste zuerst)").RequirePermission(Permissions.FuelRecord);
+            .WithSummary("Eigene Tankbelege (neueste zuerst); Belege ohne Fahrzeug nur mit withoutVehicle=true (ältere Apps erwarten ein Fahrzeug)")
+            .RequirePermission(Permissions.FuelRecord);
         fuel.MapGet("/", ListAsync).WithName("ListFuelReceipts")
-            .WithSummary("Alle Tankbelege mit Filter (Zeitraum, Fahrzeug, Mitarbeiter, Status, Zahlart) und Plausibilitätshinweisen")
+            .WithSummary("Alle Tankbelege mit Filter (Zeitraum, Fahrzeug, Mitarbeiter, Tankstelle, Status, Zahlart) und Plausibilitätshinweisen")
             .RequirePermission(Permissions.FuelManage);
+        FuelReports.Map(fuel);
+        FuelImportEndpoints.Map(fuel);
         fuel.MapGet("/statistics", StatisticsAsync).WithName("GetFuelStatistics")
             .WithSummary("Auswertung je Fahrzeug: Liter, Kosten, Strecke und Ø-Verbrauch je Monat (ohne abgelehnte Belege)")
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.FuelManage);
@@ -66,10 +95,10 @@ internal static class FuelEndpoints
     }
 
     private static async Task<Ok<FuelOptionsResponse>> OptionsAsync(
-        FuelService service, IVehicleDirectory vehicles, ICurrentUser currentUser, CancellationToken cancellationToken)
+        EstrichOneDbContext db, FuelService service, IVehicleDirectory vehicles, ICurrentUser currentUser, CancellationToken cancellationToken)
     {
         var list = await vehicles.ListAsync(includeInactive: false, cancellationToken);
-        var history = await service.HistoryAsync(list.Select(v => v.Id).ToList(), cancellationToken);
+        var history = await service.HistoryAsync(list.Select(v => v.Id).ToList(), [currentUser.UserId], cancellationToken);
         var options = list.Select(v =>
         {
             var own = history.Where(h => h.VehicleId == v.Id && h.Counts).ToList();
@@ -77,20 +106,45 @@ internal static class FuelEndpoints
                 own.Where(h => h.IsFuel).OrderByDescending(h => h.Date).ThenByDescending(h => h.CreatedAt).Select(h => (FuelType?)h.FuelType).FirstOrDefault());
         }).OrderBy(v => v.Kind == "vehicle" ? 0 : 1).ThenBy(v => v.Name, StringComparer.CurrentCulture).ToList();
         var suggested = await vehicles.VehicleOfDayAsync(currentUser.UserId, service.Today, cancellationToken);
-        return TypedResults.Ok(new FuelOptionsResponse(options, suggested, service.Today));
+        var lastOwn = history.Where(h => h.VehicleId == null && h.UserId == currentUser.UserId && h.Counts && h.OdometerKm != null)
+            .OrderByDescending(h => h.Date).ThenByDescending(h => h.OdometerKm).Select(h => h.OdometerKm).FirstOrDefault();
+        return TypedResults.Ok(new FuelOptionsResponse(options, suggested, service.Today, await StationsAsync(db, service.Today, cancellationToken), lastOwn,
+            service.Now));
+    }
+
+    /// <summary>Tankstellen der letzten zwei Jahre, häufigste zuerst (höchstens 50).</summary>
+    internal static async Task<IReadOnlyList<string>> StationsAsync(EstrichOneDbContext db, DateOnly today, CancellationToken cancellationToken)
+    {
+        var since = today.AddYears(-2);
+        var counted = await db.Set<FuelReceipt>().AsNoTracking().Where(r => r.Station != null && r.Date >= since)
+            .GroupBy(r => r.Station!).Select(g => new { Station = g.Key, Count = g.Count(), Last = g.Max(r => r.Date) })
+            .OrderByDescending(g => g.Count).ThenByDescending(g => g.Last).Take(200).ToListAsync(cancellationToken);
+        // Gleiche Schreibweisen ohne Rücksicht auf Groß- und Kleinschreibung zusammenfassen.
+        return counted.GroupBy(c => c.Station.Trim(), StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => (Name: g.OrderByDescending(c => c.Count).First().Station.Trim(), Count: g.Sum(c => c.Count)))
+            .OrderByDescending(g => g.Count).ThenBy(g => g.Name, StringComparer.CurrentCulture).Take(50).Select(g => g.Name).ToList();
     }
 
     private static async Task<Ok<IReadOnlyList<FuelReceiptResponse>>> MineAsync(
-        EstrichOneDbContext db, FuelService service, ICurrentUser currentUser, CancellationToken cancellationToken, [FromQuery] int? limit = null)
+        EstrichOneDbContext db, FuelService service, ICurrentUser currentUser, CancellationToken cancellationToken, [FromQuery] int? limit = null,
+        [FromQuery] bool withoutVehicle = false)
     {
         var rows = await db.Set<FuelReceipt>().AsNoTracking().Where(r => r.UserId == currentUser.UserId || r.CreatedByUserId == currentUser.UserId)
+            .Where(r => withoutVehicle || r.VehicleId != null)
             .OrderByDescending(r => r.Date).ThenByDescending(r => r.CreatedAt).Take(Math.Clamp(limit ?? 100, 1, 500)).ToListAsync(cancellationToken);
         return TypedResults.Ok(await service.ResponsesAsync(rows, cancellationToken));
     }
 
-    private static IQueryable<FuelReceipt> Filter(IQueryable<FuelReceipt> query, DateOnly? from, DateOnly? to, Guid? vehicleId, Guid? userId,
-        string? status, string? paymentMethod)
+    internal static IQueryable<FuelReceipt> Filter(IQueryable<FuelReceipt> query, DateOnly? from, DateOnly? to, Guid? vehicleId, Guid? userId,
+        string? status, string? paymentMethod, string? station = null)
     {
+        if (station?.Trim() is { Length: > 0 } stationText)
+        {
+            var pattern = "%" + stationText.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal)
+                .Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            query = query.Where(r => r.Station != null && EF.Functions.ILike(r.Station, pattern, "\\"));
+        }
+
         if (from is { } f)
         {
             query = query.Where(r => r.Date >= f);
@@ -132,9 +186,10 @@ internal static class FuelEndpoints
     private static async Task<Ok<IReadOnlyList<FuelReceiptResponse>>> ListAsync(
         EstrichOneDbContext db, FuelService service, CancellationToken cancellationToken,
         [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? to = null, [FromQuery] Guid? vehicleId = null, [FromQuery] Guid? userId = null,
-        [FromQuery] string? status = null, [FromQuery] string? paymentMethod = null, [FromQuery] bool warningsOnly = false, [FromQuery] int? limit = null)
+        [FromQuery] string? status = null, [FromQuery] string? paymentMethod = null, [FromQuery] bool warningsOnly = false, [FromQuery] int? limit = null,
+        [FromQuery] string? station = null)
     {
-        var rows = await Filter(db.Set<FuelReceipt>().AsNoTracking(), from, to, vehicleId, userId, status, paymentMethod)
+        var rows = await Filter(db.Set<FuelReceipt>().AsNoTracking(), from, to, vehicleId, userId, status, paymentMethod, station)
             .OrderByDescending(r => r.Date).ThenByDescending(r => r.Number).Take(Math.Clamp(limit ?? 500, 1, 2000)).ToListAsync(cancellationToken);
         var responses = await service.ResponsesAsync(rows, cancellationToken);
         return TypedResults.Ok(warningsOnly ? responses.Where(r => r.Warnings.Any(w => w.Code != "missing_image")).ToList() : responses);
@@ -161,7 +216,7 @@ internal static class FuelEndpoints
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> ExportAsync(
         EstrichOneDbContext db, FuelService service, IVehicleDirectory vehicles, CancellationToken cancellationToken,
         [FromQuery] DateOnly? from = null, [FromQuery] DateOnly? to = null, [FromQuery] Guid? vehicleId = null, [FromQuery] Guid? userId = null,
-        [FromQuery] string? status = null, [FromQuery] string? paymentMethod = null)
+        [FromQuery] string? status = null, [FromQuery] string? paymentMethod = null, [FromQuery] string? station = null)
     {
         if (from is { } f && to is { } t && t < f)
         {
@@ -169,7 +224,7 @@ internal static class FuelEndpoints
         }
 
         // Ohne Statusfilter: alles außer abgelehnten Belegen.
-        var query = Filter(db.Set<FuelReceipt>().AsNoTracking(), from, to, vehicleId, userId, status, paymentMethod);
+        var query = Filter(db.Set<FuelReceipt>().AsNoTracking(), from, to, vehicleId, userId, status, paymentMethod, station);
         if (string.IsNullOrWhiteSpace(status))
         {
             query = query.Where(r => r.Status != FuelReceiptStatus.Rejected);
@@ -206,16 +261,20 @@ internal static class FuelEndpoints
             return manual;
         }
 
-        var input = new FuelReceiptInput(request.VehicleId, request.Date, request.OdometerKm, request.Liters, request.AmountGross, request.FuelType,
-            request.PaymentMethod, request.Station, request.Notes, request.ImageFileId, request.UserId, "web");
         FuelResult result;
         try
         {
+            var input = new FuelReceiptInput(request.VehicleId, request.Date, request.Time, request.OdometerKm, request.ItemInputs(), request.PaymentMethod,
+                request.Station, request.Notes, request.ImageFileId, request.UserId, "web");
             result = await service.SaveAsync(id, input, request.Version, cancellationToken);
         }
         catch (NumberRangeExhaustedException exception)
         {
             return exception.ToProblem();
+        }
+        catch (ArgumentException exception)
+        {
+            return Problem(StatusCodes.Status422UnprocessableEntity, "VALIDATION_FAILED", exception.Message);
         }
 
         return result.Receipt is { } receipt
@@ -251,7 +310,7 @@ internal static class FuelEndpoints
         _ => Problem(StatusCodes.Status422UnprocessableEntity, "VALIDATION_FAILED", result.Message),
     };
 
-    private static ProblemHttpResult Problem(int status, string code, string? detail) => TypedResults.Problem(statusCode: status,
+    internal static ProblemHttpResult Problem(int status, string code, string? detail) => TypedResults.Problem(statusCode: status,
         title: status == StatusCodes.Status404NotFound ? "Nicht gefunden" : "Tankbeleg", detail: detail,
         extensions: new Dictionary<string, object?> { ["code"] = code });
 }
@@ -278,7 +337,7 @@ internal static class FuelCsv
         text.AppendLine(string.Join(';', Header.Select(Field)));
         foreach (var r in rows)
         {
-            var vehicle = vehicles.GetValueOrDefault(r.VehicleId);
+            var vehicle = r.VehicleId is { } vid ? vehicles.GetValueOrDefault(vid) : null;
             var person = names.GetValueOrDefault(r.UserId) ?? string.Empty;
             var booking = $"{FuelTypeText(r.FuelType)} {r.Liters.ToString("0.##", German)} l {vehicle?.Identifier ?? vehicle?.Name}".Trim();
             text.AppendLine(string.Join(';', new[]
