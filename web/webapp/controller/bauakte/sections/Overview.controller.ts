@@ -42,7 +42,9 @@ export default class Overview extends SectionBase {
 		this.location(b);
 	}
 
-	private location(b: BauakteDetail, picked: [number, number] | null = null): void {
+	private location(b: BauakteDetail | undefined, picked: [number, number] | null = null): void {
+		// Beim ersten Öffnen kann der Abschnitt vor der Bauakte geladen sein; load() holt den Standort nach.
+		if (!b) return;
 		const m = this.ov();
 		const position = picked ?? (b.latitude !== null && b.longitude !== null ? [b.latitude, b.longitude] as [number, number] : null);
 		m.setProperty("/hasLocation", !!position);
@@ -55,7 +57,20 @@ export default class Overview extends SectionBase {
 		const id = this.bauakteId;
 		const m = this.ov();
 		const today = isoDay(new Date());
-		this.location(this.bauakte());
+		const b = this.bauakte();
+		if (b) {
+			this.location(b);
+		} else {
+			// Das Modell der Bauakte erreicht den Abschnitt erst mit dem Einhängen der Ansicht: dann den Standort nachholen.
+			const view = this.v();
+			const retry = () => {
+				const later = this.bauakte();
+				if (!later) return;
+				view.detachModelContextChange(retry);
+				if (id === this.bauakteId) this.location(later);
+			};
+			view.attachModelContextChange(retry);
+		}
 		m.setProperty("/picking", false);
 		// Lexware Office: Kontaktdaten und Abgleichstand des verknüpften Kunden, nur mit eingeschaltetem Modul und Leserecht.
 		if (lexwareVisible(session.data.modules ?? {}, session.data.permissions ?? {})) {
@@ -257,6 +272,7 @@ export default class Overview extends SectionBase {
 
 	onShowMap(): void {
 		const b = this.bauakte();
+		if (!b) return;
 		const place = [b.street, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Baustelle";
 		openMapDialog(place, this.ov().getProperty("/markers") as unknown[],
 			b.latitude !== null && b.longitude !== null ? `https://www.openstreetmap.org/directions?to=${b.latitude}%2C${b.longitude}` : null);
