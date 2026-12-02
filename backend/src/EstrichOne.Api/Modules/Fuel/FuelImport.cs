@@ -766,7 +766,7 @@ internal static class FuelImportEndpoints
     {
         fuel.MapPost("/import/preview", PreviewAsync).WithName("PreviewFuelImport")
             .WithSummary("Excel-Tankliste (.xlsx) lesen: Zeilen mit Fehlern und Hinweisen, Namen mit Vorschlag für den Benutzer, Abgleich mit „Einzeln berechnet“")
-            .Accepts<Stream>("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream")
+            .Accepts<Stream>("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream", "*/*")
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.FuelManage);
         fuel.MapPost("/import", CommitAsync).WithName("ImportFuelReceipts")
