@@ -3,7 +3,8 @@
 Mit dem **Subunternehmerportal** geben Sie Subunternehmern (z. B. Fliesenleger, Bodenleger, Heizungsbauer) einen eigenen
 Zugang. Sie sehen im Browser unter **/portal** und in der App EstrichONE nur die Baustellen, die Sie für ihre Firma
 freigegeben haben: Adresse und Karte, Ansprechpartner, Hinweise und Zugang, ihre Termine, Pläne und ausgewählte Dokumente.
-Auf Wunsch laden sie Fotos und Dokumente hoch und schreiben Ihnen eine Rückmeldung. Preise, Belege, Daten aus Lexware
+Auf Wunsch laden sie Fotos und Dokumente hoch und schreiben Ihnen eine Rückmeldung. Das Portal erscheint mit Ihrem
+Firmenlogo und Firmennamen (Systemeinstellungen → Firmendaten). Preise, Belege, Daten aus Lexware
 Office, Kundendaten, interne Notizen und andere Bauakten sieht ein Subunternehmer nie.
 
 Das Modul ist ab Werk ausgeschaltet. Schalten Sie es unter **Systemeinstellungen** → **Module** (Bereich „Baustelle und
@@ -12,12 +13,21 @@ verwalten** (Rollen und Rechte, Gruppe „Subunternehmerportal“); Administrato
 
 ## Subunternehmer anlegen
 
-**Verwaltung** → **Subunternehmer** listet alle Firmen mit Gewerk, Kontaktdaten, Zahl der Zugänge, aktiven Freigaben und
-ungelesenen Rückmeldungen. **Subunternehmer anlegen** öffnet das Formular. Ist die Firma schon als Kontakt oder
+**Verwaltung** → **Subunternehmer** listet im Reiter **Subunternehmer** alle Firmen mit Gewerk, Kontaktdaten, Zahl der
+Zugänge, aktiven Freigaben und ungelesenen Rückmeldungen. **Subunternehmer anlegen** öffnet das Formular. Ist die Firma schon als Kontakt oder
 Lieferant erfasst, wählen Sie sie unter **Aus Kontakt übernehmen** bzw. **Aus Lieferant übernehmen**; Name, E-Mail und
-Telefon werden übernommen. Die **interne Notiz** sieht nur das Büro.
+Telefon werden übernommen. Die **interne Notiz** sieht nur das Büro. Der Schalter **Benachrichtigungen** (ab Werk an)
+bestimmt, ob die Zugänge der Firma bei neuer Freigabe, neuen Dokumenten und Ihren Antworten eine E-Mail und in der App eine
+Pushnachricht erhalten.
 
 ![Subunternehmer](bilder/subunternehmer-liste.png "Verwaltung › Subunternehmer")
+
+Der Reiter **Freigaben** zeigt alle laufenden und geplanten Freigaben aller Firmen mit Zeitraum, **Ablauf** und
+**letztem Besuch** im Portal. Freigaben, die in den nächsten 7 Tagen enden, stehen oben und sind gekennzeichnet; ein
+Hinweis darüber erinnert daran, sie bei Bedarf zu verlängern. Über die Symbole öffnen Sie die Vorschau oder bearbeiten die
+Freigabe, ein Klick auf die Zeile öffnet die Bauakte.
+
+![Freigaben](bilder/subunternehmer-freigaben.png "Verwaltung › Subunternehmer, Reiter Freigaben")
 
 Ein Klick auf die Firma öffnet die Objektseite mit den Abschnitten **Freigaben**, **Zugänge** und **Angaben**. Setzen Sie
 eine Firma auf **inaktiv**, sehen ihre Zugänge im Portal nichts mehr; Freigaben und Uploads bleiben erhalten.
@@ -42,7 +52,10 @@ geben Sie sie sicher weiter. Bei der ersten Anmeldung vergibt der Subunternehmer
 ## Bauakte freigeben
 
 Freigaben legen Sie in der Bauakte im Abschnitt **Subunternehmer** an (**Für Subunternehmer freigeben**) oder auf der
-Objektseite des Subunternehmers (**Bauakte freigeben**). Je Freigabe bestimmen Sie:
+Objektseite des Subunternehmers (**Bauakte freigeben**). Der Dialog zeigt links den Zeitraum und die Bereiche als
+Schalter, jeweils mit einer kurzen Erklärung, und rechts laufend **So sieht der Subunternehmer die Baustelle**: welche
+Bereiche sichtbar sind, wie viele Pläne und Fotos die Bauakte hat und wie viele Dokumente ausgewählt sind. Je Freigabe
+bestimmen Sie:
 
 | Angabe | Bedeutung |
 |---|---|
@@ -59,9 +72,16 @@ Adresse, Karte, die zuständige Bauleitung und der Ansprechpartner vor Ort sind 
 
 ![Freigabe](bilder/subunternehmer-freigabe.png "Bauakte für einen Subunternehmer freigeben")
 
-Die Tabelle im Abschnitt **Subunternehmer** zeigt je Freigabe Zeitraum, Bereiche, den nächsten Termin und den Status
-(**Aktiv**, **Geplant**, **Abgelaufen**). Über die Symbole bearbeiten Sie die Freigabe, pflegen **Termine**, lesen und
-beantworten **Nachrichten** oder **beenden** die Freigabe. Jede Freigabe, Änderung und Beendigung steht im Verlauf der
+Die Tabelle im Abschnitt **Subunternehmer** zeigt je Freigabe Zeitraum, Bereiche, den nächsten Termin, den Status
+(**Aktiv**, **Endet in … Tagen**, **Geplant**, **Abgelaufen**) und wann der Subunternehmer die Baustelle zuletzt geöffnet
+hat. Über die Symbole öffnen Sie die **Vorschau**, bearbeiten die Freigabe, pflegen **Termine**, lesen und beantworten
+**Nachrichten** oder **beenden** die Freigabe.
+
+Die **Vorschau** („So sieht der Subunternehmer die Baustelle“, auch im Freigabedialog unter **Vollständige Vorschau**)
+zeigt genau die Inhalte, die der Subunternehmer heute im Portal und in der App sieht: Ansprechpartner, Hinweise, Termine,
+Pläne, Dokumente, Fotos und seine Uploads.
+
+![Vorschau](bilder/subunternehmer-vorschau.png "So sieht der Subunternehmer die Baustelle") Jede Freigabe, Änderung und Beendigung steht im Verlauf der
 Bauakte.
 
 ![Subunternehmer in der Bauakte](bilder/subunternehmer-bauakte.png "Abschnitt Subunternehmer der Bauakte")
@@ -78,25 +98,77 @@ Lädt ein Subunternehmer Fotos oder Dokumente hoch oder schreibt eine Nachricht,
 die Person, die freigegeben hat, eine Benachrichtigung (abbestellbar unter **Konto** → **Benachrichtigungen**,
 „Rückmeldung eines Subunternehmers“). Fotos erscheinen unter **Fotos & Videos**, Dokumente unter **Dokumente** im Ordner
 **Subunternehmer/Firma**. Der Verlauf nennt jeden Upload und jede Nachricht (ohne deren Inhalt). Ungelesene Nachrichten
-kennzeichnet das Symbol **Nachrichten**; dort antworten Sie dem Subunternehmer.
+kennzeichnet das Symbol **Nachrichten**; dort antworten Sie dem Subunternehmer. Ihre Antwort steht im Portal im
+Chatverlauf. Der Subunternehmer sieht bei seinen Nachrichten „gelesen“, sobald Sie sie unter **Nachrichten** geöffnet
+haben.
+
+### Benachrichtigungen an den Subunternehmer
+
+Ist der Schalter **Benachrichtigungen** beim Subunternehmer an, erhalten seine Zugänge eine E-Mail (Vorlagen unter
+**Systemeinstellungen** → **E-Mail**, Gruppe „Subunternehmerportal“) und in der iPhone-App eine Pushnachricht:
+
+| Anlass | Inhalt |
+|---|---|
+| neue Freigabe | Baustelle, Anschrift, Zeitraum und Link zur Baustelle |
+| neue Pläne, Dokumente oder Fotos | Sammelmeldung höchstens alle 15 Minuten mit den Dateinamen |
+| Ihre Antwort auf eine Nachricht | Hinweis mit Link, ohne den Text der Nachricht |
+
+Ohne eingerichtetes E-Mail-Konto entfallen die E-Mails. Pushnachrichten kommen nur, wenn der Subunternehmer sie in der App
+eingeschaltet hat.
 
 ## Das Portal aus Sicht des Subunternehmers
 
-Nach der Anmeldung sieht ein Subunternehmer **Meine Baustellen**: eine Karte und die Liste der heute freigegebenen
-Baustellen mit Adresse, Zeitraum der Freigabe und nächstem Termin. Andere Seiten von EstrichONE gibt es für ihn nicht.
+### Anmelden
+
+Die Anmeldeseite des Portals (**/portal/anmelden**, der Link steht in der Einladung) zeigt Ihr Firmenlogo und Ihren
+Firmennamen. Fehlermeldungen sagen, was zu tun ist: falsches Passwort, nach mehreren Fehlversuchen kurz gesperrt, Zugang
+gesperrt. Bei der ersten Anmeldung mit dem Einmalpasswort legt der Subunternehmer ein eigenes Passwort fest.
+
+**Passwort vergessen?** fragt die E-Mail-Adresse ab und schickt einen Link, mit dem der Subunternehmer innerhalb von
+60 Minuten ein neues Passwort festlegt (Vorlage „Subunternehmerportal: Passwort vergessen“). Der Link gilt einmal; danach
+sind alle bisherigen Anmeldungen beendet. Aus Sicherheitsgründen sagt die Seite nicht, ob es die Adresse gibt.
+
+![Anmeldung](bilder/portal-anmeldung.png "Anmeldeseite des Subunternehmerportals")
+
+### Meine Baustellen
+
+Nach der Anmeldung begrüßt das Portal den Subunternehmer mit Namen und zeigt seine heute freigegebenen Baustellen als
+Karten: Bezeichnung, Adresse, Zeitraum der Freigabe und nächster Termin. Dezente Kennzeichen weisen auf Neues hin:
+**neue Datei** seit dem letzten Besuch, **neue Antwort** vom Büro und **Freigabe endet in … Tagen**. Darüber stehen
+Suche, die Filter **Mit Neuigkeiten** und **Termine in 7 Tagen**, die **Karte** aller Baustellen und **Alle Termine in den
+Kalender** (Kalenderdatei für Outlook, Google Kalender oder das Handy). Andere Seiten von EstrichONE gibt es für ihn nicht.
 
 ![Portal](bilder/portal-baustellen.png "Subunternehmerportal: Meine Baustellen")
 
-Eine Baustelle zeigt oben Zeitraum, nächsten Termin und Ansprechpartner (mit Telefonnummer zum Anrufen), dazu **Route**
-und je nach Freigabe **Fotos hochladen** und **Dokument hochladen**. Darunter stehen die Abschnitte **Baustelle** (Karte,
-Ansprechpartner), **Infos und Hinweise**, **Termine**, **Pläne** und **Dokumente** (jeweils **Ansehen** oder
-**Herunterladen**), **Fotos**, **Meine Uploads** und **Nachrichten**.
+### Eine Baustelle
+
+Der Kopf einer Baustelle zeigt Adresse, Zeitraum, nächsten Termin und die Ansprechpartner mit **Anrufen** und **E-Mail**,
+dazu **Hochladen**, **Route** (öffnet die Karten-App des Geräts) und **Kalender**. Darunter liegen die Reiter:
+
+| Reiter | Inhalt |
+|---|---|
+| **Übersicht** | Ihr Hinweis, Hinweise und Zugang, die nächsten Termine, Karte |
+| **Pläne und Dokumente** | gruppiert nach Ordner bzw. Art (Pläne zuerst), Suche, Filter **Pläne**, **Dokumente**, **Meine Uploads**, **Neu**; Neues ist markiert |
+| **Fotos** | Fotos der Bauakte und eigene Fotos; ein Klick öffnet die Galerie im Vollbild (Pfeile, am Handy wischen) |
+| **Termine** | Agenda nach Tagen mit Uhrzeit und Hinweis, **In den Kalender übernehmen** |
+| **Nachrichten** | Chatverlauf mit Zeitstempel; bei eigenen Nachrichten „gesendet“ bzw. „gelesen“ |
 
 ![Baustelle im Portal](bilder/portal-baustelle.png "Subunternehmerportal: eine Baustelle")
 
-In der App EstrichONE meldet sich der Subunternehmer mit denselben Zugangsdaten an und sieht denselben Umfang: Baustellen,
-Pläne, Infos, Dokumente, Termine, Foto-Upload aus Kamera oder Mediathek und Rückmeldungen.
+PDF-Pläne und Bilder öffnen sich in einer Vorschau im Portal (vor und zurück durch die Liste, **Herunterladen**).
+**Hochladen** nimmt mehrere Fotos und Dokumente auf einmal an, per Ziehen und Ablegen oder Auswahl, und zeigt den
+Fortschritt je Datei.
+
+![Pläne und Dokumente](bilder/portal-dokumente.png "Pläne und Dokumente, Neues markiert")
+
+![Nachrichten](bilder/portal-nachrichten.png "Nachrichten als Chatverlauf")
+
+Das Portal passt sich der Bildschirmbreite an und lässt sich am Handy bequem bedienen; über das Kontomenü (Initialen oben
+rechts) wählen Subunternehmer hell, dunkel oder wie das System, ändern ihr Passwort oder melden sich ab.
+
+In der App EstrichONE meldet sich der Subunternehmer mit denselben Zugangsdaten an und sieht denselben Umfang im Stil der
+App (siehe Benutzerhandbuch App, Kapitel Subunternehmerportal).
 
 > **Hinweis:** Jede Anfrage prüft der Server: Firma aktiv, Freigabe vorhanden und heute gültig, Bereich freigegeben.
 > Auch über direkte Adressen erreicht ein Subunternehmer keine anderen Bauakten, Dateien, Suche, Karte, Synchronisation
-> oder Benachrichtigungen.
+> oder Benachrichtigungen anderer.

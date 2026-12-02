@@ -321,6 +321,12 @@ export function messageTime(iso: string, now = new Date()): string {
 	return d.toDateString() === now.toDateString() ? time : `${d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}, ${time}`;
 }
 
+/** Letzter Besuch im Portal für das Büro: „heute, 13:43“ bzw. „30.11.2026, 09:05“. */
+export function visitText(iso: string, now = new Date()): string {
+	const d = new Date(iso);
+	return d.toDateString() === now.toDateString() ? `heute, ${messageTime(iso, now)}` : messageTime(iso, now);
+}
+
 /** Ablauf einer Freigabe für die Übersicht im Büro: geplant, endet bald (höchstens 7 Tage), unbefristet oder Enddatum. */
 export function expiryInfo(s: Pick<SubcontractorShare, "validFrom" | "validUntil" | "endsInDays" | "planned">): { expiryText: string; expiryState: string; expiryIcon: string } {
 	if (s.planned) return { expiryText: s.validFrom ? `beginnt am ${day(s.validFrom)}` : "geplant", expiryState: "Information", expiryIcon: "sap-icon://future" };

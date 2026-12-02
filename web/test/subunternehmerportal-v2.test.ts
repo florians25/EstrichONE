@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	agendaDay, appointmentTime, expiryInfo, greeting, groupFiles, matchesFile, messageTime, shareState, siteBadges,
+	agendaDay, appointmentTime, expiryInfo, visitText, greeting, groupFiles, matchesFile, messageTime, shareState, siteBadges,
 } from "../webapp/util/subcontractors";
 import { calendarUrl, loginMessage, mapsUrl, uploadKind } from "../webapp/util/portal";
 
@@ -51,6 +51,8 @@ describe("Subunternehmerportal, Darstellung", () => {
 		const now = new Date(2026, 11, 2, 15);
 		expect(messageTime(new Date(2026, 11, 2, 9, 5).toISOString(), now)).toBe("09:05");
 		expect(messageTime(new Date(2026, 10, 30, 9, 5).toISOString(), now)).toBe("30.11.2026, 09:05");
+		expect(visitText(new Date(2026, 11, 2, 9, 5).toISOString(), now)).toBe("heute, 09:05");
+		expect(visitText(new Date(2026, 10, 30, 9, 5).toISOString(), now)).toBe("30.11.2026, 09:05");
 	});
 
 	it("erklärt Anmeldefehler verständlich", () => {

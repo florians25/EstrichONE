@@ -5,7 +5,7 @@ import type Control from "sap/ui/core/Control";
 import { get } from "../../../util/api";
 import { akte } from "../../../util/akteStore";
 import { editShare, openSharePreview, endShare, openAppointments, openMessages } from "../../../util/subcontractorDialogs";
-import { appointmentText, areasText, messageTime, periodText, shareState, type SubcontractorShare } from "../../../util/subcontractors";
+import { appointmentText, areasText, visitText, periodText, shareState, type SubcontractorShare } from "../../../util/subcontractors";
 
 /** Bauakte › Subunternehmer: Freigaben im Subunternehmerportal (Modul Subunternehmerportal). @namespace estrichone.controller.bauakte.sections */
 export default class Subcontractors extends SectionBase {
@@ -23,7 +23,7 @@ export default class Subcontractors extends SectionBase {
 			const next = share.appointments.find((a) => (a.endDate ?? a.date) >= today);
 			return {
 				...share, periodText: periodText(share.validFrom, share.validUntil), areasText: areasText(share), stateText: state.text, stateState: state.state,
-				visitText: share.lastVisitAt ? `Besucht ${messageTime(share.lastVisitAt)}` : share.active ? "Noch nicht besucht" : "",
+				visitText: share.lastVisitAt ? `Besucht ${visitText(share.lastVisitAt)}` : share.active ? "Noch nicht besucht" : "",
 				nextText: next ? `${appointmentText(next)}: ${next.title}` : share.appointments.length ? "keine anstehenden" : "–",
 			};
 		}));
