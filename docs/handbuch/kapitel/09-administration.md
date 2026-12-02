@@ -64,11 +64,28 @@ Beim ersten Anmelden muss der Benutzer ein eigenes Passwort festlegen.
 | **Bearbeiten** | Name, Anmeldename, E-Mail, Telefon, Rollen |
 | **Passwort zurücksetzen** | Neues Einmalpasswort mit Zugangsbrief, z. B. wenn jemand sein Passwort vergessen hat |
 | **Zwei-Faktor-Anmeldung zurücksetzen (Handy verloren)** | Schaltet die Zwei-Faktor-Anmeldung des Benutzers ab, damit er sie neu einrichten kann |
-| **Sperren** / **Entsperren** | Sperrt das Konto sofort (z. B. beim Ausscheiden); die Daten bleiben erhalten |
+| **Entsperren** | Nur bei automatisch gesperrten Benutzern: hebt die Sperre nach zu vielen Fehlversuchen sofort auf und setzt den Zähler der Fehlversuche zurück |
+| **Deaktivieren** / **Aktivieren** | Schaltet das Konto bewusst ab (z. B. beim Ausscheiden) bzw. wieder ein; die Daten bleiben erhalten |
 | **Chatdaten (Auskunft, Löschung)** | Datenschutz-Auskunft und Löschung der Chatdaten einer Person |
 
 Das Schild **2FA** zeigt, wer die Zwei-Faktor-Anmeldung eingeschaltet hat. Benutzer werden nicht gelöscht, sondern
-gesperrt. So bleiben Verlauf und Protokoll nachvollziehbar.
+deaktiviert. So bleiben Verlauf und Protokoll nachvollziehbar.
+
+### Gesperrte und deaktivierte Benutzer
+
+Nach fünf falschen Anmeldungen innerhalb von 15 Minuten sperrt EstrichONE das Konto automatisch für 15 Minuten. Die
+Spalte **Status** zeigt dann **Gesperrt bis** mit Uhrzeit und darunter den Grund (zu viele Fehlversuche). Die
+Statuszeile der Benutzerverwaltung und der Startseite der Verwaltung weist auf gesperrte Benutzer hin. Mit dem Filter
+**Gesperrt** sehen Sie nur diese Benutzer.
+
+Stammen die Fehlversuche von der Person selbst (z. B. Feststelltaste), wählen Sie **Entsperren** in der Liste oder im
+Dialog **Bearbeiten** und bestätigen die Abfrage. Die Sperre und der Zähler der Fehlversuche werden sofort
+zurückgesetzt, die Person kann sich gleich wieder anmelden. Der Vorgang steht im Audit-Protokoll als **Sperre nach
+Fehlversuchen aufgehoben**. Dafür ist das Recht der Benutzerverwaltung nötig. Wenn Sie die Fehlversuche nicht
+zuordnen können, warten Sie die Sperrzeit ab und prüfen das Audit-Protokoll.
+
+Ein **deaktiviertes** Konto ist etwas anderes: Es wurde bewusst abgeschaltet, bleibt ohne Ablaufzeit aus und wird nur
+mit **Aktivieren** wieder eingeschaltet. Der Filter **Deaktiviert** zeigt diese Konten.
 
 ## Rollen und Rechte
 
