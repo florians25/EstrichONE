@@ -106,7 +106,7 @@ struct PortalSiteView: View {
     @State private var showCamera = false
     @State private var showDocumentPicker = false
     @State private var uploading = false
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @State private var message = ""
     @State private var sending = false
 
@@ -367,7 +367,7 @@ struct PortalSiteView: View {
         }
         uploading = false
         let done = files.count - failed.count
-        if done > 0 { toast = done == 1 ? "Hochgeladen. Das Büro wird benachrichtigt." : "\(done) Dateien hochgeladen." }
+        if done > 0 { toast = .success(done == 1 ? "Hochgeladen. Das Büro wird benachrichtigt." : "\(done) Dateien hochgeladen.") }
         errorText = failed.isEmpty ? nil : failed.joined(separator: "\n")
         await load()
     }
@@ -378,7 +378,7 @@ struct PortalSiteView: View {
         do throws(APIError) {
             _ = try await client.portalMessage(site: current.id, text: message)
             message = ""
-            toast = "Nachricht gesendet"
+            toast = .success("Nachricht gesendet")
             await load()
         } catch {
             errorText = error.message
