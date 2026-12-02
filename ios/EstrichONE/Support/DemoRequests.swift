@@ -112,7 +112,7 @@ final class DemoRequests {
                 let y = 121 + CGFloat(index) * 7
                 text("\(index + 1)", 26, y, size: 9)
                 text(line["description"] as? String ?? "", 35, y, size: 9, bold: true, width: 220)
-                text(MaterialRequestDraft.text(line["quantity"] as? Double ?? 0), 118, y, size: 9)
+                text(ShoppingQuantity.text(line["quantity"] as? Double ?? 0), 118, y, size: 9)
                 text(line["unit"] as? String ?? "", 134, y, size: 9)
                 text(line["statusText"] as? String ?? "", 150, y, size: 9, width: 120)
             }
