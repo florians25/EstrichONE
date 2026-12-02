@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, apiCall, pageTitle, signIn, toast } from './helpers';
+import { adminPassword, apiCall, choose, openSection, pageTitle, signIn, toast } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -65,4 +65,40 @@ test('Verlauf und Benachrichtigung: die Leitung sieht, wer sich eingetragen hat'
   expect(history.json.some((h) => h.action === 'bauakte.member_left')).toBe(true);
   const inbox = await apiCall<{ items: { title: string; objectId: string }[] }>(page, 'GET', '/api/v1/notifications');
   expect(inbox.json.items.some((n) => n.objectId === bauakteId && n.title.includes('eingetragen'))).toBe(true);
+});
+
+test('Kontakte: „Mitarbeiter zuweisen“ und „Bearbeiten“ auf den Karten öffnen die Dialoge der Bauakte und speichern', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signIn(page, 'admin', adminPassword);
+  await page.goto(`/bauakten/${bauakteId}`);
+  await openSection(page, 'Kontakte');
+  const team = page.locator('[id$="teamGrid"]');
+  await expect(team.getByText(worker.name, { exact: true })).toHaveCount(0);
+
+  // Mitarbeiter zuweisen: Dialog „Bauakte zuweisen“, Auswahl speichern, Karte erscheint im Team.
+  await page.locator('[id$="assignTeam"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Bauakte zuweisen' });
+  await expect(dialog).toBeVisible();
+  await choose(page, dialog.getByRole('combobox', { name: 'Zugewiesene Mitarbeiter' }), worker.name);
+  await dialog.getByRole('button', { name: 'Zuweisen', exact: true }).click();
+  await expect(toast(page)).toContainText('Zuweisung gespeichert');
+  await expect(dialog).toBeHidden();
+  await expect(team.getByText(worker.name, { exact: true })).toBeVisible();
+  const members = await apiCall<{ displayName: string; role: string }[]>(page, 'GET', `/api/v1/bauakten/${bauakteId}/members`);
+  expect(members.json.some((m) => m.displayName === worker.name && m.role === 'member')).toBe(true);
+
+  // „Zuweisung ändern“ auf der Teamkarte zeigt die gespeicherte Auswahl.
+  await team.locator('.sapFCard').filter({ hasText: worker.name }).getByRole('button', { name: 'Zuweisung ändern' }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.sapMMultiComboBox .sapMToken')).toContainText(worker.name);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // „Bearbeiten“ auf der Kundenkarte öffnet die Bearbeitung der Bauakte.
+  await page.locator('[id$="contactGrid"] .sapFCard').first().getByRole('button', { name: 'Bearbeiten' }).click();
+  const edit = page.getByRole('dialog', { name: 'Bauakte bearbeiten' });
+  await expect(edit).toBeVisible();
+  await edit.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(errors).toEqual([]);
 });

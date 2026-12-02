@@ -153,6 +153,8 @@ export function contactLines(phones: ContactPhone[], emails: ContactEmail[], add
 	return lines;
 }
 
+const OBJECT_VIEW = "estrichone.view.bauakte.Object";
+
 /**
  * Kontakte der Bauakte als Karten, gruppiert nach Rolle (Kunde, vor Ort, Bauleitung, Planung, Lieferanten …):
  * Avatar, Rolle als Badge, Hauptkontakt, alle Nummern und E-Mail-Adressen als Links (tel:/mailto:), Anschrift mit
@@ -331,11 +333,14 @@ export default class Contacts extends SectionBase {
 		return control.getBindingContext("ct")?.getObject() as Card;
 	}
 
+	/** Objektseite der Bauakte über den Namen ihrer View finden. Der Klassenname des Controllers lautet nach dem Übersetzen
+	 *  „…bauakte.ObjectController“ und taugt deshalb nicht als Erkennungsmerkmal. */
 	private objectController(): ObjectController {
 		let parent = this.v().getParent();
-		while (parent && !(parent as View).getController?.()?.getMetadata().getName().endsWith("bauakte.Object")) {
+		while (parent && !(parent.isA("sap.ui.core.mvc.View") && (parent as View).getViewName() === OBJECT_VIEW)) {
 			parent = parent.getParent();
 		}
+		if (!parent) throw new Error("Objektseite der Bauakte nicht gefunden");
 		return (parent as View).getController() as unknown as ObjectController;
 	}
 
