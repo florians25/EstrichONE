@@ -1,0 +1,56 @@
+<mvc:View controllerName="estrichone.controller.admin.Subcontractors" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+	core:require="{fmt: 'estrichone/model/formatter'}" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>nav.subcontractors}" level="H1"/></f:heading>
+				<f:expandedContent>
+					<Text text="Subunternehmerportal: Firmen mit eigenen Zugängen. Freigaben je Bauakte bestimmen, welche Baustellen, Pläne, Dokumente, Hinweise und Termine ein Subunternehmer im Portal und in der App sieht."
+						wrapping="true"/>
+				</f:expandedContent>
+				<f:actions>
+					<Button id="newSubcontractor" text="Subunternehmer anlegen" icon="sap-icon://add" type="Emphasized" press=".onNew"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<Table id="subcontractorTable" contextualWidth="Auto" items="{path: 'view>/items', sorter: {path: 'name'}}" busy="{view>/busy}" growing="true" growingThreshold="50"
+				noDataText="Noch keine Subunternehmer angelegt. Legen Sie eine Firma an, laden Sie einen Zugang ein und geben Sie in der Bauakte frei."
+				sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall" mode="None">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="{= ${view>/items}.length === 1 ? '1 Subunternehmer' : ${view>/items}.length + ' Subunternehmer' }" level="H2"/>
+						<ToolbarSpacer/>
+						<SearchField width="16rem" placeholder="Firma oder Gewerk suchen" liveChange=".onSearch" search=".onSearch"/>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column><Text text="Firma"/></Column>
+					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Kontakt"/></Column>
+					<Column width="7rem" hAlign="End"><Text text="Zugänge"/></Column>
+					<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Aktive Freigaben"/></Column>
+					<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Rückmeldungen"/></Column>
+					<Column width="7rem"><Text text="Status"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<VBox>
+							<Text text="{view>name}" wrapping="true" class="sapMTextBold"/>
+							<Text text="{= ${view>trade} || '' }" visible="{= !!${view>trade} }" class="eoMuted"/>
+						</VBox>
+						<VBox>
+							<Link text="{view>email}" href="mailto:{view>email}" visible="{= !!${view>email} }"/>
+							<Link text="{view>phone}" href="tel:{view>phone}" visible="{= !!${view>phone} }"/>
+							<Text text="–" visible="{= !${view>email} &amp;&amp; !${view>phone} }"/>
+						</VBox>
+						<ObjectNumber number="{view>accounts}"/>
+						<ObjectNumber number="{view>activeShares}"/>
+						<ObjectStatus text="{= ${view>unreadMessages} > 0 ? ${view>unreadMessages} + ' ungelesen' : '–' }" state="{= ${view>unreadMessages} > 0 ? 'Information' : 'None' }"
+							icon="{= ${view>unreadMessages} > 0 ? 'sap-icon://post' : '' }"/>
+						<ObjectStatus text="{path: 'view>isActive', formatter: 'fmt.activeText'}" state="{path: 'view>isActive', formatter: 'fmt.activeState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

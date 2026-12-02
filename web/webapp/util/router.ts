@@ -13,6 +13,8 @@ export interface RouteDef {
 	public?: boolean;
 	/** Ohne Programmrahmen (z. B. Druckansicht). */
 	bare?: boolean;
+	/** Seite des Subunternehmerportals (für Portalkonten die einzigen Seiten neben dem Passwortwechsel). */
+	portal?: boolean;
 	permission?: string;
 	/** Seite mit einem dieser Rechte (z. B. Verkauf: ansehen einer beliebigen Belegart). */
 	anyPermission?: string[];

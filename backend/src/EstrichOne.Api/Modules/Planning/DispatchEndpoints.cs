@@ -188,7 +188,7 @@ public sealed class DispatchService(
         var siteIds = range.Assignments.Select(a => a.BauakteId).Distinct().ToList();
         var visible = await db.Set<Bauakte>().AsNoTracking().Where(b => siteIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, cancellationToken);
         var crews = await db.Set<Crew>().AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(cancellationToken);
-        var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive).OrderBy(u => u.DisplayName).ToListAsync(cancellationToken);
+        var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && !u.IsPortalUser).OrderBy(u => u.DisplayName).ToListAsync(cancellationToken);
         var vehicles = await db.Set<Resource>().AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Kind).ThenBy(r => r.Name).ToListAsync(cancellationToken);
 
         var sites = range.Assignments.Where(a => visible.ContainsKey(a.BauakteId)).GroupBy(a => a.BauakteId).Select(g =>
@@ -300,7 +300,7 @@ public sealed class DispatchService(
         }
 
         var person = request.Target == DispatchTarget.Person;
-        if (person ? !await db.Set<User>().AnyAsync(u => u.Id == request.Id, cancellationToken) : !await db.Set<Resource>().AnyAsync(r => r.Id == request.Id, cancellationToken))
+        if (person ? !await db.Set<User>().AnyAsync(u => u.Id == request.Id && !u.IsPortalUser, cancellationToken) : !await db.Set<Resource>().AnyAsync(r => r.Id == request.Id, cancellationToken))
         {
             return Problem(StatusCodes.Status404NotFound, person ? "Mitarbeiter nicht gefunden" : "Fahrzeug nicht gefunden", null, "NOT_FOUND");
         }

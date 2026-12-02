@@ -35,7 +35,7 @@ internal static class TwoFactorEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
     {
-        var group = api.MapGroup("/auth/two-factor").WithTags("Anmeldung");
+        var group = api.MapGroup("/auth/two-factor").WithTags("Anmeldung").AllowPortalUser();
         group.MapGet("/", StatusAsync).WithName("GetTwoFactorStatus").WithSummary("Zwei-Faktor-Anmeldung des eigenen Kontos")
             .AllowPendingDevice().AllowDuringPasswordChange();
         group.MapPost("/setup", SetupAsync).WithName("BeginTwoFactorSetup")

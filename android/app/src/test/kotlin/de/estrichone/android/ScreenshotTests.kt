@@ -12,6 +12,7 @@ import de.estrichone.android.ui.AreaKind
 import de.estrichone.android.ui.EstrichTheme
 import de.estrichone.android.ui.InboxPreset
 import de.estrichone.android.ui.MainScreen
+import de.estrichone.android.ui.PortalScreen
 import de.estrichone.android.ui.Nav
 import de.estrichone.android.ui.Root
 import de.estrichone.android.ui.Route
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import de.estrichone.core.DemoChat
 import de.estrichone.core.ApiDate
 import de.estrichone.core.DemoData
+import de.estrichone.core.DemoPortal
 import de.estrichone.core.InboxNotification
 import de.estrichone.core.NotificationFilter
 import de.estrichone.core.NotificationGrouping
@@ -150,6 +152,21 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         val model = AppModel(ApplicationProvider.getApplicationContext())
         model.showStage(Stage.Welcome)
         shot("willkommen") { Root(model) }
+    }
+
+    /** Subunternehmerportal (Portalkonto): freigegebene Baustellen und eine Baustelle (Demodaten des Portals). */
+    @Test
+    fun portal() {
+        val model = demo()
+        val session = model.session.value!!
+        shot("portal") { PortalScreen(model, session) }
+    }
+
+    @Test
+    fun portalBaustelle() {
+        val model = demo()
+        val session = model.session.value!!
+        shot("portal-baustelle") { PortalScreen(model, session, initialSite = DemoPortal.SITE) }
     }
 
     @Test

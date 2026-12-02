@@ -51,6 +51,9 @@ public static class MailTemplateKeys
     /// <summary>Abnahme zur Freigabe an den Kunden (Platzhalter: name, bauakte, link, frist). Anhang optional: Abnahmeprotokoll (PDF).</summary>
     public const string AcceptanceCustomerApproval = "acceptance.customer_approval";
 
+    /// <summary>Einladung ins Subunternehmerportal (Platzhalter: name, subunternehmer, benutzername, passwort, link).</summary>
+    public const string SubcontractorInvitation = "subcontractor.invitation";
+
     /// <summary>Archivierung fehlgeschlagen (Platzhalter: dokument, bauakte, fehler, link).</summary>
     public const string ArchiveFailed = "archive.failed";
 }

@@ -209,6 +209,9 @@ struct RootView: View {
             AppLockView()
         case .waitingForApproval:
             WaitingForApprovalView()
+        case .home where model.active?.user.isPortal == true || shotScene?.hasPrefix("portal") == true:
+            // Subunternehmerportal: nur freigegebene Baustellen (docs/subunternehmerportal.md).
+            PortalRootView()
         case .home:
             // Screenshot-Modus: je Bildschirm frisch aufbauen (Blätter und Navigation zurücksetzen).
             MainTabView()

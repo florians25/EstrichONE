@@ -272,7 +272,7 @@ internal static class StaffEndpoints
     {
         if (request.UserId is { } userId)
         {
-            if (!await db.Set<User>().AnyAsync(u => u.Id == userId, cancellationToken))
+            if (!await db.Set<User>().AnyAsync(u => u.Id == userId && !u.IsPortalUser, cancellationToken))
             {
                 return Validation("Unbekanntes Benutzerkonto.");
             }
@@ -348,7 +348,7 @@ internal static class StaffEndpoints
     private static async Task<Ok<ImportEmployeesResult>> ImportAsync(EstrichOneDbContext db, INumberRanges numberRanges, CancellationToken cancellationToken)
     {
         var linked = await db.Set<Employee>().Where(e => e.UserId != null).Select(e => e.UserId!.Value).ToListAsync(cancellationToken);
-        var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && !linked.Contains(u.Id)).ToListAsync(cancellationToken);
+        var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && !u.IsPortalUser && !linked.Contains(u.Id)).ToListAsync(cancellationToken);
         foreach (var user in users)
         {
             var parts = user.DisplayName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);

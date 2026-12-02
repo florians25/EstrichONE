@@ -20,6 +20,7 @@ public sealed class DocumentationModule : IModule
         services.AddSingleton<StorageOptimizationJob>();
         services.AddHostedService(sp => sp.GetRequiredService<StorageOptimizationJob>());
         services.AddScoped<Exports.IStoredFiles, StoredFiles>();
+        services.AddScoped<Exports.IPortalFiles, PortalFiles>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<Exports.IArchivableDocuments, ArchivableDocuments>();
         services.AddScoped(provider => new ReportPhotos(provider.GetRequiredService<LocalFileStorage>(), provider.GetRequiredService<OffloadService>(),

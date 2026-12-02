@@ -501,6 +501,8 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
         // Update freigegeben: Sitzung ist serverseitig beendet – zur Anmeldung, Daten bleiben auf dem Gerät.
         session.onUpdateReleased = { text -> scope.launch { sessionEnded(ApiException(401, "UPDATED", text)) } }
         _session.value = session
+        // Subunternehmerportal: kein Abgleich und keine Neuerungen (der Server lehnt beides für Portalkonten ab).
+        if (user.isPortal) return
         session.start()
         // Nach der Anmeldung bzw. nach einem Update einmal „Was gibt’s Neues“ (Stand auf dem Server).
         updater.loadWhatsNew(user.id)

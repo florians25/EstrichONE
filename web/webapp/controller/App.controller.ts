@@ -489,6 +489,19 @@ export default class AppController extends BaseController {
 				this.nav("/konto/passwort", true);
 				return;
 			}
+		}
+		// Subunternehmerportal: Portalkonten sehen nur das Portal (und den Passwortwechsel, ohne Programmrahmen).
+		if (!route.public && session.isPortalUser) {
+			if (!route.portal && route.name !== "password") {
+				this.nav("/portal", true);
+				return;
+			}
+			route = { ...route, bare: true };
+		} else if (route.portal && !route.public) {
+			this.nav("/start", true);
+			return;
+		}
+		if (!route.public && !session.isPortalUser) {
 			// Seite eines abgeschalteten Moduls (Einstellungen › Module), z. B. über ein Lesezeichen: klare Hinweisseite statt Fehlern.
 			const disabledModule = session.disabledModuleOf(match.path + window.location.search);
 			if (disabledModule) {

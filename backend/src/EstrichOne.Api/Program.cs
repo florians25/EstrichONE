@@ -3,6 +3,7 @@ using EstrichOne.Api.Infrastructure.Http;
 using EstrichOne.Api.Infrastructure.Modules;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.AppUpdates;
+using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Identity.Sessions;
 using EstrichOne.Api.Modules.Organization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -80,6 +81,8 @@ app.UseClientVersionGate();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UsePasswordChangeGate();
+// Portalkonten (Subunternehmer) erreichen nur Portal und eigenes Konto (403 PORTAL_ONLY), unabhängig von Rechten.
+app.UsePortalFence();
 app.UseAuthorization();
 app.UseModuleGate();
 app.UseSerilogRequestLogging(logging =>

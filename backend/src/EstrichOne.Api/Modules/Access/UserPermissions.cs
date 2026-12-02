@@ -24,6 +24,14 @@ internal sealed class UserPermissions(EstrichOneDbContext db, ICurrentUser curre
         }
 
         var userId = currentUser.UserId;
+
+        // Portalkonten (Subunternehmer) haben nie Rechte, auch wenn ihrer Rolle welche zugeordnet wurden.
+        if (currentUser.IsPortalUser || await db.Set<User>().AnyAsync(u => u.Id == userId && u.IsPortalUser, cancellationToken))
+        {
+            _cache = new HashSet<string>(StringComparer.Ordinal);
+            return _cache;
+        }
+
         var codes = await db.Set<UserRole>()
             .Where(userRole => userRole.UserId == userId)
             .Join(db.Set<RoleGrant>(), userRole => userRole.RoleId, grant => grant.RoleId, (_, grant) => grant.Permission)
