@@ -27,12 +27,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.LocalGasStation
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -61,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -164,8 +170,9 @@ private fun statusColor(status: FuelReceiptStatus) = when (status) {
 
 @Composable
 private fun FuelRow(r: FuelReceipt, onClick: () -> Unit) {
-    RowItem("${euro.format(r.amountGross)}, ${liters(r.liters)} ${r.fuelType.title}",
-        subtitle = listOfNotNull("${AbsenceText.date(r.date)}, ${r.vehicleText}", r.rejectionReason?.takeIf { r.status == FuelReceiptStatus.Rejected })
+    RowItem("${euro.format(r.amountGross)}, ${r.itemsText}",
+        subtitle = listOfNotNull("${AbsenceText.date(r.date)}${r.time?.let { ", ${it.take(5)}" } ?: ""}, ${r.vehicleText}",
+            r.rejectionReason?.takeIf { r.status == FuelReceiptStatus.Rejected })
             .joinToString("\n"),
         onClick = onClick,
         trailing = {
@@ -184,8 +191,14 @@ private fun FuelReceiptDialog(r: FuelReceipt, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Status: ${r.statusText}", color = statusColor(r.status))
                 r.rejectionReason?.let { Text("Grund: $it", color = tones.danger) }
-                Secondary("${AbsenceText.date(r.date)}, ${r.vehicleText}")
-                Secondary("${r.fuelType.title}, ${liters(r.liters)}, ${euro.format(r.amountGross)}, ${r.paymentMethod.title}")
+                Secondary("${AbsenceText.date(r.date)}${r.time?.let { ", ${it.take(5)} Uhr" } ?: ""}, ${r.vehicleText}")
+                if (r.items.isEmpty()) {
+                    Secondary("${r.fuelType.title}, ${liters(r.liters)}, ${euro.format(r.amountGross)}, ${r.paymentMethod.title}")
+                } else {
+                    r.items.forEach { i -> Secondary("${i.text}: ${euro.format(i.amount)}${i.pricePerLiter?.let { p -> ", ${FuelReceiptDraft.decimal(p)} €/l" } ?: ""}") }
+                    Secondary("Summe ${euro.format(r.amountGross)}, ${r.paymentMethod.title}")
+                }
+                r.station?.let { Secondary("Tankstelle $it") }
                 r.odometerKm?.let { Secondary("Kilometerstand ${FuelReceiptDraft.grouped(it)} km") }
                 r.consumptionPer100Km?.let { Secondary("Verbrauch ${FuelReceiptDraft.decimal(it)} l/100 km") }
                 r.warnings.filter { it.code != "missing_image" }.forEach { w ->
@@ -218,7 +231,8 @@ object FuelPreset {
 
 /**
  * Neuer Tankbeleg: Beleg fotografieren (Kamera-App) oder aus der Galerie wählen, verkleinert wie alle Fotos; Fahrzeug
- * (vorbelegt mit dem heutigen Dispo-Fahrzeug), Datum, Kilometerstand, Liter, Betrag, Kraftstoff, Zahlart, Tankstelle.
+ * (vorbelegt mit dem heutigen Dispo-Fahrzeug; ohne gepflegte Fahrzeuge keins), Datum, Uhrzeit (jetzt), Kilometerstand (zuletzt als
+ * Vorschlag), Liter, Betrag, Kraftstoff, optional Kanister bzw. Maschine und Wäsche, Zahlart, Tankstelle mit Vorschlägen.
  * Texterkennung bräuchte ML Kit (Google-Dienste) und entfällt auf Android.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -238,6 +252,10 @@ fun FuelReceiptNewScreen() {
     var vehicleMenu by remember { mutableStateOf(false) }
     var paymentMenu by remember { mutableStateOf(false) }
     var pickingDate by remember { mutableStateOf(false) }
+    var pickingTime by remember { mutableStateOf(false) }
+    var canister by remember { mutableStateOf(false) }
+    var wash by remember { mutableStateOf(false) }
+    var stationFocus by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val status by session.status.collectAsState()
@@ -250,7 +268,9 @@ fun FuelReceiptNewScreen() {
             if (!touched) draft = FuelReceiptDraft.prefilled(fresh)
         }
         if (FuelPreset.filled) {
-            draft = draft.copy(odometer = "48210", liters = "61,37", amount = "104,27", station = "Aral Landshut Nord")
+            draft = draft.copy(odometer = "48210", liters = "61,37", amount = "104,27", station = "Aral Landshut Nord", canisterLiters = "20",
+                canisterAmount = "33,98", time = java.time.LocalTime.of(7, 12))
+            canister = true
             preview = demoReceipt()
         }
     }
@@ -305,7 +325,11 @@ fun FuelReceiptNewScreen() {
             }
 
             ExposedDropdownMenuBox(expanded = vehicleMenu, onExpandedChange = { vehicleMenu = it }) {
-                OutlinedTextField(vehicle?.title ?: if (vehicles.isEmpty()) "Keine Fahrzeuge (bitte einmal mit Verbindung öffnen)" else "Bitte wählen", {},
+                OutlinedTextField(vehicle?.title ?: when {
+                    options == null -> "Keine Fahrzeuge (bitte einmal mit Verbindung öffnen)"
+                    vehicles.isEmpty() -> "Ohne Fahrzeug"
+                    else -> "Bitte wählen"
+                }, {},
                     readOnly = true, label = { Text("Fahrzeug") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(vehicleMenu) },
                     supportingText = if (options?.suggestedVehicleId != null && draft.vehicleId == options?.suggestedVehicleId) ({ Text("Aus der heutigen Disposition") }) else null,
                     modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable))
@@ -321,9 +345,13 @@ fun FuelReceiptNewScreen() {
             SectionCard {
                 RowItem("Datum", icon = Icons.Filled.CalendarMonth, value = "${Dates.weekdayName(draft.date).take(2)}, ${AbsenceText.date(draft.date.toString())}",
                     onClick = { pickingDate = true })
+                RowItem("Uhrzeit", icon = Icons.Outlined.Schedule, value = draft.time?.let { "%02d:%02d".format(it.hour, it.minute) } ?: "keine Angabe",
+                    onClick = { pickingTime = true })
             }
+            val lastKm = options?.lastOdometer(draft.vehicleId)
             OutlinedTextField(draft.odometer, { update(draft.copy(odometer = it.take(9))) }, label = { Text("Kilometerstand") },
-                placeholder = { Text(vehicle?.lastOdometerKm?.let { "zuletzt ${FuelReceiptDraft.grouped(it)}" } ?: "km") },
+                placeholder = { Text(lastKm?.let { "zuletzt ${FuelReceiptDraft.grouped(it)}" } ?: "km") },
+                supportingText = if (lastKm != null) ({ Text("Zuletzt ${FuelReceiptDraft.grouped(lastKm)} km") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
             Text("Kraftstoff", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -336,6 +364,29 @@ fun FuelReceiptNewScreen() {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
             }
             draft.pricePerLiter?.let { Secondary("Preis je Liter: ${FuelReceiptDraft.decimal(it)} €") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(canister, {
+                    canister = !canister
+                    if (!canister) update(draft.copy(canisterLiters = "", canisterAmount = ""))
+                }, label = { Text("Zusätzlich Kanister bzw. Maschine") })
+                FilterChip(wash, {
+                    wash = !wash
+                    if (!wash) update(draft.copy(washAmount = ""))
+                }, label = { Text("Wäsche") })
+            }
+            if (canister) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(draft.canisterLiters, { update(draft.copy(canisterLiters = it.take(10))) }, label = { Text("Kanister (Liter)") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    OutlinedTextField(draft.canisterAmount, { update(draft.copy(canisterAmount = it.take(10))) }, label = { Text("Betrag (€)") },
+                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                }
+            }
+            if (wash) {
+                OutlinedTextField(draft.washAmount, { update(draft.copy(washAmount = it.take(8))) }, label = { Text("Wäsche, Betrag (€)") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+            }
+            if (canister || wash) Text("Summe ${euro.format(draft.total)}", style = MaterialTheme.typography.titleSmall)
             ExposedDropdownMenuBox(expanded = paymentMenu, onExpandedChange = { paymentMenu = it }) {
                 OutlinedTextField(draft.paymentMethod.title, {}, readOnly = true, label = { Text("Bezahlt mit") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(paymentMenu) },
@@ -349,8 +400,14 @@ fun FuelReceiptNewScreen() {
                 }
             }
             OutlinedTextField(draft.station, { update(draft.copy(station = it.take(200))) }, label = { Text("Tankstelle (optional)") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth())
-            draft.hints(vehicle).forEach { hint ->
+                modifier = Modifier.fillMaxWidth().onFocusChanged { stationFocus = it.isFocused })
+            val stations = options?.stationSuggestions(draft.station).orEmpty()
+            if (stations.isNotEmpty() && (stationFocus || draft.station.isBlank())) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    stations.forEach { name -> SuggestionChip(onClick = { update(draft.copy(station = name)) }, label = { Text(name) }) }
+                }
+            }
+            draft.hints(vehicle, lastKm).forEach { hint ->
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Filled.WarningAmber, null, tint = tones.warning, modifier = Modifier.size(18.dp))
                     Text(hint, style = MaterialTheme.typography.bodyMedium, color = tones.warning, modifier = Modifier.padding(start = 6.dp))
@@ -384,5 +441,16 @@ fun FuelReceiptNewScreen() {
                 pickingDate = false
             }) { Text("Übernehmen") }
         }, dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Abbrechen") } }) { DatePicker(state) }
+    }
+    if (pickingTime) {
+        val now = draft.time ?: java.time.LocalTime.now(Dates.zone)
+        val state = rememberTimePickerState(initialHour = now.hour, initialMinute = now.minute, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { pickingTime = false },
+            title = { Text("Uhrzeit laut Beleg") },
+            text = { TimeInput(state) },
+            confirmButton = { TextButton(onClick = { update(draft.copy(time = java.time.LocalTime.of(state.hour, state.minute))); pickingTime = false }) { Text("Übernehmen") } },
+            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text("Abbrechen") } },
+        )
     }
 }

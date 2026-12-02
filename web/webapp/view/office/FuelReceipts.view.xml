@@ -7,8 +7,19 @@
 				<f:expandedContent><Text text="{view>/subtitle}"/></f:expandedContent>
 				<f:actions>
 					<Button id="newReceipt" text="Beleg erfassen" icon="sap-icon://add" type="Emphasized" press=".onNew"/>
-					<Button id="exportCsv" text="Export (CSV)" icon="sap-icon://excel-attachment" press=".onExport" visible="{= ${session>/permissions/fuel.export} === true }"
-						tooltip="Belege des Filters als CSV für die Buchhaltung (DATEV-freundliche Spalten)"/>
+					<Button id="importList" text="Excel-Tankliste übernehmen" icon="sap-icon://upload" press=".onImport" visible="{view>/manage}"
+						tooltip="Bisherige Tankliste (.xlsx) hochladen, Namen zuordnen, prüfen und übernehmen"/>
+					<MenuButton id="exportMenu" text="Ausgabe" icon="sap-icon://download" visible="{= ${session>/permissions/fuel.export} === true }"
+						tooltip="Belege des Filters ausgeben">
+						<menu>
+							<Menu itemSelected=".onExport">
+								<MenuItem text="Tankliste als Excel" icon="sap-icon://excel-attachment"><customData><core:CustomData key="format" value="xlsx"/></customData></MenuItem>
+								<MenuItem text="Tankliste als CSV" icon="sap-icon://document-text"><customData><core:CustomData key="format" value="csv"/></customData></MenuItem>
+								<MenuItem text="Tankliste als PDF" icon="sap-icon://pdf-attachment"><customData><core:CustomData key="format" value="pdf"/></customData></MenuItem>
+								<MenuItem text="CSV für die Buchhaltung (DATEV)" icon="sap-icon://excel-attachment" startsSection="true"><customData><core:CustomData key="format" value="datev"/></customData></MenuItem>
+							</Menu>
+						</menu>
+					</MenuButton>
 					<Button text="{i18n>common.refresh}" icon="sap-icon://refresh" press=".onRefresh"/>
 				</f:actions>
 			</f:DynamicPageTitle>
@@ -33,6 +44,13 @@
 						</Select>
 					</VBox>
 					<VBox class="sapUiSmallMarginEnd">
+						<Label text="Tankstelle" labelFor="fuelStation"/>
+						<Input id="fuelStation" value="{view>/filter/station}" width="12rem" showSuggestion="true" suggestionItems="{view>/stations}"
+							submit=".onRefresh" change=".onRefresh" placeholder="Alle Tankstellen">
+							<suggestionItems><core:Item text="{view>name}"/></suggestionItems>
+						</Input>
+					</VBox>
+					<VBox class="sapUiSmallMarginEnd">
 						<Label text="Status" labelFor="fuelStatus"/>
 						<Select id="fuelStatus" selectedKey="{view>/filter/status}" change=".onRefresh" width="12rem">
 							<core:Item key="" text="Alle Status"/>
@@ -53,13 +71,6 @@
 						</Select>
 					</VBox>
 					<CheckBox text="Nur mit Hinweisen" selected="{view>/filter/warningsOnly}" select=".onRefresh" visible="{view>/manage}"/>
-				</FlexBox>
-				<FlexBox class="eoKpiBar" items="{view>/kpis}" wrap="Wrap" renderType="Bare">
-					<VBox class="eoKpiItem" renderType="Bare">
-						<Label text="{view>title}" wrapping="true"/>
-						<ObjectNumber number="{view>value}" unit="{view>unit}" class="eoKpiFigure"
-							state="{= ${view>color} === 'Error' ? 'Error' : ${view>color} === 'Critical' ? 'Warning' : 'None' }"/>
-					</VBox>
 				</FlexBox>
 			</f:DynamicPageHeader>
 		</f:header>
@@ -90,11 +101,12 @@
 							</headerToolbar>
 							<columns>
 								<Column width="3.5rem"><Text text="Beleg"/></Column>
-								<Column width="9rem"><Text text="Nummer / Datum"/></Column>
-								<Column minScreenWidth="40rem" demandPopin="true"><Text text="Fahrzeug"/></Column>
-								<Column width="11rem" minScreenWidth="56rem" demandPopin="true"><Text text="Mitarbeiter"/></Column>
-								<Column width="9rem" hAlign="End" minScreenWidth="48rem" demandPopin="true"><Text text="Menge / km"/></Column>
-								<Column width="8rem" hAlign="End"><Text text="Betrag"/></Column>
+								<Column width="9rem"><Text text="Datum / Nummer"/></Column>
+								<Column width="11rem" minScreenWidth="40rem" demandPopin="true"><Text text="Mitarbeiter"/></Column>
+								<Column width="14rem" minScreenWidth="48rem" demandPopin="true"><Text text="Positionen / Literpreis"/></Column>
+								<Column minScreenWidth="56rem" demandPopin="true"><Text text="Fahrzeug / Tankstelle"/></Column>
+								<Column width="9rem" hAlign="End" minScreenWidth="48rem" demandPopin="true"><Text text="Kilometerstand"/></Column>
+								<Column width="8rem" hAlign="End"><Text text="Summe"/></Column>
 								<Column width="9rem" minScreenWidth="64rem" demandPopin="true"><Text text="Zahlart"/></Column>
 								<Column width="9rem"><Text text="Status"/></Column>
 							</columns>
@@ -102,17 +114,20 @@
 								<ColumnListItem type="Navigation" press=".onOpen" highlight="{view>highlight}">
 									<Avatar src="{view>thumb}" displaySize="XS" displayShape="Square" fallbackIcon="sap-icon://receipt" tooltip="Belegfoto"/>
 									<VBox>
-										<Text text="{view>number}" class="eoTabular eoStrong"/>
-										<Text text="{view>dateText}" class="eoTabular eoMuted"/>
+										<Text text="{view>dateText}" class="eoTabular eoStrong"/>
+										<Text text="{view>number}" class="eoTabular eoMuted"/>
+									</VBox>
+									<Text text="{view>userName}"/>
+									<VBox>
+										<Text text="{view>itemsText}"/>
+										<Text text="{view>pricesText}" class="eoTabular eoMuted" visible="{= !!${view>pricesText} }"/>
 									</VBox>
 									<VBox>
 										<Text text="{view>vehicleText}"/>
 										<Text text="{view>station}" class="eoMuted" visible="{= !!${view>station} }"/>
 									</VBox>
-									<Text text="{view>userName}"/>
 									<VBox alignItems="End">
-										<Text text="{view>litersText}" class="eoTabular"/>
-										<Text text="{view>kmText}" class="eoTabular eoMuted"/>
+										<Text text="{view>kmText}" class="eoTabular"/>
 										<Text text="{view>consumptionText}" class="eoTabular eoMuted" visible="{= !!${view>consumptionText} }"/>
 									</VBox>
 									<Text text="{view>amountText}" class="eoTabular"/>
@@ -125,6 +140,9 @@
 								</ColumnListItem>
 							</items>
 						</Table>
+					</IconTabFilter>
+					<IconTabFilter key="summen" text="Summen je Mitarbeiter und Monat" visible="{view>/manage}">
+						<VBox id="summaryBox" renderType="Bare"/>
 					</IconTabFilter>
 					<IconTabFilter key="auswertung" text="Auswertung je Fahrzeug" visible="{view>/manage}">
 						<Table id="statistics" contextualWidth="Auto" items="{view>/statVehicles}" busy="{view>/busy}" noDataText="Keine Belege im Zeitraum." popinLayout="GridSmall">

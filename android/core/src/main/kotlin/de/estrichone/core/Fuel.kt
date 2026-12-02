@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 // Tankbelege (Modul „Tankbelege“): in der App erfassen, offline über die Outbox `fuelReceipt.create`, Foto als Datei ohne Bauakte.
@@ -28,6 +30,53 @@ enum class FuelPaymentMethod(val title: String) {
     val raw: String get() = when (this) { FuelCard -> "fuelCard"; CompanyCard -> "companyCard"; Private -> "private" }
 }
 
+/** Art einer Position: Kraftstoff, AdBlue, Fahrzeugwäsche oder Sonstiges. */
+@Serializable
+enum class FuelItemKind(val title: String) {
+    @SerialName("diesel") Diesel("Diesel"),
+    @SerialName("petrol") Petrol("Benzin"),
+    @SerialName("adBlue") AdBlue("AdBlue"),
+    @SerialName("carWash") CarWash("Wäsche"),
+    @SerialName("other") Other("Sonstiges");
+
+    val raw: String get() = when (this) { Diesel -> "diesel"; Petrol -> "petrol"; AdBlue -> "adBlue"; CarWash -> "carWash"; Other -> "other" }
+
+    companion object {
+        fun of(type: FuelType): FuelItemKind = when (type) {
+            FuelType.Diesel -> Diesel; FuelType.Petrol -> Petrol; FuelType.AdBlue -> AdBlue; FuelType.Other -> Other
+        }
+    }
+}
+
+/** Wofür getankt wurde: Tank des Fahrzeugs oder Kanister (z. B. Estrichpumpe, Kompressor). */
+@Serializable
+enum class FuelItemUse(val title: String) {
+    @SerialName("vehicle") Vehicle("Fahrzeug"),
+    @SerialName("canister") Canister("Kanister bzw. Maschine");
+
+    val raw: String get() = if (this == Vehicle) "vehicle" else "canister"
+}
+
+/** Position eines Belegs. */
+@Serializable
+data class FuelReceiptItem(
+    val position: Int = 1,
+    val kind: FuelItemKind = FuelItemKind.Diesel,
+    val kindText: String = "",
+    val use: FuelItemUse = FuelItemUse.Vehicle,
+    val useText: String = "",
+    val liters: Double? = null,
+    val amount: Double = 0.0,
+    val pricePerLiter: Double? = null,
+    val statedPricePerLiter: Double? = null,
+    val note: String? = null,
+) {
+    /** „40 l Diesel (Kanister) 81,20 €“. */
+    val text: String
+        get() = if (kind == FuelItemKind.CarWash) "Wäsche" else
+            listOfNotNull(liters?.let { "${FuelReceiptDraft.decimal(it)} l" }, kind.title, if (use == FuelItemUse.Canister) "(Kanister)" else null).joinToString(" ")
+}
+
 @Serializable
 enum class FuelReceiptStatus {
     @SerialName("new") New,
@@ -44,7 +93,8 @@ data class FuelWarning(val code: String = "", val text: String = "")
 data class FuelReceipt(
     val id: String,
     val number: String = "",
-    val vehicleId: String = "",
+    /** Leer, wenn kein Fahrzeug angegeben ist. */
+    val vehicleId: String? = null,
     val vehicleName: String = "",
     val vehicleIdentifier: String? = null,
     val date: String = "",
@@ -60,8 +110,15 @@ data class FuelReceipt(
     val imageFileId: String? = null,
     val consumptionPer100Km: Double? = null,
     val warnings: List<FuelWarning> = emptyList(),
+    /** Uhrzeit laut Beleg („HH:mm:ss“). */
+    val time: String? = null,
+    val items: List<FuelReceiptItem> = emptyList(),
 ) {
     val vehicleText: String get() = vehicleIdentifier?.let { "$vehicleName ($it)" } ?: vehicleName
+
+    /** Positionen als Text; ältere Server ohne Positionen: Liter und Kraftstoff. */
+    val itemsText: String
+        get() = if (items.isEmpty()) "${FuelReceiptDraft.decimal(liters)} l ${fuelType.title}" else items.joinToString(", ") { it.text }
 }
 
 /** Fahrzeug zur Auswahl mit letztem Kilometerstand. */
@@ -78,14 +135,43 @@ data class FuelVehicleOption(
     val title: String get() = identifier?.let { "$name ($it)" } ?: name
 }
 
-/** `GET fuel-receipts/options`: Fahrzeuge und das heutige Dispo-Fahrzeug. */
+/**
+ * `GET fuel-receipts/options`: Fahrzeuge, das heutige Dispo-Fahrzeug, Tankstellen aus bisherigen Belegen (Vorschläge) und der
+ * letzte eigene Kilometerstand ohne Fahrzeug.
+ */
 @Serializable
-data class FuelOptions(val vehicles: List<FuelVehicleOption> = emptyList(), val suggestedVehicleId: String? = null, val today: String = "")
+data class FuelOptions(
+    val vehicles: List<FuelVehicleOption> = emptyList(),
+    val suggestedVehicleId: String? = null,
+    val today: String = "",
+    val stations: List<String> = emptyList(),
+    val lastOwnOdometerKm: Int? = null,
+    val now: String = "",
+) {
+    /** Letzter bekannter Kilometerstand: des Fahrzeugs, ohne Fahrzeug der eigene. */
+    fun lastOdometer(vehicleId: String?): Int? =
+        if (vehicleId == null) lastOwnOdometerKm else vehicles.firstOrNull { it.id == vehicleId }?.lastOdometerKm
 
-/** Eingaben im Formular; Zahlen als Text wie getippt (Komma oder Punkt). */
+    /** Tankstellen passend zur Eingabe (höchstens fünf, häufigste zuerst). */
+    fun stationSuggestions(text: String): List<String> {
+        val query = text.trim().lowercase(Locale.GERMANY)
+        return stations.filter { query.isEmpty() || (it.lowercase(Locale.GERMANY).contains(query) && !it.equals(text.trim(), ignoreCase = true)) }.take(5)
+    }
+}
+
+/**
+ * Eingaben im Formular; Zahlen als Text wie getippt (Komma oder Punkt). Neben der Hauptposition (Tank des Fahrzeugs) optional
+ * Kanister bzw. Maschine und eine Wäsche auf demselben Beleg.
+ */
 data class FuelReceiptDraft(
     val vehicleId: String? = null,
     val date: LocalDate = LocalDate.now(Dates.zone),
+    val time: LocalTime? = LocalTime.now(Dates.zone).withSecond(0).withNano(0),
+    val canisterLiters: String = "",
+    val canisterAmount: String = "",
+    val washAmount: String = "",
+    /** Ohne gepflegte Fahrzeuge ist kein Fahrzeug nötig. */
+    val requiresVehicle: Boolean = true,
     val odometer: String = "",
     val liters: String = "",
     val amount: String = "",
@@ -105,21 +191,34 @@ data class FuelReceiptDraft(
             return if (l > 0) Math.round(a / l * 1000) / 1000.0 else null
         }
 
+    val canisterLitersValue: Double? get() = number(canisterLiters)
+    val canisterAmountValue: Double? get() = number(canisterAmount)
+    val washAmountValue: Double? get() = number(washAmount)
+    val hasCanister: Boolean get() = canisterLiters.isNotBlank() || canisterAmount.isNotBlank()
+
+    /** Summe aller Positionen. */
+    val total: Double
+        get() = Math.round(((amountValue ?: 0.0) + (if (hasCanister) canisterAmountValue ?: 0.0 else 0.0) + (washAmountValue ?: 0.0)) * 100) / 100.0
+
     /** Erster Fehler als Text oder `null`. */
     fun validate(today: LocalDate = LocalDate.now(Dates.zone)): String? = when {
-        vehicleId == null -> "Bitte das Fahrzeug wählen."
+        vehicleId == null && requiresVehicle -> "Bitte das Fahrzeug wählen."
         litersValue.let { it == null || it <= 0 || it > 5000 } -> "Bitte die getankte Menge in Litern angeben."
         amountValue.let { it == null || it <= 0 || it > 50_000 } -> "Bitte den Betrag brutto angeben."
+        hasCanister && canisterLitersValue.let { it == null || it <= 0 || it > 5000 } -> "Bitte die Menge für Kanister bzw. Maschine angeben."
+        hasCanister && canisterAmountValue.let { it == null || it <= 0 || it > 50_000 } -> "Bitte den Betrag für Kanister bzw. Maschine angeben."
+        washAmount.isNotBlank() && washAmountValue.let { it == null || it <= 0 || it > 1000 } -> "Bitte den Betrag der Wäsche angeben."
         date.isAfter(today) -> "Das Datum des Belegs liegt in der Zukunft."
         odometer.isNotBlank() && odometerValue == null -> "Bitte einen gültigen Kilometerstand angeben."
         else -> null
     }
 
-    /** Hinweise vor dem Speichern (blockieren nicht). */
-    fun hints(vehicle: FuelVehicleOption?): List<String> = buildList {
+    /** Hinweise vor dem Speichern (blockieren nicht); `lastKm`: letzter bekannter Stand (Fahrzeug oder eigene Belege ohne Fahrzeug). */
+    fun hints(vehicle: FuelVehicleOption?, lastKm: Int? = vehicle?.lastOdometerKm): List<String> = buildList {
         val km = odometerValue
-        val last = vehicle?.lastOdometerKm
+        val last = lastKm
         if (km != null && last != null && km < last) add("Der Kilometerstand ist kleiner als zuletzt (${grouped(last)} km).")
+        if (km != null && last != null && km - last > 2500) add("Mehr als 2.500 km seit dem letzten Stand (${grouped(last)} km). Bitte prüfen.")
         val l = litersValue
         val tank = vehicle?.tankCapacityLiters
         if (fuelType != FuelType.AdBlue && l != null && tank != null && l > tank) add("Mehr Liter, als in den Tank passen (${decimal(tank)} l).")
@@ -127,11 +226,25 @@ data class FuelReceiptDraft(
         if (fuelType != FuelType.AdBlue && price != null && (price < 0.8 || price > 3.5)) {
             add("Der Preis je Liter (${decimal(price)} €) wirkt ungewöhnlich. Bitte Menge und Betrag prüfen.")
         }
+        val cl = canisterLitersValue
+        val ca = canisterAmountValue
+        if (hasCanister && cl != null && ca != null && cl > 0 && (ca / cl < 0.8 || ca / cl > 3.5)) {
+            add("Der Preis je Liter für Kanister bzw. Maschine (${decimal(Math.round(ca / cl * 1000) / 1000.0)} €) wirkt ungewöhnlich.")
+        }
+    }
+
+    /** Positionen für den Server: Fahrzeugtank, optional Kanister bzw. Maschine (gleicher Kraftstoff) und Wäsche. */
+    fun items(): List<Map<String, Any?>> = buildList {
+        val kind = FuelItemKind.of(fuelType).raw
+        add(mapOf("kind" to kind, "use" to "vehicle", "liters" to litersValue?.let { round2(it) }, "amount" to amountValue?.let { round2(it) }))
+        if (hasCanister) add(mapOf("kind" to kind, "use" to "canister", "liters" to canisterLitersValue?.let { round2(it) },
+            "amount" to canisterAmountValue?.let { round2(it) }))
+        washAmountValue?.let { add(mapOf("kind" to "carWash", "use" to "vehicle", "liters" to null, "amount" to round2(it))) }
     }
 
     /** Nutzdaten für `fuelReceipt.create`. */
     fun payload(imageFileId: String?, source: String = "android") = json(
-        "vehicleId" to vehicleId, "date" to date.toString(), "odometerKm" to odometerValue,
+        "vehicleId" to vehicleId, "date" to date.toString(), "time" to time?.format(TIME), "items" to items(), "odometerKm" to odometerValue,
         "liters" to litersValue?.let { Math.round(it * 100) / 100.0 }, "amountGross" to amountValue?.let { Math.round(it * 100) / 100.0 },
         "fuelType" to fuelType.raw, "paymentMethod" to paymentMethod.raw, "station" to station.trim().ifEmpty { null },
         "notes" to notes.trim().ifEmpty { null }, "imageFileId" to imageFileId, "source" to source,
@@ -142,8 +255,14 @@ data class FuelReceiptDraft(
         fun prefilled(options: FuelOptions?, today: LocalDate = LocalDate.now(Dates.zone)): FuelReceiptDraft {
             val vehicleId = options?.suggestedVehicleId ?: options?.vehicles?.singleOrNull()?.id
             val last = options?.vehicles?.firstOrNull { it.id == vehicleId }?.lastFuelType
-            return FuelReceiptDraft(vehicleId = vehicleId, date = today, fuelType = last ?: FuelType.Diesel)
+            // Ohne Fahrzeugliste (offline, nie geladen) bleibt das Fahrzeug Pflicht; ohne gepflegte Fahrzeuge nicht.
+            return FuelReceiptDraft(vehicleId = vehicleId, date = today, fuelType = last ?: FuelType.Diesel,
+                requiresVehicle = options == null || options.vehicles.isNotEmpty())
         }
+
+        private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:00")
+
+        private fun round2(value: Double) = Math.round(value * 100) / 100.0
 
         /** „61,37“, „61.37“, „1.234,56“ → Zahl. */
         fun number(text: String): Double? {
@@ -175,7 +294,8 @@ class FuelReceiptRecorder(private val store: LocalStore, private val service: Ba
         val payload = draft.payload(imageId, source)
         val local = payload.merged(mapOf(
             "id" to JsonPrimitive(id), "status" to JsonPrimitive("new"), "statusText" to JsonPrimitive("Neu"),
-            "vehicleName" to JsonPrimitive(vehicle?.name ?: "Fahrzeug"), "createdAt" to JsonPrimitive(ApiDate.format(now())),
+            "vehicleName" to JsonPrimitive(vehicle?.name ?: "Ohne Fahrzeug"), "createdAt" to JsonPrimitive(ApiDate.format(now())),
+            "amountGross" to JsonPrimitive(draft.total),
         ))
         store.create(EntityTypes.FUEL_RECEIPT, id, local, payload, "fuelReceipt.create")
         return id
@@ -240,4 +360,4 @@ object FuelReceiptTextParser {
 
 suspend fun EstrichOneApi.fuelOptions(): FuelOptions = send("GET", "fuel-receipts/options", null)
 
-suspend fun EstrichOneApi.myFuelReceipts(): List<FuelReceipt> = send("GET", "fuel-receipts/mine", null)
+suspend fun EstrichOneApi.myFuelReceipts(): List<FuelReceipt> = send("GET", "fuel-receipts/mine", null, query = mapOf("withoutVehicle" to "true"))

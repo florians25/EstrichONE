@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { adminPassword, apiCall, choose, nav, pageTitle, signIn, toast } from './helpers';
+
+const fixture = fileURLToPath(new URL('./fixtures/tankliste-beispiel.xlsx', import.meta.url));
 
 test.describe.configure({ mode: 'serial' });
 
@@ -59,11 +62,22 @@ test('Tankbelege: Hinweise zur Plausibilität, prüfen, freigeben, erstatten, Au
   await page.getByRole('button', { name: 'Beleg erfassen' }).click();
   const form = page.getByRole('dialog', { name: 'Tankbeleg erfassen' });
   await expect(form.getByLabel('Belegnummer')).toHaveAttribute('placeholder', 'wird automatisch vergeben');
-  await choose(page, form.getByLabel('Fahrzeug'), 'Sprinter 7');
-  await form.getByLabel('Menge').fill('12,5');
-  await form.getByLabel('Betrag brutto').fill('21,30');
+  await choose(page, form.getByLabel('Fahrzeug', { exact: true }), 'Sprinter 7');
+  await expect(form.getByLabel('Kilometerstand')).toHaveAttribute('placeholder', 'zuletzt 82.300 km');
+  await form.getByLabel('Kilometerstand').fill('82300');
+  await form.getByLabel('Menge in Litern').first().fill('12,5');
+  await form.getByLabel('Betrag brutto').first().fill('6,30');
+  await expect(form.getByText(/ungewöhnlich/)).toBeVisible();
+  await form.getByLabel('Betrag brutto').first().fill('25,30');
+  // Zweite Position: Kanister für die Estrichpumpe.
+  await form.getByRole('button', { name: 'Position hinzufügen' }).click();
+  await form.getByLabel('Menge in Litern').nth(1).fill('20');
+  await form.getByLabel('Betrag brutto').nth(1).fill('40,40');
+  await expect(form.getByText('65,70 €')).toBeVisible();
+  await form.getByLabel('Tankstelle').fill('Aral');
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText(/Beleg TB-\d{4}-\d{4} erfasst/);
+  await expect(table.getByRole('row').filter({ hasText: '20 l Diesel (Kanister)' })).toContainText('65,70');
 
   // Auswertung je Fahrzeug.
   await page.getByRole('tab', { name: /Auswertung je Fahrzeug/ }).click();
@@ -87,4 +101,63 @@ test('Tankbelege: Hinweise zur Plausibilität, prüfen, freigeben, erstatten, Au
   await expect(vehicle.getByText('Letzte Belege')).toBeVisible();
   await expect(vehicle.getByText(refund.json.number, { exact: false })).toBeVisible();
   await vehicle.getByRole('button', { name: 'Schließen' }).click();
+});
+
+test('Tankliste: Excel übernehmen mit Namenszuordnung, Summen je Mitarbeiter und Monat, Ausgabe wie die Liste', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
+  const site = roles.json.find((r) => r.name === 'Baustelle')!;
+  for (const [displayName, userName] of [['Anton Beispiel', 'anton.beispiel'], ['Berta Muster', 'berta.muster']]) {
+    expect([201, 409]).toContain((await apiCall(page, 'POST', '/api/v1/users', { displayName, userName, roleIds: [site.id] })).status);
+  }
+  await nav(page, 'Tankbelege').click();
+  await page.getByRole('button', { name: 'Excel-Tankliste übernehmen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Excel-Tankliste übernehmen' });
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Datei wählen' }).click();
+  await (await chooser).setFiles(`${fixture}`);
+  await expect(dialog.getByText(/9 Belege gelesen, 8 übernehmbar, 1 mit Fehlern/)).toBeVisible();
+  await expect(dialog.getByText('Datum „30.02.20266“ ist nicht lesbar.')).toBeVisible();
+
+  // Namen zuordnen: Anton und Berta werden vorgeschlagen, Claus bleibt ohne Benutzer (nicht übernehmen).
+  await dialog.getByRole('tab', { name: /Namen zuordnen/ }).click();
+  const anton = dialog.getByRole('row').filter({ hasText: 'Anton' }).first();
+  await expect(anton).toContainText('Anton Beispiel');
+  await expect(dialog.getByRole('row').filter({ hasText: 'Claus' })).toContainText('Nicht übernehmen');
+  await dialog.getByRole('button', { name: '6 Belege übernehmen' }).click();
+  await expect(toast(page)).toContainText('6 Belege übernommen');
+
+  // Summen je Mitarbeiter und Monat (wie „Einzeln berechnet“).
+  const range = page.getByLabel('Zeitraum');
+  const first = new Date(); first.setDate(1); first.setMonth(first.getMonth() - 1);
+  const fmt = (d: Date) => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  await range.fill(`${fmt(first)} - ${fmt(new Date())}`);
+  await range.press('Enter');
+  await page.getByRole('tab', { name: /Summen je Mitarbeiter und Monat/ }).click();
+  const summary = page.locator('[id$="summaryBox"]');
+  await expect(summary.getByRole('row').filter({ hasText: 'Anton Beispiel' })).toContainText('389,70');
+  await expect(summary.getByRole('row').filter({ hasText: 'Berta Muster' })).toContainText('92,90');
+
+  // Erneut hochladen: alles bereits übernommen.
+  await page.getByRole('button', { name: 'Excel-Tankliste übernehmen' }).click();
+  const again = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Datei wählen' }).click();
+  await (await again).setFiles(`${fixture}`);
+  await expect(dialog.getByText(/6 bereits übernommen/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+
+  // Ausgabe im Aufbau der Liste.
+  const files = await page.evaluate(async () => {
+    const out: Record<string, { status: number; type: string | null; head: string }> = {};
+    for (const format of ['xlsx', 'csv', 'pdf']) {
+      const response = await fetch(`/api/v1/fuel-receipts/list.${format}`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      out[format] = { status: response.status, type: response.headers.get('content-type'), head: new TextDecoder().decode(bytes.slice(0, 120)) };
+    }
+    return out;
+  });
+  expect(files['xlsx'].status).toBe(200);
+  expect(files['xlsx'].head.startsWith('PK')).toBe(true);
+  expect(files['csv'].head).toContain('Datum;Name;Menge;Preis;Menge;Preis;Ort;Zeit u. Preis /L;Summe;Kilometerstand');
+  expect(files['pdf'].head.startsWith('%PDF-')).toBe(true);
 });

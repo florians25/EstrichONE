@@ -130,4 +130,51 @@ struct FuelReceiptTests {
         #expect(receipts[0].vehicleText == "Sprinter 3 (LA-EB 300)")
         #expect(receipts[0].warnings.first?.code == "missing_image")
     }
+
+    @Test("Kanister und Wäsche auf demselben Beleg, Uhrzeit, ohne Fahrzeug, letzter Kilometerstand, Tankstellen")
+    func positions() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 7, minute: 15)))
+        let options = FuelOptions(vehicles: [], suggestedVehicleId: nil, today: "2026-11-20",
+                                  stations: ["Tankstelle Nord", "Tankstelle Süd", "Waschpark"], lastOwnOdometerKm: 52_400)
+        var draft = FuelReceiptDraft.prefilled(from: options, now: now)
+        draft.liters = "40"
+        draft.amount = "81,20"
+        #expect(draft.vehicleId == nil)
+        #expect(draft.validate(now: now) == nil, "Ohne gepflegte Fahrzeuge ist kein Fahrzeug nötig")
+        draft.canisterLiters = "25"
+        #expect(draft.validate(now: now) == .canisterIncomplete)
+        draft.canisterAmount = "50,75"
+        draft.washAmount = "12"
+        #expect(draft.validate(now: now) == nil)
+        #expect(draft.total == 143.95)
+        let items = draft.items()
+        #expect(items.map { $0["use"]?.string } == ["vehicle", "canister", "vehicle"])
+        #expect(items.map { $0["kind"]?.string } == ["diesel", "diesel", "carWash"])
+        #expect(items[2]["liters"]?.isNull == true)
+        let payload = draft.payload(imageFileId: nil, source: "ios", calendar: calendar)
+        #expect(payload["time"]?.string == "07:15:00")
+        #expect(payload["items"]?.array?.count == 3)
+        #expect(options.lastOdometer(for: nil) == 52_400)
+        draft.odometer = "56000"
+        #expect(draft.hints(for: nil, lastKm: options.lastOdometer(for: nil)).contains { $0.contains("2.500 km") })
+        #expect(options.stationSuggestions("tank") == ["Tankstelle Nord", "Tankstelle Süd"])
+        var offline = FuelReceiptDraft.prefilled(from: nil, now: now)
+        offline.liters = "1"
+        offline.amount = "2"
+        #expect(offline.validate(now: now) == .vehicleRequired, "Ohne geladene Fahrzeugliste bleibt das Fahrzeug Pflicht")
+
+        let json = """
+        {"id":"0193a1b2-0000-7000-8000-0000000f1002","number":"TB-2026-0002","vehicleId":null,"vehicleName":"Ohne Fahrzeug","vehicleIdentifier":null,
+         "date":"2026-11-20","odometerKm":52400,"liters":65,"amountGross":143.95,"fuelType":"diesel","paymentMethod":"fuelCard","station":"Tankstelle Nord",
+         "status":"new","statusText":"Neu","rejectionReason":null,"imageFileId":null,"consumptionPer100Km":null,"warnings":[],"time":"07:15:00",
+         "items":[{"position":1,"kind":"diesel","use":"vehicle","liters":40,"amount":81.2,"pricePerLiter":2.03},
+                  {"position":2,"kind":"diesel","use":"canister","liters":25,"amount":50.75,"pricePerLiter":2.03},
+                  {"position":3,"kind":"carWash","use":"vehicle","liters":null,"amount":12,"pricePerLiter":null}]}
+        """
+        let receipt = try JSONCoding.decoder.decode(FuelReceipt.self, from: Data(json.utf8))
+        #expect(receipt.vehicleId == nil)
+        #expect(receipt.time == "07:15:00")
+        #expect(receipt.itemsText == "40 l Diesel, 25 l Diesel (Kanister), Wäsche")
+    }
 }

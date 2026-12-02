@@ -18091,7 +18091,7 @@
         "tags": [
           "Tankbelege"
         ],
-        "summary": "Eigene Tankbelege (neueste zuerst)",
+        "summary": "Eigene Tankbelege (neueste zuerst); Belege ohne Fahrzeug nur mit withoutVehicle=true (ältere Apps erwarten ein Fahrzeug)",
         "operationId": "ListMyFuelReceipts",
         "parameters": [
           {
@@ -18100,6 +18100,14 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "withoutVehicle",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -18133,7 +18141,7 @@
         "tags": [
           "Tankbelege"
         ],
-        "summary": "Alle Tankbelege mit Filter (Zeitraum, Fahrzeug, Mitarbeiter, Status, Zahlart) und Plausibilitätshinweisen",
+        "summary": "Alle Tankbelege mit Filter (Zeitraum, Fahrzeug, Mitarbeiter, Tankstelle, Status, Zahlart) und Plausibilitätshinweisen",
         "operationId": "ListFuelReceipts",
         "parameters": [
           {
@@ -18197,6 +18205,13 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -18209,6 +18224,490 @@
                   "items": {
                     "$ref": "#/components/schemas/FuelReceiptResponse"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fuel-receipts/summary": {
+      "get": {
+        "tags": [
+          "Tankbelege"
+        ],
+        "summary": "Summen je Mitarbeiter und Monat (Pivot wie „Einzeln berechnet“ der Excel-Tankliste); Filter wie die Liste",
+        "operationId": "GetFuelSummary",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentMethod",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuelSummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fuel-receipts/list.xlsx": {
+      "get": {
+        "tags": [
+          "Tankbelege"
+        ],
+        "summary": "Tankliste als Excel im Aufbau der bisherigen Liste, mit Summen je Mitarbeiter und Monat (Formeln)",
+        "operationId": "ExportFuelListExcel",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentMethod",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fuel-receipts/list.csv": {
+      "get": {
+        "tags": [
+          "Tankbelege"
+        ],
+        "summary": "Tankliste als CSV in der Spaltenfolge der bisherigen Liste (Semikolon, Komma als Dezimalzeichen)",
+        "operationId": "ExportFuelListCsv",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentMethod",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fuel-receipts/list.pdf": {
+      "get": {
+        "tags": [
+          "Tankbelege"
+        ],
+        "summary": "Tankliste als PDF mit Summen je Mitarbeiter und Monat",
+        "operationId": "ExportFuelListPdf",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentMethod",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fuel-receipts/import/preview": {
+      "post": {
+        "tags": [
+          "Tankbelege"
+        ],
+        "summary": "Excel-Tankliste (.xlsx) lesen: Zeilen mit Fehlern und Hinweisen, Namen mit Vorschlag für den Benutzer, Abgleich mit „Einzeln berechnet“",
+        "operationId": "PreviewFuelImport",
+        "parameters": [
+          {
+            "name": "secondUse",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/Stream"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuelImportPreview"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/fuel-receipts/import": {
+      "post": {
+        "tags": [
+          "Tankbelege"
+        ],
+        "summary": "Zeilen der Vorschau als Tankbelege übernehmen (Namen auf Benutzer zugeordnet; bereits übernommene Zeilen werden übersprungen)",
+        "operationId": "ImportFuelReceipts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FuelImportCommitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuelImportResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -18341,6 +18840,13 @@
           },
           {
             "name": "paymentMethod",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "station",
             "in": "query",
             "schema": {
               "type": "string"
@@ -44674,6 +45180,463 @@
           }
         }
       },
+      "FuelImportCheck": {
+        "required": [
+          "name",
+          "month",
+          "sheetAmount",
+          "rowsAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string"
+          },
+          "sheetAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "rowsAmount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "FuelImportCommitRequest": {
+        "required": [
+          "rows",
+          "mappings"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "maxItems": 5000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelImportCommitRow"
+            }
+          },
+          "mappings": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelImportMapping"
+            }
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/FuelPaymentMethod"
+          },
+          "markChecked": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "FuelImportCommitRow": {
+        "required": [
+          "row",
+          "importKey",
+          "date",
+          "time",
+          "name",
+          "station",
+          "odometerKm",
+          "vehicleId",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importKey": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "station": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "odometerKm": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "vehicleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "items": {
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelReceiptItemRequest"
+            }
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FuelImportFailure": {
+        "required": [
+          "row",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "FuelImportItem": {
+        "required": [
+          "kind",
+          "use",
+          "liters",
+          "amount",
+          "statedPricePerLiter"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FuelItemKind"
+          },
+          "use": {
+            "$ref": "#/components/schemas/FuelItemUse"
+          },
+          "liters": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "statedPricePerLiter": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "FuelImportMapping": {
+        "required": [
+          "name",
+          "userId"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "FuelImportName": {
+        "required": [
+          "name",
+          "rows",
+          "suggestedUserId",
+          "suggestedUserName"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suggestedUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "suggestedUserName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FuelImportPreview": {
+        "required": [
+          "title",
+          "sheetName",
+          "headerRow",
+          "columns",
+          "rows",
+          "names",
+          "valid",
+          "withErrors",
+          "alreadyImported",
+          "checks"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sheetName": {
+            "type": "string"
+          },
+          "headerRow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelImportRow"
+            }
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelImportName"
+            }
+          },
+          "valid": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withErrors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alreadyImported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelImportCheck"
+            }
+          }
+        }
+      },
+      "FuelImportResult": {
+        "required": [
+          "created",
+          "skipped",
+          "alreadyImported",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alreadyImported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelImportFailure"
+            }
+          }
+        }
+      },
+      "FuelImportRow": {
+        "required": [
+          "row",
+          "importKey",
+          "date",
+          "time",
+          "name",
+          "station",
+          "odometerKm",
+          "vehicleHint",
+          "vehicleId",
+          "items",
+          "total",
+          "sheetTotal",
+          "errors",
+          "warnings",
+          "alreadyImported"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "importKey": {
+            "type": "string"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "station": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "odometerKm": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "vehicleHint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vehicleId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelImportItem"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "sheetTotal": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "alreadyImported": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FuelItemKind": {
+        "enum": [
+          "diesel",
+          "petrol",
+          "adBlue",
+          "carWash",
+          "other"
+        ]
+      },
+      "FuelItemUse": {
+        "enum": [
+          "vehicle",
+          "canister"
+        ]
+      },
       "FuelMonthStatistics": {
         "required": [
           "month",
@@ -44722,7 +45685,10 @@
         "required": [
           "vehicles",
           "suggestedVehicleId",
-          "today"
+          "today",
+          "stations",
+          "lastOwnOdometerKm",
+          "now"
         ],
         "type": "object",
         "properties": {
@@ -44742,6 +45708,23 @@
           "today": {
             "type": "string",
             "format": "date"
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastOwnOdometerKm": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "now": {
+            "type": "string",
+            "format": "time"
           }
         }
       },
@@ -44751,6 +45734,110 @@
           "companyCard",
           "private"
         ]
+      },
+      "FuelReceiptItemRequest": {
+        "required": [
+          "kind",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FuelItemKind"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "use": {
+            "$ref": "#/components/schemas/FuelItemUse"
+          },
+          "liters": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "statedPricePerLiter": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "note": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FuelReceiptItemResponse": {
+        "required": [
+          "position",
+          "kind",
+          "kindText",
+          "use",
+          "useText",
+          "liters",
+          "amount",
+          "pricePerLiter",
+          "statedPricePerLiter",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FuelItemKind"
+          },
+          "kindText": {
+            "type": "string"
+          },
+          "use": {
+            "$ref": "#/components/schemas/FuelItemUse"
+          },
+          "useText": {
+            "type": "string"
+          },
+          "liters": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "pricePerLiter": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "statedPricePerLiter": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "FuelReceiptResponse": {
         "required": [
@@ -44785,7 +45872,9 @@
           "source",
           "canEdit",
           "createdAt",
-          "version"
+          "version",
+          "time",
+          "items"
         ],
         "type": "object",
         "properties": {
@@ -44797,7 +45886,10 @@
             "type": "string"
           },
           "vehicleId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "vehicleName": {
@@ -44938,6 +46030,19 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelReceiptItemResponse"
+            }
           }
         }
       },
@@ -44948,6 +46053,99 @@
           "settled",
           "rejected"
         ]
+      },
+      "FuelSummaryResponse": {
+        "required": [
+          "from",
+          "to",
+          "months",
+          "rows",
+          "monthTotals",
+          "total",
+          "liters",
+          "receipts"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelSummaryRow"
+            }
+          },
+          "monthTotals": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "liters": {
+            "type": "number",
+            "format": "double"
+          },
+          "receipts": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "FuelSummaryRow": {
+        "required": [
+          "userId",
+          "userName",
+          "months",
+          "total",
+          "liters",
+          "receipts"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "liters": {
+            "type": "number",
+            "format": "double"
+          },
+          "receipts": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "FuelType": {
         "enum": [
@@ -56243,7 +57441,10 @@
         "type": "object",
         "properties": {
           "vehicleId": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "date": {
@@ -56258,15 +57459,28 @@
             "format": "int32"
           },
           "liters": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           },
           "amountGross": {
-            "type": "number",
+            "type": [
+              "null",
+              "number"
+            ],
             "format": "double"
           },
           "fuelType": {
-            "$ref": "#/components/schemas/FuelType"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FuelType"
+              }
+            ]
           },
           "paymentMethod": {
             "$ref": "#/components/schemas/FuelPaymentMethod"
@@ -56312,6 +57526,23 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "time": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "items": {
+            "maxItems": 10,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FuelReceiptItemRequest"
+            }
           }
         }
       },

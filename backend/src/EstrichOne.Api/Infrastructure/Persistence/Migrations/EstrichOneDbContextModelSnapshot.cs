@@ -3347,6 +3347,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("image_file_id");
 
+                    b.Property<string>("ImportKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("import_key");
+
                     b.Property<decimal>("Liters")
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)")
@@ -3403,6 +3408,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.Property<TimeOnly?>("Time")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("time");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -3411,7 +3420,7 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
-                    b.Property<Guid>("VehicleId")
+                    b.Property<Guid?>("VehicleId")
                         .HasColumnType("uuid")
                         .HasColumnName("vehicle_id");
 
@@ -3426,9 +3435,15 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("ImageFileId")
                         .HasDatabaseName("ix_fuel_receipts_image_file_id");
 
+                    b.HasIndex("ImportKey")
+                        .HasDatabaseName("ix_fuel_receipts_import_key");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ix_fuel_receipts_number");
+
+                    b.HasIndex("Station")
+                        .HasDatabaseName("ix_fuel_receipts_station");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_fuel_receipts_status");
@@ -10158,6 +10173,63 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_feedback_items_user_reporter_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Fuel.FuelReceipt", b =>
+                {
+                    b.OwnsMany("EstrichOne.Api.Modules.Fuel.FuelReceiptItem", "Items", b1 =>
+                        {
+                            b1.Property<Guid>("ReceiptId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("receipt_id");
+
+                            b1.Property<int>("Position")
+                                .HasColumnType("integer")
+                                .HasColumnName("position");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("amount");
+
+                            b1.Property<string>("Kind")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("kind");
+
+                            b1.Property<decimal?>("Liters")
+                                .HasPrecision(9, 2)
+                                .HasColumnType("numeric(9,2)")
+                                .HasColumnName("liters");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("note");
+
+                            b1.Property<decimal?>("StatedPricePerLiter")
+                                .HasPrecision(7, 3)
+                                .HasColumnType("numeric(7,3)")
+                                .HasColumnName("stated_price_per_liter");
+
+                            b1.Property<string>("Use")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("use");
+
+                            b1.HasKey("ReceiptId", "Position")
+                                .HasName("pk_fuel_receipt_items");
+
+                            b1.ToTable("fuel_receipt_items", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReceiptId")
+                                .HasConstraintName("fk_fuel_receipt_items_fuel_receipts_receipt_id");
+                        });
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Helpdesk.HelpdeskRule", b =>

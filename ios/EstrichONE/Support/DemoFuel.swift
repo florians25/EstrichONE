@@ -41,7 +41,8 @@ final class DemoFuel {
         ["vehicles": vehicles.map { v -> [String: Any] in
             ["id": v.id, "kind": v.kind, "name": v.name, "identifier": v.identifier, "tankCapacityLiters": v.tank ?? NSNull(),
              "lastOdometerKm": v.km ?? NSNull(), "lastFuelType": v.kind == "vehicle" ? "diesel" : NSNull()]
-        }, "suggestedVehicleId": Self.id(5003), "today": CalendarDay.string(Date())]
+        }, "suggestedVehicleId": Self.id(5003), "today": CalendarDay.string(Date()),
+         "stations": ["Aral Landshut Nord", "Shell Ergolding", "Esso Altdorf"], "lastOwnOdometerKm": NSNull()]
     }
 
     func mine() -> [[String: Any]] { receipts }
@@ -53,7 +54,12 @@ final class DemoFuel {
         var entity = payload
         entity["id"] = id
         entity["number"] = String(format: "TB-2026-%04d", counter)
-        entity["vehicleName"] = vehicle?.name ?? "Fahrzeug"
+        entity["vehicleName"] = vehicle?.name ?? "Ohne Fahrzeug"
+        if let items = payload["items"] as? [[String: Any]] {
+            // Summe aller Positionen (Fahrzeug, Kanister, Wäsche) wie auf dem Server.
+            let total = items.compactMap { $0["amount"] as? Double }.reduce(0, +)
+            entity["amountGross"] = (total * 100).rounded() / 100
+        }
         entity["vehicleIdentifier"] = vehicle?.identifier ?? NSNull()
         entity["status"] = "new"
         entity["statusText"] = "Neu"

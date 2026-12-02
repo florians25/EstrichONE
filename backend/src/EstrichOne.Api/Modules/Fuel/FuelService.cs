@@ -13,17 +13,48 @@ namespace EstrichOne.Api.Modules.Fuel;
 /// <param name="ImageStored">Belegfoto vollständig hochgeladen (sonst noch unterwegs vom Gerät).</param>
 /// <param name="DistanceKm">Strecke seit dem vorigen Tanken dieses Fahrzeugs (mit Kilometerstand).</param>
 /// <param name="ConsumptionPer100Km">Verbrauch dieses Tankens (voll zu voll).</param>
+/// <param name="VehicleId">Leer, wenn kein Fahrzeug angegeben ist (dann heißt <paramref name="VehicleName"/> „Ohne Fahrzeug“).</param>
+/// <param name="Liters">Summe der Liter aller Positionen.</param>
+/// <param name="AmountGross">Summe brutto aller Positionen.</param>
+/// <param name="FuelType">Kraftstoff der ersten Kraftstoffposition (für ältere Apps).</param>
+/// <param name="Time">Uhrzeit laut Beleg.</param>
+/// <param name="Items">Positionen (Kraftstoff für Fahrzeug oder Kanister, AdBlue, Wäsche, Sonstiges).</param>
 public sealed record FuelReceiptResponse(
-    Guid Id, string Number, Guid VehicleId, string VehicleName, string? VehicleIdentifier, Guid UserId, string UserName, DateOnly Date, int? OdometerKm,
+    Guid Id, string Number, Guid? VehicleId, string VehicleName, string? VehicleIdentifier, Guid UserId, string UserName, DateOnly Date, int? OdometerKm,
     decimal Liters, decimal AmountGross, decimal PricePerLiter, FuelType FuelType, FuelPaymentMethod PaymentMethod, string? Station, string? Notes,
     Guid? ImageFileId, bool ImageStored, FuelReceiptStatus Status, string StatusText, string? RejectionReason, string? CheckedByName,
     DateTimeOffset? CheckedAt, string? SettledByName, DateTimeOffset? SettledAt, int? DistanceKm, decimal? ConsumptionPer100Km,
-    IReadOnlyList<FuelWarning> Warnings, string Source, bool CanEdit, DateTimeOffset CreatedAt, long Version);
+    IReadOnlyList<FuelWarning> Warnings, string Source, bool CanEdit, DateTimeOffset CreatedAt, long Version, TimeOnly? Time,
+    IReadOnlyList<FuelReceiptItemResponse> Items);
 
-/// <summary>Eingaben eines Tankbelegs (App über Sync, Web über PUT).</summary>
+/// <param name="PricePerLiter">Berechnet aus Betrag und Menge.</param>
+/// <param name="StatedPricePerLiter">Literpreis laut Beleg (falls erfasst).</param>
+public sealed record FuelReceiptItemResponse(int Position, FuelItemKind Kind, string KindText, FuelItemUse Use, string UseText, decimal? Liters,
+    decimal Amount, decimal? PricePerLiter, decimal? StatedPricePerLiter, string? Note)
+{
+    public static FuelReceiptItemResponse Of(FuelReceiptItem i) => new(i.Position, i.Kind, FuelTexts.Kind(i.Kind), i.Use, FuelTexts.Use(i.Use), i.Liters,
+        i.Amount, i.PricePerLiter, i.StatedPricePerLiter, i.Note);
+}
+
+/// <summary>Eingaben eines Tankbelegs (App über Sync, Web über PUT, Übernahme aus Excel).</summary>
 internal sealed record FuelReceiptInput(
-    Guid VehicleId, DateOnly Date, int? OdometerKm, decimal Liters, decimal AmountGross, FuelType FuelType, FuelPaymentMethod PaymentMethod,
-    string? Station, string? Notes, Guid? ImageFileId, Guid? UserId, string Source);
+    Guid? VehicleId, DateOnly Date, TimeOnly? Time, int? OdometerKm, IReadOnlyList<FuelReceiptItemInput> Items, FuelPaymentMethod PaymentMethod,
+    string? Station, string? Notes, Guid? ImageFileId, Guid? UserId, string Source, string? ImportKey = null);
+
+/// <summary>Deutsche Bezeichnungen für Positionen.</summary>
+public static class FuelTexts
+{
+    public static string Kind(FuelItemKind kind) => kind switch
+    {
+        FuelItemKind.Diesel => "Diesel",
+        FuelItemKind.Petrol => "Benzin",
+        FuelItemKind.AdBlue => "AdBlue",
+        FuelItemKind.CarWash => "Wäsche",
+        _ => "Sonstiges",
+    };
+
+    public static string Use(FuelItemUse use) => use == FuelItemUse.Canister ? "Kanister bzw. Maschine" : "Fahrzeug";
+}
 
 internal enum FuelFailure
 {
@@ -44,6 +75,16 @@ internal sealed class FuelService(
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Berlin).DateTime);
+
+    /// <summary>Uhrzeit jetzt in Deutschland (Minuten genau).</summary>
+    public TimeOnly Now
+    {
+        get
+        {
+            var local = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Berlin);
+            return new TimeOnly(local.Hour, local.Minute);
+        }
+    }
 
     public Task<bool> MayManageAsync(CancellationToken cancellationToken) => permissions.HasAsync(Permissions.FuelManage, cancellationToken);
 
@@ -87,7 +128,7 @@ internal sealed class FuelService(
         }
 
         var known = await vehicles.ListAsync(includeInactive: true, cancellationToken);
-        if (known.All(v => v.Id != input.VehicleId))
+        if (input.VehicleId is { } vehicleId && vehicleId != Guid.Empty && known.All(v => v.Id != vehicleId))
         {
             return new(null, FuelFailure.Validation, "Unbekanntes Fahrzeug. Bitte ein Fahrzeug aus „Geräte & Fahrzeuge“ wählen.");
         }
@@ -105,8 +146,8 @@ internal sealed class FuelService(
         try
         {
             receipt ??= FuelReceipt.Create(id, await numberRanges.NextAsync(NumberRangeKeys.FuelReceipt, cancellationToken), userId, currentUser.UserId,
-                input.Source);
-            receipt.Update(input.VehicleId, input.Date, input.OdometerKm, input.Liters, input.AmountGross, input.FuelType, input.PaymentMethod,
+                input.Source, input.ImportKey);
+            receipt.Update(input.VehicleId, input.Date, input.Time, input.OdometerKm, input.Items, input.PaymentMethod,
                 input.Station, input.Notes, input.ImageFileId, Today);
             receipt.ChangeUser(userId);
         }
@@ -192,8 +233,8 @@ internal sealed class FuelService(
         }
 
         var manage = await MayManageAsync(cancellationToken);
-        var vehicleIds = receipts.Select(r => r.VehicleId).Distinct().ToList();
-        var history = await HistoryAsync(vehicleIds, cancellationToken);
+        var vehicleIds = receipts.Where(r => r.VehicleId != null).Select(r => r.VehicleId!.Value).Distinct().ToList();
+        var history = await HistoryAsync(vehicleIds, receipts.Where(r => r.VehicleId == null).Select(r => r.UserId).Distinct().ToList(), cancellationToken);
         var vehicleList = (await vehicles.ListAsync(includeInactive: true, cancellationToken)).ToDictionary(v => v.Id);
         var evaluations = FuelAnalysis.Evaluate(history, vehicleList.ToDictionary(v => v.Key, v => v.Value.TankCapacityLiters));
         var userIds = receipts.SelectMany(r => new[] { r.UserId, r.CheckedByUserId ?? Guid.Empty, r.SettledByUserId ?? Guid.Empty }).Distinct().ToList();
@@ -201,25 +242,37 @@ internal sealed class FuelService(
         var images = await files.FindAsync(receipts.Where(r => r.ImageFileId != null).Select(r => r.ImageFileId!.Value).ToList(), cancellationToken);
         return receipts.Select(r =>
         {
-            var vehicle = vehicleList.GetValueOrDefault(r.VehicleId);
+            var vehicle = r.VehicleId is { } vid ? vehicleList.GetValueOrDefault(vid) : null;
             var evaluation = evaluations.GetValueOrDefault(r.Id) ?? new FuelEvaluation(null, null, []);
             var own = r.UserId == currentUser.UserId || r.CreatedByUserId == currentUser.UserId;
-            return new FuelReceiptResponse(r.Id, r.Number, r.VehicleId, vehicle?.Name ?? "Unbekanntes Fahrzeug", vehicle?.Identifier, r.UserId,
+            return new FuelReceiptResponse(r.Id, r.Number, r.VehicleId,
+                r.VehicleId is null ? "Ohne Fahrzeug" : vehicle?.Name ?? "Unbekanntes Fahrzeug", vehicle?.Identifier, r.UserId,
                 names.GetValueOrDefault(r.UserId) ?? "Unbekannt", r.Date, r.OdometerKm, r.Liters, r.AmountGross, r.PricePerLiter, r.FuelType, r.PaymentMethod,
                 r.Station, r.Notes, r.ImageFileId, r.ImageFileId is { } image && images.TryGetValue(image, out var info) && info.IsStored, r.Status,
                 StatusText(r.Status, r.PaymentMethod), r.RejectionReason, r.CheckedByUserId is { } c ? names.GetValueOrDefault(c) : null, r.CheckedAt,
                 r.SettledByUserId is { } s ? names.GetValueOrDefault(s) : null, r.SettledAt, evaluation.DistanceKm, evaluation.ConsumptionPer100Km,
-                evaluation.Warnings, r.Source, !r.IsFinal && (manage || (own && r.Status != FuelReceiptStatus.Checked)), r.CreatedAt, r.Version);
+                evaluation.Warnings, r.Source, !r.IsFinal && (manage || (own && r.Status != FuelReceiptStatus.Checked)), r.CreatedAt, r.Version,
+                r.Time, r.Items.OrderBy(i => i.Position).Select(FuelReceiptItemResponse.Of).ToList());
         }).ToList();
     }
 
-    /// <summary>Alle (nicht gelöschten) Belege der Fahrzeuge der letzten drei Jahre – Grundlage für Verbrauch und Hinweise.</summary>
-    public async Task<IReadOnlyList<FuelEntry>> HistoryAsync(IReadOnlyCollection<Guid> vehicleIds, CancellationToken cancellationToken)
+    /// <summary>
+    /// Alle (nicht gelöschten) Belege der Fahrzeuge der letzten drei Jahre, dazu die Belege ohne Fahrzeug der genannten Personen
+    /// (deren Kilometerstände werden je Person verglichen): Grundlage für Verbrauch und Hinweise.
+    /// </summary>
+    public async Task<IReadOnlyList<FuelEntry>> HistoryAsync(IReadOnlyCollection<Guid> vehicleIds, IReadOnlyCollection<Guid> usersWithoutVehicle,
+        CancellationToken cancellationToken)
     {
         var since = Today.AddYears(-3);
-        return (await db.Set<FuelReceipt>().AsNoTracking().Where(r => vehicleIds.Contains(r.VehicleId) && r.Date >= since).ToListAsync(cancellationToken))
+        return (await db.Set<FuelReceipt>().AsNoTracking()
+                .Where(r => r.Date >= since && ((r.VehicleId != null && vehicleIds.Contains(r.VehicleId.Value))
+                    || (r.VehicleId == null && usersWithoutVehicle.Contains(r.UserId))))
+                .ToListAsync(cancellationToken))
             .Select(FuelEntry.Of).ToList();
     }
+
+    public Task<IReadOnlyList<FuelEntry>> HistoryAsync(IReadOnlyCollection<Guid> vehicleIds, CancellationToken cancellationToken) =>
+        HistoryAsync(vehicleIds, [], cancellationToken);
 
     public static string StatusText(FuelReceiptStatus status, FuelPaymentMethod payment) => status switch
     {
