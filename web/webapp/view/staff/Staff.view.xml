@@ -41,7 +41,7 @@
 						<Column width="9rem" minScreenWidth="46rem" demandPopin="true"><Text text="Kolonne"/></Column>
 						<Column width="9rem" minScreenWidth="56rem" demandPopin="true"><Text text="Kontakt"/></Column>
 						<Column width="6rem" minScreenWidth="36rem" demandPopin="true" hAlign="End"><Text text="Resturlaub"/></Column>
-						<Column width="8rem"><Text text="Status"/></Column>
+						<Column width="11.5rem"><Text text="Status" wrapping="false"/></Column>
 						<Column width="7rem" minScreenWidth="60rem" demandPopin="true" hAlign="End" visible="{view>/canManage}"><Text text="Stundensatz"/></Column>
 					</columns>
 					<items>

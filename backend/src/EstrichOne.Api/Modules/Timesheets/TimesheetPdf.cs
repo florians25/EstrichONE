@@ -273,6 +273,7 @@ internal static class TimesheetPdf
         {
             TimesheetDayKind.Vacation => "Urlaub" + half,
             TimesheetDayKind.Sick => "Krank" + half,
+            TimesheetDayKind.SickCertified => "Krank mit AU" + half,
             TimesheetDayKind.Holiday => d.HolidayName is { } name ? $"Feiertag: {name}" : "Feiertag",
             TimesheetDayKind.Unpaid => "Unbezahlter Urlaub" + half,
             TimesheetDayKind.BadWeather => "Schlechtwetter" + half,

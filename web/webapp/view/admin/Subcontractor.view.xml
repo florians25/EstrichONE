@@ -55,10 +55,10 @@
 								</OverflowToolbar>
 							</headerToolbar>
 							<columns>
-								<Column><Text text="Bauakte"/></Column>
-								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum"/></Column>
-								<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Bereiche"/></Column>
-								<Column width="8rem"><Text text="Status"/></Column>
+								<Column><Text text="Bauakte" wrapping="false"/></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum" wrapping="false"/></Column>
+								<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Bereiche" wrapping="false"/></Column>
+								<Column width="8rem"><Text text="Status" wrapping="false"/></Column>
 								<Column width="14rem" hAlign="End"><Text text=""/></Column>
 							</columns>
 							<items>
@@ -66,7 +66,7 @@
 									<Link text="{= (${view>bauakteNumber} ? ${view>bauakteNumber} + ' ' : '') + ${view>bauakteTitle} }" href="/bauakten/{view>bauakteId}?abschnitt=subunternehmer" wrapping="true"/>
 									<Text text="{view>periodText}"/>
 									<Text text="{view>areasText}" wrapping="true"/>
-									<VBox renderType="Bare"><ObjectStatus text="{view>stateText}" state="{view>stateState}"/><Text text="{view>visitText}" class="eoMuted"/></VBox>
+									<VBox renderType="Bare"><ObjectStatus text="{view>stateText}" state="{view>stateState}" class="eoTableStatus"/><Text text="{view>visitText}" class="eoMuted"/></VBox>
 									<HBox justifyContent="End" renderType="Bare">
 										<Button icon="sap-icon://show" type="Transparent" tooltip="So sieht der Subunternehmer die Baustelle" press=".onPreview"/>
 										<Button icon="sap-icon://edit" type="Transparent" tooltip="Freigabe bearbeiten" press=".onEditShare"/>
@@ -96,10 +96,10 @@
 									</OverflowToolbar>
 								</headerToolbar>
 								<columns>
-									<Column><Text text="Name"/></Column>
-									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Anmeldename"/></Column>
-									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zuletzt angemeldet"/></Column>
-									<Column width="7rem"><Text text="Status"/></Column>
+									<Column><Text text="Name" wrapping="false"/></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Anmeldename" wrapping="false"/></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zuletzt angemeldet" wrapping="false"/></Column>
+									<Column width="7rem"><Text text="Status" wrapping="false"/></Column>
 									<Column width="10rem" hAlign="End"><Text text=""/></Column>
 								</columns>
 								<items>
@@ -107,7 +107,7 @@
 										<Text text="{view>displayName}"/>
 										<Text text="{view>userName}"/>
 										<Text text="{view>lastLoginText}"/>
-										<ObjectStatus text="{= ${view>isActive} ? 'Aktiv' : 'Gesperrt' }" state="{= ${view>isActive} ? 'Success' : 'Error' }"/>
+										<ObjectStatus text="{= ${view>isActive} ? 'Aktiv' : 'Gesperrt' }" state="{= ${view>isActive} ? 'Success' : 'Error' }" class="eoTableStatus"/>
 										<HBox justifyContent="End" renderType="Bare">
 											<Button icon="sap-icon://reset" type="Transparent" tooltip="Neues Einmalpasswort und erneut einladen" press=".onResetAccount"/>
 											<Button icon="{= ${view>isActive} ? 'sap-icon://locked' : 'sap-icon://unlocked' }" type="Transparent"

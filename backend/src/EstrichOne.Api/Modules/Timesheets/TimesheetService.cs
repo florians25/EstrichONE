@@ -13,10 +13,11 @@ namespace EstrichOne.Api.Modules.Timesheets;
 /// <summary>Ein Tag mit Rechenergebnis für Web, PDF und Excel.</summary>
 /// <param name="AbsenceHint">Abwesenheit laut „Urlaub und Abwesenheit“ (Hinweis, wenn die Tagesart abweicht).</param>
 /// <param name="PieceSuggestion">Akkordvorschlag aus m², Anzahl Arbeiter und Akkordsatz.</param>
+/// <param name="FromAbsence">Tagesart aus „Urlaub und Abwesenheit“ übernommen (wird beim Aktualisieren abgeglichen).</param>
 public sealed record TimesheetDayView(
     DateOnly Date, string Weekday, bool Weekend, string? HolidayName, TimeOnly? Start, TimeOnly? End, int? BreakMinutes, TimesheetDayKind Kind,
     decimal KindFraction, decimal? PieceAmount, int? Workers, decimal? Area, Guid? BauakteId, string? Site, bool Away, string? Note, int Minutes,
-    decimal Hours, decimal Wage, decimal Supplement, decimal Total, decimal? PieceSuggestion, string? AbsenceHint);
+    decimal Hours, decimal Wage, decimal Supplement, decimal Total, decimal? PieceSuggestion, string? AbsenceHint, bool FromAbsence = false);
 
 public sealed record TimesheetEventView(DateTimeOffset At, string UserName, string Action, string Text, string? Comment);
 
@@ -206,7 +207,7 @@ internal sealed class TimesheetService(
             return new TimesheetDayView(d.Date, d.Date.ToString("ddd", German)[..2], d.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday,
                 holidays.GetValueOrDefault(d.Date), d.Start, d.End, d.BreakMinutes, d.Kind, d.KindFraction, d.PieceAmount, d.Workers, d.Area, d.BauakteId,
                 d.Site, d.Away, d.Note, result.Minutes, result.Hours, result.Wage, result.Supplement, result.Total,
-                TimesheetCalculator.PieceSuggestion(d.Area, d.Workers, sheet.PieceRate), hint);
+                TimesheetCalculator.PieceSuggestion(d.Area, d.Workers, sheet.PieceRate), hint, d.FromAbsence);
         }).ToList();
         var totals = TimesheetCalculator.Totals(sheet.Days.OrderBy(d => d.Date).Select(d => d.Input).ToList(), rate, supplement);
         var wages = TimesheetCalculator.Wages(totals, WageInput(sheet, employee, rate, supplement));
@@ -231,7 +232,7 @@ internal sealed class TimesheetService(
     {
         "created" => "Angelegt",
         "saved" => "Gespeichert",
-        "refilled" => "Aus Abwesenheiten und Planung übernommen",
+        "refilled" => "Aus Abwesenheiten und Planung aktualisiert",
         "handed_over" => "Zur Akkordpflege übergeben",
         "piecework_saved" => "Akkord gespeichert",
         "returned" => "Akkord gepflegt, zurück an das Büro",
@@ -315,8 +316,8 @@ internal sealed class TimesheetService(
         {
             if (sheets.TryGetValue(month, out var s))
             {
-                days.AddRange(s.Days.Where(d => d.Kind is TimesheetDayKind.Vacation or TimesheetDayKind.Sick)
-                    .Select(d => new TimesheetYearDay(d.Date, d.Kind == TimesheetDayKind.Sick, d.KindFraction)));
+                days.AddRange(s.Days.Where(d => d.Kind is TimesheetDayKind.Vacation or TimesheetDayKind.Sick or TimesheetDayKind.SickCertified)
+                    .Select(d => new TimesheetYearDay(d.Date, d.Kind != TimesheetDayKind.Vacation, d.KindFraction, d.Kind == TimesheetDayKind.SickCertified)));
                 meals[month - 1] = s.Days.Count(d => d.Away);
             }
             else if (absenceOn)
@@ -324,8 +325,9 @@ internal sealed class TimesheetService(
                 var first = new DateOnly(year, month, 1);
                 var absences = await staff.AbsenceDaysAsync(sheet.EmployeeId, first, first.AddMonths(1).AddDays(-1), cancellationToken);
                 fromAbsences |= absences.Count > 0;
-                days.AddRange(absences.Where(a => a.Category is StaffAbsenceCategory.Vacation or StaffAbsenceCategory.Sick)
-                    .Select(a => new TimesheetYearDay(a.Day, a.Category == StaffAbsenceCategory.Sick, a.Fraction)));
+                days.AddRange(absences.Where(a => a.Category is StaffAbsenceCategory.Vacation or StaffAbsenceCategory.Sick or StaffAbsenceCategory.SickCertified)
+                    .Select(a => new TimesheetYearDay(a.Day, a.Category != StaffAbsenceCategory.Vacation, a.Fraction,
+                        a.Category == StaffAbsenceCategory.SickCertified)));
             }
         }
 
@@ -391,15 +393,18 @@ internal sealed class TimesheetService(
     }
 
     /// <summary>
-    /// Vorbelegung leerer Tage: Feiertage an Arbeitstagen, genehmigte Abwesenheiten (Urlaub, Krankheit, unbezahlt, sonstige)
-    /// und geplante Einsätze (Baustelle, Beginn und Ende, Pause bei mehr als sechs Stunden, Verpflegung bei mehr als acht Stunden).
-    /// Tage mit Eingaben bleiben unverändert.
+    /// Vorbelegung beim Anlegen und Aktualisieren. Leere Tage: Feiertage an Arbeitstagen, genehmigte Abwesenheiten (Urlaub,
+    /// Krankheit, Krank mit AU, unbezahlt, sonstige; Kennzeichnung „aus Abwesenheiten“) und geplante Einsätze (Baustelle, Beginn
+    /// und Ende, Pause bei mehr als sechs Stunden, Verpflegung bei mehr als acht Stunden). Tage mit der Kennzeichnung „aus
+    /// Abwesenheiten“ werden an geänderte oder gelöschte Abwesenheiten angeglichen (nur die Tagesart). Alle übrigen Tage mit
+    /// Eingaben, auch von Hand gesetzte Tagesarten, bleiben unverändert.
     /// </summary>
     public async Task<int> PrefillAsync(Timesheet sheet, StaffMember employee, CancellationToken cancellationToken)
     {
         var modules = await ModulesAsync(cancellationToken);
         var holidays = await staff.HolidaysAsync(sheet.FirstDay, sheet.LastDay, cancellationToken);
-        var absences = modules.IsEnabled(AppModules.Absence)
+        var absenceOn = modules.IsEnabled(AppModules.Absence);
+        var absences = absenceOn
             ? (await staff.AbsenceDaysAsync(sheet.EmployeeId, sheet.FirstDay, sheet.LastDay, cancellationToken)).ToDictionary(a => a.Day)
             : [];
         var planned = modules.IsEnabled(AppModules.Planning) && employee.UserId is { } userId
@@ -409,8 +414,33 @@ internal sealed class TimesheetService(
         var sites = await SiteNamesAsync(bauakteIds, cancellationToken);
         var settings = await SettingsAsync(cancellationToken);
         var changed = 0;
-        foreach (var day in sheet.Days.Where(d => d.IsEmpty))
+        foreach (var day in sheet.Days.OrderBy(d => d.Date))
         {
+            absences.TryGetValue(day.Date, out var absence);
+            // Ohne das Modul „Urlaub und Abwesenheit“ gibt es nichts abzugleichen; übernommene Tage bleiben dann, wie sie sind.
+            if (day.FromAbsence && absenceOn)
+            {
+                if (absence is not null)
+                {
+                    var kind = KindOf(absence.Category);
+                    if (kind != day.Kind || absence.Fraction != day.KindFraction)
+                    {
+                        day.ApplyAbsence(kind, absence.Fraction);
+                        changed++;
+                    }
+
+                    continue;
+                }
+
+                day.ClearAbsence();
+                changed++;
+            }
+
+            if (!day.IsEmpty)
+            {
+                continue;
+            }
+
             if (holidays.ContainsKey(day.Date) && employee.IsWorkDay(day.Date))
             {
                 day.ChangeKind(TimesheetDayKind.Holiday, 1);
@@ -418,9 +448,9 @@ internal sealed class TimesheetService(
                 continue;
             }
 
-            if (absences.TryGetValue(day.Date, out var absence))
+            if (absence is not null)
             {
-                day.ChangeKind(KindOf(absence.Category), absence.Fraction);
+                day.ApplyAbsence(KindOf(absence.Category), absence.Fraction);
                 changed++;
                 if (absence.Fraction >= 1)
                 {
@@ -449,6 +479,7 @@ internal sealed class TimesheetService(
     {
         StaffAbsenceCategory.Vacation => TimesheetDayKind.Vacation,
         StaffAbsenceCategory.Sick => TimesheetDayKind.Sick,
+        StaffAbsenceCategory.SickCertified => TimesheetDayKind.SickCertified,
         StaffAbsenceCategory.Unpaid => TimesheetDayKind.Unpaid,
         _ => TimesheetDayKind.OtherPaid,
     };

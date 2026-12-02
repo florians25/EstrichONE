@@ -178,4 +178,29 @@ public sealed class TimesheetCalculatorTests
         TimesheetCalculator.PieceSuggestion(100, 2, null).ShouldBeNull();
         TimesheetCalculator.PieceSuggestion(null, 2, 2m).ShouldBeNull();
     }
+
+    [Fact]
+    public void SickWithCertificate_CountsAsSickness_ForSickPayAndTheYear()
+    {
+        // Mo Krank, Di und Mi Krank mit AU, Do Krank mit AU halber Tag: 3,5 Krankheitstage, davon 2,5 mit AU.
+        var days = new[]
+        {
+            Day(0, null, null, null, TimesheetDayKind.Sick), Day(1, null, null, null, TimesheetDayKind.SickCertified),
+            Day(2, null, null, null, TimesheetDayKind.SickCertified), Day(3, null, null, null, TimesheetDayKind.SickCertified, 0.5m),
+        };
+        var totals = TimesheetCalculator.Totals(days, 20, 0);
+        totals.SickDays.ShouldBe(3.5m);
+        totals.SickCertifiedDays.ShouldBe(2.5m);
+        // Lohnfortzahlung = Krankheitstage (mit und ohne AU) × Stunden je Tag × Stundenlohn.
+        var sickPay = TimesheetCalculator.Wages(totals, new TimesheetWageInput(20, 0, 8)).Lines.Single(l => l.Key == "sickPay");
+        sickPay.Quantity.ShouldBe(28);
+        sickPay.Amount.ShouldBe(560);
+
+        static bool IsWorkDay(DateOnly d) => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+        var year = TimesheetCalculator.Year(2027, 30, 0, [
+            new(Monday, true, 1), new(Monday.AddDays(1), true, 1, Certified: true), new(Monday.AddDays(7), true, 1, Certified: true)], IsWorkDay, []);
+        year.Sick.Select(p => p.Text).ShouldBe(["01.03. bis 02.03.2027 (davon 1 mit AU)", "08.03.2027 mit AU"]);
+        year.SickTotal.ShouldBe(3);
+        year.SickCertifiedTotal.ShouldBe(2);
+    }
 }

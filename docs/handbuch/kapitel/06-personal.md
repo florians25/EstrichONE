@@ -69,6 +69,10 @@ Wurde die elektronische AU (eAU) bei der Krankenkasse abgerufen, tragen Sie **eA
 **AU-Bescheinigung** zeigt dann „eAU abgerufen“. Andernfalls zeigt sie „vorhanden“, „fehlt“, „ab …“ (noch nicht fällig)
 oder „nicht erforderlich“.
 
+Liegt die AU vor, ohne dass Sie die Bescheinigung hochladen, wählen Sie als Art **Krank mit AU** (Standardart, Kürzel AU).
+Krankmeldungen dieser Art, mit hochgeladener AU-Bescheinigung oder mit abgerufener eAU erscheinen im Stundenzettel als
+**Krank mit AU** (siehe Kapitel Stundenzettel).
+
 ### Warnungen bei Krankmeldungen und Abwesenheiten
 
 Über der Liste der Krankmeldungen stehen die **Warnungen** mit Status (Dringend, Warnung, Hinweis), Stichtag und

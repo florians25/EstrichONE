@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	dayAmounts, dayPayload, defaultMonth, duration, kindKey, parseAmount, parseKind, parseMonthKey, parsePause, parseTime, pieceSuggestion, recalc, toRow,
-	totals, workMinutes, type TimesheetDay,
+	statusIcon, statusState, totals, workMinutes, type TimesheetDay,
 } from "../webapp/util/timesheets";
 
 const day = (date: string, extra: Partial<TimesheetDay> = {}): TimesheetDay => ({
@@ -90,6 +90,28 @@ describe("Stundenzettel: Rechenregeln der Vorlage", () => {
 		const payload = dayPayload([row, second]);
 		expect(payload[0]).toMatchObject({ start: "07:00:00", end: "16:00:00", breakMinutes: 30, area: 60, workers: 2, site: "Halle Nord", kind: "none" });
 		expect(payload[1]).toMatchObject({ breakMinutes: 30, pieceAmount: 80, away: true });
+	});
+
+	it("Krank mit AU: eigene Tagesart, Kennzeichnung „Aus Abwesenheiten“ bis zur Änderung von Hand", () => {
+		expect(parseKind("sickCertified")).toEqual({ kind: "sickCertified", fraction: 1 });
+		expect(kindKey("sickCertified", 1)).toBe("sickCertified");
+		const adopted = toRow(day("2027-05-24", { kind: "sickCertified", fromAbsence: true }));
+		expect(adopted.kindKey).toBe("sickCertified");
+		expect(adopted.kindHint).toBe("Aus Abwesenheiten");
+		expect(recalc({ ...adopted, kindKey: "sick" }, 20, 0, null).kindHint).toBe("");
+		expect(recalc({ ...adopted, kindKey: "sick" }, 20, 0, null).fromAbsenceKey).toBe("sickCertified");
+		expect(dayPayload([recalc(adopted, 20, 0, null)])[0]).toMatchObject({ kind: "sickCertified", kindFraction: 1 });
+		// Abweichung zu den Abwesenheiten geht vor, ältere Server ohne Kennzeichnung zeigen keinen Hinweis.
+		expect(toRow(day("2027-05-28", { kind: "sick", absenceHint: "Laut Abwesenheiten: Krank mit AU" })).kindHint).toBe("Laut Abwesenheiten: Krank mit AU");
+		expect(toRow(day("2027-05-28", { kind: "sick" })).kindHint).toBe("");
+		expect(toRow(day("2027-05-06", { kind: "holiday", holidayName: "Christi Himmelfahrt" })).hint).toBe("Christi Himmelfahrt");
+	});
+
+	it("zeigt den Status einheitlich mit Farbe und Symbol", () => {
+		expect([null, "draft", "piecework", "pieceworkDone", "closed"].map((s) => statusState(s as never)))
+			.toEqual(["None", "Information", "Warning", "Indication05", "Success"]);
+		expect(statusIcon(null)).toBe("sap-icon://status-inactive");
+		expect(statusIcon("closed")).toBe("sap-icon://locked");
 	});
 
 	it("schlägt den Vormonat vor und liest Monatsschlüssel", () => {

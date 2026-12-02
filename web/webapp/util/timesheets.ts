@@ -4,7 +4,7 @@
  */
 
 export type TimesheetStatus = "draft" | "piecework" | "pieceworkDone" | "closed";
-export type DayKind = "none" | "vacation" | "sick" | "holiday" | "unpaid" | "badWeather" | "otherPaid";
+export type DayKind = "none" | "vacation" | "sick" | "sickCertified" | "holiday" | "unpaid" | "badWeather" | "otherPaid";
 
 export interface TimesheetHeader {
 	hourlyRate: number | null; supplement: number | null; pieceRate: number | null; dailyHours: number | null;
@@ -18,20 +18,23 @@ export interface TimesheetDay {
 	kind: DayKind; kindFraction: number; pieceAmount: number | null; workers: number | null; area: number | null; bauakteId: string | null;
 	site: string | null; away: boolean; note: string | null; minutes: number; hours: number; wage: number; supplement: number; total: number;
 	pieceSuggestion: number | null; absenceHint: string | null;
+	/** Tagesart aus „Urlaub und Abwesenheit“ übernommen (Aktualisieren gleicht sie mit den Abwesenheiten ab). Ältere Server: fehlt. */
+	fromAbsence?: boolean;
 }
 
 export interface WageLine { key: string; name: string; unit: string; quantity: number | null; factor: number; amount: number; quantityIsMoney: boolean; hours: number; computed: boolean }
-export interface Period { from: string; to: string; days: number; running: number; text: string }
+export interface Period { from: string; to: string; days: number; running: number; text: string; certifiedDays?: number }
 
 export interface TimesheetResponse {
 	id: string; employeeId: string; employeeName: string; personnelNumber: string | null; year: number; month: number; monthTitle: string;
 	status: TimesheetStatus; statusText: string; hourlyRateEffective: number; supplementEffective: number; rateSource: string; dailyHoursEffective: number;
 	header: TimesheetHeader; days: TimesheetDay[];
 	totals: { minutes: number; hours: number; wage: number; supplement: number; total: number; piece: number; area: number; awayDays: number;
-		vacationDays: number; sickDays: number; holidayDays: number; unpaidDays: number; badWeatherDays: number; otherPaidDays: number };
+		vacationDays: number; sickDays: number; holidayDays: number; unpaidDays: number; badWeatherDays: number; otherPaidDays: number;
+		sickCertifiedDays?: number };
 	wages: { lines: WageLine[]; gross: number; advance: number; timeWageHours: number; paidHours: number };
 	yearSummary: { year: number; entitlement: number; carryOver: number; totalEntitlement: number; vacation: Period[]; vacationTaken: number;
-		vacationRemaining: number; sick: Period[]; sickTotal: number; mealDays: number[]; mealTotal: number };
+		vacationRemaining: number; sick: Period[]; sickTotal: number; mealDays: number[]; mealTotal: number; sickCertifiedTotal?: number };
 	yearSource: string; pieceworkUserId: string | null; pieceworkUserName: string | null; handedOverAt: string | null; closedAt: string | null;
 	closedByName: string | null; sentToAdvisorAt: string | null;
 	history: { at: string; userName: string; action: string; text: string; comment: string | null }[];
@@ -50,7 +53,7 @@ export interface MyTimesheetItem {
 	vacationDays: number; sickDays: number; vacationRemaining: number;
 }
 
-/** Statusfarbe (Fiori ObjectStatus): Akkordpflege und Rückgabe hervorgehoben, Abschluss als Erfolg. */
+/** Statusfarbe (Fiori ObjectStatus): In Bearbeitung Information, Akkordpflege Warnung, Akkord gepflegt Hinweis, Abschluss Erfolg. */
 export function statusState(status: TimesheetStatus | null): "None" | "Information" | "Warning" | "Success" | "Indication05" {
 	switch (status) {
 		case "draft": return "Information";
@@ -61,12 +64,24 @@ export function statusState(status: TimesheetStatus | null): "None" | "Informati
 	}
 }
 
+/** Symbol zum Status (Liste und Objektseite einheitlich). */
+export function statusIcon(status: TimesheetStatus | null): string {
+	switch (status) {
+		case "draft": return "sap-icon://edit";
+		case "piecework": return "sap-icon://forward";
+		case "pieceworkDone": return "sap-icon://response";
+		case "closed": return "sap-icon://locked";
+		default: return "sap-icon://status-inactive";
+	}
+}
+
 /** Art des Tages für die Auswahl (halber Urlaubstag als eigene Wahl). */
 export const kindOptions: { key: string; text: string }[] = [
 	{ key: "none", text: "" },
 	{ key: "vacation", text: "Urlaub" },
 	{ key: "vacation-half", text: "Urlaub (halber Tag)" },
 	{ key: "sick", text: "Krank" },
+	{ key: "sickCertified", text: "Krank mit AU" },
 	{ key: "holiday", text: "Feiertag" },
 	{ key: "unpaid", text: "Unbezahlt" },
 	{ key: "badWeather", text: "Schlechtwetter" },
@@ -171,6 +186,15 @@ export interface EditRow {
 	startText: string; endText: string; pauseText: string; kindKey: string;
 	pieceText: string; workersText: string; areaText: string; bauakteId: string | null; site: string; away: boolean; note: string;
 	minutes: number; durationText: string; wageText: string; totalText: string; suggestionText: string; hint: string; invalid: string[];
+	/** Hinweis unter der Tagesart: Abweichung zu „Urlaub und Abwesenheit“ bzw. „Aus Abwesenheiten“, solange die übernommene Tagesart unverändert ist. */
+	kindHint: string; absenceHint: string; fromAbsenceKey: string | null;
+}
+
+/** Kennzeichnung übernommener Tage. */
+export const FROM_ABSENCE_HINT = "Aus Abwesenheiten";
+function kindHintOf(row: Pick<EditRow, "absenceHint" | "fromAbsenceKey" | "kindKey">): string {
+	if (row.absenceHint) return row.absenceHint;
+	return row.fromAbsenceKey !== null && row.fromAbsenceKey === row.kindKey ? FROM_ABSENCE_HINT : "";
 }
 
 const number = (value: number | null | undefined, digits = 2) =>
@@ -194,8 +218,10 @@ export function toRow(d: TimesheetDay): EditRow {
 		startText: shortTime(d.start), endText: shortTime(d.end), pauseText: d.breakMinutes ? duration(d.breakMinutes) : "",
 		kindKey: kindKey(d.kind, d.kindFraction), pieceText: number(d.pieceAmount), workersText: d.workers ? String(d.workers) : "",
 		areaText: number(d.area), bauakteId: d.bauakteId, site: d.site ?? "", away: d.away, note: d.note ?? "",
-		minutes: 0, durationText: "", wageText: "", totalText: "", suggestionText: "", hint: d.absenceHint ?? (d.holidayName ?? ""), invalid: [],
+		minutes: 0, durationText: "", wageText: "", totalText: "", suggestionText: "", hint: d.holidayName ?? "", invalid: [],
+		kindHint: "", absenceHint: d.absenceHint ?? "", fromAbsenceKey: d.fromAbsence ? kindKey(d.kind, d.kindFraction) : null,
 	};
+	row.kindHint = kindHintOf(row);
 	return row;
 }
 
@@ -218,7 +244,7 @@ export function recalc(row: EditRow, rate: number, supplement: number, pieceRate
 	const amounts = dayAmounts(minutes, rate, supplement);
 	const suggestion = pieceSuggestion(area ?? null, invalid.includes("workers") ? null : workers, pieceRate);
 	return {
-		...row, invalid, minutes,
+		...row, invalid, minutes, kindHint: kindHintOf(row),
 		// Gültige Eingaben einheitlich anzeigen (wie Excel nach Enter): „7“ → 07:00, „30“ → 0:30.
 		startText: typeof start === "string" ? shortTime(start) : row.startText, endText: typeof end === "string" ? shortTime(end) : row.endText,
 		pauseText: typeof pause === "number" ? (pause ? duration(pause) : "") : row.pauseText, durationText: minutes ? duration(minutes) : "", wageText: minutes ? money(amounts.wage) : "",

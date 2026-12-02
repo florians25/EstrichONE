@@ -110,6 +110,10 @@ public static class StandardAbsenceTypes
     public static readonly Guid Unpaid = Guid.Parse("01a10000-0000-7000-8000-000000000008");
     public static readonly Guid Closure = Guid.Parse("01a10000-0000-7000-8000-000000000009");
     public static readonly Guid Other = Guid.Parse("01a10000-0000-7000-8000-00000000000a");
+    public static readonly Guid SickCertified = Guid.Parse("01a10000-0000-7000-8000-00000000000b");
+
+    /// <summary>Schlüssel der Art „Krank mit AU“ (Krankheit mit Arbeitsunfähigkeitsbescheinigung).</summary>
+    public const string SickCertifiedKey = "sick_certificate";
 
     /// <summary>Id, Schlüssel, Name, Kürzel, Farbe, Grundart, genehmigungspflichtig, Urlaubskonto, beantragbar, bezahlt.</summary>
     public static IReadOnlyList<(Guid Id, string Key, string Name, string Code, string Color, AbsenceKind Kind, bool Approval, bool Counts, bool Requestable, bool Paid)> All { get; } =
@@ -124,6 +128,7 @@ public static class StandardAbsenceTypes
         (Unpaid, "unpaid", "Unbezahlter Urlaub", "UU", "#6D4C41", AbsenceKind.Other, true, false, true, false),
         (Closure, "closure", "Betriebsferien", "BF", "#7CB342", AbsenceKind.Vacation, false, true, false, true),
         (Other, "other", "Sonstige Abwesenheit", "A", "#9E9E9E", AbsenceKind.Other, true, false, true, true),
+        (SickCertified, SickCertifiedKey, "Krank mit AU", "AU", "#C62828", AbsenceKind.Sick, false, false, false, true),
     ];
 
     /// <summary>Standardart zur Grundart (ältere Abwesenheiten ohne Art).</summary>
@@ -140,7 +145,8 @@ public static class StandardAbsenceTypes
     public static List<AbsenceType> Create() => All.Select((t, i) =>
     {
         var type = AbsenceType.Create(t.Id, t.Key, t.Kind, true);
-        type.Update(t.Name, t.Code, t.Color, t.Kind, t.Approval, t.Counts, t.Requestable, t.Paid, true, (i + 1) * 10);
+        // „Krank mit AU“ kam später hinzu und steht in der Auswahl direkt nach „Krankheit“.
+        type.Update(t.Name, t.Code, t.Color, t.Kind, t.Approval, t.Counts, t.Requestable, t.Paid, true, t.Id == SickCertified ? 25 : (i + 1) * 10);
         return type;
     }).ToList();
 }

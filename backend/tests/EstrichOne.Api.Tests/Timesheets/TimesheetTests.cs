@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Planning;
+using EstrichOne.Api.Modules.Planning.Exports;
 using EstrichOne.Api.Modules.Timesheets;
 using EstrichOne.Api.Tests.Support;
 
@@ -21,6 +22,7 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
     private const int Year = 2027;
     private const int Month = 5;
     private ApiFactory _factory = null!;
+    private Guid _vacationId;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -71,7 +73,8 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         });
 
         // Abwesenheiten: Urlaub Mo 10.05. bis Mi 12.05., Krankheit Do 20.05. bis Fr 21.05.
-        await SendAsync<JsonNode>(office, HttpMethod.Put, $"/api/v1/planning/absences/{Guid.CreateVersion7()}", new
+        _vacationId = Guid.CreateVersion7();
+        await SendAsync<JsonNode>(office, HttpMethod.Put, $"/api/v1/planning/absences/{_vacationId}", new
         {
             userId = anna.Id, from = $"{Year}-05-10", to = $"{Year}-05-12", kind = "vacation",
         });
@@ -174,6 +177,106 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
 
         // Veraltete Version: Konflikt.
         await FailAsync(office, HttpMethod.Put, $"/api/v1/timesheets/{sheet.Id}", Save(sheet), HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task SickWithCertificate_ComesFromAbsences_RefillSyncsOnlyAdoptedDays_AndCountsAsSickness()
+    {
+        var (admin, office, anna, employeeId, _) = await ArrangeAsync();
+        using var _a = admin;
+        using var _o = office;
+
+        // Die Standardart „Krank mit AU“ gibt es auch in bestehenden Datenbanken (Migration).
+        var types = await SendAsync<List<JsonNode>>(admin, HttpMethod.Get, "/api/v1/hr/absence-types");
+        types.ShouldContain(t => (string?)t["key"] == StandardAbsenceTypes.SickCertifiedKey && (string?)t["name"] == "Krank mit AU");
+
+        var sheet = await SendAsync<TimesheetResponse>(office, HttpMethod.Post, "/api/v1/timesheets", new { employeeId, year = Year, month = Month });
+        DayOf(sheet, 10).Kind.ShouldBe(TimesheetDayKind.Vacation);
+        DayOf(sheet, 10).FromAbsence.ShouldBeTrue();
+        DayOf(sheet, 20).FromAbsence.ShouldBeTrue();
+        DayOf(sheet, 6).FromAbsence.ShouldBeFalse();
+
+        // Von Hand: Di 11.05. gearbeitet statt Urlaub, Mo 31.05. Krank mit AU, Fr 28.05. Krank (ohne Abwesenheit).
+        sheet = await SendAsync<TimesheetResponse>(office, HttpMethod.Put, $"/api/v1/timesheets/{sheet.Id}", Save(sheet, d => d.Date.Day switch
+        {
+            11 => d with { Kind = TimesheetDayKind.None, Start = new TimeOnly(7, 0), End = new TimeOnly(12, 0) },
+            31 => d with { Kind = TimesheetDayKind.SickCertified },
+            28 => d with { Kind = TimesheetDayKind.Sick },
+            _ => d,
+        }));
+        DayOf(sheet, 11).FromAbsence.ShouldBeFalse();
+        DayOf(sheet, 11).AbsenceHint!.ShouldContain("Urlaub");
+        DayOf(sheet, 12).FromAbsence.ShouldBeTrue();
+        DayOf(sheet, 31).Kind.ShouldBe(TimesheetDayKind.SickCertified);
+        DayOf(sheet, 31).FromAbsence.ShouldBeFalse();
+
+        // Danach im System gepflegt: Krank mit AU Mo 24.05. bis Di 25.05., Krank mit AU auch am Fr 28.05., Urlaub gelöscht.
+        await SendAsync<JsonNode>(admin, HttpMethod.Put, $"/api/v1/hr/sick-notes/{Guid.CreateVersion7()}", new
+        {
+            userId = anna, from = $"{Year}-05-24", to = $"{Year}-05-25", typeId = StandardAbsenceTypes.SickCertified,
+        });
+        await SendAsync<JsonNode>(admin, HttpMethod.Put, $"/api/v1/hr/sick-notes/{Guid.CreateVersion7()}", new
+        {
+            userId = anna, from = $"{Year}-05-28", to = $"{Year}-05-28", typeId = StandardAbsenceTypes.SickCertified,
+        });
+        (await office.DeleteAsync($"/api/v1/planning/absences/{_vacationId}", Ct)).EnsureSuccessStatusCode();
+
+        // Mit der Art „Krank mit AU“ gilt die AU als vorhanden (keine Warnung „AU fehlt“), „Krankheit“ ohne Nachweis nicht.
+        var notes = await SendAsync<List<JsonNode>>(admin, HttpMethod.Get, $"/api/v1/hr/sick-notes?year={Year}");
+        notes.Where(n => (string?)n["typeId"] == StandardAbsenceTypes.SickCertified.ToString()).ShouldAllBe(n => (string?)n["certificateStatus"] == "attached");
+        notes.Single(n => (string?)n["from"] == $"{Year}-05-20")["certificateStatus"]!.GetValue<string>().ShouldNotBe("attached");
+
+        sheet = await SendAsync<TimesheetResponse>(office, HttpMethod.Post, $"/api/v1/timesheets/{sheet.Id}/refill");
+        DayOf(sheet, 24).Kind.ShouldBe(TimesheetDayKind.SickCertified);
+        DayOf(sheet, 25).Kind.ShouldBe(TimesheetDayKind.SickCertified);
+        DayOf(sheet, 24).FromAbsence.ShouldBeTrue();
+        // Übernommene Urlaubstage folgen der gelöschten Abwesenheit, der von Hand geänderte Tag bleibt.
+        DayOf(sheet, 10).Kind.ShouldBe(TimesheetDayKind.None);
+        DayOf(sheet, 12).Kind.ShouldBe(TimesheetDayKind.None);
+        DayOf(sheet, 10).FromAbsence.ShouldBeFalse();
+        DayOf(sheet, 11).Start.ShouldBe(new TimeOnly(7, 0));
+        DayOf(sheet, 11).AbsenceHint.ShouldBeNull();
+        // Von Hand gesetzte Tagesart wird nicht überschrieben, die Tabelle weist auf die Abweichung hin.
+        DayOf(sheet, 28).Kind.ShouldBe(TimesheetDayKind.Sick);
+        DayOf(sheet, 28).AbsenceHint!.ShouldContain("Krank mit AU");
+        DayOf(sheet, 31).Kind.ShouldBe(TimesheetDayKind.SickCertified);
+        DayOf(sheet, 3).Start.ShouldBe(new TimeOnly(7, 0));
+        sheet.History[0].Action.ShouldBe("refilled");
+
+        // Summen: 20., 21. (Krank), 24., 25., 31. (Krank mit AU), 28. (Krank) = 6 Krankheitstage, davon 3 mit AU.
+        sheet.Totals.SickDays.ShouldBe(6);
+        sheet.Totals.SickCertifiedDays.ShouldBe(3);
+        sheet.Wages.Lines.Single(l => l.Key == "sickPay").Quantity.ShouldBe(48);
+        sheet.YearSummary.SickTotal.ShouldBe(6);
+        sheet.YearSummary.SickCertifiedTotal.ShouldBe(3);
+        sheet.YearSummary.Sick.Select(p => p.Text).ShouldBe(["20.05. bis 25.05.2027 (davon 2 mit AU)", "28.05. bis 31.05.2027 (davon 1 mit AU)"]);
+        var list = await SendAsync<List<TimesheetListItem>>(office, HttpMethod.Get, $"/api/v1/timesheets?year={Year}&month={Month}");
+        list.Single(r => r.EmployeeId == employeeId).SickDays.ShouldBe(6);
+
+        // Excel für den Steuerberater: Tagesart in der Baustellenspalte, Zeiträume mit AU.
+        using var excel = await office.GetAsync($"/api/v1/timesheets/{sheet.Id}/xlsx", Ct);
+        excel.EnsureSuccessStatusCode();
+        using var zip = new ZipArchive(await excel.Content.ReadAsStreamAsync(Ct));
+        var xml = string.Concat(zip.Entries.Where(e => e.FullName.StartsWith("xl/", StringComparison.Ordinal) && e.FullName.EndsWith(".xml", StringComparison.Ordinal))
+            .Select(e => new StreamReader(e.Open(), Encoding.UTF8).ReadToEnd()));
+        xml.ShouldContain("Krank mit AU");
+        xml.ShouldContain("(davon 2 mit AU)");
+
+        using var pdf = await office.GetAsync($"/api/v1/timesheets/{sheet.Id}/pdf", Ct);
+        pdf.EnsureSuccessStatusCode();
+        (await pdf.Content.ReadAsByteArrayAsync(Ct)).Length.ShouldBeGreaterThan(1000);
+    }
+
+    [Fact]
+    public void SickWithCertificate_Category_FromTypeOrUploadedCertificate()
+    {
+        var all = StandardAbsenceTypes.Create().ToDictionary(t => t.Id);
+        TimesheetStaff.Categorize(AbsenceKind.Sick, all[StandardAbsenceTypes.Sick]).ShouldBe(StaffAbsenceCategory.Sick);
+        TimesheetStaff.Categorize(AbsenceKind.Sick, all[StandardAbsenceTypes.Sick], hasCertificate: true).ShouldBe(StaffAbsenceCategory.SickCertified);
+        TimesheetStaff.Categorize(AbsenceKind.Sick, all[StandardAbsenceTypes.SickCertified]).ShouldBe(StaffAbsenceCategory.SickCertified);
+        TimesheetStaff.Categorize(AbsenceKind.Sick, all[StandardAbsenceTypes.ChildSick], hasCertificate: true).ShouldBe(StaffAbsenceCategory.Unpaid);
+        TimesheetService.KindOf(StaffAbsenceCategory.SickCertified).ShouldBe(TimesheetDayKind.SickCertified);
+        all[StandardAbsenceTypes.SickCertified].SortOrder.ShouldBe(25);
     }
 
     [Fact]

@@ -62,13 +62,13 @@
 					</OverflowToolbar>
 				</headerToolbar>
 				<columns>
-					<Column width="9rem"><Text text="Bestellung"/></Column>
-					<Column width="10rem"><Text text="Liefertermin"/></Column>
-					<Column width="11rem" minScreenWidth="52rem" demandPopin="true"><Text text="Lieferant"/></Column>
-					<Column minScreenWidth="56rem" demandPopin="true"><Text text="Bauakte und Lieferadresse"/></Column>
-					<Column minScreenWidth="64rem" demandPopin="true"><Text text="Positionen"/></Column>
-					<Column width="7rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Summe"/></Column>
-					<Column width="10rem"><Text text="Status"/></Column>
+					<Column width="9rem"><Text text="Bestellung" wrapping="false"/></Column>
+					<Column width="10rem"><Text text="Liefertermin" wrapping="false"/></Column>
+					<Column width="11rem" minScreenWidth="52rem" demandPopin="true"><Text text="Lieferant" wrapping="false"/></Column>
+					<Column minScreenWidth="56rem" demandPopin="true"><Text text="Bauakte/Lieferadresse" wrapping="false"/></Column>
+					<Column minScreenWidth="64rem" demandPopin="true"><Text text="Positionen" wrapping="false"/></Column>
+					<Column width="7rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Summe" wrapping="false"/></Column>
+					<Column width="10rem"><Text text="Status" wrapping="false"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen" highlight="{= ${view>overdue} ? 'Error' : 'None' }">
@@ -84,7 +84,7 @@
 						</VBox>
 						<Text text="{view>linesText}" maxLines="2"/>
 						<Text text="{view>totalText}" class="eoTabular"/>
-						<ObjectStatus text="{path: 'view>status', formatter: 'fmt.orderStatusText'}" state="{path: 'view>status', formatter: 'fmt.orderStatusState'}"/>
+						<ObjectStatus text="{path: 'view>status', formatter: 'fmt.orderStatusText'}" state="{path: 'view>status', formatter: 'fmt.orderStatusState'}" class="eoTableStatus"/>
 					</ColumnListItem>
 				</items>
 			</Table>

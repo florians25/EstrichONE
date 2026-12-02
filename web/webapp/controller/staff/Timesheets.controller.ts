@@ -17,7 +17,7 @@ import { openForm } from "../../util/forms";
 import { uuidv7 } from "../../util/ids";
 import type { RouteMatch } from "../../util/router";
 import {
-	defaultMonth, money, monthKey, parseMonthKey, statusState, timesheetsOffice, type MyTimesheetItem, type TimesheetListItem, type TimesheetResponse,
+	defaultMonth, money, monthKey, parseMonthKey, statusIcon, statusState, timesheetsOffice, type MyTimesheetItem, type TimesheetListItem, type TimesheetResponse,
 } from "../../util/timesheets";
 import { downloadBlob } from "../../util/timesheetDialogs";
 
@@ -54,7 +54,7 @@ export default class Timesheets extends BaseController {
 		m.setProperty("/subtitle", pieceOnly
 			? "Vom Büro übergebene Stundenzettel. Pflegen Sie Akkord, Anzahl Arbeiter und m² und geben Sie den Stundenzettel zurück."
 			: office
-				? "Je Mitarbeiter und Monat wie die bisherige Excel: Büro erfasst, Akkordpflege ergänzt den Akkord, danach Abschluss und PDF für den Steuerberater."
+				? ""
 				: "Ihre Stundenzettel, sobald das Büro sie angelegt hat. Öffnen Sie einen Monat für alle Tage und das PDF.");
 		const month = parseMonthKey(match.query.get("monat"));
 		if (month) m.setProperty("/monthKey", monthKey(month.year, month.month));
@@ -85,7 +85,7 @@ export default class Timesheets extends BaseController {
 			} else {
 				const mine = await get<MyTimesheetItem[]>("timesheets/mine");
 				m.setProperty("/mine", mine.map((t) => ({
-					...t, statusState: statusState(t.status), hoursText: `${hours(t.hours)} h`, pieceText: money(t.piece),
+					...t, statusState: statusState(t.status), statusIcon: statusIcon(t.status), hoursText: `${hours(t.hours)} h`, pieceText: money(t.piece),
 					remainingText: `${days(t.vacationRemaining)} Tage`,
 				})));
 			}
@@ -103,7 +103,7 @@ export default class Timesheets extends BaseController {
 		const rows = this.items.filter((r) => (!status || (status === "none" ? !r.status : r.status === status))
 			&& (!search || r.employeeName.toLowerCase().includes(search) || (r.personnelNumber ?? "").toLowerCase().includes(search)));
 		m.setProperty("/rows", rows.map((r) => ({
-			...r, statusState: statusState(r.status), hoursText: r.status ? `${hours(r.hours)} h` : "", pieceText: r.status ? money(r.piece) : "",
+			...r, statusState: statusState(r.status), statusIcon: statusIcon(r.status), hoursText: r.status ? `${hours(r.hours)} h` : "", pieceText: r.status ? money(r.piece) : "",
 			grossText: r.status ? money(r.gross) : "", absenceText: r.status ? `${days(r.vacationDays)} / ${days(r.sickDays)} Tage` : "",
 			sentText: r.sentToAdvisorAt ? `An Steuerberater ${new Date(r.sentToAdvisorAt).toLocaleDateString("de-DE")}` : "",
 		})));
@@ -283,9 +283,9 @@ export default class Timesheets extends BaseController {
 				void edit((ev.getSource() as Control).getBindingContext()?.getObject() as RateView);
 			}, cells: [new Text({ text: "{employeeName}" }), new Text({ text: "{validText}" }), new Text({ text: "{rateText}" }), new Text({ text: "{supplementText}" }),
 				new Text({ text: "{note}" })] }) },
-			columns: [new Column({ header: new Text({ text: "Mitarbeiter" }) }), new Column({ header: new Text({ text: "Gültig ab" }), width: "8rem" }),
-				new Column({ header: new Text({ text: "Stundenlohn" }), width: "8rem", hAlign: "End" }),
-				new Column({ header: new Text({ text: "Zuschlag" }), width: "7rem", hAlign: "End" }), new Column({ header: new Text({ text: "Bemerkung" }), minScreenWidth: "40rem", demandPopin: true })],
+			columns: [new Column({ header: new Text({ text: "Mitarbeiter", wrapping: false }) }), new Column({ header: new Text({ text: "Gültig ab", wrapping: false }), width: "8rem" }),
+				new Column({ header: new Text({ text: "Stundenlohn", wrapping: false }), width: "8rem", hAlign: "End" }),
+				new Column({ header: new Text({ text: "Zuschlag", wrapping: false }), width: "7rem", hAlign: "End" }), new Column({ header: new Text({ text: "Bemerkung", wrapping: false }), minScreenWidth: "40rem", demandPopin: true })],
 			noDataText: "Noch keine Stundenlöhne. Ohne Eintrag gilt der Stundensatz aus dem Personalstamm.",
 			headerToolbar: new Toolbar({ content: [new Title({ text: "Stundenlöhne mit „gültig ab“", level: "H2" }), new ToolbarSpacer(),
 				new Button({ text: "Hinzufügen", icon: "sap-icon://add", press: () => void edit() })] }),

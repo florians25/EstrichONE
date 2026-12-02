@@ -7562,6 +7562,22 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                             Requestable = true,
                             RequiresApproval = true,
                             SortOrder = 100
+                        },
+                        new
+                        {
+                            Id = new Guid("01a10000-0000-7000-8000-00000000000b"),
+                            Code = "AU",
+                            Color = "#C62828",
+                            CountsAsVacation = false,
+                            IsActive = true,
+                            IsPaid = true,
+                            IsSystem = true,
+                            Key = "sick_certificate",
+                            Kind = "Sick",
+                            Name = "Krank mit AU",
+                            Requestable = false,
+                            RequiresApproval = false,
+                            SortOrder = 25
                         });
                 });
 
@@ -9767,6 +9783,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly?>("End")
                         .HasColumnType("time without time zone")
                         .HasColumnName("end");
+
+                    b.Property<bool>("FromAbsence")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_absence");
 
                     b.Property<string>("Kind")
                         .IsRequired()

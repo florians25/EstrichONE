@@ -176,7 +176,7 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
         annaClient.WithToken((await annaClient.LoginOkAsync("anna")).AccessToken);
 
         var types = await SendAsync<List<AbsenceTypeView>>(annaClient, HttpMethod.Get, "/api/v1/hr/absence-types");
-        types.Select(t => t.Key).ShouldBe(["vacation", "sick", "child_sick", "school", "training", "special_leave", "overtime", "unpaid", "closure", "other"]);
+        types.Select(t => t.Key).ShouldBe(["vacation", "sick", "sick_certificate", "child_sick", "school", "training", "special_leave", "overtime", "unpaid", "closure", "other"]);
         types.Single(t => t.Key == "child_sick").IsSickness.ShouldBeTrue();
         var mine = await SendAsync<MyVacation>(annaClient, HttpMethod.Get, "/api/v1/hr/me");
         mine.Types.ShouldNotBeNull().ShouldNotContain(t => t.IsSickness || t.Key == "closure");

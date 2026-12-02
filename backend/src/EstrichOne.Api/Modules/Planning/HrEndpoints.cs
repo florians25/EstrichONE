@@ -919,7 +919,8 @@ internal static class HrEndpoints
     /// <summary>Stand des AU-Nachweises je Eintrag (gleiche Regel wie die Warnung „AU fehlt“).</summary>
     internal static (string Status, DateOnly? Due) Certificate(Absence a, (DateOnly From, DateOnly To) sickCase, int dueDay, DateOnly today)
     {
-        if (a.CertificateFileId is not null)
+        // Art „Krank mit AU“: das Büro bestätigt mit der Art, dass die AU vorliegt.
+        if (a.CertificateFileId is not null || a.TypeId == StandardAbsenceTypes.SickCertified)
         {
             return ("attached", null);
         }

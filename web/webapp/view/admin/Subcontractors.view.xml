@@ -29,12 +29,12 @@
 							</OverflowToolbar>
 						</headerToolbar>
 						<columns>
-							<Column><Text text="Firma"/></Column>
-							<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Kontakt"/></Column>
-							<Column width="7rem" hAlign="End"><Text text="Zugänge"/></Column>
-							<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Aktive Freigaben"/></Column>
-							<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Rückmeldungen"/></Column>
-							<Column width="7rem"><Text text="Status"/></Column>
+							<Column><Text text="Firma" wrapping="false"/></Column>
+							<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Kontakt" wrapping="false"/></Column>
+							<Column width="7rem" hAlign="End"><Text text="Zugänge" wrapping="false"/></Column>
+							<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Aktive Freigaben" wrapping="false"/></Column>
+							<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Rückmeldungen" wrapping="false"/></Column>
+							<Column width="7rem"><Text text="Status" wrapping="false"/></Column>
 						</columns>
 						<items>
 							<ColumnListItem type="Navigation" press=".onOpen">
@@ -51,7 +51,7 @@
 								<ObjectNumber number="{view>activeShares}"/>
 								<ObjectStatus text="{= ${view>unreadMessages} > 0 ? ${view>unreadMessages} + ' ungelesen' : '–' }" state="{= ${view>unreadMessages} > 0 ? 'Information' : 'None' }"
 									icon="{= ${view>unreadMessages} > 0 ? 'sap-icon://post' : '' }"/>
-								<ObjectStatus text="{path: 'view>isActive', formatter: 'fmt.activeText'}" state="{path: 'view>isActive', formatter: 'fmt.activeState'}"/>
+								<ObjectStatus text="{path: 'view>isActive', formatter: 'fmt.activeText'}" state="{path: 'view>isActive', formatter: 'fmt.activeState'}" class="eoTableStatus"/>
 							</ColumnListItem>
 						</items>
 					</Table>
@@ -70,12 +70,12 @@
 								</OverflowToolbar>
 							</headerToolbar>
 							<columns>
-								<Column><Text text="Bauakte"/></Column>
-								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Subunternehmer"/></Column>
-								<Column width="12rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum"/></Column>
-								<Column width="12rem"><Text text="Ablauf"/></Column>
-								<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Letzter Besuch"/></Column>
-								<Column width="9rem" hAlign="End"><Text text="Aktionen"/></Column>
+								<Column><Text text="Bauakte" wrapping="false"/></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Subunternehmer" wrapping="false"/></Column>
+								<Column width="12rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum" wrapping="false"/></Column>
+								<Column width="12rem"><Text text="Ablauf" wrapping="false"/></Column>
+								<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Letzter Besuch" wrapping="false"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Aktionen" wrapping="false"/></Column>
 							</columns>
 							<items>
 								<ColumnListItem type="Navigation" press=".onOpenShare">
@@ -85,7 +85,7 @@
 									</VBox>
 									<Text text="{view>subcontractorName}" wrapping="true"/>
 									<Text text="{view>periodText}"/>
-									<ObjectStatus text="{view>expiryText}" state="{view>expiryState}" icon="{view>expiryIcon}"/>
+									<ObjectStatus text="{view>expiryText}" state="{view>expiryState}" icon="{view>expiryIcon}" class="eoTableStatus"/>
 									<Text text="{view>visitText}"/>
 									<HBox justifyContent="End">
 										<Button icon="sap-icon://show" type="Transparent" tooltip="So sieht der Subunternehmer die Baustelle" press=".onPreview"/>

@@ -13,8 +13,8 @@
 					<Button id="tsRecall" text="Zurückholen" icon="sap-icon://undo" press=".onRecall" visible="{view>/s/can/recall}"/>
 					<Button id="tsClose" text="Abschließen" icon="sap-icon://complete" press=".onClose" visible="{view>/s/can/close}"/>
 					<Button id="tsReopen" text="Wieder öffnen" icon="sap-icon://unlocked" press=".onReopen" visible="{view>/s/can/reopen}"/>
-					<Button id="tsRefill" text="Übernehmen" icon="sap-icon://synchronize" press=".onRefill" visible="{view>/s/can/editAll}"
-						tooltip="Leere Tage aus Feiertagen, Abwesenheiten und Planung übernehmen"/>
+					<Button id="tsRefill" text="Aktualisieren" icon="sap-icon://synchronize" press=".onRefill" visible="{view>/s/can/editAll}"
+						tooltip="Leere Tage aus Feiertagen, Abwesenheiten und Planung füllen und aus Abwesenheiten übernommene Tage abgleichen. Eingaben von Hand bleiben erhalten."/>
 					<Button id="tsPdf" text="PDF" icon="sap-icon://pdf-attachment" press=".onPdf"/>
 					<Button id="tsExcel" text="Excel" icon="sap-icon://excel-attachment" press=".onExcel" visible="{view>/s/can/export}"/>
 				</f:actions>
@@ -25,7 +25,7 @@
 				<FlexBox wrap="Wrap" class="eoStaffHeaderFacts">
 					<VBox>
 						<Label text="Status"/>
-						<ObjectStatus id="tsStatus" text="{view>/s/statusText}" state="{view>/statusState}" inverted="true"/>
+						<ObjectStatus id="tsStatus" text="{view>/s/statusText}" state="{view>/statusState}" icon="{view>/statusIcon}" class="eoTableStatus"/>
 					</VBox>
 					<VBox>
 						<Label text="Stundenlohn"/>
@@ -59,22 +59,22 @@
 						<Table id="tsDays" items="{view>/rows}" fixedLayout="true" class="eoTimesheetGrid sapUiSizeCompact" sticky="ColumnHeaders" growing="false"
 							keyboardMode="Edit" alternateRowColors="false" popinLayout="GridSmall" contextualWidth="Auto">
 							<columns>
-								<Column width="5.6rem"><Text text="Tag"/><footer><Text text="Summe" class="eoStrong"/></footer></Column>
-								<Column width="4.4rem" hAlign="Center"><Text text="Anfang"/></Column>
-								<Column width="4.4rem" hAlign="Center"><Text text="Ende"/></Column>
-								<Column width="3.8rem" hAlign="Center"><Text text="Pause"/></Column>
-								<Column width="3.8rem" hAlign="End"><Text text="Dauer"/><footer><Text text="{view>/totals/durationText}" class="eoStrong eoTabular"/></footer></Column>
-								<Column width="8rem"><Text text="Art"/></Column>
-								<Column width="6rem" hAlign="End"><Text text="Akkord"/><footer><Text text="{view>/totals/pieceText}" class="eoStrong eoTabular"/></footer></Column>
-								<Column width="3.2rem" hAlign="Center"><Text text="Arb." tooltip="Anzahl Arbeiter"/></Column>
-								<Column width="4.6rem" hAlign="End"><Text text="m²"/><footer><Text text="{view>/totals/areaText}" class="eoStrong eoTabular"/></footer></Column>
-								<Column width="6rem" hAlign="End" minScreenWidth="84rem"><Text text="Lohn"/>
+								<Column width="5.6rem"><Text text="Tag" wrapping="false"/><footer><Text text="Summe" class="eoStrong"/></footer></Column>
+								<Column width="4.4rem" hAlign="Center"><Text text="Anfang" wrapping="false"/></Column>
+								<Column width="4.4rem" hAlign="Center"><Text text="Ende" wrapping="false"/></Column>
+								<Column width="3.8rem" hAlign="Center"><Text text="Pause" wrapping="false"/></Column>
+								<Column width="3.8rem" hAlign="End"><Text text="Dauer" wrapping="false"/><footer><Text text="{view>/totals/durationText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="10rem"><Text text="Art" wrapping="false"/></Column>
+								<Column width="6rem" hAlign="End"><Text text="Akkord" wrapping="false"/><footer><Text text="{view>/totals/pieceText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="3.2rem" hAlign="Center"><Text text="Arb." wrapping="false" tooltip="Anzahl Arbeiter"/></Column>
+								<Column width="4.6rem" hAlign="End"><Text text="m²" wrapping="false"/><footer><Text text="{view>/totals/areaText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="6rem" hAlign="End" minScreenWidth="84rem"><Text text="Lohn" wrapping="false"/>
 									<footer><Text text="{view>/totals/wageText}" class="eoStrong eoTabular"/></footer></Column>
-								<Column width="6.4rem" hAlign="End" minScreenWidth="56rem" demandPopin="true"><Text text="Lohn gesamt"/>
+								<Column width="6.4rem" hAlign="End" minScreenWidth="56rem" demandPopin="true"><Text text="Lohn gesamt" wrapping="false"/>
 									<footer><Text text="{view>/totals/totalText}" class="eoStrong eoTabular"/></footer></Column>
-								<Column minScreenWidth="40rem" demandPopin="true"><Text text="Baustelle"/></Column>
+								<Column minScreenWidth="40rem" demandPopin="true"><Text text="Baustelle" wrapping="false"/></Column>
 								<Column width="3.4rem" hAlign="Center" minScreenWidth="40rem" demandPopin="true">
-									<Text text="Ausw." tooltip="Mehr als 8 Stunden vom Wohnort abwesend (Verpflegungsaufwand)"/>
+									<Text text="Ausw." wrapping="false" tooltip="Mehr als 8 Stunden vom Wohnort abwesend (Verpflegungsaufwand)"/>
 									<footer><Text text="{view>/totals/awayText}" class="eoStrong eoTabular"/></footer></Column>
 							</columns>
 							<items>
@@ -94,11 +94,14 @@
 										valueState="{= ${view>invalid}.indexOf('pause') >= 0 ? 'Error' : 'None' }">
 										<customData><core:CustomData key="col" value="pause" writeToDom="true"/></customData></Input>
 									<Text text="{view>durationText}" class="eoTabular"/>
-									<Select selectedKey="{view>kindKey}" items="{path: 'view>/kinds', templateShareable: false}" enabled="{view>/editAll}" change=".onCell" width="100%"
-										class="eoTsCell">
-										<core:Item key="{view>key}" text="{view>text}"/>
-										<customData><core:CustomData key="col" value="kind" writeToDom="true"/></customData>
-									</Select>
+									<VBox renderType="Bare">
+										<Select selectedKey="{view>kindKey}" items="{path: 'view>/kinds', templateShareable: false}" enabled="{view>/editAll}" change=".onCell" width="100%"
+											class="eoTsCell">
+											<core:Item key="{view>key}" text="{view>text}"/>
+											<customData><core:CustomData key="col" value="kind" writeToDom="true"/></customData>
+										</Select>
+										<Text text="{view>kindHint}" class="eoMuted eoTsHint" visible="{= !!${view>kindHint} }" tooltip="{view>kindHint}"/>
+									</VBox>
 									<VBox renderType="Bare">
 										<Input value="{view>pieceText}" editable="{view>/editPiece}" change=".onCell" textAlign="End" class="eoTsCell"
 											valueState="{= ${view>invalid}.indexOf('piece') >= 0 ? 'Error' : 'None' }">
@@ -169,11 +172,11 @@
 						<Table id="tsWages" items="{view>/wages}" class="sapUiSmallMarginTop">
 							<headerToolbar><OverflowToolbar><Title text="Lohnarten (Stand nach dem Speichern)" level="H2"/></OverflowToolbar></headerToolbar>
 							<columns>
-								<Column><Text text="Lohnart"/></Column>
-								<Column width="7rem"><Text text="Einheit"/></Column>
-								<Column width="8rem" hAlign="End"><Text text="Menge"/></Column>
-								<Column width="8rem" hAlign="End"><Text text="Faktor"/></Column>
-								<Column width="9rem" hAlign="End"><Text text="Betrag"/></Column>
+								<Column><Text text="Lohnart" wrapping="false"/></Column>
+								<Column width="7rem"><Text text="Einheit" wrapping="false"/></Column>
+								<Column width="8rem" hAlign="End"><Text text="Menge" wrapping="false"/></Column>
+								<Column width="8rem" hAlign="End"><Text text="Faktor" wrapping="false"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Betrag" wrapping="false"/></Column>
 							</columns>
 							<items>
 								<ColumnListItem>
@@ -205,18 +208,19 @@
 						<Table items="{view>/year/vacation}" noDataText="Kein Urlaub im laufenden Jahr." class="sapUiSmallMarginBottom">
 							<headerToolbar><OverflowToolbar><Title text="Urlaub: Zeiträume" level="H3"/></OverflowToolbar></headerToolbar>
 							<columns>
-								<Column><Text text="Datum"/></Column>
-								<Column width="9rem" hAlign="End"><Text text="Anzahl Tage"/></Column>
-								<Column width="9rem" hAlign="End"><Text text="Resturlaub"/></Column>
+								<Column><Text text="Datum" wrapping="false"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Anzahl Tage" wrapping="false"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Resturlaub" wrapping="false"/></Column>
 							</columns>
 							<items><ColumnListItem><Text text="{view>text}"/><Text text="{view>daysText}" class="eoTabular"/><Text text="{view>runningText}" class="eoTabular"/></ColumnListItem></items>
 						</Table>
 						<Table items="{view>/year/sick}" noDataText="Keine Krankentage im laufenden Jahr." class="sapUiSmallMarginBottom">
-							<headerToolbar><OverflowToolbar><Title text="Krankentage {view>/s/yearSummary/year}" level="H3"/></OverflowToolbar></headerToolbar>
+							<headerToolbar><OverflowToolbar><Title text="Krankentage {view>/s/yearSummary/year}" level="H3"/>
+								<ToolbarSpacer/><Text id="tsSickCertified" text="{view>/year/sickCertified}" visible="{= !!${view>/year/sickCertified} }"/></OverflowToolbar></headerToolbar>
 							<columns>
-								<Column><Text text="Datum"/></Column>
-								<Column width="9rem" hAlign="End"><Text text="Anzahl Tage"/></Column>
-								<Column width="9rem" hAlign="End"><Text text="Insgesamt"/></Column>
+								<Column><Text text="Datum" wrapping="false"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Anzahl Tage" wrapping="false"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Insgesamt" wrapping="false"/></Column>
 							</columns>
 							<items><ColumnListItem><Text text="{view>text}"/><Text text="{view>daysText}" class="eoTabular"/><Text text="{view>runningText}" class="eoTabular"/></ColumnListItem></items>
 						</Table>
@@ -224,10 +228,10 @@
 							<headerToolbar><OverflowToolbar><Title text="Verpflegungsaufwand {view>/s/yearSummary/year}: Tage mit mehr als 8 Stunden Abwesenheit vom Wohnort" level="H3"/>
 								<ToolbarSpacer/><Text text="Gesamt-Anzahl {view>/s/yearSummary/mealTotal}" class="eoStrong"/></OverflowToolbar></headerToolbar>
 							<columns>
-								<Column><Text text="Monat"/></Column>
-								<Column width="6rem" hAlign="End"><Text text="Tage"/></Column>
-								<Column><Text text="Monat"/></Column>
-								<Column width="6rem" hAlign="End"><Text text="Tage"/></Column>
+								<Column><Text text="Monat" wrapping="false"/></Column>
+								<Column width="6rem" hAlign="End"><Text text="Tage" wrapping="false"/></Column>
+								<Column><Text text="Monat" wrapping="false"/></Column>
+								<Column width="6rem" hAlign="End"><Text text="Tage" wrapping="false"/></Column>
 							</columns>
 							<items><ColumnListItem><Text text="{view>m1}"/><Text text="{view>d1}" class="eoTabular"/><Text text="{view>m2}"/><Text text="{view>d2}" class="eoTabular"/></ColumnListItem></items>
 						</Table>

@@ -54,7 +54,7 @@ internal sealed class TimesheetStaff(EstrichOneDbContext db, HrService hr, Plann
             {
                 var type = types.GetValueOrDefault(HrService.TypeOf(a));
                 var span = new AbsenceSpan(a.From, a.To, HrService.TypeOf(a), a.HalfDayStart, a.HalfDayEnd);
-                return (Category: Categorize(a.Kind, type), Fraction: span.Fraction(day), Name: type?.Name ?? KindName(a.Kind));
+                return (Category: Categorize(a.Kind, type, a.HasCertificate), Fraction: span.Fraction(day), Name: type?.Name ?? KindName(a.Kind));
             }).ToList();
             if (covering.Count == 0)
             {
@@ -64,6 +64,7 @@ internal sealed class TimesheetStaff(EstrichOneDbContext db, HrService hr, Plann
             // Krankheit geht vor (§ 9 BUrlG: Krank im Urlaub zählt nicht als Urlaub), dann Urlaub, dann der Rest.
             var chosen = covering.OrderBy(c => c.Category switch
             {
+                StaffAbsenceCategory.SickCertified => 0,
                 StaffAbsenceCategory.Sick => 0,
                 StaffAbsenceCategory.Vacation => 1,
                 StaffAbsenceCategory.Unpaid => 2,
@@ -89,7 +90,11 @@ internal sealed class TimesheetStaff(EstrichOneDbContext db, HrService hr, Plann
         return range.Assignments.Select(a => new StaffPlannedDay(a.Day, a.BauakteId, a.StartTime, a.EndTime)).ToList();
     }
 
-    internal static StaffAbsenceCategory Categorize(AbsenceKind kind, AbsenceType? type)
+    /// <summary>
+    /// Kategorie für den Stundenzettel. Bezahlte Krankheit gilt als „Krank mit AU“, wenn die Art „Krank mit AU“ gewählt ist oder
+    /// eine AU-Bescheinigung hochgeladen bzw. die eAU abgerufen wurde.
+    /// </summary>
+    internal static StaffAbsenceCategory Categorize(AbsenceKind kind, AbsenceType? type, bool hasCertificate = false)
     {
         if (type?.CountsAsVacation == true || (type is null && kind == AbsenceKind.Vacation))
         {
@@ -99,7 +104,9 @@ internal sealed class TimesheetStaff(EstrichOneDbContext db, HrService hr, Plann
         var paid = type?.IsPaid ?? true;
         if (kind == AbsenceKind.Sick)
         {
-            return paid ? StaffAbsenceCategory.Sick : StaffAbsenceCategory.Unpaid;
+            return !paid
+                ? StaffAbsenceCategory.Unpaid
+                : hasCertificate || type?.Key == StandardAbsenceTypes.SickCertifiedKey ? StaffAbsenceCategory.SickCertified : StaffAbsenceCategory.Sick;
         }
 
         return paid ? StaffAbsenceCategory.OtherPaid : StaffAbsenceCategory.Unpaid;

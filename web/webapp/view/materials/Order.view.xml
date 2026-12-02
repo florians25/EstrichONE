@@ -61,13 +61,13 @@
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<Table id="orderLines" items="{view>/lines}" contextualWidth="Auto" popinLayout="GridSmall" noDataText="Noch keine Positionen.">
 						<columns>
-							<Column width="3.5rem"><Text text="Pos."/></Column>
-							<Column><Text text="Bezeichnung"/></Column>
-							<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Artikelnummer"/></Column>
-							<Column width="8rem" hAlign="End"><Text text="Menge"/></Column>
-							<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Geliefert"/></Column>
-							<Column width="8rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Einzelpreis"/></Column>
-							<Column width="8rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Gesamt"/></Column>
+							<Column width="3.5rem"><Text text="Pos." wrapping="false"/></Column>
+							<Column><Text text="Bezeichnung" wrapping="false"/></Column>
+							<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Artikelnummer" wrapping="false"/></Column>
+							<Column width="8rem" hAlign="End"><Text text="Menge" wrapping="false"/></Column>
+							<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Geliefert" wrapping="false"/></Column>
+							<Column width="8rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Einzelpreis" wrapping="false"/></Column>
+							<Column width="8rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="Gesamt" wrapping="false"/></Column>
 						</columns>
 						<items>
 							<ColumnListItem>

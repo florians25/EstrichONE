@@ -235,10 +235,10 @@ export async function openOrderEditor(editing: OrderEditing): Promise<EditorResu
 		width: "100%",
 		noDataText: cat.source === "lexware" ? "Noch keine Positionen. Fügen Sie Artikel aus Lexware Office hinzu." : "Noch keine Positionen. Fügen Sie Artikel hinzu.",
 		columns: [
-			new Column({ header: new Text({ text: "Artikel" }), width: "13rem" }), new Column({ header: new Text({ text: "Bezeichnung" }) }),
-			new Column({ header: new Text({ text: "Menge" }), width: "6.5rem", hAlign: "End" }), new Column({ header: new Text({ text: "Einheit" }), width: "6.5rem" }),
-			new Column({ header: new Text({ text: "Einzelpreis (€)" }), width: "7.5rem", hAlign: "End", minScreenWidth: "Tablet", demandPopin: true }),
-			new Column({ header: new Text({ text: "Summe" }), width: "6.5rem", hAlign: "End", minScreenWidth: "Tablet", demandPopin: true }),
+			new Column({ header: new Text({ text: "Artikel", wrapping: false }), width: "13rem" }), new Column({ header: new Text({ text: "Bezeichnung", wrapping: false }) }),
+			new Column({ header: new Text({ text: "Menge", wrapping: false }), width: "6.5rem", hAlign: "End" }), new Column({ header: new Text({ text: "Einheit", wrapping: false }), width: "6.5rem" }),
+			new Column({ header: new Text({ text: "Einzelpreis (€)", wrapping: false }), width: "8.5rem", hAlign: "End", minScreenWidth: "Tablet", demandPopin: true }),
+			new Column({ header: new Text({ text: "Summe", wrapping: false }), width: "6.5rem", hAlign: "End", minScreenWidth: "Tablet", demandPopin: true }),
 			new Column({ width: "3rem" }),
 		],
 	});
@@ -492,9 +492,9 @@ export function openReceiptDialog(order: OrderResponse): Promise<OrderResponse |
 		return { ...l, ordered: `${quantity(l.quantity)} ${l.unit}`, received: `${quantity(l.receivedQuantity ?? 0)} ${l.unit}`, now: fmt(open) };
 	}) });
 	const table = new Table({ width: "100%", columns: [
-		new Column({ header: new Text({ text: "Position" }) }), new Column({ header: new Text({ text: "Bestellt" }), hAlign: "End", width: "8rem" }),
-		new Column({ header: new Text({ text: "Bisher geliefert" }), hAlign: "End", width: "9rem", minScreenWidth: "Tablet", demandPopin: true }),
-		new Column({ header: new Text({ text: "Jetzt geliefert" }), hAlign: "End", width: "9rem" }),
+		new Column({ header: new Text({ text: "Position", wrapping: false }) }), new Column({ header: new Text({ text: "Bestellt", wrapping: false }), hAlign: "End", width: "8rem" }),
+		new Column({ header: new Text({ text: "Bisher geliefert", wrapping: false }), hAlign: "End", width: "9rem", minScreenWidth: "Tablet", demandPopin: true }),
+		new Column({ header: new Text({ text: "Jetzt geliefert", wrapping: false }), hAlign: "End", width: "9rem" }),
 	] });
 	table.setModel(model, "r");
 	table.bindItems({ path: "r>/lines", factory: (id: string, context) => {

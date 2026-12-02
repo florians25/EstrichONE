@@ -51,19 +51,32 @@ Zuschlag, Lohn gesamt und die Zahl der Tage „auswärts“ unter der Tabelle (E
 
 ## Tagesarten und Vorbelegung
 
-Jeder Tag hat neben den Zeiten eine Art: keine, Urlaub, Urlaub (halber Tag), Krank, Feiertag, Unbezahlt, Schlechtwetter
-oder Bezahlt abwesend. Beim Anlegen (und mit **Übernehmen** für leere Tage) wird vorbelegt:
+Jeder Tag hat neben den Zeiten eine Art: keine, Urlaub, Urlaub (halber Tag), Krank, Krank mit AU, Feiertag, Unbezahlt,
+Schlechtwetter oder Bezahlt abwesend. Beim Anlegen und mit **Aktualisieren** wird vorbelegt:
 
 1. Gesetzlicher Feiertag an einem Arbeitstag des Mitarbeiters: **Feiertag**.
 2. Genehmigte Abwesenheit aus „Urlaub und Abwesenheit“ (falls eingeschaltet): Urlaubsarten (zählen vom Urlaubskonto) →
-   **Urlaub**, Krankheit mit Entgelt → **Krank**, unbezahlte Arten (unbezahlter Urlaub, Kind krank) → **Unbezahlt**, übrige
-   bezahlte Arten (Berufsschule, Fortbildung, Sonderurlaub, Überstundenabbau) → **Bezahlt abwesend**. Krankheit geht vor
-   Urlaub (§ 9 BUrlG). Halbe Tage bleiben halbe Tage.
+   **Urlaub**, Krankheit mit Entgelt → **Krank**, Krankheit mit Entgelt und AU (Art „Krank mit AU“, hochgeladene
+   AU-Bescheinigung oder abgerufene eAU) → **Krank mit AU**, unbezahlte Arten (unbezahlter Urlaub, Kind krank) →
+   **Unbezahlt**, übrige bezahlte Arten (Berufsschule, Fortbildung, Sonderurlaub, Überstundenabbau) → **Bezahlt abwesend**.
+   Krankheit geht vor Urlaub (§ 9 BUrlG). Halbe Tage bleiben halbe Tage. Diese Tage erhalten die Kennzeichnung
+   **aus Abwesenheiten** (`timesheet_days.from_absence`).
 3. Geplante Einsätze (Disposition, falls eingeschaltet): Baustelle (Bauakte), Anfang und Ende des Einsatzes, eine Pause
    (Vorgabe 30 Minuten, Einstellungen) bei mehr als sechs Stunden und „auswärts“ bei mehr als acht Stunden Anwesenheit.
 
-Tage mit Eingaben werden dabei nie überschrieben. Weicht die Tagesart von „Urlaub und Abwesenheit“ ab, zeigt die Tabelle
-einen Hinweis.
+Regel für **Aktualisieren** (keine Eingabe wird ungefragt überschrieben):
+
+| Tag | Was passiert |
+|---|---|
+| leer | wird wie beim Anlegen gefüllt (Feiertag, Abwesenheit, geplanter Einsatz) |
+| Kennzeichnung „aus Abwesenheiten“ | nur die Tagesart wird an die Abwesenheit angeglichen (z. B. Krank → Krank mit AU, ganzer → halber Tag); gibt es keine Abwesenheit mehr, wird die Tagesart leer und der Tag danach wie ein leerer Tag behandelt |
+| alle übrigen Tage mit Eingaben | bleiben unverändert, auch eine von Hand gesetzte Tagesart |
+
+Ändert jemand die Tagesart eines gekennzeichneten Tages, entfällt die Kennzeichnung; der Tag gilt ab dann als von Hand
+gepflegt. Ist das Modul „Urlaub und Abwesenheit“ ausgeschaltet, bleiben gekennzeichnete Tage unverändert. Stundenzettel
+aus der Zeit vor der Kennzeichnung (Migration `TimesheetSickCertified`) haben keine
+gekennzeichneten Tage; dort füllt **Aktualisieren** wie bisher nur leere Tage. Weicht die Tagesart von „Urlaub und
+Abwesenheit“ ab, zeigt die Tabelle unter der Art einen Hinweis.
 
 ## Lohnarten (Zeilen 40 bis 48)
 
@@ -76,7 +89,7 @@ Personalstamm, sonst 8 (wie die Vorlage mit „Feiertag 8 Stunden“).
 | Urlaub | Stunden | Urlaubstage × Stunden je Tag, änderbar | Stundenlohn (`M6`) | `=F42*I42` |
 | unbezahlter Urlaub | Tag | Tage „Unbezahlt“, änderbar | 0 | `=F43*I43` (immer 0) |
 | Feiertag | Stunden | Feiertage × Stunden je Tag, änderbar | Stundenlohn | `=F44*I44` |
-| Lohnfortzahlung | Stunden | Krankheitstage × Stunden je Tag, änderbar | Stundenlohn | `=F45*I45` |
+| Lohnfortzahlung | Stunden | Krankheitstage (Krank und Krank mit AU) × Stunden je Tag, änderbar | Stundenlohn | `=F45*I45` |
 | Weihnachtsgeld | Pauschal | leer | 0 | Betrag (Eingabe) |
 | schlecht Wetter | Stunden | Schlechtwettertage × Stunden je Tag, änderbar | Eingabe (Vorlage: leer = 0) | `=F47*I47` |
 | Sonstige bezahlte Abwesenheit | Stunden | Tage „Bezahlt abwesend“ × Stunden je Tag | Stundenlohn | Menge × Faktor; nur aufgeführt, wenn es solche Tage gibt (nicht in der Vorlage) |
@@ -103,8 +116,11 @@ Personalstamm, sonst 8 (wie die Vorlage mit „Feiertag 8 Stunden“).
 
 ## Krankentage des Jahres (P26 bis R39)
 
-* Zeiträume wie beim Urlaub (Arbeitstage), **Anzahl Tage** je Zeitraum.
-* **Insgesamt**: `R31 = Q31`, danach `R32 = R31+Q32` usw.
+* Zeiträume wie beim Urlaub (Arbeitstage), **Anzahl Tage** je Zeitraum. Krank und Krank mit AU zählen gemeinsam und
+  bilden gemeinsame Zeiträume; Tage mit AU stehen im Text des Zeitraums („07.06. bis 11.06.2027 mit AU“, bei gemischten
+  Zeiträumen „(davon 2 mit AU)“), so auch in PDF und Excel.
+* **Insgesamt**: `R31 = Q31`, danach `R32 = R31+Q32` usw. Zusätzlich weist EstrichONE „davon mit AU“ als Summe aus
+  (nicht in der Vorlage).
 
 ## Verpflegungsaufwand (T8 bis W20)
 

@@ -221,6 +221,12 @@ public sealed class TimesheetDay
     public bool Away { get; private set; }
     public string? Note { get; private set; }
 
+    /// <summary>
+    /// Tagesart aus „Urlaub und Abwesenheit“ übernommen. Solche Tage gleicht EstrichONE beim Aktualisieren mit den Abwesenheiten
+    /// ab; ändert jemand die Tagesart von Hand, entfällt die Kennzeichnung und der Tag bleibt, wie er ist.
+    /// </summary>
+    public bool FromAbsence { get; private set; }
+
     private TimesheetDay()
     {
     }
@@ -244,6 +250,7 @@ public sealed class TimesheetDay
         BreakMinutes = breakMinutes is 0 && start is null && end is null ? null : breakMinutes;
     }
 
+    /// <summary>Tagesart von Hand setzen. Weicht sie ab, entfällt die Kennzeichnung „aus Abwesenheiten“.</summary>
     public void ChangeKind(TimesheetDayKind kind, decimal fraction)
     {
         if (fraction is not (0.5m or 1m))
@@ -251,8 +258,32 @@ public sealed class TimesheetDay
             throw new ArgumentException($"Der Anteil am {Date:dd.MM.yyyy} muss 1 oder 0,5 sein.");
         }
 
+        var newFraction = kind == TimesheetDayKind.None ? 1 : fraction;
+        if (kind != Kind || newFraction != KindFraction)
+        {
+            FromAbsence = false;
+        }
+
         Kind = kind;
-        KindFraction = kind == TimesheetDayKind.None ? 1 : fraction;
+        KindFraction = newFraction;
+    }
+
+    /// <summary>Tagesart aus den Abwesenheiten übernehmen (mit Kennzeichnung).</summary>
+    public void ApplyAbsence(TimesheetDayKind kind, decimal fraction)
+    {
+        ChangeKind(kind, fraction);
+        FromAbsence = true;
+    }
+
+    /// <summary>Abwesenheit wurde entfernt: übernommene Tagesart zurücksetzen.</summary>
+    public void ClearAbsence()
+    {
+        if (FromAbsence)
+        {
+            Kind = TimesheetDayKind.None;
+            KindFraction = 1;
+            FromAbsence = false;
+        }
     }
 
     public void ChangePiecework(decimal? pieceAmount, int? workers, decimal? area)

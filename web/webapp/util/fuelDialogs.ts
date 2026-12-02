@@ -293,7 +293,8 @@ export async function editFuelReceipt(receipt: FuelReceiptResponse | null, manag
 	const useSelect = new Select({ width: "100%", selectedKey: "{f>use}", enabled: "{= ${f>kind} !== 'carWash' }", ariaLabelledBy: [labels[1]],
 		items: Object.entries(itemUses).map(([key, text]) => new Item({ key, text })) });
 	const numberInput = (path: string, label: InvisibleText, unit: string, enabled?: `{${string}}`) => new Input({
-		value: `{f>${path}}`, width: "100%", textAlign: "End", description: unit, liveChange: refresh, valueLiveUpdate: true, ariaLabelledBy: [label],
+		// Feste Feldbreite: die Einheiten (l, €, €/l) stehen in allen Zeilen bündig rechts neben dem Feld.
+		value: `{f>${path}}`, width: "100%", fieldWidth: "74%", textAlign: "End", description: unit, liveChange: refresh, valueLiveUpdate: true, ariaLabelledBy: [label],
 		...(enabled ? { enabled } : {}),
 	});
 	const table = new Table({
@@ -314,12 +315,14 @@ export async function editFuelReceipt(receipt: FuelReceiptResponse | null, manag
 				} }),
 		] }) },
 		columns: [
-			new Column({ width: "8rem", header: new Text({ text: "Art" }) }),
-			new Column({ width: "11rem", header: new Text({ text: "Für" }), minScreenWidth: "40rem", demandPopin: true }),
-			new Column({ width: "8rem", header: new Text({ text: "Menge" }), hAlign: "End" }),
-			new Column({ width: "8rem", header: new Text({ text: "Betrag brutto" }), hAlign: "End" }),
-			new Column({ width: "8rem", header: new Text({ text: "Literpreis laut Beleg" }), hAlign: "End", minScreenWidth: "48rem", demandPopin: true }),
-			new Column({ header: new Text({ text: "Literpreis" }), minScreenWidth: "48rem", demandPopin: true }),
+			// Kurze, einzeilige Spaltenköpfe; die vollständige Bezeichnung steht im Tooltip und als Feldbeschriftung für Screenreader.
+			new Column({ width: "8rem", header: new Text({ text: "Art", wrapping: false }) }),
+			new Column({ width: "12.5rem", header: new Text({ text: "Für", wrapping: false }), minScreenWidth: "40rem", demandPopin: true }),
+			new Column({ width: "8rem", header: new Text({ text: "Menge", wrapping: false, tooltip: "Menge in Litern" }), hAlign: "End" }),
+			new Column({ width: "8.5rem", header: new Text({ text: "Brutto", wrapping: false, tooltip: "Betrag brutto laut Beleg" }), hAlign: "End" }),
+			new Column({ width: "8.5rem", header: new Text({ text: "Preis/l Beleg", wrapping: false, tooltip: "Literpreis laut Beleg" }), hAlign: "End",
+				minScreenWidth: "48rem", demandPopin: true }),
+			new Column({ header: new Text({ text: "Preis/l", wrapping: false, tooltip: "Literpreis aus Menge und Betrag" }), minScreenWidth: "48rem", demandPopin: true }),
 			new Column({ width: "3rem" }),
 		],
 		headerToolbar: new Toolbar({ content: [

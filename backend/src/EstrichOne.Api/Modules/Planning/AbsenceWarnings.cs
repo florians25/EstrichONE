@@ -478,7 +478,9 @@ public sealed class AbsenceWarningService(EstrichOneDbContext db, HrService hr)
         var employees = await db.Set<Employee>().AsNoTracking().Where(e => e.UserId != null && userIds.Contains(e.UserId.Value))
             .ToDictionaryAsync(e => e.UserId!.Value, e => e.Id, cancellationToken);
         var childSick = types.Values.Where(t => t.Key == "child_sick").Select(t => t.Id).ToHashSet();
-        var entries = sick.Select(a => new SickEntry(a.Id, a.UserId, a.From, a.To, a.CaseId ?? a.Id, a.HasCertificate, !childSick.Contains(HrService.TypeOf(a))))
+        // Art „Krank mit AU“: das Büro bestätigt mit der Art, dass die AU vorliegt.
+        var entries = sick.Select(a => new SickEntry(a.Id, a.UserId, a.From, a.To, a.CaseId ?? a.Id,
+                a.HasCertificate || HrService.TypeOf(a) == StandardAbsenceTypes.SickCertified, !childSick.Contains(HrService.TypeOf(a))))
             .ToList();
         var holidays = await hr.HolidaysAsync(from, today.AddDays(400), cancellationToken);
         return new AbsenceWarningInput(today, settings, entries, vacations, planned, assignments, holidays, names, employees);

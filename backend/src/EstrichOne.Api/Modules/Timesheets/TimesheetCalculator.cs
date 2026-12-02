@@ -17,6 +17,9 @@ public enum TimesheetDayKind
 
     /// <summary>Sonstige bezahlte Abwesenheit (Berufsschule, Fortbildung, Sonderurlaub).</summary>
     OtherPaid,
+
+    /// <summary>Krank mit Arbeitsunfähigkeitsbescheinigung (AU); zählt wie „Krank“ für Lohnfortzahlung und Krankentage.</summary>
+    SickCertified,
 }
 
 /// <summary>Eingaben eines Tages (Spalten C bis I der Vorlage).</summary>
@@ -33,9 +36,12 @@ public sealed record TimesheetDayInput(
 public sealed record TimesheetDayResult(int Minutes, decimal Hours, decimal Wage, decimal Supplement, decimal Total);
 
 /// <summary>Summen der Tageszeilen.</summary>
+/// <param name="SickDays">Krankheitstage insgesamt (Krank und Krank mit AU).</param>
+/// <param name="SickCertifiedDays">Davon Krank mit AU.</param>
 public sealed record TimesheetTotals(
     int Minutes, decimal Hours, decimal Wage, decimal Supplement, decimal Total, decimal Piece, decimal Area, int AwayDays,
-    decimal VacationDays, decimal SickDays, decimal HolidayDays, decimal UnpaidDays, decimal BadWeatherDays, decimal OtherPaidDays);
+    decimal VacationDays, decimal SickDays, decimal HolidayDays, decimal UnpaidDays, decimal BadWeatherDays, decimal OtherPaidDays,
+    decimal SickCertifiedDays = 0);
 
 /// <summary>Kopfwerte und Eingaben der Lohnarten. Leere Mengen werden aus den Tagen berechnet.</summary>
 /// <param name="HourlyRate">Stundenlohn (Zelle M6), zugleich Faktor für Urlaub, Feiertag und Lohnfortzahlung.</param>
@@ -58,22 +64,32 @@ public sealed record TimesheetWageLine(string Key, string Name, string Unit, dec
 public sealed record TimesheetWages(IReadOnlyList<TimesheetWageLine> Lines, decimal Gross, decimal Advance, decimal TimeWageHours, decimal PaidHours);
 
 /// <summary>Ein Tag mit Urlaub oder Krankheit für die Jahresübersicht.</summary>
-public sealed record TimesheetYearDay(DateOnly Date, bool Sick, decimal Fraction);
+/// <param name="Certified">Krank mit AU.</param>
+public sealed record TimesheetYearDay(DateOnly Date, bool Sick, decimal Fraction, bool Certified = false);
 
 /// <summary>Zeitraum der Jahresübersicht (Urlaub: Resturlaub danach; Krankheit: Summe bis hier).</summary>
-public sealed record TimesheetPeriod(DateOnly From, DateOnly To, decimal Days, decimal Running)
+/// <param name="CertifiedDays">Krankheit: davon Tage mit AU.</param>
+public sealed record TimesheetPeriod(DateOnly From, DateOnly To, decimal Days, decimal Running, decimal CertifiedDays = 0)
 {
-    public string Text => From == To
+    private string Range => From == To
         ? From.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)
         : From.Year == To.Year
             ? $"{From:dd.MM.} bis {To:dd.MM.yyyy}"
             : $"{From:dd.MM.yyyy} bis {To:dd.MM.yyyy}";
+
+    /// <summary>Zeitraum als Text; Krankheit mit AU mit Zusatz „mit AU“ bzw. „davon n mit AU“.</summary>
+    public string Text => CertifiedDays <= 0
+        ? Range
+        : CertifiedDays >= Days
+            ? $"{Range} mit AU"
+            : $"{Range} (davon {CertifiedDays.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("de-DE"))} mit AU)";
 }
 
 /// <summary>Urlaub, Krankentage und Verpflegungsaufwand des laufenden Jahres (rechter Teil der Vorlage).</summary>
 public sealed record TimesheetYearSummary(
     int Year, decimal Entitlement, decimal CarryOver, decimal TotalEntitlement, IReadOnlyList<TimesheetPeriod> Vacation, decimal VacationTaken,
-    decimal VacationRemaining, IReadOnlyList<TimesheetPeriod> Sick, decimal SickTotal, IReadOnlyList<int> MealDays, int MealTotal);
+    decimal VacationRemaining, IReadOnlyList<TimesheetPeriod> Sick, decimal SickTotal, IReadOnlyList<int> MealDays, int MealTotal,
+    decimal SickCertifiedTotal = 0);
 
 /// <summary>
 /// Rechenregeln der Excel-Vorlage „Arbeitszeitnachweis“ (docs/stundenzettel-rechenregeln.md). Werte bleiben ungerundet wie in
@@ -134,7 +150,8 @@ public static class TimesheetCalculator
 
         decimal Of(TimesheetDayKind kind) => kinds.GetValueOrDefault(kind);
         return new TimesheetTotals(minutes, minutes / 60m, wage, extra, wage + extra, piece, area, away, Of(TimesheetDayKind.Vacation),
-            Of(TimesheetDayKind.Sick), Of(TimesheetDayKind.Holiday), Of(TimesheetDayKind.Unpaid), Of(TimesheetDayKind.BadWeather), Of(TimesheetDayKind.OtherPaid));
+            Of(TimesheetDayKind.Sick) + Of(TimesheetDayKind.SickCertified), Of(TimesheetDayKind.Holiday), Of(TimesheetDayKind.Unpaid),
+            Of(TimesheetDayKind.BadWeather), Of(TimesheetDayKind.OtherPaid), Of(TimesheetDayKind.SickCertified));
     }
 
     /// <summary>
@@ -186,7 +203,8 @@ public static class TimesheetCalculator
         var sick = Periods(days.Where(d => d.Sick).ToList(), isWorkDay, 0, subtract: false);
         var taken = vacation.Sum(p => p.Days);
         var meals = Enumerable.Range(0, 12).Select(i => i < mealDays.Count ? mealDays[i] : 0).ToList();
-        return new TimesheetYearSummary(year, entitlement, carryOver, total, vacation, taken, total - taken, sick, sick.Sum(p => p.Days), meals, meals.Sum());
+        return new TimesheetYearSummary(year, entitlement, carryOver, total, vacation, taken, total - taken, sick, sick.Sum(p => p.Days), meals, meals.Sum(),
+            sick.Sum(p => p.CertifiedDays));
     }
 
     private static List<TimesheetPeriod> Periods(List<TimesheetYearDay> days, Func<DateOnly, bool> isWorkDay, decimal start, bool subtract)
@@ -200,16 +218,18 @@ public static class TimesheetCalculator
             var from = ordered[index].Date;
             var to = from;
             var sum = ordered[index].Fraction;
+            var certified = ordered[index].Certified ? ordered[index].Fraction : 0;
             index++;
             while (index < ordered.Count && OnlyFreeDaysBetween(to, ordered[index].Date, isWorkDay))
             {
                 to = ordered[index].Date;
                 sum += ordered[index].Fraction;
+                certified += ordered[index].Certified ? ordered[index].Fraction : 0;
                 index++;
             }
 
             running = subtract ? running - sum : running + sum;
-            result.Add(new TimesheetPeriod(from, to, sum, running));
+            result.Add(new TimesheetPeriod(from, to, sum, running, certified));
         }
 
         return result;

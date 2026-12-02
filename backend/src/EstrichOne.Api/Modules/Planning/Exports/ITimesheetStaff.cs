@@ -26,6 +26,9 @@ public enum StaffAbsenceCategory
 
     /// <summary>Sonstige bezahlte Abwesenheit (Berufsschule, Fortbildung, Sonderurlaub, Überstundenabbau).</summary>
     OtherPaid,
+
+    /// <summary>Krankheit mit Entgeltfortzahlung und Arbeitsunfähigkeitsbescheinigung (Art „Krank mit AU“, hochgeladene AU oder abgerufene eAU).</summary>
+    SickCertified,
 }
 
 /// <summary>Ein Tag einer genehmigten Abwesenheit (nur Arbeitstage nach Arbeitszeitmodell, ohne Feiertage).</summary>

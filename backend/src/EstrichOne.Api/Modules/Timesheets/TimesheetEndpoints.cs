@@ -110,7 +110,7 @@ internal static class TimesheetEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequireAnyPermission(Permissions.TimesheetsEdit, Permissions.TimesheetsPiecework);
         group.MapPost("/{id:guid}/refill", RefillAsync).WithName("RefillTimesheet")
-            .WithSummary("Leere Tage erneut aus Feiertagen, Abwesenheiten und Planung übernehmen").ProducesProblem(StatusCodes.Status403Forbidden)
+            .WithSummary("Aktualisieren: leere Tage aus Feiertagen, Abwesenheiten und Planung füllen, aus Abwesenheiten übernommene Tage abgleichen").ProducesProblem(StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.TimesheetsEdit);
         group.MapPost("/{id:guid}/workflow", WorkflowAsync).WithName("TimesheetWorkflow")
             .WithSummary("Ablauf: zur Akkordpflege übergeben, zurückgeben, zurückholen, abschließen, wieder öffnen")

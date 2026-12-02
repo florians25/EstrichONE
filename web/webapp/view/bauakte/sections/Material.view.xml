@@ -38,12 +38,12 @@
 					</OverflowToolbar>
 				</infoToolbar>
 				<columns>
-					<Column width="10rem"><Text text="Stand"/></Column>
-					<Column><Text text="Material"/></Column>
-					<Column width="9rem" hAlign="End"><Text text="Menge"/></Column>
-					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit"/></Column>
-					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis"/></Column>
-					<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bemerkung"/></Column>
+					<Column width="10rem"><Text text="Stand" wrapping="false"/></Column>
+					<Column><Text text="Material" wrapping="false"/></Column>
+					<Column width="9rem" hAlign="End"><Text text="Menge" wrapping="false"/></Column>
+					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit" wrapping="false"/></Column>
+					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis" wrapping="false"/></Column>
+					<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bemerkung" wrapping="false"/></Column>
 					<Column width="3rem"/>
 				</columns>
 				<items>
@@ -92,8 +92,8 @@
 					</OverflowToolbar>
 				</headerToolbar>
 				<columns>
-					<Column><Text text="Material"/></Column>
-					<Column width="7rem" hAlign="End"><Text text="Bedarf"/></Column>
+					<Column><Text text="Material" wrapping="false"/></Column>
+					<Column width="7rem" hAlign="End"><Text text="Bedarf" wrapping="false"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem selected="{mt>selected}" class="need-row">
@@ -118,11 +118,11 @@
 					</OverflowToolbar>
 				</headerToolbar>
 				<columns>
-					<Column width="8rem"><Text text="Nummer"/></Column>
-					<Column width="11rem"><Text text="Liefertermin"/></Column>
-					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Lieferant"/></Column>
-					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen"/></Column>
-					<Column width="9rem"><Text text="Status"/></Column>
+					<Column width="8rem"><Text text="Nummer" wrapping="false"/></Column>
+					<Column width="11rem"><Text text="Liefertermin" wrapping="false"/></Column>
+					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Lieferant" wrapping="false"/></Column>
+					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen" wrapping="false"/></Column>
+					<Column width="9rem"><Text text="Status" wrapping="false"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpenOrder" highlight="{= ${mt>overdue} ? 'Error' : 'None' }">
@@ -130,7 +130,7 @@
 						<Text text="{mt>deliveryText}" class="eoTabular"/>
 						<Text text="{mt>supplierName}"/>
 						<Text text="{mt>linesText}"/>
-						<ObjectStatus text="{path: 'mt>status', formatter: 'fmt.orderStatusText'}" state="{path: 'mt>status', formatter: 'fmt.orderStatusState'}"/>
+						<ObjectStatus text="{path: 'mt>status', formatter: 'fmt.orderStatusText'}" state="{path: 'mt>status', formatter: 'fmt.orderStatusState'}" class="eoTableStatus"/>
 					</ColumnListItem>
 				</items>
 			</Table>

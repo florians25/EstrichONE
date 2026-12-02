@@ -10,6 +10,7 @@ const piece = { login: 'a.akkord', name: 'Anke Akkord', password: 'Estrich-Anke-
 const office = { login: 'b.buero', name: 'Berta Büro', password: 'Estrich-Berta-2027!' };
 const site = 'Halle Stundenzettel';
 let timesheetId = '';
+let paulUserId = '';
 
 async function newUser(page: Page, user: { login: string; name: string }, roleName: string) {
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
@@ -39,6 +40,7 @@ test('Stundenzettel: Büro erfasst wie in Excel und übergibt an die Akkordpfleg
   await signIn(page, 'admin', adminPassword);
   expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { timesheets: true } })).status).toBe(200);
   const paul = await newUser(page, worker, 'Baustelle');
+  paulUserId = paul.user.id;
   pieceOneTime = (await newUser(page, piece, 'Akkordpflege')).oneTimePassword;
   const employee = await apiCall<{ id: string }>(page, 'PUT', `/api/v1/staff/employees/${crypto.randomUUID()}`, {
     firstName: 'Paul', lastName: 'Estrich', userId: paul.user.id, entryDate: '2027-01-01', weeklyHours: 40, vacationDaysPerYear: 30,
@@ -162,4 +164,44 @@ test('Stundenzettel: Büro schließt ab, PDF und Sammel-PDF für den Steuerberat
 
   await page.goto(`/stundenzettel?monat=${month}`);
   await expect(page.locator('[id$="tsTable"]').getByRole('row').filter({ hasText: 'Paul Estrich' })).toContainText('Abgeschlossen');
+});
+
+test('Stundenzettel: Krank mit AU aus den Abwesenheiten, von Hand und nach Aktualisieren', async ({ page }) => {
+  const sickCertified = '01a10000-0000-7000-8000-00000000000b';
+  await signIn(page, 'admin', adminPassword);
+  expect((await apiCall(page, 'PUT', `/api/v1/hr/sick-notes/${crypto.randomUUID()}`,
+    { userId: paulUserId, from: '2027-06-07', to: '2027-06-08', typeId: sickCertified })).status).toBe(200);
+  await page.goto('/stundenzettel?monat=2027-06');
+  const row = page.locator('[id$="tsTable"]').getByRole('row').filter({ hasText: 'Paul Estrich' });
+  await expect(row).toContainText('Nicht angelegt');
+  await row.getByText('Paul Estrich').click();
+  await expect(pageTitle(page)).toContainText('Paul Estrich, Juni 2027');
+
+  // Beim Anlegen aus den Abwesenheiten übernommen und gekennzeichnet.
+  await expect(dayRow(page, 'Mo 07.06.').locator('[data-col="kind"]')).toContainText('Krank mit AU');
+  await expect(dayRow(page, 'Mo 07.06.')).toContainText('Aus Abwesenheiten');
+
+  // Von Hand: Mi 09.06. Krank mit AU.
+  await choose(page, dayRow(page, 'Mi 09.06.').locator('[data-col="kind"]'), 'Krank mit AU');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(toast(page)).toContainText('Stundenzettel gespeichert');
+
+  // Später gepflegte Abwesenheit: Aktualisieren übernimmt sie, die Eingabe von Hand bleibt.
+  expect((await apiCall(page, 'PUT', `/api/v1/hr/sick-notes/${crypto.randomUUID()}`,
+    { userId: paulUserId, from: '2027-06-10', to: '2027-06-11', typeId: sickCertified })).status).toBe(200);
+  await page.getByRole('button', { name: 'Aktualisieren' }).click();
+  await expect(toast(page)).toContainText('aktualisiert');
+  await expect(dayRow(page, 'Do 10.06.').locator('[data-col="kind"]')).toContainText('Krank mit AU');
+  await expect(dayRow(page, 'Do 10.06.')).toContainText('Aus Abwesenheiten');
+  await expect(dayRow(page, 'Mi 09.06.').locator('[data-col="kind"]')).toContainText('Krank mit AU');
+  await expect(dayRow(page, 'Mi 09.06.')).not.toContainText('Aus Abwesenheiten');
+
+  // Krankentage des Jahres: ein Zeitraum mit AU, Summe in der Liste.
+  await page.getByRole('tab', { name: /Urlaub, Krankheit/ }).click();
+  await expect(page.getByText('07.06. bis 11.06.2027 mit AU')).toBeVisible();
+  await expect(page.locator('[id$="tsSickCertified"]')).toContainText('davon mit AU 5 Tage');
+  const sheet = await apiCall<{ totals: { sickDays: number; sickCertifiedDays: number } }>(page, 'GET', `/api/v1/timesheets/${page.url().split('/').pop()}`);
+  expect(sheet.json.totals).toMatchObject({ sickDays: 5, sickCertifiedDays: 5 });
+  await page.goto('/stundenzettel?monat=2027-06');
+  await expect(row).toContainText('0 / 5 Tage');
 });

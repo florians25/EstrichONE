@@ -26,7 +26,9 @@ Installationen ergänzen Sie die Rolle **Büro und Bauleitung** bei Bedarf um di
 ## Monatsübersicht
 
 **Personal** → **Stundenzettel** zeigt für den gewählten **Monat** (Vorgabe: Vormonat) alle beschäftigten Mitarbeiter mit
-Status, Stunden, Akkord, Lohn/Gehalt, Urlaubs- und Krankheitstagen und der Person der Akkordpflege.
+Status, Stunden, Akkord, Lohn/Gehalt, Urlaubs- und Krankheitstagen (Krank und Krank mit AU) und der Person der
+Akkordpflege. Der Status steht einzeilig mit Symbol und Farbe: **Nicht angelegt** (neutral), **In Bearbeitung**
+(Information), **Zur Akkordpflege übergeben** (Warnung), **Akkord gepflegt** (hervorgehoben) und **Abgeschlossen** (Erfolg).
 
 ![Stundenzettel](bilder/stundenzettel.png "Monatsübersicht mit Status je Mitarbeiter")
 
@@ -44,12 +46,20 @@ Ein Stundenzettel enthält alle Tage des Monats. Wochenenden sind grau, gesetzli
 Namen versehen. Beim Anlegen übernimmt EstrichONE für leere Tage:
 
 * Feiertage an Arbeitstagen,
-* genehmigte Abwesenheiten aus **Urlaub und Abwesenheit** (Urlaub, auch halbe Tage, Krankheit, unbezahlter Urlaub, sonstige
-  bezahlte Abwesenheit wie Berufsschule),
+* genehmigte Abwesenheiten aus **Urlaub und Abwesenheit** (Urlaub, auch halbe Tage, Krankheit, **Krank mit AU**,
+  unbezahlter Urlaub, sonstige bezahlte Abwesenheit wie Berufsschule); diese Tage tragen unter der Art den Hinweis
+  **Aus Abwesenheiten**,
 * geplante Einsätze aus der Disposition mit Baustelle, Anfang und Ende, einer Pause bei mehr als sechs Stunden und dem
   Haken **Ausw.** (mehr als acht Stunden vom Wohnort abwesend) bei mehr als acht Stunden.
 
-**Übernehmen** wiederholt das für Tage, die noch leer sind; Ihre Eingaben bleiben erhalten.
+**Aktualisieren** holt später gepflegte Abwesenheiten, Feiertage und Einsätze in den Stundenzettel:
+
+* Leere Tage werden wie beim Anlegen gefüllt.
+* Tage mit dem Hinweis **Aus Abwesenheiten** folgen den Abwesenheiten: Wird aus „Krankheit“ eine Krankmeldung „Krank mit
+  AU“, ändert sich die Art; wird die Abwesenheit gelöscht, wird die Art wieder leer.
+* Alles, was Sie von Hand eingetragen haben, bleibt unverändert, auch eine von Hand gesetzte Art. Weicht sie von den
+  Abwesenheiten ab, steht unter der Art „Laut Abwesenheiten: …“. Sobald Sie die Art eines übernommenen Tages ändern,
+  gilt der Tag als von Hand gepflegt.
 
 Die Tastatur arbeitet wie in Excel:
 
@@ -65,8 +75,20 @@ Uhrzeiten dürfen Sie kurz tippen: „7“ wird 07:00, „1630“ wird 16:30. Di
 
 Die **Baustelle** wählen Sie aus den Bauakten (Vorschläge beim Tippen oder die Suche über das Symbol im Feld) oder tragen
 sie frei ein. Eine gewählte Bauakte ist blau umrandet. In der Spalte **Art** setzen Sie Urlaub, halben Urlaubstag,
-Krankheit, Feiertag, unbezahlten Urlaub, Schlechtwetter oder bezahlte Abwesenheit; weicht die Art von den Abwesenheiten
-ab, steht ein Hinweis unter dem Datum.
+Krank, **Krank mit AU** (mit Arbeitsunfähigkeitsbescheinigung), Feiertag, unbezahlten Urlaub, Schlechtwetter oder
+bezahlte Abwesenheit; weicht die Art von den Abwesenheiten ab, steht ein Hinweis unter der Art.
+
+### Krank mit AU
+
+**Krank mit AU** zählt wie **Krank**: für die Lohnfortzahlung, die Krankheitstage der Monatsübersicht und die
+Krankentage des Jahres. Zusätzlich weist EstrichONE die Tage mit AU getrennt aus: im Reiter **Urlaub, Krankheit,
+Verpflegung** („Insgesamt 5 Tage, davon mit AU 5 Tage“), bei den Zeiträumen („07.06. bis 11.06.2027 mit AU“ bzw.
+„davon 2 mit AU“) und in PDF und Excel für den Steuerberater (Art je Tag und Zeiträume der Krankentage).
+
+Aus **Urlaub und Abwesenheit** kommt ein Tag als „Krank mit AU“, wenn die Krankmeldung die Art **Krank mit AU** hat oder
+zur Krankmeldung eine AU-Bescheinigung hochgeladen bzw. die eAU als abgerufen markiert ist. Die Art **Krank mit AU**
+(Kürzel AU) gibt es als Standardart in allen Installationen; mit ihr gilt die AU als vorliegend, die Warnung „AU fehlt“
+entfällt. Ohne das Modul **Urlaub und Abwesenheit** setzen Sie die Art von Hand.
 
 ![Stundenzettel erfassen](bilder/stundenzettel-erfassen.png "Erfassung eines Monats mit Feiertagen, Urlaub und Baustellen")
 

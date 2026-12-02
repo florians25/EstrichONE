@@ -20864,7 +20864,7 @@
         "tags": [
           "Stundenzettel"
         ],
-        "summary": "Leere Tage erneut aus Feiertagen, Abwesenheiten und Planung übernehmen",
+        "summary": "Aktualisieren: leere Tage aus Feiertagen, Abwesenheiten und Planung füllen, aus Abwesenheiten übernommene Tage abgleichen",
         "operationId": "RefillTimesheet",
         "parameters": [
           {
@@ -65185,7 +65185,8 @@
           "holiday",
           "unpaid",
           "badWeather",
-          "otherPaid"
+          "otherPaid",
+          "sickCertified"
         ]
       },
       "TimesheetDayView": {
@@ -65335,6 +65336,10 @@
               "null",
               "string"
             ]
+          },
+          "fromAbsence": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -65621,6 +65626,11 @@
           "running": {
             "type": "number",
             "format": "double"
+          },
+          "certifiedDays": {
+            "type": "number",
+            "format": "double",
+            "default": 0
           },
           "text": {
             "type": [
@@ -65983,6 +65993,11 @@
           "otherPaidDays": {
             "type": "number",
             "format": "double"
+          },
+          "sickCertifiedDays": {
+            "type": "number",
+            "format": "double",
+            "default": 0
           }
         }
       },
@@ -66162,6 +66177,11 @@
           "mealTotal": {
             "type": "integer",
             "format": "int32"
+          },
+          "sickCertifiedTotal": {
+            "type": "number",
+            "format": "double",
+            "default": 0
           }
         }
       },

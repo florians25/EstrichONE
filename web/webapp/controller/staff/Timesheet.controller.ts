@@ -9,7 +9,7 @@ import { get, post, put } from "../../util/api";
 import { openForm } from "../../util/forms";
 import type { RouteMatch } from "../../util/router";
 import {
-	dayPayload, kindOptions, money, monthKey, parseAmount, recalc, statusState, toRow, totals, type EditRow, type TimesheetHeader, type TimesheetResponse,
+	dayPayload, kindOptions, money, monthKey, parseAmount, recalc, statusIcon, statusState, toRow, totals, type EditRow, type TimesheetHeader, type TimesheetResponse,
 } from "../../util/timesheets";
 import { downloadBlob } from "../../util/timesheetDialogs";
 
@@ -34,7 +34,7 @@ export default class Timesheet extends BaseController {
 	onInit(): void {
 		this.local({
 			s: null, heading: "", hint: "", rows: [], kinds: kindOptions, sites: [], h: {}, ph: {}, totals: {}, wages: [], year: {}, history: [], busy: false,
-			dirty: false, editAll: false, editPiece: false, tab: "tage", statusState: "None", rateText: "", grossText: "", remainingText: "", lockText: "",
+			dirty: false, editAll: false, editPiece: false, tab: "tage", statusState: "None", statusIcon: "", rateText: "", grossText: "", remainingText: "", lockText: "",
 			advanceText: "", timeWageText: "", paidHoursText: "",
 		});
 		document.addEventListener("keydown", this.keys);
@@ -76,6 +76,7 @@ export default class Timesheet extends BaseController {
 		m.setProperty("/editPiece", editPiece);
 		m.setProperty("/heading", `${s.employeeName}, ${s.monthTitle}`);
 		m.setProperty("/statusState", statusState(s.status));
+		m.setProperty("/statusIcon", statusIcon(s.status));
 		m.setProperty("/hint", [s.personnelNumber ? `Personalnummer ${s.personnelNumber}` : "", s.statusText,
 			s.closedAt ? `abgeschlossen am ${new Date(s.closedAt).toLocaleDateString("de-DE")}${s.closedByName ? ` von ${s.closedByName}` : ""}` : "",
 			s.sentToAdvisorAt ? `an den Steuerberater gesendet am ${new Date(s.sentToAdvisorAt).toLocaleDateString("de-DE")}` : ""].filter(Boolean).join(", "));
@@ -117,6 +118,7 @@ export default class Timesheet extends BaseController {
 			taken: `${days(y.vacationTaken)} Tage`, remaining: `${days(y.vacationRemaining)} Tage`,
 			vacation: y.vacation.map((p) => ({ ...p, daysText: days(p.days), runningText: days(p.running) })),
 			sick: y.sick.map((p) => ({ ...p, daysText: days(p.days), runningText: days(p.running) })), meals: months,
+			sickCertified: y.sickCertifiedTotal ? `Insgesamt ${days(y.sickTotal)} Tage, davon mit AU ${days(y.sickCertifiedTotal)} Tage` : "",
 		});
 		m.setProperty("/history", s.history.map((e) => ({
 			...e, meta: `${new Date(e.at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}, ${e.userName}`,
@@ -356,7 +358,7 @@ export default class Timesheet extends BaseController {
 	async onRefill(): Promise<void> {
 		const s = this.sheet;
 		if (!s || !await this.saveFirst()) return;
-		const result = await this.run(() => post<TimesheetResponse>(`timesheets/${s.id}/refill`), "Leere Tage aus Feiertagen, Abwesenheiten und Planung übernommen.");
+		const result = await this.run(() => post<TimesheetResponse>(`timesheets/${s.id}/refill`), "Aus Abwesenheiten, Feiertagen und Planung aktualisiert.");
 		if (result) this.apply(result);
 	}
 
