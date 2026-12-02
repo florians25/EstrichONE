@@ -101,7 +101,7 @@ struct AcceptanceReviewView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.canvas)
-            .errorBanner($error, identifier: "acceptanceError")
+            .errorBanner(.constant(error), identifier: "acceptanceError")
             .navigationTitle("Zusammenfassung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
