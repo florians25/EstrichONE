@@ -503,6 +503,9 @@ public sealed record ModuleSettings
     /// <summary>Subunternehmerportal: Zugänge für Subunternehmer mit Freigabe je Bauakte (Web und Apps). Zunächst aus.</summary>
     public bool Subcontractors { get; init; }
 
+    /// <summary>Stundenzettel (setzt Personal voraus). Zunächst aus.</summary>
+    public bool Timesheets { get; init; }
+
     /// <summary>Eingeschaltet? Kernmodule und unbekannte Schlüssel gelten als eingeschaltet.</summary>
     public bool IsEnabled(string key) => key switch
     {
@@ -538,6 +541,7 @@ public sealed record ModuleSettings
         AppModules.PurchasesUpload => Purchases && PurchasesUpload,
         AppModules.LexwareStatus => LexwareStatus,
         AppModules.Subcontractors => Subcontractors,
+        AppModules.Timesheets => Timesheets,
         _ => true,
     };
 
@@ -575,6 +579,7 @@ public sealed record ModuleSettings
         AppModules.PurchasesUpload => this with { PurchasesUpload = on },
         AppModules.LexwareStatus => this with { LexwareStatus = on },
         AppModules.Subcontractors => this with { Subcontractors = on },
+        AppModules.Timesheets => this with { Timesheets = on },
         _ => this,
     };
 

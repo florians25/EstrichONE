@@ -33,12 +33,12 @@ public sealed class ModuleSwitchTests(PostgresFixture postgres) : IAsyncLifetime
         // Lexware Office braucht einen API-Schlüssel und ist deshalb mit seinen Zusatzmodulen zunächst aus.
         string[] lexware = [AppModules.Lexware, AppModules.LexwareArticles, AppModules.Quotations, AppModules.LexwareStatus, AppModules.Sales,
             AppModules.SalesOrderConfirmations, AppModules.SalesInvoices, AppModules.SalesCreditNotes, AppModules.SalesFinalize, AppModules.SalesPayments, AppModules.Purchases,
-            AppModules.PurchasesUpload, AppModules.Subcontractors]; // Subunternehmerportal ebenfalls ab Werk aus
+            AppModules.PurchasesUpload, AppModules.Subcontractors, AppModules.Timesheets]; // Subunternehmerportal und Stundenzettel ebenfalls ab Werk aus
         modules.Modules.Where(m => !m.Core && !lexware.Contains(m.Key)).ShouldAllBe(m => m.Enabled);
         modules.Modules.Where(m => lexware.Contains(m.Key)).ShouldAllBe(m => !m.Enabled);
         modules.Modules.Single(m => m.Key == AppModules.Quotations).Requires.ShouldBe([AppModules.Sales]);
         modules.Modules.Single(m => m.Key == AppModules.Absence).Requires.ShouldBe([AppModules.Staff]);
-        modules.Modules.Single(m => m.Key == AppModules.Staff).RequiredBy.ShouldBe([AppModules.Absence]);
+        modules.Modules.Single(m => m.Key == AppModules.Staff).RequiredBy.ShouldBe([AppModules.Absence, AppModules.Timesheets]);
         modules.Modules.Single(m => m.Key == "bauakten").Core.ShouldBeTrue();
 
         using var denied = await site.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["calls"] = false } }, Ct);

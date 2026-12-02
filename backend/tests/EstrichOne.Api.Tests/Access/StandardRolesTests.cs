@@ -28,7 +28,7 @@ public sealed class StandardRolesTests(PostgresFixture postgres) : IAsyncLifetim
         var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
         var roles = await db.Set<Role>().Include(r => r.Permissions).ToListAsync(TestContext.Current.CancellationToken);
 
-        roles.Count.ShouldBe(5); // Administrator, Büro, Baustelle, IT-Administration, Subunternehmer (Portal)
+        roles.Count.ShouldBe(6); // Administrator, Büro, Baustelle, IT-Administration, Akkordpflege, Subunternehmer (Portal)
         roles.Single(r => r.Id == StandardRoles.AdministratorId).Permissions.Select(p => p.Permission)
             .ShouldBe(Permissions.All.Select(p => p.Code), ignoreOrder: true);
         roles.ShouldAllBe(r => r.Permissions.All(p => Permissions.Exists(p.Permission)));
