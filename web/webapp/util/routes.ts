@@ -14,6 +14,8 @@ export const routes: RouteDef[] = [
 	{ name: "orderPrint", pattern: "/bestellungen/:id/druck", view: "materials.OrderPrint", bare: true, permission: "materials.read", title: "orders.print" },
 	{ name: "report", pattern: "/bauakten/:id/bericht", view: "bauakte.Report", bare: true, permission: "bauakten.read", title: "report.title" },
 	// Subunternehmerportal: eigener Einstieg ohne Programmrahmen, nur für Portalkonten (Server prüft jede Anfrage).
+	{ name: "portalLogin", pattern: "/portal/anmelden", view: "portal.Login", public: true, title: "portal.title" },
+	{ name: "portalPassword", pattern: "/portal/passwort", view: "portal.Password", bare: true, portal: true, title: "portal.title" },
 	{ name: "portal", pattern: "/portal", view: "portal.Sites", bare: true, portal: true, title: "portal.title" },
 	{ name: "portalSite", pattern: "/portal/baustellen/:id", view: "portal.Site", bare: true, portal: true, title: "portal.title" },
 	{ name: "start", pattern: "/start", view: "Start", nav: "start", title: "nav.start" },

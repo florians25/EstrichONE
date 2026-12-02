@@ -6,8 +6,9 @@ import type { ContactResponse } from "../../util/models";
 import type { RouteMatch } from "../../util/router";
 import {
 	createAccount, editShare, editSubcontractor, endShare, openAppointments, openMessages, resetAccount, setAccountActive,
+	openSharePreview,
 } from "../../util/subcontractorDialogs";
-import { areasText, periodText, shareState, type SubcontractorAccount, type SubcontractorDetail, type SubcontractorShare } from "../../util/subcontractors";
+import { areasText, messageTime, periodText, shareState, type SubcontractorAccount, type SubcontractorDetail, type SubcontractorShare } from "../../util/subcontractors";
 
 /** Subunternehmer (Objektseite): Freigaben, Zugänge, Angaben. @namespace estrichone.controller.admin */
 export default class Subcontractor extends BaseController {
@@ -38,7 +39,8 @@ export default class Subcontractor extends BaseController {
 	private apply(s: SubcontractorDetail): void {
 		const shares = s.shares.map((share) => {
 			const state = shareState(share);
-			return { ...share, periodText: periodText(share.validFrom, share.validUntil), areasText: areasText(share), stateText: state.text, stateState: state.state };
+			return { ...share, periodText: periodText(share.validFrom, share.validUntil), areasText: areasText(share), stateText: state.text, stateState: state.state,
+				visitText: share.lastVisitAt ? `Besucht ${messageTime(share.lastVisitAt)}` : share.active ? "Noch nicht besucht" : "" };
 		});
 		const accounts = s.accounts.map((a) => ({ ...a, lastLoginText: a.lastLoginAt
 			? new Date(a.lastLoginAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "noch nie" }));
@@ -107,5 +109,9 @@ export default class Subcontractor extends BaseController {
 		const account = (event.getSource() as Control).getBindingContext("view")?.getObject() as SubcontractorAccount;
 		await this.run(() => setAccountActive(this.detail(), account.userId, !account.isActive), account.isActive ? "Zugang gesperrt" : "Zugang entsperrt");
 		await this.load();
+	}
+
+	onPreview(event: Event): void {
+		void this.run(() => openSharePreview(this.share(event)));
 	}
 }

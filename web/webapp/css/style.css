@@ -1245,3 +1245,20 @@ li[data-dot] { display: flex; align-items: center; }
 .eoPlanFields { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 1.5rem; }
 .eoPlanField { min-width: 0; }
 .eoAutoPhaseRules .sapMLIB { padding: 0; }
+
+/* Subunternehmerportal: Freigabedialog mit Schaltern und Vorschau */
+.eoShareLayout { gap: 1.5rem; align-items: flex-start; }
+.eoShareForm { flex: 1 1 26rem; min-width: 0; }
+.eoSharePreview { flex: 0 1 20rem; min-width: 16rem; padding: 1rem; border-radius: var(--sapElement_BorderCornerRadius, 0.75rem);
+	background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); position: sticky; top: 0; }
+.eoShareArea { gap: 1rem; padding: 0.625rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
+.eoShareArea > :first-child { flex: 1 1 auto; min-width: 0; }
+.eoShareDocs { padding: 0.25rem 0 0.5rem; }
+.eoShareDates { gap: 1rem; }
+.eoShareDate { flex: 1 1 12rem; }
+.eoSharePreviewLine { gap: 0.5rem; padding: 0.25rem 0; }
+.eoSharePreviewIcon { flex: none; width: 1.25rem; }
+.eoSharePreviewOff { color: var(--sapContent_DisabledTextColor); text-decoration: line-through; }
+@media (max-width: 600px) {
+	.eoSharePreview { position: static; flex-basis: 100%; }
+}

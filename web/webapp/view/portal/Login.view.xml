@@ -1,0 +1,67 @@
+<mvc:View controllerName="estrichone.controller.portal.Login" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" height="100%">
+	<FlexBox class="eoAuth eoLogin eoPortalLogin" alignItems="Center" justifyContent="Center" height="100%">
+		<HBox class="eoLoginShell" renderType="Bare">
+			<VBox class="eoLoginBrand" justifyContent="SpaceBetween" renderType="Bare">
+				<VBox renderType="Bare">
+					<Image id="portalBrandLogo" src="/api/v1/company/logo" alt="{= ${session>/server/serverName} || 'Firmenlogo' }" height="3rem"
+						class="eoPortalBrandLogo" decorative="false" error=".onCompanyLogoError" visible="{view>/hasLogo}"/>
+				</VBox>
+				<VBox renderType="Bare" class="eoLoginBrandCompany">
+					<Text text="Subunternehmerportal" class="eoLoginBrandLabel"/>
+					<Title text="{= ${session>/server/serverName} || 'EstrichONE' }" level="H2" wrapping="true" class="eoLoginBrandName"/>
+					<VBox renderType="Bare" class="eoPortalBrandPoints">
+						<Label text="Ihre freigegebenen Baustellen" design="Bold" class="eoPortalBrandPoint"/>
+						<Text text="Pläne und Dokumente, Hinweise und Zugang, Termine, Fotos und Rückmeldungen an das Büro. Im Browser und in der App EstrichONE."
+							wrapping="true"/>
+					</VBox>
+				</VBox>
+				<Text text="Bereitgestellt mit EstrichONE" class="eoLoginBrandVersion"/>
+			</VBox>
+			<VBox class="eoAuthCard eoLoginCard" renderType="Bare">
+				<Title text="{= ${view>/mode} === 'reset' ? 'Neues Passwort festlegen' : 'Anmelden' }" level="H1" titleStyle="H3" class="eoLoginTitle"/>
+				<Text text="{= ${view>/mode} === 'reset' ? 'Wählen Sie ein neues Passwort für Ihren Zugang.' : 'Melden Sie sich mit Ihrer E-Mail-Adresse und Ihrem Passwort an.' }"
+					class="eoMuted eoLoginCompany" wrapping="true"/>
+				<MessageStrip text="{view>/info}" type="Success" showIcon="true" visible="{= !!${view>/info} }" class="sapUiSmallMarginBottom"/>
+				<VBox visible="{= ${view>/mode} === 'login' &amp;&amp; !${view>/needCode} }" renderType="Bare">
+					<Label text="E-Mail-Adresse oder Benutzername" labelFor="portalLoginUser" required="true"/>
+					<Input id="portalLoginUser" value="{view>/login}" type="Email" valueLiveUpdate="true" width="100%" submit=".onSubmit">
+						<customData><core:CustomData key="autocomplete" value="username" writeToDom="true"/></customData>
+					</Input>
+					<Label text="Passwort" labelFor="portalLoginPassword" required="true" class="sapUiSmallMarginTop"/>
+					<Input id="portalLoginPassword" value="{view>/password}" valueLiveUpdate="true" type="{= ${view>/showPassword} ? 'Text' : 'Password' }" width="100%"
+						submit=".onSubmit" showValueHelp="true" valueHelpIconSrc="{= ${view>/showPassword} ? 'sap-icon://hide' : 'sap-icon://show' }"
+						valueHelpRequest=".onTogglePassword">
+						<customData><core:CustomData key="autocomplete" value="current-password" writeToDom="true"/></customData>
+					</Input>
+					<CheckBox text="Angemeldet bleiben" selected="{view>/remember}" class="sapUiTinyMarginTop"/>
+				</VBox>
+				<VBox visible="{= ${view>/mode} === 'login' &amp;&amp; ${view>/needCode} }" renderType="Bare">
+					<Label text="Bestätigungscode" labelFor="portalLoginCode" required="true"/>
+					<Input id="portalLoginCode" value="{view>/code}" valueLiveUpdate="true" width="100%" maxLength="32" submit=".onSubmit"/>
+					<Text text="6-stelliger Code aus Ihrer Authenticator-App oder ein Wiederherstellungscode." class="eoHelpText"/>
+				</VBox>
+				<VBox visible="{= ${view>/mode} === 'reset' }" renderType="Bare">
+					<Label text="Neues Passwort" labelFor="portalResetNew" required="true"/>
+					<Input id="portalResetNew" value="{view>/newPassword}" type="Password" valueLiveUpdate="true" width="100%" submit=".onReset">
+						<customData><core:CustomData key="autocomplete" value="new-password" writeToDom="true"/></customData>
+					</Input>
+					<Text text="Mindestens 12 Zeichen. Ein Satz aus mehreren Wörtern ist sicher und gut zu merken." class="eoHelpText"/>
+					<Label text="Neues Passwort wiederholen" labelFor="portalResetRepeat" required="true" class="sapUiSmallMarginTop"/>
+					<Input id="portalResetRepeat" value="{view>/repeat}" type="Password" valueLiveUpdate="true" width="100%" submit=".onReset">
+						<customData><core:CustomData key="autocomplete" value="new-password" writeToDom="true"/></customData>
+					</Input>
+				</VBox>
+				<MessageStrip id="portalLoginError" text="{view>/error}" type="Error" showIcon="true" visible="{= !!${view>/error} }" class="sapUiSmallMarginTop">
+					<customData><core:CustomData key="role" value="alert" writeToDom="true"/></customData>
+				</MessageStrip>
+				<Button text="{= ${view>/mode} === 'reset' ? 'Passwort speichern' : 'Anmelden' }" type="Emphasized" width="100%" busy="{view>/busy}" busyIndicatorDelay="0"
+					press=".onPrimary" class="eoLoginSubmit"/>
+				<HBox justifyContent="SpaceBetween" alignItems="Center" class="eoLoginLinks" renderType="Bare" wrap="Wrap">
+					<Link id="portalForgot" text="Passwort vergessen?" press=".onForgot" visible="{= ${view>/mode} === 'login' }"/>
+					<Link text="Zurück zur Anmeldung" press=".onBackToLogin" visible="{= ${view>/mode} !== 'login' || ${view>/needCode} }"/>
+					<Link text="Mitarbeiter-Anmeldung" href="/anmelden" class="eoMuted"/>
+				</HBox>
+			</VBox>
+		</HBox>
+	</FlexBox>
+</mvc:View>

@@ -14,43 +14,89 @@
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:content>
-			<Table id="subcontractorTable" contextualWidth="Auto" items="{path: 'view>/items', sorter: {path: 'name'}}" busy="{view>/busy}" growing="true" growingThreshold="50"
-				noDataText="Noch keine Subunternehmer angelegt. Legen Sie eine Firma an, laden Sie einen Zugang ein und geben Sie in der Bauakte frei."
-				sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall" mode="None">
-				<headerToolbar>
-					<OverflowToolbar>
-						<Title text="{= ${view>/items}.length === 1 ? '1 Subunternehmer' : ${view>/items}.length + ' Subunternehmer' }" level="H2"/>
-						<ToolbarSpacer/>
-						<SearchField width="16rem" placeholder="Firma oder Gewerk suchen" liveChange=".onSearch" search=".onSearch"/>
-					</OverflowToolbar>
-				</headerToolbar>
-				<columns>
-					<Column><Text text="Firma"/></Column>
-					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Kontakt"/></Column>
-					<Column width="7rem" hAlign="End"><Text text="Zugänge"/></Column>
-					<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Aktive Freigaben"/></Column>
-					<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Rückmeldungen"/></Column>
-					<Column width="7rem"><Text text="Status"/></Column>
-				</columns>
+			<IconTabBar id="subcontractorTabs" selectedKey="{view>/tab}" expandable="false" stretchContentHeight="false" applyContentPadding="false"
+				headerBackgroundDesign="Transparent" class="sapUiResponsiveContentPadding">
 				<items>
-					<ColumnListItem type="Navigation" press=".onOpen">
-						<VBox>
-							<Text text="{view>name}" wrapping="true" class="sapMTextBold"/>
-							<Text text="{= ${view>trade} || '' }" visible="{= !!${view>trade} }" class="eoMuted"/>
-						</VBox>
-						<VBox>
-							<Link text="{view>email}" href="mailto:{view>email}" visible="{= !!${view>email} }"/>
-							<Link text="{view>phone}" href="tel:{view>phone}" visible="{= !!${view>phone} }"/>
-							<Text text="–" visible="{= !${view>email} &amp;&amp; !${view>phone} }"/>
-						</VBox>
-						<ObjectNumber number="{view>accounts}"/>
-						<ObjectNumber number="{view>activeShares}"/>
-						<ObjectStatus text="{= ${view>unreadMessages} > 0 ? ${view>unreadMessages} + ' ungelesen' : '–' }" state="{= ${view>unreadMessages} > 0 ? 'Information' : 'None' }"
-							icon="{= ${view>unreadMessages} > 0 ? 'sap-icon://post' : '' }"/>
-						<ObjectStatus text="{path: 'view>isActive', formatter: 'fmt.activeText'}" state="{path: 'view>isActive', formatter: 'fmt.activeState'}"/>
-					</ColumnListItem>
+					<IconTabFilter key="firms" text="Subunternehmer" count="{= ${view>/all}.length }">
+					<Table id="subcontractorTable" contextualWidth="Auto" items="{path: 'view>/items', sorter: {path: 'name'}}" busy="{view>/busy}" growing="true" growingThreshold="50"
+						noDataText="Noch keine Subunternehmer angelegt. Legen Sie eine Firma an, laden Sie einen Zugang ein und geben Sie in der Bauakte frei."
+						sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall" mode="None">
+						<headerToolbar>
+							<OverflowToolbar>
+								<Title text="{= ${view>/items}.length === 1 ? '1 Subunternehmer' : ${view>/items}.length + ' Subunternehmer' }" level="H2"/>
+								<ToolbarSpacer/>
+								<SearchField width="16rem" placeholder="Firma oder Gewerk suchen" liveChange=".onSearch" search=".onSearch"/>
+							</OverflowToolbar>
+						</headerToolbar>
+						<columns>
+							<Column><Text text="Firma"/></Column>
+							<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Kontakt"/></Column>
+							<Column width="7rem" hAlign="End"><Text text="Zugänge"/></Column>
+							<Column width="9rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Aktive Freigaben"/></Column>
+							<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Rückmeldungen"/></Column>
+							<Column width="7rem"><Text text="Status"/></Column>
+						</columns>
+						<items>
+							<ColumnListItem type="Navigation" press=".onOpen">
+								<VBox>
+									<Text text="{view>name}" wrapping="true" class="sapMTextBold"/>
+									<Text text="{= ${view>trade} || '' }" visible="{= !!${view>trade} }" class="eoMuted"/>
+								</VBox>
+								<VBox>
+									<Link text="{view>email}" href="mailto:{view>email}" visible="{= !!${view>email} }"/>
+									<Link text="{view>phone}" href="tel:{view>phone}" visible="{= !!${view>phone} }"/>
+									<Text text="–" visible="{= !${view>email} &amp;&amp; !${view>phone} }"/>
+								</VBox>
+								<ObjectNumber number="{view>accounts}"/>
+								<ObjectNumber number="{view>activeShares}"/>
+								<ObjectStatus text="{= ${view>unreadMessages} > 0 ? ${view>unreadMessages} + ' ungelesen' : '–' }" state="{= ${view>unreadMessages} > 0 ? 'Information' : 'None' }"
+									icon="{= ${view>unreadMessages} > 0 ? 'sap-icon://post' : '' }"/>
+								<ObjectStatus text="{path: 'view>isActive', formatter: 'fmt.activeText'}" state="{path: 'view>isActive', formatter: 'fmt.activeState'}"/>
+							</ColumnListItem>
+						</items>
+					</Table>
+					</IconTabFilter>
+					<IconTabFilter key="shares" text="Freigaben" count="{= ${view>/shares}.length }">
+						<MessageStrip id="expiringStrip" type="Warning" showIcon="true" visible="{= ${view>/expiring} > 0 }" class="sapUiSmallMarginBottom"
+							text="{= ${view>/expiring} === 1 ? 'Eine Freigabe endet in den nächsten 7 Tagen. Verlängern Sie sie bei Bedarf.' : ${view>/expiring} + ' Freigaben enden in den nächsten 7 Tagen. Verlängern Sie sie bei Bedarf.' }"/>
+						<Table id="activeShareTable" contextualWidth="Auto" items="{view>/shares}" busy="{view>/busy}" growing="true" growingThreshold="50"
+							noDataText="Keine laufenden Freigaben. Geben Sie eine Bauakte über die Bauakte oder den Subunternehmer frei."
+							sticky="HeaderToolbar,ColumnHeaders" popinLayout="GridSmall">
+							<headerToolbar>
+								<OverflowToolbar>
+									<Title text="Laufende und geplante Freigaben" level="H2"/>
+									<ToolbarSpacer/>
+									<SearchField width="16rem" placeholder="Firma oder Bauakte suchen" liveChange=".onShareSearch" search=".onShareSearch"/>
+								</OverflowToolbar>
+							</headerToolbar>
+							<columns>
+								<Column><Text text="Bauakte"/></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Subunternehmer"/></Column>
+								<Column width="12rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum"/></Column>
+								<Column width="12rem"><Text text="Ablauf"/></Column>
+								<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Letzter Besuch"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Aktionen"/></Column>
+							</columns>
+							<items>
+								<ColumnListItem type="Navigation" press=".onOpenShare">
+									<VBox>
+										<Text text="{view>bauakteNumber}" visible="{= !!${view>bauakteNumber} }" class="eoMuted"/>
+										<Text text="{view>bauakteTitle}" wrapping="true" class="sapMTextBold"/>
+									</VBox>
+									<Text text="{view>subcontractorName}" wrapping="true"/>
+									<Text text="{view>periodText}"/>
+									<ObjectStatus text="{view>expiryText}" state="{view>expiryState}" icon="{view>expiryIcon}"/>
+									<Text text="{view>visitText}"/>
+									<HBox justifyContent="End">
+										<Button icon="sap-icon://show" type="Transparent" tooltip="So sieht der Subunternehmer die Baustelle" press=".onPreview"/>
+										<Button icon="sap-icon://edit" type="Transparent" tooltip="Freigabe bearbeiten" press=".onEditShare"/>
+									</HBox>
+								</ColumnListItem>
+							</items>
+						</Table>
+					</IconTabFilter>
 				</items>
-			</Table>
+			</IconTabBar>
 		</f:content>
 	</f:DynamicPage>
 </mvc:View>

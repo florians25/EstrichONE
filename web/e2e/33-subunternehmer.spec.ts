@@ -79,7 +79,12 @@ test('Subunternehmerportal: Büro legt Subunternehmer, Zugang und Freigabe an', 
   await page.goto(`/bauakten/${bauakteId}?abschnitt=subunternehmer`);
   await page.getByRole('button', { name: 'Für Subunternehmer freigeben' }).click();
   const share = page.getByRole('dialog', { name: 'Für Subunternehmer freigeben' });
-  await expect(share).toContainText('Bereiche');
+  await expect(share).toContainText('Was der Subunternehmer sieht und darf');
+  await expect(share).toContainText('So sieht der Subunternehmer die Baustelle');
+  await expect(share).toContainText(/Fotos \(0\): nicht sichtbar/);
+  // Schalter „Fotos“ einschalten: die Vorschau daneben ändert sich sofort.
+  await share.locator('.eoShareArea').filter({ hasText: 'Fotos der Bauakte' }).locator('.sapMSwt').click();
+  await expect(share).not.toContainText(/Fotos \(0\): nicht sichtbar/);
   await shot(page, 'web-subunternehmer-freigabe-dialog');
   await share.getByLabel('Hinweis an den Subunternehmer').fill('Fliesen Bad und WC im EG. Bitte vor Beginn die Belegreife abwarten.');
   await share.getByRole('button', { name: 'Freigeben' }).click();
@@ -96,6 +101,18 @@ test('Subunternehmerportal: Büro legt Subunternehmer, Zugang und Freigabe an', 
   await expect(page.locator('[id$="akteShareTable"]')).toContainText('Fliesen Bad EG');
   await shot(page, 'web-subunternehmer-bauakte');
 
+  // Vorschau „So sieht der Subunternehmer die Baustelle“.
+  await page.locator('[id$="akteShareTable"]').getByRole('button', { name: 'So sieht der Subunternehmer die Baustelle' }).click();
+  const preview = page.getByRole('dialog', { name: /Vorschau/ });
+  await expect(preview).toContainText('Grundriss EG.pdf');
+  await expect(preview).not.toContainText('Kalkulation intern.pdf');
+  await preview.getByRole('button', { name: 'Schließen' }).click();
+
+  // Verwaltung: Übersicht aller laufenden Freigaben.
+  await page.goto('/verwaltung/subunternehmer?reiter=freigaben');
+  await expect(page.locator('[id$="activeShareTable"]')).toContainText('EFH Portal Sonnenweg');
+  await expect(page.locator('[id$="activeShareTable"]')).toContainText('unbefristet');
+
   // Verlauf der Bauakte nennt die Freigabe.
   const history = await call<{ text: string }[]>(page, 'GET', `/api/v1/bauakten/${bauakteId}/history`);
   expect(history.map((h) => h.text).join('\n')).toContain('für den Subunternehmer „Fliesen Beispiel GmbH“ freigegeben');
@@ -103,17 +120,30 @@ test('Subunternehmerportal: Büro legt Subunternehmer, Zugang und Freigabe an', 
 
 test('Subunternehmerportal: Subunternehmer sieht nur die freigegebene Baustelle, lädt Fotos hoch und schreibt eine Rückmeldung', async ({ page }) => {
   test.setTimeout(180_000);
-  await signIn(page, portalLogin, oneTimePassword);
-  // Einmalpasswort: erst ein eigenes Passwort, ohne Programmrahmen.
-  await expect(page).toHaveURL(/\/konto\/passwort/);
-  await page.getByLabel('Bisheriges Passwort').fill(oneTimePassword);
-  await page.getByLabel('Neues Passwort', { exact: true }).fill(portalPassword);
-  await page.getByLabel('Neues Passwort wiederholen').fill(portalPassword);
-  await page.getByRole('button', { name: 'Passwort ändern' }).click();
+  // Eigene Anmeldeseite des Portals mit Firmenlogo; verständliche Fehlermeldung.
+  await page.goto('/portal');
+  await expect(page).toHaveURL(/\/portal\/anmelden/);
+  await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible();
+  await page.locator('[id$="portalLoginUser"] input').fill(portalLogin);
+  await page.locator('[id$="portalLoginPassword"] input').fill('falsch-falsch-falsch');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.locator('[id$="portalLoginError"]')).toContainText('nicht korrekt');
+  await shot(page, 'web-portal-anmeldung');
+  await page.locator('[id$="portalLoginPassword"] input').fill(oneTimePassword);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  // Einmalpasswort: erst ein eigenes Passwort, im Stil des Portals.
+  await expect(page).toHaveURL(/\/portal\/passwort/);
+  await page.locator('[id$="portalPwCurrent"] input').fill(oneTimePassword);
+  await page.locator('[id$="portalPwNew"] input').fill(portalPassword);
+  await page.locator('[id$="portalPwRepeat"] input').fill(portalPassword);
+  await page.getByRole('button', { name: 'Passwort speichern' }).click();
   await expect(page).toHaveURL(/\/portal$/);
-  await expect(page.getByRole('heading', { name: 'Meine Baustellen' })).toBeVisible();
+  await expect(page.locator('[id$="portalGreeting"]')).toContainText('Paul Kachel');
   await expect(page.locator('.sapTntSideNavigation')).toHaveCount(0);
-  await expect(page.getByText('EFH Portal Sonnenweg')).toBeVisible();
+  const card = page.locator('.eoPortalSiteCard').filter({ hasText: 'EFH Portal Sonnenweg' });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('neue Datei');
+  await expect(card).toContainText('Fliesen Bad EG');
   await expect(page.getByText('MFH Nicht freigegeben')).toHaveCount(0);
   await shot(page, 'web-portal-baustellen');
 
@@ -123,28 +153,44 @@ test('Subunternehmerportal: Subunternehmer sieht nur die freigegebene Baustelle,
   expect((await apiCall(page, 'GET', '/api/v1/bauakten')).status).toBe(403);
   expect((await apiCall(page, 'GET', `/api/v1/portal/sites/${foreignId}`)).status).toBe(404);
 
-  await page.getByText('EFH Portal Sonnenweg').click();
+  await card.getByRole('button', { name: 'Öffnen' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/baustellen/${bauakteId}`));
   await expect(page.getByText('Zufahrt über die Gartenstraße', { exact: false })).toBeVisible();
   await expect(page.getByText('Fliesen Bad und WC im EG', { exact: false })).toBeVisible();
-  await expect(page.getByText('Grundriss EG.pdf')).toBeVisible();
-  await expect(page.getByText('Kalkulation intern.pdf')).toHaveCount(0);
   await expect(page.getByText('Fliesen Bad EG').first()).toBeVisible();
   await shot(page, 'web-portal-baustelle');
 
-  // Foto hochladen (Dateiauswahl des Browsers).
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Fotos hochladen' }).click();
-  await (await chooser).setFiles({ name: 'Bad-EG.jpg', mimeType: 'image/jpeg', buffer: jpeg });
-  await expect(toast(page)).toContainText('hochgeladen');
-  await expect(page.getByText('Bad-EG.jpg')).toBeVisible();
+  // Reiter „Pläne und Dokumente“: gruppiert, neu seit dem letzten Besuch, Vorschau im Portal.
+  await page.getByRole('tab', { name: /Pläne und Dokumente/ }).click();
+  const docs = page.locator('[id$="portalDocList"]');
+  await expect(docs).toContainText('Grundriss EG.pdf');
+  await expect(docs).toContainText('Pläne');
+  await expect(docs).toContainText('Neu');
+  await expect(page.getByText('Kalkulation intern.pdf')).toHaveCount(0);
+  await docs.getByText('Grundriss EG.pdf').click();
+  const viewer = page.getByRole('dialog', { name: 'Vorschau' });
+  await expect(viewer.locator('iframe.eoViewerFrame')).toBeVisible();
+  await viewer.getByRole('button', { name: 'Schließen' }).click();
 
-  // Rückmeldung an das Büro.
-  const feed = page.locator('[id$="portalFeedInput"] textarea');
-  await feed.fill('Bad EG verfliest, Fugen folgen morgen.');
-  await page.locator('[id$="portalFeedInput"] button').click();
+  // Hochladen: mehrere Dateien mit Fortschritt.
+  await page.locator('[id$="portalUpload"]').click();
+  const upload = page.getByRole('dialog', { name: 'Fotos und Dokumente hochladen' });
+  const chooser = page.waitForEvent('filechooser');
+  await upload.getByRole('button', { name: 'Dateien auswählen' }).click();
+  await (await chooser).setFiles([{ name: 'Bad-EG.jpg', mimeType: 'image/jpeg', buffer: jpeg }, { name: 'Aufmass Bad.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+  await expect(upload).toContainText('Bad-EG.jpg');
+  await expect(upload).toContainText('Aufmass Bad.pdf');
+  await upload.getByRole('button', { name: 'Hochladen' }).click();
+  await expect(toast(page)).toContainText('2 Dateien hochgeladen');
+  await page.getByRole('tab', { name: /Fotos/ }).click();
+  await expect(page.locator('[id$="psPhotos"]').locator('img, .sapMImg').first()).toBeVisible();
+
+  // Nachrichten als Chatverlauf.
+  await page.getByRole('tab', { name: /Nachrichten/ }).click();
+  await page.locator('[id$="portalMessageInput"] textarea').fill('Bad EG verfliest, Fugen folgen morgen.');
+  await page.locator('[id$="portalSend"]').click();
   await expect(toast(page)).toContainText('Nachricht gesendet');
-  await expect(page.getByText('Bad EG verfliest, Fugen folgen morgen.')).toBeVisible();
+  await expect(page.locator('.eoChatBubble').filter({ hasText: 'Bad EG verfliest, Fugen folgen morgen.' })).toContainText('gesendet');
   await shot(page, 'web-portal-rueckmeldung');
 });
 
@@ -160,6 +206,9 @@ test('Subunternehmerportal: Büro sieht Upload, Rückmeldung und Verlauf', async
   await expect(messages).toContainText('Bad EG verfliest');
   await shot(page, 'web-subunternehmer-nachrichten');
   await messages.getByRole('button', { name: 'Schließen' }).click();
+  // Die Rückmeldung ist im Portal jetzt als gelesen markiert.
+  const msgs = await call<{ text: string; readAt: string | null }[]>(page, 'GET', `/api/v1/subcontractors/shares/${(await call<{ id: string }[]>(page, 'GET', `/api/v1/subcontractors/shares?bauakteId=${bauakteId}`))[0]!.id}/messages`);
+  expect(msgs.find((m) => m.text.startsWith('Bad EG verfliest'))?.readAt).toBeTruthy();
   // Modul wieder aus (Ausgangszustand für andere Tests).
   await call(page, 'PUT', '/api/v1/settings/modules', { modules: { subcontractors: false } });
 });

@@ -106,16 +106,17 @@ export default class AppController extends BaseController {
 			if (reason === "expired" && session.data.user && (await relogin())) {
 				return true;
 			}
+			const portal = session.isPortalUser;
 			session.clear();
 			this.resetPages();
-			this.nav(`/anmelden?grund=${reason === "disabled" ? "gesperrt" : "abgelaufen"}`, true);
+			this.nav(`${portal ? "/portal/anmelden" : "/anmelden"}?grund=${reason === "disabled" ? "gesperrt" : "abgelaufen"}`, true);
 			return false;
 		});
 		// Einmalpasswort (z. B. nach dem Zurücksetzen durch die Administration): zuerst ein eigenes Passwort festlegen.
 		onPasswordChangeRequired(() => {
 			if (!session.data.user || session.data.mustChangePassword) return;
 			session.model.setProperty("/mustChangePassword", true);
-			this.nav("/konto/passwort", true);
+			this.nav(session.isPortalUser ? "/portal/passwort" : "/konto/passwort", true);
 		});
 		document.addEventListener("estrichone-logo", () => void this.loadAppearance());
 		// Helpdesk: Ticket gelesen oder beantwortet – Zähler sofort aktualisieren.
@@ -482,18 +483,19 @@ export default class AppController extends BaseController {
 		}
 		if (!route.public) {
 			if (!user) {
-				this.nav(`/anmelden?ziel=${encodeURIComponent(match.path + window.location.search)}`, true);
+				// Portal: eigene Anmeldeseite mit Firmenlogo.
+				this.nav(`${route.portal ? "/portal/anmelden" : "/anmelden"}?ziel=${encodeURIComponent(match.path + window.location.search)}`, true);
 				return;
 			}
-			if (session.data.mustChangePassword && route.name !== "password") {
-				this.nav("/konto/passwort", true);
+			if (session.data.mustChangePassword && route.name !== "password" && route.name !== "portalPassword") {
+				this.nav(session.isPortalUser ? "/portal/passwort" : "/konto/passwort", true);
 				return;
 			}
 		}
 		// Subunternehmerportal: Portalkonten sehen nur das Portal (und den Passwortwechsel, ohne Programmrahmen).
 		if (!route.public && session.isPortalUser) {
-			if (!route.portal && route.name !== "password") {
-				this.nav("/portal", true);
+			if (!route.portal) {
+				this.nav(session.data.mustChangePassword ? "/portal/passwort" : "/portal", true);
 				return;
 			}
 			route = { ...route, bare: true };
