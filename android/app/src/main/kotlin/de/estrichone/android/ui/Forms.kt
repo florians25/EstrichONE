@@ -57,6 +57,7 @@ import de.estrichone.core.Dates
 import de.estrichone.core.DiaryWeather
 import de.estrichone.core.Room
 import de.estrichone.core.RoomStatus
+import de.estrichone.core.Feedback
 import de.estrichone.core.ScreedBinder
 import de.estrichone.core.WorkItemKind
 import de.estrichone.core.cmLimit
@@ -78,12 +79,15 @@ fun FormSheet(
     KeepScreenOn()
     val subtitle = remember(bauakteId) { bauakteId?.let { session.service.bauakte(it)?.let { b -> "${b.numberText}, ${b.title}" } } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
+        // Fehler beim Speichern oben im Blatt (über dem Formular), nicht unter der Tastatur.
+        error?.let {
+            MessageBanner(Feedback.error(it), onClose = { error = null }, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+        }
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             subtitle?.let { Secondary(it) }
             content()
-            error?.let { Text(it, color = tones.danger) }
             Button(onClick = {
                 try {
                     onSave()

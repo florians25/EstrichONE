@@ -73,10 +73,8 @@ struct NewDiaryEntryView: View {
                     }
                     Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
                 }
-                if let error {
-                    StatusMessage(kind: .error, text: error)
-                }
             }
+            .errorBanner($error)
             .navigationTitle("Bautagebuch")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -24,18 +24,12 @@ struct ChoosePINView: View {
             }
             .padding(.horizontal, 24)
 
-            if let errorMessage {
-                StatusMessage(kind: .error, text: errorMessage)
-                    .padding(.horizontal, 24)
-                    .accessibilityIdentifier("pinError")
-            }
-
             PINPad(pin: $pin, isDisabled: isWorking, onComplete: { value in Task { await entered(value) } })
             Spacer(minLength: 12)
         }
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
-        .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
+        .errorBanner($errorMessage, identifier: "pinError")
     }
 
     private func entered(_ value: String) async {

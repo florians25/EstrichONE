@@ -135,9 +135,9 @@ fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = nul
                         val result = runCatching { session.api.lexwareVoucherPdf(b.id, voucher.id) }
                         val pdf = result.getOrNull()
                         when {
-                            pdf != null -> if (!Links.open(context, pdf, Lexware.fileName(voucher), "application/pdf")) model.message("Keine App zum Öffnen von PDF gefunden.")
-                            result.exceptionOrNull() is ApiException -> model.message(result.exceptionOrNull()?.message ?: Lexware.OFFLINE_HINT)
-                            else -> model.message(Lexware.OFFLINE_HINT)
+                            pdf != null -> if (!Links.open(context, pdf, Lexware.fileName(voucher), "application/pdf")) model.error("Keine App zum Öffnen von PDF gefunden.")
+                            result.exceptionOrNull() is ApiException -> model.error(result.exceptionOrNull()?.message ?: Lexware.OFFLINE_HINT)
+                            else -> model.error(Lexware.OFFLINE_HINT)
                         }
                     }
                 }
@@ -258,7 +258,7 @@ fun LexwareCustomerCheck(
                                 session.synchronizeNow()
                                 onImported(id, contact.name)
                             } else {
-                                model.message(result.exceptionOrNull()?.message
+                                model.error(result.exceptionOrNull()?.message
                                     ?: "In EstrichONE gibt es bereits einen ähnlichen Kunden. Bitte wählen Sie den vorhandenen Kunden.")
                             }
                         }
@@ -306,13 +306,14 @@ fun PurchaseUploadSection(session: Session, b: Bauakte) {
             } ?: raw
         } else raw
         val fileName = if (bytes !== raw) name.substringBeforeLast('.') + ".jpg" else name
-        PurchaseUpload.problem(bytes.size)?.let { model.message(it); return@rememberLauncherForActivityResult }
+        PurchaseUpload.problem(bytes.size)?.let { model.error(it); return@rememberLauncherForActivityResult }
         busy = true
         scope.launch {
-            val text = runCatching { PurchaseUpload.text(session.api.uploadPurchase(bytes, fileName, b.id)) }
-                .getOrElse { it.message ?: "Der Beleg konnte nicht hochgeladen werden. Belege lassen sich nur mit Verbindung zum Server hochladen." }
+            val result = runCatching { PurchaseUpload.text(session.api.uploadPurchase(bytes, fileName, b.id)) }
             busy = false
-            model.message(text)
+            result.onSuccess { model.message(it) }.onFailure {
+                model.error(it.message ?: "Der Beleg konnte nicht hochgeladen werden. Belege lassen sich nur mit Verbindung zum Server hochladen.")
+            }
         }
     }
 

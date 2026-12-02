@@ -6,8 +6,10 @@ import SwiftUI
 struct SignInView: View {
     let prefilledUserName: String?
 
-    init(prefilledUserName: String?, showsTwoFactorStep: Bool = false) {
+    init(prefilledUserName: String?, showsTwoFactorStep: Bool = false, shownError: APIError? = nil) {
         self.prefilledUserName = prefilledUserName
+        // Screenshot-Modus: Anmeldefehler oben zeigen.
+        _error = State(initialValue: shownError.map { BannerMessage(Feedback.signIn($0), retry: {}) })
         // Screenshot-Modus: Code-Abfrage direkt zeigen.
         _twoFactor = State(initialValue: showsTwoFactorStep)
         _password = State(initialValue: showsTwoFactorStep ? "demo" : "")
@@ -16,7 +18,8 @@ struct SignInView: View {
     @Environment(AppModel.self) private var model
     @State private var login = ""
     @State private var password = ""
-    @State private var errorMessage: String?
+    /// Fehler der Anmeldung: als Banner oben unter der Navigationsleiste (nie von Tastatur oder Knöpfen verdeckt).
+    @State private var error: BannerMessage?
     @State private var isWorking = false
     @State private var showsPasswordHelp = false
     /// Der Server verlangt einen Bestätigungscode (401 TWO_FACTOR_REQUIRED).
@@ -112,11 +115,6 @@ struct SignInView: View {
                         twoFactorStep
                     }
 
-                    if let errorMessage {
-                        StatusMessage(kind: .error, text: errorMessage)
-                            .accessibilityIdentifier("signInError")
-                    }
-
                     Button {
                         Task { await signIn() }
                     } label: {
@@ -163,6 +161,7 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .messageBanner($error, identifier: "signInError")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if model.deviceRegistration == nil {
@@ -180,7 +179,6 @@ struct SignInView: View {
             } message: {
                 Text("Ihre Administration kann das Passwort in EstrichONE zurücksetzen. Sie erhalten dann ein Einmalpasswort.")
             }
-            .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
             .sheet(isPresented: $reporting) {
                 ReportProblemView(initialCategory: .signIn, withoutSignIn: true) { reporting = false }
             }
@@ -229,7 +227,7 @@ struct SignInView: View {
                 .onSubmit { Task { await signIn() } }
                 .onChange(of: code) { _, new in
                     guard !new.isEmpty else { return }
-                    errorMessage = nil
+                    error = nil
                     // Vorschlag der Tastatur bzw. sechste Ziffer: sofort prüfen.
                     if !usesRecoveryCode, !isWorking, TwoFactorLogin.isComplete(new, recovery: false) {
                         Task { await signIn() }
@@ -241,7 +239,7 @@ struct SignInView: View {
         Button(usesRecoveryCode ? "Code aus der Authenticator-App verwenden" : "Wiederherstellungscode verwenden") {
             usesRecoveryCode.toggle()
             code = ""
-            errorMessage = nil
+            error = nil
             focus = .code
         }
         .font(Typo.subheadStrong)
@@ -256,7 +254,7 @@ struct SignInView: View {
         usesRecoveryCode = false
         code = ""
         password = ""
-        errorMessage = nil
+        error = nil
         focus = .password
     }
 
@@ -279,32 +277,42 @@ struct SignInView: View {
 
     private func signIn() async {
         guard !isWorking else { return }
-        errorMessage = nil
+        error = nil
         // Tastatur schließen, bevor der nächste Bildschirm (z. B. die PIN-Tastatur) erscheint.
         focus = nil
         isWorking = true
         defer { isWorking = false }
         do throws(AccountError) {
             try await model.signIn(login: login, password: password, twoFactorCode: twoFactor ? code : nil)
-        } catch {
-            if case let .api(apiError) = error, apiError.requiresTwoFactorCode {
+        } catch let failure {
+            if case let .api(apiError) = failure, apiError.requiresTwoFactorCode {
                 // Passwort stimmt, das Konto hat Zwei-Faktor-Anmeldung: Code abfragen, dieselbe Anmeldung wiederholen.
                 twoFactor = true
                 code = ""
                 focus = .code
-            } else if twoFactor, case let .api(apiError) = error, apiError.isInvalidTwoFactorCode {
+            } else if twoFactor, case let .api(apiError) = failure, apiError.isInvalidTwoFactorCode {
                 code = ""
-                errorMessage = usesRecoveryCode
+                error = .error(usesRecoveryCode
                     ? "Der Wiederherstellungscode ist ungültig oder wurde bereits verwendet."
-                    : apiError.message
+                    : apiError.message)
                 focus = .code
-            } else if twoFactor, case let .api(apiError) = error, apiError.code == "LOGIN_LOCKED" || apiError.status == nil {
+            } else if twoFactor, case let .api(apiError) = failure, apiError.code == "LOGIN_LOCKED" || apiError.status == nil {
                 // Gesperrt bzw. offline: im Code-Schritt bleiben, später erneut versuchen.
-                errorMessage = error.message
+                error = Self.banner(for: failure) { Task { await signIn() } }
             } else {
                 leaveTwoFactor()
-                errorMessage = error.message
+                error = Self.banner(for: failure) { Task { await signIn() } }
             }
         }
+    }
+
+    /// Falsches Passwort, gesperrtes Konto, Server nicht erreichbar, Zertifikat: einheitlich formuliert; bei fehlender
+    /// Verbindung mit „Erneut versuchen“.
+    private static func banner(for failure: AccountError, retry: @escaping @MainActor () -> Void) -> BannerMessage {
+        if case let .api(apiError) = failure {
+            return BannerMessage(Feedback.signIn(apiError), retry: retry)
+        }
+        return .error(failure.message)
+    }
     }
 }

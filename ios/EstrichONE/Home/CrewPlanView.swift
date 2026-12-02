@@ -19,7 +19,7 @@ struct DispatchView: View {
     @State private var message: String?
     @State private var loading = false
     @State private var pending: [PlanningOutbox.Entry] = []
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @State private var notice: [String] = []
     @State private var sheet: PlanSheet?
     @State private var removing: DayPlan.Stop?
@@ -508,7 +508,7 @@ struct DispatchView: View {
             if let fresh = result.plan, fresh.day == dayText {
                 plan = fresh
             }
-            toast = Self.doneText(change)
+            toast = .success(Self.doneText(change))
             if let movedTo = result.movedTo {
                 toast = "Verschoben auf \(CalendarDay.date(movedTo)?.formatted(.dateTime.weekday(.wide).day().month()) ?? movedTo)"
             }
@@ -518,9 +518,9 @@ struct DispatchView: View {
             if error == .offline, let outbox {
                 try? await outbox.add(change)
                 pending = await outbox.entries()
-                toast = "Keine Verbindung, Änderung vorgemerkt"
+                toast = .info("Keine Verbindung, Änderung vorgemerkt")
             } else {
-                toast = error.serverMessage ?? error.message
+                toast = .error(error.serverMessage ?? error.message)
             }
         }
     }
@@ -551,7 +551,7 @@ struct DispatchView: View {
             }
             await load()
         } catch {
-            toast = error == .offline ? "Freigeben geht nur mit Verbindung." : (error.serverMessage ?? error.message)
+            toast = .error(error == .offline ? "Freigeben geht nur mit Verbindung." : (error.serverMessage ?? error.message))
         }
     }
 }

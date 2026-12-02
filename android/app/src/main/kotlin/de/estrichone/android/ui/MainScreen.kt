@@ -31,8 +31,6 @@ import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -120,7 +118,6 @@ class Nav(initialTab: Tab) {
     var customerView by mutableStateOf<CustomerView?>(null)
     /** Entwurf, der nach einem Abstecher (Kamera) ohne Hinweis weitergeführt wird. */
     var resumedDraft: String? = null
-    var snackbar = SnackbarHostState()
 
     fun stack(tab: Tab = this.tab): List<Route> = stacks[tab] ?: emptyList()
 
@@ -196,6 +193,9 @@ val LocalNav = staticCompositionLocalOf<Nav> { error("Keine Navigation") }
 val LocalSession = staticCompositionLocalOf<Session> { error("Keine Sitzung") }
 val LocalModel = staticCompositionLocalOf<AppModel> { error("Kein Modell") }
 
+/** Höhe der oberen Leiste (Material 3, kompakt): darunter erscheint das Meldungsbanner. */
+val TopBarHeight = 64.dp
+
 /** Breite ab der Liste und Detail nebeneinander stehen (Tablet, quer). */
 val TwoPaneWidth = 840.dp
 
@@ -207,7 +207,7 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
     val chatBadge = chat?.takeIf { it.isAvailable }?.unreadCount ?: 0
     val moreBadge = unreadTickets
 
-    LaunchedEffect(Unit) { model.messages.collect { nav.snackbar.showSnackbar(it) } }
+    val banner by model.banner.collectAsState()
     // Angetippte Mitteilung: Ziel öffnen (Bauakte mit Bereich, Chat, Urlaub, Postfach …).
     val pending by model.pendingRoute.collectAsState()
     LaunchedEffect(pending) {
@@ -279,9 +279,13 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
                     // Neuere App-Version: Hinweis mit „Aktualisieren“ (unter einem Ausfall-Hinweis ohne eigene Statusleiste).
                     if (banners.isEmpty() && !announcing) UpdateBanner(model) else Box(Modifier.consumeWindowInsets(WindowInsets.statusBars)) { UpdateBanner(model) }
                     // Unter einem Hinweis gehört die Statusleiste schon dem Hinweis.
-                    Box(Modifier.weight(1f).then(if (banners.isNotEmpty() || updateBanner || announcing) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) { TabContent(nav) }
+                    Box(Modifier.weight(1f).then(if (banners.isNotEmpty() || updateBanner || announcing) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+                        TabContent(nav)
+                        // Meldungen (Fehler, Warnung, Erfolg) oben unter der Navigationsleiste, nie von Tastatur oder unteren Knöpfen verdeckt.
+                        MessageBannerHost(banner, model::dismissBanner,
+                            Modifier.align(androidx.compose.ui.Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = TopBarHeight))
+                    }
                 }
-                SnackbarHost(nav.snackbar, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(16.dp))
             }
         }
         // Kundenansicht: Vollbild über Inhalt und Navigation, damit beim Zeigen des Geräts nichts Internes zu sehen ist.

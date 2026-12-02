@@ -88,11 +88,7 @@ struct InspectionProtocolView: View {
             schema = await service.formSchema(key: "erstbegehung", using: nil)
             lists = await service.valueLists()
         }
-        .alert("PDF nicht verfügbar", isPresented: Binding(get: { pdfMessage != nil }, set: { if !$0 { pdfMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(pdfMessage ?? "")
-        }
+        .errorBanner($pdfMessage)
         .overlay { if loadingPDF { ProgressView("PDF wird geladen …").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
         .task(id: model.active?.sync?.revision) { await loadPhotos() }
     }

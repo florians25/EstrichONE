@@ -187,6 +187,7 @@ struct InitialInspectionView: View {
                 .background(.bar)
                 .accessibilityIdentifier("inspectionModePicker")
             }
+            .errorBanner($error, identifier: "inspectionError")
             .navigationTitle(correcting == nil ? "Erstbegehung" : "Erstbegehung korrigieren")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -303,9 +304,6 @@ struct InitialInspectionView: View {
                     }
                 } else {
                     finishSections
-                }
-                if let error {
-                    Section { StatusMessage(kind: .error, text: error).accessibilityIdentifier("inspectionError") }
                 }
             }
             if step > 0 {

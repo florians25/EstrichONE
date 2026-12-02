@@ -247,9 +247,6 @@ struct EditProjectView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error {
-                    Section { StatusMessage(kind: .error, text: error) }
-                }
                 SiteNotesSection(text: $siteNotes)
                 if let schema {
                     SchemaProjectFields(schema: schema, lists: lists, values: $values)
@@ -257,6 +254,7 @@ struct EditProjectView: View {
                     ProjectFields(project: $project)
                 }
             }
+            .errorBanner($error)
             .navigationTitle("Basisdaten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

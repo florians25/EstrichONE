@@ -133,10 +133,8 @@ struct NewBauakteView: View {
                     afterCreationSection
                 }
                 similarSection
-                if let errorMessage {
-                    Section { StatusMessage(kind: .error, text: errorMessage).accessibilityIdentifier("newBauakteError") }
-                }
             }
+            .errorBanner($errorMessage, identifier: "newBauakteError")
             .navigationTitle("Neue Bauakte")
             .navigationBarTitleDisplayMode(.inline)
             .alert(LexwareCustomerCheck.uncheckedTitle, isPresented: $lexware.askUnchecked) {
@@ -176,7 +174,6 @@ struct NewBauakteView: View {
                 if step == .site, input.title.isEmpty { titleFocused = true }
             }
             .task(id: "\(input.title)|\(input.street ?? "")|\(input.city ?? "")|\(input.latitude ?? 0)") { await findSimilar() }
-            .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
             .sensoryFeedback(.selection, trigger: step)
             .task {
                 guard let service = model.active?.service else { return }

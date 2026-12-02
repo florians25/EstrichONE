@@ -114,6 +114,37 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         shot("anmeldung") { Root(model) }
     }
 
+    /** Anmeldefehler oben als Banner: falsches Passwort, gesperrt, Server nicht erreichbar, Zertifikat. */
+    private fun signInError(name: String, error: de.estrichone.core.ApiException) {
+        val model = AppModel(ApplicationProvider.getApplicationContext())
+        model.showStage(Stage.SignIn("EstrichONE Musterbetrieb", "m.huber", firstDevice = false, isPool = false))
+        model.showError(error)
+        shot(name) { Root(model) }
+    }
+
+    @Test
+    fun anmeldungFehler() = signInError("anmeldung-fehler",
+        de.estrichone.core.ApiException(401, "INVALID_CREDENTIALS", "Anmeldename oder Passwort ist nicht korrekt."))
+
+    @Test
+    fun anmeldungGesperrt() = signInError("anmeldung-gesperrt",
+        de.estrichone.core.ApiException(429, "LOGIN_LOCKED", "Die Anmeldung ist vorübergehend gesperrt. Bitte später erneut versuchen."))
+
+    @Test
+    fun anmeldungOffline() = signInError("anmeldung-offline",
+        de.estrichone.core.ApiException(0, "NETWORK", "Der Server ist nicht erreichbar. Bitte Netzwerk und Serveradresse prüfen."))
+
+    @Test
+    fun anmeldungZertifikat() = signInError("anmeldung-zertifikat",
+        de.estrichone.core.ApiException(0, de.estrichone.core.Feedback.CERTIFICATE_CODE,
+            "Das Sicherheitszertifikat des Servers ist ungültig. Die Verbindung wurde aus Sicherheitsgründen abgebrochen."))
+
+    /** Meldung der Hauptansicht oben unter der Navigationsleiste (statt Snackbar unten). */
+    @Test
+    fun meldungOben() = scene("meldung-oben", Tab.Bauakten, { it.error("Nicht gespeichert: keine Verbindung zum Server.") {} }) {
+        listOf(Route.Bauakte(DemoData.EFH))
+    }
+
     @Test
     fun willkommen() {
         val model = AppModel(ApplicationProvider.getApplicationContext())
