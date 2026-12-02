@@ -165,6 +165,8 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         "GET /api/v1/portal/me", "GET /api/v1/portal/sites", "GET /api/v1/portal/sites/{id:guid}",
         "GET /api/v1/portal/sites/{id:guid}/files/{fileId:guid}/content", "POST /api/v1/portal/sites/{id:guid}/files",
         "POST /api/v1/portal/sites/{id:guid}/messages", "GET /api/v1/portal/sites/{id:guid}/appointments.ics", "GET /api/v1/portal/appointments.ics",
+        "GET /api/v1/notifications/push-config", "GET /api/v1/notifications/devices", "POST /api/v1/notifications/devices",
+        "DELETE /api/v1/notifications/devices/{id:guid}", "DELETE /api/v1/notifications/devices",
     ];
 
     [Fact]

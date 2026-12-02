@@ -5,16 +5,18 @@ using EstrichOne.Api.Modules.Audit.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Mail.Exports;
+using EstrichOne.Api.Modules.Notifications.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Subcontractors;
 
 /// <summary>
-/// E-Mails an Subunternehmer (je Firma abschaltbar): neue Freigabe, neue Dokumente, Antwort des Büros. Nur an aktive Zugänge mit
-/// E-Mail-Adresse; ohne eingerichtetes E-Mail-Konto entfällt der Versand still. Keine Inhalte von Nachrichten in der E-Mail.
+/// Benachrichtigungen an Subunternehmer (je Firma abschaltbar): neue Freigabe, neue Dokumente, Antwort des Büros. E-Mail an aktive
+/// Zugänge mit E-Mail-Adresse (ohne eingerichtetes E-Mail-Konto entfällt der Versand still), dazu Pushnachricht an die App, wenn
+/// der Zugang sie auf einem Gerät eingeschaltet hat. Keine Inhalte von Nachrichten in E-Mail oder Push.
 /// </summary>
-internal sealed class PortalMail(EstrichOneDbContext db, IMailService mail, ILogger<PortalMail> logger)
+internal sealed class PortalMail(EstrichOneDbContext db, IMailService mail, INotifier notifier, ILogger<PortalMail> logger)
 {
     private async Task<List<User>> RecipientsAsync(Subcontractor firm, CancellationToken cancellationToken)
     {
@@ -24,9 +26,16 @@ internal sealed class PortalMail(EstrichOneDbContext db, IMailService mail, ILog
         }
 
         return await db.Set<SubcontractorAccount>().AsNoTracking().Where(a => a.SubcontractorId == firm.Id)
-            .Join(db.Set<User>().AsNoTracking().Where(u => u.IsActive && u.Email != null), a => a.UserId, u => u.Id, (_, u) => u)
+            .Join(db.Set<User>().AsNoTracking().Where(u => u.IsActive), a => a.UserId, u => u.Id, (_, u) => u)
             .ToListAsync(cancellationToken);
     }
+
+    private static string PushTitle(string template) => template switch
+    {
+        MailTemplateKeys.SubcontractorShared => "Neue Baustelle freigegeben",
+        MailTemplateKeys.SubcontractorDocuments => "Neue Dokumente",
+        _ => "Antwort vom Büro",
+    };
 
     private async Task<int> SendAsync(Subcontractor firm, Guid bauakteId, string template, Dictionary<string, string?> values, CancellationToken cancellationToken)
     {
@@ -38,7 +47,15 @@ internal sealed class PortalMail(EstrichOneDbContext db, IMailService mail, ILog
         }
 
         var sent = 0;
-        foreach (var user in await RecipientsAsync(firm, cancellationToken))
+        var recipients = await RecipientsAsync(firm, cancellationToken);
+        var site = string.Join(' ', new[] { bauakte.Number, bauakte.Title }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        if (recipients.Count > 0)
+        {
+            await notifier.NotifyAsync(recipients.Select(u => u.Id), new NotificationRequest(NotificationCategory.Message, PushTitle(template), site,
+                $"/portal/baustellen/{bauakteId}", "portalSite", bauakteId), cancellationToken);
+        }
+
+        foreach (var user in recipients.Where(u => u.Email != null))
         {
             var all = new Dictionary<string, string?>(values)
             {

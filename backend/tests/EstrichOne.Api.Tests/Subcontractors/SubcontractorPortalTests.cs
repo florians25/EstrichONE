@@ -527,9 +527,17 @@ public sealed class SubcontractorPortalTests(PostgresFixture postgres) : IAsyncL
         await EnableModuleAsync();
         await using var smtp = await MailAsync();
         var bauakte = await BauakteAsync("EFH Mail");
-        var (firm, _, _) = await SubcontractorAsync("Mail GmbH", "mail@example.org");
+        var (firm, userId, _) = await SubcontractorAsync("Mail GmbH", "mail@example.org");
         var share = await ShareAsync(firm, bauakte);
         (await MailsAsync(MailTemplateKeys.SubcontractorShared)).Single().To.ShouldBe("mail@example.org");
+        // Pushnachricht für die App (Postfach des Zugangs), mit Link auf die Baustelle im Portal.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var push = await scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>().Set<EstrichOne.Api.Modules.Notifications.Notification>()
+                .AsNoTracking().Where(n => n.UserId == userId).ToListAsync(Ct);
+            push.Single().Title.ShouldBe("Neue Baustelle freigegeben");
+            push.Single().Link.ShouldBe($"/portal/baustellen/{bauakte}");
+        }
 
         _factory.Clock.Advance(TimeSpan.FromMinutes(5));
         await OfficeFileAsync(bauakte, Pdf("neu"), "document", "Neuer Plan.pdf", "plan");
