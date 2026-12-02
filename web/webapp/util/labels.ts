@@ -299,7 +299,7 @@ export const auditTexts: Record<string, string> = {
 	"valueList.saved": "Werteliste gespeichert", "formSchema.saved": "Formular gespeichert",
 	"access.role.saved": "Rolle gespeichert", "access.role.deleted": "Rolle gelöscht", "bauakte.report_printed": "Bauakte als PDF erstellt",
 	"users.created": "Benutzer angelegt", "users.updated": "Benutzer geändert", "users.password_reset": "Passwort zurückgesetzt",
-	"users.activated": "Benutzer entsperrt", "users.deactivated": "Benutzer gesperrt", "users.letter_printed": "Zugangsbrief gedruckt",
+	"users.activated": "Benutzer aktiviert", "users.deactivated": "Benutzer deaktiviert", "users.unlocked": "Sperre nach Fehlversuchen aufgehoben", "users.letter_printed": "Zugangsbrief gedruckt",
 	"access.user_roles.changed": "Rollen geändert",
 	"devices.registered": "Gerät registriert", "devices.attached": "Gerät verknüpft", "devices.enrollment_code_created": "Einrichtungscode erzeugt",
 	"devices.enrollment_code_rejected": "Einrichtungscode abgelehnt", "devices.approved": "Gerät freigegeben", "devices.locked": "Gerät gesperrt",

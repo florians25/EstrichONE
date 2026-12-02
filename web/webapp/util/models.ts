@@ -183,6 +183,11 @@ export interface UserListItem {
   twoFactorEnabled?: boolean;
   /** Zugang zum Subunternehmerportal (Rolle „Subunternehmer“, keine weiteren Rollen). */
   isPortalUser?: boolean;
+  /** Fehlgeschlagene Anmeldungen im laufenden Zeitfenster. */
+  failedLoginCount?: number;
+  /** Automatische Sperre nach zu vielen Fehlversuchen bis zu diesem Zeitpunkt (nicht dasselbe wie deaktiviert). */
+  lockedUntil?: string | null;
+  lockReason?: string | null;
 }
 
 export interface UserWithPassword {
