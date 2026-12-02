@@ -36,6 +36,10 @@ public static class Permissions
     public const string FuelRecord = "fuel.record";
     public const string FuelManage = "fuel.manage";
     public const string FuelExport = "fuel.export";
+    public const string TimesheetsOwn = "timesheets.own";
+    public const string TimesheetsEdit = "timesheets.edit";
+    public const string TimesheetsPiecework = "timesheets.piecework";
+    public const string TimesheetsRelease = "timesheets.release";
     public const string InvoicesRead = "invoices.read";
     public const string InvoicesAssign = "invoices.assign";
     public const string QuotationsPrepare = "quotations.prepare";
@@ -104,6 +108,10 @@ public static class Permissions
         new(FuelRecord, "Tankbelege", "Eigene Tankbelege erfassen und sehen (Apps und Web; für das Belegfoto zusätzlich „Fotos, Videos und Dokumente hochladen“)"),
         new(FuelManage, "Tankbelege", "Alle Tankbelege sehen, prüfen, freigeben, ablehnen, als erstattet bzw. gebucht markieren; Auswertung je Fahrzeug"),
         new(FuelExport, "Tankbelege", "Tankbelege als CSV für die Buchhaltung exportieren"),
+        new(TimesheetsOwn, "Stundenzettel", "Eigene Stundenzettel ansehen und als PDF laden (Web und Apps)"),
+        new(TimesheetsEdit, "Stundenzettel", "Stundenzettel erfassen und pflegen (Zeiten, Baustellen, Abwesenheiten, Lohnarten, Stundenlöhne) und an die Akkordpflege übergeben"),
+        new(TimesheetsPiecework, "Stundenzettel", "Akkord pflegen: in übergebenen Stundenzetteln nur die Spalten Akkord, Anzahl Arbeiter und m² bearbeiten und zurück ans Büro geben"),
+        new(TimesheetsRelease, "Stundenzettel", "Stundenzettel abschließen und wieder öffnen, PDF und Excel für den Steuerberater, Versand an den Steuerberater"),
         new(InvoicesRead, "Rechnungen", "Rechnungen und Angebote aus Lexware Office an Kunden und Bauakten sehen (wenn das Modul aktiv ist)"),
         new(InvoicesAssign, "Rechnungen", "Rechnungen und Angebote aus Lexware Office Bauakten zuordnen und Kunden mit Lexware Office verknüpfen"),
         new(QuotationsRead, "Verkauf", "Angebote im Verkauf ansehen (Module „Verkauf“ und „Verkauf: Angebote“)"),

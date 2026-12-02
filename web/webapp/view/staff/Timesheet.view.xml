@@ -1,0 +1,251 @@
+<mvc:View controllerName="estrichone.controller.staff.Timesheet" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+	xmlns:form="sap.ui.layout.form" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" showFooter="{view>/dirty}" busy="{view>/busy}" busyIndicatorDelay="200">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs currentLocationText="{view>/s/monthTitle}"><Link text="Stundenzettel" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{view>/heading}" level="H1" wrapping="true"/></f:heading>
+				<f:expandedContent><Text text="{view>/hint}"/></f:expandedContent>
+				<f:snappedContent><Text text="{view>/s/statusText}"/></f:snappedContent>
+				<f:actions>
+					<Button id="tsHandOver" text="Zur Akkordpflege übergeben" icon="sap-icon://forward" type="Emphasized" press=".onHandOver" visible="{view>/s/can/handOver}"/>
+					<Button id="tsReturn" text="Akkord gepflegt, zurück an das Büro" icon="sap-icon://response" type="Emphasized" press=".onReturn" visible="{view>/s/can/return}"/>
+					<Button id="tsRecall" text="Zurückholen" icon="sap-icon://undo" press=".onRecall" visible="{view>/s/can/recall}"/>
+					<Button id="tsClose" text="Abschließen" icon="sap-icon://complete" press=".onClose" visible="{view>/s/can/close}"/>
+					<Button id="tsReopen" text="Wieder öffnen" icon="sap-icon://unlocked" press=".onReopen" visible="{view>/s/can/reopen}"/>
+					<Button id="tsRefill" text="Übernehmen" icon="sap-icon://synchronize" press=".onRefill" visible="{view>/s/can/editAll}"
+						tooltip="Leere Tage aus Feiertagen, Abwesenheiten und Planung übernehmen"/>
+					<Button id="tsPdf" text="PDF" icon="sap-icon://pdf-attachment" press=".onPdf"/>
+					<Button id="tsExcel" text="Excel" icon="sap-icon://excel-attachment" press=".onExcel" visible="{view>/s/can/export}"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" class="eoStaffHeaderFacts">
+					<VBox>
+						<Label text="Status"/>
+						<ObjectStatus id="tsStatus" text="{view>/s/statusText}" state="{view>/statusState}" inverted="true"/>
+					</VBox>
+					<VBox>
+						<Label text="Stundenlohn"/>
+						<ObjectNumber number="{view>/rateText}" unit="€" emphasized="true"/>
+						<Text text="{view>/s/rateSource}" class="eoMuted"/>
+					</VBox>
+					<VBox>
+						<Label text="Stunden"/>
+						<ObjectNumber number="{view>/totals/hoursText}" unit="h"/>
+					</VBox>
+					<VBox>
+						<Label text="Lohn/Gehalt"/>
+						<ObjectNumber number="{view>/grossText}" unit="€"/>
+					</VBox>
+					<VBox>
+						<Label text="Resturlaub {view>/s/yearSummary/year}"/>
+						<ObjectNumber number="{view>/remainingText}" unit="Tage"/>
+					</VBox>
+					<VBox visible="{= !!${view>/s/pieceworkUserName} }">
+						<Label text="Akkordpflege"/>
+						<Text text="{view>/s/pieceworkUserName}"/>
+					</VBox>
+				</FlexBox>
+				<MessageStrip text="{view>/lockText}" type="Information" showIcon="true" visible="{= !!${view>/lockText} }" class="sapUiSmallMarginTop"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<IconTabBar id="tsTabs" selectedKey="{view>/tab}" expandable="false" applyContentPadding="false" headerBackgroundDesign="Transparent" stretchContentHeight="false">
+				<items>
+					<IconTabFilter key="tage" text="Tage">
+						<Table id="tsDays" items="{view>/rows}" fixedLayout="true" class="eoTimesheetGrid sapUiSizeCompact" sticky="ColumnHeaders" growing="false"
+							keyboardMode="Edit" alternateRowColors="false" popinLayout="GridSmall" contextualWidth="Auto">
+							<columns>
+								<Column width="5.6rem"><Text text="Tag"/><footer><Text text="Summe" class="eoStrong"/></footer></Column>
+								<Column width="4.4rem" hAlign="Center"><Text text="Anfang"/></Column>
+								<Column width="4.4rem" hAlign="Center"><Text text="Ende"/></Column>
+								<Column width="3.8rem" hAlign="Center"><Text text="Pause"/></Column>
+								<Column width="3.8rem" hAlign="End"><Text text="Dauer"/><footer><Text text="{view>/totals/durationText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="8rem"><Text text="Art"/></Column>
+								<Column width="6rem" hAlign="End"><Text text="Akkord"/><footer><Text text="{view>/totals/pieceText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="3.2rem" hAlign="Center"><Text text="Arb." tooltip="Anzahl Arbeiter"/></Column>
+								<Column width="4.6rem" hAlign="End"><Text text="m²"/><footer><Text text="{view>/totals/areaText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="6rem" hAlign="End" minScreenWidth="84rem"><Text text="Lohn"/>
+									<footer><Text text="{view>/totals/wageText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="6.4rem" hAlign="End" minScreenWidth="56rem" demandPopin="true"><Text text="Lohn gesamt"/>
+									<footer><Text text="{view>/totals/totalText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column minScreenWidth="40rem" demandPopin="true"><Text text="Baustelle"/></Column>
+								<Column width="3.4rem" hAlign="Center" minScreenWidth="40rem" demandPopin="true">
+									<Text text="Ausw." tooltip="Mehr als 8 Stunden vom Wohnort abwesend (Verpflegungsaufwand)"/>
+									<footer><Text text="{view>/totals/awayText}" class="eoStrong eoTabular"/></footer></Column>
+							</columns>
+							<items>
+								<ColumnListItem vAlign="Middle">
+									<customData><core:CustomData key="day" value="{view>dayType}" writeToDom="true"/></customData>
+									<VBox renderType="Bare">
+										<Text text="{view>dayText}" class="eoTabular eoStrong"/>
+										<Text text="{view>hint}" class="eoMuted eoTsHint" visible="{= !!${view>hint} }" tooltip="{view>hint}"/>
+									</VBox>
+									<Input value="{view>startText}" editable="{view>/editAll}" change=".onCell" textAlign="Center" class="eoTsCell"
+										valueState="{= ${view>invalid}.indexOf('start') >= 0 ? 'Error' : 'None' }">
+										<customData><core:CustomData key="col" value="start" writeToDom="true"/></customData></Input>
+									<Input value="{view>endText}" editable="{view>/editAll}" change=".onCell" textAlign="Center" class="eoTsCell"
+										valueState="{= ${view>invalid}.indexOf('end') >= 0 ? 'Error' : 'None' }">
+										<customData><core:CustomData key="col" value="end" writeToDom="true"/></customData></Input>
+									<Input value="{view>pauseText}" editable="{view>/editAll}" change=".onCell" textAlign="Center" class="eoTsCell"
+										valueState="{= ${view>invalid}.indexOf('pause') >= 0 ? 'Error' : 'None' }">
+										<customData><core:CustomData key="col" value="pause" writeToDom="true"/></customData></Input>
+									<Text text="{view>durationText}" class="eoTabular"/>
+									<Select selectedKey="{view>kindKey}" items="{path: 'view>/kinds', templateShareable: false}" enabled="{view>/editAll}" change=".onCell" width="100%"
+										class="eoTsCell">
+										<core:Item key="{view>key}" text="{view>text}"/>
+										<customData><core:CustomData key="col" value="kind" writeToDom="true"/></customData>
+									</Select>
+									<VBox renderType="Bare">
+										<Input value="{view>pieceText}" editable="{view>/editPiece}" change=".onCell" textAlign="End" class="eoTsCell"
+											valueState="{= ${view>invalid}.indexOf('piece') >= 0 ? 'Error' : 'None' }">
+											<customData><core:CustomData key="col" value="piece" writeToDom="true"/></customData></Input>
+										<Link text="{view>suggestionText}" visible="{= !!${view>suggestionText} &amp;&amp; ${view>/editPiece} }" press=".onTakeSuggestion" class="eoTsHint" tooltip="Vorschlag aus m² × Akkordsatz ÷ Anzahl Arbeiter übernehmen"/>
+									</VBox>
+									<Input value="{view>workersText}" editable="{view>/editPiece}" change=".onCell" textAlign="Center" class="eoTsCell"
+										valueState="{= ${view>invalid}.indexOf('workers') >= 0 ? 'Error' : 'None' }">
+										<customData><core:CustomData key="col" value="workers" writeToDom="true"/></customData></Input>
+									<Input value="{view>areaText}" editable="{view>/editPiece}" change=".onCell" textAlign="End" class="eoTsCell"
+										valueState="{= ${view>invalid}.indexOf('area') >= 0 ? 'Error' : 'None' }">
+										<customData><core:CustomData key="col" value="area" writeToDom="true"/></customData></Input>
+									<Text text="{view>wageText}" class="eoTabular"/>
+									<Text text="{view>totalText}" class="eoTabular"/>
+									<Input value="{view>site}" editable="{view>/editAll}" change=".onCell" liveChange=".onSiteTyped" showSuggestion="true" startSuggestion="1"
+										suggestionItems="{path: 'view>/sites', templateShareable: false}" suggestionItemSelected=".onSiteSelected" showValueHelp="{view>/editAll}"
+										valueHelpRequest=".onSiteHelp" placeholder="Bauakte suchen oder frei eintragen" class="eoTsCell"
+										valueStateText="Aus EstrichONE-Bauakte" valueState="{= ${view>bauakteId} ? 'Information' : 'None' }" maxLength="200">
+										<suggestionItems><core:Item key="{view>id}" text="{view>text}"/></suggestionItems>
+										<customData><core:CustomData key="col" value="site" writeToDom="true"/></customData>
+									</Input>
+									<CheckBox selected="{view>away}" editable="{view>/editAll}" select=".onCell"/>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<Text id="tsKeys" class="eoMuted sapUiSmallMargin"
+							text="Tastatur wie in Excel: Tab und Umschalt+Tab wechseln die Spalte, Enter und Pfeil nach unten gehen zum nächsten Tag, Pfeil nach oben zum vorigen, Strg+S speichert. Uhrzeiten kurz tippen, z. B. 7 oder 1630."/>
+					</IconTabFilter>
+					<IconTabFilter key="lohn" text="Kopfdaten und Lohnarten">
+						<form:SimpleForm editable="true" layout="ResponsiveGridLayout" columnsXL="3" columnsL="2" columnsM="1" labelSpanXL="5" labelSpanL="5" labelSpanM="4"
+							labelSpanS="12" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" adjustLabelSpan="false" singleContainerFullSize="false">
+							<core:Title text="Lohn"/>
+							<Label text="Stundenlohn" labelFor="tsRate"/>
+							<Input id="tsRate" value="{view>/h/hourlyRate}" editable="{view>/editAll}" change=".onHeader" description="€" placeholder="{view>/ph/hourlyRate}"/>
+							<Label text="Zuschlag je Stunde" labelFor="tsSupplement"/>
+							<Input id="tsSupplement" value="{view>/h/supplement}" editable="{view>/editAll}" change=".onHeader" description="€" placeholder="{view>/ph/supplement}"/>
+							<Label text="Akkordsatz je m²" labelFor="tsPieceRate"/>
+							<Input id="tsPieceRate" value="{view>/h/pieceRate}" editable="{view>/editPiece}" change=".onHeader" description="€" placeholder="ohne Vorschlag"/>
+							<Label text="Stunden je Urlaubs-, Feiertags- und Krankheitstag" labelFor="tsDaily"/>
+							<Input id="tsDaily" value="{view>/h/dailyHours}" editable="{view>/editAll}" change=".onHeader" description="h" placeholder="{view>/ph/dailyHours}"/>
+							<core:Title text="Urlaub {view>/s/yearSummary/year}"/>
+							<Label text="Urlaubsanspruch" labelFor="tsEntitlement"/>
+							<Input id="tsEntitlement" value="{view>/h/vacationEntitlement}" editable="{view>/editAll}" change=".onHeader" description="Tage" placeholder="{view>/ph/vacationEntitlement}"/>
+							<Label text="Anspruch Vorjahr" labelFor="tsCarry"/>
+							<Input id="tsCarry" value="{view>/h/vacationCarryOver}" editable="{view>/editAll}" change=".onHeader" description="Tage" placeholder="{view>/ph/vacationCarryOver}"/>
+							<core:Title text="Mengen der Lohnarten (leer: aus den Tagen)"/>
+							<Label text="Urlaub" labelFor="tsVacHours"/>
+							<Input id="tsVacHours" value="{view>/h/vacationHours}" editable="{view>/editAll}" change=".onHeader" description="Stunden" placeholder="{view>/ph/vacation}"/>
+							<Label text="Unbezahlter Urlaub" labelFor="tsUnpaid"/>
+							<Input id="tsUnpaid" value="{view>/h/unpaidDays}" editable="{view>/editAll}" change=".onHeader" description="Tage" placeholder="{view>/ph/unpaid}"/>
+							<Label text="Feiertag" labelFor="tsHoliday"/>
+							<Input id="tsHoliday" value="{view>/h/holidayHours}" editable="{view>/editAll}" change=".onHeader" description="Stunden" placeholder="{view>/ph/holiday}"/>
+							<Label text="Lohnfortzahlung" labelFor="tsSick"/>
+							<Input id="tsSick" value="{view>/h/sickPayHours}" editable="{view>/editAll}" change=".onHeader" description="Stunden" placeholder="{view>/ph/sickPay}"/>
+							<Label text="Sonstige bezahlte Abwesenheit" labelFor="tsOther"/>
+							<Input id="tsOther" value="{view>/h/otherPaidHours}" editable="{view>/editAll}" change=".onHeader" description="Stunden" placeholder="{view>/ph/otherPaid}"/>
+							<Label text="Schlecht Wetter" labelFor="tsBad"/>
+							<Input id="tsBad" value="{view>/h/badWeatherHours}" editable="{view>/editAll}" change=".onHeader" description="Stunden" placeholder="{view>/ph/badWeather}"/>
+							<Label text="Faktor schlecht Wetter" labelFor="tsBadFactor"/>
+							<Input id="tsBadFactor" value="{view>/h/badWeatherFactor}" editable="{view>/editAll}" change=".onHeader" description="€" placeholder="0,00"/>
+							<Label text="Weihnachtsgeld" labelFor="tsChristmas"/>
+							<Input id="tsChristmas" value="{view>/h/christmasBonus}" editable="{view>/editAll}" change=".onHeader" description="€" placeholder="0,00"/>
+							<Label text="Abschlag" labelFor="tsAdvance"/>
+							<Input id="tsAdvance" value="{view>/h/advancePayment}" editable="{view>/editAll}" change=".onHeader" description="€" placeholder="0,00"/>
+							<Label text="Bemerkungen" labelFor="tsNotes"/>
+							<TextArea id="tsNotes" value="{view>/h/notes}" editable="{view>/editAll}" liveChange=".onDirty" rows="2" maxLength="2000" width="100%"/>
+						</form:SimpleForm>
+						<Table id="tsWages" items="{view>/wages}" class="sapUiSmallMarginTop">
+							<headerToolbar><OverflowToolbar><Title text="Lohnarten (Stand nach dem Speichern)" level="H2"/></OverflowToolbar></headerToolbar>
+							<columns>
+								<Column><Text text="Lohnart"/></Column>
+								<Column width="7rem"><Text text="Einheit"/></Column>
+								<Column width="8rem" hAlign="End"><Text text="Menge"/></Column>
+								<Column width="8rem" hAlign="End"><Text text="Faktor"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Betrag"/></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<Text text="{view>name}" class="eoStrong"/>
+									<Text text="{view>unit}"/>
+									<Text text="{view>quantityText}" class="eoTabular"/>
+									<Text text="{view>factorText}" class="eoTabular"/>
+									<Text text="{view>amountText}" class="eoTabular"/>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsL="2" columnsM="2" labelSpanL="6" labelSpanM="6" emptySpanL="0" emptySpanM="0">
+							<Label text="Lohn / Gehalt"/><ObjectNumber number="{view>/grossText}" unit="€" emphasized="true"/>
+							<Label text="Abschlag (ausgewiesen, nicht abgezogen)"/><Text text="{view>/advanceText}"/>
+							<Label text="Zeitlohn Std"/><Text text="{view>/timeWageText}"/>
+							<Label text="Bez. Std"/><Text text="{view>/paidHoursText}"/>
+						</form:SimpleForm>
+					</IconTabFilter>
+					<IconTabFilter key="jahr" text="Urlaub, Krankheit, Verpflegung">
+						<MessageStrip text="{view>/s/yearSource}" type="Information" showIcon="true" class="sapUiSmallMargin"/>
+						<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsL="3" columnsM="3" labelSpanL="6" labelSpanM="6" emptySpanL="0" emptySpanM="0"
+							title="Urlaub {view>/s/yearSummary/year}">
+							<Label text="Anspruch"/><Text text="{view>/year/entitlement}"/>
+							<Label text="Anspruch Vorjahr"/><Text text="{view>/year/carryOver}"/>
+							<Label text="Gesamtanspruch"/><Text text="{view>/year/total}" class="eoStrong"/>
+							<Label text="Genommen"/><Text text="{view>/year/taken}"/>
+							<Label text="Resturlaub"/><Text text="{view>/year/remaining}" class="eoStrong"/>
+						</form:SimpleForm>
+						<Table items="{view>/year/vacation}" noDataText="Kein Urlaub im laufenden Jahr." class="sapUiSmallMarginBottom">
+							<headerToolbar><OverflowToolbar><Title text="Urlaub: Zeiträume" level="H3"/></OverflowToolbar></headerToolbar>
+							<columns>
+								<Column><Text text="Datum"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Anzahl Tage"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Resturlaub"/></Column>
+							</columns>
+							<items><ColumnListItem><Text text="{view>text}"/><Text text="{view>daysText}" class="eoTabular"/><Text text="{view>runningText}" class="eoTabular"/></ColumnListItem></items>
+						</Table>
+						<Table items="{view>/year/sick}" noDataText="Keine Krankentage im laufenden Jahr." class="sapUiSmallMarginBottom">
+							<headerToolbar><OverflowToolbar><Title text="Krankentage {view>/s/yearSummary/year}" level="H3"/></OverflowToolbar></headerToolbar>
+							<columns>
+								<Column><Text text="Datum"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Anzahl Tage"/></Column>
+								<Column width="9rem" hAlign="End"><Text text="Insgesamt"/></Column>
+							</columns>
+							<items><ColumnListItem><Text text="{view>text}"/><Text text="{view>daysText}" class="eoTabular"/><Text text="{view>runningText}" class="eoTabular"/></ColumnListItem></items>
+						</Table>
+						<Table items="{view>/year/meals}">
+							<headerToolbar><OverflowToolbar><Title text="Verpflegungsaufwand {view>/s/yearSummary/year}: Tage mit mehr als 8 Stunden Abwesenheit vom Wohnort" level="H3"/>
+								<ToolbarSpacer/><Text text="Gesamt-Anzahl {view>/s/yearSummary/mealTotal}" class="eoStrong"/></OverflowToolbar></headerToolbar>
+							<columns>
+								<Column><Text text="Monat"/></Column>
+								<Column width="6rem" hAlign="End"><Text text="Tage"/></Column>
+								<Column><Text text="Monat"/></Column>
+								<Column width="6rem" hAlign="End"><Text text="Tage"/></Column>
+							</columns>
+							<items><ColumnListItem><Text text="{view>m1}"/><Text text="{view>d1}" class="eoTabular"/><Text text="{view>m2}"/><Text text="{view>d2}" class="eoTabular"/></ColumnListItem></items>
+						</Table>
+					</IconTabFilter>
+					<IconTabFilter key="verlauf" text="Verlauf" count="{= ${view>/s/history}.length }">
+						<List items="{view>/history}" noDataText="Noch keine Einträge.">
+							<StandardListItem title="{view>text}" description="{view>comment}" info="{view>meta}" icon="{view>icon}"/>
+						</List>
+					</IconTabFilter>
+				</items>
+			</IconTabBar>
+		</f:content>
+		<f:footer>
+			<OverflowToolbar>
+				<ToolbarSpacer/>
+				<Button id="tsSave" text="Speichern" type="Emphasized" press=".onSave"/>
+				<Button text="Verwerfen" press=".onDiscard"/>
+			</OverflowToolbar>
+		</f:footer>
+	</f:DynamicPage>
+</mvc:View>

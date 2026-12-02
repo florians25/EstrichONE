@@ -18621,6 +18621,1074 @@
         ]
       }
     },
+    "/api/v1/timesheets": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Monatsübersicht: alle Mitarbeiter des Monats mit Status und Summen (Akkordpflege: nur übergebene Stundenzettel)",
+        "operationId": "ListTimesheets",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimesheetListItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Stundenzettel für Mitarbeiter und Monat anlegen und vorbelegen (Feiertage, Abwesenheiten, Planung); vorhandenen zurückgeben",
+        "operationId": "CreateTimesheet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTimesheetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/month": {
+      "post": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Fehlende Stundenzettel des Monats für alle beschäftigten Mitarbeiter anlegen",
+        "operationId": "CreateTimesheetsForMonth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMonthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateMonthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/mine": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Eigene Stundenzettel (Mitarbeiter zum Benutzerkonto), neueste zuerst",
+        "operationId": "ListMyTimesheets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyTimesheetItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/piecework-users": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Personen mit dem Recht „Akkord pflegen“ (Auswahl bei der Übergabe)",
+        "operationId": "ListTimesheetPieceworkUsers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PieceworkUserOption"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/sites": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Bauakten zur Auswahl als Baustelle (Suche in Nummer, Titel und Ort; laufende zuerst)",
+        "operationId": "ListTimesheetSites",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimesheetSiteOption"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/settings": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "operationId": "GetTimesheetSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetSettingsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Steuerberater (Name, E-Mail) und vorgeschlagene Pause",
+        "operationId": "SaveTimesheetSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTimesheetSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetSettingsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/rates": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Stundenlöhne mit „gültig ab“ (optional je Mitarbeiter)",
+        "operationId": "ListTimesheetRates",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimesheetRateView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/rates/{id}": {
+      "put": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Stundenlohn ab einem Stichtag anlegen oder ändern",
+        "operationId": "SaveTimesheetRate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTimesheetRateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetRateView"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "operationId": "DeleteTimesheetRate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/advisor.pdf": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Sammel-PDF für den Steuerberater: Übersicht und alle Stundenzettel des Monats mit Jahresurlaub, Krankentagen, Verpflegung und Lohnarten",
+        "operationId": "GetTimesheetAdvisorPdf",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "includeOpen",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/advisor.xlsx": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Excel im Aufbau der Vorlage: ein Blatt je Mitarbeiter, mit Formeln",
+        "operationId": "GetTimesheetAdvisorExcel",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "includeOpen",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/advisor/send": {
+      "post": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Sammel-PDF per E-Mail an den Steuerberater (Adresse in den Einstellungen der Stundenzettel)",
+        "operationId": "SendTimesheetsToAdvisor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendToAdvisorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendToAdvisorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/workflow": {
+      "post": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Ablaufschritt für mehrere Stundenzettel (z. B. alle markierten zur Akkordpflege übergeben oder abschließen)",
+        "operationId": "TimesheetBulkWorkflow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimesheetBulkWorkflowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetBulkResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/{id}": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Stundenzettel mit Tagen, Summen, Lohnarten, Jahresübersicht und Verlauf",
+        "operationId": "GetTimesheet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Speichern (Büro: alles; Akkordpflege: nur Akkord, Anzahl Arbeiter, m² und Akkordsatz)",
+        "operationId": "SaveTimesheet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTimesheetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/{id}/refill": {
+      "post": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Leere Tage erneut aus Feiertagen, Abwesenheiten und Planung übernehmen",
+        "operationId": "RefillTimesheet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/{id}/workflow": {
+      "post": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Ablauf: zur Akkordpflege übergeben, zurückgeben, zurückholen, abschließen, wieder öffnen",
+        "operationId": "TimesheetWorkflow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimesheetWorkflowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/{id}/pdf": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Stundenzettel als PDF (Querformat, Aufbau wie die Excel-Vorlage)",
+        "operationId": "GetTimesheetPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/timesheets/{id}/xlsx": {
+      "get": {
+        "tags": [
+          "Stundenzettel"
+        ],
+        "summary": "Stundenzettel als Excel im Aufbau der Vorlage (mit Formeln)",
+        "operationId": "GetTimesheetExcel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/setup/status": {
       "get": {
         "tags": [
@@ -39287,6 +40355,47 @@
           }
         }
       },
+      "CreateMonthRequest": {
+        "required": [
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "maximum": 2100,
+            "minimum": 2000,
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CreateMonthResponse": {
+        "required": [
+          "created",
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "CreateNoteRequest": {
         "required": [
           "id",
@@ -39536,6 +40645,32 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "CreateTimesheetRequest": {
+        "required": [
+          "employeeId",
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "year": {
+            "maximum": 2100,
+            "minimum": 2000,
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -47598,6 +48733,9 @@
           },
           "subcontractors": {
             "type": "boolean"
+          },
+          "timesheets": {
+            "type": "boolean"
           }
         }
       },
@@ -47947,6 +49085,65 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "MyTimesheetItem": {
+        "required": [
+          "id",
+          "year",
+          "month",
+          "monthTitle",
+          "status",
+          "statusText",
+          "hours",
+          "piece",
+          "vacationDays",
+          "sickDays",
+          "vacationRemaining"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monthTitle": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TimesheetStatus"
+          },
+          "statusText": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "piece": {
+            "type": "number",
+            "format": "double"
+          },
+          "vacationDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "sickDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "vacationRemaining": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -49658,6 +50855,22 @@
         }
       },
       "PersonRef": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PieceworkUserOption": {
         "required": [
           "id",
           "name"
@@ -56655,6 +57868,101 @@
           }
         }
       },
+      "SaveTimesheetRateRequest": {
+        "required": [
+          "employeeId",
+          "validFrom",
+          "hourlyRate"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "hourlyRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplement": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "note": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SaveTimesheetRequest": {
+        "required": [
+          "header",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/TimesheetHeader"
+          },
+          "days": {
+            "maxItems": 31,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimesheetDayInputDto"
+            }
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SaveTimesheetSettingsRequest": {
+        "required": [
+          "advisorName",
+          "advisorEmail"
+        ],
+        "type": "object",
+        "properties": {
+          "advisorName": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "advisorEmail": {
+            "maxLength": 320,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultBreakMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "default": 30
+          }
+        }
+      },
       "SaveVacationAccountRequest": {
         "required": [
           "year",
@@ -56958,6 +58266,61 @@
           "confirmed": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "SendToAdvisorRequest": {
+        "required": [
+          "year",
+          "month"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "maximum": 2100,
+            "minimum": 2000,
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "includeOpen": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SendToAdvisorResponse": {
+        "required": [
+          "to",
+          "timesheets",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "timesheets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -60438,6 +61801,1186 @@
           }
         }
       },
+      "TimesheetAbilities": {
+        "required": [
+          "editAll",
+          "editPiecework",
+          "handOver",
+          "return",
+          "recall",
+          "close",
+          "reopen",
+          "export"
+        ],
+        "type": "object",
+        "properties": {
+          "editAll": {
+            "type": "boolean"
+          },
+          "editPiecework": {
+            "type": "boolean"
+          },
+          "handOver": {
+            "type": "boolean"
+          },
+          "return": {
+            "type": "boolean"
+          },
+          "recall": {
+            "type": "boolean"
+          },
+          "close": {
+            "type": "boolean"
+          },
+          "reopen": {
+            "type": "boolean"
+          },
+          "export": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TimesheetBulkResult": {
+        "required": [
+          "done",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TimesheetBulkWorkflowRequest": {
+        "required": [
+          "ids",
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "action": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "comment": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimesheetDayInputDto": {
+        "required": [
+          "date",
+          "start",
+          "end",
+          "breakMinutes",
+          "kind",
+          "kindFraction",
+          "pieceAmount",
+          "workers",
+          "area",
+          "bauakteId",
+          "site",
+          "away",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "start": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "breakMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimesheetDayKind"
+          },
+          "kindFraction": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pieceAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "workers": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "area": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "bauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "site": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "away": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimesheetDayKind": {
+        "enum": [
+          "none",
+          "vacation",
+          "sick",
+          "holiday",
+          "unpaid",
+          "badWeather",
+          "otherPaid"
+        ]
+      },
+      "TimesheetDayView": {
+        "required": [
+          "date",
+          "weekday",
+          "weekend",
+          "holidayName",
+          "start",
+          "end",
+          "breakMinutes",
+          "kind",
+          "kindFraction",
+          "pieceAmount",
+          "workers",
+          "area",
+          "bauakteId",
+          "site",
+          "away",
+          "note",
+          "minutes",
+          "hours",
+          "wage",
+          "supplement",
+          "total",
+          "pieceSuggestion",
+          "absenceHint"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "weekday": {
+            "type": "string"
+          },
+          "weekend": {
+            "type": "boolean"
+          },
+          "holidayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "start": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "breakMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TimesheetDayKind"
+          },
+          "kindFraction": {
+            "type": "number",
+            "format": "double"
+          },
+          "pieceAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "workers": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "area": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "bauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "site": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "away": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "wage": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplement": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "pieceSuggestion": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "absenceHint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimesheetEventView": {
+        "required": [
+          "at",
+          "userName",
+          "action",
+          "text",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimesheetHeader": {
+        "required": [
+          "hourlyRate",
+          "supplement",
+          "pieceRate",
+          "dailyHours",
+          "vacationEntitlement",
+          "vacationCarryOver",
+          "vacationHours",
+          "unpaidDays",
+          "holidayHours",
+          "sickPayHours",
+          "otherPaidHours",
+          "badWeatherHours",
+          "badWeatherFactor",
+          "christmasBonus",
+          "advancePayment",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "hourlyRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "supplement": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pieceRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "dailyHours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vacationEntitlement": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vacationCarryOver": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "vacationHours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "unpaidDays": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "holidayHours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sickPayHours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "otherPaidHours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "badWeatherHours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "badWeatherFactor": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "christmasBonus": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "advancePayment": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimesheetListItem": {
+        "required": [
+          "employeeId",
+          "employeeName",
+          "personnelNumber",
+          "timesheetId",
+          "status",
+          "statusText",
+          "hours",
+          "piece",
+          "gross",
+          "vacationDays",
+          "sickDays",
+          "pieceworkUserName",
+          "updatedAt",
+          "sentToAdvisorAt"
+        ],
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "personnelNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timesheetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimesheetStatus"
+              }
+            ]
+          },
+          "statusText": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "piece": {
+            "type": "number",
+            "format": "double"
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "vacationDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "sickDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "pieceworkUserName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "sentToAdvisorAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "TimesheetPeriod": {
+        "required": [
+          "from",
+          "to",
+          "days",
+          "running"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "number",
+            "format": "double"
+          },
+          "running": {
+            "type": "number",
+            "format": "double"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimesheetRateView": {
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "validFrom",
+          "hourlyRate",
+          "supplement",
+          "note",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "hourlyRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplement": {
+            "type": "number",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TimesheetResponse": {
+        "required": [
+          "id",
+          "employeeId",
+          "employeeName",
+          "personnelNumber",
+          "year",
+          "month",
+          "monthTitle",
+          "status",
+          "statusText",
+          "hourlyRateEffective",
+          "supplementEffective",
+          "rateSource",
+          "dailyHoursEffective",
+          "header",
+          "days",
+          "totals",
+          "wages",
+          "yearSummary",
+          "yearSource",
+          "pieceworkUserId",
+          "pieceworkUserName",
+          "handedOverAt",
+          "closedAt",
+          "closedByName",
+          "sentToAdvisorAt",
+          "history",
+          "can",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeName": {
+            "type": "string"
+          },
+          "personnelNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "monthTitle": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TimesheetStatus"
+          },
+          "statusText": {
+            "type": "string"
+          },
+          "hourlyRateEffective": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplementEffective": {
+            "type": "number",
+            "format": "double"
+          },
+          "rateSource": {
+            "type": "string"
+          },
+          "dailyHoursEffective": {
+            "type": "number",
+            "format": "double"
+          },
+          "header": {
+            "$ref": "#/components/schemas/TimesheetHeader"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimesheetDayView"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TimesheetTotals"
+          },
+          "wages": {
+            "$ref": "#/components/schemas/TimesheetWages"
+          },
+          "yearSummary": {
+            "$ref": "#/components/schemas/TimesheetYearSummary"
+          },
+          "yearSource": {
+            "type": "string"
+          },
+          "pieceworkUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "pieceworkUserName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "handedOverAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "closedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sentToAdvisorAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimesheetEventView"
+            }
+          },
+          "can": {
+            "$ref": "#/components/schemas/TimesheetAbilities"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TimesheetSettingsView": {
+        "required": [
+          "advisorName",
+          "advisorEmail",
+          "defaultBreakMinutes",
+          "mailConfigured"
+        ],
+        "type": "object",
+        "properties": {
+          "advisorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "advisorEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultBreakMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mailConfigured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TimesheetSiteOption": {
+        "required": [
+          "id",
+          "number",
+          "title",
+          "city",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "TimesheetStatus": {
+        "enum": [
+          "draft",
+          "piecework",
+          "pieceworkDone",
+          "closed",
+          null
+        ]
+      },
+      "TimesheetTotals": {
+        "required": [
+          "minutes",
+          "hours",
+          "wage",
+          "supplement",
+          "total",
+          "piece",
+          "area",
+          "awayDays",
+          "vacationDays",
+          "sickDays",
+          "holidayDays",
+          "unpaidDays",
+          "badWeatherDays",
+          "otherPaidDays"
+        ],
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hours": {
+            "type": "number",
+            "format": "double"
+          },
+          "wage": {
+            "type": "number",
+            "format": "double"
+          },
+          "supplement": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          },
+          "piece": {
+            "type": "number",
+            "format": "double"
+          },
+          "area": {
+            "type": "number",
+            "format": "double"
+          },
+          "awayDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "vacationDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "sickDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "holidayDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "unpaidDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "badWeatherDays": {
+            "type": "number",
+            "format": "double"
+          },
+          "otherPaidDays": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TimesheetWageLine": {
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "quantity",
+          "factor",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "factor": {
+            "type": "number",
+            "format": "double"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "quantityIsMoney": {
+            "type": "boolean",
+            "default": false
+          },
+          "hours": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "computed": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "TimesheetWages": {
+        "required": [
+          "lines",
+          "gross",
+          "advance",
+          "timeWageHours",
+          "paidHours"
+        ],
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimesheetWageLine"
+            }
+          },
+          "gross": {
+            "type": "number",
+            "format": "double"
+          },
+          "advance": {
+            "type": "number",
+            "format": "double"
+          },
+          "timeWageHours": {
+            "type": "number",
+            "format": "double"
+          },
+          "paidHours": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TimesheetWorkflowRequest": {
+        "required": [
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "comment": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TimesheetYearSummary": {
+        "required": [
+          "year",
+          "entitlement",
+          "carryOver",
+          "totalEntitlement",
+          "vacation",
+          "vacationTaken",
+          "vacationRemaining",
+          "sick",
+          "sickTotal",
+          "mealDays",
+          "mealTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entitlement": {
+            "type": "number",
+            "format": "double"
+          },
+          "carryOver": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalEntitlement": {
+            "type": "number",
+            "format": "double"
+          },
+          "vacation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimesheetPeriod"
+            }
+          },
+          "vacationTaken": {
+            "type": "number",
+            "format": "double"
+          },
+          "vacationRemaining": {
+            "type": "number",
+            "format": "double"
+          },
+          "sick": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimesheetPeriod"
+            }
+          },
+          "sickTotal": {
+            "type": "number",
+            "format": "double"
+          },
+          "mealDays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "mealTotal": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "TokenResponse": {
         "required": [
           "accessToken",
@@ -62481,6 +65024,9 @@
     },
     {
       "name": "Tankbelege"
+    },
+    {
+      "name": "Stundenzettel"
     },
     {
       "name": "Ersteinrichtung"
