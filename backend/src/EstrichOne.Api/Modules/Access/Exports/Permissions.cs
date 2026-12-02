@@ -33,6 +33,9 @@ public static class Permissions
     public const string AbsenceApprove = "absence.approve";
     public const string MaterialsRead = "materials.read";
     public const string MaterialsManage = "materials.manage";
+
+    /// <summary>Materialanforderung aus der Bauakte (Web und Apps): Material für sichtbare Bauakten anfordern; disponiert und bestellt das Büro.</summary>
+    public const string MaterialsRequest = "materials.request";
     public const string FuelRecord = "fuel.record";
     public const string FuelManage = "fuel.manage";
     public const string FuelExport = "fuel.export";
@@ -104,7 +107,8 @@ public static class Permissions
         new(AbsenceRequest, "Personal", "Eigenen Urlaub beantragen"),
         new(AbsenceApprove, "Personal", "Urlaubsanträge genehmigen oder ablehnen und für andere beantragen"),
         new(MaterialsRead, "Material", "Material, Lieferanten und Bestellungen sehen"),
-        new(MaterialsManage, "Material", "Materialstamm pflegen und Material bestellen"),
+        new(MaterialsManage, "Material", "Materialstamm pflegen, Materialanforderungen disponieren und Material bestellen"),
+        new(MaterialsRequest, "Material", "Material für Bauakten anfordern (Materialanforderung in Web und Apps; disponieren und bestellen nur mit „Material bestellen“)"),
         new(FuelRecord, "Tankbelege", "Eigene Tankbelege erfassen und sehen (Apps und Web; für das Belegfoto zusätzlich „Fotos, Videos und Dokumente hochladen“)"),
         new(FuelManage, "Tankbelege", "Alle Tankbelege sehen, prüfen, freigeben, ablehnen, als erstattet bzw. gebucht markieren; Summen je Mitarbeiter und Monat, Auswertung je Fahrzeug, Excel-Tankliste übernehmen"),
         new(FuelExport, "Tankbelege", "Tankbelege ausgeben: Tankliste als Excel, CSV und PDF sowie CSV für die Buchhaltung"),

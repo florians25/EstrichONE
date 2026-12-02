@@ -366,9 +366,28 @@ public sealed record MaterialSettings
     /// <summary>Materialstamm trotz Lexware Office in der Navigation zeigen.</summary>
     public bool ShowMaterialMasterWithLexware { get; init; }
 
+    /// <summary>
+    /// Material ausschließlich aus Lexware Office: Bestellpositionen kommen nur aus den abgeglichenen Artikeln
+    /// („Artikel und Leistungen“), der Materialstamm ist in Bestellungen ausgeblendet. Wirkt nur mit Lexware Office und Artikelabgleich.
+    /// </summary>
+    public bool OrdersFromLexwareOnly { get; init; }
+
+    /// <summary>Mit <see cref="OrdersFromLexwareOnly"/>: zusätzlich freie Positionen (ohne Artikel) erlauben.</summary>
+    public bool AllowFreeOrderLines { get; init; }
+
+    /// <summary>Lageradresse für „Lieferung ins Lager“ (leer: Firmenanschrift).</summary>
+    public string? WarehouseName { get; init; }
+
+    public string? WarehouseStreet { get; init; }
+    public string? WarehousePostalCode { get; init; }
+    public string? WarehouseCity { get; init; }
+
     /// <summary>Materialstamm ausblenden? (Lexware Office an und Artikelabgleich oder Verkauf an, nicht wieder eingeblendet.)</summary>
     public bool HideMaterialMaster(ModuleSettings modules) =>
-        !ShowMaterialMasterWithLexware && modules.Lexware && (modules.LexwareArticles || modules.Sales);
+        (!ShowMaterialMasterWithLexware && modules.Lexware && (modules.LexwareArticles || modules.Sales)) || LexwareOnly(modules);
+
+    /// <summary>Wirkt „Material ausschließlich aus Lexware Office“? (Schalter an, Lexware Office und Artikelabgleich eingeschaltet.)</summary>
+    public bool LexwareOnly(ModuleSettings modules) => OrdersFromLexwareOnly && modules.Lexware && modules.LexwareArticles;
 }
 
 /// <summary>Wann eine geplante Bauakte automatisch „In Ausführung“ wird.</summary>

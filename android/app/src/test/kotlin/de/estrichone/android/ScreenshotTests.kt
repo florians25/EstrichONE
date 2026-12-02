@@ -528,6 +528,27 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
+    /** Bauakte unten: Materialanforderungen mit Stand je Position und Materialliste. */
+    @Test
+    fun bauakteMaterial() {
+        val model = demo()
+        val session = model.session.value!!
+        val bauakte = session.service.bauakte(DemoData.EFH)!!
+        shot("bauakte-material") {
+            val nav = remember { Nav(Tab.Bauakten) }
+            androidx.compose.runtime.CompositionLocalProvider(
+                de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
+                de.estrichone.android.ui.LocalModel provides model,
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.fillMaxSize().background(de.estrichone.android.ui.tones.canvas).padding(16.dp),
+                ) {
+                    de.estrichone.android.ui.ShoppingListSection(session, bauakte)
+                }
+            }
+        }
+    }
+
     @Test
     fun kunden() = main("kunden", Tab.Customers)
 

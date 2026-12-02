@@ -1,7 +1,7 @@
 /** Materialbestellungen: Klartext für E-Mail, Bestellschein als HTML (Vorschau und Druck). Ohne UI5-Abhängigkeit. */
 import { parseDay } from "./days";
 import { money, quantity } from "./format";
-import type { CompanyResponse, OrderResponse } from "./models";
+import type { CompanyResponse, OrderCatalogResponse, OrderResponse } from "./models";
 
 export const day = (v: string | null) => (v ? parseDay(v).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) : "–");
 
@@ -59,3 +59,10 @@ ${priced && o.total != null ? `<tfoot><tr><td colspan="6">${o.lines.every((l) =>
 ${o.notes ? `<h2>Hinweise</h2><div class="pre">${e(o.notes)}</div>` : ""}
 <p style="margin-top:2rem">Bitte bestätigen Sie uns den Liefertermin. Vielen Dank.</p></div>`;
 }
+
+/** Hinweis zur Artikelquelle im Bestellformular. */
+export const sourceText: Record<OrderCatalogResponse["source"], string> = {
+	lexware: "Material kommt ausschließlich aus Lexware Office (Artikel und Leistungen). Der Materialstamm ist für Bestellungen ausgeblendet.",
+	materials: "Artikel aus dem Materialstamm.",
+	both: "Artikel aus dem Materialstamm und aus Lexware Office (Artikel und Leistungen).",
+};

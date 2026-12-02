@@ -13,7 +13,7 @@ import type { BackupStatusResponse, BauaktePage, CallResponse, OrderResponse, Pl
 import type { ApprovalResponse } from "../util/approvals";
 import type { ArchiveOverview, MailSettingsDto } from "../util/infraModels";
 import { dateTime } from "../util/format";
-import { openOrderDetail } from "../util/orderDialogs";
+import { openOrder } from "../util/orderDialogs";
 
 const who = (c: CallResponse) => [c.callerName, c.company ?? c.customerName].filter(Boolean).join(", ") || c.callerPhone || "–";
 
@@ -210,7 +210,7 @@ export default class Today extends BaseController {
 	}
 
 	onOrder(event: Event): void {
-		void openOrderDetail(this.obj<OrderResponse>(event).id, this.has("materials.manage"));
+		openOrder(this.obj<OrderResponse>(event).id);
 	}
 
 	async onDone(event: Event): Promise<void> {

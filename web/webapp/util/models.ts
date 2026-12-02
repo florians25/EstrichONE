@@ -637,7 +637,9 @@ export interface CompanyResponse {
 }
 
 export type MaterialCategory = "screed" | "binder" | "aggregate" | "insulation" | "membrane" | "edgeStrip" | "additive" | "other";
-export type OrderStatus = "draft" | "ordered" | "confirmed" | "delivered" | "cancelled";
+export type OrderStatus = "draft" | "ordered" | "confirmed" | "partiallyDelivered" | "delivered" | "cancelled";
+/** Lieferung auf die Baustelle, ins Lager oder an eine andere Adresse. */
+export type DeliveryTarget = "site" | "warehouse" | "other";
 
 export interface SupplierResponse {
   id: string;
@@ -682,6 +684,23 @@ export interface OrderLineResponse {
   unit: string;
   unitPrice: number | null;
   total: number | null;
+  /** Artikel aus „Artikel und Leistungen“ (Lexware Office). */
+  catalogItemId?: string | null;
+  /** lexware, material oder free. */
+  source?: "lexware" | "material" | "free";
+  /** Bisher eingegangene Menge (Wareneingang). */
+  receivedQuantity?: number;
+  /** Aus einer Materialanforderung: Position und Bauakte. */
+  requestLineId?: string | null;
+  requestBauakteId?: string | null;
+  requestBauakte?: string | null;
+}
+
+export interface OrderEventResponse {
+  at: string;
+  kind: "created" | "sent" | "status" | "received" | string;
+  text: string;
+  userName: string | null;
 }
 
 export interface OrderResponse {
@@ -711,6 +730,128 @@ export interface OrderResponse {
   deliveredAt: string | null;
   updatedAt: string;
   version: number;
+  deliveryTarget?: DeliveryTarget;
+  /** „Ihr Zeichen“ (Angebots- oder Vorgangsnummer des Lieferanten). */
+  supplierReference?: string | null;
+  shippingMethod?: string | null;
+  /** web, ios oder android. */
+  source?: string;
+  sentAt?: string | null;
+  sentTo?: string | null;
+  supplierContactName?: string | null;
+  statusText?: string;
+  /** Verlauf (nur beim Abruf einer einzelnen Bestellung). */
+  history?: OrderEventResponse[] | null;
+  canEdit?: boolean;
+}
+
+/** Stand einer angeforderten Position. */
+export type MaterialRequestStatus = "requested" | "fromStock" | "ordered" | "delivered" | "done" | "rejected";
+
+export interface MaterialRequestLine {
+  id: string;
+  position: number;
+  catalogItemId: string | null;
+  materialId: string | null;
+  articleNumber: string | null;
+  description: string;
+  quantity: number;
+  unit: string;
+  notes: string | null;
+  status: MaterialRequestStatus;
+  statusText: string;
+  source: "lexware" | "material" | "free";
+  orderId: string | null;
+  orderNumber: string | null;
+  orderStatus: OrderStatus | null;
+  deliveryDate: string | null;
+  decisionNote: string | null;
+  supplierName: string | null;
+  /** Einkaufsliste: benötigt bis und wer die Zeile erfasst hat. */
+  neededBy?: string | null;
+  createdByName?: string | null;
+}
+
+/** Materialanforderung einer Bauakte. */
+export interface MaterialRequest {
+  id: string;
+  bauakteId: string;
+  bauakteNumber: string | null;
+  bauakteTitle: string | null;
+  requestedByUserId: string;
+  requestedByName: string | null;
+  requestedAt: string;
+  neededBy: string | null;
+  notes: string | null;
+  source: string;
+  lines: MaterialRequestLine[];
+  canEdit: boolean;
+  version: number;
+}
+
+/** Zeile der Disposition (GET material-requests/lines). */
+export interface MaterialRequestLineView {
+  line: MaterialRequestLine;
+  requestId: string;
+  bauakteId: string;
+  bauakteNumber: string | null;
+  bauakteTitle: string | null;
+  bauakteAddress: string | null;
+  requestedByName: string | null;
+  requestedAt: string;
+  neededBy: string | null;
+  requestNotes: string | null;
+}
+
+export interface OrderArticle {
+  id: string;
+  source: "lexware" | "material";
+  name: string;
+  articleNumber: string | null;
+  description: string | null;
+  unit: string;
+  price: number | null;
+  supplierId: string | null;
+  supplierName: string | null;
+}
+
+export interface OrderSupplierOption {
+  id: string;
+  name: string;
+  number: string | null;
+  customerNumber: string | null;
+  contactName: string | null;
+  email: string | null;
+  phone: string | null;
+  orderNotes: string | null;
+}
+
+/** GET material-orders/catalog: Lieferanten und Artikel je nach Einstellung. */
+export interface OrderCatalogResponse {
+  source: "lexware" | "materials" | "both";
+  allowFreeLines: boolean;
+  lexwareOnlyRequested: boolean;
+  suppliers: OrderSupplierOption[];
+  articles: OrderArticle[];
+  warehouse: { name: string; street: string | null; postalCode: string | null; city: string | null };
+  mailConfigured: boolean;
+  shippingMethods: string[];
+  canManage: boolean;
+}
+
+export interface OrderMailDraft {
+  to: string | null;
+  subject: string;
+  body: string;
+  fileName: string;
+  mailConfigured: boolean;
+}
+
+export interface SendOrderResponse {
+  order: OrderResponse;
+  emailed: boolean;
+  mailId: string | null;
+  fileName: string | null;
 }
 
 /** Nummernkreis (Systemeinstellungen › Nummernkreise). */

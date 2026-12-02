@@ -1,7 +1,87 @@
 <mvc:View controllerName="estrichone.controller.bauakte.sections.Material" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:l="sap.ui.layout"
 	xmlns:core="sap.ui.core" core:require="{fmt: 'estrichone/model/formatter'}">
-	<l:Grid defaultSpan="XL5 L5 M12 S12" containerQuery="true">
-		<VBox>
+	<l:Grid defaultSpan="XL12 L12 M12 S12" containerQuery="true">
+		<!-- Einkaufsliste der Baustelle: fortlaufend, direkt bearbeitbar; Lager oder Bestellung entscheidet das Büro -->
+		<VBox visible="{= ${session>/modules/orders} !== false }">
+			<Table id="shoppingList" items="{mt>/shop}"
+				noDataText="Noch kein Material auf der Liste. Tragen Sie oben ein, was auf der Baustelle gebraucht wird." contextualWidth="Auto" popinLayout="GridSmall">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="Einkaufsliste" level="H3"/>
+						<ToolbarSpacer/>
+						<Label text="Anzeige" labelFor="shopGrouping"/>
+						<Select id="shopGrouping" selectedKey="{mt>/grouping}" change=".onGrouping" width="11rem">
+							<core:Item key="status" text="Nach Stand"/>
+							<core:Item key="list" text="In Reihenfolge"/>
+						</Select>
+						<Button id="materialListPdf" text="Materialliste (PDF)" icon="sap-icon://pdf-attachment" press=".onMaterialList"/>
+					</OverflowToolbar>
+				</headerToolbar>
+				<infoToolbar>
+					<OverflowToolbar visible="{mt>/canOrder}" design="Solid" height="auto" class="eoShopAdd">
+						<Input id="shopAdd" value="{mt>/add/text}" placeholder="Material hinzufügen: Artikel suchen oder frei eintragen, Enter übernimmt" width="100%"
+							showSuggestion="true" filterSuggests="false" startSuggestion="2" suggest=".onSuggest" suggestionItemSelected=".onSuggestionSelected" submit=".onAdd" maxSuggestionWidth="36rem"
+							ariaLabelledBy="shopAddLabel">
+							<layoutData><OverflowToolbarLayoutData shrinkable="true" minWidth="14rem" priority="NeverOverflow"/></layoutData>
+						</Input>
+						<StepInput id="shopAddQuantity" value="{mt>/add/quantity}" min="0" max="1000000" step="1" displayValuePrecision="0" width="8rem"
+							ariaLabelledBy="shopAddQuantityLabel" change=".onAddQuantity">
+							<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+						</StepInput>
+						<ComboBox id="shopAddUnit" value="{mt>/add/unit}" items="{mt>/units}" width="7rem" ariaLabelledBy="shopAddUnitLabel">
+							<core:Item key="{mt>}" text="{mt>}"/>
+							<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+						</ComboBox>
+						<Button id="shopAddButton" text="Hinzufügen" icon="sap-icon://add" type="Emphasized" press=".onAdd">
+							<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+						</Button>
+					</OverflowToolbar>
+				</infoToolbar>
+				<columns>
+					<Column width="10.5rem"><Text text="Stand"/></Column>
+					<Column><Text text="Material"/></Column>
+					<Column width="9.5rem" hAlign="End"><Text text="Menge"/></Column>
+					<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Einheit"/></Column>
+					<Column width="9.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Benötigt bis"/></Column>
+					<Column width="12rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Bemerkung"/></Column>
+					<Column width="3rem"/>
+				</columns>
+				<items>
+					<ColumnListItem highlight="{mt>highlight}">
+						<MenuButton text="{mt>statusText}" icon="{mt>statusIcon}" enabled="{mt>canTick}" type="{= ${mt>done} ? 'Accept' : 'Default' }"
+							tooltip="Abhaken: Auf Lager, Bestellt, Erhalten oder Erledigt">
+							<menu>
+								<Menu itemSelected=".onTick">
+									<MenuItem text="Angefordert" icon="sap-icon://request" key="requested"/>
+									<MenuItem text="Auf Lager" icon="sap-icon://retail-store" key="fromStock"/>
+									<MenuItem text="Bestellt" icon="sap-icon://cart" key="ordered"/>
+									<MenuItem text="Erhalten" icon="sap-icon://complete" key="delivered"/>
+									<MenuItem text="Erledigt" icon="sap-icon://accept" key="done"/>
+								</Menu>
+							</menu>
+						</MenuButton>
+						<VBox>
+							<Input value="{mt>description}" editable="{mt>editable}" change=".onLineChange" ariaLabelledBy="shopColMaterial" valueLiveUpdate="false"/>
+							<Text text="{mt>meta}" class="eoMuted" visible="{= !!${mt>meta} }"/>
+							<ObjectStatus text="{mt>lockText}" icon="sap-icon://locked" state="Information" visible="{= !!${mt>lockText} }"/>
+						</VBox>
+						<StepInput value="{mt>quantity}" min="0.001" max="1000000" step="1" displayValuePrecision="{mt>precision}" editable="{mt>editable}"
+							change=".onLineChange" width="9rem" ariaLabelledBy="shopColQuantity" textAlign="End"/>
+						<ComboBox value="{mt>unit}" items="{path: 'mt>/units', templateShareable: false}" editable="{mt>editable}" change=".onLineChange"
+							width="100%" ariaLabelledBy="shopColUnit">
+							<core:Item key="{mt>}" text="{mt>}"/>
+						</ComboBox>
+						<DatePicker value="{mt>neededBy}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" editable="{mt>editable}" change=".onLineChange"
+							placeholder="ohne Termin" ariaLabelledBy="shopColNeeded"/>
+						<Input value="{mt>notes}" editable="{mt>editable}" change=".onLineChange" placeholder="optional" ariaLabelledBy="shopColNotes"/>
+						<Button icon="sap-icon://delete" type="Transparent" tooltip="Zeile entfernen" press=".onRemove" visible="{mt>canDelete}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+			<Text text="Jeder mit dem Recht „Material anfordern“ ergänzt die Liste. Ist eine Zeile in einer Bestellung, ändert sie nur noch das Büro." class="eoHelpText sapUiTinyMarginTop"/>
+		</VBox>
+		<VBox class="sapUiMediumMarginTop">
+			<layoutData><l:GridData span="XL5 L5 M12 S12"/></layoutData>
 			<Table id="needsTable" items="{mt>/needs}" mode="MultiSelect" selectionChange=".onNeedSelection" noDataText="{i18n>material.noNeeds}">
 				<headerToolbar>
 					<OverflowToolbar>
@@ -27,35 +107,41 @@
 			</Table>
 			<Text text="{i18n>material.needsHint}" class="eoHelpText sapUiTinyMarginTop"/>
 			<Button text="{i18n>material.orderSelection}" icon="sap-icon://cart" type="Emphasized" press=".onOrderNeeds" class="sapUiSmallMarginTop"
-				enabled="{= ${mt>/selectedNeeds} > 0 }" visible="{= ${session>/permissions/materials.manage} === true &amp;&amp; ${mt>/needs}.length > 0 &amp;&amp; ${session>/modules/orders} !== false }"/>
+				enabled="{= ${mt>/selectedNeeds} > 0 }" visible="{= ${mt>/canOrder} &amp;&amp; ${mt>/needs}.length > 0 &amp;&amp; ${session>/modules/orders} !== false }"/>
 		</VBox>
-		<Table items="{mt>/orders}" noDataText="{i18n>material.noOrders}" visible="{= ${session>/modules/orders} !== false }">
+		<VBox class="sapUiMediumMarginTop">
 			<layoutData><l:GridData span="XL7 L7 M12 S12"/></layoutData>
-			<headerToolbar>
-				<OverflowToolbar>
-					<Title text="{i18n>material.orders}" level="H3"/>
-					<ToolbarSpacer/>
-					<Button text="{i18n>material.order}" icon="sap-icon://add" press=".onOrder" visible="{= ${session>/permissions/materials.manage} === true }"/>
-				</OverflowToolbar>
-			</headerToolbar>
-			<columns>
-				<Column width="8rem"><Text text="Nummer"/></Column>
-				<Column width="11rem"><Text text="Liefertermin"/></Column>
-				<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Lieferant"/></Column>
-				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen"/></Column>
-				<Column width="7rem" hAlign="End"><Text text="Summe"/></Column>
-				<Column width="7rem"><Text text="Status"/></Column>
-			</columns>
-			<items>
-				<ColumnListItem type="Navigation" press=".onOpenOrder">
-					<Text text="{mt>number}" class="eoTabular"/>
-					<Text text="{mt>deliveryText}" class="eoTabular"/>
-					<Text text="{mt>supplierName}"/>
-					<Text text="{mt>linesText}"/>
-					<Text text="{mt>totalText}" class="eoTabular"/>
-					<ObjectStatus text="{path: 'mt>status', formatter: 'fmt.orderStatusText'}" state="{path: 'mt>status', formatter: 'fmt.orderStatusState'}"/>
-				</ColumnListItem>
-			</items>
-		</Table>
+			<Table items="{mt>/orders}" noDataText="{i18n>material.noOrders}" visible="{= ${session>/modules/orders} !== false &amp;&amp; ${session>/permissions/materials.read} === true }">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="{i18n>material.orders}" level="H3"/>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column width="8rem"><Text text="Nummer"/></Column>
+					<Column width="11rem"><Text text="Liefertermin"/></Column>
+					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Lieferant"/></Column>
+					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen"/></Column>
+					<Column width="9rem"><Text text="Status"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpenOrder" highlight="{= ${mt>overdue} ? 'Error' : 'None' }">
+						<Text text="{mt>number}" class="eoTabular"/>
+						<Text text="{mt>deliveryText}" class="eoTabular"/>
+						<Text text="{mt>supplierName}"/>
+						<Text text="{mt>linesText}"/>
+						<ObjectStatus text="{path: 'mt>status', formatter: 'fmt.orderStatusText'}" state="{path: 'mt>status', formatter: 'fmt.orderStatusState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</VBox>
 	</l:Grid>
+	<core:InvisibleText id="shopAddLabel" text="Material hinzufügen"/>
+	<core:InvisibleText id="shopAddQuantityLabel" text="Menge"/>
+	<core:InvisibleText id="shopAddUnitLabel" text="Einheit"/>
+	<core:InvisibleText id="shopColMaterial" text="Material"/>
+	<core:InvisibleText id="shopColQuantity" text="Menge"/>
+	<core:InvisibleText id="shopColUnit" text="Einheit"/>
+	<core:InvisibleText id="shopColNeeded" text="Benötigt bis"/>
+	<core:InvisibleText id="shopColNotes" text="Bemerkung"/>
 </mvc:View>

@@ -60,6 +60,7 @@ const PATH_RULES: PathRule[] = [
 	{ path: "/verkauf", modules: ["sales"] },
 	{ path: "/eingangsbelege", modules: ["purchases"] },
 	{ path: "/bestellungen", modules: ["orders"] },
+	{ path: "/materialanforderungen", modules: ["orders"] },
 	{ path: "/tankbelege", modules: ["fuel"] },
 	{ path: "/personal/urlaub", modules: ["absence"] },
 	{ path: "/stundenzettel", modules: ["timesheets"] },
@@ -195,8 +196,10 @@ export function disableQuestion(module: ModuleInfo, dependents: ModuleInfo[]): s
  * der Katalog. Solange Belege in Lexware Office entstehen, meldet der Server „Verkauf“ als aus; dann entscheidet allein der
  * Artikelabgleich. Die Daten bleiben, die Seite bleibt über Links erreichbar; Einstellung zum Wiedereinblenden unter Module.
  */
-export function materialMasterHidden(states: ModuleStates, showWithLexware: boolean | null | undefined): boolean {
-	return showWithLexware !== true && states.lexware === true && (states.lexwareArticles === true || states.sales === true);
+export function materialMasterHidden(states: ModuleStates, showWithLexware: boolean | null | undefined, lexwareOnly?: boolean | null): boolean {
+	const lexware = states.lexware === true && (states.lexwareArticles === true || states.sales === true);
+	// „Material ausschließlich aus Lexware Office“: Materialstamm immer ausgeblendet (wirkt nur mit Artikelabgleich).
+	return (showWithLexware !== true && lexware) || (lexwareOnly === true && states.lexware === true && states.lexwareArticles === true);
 }
 
 /** Navigationsziele, die ausgeblendet sind, obwohl ihr Modul an ist (z. B. Materialstamm neben Lexware Office). */

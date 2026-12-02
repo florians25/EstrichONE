@@ -354,6 +354,24 @@ Datum, Betrag und Status. Tippen Sie auf einen Beleg, öffnet sich das PDF. Für
 bereit. Der Abschnitt ist nur mit Verbindung zum Server sichtbar. In der App ordnen Sie keine Belege zu und bearbeiten
 nichts; das geschieht im Büro bzw. in Lexware Office.
 
+## Einkaufsliste
+
+Ganz unten in der Bauakte steht die **Einkaufsliste** (Modul „Bestellungen“, Recht **Material anfordern**). Sie ist
+eine fortlaufende Liste je Baustelle:
+
+- **Hinzufügen**: in **Material hinzufügen** tippen und mit Return übernehmen; die Zeile ist danach sofort wieder frei.
+  Die Lupe sucht Artikel nach Bezeichnung, Artikelnummer oder Lieferant.
+- **Menge** mit **Minus** und **Plus** ändern; Antippen der Zeile öffnet Bezeichnung, Menge, Einheit, benötigt bis und
+  Bemerkung.
+- **Abhaken** über den Kreis links: **Auf Lager**, **Bestellt**, **Erhalten**, **Erledigt** oder zurück auf
+  **Angefordert**. Abgehakte Zeilen sind durchgestrichen und stehen unten.
+- **Entfernen**: nach links wischen (iOS) bzw. über das Menü des Kreises (Android).
+
+Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen, die das Büro bestellt hat, sind mit einem
+Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
+
+**Materialliste (PDF)** öffnet die Einkaufsliste als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
+
 ## Stand, PDF und Stornieren
 
 - **Status ändern** (Antippen des Status im Kopf): alle Status in Gruppen, **Vor dem Auftrag** (Anfrage, Angebot erstellt,

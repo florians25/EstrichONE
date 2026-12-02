@@ -67,6 +67,10 @@
 							</Menu>
 						</menu>
 					</MenuButton>
+					<Button id="orderMaterialButton" text="{i18n>material.order}" icon="sap-icon://cart" press=".onOrderMaterial"
+						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
+						<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
+					</Button>
 					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">
 						<menu>
@@ -237,7 +241,7 @@
 					<mvc:XMLView id="secWork" viewName="estrichone.view.bauakte.sections.Work" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="material" title="{i18n>akte.sec.material}" titleUppercase="false" visible="{= ${session>/permissions/materials.read} === true }">
+			<uxap:ObjectPageSection id="material" title="{i18n>akte.sec.material}" titleUppercase="false" visible="{= ${session>/permissions/materials.read} === true || ${session>/permissions/materials.request} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secMaterial" viewName="estrichone.view.bauakte.sections.Material" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>

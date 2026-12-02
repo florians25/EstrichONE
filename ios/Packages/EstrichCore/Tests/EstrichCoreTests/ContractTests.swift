@@ -102,6 +102,14 @@ struct ContractTests {
         try checkResponse("BauakteHistoryEntry", sample: try JSONCoding.decoder.decode(BauakteHistoryEntry.self, from: Data("""
             {"at":"2026-10-20T07:00:00.0000000+00:00","action":"bauakte.created","actorUserId":null,"actorName":null,"text":"x"}
             """.utf8)))
+        // Materialanforderungen und Artikelauswahl.
+        let request = try JSONCoding.decoder.decode(MaterialRequest.self, from: Data(MaterialRequestTests.requestJSON.utf8))
+        try checkResponse("MaterialRequestResponse", sample: request)
+        try checkResponse("MaterialRequestLineResponse", sample: request.lines[0])
+        let catalog = try JSONCoding.decoder.decode(OrderCatalog.self, from: Data(MaterialRequestTests.catalogJSON.utf8))
+        try checkResponse("OrderCatalogResponse", sample: catalog)
+        try checkResponse("OrderSupplierOption", sample: OrderSupplier(id: UUID(), name: "x"))
+        try checkResponse("OrderArticle", sample: catalog.articles[0])
     }
 
     @Test("Anfragetypen")

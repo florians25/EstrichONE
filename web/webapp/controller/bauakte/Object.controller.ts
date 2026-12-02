@@ -357,6 +357,14 @@ export default class ObjectController extends BaseController {
 	}
 
 	/** Letzte Aktivitäten im eigenen Fenster (Wer/Wann/Was, alt → neu). */
+	/** Material anfordern: zur Einkaufsliste der Bauakte (Abschnitt Material), Eingabezeile bereit. */
+	onOrderMaterial(): void {
+		this.select("material");
+		this.setQuery({ abschnitt: "material" });
+		// Der Abschnitt lädt beim ersten Öffnen nach; dann die Eingabezeile bereitstellen.
+		setTimeout(() => EventBus.getInstance().publish("estrichone", "shoppingListFocus"), 900);
+	}
+
 	async onActivities(): Promise<void> {
 		const b = this.cur();
 		try {

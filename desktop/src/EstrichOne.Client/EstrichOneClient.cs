@@ -100,7 +100,10 @@ public sealed partial class EstrichOneClient : IDisposable
 
         var modules = settings.TryGetProperty("modules", out var m) ? m : default;
         var materials = settings.TryGetProperty("materials", out var mat) ? mat : default;
-        return On(modules, "lexware") && (On(modules, "lexwareArticles") || On(modules, "sales")) && !On(materials, "showMaterialMasterWithLexware");
+        // „Material ausschließlich aus Lexware Office“ blendet ihn immer aus (wirkt nur mit Artikelabgleich).
+        var lexwareOnly = On(materials, "ordersFromLexwareOnly") && On(modules, "lexware") && On(modules, "lexwareArticles");
+        return lexwareOnly
+            || (On(modules, "lexware") && (On(modules, "lexwareArticles") || On(modules, "sales")) && !On(materials, "showMaterialMasterWithLexware"));
     }
 
     public Task<ServerInfo> GetServerInfoAsync(CancellationToken cancellationToken = default) =>

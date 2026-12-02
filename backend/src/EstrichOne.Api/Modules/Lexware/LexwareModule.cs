@@ -23,6 +23,7 @@ public sealed class LexwareModule : IModule
         services.AddScoped<LexwareChangeSyncService>();
         services.AddScoped<LexwareAutoCreateService>();
         services.AddScoped<LexwareArticleSyncService>();
+        services.AddScoped<Exports.ILexwareArticleDirectory, LexwareArticleDirectory>();
         services.AddScoped<SalesVoucherService>();
         services.AddScoped<LexwareAutoAssignService>();
         services.AddScoped<LexwareBauakteStatusService>();

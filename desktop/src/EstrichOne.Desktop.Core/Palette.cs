@@ -51,6 +51,7 @@ public static class Palette
         OrderStatus.Ordered => Blue,
         OrderStatus.Confirmed => Teal,
         OrderStatus.Delivered => Success,
+        OrderStatus.PartiallyDelivered => Teal,
         _ => Red,
     };
 

@@ -406,8 +406,8 @@ sind Grundlage für den **Materialbedarf** und die Abnahme.
 ## Material und Einsätze
 
 Der Abschnitt **Material** berechnet aus Räumen und Flächen den **Materialbedarf** (Volumen = Fläche × Estrichdicke,
-aufgerundet auf 0,5 m³; Dämmung auf volle m²) mit einstellbarer **Reserve** in Prozent. **Auswahl bestellen** übernimmt
-Positionen direkt in eine Bestellung; darunter stehen die **Bestellungen für diese Baustelle** (Kapitel 7).
+aufgerundet auf 0,5 m³; Dämmung auf volle m²) mit einstellbarer **Reserve** in Prozent. **Auswahl anfordern** übernimmt die
+Positionen als Materialanforderung; daneben stehen die **Materialanforderungen** mit ihrem Stand, die **Materialliste (PDF)** und die **Bestellungen für diese Baustelle** (Kapitel 7). Oben in der Bauakte öffnet **Material anfordern** dieselbe Erfassung.
 
 Unter **Einsätze** sehen Sie alle geplanten Einsätze der Baustelle mit Tag, Zeit, Tätigkeit, Kolonne und Geräten.
 **Einsatz planen** legt einen neuen Einsatz an, **Zur Plantafel** springt in die Planung (Kapitel 5).

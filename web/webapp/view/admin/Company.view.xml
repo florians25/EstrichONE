@@ -415,13 +415,36 @@
 						</form:SimpleForm>
 						<form:SimpleForm id="materialMasterForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" maxContainerCols="1" width="56rem"
 							class="sapUiMediumMarginTop">
-							<core:Title text="Materialstamm und Lexware Office"/>
+							<core:Title text="Materialstamm, Lexware Office und Bestellungen"/>
 							<Label text="Materialstamm trotz Lexware Office zeigen" labelFor="setShowMaterials"/>
 							<VBox>
 								<Switch id="setShowMaterials" state="{view>/s/materials/showMaterialMasterWithLexware}" customTextOn=" " customTextOff=" "/>
 								<Text class="eoMuted" text="Mit Lexware Office (Artikelabgleich oder Verkauf) sind „Artikel und Leistungen“ der Katalog, der Materialstamm ist in der Navigation ausgeblendet. Seine Daten bleiben erhalten und sind in Bestellungen und Bauakten weiter lesbar. Hier blenden Sie ihn wieder ein (nach dem Speichern)."/>
 							</VBox>
+							<core:Title text="Bestellungen"/>
+							<Label text="Material ausschließlich aus Lexware Office" labelFor="setOrdersLexwareOnly"/>
+							<VBox>
+								<Switch id="setOrdersLexwareOnly" state="{view>/s/materials/ordersFromLexwareOnly}" customTextOn=" " customTextOff=" "/>
+								<Text class="eoMuted" text="An: Bestellpositionen kommen nur aus den mit Lexware Office abgeglichenen Artikeln (Artikel und Leistungen, Art „Material“). Gesucht wird nach Bezeichnung, Artikelnummer und Lieferant. Der Materialstamm ist ausgeblendet, bestehende Bestellungen bleiben lesbar. Wirkt nur mit den Modulen „Lexware Office“ und „Lexware Office: Artikel“; ohne Lexware Office gilt der Materialstamm wie bisher."/>
+								<MessageStrip text="Der Schalter ist an, wirkt aber erst, wenn die Module „Lexware Office“ und „Lexware Office: Artikel“ eingeschaltet sind." type="Warning" showIcon="true"
+									visible="{= ${view>/s/materials/ordersFromLexwareOnly} === true &amp;&amp; !(${session>/modules/lexware} === true &amp;&amp; ${session>/modules/lexwareArticles} === true) }" class="sapUiTinyMarginTop"/>
+							</VBox>
+							<Label text="Freie Positionen erlauben" labelFor="setFreeOrderLines"/>
+							<VBox>
+								<Switch id="setFreeOrderLines" state="{view>/s/materials/allowFreeOrderLines}" enabled="{= ${view>/s/materials/ordersFromLexwareOnly} === true }" customTextOn=" " customTextOff=" "/>
+								<Text class="eoMuted" text="Zusätzlich Positionen ohne Artikel (Bezeichnung frei eingeben), z. B. für Sonderanfertigungen. Ohne „ausschließlich aus Lexware Office“ sind freie Positionen immer möglich."/>
+							</VBox>
+							<Label text="Lager: Bezeichnung" labelFor="setWarehouseName"/>
+							<Input id="setWarehouseName" value="{view>/s/materials/warehouseName}" placeholder="Lager" maxLength="100"/>
+							<Label text="Lager: Straße" labelFor="setWarehouseStreet"/>
+							<Input id="setWarehouseStreet" value="{view>/s/materials/warehouseStreet}" placeholder="leer = Firmenanschrift" maxLength="200"/>
+							<Label text="Lager: PLZ und Ort" labelFor="setWarehousePostalCode"/>
+							<HBox renderType="Bare">
+								<Input id="setWarehousePostalCode" value="{view>/s/materials/warehousePostalCode}" width="7rem" maxLength="10" class="sapUiTinyMarginEnd" ariaLabelledBy="warehouseCityLabel"/>
+								<Input id="setWarehouseCity" value="{view>/s/materials/warehouseCity}" width="100%" maxLength="100" ariaLabelledBy="warehouseCityLabel"/>
+							</HBox>
 						</form:SimpleForm>
+						<core:InvisibleText id="warehouseCityLabel" text="Lager: PLZ und Ort"/>
 					</IconTabFilter>
 					<IconTabFilter key="system" text="Weitere Bereiche">
 						<List>

@@ -45,6 +45,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private lazy var absences = DemoAbsences(userId: currentUserId)
     /// Tankbelege im Demomodus.
     private lazy var fuel = DemoFuel()
+    /// Materialanforderungen im Demomodus.
+    private lazy var requests = DemoRequests()
 
     init(serverInfoStatus: Int, serverInfoBody: String, password: String, newDeviceStatus: String, demo: DemoContent? = nil) {
         self.serverInfoStatus = serverInfoStatus
@@ -84,6 +86,9 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if demo != nil, request.httpMethod == "PUT", path.hasPrefix("/api/v1/files/"), path.hasSuffix("/content"), let content = request.httpBody {
             let id = String(path.split(separator: "/")[3]).lowercased()
             lock.withLock { uploaded[id] = content }
+        }
+        if demo != nil, path.hasPrefix("/api/v1/material-") {
+            return demoRequests(path, request: request)
         }
         if demo != nil, path == "/api/v1/tickets", (request.httpMethod ?? "GET") == "GET" {
             // Ansichten der Bearbeitung (filter=…).
@@ -232,6 +237,10 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
                 if type == "fuelReceipt.create", demo != nil {
                     entity = fuel.add(id: entityId, payload: entity)
                 }
+                if type.hasPrefix("materialRequestLine."), demo != nil {
+                    requests.apply(type: type, id: entityId, payload: entity)
+                    return ["opId": operation["opId"] ?? "", "status": "applied", "version": 1]
+                }
                 if type == "note.create" {
                     entity["authorUserId"] = currentUserId
                     entity["isPinned"] = false
@@ -332,7 +341,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         case "/api/v1/access/me/permissions" where demo != nil:
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "planning.read", "planning.manage",
-                              "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record"])
+                              "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request"])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }
@@ -533,6 +542,22 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         let response: [String: Any] = ["contact": contact, "vouchers": vouchers,
                                        "summary": "2 Rechnungen: offen 5.176,50 €, bezahlt 7.378,00 €, 1 im Entwurf. 1 Angebot: angenommen 25.585,00 €"]
         return json(200, response)
+    }
+
+    /// Materialanforderungen im Demomodus: Artikel, Anforderungen je Bauakte, Materialliste als PDF.
+    private func demoRequests(_ path: String, request: URLRequest) -> (Data, HTTPURLResponse) {
+        let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems ?? []
+        let bauakte = query.first { $0.name == "bauakteId" }?.value
+        let pdf = path.hasSuffix("/list.pdf")
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": pdf ? "application/pdf" : "application/json"])!
+        if pdf {
+            return (lock.withLock { requests.pdf(bauakteId: bauakte ?? "") }, response)
+        }
+        let payload: Any = lock.withLock { () -> Any in
+            path.hasSuffix("/catalog") ? requests.catalog() : requests.list(bauakteId: bauakte)
+        }
+        return ((try? JSONSerialization.data(withJSONObject: payload)) ?? Data("[]".utf8), response)
     }
 
     private func json(_ status: Int, _ object: Any) -> (Int, String) {

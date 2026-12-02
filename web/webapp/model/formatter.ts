@@ -53,6 +53,8 @@ export default {
 	materialCategoryText: (s: keyof typeof l.materialCategories) => l.materialCategories[s] ?? s,
 	orderStatusText: (s: keyof typeof l.orderStatus) => l.orderStatus[s]?.text ?? s,
 	orderStatusState: (s: keyof typeof l.orderStatus) => state(l.orderStatus[s]?.tone),
+	requestStatusText: (s: keyof typeof l.requestStatus) => l.requestStatus[s]?.text ?? s,
+	requestStatusState: (s: keyof typeof l.requestStatus) => state(l.requestStatus[s]?.tone),
 	kindText: (k: keyof typeof l.assignmentKinds) => l.assignmentKinds[k]?.text ?? k,
 	kindIcon: (k: keyof typeof l.assignmentKinds) => l.assignmentKinds[k]?.icon ?? "",
 	absenceText: (k: string) => l.absenceKinds[k] ?? k,

@@ -32,6 +32,10 @@ public static class DefaultMailTemplates
         new(MailTemplateKeys.AcceptanceCustomerApproval, "Abnahme: Freigabe durch den Kunden", "Abnahmeprotokoll {{bauakte}}: Bitte um Freigabe",
             "Guten Tag {{name}},\n\nanbei bzw. unter folgendem Link finden Sie das Abnahmeprotokoll für das Bauvorhaben {{bauakte}}:\n\n{{link}}\n\n" +
             "Wir bitten Sie, das Protokoll bis {{frist}} zu prüfen und freizugeben.\n\nMit freundlichen Grüßen\n{{firma}}", ["name", "bauakte", "link", "frist", "firma"]),
+        new(MailTemplateKeys.MaterialOrder, "Bestellung an Lieferanten", "Bestellung {{bestellnummer}} von {{firma}}",
+            "{{anrede}}\n\nanbei erhalten Sie unsere Bestellung {{bestellnummer}} als PDF.\n\nLiefertermin: {{liefertermin}}\nLieferadresse: {{lieferadresse}}\n" +
+            "Bauvorhaben: {{bauvorhaben}}\n\nBitte bestätigen Sie uns die Bestellung und den Liefertermin.\n\nMit freundlichen Grüßen\n{{absender}}\n{{firma}}\n{{telefon}}",
+            ["anrede", "lieferant", "bestellnummer", "bauvorhaben", "liefertermin", "lieferadresse", "absender", "telefon", "firma"]),
         new(MailTemplateKeys.SubcontractorInvitation, "Einladung ins Subunternehmerportal", "Ihr Zugang zum Subunternehmerportal von {{firma}}",
             "Guten Tag {{name}},\n\n{{firma}} hat für {{subunternehmer}} einen Zugang zum Subunternehmerportal eingerichtet. Dort finden Sie die für Sie " +
             "freigegebenen Baustellen mit Plänen, Hinweisen und Terminen und können Fotos und Dokumente hochladen.\n\nAnmeldung: {{link}}\n" +

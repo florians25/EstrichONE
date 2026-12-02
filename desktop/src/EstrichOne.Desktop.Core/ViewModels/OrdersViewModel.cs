@@ -35,7 +35,7 @@ public sealed partial class OrderItem(MaterialOrder order) : ObservableObject
 
     public bool CanConfirm => Order.Status == OrderStatus.Ordered;
 
-    public bool CanDeliver => Order.Status is OrderStatus.Ordered or OrderStatus.Confirmed;
+    public bool CanDeliver => Order.Status is OrderStatus.Ordered or OrderStatus.Confirmed or OrderStatus.PartiallyDelivered;
 }
 
 /// <summary>Materialbestellungen: Filter, Status führen (Bestellt, Bestätigt, Geliefert).</summary>

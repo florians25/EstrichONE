@@ -36,6 +36,8 @@ export const routes: RouteDef[] = [
 	{ name: "calls", pattern: "/anrufe", view: "office.Calls", permission: "contacts.read", nav: "calls", title: "nav.calls" },
 	{ name: "inquiries", pattern: "/anfragen", view: "office.Inquiries", permission: "contacts.read", nav: "inquiries", title: "nav.inquiries" },
 	{ name: "orders", pattern: "/bestellungen", view: "materials.Orders", permission: "materials.read", nav: "orders", title: "nav.orders" },
+	{ name: "order", pattern: "/bestellungen/:id", view: "materials.Order", permission: "materials.read", nav: "orders", title: "nav.orders" },
+	{ name: "requests", pattern: "/materialanforderungen", view: "materials.Requests", permission: "materials.read", nav: "requests", title: "nav.requests" },
 	{ name: "materials", pattern: "/material", view: "materials.Materials", permission: "materials.read", nav: "materials", title: "nav.materials" },
 	{ name: "articles", pattern: "/artikel", view: "materials.Articles", permission: "materials.read", nav: "articles", title: "nav.articles" },
 	{ name: "article", pattern: "/artikel/:id", view: "materials.Article", permission: "materials.read", nav: "articles", title: "nav.articles" },
@@ -150,6 +152,7 @@ export const navigation: NavEntry[] = [
 	},
 	{
 		key: "groupMaterial", children: [
+			{ key: "requests", path: "/materialanforderungen", icon: "sap-icon://request", permission: "materials.read" },
 			{ key: "orders", path: "/bestellungen", icon: "sap-icon://cart", permission: "materials.read" },
 			{ key: "materials", path: "/material", icon: "sap-icon://product", permission: "materials.read" },
 			{ key: "suppliers", path: "/lieferanten", icon: "sap-icon://supplier", permission: "materials.read" },

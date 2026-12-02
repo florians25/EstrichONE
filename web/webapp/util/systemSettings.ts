@@ -20,8 +20,14 @@ export interface SystemSettings {
 		/** Aktivierte Status in Ablaufreihenfolge (vom Server berechnet; ältere Server liefern es nicht). */
 		enabledPhases?: string[];
 	};
-	/** Materialstamm neben Lexware Office wieder einblenden. */
-	materials?: { showMaterialMasterWithLexware: boolean };
+	/**
+	 * Materialstamm neben Lexware Office wieder einblenden; Bestellungen: Material ausschließlich aus Lexware Office, freie Positionen,
+	 * Lageradresse (leer: Firmenanschrift).
+	 */
+	materials?: {
+		showMaterialMasterWithLexware: boolean; ordersFromLexwareOnly?: boolean; allowFreeOrderLines?: boolean; warehouseName?: string | null;
+		warehouseStreet?: string | null; warehousePostalCode?: string | null; warehouseCity?: string | null;
+	};
 	approvals: { defaultDueDays: number; defaultRoleId: string | null; requireCommentOnApprove: boolean };
 	notifications: { approvalRequested: boolean; approvalDecided: boolean; helpdeskUpdates: boolean; newUserLetterByEmail: boolean };
 	appearance: { defaultTheme: string; density: "compact" | "cozy"; showCompanyLogo: boolean };

@@ -5945,6 +5945,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("delivery_street");
 
+                    b.Property<string>("DeliveryTarget")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Other")
+                        .HasColumnName("delivery_target");
+
                     b.Property<string>("DeliveryTime")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -5965,10 +5973,32 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ordered_at");
 
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("SentTo")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("sent_to");
+
+                    b.Property<string>("ShippingMethod")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("shipping_method");
+
                     b.Property<string>("SiteContact")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("site_contact");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("web")
+                        .HasColumnName("source");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -5979,6 +6009,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SupplierId")
                         .HasColumnType("uuid")
                         .HasColumnName("supplier_id");
+
+                    b.Property<string>("SupplierReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("supplier_reference");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -6011,11 +6046,59 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("material_orders", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialOrderEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_order_events");
+
+                    b.HasIndex("OrderId", "At")
+                        .HasDatabaseName("ix_material_order_events_order_id_at");
+
+                    b.ToTable("material_order_events", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialOrderLine", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("ArticleNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("article_number");
+
+                    b.Property<Guid?>("CatalogItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_item_id");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -6040,6 +6123,17 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,3)")
                         .HasColumnName("quantity");
 
+                    b.Property<decimal>("ReceivedQuantity")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("received_quantity");
+
+                    b.Property<Guid?>("RequestLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_line_id");
+
                     b.Property<string>("Unit")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -6054,13 +6148,175 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_material_order_lines");
 
+                    b.HasIndex("CatalogItemId")
+                        .HasDatabaseName("ix_material_order_lines_catalog_item_id");
+
                     b.HasIndex("MaterialId")
                         .HasDatabaseName("ix_material_order_lines_material_id");
+
+                    b.HasIndex("RequestLineId")
+                        .HasDatabaseName("ix_material_order_lines_request_line_id");
 
                     b.HasIndex("OrderId", "Position")
                         .HasDatabaseName("ix_material_order_lines_order_id_position");
 
                     b.ToTable("material_order_lines", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BauakteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bauakte_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateOnly?>("NeededBy")
+                        .HasColumnType("date")
+                        .HasColumnName("needed_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_requests");
+
+                    b.HasIndex("BauakteId")
+                        .HasDatabaseName("ix_material_requests_bauakte_id");
+
+                    b.HasIndex("RequestedByUserId")
+                        .HasDatabaseName("ix_material_requests_requested_by_user_id");
+
+                    b.ToTable("material_requests", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialRequestLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ArticleNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("article_number");
+
+                    b.Property<Guid?>("CatalogItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("catalog_item_id");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<DateOnly?>("NeededBy")
+                        .HasColumnType("date")
+                        .HasColumnName("needed_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_material_request_lines");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("ix_material_request_lines_material_id");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_material_request_lines_order_id");
+
+                    b.HasIndex("RequestId")
+                        .HasDatabaseName("ix_material_request_lines_request_id");
+
+                    b.HasIndex("Status", "RequestId")
+                        .HasDatabaseName("ix_material_request_lines_status_request_id");
+
+                    b.ToTable("material_request_lines", (string)null);
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Materials.Supplier", b =>
@@ -10504,6 +10760,16 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_material_orders_supplier_supplier_id");
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialOrderEvent", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Materials.MaterialOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_order_events_material_orders_order_id");
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialOrderLine", b =>
                 {
                     b.HasOne("EstrichOne.Api.Modules.Materials.Material", null)
@@ -10518,6 +10784,45 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_material_order_lines_material_orders_order_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialRequest", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Bauakten.Exports.Bauakte", null)
+                        .WithMany()
+                        .HasForeignKey("BauakteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_requests_bauakten_bauakte_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_requests_users_requested_by_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialRequestLine", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Materials.Material", null)
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_material_request_lines_materials_material_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Materials.MaterialOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_material_request_lines_material_orders_order_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Materials.MaterialRequest", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_material_request_lines_material_requests_request_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.Absence", b =>
@@ -10827,6 +11132,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialOrder", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Materials.MaterialRequest", b =>
                 {
                     b.Navigation("Lines");
                 });
