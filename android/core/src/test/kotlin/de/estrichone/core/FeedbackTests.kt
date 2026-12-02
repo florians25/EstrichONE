@@ -20,7 +20,7 @@ class FeedbackTests {
         assertTrue(offline.text.startsWith("Server nicht erreichbar"))
         val certificate = Feedback.of(ApiException(0, Feedback.CERTIFICATE_CODE, "Das Sicherheitszertifikat des Servers ist ungültig."))
         assertFalse(certificate.retryable)
-        assertTrue(certificate.text.contains("Zertifikat"))
+        assertTrue(certificate.text.contains("Sicherheitszertifikat"))
         assertEquals("Fehler: ${certificate.text}", certificate.announcement)
     }
 

@@ -17,7 +17,7 @@ struct FeedbackTests {
         #expect(offline.text.contains("Server nicht erreichbar"))
         let certificate = Feedback.signIn(.certificateInvalid)
         #expect(!certificate.retryable)
-        #expect(certificate.text.contains("Zertifikat"))
+        #expect(certificate.text.contains("Sicherheitszertifikat"))
     }
 
     @Test("Serverfehler ab 500 lassen sich wiederholen, Ablehnungen nicht")

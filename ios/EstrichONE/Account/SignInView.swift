@@ -314,5 +314,4 @@ struct SignInView: View {
         }
         return .error(failure.message)
     }
-    }
 }
