@@ -65,8 +65,8 @@
 					<Column width="9rem"><Text text="Bestellung"/></Column>
 					<Column width="10rem"><Text text="Liefertermin"/></Column>
 					<Column width="11rem" minScreenWidth="52rem" demandPopin="true"><Text text="Lieferant"/></Column>
-					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Bauakte und Lieferadresse"/></Column>
-					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Positionen"/></Column>
+					<Column minScreenWidth="56rem" demandPopin="true"><Text text="Bauakte und Lieferadresse"/></Column>
+					<Column minScreenWidth="64rem" demandPopin="true"><Text text="Positionen"/></Column>
 					<Column width="7rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true"><Text text="Summe"/></Column>
 					<Column width="10rem"><Text text="Status"/></Column>
 				</columns>
