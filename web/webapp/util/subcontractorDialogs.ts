@@ -66,8 +66,8 @@ export async function editSubcontractor(item: SubcontractorDetail | null): Promi
 		{ key: "phone", label: "Telefon", maxLength: 50 },
 		{ key: "notes", label: "Interne Notiz", type: "textarea", rows: 2, maxLength: 2000, help: "Nur für das Büro sichtbar, nie im Portal." },
 		{ key: "isActive", label: "Aktiv", type: "switch", help: "Inaktive Subunternehmer sehen im Portal nichts mehr." },
-		{ key: "notifyByEmail", label: "E-Mail-Benachrichtigung", type: "switch",
-			help: "Die Zugänge erhalten eine E-Mail bei neuer Freigabe, neuen Dokumenten und Antworten des Büros." },
+		{ key: "notifyByEmail", label: "Benachrichtigungen", type: "switch",
+			help: "Die Zugänge erhalten bei neuer Freigabe, neuen Dokumenten und Antworten des Büros eine E-Mail und in der App eine Pushnachricht." },
 	];
 	return openForm<SubcontractorDetail>({
 		title: item ? "Subunternehmer bearbeiten" : "Subunternehmer anlegen", width: "40rem",
