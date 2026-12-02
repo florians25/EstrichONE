@@ -1,23 +1,34 @@
 import BaseController from "../BaseController";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
-import type Table from "sap/m/Table";
+import Table from "sap/m/Table";
+import Column from "sap/m/Column";
+import ColumnListItem from "sap/m/ColumnListItem";
+import Text from "sap/m/Text";
+import Title from "sap/m/Title";
+import OverflowToolbar from "sap/m/OverflowToolbar";
+import type VBox from "sap/m/VBox";
+import type MenuItem from "sap/m/MenuItem";
 import { apiUrl, get } from "../../util/api";
 import { isoDay } from "../../util/days";
 import { date, money } from "../../util/format";
 import { fileUrl } from "../../util/looseUpload";
 import type { RouteMatch } from "../../util/router";
 import {
-	allowedDecisions, consumption, defaultRange, fuelKpis, fuelQuery, fuelStatus, fuelTypes, km, liters, monthText, paymentMethods,
-	statisticRows, warningSummary, type FuelDecision, type FuelFilter, type FuelReceiptResponse, type FuelVehicleStatistics,
+	allowedDecisions, consumption, defaultRange, fuelQuery, fuelStatus, itemsText, km, liters, monthText, paymentMethods, pricesText,
+	statisticRows, summaryTable, timeText, warningSummary, type FuelDecision, type FuelFilter, type FuelReceiptResponse, type FuelSummaryResponse,
+	type FuelVehicleStatistics,
 } from "../../util/fuel";
 import { decideFuel, editFuelReceipt, openFuelReceipt, type FuelOptions } from "../../util/fuelDialogs";
+import { importFuelList } from "../../util/fuelImport";
 
 const toDate = (day: string | null) => (day ? new Date(`${day}T00:00:00`) : null);
 
 /**
  * Büro › Tankbelege: Belege aus den Apps prüfen, freigeben, ablehnen, erstatten bzw. buchen; Hinweise zur Plausibilität,
- * Auswertung je Fahrzeug und CSV für die Buchhaltung. Ohne fuel.manage: nur die eigenen Belege.
+ * Liste wie die Excel-Tankliste (filterbar nach Zeitraum, Mitarbeiter, Fahrzeug, Tankstelle), Summen je Mitarbeiter und Monat,
+ * Auswertung je Fahrzeug, Ausgabe als Excel, CSV und PDF sowie Übernahme der bisherigen Excel-Tankliste.
+ * Ohne fuel.manage: nur die eigenen Belege.
  * @namespace estrichone.controller.office
  */
 export default class FuelReceipts extends BaseController {
@@ -26,9 +37,9 @@ export default class FuelReceipts extends BaseController {
 	onInit(): void {
 		const range = defaultRange(isoDay(new Date()));
 		this.local({
-			items: [], busy: false, tab: "belege", manage: false, allowed: [], kpis: [], subtitle: "",
+			items: [], busy: false, tab: "belege", manage: false, allowed: [], subtitle: "", stations: [],
 			fromDate: toDate(range.from), toDate: toDate(range.to), rangeText: "",
-			filter: { vehicleId: "", userId: "", status: "", paymentMethod: "", warningsOnly: false },
+			filter: { vehicleId: "", userId: "", status: "", paymentMethod: "", warningsOnly: false, station: "" },
 			vehicleOptions: [{ key: "", text: "Alle Fahrzeuge" }], peopleOptions: [{ key: "", text: "Alle Mitarbeiter" }],
 			statVehicles: [], statRows: [],
 		});
@@ -39,13 +50,14 @@ export default class FuelReceipts extends BaseController {
 		const manage = this.has("fuel.manage");
 		m.setProperty("/manage", manage);
 		m.setProperty("/subtitle", manage
-			? "Belege aus den Apps prüfen, freigeben und erstatten bzw. buchen. Mit Hinweisen zur Plausibilität und Export für die Buchhaltung."
+			? "Belege aus den Apps prüfen, freigeben und erstatten bzw. buchen. Mit Hinweisen zur Plausibilität, Summen je Mitarbeiter und Monat und Ausgabe wie die bisherige Tankliste."
 			: "Ihre Tankbelege. Erfassen Sie neue Belege in der App oder hier.");
 		const vehicle = match.query.get("fahrzeug");
 		if (vehicle) m.setProperty("/filter/vehicleId", vehicle);
 		const status = match.query.get("status");
 		if (status) m.setProperty("/filter/status", status);
-		if (match.query.get("reiter") === "auswertung" && manage) m.setProperty("/tab", "auswertung");
+		const tab = match.query.get("reiter");
+		if ((tab === "auswertung" || tab === "summen") && manage) m.setProperty("/tab", tab);
 		const [options, people] = await Promise.all([
 			get<FuelOptions>("fuel-receipts/options").catch(() => null),
 			manage ? get<{ id: string; displayName: string }[]>("directory/users").catch(() => []) : Promise.resolve([]),
@@ -53,6 +65,7 @@ export default class FuelReceipts extends BaseController {
 		m.setProperty("/vehicleOptions", [{ key: "", text: "Alle Fahrzeuge" },
 			...(options?.vehicles ?? []).map((v) => ({ key: v.id, text: v.identifier ? `${v.name} (${v.identifier})` : v.name }))]);
 		m.setProperty("/peopleOptions", [{ key: "", text: "Alle Mitarbeiter" }, ...people.map((p) => ({ key: p.id, text: p.displayName }))]);
+		m.setProperty("/stations", (options?.stations ?? []).map((name) => ({ name })));
 		await this.load();
 		const open = match.query.get("beleg");
 		if (open) {
@@ -81,24 +94,22 @@ export default class FuelReceipts extends BaseController {
 		m.setProperty("/busy", true);
 		m.setProperty("/rangeText", `${date(filter.from)} bis ${date(filter.to)}`);
 		try {
-			const [items, stats] = await Promise.all([
-				manage ? get<FuelReceiptResponse[]>("fuel-receipts", fuelQuery(filter)) : get<FuelReceiptResponse[]>("fuel-receipts/mine", { limit: 300 }),
-				manage && m.getProperty("/tab") === "auswertung"
+			const tab = m.getProperty("/tab") as string;
+			const query = fuelQuery(filter);
+			const [items, stats, summary] = await Promise.all([
+				manage ? get<FuelReceiptResponse[]>("fuel-receipts", query) : get<FuelReceiptResponse[]>("fuel-receipts/mine", { limit: 300, withoutVehicle: true }),
+				manage && tab === "auswertung"
 					? get<FuelVehicleStatistics[]>("fuel-receipts/statistics", { from: filter.from ?? undefined, to: filter.to ?? undefined, vehicleId: filter.vehicleId || undefined })
 					: Promise.resolve(null),
+				manage && tab === "summen" ? get<FuelSummaryResponse>("fuel-receipts/summary", { ...query, warningsOnly: undefined }) : Promise.resolve(null),
 			]);
+			const station = (filter.station ?? "").trim().toLowerCase();
 			this.receipts = manage ? items : items.filter((r) => (!filter.from || r.date >= filter.from) && (!filter.to || r.date <= filter.to)
 				&& (!filter.vehicleId || r.vehicleId === filter.vehicleId) && (!filter.paymentMethod || r.paymentMethod === filter.paymentMethod)
+				&& (!station || (r.station ?? "").toLowerCase().includes(station))
 				&& (!filter.status || (filter.status === "open" ? r.status === "new" || r.status === "checked" : r.status === filter.status)));
 			m.setProperty("/items", this.receipts.map((r) => this.row(r)));
-			const k = fuelKpis(this.receipts);
-			m.setProperty("/kpis", [
-				{ title: "Zu prüfen", value: String(k.open), unit: "", color: k.open ? "Critical" : "Neutral" },
-				...(manage ? [{ title: "Mit Hinweis", value: String(k.flagged), unit: "", color: k.flagged ? "Error" : "Neutral" }] : []),
-				{ title: "Offene Erstattungen", value: money(k.refundAmount).replace(/\s?€$/, ""), unit: `€ (${k.refundOpen} Belege)`, color: "Neutral" },
-				{ title: "Kosten im Zeitraum", value: money(k.cost).replace(/\s?€$/, ""), unit: "€", color: "Neutral" },
-				{ title: "Kraftstoff", value: liters(k.liters).replace(/\s?l$/, ""), unit: "l", color: "Neutral" },
-			]);
+			if (summary) this.showSummary(summary);
 			if (stats) {
 				m.setProperty("/statVehicles", stats.map((s) => ({
 					...s, title: s.identifier ? `${s.vehicleName} (${s.identifier})` : s.vehicleName, litersText: liters(s.liters),
@@ -119,12 +130,36 @@ export default class FuelReceipts extends BaseController {
 		}
 	}
 
+	/** Tabelle „Summen je Mitarbeiter und Monat“: Spalten je Monat im Zeitraum, Summenzeile (wie „Einzeln berechnet“). */
+	private showSummary(summary: FuelSummaryResponse): void {
+		const box = this.v().byId("summaryBox") as VBox | undefined;
+		if (!box) return;
+		box.destroyItems();
+		const shape = summaryTable(summary);
+		const table = new Table({
+			contextualWidth: "Auto", popinLayout: "GridSmall", sticky: ["HeaderToolbar", "ColumnHeaders"], noDataText: "Keine Belege im Zeitraum.",
+			headerToolbar: new OverflowToolbar({ content: [new Title({ text: `Summen je Mitarbeiter und Monat, ${date(summary.from)} bis ${date(summary.to)}`, level: "H2" })] }),
+			columns: [
+				new Column({ width: "14rem", header: new Text({ text: "Name" }) }),
+				...shape.columns.map((text) => new Column({ hAlign: "End", header: new Text({ text: `Summe ${text}` }) })),
+				new Column({ hAlign: "End", width: "9rem", header: new Text({ text: "Gesamt" }) }),
+			],
+			items: shape.rows.map((row) => new ColumnListItem({ cells: [
+				new Text({ text: row.name }).addStyleClass(row.isTotal ? "eoStrong" : ""),
+				...row.values.map((v) => new Text({ text: v ? money(v) : "" }).addStyleClass(row.isTotal ? "eoTabular eoStrong" : "eoTabular")),
+				new Text({ text: money(row.total) }).addStyleClass("eoTabular eoStrong"),
+			] })),
+		});
+		box.addItem(table);
+	}
+
 	private row(r: FuelReceiptResponse) {
 		const status = fuelStatus(r.status, r.paymentMethod);
 		const warning = warningSummary(r.warnings);
 		return {
-			...r, dateText: date(r.date), vehicleText: r.vehicleIdentifier ? `${r.vehicleName} (${r.vehicleIdentifier})` : r.vehicleName,
-			litersText: `${liters(r.liters)} ${fuelTypes[r.fuelType]}`, kmText: r.odometerKm ? km(r.odometerKm) : "ohne km-Stand",
+			...r, dateText: r.time ? `${date(r.date)}, ${timeText(r.time)}` : date(r.date),
+			vehicleText: r.vehicleIdentifier ? `${r.vehicleName} (${r.vehicleIdentifier})` : r.vehicleName,
+			itemsText: itemsText(r.items), pricesText: pricesText(r.items), kmText: r.odometerKm ? km(r.odometerKm) : "",
 			consumptionText: r.consumptionPer100Km ? consumption(r.consumptionPer100Km) : "", amountText: money(r.amountGross),
 			paymentText: paymentMethods[r.paymentMethod], statusText: status.text, statusTone: status.tone,
 			warningText: warning.text, warningTone: warning.tone, warningTooltip: r.warnings.map((w) => w.text).join("\n"),
@@ -171,7 +206,15 @@ export default class FuelReceipts extends BaseController {
 		void this.load();
 	}
 
-	onExport(): void {
-		window.open(apiUrl("fuel-receipts/export.csv", fuelQuery({ ...this.filter(), warningsOnly: false })), "_blank", "noopener");
+	/** Ausgabe der Belege des Filters: Tankliste als Excel, CSV oder PDF bzw. CSV für die Buchhaltung. */
+	onExport(e: Event): void {
+		const item = (e.getParameters() as { item?: MenuItem }).item;
+		const format = (item?.data("format") as string | undefined) ?? "xlsx";
+		const path = format === "datev" ? "fuel-receipts/export.csv" : `fuel-receipts/list.${format}`;
+		window.open(apiUrl(path, fuelQuery({ ...this.filter(), warningsOnly: false })), "_blank", "noopener");
+	}
+
+	async onImport(): Promise<void> {
+		if (await importFuelList()) await this.load();
 	}
 }
