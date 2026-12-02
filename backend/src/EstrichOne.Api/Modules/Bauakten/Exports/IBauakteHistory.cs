@@ -40,4 +40,19 @@ public static class BauakteHistoryActions
 
     /// <summary>„Prüfung zurückstellen“: Merkmal von Hand entfernt.</summary>
     public const string ReviewDismissed = "review_dismissed";
+
+    /// <summary>Subunternehmerportal: Bauakte für einen Subunternehmer freigegeben (Details: subcontractor, from, until, areas).</summary>
+    public const string SubcontractorShared = "subcontractor_shared";
+
+    /// <summary>Subunternehmerportal: Zeitraum oder Bereiche einer Freigabe geändert.</summary>
+    public const string SubcontractorShareChanged = "subcontractor_share_changed";
+
+    /// <summary>Subunternehmerportal: Freigabe beendet.</summary>
+    public const string SubcontractorUnshared = "subcontractor_unshared";
+
+    /// <summary>Subunternehmerportal: Foto oder Dokument vom Subunternehmer hochgeladen (Details: subcontractor, kind, file).</summary>
+    public const string SubcontractorUpload = "subcontractor_upload";
+
+    /// <summary>Subunternehmerportal: Nachricht des Subunternehmers (ohne Inhalt).</summary>
+    public const string SubcontractorMessage = "subcontractor_message";
 }

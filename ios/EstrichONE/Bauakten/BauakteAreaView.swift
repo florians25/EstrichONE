@@ -16,7 +16,7 @@ struct BauakteAreaView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.shotScene) private var shotScene
     @State private var action: BauakteAction?
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @State private var viewing: FileItem?
     @State private var playing: FileItem?
     @State private var previewing: FileItem?
@@ -60,7 +60,7 @@ struct BauakteAreaView: View {
         .modifier(AreaTitle(title: area.title, embedded: embedded))
         .toolbar { ToolbarItem(placement: .primaryAction) { addMenu } }
         .bauakteActions(bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
-            if let message { toast = message }
+            if let message { toast = .success(message) }
             Task { await reload() }
         }
         .fullScreenCover(item: $viewing) { file in
@@ -79,7 +79,7 @@ struct BauakteAreaView: View {
         .sheet(item: $editingParty) { editing in
             PartyEditView(bauakteId: bauakte.id, party: editing.party) { message in
                 editingParty = nil
-                if let message { toast = message }
+                if let message { toast = .success(message) }
                 Task { await reload() }
             }
         }
@@ -92,7 +92,7 @@ struct BauakteAreaView: View {
         .sheet(item: $editingRoom) { editing in
             RoomEditView(bauakteId: bauakte.id, room: editing.room, defaults: RoomInput(defaults: bauakte.project), floors: floorChoices) { message in
                 editingRoom = nil
-                if let message { toast = message }
+                if let message { toast = .success(message) }
                 Task { await reload() }
             }
         }
@@ -624,7 +624,7 @@ struct BauakteAreaView: View {
             model.active?.sync?.localChangeMade()
             toast = "Vermerk aufgehoben. Die Erstbegehung ist wieder offen."
         } catch {
-            toast = error.message
+            toast = .error(error.message)
         }
         await reload()
     }
@@ -643,7 +643,7 @@ struct BauakteAreaView: View {
             model.active?.sync?.localChangeMade()
             toast = "\(room.name): \(status.title)"
         } catch {
-            toast = error.message
+            toast = .error(error.message)
         }
         await reload()
     }
@@ -654,7 +654,7 @@ struct BauakteAreaView: View {
             model.active?.sync?.localChangeMade()
             toast = "Raum gelöscht"
         } catch {
-            toast = error.message
+            toast = .error(error.message)
         }
         deletingRoom = nil
         await reload()
@@ -716,7 +716,7 @@ struct BauakteAreaView: View {
             model.active?.sync?.localChangeMade()
             toast = edit.isPrimary && !party.isPrimary ? "\(party.name) ist Hauptkontakt" : "\(party.name): \(edit.role.title)"
         } catch {
-            toast = error.message
+            toast = .error(error.message)
         }
         await reload()
     }
@@ -727,7 +727,7 @@ struct BauakteAreaView: View {
             model.active?.sync?.localChangeMade()
             toast = "Kontakt entfernt"
         } catch {
-            toast = error.message
+            toast = .error(error.message)
         }
         removingParty = nil
         await reload()

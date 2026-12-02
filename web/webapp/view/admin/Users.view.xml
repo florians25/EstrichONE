@@ -27,6 +27,14 @@
 				</VBox>
 				<Toolbar style="Clear">
 					<SearchField width="18rem" liveChange=".onSearch" placeholder="Name, Anmeldename, E-Mail"/>
+					<SegmentedButton id="stateFilter" selectedKey="{view>/stateFilter}" selectionChange=".onStateFilter">
+						<items>
+							<SegmentedButtonItem key="all" text="Alle"/>
+							<SegmentedButtonItem key="active" text="Aktiv"/>
+							<SegmentedButtonItem key="locked" text="Gesperrt"/>
+							<SegmentedButtonItem key="inactive" text="Deaktiviert"/>
+						</items>
+					</SegmentedButton>
 					<ToolbarSpacer/>
 					<Text text="{= ${view>/items}.length + ' Benutzer' }"/>
 				</Toolbar>
@@ -35,7 +43,7 @@
 						<Column><Text text="Name"/></Column>
 						<Column width="9rem" minScreenWidth="48rem" demandPopin="true"><Text text="Anmeldename"/></Column>
 						<Column width="12rem" minScreenWidth="56rem" demandPopin="true"><Text text="Rollen"/></Column>
-						<Column width="7rem"><Text text="Status"/></Column>
+						<Column width="13rem"><Text text="Status"/></Column>
 						<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Letzte Anmeldung"/></Column>
 						<Column width="16rem" hAlign="End"><Text text="Aktionen"/></Column>
 					</columns>
@@ -48,7 +56,16 @@
 							<Text text="{view>userName}"/>
 							<Text text="{view>roleText}"/>
 							<VBox>
-								<ObjectStatus text="{= ${view>isActive} ? 'Aktiv' : 'Gesperrt' }" state="{= ${view>isActive} ? 'Success' : 'Error' }" inverted="true"/>
+								<ObjectStatus text="{= ${view>isActive} ? 'Aktiv' : 'Deaktiviert' }" state="{= ${view>isActive} ? 'Success' : 'None' }" inverted="true"
+									visible="{= ${view>state} !== 'locked' }" tooltip="{= ${view>isActive} ? '' : 'Bewusst deaktiviert. Anmeldung erst nach „Aktivieren“ wieder möglich.' }"/>
+								<ObjectStatus text="{view>lockText}" icon="sap-icon://locked" state="Error" inverted="true" visible="{view>locked}" tooltip="{view>lockReasonText}">
+									<customData><core:CustomData key="testid" value="user-locked" writeToDom="true"/></customData>
+								</ObjectStatus>
+								<Text text="{view>lockReasonText}" class="eoMuted" visible="{view>locked}" wrapping="true"/>
+								<Button text="Entsperren" icon="sap-icon://unlocked" type="Emphasized" press=".onUnlockLogin" visible="{view>locked}" class="sapUiTinyMarginTop"
+									tooltip="Sperre nach Fehlversuchen sofort aufheben">
+									<customData><core:CustomData key="testid" value="user-unlock" writeToDom="true"/></customData>
+								</Button>
 								<ObjectStatus text="2FA" icon="sap-icon://shield" state="Success" visible="{= ${view>twoFactorEnabled} === true }" tooltip="Zwei-Faktor-Anmeldung eingeschaltet"/>
 							</VBox>
 							<Text text="{path: 'view>lastLoginAt', formatter: 'fmt.dateTime'}" class="eoTabular"/>
@@ -57,8 +74,8 @@
 								<Button icon="sap-icon://key" tooltip="Passwort zurücksetzen" type="Transparent" press=".onReset"/>
 								<Button icon="sap-icon://shield" tooltip="Zwei-Faktor-Anmeldung zurücksetzen (Handy verloren)" type="Transparent" press=".onResetTwoFactor"
 									visible="{= ${view>twoFactorEnabled} === true }"/>
-								<Button icon="sap-icon://locked" tooltip="Sperren" type="Transparent" press=".onLock" visible="{view>isActive}"/>
-								<Button icon="sap-icon://unlocked" tooltip="Entsperren" type="Transparent" press=".onUnlock" visible="{= !${view>isActive} }"/>
+								<Button icon="sap-icon://employee-rejections" tooltip="Deaktivieren" type="Transparent" press=".onDeactivate" visible="{view>isActive}"/>
+								<Button icon="sap-icon://employee-approvals" tooltip="Aktivieren" type="Transparent" press=".onActivate" visible="{= !${view>isActive} }"/>
 								<Button icon="sap-icon://discussion-2" tooltip="Chatdaten (Auskunft, Löschung)" type="Transparent" press=".onChatData" visible="{view>/chatAdmin}"/>
 							</HBox>
 						</ColumnListItem>

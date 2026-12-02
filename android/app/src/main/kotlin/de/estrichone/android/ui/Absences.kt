@@ -224,8 +224,8 @@ private fun upcomingHolidays(holidays: List<AbsenceHoliday>): List<AbsenceHolida
 
 @Composable
 private fun ErrorDialog(text: String, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Nicht möglich") }, text = { Text(text) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } })
+    // Kein Dialog mehr: Fehler erscheinen als Banner oben unter der Navigationsleiste.
+    ErrorToBanner(text, onDismiss)
 }
 
 @Composable

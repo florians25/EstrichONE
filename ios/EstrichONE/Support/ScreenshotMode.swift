@@ -195,6 +195,8 @@ final class ScreenshotDirector {
         // Übertragungszeile erscheint erst nach einem Moment (kurze Übertragungen blenden sie nicht ein).
         if scene == "uebertragung" || scene == "sync-warteschlange" { return 5200 }
         if scene == "abnahme-unterschrift" { return 3800 }
+        // Portal lädt online (Baustellen, dann die Baustelle mit Karte).
+        if scene.hasPrefix("portal") { return 3600 }
         let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "raum", "basisdaten-neu", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung"]
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).

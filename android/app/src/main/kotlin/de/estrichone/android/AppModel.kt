@@ -2,6 +2,7 @@ package de.estrichone.android
 
 import android.content.Context
 import android.os.Build
+import de.estrichone.android.ui.BannerMessage
 import de.estrichone.android.data.DataKeys
 import de.estrichone.android.data.DevicePrefs
 import de.estrichone.android.data.DiskFileVault
@@ -12,6 +13,8 @@ import de.estrichone.android.data.SqlStorage
 import de.estrichone.android.support.Images
 import de.estrichone.android.update.AppUpdater
 import de.estrichone.android.update.PendingChanges
+import de.estrichone.core.Feedback
+import de.estrichone.core.FeedbackKind
 import de.estrichone.core.ApiException
 import de.estrichone.core.DemoServer
 import de.estrichone.core.DeviceDescription
@@ -38,9 +41,7 @@ import de.estrichone.core.requiresTwoFactorCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -132,11 +133,14 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error
+    /** Fehler der Einrichtung und Anmeldung (Banner oben); bei fehlender Verbindung mit „Erneut versuchen“ ([retryLast]). */
+    private val _error = MutableStateFlow<Feedback?>(null)
+    val error: StateFlow<Feedback?> = _error
+    private var retryAction: (suspend () -> Unit)? = null
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val messages: SharedFlow<String> = _messages
+    /** Meldung der Hauptansicht (Banner oben unter der Navigationsleiste). */
+    private val _banner = MutableStateFlow<BannerMessage?>(null)
+    val banner: StateFlow<BannerMessage?> = _banner
 
     /** Erscheinungsbild (System/Hell/Dunkel) und Systemfarben. */
     private val _look = MutableStateFlow(platform.prefs.appearance to platform.prefs.dynamicColor)
@@ -248,11 +252,11 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
                     openSession(api!!, platform.sessions.user!!)
                     if (prefs.lockEnabled) Stage.Locked else Stage.Ready
                 } else {
-                    _error.value = e.message
+                    _error.value = feedback(e)
                     signInStage()
                 }
             } catch (e: IllegalStateException) {
-                _error.value = e.message
+                _error.value = feedback(e)
                 signInStage()
             }
             checkForUpdates()
@@ -263,8 +267,23 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
         _error.value = null
     }
 
-    fun message(text: String) {
-        _messages.tryEmit(text)
+    /** Letzte fehlgeschlagene Aktion der Einrichtung bzw. Anmeldung wiederholen (nur bei Verbindungsfehlern angeboten). */
+    fun retryLast() {
+        retryAction?.let { run(it) }
+    }
+
+    /** Erfolg (blendet nach wenigen Sekunden aus) bzw. Hinweis oder Warnung über [kind]. */
+    fun message(text: String, kind: FeedbackKind = FeedbackKind.Success) {
+        _banner.value = BannerMessage(Feedback(kind, text))
+    }
+
+    /** Fehler: bleibt stehen, bis er geschlossen oder durch die nächste Meldung ersetzt wird. */
+    fun error(text: String, retry: (() -> Unit)? = null) {
+        _banner.value = BannerMessage(Feedback(FeedbackKind.Error, text, retryable = retry != null), retry)
+    }
+
+    fun dismissBanner(id: Long) {
+        if (_banner.value?.id == id) _banner.value = null
     }
 
     // Demomodus
@@ -482,6 +501,8 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
         // Update freigegeben: Sitzung ist serverseitig beendet – zur Anmeldung, Daten bleiben auf dem Gerät.
         session.onUpdateReleased = { text -> scope.launch { sessionEnded(ApiException(401, "UPDATED", text)) } }
         _session.value = session
+        // Subunternehmerportal: kein Abgleich und keine Neuerungen (der Server lehnt beides für Portalkonten ab).
+        if (user.isPortal) return
         session.start()
         // Nach der Anmeldung bzw. nach einem Update einmal „Was gibt’s Neues“ (Stand auf dem Server).
         updater.loadWhatsNew(user.id)
@@ -495,7 +516,7 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
     /** Der Server hat die Sitzung beendet (Gerät gesperrt/entfernt, Passwort zurückgesetzt): neu anmelden, Daten bleiben. */
     private fun sessionEnded(problem: ApiException) {
         if (_session.value?.isDemo == true) return
-        _error.value = problem.message ?: "Bitte erneut anmelden."
+        _error.value = Feedback.error(problem.message ?: "Bitte erneut anmelden.")
         closeSession()
         _stage.value = signInStage()
     }
@@ -566,20 +587,32 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
         _stage.value = stage
     }
 
+    /** Screenshots und Tests: Fehler der Anmeldung zeigen. */
+    internal fun showError(error: ApiException) {
+        _error.value = Feedback.of(error)
+    }
+
     private fun requireApi(): EstrichOneApi = api ?: throw IllegalStateException("Keine Verbindung zum Server")
+
+    private fun feedback(e: Throwable): Feedback = when (e) {
+        is ApiException -> Feedback.of(e)
+        else -> Feedback.error(e.message ?: "Unbekannter Fehler")
+    }
 
     private fun run(action: suspend () -> Unit) {
         scope.launch {
             _busy.value = true
             _error.value = null
+            retryAction = null
             try {
                 action()
             } catch (e: ApiException) {
-                _error.value = e.message
+                _error.value = feedback(e)
+                if (_error.value?.retryable == true) retryAction = action
             } catch (e: IllegalArgumentException) {
-                _error.value = e.message
+                _error.value = feedback(e)
             } catch (e: IllegalStateException) {
-                _error.value = e.message
+                _error.value = feedback(e)
             } finally {
                 _busy.value = false
             }

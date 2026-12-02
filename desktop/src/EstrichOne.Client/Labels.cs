@@ -287,7 +287,7 @@ public static class Labels
         ["auth.logout"] = "Abmeldung", ["auth.refresh.reused"] = "Wiederverwendetes Sitzungs-Token (Sitzung beendet)",
         ["auth.password.changed"] = "Passwort geändert", ["auth.session.revoked"] = "Sitzung beendet",
         ["users.created"] = "Benutzer angelegt", ["users.updated"] = "Benutzer geändert", ["users.password_reset"] = "Passwort zurückgesetzt",
-        ["users.activated"] = "Benutzer entsperrt", ["users.deactivated"] = "Benutzer gesperrt", ["access.user_roles.changed"] = "Rollen geändert",
+        ["users.activated"] = "Benutzer aktiviert", ["users.deactivated"] = "Benutzer deaktiviert", ["users.unlocked"] = "Sperre nach Fehlversuchen aufgehoben", ["access.user_roles.changed"] = "Rollen geändert",
         ["devices.registered"] = "Gerät registriert", ["devices.attached"] = "Gerät verknüpft", ["devices.enrollment_code_created"] = "Einrichtungscode erzeugt",
         ["devices.enrollment_code_rejected"] = "Einrichtungscode abgelehnt", ["devices.approved"] = "Gerät freigegeben", ["devices.locked"] = "Gerät gesperrt",
         ["devices.unlocked"] = "Gerät entsperrt", ["devices.retired"] = "Gerät entfernt",

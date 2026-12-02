@@ -1,0 +1,139 @@
+<mvc:View controllerName="estrichone.controller.admin.Subcontractor" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:uxap="sap.uxap"
+	xmlns:form="sap.ui.layout.form" xmlns:core="sap.ui.core" core:require="{fmt: 'estrichone/model/formatter'}" height="100%">
+	<uxap:ObjectPageLayout id="objectPage" upperCaseAnchorBar="false" busy="{view>/busy}" busyIndicatorDelay="200" headerContentPinnable="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs>
+					<Breadcrumbs currentLocationText="{view>/s/name}">
+						<Link text="Verwaltung" href="/verwaltung"/>
+						<Link text="{i18n>nav.subcontractors}" href="/verwaltung/subunternehmer"/>
+					</Breadcrumbs>
+				</uxap:breadcrumbs>
+				<uxap:heading><Title text="{view>/s/name}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:expandedContent><Text text="{= ${view>/s/trade} || 'Subunternehmer' }"/></uxap:expandedContent>
+				<uxap:snappedContent><Text text="{= ${view>/s/trade} || 'Subunternehmer' }"/></uxap:snappedContent>
+				<uxap:actions>
+					<Button id="editSubcontractor" text="Bearbeiten" icon="sap-icon://edit" type="Emphasized" press=".onEdit"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<FlexBox wrap="Wrap" class="eoStaffHeaderFacts">
+				<VBox>
+					<Label text="Status"/>
+					<ObjectStatus text="{path: 'view>/s/isActive', formatter: 'fmt.activeText'}" state="{path: 'view>/s/isActive', formatter: 'fmt.activeState'}" inverted="true"/>
+				</VBox>
+				<VBox>
+					<Label text="Zugänge"/>
+					<Text text="{= ${view>/s/accounts}.length }"/>
+				</VBox>
+				<VBox>
+					<Label text="Aktive Freigaben"/>
+					<Text text="{view>/activeShares}"/>
+				</VBox>
+				<VBox>
+					<Label text="E-Mail"/>
+					<Link text="{= ${view>/s/email} || '–' }" href="{= 'mailto:' + (${view>/s/email} || '') }" enabled="{= !!${view>/s/email} }"/>
+				</VBox>
+				<VBox>
+					<Label text="Telefon"/>
+					<Link text="{= ${view>/s/phone} || '–' }" href="{= 'tel:' + (${view>/s/phone} || '') }" enabled="{= !!${view>/s/phone} }"/>
+				</VBox>
+			</FlexBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection id="secShares" title="Freigaben" titleUppercase="false">
+				<uxap:subSections>
+					<uxap:ObjectPageSubSection>
+						<Table id="shareTable" items="{view>/s/shares}" contextualWidth="Auto" popinLayout="GridSmall"
+							noDataText="Noch keine Bauakte freigegeben. Freigaben legen Sie hier oder in der Bauakte unter „Subunternehmer“ an.">
+							<headerToolbar>
+								<OverflowToolbar>
+									<Title text="Freigegebene Bauakten" level="H2"/>
+									<ToolbarSpacer/>
+									<Button id="addShare" text="Bauakte freigeben" icon="sap-icon://add" press=".onAddShare" enabled="{view>/s/isActive}"/>
+								</OverflowToolbar>
+							</headerToolbar>
+							<columns>
+								<Column><Text text="Bauakte"/></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum"/></Column>
+								<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Bereiche"/></Column>
+								<Column width="8rem"><Text text="Status"/></Column>
+								<Column width="12rem" hAlign="End"><Text text=""/></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<Link text="{= (${view>bauakteNumber} ? ${view>bauakteNumber} + ' ' : '') + ${view>bauakteTitle} }" href="/bauakten/{view>bauakteId}?abschnitt=subunternehmer" wrapping="true"/>
+									<Text text="{view>periodText}"/>
+									<Text text="{view>areasText}" wrapping="true"/>
+									<ObjectStatus text="{view>stateText}" state="{view>stateState}"/>
+									<HBox justifyContent="End" renderType="Bare">
+										<Button icon="sap-icon://edit" type="Transparent" tooltip="Freigabe bearbeiten" press=".onEditShare"/>
+										<Button icon="sap-icon://appointment-2" type="Transparent" tooltip="Termine" press=".onAppointments"/>
+										<Button icon="sap-icon://post" type="{= ${view>unreadMessages} > 0 ? 'Emphasized' : 'Transparent' }"
+											tooltip="{= ${view>unreadMessages} > 0 ? 'Nachrichten (' + ${view>unreadMessages} + ' ungelesen)' : 'Nachrichten' }" press=".onMessages"/>
+										<Button icon="sap-icon://decline" type="Transparent" tooltip="Freigabe beenden" press=".onEndShare"/>
+									</HBox>
+								</ColumnListItem>
+							</items>
+						</Table>
+					</uxap:ObjectPageSubSection>
+				</uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="secAccounts" title="Zugänge" titleUppercase="false">
+				<uxap:subSections>
+					<uxap:ObjectPageSubSection>
+						<VBox renderType="Bare">
+							<MessageStrip text="Zugänge sind Benutzerkonten mit der Rolle „Subunternehmer“. Sie sehen nur das Subunternehmerportal (Web und App), haben keine Rechte und zählen nicht als Mitarbeiter in Planung, Personal oder Verzeichnis."
+								type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
+							<Table id="accountTable" items="{view>/s/accounts}" contextualWidth="Auto" popinLayout="GridSmall" noDataText="Noch kein Zugang angelegt.">
+								<headerToolbar>
+									<OverflowToolbar>
+										<Title text="Zugänge" level="H2"/>
+										<ToolbarSpacer/>
+										<Button id="addAccount" text="Zugang anlegen und einladen" icon="sap-icon://add-employee" press=".onAddAccount" enabled="{view>/s/isActive}"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<columns>
+									<Column><Text text="Name"/></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Anmeldename"/></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zuletzt angemeldet"/></Column>
+									<Column width="7rem"><Text text="Status"/></Column>
+									<Column width="10rem" hAlign="End"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<Text text="{view>displayName}"/>
+										<Text text="{view>userName}"/>
+										<Text text="{view>lastLoginText}"/>
+										<ObjectStatus text="{= ${view>isActive} ? 'Aktiv' : 'Gesperrt' }" state="{= ${view>isActive} ? 'Success' : 'Error' }"/>
+										<HBox justifyContent="End" renderType="Bare">
+											<Button icon="sap-icon://reset" type="Transparent" tooltip="Neues Einmalpasswort und erneut einladen" press=".onResetAccount"/>
+											<Button icon="{= ${view>isActive} ? 'sap-icon://locked' : 'sap-icon://unlocked' }" type="Transparent"
+												tooltip="{= ${view>isActive} ? 'Zugang sperren' : 'Zugang entsperren' }" press=".onToggleAccount"/>
+										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</VBox>
+					</uxap:ObjectPageSubSection>
+				</uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="secDetails" title="Angaben" titleUppercase="false">
+				<uxap:subSections>
+					<uxap:ObjectPageSubSection>
+						<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsXL="2" columnsL="2" columnsM="1" labelSpanXL="4" labelSpanL="4" labelSpanM="3"
+							labelSpanS="12" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" adjustLabelSpan="false" singleContainerFullSize="false" class="eoDenseForm">
+							<core:Title text="Firma"/>
+							<Label text="Name"/><Text text="{view>/s/name}"/>
+							<Label text="Gewerk"/><Text text="{= ${view>/s/trade} || '–' }"/>
+							<Label text="Verknüpfter Kontakt"/><Link text="{= ${view>/contactName} || '–' }" href="/kunden/{view>/s/contactId}" enabled="{= !!${view>/s/contactId} }"/>
+							<core:Title text="Intern"/>
+							<Label text="Notiz"/><Text text="{= ${view>/s/notes} || '–' }" wrapping="true"/>
+						</form:SimpleForm>
+					</uxap:ObjectPageSubSection>
+				</uxap:subSections>
+			</uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+</mvc:View>

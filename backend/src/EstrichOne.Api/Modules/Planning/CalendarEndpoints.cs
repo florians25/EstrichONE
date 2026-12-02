@@ -224,7 +224,7 @@ internal static class CalendarEndpoints
 
         var users = (request.ParticipantUserIds ?? []).Distinct().ToList();
         var crews = (request.CrewIds ?? []).Distinct().ToList();
-        if (await db.Set<User>().CountAsync(u => users.Contains(u.Id), cancellationToken) != users.Count
+        if (await db.Set<User>().CountAsync(u => users.Contains(u.Id) && !u.IsPortalUser, cancellationToken) != users.Count
             || await db.Set<Crew>().CountAsync(c => crews.Contains(c.Id), cancellationToken) != crews.Count)
         {
             return Validation("Unbekannte Teilnehmer oder Kolonnen.");

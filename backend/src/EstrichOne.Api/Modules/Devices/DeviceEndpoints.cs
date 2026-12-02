@@ -44,7 +44,7 @@ internal static class DeviceEndpoints
             .WithSummary("Gerät für die aktuelle Sitzung registrieren (nach der ersten Anmeldung in der App)")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .AllowPendingDevice()
+            .AllowPendingDevice().AllowPortalUser()
             .RequireRateLimiting(DeviceSettings.RateLimitPolicy);
 
         devices.MapPost("/attach", AttachAsync).WithName("AttachDevice")
@@ -52,7 +52,7 @@ internal static class DeviceEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .AllowPendingDevice();
+            .AllowPendingDevice().AllowPortalUser();
 
         devices.MapPost("/enrollment-codes", CreateEnrollmentCodeAsync).WithName("CreateEnrollmentCode")
             .WithSummary("Einmal-Einrichtungscode (15 Minuten gültig) für ein neues Gerät erzeugen")
@@ -61,7 +61,7 @@ internal static class DeviceEndpoints
         devices.MapGet("/me", GetMineAsync).WithName("GetMyDevice")
             .WithSummary("Status des Geräts dieser Sitzung (z. B. für „Wartet auf Freigabe“)")
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .AllowPendingDevice();
+            .AllowPendingDevice().AllowPortalUser();
 
         devices.MapGet("/", ListAsync).WithName("ListDevices").RequirePermission(Permissions.DevicesRead);
 
@@ -138,8 +138,9 @@ internal static class DeviceEndpoints
         }
         else if (kind == DeviceKind.Personal
             && settings.Value.AutoApprovePersonalDevices
-            && await permissions.HasAsync(Permissions.DevicesSelfEnroll, cancellationToken))
+            && (currentUser.IsPortalUser || await permissions.HasAsync(Permissions.DevicesSelfEnroll, cancellationToken)))
         {
+            // Portalkonten (Subunternehmer) richten ihr eigenes Handy ein; sie sehen damit nur das Portal.
             // Ein Gerät stuft sich nie selbst als vertrauenswürdig ein: Poolgeräte warten immer auf einen Administrator.
             device.Approve(approvedByUserId: null, now);
         }

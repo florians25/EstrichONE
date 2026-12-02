@@ -8,9 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Access;
 
+/// <param name="FailedLoginCount">Fehlgeschlagene Anmeldungen im laufenden Zeitfenster.</param>
+/// <param name="LockedUntil">Automatische Sperre nach zu vielen Fehlversuchen bis zu diesem Zeitpunkt (unabhängig von <c>IsActive</c>).</param>
+/// <param name="LockReason">Grund der automatischen Sperre (Text für die Anzeige), sonst leer.</param>
 public sealed record UserListItem(
     Guid Id, string DisplayName, string UserName, string? Email, string? Phone, bool IsActive, DateTimeOffset? LastLoginAt,
-    IReadOnlyList<Guid> RoleIds, long Version, bool TwoFactorEnabled = false);
+    IReadOnlyList<Guid> RoleIds, long Version, bool TwoFactorEnabled = false, int FailedLoginCount = 0, DateTimeOffset? LockedUntil = null,
+    string? LockReason = null, bool IsPortalUser = false);
 
 public sealed record CreateUserRequest(
     [property: Required, MaxLength(User.MaxNameLength)] string DisplayName,
@@ -51,10 +55,13 @@ internal static class UserAdministrationEndpoints
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         users.MapPost("/{id:guid}/deactivate", (Guid id, UserAdministration admin, CancellationToken ct) => admin.SetActiveAsync(id, false, ct))
-            .WithName("DeactivateUser").WithSummary("Konto sperren; alle Sitzungen enden sofort")
+            .WithName("DeactivateUser").WithSummary("Konto deaktivieren; alle Sitzungen enden sofort")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
         users.MapPost("/{id:guid}/activate", (Guid id, UserAdministration admin, CancellationToken ct) => admin.SetActiveAsync(id, true, ct))
             .WithName("ActivateUser").ProducesProblem(StatusCodes.Status404NotFound);
+        users.MapPost("/{id:guid}/unlock", UnlockAsync).WithName("UnlockUser")
+            .WithSummary("Automatische Sperre nach Fehlversuchen sofort aufheben; setzt den Zähler der Fehlversuche zurück")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
         users.MapPost("/{id:guid}/two-factor/reset", ResetTwoFactorAsync).WithName("ResetUserTwoFactor")
             .WithSummary("Zwei-Faktor-Anmeldung zurücksetzen (Handy verloren); beendet alle Sitzungen des Benutzers")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound);
@@ -80,6 +87,32 @@ internal static class UserAdministrationEndpoints
         return TypedResults.Ok((await admin.ListAsync(id, cancellationToken)).Single());
     }
 
+    private static async Task<Results<Ok<UserListItem>, ProblemHttpResult>> UnlockAsync(
+        Guid id, IUserAccounts accounts, UserAdministration admin, EstrichOneDbContext db, ICurrentUser current, IAuditLog audit,
+        PrivilegeGuard guard, CancellationToken cancellationToken)
+    {
+        var user = await db.Set<User>().AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
+        if (user is null)
+        {
+            return NotFound();
+        }
+
+        if (!await guard.MayManageUserAsync(id, cancellationToken))
+        {
+            return PrivilegeGuard.Denied();
+        }
+
+        var before = (await accounts.GetLoginLockoutsAsync([user], cancellationToken)).GetValueOrDefault(id);
+        var cleared = await accounts.ClearFailedLoginsAsync(user, cancellationToken);
+        audit.Record("users.unlocked", current.UserId, "user", id.ToString(), new Dictionary<string, string?>
+        {
+            ["failedAttempts"] = cleared.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["lockedUntil"] = before?.LockedUntil?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok((await admin.ListAsync(id, cancellationToken)).Single());
+    }
+
     private static async Task<Ok<List<UserListItem>>> ListAsync(UserAdministration admin, CancellationToken cancellationToken) =>
         TypedResults.Ok(await admin.ListAsync(null, cancellationToken));
 
@@ -88,6 +121,11 @@ internal static class UserAdministrationEndpoints
         ICurrentUser current, IAuditLog audit, AccessLetterService letters, PrivilegeGuard guard, HttpRequest http, CancellationToken cancellationToken)
     {
         var roleIds = request.RoleIds.Distinct().ToList();
+        if (roleIds.Contains(PortalRoles.SubcontractorRoleId))
+        {
+            return Problem(StatusCodes.Status422UnprocessableEntity, PortalRoles.Code, PortalRoles.Message);
+        }
+
         if (await db.Set<Role>().CountAsync(r => roleIds.Contains(r.Id), cancellationToken) != roleIds.Count)
         {
             return Problem(StatusCodes.Status422UnprocessableEntity, "UNKNOWN_ROLE", "Mindestens eine der Rollen existiert nicht.");
@@ -222,8 +260,14 @@ internal sealed class UserAdministration(EstrichOneDbContext db, IUserAccounts a
         var roles = (await db.Set<UserRole>().AsNoTracking().Where(r => ids.Contains(r.UserId)).ToListAsync(cancellationToken))
             .ToLookup(r => r.UserId, r => r.RoleId);
         var withTwoFactor = await twoFactor.EnabledUsersAsync(cancellationToken);
-        return users.Select(u => new UserListItem(u.Id, u.DisplayName, u.UserName, u.Email, u.Phone, u.IsActive, u.LastLoginAt,
-            roles[u.Id].ToList(), u.Version, withTwoFactor.Contains(u.Id))).ToList();
+        var lockouts = await accounts.GetLoginLockoutsAsync(users, cancellationToken);
+        return users.Select(u =>
+        {
+            var lockout = lockouts.GetValueOrDefault(u.Id);
+            return new UserListItem(u.Id, u.DisplayName, u.UserName, u.Email, u.Phone, u.IsActive, u.LastLoginAt,
+                roles[u.Id].ToList(), u.Version, withTwoFactor.Contains(u.Id), lockout?.FailedAttempts ?? 0, lockout?.LockedUntil,
+                lockout?.LockedUntil is null ? null : $"Zu viele Fehlversuche ({lockout.FailedAttempts} falsche Anmeldungen)", u.IsPortalUser);
+        }).ToList();
     }
 
     public async Task<Results<Ok<UserListItem>, ProblemHttpResult>> SetActiveAsync(Guid id, bool active, CancellationToken cancellationToken)
@@ -243,7 +287,7 @@ internal sealed class UserAdministration(EstrichOneDbContext db, IUserAccounts a
             if (id == current.UserId)
             {
                 return UserAdministrationEndpoints.Problem(StatusCodes.Status409Conflict, "CANNOT_DEACTIVATE_SELF",
-                    "Das eigene Konto kann nicht gesperrt werden.");
+                    "Das eigene Konto kann nicht deaktiviert werden.");
             }
 
             var isAdministrator = await db.Set<UserRole>().AnyAsync(r => r.UserId == id && r.RoleId == StandardRoles.AdministratorId, cancellationToken);

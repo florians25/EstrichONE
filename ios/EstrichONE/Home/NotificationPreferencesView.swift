@@ -8,7 +8,7 @@ struct NotificationPreferencesView: View {
     @State private var items: [NotificationPreference] = []
     @State private var loaded = false
     @State private var failure: String?
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
 
     var body: some View {
         List {
@@ -83,7 +83,7 @@ struct NotificationPreferencesView: View {
             if !saved.isEmpty { items = saved }
         } catch {
             items[index].delivery = previous
-            toast = error.serverMessage ?? error.message
+            toast = .error(error.serverMessage ?? error.message)
         }
     }
 }

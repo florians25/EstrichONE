@@ -88,6 +88,15 @@ struct ContractTests {
         try checkResponse("CustomerReferencesResponse", sample: references)
         try checkResponse("CustomerReference", sample: references.references[0])
         try checkResponse("CustomerReferenceItem", sample: references.references[0].items[0])
+        let portal = try JSONCoding.decoder.decode(PortalSiteDetail.self, from: Data(PortalTests.detailJSON.utf8))
+        try checkResponse("PortalSiteDetail", sample: portal)
+        try checkResponse("PortalSite", sample: portal.site)
+        try checkResponse("PortalAreas", sample: portal.site.areas)
+        try checkResponse("PortalAppointment", sample: portal.appointments[0])
+        try checkResponse("PortalContact", sample: portal.contacts[0])
+        try checkResponse("PortalFile", sample: portal.plans[0])
+        try checkResponse("PortalMessage", sample: portal.messages[0])
+        try checkResponse("UserSummary", sample: UserSummary(id: UUID(), displayName: "a", userName: "a", email: nil, isPortalUser: true))
         try checkResponse("BauakteHistoryEntry", sample: try JSONCoding.decoder.decode(BauakteHistoryEntry.self, from: Data("""
             {"at":"2026-10-20T07:00:00.0000000+00:00","action":"bauakte.created","actorUserId":null,"actorName":null,"text":"x"}
             """.utf8)))
@@ -109,6 +118,7 @@ struct ContractTests {
         try checkRequest("RegisterDeviceRequest", sample: RegisterDeviceRequest(name: "a", platform: "ios", kind: .pool, publicKey: "k",
                                                                                 model: nil, osVersion: nil, appVersion: nil, enrollmentCode: nil))
         try checkRequest("CreateEnrollmentCodeRequest", sample: CreateEnrollmentCodeRequest(kind: .pool, deviceName: nil))
+        try checkRequest("PortalMessageRequest", sample: PortalMessageRequest(text: "x"))
         try checkRequest("AttachDeviceRequest", sample: AttachDeviceRequest(deviceId: UUID(), signature: "s"))
     }
 

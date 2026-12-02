@@ -6,6 +6,8 @@ export interface UserSummary {
   displayName: string;
   userName: string;
   email: string | null;
+  /** Portalkonto eines Subunternehmers: nur das Subunternehmerportal (/portal). Ältere Server liefern es nicht. */
+  isPortalUser?: boolean;
 }
 
 export interface WebSessionResponse {
@@ -179,6 +181,13 @@ export interface UserListItem {
   version: number;
   /** Zwei-Faktor-Anmeldung eingeschaltet. */
   twoFactorEnabled?: boolean;
+  /** Zugang zum Subunternehmerportal (Rolle „Subunternehmer“, keine weiteren Rollen). */
+  isPortalUser?: boolean;
+  /** Fehlgeschlagene Anmeldungen im laufenden Zeitfenster. */
+  failedLoginCount?: number;
+  /** Automatische Sperre nach zu vielen Fehlversuchen bis zu diesem Zeitpunkt (nicht dasselbe wie deaktiviert). */
+  lockedUntil?: string | null;
+  lockReason?: string | null;
 }
 
 export interface UserWithPassword {

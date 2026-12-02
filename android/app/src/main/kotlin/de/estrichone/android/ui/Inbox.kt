@@ -152,6 +152,7 @@ val NotificationKind.tint: Color
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxScreen() {
+    val model = LocalModel.current
     val session = LocalSession.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
@@ -188,7 +189,7 @@ fun InboxScreen() {
             items.addAll(page.items.filter { it.id !in known })
             hasMore = page.items.size >= PAGE_SIZE
         } catch (e: ApiException) {
-            nav.snackbar.showSnackbar(e.message ?: "Fehler")
+            model.error(e.message ?: "Die Benachrichtigungen konnten nicht geladen werden.")
         }
         loadingMore = false
     }
@@ -215,9 +216,9 @@ fun InboxScreen() {
             if (result.isFailure && (result.exceptionOrNull() as? ApiException)?.status != 404) {
                 items.add(minOf(index, items.size), item)
                 session.setUnreadNotifications(unread())
-                nav.snackbar.showSnackbar("Nicht gelöscht, keine Verbindung")
+                model.error("Nicht gelöscht, keine Verbindung.") { delete(item) }
             } else {
-                nav.snackbar.showSnackbar("Benachrichtigung gelöscht")
+                model.message("Benachrichtigung gelöscht")
             }
         }
     }

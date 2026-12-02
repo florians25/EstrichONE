@@ -4245,6 +4245,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsPortalUser")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_portal_user");
+
                     b.Property<DateTimeOffset?>("LastLoginAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_login_at");
@@ -8701,6 +8705,299 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.Subcontractor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("phone");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<string>("Trade")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("trade");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_subcontractors");
+
+                    b.HasIndex("Name")
+                        .HasDatabaseName("ix_subcontractors_name");
+
+                    b.ToTable("subcontractors", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorAccount", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("SubcontractorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subcontractor_id");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_subcontractor_accounts");
+
+                    b.HasIndex("SubcontractorId")
+                        .HasDatabaseName("ix_subcontractor_accounts_subcontractor_id");
+
+                    b.ToTable("subcontractor_accounts", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorAppointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<TimeOnly?>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("ShareId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("share_id");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_subcontractor_appointments");
+
+                    b.HasIndex("ShareId", "Date")
+                        .HasDatabaseName("ix_subcontractor_appointments_share_id_date");
+
+                    b.ToTable("subcontractor_appointments", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_user_id");
+
+                    b.Property<Guid>("BauakteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bauakte_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("FromOffice")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_office");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<Guid>("ShareId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("share_id");
+
+                    b.Property<Guid>("SubcontractorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subcontractor_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_subcontractor_messages");
+
+                    b.HasIndex("AuthorUserId")
+                        .HasDatabaseName("ix_subcontractor_messages_author_user_id");
+
+                    b.HasIndex("BauakteId")
+                        .HasDatabaseName("ix_subcontractor_messages_bauakte_id");
+
+                    b.HasIndex("ShareId", "CreatedAt")
+                        .HasDatabaseName("ix_subcontractor_messages_share_id_created_at");
+
+                    b.ToTable("subcontractor_messages", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorShare", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowMessages")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_messages");
+
+                    b.Property<bool>("AllowUpload")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_upload");
+
+                    b.Property<Guid>("BauakteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bauakte_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.PrimitiveCollection<List<Guid>>("DocumentFileIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("document_file_ids");
+
+                    b.Property<string>("Info")
+                        .HasMaxLength(3000)
+                        .HasColumnType("character varying(3000)")
+                        .HasColumnName("info");
+
+                    b.Property<bool>("ShowAppointments")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_appointments");
+
+                    b.Property<bool>("ShowDocuments")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_documents");
+
+                    b.Property<bool>("ShowInfo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_info");
+
+                    b.Property<bool>("ShowPhotos")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_photos");
+
+                    b.Property<bool>("ShowPlans")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_plans");
+
+                    b.Property<Guid>("SubcontractorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subcontractor_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_until");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_subcontractor_shares");
+
+                    b.HasIndex("BauakteId")
+                        .HasDatabaseName("ix_subcontractor_shares_bauakte_id");
+
+                    b.HasIndex("SubcontractorId", "BauakteId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_subcontractor_shares_subcontractor_id_bauakte_id");
+
+                    b.ToTable("subcontractor_shares", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Sync.ProcessedOperation", b =>
                 {
                     b.Property<Guid>("OpId")
@@ -10161,6 +10458,67 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_vacation_accounts_employees_employee_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorAccount", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Subcontractors.Subcontractor", null)
+                        .WithMany()
+                        .HasForeignKey("SubcontractorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_accounts_subcontractor_subcontractor_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_accounts_users_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorAppointment", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Subcontractors.SubcontractorShare", null)
+                        .WithMany()
+                        .HasForeignKey("ShareId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_appointments_subcontractor_share_share_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorMessage", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_messages_users_author_user_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Subcontractors.SubcontractorShare", null)
+                        .WithMany()
+                        .HasForeignKey("ShareId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_messages_subcontractor_share_share_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Subcontractors.SubcontractorShare", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Bauakten.Exports.Bauakte", null)
+                        .WithMany()
+                        .HasForeignKey("BauakteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_shares_bauakten_bauakte_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Subcontractors.Subcontractor", null)
+                        .WithMany()
+                        .HasForeignKey("SubcontractorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_subcontractor_shares_subcontractors_subcontractor_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Sync.ProcessedOperation", b =>

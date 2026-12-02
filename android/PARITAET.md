@@ -19,6 +19,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Sitzungsende durch den Server (Gerät gesperrt/entfernt) | ✅ | ✅ | |
 | Abmelden, Gerät zurücksetzen | ✅ | ✅ | |
 | Passwort ändern | ✅ | ✅ | |
+| Subunternehmerportal (Portalkonto: nur freigegebene Baustellen, Pläne, Dokumente, Hinweise, Termine, Foto-Upload, Rückmeldung) | ✅ | ✅ | online, ohne Abgleich; iOS mit Karte, Android mit Route (docs/subunternehmerportal.md) |
 | Demomodus mit Beispieldaten (Server im App-Prozess) | ✅ | ✅ | gleiche Beispieldaten; Störungen vorführen (Backup, Archiv, Wartung) |
 | Offline-Datenbank, verschlüsselt | ✅ SQLite + eigene Verschlüsselung | ✅ SQLCipher, Schlüssel per Keystore umhüllt | |
 | Synchronisation (Outbox, feldweises Zusammenführen, Upload in Teilen, Pull, Snapshot, RESYNC) | ✅ | ✅ | gleicher Ablauf (docs/sync-protokoll.md), getestet gegen echten Server |

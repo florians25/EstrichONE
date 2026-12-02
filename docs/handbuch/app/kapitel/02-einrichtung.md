@@ -65,8 +65,12 @@ Bevor Sie sich anmelden, legen Sie fest, wer mit dem Gerät arbeitet:
 Einmalpasswort. Klappt die Anmeldung gar nicht, schicken Sie mit **Anmeldung klappt nicht? Problem melden** eine
 Meldung an die IT, das geht auch ohne Anmeldung (Abschnitt 7.3).
 
-> **Hinweis:** Nach mehreren falschen Passwörtern sperrt der Server die Anmeldung für kurze Zeit. Warten Sie einige
-> Minuten oder wenden Sie sich an die Administration.
+Klappt die Anmeldung nicht, nennt das Banner oben den Grund: falscher Anmeldename oder falsches Passwort, Konto
+vorübergehend gesperrt, Server nicht erreichbar (mit **Erneut versuchen**) oder ungültiges Sicherheitszertifikat des
+Servers.
+
+> **Hinweis:** Nach mehreren falschen Passwörtern sperrt der Server die Anmeldung für 15 Minuten. Warten Sie diese
+> Zeit ab oder bitten Sie die Administration, Sie in der Benutzerverwaltung sofort zu **entsperren**.
 
 ## Freigabe des Geräts abwarten
 

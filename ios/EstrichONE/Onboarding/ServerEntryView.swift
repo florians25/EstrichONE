@@ -52,11 +52,6 @@ struct ServerEntryView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if let errorMessage {
-                    StatusMessage(kind: .error, text: errorMessage)
-                        .accessibilityIdentifier("serverError")
-                }
-
                 Button {
                     Task { await check() }
                 } label: {
@@ -72,6 +67,7 @@ struct ServerEntryView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .errorBanner($errorMessage, identifier: "serverError")
         .navigationTitle("Server")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -97,7 +93,6 @@ struct ServerEntryView: View {
                 path = [.address(link)]
             }
         }
-        .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
         .task {
             // Nur beim ersten Erscheinen: Beim Zurückkehren aus der Bestätigung nicht erneut prüfen.
             if let enrollment, !appliedEnrollment {

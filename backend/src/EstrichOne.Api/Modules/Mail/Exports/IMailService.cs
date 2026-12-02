@@ -60,6 +60,9 @@ public static class MailTemplateKeys
     /// </summary>
     public const string MaterialOrder = "material.order";
 
+    /// <summary>Einladung ins Subunternehmerportal (Platzhalter: name, subunternehmer, benutzername, passwort, link).</summary>
+    public const string SubcontractorInvitation = "subcontractor.invitation";
+
     /// <summary>Archivierung fehlgeschlagen (Platzhalter: dokument, bauakte, fehler, link).</summary>
     public const string ArchiveFailed = "archive.failed";
 }

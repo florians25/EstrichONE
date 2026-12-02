@@ -9,13 +9,21 @@ import { api, get, post, postForBlob, put } from "../../util/api";
 import MessageBox from "sap/m/MessageBox";
 import { openForm } from "../../util/forms";
 import type { RoleResponse, UserListItem, UserWithPassword } from "../../util/models";
+import { isLocked, lockedSummary, lockedUntilText, lockReasonText, userState, type UserState } from "../../util/userLock";
+import MessageStrip from "sap/m/MessageStrip";
+import Button from "sap/m/Button";
+import type Dialog from "sap/m/Dialog";
+
+/** Rolle der Portalkonten (Subunternehmerportal), nicht frei vergebbar. */
+const SUBCONTRACTOR_ROLE = "01a00000-0000-7000-8000-000000000005";
 
 /** Verwaltung › Benutzer: Einmalpasswort und Zwangswechsel, keine Passwörter per E-Mail. @namespace estrichone.controller.admin */
 export default class Users extends BaseController {
 	private roles: RoleResponse[] = [];
+	private query = "";
 
 	onInit(): void {
-		this.local({ items: [], busy: false, oneTime: null });
+		this.local({ items: [], busy: false, oneTime: null, stateFilter: "all" });
 	}
 
 	onRouteMatched(): void {
@@ -31,24 +39,47 @@ export default class Users extends BaseController {
 		]);
 		this.roles = roles ?? [];
 		const name = (id: string) => this.roles.find((r) => r.id === id)?.name ?? "?";
-		this.model().setProperty("/items", (users ?? []).map((u) => ({ ...u, roleText: u.roleIds.map(name).join(", ") || "–" })));
+		const now = new Date();
+		this.model().setProperty("/items", (users ?? []).map((u) => {
+			const locked = isLocked(u, now);
+			return {
+				...u, roleText: u.roleIds.map(name).join(", ") || "–", state: userState(u, now), locked,
+				lockText: locked ? lockedUntilText(u.lockedUntil!, now) : "", lockReasonText: locked ? lockReasonText(u) : "",
+			};
+		}));
 		this.model().setProperty("/busy", false);
+		this.applyFilters();
 		const list = users ?? [];
 		const active = list.filter((u) => u.isActive).length;
-		const locked = list.length - active;
+		const inactive = list.length - active;
+		const locked = list.filter((u) => isLocked(u, now)).length;
 		this.statusLine([
-			locked > 0 && { text: `${locked} ${locked === 1 ? "Konto gesperrt" : "Konten gesperrt"}`, level: "info" },
+			locked > 0 && { text: `${lockedSummary(locked)}. Mit „Entsperren“ ist die Anmeldung sofort wieder möglich.`, level: "warning" },
+			inactive > 0 && { text: `${inactive} ${inactive === 1 ? "Konto deaktiviert" : "Konten deaktiviert"}`, level: "info" },
 		], `${active} ${active === 1 ? "aktives Konto" : "aktive Konten"}, ${list.filter((u) => u.twoFactorEnabled).length} mit Zwei-Faktor-Anmeldung`);
 	}
+
+	/** Suche und Statusfilter (Alle, Aktiv, Gesperrt, Deaktiviert) gemeinsam anwenden. */
+	private applyFilters(): void {
+		const binding = (this.byId("table") as Table | undefined)?.getBinding("items") as ListBinding | undefined;
+		if (!binding) return;
+		const filters: Filter[] = [];
+		const q = this.query;
+		if (q) filters.push(new Filter({ filters: ["displayName", "userName", "email"].map((p) => new Filter(p, FilterOperator.Contains, q)), and: false }));
+		const state = String(this.model().getProperty("/stateFilter") ?? "all") as UserState | "all";
+		if (state !== "all") filters.push(new Filter("state", FilterOperator.EQ, state));
+		binding.filter(filters.length ? [new Filter({ filters, and: true })] : []);
+	}
+
+	onStateFilter(): void { this.applyFilters(); }
 
 	private row(e: Event): UserListItem {
 		return (e.getSource() as Control).getBindingContext("view")?.getObject() as UserListItem;
 	}
 
 	onSearch(e: Event): void {
-		const q = String(e.getParameter("newValue" as never) ?? "").trim();
-		const binding = (this.byId("table") as Table).getBinding("items") as ListBinding;
-		binding.filter(q ? [new Filter({ filters: ["displayName", "userName", "email"].map((p) => new Filter(p, FilterOperator.Contains, q)), and: false })] : []);
+		this.query = String(e.getParameter("newValue" as never) ?? "").trim();
+		this.applyFilters();
 	}
 
 	async onCopy(): Promise<void> {
@@ -76,7 +107,9 @@ export default class Users extends BaseController {
 	onCloseOneTime(): void { this.model().setProperty("/oneTime", null); }
 
 	private roleField() {
-		return { key: "roleIds", label: "Rollen", type: "multi" as const, options: this.roles.map((r) => ({ key: r.id, text: r.name, additionalText: r.description ?? "" })) };
+		// Die Rolle „Subunternehmer“ vergibt nur das Subunternehmerportal (Verwaltung › Subunternehmer).
+		return { key: "roleIds", label: "Rollen", type: "multi" as const, options: this.roles.filter((r) => r.id !== SUBCONTRACTOR_ROLE)
+			.map((r) => ({ key: r.id, text: r.name, additionalText: r.description ?? "" })) };
 	}
 
 	private async ensureRoles(): Promise<void> {
@@ -105,19 +138,26 @@ export default class Users extends BaseController {
 	async onEdit(e: Event): Promise<void> {
 		const u = this.row(e);
 		await this.ensureRoles();
+		const locked = isLocked(u);
 		const ok = await openForm<boolean>({
 			title: "Benutzer bearbeiten", submitText: "Speichern",
+			extra: locked ? () => [this.lockStrip(u)] : undefined,
+			leftButton: locked ? (dialog) => new Button({
+				text: "Entsperren", icon: "sap-icon://unlocked", tooltip: "Sperre nach Fehlversuchen sofort aufheben",
+				press: () => void this.unlock(u, dialog),
+			}) : undefined,
 			initial: { displayName: u.displayName, userName: u.userName, email: u.email ?? "", phone: u.phone ?? "", roleIds: u.roleIds },
 			fields: [
 				{ key: "displayName", label: "Name", required: true, maxLength: 200 },
 				{ key: "userName", label: "Anmeldename", editable: false },
 				{ key: "email", label: "E-Mail (optional)", type: "email" },
 				{ key: "phone", label: "Telefon (optional)" },
-				this.roleField(),
+				...(u.isPortalUser ? [{ key: "portalInfo", type: "info" as const,
+					help: "Zugang zum Subunternehmerportal: Rolle „Subunternehmer“, Freigaben unter Verwaltung › Subunternehmer." }] : [this.roleField()]),
 			],
 			submit: async (v) => {
 				await put(`users/${u.id}`, { displayName: String(v.displayName).trim(), email: v.email || null, phone: v.phone || null });
-				await put(`access/users/${u.id}/roles`, { roleIds: v.roleIds ?? [] });
+				if (!u.isPortalUser) await put(`access/users/${u.id}/roles`, { roleIds: v.roleIds ?? [] });
 				return true;
 			},
 		});
@@ -141,11 +181,42 @@ export default class Users extends BaseController {
 		void this.load();
 	}
 
-	async onLock(e: Event): Promise<void> {
+	/** Bewusst abschalten (z. B. Austritt): bleibt aus, bis jemand „Aktivieren“ wählt. */
+	async onDeactivate(e: Event): Promise<void> {
 		const u = this.row(e);
-		if (!(await this.confirm("Die Person wird sofort auf allen Geräten abgemeldet.", { title: `${u.displayName} sperren?`, action: "Sperren", danger: true }))) return;
-		await this.run(() => post(`users/${u.id}/deactivate`));
+		if (!(await this.confirm("Die Person wird sofort auf allen Geräten abgemeldet und kann sich erst wieder anmelden, wenn das Konto aktiviert wird.",
+			{ title: `${u.displayName} deaktivieren?`, action: "Deaktivieren", danger: true }))) return;
+		await this.run(() => post(`users/${u.id}/deactivate`), "Benutzer deaktiviert");
 		void this.load();
+	}
+
+	async onActivate(e: Event): Promise<void> {
+		await this.run(() => post(`users/${this.row(e).id}/activate`), "Benutzer aktiviert");
+		void this.load();
+	}
+
+	/** Automatische Sperre nach Fehlversuchen sofort aufheben (Liste). */
+	async onUnlockLogin(e: Event): Promise<void> {
+		await this.unlock(this.row(e));
+	}
+
+	private lockStrip(u: UserListItem): MessageStrip {
+		const strip = new MessageStrip({
+			type: "Warning", showIcon: true,
+			text: `${lockedUntilText(u.lockedUntil!)}. Grund: ${lockReasonText(u)}. Nach Ablauf der Sperrzeit ist die Anmeldung automatisch wieder möglich.`,
+		});
+		strip.addStyleClass("sapUiSmallMarginTop");
+		return strip;
+	}
+
+	private async unlock(u: UserListItem, dialog?: Dialog): Promise<void> {
+		if (!(await this.confirm(`${lockReasonText(u)}. Die Sperre und der Zähler der Fehlversuche werden sofort zurückgesetzt; ${u.displayName} kann sich danach direkt wieder anmelden. Bitte nur, wenn die Fehlversuche von der Person selbst stammen.`,
+			{ title: `${u.displayName} entsperren?`, action: "Entsperren" }))) return;
+		const result = await this.run(() => post<UserListItem>(`users/${u.id}/unlock`), `${u.displayName} entsperrt`);
+		if (result) {
+			dialog?.close();
+			void this.load();
+		}
 	}
 
 	/** Betroffenenrechte: Chatdaten einer Person als JSON ausgeben oder vollständig löschen (Audit ohne Inhalte). */
@@ -170,10 +241,5 @@ export default class Users extends BaseController {
 			const result = await this.run(() => api<{ deletedMessages: number; removedMemberships: number }>(`chat/admin/users/${u.id}/messages`, { method: "DELETE" }));
 			if (result) this.toast(`${result.deletedMessages} Nachrichten und ${result.removedMemberships} Mitgliedschaften gelöscht`);
 		}
-	}
-
-	async onUnlock(e: Event): Promise<void> {
-		await this.run(() => post(`users/${this.row(e).id}/activate`));
-		void this.load();
 	}
 }

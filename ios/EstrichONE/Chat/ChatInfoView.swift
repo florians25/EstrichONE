@@ -23,7 +23,7 @@ struct ChatInfoView: View {
     @State private var confirmsLeave = false
     @State private var avatarItem: PhotosPickerItem?
     @State private var busy = false
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
 
     private var userId: UUID? { model.active?.user.id }
     private var canManage: Bool { detail?.canManage == true && model.active?.sync?.isReadOnly != true }
@@ -254,7 +254,7 @@ struct ChatInfoView: View {
         let term = search.trimmingCharacters(in: .whitespaces)
         guard term.count >= 2, let client = model.active?.client else { return }
         hits = (try? await client.searchChat(term, conversationId: conversationId)) ?? []
-        if hits.isEmpty { toast = "Keine Treffer" }
+        if hits.isEmpty { toast = .info("Keine Treffer") }
     }
 
     private func mute(_ option: ChatMuteOption?, on: Bool) async {
@@ -275,7 +275,7 @@ struct ChatInfoView: View {
         defer { busy = false }
         do throws(APIError) {
             detail = try await client.updateChatGroup(conversationId, change)
-            toast = message
+            toast = .success(message)
             changed()
         } catch {
             failure = error.serverMessage ?? error.message

@@ -59,6 +59,12 @@ neuen Benachrichtigungen.
 | **Wartung** | Der Server wird gewartet; die App wartet und gibt sich danach selbst wieder frei. |
 | Kennzeichnung **Demo** oben links | Die App läuft im Demomodus mit Beispieldaten. |
 
+**Meldungen** erscheinen immer oben unter der Titelleiste als Banner mit Symbol: rot bei Fehlern, gelb bei
+Warnungen, grün bei Erfolg, blau bei Hinweisen. Fehler und Warnungen bleiben stehen, bis Sie sie mit dem Kreuz
+schließen oder die nächste Aktion starten. Erfolgsmeldungen verschwinden nach wenigen Sekunden von selbst. Fehlt die
+Verbindung, bietet das Banner **Erneut versuchen** an. Die Tastatur und die Knöpfe am unteren Rand verdecken
+Meldungen nicht; VoiceOver und TalkBack lesen sie vor.
+
 ## Schreibweisen in diesem Handbuch
 
 - **Fett** gesetzt sind Schaltflächen, Tabs und Beschriftungen, so wie sie in der App stehen.

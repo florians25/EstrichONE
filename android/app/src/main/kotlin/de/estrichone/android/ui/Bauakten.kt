@@ -288,6 +288,10 @@ fun NewBauakteSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
+        // Fehler oben im Blatt, nicht unter der Tastatur.
+        error?.let {
+            MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+        }
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Neue Bauakte", style = MaterialTheme.typography.headlineSmall)
@@ -374,7 +378,6 @@ fun NewBauakteSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
                 Text("Vorhandenen Kunden wählen", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { newCustomer = false }.padding(6.dp))
             }
-            error?.let { Text(it, color = tones.danger) }
             Button(onClick = { submit() }, enabled = title.isNotBlank() && !lexwareState.running, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Anlegen") }
         }
     }

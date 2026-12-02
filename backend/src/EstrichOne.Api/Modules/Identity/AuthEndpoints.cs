@@ -31,7 +31,8 @@ public sealed record ChangePasswordRequest(
     [property: Required, MaxLength(PasswordPolicy.MaxLength)] string CurrentPassword,
     [property: Required, MaxLength(PasswordPolicy.MaxLength)] string NewPassword);
 
-public sealed record UserSummary(Guid Id, string DisplayName, string UserName, string? Email);
+/// <param name="IsPortalUser">Portalkonto eines Subunternehmers: Web und Apps zeigen nur das Subunternehmerportal.</param>
+public sealed record UserSummary(Guid Id, string DisplayName, string UserName, string? Email, bool IsPortalUser = false);
 
 public sealed record TokenResponse(
     string AccessToken,
@@ -74,11 +75,11 @@ internal static class AuthEndpoints
 
         auth.MapPost("/logout", LogoutAsync)
             .WithName("Logout").WithSummary("Aktuelle Sitzung beenden")
-            .AllowPendingDevice().AllowDuringPasswordChange();
+            .AllowPendingDevice().AllowDuringPasswordChange().AllowPortalUser();
 
         auth.MapGet("/me", GetMeAsync)
             .WithName("GetCurrentUser").WithSummary("Angemeldeter Benutzer")
-            .AllowPendingDevice().AllowDuringPasswordChange();
+            .AllowPendingDevice().AllowDuringPasswordChange().AllowPortalUser();
 
         auth.MapPost("/change-password", ChangePasswordAsync)
             .WithName("ChangePassword").WithSummary("Eigenes Passwort ändern; beendet alle anderen Sitzungen")
@@ -86,7 +87,7 @@ internal static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireRateLimiting(RateLimitPolicy)
             // Apps wechseln das Einmalpasswort direkt nach der Anmeldung, bevor das Gerät gebunden/freigegeben ist.
-            .AllowPendingDevice().AllowDuringPasswordChange();
+            .AllowPendingDevice().AllowDuringPasswordChange().AllowPortalUser();
     }
 
     private static async Task<Results<Ok<TokenResponse>, ProblemHttpResult>> LoginAsync(
@@ -221,7 +222,7 @@ internal static class AuthEndpoints
         return false;
     }
 
-    internal static UserSummary Summarize(User user) => new(user.Id, user.DisplayName, user.UserName, user.Email);
+    internal static UserSummary Summarize(User user) => new(user.Id, user.DisplayName, user.UserName, user.Email, user.IsPortalUser);
 
     internal static ProblemHttpResult Problem(int status, string code, string title, string detail) =>
         TypedResults.Problem(statusCode: status, title: title, detail: detail,

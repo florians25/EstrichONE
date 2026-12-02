@@ -16,6 +16,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
     public static readonly Guid OfficeId = Guid.Parse("01a00000-0000-7000-8000-000000000002");
     public static readonly Guid SiteWorkerId = Guid.Parse("01a00000-0000-7000-8000-000000000003");
     public static readonly Guid ItAdministratorId = Guid.Parse("01a00000-0000-7000-8000-000000000004");
+    public static readonly Guid SubcontractorId = PortalRoles.SubcontractorRoleId;
 
     public int Order => 10;
 
@@ -30,7 +31,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
             P.PlanningRead, P.PlanningManage, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.DevicesRead, P.DevicesSelfEnroll,
             P.NotificationsSend, P.ChatUse, P.ChatAdmin, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.InvoicesAssign,
             P.QuotationsPrepare, P.QuotationsRead, P.OrderConfirmationsRead, P.OrderConfirmationsEdit, P.SalesInvoicesRead, P.SalesInvoicesEdit,
-            P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit,
+            P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage,
         ]),
         (SiteWorkerId, "Baustelle", "Alle Bauakten sehen; zugeteilte anlegen, bearbeiten und dokumentieren.",
         [
@@ -42,6 +43,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
             P.DevicesRead, P.DevicesManage, P.DevicesWipe, P.DevicesSelfEnroll, P.HelpdeskAgent, P.HelpdeskManage, P.FeedbackManage, P.BackupManage,
             P.UsersManage, P.AuditRead,
         ]),
+        (SubcontractorId, "Subunternehmer", "Zugang zum Subunternehmerportal: nur freigegebene Baustellen. Vergabe über Verwaltung › Subunternehmer.", []),
     ];
 
     public async Task InitializeAsync(CancellationToken cancellationToken)

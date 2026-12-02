@@ -24,6 +24,13 @@ public sealed class User : IVersionedEntity
     public bool IsActive { get; private set; } = true;
     public DateTimeOffset? LastLoginAt { get; private set; }
 
+    /// <summary>
+    /// Portalkonto eines Subunternehmers (Modul Subunternehmerportal): sieht ausschließlich freigegebene Bauakten über das
+    /// Portal. Die API lehnt für solche Konten jeden anderen Endpunkt ab (<see cref="PortalAccess"/>); sie zählen nicht als
+    /// Mitarbeiter (Verzeichnis, Planung, Personal, Benachrichtigungen an alle).
+    /// </summary>
+    public bool IsPortalUser { get; private set; }
+
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -57,6 +64,9 @@ public sealed class User : IVersionedEntity
     }
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>Als Portalkonto kennzeichnen (nur beim Anlegen über das Subunternehmerportal).</summary>
+    public void MarkAsPortalUser() => IsPortalUser = true;
 
     public void Activate() => IsActive = true;
 

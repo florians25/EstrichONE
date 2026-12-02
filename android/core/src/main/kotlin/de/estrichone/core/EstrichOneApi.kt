@@ -330,6 +330,10 @@ class EstrichOneApi(
             }.build()
         try {
             http.newCall(request).execute().use { RawResponse(it.code, it.body.bytes()) }
+        } catch (exception: javax.net.ssl.SSLException) {
+            // Zertifikat ungültig oder nicht vertrauenswürdig: eigene Meldung statt „nicht erreichbar“ (zählt weiter als offline).
+            throw ApiException(0, Feedback.CERTIFICATE_CODE,
+                "Das Sicherheitszertifikat des Servers ist ungültig. Die Verbindung wurde aus Sicherheitsgründen abgebrochen.")
         } catch (exception: IOException) {
             throw ApiException(0, "NETWORK", "Der Server ist nicht erreichbar. Bitte Netzwerk und Serveradresse prüfen.")
         }

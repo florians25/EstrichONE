@@ -1,0 +1,31 @@
+<mvc:View controllerName="estrichone.controller.portal.Sites" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+	xmlns:eo="estrichone.control" height="100%">
+	<Page id="portalSitesPage" showHeader="true" enableScrolling="true" class="eoPortal" title="{i18n>portal.title}">
+		<customHeader>
+			<f:ShellBar id="portalShell" title="{= ${portal>/profile/companyName} || 'EstrichONE' }" secondTitle="Subunternehmerportal" homeIcon="/logo.svg"
+				homeIconTooltip="Meine Baustellen" homeIconPressed=".onHome" avatarPressed=".onAccount" showNotifications="false" showProductSwitcher="false">
+				<f:profile><Avatar initials="{portal>/initials}" displaySize="XS" tooltip="Konto"/></f:profile>
+			</f:ShellBar>
+		</customHeader>
+		<content>
+			<VBox class="eoPortalContent" renderType="Bare">
+				<Title text="Meine Baustellen" level="H1" class="sapUiSmallMarginBottom"/>
+				<Text text="{= 'Angemeldet für ' + (${portal>/profile/subcontractorName} || '') + '. Sie sehen nur Baustellen, die ' + (${portal>/profile/companyName} || 'der Betrieb') + ' für Sie freigegeben hat.' }"
+					wrapping="true" class="sapUiSmallMarginBottom"/>
+				<eo:LeafletMap id="portalMap" height="16rem" width="100%" zoom="9" markers="{view>/markers}" visible="{= ${view>/markers}.length > 0 }"
+					markerPress=".onMarker" class="sapUiSmallMarginBottom"/>
+				<List id="portalSiteList" items="{view>/sites}" busy="{view>/busy}" growing="true" growingThreshold="50" headerText="{view>/countText}"
+					noDataText="Zurzeit ist keine Baustelle für Sie freigegeben. Bei Fragen wenden Sie sich bitte an Ihren Ansprechpartner im Büro.">
+					<ObjectListItem title="{= (${view>number} ? ${view>number} + ' ' : '') + ${view>title} }" type="Navigation" press=".onOpen" icon="sap-icon://building">
+						<attributes>
+							<ObjectAttribute text="{view>address}"/>
+							<ObjectAttribute title="Freigabe" text="{view>period}"/>
+							<ObjectAttribute title="Nächster Termin" text="{view>next}" visible="{= !!${view>next} }"/>
+						</attributes>
+						<firstStatus><ObjectStatus text="{= ${view>nextAppointment} ? 'Termin' : '' }" state="Information" icon="{= ${view>nextAppointment} ? 'sap-icon://appointment-2' : '' }"/></firstStatus>
+					</ObjectListItem>
+				</List>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>

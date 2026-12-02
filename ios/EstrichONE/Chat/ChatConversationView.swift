@@ -40,7 +40,7 @@ struct ChatConversationView: View {
     @State private var showsInfo = false
     @State private var highlight: UUID?
     @State private var scrollTarget: UUID?
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @State private var confirmsOverride = false
     @State private var dictation = Dictation()
     @State private var dictationBase = ""
@@ -592,7 +592,7 @@ struct ChatConversationView: View {
             location = ChatLocation(latitude: current.coordinate.latitude, longitude: current.coordinate.longitude, label: "Mein Standort",
                                     address: line.isEmpty ? nil : line)
         } catch {
-            toast = error == .denied ? "Standort nicht erlaubt (Einstellungen › EstrichONE › Standort)." : "Standort gerade nicht verfügbar."
+            toast = .error(error == .denied ? "Standort nicht erlaubt (Einstellungen › EstrichONE › Standort)." : "Standort gerade nicht verfügbar.")
         }
     }
 
@@ -615,7 +615,7 @@ struct ChatConversationView: View {
             longitude = coordinate.longitude
         }
         guard let latitude, let longitude else {
-            toast = "Für diese Baustelle ist keine Adresse mit Kartenposition hinterlegt."
+            toast = .error("Für diese Baustelle ist keine Adresse mit Kartenposition hinterlegt.")
             return
         }
         location = ChatLocation(latitude: latitude, longitude: longitude, label: bauakte.title, address: bauakte.addressLine)
@@ -713,7 +713,7 @@ struct ChatConversationView: View {
         if messages.contains(where: { $0.id == id }) {
             scrollTarget = id
         } else {
-            toast = "Die Nachricht ist nicht mehr vorhanden."
+            toast = .error("Die Nachricht ist nicht mehr vorhanden.")
         }
     }
 
@@ -750,7 +750,7 @@ struct ChatConversationView: View {
                 failure = "Keine Verbindung. Die Nachricht wird gesendet, sobald der Server erreichbar ist."
             }
         } catch {
-            toast = "Die Nachricht konnte auf dem Gerät nicht abgelegt werden."
+            toast = .error("Die Nachricht konnte auf dem Gerät nicht abgelegt werden.")
         }
     }
 
@@ -763,8 +763,8 @@ struct ChatConversationView: View {
             draft = ""
             await restoreDraft()
         } catch {
-            toast = error.code == "EDIT_WINDOW_EXPIRED" || error.status == 409
-                ? "Bearbeiten ist nur \(editWindow) Minuten nach dem Senden möglich." : (error.serverMessage ?? error.message)
+            toast = .error(error.code == "EDIT_WINDOW_EXPIRED" || error.status == 409
+                ? "Bearbeiten ist nur \(editWindow) Minuten nach dem Senden möglich." : (error.serverMessage ?? error.message))
         }
     }
 
@@ -774,7 +774,7 @@ struct ChatConversationView: View {
         do throws(APIError) {
             merge([try await client.reactToChatMessage(message.id, emoji: isMine ? nil : emoji)])
         } catch {
-            toast = error.serverMessage ?? error.message
+            toast = .error(error.serverMessage ?? error.message)
         }
     }
 
@@ -784,7 +784,7 @@ struct ChatConversationView: View {
             merge([try await client.pinChatMessage(message.id, pinned: !message.pinned)])
             toast = message.pinned ? "Gelöst" : "Angeheftet"
         } catch {
-            toast = error.serverMessage ?? error.message
+            toast = .error(error.serverMessage ?? error.message)
         }
     }
 
@@ -794,7 +794,7 @@ struct ChatConversationView: View {
             try await client.deleteChatMessage(message.id)
             await load(full: true)
         } catch {
-            toast = error.serverMessage ?? error.message
+            toast = .error(error.serverMessage ?? error.message)
         }
     }
 
@@ -811,7 +811,7 @@ struct ChatConversationView: View {
                 toast = "In „\(bauakte.title)“ übernommen"
                 return
             } catch where error != .offline {
-                toast = "Übernehmen nicht möglich: \(error.serverMessage ?? error.message)"
+                toast = .error("Übernehmen nicht möglich: \(error.serverMessage ?? error.message)")
                 return
             } catch {
                 // Ohne Verbindung: auf dem Gerät ablegen, der Abgleich lädt später hoch.
@@ -832,7 +832,7 @@ struct ChatConversationView: View {
             sync?.localChangeMade()
             toast = "In „\(bauakte.title)“ übernommen"
         } catch {
-            toast = "Übernehmen nicht möglich: \((error as? APIError)?.message ?? error.localizedDescription)"
+            toast = .error("Übernehmen nicht möglich: \((error as? APIError)?.message ?? error.localizedDescription)")
         }
     }
 

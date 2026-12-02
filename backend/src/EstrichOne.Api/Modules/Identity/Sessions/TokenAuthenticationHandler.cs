@@ -71,6 +71,7 @@ public sealed class TokenAuthenticationHandler(
                 session.DeviceId,
                 session.ClientKind,
                 UserActive = db.Set<User>().Where(user => user.Id == session.UserId).Select(user => user.IsActive).FirstOrDefault(),
+                PortalUser = db.Set<User>().Where(user => user.Id == session.UserId).Select(user => user.IsPortalUser).FirstOrDefault(),
                 MustChangePassword = db.Set<Passwords.LocalCredential>().Where(c => c.UserId == session.UserId).Select(c => c.MustChange).FirstOrDefault(),
                 DeviceStatus = db.Set<Device>().Where(device => device.Id == session.DeviceId).Select(device => (DeviceStatus?)device.Status).FirstOrDefault(),
                 DeviceAppVersion = db.Set<Device>().Where(device => device.Id == session.DeviceId).Select(device => device.AppVersion).FirstOrDefault(),
@@ -139,6 +140,11 @@ public sealed class TokenAuthenticationHandler(
             new Claim(SessionClaim, match.Id.ToString()),
             new Claim(DeviceApprovedRequirement.ClaimType, deviceState),
         ];
+        if (match.PortalUser)
+        {
+            claims.Add(new Claim(PortalAccess.ClaimType, PortalAccess.ClaimValue));
+        }
+
         if (match.MustChangePassword)
         {
             claims.Add(new Claim(PasswordChangeGate.ClaimType, PasswordChangeGate.Required));
@@ -202,6 +208,8 @@ internal sealed class CurrentUser(IHttpContextAccessor http) : ICurrentUser
     public Guid UserId => Guid.Parse(Claim(ClaimTypes.NameIdentifier));
 
     public Guid SessionId => Guid.Parse(Claim(TokenAuthenticationHandler.SessionClaim));
+
+    public bool IsPortalUser => http.HttpContext?.User.FindFirstValue(PortalAccess.ClaimType) == PortalAccess.ClaimValue;
 
     private string Claim(string type) =>
         http.HttpContext?.User.FindFirstValue(type)

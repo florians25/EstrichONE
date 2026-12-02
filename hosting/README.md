@@ -193,6 +193,8 @@ einem beliebigen Server mit dem Suite-Installer (Modus „restore“).
   „nur lesen“ sehen Zustand, Protokolle, Vorgänge und Ereignisse; ändernde Knöpfe sind ausgeblendet, der Server lehnt
   Änderungen, Zugangsbrief, Sicherungsschlüssel und Export mit 403 `READ_ONLY` ab. Neue Konten legen bei der ersten
   Anmeldung ein eigenes Passwort fest; Rollenwechsel beendet die Sitzungen des Kontos; ein Administrator bleibt immer.
+  Nach 5 Fehlversuchen ist ein Konto 15 Minuten gesperrt; die Liste zeigt **Gesperrt bis** mit Uhrzeit, ein Hinweis
+  steht über der Tabelle, und **Sperre aufheben** (mit Bestätigung, im Ereignisprotokoll vermerkt) entsperrt sofort.
 - **Sicherheit**: eigene Konten (PBKDF2, `__Host-`-Cookie, CSRF, Rate-Limit, Kontosperre, TOTP), Passwortregeln
   (mind. 12 Zeichen, nicht gleichförmig, kein bekanntes Wort oder Benutzername, Passphrasen ausdrücklich erwünscht),
   Passwortabfrage vor Zugangsbrief/Export/Schlüssel, strikte CSP, optionale IP-Allowlist (siehe unten).

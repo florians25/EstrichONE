@@ -126,46 +126,7 @@ struct StepProgress: View {
 
 // MARK: Rückmeldung
 
-/// Kurze Bestätigung am unteren Rand („Foto gespeichert …“), verschwindet nach 3 Sekunden; mit Haptik.
-struct ToastModifier: ViewModifier {
-    @Binding var message: String?
-
-    func body(content: Content) -> some View {
-        content
-            .overlay(alignment: .bottom) {
-                if let message {
-                    HStack(spacing: Space.s) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Theme.success)
-                            .accessibilityHidden(true)
-                        Text(message)
-                            .font(Typo.subheadStrong)
-                            .foregroundStyle(Theme.textPrimary)
-                            .multilineTextAlignment(.leading)
-                    }
-                    .padding(.horizontal, Space.l)
-                    .padding(.vertical, Space.m)
-                    .background(.regularMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.separator))
-                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-                    .padding(.horizontal, Space.l)
-                    .padding(.bottom, Space.l)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .accessibilityIdentifier("bauakteToast")
-                    .task(id: message) {
-                        try? await Task.sleep(for: .seconds(3))
-                        if self.message == message { self.message = nil }
-                    }
-                }
-            }
-            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: message)
-            .sensoryFeedback(.success, trigger: message) { _, new in new != nil }
-    }
-}
-
-extension View {
-    func toast(_ message: Binding<String?>) -> some View { modifier(ToastModifier(message: message)) }
-}
+// Kurzmeldungen und Fehler: gemeinsames Banner oben (MessageBanner.swift, `toast`, `messageBanner`, `errorBanner`).
 
 /// Platzhalter für Listen beim ersten Laden: graue Zeilen (Standard „redacted“) statt eines Drehkreisels.
 struct ListSkeleton: View {

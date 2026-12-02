@@ -18,6 +18,8 @@ struct AcceptanceReviewView: View {
 
     @Environment(\.shotScene) private var shotScene
     @State private var signing: Side?
+    /// Geschlossener Fehler (der Fehler selbst kommt vom aufrufenden Formular).
+    @State private var dismissedError: String?
 
     private enum Side: String, Identifiable {
         case client, contractor
@@ -95,15 +97,14 @@ struct AcceptanceReviewView: View {
                         Callout(tone: .neutral, title: "Hinweise", message: review.hints.joined(separator: "\n"), symbol: "info.circle")
                             .accessibilityIdentifier("acceptanceHints")
                     }
-                    if let error {
-                        StatusMessage(kind: .error, text: error).accessibilityIdentifier("acceptanceError")
-                    }
                 }
                 .padding(Space.l)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.canvas)
+            .errorBanner(Binding(get: { error == dismissedError ? nil : error }, set: { if $0 == nil { dismissedError = error } }),
+                         identifier: "acceptanceError")
             .navigationTitle("Zusammenfassung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

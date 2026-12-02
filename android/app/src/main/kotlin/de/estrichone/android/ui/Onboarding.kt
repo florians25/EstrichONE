@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -60,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -104,7 +104,7 @@ private fun Stages(model: AppModel, unlock: () -> Unit) {
         is Stage.UserPicker -> UserPickerScreen(model, s.users)
         is Stage.PinEntry -> PinEntryScreen(model, s.user)
         Stage.Locked -> LockScreen(model, unlock)
-        Stage.Ready -> session?.let { MainScreen(model, it) }
+        Stage.Ready -> session?.let { if (it.user.isPortal) PortalScreen(model, it) else MainScreen(model, it) }
             ?: Box(Modifier.fillMaxSize().background(tones.canvas), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     }
 }
@@ -154,16 +154,18 @@ private fun OnboardingFrame(model: AppModel, title: String, subtitle: String, co
     val error by model.error.collectAsState()
     val busy by model.busy.collectAsState()
     Box(Modifier.fillMaxSize().background(tones.canvas)) {
-        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
-            .verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Spacer(Modifier.height(24.dp))
-            BrandMark(64.dp)
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            Secondary(subtitle)
-            Spacer(Modifier.height(4.dp))
-            content()
-            if (busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-            error?.let { Banner(it, Icons.Filled.Lock, tones.danger, tones.dangerSoft) }
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+            // Fehler (falsches Passwort, gesperrt, Server nicht erreichbar, Zertifikat) oben, nicht unter der Tastatur.
+            FeedbackBanner(error, model::clearError, model::retryLast, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).testTag("signInError"))
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Spacer(Modifier.height(if (error == null) 24.dp else 8.dp))
+                BrandMark(64.dp)
+                Text(title, style = MaterialTheme.typography.headlineMedium)
+                Secondary(subtitle)
+                Spacer(Modifier.height(4.dp))
+                content()
+                if (busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            }
         }
     }
 }
@@ -263,7 +265,7 @@ private fun ChoosePinStep(model: AppModel) {
         if (value.length == PinPolicy.LENGTH) {
             val f = first
             if (f == null) {
-                PinPolicy.violation(value)?.let { model.message(it); pin = "" } ?: run { first = value; pin = "" }
+                PinPolicy.violation(value)?.let { model.error(it); pin = "" } ?: run { first = value; pin = "" }
             } else {
                 model.choosePin(f, value)
                 first = null
@@ -332,11 +334,12 @@ private fun PinEntryScreen(model: AppModel, user: PoolUser) {
     val error by model.error.collectAsState()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Navy, NavyLight)))) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(32.dp))
+            // Falsche PIN u. a. oben als Banner (deckend, auch auf dem dunklen Hintergrund gut lesbar).
+            FeedbackBanner(error, model::clearError, modifier = Modifier.testTag("pinError"))
+            Spacer(Modifier.height(if (error == null) 32.dp else 12.dp))
             Avatar(initials(user.user.displayName), 72.dp, Color.White.copy(alpha = 0.15f), Color.White)
             Text(user.user.displayName, color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
             Text("PIN eingeben", color = Ice, style = MaterialTheme.typography.bodyMedium)
-            error?.let { Text(it, color = Color(0xFFFFB4B4), modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center) }
             PinPad(pin, { value ->
                 pin = value
                 if (value.length == PinPolicy.LENGTH) {
