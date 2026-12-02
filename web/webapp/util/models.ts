@@ -179,6 +179,11 @@ export interface UserListItem {
   version: number;
   /** Zwei-Faktor-Anmeldung eingeschaltet. */
   twoFactorEnabled?: boolean;
+  /** Fehlgeschlagene Anmeldungen im laufenden Zeitfenster. */
+  failedLoginCount?: number;
+  /** Automatische Sperre nach zu vielen Fehlversuchen bis zu diesem Zeitpunkt (nicht dasselbe wie deaktiviert). */
+  lockedUntil?: string | null;
+  lockReason?: string | null;
 }
 
 export interface UserWithPassword {

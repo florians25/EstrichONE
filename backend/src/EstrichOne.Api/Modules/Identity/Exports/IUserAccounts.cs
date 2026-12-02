@@ -25,7 +25,22 @@ public interface IUserAccounts
 
     /// <summary>Zufälliges, gut lesbares Einmalpasswort (ohne verwechselbare Zeichen).</summary>
     string GenerateOneTimePassword();
+
+    /// <summary>
+    /// Fehlversuche im laufenden Zeitfenster je Benutzer und, falls erreicht, die automatische Sperre nach zu vielen
+    /// Fehlversuchen (nicht zu verwechseln mit einem deaktivierten Konto). Nur Benutzer mit Fehlversuchen sind enthalten.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, LoginLockout>> GetLoginLockoutsAsync(IReadOnlyCollection<User> users, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Hebt die automatische Sperre sofort auf: löscht die Fehlversuche des Kontos (Anmeldename und E-Mail).
+    /// Wirkt sofort (ohne SaveChanges); liefert die Zahl der gelöschten Fehlversuche.
+    /// </summary>
+    Task<int> ClearFailedLoginsAsync(User user, CancellationToken cancellationToken);
 }
+
+/// <summary>Fehlversuche eines Kontos im Zeitfenster; <paramref name="LockedUntil"/> ist gesetzt, solange die Anmeldung gesperrt ist.</summary>
+public sealed record LoginLockout(int FailedAttempts, DateTimeOffset? LockedUntil);
 
 public sealed class PasswordRejectedException(string reason) : Exception(reason);
 

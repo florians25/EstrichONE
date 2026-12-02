@@ -2,11 +2,13 @@ using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Identity.Sessions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace EstrichOne.Api.Modules.Identity.Passwords;
 
 /// <summary>Benutzer mit lokalem Passwort anlegen und Passwörter ändern.</summary>
-internal sealed class UserAccounts(EstrichOneDbContext db, PasswordHasher hasher, SessionService sessions, TimeProvider clock) : IUserAccounts
+internal sealed class UserAccounts(EstrichOneDbContext db, PasswordHasher hasher, SessionService sessions, TimeProvider clock,
+    IOptions<AuthenticationSettings> options) : IUserAccounts
 {
     private const string OneTimeAlphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -70,6 +72,41 @@ internal sealed class UserAccounts(EstrichOneDbContext db, PasswordHasher hasher
         }
     }
 
+    public async Task<IReadOnlyDictionary<Guid, LoginLockout>> GetLoginLockoutsAsync(IReadOnlyCollection<User> users,
+        CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        var now = clock.GetUtcNow();
+        var windowStart = now - settings.FailedLoginWindow;
+        var owners = new Dictionary<string, Guid>();
+        foreach (var user in users)
+        {
+            owners.TryAdd(user.NormalizedUserName, user.Id);
+            if (user.NormalizedEmail is not null)
+            {
+                owners.TryAdd(user.NormalizedEmail, user.Id);
+            }
+        }
+
+        var keys = owners.Keys.ToList();
+        var failures = await db.Set<FailedLogin>().AsNoTracking()
+            .Where(f => keys.Contains(f.NormalizedLogin) && f.At > windowStart)
+            .Select(f => new { f.NormalizedLogin, f.At })
+            .ToListAsync(cancellationToken);
+        return failures
+            .GroupBy(f => owners[f.NormalizedLogin])
+            .ToDictionary(g => g.Key, g => LoginLockouts.Evaluate(g.Select(f => f.At), now, settings));
+    }
+
+    public async Task<int> ClearFailedLoginsAsync(User user, CancellationToken cancellationToken)
+    {
+        var userName = user.NormalizedUserName;
+        var email = user.NormalizedEmail;
+        return await db.Set<FailedLogin>()
+            .Where(f => f.NormalizedLogin == userName || (email != null && f.NormalizedLogin == email))
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
     public string GenerateOneTimePassword()
     {
         // 14 Zeichen aus 55: ca. 81 Bit – auch ohne Pflichtwechsel nicht zu erraten.
@@ -80,5 +117,19 @@ internal sealed class UserAccounts(EstrichOneDbContext db, PasswordHasher hasher
         }
 
         return $"{chars[..7]}-{chars[7..]}";
+    }
+}
+
+/// <summary>Regel der Kontosperre (wie in <see cref="LoginService"/>): gesperrt ab der Höchstzahl Fehlversuche im Zeitfenster.</summary>
+internal static class LoginLockouts
+{
+    public static LoginLockout Evaluate(IEnumerable<DateTimeOffset> failures, DateTimeOffset now, AuthenticationSettings settings)
+    {
+        var windowStart = now - settings.FailedLoginWindow;
+        var recent = failures.Where(at => at > windowStart).OrderByDescending(at => at).ToList();
+        var max = settings.MaxFailedLoginsPerAccount;
+        // Gesperrt, bis der max-jüngste Fehlversuch aus dem Fenster fällt (dann sind es weniger als max).
+        DateTimeOffset? lockedUntil = max > 0 && recent.Count >= max ? recent[max - 1] + settings.FailedLoginWindow : null;
+        return new LoginLockout(recent.Count, lockedUntil);
     }
 }
