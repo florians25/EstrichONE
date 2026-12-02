@@ -8,13 +8,19 @@ public struct UserSummary: Codable, Hashable, Sendable {
     public let displayName: String
     public let userName: String
     public let email: String?
+    /// Portalkonto eines Subunternehmers: Die App zeigt nur das Subunternehmerportal. Ältere Server senden es nicht.
+    public let isPortalUser: Bool?
 
-    public init(id: UUID, displayName: String, userName: String, email: String?) {
+    public init(id: UUID, displayName: String, userName: String, email: String?, isPortalUser: Bool? = nil) {
         self.id = id
         self.displayName = displayName
         self.userName = userName
         self.email = email
+        self.isPortalUser = isPortalUser
     }
+
+    /// Nur das Subunternehmerportal (keine Synchronisation, keine Bauakten, keine Planung).
+    public var isPortal: Bool { isPortalUser == true }
 }
 
 public struct LoginRequest: Encodable, Sendable {

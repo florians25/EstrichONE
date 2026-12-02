@@ -147,7 +147,7 @@ internal sealed class WorkSync(EstrichOneDbContext db, IBauakteAccess access, IU
 
     private async Task EnsureUserExistsAsync(Guid? userId, CancellationToken cancellationToken)
     {
-        if (userId is { } id && !await db.Set<User>().AnyAsync(u => u.Id == id, cancellationToken))
+        if (userId is { } id && !await db.Set<User>().AnyAsync(u => u.Id == id && !u.IsPortalUser, cancellationToken))
         {
             throw new SyncValidationException("Der zugewiesene Benutzer existiert nicht.");
         }

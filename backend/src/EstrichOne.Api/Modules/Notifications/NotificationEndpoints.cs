@@ -400,7 +400,7 @@ internal static class NotificationEndpoints
         var recipients = new HashSet<Guid>();
         if (request.All)
         {
-            recipients.UnionWith(await db.Set<User>().Where(u => u.IsActive).Select(u => u.Id).ToListAsync(cancellationToken));
+            recipients.UnionWith(await db.Set<User>().Where(u => u.IsActive && !u.IsPortalUser).Select(u => u.Id).ToListAsync(cancellationToken));
             parts.Add("Alle Benutzer");
         }
         else
@@ -484,7 +484,7 @@ internal static class NotificationEndpoints
             crews.AddRange(await audience.CrewsAsync(cancellationToken));
         }
 
-        return TypedResults.Ok(new NotificationAudiences(roleList, crews, await db.Set<User>().CountAsync(u => u.IsActive, cancellationToken)));
+        return TypedResults.Ok(new NotificationAudiences(roleList, crews, await db.Set<User>().CountAsync(u => u.IsActive && !u.IsPortalUser, cancellationToken)));
     }
 
     private static async Task<Ok<List<BroadcastResponse>>> SentAsync(EstrichOneDbContext db, CancellationToken cancellationToken, [FromQuery] int? limit = null)

@@ -1,0 +1,41 @@
+<mvc:View controllerName="estrichone.controller.bauakte.sections.Subcontractors" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare">
+		<Table id="akteShareTable" items="{sub>/items}" contextualWidth="Auto" popinLayout="GridSmall"
+			noDataText="Diese Bauakte ist für keinen Subunternehmer freigegeben.">
+			<headerToolbar>
+				<OverflowToolbar style="Clear">
+					<Title text="Freigaben im Subunternehmerportal" level="H3"/>
+					<ToolbarSpacer/>
+					<Link text="Subunternehmer verwalten" href="/verwaltung/subunternehmer"/>
+					<Button id="akteAddShare" text="Für Subunternehmer freigeben" icon="sap-icon://add" type="Emphasized" press=".onAdd"/>
+				</OverflowToolbar>
+			</headerToolbar>
+			<columns>
+				<Column><Text text="Subunternehmer"/></Column>
+				<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Zeitraum"/></Column>
+				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Bereiche"/></Column>
+				<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Termine"/></Column>
+				<Column width="8rem"><Text text="Status"/></Column>
+				<Column width="12rem" hAlign="End"><Text text=""/></Column>
+			</columns>
+			<items>
+				<ColumnListItem>
+					<Link text="{sub>subcontractorName}" href="/verwaltung/subunternehmer/{sub>subcontractorId}" wrapping="true"/>
+					<Text text="{sub>periodText}"/>
+					<Text text="{sub>areasText}" wrapping="true"/>
+					<Text text="{sub>nextText}" wrapping="true"/>
+					<ObjectStatus text="{sub>stateText}" state="{sub>stateState}"/>
+					<HBox justifyContent="End" renderType="Bare">
+						<Button icon="sap-icon://edit" type="Transparent" tooltip="Freigabe bearbeiten" press=".onEdit"/>
+						<Button icon="sap-icon://appointment-2" type="Transparent" tooltip="Termine" press=".onAppointments"/>
+						<Button icon="sap-icon://post" type="{= ${sub>unreadMessages} > 0 ? 'Emphasized' : 'Transparent' }"
+							tooltip="{= ${sub>unreadMessages} > 0 ? 'Nachrichten (' + ${sub>unreadMessages} + ' ungelesen)' : 'Nachrichten' }" press=".onMessages"/>
+						<Button icon="sap-icon://decline" type="Transparent" tooltip="Freigabe beenden" press=".onEnd"/>
+					</HBox>
+				</ColumnListItem>
+			</items>
+		</Table>
+		<Text text="Uploads der Subunternehmer liegen unter „Fotos“ bzw. „Dokumente“ (Ordner Subunternehmer); Freigaben, Uploads und Nachrichten stehen im Verlauf."
+			class="eoMuted sapUiSmallMarginTop" wrapping="true"/>
+	</VBox>
+</mvc:View>

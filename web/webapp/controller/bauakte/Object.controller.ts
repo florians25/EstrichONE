@@ -53,6 +53,7 @@ import { dossierStrip } from "../../util/dossier";
 const sections: Record<string, string> = {
 	uebersicht: "secOverview", dokumente: "secDocuments", fotos: "secPhotos", dokumentation: "secDocumentation", raeume: "secRooms",
 	aufgaben: "secWork", material: "secMaterial", einsaetze: "secAssignments", kontakte: "secContacts", notizen: "secNotes", rechnungen: "secInvoices",
+	subunternehmer: "secSubcontractors",
 };
 
 export interface SectionController {

@@ -104,7 +104,7 @@ private fun Stages(model: AppModel, unlock: () -> Unit) {
         is Stage.UserPicker -> UserPickerScreen(model, s.users)
         is Stage.PinEntry -> PinEntryScreen(model, s.user)
         Stage.Locked -> LockScreen(model, unlock)
-        Stage.Ready -> session?.let { MainScreen(model, it) }
+        Stage.Ready -> session?.let { if (it.user.isPortal) PortalScreen(model, it) else MainScreen(model, it) }
             ?: Box(Modifier.fillMaxSize().background(tones.canvas), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     }
 }

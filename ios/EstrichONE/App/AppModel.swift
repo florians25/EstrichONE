@@ -504,6 +504,14 @@ final class AppModel {
            !unlockKeys.exists(userId: account.user.id) {
             unlockKeys.save(dataKey, userId: account.user.id, biometric: lockPreferences.biometricUnlock)
         }
+        // Subunternehmerportal: kein Abgleich, kein Chat (der Server lehnt beides für Portalkonten ab); die Ansicht lädt online.
+        if account.user.isPortal {
+            active = ActiveAccount(account: account, client: client, sync: nil, service: nil, thumbnails: nil, chat: nil)
+            deviceState = accounts.state
+            screen = deviceState.registration?.status == .pending ? .waitingForApproval : .home
+            Task { await refreshDeviceStatus() }
+            return
+        }
         let sync = try? SyncController(account: account, client: client, storage: AppStorage(root: environment.storageRoot))
         if sync == nil {
             notice = "Die Daten auf diesem Gerät konnten nicht geöffnet werden. Bitte die App zurücksetzen oder die IT-Administration informieren."

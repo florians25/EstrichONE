@@ -182,7 +182,7 @@ internal static class HelpdeskEndpoints
     private static async Task<Ok<IReadOnlyList<HelpdeskReporterDto>>> ReportersAsync(EstrichOneDbContext db, CancellationToken cancellationToken,
         string? q = null, int? limit = null)
     {
-        var query = db.Set<User>().AsNoTracking().Where(u => u.IsActive);
+        var query = db.Set<User>().AsNoTracking().Where(u => u.IsActive && !u.IsPortalUser);
         foreach (var word in (q ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4))
         {
             var pattern = $"%{word.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)}%";

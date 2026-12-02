@@ -78,7 +78,7 @@ internal static class BauakteTeamEndpoints
         }
 
         var wanted = request.UserIds.Distinct().ToHashSet();
-        var known = await db.Set<User>().Where(u => wanted.Contains(u.Id)).Select(u => u.Id).ToListAsync(cancellationToken);
+        var known = await db.Set<User>().Where(u => wanted.Contains(u.Id) && !u.IsPortalUser).Select(u => u.Id).ToListAsync(cancellationToken);
         if (known.Count != wanted.Count)
         {
             return Validation("Mindestens ein Benutzer existiert nicht.");

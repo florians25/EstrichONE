@@ -152,6 +152,63 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         AnyUser.Except(routes.Select(r => r.Key)).ShouldBeEmpty("Veraltete Einträge in der Liste");
     }
 
+    /// <summary>Für Portalkonten (Subunternehmer) erreichbar: Portal, eigenes Konto, Geräteanmeldung der App.</summary>
+    private static readonly HashSet<string> PortalUser =
+    [
+        "GET /api/v1/auth/me", "POST /api/v1/auth/change-password", "GET /api/v1/access/me/permissions",
+        "GET /api/v1/auth/two-factor/", "POST /api/v1/auth/two-factor/setup", "POST /api/v1/auth/two-factor/enable",
+        "POST /api/v1/auth/two-factor/recovery-codes", "POST /api/v1/auth/two-factor/disable",
+        "GET /api/v1/auth/sessions/", "DELETE /api/v1/auth/sessions/{id:guid}",
+        "POST /api/v1/devices/register", "POST /api/v1/devices/attach", "GET /api/v1/devices/me",
+        "GET /api/v1/portal/me", "GET /api/v1/portal/sites", "GET /api/v1/portal/sites/{id:guid}",
+        "GET /api/v1/portal/sites/{id:guid}/files/{fileId:guid}/content", "POST /api/v1/portal/sites/{id:guid}/files",
+        "POST /api/v1/portal/sites/{id:guid}/messages",
+    ];
+
+    [Fact]
+    public async Task EveryEndpoint_AsSubcontractor_Returns403PortalOnly_ExceptPortalAndOwnAccount()
+    {
+        using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
+        (await admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["subcontractors"] = true } }, Ct)).EnsureSuccessStatusCode();
+        var firm = Guid.CreateVersion7();
+        (await admin.PutAsJsonAsync($"/api/v1/subcontractors/{firm}", new { name = "Portal Prüfung GmbH" }, Ct)).EnsureSuccessStatusCode();
+        using var created = await admin.PostAsJsonAsync($"/api/v1/subcontractors/{firm}/accounts", new { displayName = "Prüfer", email = "pruefer@example.org" }, Ct);
+        created.EnsureSuccessStatusCode();
+        var password = (await created.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>(TestJson.Options, Ct))!["oneTimePassword"]!.GetValue<string>();
+        using var portal = _factory.CreateClient();
+        portal.WithToken((await portal.LoginOkAsync("pruefer@example.org", password)).AccessToken);
+        (await portal.PostAsJsonAsync("/api/v1/auth/change-password", new { currentPassword = password, newPassword = "Portal-Pruefung-2026!" }, Ct))
+            .EnsureSuccessStatusCode();
+        portal.WithToken((await portal.LoginOkAsync("pruefer@example.org", "Portal-Pruefung-2026!")).AccessToken);
+
+        var routes = Routes();
+        var problems = new List<string>();
+        foreach (var (key, endpoint, method) in routes.Where(r => !Anonymous.ContainsKey(r.Key)))
+        {
+            if (key.Contains("logout", StringComparison.Ordinal) || key.Contains("revoke-others", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            using var response = await portal.SendAsync(Request(method, endpoint, _ => Guid.CreateVersion7()), Ct);
+            var status = (int)response.StatusCode;
+            if (PortalUser.Contains(key))
+            {
+                if (status >= 500 || status == 401)
+                {
+                    problems.Add($"{key}: {status}");
+                }
+            }
+            else if (status != 403 || (await response.ReadProblemAsync()).Code != "PORTAL_ONLY")
+            {
+                problems.Add($"{key}: {status}");
+            }
+        }
+
+        problems.ShouldBeEmpty();
+        PortalUser.Except(routes.Select(r => r.Key)).ShouldBeEmpty("Veraltete Einträge in der Liste");
+    }
+
     [Fact]
     public async Task SiteWorker_WithForeignIds_ReachesNothingOfOthers()
     {

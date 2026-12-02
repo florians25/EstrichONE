@@ -36,7 +36,9 @@ public sealed class IdentityModule : IModule
         services.AddAuthorizationBuilder()
             .SetDefaultPolicy(approved)
             .SetFallbackPolicy(approved)
-            .AddPolicy(DeviceAuthorization.AllowPendingPolicy, policy => policy.RequireAuthenticatedUser());
+            .AddPolicy(DeviceAuthorization.AllowPendingPolicy, policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(PortalAccess.PolicyName, policy => policy.RequireAuthenticatedUser().RequireApprovedDevice()
+                .RequireClaim(PortalAccess.ClaimType, PortalAccess.ClaimValue));
 
         // Zusätzliche Bremse vor der Kontosperre: je IP-Adresse höchstens 20 Anfragen pro Minute an /auth (einstellbar).
         var authPerMinute = configuration.GetSection(AuthenticationSettings.SectionName).GetValue(nameof(AuthenticationSettings.RequestsPerMinutePerAddress), 20);

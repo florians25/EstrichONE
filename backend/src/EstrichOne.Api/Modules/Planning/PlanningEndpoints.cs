@@ -151,7 +151,7 @@ internal static class PlanningEndpoints
         CancellationToken cancellationToken)
     {
         var members = (request.MemberUserIds ?? []).Concat(request.LeaderUserId is { } leader ? [leader] : []).Distinct().ToList();
-        if (await db.Set<User>().CountAsync(u => members.Contains(u.Id), cancellationToken) != members.Count)
+        if (await db.Set<User>().CountAsync(u => members.Contains(u.Id) && !u.IsPortalUser, cancellationToken) != members.Count)
         {
             return Validation("Unbekannte Mitarbeiter in der Kolonne.");
         }
@@ -280,7 +280,7 @@ internal static class PlanningEndpoints
 
         var users = (request.UserIds ?? []).Distinct().ToList();
         var resources = (request.ResourceIds ?? []).Distinct().ToList();
-        if (await db.Set<User>().CountAsync(u => users.Contains(u.Id), cancellationToken) != users.Count
+        if (await db.Set<User>().CountAsync(u => users.Contains(u.Id) && !u.IsPortalUser, cancellationToken) != users.Count
             || await db.Set<Resource>().CountAsync(r => resources.Contains(r.Id), cancellationToken) != resources.Count
             || (request.CrewId is { } crewId && !await db.Set<Crew>().AnyAsync(c => c.Id == crewId, cancellationToken)))
         {
@@ -338,7 +338,7 @@ internal static class PlanningEndpoints
 
             if (request.ToUserId is { } to && to != request.FromUserId)
             {
-                if (!await db.Set<User>().AnyAsync(u => u.Id == to, cancellationToken))
+                if (!await db.Set<User>().AnyAsync(u => u.Id == to && !u.IsPortalUser, cancellationToken))
                 {
                     return Validation("Unbekannter Mitarbeiter.");
                 }

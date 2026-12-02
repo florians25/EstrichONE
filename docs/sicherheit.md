@@ -119,6 +119,13 @@ alle Texte maskiert.
   vom Server zu frei wählbaren Zielen) – bewusst, da Administratorfunktion.
 - Bereits vor diesem Stand hochgeladene, sehr große Bilder werden nicht nachträglich geprüft (nur neue Uploads).
 
+## Subunternehmerportal
+
+Portalkonten (Subunternehmer) erreichen nur `/portal/*`, das eigene Konto und die Geräteanmeldung der Apps; jede andere
+Anfrage endet vor der Autorisierung mit 403 `PORTAL_ONLY`, unabhängig von Rollen. Portalkonten haben nie Rechte. Freigabe,
+Zeitraum und Bereich prüft der Server bei jeder Portalanfrage; Dateien nur aus freigegebenen Bereichen, keine Belege mit
+Preisen. Einzelheiten und Tests: [subunternehmerportal.md](subunternehmerportal.md).
+
 ## Betrieb (öffentlich erreichbar) – Runde 11
 
 Bedrohungsmodell: Der Hauptserver ist aus dem Internet erreichbar (hinter Nginx Proxy Manager, Betriebsart `proxy`,

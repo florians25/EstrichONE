@@ -76,6 +76,12 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
         }
         val parts = path.split('/')
         return when {
+            path == "portal/me" -> 200 to DemoPortal.profile
+            path == "portal/sites" -> 200 to DemoPortal.sites
+            path.startsWith("portal/sites/") && path.endsWith("/content") -> content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
+            path.startsWith("portal/sites/") && path.endsWith("/messages") -> 201 to DemoPortal.message(body.str("text") ?: "")
+            path.startsWith("portal/sites/") && path.endsWith("/files") -> 201 to DemoPortal.uploaded(query["name"] ?: "Foto.jpg")
+            path.startsWith("portal/sites/") -> 200 to DemoPortal.detail(parts.getOrElse(2) { "" })
             path == "server-info" -> 200 to json("product" to "EstrichONE", "serverName" to "Demo-Betrieb", "serverVersion" to "1.0.0",
                 "apiVersions" to listOf("v1"), "minClientVersion" to "1.0.0", "authMethods" to listOf("password"), "setupRequired" to false)
             path == "app-updates/check" -> 200 to json("platform" to (query["platform"] ?: "android"), "installedVersion" to (query["version"] ?: "1.0.0"),

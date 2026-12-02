@@ -222,7 +222,7 @@ internal static class HrEndpoints
         var employees = await db.Set<Employee>().AsNoTracking().Where(e => e.UserId != null && (e.ExitDate == null || e.ExitDate >= from)
             && (e.EntryDate == null || e.EntryDate <= to)).ToListAsync(cancellationToken);
         var byUser = employees.ToDictionary(e => e.UserId!.Value);
-        var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive || byUser.Keys.Contains(u.Id)).OrderBy(u => u.DisplayName).ToListAsync(cancellationToken);
+        var users = await db.Set<User>().AsNoTracking().Where(u => (u.IsActive && !u.IsPortalUser) || byUser.Keys.Contains(u.Id)).OrderBy(u => u.DisplayName).ToListAsync(cancellationToken);
         var ids = users.Select(u => u.Id).ToList();
         var absences = await db.Set<Absence>().AsNoTracking().Where(a => ids.Contains(a.UserId) && a.From <= to && a.To >= from).ToListAsync(cancellationToken);
         var pending = await db.Set<AbsenceRequest>().AsNoTracking()
