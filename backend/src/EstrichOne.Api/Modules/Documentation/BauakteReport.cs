@@ -90,6 +90,8 @@ internal sealed class BauakteReportBuilder(
             ? $"Bauakte {info.Number ?? "(ohne Nummer)"}: {info.Title}"
             : $"Erstbegehungsprotokoll {info.Number ?? ""}: {info.Title}";
         var (document, section) = Create(label, "Bauakte", pdfCompany);
+        // Das Deckblatt zeigt das Logo groß; die Kopfzeile der ersten Seite bleibt deshalb frei.
+        section.Headers.FirstPage.Elements.Clear();
         const double width = 17.2;
 
         var diary = parts.Contains("tagebuch")
@@ -387,7 +389,7 @@ internal sealed class BauakteReportBuilder(
         var title = section.AddParagraph(info.Title);
         title.Format.Font.Size = 24;
         title.Format.Font.Bold = true;
-        title.Format.Font.Color = Brand;
+        title.Format.Font.Color = PdfReport.Text;
         title.Format.SpaceAfter = Unit.FromPoint(4);
         var number = section.AddParagraph(string.Join(", ", new[] { info.Number, BauaktePhases.Name(info.Phase) }.Where(v => v is not null)));
         number.Format.Font.Size = 12;

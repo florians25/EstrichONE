@@ -176,7 +176,8 @@ Die Schaltflächen im Kopf:
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
-abgelegt.
+abgelegt. Alle PDFs (Bestellung, Materialliste, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung: Logo
+rechts oben, Folgeseiten mit Firma und Titel, Tabellen mit Linien statt Farbflächen, Fußzeile mit Firmendaten und Seitenzahl.
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als
 Beteiligter ein, um zu bearbeiten.“ mit dem Link **Mich als Beteiligten eintragen**. Alle Inhalte (Fotos, Dokumente,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deliveryTargets, orderStatus } from '../webapp/util/labels';
-import { sourceText } from '../webapp/util/orders';
+import { materialListUrl, sourceText } from '../webapp/util/orders';
 
 const dash = /[–—·]/;
 
@@ -25,5 +25,14 @@ describe('Materialanforderungen', () => {
     expect(Object.keys(requestStatus)).toEqual(['requested', 'fromStock', 'ordered', 'delivered', 'done', 'rejected']);
     expect(requestStatus.fromStock.text).toBe('Aus Lager bereitgestellt');
     for (const s of Object.values(requestStatus)) expect(s.text).not.toMatch(/[–—·]/);
+  });
+});
+
+describe('materialListUrl', () => {
+  it('übernimmt nur gesetzte Filter und hängt einen Zeitstempel an (nie ein älteres PDF aus dem Zwischenspeicher)', () => {
+    expect(materialListUrl({ bauakteId: 'b1', status: null, search: '' }, 42)).toBe('/api/v1/material-requests/list.pdf?bauakteId=b1&t=42');
+    expect(materialListUrl({ status: 'requested', neededTo: '2026-12-09' }, 7))
+      .toBe('/api/v1/material-requests/list.pdf?status=requested&neededTo=2026-12-09&t=7');
+    expect(materialListUrl({ bauakteId: 'b1' })).not.toBe(materialListUrl({ bauakteId: 'b1' }, 1));
   });
 });

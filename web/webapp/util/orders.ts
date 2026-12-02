@@ -66,3 +66,13 @@ export const sourceText: Record<OrderCatalogResponse["source"], string> = {
 	materials: "Artikel aus dem Materialstamm.",
 	both: "Artikel aus dem Materialstamm und aus Lexware Office (Artikel und Leistungen).",
 };
+
+/**
+ * Adresse der Materialliste (Bauakte) bzw. Kommissionierliste (Disposition). Der Zeitstempel sorgt dafür, dass der Browser nie ein
+ * älteres PDF ohne die zuletzt eingetragenen Zeilen zeigt.
+ */
+export function materialListUrl(query: Record<string, string | null | undefined>, stamp: number = Date.now()): string {
+	const params = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => !!e[1]));
+	params.set("t", String(stamp));
+	return `/api/v1/material-requests/list.pdf?${params.toString()}`;
+}

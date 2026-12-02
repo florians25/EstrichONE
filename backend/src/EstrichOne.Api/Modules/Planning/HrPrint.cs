@@ -19,7 +19,7 @@ internal static class HrPrint
     };
 
     public static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CreateAsync(
-        EstrichOneDbContext db, HrService hr, ICompanyProfiles companies, TimeProvider clock, CancellationToken cancellationToken,
+        EstrichOneDbContext db, HrService hr, IPdfBranding branding, TimeProvider clock, CancellationToken cancellationToken,
         [FromQuery] int? year = null, [FromQuery] int? month = null)
     {
         var y = year is >= 2000 and <= 2100 ? year.Value : hr.Today.Year;
@@ -34,8 +34,7 @@ internal static class HrPrint
         var plan = await HrEndpoints.BuildPlanAsync(from, to, db, hr, cancellationToken);
         var holidays = plan.Holidays.ToDictionary(h => h.Date, h => h.Name);
         var types = (plan.Types ?? []).ToDictionary(t => t.Id);
-        var profile = await companies.GetProfileAsync(cancellationToken);
-        var company = new PdfCompany(profile?.Name ?? "EstrichONE", profile?.Street, profile?.PostalCode, profile?.City, profile?.Phone, profile?.Email, profile?.Website);
+        var company = await branding.GetAsync(cancellationToken);
         var title = month is null ? $"Teamkalender {y}" : $"Teamkalender {from.ToString("MMMM yyyy", German)}";
         var (document, section) = Create(title, "Personal", company, landscape: true);
 
@@ -128,13 +127,12 @@ internal static class HrPrint
 
     /// <summary>Jahresübersicht der Urlaubskonten (Querformat): je Mitarbeiter Anspruch, Übertrag, Verfall, genommen, geplant, beantragt, Rest, Tage je Art.</summary>
     public static async Task<FileContentHttpResult> AccountsAsync(
-        EstrichOneDbContext db, HrService hr, Access.Exports.IUserPermissions permissions, ICompanyProfiles companies, TimeProvider clock,
+        EstrichOneDbContext db, HrService hr, Access.Exports.IUserPermissions permissions, IPdfBranding branding, TimeProvider clock,
         CancellationToken cancellationToken, [FromQuery] int? year = null)
     {
         var y = year is >= 2000 and <= 2100 ? year.Value : hr.Today.Year;
         var rows = await AbsenceAdminEndpoints.RowsAsync(db, hr, permissions, y, cancellationToken);
-        var profile = await companies.GetProfileAsync(cancellationToken);
-        var company = new PdfCompany(profile?.Name ?? "EstrichONE", profile?.Street, profile?.PostalCode, profile?.City, profile?.Phone, profile?.Email, profile?.Website);
+        var company = await branding.GetAsync(cancellationToken);
         var (document, section) = Create($"Urlaubskonten {y}", "Personal", company, landscape: true);
         section.AddParagraph($"Urlaubskonten {y}", StyleNames.Heading1);
         var other = rows.SelectMany(r => r.Vacation.ByType ?? []).Where(t => t.TypeId != StandardAbsenceTypes.Vacation).Select(t => t.Name).Distinct()

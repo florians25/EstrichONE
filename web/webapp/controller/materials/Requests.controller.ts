@@ -80,6 +80,6 @@ export default class Requests extends BaseController {
 
 	onPickingList(): void {
 		const m = this.model();
-		openMaterialList({ status: m.getProperty("/status"), search: m.getProperty("/search"), neededTo: m.getProperty("/neededTo") });
+		void openMaterialList({ status: m.getProperty("/status"), search: m.getProperty("/search"), neededTo: m.getProperty("/neededTo") });
 	}
 }

@@ -279,8 +279,40 @@ internal sealed class RequestService(
             return RequestResult<MaterialRequestLine>.Fail(OrderFailure.NotEditable, exception.Message);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveListAsync(cancellationToken);
         return new(line);
+    }
+
+    /// <summary>
+    /// Zeilen des Materialbedarfs werden oft kurz nacheinander gespeichert (Enter, nächste Zeile; Menge und Bemerkung ändern; Abgleich der App).
+    /// Alle hängen an derselben Anforderung, deren Version die optimistische Sperre trägt. Speichern zwei Anfragen gleichzeitig, ging die
+    /// zweite bisher mit einem Fehler verloren (die Zeile fehlte danach in Liste und PDF). Jetzt wird nur die Version neu gelesen und erneut
+    /// gespeichert; die Zeilen selbst überschneiden sich nicht.
+    /// </summary>
+    private async Task SaveListAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateConcurrencyException conflict) when (attempt < 10
+                && conflict.Entries.All(e => e.Entity is MaterialRequest && e.State == EntityState.Modified))
+            {
+                foreach (var entry in conflict.Entries)
+                {
+                    var stored = await entry.GetDatabaseValuesAsync(cancellationToken);
+                    if (stored is null)
+                    {
+                        throw;
+                    }
+
+                    entry.Property(nameof(MaterialRequest.Version)).OriginalValue = stored[nameof(MaterialRequest.Version)];
+                }
+            }
+        }
     }
 
     /// <summary>Einkaufsliste: Zeile entfernen (nicht mehr, sobald sie in einer Bestellung ist).</summary>
@@ -306,7 +338,7 @@ internal sealed class RequestService(
         owner.Lines.Remove(line);
         db.Remove(line);
         db.Entry(owner).Property(r => r.UpdatedAt).IsModified = true;
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveListAsync(cancellationToken);
         return new(true);
     }
 

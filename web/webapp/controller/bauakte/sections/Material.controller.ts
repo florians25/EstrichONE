@@ -69,6 +69,8 @@ export default class Material extends SectionBase {
 	private rooms: RoomOverview | null = null;
 	private articles: OrderArticle[] = [];
 	private picked: OrderArticle | null = null;
+	/** Laufende Speicherungen der Liste (das PDF wartet darauf). */
+	private saving = new Set<Promise<boolean>>();
 
 	protected init(): void {
 		this.v().setModel(new JSONModel({ needs: [], orders: [], shop: [], reserve: 5, selectedNeeds: 0, canOrder: false, grouping: "status", units,
@@ -184,7 +186,14 @@ export default class Material extends SectionBase {
 		(this.v().byId("shopAdd") as Input).focus();
 	}
 
-	private async saveLine(id: string, line: Record<string, unknown>, added = false): Promise<boolean> {
+	private saveLine(id: string, line: Record<string, unknown>, added = false): Promise<boolean> {
+		const running = this.storeLine(id, line, added);
+		this.saving.add(running);
+		void running.finally(() => this.saving.delete(running));
+		return running;
+	}
+
+	private async storeLine(id: string, line: Record<string, unknown>, added: boolean): Promise<boolean> {
 		try {
 			const saved = await put<MaterialRequestLine>(`material-requests/lines/${id}`, { bauakteId: this.bauakteId, ...line });
 			const rows = this.mt().getProperty("/shop") as ShopRow[];
@@ -263,8 +272,9 @@ export default class Material extends SectionBase {
 		if (count) showToast(`${count} ${count === 1 ? "Position" : "Positionen"} in den Materialbedarf übernommen`);
 	}
 
-	onMaterialList(): void {
-		openMaterialList({ bauakteId: this.bauakteId });
+	async onMaterialList(): Promise<void> {
+		// Eine gerade geänderte Zeile (Menge, Bemerkung, Stand) wird erst gespeichert, dann erscheint sie im PDF.
+		await openMaterialList({ bauakteId: this.bauakteId }, Promise.all([...this.saving]));
 	}
 
 	onOpenOrder(event: Event): void {

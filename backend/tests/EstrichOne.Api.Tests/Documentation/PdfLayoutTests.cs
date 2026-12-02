@@ -1,0 +1,88 @@
+using EstrichOne.Api.Infrastructure.Pdf;
+using MigraDoc.DocumentObjectModel;
+using UglyToad.PdfPig;
+
+namespace EstrichOne.Api.Tests.Documentation;
+
+/// <summary>
+/// Gemeinsame Gestaltung aller Ausdrucke nach dem Vorbild der Bestellung: Kopf, Fußzeile mit Seitenzahlen, Tabellenstil und
+/// lange Wörter in schmalen Tabellenspalten.
+/// </summary>
+public sealed class PdfLayoutTests
+{
+    private static readonly PdfCompany Company = new("Estrichbau Beispiel GmbH", "Industriestraße 4", "84028", "Landshut", "0871 12345",
+        "buero@estrichbau-beispiel.example", "www.estrichbau-beispiel.example");
+
+    [Fact]
+    public void Breakable_LeavesFittingTextAlone_AndMakesOverlongWordsBreakable()
+    {
+        PdfReport.Breakable("09.12.2026", 1.9).ShouldBe("09.12.2026");
+        PdfReport.Breakable("Randdämmstreifen 8 mm", 4.1).ShouldBe("Randdämmstreifen 8 mm");
+        var mail = "bestellung.estrichbau-niederbayern-sued@baustoffhandel-beispiel.example";
+        var broken = PdfReport.Breakable(mail, 2.5);
+        broken.ShouldContain('­');
+        broken.Replace("­", "", StringComparison.Ordinal).ShouldBe(mail);
+    }
+
+    [Fact]
+    public void Report_UsesOrderStyle_HeaderFooterPageNumbers_AndKeepsLongWordsInsideTheTable()
+    {
+        var (document, section) = PdfReport.Create("Beispielliste", "Test", Company);
+        section.AddParagraph("Beispielliste", StyleNames.Heading1);
+        var table = PdfReport.AddTable(section, ("Name", 3.0, ParagraphAlignment.Left), ("Bemerkung", 2.2, ParagraphAlignment.Left),
+            ("Menge", 2.0, ParagraphAlignment.Right));
+        var overlong = "Sonderanfertigung-Randdämmstreifen-mit-Folienlasche-und-Klebestreifen";
+        PdfReport.AddRow(table, "Zeile 1", overlong, "12");
+        for (var i = 2; i < 90; i++)
+        {
+            PdfReport.AddRow(table, $"Zeile {i}", "kurz", "1");
+        }
+
+        using var pdf = PdfDocument.Open(PdfReport.Render(document));
+        pdf.NumberOfPages.ShouldBeGreaterThan(1);
+        var pages = pdf.GetPages().ToList();
+        var text = string.Join('\n', pages.Select(p => string.Join(' ', p.GetWords().Select(w => w.Text))));
+        text.ShouldContain($"Seite 1 von {pages.Count}");
+        text.ShouldContain("Industriestraße 4");
+        text.ShouldContain("Telefon 0871 12345");
+        // Folgeseiten: schmale Kopfzeile mit Firma und Beleg, Tabellenkopf wiederholt.
+        var second = string.Join(' ', pages[1].GetWords().Select(w => w.Text));
+        second.ShouldContain("Estrichbau Beispiel GmbH");
+        second.ShouldContain("Beispielliste");
+        second.ShouldContain("Bemerkung");
+
+        // Das lange Wort bleibt in seiner Spalte (2 cm Rand links, Spalten 3,0 und 2,2 cm): kein Buchstabe ragt in die Spalte „Menge“.
+        var columnLeft = (2.0 + 3.0) / 2.54 * 72;
+        var columnRight = (2.0 + 3.0 + 2.2) / 2.54 * 72;
+        var inColumn = pages[0].Letters.Where(l => l.BoundingBox.Left > columnLeft && l.BoundingBox.Left < columnRight && l.PointSize < 10).ToList();
+        string.Concat(inColumn.Select(l => l.Value)).Replace("-", "", StringComparison.Ordinal).ShouldContain("SonderanfertigungRanddämmstreifen");
+        inColumn.ShouldAllBe(l => l.BoundingBox.Right <= columnRight + 1);
+    }
+
+    [Fact]
+    public void FormLetter_And_Report_ShareFooterAndTableStyle()
+    {
+        var (letter, letterSection) = PdfFormLetter.Create("Bestellung B-1", "Bestellung", Company, ["Baustoffe Beispiel KG", "Hauptstraße 1", "84028 Landshut"],
+            null, [("Bestell-Nr.", "B-1")], "Bestellung B-1");
+        PdfFormLetter.AddPositions(letterSection, ("Pos.", 10, ParagraphAlignment.Left), ("Bezeichnung", 100, ParagraphAlignment.Left));
+        var (report, reportSection) = PdfReport.Create("Liste", "Test", Company);
+        PdfReport.AddTable(reportSection, ("Pos.", 1.0, ParagraphAlignment.Left), ("Bezeichnung", 10.0, ParagraphAlignment.Left));
+
+        foreach (var section in new[] { letterSection, reportSection })
+        {
+            section.PageSetup.DifferentFirstPageHeaderFooter.ShouldBeTrue();
+            var head = (MigraDoc.DocumentObjectModel.Tables.Table)section.Elements.LastObject!;
+            head.Rows[0].Cells[1].Borders.Top.Width.Point.ShouldBe(0.75);
+            head.Rows[0].Shading.Color.IsEmpty.ShouldBeTrue();
+            head.Rows[0].HeadingFormat.ShouldBeTrue();
+        }
+
+        foreach (var document in new[] { letter, report })
+        {
+            using var pdf = PdfDocument.Open(PdfReport.Render(document));
+            var words = string.Join(' ', pdf.GetPage(1).GetWords().Select(w => w.Text));
+            words.ShouldContain("Seite 1 von 1");
+            words.ShouldContain("buero@estrichbau-beispiel.example");
+        }
+    }
+}

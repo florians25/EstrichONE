@@ -150,7 +150,9 @@ internal static class RequestEndpoints
             query = query.Where(r => r.NeededBy == null || r.NeededBy <= to);
         }
 
-        var requests = await query.OrderBy(r => r.CreatedAt).Take(1000).ToListAsync(cancellationToken);
+        // Die jüngsten Anforderungen zuerst begrenzen (die Ausgabe wird unten nach Termin sortiert), damit neue Zeilen nie herausfallen.
+        var requests = await query.OrderByDescending(r => r.CreatedAt).Take(1000).ToListAsync(cancellationToken);
+        requests.Reverse();
         var wanted = status switch
         {
             null or "" or "open" => [MaterialRequestStatus.Requested],
@@ -210,8 +212,9 @@ internal static class RequestEndpoints
 
         var lines = await QueryLinesAsync(db, access, bauakteId is null ? status : status ?? "all", bauakteId, search, neededTo, cancellationToken);
         var (bytes, name) = await pdf.RenderAsync(bauakteId, lines, status, cancellationToken);
-        // Anzeige im Rahmen derselben Herkunft (PDF-Vorschau im Web).
+        // Anzeige im Rahmen derselben Herkunft (PDF-Vorschau im Web); immer frisch, nie aus einem Zwischenspeicher (Browser, App, Proxy).
         http.Items[EstrichOne.Api.Infrastructure.Http.SecurityHeadersMiddleware.AllowSameOriginFramingKey] = true;
+        http.Response.Headers.CacheControl = "private, no-store";
         var disposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
         disposition.SetHttpFileName(name);
         http.Response.Headers.ContentDisposition = disposition.ToString();

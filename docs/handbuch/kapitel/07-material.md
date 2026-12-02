@@ -49,8 +49,10 @@ Jeder mit dem Recht **Material anfordern** ergänzt die Liste; Lieferant und Lag
 Büro eine Zeile in eine Bestellung übernommen hat, ist sie gesperrt (Hinweis „In Bestellung …, Änderungen nur durch das
 Büro“); ihr Stand folgt dann dem Wareneingang.
 
-**Materialliste (PDF)** erstellt den Materialbedarf mit Menge, Einheit, Stand, Quelle (Lager oder Bestellung) und Termin
-im Briefstil Ihrer Firma, zum Drucken oder Weitergeben.
+**Materialliste (PDF)** erstellt den Materialbedarf mit allen Zeilen: Material, Artikelnummer, Menge, Einheit, Stand (mit
+Quelle Lager oder Bestellung und Liefertermin), Benötigt bis und Bemerkung, im Briefstil Ihrer Firma wie die Bestellung. Die
+Vorschau öffnet sich in einem Dialog mit **Herunterladen** und **In neuem Tab öffnen**. Eine eben geänderte Zeile wird vorher
+gespeichert, damit sie im PDF steht.
 
 In den Apps (iOS und Android) steht der Materialbedarf in der Bauakte unter **Materialbedarf**: Eingabezeile mit Return,
 Lupe für die Artikelsuche, Mengen mit Plus und Minus, Kreis links zum Abhaken, Antippen der Zeile zum Bearbeiten,
