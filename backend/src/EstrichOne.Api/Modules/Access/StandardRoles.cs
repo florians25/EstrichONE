@@ -17,6 +17,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
     public static readonly Guid SiteWorkerId = Guid.Parse("01a00000-0000-7000-8000-000000000003");
     public static readonly Guid ItAdministratorId = Guid.Parse("01a00000-0000-7000-8000-000000000004");
     public static readonly Guid SubcontractorId = PortalRoles.SubcontractorRoleId;
+    public static readonly Guid PieceworkId = Guid.Parse("01a00000-0000-7000-8000-000000000006");
 
     public int Order => 10;
 
@@ -32,17 +33,20 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
             P.NotificationsSend, P.ChatUse, P.ChatAdmin, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.InvoicesAssign,
             P.QuotationsPrepare, P.QuotationsRead, P.OrderConfirmationsRead, P.OrderConfirmationsEdit, P.SalesInvoicesRead, P.SalesInvoicesEdit,
             P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage,
+            P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,
         ]),
         (SiteWorkerId, "Baustelle", "Alle Bauakten sehen; zugeteilte anlegen, bearbeiten und dokumentieren.",
         [
             P.BauaktenRead, P.BauaktenCreate, P.BauaktenEdit, P.ContactsRead, P.FilesUpload, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite,
-            P.WorkRead, P.WorkEdit, P.PlanningRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord,
+            P.WorkRead, P.WorkEdit, P.PlanningRead, P.AbsenceRequest, P.DevicesSelfEnroll, P.ChatUse, P.FuelRecord, P.TimesheetsOwn,
         ]),
         (ItAdministratorId, "IT-Administration", "Geräte, Support und Backups verwalten.",
         [
             P.DevicesRead, P.DevicesManage, P.DevicesWipe, P.DevicesSelfEnroll, P.HelpdeskAgent, P.HelpdeskManage, P.FeedbackManage, P.BackupManage,
             P.UsersManage, P.AuditRead,
         ]),
+        (PieceworkId, "Akkordpflege", "Übergebene Stundenzettel öffnen und nur die Akkordspalten pflegen (Akkord, Anzahl Arbeiter, m²).",
+            [P.TimesheetsPiecework, P.TimesheetsOwn]),
         (SubcontractorId, "Subunternehmer", "Zugang zum Subunternehmerportal: nur freigegebene Baustellen. Vergabe über Verwaltung › Subunternehmer.", []),
     ];
 

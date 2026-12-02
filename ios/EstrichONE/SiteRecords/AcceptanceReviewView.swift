@@ -18,6 +18,8 @@ struct AcceptanceReviewView: View {
 
     @Environment(\.shotScene) private var shotScene
     @State private var signing: Side?
+    /// Geschlossener Fehler (der Fehler selbst kommt vom aufrufenden Formular).
+    @State private var dismissedError: String?
 
     private enum Side: String, Identifiable {
         case client, contractor
@@ -101,7 +103,8 @@ struct AcceptanceReviewView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Theme.canvas)
-            .errorBanner($error, identifier: "acceptanceError")
+            .errorBanner(Binding(get: { error == dismissedError ? nil : error }, set: { if $0 == nil { dismissedError = error } }),
+                         identifier: "acceptanceError")
             .navigationTitle("Zusammenfassung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

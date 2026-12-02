@@ -25,6 +25,7 @@ using EstrichOne.Api.Modules.Setup;
 using EstrichOne.Api.Modules.Subcontractors;
 using EstrichOne.Api.Modules.Sync;
 using EstrichOne.Api.Modules.Teams;
+using EstrichOne.Api.Modules.Timesheets;
 using EstrichOne.Api.Modules.Work;
 
 namespace EstrichOne.Api.Infrastructure.Modules;
@@ -50,6 +51,7 @@ public static class ModuleCatalog
         new CallsModule(),
         new MaterialsModule(),
         new FuelModule(),
+        new TimesheetsModule(),
         new SetupModule(),
         new SyncModule(),
         new NoticesModule(),

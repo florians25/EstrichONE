@@ -110,6 +110,8 @@ public static class NotificationEvents
     public const string AbsenceRequested = "absence.requested";
     public const string AbsenceCancelled = "absence.cancelled";
     public const string AbsenceWarning = "absence.warning";
+    public const string TimesheetHandedOver = "timesheet.handed_over";
+    public const string TimesheetReturned = "timesheet.returned";
     public const string AbsencePlanningImpact = "absence.planning_impact";
     public const string TicketUpdated = "ticket.updated";
     public const string TicketCreated = "ticket.created";
@@ -159,6 +161,8 @@ public static class NotificationEvents
             "Eine neue Abwesenheit betrifft geplante Einsätze oder Kolonnen (ohne Grund der Abwesenheit)."),
         new(AbsenceWarning, "Personal", "Hinweise zu Abwesenheiten (Personalverwaltung)",
             "Neue Abwesenheitsmeldung oder Hinweis zum Prüfen, z. B. fehlender Nachweis oder Frist. Einzelheiten nur in EstrichONE."),
+        new(TimesheetHandedOver, "Personal", "Stundenzettel zur Akkordpflege", "Das Büro hat Ihnen einen Stundenzettel zur Akkordpflege übergeben (Modul Stundenzettel)."),
+        new(TimesheetReturned, "Personal", "Akkord gepflegt", "Ein Stundenzettel kommt mit gepflegtem Akkord aus der Akkordpflege zurück ans Büro (Modul Stundenzettel)."),
         new(TicketUpdated, "Support", "Supportticket", "Antwort oder Statusänderung an Ihrem Ticket."),
         new(TicketCreated, "Support", "Neues Ticket (Bearbeitung)", "Ein neues Ticket für Ihre Gruppe oder ohne zuständige Person ist eingegangen."),
         new(TicketAssigned, "Support", "Ticket mir zugewiesen (Bearbeitung)", "Ihnen wurde ein Ticket zugewiesen."),
