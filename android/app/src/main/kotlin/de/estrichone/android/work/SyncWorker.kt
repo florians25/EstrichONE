@@ -37,7 +37,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // Wurde die App beendet, startet WorkManager den Prozess neu: kurz warten, bis die Sitzung wiederhergestellt ist,
         // sonst blieben Fotos liegen, bis die App wieder geöffnet wird. (Poolgeräte brauchen die PIN: dort entfällt der Lauf.)
         val session = model.session.value ?: withTimeoutOrNull(25_000) { model.session.first { it != null } } ?: return Result.success()
-        if (session.isDemo) return Result.success()
+        // Demo und Subunternehmerportal: kein Abgleich im Hintergrund.
+        if (session.isDemo || session.user.isPortal) return Result.success()
         val outcome = withContext(Dispatchers.Main) { session.synchronize() }
         // Ausstehende Änderungen oder Fotos und der Abgleich ist gescheitert: WorkManager wiederholt mit wachsendem Abstand.
         val retry = outcome != SyncOutcome.Completed && !session.store.summary().isSettled

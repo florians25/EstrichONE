@@ -156,7 +156,7 @@ internal static class AbsenceAdminEndpoints
         db.RemoveRange(old);
         var employees = await db.Set<Employee>().AsNoTracking().Where(e => e.UserId != null).ToListAsync(cancellationToken);
         var byUser = employees.GroupBy(e => e.UserId!.Value).ToDictionary(g => g.Key, g => g.First());
-        var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive).Select(u => u.Id).ToListAsync(cancellationToken);
+        var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && !u.IsPortalUser).Select(u => u.Id).ToListAsync(cancellationToken);
         var count = 0;
         foreach (var userId in users)
         {

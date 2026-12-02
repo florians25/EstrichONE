@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Images
 import de.estrichone.android.support.Links
+import de.estrichone.core.FeedbackKind
 import de.estrichone.core.Acceptance
 import de.estrichone.core.AcceptanceResult
 import de.estrichone.core.ApiException
@@ -232,7 +233,7 @@ fun InspectionScreen(bauakteId: String, id: String?) {
                 }
                 MissingList(missing)
             }
-            error?.let { Text(it, color = tones.danger) }
+            ErrorToBanner(error) { error = null }
             if (!readOnly) {
                 Button(onClick = {
                     try {
@@ -262,10 +263,10 @@ fun InspectionScreen(bauakteId: String, id: String?) {
                     loading = false
                     val name = "Erstbegehungsprotokoll.pdf"
                     when {
-                        bytes == null -> model.message(if (existing.syncState == SyncState.Synced) "Das Protokoll ist nur mit Verbindung zum Server verfügbar."
-                            else "Das Protokoll wird nach der Übertragung auf dem Server erstellt.")
+                        bytes == null -> if (existing.syncState == SyncState.Synced) model.error("Das Protokoll ist nur mit Verbindung zum Server verfügbar.")
+                            else model.message("Das Protokoll wird nach der Übertragung auf dem Server erstellt.", FeedbackKind.Info)
                         share -> { Links.share(context, bytes, name, "application/pdf") }
-                        !Links.open(context, bytes, name, "application/pdf") -> model.message("Keine App zum Anzeigen von PDF gefunden.")
+                        !Links.open(context, bytes, name, "application/pdf") -> model.error("Keine App zum Anzeigen von PDF gefunden.")
                         else -> Unit
                     }
                 }
@@ -422,7 +423,7 @@ private fun AcceptanceFlow(bauakteId: String) {
                     Secondary("Nach dem Abschluss erstellt der Server das Protokoll als PDF. Sie können es danach ansehen, teilen und dem Kunden per E-Mail senden.")
                 }
             }
-            error?.let { Text(it, color = tones.danger) }
+            ErrorToBanner(error) { error = null }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (step > 0) OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f).height(56.dp)) { Text("Zurück") }
                 if (step < 2) {
@@ -495,8 +496,8 @@ private fun AcceptanceProtocol(bauakteId: String, id: String) {
         val bytes = session.content(file)
         busy = false
         when {
-            bytes == null -> model.message("Das Protokoll ist gerade nicht verfügbar. Mit Verbindung erneut versuchen.")
-            !action(bytes, file.originalName.ifBlank { "$title.pdf" }) -> model.message(failure)
+            bytes == null -> model.error("Das Protokoll ist gerade nicht verfügbar. Mit Verbindung erneut versuchen.")
+            !action(bytes, file.originalName.ifBlank { "$title.pdf" }) -> model.error(failure)
             else -> Unit
         }
     }

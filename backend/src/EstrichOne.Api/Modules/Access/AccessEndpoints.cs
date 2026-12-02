@@ -27,7 +27,7 @@ internal static class AccessEndpoints
         access.MapGet("/me/permissions", async (IUserPermissions permissions, CancellationToken cancellationToken) =>
                 TypedResults.Ok((await permissions.GetAsync(cancellationToken)).Order(StringComparer.Ordinal).ToList()))
             .WithName("GetMyPermissions").WithSummary("Rechte des angemeldeten Benutzers (steuert die Oberfläche; geprüft wird immer serverseitig)")
-            .AllowPendingDevice();
+            .AllowPendingDevice().AllowPortalUser();
 
         access.MapGet("/permissions", () => TypedResults.Ok(Permissions.All))
             .WithName("GetPermissionCatalog").WithSummary("Alle verfügbaren Rechte")
@@ -77,6 +77,13 @@ internal static class AccessEndpoints
         if (!await db.Set<User>().AnyAsync(user => user.Id == userId, cancellationToken))
         {
             return Problem(StatusCodes.Status404NotFound, "USER_NOT_FOUND", "Benutzer nicht gefunden");
+        }
+
+        // Portalzugänge (Subunternehmer) behalten genau ihre Rolle; die Rolle selbst gibt es nur über das Portal.
+        var portalUser = await db.Set<User>().AnyAsync(user => user.Id == userId && user.IsPortalUser, cancellationToken);
+        if (portalUser || request.RoleIds.Contains(PortalRoles.SubcontractorRoleId))
+        {
+            return Problem(StatusCodes.Status422UnprocessableEntity, PortalRoles.Code, PortalRoles.Message);
         }
 
         // Weder Rollen mit fremden Rechten vergeben noch einem Konto mit höheren Rechten Rollen nehmen.

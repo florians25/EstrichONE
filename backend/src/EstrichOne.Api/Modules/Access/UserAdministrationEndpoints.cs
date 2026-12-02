@@ -14,7 +14,7 @@ namespace EstrichOne.Api.Modules.Access;
 public sealed record UserListItem(
     Guid Id, string DisplayName, string UserName, string? Email, string? Phone, bool IsActive, DateTimeOffset? LastLoginAt,
     IReadOnlyList<Guid> RoleIds, long Version, bool TwoFactorEnabled = false, int FailedLoginCount = 0, DateTimeOffset? LockedUntil = null,
-    string? LockReason = null);
+    string? LockReason = null, bool IsPortalUser = false);
 
 public sealed record CreateUserRequest(
     [property: Required, MaxLength(User.MaxNameLength)] string DisplayName,
@@ -121,6 +121,11 @@ internal static class UserAdministrationEndpoints
         ICurrentUser current, IAuditLog audit, AccessLetterService letters, PrivilegeGuard guard, HttpRequest http, CancellationToken cancellationToken)
     {
         var roleIds = request.RoleIds.Distinct().ToList();
+        if (roleIds.Contains(PortalRoles.SubcontractorRoleId))
+        {
+            return Problem(StatusCodes.Status422UnprocessableEntity, PortalRoles.Code, PortalRoles.Message);
+        }
+
         if (await db.Set<Role>().CountAsync(r => roleIds.Contains(r.Id), cancellationToken) != roleIds.Count)
         {
             return Problem(StatusCodes.Status422UnprocessableEntity, "UNKNOWN_ROLE", "Mindestens eine der Rollen existiert nicht.");
@@ -261,7 +266,7 @@ internal sealed class UserAdministration(EstrichOneDbContext db, IUserAccounts a
             var lockout = lockouts.GetValueOrDefault(u.Id);
             return new UserListItem(u.Id, u.DisplayName, u.UserName, u.Email, u.Phone, u.IsActive, u.LastLoginAt,
                 roles[u.Id].ToList(), u.Version, withTwoFactor.Contains(u.Id), lockout?.FailedAttempts ?? 0, lockout?.LockedUntil,
-                lockout?.LockedUntil is null ? null : $"Zu viele Fehlversuche ({lockout.FailedAttempts} falsche Anmeldungen)");
+                lockout?.LockedUntil is null ? null : $"Zu viele Fehlversuche ({lockout.FailedAttempts} falsche Anmeldungen)", u.IsPortalUser);
         }).ToList();
     }
 

@@ -378,11 +378,15 @@ enum QuickPlanRunner {
         let message: String
         /// Beim Server angekommen (nicht nur vorgemerkt).
         let sent: Bool
+        /// Vorgemerkt (ohne Verbindung) bzw. fehlgeschlagen: als Hinweis bzw. Fehler oben anzeigen.
+        var kind: BannerMessage.Kind = .success
+
+        var banner: BannerMessage { BannerMessage(kind: kind, text: message) }
     }
 
     @MainActor
     static func perform(_ change: PlanChange, confirmation: String, model: AppModel) async -> Outcome {
-        guard let active = model.active else { return Outcome(message: "Nicht angemeldet.", sent: false) }
+        guard let active = model.active else { return Outcome(message: "Nicht angemeldet.", sent: false, kind: .error) }
         do throws(APIError) {
             let result = try await active.client.apply(change)
             if let store = active.sync?.store {
@@ -396,12 +400,12 @@ enum QuickPlanRunner {
                 do {
                     try await PlanningOutbox(store: store).add(change)
                     return Outcome(message: "Keine Verbindung. Vorgemerkt, Versand beim Öffnen der Disposition.",
-                                   sent: false)
+                                   sent: false, kind: .info)
                 } catch {
-                    return Outcome(message: "Keine Verbindung. Die Änderung konnte nicht vorgemerkt werden.", sent: false)
+                    return Outcome(message: "Keine Verbindung. Die Änderung konnte nicht vorgemerkt werden.", sent: false, kind: .error)
                 }
             }
-            return Outcome(message: error.serverMessage ?? error.message, sent: false)
+            return Outcome(message: error.serverMessage ?? error.message, sent: false, kind: .error)
         }
     }
 }

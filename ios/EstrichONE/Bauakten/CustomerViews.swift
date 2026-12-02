@@ -184,10 +184,8 @@ struct NewCustomerForm: View {
             }
             SimilarCustomersSection(similar: similar) { onCreated($0) }
             LexwareCheckSection(state: $lexware) { onCreated($0) }
-            if let errorMessage {
-                Section { StatusMessage(kind: .error, text: errorMessage) }
-            }
         }
+        .errorBanner($errorMessage)
         .navigationTitle("Neuer Kunde")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -207,7 +205,6 @@ struct NewCustomerForm: View {
             let result = await LexwareCustomerCheck.run(model, customer)
             if !Task.isCancelled { lexware = LexwareCheckState(check: result) }
         }
-        .sensoryFeedback(.error, trigger: errorMessage) { _, new in new != nil }
         .alert(LexwareCustomerCheck.uncheckedTitle, isPresented: $lexware.askUnchecked) {
             Button("Ohne Prüfung anlegen") { Task { await save(uncheckedConfirmed: true) } }
             Button("Abbrechen", role: .cancel) {}

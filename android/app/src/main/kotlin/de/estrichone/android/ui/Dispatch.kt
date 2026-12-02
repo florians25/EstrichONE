@@ -118,6 +118,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import de.estrichone.android.support.Links
+import de.estrichone.core.FeedbackKind
 import de.estrichone.core.ApiDate
 import de.estrichone.core.ApiException
 import de.estrichone.core.BacklogEntry
@@ -238,9 +239,9 @@ fun DispatchScreen(initialDay: String? = null, scene: String? = null) {
                 }
                 PlanOutcome.Queued -> {
                     pending = withContext(Dispatchers.IO) { desk.outbox.entries() }
-                    model.message(DispatchDesk.QUEUED)
+                    model.message(DispatchDesk.QUEUED, FeedbackKind.Info)
                 }
-                is PlanOutcome.Failed -> model.message(outcome.message)
+                is PlanOutcome.Failed -> model.error(outcome.message)
             }
         }
     }
@@ -256,7 +257,7 @@ fun DispatchScreen(initialDay: String? = null, scene: String? = null) {
             }
             when (outcome) {
                 is PlanOutcome.Applied -> { model.message(outcome.message); load() }
-                is PlanOutcome.Failed -> model.message(outcome.message)
+                is PlanOutcome.Failed -> model.error(outcome.message)
                 PlanOutcome.Queued -> Unit
             }
         }
@@ -1016,8 +1017,8 @@ fun QuickPlanHost(request: QuickPlanRequest?, onClose: () -> Unit, onChanged: (S
                     model.message(QuickPlan.confirmation(change, outcome.message, outcome.warnings))
                     onChanged(change.targetDay ?: fallbackDay)
                 }
-                PlanOutcome.Queued -> model.message(DispatchDesk.QUEUED)
-                is PlanOutcome.Failed -> model.message(outcome.message)
+                PlanOutcome.Queued -> model.message(DispatchDesk.QUEUED, FeedbackKind.Info)
+                is PlanOutcome.Failed -> model.error(outcome.message)
             }
         }
     }

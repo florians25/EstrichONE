@@ -28,7 +28,7 @@ export default class SettingsController extends BaseController {
 			themeAuto: themes.current === AUTO,
 			themeSelected: themes.current === AUTO ? themes.model.getProperty("/theme") : themes.current,
 			currentPassword: "", newPassword: "", repeatPassword: "", totp: null, totpCode: "", disablePassword: "",
-			admins: [], system: {}, versions: []
+			admins: [], lockedAdmins: 0, system: {}, versions: []
 		});
 		await this.run(async () => {
 			const [admins, system, versions, consoleUpdate] = await Promise.all([
@@ -39,7 +39,15 @@ export default class SettingsController extends BaseController {
 			]);
 			this.settings.setProperty("/consoleUpdate", consoleUpdate);
 			this.settings.setProperty("/consoleTarget", consoleUpdate?.latest ?? "");
-			this.settings.setProperty("/admins", admins);
+			// Automatische Sperre nach Fehlversuchen: „Gesperrt bis 14:35 Uhr“ und Hinweis über der Tabelle.
+			const list = (admins as { locked?: boolean; lockedUntil?: string | null }[]).map((a) => ({
+				...a,
+				lockText: a.locked && a.lockedUntil
+					? `Gesperrt bis ${new Date(/([zZ]|[+-]\d\d:\d\d)$/.test(a.lockedUntil) ? a.lockedUntil : `${a.lockedUntil}Z`).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`
+					: ""
+			}));
+			this.settings.setProperty("/admins", list);
+			this.settings.setProperty("/lockedAdmins", list.filter((a) => a.locked).length);
 			this.settings.setProperty("/system", system);
 			this.settings.setProperty("/versions", versions.versions);
 			const wizard = await get<{ secondaryRepository?: string | null }>("/api/setup-wizard").catch(() => ({ secondaryRepository: "" }));
@@ -186,10 +194,19 @@ export default class SettingsController extends BaseController {
 		});
 	}
 
-	public async onUnlockAdmin(event: Event): Promise<void> {
-		const id = (event.getSource() as Control).getBindingContext("settings")!.getProperty("id") as string;
-		await this.run(() => post(`/api/admins/${id}/unlock`));
-		await this.load();
+	public onUnlockAdmin(event: Event): void {
+		const admin = (event.getSource() as Control).getBindingContext("settings")!.getObject() as { id: string; userName: string; lockText: string };
+		MessageBox.confirm(`${admin.lockText} wegen zu vieler Fehlversuche. Sperre und Zähler der Fehlversuche werden sofort zurückgesetzt; „${admin.userName}“ kann sich danach direkt wieder anmelden.`, {
+			title: `„${admin.userName}“ entsperren?`,
+			actions: ["Entsperren", MessageBox.Action.CANCEL],
+			emphasizedAction: "Entsperren",
+			onClose: async (choice: string) => {
+				if (choice === "Entsperren") {
+					await this.run(() => post(`/api/admins/${admin.id}/unlock`));
+					await this.load();
+				}
+			}
+		});
 	}
 
 	public onConsoleUpdate(): void {

@@ -13,7 +13,7 @@ struct FuelReceiptsView: View {
     @State private var message: String?
     @State private var creating = false
     @State private var opened: FuelReceipt?
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
 
     var body: some View {
         List {

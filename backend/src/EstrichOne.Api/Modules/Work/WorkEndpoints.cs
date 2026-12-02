@@ -132,7 +132,7 @@ internal static class WorkEndpoints
                 : TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "ID bereits vergeben", extensions: new Dictionary<string, object?> { ["code"] = "ID_CONFLICT" });
         }
 
-        if (request.AssigneeUserId is { } assignee && !await db.Set<User>().AnyAsync(u => u.Id == assignee && u.IsActive, cancellationToken))
+        if (request.AssigneeUserId is { } assignee && !await db.Set<User>().AnyAsync(u => u.Id == assignee && u.IsActive && !u.IsPortalUser, cancellationToken))
         {
             return Validation("Der zugewiesene Benutzer existiert nicht oder ist gesperrt.");
         }
@@ -180,7 +180,7 @@ internal static class WorkEndpoints
 
         var previousAssignee = item.AssigneeUserId;
         var assignee = request.Unassign ? null : request.AssigneeUserId ?? item.AssigneeUserId;
-        if (request.AssigneeUserId is { } newAssignee && !await db.Set<User>().AnyAsync(u => u.Id == newAssignee && u.IsActive, cancellationToken))
+        if (request.AssigneeUserId is { } newAssignee && !await db.Set<User>().AnyAsync(u => u.Id == newAssignee && u.IsActive && !u.IsPortalUser, cancellationToken))
         {
             return Validation("Der zugewiesene Benutzer existiert nicht oder ist gesperrt.");
         }

@@ -223,7 +223,7 @@ class Notices {
 
 	/** Backup-/Archivstatus (rot/gelb), nur angemeldet; der Server liefert nur Banner für Eingerichtetes. */
 	private async refreshHealth(): Promise<void> {
-		if (!session.data.user) return;
+		if (!session.data.user || session.isPortalUser) return;
 		try {
 			const response = await fetch("/api/v1/system/health-banner", { credentials: "same-origin", headers: { Accept: "application/json" } });
 			if (!response.ok) return;

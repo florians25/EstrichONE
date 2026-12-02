@@ -51,6 +51,9 @@ public static class AppModules
     public const string SalesPayments = "salesPayments";
     public const string Purchases = "purchases";
 
+    /// <summary>Subunternehmerportal (eigene Zugänge für Subunternehmer, Freigabe je Bauakte).</summary>
+    public const string Subcontractors = "subcontractors";
+
     /// <summary>Eingangsbelege hochladen und an Lexware Office übergeben (Belegeingang); setzt „Eingangsbelege“ voraus.</summary>
     public const string PurchasesUpload = "purchasesUpload";
     /// <summary>
@@ -134,6 +137,9 @@ public static class AppModules
         new(Defects, "site", "Mängel", "Mängel erfassen, zuweisen und beheben (mit Fotos).", [], NotificationEvents: ["work.assigned"]),
         new(Approvals, "site", "Dokumentfreigaben", "Dokumente zur Genehmigung vorlegen und freigeben.", [],
             NotificationEvents: ["approval.requested", "approval.decided"]),
+        new(Subcontractors, "site", "Subunternehmerportal",
+            "Eigene Zugänge für Subunternehmer im Web und in den Apps: nur freigegebene Baustellen mit Plänen, Dokumenten, Hinweisen und Terminen, Foto-Upload und Rückmeldungen. Freigabe je Bauakte mit Zeitraum.",
+            [], NotificationEvents: ["subcontractor.feedback"]),
         new(Dossiers, "site", "Aktenarchiv", "Abgeschlossene Bauakten als unveränderliche Archivakte ablegen und abrufen.", []),
 
         new(Helpdesk, "service", "Helpdesk", "Supporttickets an die IT mit Diagnose und Anhängen.", [], NotificationEvents: ["ticket.updated", "ticket.created", "ticket.assigned", "ticket.mentioned", "ticket.overdue"]),

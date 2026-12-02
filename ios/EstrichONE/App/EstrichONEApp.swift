@@ -156,11 +156,11 @@ struct RootView: View {
                     InactivityMonitor(timeout: model.poolInactivityTimeout) { model.inactivityTimeoutElapsed() }
                 }
             }
-            .alert("Hinweis", isPresented: $model.hasNotice) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(model.notice ?? "")
-            }
+            // App-weite Hinweise (Sitzung beendet, Demo nicht startbar …) als Banner oben statt als Dialog.
+            .messageBanner(Binding(
+                get: { model.notice.map { BannerMessage(kind: .warning, text: $0, id: "notice:\($0)") } },
+                set: { if $0 == nil { model.notice = nil } }
+            ), identifier: "noticeBanner")
             // Hinweis auf neue Version, Sperre unter der Mindestversion, „Neu in dieser Version“ (docs/app-updates.md).
             .appUpdates(model)
     }
@@ -173,6 +173,13 @@ struct RootView: View {
         case "start-adresse": OnboardingView(initialPath: [.address(nil)])
         case "anmelden": SignInView(prefilledUserName: "m.huber")
         case "anmelden-code": SignInView(prefilledUserName: "s.berger", showsTwoFactorStep: true)
+        case "anmelden-fehler":
+            SignInView(prefilledUserName: "m.huber", shownError: .server(status: 401, code: "INVALID_CREDENTIALS",
+                                                                          message: "Anmeldename oder Passwort ist nicht korrekt."))
+        case "anmelden-gesperrt":
+            SignInView(prefilledUserName: "m.huber", shownError: .server(status: 429, code: "LOGIN_LOCKED", message: nil))
+        case "anmelden-offline": SignInView(prefilledUserName: "m.huber", shownError: .offline)
+        case "anmelden-zertifikat": SignInView(prefilledUserName: "m.huber", shownError: .certificateInvalid)
         case "sitzung-beendet": SignInView(prefilledUserName: "m.huber")
         case "gesperrt": AppLockView(preview: true)
         case "warten": WaitingForApprovalView()
@@ -202,6 +209,9 @@ struct RootView: View {
             AppLockView()
         case .waitingForApproval:
             WaitingForApprovalView()
+        case .home where model.active?.user.isPortal == true || shotScene?.hasPrefix("portal") == true:
+            // Subunternehmerportal: nur freigegebene Baustellen (docs/subunternehmerportal.md).
+            PortalRootView()
         case .home:
             // Screenshot-Modus: je Bildschirm frisch aufbauen (Blätter und Navigation zurücksetzen).
             MainTabView()

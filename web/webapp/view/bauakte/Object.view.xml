@@ -206,6 +206,12 @@
 					<mvc:XMLView id="secContacts" viewName="estrichone.view.bauakte.sections.Contacts" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="subunternehmer" title="{i18n>akte.sec.subcontractors}" titleUppercase="false"
+				visible="{= ${session>/permissions/subcontractors.manage} === true &amp;&amp; ${session>/modules/subcontractors} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secSubcontractors" viewName="estrichone.view.bauakte.sections.Subcontractors" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="dokumente" title="{i18n>akte.sec.documents}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secDocuments" viewName="estrichone.view.bauakte.sections.Documents" async="true"/>

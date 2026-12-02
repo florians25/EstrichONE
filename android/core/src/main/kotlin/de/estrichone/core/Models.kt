@@ -17,7 +17,14 @@ data class ServerInfo(
 )
 
 @Serializable
-data class UserSummary(val id: String, val displayName: String, val userName: String, val email: String? = null)
+data class UserSummary(
+    val id: String, val displayName: String, val userName: String, val email: String? = null,
+    /** Portalkonto eines Subunternehmers: die App zeigt nur das Subunternehmerportal. Ältere Server senden es nicht. */
+    val isPortalUser: Boolean? = null,
+) {
+    /** Nur das Subunternehmerportal (keine Synchronisation, keine Bauakten, keine Planung). */
+    val isPortal: Boolean get() = isPortalUser == true
+}
 
 @Serializable
 data class TokenResponse(

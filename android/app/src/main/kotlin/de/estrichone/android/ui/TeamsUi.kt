@@ -51,7 +51,7 @@ fun TeamsAction(targets: TeamsTargets? = null) {
     val context = LocalContext.current
     val model = LocalModel.current
     val target = targets ?: teams?.takeIf { it.available }?.homeTargets ?: return
-    IconButton(onClick = { if (!Links.teams(context, target)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") }) {
+    IconButton(onClick = { if (!Links.teams(context, target)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.") }) {
         Icon(Icons.Filled.Groups, "In Teams öffnen")
     }
 }
@@ -88,7 +88,7 @@ fun TeamsPeopleDialog(onDismiss: () -> Unit) {
                         items(list.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }, key = { it.userId }) { person ->
                             TextButton(onClick = {
                                 val targets = TeamsChatLinks.targets(listOf(person))
-                                if (targets == null || !Links.teams(context, targets)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
+                                if (targets == null || !Links.teams(context, targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
                                 onDismiss()
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text(person.name, Modifier.fillMaxWidth())

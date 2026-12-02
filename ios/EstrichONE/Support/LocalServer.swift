@@ -122,6 +122,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if path.hasPrefix("/api/v1/bauakten/"), path.contains("/lexware/vouchers/"), path.hasSuffix("/document"), !path.contains("-entwurf/") {
             return demo.pdf
         }
+        // Subunternehmerportal (Screenshots): alle Dateien als Beispiel-PDF.
+        if path.hasPrefix("/api/v1/portal/sites/"), path.hasSuffix("/content") { return demo.pdf }
         let parts = path.split(separator: "/")
         guard parts.count >= 5, parts[2] == "files", parts.last == "content" else { return nil }
         let id = String(parts[3]).lowercased()
@@ -132,6 +134,16 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         counter += 1
         if demo != nil, let lexware = demoLexware(path, body: body) { return lexware }
         switch path {
+        case "/api/v1/portal/me" where demo != nil:
+            return (200, DemoPortal.profile)
+        case "/api/v1/portal/sites" where demo != nil:
+            return (200, DemoPortal.sites)
+        case let portalPath where demo != nil && portalPath.hasPrefix("/api/v1/portal/sites/") && portalPath.hasSuffix("/messages"):
+            return (201, DemoPortal.message)
+        case let portalPath where demo != nil && portalPath.hasPrefix("/api/v1/portal/sites/") && portalPath.hasSuffix("/files"):
+            return (201, DemoPortal.uploaded)
+        case let portalPath where demo != nil && portalPath.hasPrefix("/api/v1/portal/sites/"):
+            return (200, DemoPortal.detail)
         case "/api/v1/server-info":
             return (serverInfoStatus, serverInfoBody)
         case "/api/v1/auth/login":

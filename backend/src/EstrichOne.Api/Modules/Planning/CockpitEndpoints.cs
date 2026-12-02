@@ -148,7 +148,7 @@ internal static class CockpitEndpoints
 
         var users = (request.UserIds ?? []).Distinct().ToList();
         var resources = (request.ResourceIds ?? []).Distinct().ToList();
-        if (await db.Set<User>().CountAsync(u => users.Contains(u.Id), ct) != users.Count
+        if (await db.Set<User>().CountAsync(u => users.Contains(u.Id) && !u.IsPortalUser, ct) != users.Count
             || await db.Set<Resource>().CountAsync(r => resources.Contains(r.Id), ct) != resources.Count
             || (request.CrewId is { } crewId && !await db.Set<Crew>().AnyAsync(c => c.Id == crewId, ct)))
         {
@@ -341,7 +341,7 @@ internal static class CockpitEndpoints
 
     private static async Task<ProblemHttpResult?> CheckPeopleAsync(EstrichOneDbContext db, List<Guid> users, List<Guid> resources,
         CancellationToken ct) =>
-        await db.Set<User>().CountAsync(u => users.Contains(u.Id), ct) != users.Count
+        await db.Set<User>().CountAsync(u => users.Contains(u.Id) && !u.IsPortalUser, ct) != users.Count
             || await db.Set<Resource>().CountAsync(r => resources.Contains(r.Id), ct) != resources.Count
             ? Validation("Unbekannte Mitarbeiter oder Geräte.")
             : null;

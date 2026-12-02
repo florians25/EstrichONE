@@ -206,7 +206,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
         scope.launch {
             runCatching { session.joinBauakte(id) }
                 .onSuccess { isMember = true; model.message("Als Beteiligter eingetragen. Bearbeiten ist freigeschaltet.") }
-                .onFailure { model.message(it.message ?: "Eintragen nicht möglich. Bitte mit Verbindung erneut versuchen.") }
+                .onFailure { model.error(it.message ?: "Eintragen nicht möglich. Bitte mit Verbindung erneut versuchen.") }
         }
     }
 
@@ -260,13 +260,13 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                 scope.launch {
                     val pdf = runCatching { session.api.bytes("bauakten/$id/report.pdf") }.getOrNull()
                     if (pdf != null) Links.open(context, pdf, "${b.numberText} ${b.title}.pdf", "application/pdf")
-                    else model.message("Das PDF ist nur mit Verbindung zum Server verfügbar.")
+                    else model.error("Das PDF ist nur mit Verbindung zum Server verfügbar.")
                 }
             })
             teamChat?.let { chat ->
                 DropdownMenuItem(text = { Text("Chat mit dem Team in Teams") }, leadingIcon = { Icon(Icons.Outlined.Groups, null) }, onClick = {
                     menu = false
-                    if (!Links.teams(context, chat.targets)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
+                    if (!Links.teams(context, chat.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
                 })
             }
             if (isMember) {
@@ -275,7 +275,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                     scope.launch {
                         runCatching { session.leaveBauakte(id) }
                             .onSuccess { isMember = false; model.message("Als Beteiligter ausgetragen.") }
-                            .onFailure { model.message(it.message ?: "Austragen nicht möglich. Bitte mit Verbindung erneut versuchen.") }
+                            .onFailure { model.error(it.message ?: "Austragen nicht möglich. Bitte mit Verbindung erneut versuchen.") }
                     }
                 })
             }
@@ -434,7 +434,7 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
             if (onPlan != null) QuickAction(Icons.Filled.EventAvailable, "Einplanen", Modifier.weight(1f).testTag("bauaktePlan"), onClick = onPlan)
             if (teamsLink != null) {
                 QuickAction(Icons.Outlined.Groups, "Teams", Modifier.weight(1f)) {
-                    if (!Links.teams(context, teamsLink.targets)) model.message("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
+                    if (!Links.teams(context, teamsLink.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")
                 }
             }
         }
@@ -883,7 +883,7 @@ private fun OnlineBauakteScreen(id: String, showBack: Boolean) {
                     scope.launch {
                         runCatching { session.joinBauakte(id) }
                             .onSuccess { model.message("Als Beteiligter eingetragen. Bearbeiten ist freigeschaltet.") }
-                            .onFailure { model.message(it.message ?: "Eintragen nicht möglich. Bitte mit Verbindung erneut versuchen.") }
+                            .onFailure { model.error(it.message ?: "Eintragen nicht möglich. Bitte mit Verbindung erneut versuchen.") }
                         working = false
                     }
                 }, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(BauakteNotAssignedException.JOIN) }

@@ -155,6 +155,15 @@ internal static class BauakteHistoryEndpoints
             "bauakte.acceptance_customer_approved" => $"Der Kunde ({Detail("name")}) hat das Abnahmeprotokoll online freigegeben.",
             "bauakte.acceptance_customer_rejected" => $"Der Kunde ({Detail("name")}) hat die Abnahme abgelehnt: „{Detail("comment")}“.",
             "bauakte.acceptance_completed" => $"Abnahmeprotokoll abgeschlossen ({AcceptanceResult(Detail("result"))}) und als PDF unter „Abnahmen“ abgelegt.",
+            "bauakte.subcontractor_shared" =>
+                $"{actor} hat die Bauakte für den Subunternehmer „{Detail("subcontractor")}“ freigegeben ({SharePeriod(Detail("from"), Detail("until"))}; {Detail("areas")}).",
+            "bauakte.subcontractor_share_changed" =>
+                $"{actor} hat die Freigabe für den Subunternehmer „{Detail("subcontractor")}“ geändert ({SharePeriod(Detail("from"), Detail("until"))}; {Detail("areas")}).",
+            "bauakte.subcontractor_unshared" => $"{actor} hat die Freigabe für den Subunternehmer „{Detail("subcontractor")}“ beendet.",
+            "bauakte.subcontractor_upload" => Detail("kind") == "photo"
+                ? $"{actor} (Subunternehmer {Detail("subcontractor")}) hat ein Foto im Portal hochgeladen."
+                : $"{actor} (Subunternehmer {Detail("subcontractor")}) hat das Dokument „{Detail("file")}“ im Portal hochgeladen.",
+            "bauakte.subcontractor_message" => $"{actor} (Subunternehmer {Detail("subcontractor")}) hat im Portal eine Nachricht geschrieben.",
             "bauakte.members_changed" => $"{actor} hat die zugewiesenen Mitarbeiter geändert.",
             "bauakte.member_joined" => $"{actor} hat sich als Beteiligter eingetragen.",
             "bauakte.member_left" => $"{actor} hat sich als Beteiligter ausgetragen.",
@@ -220,6 +229,14 @@ internal static class BauakteHistoryEndpoints
         "Supplier" => "Lieferant",
         "Subcontractor" => "Nachunternehmer",
         _ => "Beteiligter",
+    };
+
+    private static string SharePeriod(string from, string until) => (from.Length > 0, until.Length > 0) switch
+    {
+        (true, true) => $"vom {Day(from)} bis {Day(until)}",
+        (true, false) => $"ab {Day(from)}",
+        (false, true) => $"bis {Day(until)}",
+        _ => "ohne Befristung",
     };
 
     private static string Day(string value) =>

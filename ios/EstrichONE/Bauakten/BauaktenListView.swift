@@ -56,7 +56,7 @@ struct BauaktenListView: View {
     /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Einplanen“ beim Wischen und im Kontextmenü.
     @State private var canPlan = false
     @State private var planFor: Bauakte?
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
 
     /// Gruppen der laufenden Bauakten nach Phase (was läuft, zuerst).
     private static let groups: [BauaktePhase] = BauaktePhase.allCases.filter { !$0.isClosed }.sorted { $0.sortRank < $1.sortRank }
@@ -112,7 +112,7 @@ struct BauaktenListView: View {
                 guard let result else { return }
                 Task {
                     let outcome = await QuickPlanRunner.perform(result.change, confirmation: result.confirmation, model: model)
-                    toast = outcome.message
+                    toast = outcome.banner
                     if outcome.sent { await reload() }
                 }
             }

@@ -22,6 +22,7 @@ using EstrichOne.Api.Modules.Organization;
 using EstrichOne.Api.Modules.Planning;
 using EstrichOne.Api.Modules.Platform;
 using EstrichOne.Api.Modules.Setup;
+using EstrichOne.Api.Modules.Subcontractors;
 using EstrichOne.Api.Modules.Sync;
 using EstrichOne.Api.Modules.Teams;
 using EstrichOne.Api.Modules.Work;
@@ -54,6 +55,7 @@ public static class ModuleCatalog
         new NoticesModule(),
         new NotificationsModule(),
         new ChatModule(),
+        new SubcontractorsModule(),
         new TeamsModule(),
         new LexwareModule(),
         new BackupModule(),

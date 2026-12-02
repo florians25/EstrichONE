@@ -201,11 +201,16 @@ struct CameraView: View {
             .padding(.horizontal)
             .padding(.top, 8)
 
-            Spacer()
-
+            // Fehler oben unter den Bedienelementen, nicht über dem Auslöser.
             if let errorMessage {
-                StatusMessage(kind: .error, text: errorMessage).padding(.horizontal)
+                let message = BannerMessage(kind: .error, text: errorMessage, id: "camera:\(errorMessage)")
+                MessageBannerView(message: message, identifier: "cameraError") { self.errorMessage = nil }
+                    .padding(.horizontal)
+                    .padding(.top, Space.s)
+                    .onAppear { AccessibilityNotification.Announcement(message.announcement).post() }
             }
+
+            Spacer()
 
             // Art der Fotos: mit dem Daumen erreichbar, eine Auswahl gilt für die ganze Serie.
             if allowsChangingBauakte {

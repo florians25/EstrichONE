@@ -30,7 +30,7 @@ struct MainTabView: View {
     /// Schnellaktion ohne heutigen Einsatz und ohne zuletzt geöffnete Bauakte: erst die Baustelle wählen.
     @State private var quickPick: QuickAction?
     @State private var quickTodayIds: [UUID] = []
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
 
     /// Reiter „Chat“: solange der Chat nicht abgeschaltet ist (vor dem ersten Abgleich angenommen).
     private var showsChat: Bool { model.active?.sync?.chat?.isAvailable ?? true }
@@ -172,11 +172,11 @@ struct MainTabView: View {
             return
         }
         if action == .diary, model.active?.sync?.modules.isOn(AppModules.diary) == false {
-            toast = "Das Bautagebuch ist in Ihrem Betrieb nicht eingeschaltet."
+            toast = .warning("Das Bautagebuch ist in Ihrem Betrieb nicht eingeschaltet.")
             return
         }
         if action == .defect, model.active?.sync?.modules.isOn(AppModules.defects) == false {
-            toast = "Mängel sind in Ihrem Betrieb nicht eingeschaltet."
+            toast = .warning("Mängel sind in Ihrem Betrieb nicht eingeschaltet.")
             return
         }
         quickTodayIds = await TodayContext.bauakteIds(model: model)

@@ -68,10 +68,8 @@ struct VideoCaptureView: View {
                     }
                 }
 
-                if let errorMessage {
-                    Section { StatusMessage(kind: .error, text: errorMessage) }
-                }
             }
+            .errorBanner($errorMessage)
             .navigationTitle("Video")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

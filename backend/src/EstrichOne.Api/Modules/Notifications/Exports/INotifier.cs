@@ -134,6 +134,7 @@ public static class NotificationEvents
     public const string Test = "system.test";
     public const string LoginAttack = "security.login_attack";
     public const string AppUpdateRequested = "app.update_requested";
+    public const string SubcontractorFeedback = "subcontractor.feedback";
 
     public static IReadOnlyList<NotificationEventInfo> All { get; } =
     [
@@ -143,6 +144,8 @@ public static class NotificationEvents
         new(AcceptanceSigned, "Bauakten", "Abnahme unterschrieben", "Ein Abnahmeprotokoll Ihrer Bauakte wurde unterschrieben."),
         new(BauakteLexwareStatus, "Bauakten", "Automatischer Statuswechsel",
             "Ihre Bauakte hat automatisch einen wichtigen Status erreicht, z. B. „Beauftragt“, „Angebot abgelehnt“, „Belegreif“, „Abgenommen“ oder „Zur Abschlussprüfung“."),
+        new(SubcontractorFeedback, "Bauakten", "Rückmeldung eines Subunternehmers",
+            "Ein Subunternehmer hat in Ihrer Bauakte Fotos oder Dokumente hochgeladen oder eine Nachricht geschrieben (Modul Subunternehmerportal)."),
         new(WorkAssigned, "Aufgaben", "Aufgabe oder Mangel mir zugewiesen", "Ihnen wurde eine Aufgabe oder ein Mangel zugewiesen."),
         new(Deadline, "Aufgaben", "Fristen", "Zugewiesene Aufgaben und Mängel sind heute oder morgen fällig oder überfällig."),
         new(ApprovalRequested, "Freigaben", "Dokument zur Genehmigung", "Ein Dokument wartet auf Ihre Freigabe."),

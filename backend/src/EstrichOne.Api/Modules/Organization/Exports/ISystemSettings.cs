@@ -500,6 +500,9 @@ public sealed record ModuleSettings
     /// <summary>Lexware Office: Status der Bauakte automatisch aus Angebots- und Rechnungsstatus (setzt Lexware Office voraus). Zunächst aus.</summary>
     public bool LexwareStatus { get; init; }
 
+    /// <summary>Subunternehmerportal: Zugänge für Subunternehmer mit Freigabe je Bauakte (Web und Apps). Zunächst aus.</summary>
+    public bool Subcontractors { get; init; }
+
     /// <summary>Eingeschaltet? Kernmodule und unbekannte Schlüssel gelten als eingeschaltet.</summary>
     public bool IsEnabled(string key) => key switch
     {
@@ -534,6 +537,7 @@ public sealed record ModuleSettings
         // Untermodul: wirkt nur mit „Eingangsbelege“; der eigene Schalter bleibt dabei gespeichert (Vorgabe an).
         AppModules.PurchasesUpload => Purchases && PurchasesUpload,
         AppModules.LexwareStatus => LexwareStatus,
+        AppModules.Subcontractors => Subcontractors,
         _ => true,
     };
 
@@ -570,6 +574,7 @@ public sealed record ModuleSettings
         AppModules.Purchases => this with { Purchases = on },
         AppModules.PurchasesUpload => this with { PurchasesUpload = on },
         AppModules.LexwareStatus => this with { LexwareStatus = on },
+        AppModules.Subcontractors => this with { Subcontractors = on },
         _ => this,
     };
 

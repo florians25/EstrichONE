@@ -70,6 +70,7 @@ public static class Permissions
     public const string NotificationsSend = "notifications.send";
     public const string ChatUse = "chat.use";
     public const string ChatAdmin = "chat.admin";
+    public const string SubcontractorsManage = "subcontractors.manage";
 
     public static IReadOnlyList<PermissionInfo> All { get; } =
     [
@@ -131,6 +132,7 @@ public static class Permissions
         new(NotificationsSend, "Verwaltung", "Nachrichten und Pushnachrichten an Benutzer, Rollen und Kolonnen senden"),
         new(ChatUse, "Chat", "Chat nutzen: Einzel- und Gruppenunterhaltungen mit Kollegen und Büro (wenn das Modul aktiv ist)"),
         new(ChatAdmin, "Chat", "Chat verwalten: Gruppen anlegen, Einstellungen, Export und Löschung für Betroffenenrechte"),
+        new(SubcontractorsManage, "Subunternehmerportal", "Subunternehmer, ihre Zugänge und die Freigaben je Bauakte verwalten, Rückmeldungen lesen und beantworten (wenn das Modul aktiv ist)"),
         new(BackupManage, "System", "Backups verwalten"),
         new(SettingsManage, "System", "Firmendaten und Einstellungen ändern"),
         new(SettingsIntegrations, "System", "Integrationen einrichten: Microsoft Teams (App-Registrierung, Kontenzuordnung, Chat-Modus) und Lexware Office (API-Schlüssel, Kundenabgleich)"),

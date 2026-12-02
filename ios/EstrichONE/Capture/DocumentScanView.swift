@@ -187,10 +187,8 @@ struct ScanReviewView: View {
                     Text("Die Texterkennung läuft auf dem Gerät, auch ohne Verbindung.")
                 }
 
-                if let errorMessage {
-                    Section { StatusMessage(kind: .error, text: errorMessage) }
-                }
             }
+            .errorBanner($errorMessage)
             .navigationTitle("Dokument scannen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
