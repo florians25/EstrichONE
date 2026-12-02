@@ -18,7 +18,7 @@ struct ShoppingListSection: View {
     @State private var editing: ShoppingLine?
     @State private var pdfURL: URL?
     @State private var loadingPDF = false
-    @State private var toast: String?
+    @State private var toast: BannerMessage?
     @FocusState private var addFocused: Bool
 
     private var canRequest: Bool { !readOnly && (permissions.contains("materials.request") || permissions.contains("materials.manage")) }
@@ -140,7 +140,7 @@ struct ShoppingListSection: View {
             model.active?.sync?.localChangeMade()
             lines = await ShoppingListService(store: store).lines(bauakteId: bauakte.id)
         } catch {
-            toast = (error as? MaterialRequestError)?.message ?? "Die Zeile konnte nicht gespeichert werden."
+            toast = .error((error as? MaterialRequestError)?.message ?? "Die Zeile konnte nicht gespeichert werden.")
         }
     }
 
@@ -155,7 +155,7 @@ struct ShoppingListSection: View {
     /// Materialliste als PDF (Vorschau mit Teilen und Drucken).
     private func openList() async {
         guard let client = model.active?.client else {
-            toast = "Die Materialliste gibt es nur mit Verbindung zum Server."
+            toast = .warning("Die Materialliste gibt es nur mit Verbindung zum Server.")
             return
         }
         loadingPDF = true
@@ -166,7 +166,7 @@ struct ShoppingListSection: View {
             try? data.write(to: url)
             pdfURL = url
         } catch {
-            toast = error.message
+            toast = .error(error.message)
         }
     }
 }
