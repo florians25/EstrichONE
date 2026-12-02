@@ -687,7 +687,9 @@ private class DemoFuel {
         receipts += receipt(9105, "TB-2026-0005", 5003, "Pritsche", "LA-EO 7", 28, 45_600, 59.1, 99.29, "diesel", "private", "settled", "Erstattet")
     }
 
-    fun options() = json("vehicles" to vehicles, "suggestedVehicleId" to id(5003), "today" to LocalDate.now(Dates.zone).toString())
+    fun options() = json("vehicles" to vehicles, "suggestedVehicleId" to id(5003), "today" to LocalDate.now(Dates.zone).toString(),
+        "stations" to listOf("Aral Landshut Nord", "Shell Ergolding", "Esso Altdorf"), "lastOwnOdometerKm" to null,
+        "now" to java.time.LocalTime.now(Dates.zone).withSecond(0).withNano(0).toString() + ":00")
 
     fun mine(): List<JsonObject> = receipts.toList()
 
@@ -696,9 +698,13 @@ private class DemoFuel {
         val vehicle = vehicles.firstOrNull { it.str("id") == payload.str("vehicleId")?.lowercase() }
         val entity = payload.merged(mapOf(
             "id" to JsonPrimitive(id), "number" to JsonPrimitive("TB-2026-%04d".format(counter)),
-            "vehicleName" to JsonPrimitive(vehicle?.str("name") ?: "Fahrzeug"), "vehicleIdentifier" to (vehicle?.get("identifier") ?: JsonNull),
+            "vehicleName" to JsonPrimitive(vehicle?.str("name") ?: "Ohne Fahrzeug"), "vehicleIdentifier" to (vehicle?.get("identifier") ?: JsonNull),
             "status" to JsonPrimitive("new"), "statusText" to JsonPrimitive("Neu"), "warnings" to JsonArray(emptyList()),
-        ))
+        ) + ((payload["items"] as? JsonArray)?.let { items ->
+            // Summe aller Positionen (Fahrzeug, Kanister, Wäsche) wie auf dem Server.
+            val total = items.sumOf { (it as? JsonObject)?.get("amount")?.let { a -> (a as? JsonPrimitive)?.content?.toDoubleOrNull() } ?: 0.0 }
+            mapOf("amountGross" to JsonPrimitive(Math.round(total * 100) / 100.0))
+        } ?: emptyMap()))
         receipts.add(0, entity)
         return entity
     }
