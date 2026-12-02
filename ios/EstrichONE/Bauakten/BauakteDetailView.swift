@@ -216,7 +216,7 @@ struct BauakteDetailView: View {
                     PurchaseUploadSection(bauakteId: bauakteId)
                 }
                 if modules.isOn(AppModules.orders) {
-                    MaterialRequestsSection(bauakte: content.bauakte, readOnly: content.bauakte.status == .cancelled)
+                    ShoppingListSection(bauakte: content.bauakte, readOnly: content.bauakte.status == .cancelled)
                 }
             }
             .listStyle(.insetGrouped)

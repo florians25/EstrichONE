@@ -87,8 +87,6 @@ sealed interface Route {
     /** Tankbelege: eigene Belege und neuen Beleg erfassen. */
     data object FuelReceipts : Route
     data object FuelReceiptNew : Route
-    /** Material für die Bauakte anfordern (Lager oder Bestellung entscheidet das Büro). */
-    data class RequestMaterial(val bauakteId: String) : Route
     /** Disposition bzw. „Wer fährt wohin“; [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
     data class Dispatch(val day: String? = null, val scene: String? = null) : Route
     data object Helpdesk : Route
@@ -365,7 +363,6 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         Route.AbsenceApprovals -> AbsenceApprovalsScreen()
         Route.FuelReceipts -> FuelReceiptsScreen()
         Route.FuelReceiptNew -> FuelReceiptNewScreen()
-        is Route.RequestMaterial -> RequestMaterialScreen(route.bauakteId)
         is Route.Dispatch -> DispatchScreen(route.day, route.scene)
         Route.Helpdesk -> HelpdeskScreen()
         Route.ReportProblem -> ReportProblemScreen()

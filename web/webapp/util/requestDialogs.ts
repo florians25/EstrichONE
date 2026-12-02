@@ -8,183 +8,24 @@ import Input from "sap/m/Input";
 import TextArea from "sap/m/TextArea";
 import Label from "sap/m/Label";
 import Select from "sap/m/Select";
-import ComboBox from "sap/m/ComboBox";
 import DatePicker from "sap/m/DatePicker";
-import Table from "sap/m/Table";
-import Column from "sap/m/Column";
-import ColumnListItem from "sap/m/ColumnListItem";
 import Text from "sap/m/Text";
-import Title from "sap/m/Title";
-import ObjectIdentifier from "sap/m/ObjectIdentifier";
 import MessageStrip from "sap/m/MessageStrip";
-import OverflowToolbar from "sap/m/OverflowToolbar";
-import ToolbarSpacer from "sap/m/ToolbarSpacer";
 import SegmentedButton from "sap/m/SegmentedButton";
 import SegmentedButtonItem from "sap/m/SegmentedButtonItem";
 import VBox from "sap/m/VBox";
 import Item from "sap/ui/core/Item";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
-import JSONModel from "sap/ui/model/json/JSONModel";
 import EventBus from "sap/ui/core/EventBus";
 import { formTitle } from "./formLayout";
 import { showToast } from "./toast";
-import { post, problemMessage, put } from "./api";
-import { parseNumber } from "./format";
-import { uuidv7 } from "./ids";
-import { units } from "./labels";
-import type { DeliveryTarget, MaterialRequest, MaterialRequestLineView, MaterialRequestStatus, OrderResponse } from "./models";
-import { loadOrderCatalog, pickArticles } from "./orderDialogs";
-import { sourceText } from "./orders";
-
-interface RequestLineDraft {
-	id: string;
-	catalogItemId: string | null;
-	materialId: string | null;
-	articleNumber: string;
-	description: string;
-	quantity: string;
-	unit: string;
-	notes: string;
-	source: "lexware" | "material" | "free";
-}
+import { post, problemMessage } from "./api";
+import type { DeliveryTarget, MaterialRequestLineView, MaterialRequestStatus, OrderResponse } from "./models";
+import { loadOrderCatalog } from "./orderDialogs";
 
 export const requestsChanged = () => EventBus.getInstance().publish("estrichone", "requestsChanged");
 
 const fmt = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 3, useGrouping: false });
-
-function named<T extends Input | ComboBox>(control: T, label: string): T {
-	control.addEventDelegate({ onAfterRendering: () => {
-		const input = control.getDomRef()?.querySelector("input");
-		input?.removeAttribute("aria-labelledby");
-		input?.setAttribute("aria-label", label);
-	} });
-	return control;
-}
-
-/** Vorbelegte Positionen (z. B. Bedarf aus Räumen und Flächen). */
-export interface RequestPreset {
-	description: string;
-	quantity: string;
-	unit: string;
-}
-
-/**
- * „Material anfordern“: Artikel suchen (Lexware Office bzw. Materialstamm, je nach Einstellung), Mengen, benötigt bis, Bemerkung.
- * Wer anfordert, wählt weder Lieferant noch Lager; das entscheidet das Büro.
- */
-export async function openRequestEditor(bauakte: { id: string; label: string }, existing?: MaterialRequest | null,
-	preset?: RequestPreset[]): Promise<MaterialRequest | null> {
-	const cat = await loadOrderCatalog(true);
-	const blank = (): RequestLineDraft => ({ id: uuidv7(), catalogItemId: null, materialId: null, articleNumber: "", description: "", quantity: "", unit: "Stk",
-		notes: "", source: "free" });
-	const model = new JSONModel({
-		lines: (existing
-			? existing.lines.map((l) => ({ id: l.id, catalogItemId: l.catalogItemId, materialId: l.materialId, articleNumber: l.articleNumber ?? "", description: l.description,
-				quantity: fmt(l.quantity), unit: l.unit, notes: l.notes ?? "", source: l.source }))
-			: (preset ?? []).map((p) => ({ ...blank(), ...p }))) as RequestLineDraft[],
-	});
-	model.setSizeLimit(1000);
-	const neededBy = new DatePicker({ valueFormat: "yyyy-MM-dd", displayFormat: "EE, dd.MM.yyyy", value: existing?.neededBy ?? "", placeholder: "kein fester Termin",
-		width: "100%" });
-	const notes = new TextArea({ value: existing?.notes ?? "", rows: 2, width: "100%", placeholder: "z. B. für den 1. Bauabschnitt, Anlieferung über die Baustraße" });
-	const table = new Table({ width: "100%", noDataText: "Noch keine Positionen. Suchen Sie Artikel oder erfassen Sie eine freie Position.", columns: [
-		new Column({ header: new Text({ text: "Artikel" }), width: "11rem" }), new Column({ header: new Text({ text: "Bezeichnung" }) }),
-		new Column({ header: new Text({ text: "Menge" }), width: "6.5rem", hAlign: "End" }), new Column({ header: new Text({ text: "Einheit" }), width: "6.5rem" }),
-		new Column({ header: new Text({ text: "Bemerkung" }), width: "12rem", minScreenWidth: "Tablet", demandPopin: true }), new Column({ width: "3rem" }),
-	] });
-	table.setModel(model, "r");
-	table.bindItems({ path: "r>/lines", factory: (id: string, context) => {
-		const index = Number(context.getPath().split("/").pop()) + 1;
-		const line = context.getObject() as RequestLineDraft;
-		const field = (path: string, label: string, align: "End" | "Begin" = "Begin") =>
-			named(new Input({ value: `{r>${path}}`, valueLiveUpdate: true, width: "100%", textAlign: align }), `${label} Position ${index}`);
-		return new ColumnListItem(id, { cells: [
-			line.source === "free" ? new Text({ text: "freie Position" }).addStyleClass("eoMuted")
-				: new ObjectIdentifier({ title: line.articleNumber || "ohne Nummer", text: line.source === "lexware" ? "Lexware Office" : "Materialstamm" }),
-			field("description", "Bezeichnung"), field("quantity", "Menge", "End"),
-			named(new ComboBox({ value: "{r>unit}", width: "100%", items: units.map((u) => new Item({ key: u, text: u })) }), `Einheit Position ${index}`),
-			field("notes", "Bemerkung"),
-			new Button({ icon: "sap-icon://delete", type: "Transparent", tooltip: `Position ${index} entfernen`, press: () => {
-				model.setProperty("/lines", (model.getProperty("/lines") as RequestLineDraft[]).filter((_, i) => i !== index - 1));
-			} }),
-		] });
-	} });
-	const strip = new MessageStrip({ type: "Error", showIcon: true, visible: false });
-	const form = new SimpleForm({
-		editable: true, layout: "ResponsiveGridLayout", columnsL: 2, columnsXL: 2, columnsM: 1, labelSpanL: 4, labelSpanXL: 4, labelSpanM: 4,
-		content: [
-			formTitle("Anforderung"),
-			new Label({ text: "Bauakte" }), new Text({ text: bauakte.label }),
-			new Label({ text: "Benötigt bis", labelFor: neededBy }), neededBy,
-			new Label({ text: "Bemerkung", labelFor: notes }), notes,
-		],
-	});
-	const addArticles = async () => {
-		const picked = await pickArticles(cat.articles, null);
-		if (!picked.length) return;
-		const lines = (model.getProperty("/lines") as RequestLineDraft[]).filter((l) => l.description.trim() || l.quantity.trim());
-		for (const a of picked) {
-			if (lines.some((l) => (l.catalogItemId ?? l.materialId) === a.id)) continue;
-			lines.push({ ...blank(), catalogItemId: a.source === "lexware" ? a.id : null, materialId: a.source === "material" ? a.id : null,
-				articleNumber: a.articleNumber ?? "", description: a.name, unit: a.unit, source: a.source });
-		}
-		model.setProperty("/lines", lines);
-	};
-	return new Promise((resolve) => {
-		let result: MaterialRequest | null = null;
-		const save = async () => {
-			const lines = (model.getProperty("/lines") as RequestLineDraft[]).map((l) => ({ ...l, q: parseNumber(l.quantity) }));
-			if (!lines.length) {
-				strip.setText("Bitte mindestens eine Position erfassen.");
-				strip.setVisible(true);
-				return;
-			}
-			if (lines.some((l) => !l.description.trim() || !l.q || Number.isNaN(l.q) || l.q <= 0 || !l.unit.trim())) {
-				strip.setText("Jede Position braucht Bezeichnung, Menge und Einheit.");
-				strip.setVisible(true);
-				return;
-			}
-			dialog.setBusy(true);
-			try {
-				const id = existing?.id ?? uuidv7();
-				result = await put<MaterialRequest>(`material-requests/${id}`, {
-					id, bauakteId: bauakte.id, neededBy: neededBy.getValue() || null, notes: notes.getValue().trim() || null,
-					lines: lines.map((l) => ({ id: l.id, catalogItemId: l.catalogItemId, materialId: l.materialId, articleNumber: l.articleNumber.trim() || null,
-						description: l.description.trim(), quantity: l.q, unit: l.unit.trim(), notes: l.notes.trim() || null })),
-				});
-				showToast(existing ? "Anforderung gespeichert" : `Material angefordert (${lines.length} ${lines.length === 1 ? "Position" : "Positionen"})`);
-				requestsChanged();
-				dialog.close();
-			} catch (error) {
-				strip.setText(problemMessage(error));
-				strip.setVisible(true);
-			} finally {
-				dialog.setBusy(false);
-			}
-		};
-		const dialog = new Dialog({
-			title: existing ? "Materialanforderung bearbeiten" : "Material anfordern", contentWidth: "58rem", resizable: true, draggable: true,
-			content: [new VBox({ items: [strip,
-				new MessageStrip({ type: "Information", showIcon: true, text: "Ob das Material aus dem Lager kommt oder bestellt wird, entscheidet das Büro. "
-					+ (cat.source === "lexware" ? sourceText.lexware : "") }),
-				form,
-				new OverflowToolbar({ content: [new Title({ text: "Positionen", level: "H3" }), new ToolbarSpacer(),
-					new Button({ text: "Artikel hinzufügen", icon: "sap-icon://search", type: "Emphasized", press: () => void addArticles() }),
-					new Button({ text: "Freie Position", icon: "sap-icon://add", visible: cat.allowFreeLines, press: () => {
-						model.setProperty("/lines", [...(model.getProperty("/lines") as RequestLineDraft[]), blank()]);
-					} })] }),
-				table,
-			] }).addStyleClass("sapUiSmallMargin")],
-			beginButton: new Button({ text: existing ? "Speichern" : "Anfordern", type: "Emphasized", press: () => void save() }),
-			endButton: new Button({ text: "Abbrechen", press: () => dialog.close() }),
-			afterClose: () => {
-				dialog.destroy();
-				resolve(result);
-			},
-		});
-		dialog.open();
-	});
-}
 
 const decisionTexts: Partial<Record<MaterialRequestStatus, { title: string; action: string; placeholder: string; toast: string }>> = {
 	fromStock: { title: "Aus dem Lager bereitstellen", action: "Bereitstellen", placeholder: "z. B. Lagerentnahme Regal 4, kommt mit dem Montagefahrzeug",

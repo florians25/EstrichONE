@@ -23,20 +23,29 @@ public enum MaterialRequestStatus: String, Codable, CaseIterable, Sendable {
 public struct MaterialRequestLine: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public let position: Int
+    public let catalogItemId: UUID?
+    public let materialId: UUID?
     public let articleNumber: String?
     public let description: String
     public let quantity: Double
     public let unit: String
     public let notes: String?
     public let status: MaterialRequestStatus
+    public let orderId: UUID?
     public let orderNumber: String?
     public let deliveryDate: String?
     public let decisionNote: String?
+    public let neededBy: String?
 
-    public init(id: UUID, position: Int, articleNumber: String? = nil, description: String, quantity: Double, unit: String, notes: String? = nil,
-                status: MaterialRequestStatus = .requested, orderNumber: String? = nil, deliveryDate: String? = nil, decisionNote: String? = nil) {
+    public init(id: UUID, position: Int, catalogItemId: UUID? = nil, materialId: UUID? = nil, articleNumber: String? = nil, description: String,
+                quantity: Double, unit: String, notes: String? = nil, status: MaterialRequestStatus = .requested, orderId: UUID? = nil, orderNumber: String? = nil,
+                deliveryDate: String? = nil, decisionNote: String? = nil, neededBy: String? = nil) {
         self.id = id
         self.position = position
+        self.catalogItemId = catalogItemId
+        self.materialId = materialId
+        self.orderId = orderId
+        self.neededBy = neededBy
         self.articleNumber = articleNumber
         self.description = description
         self.quantity = quantity
@@ -154,90 +163,171 @@ public struct OrderCatalog: Codable, Equatable, Sendable {
     }
 }
 
-public enum MaterialRequestError: Error, Equatable, Sendable {
-    case linesRequired
-    case invalidQuantity(position: Int)
-    case storage
-
-    public var message: String {
-        switch self {
-        case .linesRequired: "Bitte mindestens einen Artikel mit Menge erfassen."
-        case let .invalidQuantity(position): "Position \(position): Bitte eine Menge größer als 0 angeben."
-        case .storage: "Die Anforderung konnte auf diesem Gerät nicht gespeichert werden."
-        }
-    }
-}
-
-/// Position einer Anforderung (Menge als Text, wie getippt).
-public struct RequestLineDraft: Equatable, Identifiable, Sendable {
+/// Zeile der Einkaufsliste einer Bauakte, wie die App sie zeigt: vom Server oder noch nicht übertragen.
+public struct ShoppingLine: Equatable, Identifiable, Sendable {
     public let id: UUID
-    public var article: OrderArticle?
+    public var catalogItemId: UUID?
+    public var materialId: UUID?
+    public var articleNumber: String?
     public var description: String
-    public var quantity: String
+    public var quantity: Double
     public var unit: String
     public var notes: String
+    public var neededBy: String?
+    public var status: MaterialRequestStatus
+    /// In einer Bestellung (ändern nur noch durch das Büro).
+    public var orderNumber: String?
+    public var deliveryDate: String?
+    public var decisionNote: String?
+    public var locked: Bool
+    /// Noch nicht übertragen.
+    public var pending: Bool
 
-    public init(id: UUID = UUID.v7(), article: OrderArticle?, description: String? = nil, quantity: String = "", unit: String? = nil, notes: String = "") {
+    public init(id: UUID = UUID.v7(), catalogItemId: UUID? = nil, materialId: UUID? = nil, articleNumber: String? = nil, description: String,
+                quantity: Double = 1, unit: String = "Stk", notes: String = "", neededBy: String? = nil, status: MaterialRequestStatus = .requested,
+                orderNumber: String? = nil, deliveryDate: String? = nil, decisionNote: String? = nil, locked: Bool = false, pending: Bool = false) {
         self.id = id
-        self.article = article
-        self.description = description ?? article?.name ?? ""
+        self.catalogItemId = catalogItemId
+        self.materialId = materialId
+        self.articleNumber = articleNumber
+        self.description = description
         self.quantity = quantity
-        self.unit = unit ?? article?.unit ?? "Stk"
+        self.unit = unit
         self.notes = notes
-    }
-
-    public var quantityValue: Double? { FuelReceiptDraft.number(quantity) }
-}
-
-/// Eingaben „Material anfordern“: Positionen, benötigt bis, Bemerkung. Lieferant und Lager wählt das Büro.
-public struct MaterialRequestDraft: Equatable, Sendable {
-    public var lines: [RequestLineDraft]
-    public var neededBy: Date?
-    public var notes: String
-
-    public init(lines: [RequestLineDraft] = [], neededBy: Date? = nil, notes: String = "") {
-        self.lines = lines
         self.neededBy = neededBy
-        self.notes = notes
+        self.status = status
+        self.orderNumber = orderNumber
+        self.deliveryDate = deliveryDate
+        self.decisionNote = decisionNote
+        self.locked = locked
+        self.pending = pending
     }
 
-    /// Artikel übernehmen (jeder nur einmal).
-    public mutating func add(_ article: OrderArticle) {
-        guard !lines.contains(where: { $0.article?.id == article.id }) else { return }
-        lines.append(RequestLineDraft(article: article))
+    /// Neue Zeile aus einem Artikel bzw. Freitext.
+    public init(article: OrderArticle?, text: String, quantity: Double = 1) {
+        self.init(catalogItemId: article?.isLexware == true ? article?.id : nil, materialId: article?.isLexware == false ? article?.id : nil,
+                  articleNumber: article?.articleNumber, description: article?.name ?? text.trimmingCharacters(in: .whitespacesAndNewlines), quantity: quantity,
+                  unit: article?.unit ?? "Stk")
     }
 
-    /// Erster Fehler oder `nil`.
-    public func validate() -> MaterialRequestError? {
-        if lines.isEmpty { return .linesRequired }
-        for (index, line) in lines.enumerated() {
-            guard let value = line.quantityValue, value > 0, value <= 1_000_000 else { return .invalidQuantity(position: index + 1) }
-            if line.description.trimmingCharacters(in: .whitespaces).isEmpty { return .linesRequired }
+    init(server line: MaterialRequestLine) {
+        self.init(id: line.id, catalogItemId: line.catalogItemId, materialId: line.materialId, articleNumber: line.articleNumber, description: line.description,
+                  quantity: line.quantity, unit: line.unit, notes: line.notes ?? "", neededBy: line.neededBy, status: line.status,
+                  orderNumber: line.orderNumber, deliveryDate: line.deliveryDate, decisionNote: line.decisionNote, locked: line.orderId != nil)
+    }
+
+    /// Kurze Bezeichnung des Stands wie auf einer Einkaufsliste.
+    public var statusText: String {
+        switch status {
+        case .requested: "Angefordert"
+        case .fromStock: "Auf Lager"
+        case .ordered: "Bestellt"
+        case .delivered: "Erhalten"
+        case .done: "Erledigt"
+        case .rejected: "Abgelehnt"
         }
-        return nil
     }
 
-    /// Nutzdaten für `materialRequest.create` (wie `PUT material-requests/{id}`, ohne `id`).
-    public func payload(bauakteId: UUID, source: String, calendar: Calendar = .current) -> [String: JSONValue] {
-        [
-            "bauakteId": JSONValue(bauakteId), "neededBy": JSONValue(neededBy.map { CalendarDay.string($0, calendar: calendar) }),
-            "notes": JSONValue(Self.clean(notes)), "source": .string(source),
-            "lines": .array(lines.map { line in
-                .object([
-                    "id": JSONValue(line.id),
-                    "materialId": JSONValue(line.article?.isLexware == false ? line.article?.id : nil),
-                    "catalogItemId": JSONValue(line.article?.isLexware == true ? line.article?.id : nil),
-                    "articleNumber": JSONValue(line.article?.articleNumber),
-                    "description": .string(line.description.trimmingCharacters(in: .whitespacesAndNewlines)),
-                    "quantity": JSONValue(line.quantityValue.map { ($0 * 1000).rounded() / 1000 }),
-                    "unit": .string(line.unit),
-                    "notes": JSONValue(Self.clean(line.notes)),
-                ])
-            }),
+    /// Abgehakt (auf Lager, erhalten, erledigt).
+    public var isChecked: Bool { status == .fromStock || status == .delivered || status == .done }
+
+    /// Menge mit Plus und Minus: ganze Schritte, nie unter 1 (Bruchteile bleiben erhalten, bis sie unter 1 fallen würden).
+    public mutating func step(_ delta: Double) {
+        quantity = max(1, ((quantity + delta) * 1000).rounded() / 1000)
+    }
+
+    /// Reihenfolge nach Stand: offene oben, abgehakte unten.
+    public var sortRank: Int {
+        switch status {
+        case .requested: 0
+        case .ordered: 1
+        case .fromStock: 2
+        case .delivered: 3
+        case .done: 4
+        case .rejected: 5
+        }
+    }
+
+    /// Nutzdaten für `materialRequestLine.save` bzw. `PUT material-requests/lines/{id}`.
+    public func payload(bauakteId: UUID, source: String = "ios") -> [String: JSONValue] {
+        let notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [
+            "bauakteId": JSONValue(bauakteId), "catalogItemId": JSONValue(catalogItemId), "materialId": JSONValue(materialId),
+            "articleNumber": JSONValue(articleNumber), "description": .string(description.trimmingCharacters(in: .whitespacesAndNewlines)),
+            "quantity": .number((quantity * 1000).rounded() / 1000), "unit": .string(unit), "notes": JSONValue(notes.isEmpty ? nil : notes),
+            "neededBy": JSONValue(neededBy), "status": .string(status.rawValue), "source": .string(source),
         ]
     }
 
-    /// Deutsche Schreibweise ohne unnötige Nachkommastellen („60“, „2,5“).
+    init?(local entity: LocalEntity) {
+        let data = entity.data
+        guard let description = data["description"]?.string else { return nil }
+        self.init(id: entity.id, catalogItemId: data["catalogItemId"]?.string.flatMap(UUID.init(uuidString:)),
+                  materialId: data["materialId"]?.string.flatMap(UUID.init(uuidString:)), articleNumber: data["articleNumber"]?.string,
+                  description: description, quantity: data["quantity"]?.number ?? 1, unit: data["unit"]?.string ?? "Stk", notes: data["notes"]?.string ?? "",
+                  neededBy: data["neededBy"]?.string, status: data["status"]?.string.flatMap(MaterialRequestStatus.init(rawValue:)) ?? .requested,
+                  pending: entity.syncState != .synced)
+    }
+}
+
+/// Einkaufsliste der Bauakte: lokal zuerst über die Outbox (`materialRequestLine.save`, `materialRequestLine.delete`), auch offline.
+/// Der zuletzt geladene Stand des Servers liegt verschlüsselt auf dem Gerät; noch nicht übertragene Änderungen liegen darüber.
+public struct ShoppingListService: Sendable {
+    public let store: LocalStore
+
+    public init(store: LocalStore) { self.store = store }
+
+    private func cacheKey(_ bauakteId: UUID) -> String { "shopping_list_\(bauakteId.uuidString.lowercased())" }
+
+    /// Zeile anlegen oder ändern (ersetzt eine noch nicht gesendete Speicherung derselben Zeile).
+    public func save(_ line: ShoppingLine, bauakteId: UUID, source: String = "ios") async throws {
+        guard !line.description.trimmingCharacters(in: .whitespaces).isEmpty, line.quantity > 0 else { throw MaterialRequestError.invalidLine }
+        try await store.save(.materialRequestLine, id: line.id, payload: line.payload(bauakteId: bauakteId, source: source))
+    }
+
+    public func delete(_ id: UUID) async throws {
+        try await store.delete(.materialRequestLine, id: id)
+    }
+
+    /// Stand vom Server merken (für unterwegs).
+    public func remember(_ requests: [MaterialRequest], bauakteId: UUID) async {
+        if let data = try? JSONCoding.encoder.encode(requests), let text = String(data: data, encoding: .utf8) {
+            try? await store.setMeta(cacheKey(bauakteId), text)
+        }
+    }
+
+    /// Liste zum Anzeigen: Serverstand (frisch oder zwischengespeichert) mit den noch nicht übertragenen Änderungen darüber.
+    public func lines(bauakteId: UUID, server: [MaterialRequest]? = nil) async -> [ShoppingLine] {
+        var base = server
+        if base == nil, let text = (try? await store.meta(cacheKey(bauakteId))) ?? nil, let data = text.data(using: .utf8) {
+            base = try? JSONCoding.decoder.decode([MaterialRequest].self, from: data)
+        }
+        var result = (base ?? []).flatMap(\.lines).map(ShoppingLine.init(server:))
+        let local = ((try? await store.entities(.materialRequestLine, parent: bauakteId)) ?? []).filter { $0.syncState != .synced }
+        for entity in local {
+            guard let line = ShoppingLine(local: entity) else { continue }
+            if let index = result.firstIndex(where: { $0.id == line.id }) {
+                var merged = line
+                merged.orderNumber = result[index].orderNumber
+                merged.locked = result[index].locked
+                result[index] = merged
+            } else {
+                result.append(line)
+            }
+        }
+        let deleted = Set(((try? await store.operations()) ?? []).filter { $0.type == "materialRequestLine.delete" }.map(\.entityId))
+        return result.filter { !deleted.contains($0.id) }
+    }
+}
+
+public enum MaterialRequestError: Error, Equatable, Sendable {
+    case invalidLine
+
+    public var message: String { "Bitte Material und eine Menge größer als 0 angeben." }
+}
+
+/// Text in eine Menge (Komma oder Punkt).
+public enum ShoppingQuantity {
     public static func text(_ value: Double) -> String {
         var text = String(format: "%.3f", value)
         while text.hasSuffix("0") { text.removeLast() }
@@ -245,53 +335,7 @@ public struct MaterialRequestDraft: Equatable, Sendable {
         return text.replacingOccurrences(of: ".", with: ",")
     }
 
-    private static func clean(_ text: String) -> String? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-}
-
-/// Material anfordern: lokal zuerst über die Outbox (`materialRequest.create`), auch offline. Disponiert wird im Büro.
-public struct MaterialRequestService: Sendable {
-    public let store: LocalStore
-    private let now: @Sendable () -> Date
-
-    public init(store: LocalStore, now: @escaping @Sendable () -> Date = Date.init) {
-        self.store = store
-        self.now = now
-    }
-
-    @discardableResult
-    public func record(_ draft: MaterialRequestDraft, bauakteId: UUID, source: String = "ios") async throws(MaterialRequestError) -> UUID {
-        if let error = draft.validate() { throw error }
-        let id = UUID.v7(now: now())
-        let payload = draft.payload(bauakteId: bauakteId, source: source)
-        let local = JSONValue.object(payload).merging(["id": JSONValue(id), "createdAt": .string(APIDate.format(now()))])
-        do {
-            try await store.create(.materialRequest, id: id, data: local, payload: payload)
-        } catch {
-            throw .storage
-        }
-        return id
-    }
-
-    /// Noch nicht übertragene Anforderungen dieser Bauakte.
-    public func pending(bauakteId: UUID) async -> [PendingMaterialRequest] {
-        ((try? await store.entities(.materialRequest, parent: bauakteId)) ?? []).filter { $0.syncState != .synced }.map { entity in
-            let lines = entity.data["lines"]?.array ?? []
-            return PendingMaterialRequest(id: entity.id, summary: lines.compactMap { line -> String? in
-                guard let text = line["description"]?.string else { return nil }
-                return "\(MaterialRequestDraft.text(line["quantity"]?.number ?? 0)) \(line["unit"]?.string ?? "") \(text)"
-            }.joined(separator: ", "), state: entity.syncState)
-        }
-    }
-}
-
-/// Anforderung auf dem Gerät, die noch übertragen wird.
-public struct PendingMaterialRequest: Equatable, Identifiable, Sendable {
-    public let id: UUID
-    public let summary: String
-    public let state: SyncState
+    public static func parse(_ text: String) -> Double? { FuelReceiptDraft.number(text) }
 }
 
 /// Artikel für unterwegs: zuletzt geladener Katalog im verschlüsselten Speicher.

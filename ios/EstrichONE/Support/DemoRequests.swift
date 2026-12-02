@@ -2,7 +2,7 @@ import EstrichCore
 import UIKit
 
 /// Materialanforderungen im Demomodus: Artikel (Materialstamm und Lexware Office), eine Anforderung am Einfamilienhaus mit
-/// Positionen in verschiedenen Ständen, neue Anforderungen aus der App (`materialRequest.create`) und die Materialliste als PDF.
+/// Positionen in verschiedenen Ständen, Änderungen der Einkaufsliste aus der App (`materialRequestLine.save`, `.delete`) und die Materialliste als PDF.
 final class DemoRequests {
     private static func id(_ number: Int) -> String { String(format: "0193a1b2-de00-7000-8000-0000000d%04d", number) }
 
@@ -52,28 +52,33 @@ final class DemoRequests {
 
     /// Anforderungen der Bauakte; die Beispielanforderung erscheint in jeder Bauakte (Bildschirmfotos zeigen die erste laufende).
     func list(bauakteId: String?) -> [[String: Any]] {
-        let own = requests.filter { ($0["bauakteId"] as? String)?.lowercased() == bauakteId?.lowercased() && $0["id"] as? String != Self.id(101) }
-        guard let bauakteId, var seed = requests.first(where: { $0["id"] as? String == Self.id(101) }) else { return own }
+        guard let bauakteId, var seed = requests.first else { return [] }
         seed["bauakteId"] = bauakteId.lowercased()
-        return own + [seed]
+        return [seed]
     }
 
-    /// Neue Anforderung aus der App (Outbox); Stand wie beim Server.
-    func add(id: String, payload: [String: Any]) -> [String: Any] {
-        let lines = (payload["lines"] as? [[String: Any]] ?? []).enumerated().map { index, line -> [String: Any] in
-            var copy = Self.line(900 + index, index + 1, line["description"] as? String ?? "", line["articleNumber"] as? String, line["quantity"] as? Double ?? 0,
-                                 line["unit"] as? String ?? "Stk", "requested", "Angefordert")
-            copy["id"] = line["id"] ?? copy["id"]
-            copy["notes"] = line["notes"] ?? NSNull()
-            return copy
+    /// Einkaufsliste aus der App (Outbox): Zeile speichern oder entfernen; Stand wie beim Server.
+    func apply(type: String, id: String, payload: [String: Any]) {
+        guard var request = requests.first else { return }
+        var lines = request["lines"] as? [[String: Any]] ?? []
+        let key = id.lowercased()
+        if type.hasSuffix(".delete") {
+            lines.removeAll { ($0["id"] as? String)?.lowercased() == key }
+        } else {
+            var line = Self.line(900 + lines.count, lines.count + 1, payload["description"] as? String ?? "", payload["articleNumber"] as? String,
+                                 payload["quantity"] as? Double ?? 1, payload["unit"] as? String ?? "Stk", payload["status"] as? String ?? "requested", "")
+            line["id"] = key
+            line["notes"] = payload["notes"] ?? NSNull()
+            line["neededBy"] = payload["neededBy"] ?? NSNull()
+            if let index = lines.firstIndex(where: { ($0["id"] as? String)?.lowercased() == key }) {
+                line["position"] = lines[index]["position"]
+                lines[index] = line
+            } else {
+                lines.append(line)
+            }
         }
-        let request: [String: Any] = [
-            "id": id.lowercased(), "bauakteId": (payload["bauakteId"] as? String ?? DemoContent.efh).lowercased(), "bauakteNumber": NSNull(), "bauakteTitle": NSNull(),
-            "requestedByUserId": DemoContent.userId, "requestedByName": "Max Huber", "requestedAt": APIDate.format(Date()), "neededBy": payload["neededBy"] ?? NSNull(),
-            "notes": payload["notes"] ?? NSNull(), "source": "ios", "canEdit": true, "version": 1, "lines": lines,
-        ]
-        requests.insert(request, at: 0)
-        return request
+        request["lines"] = lines
+        requests[0] = request
     }
 
     /// Materialliste im Briefstil (Logo rechts oben, Informationsblock, Positionstabelle mit Stand und Quelle).

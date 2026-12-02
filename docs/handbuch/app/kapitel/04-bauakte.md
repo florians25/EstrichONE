@@ -354,23 +354,23 @@ Datum, Betrag und Status. Tippen Sie auf einen Beleg, öffnet sich das PDF. Für
 bereit. Der Abschnitt ist nur mit Verbindung zum Server sichtbar. In der App ordnen Sie keine Belege zu und bearbeiten
 nichts; das geschieht im Büro bzw. in Lexware Office.
 
-## Material anfordern
+## Einkaufsliste
 
-Ganz unten in der Bauakte steht der Bereich **Material** (Modul „Bestellungen“, Recht **Material anfordern**):
+Ganz unten in der Bauakte steht die **Einkaufsliste** (Modul „Bestellungen“, Recht **Material anfordern**). Sie ist
+eine fortlaufende Liste je Baustelle:
 
-1. **Material anfordern** antippen.
-2. **Artikel suchen** nach Bezeichnung, Artikelnummer oder Lieferant und antippen; mehrere hintereinander sind möglich.
-   Ohne passenden Artikel hilft **Freie Position** (wenn im Büro erlaubt).
-3. Je Position **Menge** und optional eine **Bemerkung** eintragen.
-4. **Benötigt bis** und eine **Bemerkung** zur Anforderung, dann **Anfordern**.
+- **Hinzufügen**: in **Material hinzufügen** tippen und mit Return übernehmen; die Zeile ist danach sofort wieder frei.
+  Die Lupe sucht Artikel nach Bezeichnung, Artikelnummer oder Lieferant.
+- **Menge** mit **Minus** und **Plus** ändern; Antippen der Zeile öffnet Bezeichnung, Menge, Einheit, benötigt bis und
+  Bemerkung.
+- **Abhaken** über den Kreis links: **Auf Lager**, **Bestellt**, **Erhalten**, **Erledigt** oder zurück auf
+  **Angefordert**. Abgehakte Zeilen sind durchgestrichen und stehen unten.
+- **Entfernen**: nach links wischen (iOS) bzw. über das Menü des Kreises (Android).
 
-Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Die Anforderung wird zuerst auf dem Gerät
-gespeichert und auch ohne Verbindung übertragen, sobald das Netz wieder da ist („wird übertragen“). Darunter sehen Sie
-jede angeforderte Position mit ihrem Stand: **Angefordert**, **Aus Lager bereitgestellt**, **Bestellt** (mit
-Bestellnummer und Liefertermin), **Geliefert**, **Erledigt** oder **Abgelehnt**.
+Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen, die das Büro bestellt hat, sind mit einem
+Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
 
-**Materialliste (PDF)** öffnet die Liste aller angeforderten Positionen der Baustelle mit Stand und Quelle zum Ansehen,
-Drucken oder Teilen (z. B. per Mail oder Messenger). Sie braucht eine Verbindung zum Server.
+**Materialliste (PDF)** öffnet die Einkaufsliste als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
 
 ## Stand, PDF und Stornieren
 

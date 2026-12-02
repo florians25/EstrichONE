@@ -8,7 +8,7 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
-@DisplayName("Materialanforderungen: anfordern offline, Prüfung, Artikelsuche, Antwort des Servers")
+@DisplayName("Einkaufsliste: offline über die Outbox, Abhaken, Artikelsuche, Antwort des Servers")
 class MaterialRequestTests {
     private val catalog = OrderCatalog("lexware", false, listOf(
         OrderArticle("0193a1b2-0000-7000-8000-0000000d0301", "lexware", "Zementestrich CT-C25-F4", "ZE-2540", "Sack", "Baustoffhandel Isartal KG"),
@@ -24,40 +24,48 @@ class MaterialRequestTests {
     }
 
     @Test
-    fun `Prüfung und Nutzdaten ohne Lieferant`() {
-        var draft = MaterialRequestDraft()
-        assertEquals("Bitte mindestens einen Artikel mit Menge erfassen.", draft.validate())
-        draft = draft.add(catalog.articles[0]).add(catalog.articles[0])
-        assertEquals(1, draft.lines.size)
-        assertEquals("Position 1: Bitte eine Menge größer als 0 angeben.", draft.validate())
-        draft = draft.copy(lines = draft.lines.map { it.copy(quantity = "2,5", notes = " auf Palette ") })
-        assertNull(draft.validate())
-        val payload = draft.payload("b1")
+    fun `Einkaufsliste Menge mit Plus und Minus, Abhaken, Nutzdaten`() {
+        var line = ShoppingLine.of(catalog.articles[0], "")
+        assertEquals("Zementestrich CT-C25-F4", line.description)
+        assertEquals("Sack", line.unit)
+        line = line.step(1.0).step(1.0)
+        assertEquals(3.0, line.quantity)
+        assertEquals(1.0, line.step(-5.0).quantity)
+        line = line.copy(status = MaterialRequestStatus.FromStock)
+        assertTrue(line.isChecked)
+        assertEquals("Auf Lager", line.statusText)
+        val payload = line.payload("b1")
+        assertEquals("fromStock", payload.str("status"))
+        assertEquals(catalog.articles[0].id, payload.str("catalogItemId"))
         assertFalse(payload.containsKey("supplierId"))
-        val line = payload.arr("lines")!!.first() as kotlinx.serialization.json.JsonObject
-        assertEquals(catalog.articles[0].id, line.str("catalogItemId"))
-        assertNull(line.str("materialId"))
-        assertEquals(2.5, line.num("quantity"))
-        assertEquals("auf Palette", line.str("notes"))
-        assertEquals("60", MaterialRequestDraft.text(60.0))
+        assertEquals("Kantenschutz", ShoppingLine.of(null, "  Kantenschutz ").description)
+        assertEquals("2,5", ShoppingLine.text(2.5))
     }
 
     @Test
-    fun `Anforderung geht offline in die Outbox`() {
+    fun `Einkaufsliste offline anlegen, ändern, entfernen und mit dem Serverstand zusammenführen`() {
         val store = LocalStore(MemoryStorage())
-        val recorder = MaterialRequestRecorder(store)
-        assertThrows<IllegalArgumentException> { recorder.record(MaterialRequestDraft(), "b1") }
-        val draft = MaterialRequestDraft().add(catalog.articles[1]).let { d -> d.copy(lines = d.lines.map { it.copy(quantity = "120") }) }
-        val id = recorder.record(draft, "b1")
-        val ops = store.backend.outbox()
-        assertEquals(listOf("materialRequest.create"), ops.map { it.type })
-        assertEquals("b1", ops[0].payload.str("bauakteId"))
-        assertEquals("android", ops[0].payload.str("source"))
-        val pending = recorder.pending("b1")
-        assertEquals(listOf(id), pending.map { it.id })
-        assertEquals("120 m² EPS 035 DEO 40 mm", pending[0].summary)
-        recorder.rememberCatalog(catalog)
-        assertEquals(2, recorder.cachedCatalog()?.articles?.size)
+        val recorder = ShoppingListRecorder(store)
+        assertThrows<IllegalArgumentException> { recorder.save(ShoppingLine(description = " "), "b1") }
+        val server = listOf(MaterialRequest("r1", "b1", lines = listOf(
+            MaterialRequestLine("l1", 1, description = "Zementestrich", quantity = 60.0, unit = "Sack", status = MaterialRequestStatus.Ordered, orderId = "o1",
+                orderNumber = "B-2026-0012"),
+            MaterialRequestLine("l2", 2, description = "PE-Folie", quantity = 2.0, unit = "Rolle"),
+        )))
+        recorder.remember(server, "b1")
+        val line = ShoppingLine.of(null, "Kantenschutz")
+        recorder.save(line, "b1")
+        recorder.save(line.step(1.0), "b1")
+        recorder.save(ShoppingLine.of(server[0].lines[1]).copy(status = MaterialRequestStatus.Delivered), "b1")
+        recorder.delete("l1")
+        val shown = recorder.lines("b1")
+        assertEquals(listOf("Kantenschutz", "PE-Folie"), shown.map { it.description }.sorted())
+        assertEquals(2.0, shown.first { it.description == "Kantenschutz" }.quantity)
+        assertTrue(shown.first { it.description == "Kantenschutz" }.pending)
+        assertEquals(MaterialRequestStatus.Delivered, shown.first { it.description == "PE-Folie" }.status)
+        assertTrue(store.backend.outbox().all { it.type == "materialRequestLine.save" || it.type == "materialRequestLine.delete" })
+        assertEquals("android", store.backend.outbox().first().payload.str("source"))
+        assertTrue(ShoppingLine.of(server[0].lines[0]).locked)
     }
 
     @Test

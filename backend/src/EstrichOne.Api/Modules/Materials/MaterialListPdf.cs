@@ -48,7 +48,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
         akte is null ? $"Kommissionierliste vom {today}{StatusText(status)}" : $"Materialliste Bauvorhaben {akte.Number} {akte.Title}".Trim());
         section.AddParagraph(akte is null
             ? "Diese Liste enthält die ausgewählten angeforderten Positionen aller Bauakten, sortiert nach dem Bedarfstermin."
-            : "Diese Liste enthält alle für das Bauvorhaben angeforderten Materialien mit ihrem aktuellen Stand und der Quelle (Lager oder Bestellung).")
+            : "Die Einkaufsliste des Bauvorhabens mit dem aktuellen Stand je Zeile und der Quelle (Lager oder Bestellung).")
             .Format.SpaceAfter = Unit.FromMillimeter(5);
 
         var table = akte is null
@@ -99,7 +99,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
         section.AddParagraph().Format.SpaceAfter = Unit.FromMillimeter(5);
         PdfFormLetter.AddNotice(section, "Hinweis", akte is null
             ? ["Bitte die bereitgestellten Positionen in EstrichONE als „Aus Lager bereitgestellt“ vermerken."]
-            : ["Fehlt Material oder ändert sich der Bedarf, bitte in der Bauakte eine neue Materialanforderung erfassen.",
+            : ["Fehlt Material oder ändert sich der Bedarf, bitte die Einkaufsliste in der Bauakte ergänzen.",
                 "Stand je Position: Angefordert, Aus Lager bereitgestellt, Bestellt, Geliefert, Erledigt oder Abgelehnt."]);
         return (PdfReport.Render(document), Sanitize(fileName) + ".pdf");
     }

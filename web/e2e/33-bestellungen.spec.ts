@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, openSection, signIn, toast } from './helpers';
+import { adminPassword, apiCall, signIn, toast } from './helpers';
 
 // Bestellmodul: Materialanforderung aus der Bauakte mit Artikelsuche (Materialstamm und Lexware Office), Materialliste als PDF,
 // Disposition (Lager oder Bestellung), Bestellung mit PDF-Vorschau und E-Mail mit PDF im Anhang, Wareneingang, Einstellung
@@ -47,32 +47,36 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
     id: bauakteId, title: 'Wohnanlage Isarauen', street: 'Auenweg 12', postalCode: '84034', city: 'Landshut', status: 'planned',
   })).status).toBe(201);
 
-  // Bauakte: Material anfordern (ohne Lieferant und Lager).
+  // Bauakte: Einkaufsliste. Material anfordern ohne Lieferant und Lager, Enter übernimmt, die nächste Zeile ist sofort bereit.
   await page.goto(`/bauakten/${bauakteId}`);
   await page.locator('[data-sap-ui$="--orderMaterialButton"]').click();
-  const editor = page.getByRole('dialog', { name: 'Material anfordern' });
-  await editor.getByRole('button', { name: 'Artikel hinzufügen' }).click();
-  const search = page.getByRole('dialog', { name: 'Artikel suchen' });
-  await expect(search).toContainText('Materialstamm');
-  await expect(search).toContainText('Lexware Office');
-  await search.getByRole('searchbox').fill('ZE-2540');
-  await search.getByRole('searchbox').press('Enter');
-  await search.getByRole('listitem').filter({ hasText: 'Zementestrich CT-C25-F4' }).getByRole('checkbox').click();
-  await search.getByRole('searchbox').fill('Isartal');
-  await search.getByRole('searchbox').press('Enter');
-  await search.getByRole('listitem').filter({ hasText: 'Randdämmstreifen 10 mm' }).getByRole('checkbox').click();
-  await search.getByRole('button', { name: /OK|Auswählen/ }).click();
-  // Reihenfolge wie in der Suchliste: Randdämmstreifen, dann Zementestrich.
-  await editor.getByLabel('Menge Position 1').fill('8');
-  await editor.getByLabel('Menge Position 2').fill('60');
-  await editor.getByLabel('Bemerkung Position 2').fill('Sackware auf Palette');
-  if (shots) await page.screenshot({ path: `${shots}/materialanforderung-web.png` });
-  await editor.getByRole('button', { name: 'Anfordern' }).click();
-  await expect(toast(page)).toContainText('Material angefordert (2 Positionen)');
-  await openSection(page, 'Material');
-  const requested = page.locator('[data-sap-ui$="--requestLines"]');
-  await expect(requested.getByRole('row').filter({ hasText: 'Zementestrich' })).toContainText('Angefordert');
-  if (shots) await page.screenshot({ path: `${shots}/bauakte-material.png` });
+  const add = page.locator('[data-sap-ui$="--shopAdd"] input');
+  await expect(add).toBeFocused();
+  await expect(page.locator('[data-sap-ui$="--needsTable"]')).toBeVisible();
+  await add.fill('ZE-25');
+  await page.getByRole('option', { name: /Zementestrich CT-C25-F4/ }).click();
+  await page.locator('[data-sap-ui$="--shopAddQuantity"] input').fill('60');
+  await add.press('Enter');
+  await expect(toast(page)).toContainText('auf die Liste gesetzt');
+  await add.fill('Randdämm');
+  await page.getByRole('option', { name: /Randdämmstreifen 10 mm/ }).click();
+  await page.locator('[data-sap-ui$="--shopAddQuantity"] input').fill('8');
+  await add.press('Enter');
+  await expect(add).toHaveValue('');
+  await add.fill('Kantenschutz');
+  await add.press('Enter');
+  const shop = page.locator('[data-sap-ui$="--shoppingList"]');
+  await expect(shop.getByRole('row').filter({ has: page.locator('input[value="Kantenschutz"]') })).toHaveCount(1);
+  // Menge in der Liste ändern und abhaken.
+  const edge = shop.getByRole('row').filter({ has: page.locator('input[value="Kantenschutz"]') });
+  await edge.getByRole('spinbutton').fill('5');
+  await edge.getByRole('spinbutton').press('Tab');
+  await expect(toast(page)).toBeVisible();
+  await edge.getByRole('button', { name: /Angefordert/ }).click();
+  await page.getByRole('menuitem', { name: 'Auf Lager' }).click();
+  await expect(toast(page)).toContainText('Kantenschutz: Auf Lager');
+  await expect(shop).toContainText('Auf Lager');
+  if (shots) await page.screenshot({ path: `${shots}/einkaufsliste-web.png` });
 
   // Materialliste als PDF.
   const list = await page.evaluate(async (id) => {
@@ -141,8 +145,9 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
 
   // Bauakte: Stand je Position und Verlauf.
   await page.goto(`/bauakten/${bauakteId}?abschnitt=material`);
-  await expect(requested.getByRole('row').filter({ hasText: 'Zementestrich' })).toContainText('Bestellt');
-  await expect(requested.getByRole('row').filter({ hasText: 'Randdämmstreifen' })).toContainText('Aus Lager bereitgestellt');
+  await expect(shop.getByRole('row').filter({ has: page.locator('input[value^="Zementestrich"]') })).toContainText('In Bestellung B-');
+  await expect(shop.getByRole('row').filter({ has: page.locator('input[value^="Randdämmstreifen"]') })).toContainText('Auf Lager');
+  if (shots) await page.screenshot({ path: `${shots}/bauakte-material.png` });
   const history = await apiCall<{ action: string }[]>(page, 'GET', `/api/v1/bauakten/${bauakteId}/history`);
   for (const action of ['bauakte.material_requested', 'bauakte.material_decided', 'bauakte.material_ordered', 'bauakte.order_sent']) {
     expect(history.json.some((h) => h.action === action)).toBe(true);

@@ -6221,6 +6221,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("catalog_item_id");
 
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
                     b.Property<DateTimeOffset?>("DecidedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("decided_at");
@@ -6243,6 +6247,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("MaterialId")
                         .HasColumnType("uuid")
                         .HasColumnName("material_id");
+
+                    b.Property<DateOnly?>("NeededBy")
+                        .HasColumnType("date")
+                        .HasColumnName("needed_by");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(500)

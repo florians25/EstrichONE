@@ -46,6 +46,8 @@ struct MaterialRequestTests {
         #expect(request.lines[0].sourceText?.hasPrefix("Bestellung B-2026-0012") == true)
         #expect(request.lines[1].status.title == "Aus Lager bereitgestellt")
         #expect(request.lines[1].sourceText == "Lager, Regal 4")
+        #expect(request.lines[0].orderId != nil)
+        #expect(ShoppingLine(server: request.lines[0]).locked)
         #expect(request.neededText.hasPrefix("benötigt bis"))
         for status in MaterialRequestStatus.allCases {
             #expect(status.title.range(of: "[–—·]", options: .regularExpression) == nil)
@@ -61,56 +63,68 @@ struct MaterialRequestTests {
         #expect(catalog.sourceHint.contains("ausschließlich aus Lexware Office"))
     }
 
-    @Test("Prüfung und Nutzdaten: Menge mit Komma, Lexware-Artikel als catalogItemId, kein Lieferant")
-    func draft() throws {
+    @Test("Einkaufsliste: Menge mit Plus und Minus, Abhaken, Reihenfolge nach Stand, Nutzdaten")
+    func shoppingLine() throws {
         let catalog = try catalog()
-        var draft = MaterialRequestDraft()
-        #expect(draft.validate() == .linesRequired)
-        draft.add(catalog.articles[0])
-        draft.add(catalog.articles[0])
-        #expect(draft.lines.count == 1, "Derselbe Artikel nur einmal")
-        #expect(draft.validate() == .invalidQuantity(position: 1))
-        draft.lines[0].quantity = "2,5"
-        draft.lines[0].notes = " auf Palette "
-        #expect(draft.validate() == nil)
-        let payload = draft.payload(bauakteId: bauakteId, source: "ios")
-        #expect(!payload.keys.contains("supplierId"))
+        var line = ShoppingLine(article: catalog.articles[0], text: "")
+        #expect(line.description == "Zementestrich CT-C25-F4")
+        #expect(line.unit == "Sack")
+        line.step(1)
+        line.step(1)
+        #expect(line.quantity == 3)
+        line.step(-5)
+        #expect(line.quantity == 1, "Nie unter 1")
+        #expect(!line.isChecked)
+        line.status = .fromStock
+        #expect(line.isChecked)
+        #expect(line.statusText == "Auf Lager")
+        let free = ShoppingLine(article: nil, text: "  Kantenschutz ")
+        #expect(free.description == "Kantenschutz")
+        #expect([line, free].sorted { $0.sortRank < $1.sortRank }.first?.description == "Kantenschutz")
+        let payload = line.payload(bauakteId: bauakteId)
+        #expect(payload["catalogItemId"]?.string == catalog.articles[0].id.uuidString.lowercased())
+        #expect(payload["status"]?.string == "fromStock")
         #expect(payload["bauakteId"]?.string == bauakteId.uuidString.lowercased())
-        let line = try #require(payload["lines"]?.array?.first)
-        #expect(line["catalogItemId"]?.string == catalog.articles[0].id.uuidString.lowercased())
-        #expect(line["materialId"] == .null)
-        #expect(line["quantity"]?.number == 2.5)
-        #expect(line["notes"]?.string == "auf Palette")
-        #expect(MaterialRequestDraft.text(60) == "60")
+        #expect(!payload.keys.contains("supplierId"))
+        #expect(ShoppingQuantity.text(2.5) == "2,5")
     }
 
-    @Test("Offline angefordert: in der Warteschlange, genau einmal als materialRequest.create gesendet")
+    @Test("Offline: Zeile anlegen, ändern, entfernen über die Outbox; Liste mit Serverstand zusammengeführt")
     func offline() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: "requests-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appending(path: "shopping-\(UUID().uuidString)")
         let key = SymmetricKey(size: .bits256)
         let store = LocalStore(database: try EncryptedDatabase(url: directory.appending(path: "data.sealed"), key: key, migrations: LocalStore.schema))
         let files = FileVault(directory: directory.appending(path: "files"), key: key)
         let server = SimulatedSyncServer()
         let engine = SyncEngine(store: store, transport: server, files: files)
-        let service = MaterialRequestService(store: store)
-        await #expect(throws: MaterialRequestError.linesRequired) {
-            try await service.record(MaterialRequestDraft(), bauakteId: bauakteId)
+        let service = ShoppingListService(store: store)
+        let requests = try JSONCoding.decoder.decode(MaterialRequest.self, from: Data(Self.requestJSON.utf8))
+        await service.remember([requests], bauakteId: bauakteId)
+
+        await #expect(throws: MaterialRequestError.invalidLine) {
+            try await service.save(ShoppingLine(description: " "), bauakteId: bauakteId)
         }
-        var draft = MaterialRequestDraft()
-        draft.add(try catalog().articles[1])
-        draft.lines[0].quantity = "120"
-        let id = try await service.record(draft, bauakteId: bauakteId)
-        let pending = await service.pending(bauakteId: bauakteId)
-        #expect(pending.map(\.id) == [id])
-        #expect(pending[0].summary == "120 m² EPS 035 DEO 40 mm")
+        var line = ShoppingLine(article: nil, text: "Kantenschutz")
+        try await service.save(line, bauakteId: bauakteId)
+        line.step(1)
+        try await service.save(line, bauakteId: bauakteId)
+        #expect(try await store.operations().count == 1, "Eine noch nicht gesendete Speicherung wird ersetzt")
+        var foil = ShoppingLine(server: requests.lines[1])
+        foil.status = .delivered
+        try await service.save(foil, bauakteId: bauakteId)
+        try await service.delete(requests.lines[0].id)
+
+        let shown = await service.lines(bauakteId: bauakteId)
+        #expect(shown.map(\.description).sorted() == ["Kantenschutz", "PE-Folie"])
+        #expect(shown.first { $0.description == "Kantenschutz" }?.quantity == 2)
+        #expect(shown.first { $0.description == "Kantenschutz" }?.pending == true)
+        #expect(shown.first { $0.description == "PE-Folie" }?.status == .delivered)
 
         _ = await engine.synchronize()
-        let sent = try #require(server.entity(id))
-        #expect(sent["bauakteId"]?.string == bauakteId.uuidString.lowercased())
+        let sent = try #require(server.entity(line.id))
+        #expect(sent["quantity"]?.number == 2)
         #expect(sent["source"]?.string == "ios")
-        #expect(server.receivedOpIds.count == 1)
-        #expect(EntityType(operationType: "materialRequest.create") == .materialRequest)
-        #expect(try await store.operations().isEmpty)
+        #expect(EntityType(operationType: "materialRequestLine.save") == .materialRequestLine)
     }
 
     @Test("Artikel für unterwegs: zuletzt geladener Stand ohne Verbindung")

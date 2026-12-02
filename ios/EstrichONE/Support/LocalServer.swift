@@ -237,8 +237,9 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
                 if type == "fuelReceipt.create", demo != nil {
                     entity = fuel.add(id: entityId, payload: entity)
                 }
-                if type == "materialRequest.create", demo != nil {
-                    entity = requests.add(id: entityId, payload: entity)
+                if type.hasPrefix("materialRequestLine."), demo != nil {
+                    requests.apply(type: type, id: entityId, payload: entity)
+                    return ["opId": operation["opId"] ?? "", "status": "applied", "version": 1]
                 }
                 if type == "note.create" {
                     entity["authorUserId"] = currentUserId

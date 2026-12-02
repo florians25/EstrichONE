@@ -11,7 +11,7 @@ namespace EstrichOne.Api.Modules.Materials;
 /// </summary>
 internal sealed class RequestSync(RequestService service, IUserPermissions permissions, ISystemSettings settings, ICurrentUser currentUser) : ISyncOperationHandler
 {
-    public IReadOnlyCollection<string> OperationTypes { get; } = ["materialRequest.create"];
+    public IReadOnlyCollection<string> OperationTypes { get; } = ["materialRequest.create", "materialRequestLine.save", "materialRequestLine.delete"];
 
     public async Task<SyncOperationResult> ApplyAsync(SyncOperation op, CancellationToken cancellationToken)
     {
@@ -26,6 +26,31 @@ internal sealed class RequestSync(RequestService service, IUserPermissions permi
             return SyncOperationResult.Rejected(op.OpId, "PERMISSION_DENIED", "Für Materialanforderungen fehlt die Berechtigung.");
         }
 
+        var source = SyncPayload.Read<string>(op.Payload, "source") is "ios" ? "ios" : "android";
+        if (op.Type == "materialRequestLine.delete")
+        {
+            var deleted = await service.DeleteLineAsync(op.EntityId, rights, cancellationToken);
+            return deleted.Failure switch
+            {
+                OrderFailure.None or OrderFailure.NotFound => new SyncOperationResult(op.OpId, SyncOperationStatus.Applied),
+                OrderFailure.Forbidden => SyncOperationResult.Rejected(op.OpId, "PERMISSION_DENIED", deleted.Message!),
+                _ => SyncOperationResult.Rejected(op.OpId, "LINE_LOCKED", deleted.Message!),
+            };
+        }
+
+        if (op.Type == "materialRequestLine.save")
+        {
+            var line = SyncPayload.Value<SaveShoppingLine>(op.Payload, "materialRequestLine") ?? throw new SyncValidationException("Die Zeile ist leer.");
+            var stored = await service.SaveLineAsync(op.EntityId, line, rights, source, cancellationToken);
+            return stored.Failure switch
+            {
+                OrderFailure.None => new SyncOperationResult(op.OpId, SyncOperationStatus.Applied, Version: 1),
+                OrderFailure.Forbidden => SyncOperationResult.Rejected(op.OpId, "PERMISSION_DENIED", stored.Message!),
+                OrderFailure.NotEditable => SyncOperationResult.Rejected(op.OpId, "LINE_LOCKED", stored.Message!),
+                _ => throw new SyncValidationException(stored.Message ?? "Ungültige Angaben."),
+            };
+        }
+
         if (await service.Db.Set<MaterialRequest>().FindAsync([op.EntityId], cancellationToken) is not null)
         {
             return SyncOperationResult.Rejected(op.OpId, "ID_CONFLICT", "Diese Anforderung gibt es bereits.");
@@ -35,8 +60,7 @@ internal sealed class RequestSync(RequestService service, IUserPermissions permi
         payload["id"] = op.EntityId.ToString();
         payload["lines"] ??= new System.Text.Json.Nodes.JsonArray();
         var request = SyncPayload.Value<SaveMaterialRequisition>(payload, "materialRequest") ?? throw new SyncValidationException("Die Anforderung ist leer.");
-        var source = SyncPayload.Read<string>(op.Payload, "source");
-        var result = await service.SaveAsync(op.EntityId, request, rights, source is "ios" or "android" ? source : "android", cancellationToken);
+        var result = await service.SaveAsync(op.EntityId, request, rights, source, cancellationToken);
         if (result.Value is not { } saved)
         {
             return result.Failure switch

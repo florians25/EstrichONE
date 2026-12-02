@@ -694,7 +694,7 @@ public actor LocalStore {
         case .room: ["name", "floor", "notes"]
         case .bauakteParty: ["name", "company", "phone", "email"]
         case .fuelReceipt: ["number", "vehicleName", "station"]
-        case .materialRequest: ["notes"]
+        case .materialRequestLine: ["description", "notes"]
         }
         let search = searchFields.compactMap { data[$0]?.string }.joined(separator: " ").lowercased()
         let sortKey = data["performedAt"]?.string ?? data["day"]?.string.map { $0 + (data["createdAt"]?.string ?? "") }

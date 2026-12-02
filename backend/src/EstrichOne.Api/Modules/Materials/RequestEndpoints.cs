@@ -27,6 +27,14 @@ internal static class RequestEndpoints
         requests.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteMaterialRequest").WithSummary("Noch nicht disponierte Anforderung zurückziehen")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
+        requests.MapPut("/lines/{id:guid}", SaveLineAsync).WithName("SaveShoppingListLine")
+            .WithSummary("Einkaufsliste der Bauakte: Zeile anlegen oder ändern, abhaken (Stand); nach Übernahme in eine Bestellung nur durch das Büro")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
+        requests.MapDelete("/lines/{id:guid}", DeleteLineAsync).WithName("DeleteShoppingListLine")
+            .WithSummary("Einkaufsliste: Zeile entfernen (nicht, sobald sie in einer Bestellung ist)")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .RequireAnyPermission(Permissions.MaterialsRequest, Permissions.MaterialsManage);
         requests.MapGet("/lines", LinesAsync).WithName("ListMaterialRequestLines")
             .WithSummary("Disposition: angeforderte Positionen aller Bauakten; status=open (Vorgabe: angefordert), all oder ein Status; bauakteId, search, neededTo")
             .RequirePermission(Permissions.MaterialsRead);
@@ -101,6 +109,27 @@ internal static class RequestEndpoints
         return TypedResults.NoContent();
     }
 
+    private static async Task<Results<Ok<MaterialRequestLineResponse>, ProblemHttpResult>> SaveLineAsync(
+        Guid id, SaveShoppingLine request, RequestService service, IUserPermissions permissions, ICurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        var rights = await OrderRights.GetAsync(permissions, cancellationToken);
+        var result = await service.SaveLineAsync(id, request, rights, "web", cancellationToken);
+        if (result.Value is not { } line)
+        {
+            return Fail(result.Failure, result.Message!);
+        }
+
+        var owner = await service.Db.Set<MaterialRequest>().AsNoTracking().SingleAsync(r => r.Id == line.RequestId, cancellationToken);
+        return TypedResults.Ok((await ResponsesAsync(service.Db, [owner], rights, currentUser.UserId, cancellationToken))[0].Lines.Single(l => l.Id == id));
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteLineAsync(Guid id, RequestService service, IUserPermissions permissions,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.DeleteLineAsync(id, await OrderRights.GetAsync(permissions, cancellationToken), cancellationToken);
+        return result.Failure == OrderFailure.None ? TypedResults.NoContent() : Fail(result.Failure, result.Message!);
+    }
+
     private static async Task<Ok<List<MaterialRequestLineView>>> LinesAsync(
         EstrichOneDbContext db, IBauakteAccess access, CancellationToken cancellationToken, [FromQuery] string? status = null, [FromQuery] Guid? bauakteId = null,
         [FromQuery] string? search = null, [FromQuery] DateOnly? neededTo = null) =>
@@ -121,7 +150,7 @@ internal static class RequestEndpoints
             query = query.Where(r => r.NeededBy == null || r.NeededBy <= to);
         }
 
-        var requests = await query.OrderBy(r => r.NeededBy == null).ThenBy(r => r.NeededBy).ThenBy(r => r.CreatedAt).Take(1000).ToListAsync(cancellationToken);
+        var requests = await query.OrderBy(r => r.CreatedAt).Take(1000).ToListAsync(cancellationToken);
         var wanted = status switch
         {
             null or "" or "open" => [MaterialRequestStatus.Requested],
@@ -137,9 +166,11 @@ internal static class RequestEndpoints
         {
             var bauakte = info.Bauakten.GetValueOrDefault(x.Request.BauakteId);
             return new MaterialRequestLineView(LineResponse(x.Line, info), x.Request.Id, x.Request.BauakteId, bauakte.Number, bauakte.Title, bauakte.Address,
-                info.Users.GetValueOrDefault(x.Request.RequestedByUserId), x.Request.CreatedAt, x.Request.NeededBy, x.Request.Notes);
+                info.Users.GetValueOrDefault(x.Line.CreatedByUserId ?? x.Request.RequestedByUserId), x.Request.CreatedAt, x.Line.NeededBy ?? x.Request.NeededBy,
+                x.Request.Notes);
         }).Where(v => string.IsNullOrEmpty(term) || Match(v.Line.Description) || Match(v.Line.ArticleNumber) || Match(v.BauakteNumber) || Match(v.BauakteTitle)
-            || Match(v.Line.OrderNumber)).ToList();
+            || Match(v.Line.OrderNumber))
+            .OrderBy(v => v.NeededBy == null).ThenBy(v => v.NeededBy).ThenBy(v => v.RequestedAt).ThenBy(v => v.Line.Position).ToList();
     }
 
     private static async Task<Results<Ok<int>, ProblemHttpResult>> DecideAsync(DecideRequestLinesRequest request, RequestService service,
@@ -205,7 +236,7 @@ internal static class RequestEndpoints
         CancellationToken cancellationToken)
     {
         var bauakteIds = requests.Select(r => r.BauakteId).Distinct().ToList();
-        var userIds = requests.Select(r => r.RequestedByUserId).Distinct().ToList();
+        var userIds = requests.Select(r => r.RequestedByUserId).Concat(lines.Select(l => l.CreatedByUserId).OfType<Guid>()).Distinct().ToList();
         var orderIds = lines.Select(l => l.OrderId).OfType<Guid>().Distinct().ToList();
         var bauakten = (await db.Set<Bauakte>().AsNoTracking().Where(b => bauakteIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City }).ToListAsync(cancellationToken))
@@ -225,7 +256,8 @@ internal static class RequestEndpoints
         var order = l.OrderId is { } o && info.Orders.TryGetValue(o, out var x) ? x : ((string, OrderStatus, DateOnly?, string)?)null;
         return new MaterialRequestLineResponse(l.Id, l.Position, l.CatalogItemId, l.MaterialId, l.ArticleNumber, l.Description, l.Quantity, l.Unit, l.Notes,
             l.Status, MaterialRequest.Labels.Of(l.Status), l.CatalogItemId is not null ? "lexware" : l.MaterialId is not null ? "material" : "free", l.OrderId,
-            order?.Item1, order?.Item2, order?.Item3, l.DecisionNote, order?.Item4);
+            order?.Item1, order?.Item2, order?.Item3, l.DecisionNote, order?.Item4, l.NeededBy,
+            l.CreatedByUserId is { } u ? info.Users.GetValueOrDefault(u) : null);
     }
 
     internal static async Task<List<MaterialRequestResponse>> ResponsesAsync(EstrichOneDbContext db, IReadOnlyList<MaterialRequest> requests, OrderRights rights,

@@ -69,7 +69,7 @@
 					</MenuButton>
 					<Button id="orderMaterialButton" text="{i18n>material.order}" icon="sap-icon://cart" press=".onOrderMaterial"
 						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
-						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+						<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
 					</Button>
 					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">

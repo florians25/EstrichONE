@@ -8,7 +8,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// Materialanforderungen (Modul „Bestellungen“): auf der Baustelle anfordern, offline über die Outbox `materialRequest.create`.
+// Einkaufsliste der Bauakte (Modul „Bestellungen“): Zeilen offline über die Outbox `materialRequestLine.save` und `.delete`.
 // Ob das Material aus dem Lager kommt oder bestellt wird, entscheidet das Büro.
 
 @Serializable
@@ -26,6 +26,10 @@ enum class MaterialRequestStatus(val title: String) {
 data class MaterialRequestLine(
     val id: String,
     val position: Int = 0,
+    val catalogItemId: String? = null,
+    val materialId: String? = null,
+    val orderId: String? = null,
+    val neededBy: String? = null,
     val articleNumber: String? = null,
     val description: String = "",
     val quantity: Double = 0.0,
@@ -97,69 +101,107 @@ data class OrderCatalog(val source: String = "materials", val allowFreeLines: Bo
         }
 }
 
-/** Position einer Anforderung; Menge als Text wie getippt. */
-data class RequestLineDraft(val id: String = Ids.v7(), val article: OrderArticle?, val description: String = article?.name ?: "", val quantity: String = "",
-    val unit: String = article?.unit ?: "Stk", val notes: String = "") {
-    val quantityValue: Double? get() = FuelReceiptDraft.number(quantity)
-}
-
-/** Eingaben „Material anfordern“: Positionen, benötigt bis, Bemerkung. Lieferant und Lager wählt das Büro. */
-data class MaterialRequestDraft(val lines: List<RequestLineDraft> = emptyList(), val neededBy: LocalDate? = null, val notes: String = "") {
-    /** Artikel übernehmen (jeder nur einmal). */
-    fun add(article: OrderArticle): MaterialRequestDraft =
-        if (lines.any { it.article?.id == article.id }) this else copy(lines = lines + RequestLineDraft(article = article))
-
-    /** Erster Fehler als Text oder `null`. */
-    fun validate(): String? {
-        if (lines.isEmpty()) return "Bitte mindestens einen Artikel mit Menge erfassen."
-        lines.forEachIndexed { index, line ->
-            val value = line.quantityValue
-            if (value == null || value <= 0 || value > 1_000_000) return "Position ${index + 1}: Bitte eine Menge größer als 0 angeben."
-            if (line.description.isBlank()) return "Bitte mindestens einen Artikel mit Menge erfassen."
+/** Zeile der Einkaufsliste, wie die App sie zeigt: vom Server oder noch nicht übertragen. */
+data class ShoppingLine(
+    val id: String = Ids.v7(),
+    val catalogItemId: String? = null,
+    val materialId: String? = null,
+    val articleNumber: String? = null,
+    val description: String,
+    val quantity: Double = 1.0,
+    val unit: String = "Stk",
+    val notes: String = "",
+    val neededBy: String? = null,
+    val status: MaterialRequestStatus = MaterialRequestStatus.Requested,
+    /** In einer Bestellung: ändern nur noch durch das Büro. */
+    val orderNumber: String? = null,
+    val locked: Boolean = false,
+    /** Noch nicht übertragen. */
+    val pending: Boolean = false,
+) {
+    val statusText: String
+        get() = when (status) {
+            MaterialRequestStatus.Requested -> "Angefordert"
+            MaterialRequestStatus.FromStock -> "Auf Lager"
+            MaterialRequestStatus.Ordered -> "Bestellt"
+            MaterialRequestStatus.Delivered -> "Erhalten"
+            MaterialRequestStatus.Done -> "Erledigt"
+            MaterialRequestStatus.Rejected -> "Abgelehnt"
         }
-        return null
-    }
 
-    /** Nutzdaten für `materialRequest.create` (wie `PUT material-requests/{id}`, ohne `id`). */
+    /** Abgehakt (auf Lager, erhalten, erledigt). */
+    val isChecked: Boolean get() = status == MaterialRequestStatus.FromStock || status == MaterialRequestStatus.Delivered || status == MaterialRequestStatus.Done
+
+    /** Reihenfolge nach Stand: offene oben, abgehakte unten. */
+    val sortRank: Int get() = listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.FromStock,
+        MaterialRequestStatus.Delivered, MaterialRequestStatus.Done, MaterialRequestStatus.Rejected).indexOf(status)
+
+    /** Menge mit Plus und Minus: ganze Schritte, nie unter 1. */
+    fun step(delta: Double): ShoppingLine = copy(quantity = maxOf(1.0, Math.round((quantity + delta) * 1000) / 1000.0))
+
+    /** Nutzdaten für `materialRequestLine.save` bzw. `PUT material-requests/lines/{id}`. */
     fun payload(bauakteId: String, source: String = "android") = json(
-        "bauakteId" to bauakteId, "neededBy" to neededBy?.toString(), "notes" to notes.trim().ifEmpty { null }, "source" to source,
-        "lines" to lines.map { line ->
-            mapOf(
-                "id" to line.id, "materialId" to line.article?.takeIf { !it.isLexware }?.id, "catalogItemId" to line.article?.takeIf { it.isLexware }?.id,
-                "articleNumber" to line.article?.articleNumber, "description" to line.description.trim(),
-                "quantity" to line.quantityValue?.let { Math.round(it * 1000) / 1000.0 }, "unit" to line.unit, "notes" to line.notes.trim().ifEmpty { null },
-            )
-        },
+        "bauakteId" to bauakteId, "catalogItemId" to catalogItemId, "materialId" to materialId, "articleNumber" to articleNumber,
+        "description" to description.trim(), "quantity" to Math.round(quantity * 1000) / 1000.0, "unit" to unit, "notes" to notes.trim().ifEmpty { null },
+        "neededBy" to neededBy, "status" to status.name.replaceFirstChar { it.lowercase() }, "source" to source,
     )
 
     companion object {
+        fun of(article: OrderArticle?, text: String, quantity: Double = 1.0) = ShoppingLine(
+            catalogItemId = article?.takeIf { it.isLexware }?.id, materialId = article?.takeIf { !it.isLexware }?.id, articleNumber = article?.articleNumber,
+            description = article?.name ?: text.trim(), quantity = quantity, unit = article?.unit ?: "Stk")
+
+        fun of(line: MaterialRequestLine) = ShoppingLine(line.id, line.catalogItemId, line.materialId, line.articleNumber, line.description, line.quantity, line.unit,
+            line.notes.orEmpty(), line.neededBy, line.status, line.orderNumber, locked = line.orderId != null)
+
         /** Deutsche Schreibweise ohne unnötige Nachkommastellen („60“, „2,5“). */
         fun text(value: Double): String = String.format(Locale.GERMANY, "%.3f", value).trimEnd('0').trimEnd(',')
     }
 }
 
-/** Anforderung auf dem Gerät, die noch übertragen wird. */
-data class PendingMaterialRequest(val id: String, val summary: String, val state: SyncState)
-
-/** Material anfordern: lokal zuerst über die Outbox (`materialRequest.create`), auch offline; Artikel für unterwegs zwischenspeichern. */
-class MaterialRequestRecorder(private val store: LocalStore, private val now: () -> Instant = Instant::now) {
-    fun record(draft: MaterialRequestDraft, bauakteId: String, source: String = "android"): String {
-        draft.validate()?.let { throw IllegalArgumentException(it) }
-        val id = Ids.v7()
-        val payload = draft.payload(bauakteId, source)
-        val local = payload.merged(mapOf("id" to JsonPrimitive(id), "createdAt" to JsonPrimitive(ApiDate.format(now()))))
-        store.create(EntityTypes.MATERIAL_REQUEST, id, local, payload, "materialRequest.create")
-        return id
+/**
+ * Einkaufsliste der Bauakte: lokal zuerst über die Outbox (`materialRequestLine.save`, `materialRequestLine.delete`), auch offline. Der zuletzt
+ * geladene Stand des Servers liegt verschlüsselt auf dem Gerät, noch nicht übertragene Änderungen liegen darüber.
+ */
+class ShoppingListRecorder(private val store: LocalStore) {
+    fun save(line: ShoppingLine, bauakteId: String, source: String = "android") {
+        require(line.description.isNotBlank() && line.quantity > 0) { "Bitte Material und eine Menge größer als 0 angeben." }
+        val payload = line.payload(bauakteId, source)
+        val type = EntityTypes.MATERIAL_REQUEST_LINE
+        if (store.backend.getEntity(type, line.id.lowercase()) != null) {
+            store.operation(type, line.id, "materialRequestLine.save", payload, payload.toMap())
+        } else {
+            store.create(type, line.id, payload, payload, "materialRequestLine.save")
+        }
     }
 
-    /** Noch nicht übertragene Anforderungen dieser Bauakte. */
-    fun pending(bauakteId: String): List<PendingMaterialRequest> = store.entities(EntityTypes.MATERIAL_REQUEST)
-        .filter { it.data.str("bauakteId")?.lowercase() == bauakteId.lowercase() && it.syncState != SyncState.Synced }
-        .map { entity ->
-            val summary = entity.data.arr("lines").orEmpty().mapNotNull { it as? kotlinx.serialization.json.JsonObject }
-                .joinToString(", ") { "${MaterialRequestDraft.text(it.num("quantity") ?: 0.0)} ${it.str("unit").orEmpty()} ${it.str("description").orEmpty()}" }
-            PendingMaterialRequest(entity.id, summary, entity.syncState)
-        }
+    fun delete(id: String) = store.delete(EntityTypes.MATERIAL_REQUEST_LINE, id)
+
+    private fun key(bauakteId: String) = "shopping_list_${bauakteId.lowercase()}"
+
+    fun remember(requests: List<MaterialRequest>, bauakteId: String) =
+        store.backend.setMeta(key(bauakteId), EstrichOneApi.json.encodeToString(kotlinx.serialization.builtins.ListSerializer(MaterialRequest.serializer()), requests))
+
+    /** Liste zum Anzeigen: Serverstand (frisch oder zwischengespeichert) mit den noch nicht übertragenen Änderungen darüber. */
+    fun lines(bauakteId: String, server: List<MaterialRequest>? = null): List<ShoppingLine> {
+        val base = server ?: store.backend.meta(key(bauakteId))?.let {
+            runCatching { EstrichOneApi.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(MaterialRequest.serializer()), it) }.getOrNull()
+        } ?: emptyList()
+        val result = base.flatMap { it.lines }.map { ShoppingLine.of(it) }.toMutableList()
+        store.entities(EntityTypes.MATERIAL_REQUEST_LINE)
+            .filter { it.data.str("bauakteId")?.lowercase() == bauakteId.lowercase() && it.syncState != SyncState.Synced }
+            .forEach { entity ->
+                val d = entity.data
+                val local = ShoppingLine(entity.id, d.str("catalogItemId"), d.str("materialId"), d.str("articleNumber"), d.str("description") ?: return@forEach,
+                    d.num("quantity") ?: 1.0, d.str("unit") ?: "Stk", d.str("notes").orEmpty(), d.str("neededBy"),
+                    MaterialRequestStatus.entries.firstOrNull { it.name.equals(d.str("status"), ignoreCase = true) } ?: MaterialRequestStatus.Requested,
+                    pending = true)
+                val index = result.indexOfFirst { it.id.equals(local.id, ignoreCase = true) }
+                if (index >= 0) result[index] = local.copy(orderNumber = result[index].orderNumber, locked = result[index].locked) else result += local
+            }
+        val deleted = store.backend.outbox().filter { it.type == "materialRequestLine.delete" }.map { it.entityId.lowercase() }.toSet()
+        return result.filter { it.id.lowercase() !in deleted }
+    }
 
     fun cachedCatalog(): OrderCatalog? =
         store.backend.meta(CATALOG_KEY)?.let { runCatching { EstrichOneApi.json.decodeFromString(OrderCatalog.serializer(), it) }.getOrNull() }

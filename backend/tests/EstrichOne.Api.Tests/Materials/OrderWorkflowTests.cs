@@ -417,6 +417,72 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task ShoppingList_AddEditTickDelete_LockedAfterOrder_AlsoOfflineFromApp()
+    {
+        var supplier = await SupplierAsync();
+        var material = await MaterialAsync(supplier);
+        var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
+        using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
+
+        // Zeilen schnell hinzufügen: Artikel oder Freitext.
+        var edge = Guid.CreateVersion7();
+        var foil = Guid.CreateVersion7();
+        var tape = Guid.CreateVersion7();
+        var first = await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{edge}",
+            new { bauakteId = bauakte, materialId = material, description = "Randdämmstreifen 8 mm", quantity = 10, unit = "Rolle", neededBy = "2026-12-09" });
+        first.ArticleNumber.ShouldBe("RD-8");
+        first.Status.ShouldBe(MaterialRequestStatus.Requested);
+        await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{foil}",
+            new { bauakteId = bauakte, description = "PE-Folie 0,2 mm", quantity = 2, unit = "Rolle" });
+        await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{tape}",
+            new { bauakteId = bauakte, description = "Klebeband", quantity = 1, unit = "Stk" });
+        var list = await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={bauakte}");
+        list.ShouldHaveSingleItem().Lines.Count.ShouldBe(3); // eine fortlaufende Liste je Bauakte
+
+        // Menge in der Liste ändern, abhaken „auf Lager“, Zeile löschen.
+        var edited = await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{edge}",
+            new { bauakteId = bauakte, materialId = material, description = "Randdämmstreifen 8 mm", quantity = 12, unit = "Rolle", notes = "für EG", neededBy = "2026-12-09" });
+        edited.Quantity.ShouldBe(12m);
+        edited.Notes.ShouldBe("für EG");
+        var ticked = await SendAsync<MaterialRequestLineResponse>(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{foil}",
+            new { bauakteId = bauakte, description = "PE-Folie 0,2 mm", quantity = 2, unit = "Rolle", status = "fromStock" });
+        ticked.Status.ShouldBe(MaterialRequestStatus.FromStock);
+        using (var removed = await worker.DeleteAsync(new Uri($"/api/v1/material-requests/lines/{tape}", UriKind.Relative), Ct))
+        {
+            removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
+
+        // Büro bestellt die erste Zeile: danach nur noch das Büro.
+        var order = await SendAsync<OrderResponse>(_admin, HttpMethod.Post, "/api/v1/material-requests/lines/order",
+            new { lineIds = new[] { edge }, supplierId = supplier, deliveryTarget = "site" });
+        order.DeliveryDate.ShouldBe(new DateOnly(2026, 12, 9));
+        (await ProblemAsync(worker, HttpMethod.Put, $"/api/v1/material-requests/lines/{edge}", HttpStatusCode.Forbidden,
+            new { bauakteId = bauakte, materialId = material, description = "Randdämmstreifen 8 mm", quantity = 20, unit = "Rolle" }))
+            .ShouldContain($"in Bestellung {order.Number}");
+        (await ProblemAsync(worker, HttpMethod.Delete, $"/api/v1/material-requests/lines/{edge}", HttpStatusCode.Conflict)).ShouldContain("Bestellung");
+        await SendAsync<MaterialRequestLineResponse>(_admin, HttpMethod.Put, $"/api/v1/material-requests/lines/{edge}",
+            new { bauakteId = bauakte, materialId = material, description = "Randdämmstreifen 8 mm", quantity = 14, unit = "Rolle", neededBy = "2026-12-09" });
+
+        // App offline: Zeile anlegen, Menge ändern (eine Speicherung ersetzt die vorige), löschen.
+        var appLine = Guid.CreateVersion7();
+        var pushed = await worker.PushAsync(
+            SyncClient.Op("materialRequestLine.save", appLine, new { bauakteId = bauakte, description = "Estrichzusatz", quantity = 2, unit = "Eimer", source = "ios" }),
+            SyncClient.Op("materialRequestLine.save", appLine, new { bauakteId = bauakte, description = "Estrichzusatz", quantity = 3, unit = "Eimer", status = "delivered" }));
+        pushed.Results.ShouldAllBe(r => r.Status == SyncOperationStatus.Applied);
+        var lines = (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={bauakte}"))[0].Lines;
+        lines.Single(l => l.Id == appLine).Quantity.ShouldBe(3m);
+        lines.Single(l => l.Id == appLine).Status.ShouldBe(MaterialRequestStatus.Delivered);
+        lines.Single(l => l.Id == appLine).CreatedByName.ShouldNotBeNull();
+        (await worker.PushAsync(SyncClient.Op("materialRequestLine.delete", appLine, new { }))).Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
+        (await worker.PushAsync(SyncClient.Op("materialRequestLine.save", edge, new { bauakteId = bauakte, description = "x", quantity = 1, unit = "Stk" })))
+            .Results.ShouldHaveSingleItem().Code.ShouldBe("PERMISSION_DENIED");
+        (await SendAsync<List<MaterialRequestResponse>>(worker, HttpMethod.Get, $"/api/v1/material-requests?bauakteId={bauakte}"))[0].Lines.Count.ShouldBe(2);
+
+        var open = await SendAsync<List<MaterialRequestLineView>>(_admin, HttpMethod.Get, "/api/v1/material-requests/lines?status=all");
+        open.Single(v => v.Line.Id == edge).NeededBy.ShouldBe(new DateOnly(2026, 12, 9));
+    }
+
+    [Fact]
     public async Task MaterialList_PerBauakte_AndPickingList_AsPdf()
     {
         var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");

@@ -199,9 +199,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private fun push(body: JsonObject): JsonObject {
         val results = (body.arr("operations") ?: JsonArray(emptyList())).mapNotNull { it as? JsonObject }.map { op ->
             val type = op.str("type") ?: ""
-            if (type == "materialRequest.create") {
-                val created = requests.add((op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
-                return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1, "entity" to created)
+            if (type.startsWith("materialRequestLine.")) {
+                requests.apply(type, (op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
+                return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1)
             }
             if (type == "fuelReceipt.create") {
                 val created = fuel.add((op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
@@ -716,11 +716,12 @@ private class DemoFuel {
 private class DemoRequests {
     private fun id(number: Int) = "0193a1b2-de00-7000-8000-0000000d%04d".format(number)
     private val added = mutableListOf<JsonObject>()
+    private val deleted = mutableSetOf<String>()
 
     private fun line(n: Int, position: Int, description: String, number: String?, quantity: Double, unit: String, status: String, order: String? = null,
                      delivery: String? = null, note: String? = null, id: String = id(n), notes: String? = null) = json(
         "id" to id, "position" to position, "articleNumber" to number, "description" to description, "quantity" to quantity, "unit" to unit,
-        "notes" to notes, "status" to status, "orderNumber" to order, "deliveryDate" to delivery, "decisionNote" to note)
+        "notes" to notes, "status" to status, "orderId" to order?.let { this.id(401) }, "orderNumber" to order, "deliveryDate" to delivery, "decisionNote" to note)
 
     private fun seed(bauakteId: String): JsonObject {
         val day = LocalDate.now(Dates.zone).plusDays(2).toString()
@@ -746,17 +747,22 @@ private class DemoRequests {
         ),
     )
 
-    fun list(bauakteId: String?): List<JsonObject> =
-        added.filter { it.str("bauakteId") == bauakteId?.lowercase() } + listOfNotNull(bauakteId?.let { seed(it.lowercase()) })
+    /** Einkaufsliste: die Beispielzeilen plus Zeilen aus der App, in jeder Bauakte. */
+    fun list(bauakteId: String?): List<JsonObject> {
+        val id = bauakteId?.lowercase() ?: return emptyList()
+        val seed = seed(id)
+        val changed = added.mapNotNull { it.str("id") }.toSet()
+        val lines = (seed.arr("lines")?.mapNotNull { it as? JsonObject }.orEmpty().filter { it.str("id") !in changed } + added).filter { it.str("id") !in deleted }
+        return listOf(seed.merged(mapOf("lines" to kotlinx.serialization.json.JsonArray(lines))))
+    }
 
-    fun add(id: String, payload: JsonObject): JsonObject {
-        val lines = payload.arr("lines")?.mapNotNull { it as? JsonObject }.orEmpty().mapIndexed { index, l ->
-            line(900 + index, index + 1, l.str("description") ?: "", l.str("articleNumber"), l.num("quantity") ?: 0.0, l.str("unit") ?: "Stk", "requested",
-                id = l.str("id") ?: Ids.v7(), notes = l.str("notes"))
+    fun apply(type: String, id: String, payload: JsonObject) {
+        added.removeAll { it.str("id") == id }
+        if (type.endsWith(".delete")) {
+            deleted += id
+            return
         }
-        val created = json("id" to id.lowercase(), "bauakteId" to payload.str("bauakteId")?.lowercase(), "requestedByName" to "Max Huber",
-            "requestedAt" to ApiDate.format(Instant.now()), "neededBy" to payload.str("neededBy"), "notes" to payload.str("notes"), "canEdit" to true, "lines" to lines)
-        added.add(0, created)
-        return created
+        added += line(900 + added.size, added.size + 4, payload.str("description") ?: "", payload.str("articleNumber"), payload.num("quantity") ?: 1.0,
+            payload.str("unit") ?: "Stk", payload.str("status") ?: "requested", id = id, notes = payload.str("notes"))
     }
 }

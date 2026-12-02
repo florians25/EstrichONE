@@ -28,34 +28,34 @@ Auf der Baustelle steht oft nicht fest, ob Material im Lager liegt und wer es be
 nicht direkt bestellt, sondern **Material angefordert**. Das Büro entscheidet danach je Position: **aus dem Lager**
 bereitstellen oder **bestellen**.
 
-### Material anfordern (Bauakte, Web und Apps)
+### Einkaufsliste der Bauakte (Web und Apps)
 
-1. In der Bauakte oben auf **Material anfordern** klicken (oder im Abschnitt **Material** auf **Material anfordern**
-   bzw. beim Bedarf aus Räumen und Flächen auf **Auswahl anfordern**).
-2. **Artikel hinzufügen** öffnet die Suche nach Bezeichnung, Artikelnummer oder Lieferant. Mehrere Artikel lassen sich
-   auf einmal übernehmen. Ist **Material ausschließlich aus Lexware Office** eingeschaltet, stehen nur die mit Lexware
-   Office abgeglichenen Artikel zur Wahl.
-3. Je Position **Menge**, **Einheit** und optional eine **Bemerkung** (z. B. „Breite 4 m“).
-4. **Benötigt bis** und eine **Bemerkung** zur Anforderung, dann **Anfordern**.
+Jede Bauakte hat unter **Material** eine fortlaufende **Einkaufsliste**. Oben in der Bauakte führt **Material anfordern**
+direkt dorthin, die Eingabezeile ist sofort bereit.
 
-Lieferant und Lager müssen Sie nicht kennen. Solange keine Position disponiert ist, können Sie die Anforderung über das
-Stiftsymbol ändern. In der Bauakte zeigt der Abschnitt **Material** alle angeforderten Positionen mit ihrem **Stand**:
+![Einkaufsliste](bilder/einkaufsliste.png "Einkaufsliste der Bauakte mit Stand je Zeile, Mengen und Bemerkungen")
 
-| Stand | Bedeutung |
-|---|---|
-| **Angefordert** | Noch nicht disponiert |
-| **Aus Lager bereitgestellt** | Kommt aus dem Lager, mit Vermerk (z. B. Lagerentnahme) |
-| **Bestellt** | In einer Bestellung beim Lieferanten (mit Bestellnummer und Liefertermin) |
-| **Geliefert** | Der Wareneingang der Bestellung ist vollständig |
-| **Erledigt** | Ohne Lieferung erledigt, z. B. auf der Baustelle vorhanden |
-| **Abgelehnt** | Abgelehnt, mit Grund |
+- **Hinzufügen**: In die Eingabezeile tippen. Passende Artikel (Bezeichnung, Artikelnummer, Lieferant) erscheinen zur
+  Auswahl; ohne Auswahl wird der Text als freie Zeile übernommen. Menge und Einheit daneben, **Enter** übernimmt, die
+  nächste Zeile ist sofort bereit. Ist **Material ausschließlich aus Lexware Office** eingeschaltet, stehen nur die mit
+  Lexware Office abgeglichenen Artikel zur Wahl (freie Zeilen nur, wenn erlaubt).
+- **Ändern**: Bezeichnung, **Menge** (Plus und Minus), **Einheit**, **Benötigt bis** und **Bemerkung** direkt in der Zeile.
+- **Abhaken**: Über den Stand links: **Auf Lager**, **Bestellt**, **Erhalten**, **Erledigt** oder zurück auf
+  **Angefordert**.
+- **Entfernen**: Papierkorb am Zeilenende.
+- **Anzeige**: **Nach Stand** gruppiert (offene oben) oder **In Reihenfolge** der Erfassung.
 
-**Materialliste (PDF)** erstellt eine Liste aller angeforderten Positionen mit Menge, Einheit, Stand, Quelle (Lager oder
-Bestellung) und Termin im Briefstil Ihrer Firma, zum Drucken oder Weitergeben. In den Apps lässt sie sich teilen.
+Jeder mit dem Recht **Material anfordern** ergänzt die Liste; Lieferant und Lager müssen Sie nicht kennen. Sobald das
+Büro eine Zeile in eine Bestellung übernommen hat, ist sie gesperrt (Hinweis „In Bestellung …, Änderungen nur durch das
+Büro“); ihr Stand folgt dann dem Wareneingang.
 
-In den Apps (iOS und Android) finden Sie die Anforderungen in der Bauakte unter **Material**. **Material anfordern**
-funktioniert auch ohne Verbindung: Die Anforderung wird auf dem Gerät gespeichert und übertragen, sobald eine
-Verbindung besteht.
+**Materialliste (PDF)** erstellt die Einkaufsliste mit Menge, Einheit, Stand, Quelle (Lager oder Bestellung) und Termin
+im Briefstil Ihrer Firma, zum Drucken oder Weitergeben.
+
+In den Apps (iOS und Android) steht die Einkaufsliste in der Bauakte unter **Einkaufsliste**: Eingabezeile mit Return,
+Lupe für die Artikelsuche, Mengen mit Plus und Minus, Kreis links zum Abhaken, Antippen der Zeile zum Bearbeiten,
+Wischen (iOS) bzw. Menü (Android) zum Entfernen. Alles funktioniert auch ohne Verbindung und wird übertragen, sobald
+das Netz wieder da ist.
 
 ### Disposition im Büro
 
@@ -145,7 +145,7 @@ Einkaufspreise kommen nur aus dem Materialstamm; Verkaufspreise aus Lexware Offi
 
 | Recht | Wofür |
 |---|---|
-| **Material anfordern** | Material für Bauakten anfordern (Web und Apps), Materialliste ansehen |
+| **Material anfordern** | Einkaufsliste der Bauakten pflegen (Web und Apps), Materialliste ansehen |
 | **Material sehen** | Bestellungen, Materialanforderungen und Lieferanten sehen |
 | **Material bestellen** | Materialstamm pflegen, Anforderungen disponieren, bestellen, Wareneingang |
 

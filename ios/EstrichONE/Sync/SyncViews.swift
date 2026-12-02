@@ -341,7 +341,7 @@ struct SyncView: View {
         case .room: "Raum"
         case .bauakteParty: "Beteiligter"
         case .fuelReceipt: "Tankbeleg"
-        case .materialRequest: "Materialanforderung"
+        case .materialRequestLine: "Einkaufsliste"
         }
         let action = operation.type.split(separator: ".").last ?? ""
         return switch action {

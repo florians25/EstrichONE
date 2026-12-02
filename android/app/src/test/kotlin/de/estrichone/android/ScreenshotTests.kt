@@ -522,19 +522,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
                 androidx.compose.foundation.layout.Column(
                     androidx.compose.ui.Modifier.fillMaxSize().background(de.estrichone.android.ui.tones.canvas).padding(16.dp),
                 ) {
-                    de.estrichone.android.ui.MaterialRequestsSection(session, bauakte)
+                    de.estrichone.android.ui.ShoppingListSection(session, bauakte)
                 }
             }
-        }
-    }
-
-    @Test
-    fun materialAnfordern() {
-        de.estrichone.android.ui.RequestPreset.filled = true
-        try {
-            main("material-anfordern", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.RequestMaterial(DemoData.EFH)))
-        } finally {
-            de.estrichone.android.ui.RequestPreset.filled = false
         }
     }
 

@@ -23,8 +23,8 @@ public enum EntityType: String, CaseIterable, Sendable {
     case bauakteParty
     /// Nur ausgehend (eigene Tankbelege bis zur Übertragung, `fuelReceipt.create`); der Server liefert sie nicht über den Feed.
     case fuelReceipt
-    /// Nur ausgehend (Materialanforderung aus der Bauakte bis zur Übertragung, `materialRequest.create`); den Stand lädt die App direkt.
-    case materialRequest
+    /// Nur ausgehend (Einkaufsliste der Bauakte bis zur Übertragung, `materialRequestLine.save` und `.delete`); den Stand lädt die App direkt.
+    case materialRequestLine
 
     /// Präfix der Operationstypen (`bauakte.create`, `workitem.update`, `diary.create`).
     var operationPrefix: String {

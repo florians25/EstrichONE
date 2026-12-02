@@ -79,6 +79,9 @@ public sealed class MaterialRequest : IVersionedEntity, ISoftDeletable
         Lines.AddRange(lines);
     }
 
+    /// <summary>Einkaufsliste: Zeile anhängen (auch wenn andere Zeilen schon disponiert sind).</summary>
+    internal void AddLine(MaterialRequestLine line) => Lines.Add(line);
+
     public void Delete(DateTimeOffset at)
     {
         if (!IsOpen)
@@ -115,6 +118,12 @@ public sealed class MaterialRequestLine
     public decimal Quantity { get; private set; }
     public string Unit { get; private set; } = string.Empty;
     public string? Notes { get; private set; }
+
+    /// <summary>Benötigt bis (je Zeile der Einkaufsliste; sonst gilt der Termin der Anforderung).</summary>
+    public DateOnly? NeededBy { get; private set; }
+
+    /// <summary>Wer die Zeile erfasst hat (Einkaufsliste); ältere Anforderungen: der Anfordernde.</summary>
+    public Guid? CreatedByUserId { get; private set; }
     public MaterialRequestStatus Status { get; private set; } = MaterialRequestStatus.Requested;
 
     /// <summary>Bestellung, in der die Position bestellt ist.</summary>
@@ -130,7 +139,7 @@ public sealed class MaterialRequestLine
     }
 
     public MaterialRequestLine(Guid id, Guid requestId, int position, Guid? catalogItemId, Guid? materialId, string? articleNumber, string description,
-        decimal quantity, string unit, string? notes)
+        decimal quantity, string unit, string? notes, DateOnly? neededBy = null, Guid? createdByUserId = null)
     {
         if (string.IsNullOrWhiteSpace(description))
         {
@@ -157,29 +166,39 @@ public sealed class MaterialRequestLine
         Quantity = quantity;
         Unit = unit.Trim();
         Notes = Text.Blank(notes);
+        NeededBy = neededBy;
+        CreatedByUserId = createdByUserId;
+    }
+
+    /// <summary>In der Einkaufsliste ändern (Artikel, Menge, Einheit, Bemerkung, Termin).</summary>
+    internal void Edit(Guid? catalogItemId, Guid? materialId, string? articleNumber, string description, decimal quantity, string unit, string? notes,
+        DateOnly? neededBy)
+    {
+        var check = new MaterialRequestLine(Id, RequestId, Position, catalogItemId, materialId, articleNumber, description, quantity, unit, notes, neededBy);
+        CatalogItemId = check.CatalogItemId;
+        MaterialId = check.MaterialId;
+        ArticleNumber = check.ArticleNumber;
+        Description = check.Description;
+        Quantity = check.Quantity;
+        Unit = check.Unit;
+        Notes = check.Notes;
+        NeededBy = check.NeededBy;
     }
 
     /// <summary>Entscheidung des Büros (Lager, erledigt, abgelehnt, zurück auf angefordert).</summary>
     public void Decide(MaterialRequestStatus status, string? note, Guid userId, DateTimeOffset at)
     {
-        if (status is MaterialRequestStatus.Ordered or MaterialRequestStatus.Delivered)
+        // Bestellt bzw. geliefert über eine Bestellung: Stand folgt der Bestellung (Wareneingang); abhaken als erledigt bleibt möglich.
+        if (OrderId is not null && status is not MaterialRequestStatus.Done && status != Status)
         {
-            throw new ArgumentException("Bestellt und geliefert ergibt sich aus der Bestellung.", nameof(status));
-        }
-
-        if (Status == MaterialRequestStatus.Ordered && OrderId is not null)
-        {
-            throw new InvalidOperationException($"Position {Position} ist bestellt. Bitte zuerst die Bestellung stornieren oder die Position dort entfernen.");
+            throw new InvalidOperationException(
+                $"„{Description}“ ist in einer Bestellung. Den Stand ändert der Wareneingang; zurücknehmen nur über die Bestellung (stornieren bzw. Position entfernen).");
         }
 
         Status = status;
         DecisionNote = Text.Blank(note);
         DecidedByUserId = userId;
         DecidedAt = at;
-        if (status == MaterialRequestStatus.Requested)
-        {
-            OrderId = null;
-        }
     }
 
     internal void LinkOrder(Guid orderId, Guid userId, DateTimeOffset at)

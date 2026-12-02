@@ -767,6 +767,9 @@ export interface MaterialRequestLine {
   deliveryDate: string | null;
   decisionNote: string | null;
   supplierName: string | null;
+  /** Einkaufsliste: benötigt bis und wer die Zeile erfasst hat. */
+  neededBy?: string | null;
+  createdByName?: string | null;
 }
 
 /** Materialanforderung einer Bauakte. */
