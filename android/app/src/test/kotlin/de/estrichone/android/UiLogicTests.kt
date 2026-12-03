@@ -44,6 +44,24 @@ class UiLogicTests {
     }
 
     @Test
+    fun materialRequestEntryNeedsOrdersModuleAndPermission() {
+        val task = de.estrichone.android.ui.SiteTask.Material
+        val on = de.estrichone.core.AppModules()
+        val off = de.estrichone.core.AppModules(mapOf(de.estrichone.core.AppModules.ORDERS to false))
+        assertEquals("Material anfordern", task.title)
+        assertTrue(task.isAvailable(on, setOf("materials.request")))
+        assertTrue(task.isAvailable(on, setOf("materials.manage")))
+        assertEquals(false, task.isAvailable(on, setOf("materials.read")))
+        assertEquals(false, task.isAvailable(on))
+        assertEquals(false, task.isAvailable(off, setOf("materials.request", "materials.manage")))
+        // Aus „Heute“: Bauakte öffnen, der Materialbedarf folgt im Vollbild über der Bauakte.
+        val nav = de.estrichone.android.ui.Nav(de.estrichone.android.ui.Tab.Today)
+        nav.captureIn("b1", task)
+        assertEquals(listOf(de.estrichone.android.ui.Route.Bauakte("b1")), nav.stack())
+        assertEquals(task.with("b1"), nav.captureTask)
+    }
+
+    @Test
     fun crewColorsAreParsed() {
         assertEquals(0xFFE07A1F.toInt(), parseColor("#E07A1F")!!.value.shr(32).toInt())
         assertNull(parseColor("rot"))

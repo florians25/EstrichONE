@@ -2,7 +2,7 @@ import EstrichCore
 import QuickLook
 import SwiftUI
 
-/// Bauakte, das Herzstück: Kopf (Nummer, Titel, Phase, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Teams),
+/// Bauakte, das Herzstück: Kopf (Nummer, Titel, Phase, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Material, Teams),
 /// danach nach Vorrang: Basisdaten und Beschreibung, Bemerkungen und Hinweise, Fotos und Videos, Dokumente aus Lexware
 /// Office, dann der Rest (Termin, Bautagebuch und Prüfungen, Kontakte, offene Aufgaben und Mängel, Verlauf). Erfasst wird
 /// über „+“ oben rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts
@@ -68,6 +68,13 @@ struct BauakteDetailView: View {
     @State private var nextPlan: DayPlan?
     /// Blatt „Einplanen“ bzw. „Verschieben“.
     @State private var planning: PlanningSheet?
+    /// Rechte (zuletzt bekannter Stand) für „Material anfordern“.
+    @State private var permissions: Set<String> = []
+
+    /// Materialbedarf: Modul „Bestellungen“ und Recht; in einer stornierten Bauakte nur Ansicht.
+    private var material: MaterialAccess {
+        MaterialAccess(modules: modules, permissions: permissions, cancelled: content?.bauakte.status == .cancelled)
+    }
 
     private enum PlanningSheet: String, Identifiable {
         case plan, move
@@ -211,12 +218,13 @@ struct BauakteDetailView: View {
                 records(content, wide: wide)
                 contacts(content, wide: wide)
                 openPoints(content, wide: wide)
+                // Materialbedarf kompakt (offene Zeilen); „Material anfordern“ öffnet die Vollbild-Ansicht.
+                if modules.isOn(AppModules.orders) {
+                    MaterialSummarySection(bauakte: content.bauakte) { action = .material }
+                }
                 history(content, wide: wide)
                 if modules.purchasesUploadOn {
                     PurchaseUploadSection(bauakteId: bauakteId)
-                }
-                if modules.isOn(AppModules.orders) {
-                    ShoppingListSection(bauakte: content.bauakte, readOnly: content.bauakte.status == .cancelled)
                 }
             }
             .listStyle(.insetGrouped)
@@ -226,7 +234,7 @@ struct BauakteDetailView: View {
             .task(id: loaded) {
                 // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office) bzw. unten (Kontakte, Aufgaben, Verlauf).
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
-                    : shotScene == "bauakte-anforderung" || shotScene == "bauakte-material" ? "materialSection" : nil else { return }
+                    : shotScene == "bauakte-material" ? "materialSection" : nil else { return }
                 try? await Task.sleep(for: .milliseconds(300))
                 proxy.scrollTo(target, anchor: .top)
             }
@@ -338,7 +346,9 @@ struct BauakteDetailView: View {
         let route = MapsLink.url(for: content.bauakte)
         let chatOn = model.active?.sync?.chat?.isAvailable == true
         let teams = teamsLink != nil || teamChat != nil
-        let columns = typeSize.isAccessibilitySize ? 2 : (teams ? 5 : 4)
+        let requestsMaterial = !content.viewOnly && material.offersRequest
+        let count = 4 + (teams ? 1 : 0) + (requestsMaterial ? 1 : 0)
+        let columns = typeSize.isAccessibilitySize ? 2 : (count <= 5 ? count : 3)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s), count: columns), spacing: Space.s) {
             Button { if let route { openURL(route) } } label: { Label("Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
                 .buttonStyle(ActionTileStyle(rank: .primary))
@@ -378,6 +388,12 @@ struct BauakteDetailView: View {
                 .buttonStyle(ActionTileStyle())
                 .disabled(content.viewOnly)
                 .accessibilityIdentifier("addPhotoButton")
+            if requestsMaterial {
+                Button { action = .material } label: { Label("Material", systemImage: "shippingbox.fill") }
+                    .buttonStyle(ActionTileStyle())
+                    .accessibilityLabel("Material anfordern")
+                    .accessibilityIdentifier("bauakteMaterialButton")
+            }
             if teams {
                 Button {
                     if let teamsLink { Task { await TeamsOpener.open(teamsLink.targets) } } else if let teamChat { Task { await TeamsOpener.open(teamChat.targets) } }
@@ -1151,6 +1167,7 @@ struct BauakteDetailView: View {
     }
 
     private func reload() async {
+        if let store = model.active?.sync?.store { permissions = await MyPermissions(store: store).cached() }
         let fresh = await BauakteContent.load(bauakteId, model: model)
         content = fresh
         loaded = true
@@ -1175,6 +1192,7 @@ struct BauakteDetailView: View {
             case "basisdaten-neu": action = .project
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
+            case "bauakte-anforderung": action = .material
             case "bauakte-einplanen": if planning == nil { planning = .plan }
             case "foto-vorschau", "foto-kunde":
                 if viewing == nil, let photo = content?.photos.first(where: \.isPhoto) { viewing = photo }

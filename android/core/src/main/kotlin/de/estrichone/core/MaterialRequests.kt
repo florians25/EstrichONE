@@ -220,3 +220,76 @@ suspend fun EstrichOneApi.materialRequests(bauakteId: String): List<MaterialRequ
 
 /** Materialliste der Bauakte als PDF (zum Ansehen, Drucken und Teilen). */
 suspend fun EstrichOneApi.materialListPdf(bauakteId: String): ByteArray? = bytes("material-requests/list.pdf", mapOf("bauakteId" to bauakteId))
+
+/**
+ * Wer den Materialbedarf sieht und anfordert (wie MaterialAccess auf iOS): Modul „Bestellungen“ und die Rechte `materials.read`,
+ * `materials.request` bzw. `materials.manage`. Ohne Modul oder Recht erscheint „Material anfordern“ nirgends; nur mit Leserecht
+ * gibt es die Ansicht ohne Eingabe. In einer stornierten Bauakte wird nichts mehr angefordert.
+ */
+data class MaterialAccess(val canSee: Boolean, val canRequest: Boolean, val canManage: Boolean) {
+    /** Eintrag „Material anfordern“ (Erfassen, Heute, Schnellaktion der Bauakte). */
+    val offersRequest: Boolean get() = canRequest
+
+    companion object {
+        const val READ = "materials.read"
+        const val REQUEST = "materials.request"
+        const val MANAGE = "materials.manage"
+
+        fun of(modules: AppModules, permissions: Set<String>, cancelled: Boolean = false): MaterialAccess {
+            if (!modules.isOn(AppModules.ORDERS)) return MaterialAccess(canSee = false, canRequest = false, canManage = false)
+            val manage = MANAGE in permissions
+            val request = manage || REQUEST in permissions
+            return MaterialAccess(canSee = request || READ in permissions, canRequest = request && !cancelled, canManage = manage && !cancelled)
+        }
+    }
+}
+
+/**
+ * Eingabezeile „Material anfordern“: Material (frei oder aus der Artikelsuche), Menge mit Plus und Minus, Einheit. [line] ergibt die
+ * neue Zeile, danach beginnt die Eingabe mit [cleared] von vorn.
+ */
+data class ShoppingDraft(val text: String = "", val quantity: Double = 1.0, val unit: String = DEFAULT_UNIT, val article: OrderArticle? = null) {
+    val canAdd: Boolean get() = text.isNotBlank() && quantity > 0
+
+    /** Freitext ändern; weicht er vom gewählten Artikel ab, gilt die Zeile wieder als frei. */
+    fun typed(value: String) = copy(text = value.take(300), article = article?.takeIf { it.name == value })
+
+    /** Artikel aus der Suche übernehmen: Bezeichnung und Einheit des Artikels. */
+    fun picked(value: OrderArticle) = copy(text = value.name, unit = value.unit.ifBlank { DEFAULT_UNIT }, article = value)
+
+    /** Menge mit Plus und Minus: ganze Schritte, nie unter 1. */
+    fun step(delta: Double) = copy(quantity = maxOf(1.0, Math.round((quantity + delta) * 1000) / 1000.0))
+
+    fun withQuantity(value: String) = FuelReceiptDraft.number(value)?.takeIf { it > 0 }?.let { copy(quantity = it) } ?: this
+
+    fun withUnit(value: String) = copy(unit = value.take(20))
+
+    /** Neue Zeile oder `null`, solange kein Material eingetragen ist. */
+    fun line(): ShoppingLine? = if (!canAdd) null
+        else ShoppingLine.of(article, text, quantity).copy(unit = unit.trim().ifEmpty { article?.unit ?: DEFAULT_UNIT })
+
+    /** Nach dem Hinzufügen: leeres Feld, Menge 1; die Einheit bleibt für die nächste Zeile stehen. */
+    fun cleared() = ShoppingDraft(unit = if (article != null) DEFAULT_UNIT else unit)
+
+    companion object {
+        const val DEFAULT_UNIT = "Stk"
+
+        /** Übliche Einheiten auf der Baustelle zur Auswahl (frei änderbar). */
+        val UNITS = listOf("Stk", "Sack", "Eimer", "Rolle", "Palette", "kg", "t", "l", "m", "m²", "m³")
+    }
+}
+
+/** Kurzfassung für die Bauakte: offene Zeilen (angefordert, bestellt) und eine Zeile zum Stand. */
+object ShoppingOverview {
+    fun open(lines: List<ShoppingLine>): List<ShoppingLine> =
+        lines.filter { it.status == MaterialRequestStatus.Requested || it.status == MaterialRequestStatus.Ordered }
+            .sortedWith(compareBy({ it.sortRank }, { it.description }))
+
+    /** „2 offen, 1 erledigt“ bzw. „Noch nichts angefordert“. */
+    fun summary(lines: List<ShoppingLine>): String {
+        if (lines.isEmpty()) return "Noch nichts angefordert"
+        val open = open(lines).size
+        val done = lines.count { it.isChecked }
+        return listOfNotNull("$open offen", if (done > 0) "$done erledigt" else null).joinToString(", ")
+    }
+}

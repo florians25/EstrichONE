@@ -115,6 +115,8 @@ import de.estrichone.core.AppModules
 import de.estrichone.core.Bauakte
 import de.estrichone.core.BauaktePhase
 import de.estrichone.core.BauakteStatus
+import de.estrichone.core.MaterialAccess
+import androidx.compose.material.icons.outlined.Inventory2
 import de.estrichone.core.Dates
 import de.estrichone.core.FileItem
 import de.estrichone.core.PlannedJob
@@ -313,14 +315,14 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             item(key = "contacts") { ContactSection(b, session) }
             // 7. Offene Aufgaben und Mängel
             if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) item(key = "tasks") { OpenPoints(session, id) }
-            // 8. Verlauf
-            item(key = "history") { History(session, b) }
-            // 9. Lexware Office ganz am Ende (nur lesend): Kontakt, Abgleichstand und zugeordnete Belege, wenn der Kunde verknüpft ist.
-            item(key = "lexware") { LexwareSection(session, b, lexware, loadSelf = false) }
-            // 10. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
-            item(key = "purchases") { PurchaseUploadSection(session, b) }
-            // 11. Einkaufsliste der Baustelle mit Stand je Zeile und Materialliste (Modul „Bestellungen“, mit Recht)
+            // 8. Materialbedarf: offene Zeilen kompakt, „Material anfordern“ öffnet die Vollbild-Ansicht (Modul „Bestellungen“, mit Recht)
             item(key = "material") { ShoppingListSection(session, b) }
+            // 9. Verlauf
+            item(key = "history") { History(session, b) }
+            // 10. Lexware Office ganz am Ende (nur lesend): Kontakt, Abgleichstand und zugeordnete Belege, wenn der Kunde verknüpft ist.
+            item(key = "lexware") { LexwareSection(session, b, lexware, loadSelf = false) }
+            // 11. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
+            item(key = "purchases") { PurchaseUploadSection(session, b) }
         }
         }
     }
@@ -395,7 +397,7 @@ private fun siteContacts(b: Bauakte, session: Session): List<SiteContact> {
 
 /**
  * Aktionsleiste unter dem Kopf: Route, Anrufen (mit Auswahl der Kontakte), Chat der Baustelle, für Planer Einplanen
- * ([onPlan]), Teams (wenn verknüpft).
+ * ([onPlan]), Material anfordern (Modul „Bestellungen“, mit Recht), Teams (wenn verknüpft).
  */
 @Composable
 private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.core.TeamsLink?, onPlan: (() -> Unit)?) {
@@ -406,6 +408,9 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
     val chat by session.chat.collectAsState()
     val callable = siteContacts(b, session).filter { it.phone != null }
     var calling by remember { mutableStateOf(false) }
+    val modules by session.modules.collectAsState()
+    val permissions by session.permissions.collectAsState()
+    val material = !LocalViewOnly.current && MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled).offersRequest
     SectionCard(Modifier.padding(top = Space.l), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
         QuickActionRow {
             QuickAction(Icons.Filled.Directions, "Route", Modifier.weight(1f), enabled = b.addressLine != null) {
@@ -434,6 +439,8 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
                 }
             }
             if (onPlan != null) QuickAction(Icons.Filled.EventAvailable, "Einplanen", Modifier.weight(1f).testTag("bauaktePlan"), onClick = onPlan)
+            // Material anfordern: Materialbedarf der Baustelle im Vollbild (Modul „Bestellungen“, mit Recht).
+            if (material) QuickAction(Icons.Outlined.Inventory2, "Material", Modifier.weight(1f).testTag("bauakteMaterial")) { nav.push(Route.Material(b.id)) }
             if (teamsLink != null) {
                 QuickAction(Icons.Outlined.Groups, "Teams", Modifier.weight(1f)) {
                     if (!Links.teams(context, teamsLink.targets)) model.error("Microsoft Teams lässt sich auf diesem Gerät nicht öffnen.")

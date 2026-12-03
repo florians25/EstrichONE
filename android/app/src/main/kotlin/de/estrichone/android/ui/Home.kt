@@ -265,13 +265,15 @@ fun HomeScreen() {
     }
 }
 
-/** „⋮“ oben rechts auf Heute: Synchronisation und, wenn verknüpft, Microsoft Teams. */
+/** „⋮“ oben rechts auf Heute: Synchronisation, Meine Woche, „Material anfordern“ (mit Baustellenauswahl) und, wenn verknüpft, Microsoft Teams. */
 @Composable
 private fun HomeOverflow() {
     val nav = LocalNav.current
     val model = LocalModel.current
     val context = LocalContext.current
     val teams by LocalSession.current.teams.collectAsState()
+    val modules by LocalSession.current.modules.collectAsState()
+    val permissions by LocalSession.current.permissions.collectAsState()
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Weitere Aktionen") }
@@ -280,6 +282,11 @@ private fun HomeOverflow() {
                 onClick = { open = false; nav.push(Route.Sync) })
             DropdownMenuItem(text = { Text("Meine Woche") }, leadingIcon = { Icon(Icons.Filled.CalendarMonth, null) },
                 onClick = { open = false; nav.push(Route.Week) })
+            // Material anfordern: Baustelle wählen (heutige Einsätze zuerst), dann der Materialbedarf im Vollbild.
+            if (SiteTask.Material.isAvailable(modules, permissions)) {
+                DropdownMenuItem(text = { Text(SiteTask.Material.title) }, leadingIcon = { Icon(SiteTask.Material.icon, null) },
+                    onClick = { open = false; nav.captureTask = SiteTask.Material.with(null) })
+            }
             teams?.takeIf { it.available }?.homeTargets?.let { target ->
                 DropdownMenuItem(text = { Text("In Teams öffnen") }, leadingIcon = { Icon(Icons.Filled.Groups, null) }, onClick = {
                     open = false
@@ -343,7 +350,7 @@ fun CompactJobRow(job: PlannedJob, session: Session, phase: TodayGlance.Phase) {
 /**
  * Hauptkarte des laufenden bzw. nächsten Einsatzes: Uhrzeit mit „Jetzt“/„in 2 Std.“, Bauvorhaben mit Nummer und Status,
  * Adresse, Leistung (Tätigkeit und Kennwerte laut Basisdaten), Kolonne, Fahrzeuge, Zugangshinweise, Kennzahlen und darunter
- * die Schnellaktionen Route, Anrufen, Chat und Bauakte. Foto, Tagebuch und Mangel stehen im Menü „⋮“ der Karte.
+ * die Schnellaktionen Route, Anrufen, Chat und Bauakte. Foto, Tagebuch, Mangel und „Material anfordern“ stehen im Menü „⋮“ der Karte.
  * Mit [expanded] = false als kompakte Zeile.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -363,6 +370,7 @@ fun TodayJobCard(job: PlannedJob, session: Session, phase: TodayGlance.Phase = T
             service.diary(job.bauakteId), LocalDate.now(Dates.zone))
     }
     val modules by session.modules.collectAsState()
+    val permissions by session.permissions.collectAsState()
     val chat by session.chat.collectAsState()
     val phone = bauakte?.siteContactPhone?.takeIf { it.isNotBlank() }
     val facts = remember(bauakte) { bauakte?.let { session.keyFacts(it) }.orEmpty() }
@@ -391,6 +399,10 @@ fun TodayJobCard(job: PlannedJob, session: Session, phase: TodayGlance.Phase = T
                     if (modules.isOn(AppModules.DEFECTS)) {
                         DropdownMenuItem(text = { Text("Mangel melden") }, leadingIcon = { Icon(Icons.Outlined.ReportProblem, null) },
                             onClick = { menu = false; nav.captureIn(job.bauakteId, SiteTask.Defect) })
+                    }
+                    if (SiteTask.Material.isAvailable(modules, permissions)) {
+                        DropdownMenuItem(text = { Text(SiteTask.Material.title) }, leadingIcon = { Icon(SiteTask.Material.icon, null) },
+                            onClick = { menu = false; nav.captureIn(job.bauakteId, SiteTask.Material) })
                     }
                     if (visit.arrived != null) {
                         DropdownMenuItem(text = { Text("Ankunft zurücksetzen") }, leadingIcon = { Icon(Icons.Outlined.Place, null) },

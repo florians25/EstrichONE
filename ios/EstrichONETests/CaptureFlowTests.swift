@@ -1,5 +1,6 @@
 import Testing
 import CoreGraphics
+import EstrichCore
 @testable import EstrichONE
 
 @Suite("Erfassen nach der Anlage und Kamera")
@@ -9,6 +10,22 @@ struct CaptureFlowTests {
         #expect(NewBauakteView.Next.open.followUp == .open)
         #expect(NewBauakteView.Next.photograph.followUp == .photo)
         #expect(NewBauakteView.Next.inspect.followUp == .inspection)
+    }
+
+    @Test("Material anfordern: nur mit Modul Bestellungen und Recht, im Vollbild")
+    func materialRequestEntry() {
+        let on = AppModules.allOn
+        let off = AppModules(states: [AppModules.orders: false])
+        #expect(SiteTask.material.title == "Material anfordern")
+        #expect(SiteTask.material.isAvailable(modules: on, permissions: ["materials.request"]))
+        #expect(SiteTask.material.isAvailable(modules: on, permissions: ["materials.manage"]))
+        #expect(!SiteTask.material.isAvailable(modules: on, permissions: ["materials.read"]))
+        #expect(!SiteTask.material.isAvailable(modules: off, permissions: ["materials.request"]))
+        #expect(!SiteTask.diary.isAvailable(modules: AppModules(states: [AppModules.diary: false]), permissions: []))
+        #expect(BauakteAction.material.isFullScreen)
+        #expect(BauakteAction.material.title == "Material anfordern")
+        #expect(BauakteAction.material.captureIdentifier == "add-material")
+        #expect(ShotRoute.tab(for: "bauakte-anforderung") == .bauakten)
     }
 
     @Test("Reiter: Chat direkt erreichbar, Erfassen nur noch in der Bauakte")

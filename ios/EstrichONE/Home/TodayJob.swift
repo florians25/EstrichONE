@@ -97,10 +97,12 @@ struct TodayJob: Identifiable {
 /// und Status (Tipp öffnet die Bauakte), darunter in ruhigen Zeilen Adresse mit Entfernung, Leistung und Fläche, Kolonne
 /// und Fahrzeuge, Ansprechpartner, Zugang und Hinweise. Kennzahlen (Mängel, Aufgaben, Belegreife) als kleine Kapseln,
 /// die letzte Nachricht im Chat der Baustelle, unten vier gleich große Schnellaktionen: Route, Anrufen, Chat, Bauakte.
-/// Foto, Bautagebuch und Mangel stehen im Menü „…“, im Kontextmenü und beim Wischen.
+/// Foto, Bautagebuch, Mangel und „Material anfordern“ stehen im Menü „…“ und im Kontextmenü; Foto und Mangel auch beim Wischen.
 struct TodayJobCard: View {
     enum Action {
         case open, photo, diary, defect, route, call, chat
+        /// Materialbedarf der Baustelle im Vollbild („Material anfordern“).
+        case material
         /// Ankunft bzw. Abschluss mit Uhrzeit festhalten (als Eintrag im Bautagebuch).
         case arrived, finished
     }
@@ -117,6 +119,8 @@ struct TodayJobCard: View {
     var chatAvailable = true
     /// Heute festgehaltene Ankunft und Abschluss; `nil` blendet die beiden Schaltflächen aus (z. B. ohne Bautagebuch).
     var visit: SiteVisit?
+    /// „Material anfordern“ im Menü (Modul „Bestellungen“ und Recht).
+    var requestsMaterial = false
     let perform: (Action) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -306,6 +310,9 @@ struct TodayJobCard: View {
             Button("Foto aufnehmen", systemImage: "camera") { perform(.photo) }
             Button("Bautagebuch-Eintrag", systemImage: "book") { perform(.diary) }
             Button("Mangel melden", systemImage: "exclamationmark.triangle") { perform(.defect) }
+            if requestsMaterial {
+                Button(SiteTask.material.title, systemImage: SiteTask.material.symbol) { perform(.material) }
+            }
         }
         if chatAvailable {
             Button("Chat der Baustelle", systemImage: "bubble.left.and.bubble.right") { perform(.chat) }

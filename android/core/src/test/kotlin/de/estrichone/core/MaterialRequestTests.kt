@@ -85,4 +85,69 @@ class MaterialRequestTests {
         assertTrue(requests[0].neededText.startsWith("benötigt bis"))
         MaterialRequestStatus.entries.forEach { assertFalse(Regex("[–—·]").containsMatchIn(it.title)) }
     }
+
+    @Test
+    fun `Material anfordern nur mit Modul Bestellungen und Recht, mit Leserecht nur Ansicht`() {
+        val on = AppModules()
+        val off = AppModules(mapOf(AppModules.ORDERS to false))
+        val request = MaterialAccess.of(on, setOf("materials.request"))
+        assertTrue(request.canSee && request.canRequest && request.offersRequest)
+        assertFalse(request.canManage)
+        val manage = MaterialAccess.of(on, setOf("materials.manage"))
+        assertTrue(manage.offersRequest && manage.canManage)
+        val read = MaterialAccess.of(on, setOf("materials.read"))
+        assertTrue(read.canSee)
+        assertFalse(read.offersRequest)
+        val none = MaterialAccess.of(on, setOf("bauakten.read"))
+        assertFalse(none.canSee || none.offersRequest)
+        val moduleOff = MaterialAccess.of(off, setOf("materials.manage", "materials.read"))
+        assertFalse(moduleOff.canSee || moduleOff.offersRequest || moduleOff.canManage)
+        val cancelled = MaterialAccess.of(on, setOf("materials.request"), cancelled = true)
+        assertTrue(cancelled.canSee)
+        assertFalse(cancelled.offersRequest)
+    }
+
+    @Test
+    fun `Eingabezeile mit Menge, Einheit und Artikelsuche`() {
+        var draft = ShoppingDraft()
+        assertFalse(draft.canAdd)
+        assertNull(draft.line())
+        draft = draft.typed("Randdämmstreifen").step(1.0).step(1.0).withUnit("Rolle")
+        assertEquals(3.0, draft.quantity)
+        assertEquals(1.0, draft.step(-9.0).quantity)
+        val line = draft.line()!!
+        assertEquals("Randdämmstreifen", line.description)
+        assertEquals(3.0, line.quantity)
+        assertEquals("Rolle", line.unit)
+        assertNull(line.catalogItemId)
+        assertEquals("Rolle", draft.cleared().unit)
+        assertEquals("", draft.cleared().text)
+        assertEquals(1.0, draft.cleared().quantity)
+        assertEquals(2.5, draft.withQuantity("2,5").quantity)
+        assertEquals(3.0, draft.withQuantity("0").quantity)
+
+        val picked = ShoppingDraft().picked(catalog.articles[0]).step(1.0)
+        assertEquals("Sack", picked.unit)
+        val fromArticle = picked.line()!!
+        assertEquals(catalog.articles[0].id, fromArticle.catalogItemId)
+        assertEquals("ZE-2540", fromArticle.articleNumber)
+        assertEquals(2.0, fromArticle.quantity)
+        assertEquals("Stk", picked.cleared().unit)
+        // Freitext weicht ab: wieder freie Zeile ohne Artikel.
+        assertNull(picked.typed("Zementestrich lose").line()!!.catalogItemId)
+    }
+
+    @Test
+    fun `Kurzfassung in der Bauakte zeigt offene Zeilen und den Stand`() {
+        assertEquals("Noch nichts angefordert", ShoppingOverview.summary(emptyList()))
+        val lines = listOf(
+            ShoppingLine(description = "Kantenschutz", status = MaterialRequestStatus.Ordered),
+            ShoppingLine(description = "Estrichzusatz"),
+            ShoppingLine(description = "Folie", status = MaterialRequestStatus.Done),
+            ShoppingLine(description = "Abgelehnt", status = MaterialRequestStatus.Rejected),
+        )
+        assertEquals(listOf("Estrichzusatz", "Kantenschutz"), ShoppingOverview.open(lines).map { it.description })
+        assertEquals("2 offen, 1 erledigt", ShoppingOverview.summary(lines))
+        assertEquals("1 offen", ShoppingOverview.summary(lines.take(1)))
+    }
 }

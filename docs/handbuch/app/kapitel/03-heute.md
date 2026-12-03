@@ -66,7 +66,10 @@ die Schaltfläche zeigt danach die Uhrzeit. **Fertig** hält den Abschluss fest 
 („Fertig um 15:10 Uhr. Dauer vor Ort: 7 Std. 28 Min.“). Beides funktioniert ohne Netz. Die beiden Schaltflächen
 erscheinen, wenn das Bautagebuch in Ihrem Betrieb eingeschaltet ist.
 
-**Foto aufnehmen**, **Bautagebuch-Eintrag** und **Mangel melden** stehen unter **…** (**⋮**) oben rechts in der Karte.
+**Foto aufnehmen**, **Bautagebuch-Eintrag**, **Mangel melden** und **Material anfordern** stehen unter **…** (**⋮**) oben
+rechts in der Karte. **Material anfordern** öffnet den Materialbedarf der Baustelle im Vollbild (Kapitel 4, Abschnitt
+„Materialbedarf“); für eine andere Baustelle wählen Sie oben rechts **Weitere Aktionen** → **Material anfordern** und
+dann die Baustelle.
 Auf dem iPhone geht es auch ohne Zielen: **langes Drücken** auf die Karte zeigt alle Handgriffe. Bei den weiteren
 Einsätzen bietet **Wischen nach rechts** **Foto** und **Mangel**, **Wischen nach links** **Route** und **Anrufen**.
 

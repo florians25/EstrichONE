@@ -3,12 +3,12 @@ import SwiftUI
 
 /// Was zu einer Bauakte erfasst bzw. bearbeitet wird – von der Übersicht, den Bereichen und dem Kopf aus gleich.
 enum BauakteAction: String, Identifiable {
-    case photo, video, scan, diary, defect, task, note, inspection, acceptance, measurement, project
+    case photo, video, scan, diary, defect, task, note, inspection, acceptance, measurement, material, project
 
     var id: String { rawValue }
 
-    /// Kamera und Scanner erscheinen bildschirmfüllend, alles andere als Blatt.
-    var isFullScreen: Bool { self == .photo || self == .scan }
+    /// Kamera, Scanner und Materialbedarf erscheinen bildschirmfüllend, alles andere als Blatt.
+    var isFullScreen: Bool { self == .photo || self == .scan || self == .material }
 
     var title: String {
         switch self {
@@ -22,6 +22,7 @@ enum BauakteAction: String, Identifiable {
         case .inspection: "Erstbegehung"
         case .acceptance: "Abnahme"
         case .measurement: "CM-Messung"
+        case .material: "Material anfordern"
         case .project: "Basisdaten bearbeiten"
         }
     }
@@ -39,6 +40,7 @@ enum BauakteAction: String, Identifiable {
         case .inspection: "Prüfpunkte vor Ort"
         case .acceptance: "Mit Unterschrift"
         case .measurement: "Belegreife prüfen"
+        case .material: "Materialbedarf der Baustelle"
         case .project: "Fläche, Estrich, Zugang"
         }
     }
@@ -67,6 +69,7 @@ enum BauakteAction: String, Identifiable {
         case .inspection: "checklist"
         case .acceptance: "signature"
         case .measurement: "drop"
+        case .material: "shippingbox"
         case .project: "pencil"
         }
     }
@@ -86,6 +89,8 @@ struct BauakteActionHost: ViewModifier {
         content
             .fullScreenCover(item: Binding(get: { action?.isFullScreen == true ? action : nil }, set: { action = $0 })) { current in
                 switch current {
+                case .material:
+                    MaterialRequestScreen(bauakte: bauakte) { finish(nil) }
                 case .scan:
                     ScanFlowView(bauakte: bauakte) { saved in
                         action = nil
@@ -116,7 +121,7 @@ struct BauakteActionHost: ViewModifier {
         case .measurement: NewCmMeasurementView(bauakteId: bauakte.id) { finish(nil) }
         case .video: VideoCaptureView(bauakte: bauakte) { saved in finish(saved ? "Video gespeichert" : nil) }
         case .project: EditProjectView(bauakte: bauakte, schema: schema, lists: lists) { finish(nil) }
-        case .photo, .scan: EmptyView()
+        case .photo, .scan, .material: EmptyView()
         }
     }
 
@@ -141,9 +146,11 @@ struct BauakteCaptureSheet: View {
     let cancel: () -> Void
 
     @Environment(AppModel.self) private var model
+    @State private var permissions: Set<String> = []
 
     var body: some View {
         let modules = model.active?.sync?.modules ?? .allOn
+        let material = MaterialAccess(modules: modules, permissions: permissions, cancelled: bauakte.status == .cancelled)
         NavigationStack {
             List {
                 Section {
@@ -184,12 +191,16 @@ struct BauakteCaptureSheet: View {
                         if modules.isOn(AppModules.acceptance) { row(.acceptance) }
                     }
                 }
+                if material.offersRequest {
+                    Section("Material") { row(.material) }
+                }
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .navigationTitle("Erfassen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: cancel) } }
+            .task { permissions = await MaterialPermissions.load(model) }
         }
         .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)

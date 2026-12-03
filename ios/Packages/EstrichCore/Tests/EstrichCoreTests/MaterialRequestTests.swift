@@ -138,4 +138,81 @@ struct MaterialRequestTests {
         try await store.setMeta(OrderCatalogStore.metaKey, text)
         #expect(await cache.load(using: nil)?.articles.count == 2)
     }
+
+    @Test("Material anfordern nur mit Modul Bestellungen und Recht, mit Leserecht nur Ansicht")
+    func materialAccess() {
+        let on = AppModules.allOn
+        let off = AppModules(states: [AppModules.orders: false])
+        let request = MaterialAccess(modules: on, permissions: ["materials.request"])
+        #expect(request.canSee && request.canRequest && request.offersRequest)
+        #expect(!request.canManage)
+        let manage = MaterialAccess(modules: on, permissions: ["materials.manage"])
+        #expect(manage.offersRequest && manage.canManage)
+        let read = MaterialAccess(modules: on, permissions: ["materials.read"])
+        #expect(read.canSee)
+        #expect(!read.offersRequest)
+        let none = MaterialAccess(modules: on, permissions: ["bauakten.read"])
+        #expect(!none.canSee && !none.offersRequest)
+        let moduleOff = MaterialAccess(modules: off, permissions: ["materials.manage", "materials.read"])
+        #expect(!moduleOff.canSee && !moduleOff.offersRequest && !moduleOff.canManage)
+        let cancelled = MaterialAccess(modules: on, permissions: ["materials.request"], cancelled: true)
+        #expect(cancelled.canSee)
+        #expect(!cancelled.offersRequest)
+    }
+
+    @Test("Eingabezeile mit Menge, Einheit und Artikelsuche")
+    func shoppingDraft() throws {
+        var draft = ShoppingDraft()
+        #expect(!draft.canAdd)
+        #expect(draft.line == nil)
+        draft.setText("Randdämmstreifen")
+        draft.step(1)
+        draft.step(1)
+        draft.unit = "Rolle"
+        #expect(draft.quantity == 3)
+        var lower = draft
+        lower.step(-9)
+        #expect(lower.quantity == 1)
+        let line = try #require(draft.line)
+        #expect(line.description == "Randdämmstreifen")
+        #expect(line.quantity == 3)
+        #expect(line.unit == "Rolle")
+        #expect(line.catalogItemId == nil)
+        #expect(draft.cleared().unit == "Rolle")
+        #expect(draft.cleared().text.isEmpty)
+        #expect(draft.cleared().quantity == 1)
+        var typed = draft
+        typed.setQuantity("2,5")
+        #expect(typed.quantity == 2.5)
+        typed.setQuantity("0")
+        #expect(typed.quantity == 2.5)
+
+        let article = try catalog().articles[0]
+        var picked = ShoppingDraft()
+        picked.pick(article)
+        picked.step(1)
+        #expect(picked.unit == "Sack")
+        let fromArticle = try #require(picked.line)
+        #expect(fromArticle.catalogItemId == article.id)
+        #expect(fromArticle.articleNumber == "ZE-2540")
+        #expect(fromArticle.quantity == 2)
+        #expect(picked.cleared().unit == "Stk")
+        // Freitext weicht ab: wieder freie Zeile ohne Artikel.
+        picked.setText("Zementestrich lose")
+        #expect(picked.line?.catalogItemId == nil)
+    }
+
+    @Test("Kurzfassung in der Bauakte zeigt offene Zeilen und den Stand")
+    func shoppingOverview() {
+        #expect(ShoppingOverview.summary([]) == "Noch nichts angefordert")
+        let lines = [
+            ShoppingLine(description: "Kantenschutz", status: .ordered),
+            ShoppingLine(description: "Estrichzusatz"),
+            ShoppingLine(description: "Folie", status: .done),
+            ShoppingLine(description: "Abgelehnt", status: .rejected),
+        ]
+        #expect(ShoppingOverview.open(lines).map(\.description) == ["Estrichzusatz", "Kantenschutz"])
+        #expect(ShoppingOverview.summary(lines) == "2 offen, 1 erledigt")
+        #expect(ShoppingOverview.summary(Array(lines.prefix(1))) == "1 offen")
+    }
 }

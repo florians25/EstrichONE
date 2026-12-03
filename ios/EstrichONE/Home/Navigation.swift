@@ -27,7 +27,7 @@ extension NewBauakteView.Next {
 
 /// Aktion, für die noch die Baustelle gewählt wird.
 enum SiteTask: String, Identifiable {
-    case open, photo, video, scan, diary, inspection, acceptance, defect, task, note, measurement
+    case open, photo, video, scan, diary, inspection, acceptance, defect, task, note, measurement, material
 
     var id: String { rawValue }
 
@@ -44,6 +44,38 @@ enum SiteTask: String, Identifiable {
         case .task: "Aufgabe anlegen"
         case .note: "Notiz schreiben"
         case .measurement: "CM-Messung"
+        case .material: "Material anfordern"
+        }
+    }
+
+    /// Symbol in Menüs (wie auf Android).
+    var symbol: String {
+        switch self {
+        case .open: "folder"
+        case .photo: "camera"
+        case .video: "video"
+        case .scan: "doc.viewfinder"
+        case .diary: "book"
+        case .inspection: "checklist"
+        case .acceptance: "signature"
+        case .defect: "exclamationmark.triangle"
+        case .task: "checklist.unchecked"
+        case .note: "square.and.pencil"
+        case .measurement: "drop"
+        case .material: "shippingbox"
+        }
+    }
+
+    /// Steht der Eintrag zur Verfügung? „Material anfordern“ braucht Modul „Bestellungen“ und das Recht zum Anfordern.
+    func isAvailable(modules: AppModules, permissions: Set<String>) -> Bool {
+        switch self {
+        case .diary: modules.isOn(AppModules.diary)
+        case .inspection, .measurement: modules.isOn(AppModules.inspections)
+        case .acceptance: modules.isOn(AppModules.acceptance)
+        case .defect: modules.isOn(AppModules.defects)
+        case .task: modules.isOn(AppModules.tasks)
+        case .material: MaterialAccess(modules: modules, permissions: permissions).offersRequest
+        default: true
         }
     }
 }

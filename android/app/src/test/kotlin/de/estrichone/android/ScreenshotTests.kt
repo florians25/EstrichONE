@@ -528,24 +528,40 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
-    /** Bauakte unten: Materialanforderungen mit Stand je Position und Materialliste. */
+    /** Bauakte: Abschnitt Materialbedarf kompakt (offene Zeilen, „Material anfordern“). */
     @Test
     fun bauakteMaterial() {
-        val model = demo()
-        val session = model.session.value!!
-        val bauakte = session.service.bauakte(DemoData.EFH)!!
-        shot("bauakte-material") {
-            val nav = remember { Nav(Tab.Bauakten) }
-            androidx.compose.runtime.CompositionLocalProvider(
-                de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
-                de.estrichone.android.ui.LocalModel provides model,
-            ) {
-                androidx.compose.foundation.layout.Column(
-                    androidx.compose.ui.Modifier.fillMaxSize().background(de.estrichone.android.ui.tones.canvas).padding(16.dp),
+        de.estrichone.android.ui.ShoppingPreset.filled = true
+        try {
+            val model = demo()
+            val session = model.session.value!!
+            val bauakte = session.service.bauakte(DemoData.EFH)!!
+            shot("bauakte-material") {
+                val nav = remember { Nav(Tab.Bauakten) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
+                    de.estrichone.android.ui.LocalModel provides model,
                 ) {
-                    de.estrichone.android.ui.ShoppingListSection(session, bauakte)
+                    androidx.compose.foundation.layout.Column(
+                        androidx.compose.ui.Modifier.fillMaxSize().background(de.estrichone.android.ui.tones.canvas).padding(16.dp),
+                    ) {
+                        de.estrichone.android.ui.ShoppingListSection(session, bauakte)
+                    }
                 }
             }
+        } finally {
+            de.estrichone.android.ui.ShoppingPreset.filled = false
+        }
+    }
+
+    /** Material anfordern: Vollbild-Ansicht Materialbedarf mit Eingabe oben und den Zeilen mit Stand darunter. */
+    @Test
+    fun materialAnfordern() {
+        de.estrichone.android.ui.ShoppingPreset.filled = true
+        try {
+            main("material-anfordern", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH)))
+        } finally {
+            de.estrichone.android.ui.ShoppingPreset.filled = false
         }
     }
 

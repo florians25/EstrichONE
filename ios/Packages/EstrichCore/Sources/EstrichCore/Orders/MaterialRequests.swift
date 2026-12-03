@@ -376,3 +376,106 @@ extension AuthorizedClient {
         try await get("material-requests/list.pdf", query: [URLQueryItem(name: "bauakteId", value: bauakteId.uuidString.lowercased())])
     }
 }
+
+/// Wer den Materialbedarf sieht und anfordert: Modul „Bestellungen“ und die Rechte `materials.read`, `materials.request` bzw.
+/// `materials.manage`. Ohne Modul oder Recht erscheint „Material anfordern“ nirgends; nur mit Leserecht gibt es die Ansicht ohne
+/// Eingabe. In einer stornierten Bauakte wird nichts mehr angefordert.
+public struct MaterialAccess: Equatable, Sendable {
+    public static let read = "materials.read"
+    public static let request = "materials.request"
+    public static let manage = "materials.manage"
+
+    public let canSee: Bool
+    public let canRequest: Bool
+    public let canManage: Bool
+
+    public init(modules: AppModules, permissions: Set<String>, cancelled: Bool = false) {
+        guard modules.isOn(AppModules.orders) else {
+            canSee = false
+            canRequest = false
+            canManage = false
+            return
+        }
+        let manage = permissions.contains(Self.manage)
+        let request = manage || permissions.contains(Self.request)
+        canSee = request || permissions.contains(Self.read)
+        canRequest = request && !cancelled
+        canManage = manage && !cancelled
+    }
+
+    /// Eintrag „Material anfordern“ (Erfassen, Heute, Schnellaktion der Bauakte).
+    public var offersRequest: Bool { canRequest }
+}
+
+/// Eingabezeile „Material anfordern“: Material (frei oder aus der Artikelsuche), Menge mit Plus und Minus, Einheit.
+/// `line` ergibt die neue Zeile, danach beginnt die Eingabe mit `cleared()` von vorn.
+public struct ShoppingDraft: Equatable, Sendable {
+    public static let defaultUnit = "Stk"
+    /// Übliche Einheiten auf der Baustelle zur Auswahl (frei änderbar).
+    public static let units = ["Stk", "Sack", "Eimer", "Rolle", "Palette", "kg", "t", "l", "m", "m²", "m³"]
+
+    public private(set) var text: String
+    public private(set) var quantity: Double
+    public var unit: String
+    public private(set) var article: OrderArticle?
+
+    public init(text: String = "", quantity: Double = 1, unit: String = ShoppingDraft.defaultUnit, article: OrderArticle? = nil) {
+        self.text = text
+        self.quantity = quantity
+        self.unit = unit
+        self.article = article
+    }
+
+    public var canAdd: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && quantity > 0 }
+
+    /// Freitext ändern; weicht er vom gewählten Artikel ab, gilt die Zeile wieder als frei.
+    public mutating func setText(_ value: String) {
+        text = String(value.prefix(300))
+        if article?.name != text { article = nil }
+    }
+
+    /// Artikel aus der Suche übernehmen: Bezeichnung und Einheit des Artikels.
+    public mutating func pick(_ value: OrderArticle) {
+        text = value.name
+        unit = value.unit.isEmpty ? Self.defaultUnit : value.unit
+        article = value
+    }
+
+    /// Menge mit Plus und Minus: ganze Schritte, nie unter 1.
+    public mutating func step(_ delta: Double) {
+        quantity = max(1, ((quantity + delta) * 1000).rounded() / 1000)
+    }
+
+    /// Menge als Text („2,5“); ungültige Eingaben ändern nichts.
+    public mutating func setQuantity(_ value: String) {
+        if let number = ShoppingQuantity.parse(value), number > 0 { quantity = number }
+    }
+
+    /// Neue Zeile oder `nil`, solange kein Material eingetragen ist.
+    public var line: ShoppingLine? {
+        guard canAdd else { return nil }
+        var line = ShoppingLine(article: article, text: text, quantity: quantity)
+        let trimmed = unit.trimmingCharacters(in: .whitespaces)
+        line.unit = trimmed.isEmpty ? (article?.unit ?? Self.defaultUnit) : trimmed
+        return line
+    }
+
+    /// Nach dem Hinzufügen: leeres Feld, Menge 1; die Einheit bleibt für die nächste freie Zeile stehen.
+    public func cleared() -> ShoppingDraft {
+        ShoppingDraft(unit: article == nil ? unit : Self.defaultUnit)
+    }
+}
+
+/// Kurzfassung für die Bauakte: offene Zeilen (angefordert, bestellt) und eine Zeile zum Stand.
+public enum ShoppingOverview {
+    public static func open(_ lines: [ShoppingLine]) -> [ShoppingLine] {
+        lines.filter { $0.status == .requested || $0.status == .ordered }.sorted { ($0.sortRank, $0.description) < ($1.sortRank, $1.description) }
+    }
+
+    /// „2 offen, 1 erledigt“ bzw. „Noch nichts angefordert“.
+    public static func summary(_ lines: [ShoppingLine]) -> String {
+        guard !lines.isEmpty else { return "Noch nichts angefordert" }
+        let done = lines.filter(\.isChecked).count
+        return ["\(open(lines).count) offen", done > 0 ? "\(done) erledigt" : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+}

@@ -75,6 +75,8 @@ sealed interface Route {
     data class Inspection(val bauakteId: String, val id: String?) : Route
     data class Acceptance(val bauakteId: String, val id: String?) : Route
     data class Camera(val bauakteId: String, val scan: Boolean = false) : Route
+    /** Materialbedarf der Bauakte im Vollbild (Material anfordern). */
+    data class Material(val bauakteId: String) : Route
     data object ChatList : Route
     data object Inbox : Route
     data class NotificationDetail(val item: de.estrichone.core.InboxNotification) : Route
@@ -353,6 +355,7 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         is Route.Inspection -> InspectionScreen(route.bauakteId, route.id)
         is Route.Acceptance -> AcceptanceScreen(route.bauakteId, route.id)
         is Route.Camera -> CameraScreen(route.bauakteId, route.scan)
+        is Route.Material -> MaterialScreen(route.bauakteId)
         Route.ChatList -> ChatListScreen()
         Route.Inbox -> InboxScreen()
         is Route.NotificationDetail -> NotificationDetailScreen(route.item)

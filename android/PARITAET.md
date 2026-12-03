@@ -132,7 +132,8 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Urlaub: Vertretung wählen, Änderungsantrag zu genehmigtem Urlaub | ✅ | ✅ | Demomodus rechnet Feiertage (Bayern) heraus |
 | Tankbelege: Beleg fotografieren, Fahrzeug vorbelegt (Dispo), offline über die Outbox, eigene Belege mit Status | ✅ | ✅ | iOS Dokumentkamera, Android Kamera-App bzw. Galerie |
 | Tankbelege: Betrag, Liter, Datum aus dem Foto vorschlagen (Texterkennung auf dem Gerät) | ✅ Vision | ❌ | bräuchte Google ML Kit (neue, schwere Abhängigkeit) |
-| Materialbedarf der Bauakte: Zeilen mit Return, Artikelsuche (Lexware Office bzw. Materialstamm), Mengen mit Plus und Minus, abhaken, offline über die Outbox | ✅ | ✅ | Disposition und Bestellung im Büro (Web) |
+| Materialbedarf der Bauakte im Vollbild: Eingabe sofort fokussiert (Material frei oder Artikelsuche aus Lexware Office bzw. Materialstamm, Menge mit Plus und Minus, Einheit, Hinzufügen), Zeilen mit Stand, abhaken, offline über die Outbox | ✅ | ✅ | Disposition und Bestellung im Büro (Web) |
+| „Material anfordern“: Aktionsleiste der Bauakte, Erfassen der Bauakte, Abschnitt Materialbedarf kompakt (offene Zeilen, Alle anzeigen), Heute (Menü der Einsatzkarte, Weitere Aktionen mit Baustellenauswahl); nur mit Modul „Bestellungen“ und Recht, mit Leserecht nur Ansicht | ✅ | ✅ | MaterialAccess, ShoppingDraft und ShoppingOverview im Kern beider Apps |
 | Materialliste der Bauakte als PDF ansehen und teilen | ✅ QuickLook | ✅ Teilen | braucht Verbindung |
 
 ## Kommunikation

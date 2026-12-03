@@ -31,6 +31,12 @@ struct HomeView: View {
     @State private var cameraFor: Bauakte?
     @State private var diaryFor: Bauakte?
     @State private var defectFor: Bauakte?
+    /// Materialbedarf im Vollbild (aus dem Einsatz oder nach „Material anfordern“ mit Baustellenauswahl).
+    @State private var materialFor: Bauakte?
+    @State private var pickingMaterialSite = false
+    @State private var materialTodayIds: [UUID] = []
+    /// Rechte (zuletzt bekannter Stand) für „Material anfordern“.
+    @State private var permissions: Set<String> = []
     /// Heute festgehaltene Ankunft und Abschluss je Baustelle (auf dem Gerät gemerkt).
     @State private var visits: [UUID: SiteVisit] = [:]
     /// Vorschlag, Ankunft bzw. Abschluss als Eintrag im Bautagebuch festzuhalten.
@@ -78,6 +84,9 @@ struct HomeView: View {
     }
 
     private var chatAvailable: Bool { model.active?.sync?.chat?.isAvailable ?? false }
+
+    /// „Material anfordern“: Modul „Bestellungen“ und Recht `materials.request` bzw. `materials.manage`.
+    private var requestsMaterial: Bool { MaterialAccess(modules: modules, permissions: permissions).offersRequest }
 
     private func distance(to job: TodayJob) -> String? {
         guard let here, let latitude = job.latitude, let longitude = job.longitude else { return nil }
@@ -163,6 +172,20 @@ struct HomeView: View {
             }
             .sheet(item: $defectFor) { bauakte in
                 NewWorkItemView(bauakteId: bauakte.id, initialKind: .defect) { defectFor = nil }
+            }
+            .fullScreenCover(item: $materialFor) { bauakte in
+                MaterialRequestScreen(bauakte: bauakte) { materialFor = nil }
+            }
+            .sheet(isPresented: $pickingMaterialSite) {
+                BauakteQuickPicker(task: .material, todayIds: materialTodayIds) { bauakte in
+                    pickingMaterialSite = false
+                    guard let bauakte else { return }
+                    Task {
+                        // Erst wenn die Auswahl geschlossen ist, die Ansicht öffnen.
+                        try? await Task.sleep(for: .milliseconds(450))
+                        materialFor = bauakte
+                    }
+                }
             }
             .confirmationDialog(visitProposal?.title ?? "", isPresented: Binding(get: { visitProposal != nil }, set: { if !$0 { visitProposal = nil } }),
                                 titleVisibility: .visible, presenting: visitProposal) { proposal in
@@ -289,7 +312,7 @@ struct HomeView: View {
         }
     }
 
-    /// „…“ oben rechts: Abgleich (mit Stand) und Microsoft Teams.
+    /// „…“ oben rechts: Abgleich (mit Stand), „Material anfordern“ (mit Baustellenauswahl) und Microsoft Teams.
     private var moreMenu: some View {
         let state = syncState
         return Menu {
@@ -297,6 +320,16 @@ struct HomeView: View {
                 Label("Abgleich: \(state.text)", systemImage: state.symbol)
             }
             .accessibilityIdentifier("syncStatusIcon")
+            // Material anfordern: Baustelle wählen (heutige Einsätze zuerst), dann der Materialbedarf im Vollbild.
+            if requestsMaterial {
+                Button(SiteTask.material.title, systemImage: SiteTask.material.symbol) {
+                    Task {
+                        materialTodayIds = await TodayContext.bauakteIds(model: model)
+                        pickingMaterialSite = true
+                    }
+                }
+                .accessibilityIdentifier("homeMaterialRequest")
+            }
             // Der Chat hat einen eigenen Reiter; Microsoft Teams öffnet die Teams-App.
             if let teams = model.active?.sync?.teams, teams.available {
                 OpenInTeamsButton(targets: teams.homeTargets)
@@ -379,7 +412,8 @@ struct HomeView: View {
         // Ankunft und Abschluss werden im Bautagebuch festgehalten: nur mit eingeschaltetem Bautagebuch.
         let visit = modules.isOn(AppModules.diary) ? (visits[job.bauakteId] ?? SiteVisit(day: CalendarDay.string(.now))) : nil
         return TodayJobCard(job: job, glance: glances[job.bauakteId], extras: extras[job.bauakteId], distance: distance(to: job),
-                            phase: phase(of: job), canCapture: canCapture, chatAvailable: chatAvailable, visit: visit) { action in
+                            phase: phase(of: job), canCapture: canCapture, chatAvailable: chatAvailable, visit: visit,
+                            requestsMaterial: requestsMaterial) { action in
             perform(action, for: job)
         }
         .listRowInsets(EdgeInsets())
@@ -422,6 +456,9 @@ struct HomeView: View {
             if canCapture {
                 Button("Foto aufnehmen", systemImage: "camera") { perform(.photo, for: job) }
                 Button("Bautagebuch-Eintrag", systemImage: "book") { perform(.diary, for: job) }
+                if requestsMaterial {
+                    Button(SiteTask.material.title, systemImage: SiteTask.material.symbol) { perform(.material, for: job) }
+                }
             }
             Button("Bauakte öffnen", systemImage: "folder") { perform(.open, for: job) }
         }
@@ -434,6 +471,7 @@ struct HomeView: View {
         case .photo: cameraFor = bauakte
         case .diary: diaryFor = bauakte
         case .defect: defectFor = bauakte
+        case .material: materialFor = bauakte
         case .route: if let url = job.route { openURL(url) }
         case .call: if let url = job.phone { openURL(url) }
         case .chat: openChat(extras[job.bauakteId]?.chat?.id)
@@ -634,7 +672,8 @@ struct HomeView: View {
         let day = CalendarDay.string(.now)
         if planning == nil { planning = await MyPlanning(store: store).cached() }
         if dispatch == nil { dispatch = await DispatchData.cached(day: day, model: model) }
-        canPlan = await MyPermissions(store: store).cached().contains("planning.manage")
+        permissions = await MyPermissions(store: store).cached()
+        canPlan = permissions.contains("planning.manage")
         if canPlan, todayPlan == nil { todayPlan = await DayPlanStore.cached(day: day, model: model)?.plan }
         await loadLocal(service)
         loaded = true
@@ -642,7 +681,8 @@ struct HomeView: View {
         planning = await MyPlanning(store: store).load(using: model.active?.client) ?? planning
         dispatch = await DispatchData.load(day: day, model: model) ?? dispatch
         // Rechte frisch vom Server (der Zwischenstand kann beim ersten Start noch leer sein).
-        canPlan = await MyPermissions(store: store).load(using: model.active?.client).contains("planning.manage")
+        permissions = await MyPermissions(store: store).load(using: model.active?.client)
+        canPlan = permissions.contains("planning.manage")
         if canPlan, modules.isOn(AppModules.planning) {
             todayPlan = await DayPlanStore.load(day: day, model: model) ?? todayPlan
             todayPlanLoaded = true

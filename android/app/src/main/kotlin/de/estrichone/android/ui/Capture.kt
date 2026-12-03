@@ -103,12 +103,15 @@ import de.estrichone.android.support.Videos
 import de.estrichone.android.support.DeviceLocation
 import de.estrichone.core.FeedbackKind
 import de.estrichone.core.AppModules
+import de.estrichone.core.MaterialAccess
+import androidx.compose.material.icons.outlined.Inventory2
 import de.estrichone.core.PhotoKind
 import de.estrichone.core.PhotoSeries
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Place
@@ -140,17 +143,19 @@ enum class SiteTask(val title: String, val icon: ImageVector) {
     Defect("Mangel melden", Icons.Outlined.ReportProblem),
     Task("Aufgabe anlegen", Icons.AutoMirrored.Outlined.Assignment),
     Note("Notiz schreiben", Icons.AutoMirrored.Outlined.StickyNote2),
+    Material("Material anfordern", Icons.Outlined.Inventory2),
     Open("Baustelle öffnen", Icons.Outlined.Folder);
 
     fun with(bauakteId: String?) = CaptureRequest(this, bauakteId)
 
-    /** Gehört zu einem eingeschalteten Modul (Systemeinstellungen › Module)? */
-    fun isAvailable(modules: AppModules): Boolean = when (this) {
+    /** Gehört zu einem eingeschalteten Modul (Systemeinstellungen › Module)? „Material anfordern“ braucht zusätzlich das Recht dazu. */
+    fun isAvailable(modules: AppModules, permissions: Set<String> = emptySet()): Boolean = when (this) {
         Diary -> modules.isOn(AppModules.DIARY)
         Inspection, Measurement -> modules.isOn(AppModules.INSPECTIONS)
         Acceptance -> modules.isOn(AppModules.ACCEPTANCE)
         Defect -> modules.isOn(AppModules.DEFECTS)
         Task -> modules.isOn(AppModules.TASKS)
+        Material -> MaterialAccess.of(modules, permissions).offersRequest
         else -> true
     }
 }
@@ -166,15 +171,17 @@ fun CaptureHub(bauakteId: String?, onDismiss: () -> Unit) {
     val session = LocalSession.current
     val title = bauakteId?.let { session.service.bauakte(it)?.title }
     val modules by session.modules.collectAsState()
+    val permissions by session.permissions.collectAsState()
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tones.canvas) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
             Text("Erfassen", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
             Secondary(title?.let { "für $it" } ?: "Wird auf dem Gerät gespeichert und beim nächsten Abgleich übertragen.", Modifier.padding(start = 4.dp, bottom = 12.dp))
             listOf(
                 "Fotos und Dokumente" to listOf(SiteTask.Photo, SiteTask.Gallery, SiteTask.Video, SiteTask.Scan, SiteTask.Upload),
                 "Protokolle" to listOf(SiteTask.Diary, SiteTask.Inspection, SiteTask.Measurement, SiteTask.Acceptance),
                 "Aufgaben und Notizen" to listOf(SiteTask.Defect, SiteTask.Task, SiteTask.Note),
-            ).map { (group, tasks) -> group to tasks.filter { it.isAvailable(modules) } }.filter { it.second.isNotEmpty() }.forEach { (group, tasks) ->
+                "Material" to listOf(SiteTask.Material),
+            ).map { (group, tasks) -> group to tasks.filter { it.isAvailable(modules, permissions) } }.filter { it.second.isNotEmpty() }.forEach { (group, tasks) ->
                 GroupLabel(group, Modifier.padding(start = 0.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
                     tasks.forEach { task ->
@@ -267,6 +274,12 @@ fun CaptureFlow(request: CaptureRequest, onDone: () -> Unit) {
         SiteTask.Defect -> TaskSheet(id, WorkItemKind.Defect, onDone)
         SiteTask.Task -> TaskSheet(id, WorkItemKind.Task, onDone)
         SiteTask.Note -> NoteSheet(id, onDone)
+        // Materialbedarf: eigene Vollbild-Ansicht über der Bauakte (Zurück führt in die Bauakte).
+        SiteTask.Material -> LaunchedEffect(id) {
+            onDone()
+            nav.set(Tab.Bauakten, listOf(Route.Bauakte(id), Route.Material(id)))
+            nav.tab = Tab.Bauakten
+        }
         SiteTask.Inspection, SiteTask.Acceptance -> LaunchedEffect(id) {
             onDone()
             nav.set(Tab.Bauakten, listOf(Route.Bauakte(id), if (request.task == SiteTask.Inspection) Route.Inspection(id, null) else Route.Acceptance(id, null)))

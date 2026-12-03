@@ -64,7 +64,8 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
 1. **Kopf**: Nummer, **Status** als farbige Kennzeichnung mit Symbol (antippen zum Ändern, Abschnitt 4.16),
    Bauvorhaben und **Adresse**, bei Bedarf **Heute im Einsatz** und eine hohe Priorität. Darunter die
    **Aktionsleiste**: **Route**, **Anrufen** (bei mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort,
-   Bauleiter und weitere), **Chat** (Chat der Baustelle im Tab **Chat**), **Foto** und, wenn verknüpft, **Teams**.
+   Bauleiter und weitere), **Chat** (Chat der Baustelle im Tab **Chat**), **Foto**, **Material** (Material anfordern,
+   Abschnitt „Materialbedarf“) und, wenn verknüpft, **Teams**.
 2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
 3. **Basisdaten und Beschreibung**: die vier wichtigsten Kennwerte, zuerst **Estrichart**, **Dicke**, **Fläche** und
    **Termin** (soweit erfasst), darunter die **Beschreibung**, **Räume und Flächen** mit Fortschritt und **Alle
@@ -82,7 +83,9 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
 9. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
    Telefonsymbol rechts ruft an. **Alle Kontakte** öffnet den Bereich.
 10. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
-11. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
+11. **Materialbedarf**: Stand („2 offen, 1 erledigt“) und die offenen Zeilen; **Material anfordern** bzw. **Alle
+    anzeigen** öffnet den Materialbedarf im Vollbild.
+12. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
 
 Erstbegehung, CM-Messung und Abnahme erfassen Sie über **„+“** oder in den Bereichen unter **Bautagebuch und
 Prüfungen**; den Fortschritt der Räume zeigt **Räume und Flächen**.
@@ -356,11 +359,27 @@ nichts; das geschieht im Büro bzw. in Lexware Office.
 
 ## Materialbedarf
 
-Ganz unten in der Bauakte steht der **Materialbedarf** (Modul „Bestellungen“, Recht **Material anfordern**). Er ist
-eine fortlaufende Liste je Baustelle:
+![Materialbedarf](bilder/iphone-bauakte-anforderung.jpg "Material anfordern: Eingabe oben, darunter die Zeilen mit Stand"){rechts}
 
-- **Hinzufügen**: in **Material hinzufügen** tippen und mit Return übernehmen; die Zeile ist danach sofort wieder frei.
-  Die Lupe sucht Artikel nach Bezeichnung, Artikelnummer oder Lieferant.
+Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellungen“, Recht **Material anfordern**). Der
+**Materialbedarf** ist eine fortlaufende Liste je Baustelle und öffnet sich im Vollbild. So kommen Sie hin:
+
+- in der Bauakte über **Material** in der Aktionsleiste oben,
+- über **„+“** (Erfassen) → **Material anfordern**,
+- im Abschnitt **Materialbedarf** der Bauakte über **Material anfordern** oder **Alle anzeigen**,
+- auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
+  **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
+
+Oben steht die Eingabe, das Feld **Material** ist sofort bereit:
+
+1. Material eintippen oder mit der **Lupe** einen Artikel suchen (Bezeichnung, Artikelnummer oder Lieferant). Ein
+   Artikel übernimmt Bezeichnung und Einheit.
+2. **Menge** mit **Minus** und **Plus** einstellen oder eintippen (auch mit Komma, z. B. 2,5).
+3. **Einheit** eintippen oder aus der Liste wählen (Stk, Sack, Eimer, Rolle, Palette, kg, t, l, m, m², m³).
+4. **Hinzufügen** tippen (oder Return). Die Zeile steht sofort unten in der Liste, die Eingabe ist wieder frei.
+
+Darunter stehen alle Zeilen mit Stand:
+
 - **Menge** mit **Minus** und **Plus** ändern; Antippen der Zeile öffnet Bezeichnung, Menge, Einheit, benötigt bis und
   Bemerkung.
 - **Abhaken** über den Kreis links: **Auf Lager**, **Bestellt**, **Erhalten**, **Erledigt** oder zurück auf
@@ -369,6 +388,10 @@ eine fortlaufende Liste je Baustelle:
 
 Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen, die das Büro bestellt hat, sind mit einem
 Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
+
+Ist das Modul „Bestellungen“ ausgeschaltet oder fehlt das Recht, erscheint **Material anfordern** nirgends. Mit dem Recht
+**Material, Lieferanten und Bestellungen sehen** allein sehen Sie den Materialbedarf ohne Eingabe (**Materialbedarf ansehen**). In einer stornierten
+Bauakte wird nichts mehr angefordert.
 
 **Materialliste (PDF)** öffnet den Materialbedarf als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
 Zuerst überträgt die App die eben eingetragenen Zeilen, damit sie im PDF stehen. Ohne Verbindung weist ein Hinweis darauf hin,
@@ -418,7 +441,8 @@ auf **„+“** (oder **Weitere Aktionen** → **Erfassen**) und wählen Sie ein
 - unter **Festhalten**: **Bautagebuch-Eintrag** (für heute), **Mangel melden** (mit Frist und Foto), **Aufgabe anlegen**
   (für Sie oder andere) und **Notiz schreiben** (für alle in der Bauakte),
 - unter **Prüfen**: **Erstbegehung** (Prüfpunkte vor Ort), **CM-Messung** (Belegreife prüfen) und **Abnahme** (mit
-  Unterschrift).
+  Unterschrift),
+- unter **Material**: **Material anfordern** (Materialbedarf der Baustelle im Vollbild, Abschnitt „Materialbedarf“).
 
 Einträge abgeschalteter Module erscheinen nicht. Nach dem Speichern bestätigt die App kurz, z. B. „Foto gespeichert“.
 Für den heutigen Einsatz geht es schneller: **Foto** und **Tagebuch** stehen auf der Heute-Seite direkt in der Karte.
