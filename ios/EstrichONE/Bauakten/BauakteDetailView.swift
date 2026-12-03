@@ -220,7 +220,7 @@ struct BauakteDetailView: View {
                 openPoints(content, wide: wide)
                 // Materialbedarf kompakt (offene Zeilen); „Material anfordern“ öffnet die Vollbild-Ansicht.
                 if modules.isOn(AppModules.orders) {
-                    MaterialSummarySection(bauakte: content.bauakte) { action = .material }
+                    MaterialSummarySection(bauakte: content.bauakte, access: material) { action = .material }
                 }
                 history(content, wide: wide)
                 if modules.purchasesUploadOn {

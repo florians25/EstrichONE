@@ -14,21 +14,17 @@ enum MaterialPermissions {
 
 /// Materialbedarf in der Bauakte, kompakt: Stand, die offenen Zeilen und „Material anfordern“ bzw. „Alle anzeigen“. Beides öffnet
 /// die Vollbild-Ansicht `MaterialRequestScreen`. Nur mit Modul „Bestellungen“ und Recht; mit Leserecht allein nur zum Ansehen.
+/// Die Rechte kommen von der Bauakte (`access`): Ein leerer Abschnitt in einer Liste lädt sonst nie nach.
 struct MaterialSummarySection: View {
     let bauakte: Bauakte
+    let access: MaterialAccess
     let open: () -> Void
 
     @Environment(AppModel.self) private var model
-    @State private var permissions: Set<String> = []
     @State private var lines: [ShoppingLine] = []
 
-    private var access: MaterialAccess {
-        MaterialAccess(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions, cancelled: bauakte.status == .cancelled)
-    }
-
     var body: some View {
-        Group {
-            if access.canSee {
+        if access.canSee {
                 Section {
                     Button(action: open) {
                         HStack(spacing: Space.m) {
@@ -84,14 +80,12 @@ struct MaterialSummarySection: View {
                     }
                 }
                 .id("materialSection")
-            }
+                .task(id: model.active?.sync?.revision ?? 0) { await load() }
         }
-        .task(id: model.active?.sync?.revision ?? 0) { await load() }
     }
 
     private func load() async {
         guard let store = model.active?.sync?.store else { return }
-        permissions = await MaterialPermissions.load(model)
         let service = ShoppingListService(store: store)
         lines = await service.lines(bauakteId: bauakte.id)
         guard access.canSee, let client = model.active?.client, let fresh = try? await client.materialRequests(bauakteId: bauakte.id) else { return }
