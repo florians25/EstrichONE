@@ -235,7 +235,8 @@ struct BauakteDetailView: View {
                 // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office) bzw. unten (Kontakte, Aufgaben, Verlauf).
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
                     : shotScene == "bauakte-material" ? "materialSection" : nil else { return }
-                try? await Task.sleep(for: .milliseconds(300))
+                // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
+                try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
                 proxy.scrollTo(target, anchor: .top)
             }
         }
