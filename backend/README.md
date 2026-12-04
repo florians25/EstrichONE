@@ -34,17 +34,28 @@ tests/EstrichOne.Api.Tests/      Integrationstests gegen echte PostgreSQL, Archi
 
 ## PDF-Ausdrucke und Lizenzen
 
-Bauakte (`GET /api/v1/bauakten/{id}/report.pdf`, mit Fotodokumentation) und Kolonnenplan
-(`GET /api/v1/planning/print.pdf?mode=week|day`) werden serverseitig mit **PDFsharp/MigraDoc 6.2.4** erzeugt
-(`Infrastructure/Pdf`).
+Alle Ausdrucke (Bauakte, Abnahme, Bestellung, Materialliste, Schreiben, Planungslisten, Stundenzettel, Lohnunterlagen,
+Tankliste, Zugangsbrief, Notfallblatt) werden serverseitig mit **PDFsharp/MigraDoc 6.2.4** erzeugt (`Infrastructure/Pdf`).
+Die Druckseiten der Weboberfläche zeigen dieselben PDFs.
+
+- Layout im Stil eines ERP-Belegs, gemeinsame Bausteine in `PdfReport` und `PdfFormLetter`: Logo links oben mit Linie
+  über die Satzbreite, Belegtitel groß und fett, Informationsblock (Bezeichnung klein serifenlos, Wert in
+  Schreibmaschinenschrift), Positionstabellen mit Linien (Positionen 10, 20, 30), Unterschriftsfelder mit gestricheltem
+  Feld für den Firmenstempel, Falz- und Lochmarken bei Briefen im Hochformat, Fußzeile mit „Seite x von y“.
+  Querformatige Listen haben denselben Kopf ohne Anschrift, Titel links und Informationsblock daneben.
+- Der Stundenzettel eines Mitarbeiters passt immer auf eine Seite (je Tag eine Zeile, Summenzeile und Lohnarten auf
+  derselben Seite).
 
 - QuestPDF wurde geprüft und nicht gewählt: Die Community-Lizenz ist nur bis zu einer Umsatzgrenze kostenlos; für
   Kunden-Installationen wäre eine kostenpflichtige Lizenz nötig.
 - PDFsharp/MigraDoc steht bis einschließlich **6.2.x unter MIT**. Ab 6.5 ist das Paket **AGPL-3.0** lizenziert – die
   Version ist in `Directory.Packages.props` deshalb fest auf 6.2.4 gesetzt und darf nur nach Lizenzprüfung angehoben
   werden. Das transitiv eingebundene `System.Security.Cryptography.Pkcs` ist auf die gepflegte .NET-10-Fassung gehoben.
-- Schrift: **Liberation Sans** (SIL Open Font License 1.1, Lizenztext in `Infrastructure/Pdf/Assets/LiberationSans-OFL.txt`)
-  wird eingebettet, damit der Server keine Systemschriften braucht.
+- Schriften (eingebettet, der Server braucht keine Systemschriften):
+  - **Liberation Sans** für Titel und Beschriftungen (SIL Open Font License 1.1, Lizenztext in
+    `Infrastructure/Pdf/Assets/LiberationSans-OFL.txt`),
+  - **Courier Prime** als Schreibmaschinenschrift für Werte, Anschrift und Tabellen (SIL Open Font License 1.1,
+    Lizenztext in `Infrastructure/Pdf/Assets/CourierPrime-OFL.txt`).
 - Logo: ausschließlich das Firmenlogo aus den Firmendaten (`company_logo`, bei jedem Ausdruck frisch gelesen). Ohne
   Firmenlogo steht der Firmenname als Text im Kopf; ein Produktlogo ist bewusst nicht eingebettet.
 - Fotos (`Infrastructure/Pdf/PdfImages.cs`): Vorschau-Variante, sonst das Original (auch vom Storage), nach EXIF

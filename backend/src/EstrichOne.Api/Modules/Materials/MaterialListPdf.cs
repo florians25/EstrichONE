@@ -11,7 +11,7 @@ namespace EstrichOne.Api.Modules.Materials;
 /// <summary>
 /// Materialliste einer Bauakte (alle Zeilen des Materialbedarfs mit Material, Artikelnummer, Menge, Einheit, Stand samt Quelle Lager oder
 /// Bestellung, Benötigt bis und Bemerkung) bzw.
-/// Kommissionierliste der Disposition, im Briefstil der Bestellung (Logo rechts oben, Informationsblock, Positionstabelle, Hinweis).
+/// Kommissionierliste der Disposition, im Briefstil der Bestellung (Logo links oben, Informationsblock, Positionstabelle, Firmenstempel).
 /// </summary>
 internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding branding, IBauakteReportSource bauakten, ICurrentUser currentUser,
     OrderService orders, TimeProvider clock)
@@ -47,19 +47,14 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
             ("Positionen", lines.Count.ToString(PdfReport.German)), ("Erstellt von", user?.DisplayName), ("Durchwahl", user?.Phone ?? company.Phone),
         ],
         akte is null ? $"Kommissionierliste vom {today}{StatusText(status)}" : $"Materialliste Bauvorhaben {akte.Number} {akte.Title}".Trim());
-        section.AddParagraph(akte is null
-            ? "Diese Liste enthält die ausgewählten angeforderten Positionen aller Bauakten, sortiert nach dem Bedarfstermin."
-            : "Der Materialbedarf des Bauvorhabens mit dem aktuellen Stand je Zeile und der Quelle (Lager oder Bestellung).")
-            .Format.SpaceAfter = Unit.FromMillimeter(5);
-
-        // Spalten des Materialbedarfs: Material, Artikelnummer, Menge, Einheit, Stand (mit Quelle und Liefertermin), Benötigt bis, Bemerkung.
+        // Spalten des Materialbedarfs: Material, Artikelnummer, Menge mit Einheit, Stand (mit Quelle und Liefertermin), Benötigt bis, Bemerkung.
         var table = akte is null
-            ? PdfFormLetter.AddPositions(section, ("Pos.", 8, ParagraphAlignment.Left), ("Bauakte", 27, ParagraphAlignment.Left),
-                ("Material", 43, ParagraphAlignment.Left), ("Artikelnummer", 20, ParagraphAlignment.Left), ("Menge", 13, ParagraphAlignment.Right),
-                ("Einheit", 12, ParagraphAlignment.Left), ("Benötigt bis", 19, ParagraphAlignment.Left), ("Stand", 23, ParagraphAlignment.Left))
-            : PdfFormLetter.AddPositions(section, ("Pos.", 8, ParagraphAlignment.Left), ("Material", 41, ParagraphAlignment.Left),
-                ("Artikelnummer", 20, ParagraphAlignment.Left), ("Menge", 13, ParagraphAlignment.Right), ("Einheit", 12, ParagraphAlignment.Left),
-                ("Stand", 27, ParagraphAlignment.Left), ("Benötigt bis", 19, ParagraphAlignment.Left), ("Bemerkung", 25, ParagraphAlignment.Left));
+            ? PdfFormLetter.AddPositions(section, ("Pos.", 10, ParagraphAlignment.Left), ("Bauakte", 28, ParagraphAlignment.Left),
+                ("Material", 37, ParagraphAlignment.Left), ("Artikelnummer", 19, ParagraphAlignment.Left), ("Menge", 21, ParagraphAlignment.Right),
+                ("Benötigt bis", 21, ParagraphAlignment.Left), ("Stand", 29, ParagraphAlignment.Left))
+            : PdfFormLetter.AddPositions(section, ("Pos.", 10, ParagraphAlignment.Left), ("Material", 37, ParagraphAlignment.Left),
+                ("Artikelnummer", 19, ParagraphAlignment.Left), ("Menge", 21, ParagraphAlignment.Right), ("Stand", 26, ParagraphAlignment.Left),
+                ("Benötigt bis", 21, ParagraphAlignment.Left), ("Bemerkung", 31, ParagraphAlignment.Left));
         var position = 0;
         foreach (var view in lines)
         {
@@ -69,25 +64,25 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
             var source = l.OrderNumber is { } number
                 ? $"Bestellung {number}{(l.SupplierName is null ? "" : $", {l.SupplierName}")}{(l.DeliveryDate is { } d ? $", Lieferung {PdfReport.Date(d)}" : "")}"
                 : l.Status == MaterialRequestStatus.FromStock ? "Lager" : null;
+            var quantity = $"{OrderEndpoints.Quantity(l.Quantity)} {l.Unit}".TrimEnd();
             var r = akte is null
-                ? PdfReport.AddRow(table, position.ToString(PdfReport.German), $"{view.BauakteNumber} {view.BauakteTitle}".Trim(), null, l.ArticleNumber ?? "",
-                    OrderEndpoints.Quantity(l.Quantity), l.Unit, neededBy, null)
-                : PdfReport.AddRow(table, position.ToString(PdfReport.German), null, l.ArticleNumber ?? "", OrderEndpoints.Quantity(l.Quantity), l.Unit, null,
-                    neededBy, l.Notes ?? "");
+                ? PdfReport.AddRow(table, PdfReport.Position(position), $"{view.BauakteNumber} {view.BauakteTitle}".Trim(), null, l.ArticleNumber ?? "",
+                    quantity, neededBy, null)
+                : PdfReport.AddRow(table, PdfReport.Position(position), null, l.ArticleNumber ?? "", quantity, null, neededBy, l.Notes ?? "");
             var material = r.Cells[akte is null ? 2 : 1];
             material.Elements.Clear();
             material.AddParagraph(PdfReport.Breakable(l.Description, table.Columns[akte is null ? 2 : 1].Width.Centimeter)).Format.Font.Bold = true;
             if (akte is null && !string.IsNullOrWhiteSpace(l.Notes))
             {
-                Secondary(material, l.Notes);
+                PdfReport.Secondary(material, l.Notes);
             }
 
-            var state = r.Cells[akte is null ? 7 : 5];
+            var state = r.Cells[akte is null ? 6 : 4];
             state.Elements.Clear();
             state.AddParagraph(l.StatusText);
             if (source is not null)
             {
-                Secondary(state, source);
+                PdfReport.Secondary(state, source);
             }
         }
 
@@ -98,19 +93,8 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
             empty.Cells[0].AddParagraph("Keine Positionen.");
         }
 
-        section.AddParagraph().Format.SpaceAfter = Unit.FromMillimeter(5);
-        PdfFormLetter.AddNotice(section, "Hinweis", akte is null
-            ? ["Bitte die bereitgestellten Positionen in EstrichONE als „Aus Lager bereitgestellt“ vermerken."]
-            : ["Fehlt Material oder ändert sich der Bedarf, bitte den Materialbedarf in der Bauakte ergänzen.",
-                "Stand je Position: Angefordert, Aus Lager bereitgestellt, Bestellt, Geliefert, Erledigt oder Abgelehnt."]);
+        PdfReport.AddStamp(section, company);
         return (PdfReport.Render(document), Sanitize(fileName) + ".pdf");
-    }
-
-    private static void Secondary(MigraDoc.DocumentObjectModel.Tables.Cell cell, string text)
-    {
-        var paragraph = cell.AddParagraph(text);
-        paragraph.Format.Font.Size = 8;
-        paragraph.Format.Font.Color = PdfReport.Muted;
     }
 
     private static string StatusText(string? status) =>

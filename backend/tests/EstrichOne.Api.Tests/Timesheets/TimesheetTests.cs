@@ -200,6 +200,11 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         sheet = await SendAsync<TimesheetResponse>(office, HttpMethod.Put, $"/api/v1/timesheets/{sheet.Id}", Save(sheet, d => d.Date.Day switch
         {
             11 => d with { Kind = TimesheetDayKind.None, Start = new TimeOnly(7, 0), End = new TimeOnly(12, 0) },
+            18 or 19 => d with
+            {
+                Kind = TimesheetDayKind.None, Start = new TimeOnly(6, 45), End = new TimeOnly(16, 15), BreakMinutes = 45,
+                Site = "Neubau Mehrfamilienhaus mit Tiefgarage Lindenstraße 5, Bauabschnitt 2",
+            },
             31 => d with { Kind = TimesheetDayKind.SickCertified },
             28 => d with { Kind = TimesheetDayKind.Sick },
             _ => d,
@@ -262,9 +267,76 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         xml.ShouldContain("Krank mit AU");
         xml.ShouldContain("(davon 2 mit AU)");
 
+        // PDF: Monat mit 31 Tagen, Wochenenden, Feiertagen, Krank mit AU und langen Baustellennamen auf genau einer Seite samt Summenzeile.
         using var pdf = await office.GetAsync($"/api/v1/timesheets/{sheet.Id}/pdf", Ct);
         pdf.EnsureSuccessStatusCode();
-        (await pdf.Content.ReadAsByteArrayAsync(Ct)).Length.ShouldBeGreaterThan(1000);
+        var bytes = await pdf.Content.ReadAsByteArrayAsync(Ct);
+        bytes.Length.ShouldBeGreaterThan(1000);
+        var text = PdfText.Of(bytes, "stundenzettel-31-tage");
+        using (var document = UglyToad.PdfPig.PdfDocument.Open(bytes))
+        {
+            document.NumberOfPages.ShouldBe(1, text);
+        }
+
+        foreach (var expected in new[] { "31.05.2027", "Summe", "Krank mit AU", "Feiertag:", "Neubau Mehrfamilien", "Lohn / Gehalt", "Firmenstempel" })
+        {
+            text.ShouldContain(expected);
+        }
+    }
+
+    [Fact]
+    public async Task Pdf_ShowsEverythingFromTheExcelTemplate_OnOnePage_EvenWithManyVacationPeriods()
+    {
+        var (admin, office, anna, employeeId, _) = await ArrangeAsync();
+        using var _a = admin;
+        using var _o = office;
+
+        // Sechs weitere Urlaubszeiträume und eine Krankheit vor Mai: die Jahresübersicht wird lang.
+        foreach (var (from, to) in new[] { ("01-04", "01-08"), ("01-25", "01-25"), ("02-15", "02-19"), ("03-08", "03-08"), ("03-22", "03-26"), ("04-12", "04-12") })
+        {
+            await SendAsync<JsonNode>(office, HttpMethod.Put, $"/api/v1/planning/absences/{Guid.CreateVersion7()}", new
+            {
+                userId = anna, from = $"{Year}-{from}", to = $"{Year}-{to}", kind = "vacation",
+            });
+        }
+
+        await SendAsync<JsonNode>(admin, HttpMethod.Put, $"/api/v1/hr/sick-notes/{Guid.CreateVersion7()}", new
+        {
+            userId = anna, from = $"{Year}-02-01", to = $"{Year}-02-02", typeId = StandardAbsenceTypes.SickCertified,
+        });
+
+        var sheet = await SendAsync<TimesheetResponse>(office, HttpMethod.Post, "/api/v1/timesheets", new { employeeId, year = Year, month = Month });
+        sheet = await SendAsync<TimesheetResponse>(office, HttpMethod.Put, $"/api/v1/timesheets/{sheet.Id}", Save(sheet, d => d.Date.Day switch
+        {
+            4 => d with { Start = new TimeOnly(7, 0), End = new TimeOnly(15, 30), BreakMinutes = 30, PieceAmount = 120, Workers = 2, Area = 85, Site = "Halle Nord", Away = true },
+            26 => d with { Kind = TimesheetDayKind.BadWeather },
+            _ => d,
+        }, sheet.Header with { AdvancePayment = 800, ChristmasBonus = 100, BadWeatherFactor = 12, Notes = "Akkord laut Aufmaß" }));
+        sheet.YearSummary.Vacation.Count.ShouldBe(7);
+
+        using var pdf = await office.GetAsync($"/api/v1/timesheets/{sheet.Id}/pdf", Ct);
+        pdf.EnsureSuccessStatusCode();
+        var bytes = await pdf.Content.ReadAsByteArrayAsync(Ct);
+        var text = PdfText.Of(bytes, "stundenzettel-wie-excel");
+        using (var document = UglyToad.PdfPig.PdfDocument.Open(bytes))
+        {
+            document.NumberOfPages.ShouldBe(1, text);
+        }
+
+        // Kopf, Spalten A bis M, Jahresübersichten (P bis W), Lohnarten (Zeilen 40 bis 48) und Unterschrift wie in der Vorlage.
+        foreach (var expected in new[]
+        {
+            "Arbeitszeitnachweis Mai 2027", "Mitarbeiter", "Personalnummer", "Stundenlohn", "Zuschlag je Stunde",
+            "Datum", "Tag", "Uhrzeit", "Anfang", "Ende", "Pause", "Arbeits-", "Dauer", "Akkord", "Anzahl", "Arbeiter", "m²", "Lohn", "Zuschlag", "Baustelle", "Summe",
+            "Urlaub 2027", "Urlaubsanspruch", "Anspruch Vorjahr", "Gesamtanspruch", "Anzahl Tage", "Resturlaub", "04.01. bis 08.01.2027",
+            "Krankentage 2027", "Insgesamt", "Verpflegungsaufwand 2027", "von seinem Wohnort abwesend war", "Januar", "Dezember", "Gesamt-Anzahl",
+            "Lohnart", "Einheit", "Menge", "Faktor", "Betrag", "Zeitlohn Std", "Bez. Std",
+            "Akkordlohn", "Urlaub", "unbezahlter Urlaub", "Feiertag", "Lohnfortzahlung", "Weihnachtsgeld", "schlecht Wetter", "Abschlag", "Lohn / Gehalt",
+            "Unterschrift Mitarbeiter", "Firmenstempel", "Akkord laut Aufmaß",
+        })
+        {
+            text.ShouldContain(expected);
+        }
     }
 
     [Fact]
@@ -343,10 +415,13 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         // PDF (einzeln und Sammel-PDF) und Excel mit den Formeln der Vorlage.
         using var pdf = await office.GetAsync(new Uri($"/api/v1/timesheets/{sheet.Id}/pdf", UriKind.Relative), Ct);
         pdf.StatusCode.ShouldBe(HttpStatusCode.OK);
-        Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(Ct), 0, 5).ShouldBe("%PDF-");
+        var sheetPdf = await pdf.Content.ReadAsByteArrayAsync(Ct);
+        Encoding.ASCII.GetString(sheetPdf, 0, 5).ShouldBe("%PDF-");
+        PdfText.Of(sheetPdf, "stundenzettel").ShouldContain("Arbeitszeitnachweis");
         using var advisor = await office.GetAsync(new Uri($"/api/v1/timesheets/advisor.pdf?year={Year}&month={Month}", UriKind.Relative), Ct);
         advisor.StatusCode.ShouldBe(HttpStatusCode.OK);
         advisor.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+        PdfText.Of(await advisor.Content.ReadAsByteArrayAsync(Ct), "lohnunterlagen").ShouldContain("Lohnunterlagen");
         using var xlsx = await office.GetAsync(new Uri($"/api/v1/timesheets/advisor.xlsx?year={Year}&month={Month}", UriKind.Relative), Ct);
         xlsx.StatusCode.ShouldBe(HttpStatusCode.OK);
         using (var zip = new ZipArchive(new MemoryStream(await xlsx.Content.ReadAsByteArrayAsync(Ct))))

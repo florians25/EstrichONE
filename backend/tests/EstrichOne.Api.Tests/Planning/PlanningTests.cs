@@ -51,6 +51,8 @@ public sealed class PlanningTests(PostgresFixture postgres) : IAsyncLifetime
             response.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
             var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
             System.Text.Encoding.ASCII.GetString(pdf, 0, 5).ShouldBe("%PDF-");
+            PdfText.Of(pdf, query.Contains("day", StringComparison.Ordinal) ? "tageseinteilung" : query.Contains("people", StringComparison.Ordinal)
+                ? "kolonnenplan-mitarbeiter" : "kolonnenplan-woche").ShouldContain("Halle Nord");
         }
 
         using var week = await office.GetAsync(new Uri("/api/v1/planning/print.pdf?mode=week&from=2026-11-04", UriKind.Relative), Ct);

@@ -12,6 +12,12 @@
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:content>
+			<VBox renderType="Bare">
+			<!-- Kopf nur im Ausdruck -->
+			<VBox renderType="Bare" class="eoPrintOnly eoPrintHead">
+				<Title text="{i18n>nav.calls}" level="H2"/>
+				<Text text="Stand {view>/printedAt}"/>
+			</VBox>
 			<List id="callList" items="{view>/items}" busy="{view>/busy}" noDataText="Keine Anrufe in dieser Ansicht." growing="true" growingThreshold="100">
 				<headerToolbar>
 					<OverflowToolbar>
@@ -52,6 +58,7 @@
 					</HBox>
 				</CustomListItem>
 			</List>
+			</VBox>
 		</f:content>
 	</f:DynamicPage>
 </mvc:View>

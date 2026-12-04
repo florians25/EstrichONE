@@ -223,6 +223,7 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         preview.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
         var previewBytes = await preview.Content.ReadAsByteArrayAsync(Ct);
         Encoding.ASCII.GetString(previewBytes, 0, 5).ShouldBe("%PDF-");
+        PdfText.Of(previewBytes, "bestellung").ShouldContain("B-2026-0001");
         preview.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("inline");
         preview.Headers.GetValues("X-Frame-Options").ShouldBe(["SAMEORIGIN"]); // Vorschau im Rahmen des Web-Dialogs
         preview.Content.Headers.ContentDisposition.FileNameStar.ShouldBe("Bestellung B-2026-0001 Baustoffe Nord GmbH.pdf");
@@ -502,6 +503,7 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         using var picking = await _admin.GetAsync("/api/v1/material-requests/list.pdf?status=requested", Ct);
         picking.StatusCode.ShouldBe(HttpStatusCode.OK);
         picking.Content.Headers.ContentDisposition!.FileNameStar!.ShouldStartWith("Kommissionierliste");
+        PdfText.Of(await picking.Content.ReadAsByteArrayAsync(Ct), "kommissionierliste").ShouldContain("Kantenschutz");
 
         // Zurückziehen, solange nicht disponiert.
         using var deleted = await worker.DeleteAsync(new Uri($"/api/v1/material-requests/{id}", UriKind.Relative), Ct);

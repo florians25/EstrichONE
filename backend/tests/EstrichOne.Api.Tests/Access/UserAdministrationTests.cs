@@ -94,7 +94,11 @@ public sealed class UserAdministrationTests(PostgresFixture postgres) : IAsyncLi
         using var letter = await _admin.PostAsJsonAsync($"/api/v1/users/{created.User.Id}/access-letter", new { password = created.OneTimePassword }, Ct);
         letter.StatusCode.ShouldBe(HttpStatusCode.OK);
         letter.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
-        (await letter.Content.ReadAsByteArrayAsync(Ct))[..4].ShouldBe("%PDF"u8.ToArray());
+        var letterPdf = await letter.Content.ReadAsByteArrayAsync(Ct);
+        letterPdf[..4].ShouldBe("%PDF"u8.ToArray());
+        var letterText = PdfText.Of(letterPdf, "zugangsbrief");
+        letterText.ShouldContain("k.letter");
+        letterText.ShouldContain(created.OneTimePassword);
 
         using var wrong = await _admin.PostAsJsonAsync($"/api/v1/users/{created.User.Id}/access-letter", new { password = "falsch-falsch" }, Ct);
         wrong.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);

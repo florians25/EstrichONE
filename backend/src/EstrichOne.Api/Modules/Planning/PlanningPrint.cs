@@ -56,8 +56,12 @@ internal static class PlanningPrint
         var company = await branding.GetAsync(cancellationToken);
         var title = $"Arbeitsplan {start:dd.MM.} bis {end:dd.MM.yyyy}";
         var (document, section) = Create(title, "Planung", company, landscape: true);
-        section.AddParagraph(title, StyleNames.Heading1);
         var assignments = range.Assignments.Where(a => crewId is null || a.CrewId == crewId).ToList();
+        Head(section, title,
+        [
+            ("Kolonne", crewId is null ? null : assignments.Select(a => a.CrewName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))),
+            ("Auswahl", mine ? "Eigene Einsätze" : null), ("Einsätze", assignments.Count.ToString(German)), ("Stand", PdfReport.DateTime(clock.GetUtcNow())),
+        ]);
         for (var d = start; d <= end; d = d.AddDays(1))
         {
             var day = d;
@@ -76,7 +80,7 @@ internal static class PlanningPrint
             }
             else
             {
-                var table = AddTable(section, ("Zeit", 2.3, ParagraphAlignment.Left), ("Baustelle", 8.4, ParagraphAlignment.Left),
+                var table = AddTable(section, ("Zeit", 2.9, ParagraphAlignment.Left), ("Baustelle", 7.8, ParagraphAlignment.Left),
                     ("Tätigkeit", 6.0, ParagraphAlignment.Left), ("Kolonne / Team", 6.0, ParagraphAlignment.Left), ("Geräte", 4.0, ParagraphAlignment.Left));
                 foreach (var a in jobs)
                 {
@@ -122,8 +126,12 @@ internal static class PlanningPrint
             ? $"Tageseinteilung {days[0].ToString("dddd, dd.MM.yyyy", German)}"
             : $"Kolonnenplan KW {System.Globalization.ISOWeek.GetWeekOfYear(days[0].ToDateTime(TimeOnly.MinValue))} ({days[0]:dd.MM.} bis {days[^1]:dd.MM.yyyy})";
         var (document, section) = Create(title, "Planung", company, landscape: !day);
-        section.AddParagraph(title, StyleNames.Heading1);
-        var usable = day ? 17.2 : 26.7;
+        Head(section, day ? "Tageseinteilung" : title,
+        [
+            ("Tag", day ? days[0].ToString("dddd, dd.MM.yyyy", German) : null),
+            ("Zeilen", byPeople ? "Mitarbeiter" : "Kolonnen"), ("Stand", PdfReport.DateTime(clock.GetUtcNow())),
+        ]);
+        var usable = Usable(section);
 
         // Zeilen: Kolonnen (+ ohne Kolonne) oder Mitarbeiter.
         List<(string Name, Func<AssignmentView, bool> Match, IReadOnlyList<Guid> People)> lanes;
@@ -166,8 +174,8 @@ internal static class PlanningPrint
                     continue;
                 }
 
-                var table = AddTable(section, ("Zeit", 2.2, ParagraphAlignment.Left), ("Bauakte / Adresse", 6.0, ParagraphAlignment.Left),
-                    ("Tätigkeit", 4.0, ParagraphAlignment.Left), ("Team / Geräte", 5.0, ParagraphAlignment.Left));
+                var table = AddTable(section, ("Zeit", 2.6, ParagraphAlignment.Left), ("Bauakte / Adresse", 5.6, ParagraphAlignment.Left),
+                    ("Tätigkeit", 3.8, ParagraphAlignment.Left), ("Team / Geräte", 4.5, ParagraphAlignment.Left));
                 foreach (var a in items)
                 {
                     var row = AddRow(table, Time(a), $"{a.BauakteNumber} {a.BauakteTitle}\n{a.BauakteAddress}".Trim(),
@@ -190,10 +198,11 @@ internal static class PlanningPrint
             columns.AddRange(days.Select(d => (d.ToString("ddd dd.MM.", German), dayWidth, ParagraphAlignment.Left)));
             var table = AddTable(section, [.. columns]);
             table.Format.Font.Size = 7.5;
+            table.Rows[0].Format.Font.Bold = true;
             if (!byPeople)
             {
                 var absRow = table.AddRow();
-                absRow.Shading.Color = Color.FromRgb(0xFF, 0xF8, 0xE6);
+                absRow.Shading.Color = Shade;
                 absRow.Cells[0].AddParagraph("Abwesend").Format.Font.Bold = true;
                 for (var i = 0; i < days.Count; i++)
                 {
@@ -213,7 +222,7 @@ internal static class PlanningPrint
                     var cell = row.Cells[i + 1];
                     if (byPeople && range.Absences.FirstOrDefault(a => people.Contains(a.UserId) && a.From <= days[i] && days[i] <= a.To) is { } absence)
                     {
-                        cell.Shading.Color = Color.FromRgb(0xFF, 0xF1, 0xD6);
+                        cell.Shading.Color = Shade;
                         cell.AddParagraph(AbsenceText.GetValueOrDefault(absence.Kind) ?? "abwesend").Format.Font.Italic = true;
                     }
 
@@ -259,9 +268,6 @@ internal static class PlanningPrint
             }
         }
 
-        var printed = section.AddParagraph($"Stand: {PdfReport.DateTime(clock.GetUtcNow())}");
-        printed.Style = "Muted";
-        printed.Format.SpaceBefore = Unit.FromPoint(8);
         var fileName = day ? $"Tageseinteilung {days[0]:yyyy-MM-dd}.pdf" : $"Kolonnenplan {days[0]:yyyy-MM-dd}.pdf";
         return TypedResults.File(Render(document), "application/pdf", fileName);
     }

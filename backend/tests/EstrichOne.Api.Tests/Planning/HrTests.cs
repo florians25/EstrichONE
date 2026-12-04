@@ -124,7 +124,9 @@ public sealed class HrTests(PostgresFixture postgres) : IAsyncLifetime
 
         using var pdf = await office.GetAsync(new Uri($"/api/v1/hr/vacation-plan.pdf?year={year}&month={monday.Month}", UriKind.Relative), Ct);
         pdf.StatusCode.ShouldBe(HttpStatusCode.OK);
-        Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(Ct), 0, 5).ShouldBe("%PDF-");
+        var monthPdf = await pdf.Content.ReadAsByteArrayAsync(Ct);
+        Encoding.ASCII.GetString(monthPdf, 0, 5).ShouldBe("%PDF-");
+        PdfText.Of(monthPdf, "teamkalender-monat").ShouldContain("Teamkalender");
         using var pdfYear = await office.GetAsync(new Uri($"/api/v1/hr/vacation-plan.pdf?year={year}", UriKind.Relative), Ct);
         pdfYear.Content.Headers.ContentDisposition!.FileNameStar.ShouldBe($"Teamkalender {year}.pdf");
     }

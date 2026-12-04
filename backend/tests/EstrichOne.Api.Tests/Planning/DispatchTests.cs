@@ -119,7 +119,9 @@ public sealed class DispatchTests(PostgresFixture postgres) : IAsyncLifetime
         using var pdf = await office.GetAsync(new Uri("/api/v1/planning/dispatch/2026-11-04/print.pdf", UriKind.Relative), Ct);
         pdf.StatusCode.ShouldBe(HttpStatusCode.OK);
         pdf.Content.Headers.ContentDisposition!.FileNameStar.ShouldBe("Wer fährt wohin 2026-11-04.pdf");
-        System.Text.Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(Ct), 0, 5).ShouldBe("%PDF-");
+        var dispatchPdf = await pdf.Content.ReadAsByteArrayAsync(Ct);
+        System.Text.Encoding.ASCII.GetString(dispatchPdf, 0, 5).ShouldBe("%PDF-");
+        PdfText.Of(dispatchPdf, "wer-faehrt-wohin").ShouldContain("Wer fährt wohin");
 
         using var heute = await office.GetAsync(new Uri("/api/v1/planning/dispatch/heute", UriKind.Relative), Ct);
         heute.StatusCode.ShouldBe(HttpStatusCode.OK);

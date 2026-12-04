@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore;
 namespace EstrichOne.Api.Modules.Materials;
 
 /// <summary>
-/// Bestellung an den Lieferanten als Geschäftsformular nach DIN 5008 (Form B): Logo rechts oben, Informationsblock mit Bestell-Nr.,
-/// Datum, Ihr Zeichen, Ansprechpartner, Durchwahl und Versand, Lieferangaben, Positionstabelle und Hinweiskasten.
+/// Bestellung an den Lieferanten als Geschäftsformular nach DIN 5008 (Form B) im ERP-Stil: Logo links oben, Informationsblock mit Bestell-Nr.,
+/// Datum, Ihr Zeichen, Ansprechpartner, Durchwahl und Versand, Lieferangaben, Positionstabelle (Pos. 10, 20 …) und kurzer Schlusstext.
 /// </summary>
 internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IBauakteReportSource bauakten, IGeneratedDocuments generated,
     TimeProvider clock)
@@ -40,7 +40,7 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
         var (document, section) = PdfFormLetter.Create($"Bestellung {order.Number}", "Bestellung",
             company,
             [supplier.Name, supplier.ContactName is null ? "" : $"z. Hd. {supplier.ContactName}", supplier.Street ?? "", $"{supplier.PostalCode} {supplier.City}".Trim()],
-            string.Join("    ", new[] { supplier.Phone is null ? null : $"Tel. {supplier.Phone}", supplier.Email is null ? null : $"E-Mail {supplier.Email}" }
+            string.Join("\n", new[] { supplier.Phone is null ? null : $"Tel. {supplier.Phone}", supplier.Email is null ? null : $"E-Mail {supplier.Email}" }
                 .Where(v => v is not null)),
             [
                 ("Bestell-Nr. / Datum", $"{order.Number} / {date}"), ("Ihr Zeichen", order.SupplierReference), ("Unsere Kundennummer", supplier.CustomerNumber),
@@ -48,27 +48,23 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
                 ("Versand", order.ShippingMethod),
             ],
             $"Bestellung {order.Number}{(project is null ? "" : $" / Bauvorhaben {project}")}");
-        section.AddParagraph(supplier.ContactName is null ? "Sehr geehrte Damen und Herren," : $"Guten Tag {supplier.ContactName},").Format.SpaceAfter = Unit.FromMillimeter(3);
-        section.AddParagraph("hiermit bestellen wir verbindlich die nachstehend aufgeführten Positionen. Bitte liefern Sie zum genannten Termin an die "
-            + "angegebene Lieferadresse.").Format.SpaceAfter = Unit.FromMillimeter(5);
+        PdfFormLetter.AddOpening(section, supplier.ContactName is null ? "Sehr geehrte Damen und Herren," : $"Guten Tag {supplier.ContactName},",
+            "hiermit bestellen wir die nachstehend aufgeführten Positionen.");
 
-        // Lieferangaben als ruhiger Kasten über den Positionen.
+        // Lieferangaben: Bezeichnung klein serifenlos, Werte in Schreibmaschinenschrift.
         var delivery = section.AddTable();
         delivery.Borders.Width = 0;
-        delivery.Shading.Color = PdfReport.Shade;
         delivery.Rows.LeftIndent = 0;
-        delivery.TopPadding = Unit.FromPoint(4);
-        delivery.BottomPadding = Unit.FromPoint(4);
-        delivery.LeftPadding = Unit.FromPoint(6);
-        delivery.AddColumn(Unit.FromMillimeter(82));
-        delivery.AddColumn(Unit.FromMillimeter(83));
+        delivery.LeftPadding = 0;
+        delivery.AddColumn(Unit.FromMillimeter(85));
+        delivery.AddColumn(Unit.FromMillimeter(80));
         var row = delivery.AddRow();
         var where = row.Cells[0];
-        Caption(where, $"Lieferadresse ({MaterialOrder.Labels.Of(order.DeliveryTarget)})");
+        PdfReport.Caption(where, $"Lieferadresse ({MaterialOrder.Labels.Of(order.DeliveryTarget)})");
         var target = order.DeliveryTarget == DeliveryTarget.Site && akte is not null ? $"Baustelle {akte.Title}" : null;
         foreach (var line in new[] { target, order.DeliveryStreet, $"{order.DeliveryPostalCode} {order.DeliveryCity}".Trim() }.Where(v => !string.IsNullOrWhiteSpace(v)))
         {
-            where.AddParagraph(line!);
+            where.AddParagraph(line!).Format.SpaceAfter = 0;
         }
 
         if (string.IsNullOrWhiteSpace(order.DeliveryStreet) && string.IsNullOrWhiteSpace(order.DeliveryCity))
@@ -82,13 +78,13 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
         }
 
         var when = row.Cells[1];
-        Caption(when, "Liefertermin");
+        PdfReport.Caption(when, "Liefertermin");
         when.AddParagraph(order.DeliveryDate is { } day
             ? $"{day.ToString("dddd, dd.MM.yyyy", PdfReport.German)}{(string.IsNullOrWhiteSpace(order.DeliveryTime) ? "" : $", {order.DeliveryTime}")}"
             : "nach Absprache").Format.Font.Bold = true;
         if (project is not null)
         {
-            Caption(when, "Bauvorhaben").Format.SpaceBefore = Unit.FromPoint(4);
+            PdfReport.Caption(when, "Bauvorhaben").Format.SpaceBefore = Unit.FromPoint(4);
             when.AddParagraph(project);
         }
 
@@ -98,33 +94,28 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
         var columns = priced
             ? new (string, double, ParagraphAlignment)[]
             {
-                ("Pos.", 10, ParagraphAlignment.Left), ("Bezeichnung", 63, ParagraphAlignment.Left), ("Artikelnummer", 27, ParagraphAlignment.Left),
-                ("Menge", 18, ParagraphAlignment.Right), ("Einheit", 14, ParagraphAlignment.Left), ("Einzelpreis", 17, ParagraphAlignment.Right),
-                ("Gesamt", 16, ParagraphAlignment.Right),
+                ("Pos.", 11, ParagraphAlignment.Left), ("Bezeichnung", 70, ParagraphAlignment.Left), ("Artikelnummer", 26, ParagraphAlignment.Left),
+                ("Menge", 22, ParagraphAlignment.Right), ("Einzelpreis", 18, ParagraphAlignment.Right), ("Gesamt", 18, ParagraphAlignment.Right),
             }
             : [
-                ("Pos.", 10, ParagraphAlignment.Left), ("Bezeichnung", 85, ParagraphAlignment.Left), ("Artikelnummer", 34, ParagraphAlignment.Left),
-                ("Menge", 21, ParagraphAlignment.Right), ("Einheit", 15, ParagraphAlignment.Left),
+                ("Pos.", 11, ParagraphAlignment.Left), ("Bezeichnung", 94, ParagraphAlignment.Left), ("Artikelnummer", 34, ParagraphAlignment.Left),
+                ("Menge", 26, ParagraphAlignment.Right),
             ];
         var table = PdfFormLetter.AddPositions(section, columns);
         decimal total = 0;
+        var index = 0;
         foreach (var line in order.Lines.OrderBy(l => l.Position))
         {
-            var r = table.AddRow();
-            r.Borders.Bottom.Width = 0.4;
-            r.Borders.Bottom.Color = PdfReport.Line;
-            r.Cells[0].AddParagraph(line.Position.ToString(PdfReport.German));
+            var r = PdfReport.AddRow(table, PdfReport.Position(++index), null,
+                line.ArticleNumber ?? (line.MaterialId is { } m ? articleNumbers.GetValueOrDefault(m) : null) ?? "", PdfReport.Quantity(line.Quantity, line.Unit));
+            r.Cells[1].Elements.Clear();
             r.Cells[1].AddParagraph(PdfReport.Breakable(line.Description, table.Columns[1].Width.Centimeter)).Format.Font.Bold = true;
-            r.Cells[2].AddParagraph(PdfReport.Breakable(line.ArticleNumber ?? (line.MaterialId is { } m ? articleNumbers.GetValueOrDefault(m) : null) ?? "",
-                table.Columns[2].Width.Centimeter));
-            r.Cells[3].AddParagraph(PdfReport.Number(line.Quantity, line.Quantity % 1 == 0 ? 0 : 2));
-            r.Cells[4].AddParagraph(line.Unit);
             if (priced)
             {
                 var sum = line.UnitPrice is { } price ? Math.Round(price * line.Quantity, 2) : (decimal?)null;
                 total += sum ?? 0;
-                r.Cells[5].AddParagraph(line.UnitPrice is { } u ? $"{PdfReport.Number(u)} €" : "");
-                r.Cells[6].AddParagraph(sum is { } t ? $"{PdfReport.Number(t)} €" : "");
+                r.Cells[4].AddParagraph(line.UnitPrice is { } u ? $"{PdfReport.Number(u)} €" : "");
+                r.Cells[5].AddParagraph(sum is { } t ? $"{PdfReport.Number(t)} €" : "");
             }
         }
 
@@ -132,38 +123,24 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
         {
             var sumRow = table.AddRow();
             sumRow.Format.Font.Bold = true;
-            sumRow.Cells[1].MergeRight = 4;
+            sumRow.Cells[1].MergeRight = 3;
             sumRow.Cells[1].AddParagraph(order.Lines.All(l => l.UnitPrice is not null) ? "Summe netto" : "Summe netto der Positionen mit Preis");
-            sumRow.Cells[6].AddParagraph($"{PdfReport.Number(total)} €");
-            sumRow.Borders.Top.Width = 0.75;
-            sumRow.Borders.Top.Color = PdfFormLetter.Text;
+            sumRow.Cells[5].AddParagraph($"{PdfReport.Number(total)} €");
         }
 
-        section.AddParagraph().Format.SpaceAfter = Unit.FromMillimeter(5);
-        PdfFormLetter.AddNotice(section, "Wichtiger Hinweis",
-        [
-            order.Notes ?? "",
-            $"Bitte geben Sie auf Lieferschein und Rechnung unsere Bestell-Nr. {order.Number}{(akte is null ? "" : $" und das Bauvorhaben {akte.Number}")} an.",
-            "Bitte bestätigen Sie uns die Bestellung und den Liefertermin. Abweichungen bei Menge, Artikel oder Termin stimmen Sie bitte vorab mit uns ab.",
-        ]);
-        section.AddParagraph("Mit freundlichen Grüßen").Format.SpaceBefore = Unit.FromMillimeter(8);
-        section.AddParagraph(company.Name).Format.SpaceBefore = Unit.FromMillimeter(4);
-        if (creator is not null)
+        var closing = section.AddParagraph();
+        closing.Format.SpaceBefore = Unit.FromMillimeter(6);
+        if (!string.IsNullOrWhiteSpace(order.Notes))
         {
-            section.AddParagraph(creator.DisplayName);
+            closing.AddText(order.Notes.Trim());
+            closing.AddLineBreak();
         }
 
+        closing.AddText($"Bitte geben Sie auf Lieferschein und Rechnung unsere Bestell-Nr. {order.Number}{(akte is null ? "" : $" und das Bauvorhaben {akte.Number}")} an.");
+        closing.AddLineBreak();
+        closing.AddText("Bitte bestätigen Sie die Bestellung und den Liefertermin.");
+        PdfReport.AddClosing(section, company, creator?.DisplayName);
         return PdfReport.Render(document);
-    }
-
-    private static Paragraph Caption(MigraDoc.DocumentObjectModel.Tables.Cell cell, string text)
-    {
-        var caption = cell.AddParagraph(text);
-        caption.Format.Font.Size = 7;
-        caption.Format.Font.Bold = true;
-        caption.Format.Font.Color = PdfReport.Muted;
-        caption.Format.SpaceAfter = Unit.FromPoint(1);
-        return caption;
     }
 
     /// <summary>Bestellschein in der Bauakte ablegen (Büro / Bestellungen; erneute Ausgabe = neue Fassung).</summary>

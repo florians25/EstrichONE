@@ -16,7 +16,7 @@ using static EstrichOne.Api.Infrastructure.Pdf.PdfReport;
 namespace EstrichOne.Api.Modules.Documentation;
 
 /// <summary>
-/// Bauakte als PDF (Server, MigraDoc): Deckblatt mit Firmenlogo (sonst Firmenname), Stammdaten und Kunde, Räume und Flächen, Bautagebuch,
+/// Bauakte als PDF (Server, MigraDoc) im Belegstil: erste Seite mit Titel, Informationsblock und Eckdaten, Stammdaten und Kunde, Räume und Flächen, Bautagebuch,
 /// Prüfungen (Erstbegehung, CM-Messung/Belegreife), Aufgaben und Mängel sowie Fotodokumentation mit Beschriftung.
 /// </summary>
 internal static class BauakteReportEndpoints
@@ -90,9 +90,7 @@ internal sealed class BauakteReportBuilder(
             ? $"Bauakte {info.Number ?? "(ohne Nummer)"}: {info.Title}"
             : $"Erstbegehungsprotokoll {info.Number ?? ""}: {info.Title}";
         var (document, section) = Create(label, "Bauakte", pdfCompany);
-        // Das Deckblatt zeigt das Logo groß; die Kopfzeile der ersten Seite bleibt deshalb frei.
-        section.Headers.FirstPage.Elements.Clear();
-        const double width = 17.2;
+        var width = Usable(section);
 
         var diary = parts.Contains("tagebuch")
             ? await db.Set<DiaryEntry>().AsNoTracking().Where(d => d.BauakteId == bauakteId && (from == null || d.Day >= from) && (to == null || d.Day <= to)).OrderBy(d => d.Day).ThenBy(d => d.CreatedAt).ToListAsync(cancellationToken)
@@ -114,12 +112,16 @@ internal sealed class BauakteReportBuilder(
             .Distinct().ToList();
         var names = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
 
-        Cover(section, info, pdfCompany, width, diary.Count, inspections.Count, parts.Contains("maengel") ? workItems.Count : 0,
-            photos.Count(p => p.Kind == FileKind.Photo), photos.Count(p => p.Kind == FileKind.Video));
+        Cover(section, info, inspectionId is null ? "Bauakte" : "Erstbegehungsprotokoll", width, diary.Count, inspections.Count,
+            parts.Contains("maengel") ? workItems.Count : 0, photos.Count(p => p.Kind == FileKind.Photo), photos.Count(p => p.Kind == FileKind.Video));
 
         if (parts.Contains("uebersicht"))
         {
-            section.AddPageBreak();
+            if (inspectionId is null)
+            {
+                section.AddPageBreak();
+            }
+
             section.AddParagraph("Übersicht", StyleNames.Heading1);
             AddFacts(section, width,
                 ("Bauvorhaben", info.Title), ("Aktennummer", info.Number), ("Status", BauaktePhases.Name(info.Phase)),
@@ -153,7 +155,7 @@ internal sealed class BauakteReportBuilder(
             }
             else
             {
-                var table = AddTable(section, ("Raum", 4.4, ParagraphAlignment.Left), ("Geschoss", 2.0, ParagraphAlignment.Left),
+                var table = AddTable(section, ("Raum", 3.9, ParagraphAlignment.Left), ("Geschoss", 1.8, ParagraphAlignment.Left),
                     ("Fläche", 2.0, ParagraphAlignment.Right), ("Estrich", 3.4, ParagraphAlignment.Left), ("Dicke / Dämmung", 2.6, ParagraphAlignment.Left),
                     ("Status", 2.8, ParagraphAlignment.Left));
                 foreach (var r in info.Rooms)
@@ -228,7 +230,7 @@ internal sealed class BauakteReportBuilder(
                     continue;
                 }
 
-                var table = AddTable(section, ("Prüfpunkt", 11.2, ParagraphAlignment.Left), ("Ergebnis", 6.0, ParagraphAlignment.Left));
+                var table = AddTable(section, ("Prüfpunkt", 11.0, ParagraphAlignment.Left), ("Ergebnis", 5.5, ParagraphAlignment.Left));
                 // Prüfpunkte in der Reihenfolge des Formulars (Stammdaten), ältere Punkte mit ihren festen Bezeichnungen.
                 var schemaFields = await forms.FieldsAsync(FormSchemaKeys.Erstbegehung, cancellationToken);
                 var titles = schemaFields.Where(f => f.Type == "check").Select(f => (f.Key, f.Label))
@@ -250,7 +252,7 @@ internal sealed class BauakteReportBuilder(
                 if (i.Values.Count > 0)
                 {
                     var lists = await valueLists.GetAllAsync(cancellationToken);
-                    var values = AddTable(section, ("Angabe", 11.2, ParagraphAlignment.Left), ("Wert", 6.0, ParagraphAlignment.Left));
+                    var values = AddTable(section, ("Angabe", 11.0, ParagraphAlignment.Left), ("Wert", 5.5, ParagraphAlignment.Left));
                     foreach (var f in schemaFields.Where(f => f.Type != "check" && i.Values.ContainsKey(f.Key))
                         .Concat(i.Values.Keys.Where(k => schemaFields.All(f => f.Key != k)).Select(k => new FormFieldInfo(k, k, "text", null, null))))
                     {
@@ -279,7 +281,7 @@ internal sealed class BauakteReportBuilder(
                 var p = section.AddParagraph();
                 p.Format.SpaceBefore = Unit.FromPoint(8);
                 p.AddFormattedText("CM-Messungen (Belegreife)", TextFormat.Bold);
-                var table = AddTable(section, ("Datum", 3.0, ParagraphAlignment.Left), ("Messort", 4.2, ParagraphAlignment.Left),
+                var table = AddTable(section, ("Datum", 3.0, ParagraphAlignment.Left), ("Messort", 3.5, ParagraphAlignment.Left),
                     ("Estrich", 3.4, ParagraphAlignment.Left), ("Messwert", 2.3, ParagraphAlignment.Right), ("Grenzwert", 2.3, ParagraphAlignment.Right),
                     ("Ergebnis", 2.0, ParagraphAlignment.Left));
                 foreach (var i in cm)
@@ -302,7 +304,7 @@ internal sealed class BauakteReportBuilder(
             }
             else
             {
-                var table = AddTable(section, ("Art", 1.8, ParagraphAlignment.Left), ("Beschreibung", 7.8, ParagraphAlignment.Left),
+                var table = AddTable(section, ("Art", 1.8, ParagraphAlignment.Left), ("Beschreibung", 7.1, ParagraphAlignment.Left),
                     ("Fällig", 2.2, ParagraphAlignment.Left), ("Zuständig", 3.0, ParagraphAlignment.Left), ("Status", 2.4, ParagraphAlignment.Left));
                 foreach (var w in workItems)
                 {
@@ -364,36 +366,14 @@ internal sealed class BauakteReportBuilder(
         }
     }
 
-    private void Cover(Section section, BauakteReportInfo info, PdfCompany company, double width, int diary, int inspections, int work, int photos, int videos)
+    /// <summary>Erste Seite im Belegstil: Titel und Informationsblock rechts, Bauvorhaben als Betreff, darunter die Eckdaten.</summary>
+    private void Cover(Section section, BauakteReportInfo info, string title, double width, int diary, int inspections, int work, int photos, int videos)
     {
-        var spacer = section.AddParagraph();
-        spacer.Format.SpaceBefore = Unit.FromCentimeter(2.2);
-        if (company.Logo is { } logo)
-        {
-            // Firmenlogo aus den Einstellungen, höchstens 8 × 3 cm, Seitenverhältnis bleibt.
-            PdfImages.Add(section.AddParagraph(), logo, 8, 3);
-        }
-        else
-        {
-            var name = section.AddParagraph(company.Name);
-            name.Format.Font.Size = 20;
-            name.Format.Font.Bold = true;
-            name.Format.Font.Color = Accent(company);
-        }
-
-        var kind = section.AddParagraph("BAUAKTE");
-        kind.Format.SpaceBefore = Unit.FromCentimeter(2.0);
-        kind.Format.Font.Size = 10;
-        kind.Format.Font.Color = Muted;
-        kind.Format.Font.Bold = true;
-        var title = section.AddParagraph(info.Title);
-        title.Format.Font.Size = 24;
-        title.Format.Font.Bold = true;
-        title.Format.Font.Color = PdfReport.Text;
-        title.Format.SpaceAfter = Unit.FromPoint(4);
-        var number = section.AddParagraph(string.Join(", ", new[] { info.Number, BauaktePhases.Name(info.Phase) }.Where(v => v is not null)));
-        number.Format.Font.Size = 12;
-        number.Format.SpaceAfter = Unit.FromCentimeter(1.2);
+        Head(section, title,
+        [
+            ("Aktennummer", info.Number), ("Status", BauaktePhases.Name(info.Phase)), ("Zuständig", info.ResponsibleName),
+            ("Erstellt", PdfReport.DateTime(clock.GetUtcNow())),
+        ], $"Bauvorhaben {info.Title}");
         AddFacts(section, width,
             ("Baustelle", Address(info.Street, info.PostalCode, info.City)),
             ("Kunde", info.Customer is { } c ? string.Join(", ", new[] { c.Name, Address(c.Street, c.PostalCode, c.City) }.Where(v => !string.IsNullOrWhiteSpace(v))) : null),
@@ -401,16 +381,7 @@ internal sealed class BauakteReportBuilder(
             ("Fläche", info.Rooms.Count > 0 ? $"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {info.Rooms.Count} Räumen" : null),
             ("Inhalt", $"{diary} Tagesberichte, {inspections} Prüfungen, {work} Aufgaben/Mängel, {photos} {(photos == 1 ? "Foto" : "Fotos")}"
                 + (videos > 0 ? $", {videos} {(videos == 1 ? "Video" : "Videos")}" : string.Empty)),
-            ("Angelegt von", $"{info.CreatedByName} am {PdfReport.DateTime(info.CreatedAt)}"),
-            ("Erstellt", PdfReport.DateTime(clock.GetUtcNow())));
-        var from = section.AddParagraph();
-        from.Format.SpaceBefore = Unit.FromCentimeter(2.5);
-        from.AddFormattedText(company.Name, TextFormat.Bold);
-        foreach (var line in new[] { company.AddressLine, company.ContactLine }.Where(v => !string.IsNullOrWhiteSpace(v)))
-        {
-            from.AddLineBreak();
-            from.AddText(line);
-        }
+            ("Angelegt von", $"{info.CreatedByName} am {PdfReport.DateTime(info.CreatedAt)}"));
     }
 
     private static string? Address(string? street, string? postalCode, string? city)

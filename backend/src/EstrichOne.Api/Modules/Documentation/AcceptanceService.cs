@@ -169,18 +169,18 @@ public sealed class AcceptanceService(
         PdfReport.EnsureFonts();
         var company = await branding.GetAsync(cancellationToken);
         var (document, section) = PdfReport.Create("Abnahmeprotokoll", $"Abnahme {info.Number} {info.Title}", company);
-        var width = 21.0 - 2.0 - 1.8;
-        section.AddParagraph("Abnahmeprotokoll", StyleNames.Heading1);
-        var lead = section.AddParagraph($"nach § 12 VOB/B bzw. § 640 BGB, {info.Number ?? "ohne Nummer"}, {info.Title}");
-        lead.Style = "Muted";
+        var width = PdfReport.Usable(section);
+        PdfReport.Head(section, "Abnahmeprotokoll",
+        [
+            ("Bauvorhaben", $"{info.Number ?? "ohne Nummer"} {info.Title}".Trim()),
+            ("Datum der Abnahme", blankForm ? "____________________" : PdfReport.DateTime(p.PerformedAt)),
+            ("Auftraggeber", info.Customer?.Name),
+        ], "Abnahme nach § 12 VOB/B bzw. § 640 BGB");
 
         var address = string.Join(", ", new[] { info.Street, string.Join(' ', new[] { info.PostalCode, info.City }.Where(v => !string.IsNullOrWhiteSpace(v))) }
             .Where(v => !string.IsNullOrWhiteSpace(v)));
         PdfReport.AddFacts(section, width,
-            ("Bauvorhaben", $"{info.Number} {info.Title}".Trim()),
             ("Baustelle", string.IsNullOrEmpty(address) ? "–" : address),
-            ("Auftraggeber", info.Customer?.Name ?? "–"),
-            ("Datum der Abnahme", blankForm ? "______________________" : PdfReport.DateTime(p.PerformedAt)),
             ("Ort", p.Location ?? (string.IsNullOrEmpty(address) ? "–" : address)),
             ("Für den Auftraggeber", p.ClientName ?? p.CustomerDecisionName ?? "–"),
             ("Für den Auftragnehmer", p.ContractorName ?? company.Name));
@@ -190,8 +190,8 @@ public sealed class AcceptanceService(
         var rooms = info.Rooms.Where(r => p.RoomIds.Count == 0 || p.RoomIds.Contains(r.Id)).ToList();
         if (rooms.Count > 0)
         {
-            var table = PdfReport.AddTable(section, ("Raum", 6.0, ParagraphAlignment.Left), ("Geschoss", 2.6, ParagraphAlignment.Left),
-                ("Fläche", 2.4, ParagraphAlignment.Right), ("Estrich", 6.2, ParagraphAlignment.Left));
+            var table = PdfReport.AddTable(section, ("Raum", 5.6, ParagraphAlignment.Left), ("Geschoss", 2.4, ParagraphAlignment.Left),
+                ("Fläche", 2.4, ParagraphAlignment.Right), ("Estrich", 6.1, ParagraphAlignment.Left));
             foreach (var room in rooms)
             {
                 PdfReport.AddRow(table, room.Name, room.Floor ?? "", room.AreaSquareMeters is { } a ? $"{PdfReport.Number(a)} m²" : "–",
@@ -207,7 +207,12 @@ public sealed class AcceptanceService(
         var result = section.AddParagraph();
         if (blankForm)
         {
-            result.AddText("☐ abgenommen     ☐ abgenommen mit Vorbehalt     ☐ Abnahme verweigert");
+            foreach (var option in new[] { "abgenommen", "abgenommen mit Vorbehalt", "Abnahme verweigert" })
+            {
+                result.AddFormattedText("□", new Font { Name = PdfReport.Font, Size = 12 });
+                result.AddText($" {option}     ");
+            }
+
             section.AddParagraph("Mängel und Restarbeiten (mit Frist)", StyleNames.Heading2);
             for (var i = 0; i < 6; i++)
             {
@@ -220,18 +225,13 @@ public sealed class AcceptanceService(
 
         var resultText = result.AddFormattedText(blankForm ? "" : Result(p.Result), TextFormat.Bold);
         resultText.Font.Size = 12;
-        resultText.Font.Color = p.Result switch
-        {
-            AcceptanceResult.Accepted => Color.FromRgb(0x10, 0x7E, 0x3E),
-            AcceptanceResult.AcceptedWithReservations => Color.FromRgb(0xB4, 0x5A, 0x00),
-            _ => Color.FromRgb(0xAA, 0x08, 0x08),
-        };
+        resultText.Font.Size = 10.5;
 
         var defects = rows.Where(r => p.DefectWorkItemIds.Contains(r.Id)).ToList();
         if (defects.Count > 0)
         {
             section.AddParagraph("Mängel und Restarbeiten", StyleNames.Heading2);
-            var table = PdfReport.AddTable(section, ("Beschreibung", 11.0, ParagraphAlignment.Left), ("Frist", 3.0, ParagraphAlignment.Left),
+            var table = PdfReport.AddTable(section, ("Beschreibung", 10.3, ParagraphAlignment.Left), ("Frist", 3.0, ParagraphAlignment.Left),
                 ("Stand", 3.2, ParagraphAlignment.Left));
             foreach (var d in defects)
             {
@@ -250,24 +250,11 @@ public sealed class AcceptanceService(
 
         await AddPhotosAsync(section, width, p.PhotoFileIds, cancellationToken);
 
-        section.AddParagraph("Unterschriften", StyleNames.Heading2).Format.KeepWithNext = true;
-        var signatures = section.AddTable();
-        signatures.Borders.Visible = false;
-        signatures.AddColumn(Unit.FromCentimeter(width / 2 - 0.3));
-        signatures.AddColumn(Unit.FromCentimeter(0.6));
-        signatures.AddColumn(Unit.FromCentimeter(width / 2 - 0.3));
-        var images = signatures.AddRow();
-        images.Height = Unit.FromCentimeter(2.6);
-        images.VerticalAlignment = VerticalAlignment.Bottom;
-        AddSignature(images.Cells[0], p.ClientSignature);
-        AddSignature(images.Cells[2], p.ContractorSignature);
-        var captions = signatures.AddRow();
-        captions.Cells[0].Borders.Top.Width = 0.75;
-        captions.Cells[2].Borders.Top.Width = 0.75;
-        captions.Cells[0].AddParagraph($"Auftraggeber: {p.ClientName ?? p.CustomerDecisionName ?? "–"}").Style = "Small";
-        captions.Cells[0].AddParagraph(p.ClientSignedAt is { } c ? $"unterschrieben {PdfReport.DateTime(c)}" : "nicht unterschrieben").Style = "Muted";
-        captions.Cells[2].AddParagraph($"Auftragnehmer: {p.ContractorName ?? company.Name}").Style = "Small";
-        captions.Cells[2].AddParagraph(p.ContractorSignedAt is { } k ? $"unterschrieben {PdfReport.DateTime(k)}" : "nicht unterschrieben").Style = "Muted";
+        PdfReport.AddSignatures(section, 2.4,
+            new PdfSignature((p.ClientName ?? p.CustomerDecisionName) is { } client ? $"Auftraggeber: {client}" : "Auftraggeber", "Ort, Datum, Unterschrift", Image: p.ClientSignature,
+                Note: p.ClientSignedAt is { } c ? $"unterschrieben {PdfReport.DateTime(c)}" : "nicht unterschrieben"),
+            new PdfSignature($"Für {company.Name}, Auftragnehmer: {p.ContractorName ?? company.Name}", "Ort, Datum, Name, Unterschrift", Stamp: true,
+                Image: p.ContractorSignature, Note: p.ContractorSignedAt is { } k ? $"unterschrieben {PdfReport.DateTime(k)}" : "nicht unterschrieben"));
 
         if (p.CustomerDecision is { } decision && p.CustomerDecidedAt is { } decidedAt)
         {
@@ -277,19 +264,6 @@ public sealed class AcceptanceService(
         }
 
         return PdfReport.Render(document);
-    }
-
-    private static void AddSignature(Cell cell, byte[]? png)
-    {
-        if (png is null)
-        {
-            cell.AddParagraph(" ");
-            return;
-        }
-
-        var image = cell.AddParagraph().AddImage(PdfReport.ImageSource(png));
-        image.Height = Unit.FromCentimeter(2.2);
-        image.LockAspectRatio = true;
     }
 
     private async Task AddPhotosAsync(Section section, double width, List<Guid> ids, CancellationToken cancellationToken)

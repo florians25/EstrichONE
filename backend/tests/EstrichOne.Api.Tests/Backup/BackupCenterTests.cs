@@ -164,6 +164,7 @@ public sealed class BackupCenterTests(PostgresFixture postgres) : IAsyncLifetime
         (await worker.GetAsync(new Uri("/api/v1/backup/emergency-sheet", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         var pdf = await admin.GetByteArrayAsync(new Uri("/api/v1/backup/emergency-sheet", UriKind.Relative), Ct);
         System.Text.Encoding.ASCII.GetString(pdf, 0, 5).ShouldBe("%PDF-");
+        PdfText.Of(pdf, "notfallblatt").ShouldContain("Wiederherstellungsschlüssel");
         EmergencySheetService.Group("GeheimerSchluessel1234").ShouldBe("Gehe imer Schl uess el12 34");
     }
 

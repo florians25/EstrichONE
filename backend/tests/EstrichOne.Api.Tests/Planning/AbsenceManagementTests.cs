@@ -437,7 +437,9 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
         text.ShouldContain("Personalnummer;Mitarbeiter;Kolonne");
         text.ShouldContain($"{employee.PersonnelNumber};Anna Kraus;");
         using var pdf = await office.GetAsync(new Uri($"/api/v1/hr/vacation-accounts.pdf?year={year}", UriKind.Relative), Ct);
-        Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(Ct), 0, 5).ShouldBe("%PDF-");
+        var accountsPdf = await pdf.Content.ReadAsByteArrayAsync(Ct);
+        Encoding.ASCII.GetString(accountsPdf, 0, 5).ShouldBe("%PDF-");
+        PdfText.Of(accountsPdf, "urlaubskonten").ShouldContain("Anna Kraus");
 
         // Kind krank: Personalverwaltung sieht die Art, Büro (ohne hr.manage) nur „Sonstige Abwesenheit“.
         var sickDay = new DateOnly(year, 5, 5);

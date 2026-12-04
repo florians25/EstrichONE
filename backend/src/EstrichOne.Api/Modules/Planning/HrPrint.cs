@@ -37,6 +37,7 @@ internal static class HrPrint
         var company = await branding.GetAsync(cancellationToken);
         var title = month is null ? $"Teamkalender {y}" : $"Teamkalender {from.ToString("MMMM yyyy", German)}";
         var (document, section) = Create(title, "Personal", company, landscape: true);
+        var printedAt = PdfReport.DateTime(clock.GetUtcNow());
 
         for (var index = 0; index < months.Count; index++)
         {
@@ -47,7 +48,8 @@ internal static class HrPrint
                 section.AddPageBreak();
             }
 
-            section.AddParagraph($"Teamkalender {first.ToString("MMMM yyyy", German)}", StyleNames.Heading1);
+            Head(section, $"Teamkalender {first.ToString("MMMM yyyy", German)}",
+                [("Bundesland", GermanHolidays.States[plan.State]), ("Stand", printedAt)]);
             var nameWidth = 4.2;
             var dayWidth = (26.7 - nameWidth - 1.2) / days;
             var columns = new List<(string, double, ParagraphAlignment)> { ("Mitarbeiter", nameWidth, ParagraphAlignment.Left) };
@@ -110,8 +112,6 @@ internal static class HrPrint
             legend.Format.SpaceBefore = Unit.FromPoint(6);
         }
 
-        var printed = section.AddParagraph($"Bundesland: {GermanHolidays.States[plan.State]}, Stand: {PdfReport.DateTime(clock.GetUtcNow())}");
-        printed.Style = "Muted";
         return TypedResults.File(Render(document), "application/pdf", month is null ? $"Teamkalender {y}.pdf" : $"Teamkalender {y}-{month:00}.pdf");
     }
 
@@ -134,7 +134,12 @@ internal static class HrPrint
         var rows = await AbsenceAdminEndpoints.RowsAsync(db, hr, permissions, y, cancellationToken);
         var company = await branding.GetAsync(cancellationToken);
         var (document, section) = Create($"Urlaubskonten {y}", "Personal", company, landscape: true);
-        section.AddParagraph($"Urlaubskonten {y}", StyleNames.Heading1);
+        var settings = await hr.SettingsAsync(cancellationToken);
+        Head(section, $"Urlaubskonten {y}",
+        [
+            ("Bundesland", GermanHolidays.States[settings.State]), ("Mitarbeiter", rows.Count.ToString(German)),
+            ("Stand", PdfReport.DateTime(clock.GetUtcNow())),
+        ]);
         var other = rows.SelectMany(r => r.Vacation.ByType ?? []).Where(t => t.TypeId != StandardAbsenceTypes.Vacation).Select(t => t.Name).Distinct()
             .Order(StringComparer.CurrentCulture).Take(4).ToList();
         var columns = new List<(string, double, ParagraphAlignment)>
@@ -177,12 +182,10 @@ internal static class HrPrint
             }
         }
 
-        var settings = await hr.SettingsAsync(cancellationToken);
-        var note = section.AddParagraph($"Arbeitstage nach Arbeitszeitmodell ohne Feiertage ({GermanHolidays.States[settings.State]}), halbe Tage als 0,5. "
-            + (settings.CarryOverExpiryMonth == 0 ? "Übertrag ohne Verfall. " : $"Übertrag verfällt nach dem {settings.CarryOverExpiryDay:00}.{settings.CarryOverExpiryMonth:00}. "),
+        var note = section.AddParagraph("Tage nach Arbeitszeitmodell ohne Feiertage, halbe Tage als 0,5. "
+            + (settings.CarryOverExpiryMonth == 0 ? "Übertrag ohne Verfall." : $"Übertrag verfällt nach dem {settings.CarryOverExpiryDay:00}.{settings.CarryOverExpiryMonth:00}."),
             "Muted");
         note.Format.SpaceBefore = Unit.FromPoint(6);
-        section.AddParagraph($"Stand: {PdfReport.DateTime(clock.GetUtcNow())}").Style = "Muted";
         return TypedResults.File(Render(document), "application/pdf", $"Urlaubskonten {y}.pdf");
     }
 }

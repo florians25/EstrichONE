@@ -5,7 +5,7 @@ import type Control from "sap/ui/core/Control";
 import { del, get, post } from "../../util/api";
 import { callForm, callTime, caller } from "../../util/callForm";
 import { isoDay } from "../../util/days";
-import { date } from "../../util/format";
+import { date, dateTime } from "../../util/format";
 import type { CallResponse } from "../../util/models";
 import { openQuickCall } from "../../util/quickCall";
 import { openForm } from "../../util/forms";
@@ -14,7 +14,7 @@ import { uuidv7 } from "../../util/ids";
 /** Anrufe: Gesprächsnotizen mit Wiedervorlage (wie „Anrufe“ in Estrich Web). @namespace estrichone.controller.office */
 export default class Calls extends BaseController {
 	onInit(): void {
-		this.local({ items: [], search: "", onlyDue: false, busy: false });
+		this.local({ items: [], search: "", onlyDue: false, busy: false, printedAt: "" });
 		EventBus.getInstance().subscribe("estrichone", "callsChanged", () => void this.load());
 	}
 
@@ -43,7 +43,10 @@ export default class Calls extends BaseController {
 
 	onSearch(): void { void this.load(); }
 	onQuick(): void { openQuickCall(); }
-	onPrint(): void { window.print(); }
+	onPrint(): void {
+		this.model().setProperty("/printedAt", dateTime(new Date().toISOString()));
+		setTimeout(() => window.print(), 50);
+	}
 
 	async onNew(): Promise<void> {
 		if (await callForm("call", null)) { this.toast("Anruf gespeichert"); void this.load(); }

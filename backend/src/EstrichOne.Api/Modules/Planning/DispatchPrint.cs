@@ -23,7 +23,11 @@ internal static class DispatchPrint
         var company = await branding.GetAsync(cancellationToken);
         var title = $"Wer fährt wohin: {date.ToString("dddd, dd.MM.yyyy", German)}";
         var (document, section) = Create(title, "Planung", company, landscape: true);
-        section.AddParagraph(title, StyleNames.Heading1);
+        Head(section, $"Wer fährt wohin, {date.ToString("dddd, dd.MM.yyyy", German)}",
+        [
+            ("Baustellen", board.Sites.Count.ToString(German)),
+            ("Stand", PdfReport.DateTime(clock.GetUtcNow())),
+        ]);
 
         if (board.Sites.Count == 0)
         {
@@ -76,9 +80,6 @@ internal static class DispatchPrint
         AddList(section, "Abwesend / Termine", away);
         AddList(section, "Freie Fahrzeuge und Geräte", idle);
 
-        var printed = section.AddParagraph($"Stand: {PdfReport.DateTime(clock.GetUtcNow())}");
-        printed.Style = "Muted";
-        printed.Format.SpaceBefore = Unit.FromPoint(8);
         return TypedResults.File(Render(document), "application/pdf", $"Wer fährt wohin {date:yyyy-MM-dd}.pdf");
     }
 

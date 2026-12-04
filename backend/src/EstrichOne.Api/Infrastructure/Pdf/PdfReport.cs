@@ -1,5 +1,6 @@
 using System.Globalization;
 using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.Shapes;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
 using PdfSharp.Fonts;
@@ -15,7 +16,7 @@ public sealed record PdfCompany(string Name, string? Street, string? PostalCode,
     /// <summary>Hinweis „Erstellt mit EstrichONE“ als kleiner Text in der Fußzeile (kein Logo).</summary>
     public bool ShowEstrichOneLogo { get; init; }
 
-    /// <summary>Akzentfarbe (#RRGGBB) für Überschriften.</summary>
+    /// <summary>Akzentfarbe (#RRGGBB) für den Firmennamen im Kopf, wenn kein Logo hinterlegt ist.</summary>
     public string? AccentColor { get; init; }
 
     /// <summary>Zusätzliche Zeile in der Fußzeile (z. B. Bankverbindung, Registergericht).</summary>
@@ -27,21 +28,43 @@ public sealed record PdfCompany(string Name, string? Street, string? PostalCode,
     public string ContactLine => string.Join(", ", new[] { Phone is null ? null : $"Tel. {Phone}", Email, Website }.Where(v => !string.IsNullOrWhiteSpace(v)));
 }
 
+/// <summary>Unterschriftsfeld am Belegende: Überschrift über einer Linie, Feld (gestrichelt mit „Firmenstempel“ oder leer) und Zeile darunter.</summary>
+/// <param name="Heading">Überschrift, z. B. „Für Estrichbau Beispiel GmbH“.</param>
+/// <param name="Caption">Kleine Zeile unter dem Feld, z. B. „Ort, Datum, Name, Unterschrift“.</param>
+/// <param name="Stamp">Gestrichelter Kasten mit „Firmenstempel“.</param>
+/// <param name="Image">Erfasste Unterschrift (PNG), wird im Feld gezeigt.</param>
+/// <param name="Note">Zusätzliche Zeile unter der Bezeichnung, z. B. „unterschrieben 04.12.2026, 10:15“.</param>
+public sealed record PdfSignature(string Heading, string Caption, bool Stamp = false, byte[]? Image = null, string? Note = null);
+
 /// <summary>
-/// Gemeinsames Layout aller PDF-Ausdrucke (MigraDoc, MIT): Schrift Liberation Sans (eingebettet, SIL OFL 1.1),
-/// Kopfzeile mit Firmenlogo (oder Firmenname als Text) und Firma, Fußzeile mit Firmendaten und „Seite x von y“, deutsche Formate.
+/// Gemeinsames Layout aller PDF-Ausdrucke (MigraDoc, MIT) im Stil eines ERP-Belegs: Firmenlogo links oben mit durchgehender Linie darunter,
+/// Belegtitel groß und fett rechts mit Informationsblock (Bezeichnung klein serifenlos, Wert in Schreibmaschinenschrift), Positionstabellen mit
+/// Linie über und unter dem Kopf und am Ende, Falz- und Lochmarken im Hochformat, schlichte Fußzeile mit Firmendaten und „Seite x von y“.
+/// Schriften: Liberation Sans für Titel, Bezeichnungen und Tabellenköpfe, Courier Prime für Werte und Text (beide eingebettet, SIL OFL 1.1).
 /// </summary>
 public static class PdfReport
 {
+    /// <summary>Serifenlose Schrift: Belegtitel, Bezeichnungen, Tabellenköpfe, Fußzeile.</summary>
     public const string Font = "Liberation Sans";
-    public static readonly Color Brand = Color.FromRgb(0x0B, 0x2D, 0x5B);
-    public static readonly Color Muted = Color.FromRgb(0x5B, 0x67, 0x73);
-    public static readonly Color Line = Color.FromRgb(0xD5, 0xDA, 0xDF);
-    public static readonly Color Shade = Color.FromRgb(0xF2, 0xF4, 0xF6);
 
-    /// <summary>Textfarbe aller Ausdrucke (wie im Bestell-PDF).</summary>
-    public static readonly Color Text = Color.FromRgb(0x1D, 0x23, 0x2A);
+    /// <summary>Schreibmaschinenschrift: Werte, Anschrift, Text und Positionen.</summary>
+    public const string Mono = "Courier Prime";
+
+    public static readonly Color Brand = Color.FromRgb(0x0B, 0x2D, 0x5B);
+    public static readonly Color Muted = Color.FromRgb(0x55, 0x59, 0x5E);
+    public static readonly Color Line = Color.FromRgb(0xC4, 0xC8, 0xCC);
+    public static readonly Color Shade = Color.FromRgb(0xF1, 0xF2, 0xF3);
+
+    /// <summary>Textfarbe aller Ausdrucke (fast schwarz, auch für die Linien des Belegs).</summary>
+    public static readonly Color Text = Color.FromRgb(0x12, 0x14, 0x16);
     public static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+
+    /// <summary>Kennzeichen der Positionstabellen (Schlusslinie unter der letzten Zeile beim Rendern).</summary>
+    private const string PositionsTag = "eo-positions";
+
+    private const double HeaderDistance = 1.0;
+    private const double HeaderHeight = 1.5;
+    private const double LandscapeHeaderHeight = 1.2;
 
     private static readonly Lock FontLock = new();
 
@@ -58,104 +81,98 @@ public static class PdfReport
         }
     }
 
-    /// <summary>Neues Dokument mit Stilen und einem Abschnitt (A4 hoch oder quer) inkl. Kopf-/Fußzeile.</summary>
     public static Color Accent(PdfCompany company) =>
         company.AccentColor is { Length: 7 } c && c[0] == '#' && uint.TryParse(c[1..], System.Globalization.NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb)
             ? Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)
             : Brand;
 
+    /// <summary>Neues Dokument mit Stilen und einem Abschnitt (A4 hoch oder quer) inkl. Kopf-/Fußzeile.</summary>
     public static (Document Document, Section Section) Create(string title, string subject, PdfCompany company, bool landscape = false)
     {
-        var brand = Accent(company);
         var document = new Document();
         document.Info.Title = title;
         document.Info.Subject = subject;
         document.Info.Author = company.Name;
 
-        // Typografie wie im Bestell-PDF: Liberation Sans 9,5 pt in fast schwarzem Grau, Überschriften ohne Farbfläche.
+        // Fließtext und Werte in Schreibmaschinenschrift, Überschriften serifenlos und schwarz, keine Farbflächen.
         var normal = document.Styles[StyleNames.Normal]!;
-        normal.Font.Name = Font;
-        normal.Font.Size = 9.5;
+        normal.Font.Name = Mono;
+        normal.Font.Size = 9;
         normal.Font.Color = Text;
-        normal.ParagraphFormat.SpaceAfter = Unit.FromPoint(3);
+        normal.ParagraphFormat.SpaceAfter = Unit.FromPoint(2);
+        normal.ParagraphFormat.LineSpacingRule = LineSpacingRule.Multiple;
+        normal.ParagraphFormat.LineSpacing = 1.12;
         var h1 = document.Styles[StyleNames.Heading1]!;
-        h1.Font.Size = 15;
+        h1.Font.Name = Font;
+        h1.Font.Size = 10.5;
         h1.Font.Bold = true;
         h1.Font.Color = Text;
-        h1.ParagraphFormat.SpaceBefore = Unit.FromPoint(2);
-        h1.ParagraphFormat.SpaceAfter = Unit.FromPoint(9);
+        h1.ParagraphFormat.SpaceBefore = Unit.FromPoint(10);
+        h1.ParagraphFormat.SpaceAfter = Unit.FromPoint(6);
         h1.ParagraphFormat.KeepWithNext = true;
         h1.ParagraphFormat.OutlineLevel = OutlineLevel.Level1;
-        h1.ParagraphFormat.Borders.Bottom.Width = 1;
-        h1.ParagraphFormat.Borders.Bottom.Color = brand;
-        h1.ParagraphFormat.Borders.DistanceFromBottom = Unit.FromPoint(3);
+        h1.ParagraphFormat.Borders.Bottom.Width = 0.5;
+        h1.ParagraphFormat.Borders.Bottom.Color = Text;
+        h1.ParagraphFormat.Borders.DistanceFromBottom = Unit.FromPoint(2);
         var h2 = document.Styles[StyleNames.Heading2]!;
-        h2.Font.Size = 11.5;
+        h2.Font.Name = Font;
+        h2.Font.Size = 9;
         h2.Font.Bold = true;
         h2.Font.Color = Text;
-        h2.ParagraphFormat.SpaceBefore = Unit.FromPoint(12);
-        h2.ParagraphFormat.SpaceAfter = Unit.FromPoint(5);
+        h2.ParagraphFormat.SpaceBefore = Unit.FromPoint(10);
+        h2.ParagraphFormat.SpaceAfter = Unit.FromPoint(4);
         h2.ParagraphFormat.KeepWithNext = true;
-        h2.ParagraphFormat.Borders.Bottom.Width = 0.5;
-        h2.ParagraphFormat.Borders.Bottom.Color = Line;
-        h2.ParagraphFormat.Borders.DistanceFromBottom = Unit.FromPoint(2);
         h2.ParagraphFormat.OutlineLevel = OutlineLevel.Level2;
+        h2.ParagraphFormat.Borders.Bottom.Visible = false;
         var muted = document.Styles.AddStyle("Muted", StyleNames.Normal);
         muted.Font.Color = Muted;
-        muted.Font.Size = 8.5;
+        muted.Font.Size = 8;
         var small = document.Styles.AddStyle("Small", StyleNames.Normal);
         small.Font.Size = 8;
+        var label = document.Styles.AddStyle("Label", StyleNames.Normal);
+        label.Font.Name = Font;
+        label.Font.Size = 7.5;
+        label.Font.Bold = true;
+        label.ParagraphFormat.SpaceAfter = 0;
+        label.ParagraphFormat.LineSpacingRule = LineSpacingRule.Single;
 
         var section = document.AddSection();
         var setup = section.PageSetup;
         setup.PageFormat = PageFormat.A4;
         setup.Orientation = landscape ? Orientation.Landscape : Orientation.Portrait;
-        setup.TopMargin = Unit.FromCentimeter(2.7);
-        setup.BottomMargin = Unit.FromCentimeter(2.6);
-        setup.LeftMargin = Unit.FromCentimeter(landscape ? 1.5 : 2.0);
-        setup.RightMargin = Unit.FromCentimeter(landscape ? 1.5 : 1.8);
-        setup.HeaderDistance = Unit.FromCentimeter(1.0);
+        // Querformat (Planungslisten, Stundenzettel): flacherer Kopf und Fuß, damit Tabellen auf eine Seite passen.
+        setup.TopMargin = Unit.FromCentimeter(HeaderDistance + (landscape ? LandscapeHeaderHeight + 0.4 : HeaderHeight + 0.5));
+        setup.BottomMargin = Unit.FromCentimeter(landscape ? 1.9 : 2.4);
+        setup.LeftMargin = Unit.FromCentimeter(landscape ? 1.5 : 2.5);
+        setup.RightMargin = Unit.FromCentimeter(landscape ? 1.5 : 2.0);
+        setup.HeaderDistance = Unit.FromCentimeter(HeaderDistance);
         setup.FooterDistance = Unit.FromCentimeter(0.8);
-        var usable = (landscape ? 29.7 : 21.0) - setup.LeftMargin.Centimeter - setup.RightMargin.Centimeter;
-        Decorate(section, company, title, usable, 1.4);
+        Decorate(section, company, title, Usable(section), 1.25);
         return (document, section);
     }
 
+    /// <summary>Nutzbare Breite des Abschnitts in cm (A4 hoch oder quer abzüglich der Ränder).</summary>
+    public static double Usable(Section section) =>
+        (section.PageSetup.Orientation == Orientation.Landscape ? 29.7 : 21.0) - section.PageSetup.LeftMargin.Centimeter - section.PageSetup.RightMargin.Centimeter;
+
     /// <summary>
-    /// Kopf- und Fußzeilen aller Ausdrucke nach dem Vorbild der Bestellung: erste Seite mit Firmenlogo rechts oben (ohne Logo der
-    /// Firmenname als Text), Folgeseiten mit schmaler Kopfzeile (Firma links, Beleg rechts), Fußzeile mit Firmendaten in Spalten
-    /// und „Seite x von y“. Breiten in cm.
+    /// Kopf- und Fußzeilen aller Ausdrucke: Firmenlogo links oben (ohne Logo der Firmenname als Text) mit durchgehender Linie darunter, auf
+    /// Folgeseiten zusätzlich der Belegtitel rechts über der Linie; im Hochformat Falz- und Lochmarken; Fußzeile mit Firmendaten in Spalten und
+    /// „Seite x von y“. Breiten in cm.
     /// </summary>
     public static void Decorate(Section section, PdfCompany company, string documentTitle, double usable, double logoHeight)
     {
-        var brand = Accent(company);
         section.PageSetup.DifferentFirstPageHeaderFooter = true;
-
         section.Headers.FirstPage.Elements.Clear();
-        var logo = section.Headers.FirstPage.AddParagraph();
-        logo.Format.Alignment = ParagraphAlignment.Right;
-        if (company.Logo is { } image)
-        {
-            PdfImages.Add(logo, image, Math.Min(6.5, usable * 0.45), logoHeight);
-        }
-        else
-        {
-            logo.AddFormattedText(company.Name, new Font { Size = 15, Bold = true, Color = brand });
-        }
-
         section.Headers.Primary.Elements.Clear();
-        var head = section.Headers.Primary.AddTable();
-        head.Borders.Visible = false;
-        head.AddColumn(Unit.FromCentimeter(usable * 0.6));
-        head.AddColumn(Unit.FromCentimeter(usable * 0.4));
-        var headRow = head.AddRow();
-        headRow.Cells[0].AddParagraph(company.Name).Format.Font.Bold = true;
-        var headRight = headRow.Cells[1].AddParagraph(documentTitle);
-        headRight.Format.Alignment = ParagraphAlignment.Right;
-        headRight.Style = "Muted";
-        headRow.Borders.Bottom.Width = 0.5;
-        headRow.Borders.Bottom.Color = Line;
-        headRow.BottomPadding = Unit.FromPoint(2);
+        var height = section.PageSetup.Orientation == Orientation.Landscape ? LandscapeHeaderHeight : HeaderHeight;
+        AddHeader(section.Headers.FirstPage, company, null, usable, logoHeight, height);
+        AddHeader(section.Headers.Primary, company, documentTitle, usable, logoHeight, height);
+        if (section.PageSetup.Orientation != Orientation.Landscape)
+        {
+            AddMarks(section.Headers.FirstPage);
+            AddMarks(section.Headers.Primary);
+        }
 
         section.Footers.Primary.Elements.Clear();
         section.Footers.FirstPage.Elements.Clear();
@@ -163,10 +180,66 @@ public static class PdfReport
         AddFooter(section.Footers.Primary, company, usable);
     }
 
+    private static void AddHeader(HeaderFooter header, PdfCompany company, string? title, double usable, double logoHeight, double height)
+    {
+        var table = header.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = 0;
+        table.RightPadding = 0;
+        table.AddColumn(Unit.FromCentimeter(usable * 0.6));
+        table.AddColumn(Unit.FromCentimeter(usable * 0.4));
+        var row = table.AddRow();
+        row.Height = Unit.FromCentimeter(height);
+        row.HeightRule = RowHeightRule.Exactly;
+        row.VerticalAlignment = VerticalAlignment.Bottom;
+        row.BottomPadding = Unit.FromPoint(4);
+        row.Borders.Bottom.Width = 0.5;
+        row.Borders.Bottom.Color = Text;
+        var logo = row.Cells[0].AddParagraph();
+        logo.Format.SpaceAfter = 0;
+        if (company.Logo is { } image)
+        {
+            PdfImages.Add(logo, image, Math.Min(6.0, usable * 0.4), Math.Min(logoHeight, height - 0.25));
+        }
+        else
+        {
+            logo.AddFormattedText(company.Name, new Font { Name = Font, Size = 16, Bold = true, Color = Accent(company) });
+        }
+
+        if (title is not null)
+        {
+            var right = row.Cells[1].AddParagraph(title);
+            right.Format.Alignment = ParagraphAlignment.Right;
+            right.Format.Font.Name = Font;
+            right.Format.Font.Size = 8;
+            right.Format.SpaceAfter = 0;
+        }
+    }
+
+    /// <summary>Falzmarken (105 und 210 mm) und Lochmarke (148,5 mm) am linken Rand.</summary>
+    private static void AddMarks(HeaderFooter header)
+    {
+        foreach (var y in new[] { 105.0, 148.5, 210.0 })
+        {
+            var mark = header.AddTextFrame();
+            mark.RelativeHorizontal = RelativeHorizontal.Page;
+            mark.RelativeVertical = RelativeVertical.Page;
+            mark.Left = Unit.FromMillimeter(4);
+            mark.Top = Unit.FromMillimeter(y);
+            mark.Width = Unit.FromMillimeter(y == 148.5 ? 6 : 4);
+            mark.Height = Unit.FromMillimeter(0.01);
+            mark.WrapFormat.Style = WrapStyle.None;
+            mark.LineFormat.Width = 0.4;
+            mark.LineFormat.Color = Muted;
+        }
+    }
+
     private static void AddFooter(HeaderFooter footer, PdfCompany company, double usable)
     {
         var table = footer.AddTable();
         table.Borders.Visible = false;
+        table.LeftPadding = 0;
+        table.RightPadding = Unit.FromPoint(4);
         table.AddColumn(Unit.FromCentimeter(usable * 0.34));
         table.AddColumn(Unit.FromCentimeter(usable * 0.34));
         table.AddColumn(Unit.FromCentimeter(usable * 0.32));
@@ -174,9 +247,11 @@ public static class PdfReport
         row.Borders.Top.Width = 0.5;
         row.Borders.Top.Color = Line;
         row.TopPadding = Unit.FromPoint(4);
-        row.Format.Font.Size = 7;
+        row.Format.Font.Name = Font;
+        row.Format.Font.Size = 6.5;
         row.Format.Font.Color = Muted;
         row.Format.SpaceAfter = 0;
+        row.Format.LineSpacingRule = LineSpacingRule.Single;
 
         var first = row.Cells[0];
         first.AddParagraph(company.Name).Format.Font.Bold = true;
@@ -218,19 +293,301 @@ public static class PdfReport
         pages.AddNumPagesField();
     }
 
+    /// <summary>
+    /// Belegkopf für Listen und Berichte ohne Anschrift. Hochformat: rechts der Belegtitel groß und fett, darunter der Informationsblock
+    /// (Bezeichnung klein und fett serifenlos, Wert in Schreibmaschinenschrift), danach optional die Betreffzeile fett in Schreibmaschinenschrift.
+    /// Querformat (Planungslisten): Titel groß links über die halbe Breite in einer Zeile, Betreff darunter, rechts daneben der Informationsblock
+    /// in drei Spalten.
+    /// </summary>
+    public static void Head(Section section, string title, IEnumerable<(string Label, string? Value)> info, string? subject = null)
+    {
+        var usable = Usable(section);
+        var landscape = section.PageSetup.Orientation == Orientation.Landscape;
+        var items = info.Where(i => !string.IsNullOrWhiteSpace(i.Value)).ToList();
+        var columns = landscape ? Math.Clamp(items.Count, 1, 3) : 1;
+        var columnWidth = landscape ? 5.2 : 6.5;
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = 0;
+        table.RightPadding = Unit.FromPoint(4);
+        table.AddColumn(Unit.FromCentimeter(usable - (columns * columnWidth)));
+        for (var i = 0; i < columns; i++)
+        {
+            table.AddColumn(Unit.FromCentimeter(columnWidth));
+        }
+
+        if (landscape)
+        {
+            var rows = Math.Max(1, (items.Count + columns - 1) / columns);
+            for (var r = 0; r < rows; r++)
+            {
+                var row = table.AddRow();
+                row.KeepWith = rows - 1 - r;
+                for (var c = 0; c < columns && (r * columns) + c < items.Count; c++)
+                {
+                    var item = items[(r * columns) + c];
+                    Info(row.Cells[1 + c], item.Label, item.Value!);
+                }
+            }
+
+            var left = table.Rows[0].Cells[0];
+            left.MergeDown = rows - 1;
+            var heading = left.AddParagraph(title);
+            Title(heading);
+            heading.Format.Font.Size = 17;
+            heading.Format.SpaceAfter = Unit.FromPoint(3);
+            if (subject is not null)
+            {
+                Subject(left.AddParagraph(subject));
+            }
+        }
+        else
+        {
+            var titleRow = table.AddRow();
+            titleRow.KeepWith = 1;
+            Title(titleRow.Cells[1].AddParagraph(title));
+            foreach (var item in items)
+            {
+                Info(table.AddRow().Cells[1], item.Label, item.Value!);
+            }
+        }
+
+        var after = section.AddParagraph();
+        after.Format.SpaceAfter = Unit.FromMillimeter(subject is null || landscape ? 2 : 4);
+        after.Format.LineSpacingRule = LineSpacingRule.Exactly;
+        after.Format.LineSpacing = Unit.FromPoint(1);
+        if (subject is not null && !landscape)
+        {
+            Subject(section.AddParagraph(subject));
+        }
+    }
+
+    /// <summary>Belegtitel (serifenlos, groß und fett).</summary>
+    public static void Title(Paragraph paragraph)
+    {
+        paragraph.Format.Font.Name = Font;
+        paragraph.Format.Font.Size = 15;
+        paragraph.Format.Font.Bold = true;
+        paragraph.Format.SpaceAfter = Unit.FromPoint(6);
+        paragraph.Format.LineSpacingRule = LineSpacingRule.Single;
+        paragraph.Format.KeepWithNext = true;
+    }
+
+    /// <summary>Betreffzeile (fett, Schreibmaschinenschrift).</summary>
+    public static void Subject(Paragraph paragraph)
+    {
+        paragraph.Format.Font.Bold = true;
+        paragraph.Format.Font.Size = 10;
+        paragraph.Format.SpaceAfter = Unit.FromMillimeter(5);
+        paragraph.Format.KeepWithNext = true;
+    }
+
+    /// <summary>Angabe des Informationsblocks: Bezeichnung klein und fett serifenlos, Wert darunter in Schreibmaschinenschrift.</summary>
+    public static void Info(Cell cell, string label, string value) => Info(cell.AddParagraph(), cell.AddParagraph(), label, value);
+
+    public static void Info(Paragraph caption, Paragraph text, string label, string value)
+    {
+        caption.AddText(label);
+        caption.Style = "Label";
+        caption.Format.KeepWithNext = true;
+        text.AddText(value);
+        text.Format.Font.Size = 9.5;
+        text.Format.SpaceAfter = Unit.FromPoint(4);
+    }
+
+    /// <summary>Kleine serifenlose Beschriftung (z. B. über einem Wert in Lieferangaben).</summary>
+    public static Paragraph Caption(Cell cell, string text)
+    {
+        var caption = cell.AddParagraph(text);
+        caption.Style = "Label";
+        caption.Format.SpaceAfter = Unit.FromPoint(1);
+        return caption;
+    }
+
+    /// <summary>Zweite, kleinere Zeile in einer Tabellenzelle (Quelle, Bemerkung).</summary>
+    public static Paragraph Secondary(Cell cell, string text)
+    {
+        var paragraph = cell.AddParagraph(text);
+        paragraph.Format.Font.Size = 7.5;
+        paragraph.Format.Font.Color = Muted;
+        return paragraph;
+    }
+
+    /// <summary>Positionsnummer wie im ERP: 10, 20, 30 …</summary>
+    public static string Position(int index) => (index * 10).ToString(German);
+
+    /// <summary>Menge mit Einheit rechtsbündig in einer Spalte, z. B. „12 Rolle“ oder „2,5 m²“.</summary>
+    public static string Quantity(decimal quantity, string? unit) =>
+        $"{PdfReport.Number(quantity, quantity % 1 == 0 ? 0 : 2)} {unit}".TrimEnd();
+
+    /// <summary>Kurzer Schlusstext mit Grußformel, Name fett und Funktion darunter (Name leer: Firmenname).</summary>
+    public static void AddClosing(Section section, PdfCompany company, string? name, string? function = null)
+    {
+        var greeting = section.AddParagraph("Mit freundlichen Grüßen");
+        greeting.Format.SpaceBefore = Unit.FromMillimeter(6);
+        greeting.Format.SpaceAfter = Unit.FromMillimeter(6);
+        greeting.Format.KeepWithNext = true;
+        var signer = section.AddParagraph(string.IsNullOrWhiteSpace(name) ? company.Name : name);
+        signer.Format.Font.Bold = true;
+        signer.Format.SpaceAfter = 0;
+        signer.Format.KeepWithNext = true;
+        var role = function ?? (string.IsNullOrWhiteSpace(name) ? null : company.Name);
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            section.AddParagraph(role);
+        }
+    }
+
+    /// <summary>Firmenstempel-Feld für die eigene Firma rechts am Belegende („Für Firma“, gestrichelter Kasten, Ort, Datum, Name, Unterschrift).</summary>
+    public static void AddStamp(Section section, PdfCompany company, double height = 2.2) =>
+        AddSignatures(section, height, new PdfSignature($"Für {company.Name}", "Ort, Datum, Name, Unterschrift", Stamp: true));
+
+    /// <summary>Unterschriftsfelder nebeneinander, rechtsbündig (je 8 cm, das letzte ganz rechts); Höhe des Feldes in cm.</summary>
+    public static void AddSignatures(Section section, double height, params PdfSignature[] boxes)
+    {
+        const double box = 8.0;
+        const double gap = 1.0;
+        var usable = Usable(section);
+        var spacer = section.AddParagraph();
+        spacer.Format.SpaceBefore = Unit.FromMillimeter(8);
+        spacer.Format.SpaceAfter = 0;
+        spacer.Format.LineSpacingRule = LineSpacingRule.Exactly;
+        spacer.Format.LineSpacing = Unit.FromPoint(1);
+        spacer.Format.KeepWithNext = true;
+
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = Unit.FromPoint(3);
+        table.RightPadding = Unit.FromPoint(3);
+        var lead = usable - (boxes.Length * box) - ((boxes.Length - 1) * gap);
+        table.AddColumn(Unit.FromCentimeter(Math.Max(lead, 0.01)));
+        for (var i = 0; i < boxes.Length; i++)
+        {
+            if (i > 0)
+            {
+                table.AddColumn(Unit.FromCentimeter(gap));
+            }
+
+            table.AddColumn(Unit.FromCentimeter(box));
+        }
+
+        var heading = table.AddRow();
+        heading.KeepWith = 2;
+        heading.TopPadding = Unit.FromPoint(3);
+        heading.BottomPadding = Unit.FromPoint(3);
+        var field = table.AddRow();
+        field.Height = Unit.FromCentimeter(height);
+        field.HeightRule = RowHeightRule.Exactly;
+        var caption = table.AddRow();
+        caption.TopPadding = Unit.FromPoint(2);
+        for (var i = 0; i < boxes.Length; i++)
+        {
+            var column = 1 + (i * 2);
+            SignatureCells(heading.Cells[column], field.Cells[column], caption.Cells[column], boxes[i], height);
+        }
+    }
+
+    /// <summary>
+    /// Unterschriftsfelder innerhalb einer bestehenden Tabelle (z. B. im Nebenbereich des Stundenzettels, damit alles auf eine Seite passt):
+    /// je Feld eine Überschriftszeile, ein Feld über <paramref name="fieldRows"/> Zeilen und eine Zeile darunter; Breite je Feld
+    /// laut <paramref name="spans"/> (Anzahl Spalten), beginnend bei <paramref name="column"/>.
+    /// </summary>
+    public static void AddSignatures(Table table, int row, int column, int[] spans, int fieldRows, params PdfSignature[] boxes)
+    {
+        var height = 0.0;
+        var c = column;
+        for (var i = 0; i < boxes.Length; c += spans[i], i++)
+        {
+            var span = spans[i];
+            var top = table.Rows[row].Cells[c];
+            var field = table.Rows[row + 1].Cells[c];
+            var bottom = table.Rows[row + 1 + fieldRows].Cells[c];
+            foreach (var cell in new[] { top, field, bottom })
+            {
+                cell.MergeRight = span - 1;
+            }
+
+            field.MergeDown = fieldRows - 1;
+            SignatureCells(top, field, bottom, boxes[i], height);
+        }
+    }
+
+    private static void SignatureCells(Cell top, Cell area, Cell caption, PdfSignature b, double height)
+    {
+        top.Borders.Top.Width = 0.75;
+        top.Borders.Top.Color = Text;
+        var name = top.AddParagraph(b.Heading);
+        name.Style = "Label";
+        name.Format.Font.Size = 8;
+        if (b.Note is not null)
+        {
+            var note = top.AddParagraph(b.Note);
+            note.Style = "Label";
+            note.Format.Font.Bold = false;
+            note.Format.Font.Color = Muted;
+        }
+
+        area.VerticalAlignment = VerticalAlignment.Bottom;
+        if (b.Stamp)
+        {
+            foreach (var border in new[] { area.Borders.Top, area.Borders.Bottom, area.Borders.Left, area.Borders.Right })
+            {
+                border.Width = 0.5;
+                border.Color = Text;
+                border.Style = BorderStyle.DashLargeGap;
+            }
+        }
+        else
+        {
+            area.Borders.Bottom.Width = 0.5;
+            area.Borders.Bottom.Color = Text;
+        }
+
+        if (b.Image is { Length: > 0 } png && height > 0)
+        {
+            var holder = area.AddParagraph();
+            holder.Format.Alignment = ParagraphAlignment.Left;
+            var image = holder.AddImage(ImageSource(png));
+            image.Height = Unit.FromCentimeter(Math.Max(0.5, height - (b.Stamp ? 0.7 : 0.3)));
+            image.LockAspectRatio = true;
+        }
+
+        if (b.Stamp)
+        {
+            var stamp = area.AddParagraph("Firmenstempel");
+            stamp.Style = "Label";
+            stamp.Format.Font.Bold = false;
+            stamp.Format.Font.Size = 6.5;
+            stamp.Format.Font.Color = Muted;
+            stamp.Format.Alignment = ParagraphAlignment.Right;
+            stamp.Format.SpaceAfter = Unit.FromPoint(1);
+        }
+
+        var line = caption.AddParagraph(b.Caption);
+        line.Style = "Label";
+        line.Format.Font.Bold = false;
+        line.Format.Font.Size = 7;
+    }
+
     /// <summary>Bild für MigraDoc ohne Datei (Base64-Quelle).</summary>
     public static string ImageSource(byte[] bytes) => "base64:" + Convert.ToBase64String(bytes);
 
-    /// <summary>Tabelle im Stil der Positionstabelle der Bestellung (Kopf fett mit Linien oben und unten, Zeilen mit feiner Linie); Breiten in cm.</summary>
+    /// <summary>
+    /// Positionstabelle wie im ERP-Beleg: Kopf in kleiner serifenloser Schrift (zweizeilig mit „\n“) mit Linie darüber und darunter, Zeilen in
+    /// Schreibmaschinenschrift mit feiner Trennlinie, Schlusslinie unter der letzten Zeile; Breiten in cm.
+    /// </summary>
     public static Table AddTable(Section section, params (string Title, double Width, ParagraphAlignment Align)[] columns)
     {
         var table = section.AddTable();
+        table.Tag = PositionsTag;
         table.Borders.Width = 0;
         table.Rows.LeftIndent = 0;
-        table.TopPadding = Unit.FromPoint(3);
-        table.BottomPadding = Unit.FromPoint(3);
-        table.LeftPadding = Unit.FromPoint(2);
-        table.RightPadding = Unit.FromPoint(2);
+        table.TopPadding = Unit.FromPoint(2.5);
+        table.BottomPadding = Unit.FromPoint(2.5);
+        table.LeftPadding = Unit.FromPoint(3);
+        table.RightPadding = Unit.FromPoint(3);
+        table.Format.Font.Size = 8.5;
+        table.Format.SpaceAfter = 0;
         foreach (var (_, width, align) in columns)
         {
             table.AddColumn(Unit.FromCentimeter(width)).Format.Alignment = align;
@@ -238,9 +595,13 @@ public static class PdfReport
 
         var head = table.AddRow();
         head.HeadingFormat = true;
-        head.Format.Font.Size = 8;
-        head.Format.Font.Bold = true;
+        head.Format.Font.Name = Font;
+        head.Format.Font.Size = 7.5;
+        head.Format.Font.Bold = false;
+        head.Format.LineSpacingRule = LineSpacingRule.Single;
         head.VerticalAlignment = VerticalAlignment.Bottom;
+        head.TopPadding = Unit.FromPoint(4);
+        head.BottomPadding = Unit.FromPoint(4);
         for (var i = 0; i < columns.Length; i++)
         {
             head.Cells[i].AddParagraph(columns[i].Title);
@@ -261,7 +622,7 @@ public static class PdfReport
     public static Row AddRow(Table table, params string?[] values)
     {
         var row = table.AddRow();
-        row.Borders.Bottom.Width = 0.4;
+        row.Borders.Bottom.Width = 0.25;
         row.Borders.Bottom.Color = Line;
         row.VerticalAlignment = VerticalAlignment.Top;
         for (var i = 0; i < values.Length; i++)
@@ -275,7 +636,7 @@ public static class PdfReport
     /// <summary>
     /// Lange Wörter für schmale Tabellenspalten umbrechbar machen: Ein Wort, das breiter als die Spalte ist (z. B. E-Mail-Adresse,
     /// Artikelnummer, Pfad), erhält bedingte Trennstriche, die nur bei einem Umbruch sichtbar werden. Der Text selbst bleibt unverändert.
-    /// Gemessen wird mit der eingebetteten Schrift (fett, 9,5 pt, also eher zu breit als zu schmal).
+    /// Gemessen wird mit der eingebetteten Schreibmaschinenschrift (fett, 9,5 pt, also eher zu breit als zu schmal).
     /// </summary>
     public static string Breakable(string text, double widthCm)
     {
@@ -301,7 +662,7 @@ public static class PdfReport
             {
                 if (i < token.Length && Width(token[start..(i + 1)]) + 4 > available)
                 {
-                    builder.Append(token, start, i - start).Append('\u00AD');
+                    builder.Append(token, start, i - start).Append('­');
                     start = i;
                 }
             }
@@ -323,16 +684,17 @@ public static class PdfReport
             EnsureFonts();
             measure ??= PdfSharp.Drawing.XGraphics.CreateMeasureContext(new PdfSharp.Drawing.XSize(2000, 2000), PdfSharp.Drawing.XGraphicsUnit.Point,
                 PdfSharp.Drawing.XPageDirection.Downwards);
-            measureFont ??= new PdfSharp.Drawing.XFont(Font, 9.5, PdfSharp.Drawing.XFontStyleEx.Bold);
+            measureFont ??= new PdfSharp.Drawing.XFont(Mono, 9.5, PdfSharp.Drawing.XFontStyleEx.Bold);
             return measure.MeasureString(text, measureFont).Width;
         }
     }
 
-    /// <summary>Zweispaltige Angaben (Bezeichnung: Wert).</summary>
+    /// <summary>Zweispaltige Angaben (Bezeichnung klein serifenlos, Wert in Schreibmaschinenschrift).</summary>
     public static void AddFacts(Section section, double width, params (string Label, string? Value)[] facts)
     {
         var table = section.AddTable();
         table.Borders.Width = 0;
+        table.LeftPadding = 0;
         table.AddColumn(Unit.FromCentimeter(4.2));
         table.AddColumn(Unit.FromCentimeter(width - 4.2));
         foreach (var (label, value) in facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)))
@@ -340,8 +702,10 @@ public static class PdfReport
             var row = table.AddRow();
             row.TopPadding = Unit.FromPoint(1.5);
             row.BottomPadding = Unit.FromPoint(1.5);
-            row.Cells[0].AddParagraph(label).Style = "Muted";
-            row.Cells[1].AddParagraph(value!);
+            var caption = row.Cells[0].AddParagraph(label);
+            caption.Style = "Label";
+            caption.Format.SpaceBefore = Unit.FromPoint(1);
+            row.Cells[1].AddParagraph(value!).Format.SpaceAfter = 0;
         }
     }
 
@@ -369,25 +733,51 @@ public static class PdfReport
     public static byte[] Render(Document document)
     {
         EnsureFonts();
+        Finish(document);
         var renderer = new PdfDocumentRenderer { Document = document };
         renderer.RenderDocument();
         using var stream = new MemoryStream();
         renderer.PdfDocument.Save(stream, false);
         return stream.ToArray();
     }
+
+    /// <summary>Schlusslinie unter der letzten Zeile jeder Positionstabelle (nur über Spalten mit Überschrift).</summary>
+    private static void Finish(Document document)
+    {
+        foreach (var section in document.Sections.OfType<Section>())
+        {
+            foreach (var table in section.Elements.OfType<Table>().Where(t => Equals(t.Tag, PositionsTag) && t.Rows.Count > 1))
+            {
+                var last = table.Rows[table.Rows.Count - 1];
+                for (var i = 0; i < table.Columns.Count; i++)
+                {
+                    if (table.Rows[0].Cells[i].Borders.Top.Width.Point > 0)
+                    {
+                        last.Cells[i].Borders.Bottom.Width = 0.75;
+                        last.Cells[i].Borders.Bottom.Color = Text;
+                    }
+                }
+            }
+        }
+    }
 }
 
-/// <summary>Liefert die eingebettete Liberation Sans für alle Schriftanfragen (Server ohne Systemschriften).</summary>
+/// <summary>Liefert die eingebetteten Schriften (Liberation Sans, Courier Prime) für alle Schriftanfragen (Server ohne Systemschriften).</summary>
 internal sealed class EmbeddedFontResolver : IFontResolver
 {
-    public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic) =>
-        new((bold, italic) switch
+    public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
+    {
+        var family = familyName.Contains("Courier", StringComparison.OrdinalIgnoreCase) || familyName.Contains("Mono", StringComparison.OrdinalIgnoreCase)
+            ? "CourierPrime"
+            : "LiberationSans";
+        return new FontResolverInfo((bold, italic) switch
         {
-            (true, true) => "LiberationSans-BoldItalic",
-            (true, false) => "LiberationSans-Bold",
-            (false, true) => "LiberationSans-Italic",
-            _ => "LiberationSans-Regular",
+            (true, true) => $"{family}-BoldItalic",
+            (true, false) => $"{family}-Bold",
+            (false, true) => $"{family}-Italic",
+            _ => $"{family}-Regular",
         });
+    }
 
     public byte[] GetFont(string faceName) => Read(faceName + ".ttf");
 

@@ -336,10 +336,12 @@ internal static class FuelReports
     internal static byte[] BuildPdf(ListData data, PdfCompany company)
     {
         var (document, section) = PdfReport.Create("Tankliste", "Tankbelege", company, landscape: true);
-        section.AddParagraph("Tankliste", StyleNames.Heading1);
         var summary = Summarize(data);
-        section.AddParagraph($"Zeitraum {PdfReport.Date(data.From)} bis {PdfReport.Date(data.To)}, {summary.Receipts} Belege, "
-            + $"{PdfReport.Number(summary.Liters)} l, Summe {PdfReport.Number(summary.Total)} €").Style = "Muted";
+        PdfReport.Head(section, $"Tankliste {PdfReport.Date(data.From)} bis {PdfReport.Date(data.To)}",
+        [
+            ("Belege", summary.Receipts.ToString(German)),
+            ("Liter", $"{PdfReport.Number(summary.Liters)} l"), ("Summe", $"{PdfReport.Number(summary.Total)} €"),
+        ]);
 
         section.AddParagraph("Summen je Mitarbeiter und Monat", StyleNames.Heading2);
         // Höchstens acht Monate je Tabelle, damit die Tabelle auf die Seite passt.

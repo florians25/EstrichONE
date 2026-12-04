@@ -139,3 +139,21 @@ Personalstamm, sonst 8 (wie die Vorlage mit „Feiertag 8 Stunden“).
 
 Übergabe und Rückgabe benachrichtigen die Beteiligten (Ereignisse „Stundenzettel zur Akkordpflege“ und „Akkord gepflegt“).
 Jeder Schritt steht im Verlauf des Stundenzettels.
+
+## PDF (Arbeitszeitnachweis)
+
+Das PDF enthält alle Angaben der Vorlage in derselben Reihenfolge, im Querformat auf genau einer Seite:
+
+| Vorlage | PDF |
+|---|---|
+| `A1` Arbeitszeitnachweis, `F1` Monat | Belegtitel „Arbeitszeitnachweis Monat Jahr“ |
+| Name (`A4`, `A5`), `M6` Stundenlohn, `M7` Zuschlag | Informationsblock: Mitarbeiter, Personalnummer, Stundenlohn, Zuschlag je Stunde, Status |
+| Spalten A bis M (Datum bis Baustelle) | Tagestabelle mit denselben Spalten, je Tag eine Zeile; darunter die Summenzeile (nicht in der Vorlage) |
+| `P8` bis `R25` Urlaub | Kasten „Urlaub“: Urlaubsanspruch, Anspruch Vorjahr, Gesamtanspruch, Datum, Anzahl Tage, Resturlaub |
+| `P26` bis `R39` Krankentage | Kasten „Krankentage“: Datum, Anzahl Tage, Insgesamt |
+| `T8` bis `W20` Verpflegungsaufwand | Kasten „Verpflegungsaufwand“: Januar bis Dezember, Gesamt-Anzahl |
+| Zeilen 40 bis 48 Lohnarten | Lohnarten mit Einheit, Menge, Faktor, Betrag, Zeitlohn Std, Bez. Std; Abschlag und Lohn / Gehalt |
+| `B53` Unterschrift Mitarbeiter | Unterschriftsfelder Mitarbeiter und Arbeitgeber (mit Firmenstempel) neben den Tagen |
+
+Bei vielen Urlaubszeiträumen entfallen zuerst die Leerzeilen zwischen den Kästen, dann wird das Unterschriftsfeld niedriger,
+damit alles auf einer Seite bleibt.

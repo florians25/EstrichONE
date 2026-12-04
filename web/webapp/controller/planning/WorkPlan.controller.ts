@@ -27,9 +27,8 @@ export default class WorkPlan extends BaseController {
 
 	onRouteMatched(): void { void this.load(); }
 	onRefresh(): void { void this.load(); }
-	onPrint(): void { window.print(); }
 
-	/** Arbeitsplan als PDF vom Server (gleicher Zeitraum und Filter wie die Ansicht). */
+	/** Drucken: Arbeitsplan als PDF vom Server (gleicher Zeitraum und Filter wie die Ansicht, Layout wie alle Ausdrucke). */
 	onPdf(): void {
 		const m = this.model();
 		const query = new URLSearchParams({ from: isoDay(new Date()), days: String(m.getProperty("/length")) });

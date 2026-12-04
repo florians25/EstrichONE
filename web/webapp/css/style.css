@@ -16,7 +16,7 @@
    - Kopfleiste: Lage von Suchfeld (mittig) und „Neue Bauakte“ (daneben); die Steuerelemente selbst bleiben Standard.
    - Schutz gegen Abschneiden/Überlauf (min-width: 0, Umbruch, Auslassungspunkte, SegmentedButton nach Textbreite).
    - Anmeldeseite (Markenfläche), öffentliche Freigabeseite, Wartungs-/Hinweisseiten, Systemhinweise (control/NoticeCard).
-   - Druck (@media print) und Bestellschein/Berichte (eoSheet, Papieroptik).
+   - Druck (@media print) und Druckseiten mit eingebettetem Server-PDF (eoPrintPdf).
 */
 
 .eoMuted { color: var(--sapContent_LabelColor); }
@@ -125,36 +125,20 @@
 .eoMonthOutside { opacity: 0.55; }
 .eoSwatch { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 0.2rem; vertical-align: middle; margin-right: 0.375rem; }
 
-/* Bestellschein und Berichte */
-.eoSheet { background: #fff; color: #111; max-width: 52rem; margin: 0 auto; padding: 2rem 2.25rem; font-size: 0.875rem; box-shadow: var(--sapContent_Shadow1); }
-.eoSheet h1 { font-size: 1.375rem; margin: 0 0 0.25rem; }
-.eoSheet h2 { font-size: 1rem; margin: 1.25rem 0 0.5rem; border-bottom: 1px solid #ccc; padding-bottom: 0.25rem; }
-.eoSheet table { width: 100%; border-collapse: collapse; }
-.eoSheet th, .eoSheet td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid #ddd; vertical-align: top; }
-.eoSheet th { background: #f3f4f6; font-weight: 600; }
-.eoSheet .num { text-align: right; font-variant-numeric: tabular-nums; }
-.eoSheet .muted { color: #555; }
-.eoSheet .head { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 2px solid #0B2D5B; padding-bottom: 0.75rem; }
-.eoSheet .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 1rem; }
-.eoSheet .photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.eoSheet .photos figure { margin: 0; break-inside: avoid; }
-/* Ganzes Foto zeigen (Hochformat nicht beschneiden), Ausrichtung nach EXIF, nicht über den Seitenrand. */
-.eoSheet .photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; image-orientation: from-image; background: #fff; border: 1px solid #ddd; }
-.eoSheet .photos .placeholder { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; padding: 0.75rem; text-align: center; font-size: 0.75rem; color: #555; background: #f3f4f6; border: 1px solid #ddd; }
-.eoSheet .photos figcaption { font-size: 0.75rem; color: #444; }
-.eoSheet .logo { display: block; max-height: 3.5rem; max-width: 16rem; width: auto; height: auto; object-fit: contain; margin-bottom: 0.5rem; }
-.eoSheet .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 3rem; }
-.eoSheet .sign div { border-top: 1px solid #333; padding-top: 0.25rem; font-size: 0.75rem; }
-.eoSheet .pre { white-space: pre-wrap; }
-.eoSheet .entry { break-inside: avoid; border-bottom: 1px solid #eee; padding: 0.4rem 0; }
-.eoPrintToolbar { max-width: 52rem; margin: 1rem auto; }
+.eoPrintToolbar { max-width: 60rem; margin: 1rem auto; }
+/* Druckseiten (Bestellschein, Bauakte): das Server-PDF eingebettet, Drucken über den PDF-Betrachter. */
+.eoPrintPdf { display: block; width: 100%; max-width: 60rem; height: calc(100vh - 5.5rem); min-height: 24rem; margin: 0 auto; border: 1px solid var(--sapList_BorderColor); background: var(--sapBackgroundColor); }
 
 @media print {
 	@page { size: A4; margin: 14mm 12mm; }
 	html, body { background: #fff !important; }
 	.eoNoPrint, .eoPrintToolbar, .sapTntToolPageHeaderWrapper, .sapTntToolPageAsideContent, .eoStatusBar, .sapFDynamicPageTitle,
 	.sapUxAPObjectPageHeaderTitle, .sapUxAPAnchorBar, .sapFDynamicPageHeader { display: none !important; }
-	.eoSheet { box-shadow: none; padding: 0; max-width: none; }
+	/* Kopf der Bildschirmausdrucke wie bei den PDF-Ausdrucken: Titel groß und fett, Linie darunter, Angaben in Schreibmaschinenschrift. */
+	.eoPrintHead { display: flex !important; flex-direction: column; border-bottom: 1px solid #121416; padding-bottom: 0.35rem; margin-bottom: 0.75rem; }
+	.eoPrintHead .sapMTitle { font-family: "Liberation Sans", Arial, Helvetica, sans-serif; font-size: 16pt; font-weight: 700; color: #121416; }
+	.eoPrintHead .sapMText { font-family: "Courier Prime", "Courier New", Courier, monospace; font-size: 8.5pt; color: #55595e; }
+	.sapFCard, .sapMLIB, .sapMList { box-shadow: none !important; }
 	.sapMPage > section, .sapMNav, .sapTntToolPage, .sapTntToolPageMain, .sapTntToolPageContentWrapper, .sapMPageEnableScrolling { overflow: visible !important; height: auto !important; position: static !important; }
 }
 

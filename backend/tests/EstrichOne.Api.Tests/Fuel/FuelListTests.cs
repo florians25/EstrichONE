@@ -210,7 +210,9 @@ public sealed class FuelListTests(PostgresFixture postgres) : IAsyncLifetime
         lines[4].Split(';')[2..6].ShouldBe(["15,00", "30,75", "Wäsche", "12,00"]);
         using var pdf = await office.GetAsync(new Uri($"/api/v1/fuel-receipts/list.pdf?{range}", UriKind.Relative), Ct);
         pdf.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
-        Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync(Ct))[..5]).ShouldBe("%PDF-");
+        var fuelPdf = await pdf.Content.ReadAsByteArrayAsync(Ct);
+        Encoding.ASCII.GetString(fuelPdf[..5]).ShouldBe("%PDF-");
+        PdfText.Of(fuelPdf, "tankliste").ShouldContain("Tankliste");
 
         // Rechte: Baustelle sieht weder Auswertung noch Ausgabe.
         using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);

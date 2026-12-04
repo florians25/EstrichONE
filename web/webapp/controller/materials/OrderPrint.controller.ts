@@ -1,12 +1,14 @@
 import BaseController from "../BaseController";
 import { get } from "../../util/api";
 import type { OrderResponse } from "../../util/models";
-import { loadCompany } from "../../util/orderDialogs";
-import { orderSheet } from "../../util/orders";
+import { previewUrl } from "../../util/orderDialogs";
 import type { RouteMatch } from "../../util/router";
+import { openPdf, pdfFrame } from "../../util/serverPdf";
 
-/** Eigenständige Druckseite für den Bestellschein (öffnet in neuem Tab). @namespace estrichone.controller.materials */
+/** Druckseite für den Bestellschein: zeigt das Bestell-PDF vom Server (gleiches Layout wie der E-Mail-Anhang). @namespace estrichone.controller.materials */
 export default class OrderPrint extends BaseController {
+	private url = "";
+
 	onInit(): void {
 		this.local({ html: "", title: "Bestellschein", busy: false });
 	}
@@ -15,9 +17,10 @@ export default class OrderPrint extends BaseController {
 		const m = this.model();
 		m.setProperty("/busy", true);
 		try {
-			const [order, company] = await Promise.all([get<OrderResponse>(`material-orders/${match.params.id}`), loadCompany()]);
+			const order = await get<OrderResponse>(`material-orders/${match.params.id}`);
+			this.url = previewUrl(order);
 			m.setProperty("/title", `Bestellung ${order.number}`);
-			m.setProperty("/html", orderSheet(order, company));
+			m.setProperty("/html", pdfFrame(this.url, `Bestellung ${order.number}`));
 		} catch (error) {
 			this.showError(error);
 		} finally {
@@ -26,7 +29,7 @@ export default class OrderPrint extends BaseController {
 	}
 
 	onPrint(): void {
-		window.print();
+		if (this.url) openPdf(this.url);
 	}
 
 	onClose(): void {

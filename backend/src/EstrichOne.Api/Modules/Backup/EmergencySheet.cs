@@ -19,15 +19,13 @@ internal sealed class EmergencySheetService(
         var company = await branding.GetAsync(cancellationToken);
         var s = settings.Value;
         var (document, section) = PdfReport.Create("Notfallblatt Datensicherung", "Wiederherstellung von EstrichONE nach Totalverlust", company);
-        section.AddParagraph("Notfallblatt Datensicherung").Style = StyleNames.Heading1;
-        var intro = section.AddParagraph("VERTRAULICH: ausgedruckt getrennt vom Server aufbewahren (Tresor, Bankschließfach, beim Geschäftsführer). "
-            + "Wer dieses Blatt hat, kann die Sicherungen entschlüsseln. Ohne den Wiederherstellungsschlüssel ist keine Wiederherstellung möglich.");
-        intro.Format.Font.Bold = true;
-        intro.Format.SpaceAfter = Unit.FromMillimeter(3);
-
-        PdfReport.AddFacts(section, 17,
+        PdfReport.Head(section, "Notfallblatt",
+        [
             ("Betrieb", company.Name), ("Server", serverUrl), ("Servername", options.Value.ServerName),
-            ("Version", ApplicationVersion.Current), ("Erstellt", PdfReport.DateTime(clock.GetUtcNow())));
+            ("Version", ApplicationVersion.Current), ("Erstellt", PdfReport.DateTime(clock.GetUtcNow())),
+        ], "Datensicherung, Wiederherstellung nach Totalverlust");
+        section.AddParagraph("VERTRAULICH. Getrennt vom Server aufbewahren (Tresor, Bankschließfach). Mit diesem Blatt lassen sich die Sicherungen "
+            + "entschlüsseln; ohne den Wiederherstellungsschlüssel ist keine Wiederherstellung möglich.").Format.SpaceAfter = Unit.FromMillimeter(2);
 
         section.AddParagraph("Wiederherstellungsschlüssel (Repository-Passwort)").Style = StyleNames.Heading2;
         var key = section.AddParagraph(string.IsNullOrWhiteSpace(s.RepositoryPassword)
@@ -35,8 +33,10 @@ internal sealed class EmergencySheetService(
             : Group(s.RepositoryPassword));
         key.Format.Font.Size = string.IsNullOrWhiteSpace(s.RepositoryPassword) ? 9.5 : 14;
         key.Format.Font.Bold = !string.IsNullOrWhiteSpace(s.RepositoryPassword);
-        key.Format.Shading.Color = PdfReport.Shade;
+        key.Format.Borders.Width = 0.75;
+        key.Format.Borders.Color = PdfReport.Text;
         key.Format.Borders.Distance = Unit.FromMillimeter(2);
+        key.Format.SpaceBefore = Unit.FromMillimeter(2);
         key.Format.SpaceAfter = Unit.FromMillimeter(1);
         if (!string.IsNullOrWhiteSpace(s.RepositoryPassword))
         {
@@ -44,7 +44,7 @@ internal sealed class EmergencySheetService(
         }
 
         section.AddParagraph("Sicherungsziele").Style = StyleNames.Heading2;
-        var table = PdfReport.AddTable(section, ("Ziel", 4.2, ParagraphAlignment.Left), ("Zugang für die Wiederherstellung", 12.8, ParagraphAlignment.Left));
+        var table = PdfReport.AddTable(section, ("Ziel", 4.2, ParagraphAlignment.Left), ("Zugang für die Wiederherstellung", 12.3, ParagraphAlignment.Left));
         if (s.Repository is { Length: > 0 } primary)
         {
             PdfReport.AddRow(table, "Hauptziel", primary == "/repository"
@@ -76,10 +76,9 @@ internal sealed class EmergencySheetService(
         {
             (1, "Neuen Linux-Server mit Docker bereitstellen (gleiche Domain bzw. DNS-Eintrag auf die neue IP umstellen)."),
             (2, $"Diesen Befehl ausführen:\nsudo mkdir -p /opt/estrichone && sudo docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v /opt/estrichone:/opt/estrichone -v /mnt:/mnt {s.InstallerImage}:{version} restore"),
-            (3, "Der Installer fragt nach der Quelle (Ordnerpfad, z. B. /mnt/usb/estrichone-backup, oder ein Zugang aus der Tabelle oben), dem Fingerabdruck "
-                + "(nur bei Backup-Zielen) und dem Wiederherstellungsschlüssel. Er holt die letzte Sicherung, stellt Datenbank, Dateien, Fotos, Dokumente, "
-                + "Einstellungen und Schlüssel wieder her und startet EstrichONE."),
-            (4, "Anmelden und im Backup Center prüfen: Sicherungsziele erneut koppeln, falls die Adresse sich geändert hat. Apps gleichen automatisch neu ab."),
+            (3, "Quelle (Ordnerpfad, z. B. /mnt/usb/estrichone-backup, oder Zugang aus der Tabelle), Fingerabdruck (nur bei Backup-Zielen) und "
+                + "Wiederherstellungsschlüssel eingeben. Der Installer stellt die letzte Sicherung wieder her und startet EstrichONE."),
+            (4, "Anmelden, im Backup Center die Sicherungsziele prüfen und bei geänderter Adresse neu koppeln."),
         })
         {
             var p = section.AddParagraph($"{n}.\t{step}");
@@ -89,7 +88,7 @@ internal sealed class EmergencySheetService(
             p.Format.SpaceAfter = Unit.FromMillimeter(1.5);
         }
 
-        section.AddParagraph("Ausführliche Anleitung: docs/backup.md im EstrichONE-Repository (Abschnitt „Worst Case“).").Style = "Muted";
+        section.AddParagraph("Anleitung: docs/backup.md, Abschnitt „Worst Case“.").Style = "Muted";
         return PdfReport.Render(document);
     }
 

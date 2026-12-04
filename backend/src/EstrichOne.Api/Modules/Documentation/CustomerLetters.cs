@@ -68,19 +68,14 @@ internal static class CustomerLetterEndpoints
             ],
             subject);
         var salutation = string.IsNullOrWhiteSpace(request.Salutation) ? "Sehr geehrte Damen und Herren," : Fill(request.Salutation.Trim(), akte);
-        section.AddParagraph(salutation).Format.SpaceAfter = Unit.FromMillimeter(3);
+        PdfFormLetter.AddOpening(section, salutation, null);
         foreach (var paragraph in Fill(request.Body.Trim(), akte).Replace("\r\n", "\n", StringComparison.Ordinal).Split("\n\n"))
         {
             var p = section.AddParagraph(paragraph.Trim());
             p.Format.SpaceAfter = Unit.FromMillimeter(3);
         }
 
-        section.AddParagraph("Mit freundlichen Grüßen").Format.SpaceBefore = Unit.FromMillimeter(5);
-        section.AddParagraph(company.Name).Format.SpaceBefore = Unit.FromMillimeter(5);
-        if (author is not null)
-        {
-            section.AddParagraph(author.DisplayName);
-        }
+        PdfReport.AddClosing(section, company, author?.DisplayName);
 
         var pdf = PdfReport.Render(document);
         var fileName = $"Schreiben {PdfLetter.Today(clock)} {string.Concat(subject.Take(60).Where(c => !Path.GetInvalidFileNameChars().Contains(c)))}.pdf";

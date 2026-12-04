@@ -5,6 +5,7 @@ using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Mail.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.Tables;
 using Microsoft.Extensions.Options;
 
 namespace EstrichOne.Api.Modules.Access;
@@ -29,8 +30,7 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
         section.AddParagraph($"Guten Tag {user.DisplayName},").Format.SpaceAfter = Unit.FromMillimeter(4);
         if (onboarding is not null)
         {
-            var welcome = section.AddParagraph($"herzlich willkommen im Team von {company.Name}. In diesem Schreiben finden Sie alles, was Sie für den Start benötigen: "
-                + "Ihre Zugangsdaten für EstrichONE (unsere Software für Bauakten, Planung und Baustellendokumentation), die Einrichtung der App und die ersten Schritte.");
+            var welcome = section.AddParagraph($"herzlich willkommen bei {company.Name}. Nachstehend erhalten Sie Ihre Zugangsdaten für EstrichONE.");
             welcome.Format.SpaceAfter = Unit.FromMillimeter(3);
             var facts = new List<(string, string)>();
             if (!string.IsNullOrWhiteSpace(onboarding.JobTitle)) facts.Add(("Tätigkeit", onboarding.JobTitle));
@@ -44,14 +44,14 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
             Heading(section, "Ihre Zugangsdaten");
         }
 
-        section.AddParagraph(onboarding is not null ? "Mit diesen Daten melden Sie sich im Browser und in der App an:" : reset
-            ? "Ihr Passwort für EstrichONE wurde zurückgesetzt. Mit den folgenden Daten melden Sie sich wieder an:"
-            : "für Sie wurde ein Zugang zu EstrichONE eingerichtet, unserer Software für Bauakten, Planung und Baustellendokumentation. Mit diesen Daten melden Sie sich an:");
+        section.AddParagraph(onboarding is not null ? "Anmeldung im Browser und in der App:" : reset
+            ? "Ihr Passwort für EstrichONE wurde zurückgesetzt. Ihre neuen Zugangsdaten:"
+            : "für Sie wurde ein Zugang zu EstrichONE eingerichtet. Ihre Zugangsdaten:");
 
         Table(section, [("Adresse", serverUrl, false), ("Benutzername", user.UserName, true), ("Einmalpasswort", password, true)]);
         if (onboarding is not null)
         {
-            var must = section.AddParagraph("Das Einmalpasswort gilt nur für die erste Anmeldung. Danach legen Sie ein eigenes Passwort fest.");
+            var must = section.AddParagraph("Das Einmalpasswort gilt nur für die erste Anmeldung.");
             must.Style = "Muted";
             must.Format.SpaceBefore = Unit.FromMillimeter(1);
         }
@@ -59,10 +59,10 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
         Heading(section, onboarding is not null ? "Erste Schritte" : "So geht es los");
         foreach (var (n, step) in new[]
         {
-            (1, $"Im Browser (PC, Tablet oder Handy) die Adresse {serverUrl} öffnen."),
+            (1, $"Adresse {serverUrl} im Browser öffnen."),
             (2, "Mit Benutzername und Einmalpasswort anmelden."),
-            (3, "Ein eigenes, sicheres Passwort festlegen. Das wird bei der ersten Anmeldung verlangt. Das Einmalpasswort gilt danach nicht mehr."),
-            (4, "App einrichten: die App „EstrichONE“ auf dem iPhone oder iPad installieren, die Adresse oben eintragen und mit Ihren Zugangsdaten anmelden. Firmengeräte richtet die IT über einen QR-Code ein."),
+            (3, "Eigenes Passwort festlegen. Das Einmalpasswort gilt danach nicht mehr."),
+            (4, "App „EstrichONE“ (iPhone, iPad) installieren, Adresse eintragen und anmelden. Firmengeräte richtet die IT per QR-Code ein."),
         })
         {
             var p = section.AddParagraph($"{n}.\t{step}");
@@ -86,13 +86,13 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
                 image.LockAspectRatio = true;
             }
 
-            var text = row.Cells[1].AddParagraph("App „EstrichONE“ öffnen, „Gerät einrichten“ wählen und den QR-Code scannen oder den Code eingeben:");
+            var text = row.Cells[1].AddParagraph("App „EstrichONE“ öffnen, „Gerät einrichten“ wählen, QR-Code scannen oder Code eingeben:");
             text.Format.SpaceAfter = Unit.FromMillimeter(2);
             var codeText = row.Cells[1].AddParagraph().AddFormattedText(code, TextFormat.Bold);
             codeText.Font.Size = 14;
             if (onboarding.DeviceCodeExpiresAt is { } expires)
             {
-                var valid = row.Cells[1].AddParagraph($"Gültig bis {PdfReport.DateTime(expires)}. Danach erzeugt die IT einen neuen Code.");
+                var valid = row.Cells[1].AddParagraph($"Gültig bis {PdfReport.DateTime(expires)}.");
                 valid.Style = "Muted";
                 valid.Format.SpaceBefore = Unit.FromMillimeter(2);
             }
@@ -107,46 +107,48 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
         if (onboarding is not null)
         {
             Heading(section, "Datenschutz");
-            var privacy = section.AddParagraph("EstrichONE verarbeitet Ihre Daten (Name, Kontakt, Einsätze, Arbeitszeiten, Fotos der Baustellendokumentation) nur für "
-                + "die Organisation Ihrer Arbeit im Unternehmen. Personalunterlagen und Krankmeldungen sehen nur berechtigte Personen der Personalverwaltung. "
-                + "Auskunft und Fragen: Ihre Personalabteilung.");
+            var privacy = section.AddParagraph("EstrichONE verarbeitet Ihre Daten (Name, Kontakt, Einsätze, Arbeitszeiten, Fotos) nur zur Organisation der Arbeit. "
+                + "Personalunterlagen und Krankmeldungen sehen nur berechtigte Personen. Auskunft: Personalabteilung.");
             privacy.Style = "Muted";
         }
 
-        var hint = section.AddParagraph("Bitte bewahren Sie dieses Schreiben vertraulich auf und geben Sie Ihr Passwort nicht weiter. Bei Fragen hilft Ihnen die IT-Administration.");
+        var hint = section.AddParagraph("Bitte vertraulich aufbewahren und das Passwort nicht weitergeben.");
         hint.Format.SpaceBefore = Unit.FromMillimeter(5);
-        hint.Style = "Muted";
-        section.AddParagraph("Mit freundlichen Grüßen").Format.SpaceBefore = Unit.FromMillimeter(8);
-        section.AddParagraph(company.Name).Format.SpaceBefore = Unit.FromMillimeter(6);
+        PdfReport.AddClosing(section, company, null);
         return PdfReport.Render(document);
     }
 
-    private static void Heading(Section section, string text)
-    {
-        var p = section.AddParagraph(text);
-        p.Format.SpaceBefore = Unit.FromMillimeter(6);
-        p.Format.SpaceAfter = Unit.FromMillimeter(1);
-        p.Format.Font.Bold = true;
-        p.Format.KeepWithNext = true;
-    }
+    private static void Heading(Section section, string text) => section.AddParagraph(text, StyleNames.Heading2);
 
+    /// <summary>Zugangsdaten: Bezeichnung klein serifenlos, Wert in Schreibmaschinenschrift, Linien oben und unten wie im Beleg.</summary>
     private static void Table(Section section, IEnumerable<(string Label, string Value, bool Strong)> rows)
     {
         var table = section.AddTable();
         table.Borders.Visible = false;
-        table.AddColumn(Unit.FromMillimeter(45));
-        table.AddColumn(Unit.FromMillimeter(115));
-        table.Format.SpaceBefore = Unit.FromMillimeter(2);
-        foreach (var (label, value, strong) in rows)
+        table.LeftPadding = 0;
+        table.AddColumn(Unit.FromMillimeter(40));
+        table.AddColumn(Unit.FromMillimeter(125));
+        var list = rows.ToList();
+        for (var i = 0; i < list.Count; i++)
         {
+            var (label, value, strong) = list[i];
             var row = table.AddRow();
             row.TopPadding = Unit.FromPoint(3);
             row.BottomPadding = Unit.FromPoint(3);
-            row.Shading.Color = PdfReport.Shade;
-            row.Cells[0].AddParagraph(label).Style = "Muted";
+            row.VerticalAlignment = VerticalAlignment.Center;
+            if (i == 0)
+            {
+                row.Borders.Top.Width = 0.75;
+                row.Borders.Top.Color = PdfReport.Text;
+            }
+
+            row.Borders.Bottom.Width = i == list.Count - 1 ? 0.75 : 0.25;
+            row.Borders.Bottom.Color = i == list.Count - 1 ? PdfReport.Text : PdfReport.Line;
+            row.Cells[0].AddParagraph(label).Style = "Label";
             var p = row.Cells[1].AddParagraph();
+            p.Format.SpaceAfter = 0;
             var text = p.AddFormattedText(value, strong ? TextFormat.Bold : TextFormat.NotBold);
-            text.Font.Size = strong ? 11.5 : 9.5;
+            text.Font.Size = strong ? 11 : 9.5;
         }
     }
 
