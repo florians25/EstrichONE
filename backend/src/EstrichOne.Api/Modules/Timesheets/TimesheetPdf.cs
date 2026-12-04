@@ -6,8 +6,8 @@ using MigraDoc.DocumentObjectModel.Tables;
 namespace EstrichOne.Api.Modules.Timesheets;
 
 /// <summary>
-/// PDF der Stundenzettel im Aufbau der Excel-Vorlage (Querformat) im ERP-Stil: Belegkopf mit Mitarbeiter und Monat, links die Tage, rechts Urlaub,
-/// Krankentage und Verpflegungsaufwand des Jahres, darunter die Lohnarten und die Unterschriftsfelder. Sammel-PDF für den Steuerberater mit Übersicht vorneweg.
+/// PDF der Stundenzettel im Aufbau der Excel-Vorlage (Querformat) im ERP-Stil: Belegkopf mit Mitarbeiter und Monat, Seite 1 die Tage mit
+/// Summenzeile, Seite 2 Lohnarten, Urlaub, Krankentage und Verpflegungsaufwand des Jahres, Stundenlohn und die Unterschriftsfelder. Sammel-PDF für den Steuerberater mit Übersicht vorneweg.
 /// </summary>
 internal static class TimesheetPdf
 {
@@ -15,24 +15,24 @@ internal static class TimesheetPdf
     private static readonly Color Weekend = PdfReport.Shade;
     private static readonly Color HolidayTint = Color.FromRgb(0xE4, 0xE6, 0xE8);
 
-    /// <summary>Spalten A bis M der Vorlage mit deren Überschriften.</summary>
+    /// <summary>Spalten A bis M der Vorlage mit deren Überschriften; Baustelle (M bis O verbunden) als breites Feld für die Arbeitsbeschreibung.</summary>
     private static readonly (string Title, double Width, ParagraphAlignment Align)[] DayColumns =
     [
-        ("Datum", 1.5, ParagraphAlignment.Left), ("Tag", 0.5, ParagraphAlignment.Left), ("Uhrzeit Anfang", 0.9, ParagraphAlignment.Center),
-        ("Uhrzeit Ende", 0.9, ParagraphAlignment.Center), ("Pause", 0.8, ParagraphAlignment.Center), ("Arbeits-Dauer", 0.95, ParagraphAlignment.Right),
-        ("Akkord", 1.75, ParagraphAlignment.Right), ("Anzahl Arbeiter", 0.9, ParagraphAlignment.Center), ("m²", 1.1, ParagraphAlignment.Right),
-        ("Lohn", 1.75, ParagraphAlignment.Right), ("Zuschlag", 1.55, ParagraphAlignment.Right), ("Lohn gesamt", 1.9, ParagraphAlignment.Right),
-        ("Baustelle", 3.1, ParagraphAlignment.Left),
+        ("Datum", 1.7, ParagraphAlignment.Left), ("Tag", 0.6, ParagraphAlignment.Left), ("Uhrzeit Anfang", 1.1, ParagraphAlignment.Center),
+        ("Uhrzeit Ende", 1.1, ParagraphAlignment.Center), ("Pause", 1.0, ParagraphAlignment.Center), ("Arbeits-Dauer", 1.2, ParagraphAlignment.Right),
+        ("Akkord", 1.9, ParagraphAlignment.Right), ("Anzahl Arbeiter", 1.2, ParagraphAlignment.Center), ("m²", 1.3, ParagraphAlignment.Right),
+        ("Lohn", 1.9, ParagraphAlignment.Right), ("Zuschlag", 1.7, ParagraphAlignment.Right), ("Lohn gesamt", 2.0, ParagraphAlignment.Right),
+        ("Baustelle", 10.0, ParagraphAlignment.Left),
     ];
 
-    /// <summary>Zeichen der Spalte Baustelle in einer Zeile (6,5 pt Schreibmaschinenschrift), damit jeder Tag genau eine Zeile hoch bleibt.</summary>
-    private const int SiteChars = 21;
+    /// <summary>Zeichen der Spalte Baustelle in einer Zeile (7 pt Schreibmaschinenschrift), damit jeder Tag genau eine Zeile hoch bleibt.</summary>
+    private const int SiteChars = 64;
 
-    /// <summary>Zeilen des Unterschriftsfelds im Nebenbereich (Überschrift, Feld, Zeile darunter).</summary>
-    private const int SignatureFieldRows = 4;
-
-    private const double Gap = 0.3;
-    private static readonly double[] SideWidths = [2.2, 2.0, 1.2, 1.8, 1.6];
+    /// <summary>Kästen der Jahresübersicht auf Seite 2 (Breiten in cm): Urlaub, Krankentage, Verpflegungsaufwand.</summary>
+    private static readonly double[] VacationWidths = [3.4, 2.9, 2.5];
+    private static readonly double[] SickWidths = [6.3, 2.0, 2.0];
+    private static readonly double[] MealWidths = [2.3, 1.0, 2.3, 1.0];
+    private const double BoxGap = 0.5;
 
     public static byte[] Single(PdfCompany company, TimesheetResponse sheet)
     {
@@ -97,8 +97,8 @@ internal static class TimesheetPdf
     }
 
     /// <summary>
-    /// Stundenzettel eines Mitarbeiters auf genau einer Seite: Tage mit Summenzeile (eine Zeile je Tag, Tabelle hält zusammen), daneben
-    /// Urlaub, Krankentage, Verpflegungsaufwand und die Unterschriftsfelder, darunter die Lohnarten.
+    /// Stundenzettel eines Mitarbeiters auf zwei Seiten wie die Excel-Vorlage: Seite 1 alle Tage mit Summenzeile (je Tag eine Zeile, die Tabelle
+    /// hält zusammen); Seite 2 Lohnarten, Urlaub, Krankentage und Verpflegungsaufwand des Jahres, Stundenlohn und die Unterschriftsfelder.
     /// </summary>
     private static void AddSheet(Section section, PdfCompany company, TimesheetResponse s)
     {
@@ -109,56 +109,29 @@ internal static class TimesheetPdf
             ("Status", s.Status == TimesheetStatus.Closed ? $"Abgeschlossen {PdfReport.Date(s.ClosedAt is { } c ? DateOnly.FromDateTime(c.LocalDateTime) : null)}" : $"Entwurf: {s.StatusText}"),
         ]);
 
-        // Nebenbereich und Unterschriftsfelder neben den Tagen; reicht der Platz nicht (viele Urlaubszeiträume), entfallen
-        // zuerst die Leerzeilen zwischen den Kästen, dann wird das Unterschriftsfeld niedriger.
-        var side = SideRows(s);
-        var fieldRows = SignatureFieldRows;
-        if (side.Count + fieldRows + 3 > s.Days.Count)
-        {
-            side.RemoveAll(r => r.Blank);
-            fieldRows = Math.Clamp(s.Days.Count - side.Count - 3, 2, SignatureFieldRows);
-        }
-
-        var columns = DayColumns.Concat([("", Gap, ParagraphAlignment.Left)])
-            .Concat(SideWidths.Select(w => ("", w, ParagraphAlignment.Left))).ToArray();
-        var table = PdfReport.AddTable(section, columns);
-        table.Format.Font.Size = 6.5;
-        table.TopPadding = Unit.FromPoint(0.3);
-        table.BottomPadding = Unit.FromPoint(0.3);
+        var table = PdfReport.AddTable(section, DayColumns);
+        table.Format.Font.Size = 7;
+        table.TopPadding = Unit.FromPoint(0.8);
+        table.BottomPadding = Unit.FromPoint(0.8);
         table.LeftPadding = Unit.FromPoint(1.5);
         table.RightPadding = Unit.FromPoint(1.5);
         table.Format.LineSpacingRule = LineSpacingRule.Single;
         table.KeepTogether = true;
+        table.Columns[DayColumns.Length - 1].LeftPadding = Unit.FromPoint(6);
         table.Rows[0].Format.Font.Size = 7;
-        table.Rows[0].TopPadding = Unit.FromPoint(2.5);
-        table.Rows[0].BottomPadding = Unit.FromPoint(2.5);
-
-        var firstSide = DayColumns.Length + 1;
-        var signatureRow = side.Count + 1;
-        var rowCount = Math.Max(s.Days.Count, signatureRow + fieldRows + 2);
-        for (var r = 0; r < rowCount; r++)
+        table.Rows[0].TopPadding = Unit.FromPoint(2);
+        table.Rows[0].BottomPadding = Unit.FromPoint(2);
+        foreach (var day in s.Days)
         {
             var row = table.AddRow();
             row.VerticalAlignment = VerticalAlignment.Center;
-            if (r < s.Days.Count)
-            {
-                FillDay(row, s.Days[r]);
-            }
-
-            if (r < side.Count)
-            {
-                FillSide(row, firstSide, side[r]);
-            }
+            FillDay(row, day);
         }
 
         var total = table.AddRow();
         total.Format.Font.Bold = true;
-        for (var i = 0; i < DayColumns.Length; i++)
-        {
-            total.Cells[i].Borders.Top.Width = 0.75;
-            total.Cells[i].Borders.Top.Color = PdfReport.Text;
-        }
-
+        total.Borders.Top.Width = 0.75;
+        total.Borders.Top.Color = PdfReport.Text;
         total.Cells[0].AddParagraph("Summe");
         total.Cells[0].MergeRight = 4;
         total.Cells[5].AddParagraph(Duration(s.Totals.Minutes));
@@ -168,32 +141,29 @@ internal static class TimesheetPdf
         total.Cells[10].AddParagraph(Money(s.Totals.Supplement));
         total.Cells[11].AddParagraph(Money(s.Totals.Total));
         total.Cells[12].AddParagraph($"{s.Totals.AwayDays} Tage auswärts");
-        total.TopPadding = Unit.FromPoint(1.5);
-        total.BottomPadding = Unit.FromPoint(1.5);
+        total.TopPadding = Unit.FromPoint(2);
+        total.BottomPadding = Unit.FromPoint(2);
 
-        PdfReport.AddSignatures(table, 1 + signatureRow, firstSide, [2, 3], fieldRows,
-            new PdfSignature("Mitarbeiter", "Datum, Unterschrift Mitarbeiter"),
-            new PdfSignature($"Für {company.Name}", "Datum, Unterschrift Arbeitgeber", Stamp: true));
-
-        // Lohnarten (Zeilen 40 bis 48 der Vorlage), kompakt unter den Tagen.
-        section.AddParagraph().Format.SpaceAfter = Unit.FromPoint(1);
+        // Seite 2: Lohnarten (Zeilen 40 bis 48 der Vorlage).
+        section.AddPageBreak();
+        section.AddParagraph("Lohnarten", StyleNames.Heading2);
         var wages = PdfReport.AddTable(section,
-            ("Lohnart", 6.0, ParagraphAlignment.Left), ("Einheit", 2.4, ParagraphAlignment.Left), ("Menge", 2.6, ParagraphAlignment.Right),
-            ("Faktor", 2.6, ParagraphAlignment.Right), ("Betrag", 3.0, ParagraphAlignment.Right), ("", 0.6, ParagraphAlignment.Left),
-            ("Zeitlohn Std", 2.6, ParagraphAlignment.Right), ("Bez. Std", 2.6, ParagraphAlignment.Right));
-        wages.Format.Font.Size = 7;
-        wages.Format.LineSpacingRule = LineSpacingRule.Single;
-        wages.TopPadding = Unit.FromPoint(0.5);
-        wages.BottomPadding = Unit.FromPoint(0.5);
-        wages.Rows[0].TopPadding = Unit.FromPoint(1.5);
-        wages.Rows[0].BottomPadding = Unit.FromPoint(1.5);
+            ("Lohnart", 5.2, ParagraphAlignment.Left), ("Einheit", 2.2, ParagraphAlignment.Left), ("Menge", 2.6, ParagraphAlignment.Right),
+            ("Faktor", 2.6, ParagraphAlignment.Right), ("Betrag", 3.0, ParagraphAlignment.Right), ("", 0.8, ParagraphAlignment.Left),
+            ("Zeitlohn Std", 2.4, ParagraphAlignment.Right), ("Bez. Std", 2.4, ParagraphAlignment.Right), ("Stundenlohn", 2.6, ParagraphAlignment.Right),
+            ("Zuschlag je Stunde", 2.9, ParagraphAlignment.Right));
+        wages.Format.Font.Size = 8;
+        wages.TopPadding = Unit.FromPoint(1.2);
+        wages.BottomPadding = Unit.FromPoint(1.2);
         wages.KeepTogether = true;
         for (var i = 0; i < s.Wages.Lines.Count; i++)
         {
             var line = s.Wages.Lines[i];
+            var first = i == 0;
             var row = PdfReport.AddRow(wages, line.Name, line.Unit,
                 line.Quantity is { } q ? (line.QuantityIsMoney ? Money(q) : Number(q)) : "", Money(line.Factor), Money(line.Amount), "",
-                i == 0 ? Number(s.Wages.TimeWageHours) : "", i == 0 ? Number(s.Wages.PaidHours) : "");
+                first ? Number(s.Wages.TimeWageHours) : "", first ? Number(s.Wages.PaidHours) : "",
+                first ? Money(s.HourlyRateEffective) : "", first ? Money(s.SupplementEffective) : "");
             row.Cells[5].Borders.Bottom.Visible = false;
         }
 
@@ -206,14 +176,21 @@ internal static class TimesheetPdf
         gross.Cells[3].AddParagraph("Lohn / Gehalt");
         gross.Cells[4].AddParagraph(Money(s.Wages.Gross));
         gross.Cells[5].Borders.Top.Visible = false;
-        gross.KeepWith = 0;
+
+        // Jahresübersicht: Urlaub, Krankentage (mit AU) und Verpflegungsaufwand nebeneinander.
+        var y = s.YearSummary;
+        section.AddParagraph($"Jahresübersicht {y.Year}", StyleNames.Heading2);
+        AddYearBoxes(section, [VacationRows(y), SickRows(y), MealRows(y)], [VacationWidths, SickWidths, MealWidths]);
 
         if (!string.IsNullOrWhiteSpace(s.Header.Notes))
         {
             var notes = section.AddParagraph($"Bemerkungen: {s.Header.Notes}");
-            notes.Format.SpaceBefore = Unit.FromPoint(6);
+            notes.Format.SpaceBefore = Unit.FromPoint(8);
         }
 
+        PdfReport.AddSignatures(section, 1.6,
+            new PdfSignature("Mitarbeiter", "Datum, Unterschrift Mitarbeiter"),
+            new PdfSignature($"Für {company.Name}", "Datum, Unterschrift Arbeitgeber", Stamp: true));
     }
 
     private static void FillDay(Row row, TimesheetDayView d)
@@ -261,50 +238,105 @@ internal static class TimesheetPdf
 
     private sealed record SideCell(string Text, int Merge = 0, ParagraphAlignment Align = ParagraphAlignment.Left);
 
-    private sealed record SideRow(IReadOnlyList<SideCell> Cells, bool Title = false, bool Bold = false, bool Muted = false, bool Blank = false);
+    private sealed record SideRow(IReadOnlyList<SideCell> Cells, bool Title = false, bool Bold = false, bool Muted = false);
 
-    private static List<SideRow> SideRows(TimesheetResponse s)
+    private const ParagraphAlignment R = ParagraphAlignment.Right;
+
+    /// <summary>Urlaub des Jahres (P8 bis R25): Urlaubsanspruch, Anspruch Vorjahr, Gesamtanspruch, Zeiträume mit Anzahl Tage und Resturlaub.</summary>
+    private static List<SideRow> VacationRows(TimesheetYearSummary y)
     {
-        var y = s.YearSummary;
-        const ParagraphAlignment R = ParagraphAlignment.Right;
         var rows = new List<SideRow>
         {
-            new([new($"Urlaub {y.Year}", 4)], Title: true),
-            new([new("Urlaubsanspruch"), new(Days(y.Entitlement), Align: R), new("Anspruch Vorjahr", 1), new(Days(y.CarryOver), Align: R)]),
-            new([new("Gesamtanspruch", 3), new(Days(y.TotalEntitlement), Align: R)], Bold: true),
-            new([new("Datum", 2), new("Anzahl Tage", Align: R), new("Resturlaub", Align: R)], Muted: true),
+            new([new($"Urlaub {y.Year}", 2)], Title: true),
+            new([new("Urlaubsanspruch"), new("Anspruch Vorjahr", Align: R), new("Gesamtanspruch", Align: R)], Muted: true),
+            new([new(Days(y.Entitlement)), new(Days(y.CarryOver), Align: R), new(Days(y.TotalEntitlement), Align: R)], Bold: true),
+            new([new("Datum"), new("Anzahl Tage", Align: R), new("Resturlaub", Align: R)], Muted: true),
         };
         rows.AddRange(y.Vacation.Count == 0
-            ? [new SideRow([new("Kein Urlaub genommen", 4)], Muted: true)]
-            : y.Vacation.Select(p => new SideRow([new(p.Text, 2), new(Days(p.Days), Align: R), new(Days(p.Running), Align: R)])));
-        rows.Add(new SideRow([new("Genommen, Rest", 2), new(Days(y.VacationTaken), Align: R), new(Days(y.VacationRemaining), Align: R)], Bold: true));
-        rows.Add(new SideRow([], Blank: true));
-        rows.Add(new SideRow([new($"Krankentage {y.Year}", 4)], Title: true));
-        rows.Add(new SideRow([new("Datum", 2), new("Anzahl Tage", Align: R), new("Insgesamt", Align: R)], Muted: true));
-        rows.AddRange(y.Sick.Count == 0
-            ? [new SideRow([new("Keine Krankentage", 4)], Muted: true)]
-            : y.Sick.Select(p => new SideRow([new(p.Text, 2), new(Days(p.Days), Align: R), new(Days(p.Running), Align: R)])));
-        rows.Add(new SideRow([], Blank: true));
-        rows.Add(new SideRow([new($"Verpflegungsaufwand {y.Year}", 4)], Title: true));
-        rows.Add(new SideRow([new("Anzahl der Tage, an denen der Mitarbeiter mehr als", 4)], Muted: true));
-        rows.Add(new SideRow([new("8 Stunden von seinem Wohnort abwesend war", 4)], Muted: true));
-        for (var m = 0; m < 6; m++)
-        {
-            rows.Add(new SideRow([new(MonthName(m + 1)), new(y.MealDays[m].ToString(German), Align: R), new(MonthName(m + 7), 1),
-                new(y.MealDays[m + 6].ToString(German), Align: R)]));
-        }
-
-        rows.Add(new SideRow([new("Gesamt-Anzahl", 3), new(y.MealTotal.ToString(German), Align: R)], Bold: true));
+            ? [new SideRow([new("Kein Urlaub genommen", 2)], Muted: true)]
+            : y.Vacation.Select(p => new SideRow([new(p.Text), new(Days(p.Days), Align: R), new(Days(p.Running), Align: R)])));
+        rows.Add(new SideRow([new("Genommen, Rest"), new(Days(y.VacationTaken), Align: R), new(Days(y.VacationRemaining), Align: R)], Bold: true));
         return rows;
     }
 
-    private static void FillSide(Row row, int first, SideRow side)
+    /// <summary>Krankentage des Jahres (P26 bis R39), Krank und Krank mit AU gemeinsam; Zeiträume mit AU tragen das im Text.</summary>
+    private static List<SideRow> SickRows(TimesheetYearSummary y)
     {
-        if (side.Blank)
+        var rows = new List<SideRow>
         {
-            return;
+            new([new($"Krankentage {y.Year}", 2)], Title: true),
+            new([new("Datum"), new("Anzahl Tage", Align: R), new("Insgesamt", Align: R)], Muted: true),
+        };
+        rows.AddRange(y.Sick.Count == 0
+            ? [new SideRow([new("Keine Krankentage", 2)], Muted: true)]
+            : y.Sick.Select(p => new SideRow([new(p.Text), new(Days(p.Days), Align: R), new(Days(p.Running), Align: R)])));
+        rows.Add(new SideRow([new("Krankentage gesamt, davon mit AU"), new(Days(y.SickTotal), Align: R), new(Days(y.SickCertifiedTotal), Align: R)], Bold: true));
+        return rows;
+    }
+
+    /// <summary>Verpflegungsaufwand des Jahres (T8 bis W20): Tage mit mehr als 8 Stunden Abwesenheit vom Wohnort je Monat.</summary>
+    private static List<SideRow> MealRows(TimesheetYearSummary y)
+    {
+        var rows = new List<SideRow>
+        {
+            new([new($"Verpflegungsaufwand {y.Year}", 3)], Title: true),
+            new([new("Anzahl der Tage, an denen der", 3)], Muted: true),
+            new([new("Mitarbeiter mehr als 8 Stunden", 3)], Muted: true),
+            new([new("von seinem Wohnort abwesend war", 3)], Muted: true),
+        };
+        for (var m = 0; m < 6; m++)
+        {
+            rows.Add(new SideRow([new(MonthName(m + 1)), new(y.MealDays[m].ToString(German), Align: R), new(MonthName(m + 7)),
+                new(y.MealDays[m + 6].ToString(German), Align: R)]));
         }
 
+        rows.Add(new SideRow([new("Gesamt-Anzahl", 2), new(y.MealTotal.ToString(German), Align: R)], Bold: true));
+        return rows;
+    }
+
+    /// <summary>Kästen nebeneinander in einer Tabelle (je Kasten eigene Spalten, dazwischen ein Abstand), Zeilen von oben gefüllt.</summary>
+    private static void AddYearBoxes(Section section, IReadOnlyList<List<SideRow>> boxes, IReadOnlyList<double[]> widths)
+    {
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.Format.Font.Size = 7;
+        table.Format.LineSpacingRule = LineSpacingRule.Single;
+        table.TopPadding = Unit.FromPoint(1);
+        table.BottomPadding = Unit.FromPoint(1);
+        table.LeftPadding = Unit.FromPoint(2);
+        table.RightPadding = Unit.FromPoint(2);
+        table.KeepTogether = true;
+        var first = new List<int>();
+        for (var b = 0; b < boxes.Count; b++)
+        {
+            if (b > 0)
+            {
+                table.AddColumn(Unit.FromCentimeter(BoxGap));
+            }
+
+            first.Add(table.Columns.Count);
+            foreach (var w in widths[b])
+            {
+                table.AddColumn(Unit.FromCentimeter(w));
+            }
+        }
+
+        var count = boxes.Max(b => b.Count);
+        for (var r = 0; r < count; r++)
+        {
+            var row = table.AddRow();
+            for (var b = 0; b < boxes.Count; b++)
+            {
+                if (r < boxes[b].Count)
+                {
+                    FillSide(row, first[b], widths[b].Length, boxes[b][r]);
+                }
+            }
+        }
+    }
+
+    private static void FillSide(Row row, int first, int width, SideRow side)
+    {
         var column = first;
         foreach (var cell in side.Cells)
         {
@@ -312,8 +344,6 @@ internal static class TimesheetPdf
             var paragraph = target.AddParagraph(cell.Text);
             paragraph.Format.Alignment = cell.Align;
             target.MergeRight = cell.Merge;
-            target.Borders.Bottom.Width = 0.3;
-            target.Borders.Bottom.Color = PdfReport.Line;
             if (side.Title)
             {
                 target.Shading.Color = PdfReport.Shade;
@@ -333,8 +363,7 @@ internal static class TimesheetPdf
             column += cell.Merge + 1;
         }
 
-        // Rest der Zeile ohne Linie lassen, damit die Kästen sauber wirken.
-        for (var c = column; c < first + SideWidths.Length; c++)
+        for (var c = first; c < first + width; c++)
         {
             row.Cells[c].Borders.Bottom.Width = 0.3;
             row.Cells[c].Borders.Bottom.Color = PdfReport.Line;

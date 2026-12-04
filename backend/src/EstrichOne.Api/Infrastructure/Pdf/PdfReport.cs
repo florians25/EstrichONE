@@ -487,31 +487,6 @@ public static class PdfReport
         }
     }
 
-    /// <summary>
-    /// Unterschriftsfelder innerhalb einer bestehenden Tabelle (z. B. im Nebenbereich des Stundenzettels, damit alles auf eine Seite passt):
-    /// je Feld eine Überschriftszeile, ein Feld über <paramref name="fieldRows"/> Zeilen und eine Zeile darunter; Breite je Feld
-    /// laut <paramref name="spans"/> (Anzahl Spalten), beginnend bei <paramref name="column"/>.
-    /// </summary>
-    public static void AddSignatures(Table table, int row, int column, int[] spans, int fieldRows, params PdfSignature[] boxes)
-    {
-        var height = 0.0;
-        var c = column;
-        for (var i = 0; i < boxes.Length; c += spans[i], i++)
-        {
-            var span = spans[i];
-            var top = table.Rows[row].Cells[c];
-            var field = table.Rows[row + 1].Cells[c];
-            var bottom = table.Rows[row + 1 + fieldRows].Cells[c];
-            foreach (var cell in new[] { top, field, bottom })
-            {
-                cell.MergeRight = span - 1;
-            }
-
-            field.MergeDown = fieldRows - 1;
-            SignatureCells(top, field, bottom, boxes[i], height);
-        }
-    }
-
     private static void SignatureCells(Cell top, Cell area, Cell caption, PdfSignature b, double height)
     {
         top.Borders.Top.Width = 0.75;

@@ -49,6 +49,16 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
     private static async Task EnableAsync(HttpClient admin, bool on = true) =>
         (await admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["timesheets"] = on } }, Ct)).EnsureSuccessStatusCode();
 
+    /// <summary>Stundenzettel-PDF: genau zwei Seiten, Text je Seite (Seite 1 Tage mit Summenzeile, Seite 2 der Rest).</summary>
+    private static (string Days, string Others) TwoPages(byte[] pdf, string sample)
+    {
+        var text = PdfText.Of(pdf, sample);
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        document.NumberOfPages.ShouldBe(2, text);
+        string Page(int n) => string.Join(' ', document.GetPage(n).GetWords().Select(w => w.Text));
+        return (Page(1), Page(2));
+    }
+
     private static object Save(TimesheetResponse sheet, Func<TimesheetDayView, TimesheetDayView>? change = null, TimesheetHeader? header = null) => new
     {
         header = header ?? sheet.Header,
@@ -267,31 +277,32 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         xml.ShouldContain("Krank mit AU");
         xml.ShouldContain("(davon 2 mit AU)");
 
-        // PDF: Monat mit 31 Tagen, Wochenenden, Feiertagen, Krank mit AU und langen Baustellennamen auf genau einer Seite samt Summenzeile.
+        // PDF: Monat mit 31 Tagen, Wochenenden, Feiertagen, Krank mit AU und langen Baustellennamen. Seite 1 alle Tage samt Summenzeile,
+        // Baustelle in einer Zeile; Seite 2 Lohnarten, Jahresübersicht und Unterschriften.
         using var pdf = await office.GetAsync($"/api/v1/timesheets/{sheet.Id}/pdf", Ct);
         pdf.EnsureSuccessStatusCode();
         var bytes = await pdf.Content.ReadAsByteArrayAsync(Ct);
         bytes.Length.ShouldBeGreaterThan(1000);
-        var text = PdfText.Of(bytes, "stundenzettel-31-tage");
-        using (var document = UglyToad.PdfPig.PdfDocument.Open(bytes))
+        var (days, rest) = TwoPages(bytes, "stundenzettel-31-tage");
+        foreach (var expected in new[] { "01.05.2027", "31.05.2027", "Summe", "Krank mit AU", "Feiertag: Christi Himmelfahrt", "Neubau Mehrfamilienhaus mit Tiefgarage" })
         {
-            document.NumberOfPages.ShouldBe(1, text);
+            days.ShouldContain(expected);
         }
 
-        foreach (var expected in new[] { "31.05.2027", "Summe", "Krank mit AU", "Feiertag:", "Neubau Mehrfamilien", "Lohn / Gehalt", "Firmenstempel" })
+        foreach (var expected in new[] { "Lohn / Gehalt", "Krankentage 2027", "(davon 2 mit AU)", "Firmenstempel" })
         {
-            text.ShouldContain(expected);
+            rest.ShouldContain(expected);
         }
     }
 
     [Fact]
-    public async Task Pdf_ShowsEverythingFromTheExcelTemplate_OnOnePage_EvenWithManyVacationPeriods()
+    public async Task Pdf_ShowsEverythingFromTheExcelTemplate_DaysWithSumOnPageOne_RestOnPageTwo()
     {
         var (admin, office, anna, employeeId, _) = await ArrangeAsync();
         using var _a = admin;
         using var _o = office;
 
-        // Sechs weitere Urlaubszeiträume und eine Krankheit vor Mai: die Jahresübersicht wird lang.
+        // Sechs weitere Urlaubszeiträume und eine Krankheit mit AU vor Mai: die Jahresübersicht wird lang.
         foreach (var (from, to) in new[] { ("01-04", "01-08"), ("01-25", "01-25"), ("02-15", "02-19"), ("03-08", "03-08"), ("03-22", "03-26"), ("04-12", "04-12") })
         {
             await SendAsync<JsonNode>(office, HttpMethod.Put, $"/api/v1/planning/absences/{Guid.CreateVersion7()}", new
@@ -317,25 +328,30 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         using var pdf = await office.GetAsync($"/api/v1/timesheets/{sheet.Id}/pdf", Ct);
         pdf.EnsureSuccessStatusCode();
         var bytes = await pdf.Content.ReadAsByteArrayAsync(Ct);
-        var text = PdfText.Of(bytes, "stundenzettel-wie-excel");
-        using (var document = UglyToad.PdfPig.PdfDocument.Open(bytes))
-        {
-            document.NumberOfPages.ShouldBe(1, text);
-        }
+        var (days, rest) = TwoPages(bytes, "stundenzettel-wie-excel");
 
-        // Kopf, Spalten A bis M, Jahresübersichten (P bis W), Lohnarten (Zeilen 40 bis 48) und Unterschrift wie in der Vorlage.
+        // Seite 1: Kopf und Spalten A bis M der Vorlage mit Summenzeile.
         foreach (var expected in new[]
         {
             "Arbeitszeitnachweis Mai 2027", "Mitarbeiter", "Personalnummer", "Stundenlohn", "Zuschlag je Stunde",
-            "Datum", "Tag", "Uhrzeit", "Anfang", "Ende", "Pause", "Arbeits-", "Dauer", "Akkord", "Anzahl", "Arbeiter", "m²", "Lohn", "Zuschlag", "Baustelle", "Summe",
-            "Urlaub 2027", "Urlaubsanspruch", "Anspruch Vorjahr", "Gesamtanspruch", "Anzahl Tage", "Resturlaub", "04.01. bis 08.01.2027",
-            "Krankentage 2027", "Insgesamt", "Verpflegungsaufwand 2027", "von seinem Wohnort abwesend war", "Januar", "Dezember", "Gesamt-Anzahl",
-            "Lohnart", "Einheit", "Menge", "Faktor", "Betrag", "Zeitlohn Std", "Bez. Std",
-            "Akkordlohn", "Urlaub", "unbezahlter Urlaub", "Feiertag", "Lohnfortzahlung", "Weihnachtsgeld", "schlecht Wetter", "Abschlag", "Lohn / Gehalt",
-            "Unterschrift Mitarbeiter", "Firmenstempel", "Akkord laut Aufmaß",
+            "Datum", "Tag", "Uhrzeit", "Anfang", "Ende", "Pause", "Arbeits-", "Dauer", "Akkord", "Anzahl", "Arbeiter", "m²", "Lohn", "Zuschlag", "Baustelle",
+            "01.05.2027", "31.05.2027", "Halle Nord", "Schlechtwetter", "Summe",
         })
         {
-            text.ShouldContain(expected);
+            days.ShouldContain(expected);
+        }
+
+        // Seite 2: Lohnarten (Zeilen 40 bis 48), Jahresübersichten (P bis W), Stundenlohn und Unterschriften wie in der Vorlage.
+        foreach (var expected in new[]
+        {
+            "Lohnart", "Einheit", "Menge", "Faktor", "Betrag", "Zeitlohn Std", "Bez. Std",
+            "Akkordlohn", "Urlaub", "unbezahlter Urlaub", "Feiertag", "Lohnfortzahlung", "Weihnachtsgeld", "schlecht Wetter", "Abschlag", "Lohn / Gehalt",
+            "Urlaub 2027", "Urlaubsanspruch", "Anspruch Vorjahr", "Gesamtanspruch", "Anzahl Tage", "Resturlaub", "04.01. bis 08.01.2027",
+            "Krankentage 2027", "Insgesamt", "mit AU", "Verpflegungsaufwand 2027", "von seinem Wohnort abwesend war", "Januar", "Dezember", "Gesamt-Anzahl",
+            "Stundenlohn", "Unterschrift Mitarbeiter", "Firmenstempel", "Akkord laut Aufmaß",
+        })
+        {
+            rest.ShouldContain(expected);
         }
     }
 

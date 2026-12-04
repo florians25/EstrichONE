@@ -43,8 +43,8 @@ Die Druckseiten der Weboberfläche zeigen dieselben PDFs.
   Schreibmaschinenschrift), Positionstabellen mit Linien (Positionen 10, 20, 30), Unterschriftsfelder mit gestricheltem
   Feld für den Firmenstempel, Falz- und Lochmarken bei Briefen im Hochformat, Fußzeile mit „Seite x von y“.
   Querformatige Listen haben denselben Kopf ohne Anschrift, Titel links und Informationsblock daneben.
-- Der Stundenzettel eines Mitarbeiters passt immer auf eine Seite (je Tag eine Zeile, Summenzeile und Lohnarten auf
-  derselben Seite).
+- Stundenzettel wie die Excel-Vorlage auf zwei Seiten: Seite 1 alle Tage mit Summenzeile (je Tag eine Zeile), Seite 2
+  Lohnarten, Jahresübersicht (Urlaub, Krankentage, Verpflegungsaufwand) und Unterschriftsfelder.
 
 - QuestPDF wurde geprüft und nicht gewählt: Die Community-Lizenz ist nur bis zu einer Umsatzgrenze kostenlos; für
   Kunden-Installationen wäre eine kostenpflichtige Lizenz nötig.
