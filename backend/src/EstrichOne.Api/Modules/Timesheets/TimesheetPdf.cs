@@ -13,7 +13,11 @@ internal static class TimesheetPdf
 {
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
     private static readonly Color Weekend = PdfReport.Shade;
-    private static readonly Color HolidayTint = Color.FromRgb(0xE4, 0xE6, 0xE8);
+    // Feiertage rot, Krank und Krank mit AU orange hinterlegt; die Tagesart in der Spalte Baustelle in derselben Farbe.
+    private static readonly Color HolidayTint = Color.FromRgb(0xFB, 0xE3, 0xE3);
+    private static readonly Color HolidayText = Color.FromRgb(0xB0, 0x1E, 0x1E);
+    private static readonly Color SickTint = Color.FromRgb(0xFD, 0xEB, 0xD3);
+    private static readonly Color SickText = Color.FromRgb(0xB3, 0x5A, 0x00);
 
     /// <summary>Spalten A bis M der Vorlage mit deren Überschriften; Baustelle (M bis O verbunden) als breites Feld für die Arbeitsbeschreibung.</summary>
     private static readonly (string Title, double Width, ParagraphAlignment Align)[] DayColumns =
@@ -195,7 +199,9 @@ internal static class TimesheetPdf
 
     private static void FillDay(Row row, TimesheetDayView d)
     {
-        var shade = d.HolidayName is not null ? HolidayTint : d.Weekend ? Weekend : Colors.Transparent;
+        var holiday = d.HolidayName is not null || d.Kind == TimesheetDayKind.Holiday;
+        var sick = d.Kind is TimesheetDayKind.Sick or TimesheetDayKind.SickCertified;
+        var shade = holiday ? HolidayTint : sick ? SickTint : d.Weekend ? Weekend : Colors.Transparent;
         for (var i = 0; i < DayColumns.Length; i++)
         {
             row.Cells[i].Shading.Color = shade;
@@ -217,7 +223,8 @@ internal static class TimesheetPdf
         row.Cells[10].AddParagraph(worked && d.Supplement != 0 ? Money(d.Supplement) : "");
         row.Cells[11].AddParagraph(worked ? Money(d.Total) : "");
         var site = string.Join(", ", new[] { KindText(d), d.Site, d.Note }.Where(t => !string.IsNullOrWhiteSpace(t)));
-        row.Cells[12].AddParagraph(Shorten(site, SiteChars));
+        var siteText = row.Cells[12].AddParagraph(Shorten(site, SiteChars));
+        if (holiday || sick) siteText.Format.Font.Color = holiday ? HolidayText : SickText;
     }
 
     public static string? KindText(TimesheetDayView d)

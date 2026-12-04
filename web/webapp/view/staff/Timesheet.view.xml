@@ -78,8 +78,8 @@
 									<footer><Text text="{view>/totals/awayText}" class="eoStrong eoTabular"/></footer></Column>
 							</columns>
 							<items>
-								<ColumnListItem vAlign="Middle">
-									<customData><core:CustomData key="day" value="{view>dayType}" writeToDom="true"/></customData>
+								<ColumnListItem vAlign="Middle" highlight="{= ${view>dayType} === 'holiday' || ${view>kindKey} === 'holiday' ? 'Error' : ${view>kindKey} === 'sick' || ${view>kindKey} === 'sickCertified' ? 'Warning' : 'None' }">
+									<customData><core:CustomData key="day" value="{= ${view>dayType} === 'holiday' || ${view>kindKey} === 'holiday' ? 'holiday' : ${view>kindKey} === 'sick' || ${view>kindKey} === 'sickCertified' ? 'sick' : ${view>dayType} }" writeToDom="true"/></customData>
 									<VBox renderType="Bare">
 										<Text text="{view>dayText}" class="eoTabular eoStrong"/>
 										<Text text="{view>hint}" class="eoMuted eoTsHint" visible="{= !!${view>hint} }" tooltip="{view>hint}"/>

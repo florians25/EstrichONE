@@ -195,6 +195,17 @@ test('Stundenzettel: Krank mit AU aus den Abwesenheiten, von Hand und nach Aktua
   await expect(dayRow(page, 'Do 10.06.')).toContainText('Aus Abwesenheiten');
   await expect(dayRow(page, 'Mi 09.06.').locator('[data-col="kind"]')).toContainText('Krank mit AU');
   await expect(dayRow(page, 'Mi 09.06.')).not.toContainText('Aus Abwesenheiten');
+  // Krank und Krank mit AU orange, Feiertage rot (data-day steuert die Farbe).
+  await expect(dayRow(page, 'Mo 07.06.')).toHaveAttribute('data-day', 'sick');
+  await expect(dayRow(page, 'Mi 09.06.')).toHaveAttribute('data-day', 'sick');
+  const shots = process.env['E2E_SHOTS'];
+  if (shots) {
+    await dayRow(page, 'Mo 07.06.').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${shots}/stundenzettel-farben.png` });
+    const id = page.url().split('/').pop();
+    const pdf = await page.evaluate(async (sheet) => Array.from(new Uint8Array(await (await fetch(`/api/v1/timesheets/${sheet}/pdf`)).arrayBuffer())), id);
+    (await import('node:fs')).writeFileSync(`${shots}/stundenzettel-farben.pdf`, Buffer.from(pdf));
+  }
 
   // Krankentage des Jahres: ein Zeitraum mit AU, Summe in der Liste.
   await page.getByRole('tab', { name: /Urlaub, Krankheit/ }).click();
