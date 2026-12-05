@@ -132,7 +132,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Urlaub: Vertretung wählen, Änderungsantrag zu genehmigtem Urlaub | ✅ | ✅ | Demomodus rechnet Feiertage (Bayern) heraus |
 | Tankbelege: Beleg fotografieren, Fahrzeug vorbelegt (Dispo), offline über die Outbox, eigene Belege mit Status | ✅ | ✅ | iOS Dokumentkamera, Android Kamera-App bzw. Galerie |
 | Tankbelege: Betrag, Liter, Datum aus dem Foto vorschlagen (Texterkennung auf dem Gerät) | ✅ Vision | ❌ | bräuchte Google ML Kit (neue, schwere Abhängigkeit) |
-| Materialbedarf der Bauakte im Vollbild: Eingabe sofort fokussiert (Material frei oder Artikelsuche aus Lexware Office bzw. Materialstamm, Menge mit Plus und Minus, Einheit, Hinzufügen), Zeilen mit Stand, abhaken, offline über die Outbox | ✅ | ✅ | Disposition und Bestellung im Büro (Web) |
+| Materialbedarf der Bauakte im Vollbild wie eine Einkaufsliste: kompakte Eingabe (Material frei oder Artikelsuche aus Lexware Office bzw. Materialstamm, Menge mit Plus und Minus, Einheit als Menü, Hinzufügen oder Eingabetaste), Tastatur nur über „Material anfordern“, Zeilen gruppiert nach Stand (Offen, Bestellt, Erledigt, Abgelehnt), Kreis bzw. Wischen nach rechts hakt ab, Wischen nach links entfernt, langes Drücken wählt den Stand, offline über die Outbox | ✅ | ✅ | ShoppingOverview.sections und ShoppingLine.toggled im Kern beider Apps; Disposition und Bestellung im Büro (Web) |
 | „Material anfordern“: Aktionsleiste der Bauakte, Erfassen der Bauakte, Abschnitt Materialbedarf kompakt (offene Zeilen, Alle anzeigen), Heute (Menü der Einsatzkarte, Weitere Aktionen mit Baustellenauswahl); nur mit Modul „Bestellungen“ und Recht, mit Leserecht nur Ansicht | ✅ | ✅ | MaterialAccess, ShoppingDraft und ShoppingOverview im Kern beider Apps |
 | Materialliste der Bauakte als PDF ansehen und teilen | ✅ QuickLook | ✅ Teilen | braucht Verbindung |
 
@@ -162,6 +162,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Navigation | NavigationSuiteScaffold mit Heute, Baustellen, Chat, Kunden, Mehr: Leiste auf Telefonen, Rail auf Tablets; Liste + Detail nebeneinander ab 840 dp |
 | Hell/dunkel | beide, wählbar (System/Hell/Dunkel); optional Systemfarben (Material You) nur für Flächen |
 | Große Schrift | folgt der Systemschriftgröße |
+| Schaltflächen | Material-3-Standard: Button und OutlinedButton 40 dp hoch mit Tippfläche 48 dp, Beschriftung in Standardschrift (wie iOS: 40 bzw. 34 pt sichtbar, Tippfläche 44 pt); Schnellaktionen 56 dp; „Erfassen“ als Liste statt Kacheln |
 | Zurück | Predictive Back (enableOnBackInvokedCallback), eigener Stapel je Reiter |
 
 ## Tests

@@ -97,7 +97,7 @@ fun FormSheet(
                 } catch (e: IllegalStateException) {
                     error = e.message
                 }
-            }, enabled = canSave, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(save, style = MaterialTheme.typography.titleMedium) }
+            }, enabled = canSave, modifier = Modifier.fillMaxWidth()) { Text(save) }
         }
     }
 }

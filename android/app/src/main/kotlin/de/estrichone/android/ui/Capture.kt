@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -183,19 +184,13 @@ fun CaptureHub(bauakteId: String?, onDismiss: () -> Unit) {
                 "Material" to listOf(SiteTask.Material),
             ).map { (group, tasks) -> group to tasks.filter { it.isAvailable(modules, permissions) } }.filter { it.second.isNotEmpty() }.forEach { (group, tasks) ->
                 GroupLabel(group, Modifier.padding(start = 0.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
-                    tasks.forEach { task ->
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(tones.card)
-                                .clickable { onDismiss(); nav.captureTask = task.with(bauakteId) }.padding(vertical = 12.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            IconTile(task.icon, size = 36.dp)
-                            Spacer(Modifier.height(4.dp))
-                            Text(task.title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
-                        }
+                // Listenzeilen wie auf iOS statt großer Kacheln: ruhiger, auch mit langen Beschriftungen lesbar.
+                SectionCard {
+                    tasks.forEachIndexed { index, task ->
+                        if (index > 0) RowDivider(52.dp)
+                        RowItem(task.title, icon = task.icon, onClick = { onDismiss(); nav.captureTask = task.with(bauakteId) },
+                            modifier = Modifier.testTag("capture${task.name}"))
                     }
-                    repeat((4 - tasks.size % 4) % 4) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -649,8 +644,8 @@ private fun AreaSheet(current: String?, rooms: List<String>, onDismiss: () -> Un
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = { onPick(null) }, modifier = Modifier.weight(1f).height(56.dp)) { Text("Ohne Bereich") }
-                Button(onClick = { onPick(text.trim().ifEmpty { null }) }, modifier = Modifier.weight(1f).height(56.dp)) { Text("Übernehmen") }
+                androidx.compose.material3.OutlinedButton(onClick = { onPick(null) }, modifier = Modifier.weight(1f)) { Text("Ohne Bereich") }
+                Button(onClick = { onPick(text.trim().ifEmpty { null }) }, modifier = Modifier.weight(1f)) { Text("Übernehmen") }
             }
         }
     }
@@ -673,7 +668,7 @@ fun CategorySheet(initialCaption: String, onDismiss: () -> Unit, onSave: (String
                     androidx.compose.material3.FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c.title) })
                 }
             }
-            Button(onClick = { onSave(caption.trim(), category) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Speichern") }
+            Button(onClick = { onSave(caption.trim(), category) }, modifier = Modifier.fillMaxWidth()) { Text("Speichern") }
         }
     }
 }

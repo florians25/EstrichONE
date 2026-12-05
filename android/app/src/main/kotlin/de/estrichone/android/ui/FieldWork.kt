@@ -231,7 +231,7 @@ fun VisitActions(job: PlannedJob, visit: SiteVisit, onChange: (SiteVisit) -> Uni
                     val next = visit.copy(arrived = SiteVisit.clock(Live.clock()))
                     onChange(next)
                     model.message("Ankunft ${next.arrived} Uhr gemerkt.")
-                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Outlined.Place, null, Modifier.size(18.dp))
                     Text("Angekommen", Modifier.padding(start = 8.dp))
                 }
@@ -242,7 +242,7 @@ fun VisitActions(job: PlannedJob, visit: SiteVisit, onChange: (SiteVisit) -> Uni
                     val next = visit.copy(finished = SiteVisit.clock(Live.clock()))
                     onChange(next)
                     if (diaryOn) diary(next) else model.message("Abschluss ${next.finished} Uhr gemerkt.")
-                }, modifier = Modifier.heightIn(min = 48.dp)) {
+                }) {
                     Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
                     Text("Fertig", Modifier.padding(start = 8.dp))
                 }
@@ -378,7 +378,7 @@ private fun CustomerSignature(view: CustomerView.Signature, onClose: () -> Unit)
             SignaturePad("Unterschrift", height = 220.dp) { signature = it }
             Text("Mit der Unterschrift bestätigen Sie die oben genannten Angaben.", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
             Button(onClick = { signature?.let { view.onSigned(name.trim(), it); onClose() } }, enabled = signature != null && name.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Unterschrift übernehmen", style = MaterialTheme.typography.titleMedium) }
+                modifier = Modifier.fillMaxWidth()) { Text("Unterschrift übernehmen") }
             Spacer(Modifier.height(24.dp))
         }
     }

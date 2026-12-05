@@ -370,21 +370,28 @@ Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellu
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
   **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
-Oben steht die Eingabe, das Feld **Material** ist sofort bereit:
+Der Materialbedarf ist wie eine Einkaufsliste aufgebaut. Oben steht eine kompakte Eingabe. Öffnen Sie ihn über
+**Material anfordern**, ist das Feld sofort bereit; über **Alle anzeigen** bleibt die Tastatur zu, damit Sie die ganze
+Liste sehen. Die Tastatur schließen Sie jederzeit durch Wischen in der Liste.
 
 1. Material eintippen oder mit der **Lupe** einen Artikel suchen (Bezeichnung, Artikelnummer oder Lieferant). Ein
    Artikel übernimmt Bezeichnung und Einheit.
 2. **Menge** mit **Minus** und **Plus** einstellen oder eintippen (auch mit Komma, z. B. 2,5).
-3. **Einheit** eintippen oder aus der Liste wählen (Stk, Sack, Eimer, Rolle, Palette, kg, t, l, m, m², m³).
-4. **Hinzufügen** tippen (oder Return). Die Zeile steht sofort unten in der Liste, die Eingabe ist wieder frei.
+3. **Einheit** antippen und aus der Liste wählen (Stk, Sack, Eimer, Rolle, Palette, kg, t, l, m, m², m³).
+4. **Hinzufügen** tippen (oder die Eingabetaste). Die Zeile erscheint sofort unter **Offen**, die Eingabe ist wieder frei.
 
-Darunter stehen alle Zeilen mit Stand:
+![Materialbedarf ohne Tastatur](bilder/iphone-bauakte-materialliste.jpg "Alle anzeigen: Zeilen nach Stand gruppiert"){rechts}
 
-- **Menge** mit **Minus** und **Plus** ändern; Antippen der Zeile öffnet Bezeichnung, Menge, Einheit, benötigt bis und
-  Bemerkung.
-- **Abhaken** über den Kreis links: **Auf Lager**, **Bestellt**, **Erhalten**, **Erledigt** oder zurück auf
-  **Angefordert**. Abgehakte Zeilen sind durchgestrichen und stehen unten.
-- **Entfernen**: nach links wischen (iOS) bzw. über das Menü des Kreises (Android).
+Darunter stehen die Zeilen, gruppiert nach Stand: **Offen**, **Bestellt**, **Erledigt** (auf Lager, erhalten oder
+erledigt) und **Abgelehnt**. Jede Zeile zeigt das Material fett, darunter Menge und Einheit und, falls vorhanden, dezent
+Artikelnummer, Bestellung und Bemerkung.
+
+- **Abhaken**: den Kreis links antippen oder die Zeile nach rechts wischen. Die Zeile gilt dann als **Erhalten** und
+  wandert nach **Erledigt**. Nochmals antippen öffnet sie wieder.
+- **Anderer Stand**: die Zeile lange drücken und **Angefordert**, **Auf Lager**, **Bestellt**, **Erhalten** oder
+  **Erledigt** wählen.
+- **Bearbeiten**: die Zeile antippen (Bezeichnung, Menge, Einheit, benötigt bis, Bemerkung).
+- **Entfernen**: die Zeile nach links wischen oder lange drücken und **Entfernen** wählen.
 
 Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen, die das Büro bestellt hat, sind mit einem
 Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
@@ -393,7 +400,7 @@ Ist das Modul „Bestellungen“ ausgeschaltet oder fehlt das Recht, erscheint *
 **Material, Lieferanten und Bestellungen sehen** allein sehen Sie den Materialbedarf ohne Eingabe (**Materialbedarf ansehen**). In einer stornierten
 Bauakte wird nichts mehr angefordert.
 
-**Materialliste (PDF)** öffnet den Materialbedarf als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
+**Materialliste (PDF)** (Symbol oben in der Leiste) öffnet den Materialbedarf als PDF zum Ansehen, Drucken oder Teilen. Sie braucht eine Verbindung.
 Zuerst überträgt die App die eben eingetragenen Zeilen, damit sie im PDF stehen. Ohne Verbindung weist ein Hinweis darauf hin,
 dass noch nicht übertragene Zeilen fehlen.
 

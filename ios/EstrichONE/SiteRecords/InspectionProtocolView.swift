@@ -300,7 +300,7 @@ struct SignatureView: View {
                             .autocorrectionDisabled()
                             .font(Typo.body)
                             .padding(.horizontal, Space.m)
-                            .frame(minHeight: Size.button)
+                            .frame(minHeight: Size.minTap)
                             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.separator))
                             .accessibilityIdentifier("signerNameField")

@@ -231,6 +231,41 @@ public struct ShoppingLine: Equatable, Identifiable, Sendable {
     /// Abgehakt (auf Lager, erhalten, erledigt).
     public var isChecked: Bool { status == .fromStock || status == .delivered || status == .done }
 
+    /// Gruppe in der Liste (Abschnitte nach Stand).
+    public var group: ShoppingGroup {
+        switch status {
+        case .requested: .open
+        case .ordered: .ordered
+        case .fromStock, .delivered, .done: .done
+        case .rejected: .rejected
+        }
+    }
+
+    /// Menge mit Einheit („4 Stk“, „2,5 m²“).
+    public var quantityText: String { "\(ShoppingQuantity.text(quantity)) \(unit)" }
+
+    /// Dezente Zusatzzeile: Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `nil`, wenn nichts davon vorliegt.
+    public var metaText: String? {
+        let note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = [articleNumber.map { "Art.-Nr. \($0)" }, orderNumber.map { "Bestellung \($0)" }, note.isEmpty ? nil : note,
+                     pending ? "wird übertragen" : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    /// Kreis antippen bzw. wischen: offene Zeile abhaken (erhalten), abgehakte wieder öffnen (bestellt, wenn sie in einer Bestellung steht,
+    /// sonst angefordert). Eine abgelehnte Zeile wird erneut angefordert.
+    public func toggled() -> ShoppingLine {
+        var line = self
+        if isChecked {
+            line.status = orderNumber != nil ? .ordered : .requested
+        } else if status == .rejected {
+            line.status = .requested
+        } else {
+            line.status = .delivered
+        }
+        return line
+    }
+
     /// Menge mit Plus und Minus: ganze Schritte, nie unter 1 (Bruchteile bleiben erhalten, bis sie unter 1 fallen würden).
     public mutating func step(_ delta: Double) {
         quantity = max(1, ((quantity + delta) * 1000).rounded() / 1000)
@@ -466,6 +501,31 @@ public struct ShoppingDraft: Equatable, Sendable {
     }
 }
 
+/// Abschnitte der Einkaufsliste nach Stand, in dieser Reihenfolge.
+public enum ShoppingGroup: String, CaseIterable, Sendable {
+    case open, ordered, done, rejected
+
+    public var title: String {
+        switch self {
+        case .open: "Offen"
+        case .ordered: "Bestellt"
+        case .done: "Erledigt"
+        case .rejected: "Abgelehnt"
+        }
+    }
+}
+
+/// Abschnitt der Einkaufsliste: Gruppe und ihre Zeilen (alphabetisch).
+public struct ShoppingSection: Equatable, Identifiable, Sendable {
+    public let group: ShoppingGroup
+    public let lines: [ShoppingLine]
+
+    public var id: ShoppingGroup { group }
+
+    /// Abschnittskopf mit Anzahl („Offen (3)“).
+    public var title: String { "\(group.title) (\(lines.count))" }
+}
+
 /// Kurzfassung für die Bauakte: offene Zeilen (angefordert, bestellt) und eine Zeile zum Stand.
 public enum ShoppingOverview {
     public static func open(_ lines: [ShoppingLine]) -> [ShoppingLine] {
@@ -477,5 +537,14 @@ public enum ShoppingOverview {
         guard !lines.isEmpty else { return "Noch nichts angefordert" }
         let done = lines.filter(\.isChecked).count
         return ["\(open(lines).count) offen", done > 0 ? "\(done) erledigt" : nil].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// Zeilen nach Stand gruppiert (offen, bestellt, erledigt, abgelehnt); leere Gruppen entfallen.
+    public static func sections(_ lines: [ShoppingLine]) -> [ShoppingSection] {
+        ShoppingGroup.allCases.compactMap { group in
+            let members = lines.filter { $0.group == group }
+                .sorted { $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending }
+            return members.isEmpty ? nil : ShoppingSection(group: group, lines: members)
+        }
     }
 }

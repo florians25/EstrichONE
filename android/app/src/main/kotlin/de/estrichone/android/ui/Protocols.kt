@@ -102,7 +102,7 @@ private fun ProtocolPhotos(count: Int, attach: Boolean, onAttach: (Boolean) -> U
             }
             Switch(attach && count > 0, onAttach, enabled = count > 0)
         }
-        OutlinedButton(onClick = onCamera, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = onCamera, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp))
             Text("Foto aufnehmen", Modifier.padding(start = 8.dp))
         }
@@ -254,7 +254,7 @@ fun InspectionScreen(bauakteId: String, id: String?) {
                     } catch (e: IllegalArgumentException) {
                         error = e.message
                     }
-                }, enabled = missing.isEmpty(), modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Erstbegehung abschließen", style = MaterialTheme.typography.titleMedium) }
+                }, enabled = missing.isEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Erstbegehung abschließen") }
             } else if (existing != null && !existing.notRequired) {
                 // Protokoll als PDF vom Server (nur mit Verbindung): ansehen oder teilen.
                 fun pdf(share: Boolean) = scope.launch {
@@ -271,11 +271,11 @@ fun InspectionScreen(bauakteId: String, id: String?) {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { pdf(false) }, enabled = !loading, modifier = Modifier.weight(1f).height(56.dp)) {
+                    Button(onClick = { pdf(false) }, enabled = !loading, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.PictureAsPdf, null, Modifier.size(18.dp))
                         Text("Protokoll ansehen", Modifier.padding(start = 8.dp))
                     }
-                    OutlinedButton(onClick = { pdf(true) }, enabled = !loading, modifier = Modifier.weight(1f).height(56.dp)) {
+                    OutlinedButton(onClick = { pdf(true) }, enabled = !loading, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
                         Text("Teilen", Modifier.padding(start = 8.dp))
                     }
@@ -393,9 +393,9 @@ private fun AcceptanceFlow(bauakteId: String) {
                                 clientSignature = bitmap
                                 keepSignatures()
                             }
-                        }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                        }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Outlined.Draw, null, Modifier.size(20.dp))
-                            Text("Kunde unterschreibt", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                            Text("Kunde unterschreibt", Modifier.padding(start = 8.dp))
                         }
                         Secondary(if (result == AcceptanceResult.Refused) "Bei verweigerter Abnahme ist die Unterschrift des Kunden nicht nötig."
                             else "Öffnet die Kundenansicht: Der Kunde sieht nur das Protokoll und unterschreibt mit dem Finger.")
@@ -425,10 +425,10 @@ private fun AcceptanceFlow(bauakteId: String) {
             }
             ErrorToBanner(error) { error = null }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (step > 0) OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f).height(56.dp)) { Text("Zurück") }
+                if (step > 0) OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f)) { Text("Zurück") }
                 if (step < 2) {
                     Button(onClick = { step++ }, enabled = step != 0 || result == AcceptanceResult.Accepted || notes.isNotBlank(),
-                        modifier = Modifier.weight(1f).height(56.dp)) { Text("Weiter", style = MaterialTheme.typography.titleMedium) }
+                        modifier = Modifier.weight(1f)) { Text("Weiter") }
                 } else {
                     Button(onClick = {
                         try {
@@ -443,7 +443,7 @@ private fun AcceptanceFlow(bauakteId: String) {
                         } catch (e: IllegalArgumentException) {
                             error = e.message
                         }
-                    }, enabled = missing.isEmpty(), modifier = Modifier.weight(1f).height(56.dp)) { Text("Abnahme abschließen", style = MaterialTheme.typography.titleMedium) }
+                    }, enabled = missing.isEmpty(), modifier = Modifier.weight(1f)) { Text("Abnahme abschließen") }
                 }
             }
             Spacer(Modifier.height(40.dp))
@@ -518,13 +518,13 @@ private fun AcceptanceProtocol(bauakteId: String, id: String) {
             Text("Protokoll", style = SectionTitle, modifier = Modifier.padding(top = 4.dp))
             if (pdf != null) {
                 Button(onClick = { withPdf({ bytes, name -> Links.open(context, bytes, name, "application/pdf") }, "Keine App zum Anzeigen von PDF gefunden.") },
-                    enabled = !busy, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.PictureAsPdf, null, Modifier.size(20.dp))
-                    Text("Protokoll ansehen", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                    Text("Protokoll ansehen", Modifier.padding(start = 8.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { withPdf({ bytes, name -> Links.share(context, bytes, name, "application/pdf") }, "Teilen ist auf diesem Gerät nicht möglich.") },
-                        enabled = !busy, modifier = Modifier.weight(1f).height(56.dp)) {
+                        enabled = !busy, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
                         Text("Teilen", Modifier.padding(start = 8.dp))
                     }
@@ -534,7 +534,7 @@ private fun AcceptanceProtocol(bauakteId: String, id: String) {
                                 "Guten Tag,\n\nanbei erhalten Sie das Abnahmeprotokoll${bauakte?.let { " zum Bauvorhaben ${it.title}" } ?: ""}.\n\nMit freundlichen Grüßen\n${session.user.displayName}",
                                 bytes, name, "application/pdf")
                         }, "Keine E-Mail-App gefunden.")
-                    }, enabled = !busy, modifier = Modifier.weight(1f).height(56.dp)) {
+                    }, enabled = !busy, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Outlined.Email, null, Modifier.size(18.dp))
                         Text("An Kunden", Modifier.padding(start = 8.dp))
                     }
@@ -547,11 +547,11 @@ private fun AcceptanceProtocol(bauakteId: String, id: String) {
                     !a.hasClientSignature && !done -> "Die Unterschrift des Kunden steht noch aus. Das PDF entsteht, sobald der Kunde freigegeben hat."
                     else -> "Das PDF wird erstellt und erscheint nach dem nächsten Abgleich hier."
                 })
-                OutlinedButton(onClick = { scope.launch { session.synchronize() } }, enabled = !status.running, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                OutlinedButton(onClick = { scope.launch { session.synchronize() } }, enabled = !status.running, modifier = Modifier.fillMaxWidth()) {
                     Text(if (status.running) "Wird abgeglichen" else "Jetzt abgleichen")
                 }
                 if (!waiting && !a.hasClientSignature && !done) {
-                    Button(onClick = { linking = true }, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Button(onClick = { linking = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Email, null, Modifier.size(18.dp))
                         Text("Freigabelink an den Kunden senden", Modifier.padding(start = 8.dp))
                     }

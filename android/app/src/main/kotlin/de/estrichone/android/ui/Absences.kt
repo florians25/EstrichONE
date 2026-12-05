@@ -431,7 +431,7 @@ fun AbsenceRequestScreen(changing: AbsenceRequestItem? = null) {
                             sending = false
                         }
                     }
-                }, enabled = draft.problem == null && !sending && !unchanged, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                }, enabled = draft.problem == null && !sending && !unchanged, modifier = Modifier.fillMaxWidth()) {
                     Text(when {
                         sending -> "Wird gesendet …"
                         changing != null -> "Änderung beantragen"
@@ -519,13 +519,13 @@ fun AbsenceApprovalsScreen() {
                                 Secondary("Bei Genehmigung entfällt der bisher genehmigte Zeitraum.", Modifier.padding(start = 36.dp, end = 16.dp, bottom = 8.dp))
                             }
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { decide(r, true, null) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                Button(onClick = { decide(r, true, null) }, modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = tones.success)) {
                                     Icon(Icons.Filled.Check, null)
                                     Spacer(Modifier.width(6.dp))
                                     Text("Genehmigen")
                                 }
-                                OutlinedButton(onClick = { reason = ""; rejecting = r }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                OutlinedButton(onClick = { reason = ""; rejecting = r }, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Filled.Close, null, tint = tones.danger)
                                     Spacer(Modifier.width(6.dp))
                                     Text("Ablehnen", color = tones.danger)

@@ -895,7 +895,7 @@ private fun OnlineBauakteScreen(id: String, showBack: Boolean) {
                             .onFailure { model.error(it.message ?: "Eintragen nicht möglich. Bitte mit Verbindung erneut versuchen.") }
                         working = false
                     }
-                }, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(BauakteNotAssignedException.JOIN) }
+                }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(BauakteNotAssignedException.JOIN) }
             }
             Secondary("Auf dem Gerät liegen nur Bauakten, denen Sie zugeteilt sind. Nach dem Eintragen wird die Bauakte vollständig geladen, auch für unterwegs ohne Verbindung.")
         }
