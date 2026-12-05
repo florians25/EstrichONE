@@ -150,6 +150,51 @@ public sealed class PurchaseTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task PurchaseVoucherDocument_IsShownInline_AsPdf_AlsoForPhotosAndSeveralFiles()
+    {
+        await ConfigureAsync();
+        var vendor = _lexware.AddContact("Baustoffe Inn GmbH", customer: false);
+        var scanned = _lexware.AddVoucher("purchaseinvoice", "open", "ER-7", "2026-11-10", "2026-11-20", 100m, 119m, vendor, "Baustoffe Inn GmbH");
+        _lexware.StoredFiles["foto-ER-7"] = (TestFiles.Jpeg(900, 1200), "image/jpeg");
+        _lexware.StoredFiles["seite-ER-7"] = (TestFiles.Pdf(["Lieferschein 4711"]), "application/pdf");
+        _lexware.VoucherFiles[scanned] = ["seite-ER-7", "foto-ER-7"];
+        var credit = _lexware.AddVoucher("purchasecreditnote", "open", "GS-3", "2026-11-12", null, 10m, 11.9m, vendor, "Baustoffe Inn GmbH");
+        _lexware.StoredFiles["foto-GS-3"] = (TestFiles.Png(400, 300), "image/png");
+        _lexware.VoucherFiles[credit] = ["foto-GS-3"];
+
+        using (var shown = await _admin.GetAsync(new Uri($"/api/v1/purchases/vouchers/{scanned}/document", UriKind.Relative), Ct))
+        {
+            shown.StatusCode.ShouldBe(HttpStatusCode.OK, await shown.Content.ReadAsStringAsync(Ct));
+            shown.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+            shown.Content.Headers.ContentDisposition!.ToString().ShouldBe("inline; filename=\"Eingangsrechnung-ER-7.pdf\"");
+            shown.Headers.GetValues("X-Frame-Options").ShouldBe(["SAMEORIGIN"]);
+            var pdf = await shown.Content.ReadAsByteArrayAsync(Ct);
+            System.Text.Encoding.ASCII.GetString(pdf, 0, 5).ShouldBe("%PDF-");
+            using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+            document.NumberOfPages.ShouldBe(2);
+            PdfText.Of(pdf).ShouldContain("Lieferschein 4711");
+            document.GetPage(2).GetImages().ShouldHaveSingleItem();
+        }
+
+        using (var photo = await _admin.GetAsync(new Uri($"/api/v1/purchases/vouchers/{credit}/document?type=purchasecreditnote&download=true", UriKind.Relative), Ct))
+        {
+            photo.StatusCode.ShouldBe(HttpStatusCode.OK);
+            photo.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+            photo.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("attachment");
+            photo.Content.Headers.ContentDisposition.FileName.ShouldBe("Gutschrift-Lieferant-GS-3.pdf");
+            using var document = UglyToad.PdfPig.PdfDocument.Open(await photo.Content.ReadAsByteArrayAsync(Ct));
+            document.NumberOfPages.ShouldBe(1);
+        }
+
+        // Ohne lesbare Datei: verständliche Meldung statt eines kaputten PDFs.
+        var empty = _lexware.AddVoucher("purchaseinvoice", "open", "ER-8", "2026-11-10", null, 1m, 1.19m, vendor, "Baustoffe Inn GmbH");
+        _lexware.VoucherFiles[empty] = [];
+        var problem = await SendAsync<JsonObject>(_admin, HttpMethod.Get, $"/api/v1/purchases/vouchers/{empty}/document", expected: HttpStatusCode.Conflict);
+        problem["code"]!.GetValue<string>().ShouldBe("LEXWARE_NO_DOCUMENT");
+        problem["detail"]!.GetValue<string>().ShouldBe("Zu diesem Eingangsbeleg liegt in Lexware Office keine Datei vor.");
+    }
+
+    [Fact]
     public async Task Upload_ReadsTheEInvoice_AndSendsItToLexwareExactlyOnce()
     {
         await ConfigureAsync();

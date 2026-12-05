@@ -402,7 +402,7 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   const invoice = vouchers.getByRole('row').filter({ hasText: 'RE1042' });
   await expect(vouchers.getByRole('row').filter({ hasText: 'wird automatisch vergeben' }).getByRole('button', { name: 'PDF anzeigen' })).toBeDisabled();
   await invoice.getByRole('button', { name: 'PDF anzeigen' }).click();
-  const viewer = page.locator('.eoPreviewDialog');
+  const viewer = page.locator('.eoVoucherPdfDialog');
   await expect(viewer.getByRole('heading', { name: 'Rechnung RE1042' })).toBeVisible();
   const frame = viewer.locator('iframe.eoVoucherPdf');
   await expect(frame).toHaveAttribute('src', new RegExp(`/api/v1/lexware/customers/${customer}/vouchers/[0-9a-f-]+/document$`));
@@ -410,10 +410,20 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   const [download] = await Promise.all([page.waitForEvent('download'), viewer.getByRole('button', { name: 'Herunterladen' }).click()]);
   expect(download.suggestedFilename()).toBe('Rechnung-RE1042.pdf');
   await expect(viewer.getByRole('button', { name: 'In Lexware öffnen' })).toBeVisible();
+  // „In neuem Tab öffnen“ zeigt das PDF auch nach abgelaufenem Zugriffstoken (der Tab sendet nur das Cookie).
+  await page.context().clearCookies({ name: 'eo_at' });
+  const [tabPdf] = await Promise.all([
+    page.context().waitForEvent('response', (r) => r.url().endsWith(source) && r.request().resourceType() === 'document'),
+    viewer.getByRole('button', { name: 'In neuem Tab öffnen' }).click(),
+  ]);
+  expect(tabPdf.status()).toBe(200); // ohne frische Sitzung wäre es 401 (Kopfzeilen und Inhalt prüft der Abruf unten)
+  for (const other of page.context().pages()) if (other !== page) await other.close();
   await viewer.getByRole('button', { name: 'Schließen' }).click();
   await expect(viewer).toHaveCount(0);
   const served = await page.request.get(source);
+  expect(served.status()).toBe(200);
   expect(served.headers()['content-type']).toBe('application/pdf');
+  expect(served.headers()['content-disposition']).toBe('inline; filename="Rechnung-RE1042.pdf"');
   expect((await served.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   const noDraft = await apiCall<{ code: string; detail: string }>(page, 'GET', `/api/v1/lexware/customers/${customer}/vouchers/${draft}/document`);
   expect(noDraft.status).toBe(409);
@@ -444,9 +454,20 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   await block.getByRole('link', { name: 'Belege anzeigen' }).click();
   await expect(page.getByRole('tab', { name: 'Lexware Office', exact: true })).toHaveAttribute('aria-selected', 'true');
   const table = page.locator('[id$="invoiceTable"]');
-  await table.getByRole('row').filter({ hasText: 'AG0311' }).getByRole('button', { name: 'PDF anzeigen' }).click();
+  // Öffnen aus dem Tab „Lexware Office“ der Bauakte: Vorschau lädt das PDF (200, %PDF-), auch nach abgelaufenem Zugriffstoken.
+  await page.context().clearCookies({ name: 'eo_at' });
+  const [framePdf] = await Promise.all([
+    page.waitForResponse((r) => /\/api\/v1\/bauakten\/[0-9a-f-]+\/lexware\/vouchers\/[0-9a-f-]+\/document$/.test(r.url()) && r.status() === 200),
+    table.getByRole('row').filter({ hasText: 'AG0311' }).getByRole('button', { name: 'PDF anzeigen' }).click(),
+  ]);
+  expect(framePdf.headers()['content-type']).toBe('application/pdf');
+  expect((await framePdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   await expect(viewer.getByRole('heading', { name: 'Angebot AG0311' })).toBeVisible();
   await expect(viewer.locator('iframe.eoVoucherPdf')).toHaveAttribute('src', new RegExp(`/api/v1/bauakten/${huberBauakte}/lexware/vouchers/[0-9a-f-]+/document$`));
+  const inFrame = await page.request.get((await viewer.locator('iframe.eoVoucherPdf').getAttribute('src'))!);
+  expect(inFrame.status()).toBe(200);
+  expect(inFrame.headers()['content-disposition']).toBe('inline; filename="Angebot-AG0311.pdf"');
+  expect((await inFrame.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   await viewer.getByRole('button', { name: 'Schließen' }).click();
   const [second] = await Promise.all([page.waitForEvent('download'), table.getByRole('row').filter({ hasText: 'AG0311' }).getByRole('button', { name: 'PDF herunterladen' }).click()]);
   expect(second.suggestedFilename()).toBe('Angebot-AG0311.pdf');

@@ -251,6 +251,22 @@ public sealed class SalesTests(PostgresFixture postgres) : IAsyncLifetime
         (await ProblemAsync(_admin, HttpMethod.Put, $"/api/v1/sales/vouchers/{invoice.Id}", HttpStatusCode.Conflict, new { version = final.Version, title = "x" }))
             .ShouldStartWith("LEXWARE_SALES_SENT");
 
+        // Vorschau als PDF direkt über die Lexware-ID (auch bevor die Belegliste den neuen Beleg kennt), inline mit Belegnummer.
+        using (var pdf = await _admin.GetAsync(new Uri($"/api/v1/sales/vouchers/{invoice.Id}/document", UriKind.Relative), Ct))
+        {
+            pdf.StatusCode.ShouldBe(HttpStatusCode.OK, await pdf.Content.ReadAsStringAsync(Ct));
+            pdf.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+            pdf.Content.Headers.ContentDisposition!.ToString().ShouldBe($"inline; filename=\"Rechnung-{final.LexwareNumber}.pdf\"");
+            (await pdf.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(FakeLexware.Pdf(final.LexwareId!));
+        }
+
+        _lexware.CallsTo("GET", "/v1/voucherlist").Where(c => c.Query.Contains(final.LexwareId!, StringComparison.Ordinal)).ShouldBeEmpty();
+        (await ProblemAsync(_admin, HttpMethod.Get, $"/api/v1/sales/vouchers/{quotation.Id}/document", HttpStatusCode.Conflict))
+            .ShouldContain("Für Entwürfe stellt Lexware Office kein PDF bereit.");
+        var unsent = await CreateAsync("quotation", bauakte);
+        (await ProblemAsync(_admin, HttpMethod.Get, $"/api/v1/sales/vouchers/{unsent.Id}/document", HttpStatusCode.Conflict))
+            .ShouldContain("noch nicht an Lexware Office gesendet");
+
         // Zahlstand und Status aus Lexware Office.
         _lexware.OpenAmounts[final.LexwareId!] = 1000m;
         var refreshed = await SendAsync<SalesVoucherResponse>(_admin, HttpMethod.Get, $"/api/v1/sales/vouchers/{invoice.Id}?refresh=true");

@@ -132,9 +132,16 @@ struct MaterialRequestScreen: View {
                     Section {
                         Text("Für den Materialbedarf fehlt Ihnen die Berechtigung. Bitte wenden Sie sich an das Büro.")
                             .foregroundStyle(Theme.textSecondary)
+                    } header: {
+                        Text(subtitle)
                     }
                 } else {
-                    if access.canRequest { entry }
+                    if access.canRequest {
+                        entry
+                    } else {
+                        // Baustelle als Kopfzeile, wie der Name einer Liste in Erinnerungen.
+                        Section {} header: { Text(subtitle) }
+                    }
                     sections
                 }
             }
@@ -142,17 +149,8 @@ struct MaterialRequestScreen: View {
             .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Materialbedarf")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        Text("Materialbedarf").font(.headline)
-                        if !subtitle.isEmpty {
-                            Text(subtitle).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         Task { await openList() }
@@ -184,6 +182,7 @@ struct MaterialRequestScreen: View {
             }
             .sheet(item: $editing) { line in
                 ShoppingLineEditor(line: line) { changed in Task { await save(changed) } }
+                    .presentationDetents([.medium, .large])
             }
             .quickLookPreview($pdfURL)
             .toast($toast)
@@ -194,8 +193,12 @@ struct MaterialRequestScreen: View {
     /// Eingabezeile: Material (frei oder Suche), darunter Menge, Einheit und Hinzufügen in einer Zeile.
     private var entry: some View {
         Section {
-            HStack(spacing: Space.s) {
-                TextField("Material", text: Binding(get: { draft.text }, set: { draft.setText($0) }), prompt: Text("Material hinzufügen"))
+            HStack(spacing: Space.m) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(draft.canAdd ? Theme.accent : Theme.textTertiary)
+                    .accessibilityHidden(true)
+                TextField("Material", text: Binding(get: { draft.text }, set: { draft.setText($0) }), prompt: Text("Neues Material"))
                     .focused($focus, equals: .material)
                     .submitLabel(.done)
                     .onSubmit { Task { await add() } }
@@ -248,7 +251,7 @@ struct MaterialRequestScreen: View {
             }
             .buttonStyle(.borderless)
         } header: {
-            Text("Material anfordern")
+            Text(subtitle)
         } footer: {
             Text("Wird auch ohne Verbindung gespeichert und später übertragen.")
         }

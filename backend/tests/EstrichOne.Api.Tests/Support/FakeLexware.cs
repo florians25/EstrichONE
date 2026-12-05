@@ -94,6 +94,21 @@ public sealed class FakeLexware : HttpMessageHandler
     /// <summary>Kennt die nachgebildete API den Pfad <c>/file</c>? Sonst nur den älteren Weg über <c>/document</c>.</summary>
     public bool FileRoute { get; set; } = true;
 
+    /// <summary>Antwortet <c>/file</c> auch bei festgeschriebenen Belegen mit diesem Status (z. B. 406), ohne PDF?</summary>
+    public int? FileRouteStatus { get; set; }
+
+    /// <summary>
+    /// Dateien eines Eingangsbelegs (<c>files</c> in <c>GET /v1/vouchers/{id}</c>); ohne Eintrag eine PDF-Datei <c>file-{id}</c>.
+    /// Inhalte in <see cref="StoredFiles"/>.
+    /// </summary>
+    public ConcurrentDictionary<string, string[]> VoucherFiles { get; } = new();
+
+    /// <summary>
+    /// Dateien für <c>GET /v1/files/{id}</c> wie bei Lexware Office: <c>Accept: application/pdf</c> liefert ein PDF nur für
+    /// PDF-Dateien und E-Rechnungen (XML, dargestellt als PDF), für Bilder 406; <c>*/*</c> liefert die Originaldatei.
+    /// </summary>
+    public ConcurrentDictionary<string, (byte[] Content, string ContentType)> StoredFiles { get; } = new();
+
     /// <summary>Vor dem nächsten <c>PUT</c> auf einen Kontakt ausgeführt (z. B. zwischenzeitliche Änderung in Lexware Office).</summary>
     public Action<JsonObject>? BeforePut { get; set; }
 
@@ -521,6 +536,11 @@ public sealed class FakeLexware : HttpMessageHandler
                 return Json(HttpStatusCode.NotAcceptable, new JsonObject { ["status"] = 406, ["message"] = "No document for drafts" });
             }
 
+            if (parts[3] == "file" && FileRouteStatus is { } fileStatus)
+            {
+                return Json((HttpStatusCode)fileStatus, new JsonObject { ["status"] = fileStatus, ["message"] = "Not Acceptable" });
+            }
+
             return parts[3] == "file"
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Pdf(parts[2])) { Headers = { ContentType = new("application/pdf") } } }
                 : Json(HttpStatusCode.OK, new JsonObject { ["documentFileId"] = "file-" + parts[2] });
@@ -533,9 +553,28 @@ public sealed class FakeLexware : HttpMessageHandler
                 ? Json(HttpStatusCode.OK, new JsonObject
                 {
                     ["id"] = parts[2], ["type"] = purchase["voucherType"]!.DeepClone(), ["voucherStatus"] = purchase["voucherStatus"]!.DeepClone(),
-                    ["files"] = new JsonArray("file-" + parts[2]),
+                    ["voucherNumber"] = purchase["voucherNumber"]?.DeepClone(),
+                    ["files"] = VoucherFiles.TryGetValue(parts[2], out var files)
+                        ? new JsonArray(files.Select(f => (JsonNode?)JsonValue.Create(f)).ToArray()) : new JsonArray("file-" + parts[2]),
                 })
                 : NotFound();
+        }
+
+        if (method == "GET" && parts.Length == 3 && parts[1] == "files" && StoredFiles.TryGetValue(parts[2], out var storedFile))
+        {
+            var accept = request.Headers.Accept.ToString();
+            var (content, contentType) = storedFile;
+            if (accept == "application/pdf" && contentType != "application/pdf")
+            {
+                if (contentType != "application/xml")
+                {
+                    return Json(HttpStatusCode.NotAcceptable, new JsonObject { ["status"] = 406, ["message"] = "Not Acceptable" });
+                }
+
+                (content, contentType) = (Pdf(parts[2]), "application/pdf");
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(content) { Headers = { ContentType = new(contentType) } } };
         }
 
         if (method == "GET" && parts.Length == 3 && parts[1] == "files" && parts[2].StartsWith("file-", StringComparison.Ordinal))

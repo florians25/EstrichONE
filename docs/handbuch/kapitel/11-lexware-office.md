@@ -288,9 +288,10 @@ einem Hinweis. **In Lexware öffnen** führt zum Beleg; dort bearbeiten, versend
 
 ## Beleg als PDF
 
-Am Kunden, in der Bauakte und bei den Eingangsbelegen zeigt **PDF anzeigen** den Beleg direkt in EstrichONE, so wie Lexware Office ihn erzeugt
-hat. In der Vorschau stehen **Herunterladen**, **Neuer Tab** und **In Lexware öffnen**. Das Symbol neben **PDF anzeigen**
-lädt die Datei ohne Vorschau herunter.
+Am Kunden, in der Bauakte, bei den Eingangsbelegen und im Belegeditor des Verkaufs (**Vorschau**) zeigt **PDF anzeigen** den
+Beleg direkt in EstrichONE, so wie Lexware Office ihn erzeugt hat. In der Vorschau stehen wie bei der Materialliste
+**Herunterladen**, **In neuem Tab öffnen**, **In Lexware öffnen** und **Schließen**. Das Symbol neben **PDF anzeigen**
+lädt die Datei ohne Vorschau herunter. In den Apps öffnet ein Tipp auf den Beleg im Abschnitt Lexware Office der Bauakte das PDF.
 
 ![Beleg als PDF](bilder/lexware-beleg-pdf.png "Rechnung aus Lexware Office als PDF in der Vorschau")
 
@@ -299,6 +300,10 @@ lädt die Datei ohne Vorschau herunter.
 - Für Entwürfe stellt Lexware Office kein PDF bereit. Die Schaltflächen sind dann nicht wählbar.
 - EstrichONE holt das PDF bei jedem Öffnen aus Lexware Office und speichert es nicht. Sie sehen also immer den
   aktuellen Stand.
+- Eingangsbelege, die in Lexware Office als Foto oder Scan (JPG, PNG) oder aus mehreren Dateien bestehen, zeigt
+  EstrichONE als ein PDF mit allen Seiten an. E-Rechnungen (XML) erscheinen in der Darstellung von Lexware Office.
+- **In neuem Tab öffnen** funktioniert auch nach längerer Pause: EstrichONE erneuert die Anmeldung vorher still.
+  Blockiert der Browser den Tab, erscheint ein Hinweis; erlauben Sie dann Pop-ups für EstrichONE.
 - Kann das PDF nicht abgerufen werden, nennt eine Meldung den Grund. **In Lexware öffnen** führt weiterhin zum Beleg.
 
 ![Beleg zuordnen](bilder/lexware-beleg-zuordnen.png "Dialog Beleg zuordnen mit Vorschlag über die Bauaktennummer")

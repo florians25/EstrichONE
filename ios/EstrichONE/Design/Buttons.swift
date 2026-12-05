@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Rangstufe einer Schaltfläche. Je Bildschirmbereich höchstens eine `primary`.
+/// Rangstufe einer Schaltfläche. Je Bildschirmbereich höchstens eine `primary`. Abgebildet auf die Systemstile.
 enum ButtonRank {
     /// Gefüllt in Markenblau, weiße Schrift – die eine Hauptaktion.
     case primary
@@ -15,81 +15,39 @@ enum ButtonRank {
 }
 
 enum ButtonSize {
-    /// Standardgröße wie `.controlSize(.regular)` großer Formularschaltflächen: 40 pt sichtbar, Tippfläche 44 pt.
+    /// Standard für Formulare und Einrichtung (`.controlSize(.regular)`, etwas mehr Höhe, damit die Tippfläche 44 pt erreicht).
     case regular
-    /// Kompakt wie Systemschaltflächen in Zeilen und Leisten: 34 pt sichtbar, Tippfläche 44 pt.
+    /// Kompakt in Zeilen und Leisten (`.controlSize(.regular)` des Systems).
     case compact
-
-    /// Sichtbare Höhe der Kapsel.
-    var visibleHeight: CGFloat {
-        switch self {
-        case .regular: Size.button
-        case .compact: Size.buttonCompact
-        }
-    }
 }
 
-/// Schaltflächen von EstrichONE: Kapselform wie `.borderedProminent` bzw. `.bordered` des Systems, klare Rangfolge, normale
-/// Schriftgröße, deutlicher Druckzustand mit leichter Haptik. Sichtbar 40 bzw. 34 pt hoch; die Tippfläche reicht über die Kapsel
-/// hinaus bis mindestens 44 pt. Dynamic Type: Die Höhe ist eine Mindesthöhe; Beschriftungen dürfen in zwei Zeilen umbrechen.
-struct EstrichButtonStyle: ButtonStyle {
+/// Schaltflächen von EstrichONE als Systemschaltflächen: `primary` bzw. `accent` `.borderedProminent`, `secondary` `.bordered`,
+/// `tertiary` `.borderless`, `destructive` `.bordered` in Rot. Form, Druckzustand, Haptik und Liquid Glass (ab iOS 26) kommen vom
+/// System; Schrift und Größe folgen Dynamic Type. `fullWidth` streckt die Beschriftung über die ganze Breite.
+struct EstrichButtonStyle: PrimitiveButtonStyle {
     var rank: ButtonRank = .primary
     var size: ButtonSize = .regular
     var fullWidth = false
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        EstrichButtonBody(configuration: configuration, rank: rank, size: size, fullWidth: fullWidth)
-    }
-}
-
-private struct EstrichButtonBody: View {
-    let configuration: ButtonStyleConfiguration
-    let rank: ButtonRank
-    let size: ButtonSize
-    let fullWidth: Bool
-
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        let pressed = configuration.isPressed
-        let height = size.visibleHeight
-        configuration.label
-            .font(size == .regular ? .body.weight(rank == .tertiary ? .regular : .semibold) : .subheadline.weight(.semibold))
-            .labelStyle(TightLabelStyle())
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .foregroundStyle(foreground)
-            .tint(foreground)
-            .padding(.horizontal, size == .regular ? 16 : 12)
-            .padding(.vertical, 4)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
-            .background { Capsule().fill(fill(pressed: pressed)) }
-            // Unsichtbarer Rand: Tippfläche mindestens 44 pt, auch wenn die Kapsel kleiner ist.
-            .padding(.vertical, max(0, (Size.minTap - height) / 2))
-            .contentShape(Rectangle())
-            .hoverEffect(.highlight)
-            .scaleEffect(pressed ? 0.97 : 1)
-            .opacity(isEnabled ? 1 : 0.4)
-            .animation(.spring(response: 0.25, dampingFraction: 0.75), value: pressed)
-            .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: pressed) { _, isPressed in
-                isPressed && rank != .tertiary
-            }
-    }
-
-    private var foreground: Color {
-        switch rank {
-        case .primary, .accent: Theme.onAccent
-        case .secondary, .tertiary: Theme.accent
-        case .destructive: Theme.danger
+        let button = Button(role: rank == .destructive ? .destructive : configuration.role, action: configuration.trigger) {
+            configuration.label
+                .labelStyle(TightLabelStyle())
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size == .regular ? 30 : nil)
         }
-    }
-
-    private func fill(pressed: Bool) -> Color {
+        .controlSize(.regular)
         switch rank {
-        case .primary, .accent: pressed ? Theme.accentPressed : Theme.accentFill
-        case .secondary: pressed ? Theme.fillStrong : Theme.accentSoft
-        case .tertiary: pressed ? Theme.fill : .clear
-        case .destructive: pressed ? Theme.fillStrong : Theme.dangerSoft
+        case .primary, .accent:
+            button.buttonStyle(.borderedProminent).tint(Theme.accentFill)
+        case .secondary:
+            button.buttonStyle(.bordered).tint(Theme.accent)
+        case .tertiary:
+            button.buttonStyle(.borderless).tint(Theme.accent).frame(minHeight: Size.minTap)
+        case .destructive:
+            button.buttonStyle(.bordered).tint(Theme.danger)
         }
     }
 }

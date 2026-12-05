@@ -408,8 +408,99 @@ public sealed class LexwareClientTests : IDisposable
     {
         using var client = Client();
         (await Should.ThrowAsync<LexwareException>(() => client.GetVoucherDocumentAsync(_connection, "invoice", "gibt-es-nicht", Ct))).Code.ShouldBe("NOT_FOUND");
+        // Liefert weder /file noch der ältere Weg ein PDF, heißt es „kein PDF“ (nie eine fremde Datei als PDF).
         _fake.Raw["/v1/invoices/abc/file"] = (200, """{"hinweis":"kein PDF"}""");
+        _fake.Raw["/v1/invoices/abc/document"] = (200, """{"documentFileId":"abc-datei"}""");
+        _fake.Raw["/v1/files/abc-datei"] = (200, """{"hinweis":"kein PDF"}""");
         (await Should.ThrowAsync<LexwareException>(() => client.GetVoucherDocumentAsync(_connection, "invoice", "abc", Ct))).Code.ShouldBe("NO_DOCUMENT");
+    }
+
+    [Theory]
+    [InlineData(406)]
+    [InlineData(409)]
+    [InlineData(415)]
+    public async Task VoucherDocument_FileRouteWithoutPdf_FallsBackToRenderedDocument(int status)
+    {
+        // Lexware Office lehnt /file für einen festgeschriebenen Beleg ab: Das ist kein Entwurf, der ältere Weg erzeugt das PDF.
+        var invoice = _fake.AddVoucher("invoice", "open", "RE7", "2026-07-15", "2026-07-29", 100m, 119m, "c1", "Huber");
+        _fake.FileRouteStatus = status;
+        using var client = Client();
+
+        var document = await client.GetVoucherDocumentAsync(_connection, "invoice", invoice, Ct);
+
+        document.ContentType.ShouldBe("application/pdf");
+        document.Content.ShouldBe(FakeLexware.Pdf(invoice));
+        _fake.Calls.Select(c => c.Path).ShouldBe([$"/v1/invoices/{invoice}/file", $"/v1/invoices/{invoice}/document", $"/v1/files/file-{invoice}"]);
+    }
+
+    [Fact]
+    public async Task VoucherDocument_FileRouteWithXml_FallsBackToRenderedDocument()
+    {
+        var invoice = _fake.AddVoucher("invoice", "open", "RE8", "2026-07-15", "2026-07-29", 100m, 119m, "c1", "Huber");
+        _fake.Raw[$"/v1/invoices/{invoice}/file"] = (200, "<Invoice>XRechnung</Invoice>");
+        using var client = Client();
+        (await client.GetVoucherDocumentAsync(_connection, "invoice", invoice, Ct)).Content.ShouldBe(FakeLexware.Pdf(invoice));
+    }
+
+    [Fact]
+    public async Task PurchaseDocument_SinglePdf_IsPassedThroughUnchanged_WithNumber()
+    {
+        var voucher = _fake.AddVoucher("purchaseinvoice", "open", "ER-55", "2026-07-15", null, 100m, 119m, "s1", "Baustoff Nord");
+        using var client = Client();
+
+        var document = await client.GetVoucherDocumentAsync(_connection, "purchaseinvoice", voucher, Ct);
+
+        document.Content.ShouldBe(FakeLexware.Pdf(voucher));
+        document.Number.ShouldBe("ER-55");
+    }
+
+    [Fact]
+    public async Task PurchaseDocument_PhotoAndSeveralFiles_AreCombinedIntoOnePdf()
+    {
+        var voucher = _fake.AddVoucher("purchaseinvoice", "open", "ER-56", "2026-07-15", null, 100m, 119m, "s1", "Baustoff Nord");
+        _fake.StoredFiles["scan-1"] = (TestFiles.Pdf(["Lieferschein Seite 1", "Lieferschein Seite 2"]), "application/pdf");
+        _fake.StoredFiles["foto-2"] = (TestFiles.Jpeg(1200, 1600), "image/jpeg");
+        _fake.StoredFiles["foto-3"] = (TestFiles.Png(1600, 900), "image/png");
+        _fake.StoredFiles["xml-4"] = ("<Invoice>XRechnung</Invoice>"u8.ToArray(), "application/xml");
+        _fake.VoucherFiles[voucher] = ["scan-1", "foto-2", "foto-3", "xml-4"];
+        using var client = Client();
+
+        var document = await client.GetVoucherDocumentAsync(_connection, "purchaseinvoice", voucher, Ct);
+
+        document.ContentType.ShouldBe("application/pdf");
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(document.Content);
+        var pages = pdf.GetPages().ToList();
+        pages.Count.ShouldBe(4); // zwei PDF-Seiten, zwei Fotos (die E-Rechnung kommt als Fake-PDF ohne Seiten und fällt weg)
+        string.Join(' ', pages[0].GetWords().Select(w => w.Text)).ShouldContain("Lieferschein");
+        pages[2].GetImages().ShouldHaveSingleItem();
+        (pages[2].Width < pages[2].Height).ShouldBeTrue(); // Hochformat-Foto auf Hochformat-Seite
+        (pages[3].Width > pages[3].Height).ShouldBeTrue(); // Querformat-Foto auf Querformat-Seite
+        // Bilder werden mit „*/*“ als Original geholt, nachdem „application/pdf“ abgelehnt wurde; die E-Rechnung kommt als PDF.
+        _fake.Calls.Where(c => c.Path == "/v1/files/foto-2").Select(c => c.Accept).ShouldBe(["application/pdf", "*/*"]);
+        _fake.Calls.Where(c => c.Path == "/v1/files/xml-4").Select(c => c.Accept).ShouldBe(["application/pdf"]);
+        document.Number.ShouldBe("ER-56");
+    }
+
+    [Fact]
+    public async Task PurchaseDocument_SinglePhoto_BecomesPdf_AndUnreadableFilesAreExplained()
+    {
+        var voucher = _fake.AddVoucher("purchasecreditnote", "open", "GS-1", "2026-07-15", null, 10m, 11.9m, "s1", "Baustoff Nord");
+        _fake.StoredFiles["foto-9"] = (TestFiles.Png(300, 200), "image/png");
+        _fake.VoucherFiles[voucher] = ["foto-9"];
+        using var client = Client();
+
+        var document = await client.GetVoucherDocumentAsync(_connection, "purchasecreditnote", voucher, Ct);
+        document.Content.AsSpan(0, 5).SequenceEqual("%PDF-"u8).ShouldBeTrue();
+        using (var pdf = UglyToad.PdfPig.PdfDocument.Open(document.Content))
+        {
+            pdf.NumberOfPages.ShouldBe(1);
+        }
+
+        var broken = _fake.AddVoucher("purchaseinvoice", "open", "ER-57", "2026-07-15", null, 10m, 11.9m, "s1", "Baustoff Nord");
+        _fake.StoredFiles["kaputt"] = ("kein Bild"u8.ToArray(), "image/jpeg");
+        _fake.VoucherFiles[broken] = ["kaputt"];
+        var exception = await Should.ThrowAsync<LexwareException>(() => client.GetVoucherDocumentAsync(_connection, "purchaseinvoice", broken, Ct));
+        exception.Code.ShouldBe("NO_DOCUMENT");
     }
 
     [Fact]

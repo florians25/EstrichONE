@@ -81,13 +81,9 @@ enum Radius {
     static let xl: CGFloat = 22
 }
 
-/// Feste Größen: Tippflächen nie unter 44 pt; Schaltflächen in plattformüblicher Größe (sichtbar 40 bzw. 34 pt, Tippfläche 44 pt).
+/// Feste Größen: Tippflächen nie unter 44 pt; Schaltflächen sind Systemschaltflächen (`EstrichButtonStyle`).
 enum Size {
     static let minTap: CGFloat = 44
-    /// Sichtbare Höhe einer Schaltfläche in Standardgröße.
-    static let button: CGFloat = 40
-    /// Sichtbare Höhe einer kompakten Schaltfläche.
-    static let buttonCompact: CGFloat = 34
     /// Schnellaktion (Symbol über Beschriftung).
     static let tile: CGFloat = 48
     static let row: CGFloat = 56
