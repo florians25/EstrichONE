@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
 
 /**
  * Nachgebildete Public API von Lexware Office für die Ende-zu-Ende-Tests (kein echter Aufruf, kein echter Schlüssel):
@@ -16,6 +17,25 @@ type Json = Record<string, unknown>;
 
 export interface StubContact {
   name: string; company?: boolean; email?: string; phone?: string; street?: string; zip?: string; city?: string;
+}
+
+/** Kleines, gültiges PNG (graue Fläche) wie ein fotografierter Beleg. */
+export function simplePng(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, 'latin1');
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
+    return Buffer.concat([head, data, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8); // 8 Bit, RGB
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0xc8)]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
 }
 
 /** Kleines, gültiges PDF mit einer Seite und den angegebenen Zeilen (für die Anzeige im Test). */
@@ -64,6 +84,8 @@ export class LexwareStub {
   companyName = 'Estrichbau E2E GmbH';
   /** Kennt die nachgebildete API den Pfad `/file`? Sonst nur den älteren Weg über `/document`. */
   fileRoute = true;
+  /** Eingangsbelege, deren Datei in Lexware Office ein Foto (PNG) statt eines PDFs ist. */
+  photoVouchers = new Set<string>();
   /** Lexware Office nicht erreichbar: jede Anfrage antwortet mit 503. */
   down = false;
   /** Steuerarten, die diese Organisation ablehnt (Antwort wie bei einem echten Konto: 400 „Tax type '…' not allowed for this organization“). */
@@ -311,7 +333,10 @@ export class LexwareStub {
     const parts = path.split('/').filter(Boolean);
     const pdf = (id: string) => {
       const voucher = this.vouchers.get(id)!;
-      const kind: Record<string, string> = { invoice: 'Rechnung', quotation: 'Angebot', creditnote: 'Gutschrift', orderconfirmation: 'Auftragsbestaetigung' };
+      const kind: Record<string, string> = {
+        invoice: 'Rechnung', quotation: 'Angebot', creditnote: 'Gutschrift', orderconfirmation: 'Auftragsbestaetigung', purchaseinvoice: 'Eingangsrechnung',
+        purchasecreditnote: 'Gutschrift Lieferant',
+      };
       const content = simplePdf([
         `${kind[String(voucher.voucherType)]} ${String(voucher.voucherNumber ?? '')}`.trim(), String((voucher.address as Json).name ?? ''),
         `Datum: ${String(voucher.voucherDate).slice(0, 10)}`, `Gesamtbetrag: ${String((voucher.totalPrice as Json).totalGrossAmount)} EUR`,
@@ -327,7 +352,20 @@ export class LexwareStub {
       return parts[3] === 'file' ? pdf(parts[2]) : send(200, { documentFileId: `file-${parts[2]}` });
     }
     if (method === 'GET' && parts.length === 3 && parts[1] === 'files' && parts[2].startsWith('file-') && this.vouchers.has(parts[2].slice(5))) {
+      if (this.photoVouchers.has(parts[2].slice(5))) {
+        // Wie Lexware Office: Ein Foto gibt es nicht als PDF (406), nur als Original.
+        if (request.headers.accept === 'application/pdf') return send(406, { status: 406, message: 'Not Acceptable' });
+        const png = simplePng(60, 80);
+        response.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length });
+        return response.end(png);
+      }
       return pdf(parts[2].slice(5));
+    }
+    // Eingangsbelege (Buchhaltungsbelege) mit ihren Dateien.
+    if (method === 'GET' && parts.length === 3 && parts[1] === 'vouchers') {
+      const voucher = this.vouchers.get(parts[2]);
+      if (!voucher || !['purchaseinvoice', 'purchasecreditnote'].includes(String(voucher.voucherType))) return send(404, { status: 404, error: 'Not Found' });
+      return send(200, { id: voucher.id, type: voucher.voucherType, voucherStatus: voucher.voucherStatus, voucherNumber: voucher.voucherNumber, files: [`file-${parts[2]}`] });
     }
     if (method === 'GET' && parts.length === 3 && segments[parts[1]]) {
       const voucher = this.vouchers.get(parts[2]);

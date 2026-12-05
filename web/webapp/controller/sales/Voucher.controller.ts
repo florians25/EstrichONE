@@ -14,14 +14,14 @@ import VBox from "sap/m/VBox";
 import Text from "sap/m/Text";
 import Panel from "sap/m/Panel";
 import MessageStrip from "sap/m/MessageStrip";
-import { ApiError, apiUrl, del, get, post, put } from "../../util/api";
+import { ApiError, del, get, post, put } from "../../util/api";
 import { date, dateTime, money, parseNumber } from "../../util/format";
 import { uuidv7 } from "../../util/ids";
-import { openExternal } from "../../util/lexwareDialogs";
+import { openExternal, openVoucherPdf } from "../../util/lexwareDialogs";
 import type { RouteMatch } from "../../util/router";
 import { fixAction, taxTypeHint, taxTypeOptions, type TaxTypeOption } from "../../util/quotations";
 import {
-	lineFromCatalog, lineFromSuggestion, lineNet, numberText, periodText, searchCatalog, statusText, subtotal, totals, withoutTax, type SalesLine, type SalesOptions,
+	lineFromCatalog, lineFromSuggestion, lineNet, numberText, periodText, salesPdf, searchCatalog, statusText, subtotal, totals, withoutTax, type SalesLine, type SalesOptions,
 	type SalesSuggestions, type SalesType, type SalesVoucher,
 } from "../../util/sales";
 
@@ -475,9 +475,10 @@ export default class Voucher extends BaseController {
 		}
 	}
 
+	/** PDF aus Lexware Office als Vorschau im Dialog (direkt über die Lexware-ID des Belegs, mit verständlicher Meldung ohne PDF). */
 	onPreview(): void {
 		const v = this.model().getProperty("/v") as SalesVoucher;
-		if (v.lexwareId) window.open(apiUrl(`lexware/customers/${v.contactId}/vouchers/${v.lexwareId}/document`), "_blank", "noopener");
+		if (v.lexwareId) void openVoucherPdf(salesPdf(v));
 	}
 
 	async onRefreshPayment(): Promise<void> {

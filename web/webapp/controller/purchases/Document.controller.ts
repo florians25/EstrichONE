@@ -1,5 +1,6 @@
 import BaseController from "../BaseController";
 import { apiUrl, del, get, post, put } from "../../util/api";
+import { openPdf } from "../../util/serverPdf";
 import { dateTime, money } from "../../util/format";
 import type { RouteMatch } from "../../util/router";
 import { session } from "../../util/session";
@@ -108,7 +109,8 @@ export default class Document extends BaseController {
 	}
 
 	onFile(): void {
-		window.open(apiUrl(`purchases/documents/${this.id}/file`), "_blank", "noopener");
+		// Neuer Tab mit frischer Sitzung (ein abgelaufenes Zugriffstoken ergäbe sonst eine Fehlermeldung statt der Datei).
+		if (!openPdf(apiUrl(`purchases/documents/${this.id}/file`))) this.toast("Der Browser hat den neuen Tab blockiert. Bitte erlauben Sie Pop-ups für EstrichONE.");
 	}
 
 	onBack(): void {

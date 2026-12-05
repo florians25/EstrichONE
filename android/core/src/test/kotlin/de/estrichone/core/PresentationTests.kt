@@ -181,7 +181,9 @@ class PresentationTests {
         api.signIn("demo", "demo", "Test")
         assertTrue(api.chatStatus().isAvailable)
         val conversations = api.chatConversations()
-        assertEquals(5, conversations.size)
+        assertEquals(6, conversations.size)
+        assertEquals(ChatPreviewKind.Photo, conversations.first { it.id == DemoChat.PHOTO_CHAT }.lastMessage?.kind)
+        assertEquals(ChatReceipt.Read, conversations.first { it.id == DemoChat.COLLEAGUE }.lastMessage?.receipt)
         val site = conversations.first { it.id == DemoChat.SITE }
         assertEquals(ChatType.Site, site.type)
         val page = api.chatMessages(site.id)

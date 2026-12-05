@@ -27,6 +27,7 @@ import SegmentedButtonItem from "sap/m/SegmentedButtonItem";
 import HTML from "sap/ui/core/HTML";
 import BusyIndicator from "sap/ui/core/BusyIndicator";
 import { apiUrl, get, getBlob, post, problemMessage } from "./api";
+import { openPdf } from "./serverPdf";
 import { date } from "./format";
 import { largeDialogSize } from "./dialogSize";
 import { showToast } from "./toast";
@@ -558,28 +559,31 @@ export async function downloadVoucherPdf(voucher: VoucherPdf): Promise<void> {
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /**
- * Beleg-PDF direkt anzeigen (große Vorschau wie bei Dokumenten), mit Herunterladen, neuem Tab und „In Lexware öffnen“.
- * Erst wenn der Abruf gelungen ist, öffnet sich die Vorschau; sonst erscheint eine verständliche Meldung.
+ * Beleg-PDF als Vorschau im Dialog anzeigen (wie die Materialliste), mit Herunterladen, „In neuem Tab öffnen“ und
+ * „In Lexware öffnen“. Erst wenn der Abruf gelungen ist, öffnet sich die Vorschau; sonst erscheint eine verständliche
+ * Meldung (z. B. Entwurf ohne PDF). Der Abruf erneuert eine abgelaufene Sitzung, daher lädt der Rahmen danach sicher das PDF.
  */
 export async function openVoucherPdf(voucher: VoucherPdf): Promise<void> {
 	const blob = await loadPdf(voucher);
 	if (!blob) return;
 	const url = apiUrl(voucher.path);
 	const dialog = new Dialog({
-		contentWidth: "96vw", contentHeight: "90vh", resizable: true, draggable: true, horizontalScrolling: false, verticalScrolling: false,
-		customHeader: new Toolbar({ content: [
-			new Title({ text: voucher.title, level: "H2" }), new ToolbarSpacer(),
-			new Button({ text: "Herunterladen", icon: "sap-icon://download", press: () => save(blob, voucher.title) }),
-			new Button({ text: "Neuer Tab", icon: "sap-icon://action", tooltip: "PDF in neuem Tab öffnen", press: () => window.open(url, "_blank", "noopener") }),
-			new Button({ text: "In Lexware öffnen", visible: !!voucher.lexwareUrl, press: () => openExternal(voucher.lexwareUrl) }),
-			new Button({ icon: "sap-icon://decline", tooltip: "Schließen", type: "Transparent", press: () => dialog.close() }),
-		] }),
-		content: [new VBox({ height: "100%", renderType: "Bare", items: [
+		title: voucher.title, contentWidth: "60rem", contentHeight: "86vh", resizable: true, draggable: true, stretch: window.innerWidth < 600,
+		horizontalScrolling: false, verticalScrolling: false,
+		content: [new VBox({ renderType: "Bare", items: [
 			new HTML({ sanitizeContent: false, preferDOM: false,
-				content: `<iframe class="eoPreviewLarge eoVoucherPdf" title="${escapeHtml(voucher.title)}" src="${escapeHtml(url)}"></iframe>` }),
-		] }).addStyleClass("eoPreviewBody")],
+				content: `<iframe class="eoOrderPdf eoVoucherPdf" title="Vorschau ${escapeHtml(voucher.title)}" src="${escapeHtml(url)}"></iframe>` }),
+		] }).addStyleClass("sapUiSmallMargin")],
+		buttons: [
+			new Button({ text: "Herunterladen", icon: "sap-icon://download", type: "Emphasized", press: () => save(blob, voucher.title) }),
+			new Button({ text: "In neuem Tab öffnen", icon: "sap-icon://action", press: () => {
+				if (!openPdf(url)) MessageBox.information("Der Browser hat den neuen Tab blockiert. Bitte erlauben Sie Pop-ups für EstrichONE oder laden Sie das PDF herunter.");
+			} }),
+			new Button({ text: "In Lexware öffnen", visible: !!voucher.lexwareUrl, press: () => openExternal(voucher.lexwareUrl) }),
+			new Button({ text: "Schließen", press: () => dialog.close() }),
+		],
 		afterClose: () => dialog.destroy(),
 	});
-	dialog.addStyleClass("eoPreviewDialog");
+	dialog.addStyleClass("eoMaterialListDialog eoVoucherPdfDialog");
 	dialog.open();
 }

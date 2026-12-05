@@ -36,7 +36,8 @@ struct ChatListView: View {
 
     var body: some View {
         conversationList
-        .listStyle(.insetGrouped)
+        // Flache Liste wie im Messenger: Bild, Name, letzte Nachricht, rechts Zeit und Zähler.
+        .listStyle(.plain)
         .overlay { if !loaded { ListSkeleton() } }
         .navigationTitle(archive ? "Chat-Archiv" : "Chat")
         .navigationBarTitleDisplayMode(isTab ? .large : .inline)
@@ -349,19 +350,25 @@ struct ChatListView: View {
     }
 }
 
-/// Zeile einer Unterhaltung: Bild, Titel, letzte Nachricht bzw. Entwurf, Zeit, ungelesen, stumm, Erwähnung.
+/// Zeile einer Unterhaltung im Messenger-Muster: rundes Bild, Name fett, darunter die letzte Nachricht einzeilig grau
+/// (mit „Sie:“ bzw. Absender in Gruppen, Häkchen der eigenen Nachricht und Symbol für Foto, Dokument oder Standort);
+/// rechts oben die Zeit (Uhrzeit, „Gestern“, Wochentag, Datum), rechts unten der runde Zähler in Akzentfarbe,
+/// Stummschaltung, Anheften und Erwähnung.
 private struct ConversationRow: View {
     let conversation: ChatConversation
     let draft: String?
     let typing: String?
 
+    private var unread: Bool { conversation.unreadCount > 0 }
+    private var highlightsUnread: Bool { unread && !conversation.isMuted() }
+
     var body: some View {
         HStack(spacing: Space.m) {
-            ChatAvatar(title: conversation.title, kind: conversation.chatKind, conversationId: conversation.id, imageVersion: conversation.imageUpdatedAt, size: 46)
-            VStack(alignment: .leading, spacing: 2) {
+            ChatAvatar(title: conversation.title, kind: conversation.chatKind, conversationId: conversation.id, imageVersion: conversation.imageUpdatedAt, size: 52)
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                     Text(conversation.title)
-                        .font(conversation.unreadCount > 0 ? Typo.bodyStrong : Typo.body)
+                        .font(Typo.bodyStrong)
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                     if conversation.chatKind == .announcement {
@@ -369,42 +376,46 @@ private struct ConversationRow: View {
                     }
                     Spacer(minLength: Space.s)
                     if let at = conversation.lastMessageAt {
-                        Text(ChatTime.short(at))
-                            .font(Typo.meta)
-                            .foregroundStyle(conversation.unreadCount > 0 && !conversation.isMuted() ? Theme.accent : Theme.textSecondary)
+                        Text(ChatPresentation.listTime(at))
+                            .font(highlightsUnread ? Typo.metaStrong : Typo.meta)
+                            .monospacedDigit()
+                            .foregroundStyle(highlightsUnread ? Theme.accent : Theme.textSecondary)
                     }
                 }
-                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                HStack(alignment: .center, spacing: Space.xs) {
                     preview
                         .font(Typo.subhead)
-                        .lineLimit(2)
+                        .lineLimit(1)
                     Spacer(minLength: Space.s)
+                    if conversation.pinned {
+                        Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.textTertiary).accessibilityLabel("angeheftet")
+                    }
                     if conversation.isMuted() {
                         Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(Theme.textTertiary).accessibilityLabel("stumm")
                     }
-                    if conversation.mentioned, conversation.unreadCount > 0 {
+                    if conversation.mentioned, unread {
                         Text("@")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.white)
-                            .frame(width: 20, height: 20)
+                            .frame(width: 22, height: 22)
                             .background(Circle().fill(Theme.accentFill))
                             .accessibilityLabel("Sie wurden erwähnt")
                     }
-                    if conversation.unreadCount > 0 {
-                        Text("\(conversation.unreadCount)")
-                            .font(.caption2.weight(.bold).monospacedDigit())
+                    if let badge = ChatPresentation.badge(conversation.unreadCount) {
+                        Text(badge)
+                            .font(.caption.weight(.bold).monospacedDigit())
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)
-                            .frame(minWidth: 20, minHeight: 20)
+                            .frame(minWidth: 22, minHeight: 22)
                             .background(Capsule().fill(conversation.isMuted() ? Theme.textTertiary : Theme.accentFill))
                     }
                 }
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(conversation.unreadCount > 0 ? "\(conversation.unreadCount) ungelesen" : "")
+        .accessibilityValue(unread ? "\(conversation.unreadCount) ungelesen" : "")
     }
 
     @ViewBuilder
@@ -413,15 +424,60 @@ private struct ConversationRow: View {
             Text("\(typing) schreibt …").foregroundStyle(Theme.accent)
         } else if let draft, !draft.isEmpty {
             (Text("Entwurf: ").foregroundStyle(Theme.danger) + Text(draft).foregroundStyle(Theme.textSecondary))
+        } else if let text = conversation.lastMessageText, !text.isEmpty {
+            HStack(spacing: 3) {
+                if let state = conversation.lastMessageState { ListReceipt(state: state) }
+                if let symbol = kindSymbol {
+                    Image(systemName: symbol).font(.footnote).foregroundStyle(Theme.textTertiary).accessibilityHidden(true)
+                }
+                Text(conversation.lastMessagePrefix + text)
+                    .italic(conversation.lastMessageDeleted)
+                    .foregroundStyle(Theme.textSecondary)
+            }
         } else {
-            Text(previewText).foregroundStyle(Theme.textSecondary)
+            Text("Noch keine Nachrichten").foregroundStyle(Theme.textSecondary)
         }
     }
 
-    private var previewText: String {
-        guard let text = conversation.lastMessageText, !text.isEmpty else { return "Noch keine Nachrichten" }
-        if conversation.isGroup, let sender = conversation.lastMessageSender { return "\(sender): \(text)" }
-        return text
+    private var kindSymbol: String? {
+        if conversation.lastMessageDeleted { return "nosign" }
+        switch conversation.lastMessageKind {
+        case .photo: return "camera.fill"
+        case .document: return "doc.fill"
+        case .location: return "mappin.and.ellipse"
+        case .text: return nil
+        }
+    }
+}
+
+/// Häkchen der eigenen letzten Nachricht in der Chat-Liste (gelesen in Akzentfarbe).
+private struct ListReceipt: View {
+    let state: ChatMessage.State
+
+    var body: some View {
+        Group {
+            switch state {
+            case .queued, .sending: Image(systemName: "clock")
+            case .sent: Image(systemName: "checkmark")
+            case .delivered: DoubleCheck()
+            case .read: DoubleCheck().foregroundStyle(Theme.accent)
+            case .failed: Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.danger)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Theme.textTertiary)
+        .accessibilityLabel(label)
+    }
+
+    private var label: String {
+        switch state {
+        case .queued: "wartet auf Verbindung"
+        case .sending: "wird gesendet"
+        case .sent: "gesendet"
+        case .delivered: "zugestellt"
+        case .read: "gelesen"
+        case .failed: "nicht gesendet"
+        }
     }
 }
 
@@ -463,20 +519,10 @@ struct ChatAvatar: View {
 }
 
 enum ChatTime {
-    /// Heute: Uhrzeit, gestern: „Gestern“, sonst Datum.
-    static func short(_ date: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return date.shortTime }
-        if calendar.isDateInYesterday(date) { return "Gestern" }
-        return date.formatted(.dateTime.day().month(.twoDigits))
-    }
+    /// Heute: Uhrzeit, gestern: „Gestern“, innerhalb einer Woche der Wochentag, sonst Datum (wie die Chat-Liste).
+    static func short(_ date: Date) -> String { ChatPresentation.listTime(date) }
 
-    static func day(_ date: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Heute" }
-        if calendar.isDateInYesterday(date) { return "Gestern" }
-        return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
-    }
+    static func day(_ date: Date) -> String { ChatPresentation.dayLabel(date) }
 }
 
 /// Sprechblasen-Symbol mit Zähler für die Werkzeugleiste (nur wenn das Modul aktiv ist).

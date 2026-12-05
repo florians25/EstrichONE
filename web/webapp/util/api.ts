@@ -284,6 +284,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 	return (type.includes("json") ? await response.json() : undefined) as T;
 }
 
+/**
+ * Vor dem Öffnen einer API-Adresse direkt im Browser (neuer Tab, Rahmen einer Vorschau): Dort sendet der Browser nur das
+ * Cookie und kann ein abgelaufenes Zugriffstoken nicht selbst erneuern. Diese kleine Anfrage erneuert es still
+ * (bzw. fragt nach einer beendeten Sitzung die Anmeldung ab), damit danach das PDF statt einer Fehlermeldung erscheint.
+ */
+export async function ensureSession(): Promise<void> {
+	await api("auth/me");
+}
+
 export const get = <T>(path: string, query?: Query) => api<T>(path, { query });
 export const post = <T>(path: string, body?: unknown) => api<T>(path, { method: "POST", body: body ?? null });
 export const put = <T>(path: string, body: unknown, headers?: Record<string, string>) => api<T>(path, { method: "PUT", body, headers });

@@ -206,3 +206,8 @@ export function searchCatalog(catalog: SalesCatalogItem[], text: string, limit =
 export function convertText(type: SalesType): string {
 	return type === "invoice" ? "In Rechnung umwandeln" : type === "orderconfirmation" ? "In Auftragsbestätigung umwandeln" : `In ${typeName(type)} umwandeln`;
 }
+
+/** PDF des gesendeten Belegs für die Vorschau: direkt über den Beleg in EstrichONE, Titel z. B. „Rechnung RE1042“. */
+export function salesPdf(v: Pick<SalesVoucher, "id" | "typeName" | "lexwareNumber" | "lexwareUrl">): { path: string; title: string; lexwareUrl: string } {
+	return { path: `sales/vouchers/${v.id}/document`, title: v.lexwareNumber ? `${v.typeName} ${v.lexwareNumber}` : v.typeName, lexwareUrl: v.lexwareUrl ?? "" };
+}
