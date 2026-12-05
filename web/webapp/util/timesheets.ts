@@ -284,6 +284,73 @@ export function dayPayload(rows: EditRow[]) {
 	});
 }
 
+/** Was „Auf folgende Tage übernehmen“ kopiert und ob vorhandene Einträge überschrieben werden. */
+export interface CopyOptions { times: boolean; site: boolean; piece: boolean; away: boolean; overwrite: boolean }
+export const defaultCopyOptions: CopyOptions = { times: true, site: true, piece: false, away: true, overwrite: false };
+
+/** Arbeitstag zum Übernehmen: kein Wochenende, kein Feiertag und keine Tagesart (Urlaub, Krank, Schlechtwetter usw.). */
+export function isCopyWorkday(row: Pick<EditRow, "dayType" | "kindKey">): boolean {
+	return row.dayType === "workday" && (row.kindKey || "none") === "none";
+}
+
+/** Tag mit eigenen Einträgen (Zeiten, Baustelle, Akkord, Arbeiter, m² oder Ausw.). */
+export function hasEntry(row: EditRow): boolean {
+	return [row.startText, row.endText, row.pauseText, row.pieceText, row.workersText, row.areaText, row.site].some((v) => !!v.trim()) || row.away;
+}
+
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
+
+/** Nächster Freitag nach dem Tag (am Freitag und am Wochenende der Freitag der Folgewoche), höchstens bis `last`. */
+export function copyUntilWeek(date: string, last: string): string {
+	const d = utc(date);
+	const ahead = ((5 - d.getUTCDay() + 7) % 7) || 7;
+	d.setUTCDate(d.getUTCDate() + ahead);
+	const friday = isoDate(d);
+	return friday > last ? last : friday;
+}
+
+/**
+ * Zeiten eines Tages auf die folgenden Tage bis einschließlich `until` übernehmen. Übersprungen werden Wochenenden,
+ * Feiertage, Tage mit Tagesart und ohne `overwrite` Tage mit eigenen Einträgen. Übernommen werden nur die gewählten Felder.
+ * Ergebnis: neue Zeilen (geänderte Zeilen sind neue Objekte, noch nicht neu gerechnet) und die geänderten Daten.
+ */
+export function copyToFollowingDays(rows: EditRow[], sourceDate: string, until: string, options: CopyOptions): { rows: EditRow[]; dates: string[] } {
+	const source = rows.find((r) => r.date === sourceDate);
+	const dates: string[] = [];
+	if (!source || !(options.times || options.site || options.piece || options.away)) return { rows, dates };
+	const result = rows.map((row) => {
+		if (row.date <= sourceDate || row.date > until || !isCopyWorkday(row)) return row;
+		if (!options.overwrite && hasEntry(row)) return row;
+		const next: EditRow = { ...row };
+		if (options.times) Object.assign(next, { startText: source.startText, endText: source.endText, pauseText: source.pauseText });
+		if (options.site) Object.assign(next, { site: source.site, bauakteId: source.bauakteId });
+		if (options.piece) Object.assign(next, { pieceText: source.pieceText, workersText: source.workersText, areaText: source.areaText });
+		if (options.away) next.away = source.away;
+		dates.push(row.date);
+		return next;
+	});
+	return { rows: result, dates };
+}
+
+/** Letzter Arbeitstag mit Zeiten vor dem Tag (für „Wie Vortag“), sonst null. */
+export function previousWorkEntry(rows: EditRow[], date: string): EditRow | null {
+	for (let i = rows.length - 1; i >= 0; i--) {
+		const row = rows[i];
+		if (row.date < date && row.dayType === "workday" && (row.startText.trim() || row.endText.trim())) return row;
+	}
+	return null;
+}
+
+/** „Wie Vortag“: Zeiten und Baustelle des letzten erfassten Arbeitstags in einen leeren Tag. Null, wenn nicht möglich. */
+export function sameAsPrevious(rows: EditRow[], date: string): EditRow | null {
+	const target = rows.find((r) => r.date === date);
+	if (!target || hasEntry(target)) return null;
+	const previous = previousWorkEntry(rows, date);
+	if (!previous) return null;
+	return { ...target, startText: previous.startText, endText: previous.endText, pauseText: previous.pauseText, site: previous.site, bauakteId: previous.bauakteId };
+}
+
 export function fieldName(key: string): string {
 	return ({ start: "Anfang", end: "Ende", pause: "Pause", piece: "Akkord", area: "m²", workers: "Anzahl Arbeiter" } as Record<string, string>)[key] ?? key;
 }

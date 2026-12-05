@@ -2,6 +2,17 @@ import BaseController from "../BaseController";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type Input from "sap/m/Input";
+import Button from "sap/m/Button";
+import CheckBox from "sap/m/CheckBox";
+import DatePicker from "sap/m/DatePicker";
+import HBox from "sap/m/HBox";
+import Label from "sap/m/Label";
+import OverflowToolbar from "sap/m/OverflowToolbar";
+import ResponsivePopover from "sap/m/ResponsivePopover";
+import Text from "sap/m/Text";
+import ToolbarSpacer from "sap/m/ToolbarSpacer";
+import VBox from "sap/m/VBox";
+import type Table from "sap/m/Table";
 import SelectDialog from "sap/m/SelectDialog";
 import StandardListItem from "sap/m/StandardListItem";
 import JSONModel from "sap/ui/model/json/JSONModel";
@@ -9,7 +20,8 @@ import { get, post, put } from "../../util/api";
 import { openForm } from "../../util/forms";
 import type { RouteMatch } from "../../util/router";
 import {
-	dayPayload, kindOptions, money, monthKey, parseAmount, recalc, statusIcon, statusState, toRow, totals, type EditRow, type TimesheetHeader, type TimesheetResponse,
+	copyToFollowingDays, copyUntilWeek, dayPayload, defaultCopyOptions, kindOptions, money, monthKey, parseAmount, recalc, sameAsPrevious, statusIcon, statusState, toRow,
+	totals, type CopyOptions, type EditRow, type TimesheetHeader, type TimesheetResponse,
 } from "../../util/timesheets";
 import { downloadBlob } from "../../util/timesheetDialogs";
 
@@ -229,7 +241,94 @@ export default class Timesheet extends BaseController {
 		m.setProperty("/dirty", true);
 	}
 
-	/** Tastatur wie in Excel: Enter bzw. Pfeil nach unten zum nächsten Tag, Pfeil nach oben zum vorigen; Strg+S speichert. */
+	/** Kopieren je Tag: kleines Popover „Auf folgende Tage übernehmen“ mit Zieldatum, Feldern und Überschreiben. */
+	onCopyOpen(e: Event): void {
+		const source = e.getSource() as Button;
+		const context = source.getBindingContext("view");
+		if (!context || !this.model().getProperty("/editAll")) return;
+		const row = context.getObject() as EditRow;
+		const rows = this.model().getProperty("/rows") as EditRow[];
+		const last = rows[rows.length - 1].date;
+		const date = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+		const next = rows.find((r) => r.date > row.date)?.date ?? last;
+		(this.byId("tsCopy") as Control | undefined)?.destroy();
+		const until = new DatePicker({ id: this.createId("tsCopyUntil"), valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy", value: copyUntilWeek(row.date, last),
+			minDate: date(next), maxDate: date(last), width: "100%" });
+		const box = (text: string, selected: boolean, key: string) =>
+			new CheckBox({ text, selected, wrapping: true }).data("copy", key);
+		const o = defaultCopyOptions;
+		const boxes = [box("Zeiten (Anfang, Ende, Pause)", o.times, "times"), box("Baustelle", o.site, "site"), box("Akkord, Anzahl Arbeiter und m²", o.piece, "piece"),
+			box("Ausw. (Verpflegungsaufwand)", o.away, "away")];
+		const overwrite = box("Vorhandene Einträge überschreiben", o.overwrite, "overwrite");
+		const summary = [row.startText && row.endText ? `${row.startText} bis ${row.endText}` : row.startText || row.endText,
+			row.pauseText ? `Pause ${row.pauseText}` : "", row.site].filter(Boolean).join(", ");
+		const popover = new ResponsivePopover({
+			id: this.createId("tsCopy"), title: "Auf folgende Tage übernehmen", placement: "Left", contentWidth: "22rem",
+			content: [new VBox({ items: [
+				new Text({ text: `Von ${row.dayText}: ${summary}` }),
+				new Label({ text: "Übernehmen bis", labelFor: until }).addStyleClass("sapUiSmallMarginTop"), until,
+				new HBox({ wrap: "Wrap", items: [
+					new Button({ text: "Rest der Woche", press: () => until.setValue(copyUntilWeek(row.date, last)) }).addStyleClass("sapUiTinyMarginEnd"),
+					new Button({ text: "Bis Monatsende", press: () => until.setValue(last) }),
+				] }).addStyleClass("sapUiTinyMarginTop"),
+				new Label({ text: "Felder" }).addStyleClass("sapUiSmallMarginTop"), ...boxes, overwrite,
+				new Text({ text: "Wochenenden, Feiertage und Tage mit Urlaub, Krankheit oder anderer Art werden übersprungen." }).addStyleClass("eoMuted sapUiTinyMarginTop"),
+			] }).addStyleClass("sapUiSmallMargin")],
+			footer: new OverflowToolbar({ content: [new ToolbarSpacer(),
+				new Button({ text: "Übernehmen", type: "Emphasized", press: () => {
+					const options = Object.fromEntries([...boxes, overwrite].map((b) => [b.data("copy") as string, b.getSelected()])) as unknown as CopyOptions;
+					if (this.copyDays(row.date, until.getValue() || last, options)) popover.close();
+				} }),
+				new Button({ text: "Abbrechen", press: () => popover.close() })] }),
+			afterClose: () => popover.destroy(),
+		});
+		this.v().addDependent(popover);
+		popover.openBy(source);
+	}
+
+	/** Übernimmt die Felder des Tages; Summen neu, gespeichert wird wie bei jeder Eingabe. False, wenn das Zieldatum ungültig ist. */
+	private copyDays(sourceDate: string, until: string, options: CopyOptions): boolean {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) {
+			this.toast("Bitte wählen Sie ein gültiges Datum.");
+			return false;
+		}
+		const m = this.model();
+		const { rows, dates } = copyToFollowingDays(m.getProperty("/rows") as EditRow[], sourceDate, until, options);
+		if (!dates.length) {
+			this.toast("Keine passenden Tage", { type: "info" });
+			return true;
+		}
+		const { rate, supplement, pieceRate } = this.rate();
+		m.setProperty("/rows", rows.map((r) => (dates.includes(r.date) ? recalc(r, rate, supplement, pieceRate) : r)));
+		this.updateTotals();
+		m.setProperty("/dirty", true);
+		this.toast(`Zeiten auf ${dates.length} ${dates.length === 1 ? "Tag" : "Tage"} übernommen`);
+		return true;
+	}
+
+	/** „Wie Vortag“ (auch Strg+D): Zeiten und Baustelle des letzten erfassten Arbeitstags in einen leeren Tag. */
+	onSameAsPrevious(e: Event): void {
+		const context = (e.getSource() as Control).getBindingContext("view");
+		if (context) this.fillLikePrevious((context.getObject() as EditRow).date);
+	}
+
+	private fillLikePrevious(date: string): void {
+		const m = this.model();
+		if (!m.getProperty("/editAll")) return;
+		const rows = m.getProperty("/rows") as EditRow[];
+		const filled = sameAsPrevious(rows, date);
+		if (!filled) {
+			this.toast(rows.find((r) => r.date === date && (r.startText || r.endText || r.pauseText || r.site))
+				? "Wie Vortag ist nur in leeren Tagen möglich." : "Vor diesem Tag ist kein Arbeitstag mit Zeiten erfasst.", { type: "info" });
+			return;
+		}
+		const { rate, supplement, pieceRate } = this.rate();
+		m.setProperty("/rows", rows.map((r) => (r.date === date ? recalc(filled, rate, supplement, pieceRate) : r)));
+		this.updateTotals();
+		m.setProperty("/dirty", true);
+	}
+
+	/** Tastatur wie in Excel: Enter bzw. Pfeil nach unten zum nächsten Tag, Pfeil nach oben zum vorigen; Strg+S speichert, Strg+D wie Vortag. */
 	private onKey(event: KeyboardEvent): void {
 		const page = this.v().getDomRef();
 		const target = event.target as HTMLElement | null;
@@ -240,6 +339,19 @@ export default class Timesheet extends BaseController {
 			return;
 		}
 		const grid = this.v().byId("tsDays")?.getDomRef();
+		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d" && grid?.contains(target)) {
+			event.preventDefault();
+			const tr = target.closest("tr");
+			const item = (this.v().byId("tsDays") as Table).getItems().find((i) => i.getDomRef() === tr);
+			const row = item?.getBindingContext("view")?.getObject() as EditRow | undefined;
+			if (row) {
+				// Eingabe im Feld zuerst übernehmen (wie Enter), dann den Tag füllen.
+				(target as HTMLInputElement).blur?.();
+				this.fillLikePrevious(row.date);
+				(target as HTMLInputElement).focus?.();
+			}
+			return;
+		}
 		if (!grid?.contains(target) || !["Enter", "ArrowDown", "ArrowUp"].includes(event.key) || target.tagName !== "INPUT") return;
 		const cell = target.closest("[data-col]");
 		const row = target.closest("tr");

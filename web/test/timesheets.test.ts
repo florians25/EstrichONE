@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	dayAmounts, dayPayload, defaultMonth, duration, kindKey, parseAmount, parseKind, parseMonthKey, parsePause, parseTime, pieceSuggestion, recalc, toRow,
-	statusIcon, statusState, totals, workMinutes, type TimesheetDay,
+	statusIcon, statusState, totals, workMinutes, copyToFollowingDays, copyUntilWeek, defaultCopyOptions, isCopyWorkday, previousWorkEntry, sameAsPrevious,
+	type EditRow, type TimesheetDay,
 } from "../webapp/util/timesheets";
 
 const day = (date: string, extra: Partial<TimesheetDay> = {}): TimesheetDay => ({
@@ -119,5 +120,76 @@ describe("Stundenzettel: Rechenregeln der Vorlage", () => {
 		expect(defaultMonth(new Date(2027, 5, 5))).toEqual({ year: 2027, month: 5 });
 		expect(parseMonthKey("2027-05")).toEqual({ year: 2027, month: 5 });
 		expect(parseMonthKey("2027-13")).toBeNull();
+	});
+});
+
+describe("Stundenzettel: Zeiten auf folgende Tage übernehmen", () => {
+	// Mai 2027: Sa 01., So 02., Mo 03. bis Fr 07. mit Feiertag Do 06. (Christi Himmelfahrt), Sa 08., So 09., ... Mo 31.
+	const weekday = (date: string) => ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(`${date}T00:00:00Z`).getUTCDay()];
+	const month = (): EditRow[] => Array.from({ length: 31 }, (_, i) => {
+		const date = `2027-05-${String(i + 1).padStart(2, "0")}`;
+		const w = weekday(date);
+		return toRow(day(date, { weekday: w, weekend: w === "Sa" || w === "So", holidayName: date === "2027-05-06" ? "Christi Himmelfahrt" : null }));
+	});
+	const withSource = () => month().map((r) => (r.date === "2027-05-03"
+		? { ...r, startText: "07:00", endText: "16:00", pauseText: "0:30", site: "Halle", bauakteId: "b1", away: true, pieceText: "100,00", areaText: "50,00", workersText: "2" }
+		: r));
+	const at = (rows: EditRow[], date: string) => rows.find((r) => r.date === date)!;
+
+	it("schlägt den Freitag der Woche vor, am Freitag und Wochenende den der Folgewoche, höchstens das Monatsende", () => {
+		expect(copyUntilWeek("2027-05-03", "2027-05-31")).toBe("2027-05-07");
+		expect(copyUntilWeek("2027-05-07", "2027-05-31")).toBe("2027-05-14");
+		expect(copyUntilWeek("2027-05-08", "2027-05-31")).toBe("2027-05-14");
+		expect(copyUntilWeek("2027-05-27", "2027-05-31")).toBe("2027-05-28");
+		expect(copyUntilWeek("2027-05-31", "2027-05-31")).toBe("2027-05-31");
+	});
+
+	it("überspringt Wochenende und Feiertag und übernimmt nur die gewählten Felder", () => {
+		const { rows, dates } = copyToFollowingDays(withSource(), "2027-05-03", "2027-05-09", defaultCopyOptions);
+		expect(dates).toEqual(["2027-05-04", "2027-05-05", "2027-05-07"]);
+		expect(at(rows, "2027-05-04")).toMatchObject({ startText: "07:00", endText: "16:00", pauseText: "0:30", site: "Halle", bauakteId: "b1", away: true, pieceText: "", areaText: "", workersText: "" });
+		expect(at(rows, "2027-05-06").startText).toBe("");
+		expect(at(rows, "2027-05-08").startText).toBe("");
+		expect(at(rows, "2027-05-10").startText).toBe("");
+		expect(recalc(at(rows, "2027-05-07"), 20, 0, null).durationText).toBe("8:30");
+		const piece = copyToFollowingDays(withSource(), "2027-05-03", "2027-05-04", { times: false, site: false, piece: true, away: false, overwrite: false });
+		expect(at(piece.rows, "2027-05-04")).toMatchObject({ startText: "", site: "", pieceText: "100,00", areaText: "50,00", workersText: "2", away: false });
+	});
+
+	it("überspringt Urlaub, Krank und Krank mit AU", () => {
+		const rows = withSource().map((r) => (r.date === "2027-05-04" ? { ...r, kindKey: "sick" } : r.date === "2027-05-05" ? { ...r, kindKey: "sickCertified" }
+			: r.date === "2027-05-07" ? { ...r, kindKey: "vacation-half" } : r));
+		expect(copyToFollowingDays(rows, "2027-05-03", "2027-05-07", defaultCopyOptions).dates).toEqual([]);
+		expect(isCopyWorkday({ dayType: "workday", kindKey: "none" })).toBe(true);
+		expect(isCopyWorkday({ dayType: "workday", kindKey: "badWeather" })).toBe(false);
+		expect(isCopyWorkday({ dayType: "holiday", kindKey: "none" })).toBe(false);
+	});
+
+	it("lässt eigene Einträge ohne Überschreiben stehen und ersetzt sie mit Überschreiben", () => {
+		const rows = withSource().map((r) => (r.date === "2027-05-04" ? { ...r, startText: "06:00", endText: "12:00", site: "Lager" } : r));
+		const kept = copyToFollowingDays(rows, "2027-05-03", "2027-05-05", defaultCopyOptions);
+		expect(kept.dates).toEqual(["2027-05-05"]);
+		expect(at(kept.rows, "2027-05-04")).toMatchObject({ startText: "06:00", site: "Lager" });
+		const replaced = copyToFollowingDays(rows, "2027-05-03", "2027-05-05", { ...defaultCopyOptions, overwrite: true, site: false });
+		expect(replaced.dates).toEqual(["2027-05-04", "2027-05-05"]);
+		expect(at(replaced.rows, "2027-05-04")).toMatchObject({ startText: "07:00", endText: "16:00", site: "Lager" });
+	});
+
+	it("übernimmt bis Monatsende: alle Arbeitstage ohne Feiertage", () => {
+		const { dates } = copyToFollowingDays(withSource(), "2027-05-03", "2027-05-31", defaultCopyOptions);
+		// 20 Werktage nach dem 03.05. (04. bis 31.), ohne Do 06.05.; Pfingstmontag 17.05. und Fronleichnam 27.05. sind hier keine Feiertage.
+		expect(dates).toHaveLength(19);
+		expect(dates[dates.length - 1]).toBe("2027-05-31");
+		expect(dates.some((d) => ["2027-05-06", "2027-05-08", "2027-05-09", "2027-05-29", "2027-05-30"].includes(d))).toBe(false);
+		expect(copyToFollowingDays(withSource(), "2027-05-31", "2027-05-31", defaultCopyOptions).dates).toEqual([]);
+	});
+
+	it("Wie Vortag: Zeiten und Baustelle des letzten erfassten Arbeitstags in einen leeren Tag", () => {
+		const rows = withSource();
+		expect(previousWorkEntry(rows, "2027-05-05")?.date).toBe("2027-05-03");
+		expect(previousWorkEntry(rows, "2027-05-03")).toBeNull();
+		expect(sameAsPrevious(rows, "2027-05-05")).toMatchObject({ date: "2027-05-05", startText: "07:00", endText: "16:00", pauseText: "0:30", site: "Halle", bauakteId: "b1", away: false, pieceText: "" });
+		expect(sameAsPrevious(rows, "2027-05-03")).toBeNull();
+		expect(sameAsPrevious(rows.map((r) => (r.date === "2027-05-05" ? { ...r, site: "Lager" } : r)), "2027-05-05")).toBeNull();
 	});
 });

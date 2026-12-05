@@ -76,6 +76,7 @@
 								<Column width="3.4rem" hAlign="Center" minScreenWidth="40rem" demandPopin="true">
 									<Text text="Ausw." wrapping="false" tooltip="Mehr als 8 Stunden vom Wohnort abwesend (Verpflegungsaufwand)"/>
 									<footer><Text text="{view>/totals/awayText}" class="eoStrong eoTabular"/></footer></Column>
+								<Column width="2.75rem" hAlign="Center" visible="{view>/editAll}"><core:InvisibleText text="Übernehmen"/></Column>
 							</columns>
 							<items>
 								<ColumnListItem vAlign="Middle" highlight="{= ${view>dayType} === 'holiday' || ${view>kindKey} === 'holiday' ? 'Error' : ${view>kindKey} === 'sick' || ${view>kindKey} === 'sickCertified' ? 'Warning' : 'None' }">
@@ -124,11 +125,20 @@
 										<customData><core:CustomData key="col" value="site" writeToDom="true"/></customData>
 									</Input>
 									<CheckBox selected="{view>away}" editable="{view>/editAll}" select=".onCell"/>
+									<HBox renderType="Bare" justifyContent="Center">
+										<Button icon="sap-icon://copy" type="Transparent" tooltip="Auf folgende Tage übernehmen" press=".onCopyOpen"
+											visible="{= ${view>/editAll} &amp;&amp; !!(${view>startText} || ${view>endText} || ${view>site}) }">
+											<customData><core:CustomData key="action" value="copy" writeToDom="true"/></customData></Button>
+										<Button icon="sap-icon://arrow-bottom" type="Transparent" tooltip="Wie Vortag: Zeiten und Baustelle des letzten erfassten Arbeitstags übernehmen (Strg+D)"
+											press=".onSameAsPrevious"
+											visible="{= ${view>/editAll} &amp;&amp; ${view>dayType} === 'workday' &amp;&amp; ${view>kindKey} === 'none' &amp;&amp; !${view>startText} &amp;&amp; !${view>endText} &amp;&amp; !${view>pauseText} &amp;&amp; !${view>site} }">
+											<customData><core:CustomData key="action" value="previous" writeToDom="true"/></customData></Button>
+									</HBox>
 								</ColumnListItem>
 							</items>
 						</Table>
 						<Text id="tsKeys" class="eoMuted sapUiSmallMargin"
-							text="Tastatur wie in Excel: Tab und Umschalt+Tab wechseln die Spalte, Enter und Pfeil nach unten gehen zum nächsten Tag, Pfeil nach oben zum vorigen, Strg+S speichert. Uhrzeiten kurz tippen, z. B. 7 oder 1630."/>
+							text="Tastatur wie in Excel: Tab und Umschalt+Tab wechseln die Spalte, Enter und Pfeil nach unten gehen zum nächsten Tag, Pfeil nach oben zum vorigen, Strg+S speichert, Strg+D füllt einen leeren Tag wie den letzten erfassten Arbeitstag. Mit dem Symbol Kopieren übernehmen Sie Zeiten auf folgende Tage. Uhrzeiten kurz tippen, z. B. 7 oder 1630."/>
 					</IconTabFilter>
 					<IconTabFilter key="lohn" text="Kopfdaten und Lohnarten">
 						<form:SimpleForm editable="true" layout="ResponsiveGridLayout" columnsXL="3" columnsL="2" columnsM="1" labelSpanXL="5" labelSpanL="5" labelSpanM="4"

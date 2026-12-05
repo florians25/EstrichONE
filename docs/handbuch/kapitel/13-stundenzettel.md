@@ -69,6 +69,7 @@ Die Tastatur arbeitet wie in Excel:
 | Enter, Pfeil nach unten | gleiche Spalte am nächsten Tag |
 | Pfeil nach oben, Umschalt+Enter | gleiche Spalte am vorigen Tag |
 | Strg+S | speichern |
+| Strg+D | leeren Tag wie den letzten erfassten Arbeitstag füllen (Zeiten und Baustelle) |
 
 Uhrzeiten dürfen Sie kurz tippen: „7“ wird 07:00, „1630“ wird 16:30. Die Pause tippen Sie als „0:30“, „0,5“ oder „30“
 (Minuten). Dauer, Lohn und Lohn gesamt rechnen sofort mit; die Summen stehen unter der Tabelle.
@@ -77,6 +78,29 @@ Die **Baustelle** wählen Sie aus den Bauakten (Vorschläge beim Tippen oder die
 sie frei ein. Eine gewählte Bauakte ist blau umrandet. In der Spalte **Art** setzen Sie Urlaub, halben Urlaubstag,
 Krank, **Krank mit AU** (mit Arbeitsunfähigkeitsbescheinigung), Feiertag, unbezahlten Urlaub, Schlechtwetter oder
 bezahlte Abwesenheit; weicht die Art von den Abwesenheiten ab, steht ein Hinweis unter der Art.
+
+### Zeiten auf folgende Tage übernehmen
+
+Arbeitet ein Mitarbeiter mehrere Tage gleich, erfassen Sie nur den ersten Tag und übernehmen ihn:
+
+1. Klicken Sie in der Zeile des erfassten Tages ganz rechts auf das Symbol **Kopieren** (Tooltip „Auf folgende Tage
+   übernehmen“).
+2. Unter **Übernehmen bis** steht der Freitag der Woche (am Freitag der Freitag der Folgewoche). Mit **Rest der Woche**
+   bzw. **Bis Monatsende** wählen Sie schnell, oder Sie wählen ein anderes Datum.
+3. Unter **Felder** legen Sie fest, was übernommen wird: **Zeiten (Anfang, Ende, Pause)**, **Baustelle** und **Ausw.**
+   sind vorbelegt, **Akkord, Anzahl Arbeiter und m²** nicht.
+4. **Übernehmen** füllt die Tage; Dauer, Lohn und Summen rechnen sofort mit. Gespeichert wird wie bei jeder Eingabe mit
+   **Speichern** (oder Strg+S).
+
+Übernommen wird nur auf Arbeitstage: Wochenenden, Feiertage und Tage mit einer Art (Urlaub, Krank, Krank mit AU,
+Schlechtwetter usw.) werden übersprungen. Tage, an denen schon etwas eingetragen ist, bleiben unverändert, es sei denn,
+Sie setzen **Vorhandene Einträge überschreiben**; dann werden nur die gewählten Felder ersetzt. Die Meldung nennt die
+Anzahl der gefüllten Tage, bzw. „Keine passenden Tage“.
+
+In leeren Arbeitstagen steht statt des Symbols Kopieren ein Pfeil nach unten, **Wie Vortag**: Er übernimmt Anfang, Ende,
+Pause und Baustelle des letzten Arbeitstags mit Zeiten. Dasselbe erreichen Sie mit **Strg+D** in einem Feld des leeren
+Tages. Beides sehen Sie nur, wenn Sie die Zeiten bearbeiten dürfen; die Akkordpflege und abgeschlossene Stundenzettel
+zeigen es nicht.
 
 ### Krank mit AU
 

@@ -119,6 +119,8 @@ test('Stundenzettel: Akkordpflege bearbeitet nur die Akkordspalten und gibt zur�
   // Zeiten und Baustelle gesperrt, Akkordspalten offen.
   await expect(cell(page, 'Di 04.05.', 'start')).toHaveAttribute('readonly', /.*/);
   await expect(cell(page, 'Di 04.05.', 'site')).toHaveAttribute('readonly', /.*/);
+  // Kopieren und Wie Vortag nur für das Büro.
+  await expect(page.locator('[id$="tsDays"] [data-action]')).toHaveCount(0);
   await cell(page, 'Di 04.05.', 'area').fill('60');
   await cell(page, 'Di 04.05.', 'workers').fill('2');
   await cell(page, 'Di 04.05.', 'piece').fill('150');
@@ -153,6 +155,7 @@ test('Stundenzettel: Büro schließt ab, PDF und Sammel-PDF für den Steuerberat
   await page.getByRole('button', { name: 'Abschließen' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Abschließen' }).click();
   await expect(page.locator('[id$="tsStatus"]')).toContainText('Abgeschlossen');
+  await expect(page.locator('[id$="tsDays"] [data-action]')).toHaveCount(0);
 
   const files = await page.evaluate(async ([id, m]) => {
     const pdf = await fetch(`/api/v1/timesheets/${id}/pdf`);
@@ -215,4 +218,65 @@ test('Stundenzettel: Krank mit AU aus den Abwesenheiten, von Hand und nach Aktua
   expect(sheet.json.totals).toMatchObject({ sickDays: 5, sickCertifiedDays: 5 });
   await page.goto('/stundenzettel?monat=2027-06');
   await expect(row).toContainText('0 / 5 Tage');
+});
+
+test('Stundenzettel: Zeiten auf folgende Tage übernehmen und wie Vortag', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  await page.goto('/stundenzettel?monat=2027-06');
+  await page.locator('[id$="tsTable"]').getByRole('row').filter({ hasText: 'Paul Estrich' }).getByText('Paul Estrich').click();
+  await expect(pageTitle(page)).toContainText('Paul Estrich, Juni 2027');
+  const sheetId = page.url().split('/').pop()!;
+
+  // Di 01.06. erfassen, dann über das Symbol Kopieren auf den Rest der Woche übernehmen (Do 03.06. ist ein Werktag).
+  await cell(page, 'Di 01.06.', 'start').fill('7');
+  await cell(page, 'Di 01.06.', 'end').fill('1530');
+  await cell(page, 'Di 01.06.', 'pause').fill('30');
+  await cell(page, 'Di 01.06.', 'site').fill('Halle Juni');
+  await cell(page, 'Di 01.06.', 'start').click();
+  await expect(dayRow(page, 'Mi 02.06.').getByRole('button', { name: 'Wie Vortag' })).toBeVisible();
+  await expect(dayRow(page, 'Sa 05.06.').getByRole('button', { name: 'Wie Vortag' })).toHaveCount(0);
+  await dayRow(page, 'Di 01.06.').locator('[data-action="copy"]').click();
+  const popover = page.locator('[id$="tsCopy-popover"]');
+  await expect(popover).toContainText('Auf folgende Tage übernehmen');
+  await expect(popover).toContainText('Von Di 01.06.: 07:00 bis 15:30, Pause 0:30, Halle Juni');
+  await expect(popover.locator('input[id$="tsCopyUntil-inner"]')).toHaveValue('04.06.2027');
+  await expect(popover.getByRole('checkbox', { name: 'Vorhandene Einträge überschreiben' })).not.toBeChecked();
+  await expect(popover.getByRole('checkbox', { name: 'Akkord, Anzahl Arbeiter und m²' })).not.toBeChecked();
+  const shots = process.env['E2E_SHOTS'];
+  if (shots) await page.screenshot({ path: `${shots}/stundenzettel-uebernehmen.png` });
+  await popover.getByRole('button', { name: 'Rest der Woche' }).click();
+  await popover.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(toast(page)).toContainText('Zeiten auf 3 Tage übernommen');
+  for (const d of ['Mi 02.06.', 'Do 03.06.', 'Fr 04.06.']) {
+    await expect(cell(page, d, 'start')).toHaveValue('07:00');
+    await expect(cell(page, d, 'site')).toHaveValue('Halle Juni');
+    await expect(dayRow(page, d)).toContainText('8:00');
+  }
+  await expect(cell(page, 'Sa 05.06.', 'start')).toHaveValue('');
+  await expect(cell(page, 'So 06.06.', 'start')).toHaveValue('');
+
+  // Vom Freitag aus: Wochenende und die Krankheitswoche werden übersprungen.
+  await dayRow(page, 'Fr 04.06.').locator('[data-action="copy"]').click();
+  await expect(popover.locator('input[id$="tsCopyUntil-inner"]')).toHaveValue('11.06.2027');
+  await popover.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await expect(toast(page)).toContainText('Keine passenden Tage');
+  await expect(cell(page, 'Mo 07.06.', 'start')).toHaveValue('');
+
+  // Wie Vortag: per Strg+D und per Schaltfläche in leeren Tagen.
+  await cell(page, 'Mo 14.06.', 'start').click();
+  await page.keyboard.press('Control+d');
+  await expect(cell(page, 'Mo 14.06.', 'end')).toHaveValue('15:30');
+  await expect(cell(page, 'Mo 14.06.', 'site')).toHaveValue('Halle Juni');
+  await dayRow(page, 'Di 15.06.').getByRole('button', { name: 'Wie Vortag' }).click();
+  await expect(cell(page, 'Di 15.06.', 'start')).toHaveValue('07:00');
+  await expect(dayRow(page, 'Di 15.06.')).toContainText('8:00');
+
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(toast(page)).toContainText('Stundenzettel gespeichert');
+  const saved = await apiCall<{ days: { date: string; start: string | null; site: string | null }[]; totals: { hours: number } }>(page, 'GET',
+    `/api/v1/timesheets/${sheetId}`);
+  expect(saved.json.totals.hours).toBe(48);
+  expect(saved.json.days.filter((d) => d.start === '07:00:00').map((d) => d.date))
+    .toEqual(['2027-06-01', '2027-06-02', '2027-06-03', '2027-06-04', '2027-06-14', '2027-06-15']);
+  expect(saved.json.days.find((d) => d.date === '2027-06-15')!.site).toBe('Halle Juni');
 });
