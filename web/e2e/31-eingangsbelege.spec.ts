@@ -32,8 +32,9 @@ const xrechnung = `<?xml version="1.0" encoding="UTF-8"?>
 
 test.beforeAll(async () => {
   await stub.start();
-  stub.addVoucher({ type: 'purchaseinvoice', status: 'open', number: 'ER-2026-31', date: '2026-11-10', dueDate: '2026-11-24', net: 1000, gross: 1190,
+  const photo = stub.addVoucher({ type: 'purchaseinvoice', status: 'open', number: 'ER-2026-31', date: '2026-11-10', dueDate: '2026-11-24', net: 1000, gross: 1190,
     contactName: 'Transportbeton Süd GmbH' });
+  stub.photoVouchers.add(photo); // in Lexware Office als Foto erfasst
   stub.addVoucher({ type: 'purchaseinvoice', status: 'paid', number: 'ER-2026-30', date: '2026-11-02', net: 200, gross: 238, contactName: 'Baustoffe Inn GmbH' });
 });
 
@@ -65,6 +66,21 @@ test('Eingangsbelege: Liste, Zuordnung zur Bauakte, Kosten der Bauakte', async (
   // Zuordnen: Dialog mit Bauakte und Lieferant.
   await table.getByRole('row').filter({ hasText: 'ER-2026-31' }).click();
   const dialog = page.getByRole('dialog', { name: /Eingangsrechnung ER-2026-31/ });
+  // Beleg als PDF: Das Foto aus Lexware Office erscheint als PDF in der Vorschau (inline, mit Belegnummer im Dateinamen).
+  const [shown] = await Promise.all([
+    page.waitForResponse((r) => /\/api\/v1\/purchases\/vouchers\/[0-9a-f-]+\/document$/.test(r.url())),
+    dialog.getByRole('button', { name: 'PDF anzeigen' }).click(),
+  ]);
+  expect(shown.status()).toBe(200);
+  expect(shown.headers()['content-type']).toBe('application/pdf');
+  expect((await shown.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  const viewer = page.locator('.eoVoucherPdfDialog');
+  await expect(viewer.getByRole('heading', { name: 'Eingangsrechnung ER-2026-31' })).toBeVisible();
+  const inFrame = await page.request.get((await viewer.locator('iframe.eoVoucherPdf').getAttribute('src'))!);
+  expect(inFrame.status()).toBe(200);
+  expect(inFrame.headers()['content-disposition']).toBe('inline; filename="Eingangsrechnung-ER-2026-31.pdf"');
+  await viewer.getByRole('button', { name: 'Schließen' }).click();
+  await expect(viewer).toHaveCount(0);
   await dialog.getByRole('combobox').first().fill('Wohnanlage Seeweg Eingang');
   await page.getByRole('option', { name: /Wohnanlage Seeweg Eingang/ }).first().click();
   await dialog.getByRole('button', { name: 'Speichern' }).click();

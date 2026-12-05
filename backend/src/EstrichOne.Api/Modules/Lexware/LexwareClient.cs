@@ -143,8 +143,8 @@ public sealed record LexwareContactChange(string Field, string? Value, string? P
 /// <summary>Ergebnis von <see cref="LexwareClient.UpdateContactAsync"/>: Stand des Kontakts danach und ob geschrieben wurde.</summary>
 public sealed record LexwareContactUpdate(LexwareContact Contact, bool Written, IReadOnlyList<LexwareContactChange> Changes);
 
-/// <summary>PDF eines Belegs.</summary>
-public sealed record LexwareDocument(byte[] Content, string ContentType);
+/// <summary>PDF eines Belegs; <see cref="Number"/> ist die Belegnummer, soweit Lexware Office sie beim Abruf nennt (Dateiname).</summary>
+public sealed record LexwareDocument(byte[] Content, string ContentType, string? Number = null);
 
 /// <summary>Neuer Kontakt (Rolle Kunde).</summary>
 public sealed record LexwareContactDraft(
@@ -405,7 +405,9 @@ public sealed class LexwareClient(IHttpClientFactory http, IOptions<LexwareOptio
 
     /// <summary>
     /// PDF eines Belegs (nur lesend). Der Weg ist einstellbar (<see cref="LexwareOptions.VoucherDocumentRoute"/>):
-    /// <c>GET /v1/{belegart}/{id}/file</c> oder der ältere Weg über <c>/document</c> und <c>/v1/files/{documentFileId}</c>.
+    /// <c>GET /v1/{belegart}/{id}/file</c> oder der ältere Weg über <c>/document</c> (erzeugt das PDF und liefert eine
+    /// frische <c>documentFileId</c>) und <c>/v1/files/{documentFileId}</c>. Liefert <c>/file</c> nichts Brauchbares
+    /// (unbekannter Pfad, 406, kein PDF), greift im Modus <see cref="LexwareDocumentRoute.Auto"/> immer der ältere Weg.
     /// Für Entwürfe stellt Lexware Office kein PDF bereit (<c>NO_DOCUMENT</c>).
     /// </summary>
     public async Task<LexwareDocument> GetVoucherDocumentAsync(LexwareConnection connection, string type, string id, CancellationToken cancellationToken)
@@ -418,34 +420,49 @@ public sealed class LexwareClient(IHttpClientFactory http, IOptions<LexwareOptio
         var segment = LexwareVoucherTypes.Segment(type)
             ?? throw new LexwareException("UNKNOWN_VOUCHER_TYPE", "Diese Belegart zeigt EstrichONE nicht an.");
         var resource = $"/v1/{segment}/{Uri.EscapeDataString(id)}";
+        if (Options.VoucherDocumentRoute != LexwareDocumentRoute.Document)
+        {
+            try
+            {
+                var (content, _) = await SendRawAsync(connection, HttpMethod.Get, resource + "/file", null, "application/pdf", cancellationToken);
+                if (LexwareFiles.Kind(content) == LexwareFileKind.Pdf || Options.VoucherDocumentRoute == LexwareDocumentRoute.File)
+                {
+                    return Pdf(content);
+                }
+
+                // Kein PDF (z. B. XML einer E-Rechnung): Der ältere Weg erzeugt das PDF.
+            }
+            catch (LexwareException exception) when (Options.VoucherDocumentRoute == LexwareDocumentRoute.Auto && exception.Status is 404 or 405 or 406 or 409 or 415 or 422 or 501)
+            {
+                // Pfad unbekannt, Darstellung nicht verfügbar oder Beleg fehlt: Der ältere Weg klärt das.
+            }
+            catch (LexwareException exception) when (exception.Status == 406)
+            {
+                throw DraftWithoutDocument();
+            }
+        }
+
+        JsonNode? document;
         try
         {
-            if (Options.VoucherDocumentRoute != LexwareDocumentRoute.Document)
-            {
-                try
-                {
-                    return Pdf(await SendRawAsync(connection, HttpMethod.Get, resource + "/file", null, "application/pdf", cancellationToken));
-                }
-                catch (LexwareException exception) when (Options.VoucherDocumentRoute == LexwareDocumentRoute.Auto && exception.Status is 404 or 405 or 501)
-                {
-                    // Der Pfad ist nicht bekannt oder der Beleg fehlt: Der ältere Weg klärt das.
-                }
-            }
-
-            var document = await SendAsync(connection, HttpMethod.Get, resource + "/document", null, cancellationToken);
-            var fileId = Str(document?["documentFileId"])
-                ?? throw new LexwareException("NO_DOCUMENT", "Lexware Office hat für diesen Beleg kein PDF bereitgestellt.");
-            return Pdf(await SendRawAsync(connection, HttpMethod.Get, $"/v1/files/{Uri.EscapeDataString(fileId)}", null, "application/pdf", cancellationToken));
+            document = await SendAsync(connection, HttpMethod.Get, resource + "/document", null, cancellationToken);
         }
         catch (LexwareException exception) when (exception.Status == 406)
         {
-            throw new LexwareException("NO_DOCUMENT", "Für Entwürfe stellt Lexware Office kein PDF bereit.", 406);
+            throw DraftWithoutDocument();
         }
+
+        var fileId = Str(document?["documentFileId"])
+            ?? throw new LexwareException("NO_DOCUMENT", "Lexware Office hat für diesen Beleg kein PDF bereitgestellt.");
+        return Pdf((await DownloadFileAsync(connection, fileId, cancellationToken)).Content);
     }
 
+    private static LexwareException DraftWithoutDocument() => new("NO_DOCUMENT", "Für Entwürfe stellt Lexware Office kein PDF bereit.", 406);
+
     /// <summary>
-    /// Eingangsbeleg (Buchhaltungsbeleg) als PDF: <c>GET /v1/vouchers/{id}</c> liefert die Dateien des Belegs (<c>files</c>), die
-    /// erste davon kommt über <c>GET /v1/files/{id}</c>. Nur lesend; andere Belegarten unter derselben ID gelten als nicht gefunden.
+    /// Eingangsbeleg (Buchhaltungsbeleg) als PDF: <c>GET /v1/vouchers/{id}</c> liefert die Dateien des Belegs (<c>files</c>),
+    /// jede kommt über <c>GET /v1/files/{id}</c>. Bilder (JPG, PNG) und mehrere Dateien werden zu einem PDF zusammengestellt,
+    /// eine einzelne PDF-Datei bleibt unverändert. Nur lesend; andere Belegarten unter derselben ID gelten als nicht gefunden.
     /// </summary>
     private async Task<LexwareDocument> PurchaseDocumentAsync(LexwareConnection connection, string id, CancellationToken cancellationToken)
     {
@@ -455,20 +472,83 @@ public sealed class LexwareClient(IHttpClientFactory http, IOptions<LexwareOptio
             throw new LexwareException("NOT_FOUND", "Dieser Eingangsbeleg wurde in Lexware Office nicht gefunden.", 404);
         }
 
-        var fileId = (voucher?["files"] as System.Text.Json.Nodes.JsonArray)?.Select(f => Str(f)).FirstOrDefault(f => !string.IsNullOrWhiteSpace(f))
-            ?? throw new LexwareException("NO_DOCUMENT", "Zu diesem Eingangsbeleg liegt in Lexware Office keine Datei vor.");
-        return Pdf(await SendRawAsync(connection, HttpMethod.Get, $"/v1/files/{Uri.EscapeDataString(fileId)}", null, "application/pdf", cancellationToken));
-    }
-
-    private LexwareDocument Pdf((byte[] Content, string? ContentType) response)
-    {
-        var content = response.Content;
-        if (content.Length > Options.MaxDocumentBytes)
+        var fileIds = (voucher?["files"] as JsonArray ?? []).Select(f => Str(f)).Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f!)
+            .Distinct(StringComparer.Ordinal).Take(LexwareFiles.MaxFiles).ToList();
+        if (fileIds.Count == 0)
         {
-            throw new LexwareException("DOCUMENT_TOO_LARGE", "Das PDF dieses Belegs ist zu groß für die Anzeige in EstrichONE. Bitte öffnen Sie den Beleg in Lexware Office.");
+            throw new LexwareException("NO_DOCUMENT", "Zu diesem Eingangsbeleg liegt in Lexware Office keine Datei vor.");
         }
 
-        if (content.Length < 5 || content[0] != (byte)'%' || content[1] != (byte)'P' || content[2] != (byte)'D' || content[3] != (byte)'F')
+        var parts = new List<byte[]>();
+        long total = 0;
+        foreach (var fileId in fileIds)
+        {
+            var (content, _) = await DownloadFileAsync(connection, fileId, cancellationToken);
+            if (LexwareFiles.Kind(content) is LexwareFileKind.Other)
+            {
+                // E-Rechnung (XML) oder unbekanntes Format: Lexware Office stellt es auf Wunsch als PDF dar.
+                try
+                {
+                    (content, _) = await SendRawAsync(connection, HttpMethod.Get, $"/v1/files/{Uri.EscapeDataString(fileId)}", null, "application/pdf", cancellationToken);
+                }
+                catch (LexwareException exception) when (exception.Status is 404 or 406 or 415)
+                {
+                    continue;
+                }
+
+                if (LexwareFiles.Kind(content) is LexwareFileKind.Other)
+                {
+                    continue;
+                }
+            }
+
+            total += content.Length;
+            if (total > Options.MaxDocumentBytes)
+            {
+                throw TooLarge();
+            }
+
+            parts.Add(content);
+        }
+
+        if (parts.Count == 0)
+        {
+            throw new LexwareException("NO_DOCUMENT", "Lexware Office hat für diesen Eingangsbeleg weder ein PDF noch ein Bild geliefert.");
+        }
+
+        var combined = parts.Count == 1 && LexwareFiles.Kind(parts[0]) == LexwareFileKind.Pdf ? parts[0] : LexwareFiles.Combine(parts)
+            ?? throw new LexwareException("NO_DOCUMENT", "Die Dateien dieses Eingangsbelegs konnten nicht als PDF angezeigt werden.");
+        return Pdf(combined) with { Number = Str(voucher?["voucherNumber"]) };
+    }
+
+    /// <summary>
+    /// Datei aus Lexware Office (<c>GET /v1/files/{id}</c>): zuerst als PDF; kennt Lexware dafür keine Darstellung (406, z. B.
+    /// ein Foto), die Originaldatei mit <c>Accept: */*</c>.
+    /// </summary>
+    private async Task<(byte[] Content, string? ContentType)> DownloadFileAsync(LexwareConnection connection, string fileId, CancellationToken cancellationToken)
+    {
+        var path = $"/v1/files/{Uri.EscapeDataString(fileId)}";
+        try
+        {
+            return await SendRawAsync(connection, HttpMethod.Get, path, null, "application/pdf", cancellationToken);
+        }
+        catch (LexwareException exception) when (exception.Status is 406 or 415)
+        {
+            return await SendRawAsync(connection, HttpMethod.Get, path, null, "*/*", cancellationToken);
+        }
+    }
+
+    private static LexwareException TooLarge() =>
+        new("DOCUMENT_TOO_LARGE", "Das PDF dieses Belegs ist zu groß für die Anzeige in EstrichONE. Bitte öffnen Sie den Beleg in Lexware Office.");
+
+    private LexwareDocument Pdf(byte[] content)
+    {
+        if (content.Length > Options.MaxDocumentBytes)
+        {
+            throw TooLarge();
+        }
+
+        if (LexwareFiles.Kind(content) != LexwareFileKind.Pdf)
         {
             throw new LexwareException("NO_DOCUMENT", "Lexware Office hat für diesen Beleg kein PDF geliefert.");
         }

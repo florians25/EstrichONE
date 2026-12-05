@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  convertText, filterItems, lineNet, numberText, periodText, planProgress, searchCatalog, selectionText, statusText, subtotal, totals, type SalesLine, type SalesListItem,
+  convertText, filterItems, lineNet, numberText, periodText, planProgress, salesPdf, searchCatalog, selectionText, statusText, subtotal, totals, type SalesLine, type SalesListItem,
 } from '../webapp/util/sales';
 
 const item = (quantity: number, netPrice: number, taxRate = 19, discountPercent: number | null = null): SalesLine =>
@@ -74,5 +74,13 @@ describe('Verkauf: Übersicht und Texte', () => {
     expect(searchCatalog(catalog, 'zement').map((c) => c.id)).toEqual(['a']);
     expect(searchCatalog(catalog, 'l-200').map((c) => c.id)).toEqual(['b']);
     expect(searchCatalog(catalog, '')).toHaveLength(2);
+  });
+});
+
+describe('PDF des gesendeten Belegs', () => {
+  it('direkt über den Beleg, Titel mit Nummer aus Lexware Office', () => {
+    expect(salesPdf({ id: 'v1', typeName: 'Rechnung', lexwareNumber: 'RE1042', lexwareUrl: 'https://app.lexware.de/x' }))
+      .toEqual({ path: 'sales/vouchers/v1/document', title: 'Rechnung RE1042', lexwareUrl: 'https://app.lexware.de/x' });
+    expect(salesPdf({ id: 'v2', typeName: 'Angebot', lexwareNumber: null, lexwareUrl: null })).toEqual({ path: 'sales/vouchers/v2/document', title: 'Angebot', lexwareUrl: '' });
   });
 });

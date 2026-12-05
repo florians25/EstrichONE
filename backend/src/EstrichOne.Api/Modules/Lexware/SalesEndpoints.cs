@@ -158,6 +158,11 @@ internal static class SalesEndpoints
         group.MapGet("/vouchers/{id:guid}", GetAsync).WithName("GetSalesVoucher")
             .WithSummary("Beleg mit Positionen, Summen und Belegkette; refresh=true liest Nummer, Status und Zahlstand aus Lexware Office")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        group.MapGet("/vouchers/{id:guid}/document", DocumentAsync).WithName("GetSalesVoucherDocument")
+            .WithSummary("PDF des an Lexware Office gesendeten Belegs (nur lesend durchgereicht; download=true als Anhang). Für Entwürfe gibt es kein PDF")
+            .Produces<FileContentHttpResult>(StatusCodes.Status200OK, "application/pdf")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status424FailedDependency).ProducesProblem(StatusCodes.Status503ServiceUnavailable);
         group.MapPut("/vouchers/{id:guid}", SaveAsync).WithName("SaveSalesVoucher")
             .WithSummary("Beleg speichern (nur vor dem Senden; Version aus dem letzten Abruf)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
@@ -655,6 +660,30 @@ internal static class SalesEndpoints
         }
 
         return TypedResults.Ok(await ResponseAsync(lexware, voucher, access, cancellationToken));
+    }
+
+    /// <summary>
+    /// PDF des Belegs direkt über die gespeicherte Lexware-ID (ohne Umweg über die Belegliste, die neue Belege erst nach
+    /// einiger Zeit zeigt). Noch nicht gesendet oder Entwurf: verständliche Meldung statt PDF.
+    /// </summary>
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> DocumentAsync(Guid id, LexwareService lexware, IBauakteAccess bauakten,
+        ISystemSettings system, IUserPermissions permissions, HttpContext http, CancellationToken cancellationToken, [FromQuery] bool download = false)
+    {
+        var access = await AccessAsync(system, permissions, cancellationToken);
+        if (await FindAsync(lexware, bauakten, id, cancellationToken) is not { } voucher || !access.CanRead(voucher.VoucherType))
+        {
+            return NotFound();
+        }
+
+        if (voucher.LexwareId is null)
+        {
+            return LexwareEndpoints.Problem(new LexwareException("NO_DOCUMENT",
+                "Der Beleg ist noch nicht an Lexware Office gesendet. Ein PDF gibt es erst, wenn Lexware Office den Beleg erstellt hat."));
+        }
+
+        var row = await lexware.SettingsAsync(cancellationToken);
+        return LexwareEndpoints.Pdf(http, await lexware.VoucherDocumentAsync(row, voucher.VoucherType, voucher.LexwareId, cancellationToken),
+            voucher.VoucherType, voucher.LexwareNumber, download);
     }
 
     private static async Task<Results<Ok<SalesVoucherResponse>, ProblemHttpResult>> SaveAsync(Guid id, SaveSalesVoucherRequest request, LexwareService lexware,

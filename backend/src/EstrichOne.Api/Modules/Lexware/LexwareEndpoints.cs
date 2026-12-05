@@ -1670,7 +1670,7 @@ internal static class LexwareEndpoints
             LexwareVoucherTypes.PurchaseCreditNote => "Gutschrift-Lieferant",
             _ => "Beleg",
         };
-        var safe = new string((number ?? string.Empty).Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').ToArray());
+        var safe = new string((number ?? document.Number ?? string.Empty).Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').ToArray());
         var name = safe.Length > 0 ? $"{kind}-{safe}.pdf" : $"{kind}.pdf";
         http.Response.Headers.CacheControl = "private, no-store";
         if (download)
