@@ -21,7 +21,7 @@ struct ProjectFields: View {
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("projectAreaField")
             }
-            LabeledTextField(title: "Geschosse", prompt: "z. B. KG, EG, OG", text: text(\.floors))
+            FloorMultiChips(title: "Geschosse", text: $project.floors)
             Picker("Priorität", selection: $project.priority) {
                 Text("Keine Angabe").tag(BauakteProject.Priority?.none)
                 ForEach(BauakteProject.Priority.allCases) { Text($0.title).tag(Optional($0)) }
@@ -344,6 +344,13 @@ struct SchemaProjectFields: View {
     private func fieldView(_ field: FormSchema.Field) -> some View {
         let current = FormSchema.value(field, in: values)
         switch field.type {
+        case .text where field.key == "floors" && field.path == "project.floors":
+            // Geschosse werden gewählt, nicht getippt.
+            FloorMultiChips(title: title(field), text: Binding {
+                FormSchema.value(field, in: values).string
+            } set: {
+                values = FormSchema.setting($0.map { .string($0) } ?? .null, for: field, in: values)
+            })
         case .text:
             // Bezeichnung links, Wert rechts wie bei Zahlen und Auswahl – die Bezeichnung bleibt sichtbar, wenn ein Wert steht.
             LabeledTextField(title: title(field), prompt: field.help ?? "Keine Angabe", text: text(field))

@@ -3,6 +3,8 @@ package de.estrichone.android
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
@@ -362,6 +364,43 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         val today = java.time.LocalDate.now(de.estrichone.core.Dates.zone)
         backend.setMeta("photo_series:${DemoData.EFH}", "$today|${de.estrichone.core.PhotoSeries(de.estrichone.core.PhotoKind.After, "Bad EG").encode()}")
     }) { listOf(Route.Bauakte(DemoData.EFH), Route.Camera(DemoData.EFH)) }
+
+    /** Schnellauswahl Geschoss und Raum (Kamera, Messung, Mangel) und Mehrfachauswahl „Geschosse“ der Basisdaten. */
+    private fun floorShot(name: String, content: @Composable (de.estrichone.android.Session) -> Unit) {
+        val model = demo()
+        val session = model.session.value!!
+        shot(name) {
+            val nav = remember { Nav(Tab.Bauakten) }
+            androidx.compose.runtime.CompositionLocalProvider(
+                de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
+                de.estrichone.android.ui.LocalModel provides model,
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.fillMaxSize().background(de.estrichone.android.ui.tones.canvas).padding(20.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                ) { content(session) }
+            }
+        }
+    }
+
+    @Test
+    fun geschossRaum() = floorShot("geschoss-raum") {
+        val context = de.estrichone.android.ui.rememberFloorContext(DemoData.EFH)
+        var floor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("OG") }
+        var room by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("Bad") }
+        androidx.compose.material3.Text("Raum oder Bereich", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        de.estrichone.android.ui.FloorRoomPicker(context, floor, room, { f, r -> floor = f; room = r })
+        androidx.compose.material3.Text("Ergibt: ${de.estrichone.core.Floors.location(floor, room)}")
+    }
+
+    @Test
+    fun geschossBasisdaten() = floorShot("geschoss-basisdaten") {
+        var floors by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("KG, EG, OG") }
+        var floor by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("EG") }
+        de.estrichone.android.ui.FloorMultiChips("Geschosse", floors) { floors = it }
+        androidx.compose.material3.Text("Neuer Raum: Geschoss", style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+        de.estrichone.android.ui.FloorChips(de.estrichone.core.Floors.choices(floors, emptyList<String?>()), floor, { floor = it })
+    }
 
     private fun acceptance(name: String, step: Int) {
         de.estrichone.android.ui.FieldPreset.acceptanceStep = step

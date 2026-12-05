@@ -399,18 +399,8 @@ data class Room(val entity: LocalEntity) {
     val syncState: SyncState get() = entity.syncState
 }
 
-/** Reihenfolge der Geschosse: Keller, EG, 1. OG … Dach. */
-fun floorRank(floor: String?): Int {
-    val f = floor?.uppercase()?.trim() ?: return 99
-    return when {
-        f.startsWith("KG") || f.startsWith("UG") || f.contains("KELLER") -> 0
-        f.startsWith("EG") -> 1
-        f == "OG" -> 2
-        f.contains("OG") -> 1 + (f.filter { it.isDigit() }.toIntOrNull() ?: 1)
-        f.startsWith("DG") || f.contains("DACH") || f.contains("SPITZBODEN") -> 50
-        else -> 60
-    }
-}
+/** Reihenfolge der Geschosse: Tiefgarage, Keller, EG, OG, 1. OG … Dach (siehe [Floors.rank]). */
+fun floorRank(floor: String?): Int = Floors.rank(floor)
 
 enum class PartyRole(val raw: String, val label: String) {
     Client("client", "Bauherr/Kunde"), Architect("architect", "Architekt"), Planner("planner", "Planer"), SiteManager("siteManager", "Bauleiter"),

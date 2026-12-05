@@ -170,7 +170,7 @@ class PresentationTests {
         assertEquals("MH", initials("Max Huber"))
         assertEquals("142,5", formatNumber(142.5))
         assertEquals("600", formatNumber(600.0))
-        assertEquals(1, floorRank("EG"))
+        assertEquals(10, floorRank("EG"))
         assertTrue(floorRank("KG") < floorRank("EG") && floorRank("EG") < floorRank("OG") && floorRank("1. OG") < floorRank("2. OG"))
     }
 

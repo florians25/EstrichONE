@@ -42,9 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.horizontalScroll
 import de.estrichone.core.Drafts
-import de.estrichone.core.PhotoSeries
 import de.estrichone.core.ProtocolCheck
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +56,7 @@ import de.estrichone.core.DiaryWeather
 import de.estrichone.core.Room
 import de.estrichone.core.RoomStatus
 import de.estrichone.core.Feedback
+import de.estrichone.core.Floors
 import de.estrichone.core.ScreedBinder
 import de.estrichone.core.WorkItemKind
 import de.estrichone.core.cmLimit
@@ -204,7 +203,11 @@ fun CmSheet(bauakteId: String, onDismiss: () -> Unit) {
     val model = LocalModel.current
     var generation by remember { mutableIntStateOf(0) }
     val draft = rememberDraft(Drafts.CM, bauakteId, generation)
-    var location by remember(generation) { mutableStateOf(draft?.get("location") ?: "") }
+    val floors = rememberFloorContext(bauakteId)
+    // Nächste Messung im selben Geschoss: zuletzt gewähltes Geschoss vorschlagen, den Raum wählt man neu.
+    var location by remember(generation) { mutableStateOf(draft?.get("location") ?: floors.last?.first ?: "") }
+    var floor by remember(generation) { mutableStateOf(Floors.split(location, floors.choices).first) }
+    var room by remember(generation) { mutableStateOf(Floors.split(location, floors.choices).second?.takeIf { r -> floors.rooms(floor).any { it.equals(r, true) } }) }
     var binder by remember(generation) { mutableStateOf(ScreedBinder.entries.firstOrNull { it.raw == draft?.get("binder") } ?: ScreedBinder.Cement) }
     var heated by remember(generation) { mutableStateOf(draft?.get("heated") != "false") }
     var thickness by remember(generation) { mutableStateOf(draft?.get("thickness") ?: "") }
@@ -212,23 +215,24 @@ fun CmSheet(bauakteId: String, onDismiss: () -> Unit) {
     val limit = cmLimit(binder, heated)
     val value = measured.toDecimal()
     // Voreinstellungen allein sind kein Entwurf: erst sichern, wenn etwas eingegeben wurde.
-    DraftAutosave(Drafts.CM, bauakteId, if (location.isBlank() && thickness.isBlank() && measured.isBlank()) emptyMap() else mapOf(
+    DraftAutosave(Drafts.CM, bauakteId, if ((location.isBlank() || (draft == null && location == floors.last?.first)) && thickness.isBlank() && measured.isBlank()) emptyMap() else mapOf(
         "location" to location, "binder" to binder.raw, "heated" to heated.toString(), "thickness" to thickness, "measured" to measured))
     val missing = ProtocolCheck.cm(location, value)
-    val rooms = remember { PhotoSeries.areas(session.service.rooms(bauakteId)) }
     FormSheet("CM-Messung", bauakteId, onDismiss, save = "Messung abschließen", canSave = missing.isEmpty(), onSave = {
         session.service.addCmMeasurement(bauakteId, location, binder, heated, thickness.toIntOrNull(), value ?: -1.0)
         session.drafts.clear(Drafts.CM, bauakteId)
+        session.floors.remember(bauakteId, floor, room)
         model.message(if ((value ?: 99.0) <= limit) "Gespeichert: belegreif." else "Gespeichert: noch nicht belegreif.")
     }) {
         if (draft != null) DraftNotice { session.drafts.clear(Drafts.CM, bauakteId); generation++ }
+        // Messort mit einem Tipp: Geschoss, dann Raum; der Text entsteht daraus („Bad OG“) und lässt sich ergänzen.
+        FloorRoomPicker(floors, floor, room, { f, r ->
+            floor = f
+            room = r
+            location = Floors.location(f, r) ?: ""
+        }, title = "Messort")
         OutlinedTextField(location, { location = it }, label = { Text("Messort (Raum)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             trailingIcon = { DictationButton { location = appendDictation(location, it) } })
-        if (rooms.isNotEmpty() && location.isBlank()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rooms.take(8).forEach { room -> FilterChip(selected = false, onClick = { location = room }, label = { Text(room) }) }
-            }
-        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             ScreedBinder.entries.forEachIndexed { index, b ->
                 SegmentedButton(selected = binder == b, onClick = { binder = b }, shape = SegmentedButtonDefaults.itemShape(index, 2)) {
@@ -269,12 +273,17 @@ fun TaskSheet(bauakteId: String?, initialKind: WorkItemKind, onDismiss: () -> Un
     var title by remember(generation) { mutableStateOf(draft?.get("title") ?: "") }
     var description by remember(generation) { mutableStateOf(draft?.get("description") ?: "") }
     var due by remember(generation) { mutableStateOf(draft?.get("due")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }) }
+    // Ort in der Bauakte: Geschoss und Raum mit einem Tipp; steht vor dem Titel („Bad OG: Riss an der Tür“).
+    val floors = rememberFloorContext(bauakteId)
+    var floor by remember(generation) { mutableStateOf<String?>(null) }
+    var room by remember(generation) { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
     DraftAutosave(form, bauakteId, if (title.isBlank() && description.isBlank()) emptyMap() else mapOf(
         "title" to title, "description" to description, "due" to (due?.toString() ?: "")))
     FormSheet(if (kind == WorkItemKind.Defect) "Mangel melden" else "Neue Aufgabe", bauakteId, onDismiss, canSave = title.isNotBlank(), onSave = {
-        session.service.addTask(bauakteId, kind, title, description, due)
+        session.service.addTask(bauakteId, kind, Floors.titled(title, floor, room), description, due)
         session.drafts.clear(form, bauakteId)
+        if (bauakteId != null) session.floors.remember(bauakteId, floor, room)
         model.message(if (kind == WorkItemKind.Defect) "Mangel gespeichert." else "Aufgabe gespeichert.")
     }) {
         if (draft != null) DraftNotice { session.drafts.clear(form, bauakteId); generation++ }
@@ -289,6 +298,10 @@ fun TaskSheet(bauakteId: String?, initialKind: WorkItemKind, onDismiss: () -> Un
             singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             trailingIcon = { DictationButton { title = appendDictation(title, it) } })
         DictationField(description, { description = it }, "Beschreibung (optional)", minLines = 3)
+        if (bauakteId != null) {
+            FloorRoomPicker(floors, floor, room, { f, r -> floor = f; room = r }, title = "Ort (optional)")
+            Floors.location(floor, room)?.let { Secondary("Steht vor dem Titel: „$it: …“") }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.CalendarMonth, null, tint = tones.textSecondary)
             Text(due?.let { "Fällig ${Dates.relativeDay(it)}" } ?: "Ohne Fälligkeit", modifier = Modifier.weight(1f).padding(start = 10.dp))
@@ -337,7 +350,9 @@ fun NoteSheet(bauakteId: String, onDismiss: () -> Unit) {
 fun RoomSheet(bauakteId: String, room: Room?, onDismiss: () -> Unit) {
     val session = LocalSession.current
     var name by remember { mutableStateOf(room?.name ?: "") }
-    var floor by remember { mutableStateOf(room?.floor ?: "EG") }
+    val floors = rememberFloorContext(bauakteId, room?.floor)
+    // Neuer Raum: zuletzt gewähltes Geschoss dieser Bauakte vorschlagen (Räume werden meist geschossweise erfasst).
+    var floor by remember { mutableStateOf(if (room != null) room.floor else floors.last?.first) }
     var area by remember { mutableStateOf(room?.area?.let { formatNumber(it) } ?: "") }
     var thickness by remember { mutableStateOf(room?.thickness?.toString() ?: "") }
     var insulation by remember { mutableStateOf(room?.insulation?.toString() ?: "") }
@@ -346,11 +361,13 @@ fun RoomSheet(bauakteId: String, room: Room?, onDismiss: () -> Unit) {
     var notes by remember { mutableStateOf(room?.notes ?: "") }
     FormSheet(if (room == null) "Neuer Raum" else "Raum bearbeiten", bauakteId, onDismiss, canSave = name.isNotBlank(), onSave = {
         session.service.saveRoom(bauakteId, room, name, floor, area.toDecimal(), thickness.toIntOrNull(), insulation.toIntOrNull(), heated, status, notes)
+        session.floors.remember(bauakteId, floor)
     }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(name, { name = it }, label = { Text("Raum") }, singleLine = true, modifier = Modifier.weight(0.65f))
-            OutlinedTextField(floor, { floor = it }, label = { Text("Geschoss") }, singleLine = true, modifier = Modifier.weight(0.35f))
-        }
+        OutlinedTextField(name, { name = it }, label = { Text("Raum") }, placeholder = { Text("z. B. Bad, Küche, Flur") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        // Geschoss mit einem Tipp: zuerst die der Bauakte, dann die üblichen; getippt nur über „Weitere …“.
+        Text("Geschoss", style = MaterialTheme.typography.titleSmall)
+        FloorChips(floors.choices, floor, { floor = it })
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumberField(area, { area = it }, "Fläche", "m²", Modifier.weight(1f), decimal = true)
             NumberField(thickness, { thickness = it.take(3) }, "Estrich", "mm", Modifier.weight(1f))

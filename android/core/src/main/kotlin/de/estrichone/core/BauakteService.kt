@@ -73,7 +73,7 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
         .sortedByDescending { it.performedAt ?: Instant.MIN }
 
     fun rooms(bauakteId: String): List<Room> = store.children(EntityTypes.ROOM, bauakteId).map(::Room)
-        .sortedWith(compareBy<Room>({ floorRank(it.floor) }, { it.floor ?: "" }, { it.name.lowercase() }))
+        .sortedWith(compareBy<Room>({ Floors.rank(it.floor) }, { it.floor ?: "" }, { it.name.lowercase() }))
 
     fun parties(bauakteId: String): List<Party> = store.children(EntityTypes.PARTY, bauakteId).map(::Party)
         .sortedWith(compareByDescending<Party> { it.isPrimary }.thenBy { it.role.ordinal })

@@ -90,8 +90,9 @@ Android zeigt die Mitteilung **Übertragung prüfen**. Unter **Synchronisation**
 **Erneut senden** wiederholt den Versuch.
 
 **Serienfotos.** Die Kamera bleibt für mehrere Aufnahmen offen. Oben wählen Sie die Art (Vorher, Einbau, Nachher, Mangel,
-Detail) und den Raum oder Bereich, vorgeschlagen werden die Räume der Bauakte. Die Wahl gilt für alle folgenden Fotos und
-steht in ihrer Beschriftung. **Standort an** speichert die Position mit, die Uhrzeit wird immer gespeichert. Fotos werden
+Detail) und den Raum oder Bereich: erst das Geschoss, dann den Raum, je mit einem Tipp auf ein Auswahlfeld (wie auf
+dem iPhone, siehe **Geschoss schnell wählen** in Kapitel 4). Die Wahl gilt für alle folgenden Fotos und steht in ihrer
+Beschriftung; das Geschoss schlägt die App auch bei der nächsten Messung und beim nächsten Raum vor. **Standort an** speichert die Position mit, die Uhrzeit wird immer gespeichert. Fotos werden
 für das Mobilfunknetz verkleinert (längste Kante 2560 Pixel). Ausgelöst wird auch mit der Lautstärketaste.
 
 **Schnellzugriffe.** Langes Drücken auf das App-Symbol bietet **Foto**, **Tagebuch** und **Mangel**. Die App öffnet

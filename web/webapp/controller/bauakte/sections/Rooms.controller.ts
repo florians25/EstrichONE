@@ -3,12 +3,32 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type MenuItem from "sap/m/MenuItem";
+import type Select from "sap/m/Select";
+import ListItem from "sap/ui/core/ListItem";
 import { del, get, put } from "../../../util/api";
 import { akte } from "../../../util/akteStore";
 import { openForm, prompt } from "../../../util/forms";
+import { floorChoices, normalizeFloor } from "../../../util/floors";
 import { uuidv7 } from "../../../util/ids";
 import { roomStatus } from "../../../util/labels";
 import type { RoomOverview, RoomResponse, ScreedTypeResponse } from "../../../util/models";
+
+/** Schlüssel für „Weitere …“ in der Geschossauswahl. */
+const OTHER_FLOOR = "__other";
+
+/** Zuletzt gewähltes Geschoss je Bauakte (nur dieser Browser): nächster Raum im selben Geschoss. */
+function lastFloor(bauakteId: string, value?: string | null): string | null {
+	try {
+		const key = `eo.floor.${bauakteId}`;
+		if (value !== undefined) {
+			if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+			return value;
+		}
+		return localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
 
 const num = (v: number) => v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -77,12 +97,26 @@ export default class Rooms extends SectionBase {
 
 	private async form(room: RoomResponse | null): Promise<void> {
 		const o = this.overview;
+		// Geschoss wird gewählt, nicht getippt: Geschosse der Bauakte zuerst, dann die üblichen; „Weitere …“ nur im Ausnahmefall.
+		const current = room ? normalizeFloor(room.floor) : normalizeFloor(lastFloor(this.bauakteId));
+		const floors = floorChoices(this.bauakte()?.project?.floors, o?.rooms.map((r) => r.floor) ?? [], current);
 		await openForm({
 			title: room ? "Raum bearbeiten" : "Raum hinzufügen", width: "38rem",
-			initial: room ? { ...room } : { status: "planned", underfloorHeating: false },
+			initial: room ? { ...room, floor: current ?? "" } : { status: "planned", underfloorHeating: false, floor: current ?? "" },
 			fields: [
 				{ key: "name", label: "Raum", required: true, maxLength: 100 },
-				{ key: "floor", label: "Geschoss", placeholder: "EG", maxLength: 50 },
+				{ key: "floor", label: "Geschoss", type: "select", placeholder: "Ohne Geschoss",
+					options: [...floors.map((f) => ({ key: f, text: f })), { key: OTHER_FLOOR, text: "Weitere …" }],
+					onChange: (value, form) => {
+						if (value !== OTHER_FLOOR) return;
+						void (async () => {
+							const typed = normalizeFloor(await prompt("Weiteres Geschoss", "Geschoss", {
+								intro: "Nur nötig, wenn das Geschoss in der Liste fehlt.", submitText: "Übernehmen" }));
+							const select = form.control("floor") as Select | undefined;
+							if (typed && select && !select.getItemByKey(typed)) select.insertItem(new ListItem({ key: typed, text: typed }), select.getItems().length - 1);
+							form.set("floor", typed ?? current ?? "");
+						})();
+					} },
 				...(o?.sections.length ? [{ key: "sectionId", label: "Bereich", type: "select" as const, options: o.sections.map((s) => ({ key: s.id, text: s.name })) }] : []),
 				{ key: "areaSquareMeters", label: "Fläche (m²)", type: "number", unit: "m²", min: 0, max: 100000 },
 				{ key: "status", label: "Status", type: "select", required: true, options: Object.entries(roomStatus).map(([key, v]) => ({ key, text: v.text })) },
@@ -95,8 +129,10 @@ export default class Rooms extends SectionBase {
 			],
 			submit: async (v) => {
 				const id = room?.id ?? uuidv7();
+				const floor = v.floor && v.floor !== OTHER_FLOOR ? String(v.floor) : null;
+				lastFloor(this.bauakteId, floor);
 				await this.save(put<RoomOverview>(`bauakten/${this.bauakteId}/rooms/${id}`, {
-					id, sectionId: v.sectionId || null, name: v.name, floor: v.floor || null, areaSquareMeters: v.areaSquareMeters ?? null,
+					id, sectionId: v.sectionId || null, name: v.name, floor, areaSquareMeters: v.areaSquareMeters ?? null,
 					screedTypeId: v.screedTypeId || null, thicknessMillimeters: v.thicknessMillimeters ?? null, insulationMillimeters: v.insulationMillimeters ?? null,
 					underfloorHeating: !!v.underfloorHeating, status: v.status, notes: v.notes || null,
 				}));

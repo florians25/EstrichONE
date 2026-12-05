@@ -110,6 +110,8 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Dokument scannen zu PDF | ✅ mit Kantenerkennung | 🟡 | Seiten fotografieren → PDF, ohne automatisches Zuschneiden |
 | Standort an Fotos | ✅ | ✅ | auf Wunsch (Kapsel „Standort“ in der Kamera), ohne Google-Dienste |
 | Serienfotos mit Art (Vorher, Einbau, Nachher, Mangel, Detail) und Raum bzw. Bereich, für die Serie gemerkt | siehe iOS | ✅ | `PhotoSeries` im Kern, steht in der Beschriftung |
+| Geschoss schnell wählen: Auswahlchips (Geschosse der Bauakte zuerst, dann KG, EG, OG, 1. bis 3. OG, DG, Spitzboden, Tiefgarage, Außenbereich; „Weitere …“ nur als Ausweg), darunter die Räume des Geschosses | ✅ Kapseln | ✅ FilterChips | Kamera (Raum oder Bereich), Raum anlegen, CM-Messung (Messort), Mangel und Aufgabe (Ort vor dem Titel), Basisdaten „Geschosse“ (Mehrfachauswahl); Logik `FloorChoice` (iOS) bzw. `Floors` (Android) im Kern |
+| Letztes Geschoss je Bauakte gemerkt | ✅ | ✅ | `FloorMemory` im Kern, verschlüsselte Datenbank; Vorschlag für nächstes Foto, nächste Messung, nächsten Raum |
 
 ## Kunden
 

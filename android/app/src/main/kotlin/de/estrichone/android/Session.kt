@@ -148,6 +148,8 @@ class Session(
 
     /** Entwürfe der Erfassung: bei jeder Eingabe gesichert, nach Abbruch oder Neustart wieder da. */
     val drafts = Drafts(store.backend)
+    /** Zuletzt gewähltes Geschoss je Bauakte (Schnellauswahl in Kamera, Messung, Mangel, Raum). */
+    val floors = de.estrichone.core.FloorMemory(store.backend)
 
     /** Vorab geladene Dokumente und Vorschaubilder der Bauakten kommender Einsätze (Schlüssel mit Größe). */
     private val _offlineFiles = MutableStateFlow(OfflinePack.loaded(store))

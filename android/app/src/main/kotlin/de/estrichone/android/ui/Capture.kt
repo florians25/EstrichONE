@@ -108,6 +108,7 @@ import de.estrichone.core.MaterialAccess
 import androidx.compose.material.icons.outlined.Inventory2
 import de.estrichone.core.PhotoKind
 import de.estrichone.core.PhotoSeries
+import de.estrichone.core.Floors
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -418,7 +419,9 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
     val backend = session.store.backend
     val today = remember { LocalDate.now(Dates.zone).toString() }
     var series by remember {
-        mutableStateOf(backend.meta("photo_series:$bauakteId")?.takeIf { it.startsWith("$today|") }?.let { PhotoSeries.decode(it.removePrefix("$today|")) } ?: PhotoSeries())
+        mutableStateOf(backend.meta("photo_series:$bauakteId")?.takeIf { it.startsWith("$today|") }?.let { PhotoSeries.decode(it.removePrefix("$today|")) }
+            // Keine Serie von heute: zuletzt gewähltes Geschoss dieser Bauakte (auch aus Messung oder Mangel) vorschlagen.
+            ?: PhotoSeries(area = session.floors.last(bauakteId)?.let { Floors.location(it.first, it.second) }))
     }
     fun keep(next: PhotoSeries) {
         series = next
@@ -590,8 +593,10 @@ fun CameraScreen(bauakteId: String, scan: Boolean) {
     }
     if (gallery) GalleryImport(bauakteId) { gallery = false }
     if (pickingArea) {
-        AreaSheet(series.area, remember { PhotoSeries.areas(session.service.rooms(bauakteId)) }, onDismiss = { pickingArea = false }) { area ->
+        AreaSheet(series.area, rememberFloorContext(bauakteId), onDismiss = { pickingArea = false }) { area, floor, room ->
             keep(series.copy(area = area))
+            // Geschoss auch für Messung, Mangel und den nächsten Raum vorschlagen.
+            if (floor != null) session.floors.remember(bauakteId, floor, room)
             pickingArea = false
         }
     }
@@ -625,27 +630,32 @@ private fun CameraChip(text: String, selected: Boolean, icon: ImageVector? = nul
     }
 }
 
-/** Raum oder Bereich der Fotoserie: Räume der Bauakte zur Auswahl oder freier Text (mit Diktat). */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * Raum oder Bereich der Fotoserie: Geschoss und Raum mit einem Tipp (Geschosse der Bauakte zuerst, dann die üblichen);
+ * ein anderer Bereich nur im Ausnahmefall als Text (mit Diktat).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AreaSheet(current: String?, rooms: List<String>, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+private fun AreaSheet(current: String?, floors: FloorContext, onDismiss: () -> Unit, onPick: (area: String?, floor: String?, room: String?) -> Unit) {
+    val start = remember { Floors.split(current, floors.choices) }
+    var floor by remember { mutableStateOf(start.first) }
+    var room by remember { mutableStateOf(start.second?.takeIf { r -> floors.rooms(start.first).any { it.equals(r, true) } }) }
     var text by remember { mutableStateOf(current ?: "") }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Raum oder Bereich", style = MaterialTheme.typography.headlineSmall)
             Secondary("Gilt für die folgenden Fotos und steht in ihrer Beschriftung.")
+            FloorRoomPicker(floors, floor, room, { f, r ->
+                floor = f
+                room = r
+                text = Floors.location(f, r) ?: ""
+            })
             androidx.compose.material3.OutlinedTextField(text, { text = it }, label = { Text("Bereich") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                supportingText = { Text("Nur nötig für einen anderen Bereich, z. B. Garage oder Treppenhaus.") },
                 trailingIcon = { DictationButton { text = appendDictation(text, it) } })
-            if (rooms.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    rooms.forEach { room ->
-                        androidx.compose.material3.FilterChip(selected = text == room, onClick = { onPick(room) }, label = { Text(room) }, modifier = Modifier.heightIn(min = 48.dp))
-                    }
-                }
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = { onPick(null) }, modifier = Modifier.weight(1f)) { Text("Ohne Bereich") }
-                Button(onClick = { onPick(text.trim().ifEmpty { null }) }, modifier = Modifier.weight(1f)) { Text("Übernehmen") }
+                androidx.compose.material3.OutlinedButton(onClick = { onPick(null, null, null) }, modifier = Modifier.weight(1f)) { Text("Ohne Bereich") }
+                Button(onClick = { onPick(text.trim().ifEmpty { null }, floor, room) }, modifier = Modifier.weight(1f).testTag("areaApply")) { Text("Übernehmen") }
             }
         }
     }

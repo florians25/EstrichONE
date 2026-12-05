@@ -22,9 +22,10 @@ struct CameraView: View {
     /// Art der Fotos und Raum bzw. Bereich für die laufende Serie.
     @State private var phase: PhotoPhase?
     @State private var room = ""
-    @State private var roomDraft = ""
-    @State private var editingRoom = false
+    @State private var choosingRoom = false
     @State private var roomSuggestions: [String] = []
+    /// Geschosse und Räume der Bauakte für die Schnellauswahl.
+    @State private var floorContext = FloorContext()
     /// Standort als Aufnahmeort speichern (abschaltbar, die Wahl bleibt erhalten).
     @SwiftUI.AppStorage("photoLocationEnabled") private var storesLocation = true
     @State private var locator = LocationProvider()
@@ -122,17 +123,8 @@ struct CameraView: View {
 
                     // Aus einem Protokoll heraus (Erstbegehung, Abnahme) gibt das Formular die Beschriftung vor.
                     if allowsChangingBauakte {
-                    Menu {
-                        ForEach(roomSuggestions, id: \.self) { name in
-                            Button(name) { room = name }
-                        }
-                        Button("Anderer Bereich …", systemImage: "pencil") {
-                            roomDraft = room
-                            editingRoom = true
-                        }
-                        if !room.isEmpty {
-                            Button("Ohne Raum", systemImage: "xmark", role: .destructive) { room = "" }
-                        }
+                    Button {
+                        choosingRoom = true
                     } label: {
                         Label(room.isEmpty ? "Raum oder Bereich" : room, systemImage: room.isEmpty ? "square.dashed" : "square.split.bottomrightquarter.fill")
                             .lineLimit(1)
@@ -314,13 +306,8 @@ struct CameraView: View {
         } message: {
             Text("Gilt für alle folgenden Fotos dieser Serie.")
         }
-        .alert("Raum oder Bereich", isPresented: $editingRoom) {
-            TextField("z. B. Bad OG, Flur, Garage", text: $roomDraft)
-                .accessibilityIdentifier("roomField")
-            Button("Übernehmen") { room = roomDraft.trimmingCharacters(in: .whitespaces) }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Gilt für alle folgenden Fotos dieser Serie.")
+        .sheet(isPresented: $choosingRoom) {
+            FloorRoomSheet(context: floorContext, location: $room) { choosingRoom = false }
         }
         .sheet(isPresented: $choosingBauakte) {
             BauaktePickerView(selected: bauakte.id) { chosen in
@@ -338,16 +325,30 @@ struct CameraView: View {
         guard let service = model.active?.service, let store = model.active?.sync?.store else { return }
         let rooms = (try? await service.rooms(of: bauakte.id)) ?? []
         roomSuggestions = PhotoSeries.roomSuggestions(rooms.map { (name: $0.name, floor: $0.floor) })
+        floorContext = await FloorContext.load(model, bauakteId: bauakte.id)
         #if DEBUG
         if shotScene == "kamera-serie" {
             phase = .installation
             room = roomSuggestions.first ?? "Bad OG"
             return
         }
+        // Schnellauswahl von Geschoss und Raum geöffnet.
+        if shotScene == "kamera-geschoss" {
+            phase = .installation
+            room = roomSuggestions.first ?? "Bad OG"
+            choosingRoom = true
+            return
+        }
         #endif
         guard allowsChangingBauakte, shotScene == nil, phase == nil, room.isEmpty,
               let stored = await DraftStore(store: store).load(PhotoSeries.self, kind: DraftKind.photoSeries, scope: bauakte.id, maxAge: 12 * 3600)
-        else { return }
+        else {
+            // Keine Serie von heute: das zuletzt gewählte Geschoss dieser Bauakte (auch aus Messung oder Mangel) vorschlagen.
+            if allowsChangingBauakte, shotScene == nil, room.isEmpty, let last = floorContext.last {
+                room = FloorChoice.location(floor: last.floor, room: last.room) ?? ""
+            }
+            return
+        }
         phase = stored.value.phase
         room = stored.value.room
     }
@@ -357,6 +358,9 @@ struct CameraView: View {
         let id = bauakte.id
         // Die Beschriftung gehört zum Aufrufer (z. B. Prüfpunkt der Erstbegehung) und wird nicht gemerkt.
         Task { await DraftStore(store: store).save(PhotoSeries(phase: value.phase, room: value.room), kind: DraftKind.photoSeries, scope: id) }
+        // Geschoss auch für Messung, Mangel und den nächsten Raum vorschlagen.
+        let parts = FloorChoice.split(value.room, choices: floorContext.choices)
+        if let floor = parts.floor { FloorContext.remember(model, bauakteId: id, floor: floor, room: parts.room) }
     }
 
     /// Standort für die Fotos: beim Öffnen bestimmen und alle zwei Minuten auffrischen, solange die Kamera offen ist.

@@ -8,6 +8,12 @@ struct NewCmMeasurementView: View {
 
     @Environment(AppModel.self) private var model
     @State private var location = ""
+    /// Schnellauswahl des Messorts: Geschoss und Raum mit einem Tipp, der Messort entsteht daraus („Bad OG“).
+    @State private var floor = ""
+    @State private var room = ""
+    @State private var floorContext = FloorContext()
+    /// Aus der letzten Auswahl vorgeschlagener Messort; allein noch kein Entwurf.
+    @State private var suggested = ""
     @State private var binder: ScreedBinderKind = .cement
     @State private var heated = false
     @State private var thickness = 65
@@ -36,8 +42,17 @@ struct NewCmMeasurementView: View {
                     }
                 }
                 Section {
+                    FloorRoomPicker(context: floorContext,
+                                    floor: Binding { floor } set: { floor = $0; applyFloor() },
+                                    room: Binding { room } set: { room = $0; applyFloor() })
                     TextField("Messort, z. B. Bad OG", text: $location)
                         .accessibilityIdentifier("cmLocationField")
+                } header: {
+                    Text("Messort")
+                } footer: {
+                    Text("Geschoss und Raum antippen; der Messort lässt sich bei Bedarf ergänzen.")
+                }
+                Section {
                     Picker("Estrich", selection: $binder) {
                         ForEach(ScreedBinderKind.allCases) { Text($0.title).tag($0) }
                     }
@@ -87,6 +102,7 @@ struct NewCmMeasurementView: View {
                 Text(summaryText)
             }
             .task {
+                floorContext = await FloorContext.load(model, bauakteId: bauakteId)
                 if let stored = await keeper.restore(scope: bauakteId, model: model), !stored.value.isEmpty {
                     location = stored.value.location
                     binder = ScreedBinderKind(rawValue: stored.value.binder) ?? binder
@@ -96,11 +112,26 @@ struct NewCmMeasurementView: View {
                     remarks = stored.value.remarks
                     restoredAt = stored.savedAt
                 }
+                if location.isEmpty, let last = floorContext.last {
+                    // Nächste Messung im selben Geschoss: zuletzt gewähltes Geschoss vorschlagen, den Raum wählt man neu.
+                    floor = last.floor
+                    location = last.floor
+                    suggested = last.floor
+                } else {
+                    let parts = FloorChoice.split(location, choices: floorContext.choices)
+                    floor = parts.floor ?? ""
+                    room = parts.room.flatMap { name in floorContext.rooms(on: floor).first { $0.caseInsensitiveCompare(name) == .orderedSame } } ?? ""
+                }
             }
-            .autosavesDraft(keeper, value: CmDraft(location: location, binder: binder.rawValue, heated: heated, thickness: thickness,
+            .autosavesDraft(keeper, value: CmDraft(location: location == suggested ? "" : location, binder: binder.rawValue, heated: heated, thickness: thickness,
                                                    measured: measuredText, remarks: remarks))
             .keepsScreenAwake()
         }
+    }
+
+    /// Messort aus Geschoss und Raum (nach einem Tipp auf eine Kapsel); ohne Auswahl wird er leer.
+    private func applyFloor() {
+        location = FloorChoice.location(floor: floor, room: room) ?? ""
     }
 
     private var summaryTitle: String {
@@ -120,6 +151,7 @@ struct NewCmMeasurementView: View {
             try await service.addCmMeasurement(to: bauakteId, location: location, binder: binder, heated: heated, thicknessMm: thickness,
                                                measuredCmPercent: measured, remarks: remarks)
             model.active?.sync?.localChangeMade()
+            FloorContext.remember(model, bauakteId: bauakteId, floor: floor, room: room)
             await keeper.finish()
             onDone()
         } catch {

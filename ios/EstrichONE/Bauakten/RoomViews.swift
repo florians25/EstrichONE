@@ -9,8 +9,8 @@ struct RoomEditView: View {
     let room: Room?
     /// Vorgaben für einen neuen Raum (aus den Basisdaten der Bauakte).
     var defaults = RoomInput()
-    /// Geschosse zur Auswahl mit einem Tipp.
-    var floors = ["KG", "EG", "OG", "DG"]
+    /// Geschosse zur Auswahl mit einem Tipp (`FloorChoice.choices`).
+    var floors = FloorChoice.standard
     let onDone: (String?) -> Void
 
     @Environment(AppModel.self) private var model
@@ -29,17 +29,12 @@ struct RoomEditView: View {
                         .font(Typo.bodyStrong)
                         .focused($nameFocused)
                         .accessibilityIdentifier("roomNameField")
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        LabeledTextField(title: "Geschoss", prompt: "z. B. EG", text: $input.floor)
-                        ChipFlow(spacing: Space.s) {
-                            ForEach(floors, id: \.self) { floor in
-                                Button { input.floor = floor } label: {
-                                    SelectableChipLabel(title: floor, isSelected: input.floor == floor)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(input.floor == floor ? .isSelected : [])
-                            }
-                        }
+                    // Geschoss mit einem Tipp: zuerst die der Bauakte, dann die üblichen; getippt nur über „Weitere …“.
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text("Geschoss")
+                            .font(Typo.label)
+                            .foregroundStyle(Theme.textSecondary)
+                        FloorChips(choices: floors, selection: $input.floor, identifier: "roomFloorChips")
                     }
                 } header: {
                     Text("Raum")
@@ -99,6 +94,12 @@ struct RoomEditView: View {
                     nameFocused = true
                 }
             }
+            .task {
+                // Neuer Raum: das zuletzt gewählte Geschoss dieser Bauakte vorschlagen.
+                guard room == nil, input.floor.isEmpty, let store = model.active?.sync?.store,
+                      let last = await FloorMemory(store: store).last(for: bauakteId) else { return }
+                if input.floor.isEmpty { input.floor = last.floor }
+            }
         }
         .presentationDetents([.large])
     }
@@ -127,6 +128,8 @@ struct RoomEditView: View {
                 try await service.addRoom(input, to: bauakteId)
             }
             model.active?.sync?.localChangeMade()
+            // Nächster Raum: dasselbe Geschoss vorschlagen (Räume werden meist geschossweise erfasst).
+            FloorContext.remember(model, bauakteId: bauakteId, floor: input.floor)
             onDone(room == nil ? "Raum angelegt" : "Raum gesichert")
         } catch {
             self.error = error.message

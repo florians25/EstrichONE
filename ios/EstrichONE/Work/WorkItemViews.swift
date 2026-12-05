@@ -100,6 +100,10 @@ struct NewWorkItemView: View {
     @State private var dueDate = Date.now
     @State private var assignee: UUID?
     @State private var people: [DirectoryUser] = []
+    /// Ort in der Bauakte: Geschoss und Raum mit einem Tipp; steht vor dem Titel („Bad OG: Riss an der Tür“).
+    @State private var floor = ""
+    @State private var room = ""
+    @State private var floorContext = FloorContext()
     @State private var error: String?
     @State private var keeper = DraftKeeper<WorkItemDraft>(kind: DraftKind.workItem)
     @State private var restoredAt: Date?
@@ -130,6 +134,18 @@ struct NewWorkItemView: View {
                         .lineLimit(2...6)
                     // Diktiert wird die Beschreibung; der Titel bleibt kurz.
                     DictationRow(text: $details, title: "Details diktieren")
+                }
+
+                if bauakteId != nil {
+                    Section {
+                        FloorRoomPicker(context: floorContext, floor: $floor, room: $room)
+                    } header: {
+                        Text("Ort (optional)")
+                    } footer: {
+                        if let place = FloorChoice.location(floor: floor, room: room) {
+                            Text("Steht vor dem Titel: „\(place): …“")
+                        }
+                    }
                 }
 
                 // Frist mit einem Tipp – die häufigsten Fristen als Kapseln, ein eigenes Datum nur bei Bedarf.
@@ -186,6 +202,7 @@ struct NewWorkItemView: View {
                     restoredAt = stored.savedAt
                 }
                 titleFocused = restoredAt == nil
+                floorContext = await FloorContext.load(model, bauakteId: bauakteId)
                 people = await DirectoryCache.load(model)
             }
             .autosavesDraft(keeper, value: WorkItemDraft(kind: kind.rawValue, title: title, details: details))
@@ -196,10 +213,11 @@ struct NewWorkItemView: View {
     private func save() async {
         guard let service = model.active?.service else { return }
         do throws(BauakteError) {
-            try await service.addWorkItem(NewWorkItem(kind: kind, title: title, description: details,
+            try await service.addWorkItem(NewWorkItem(kind: kind, title: FloorChoice.titled(title, floor: floor, room: room), description: details,
                                                       dueDate: due.date(custom: dueDate).map { CalendarDay.string($0) },
                                                       assigneeUserId: assignee, bauakteId: bauakteId))
             model.active?.sync?.localChangeMade()
+            FloorContext.remember(model, bauakteId: bauakteId, floor: floor, room: room)
             await keeper.finish()
             onDone()
         } catch {
