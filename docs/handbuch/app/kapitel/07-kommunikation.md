@@ -23,9 +23,18 @@ Baustellenfotos gehören weiterhin in die Bauakte.
 
 ### Unterhaltungen und Gruppen
 
-Die Chatliste zeigt alle Unterhaltungen, die neueste oben, mit ungelesenen Nachrichten, Entwürfen und „Sie wurden
-erwähnt“. Mit dem Stift oben rechts beginnen Sie einen **Neuen Chat** mit einer Person oder legen eine **Neue Gruppe**
-an. **In allen Chats suchen** findet Nachrichten über alle Unterhaltungen.
+Die Chatliste ist aufgebaut wie in einem gewohnten Messenger: je Unterhaltung ein rundes Bild (Initialen, Gruppensymbol
+oder Gruppenbild), der Name fett und darunter einzeilig die letzte Nachricht, bei eigenen Nachrichten mit **„Sie:“** und
+den Häkchen (✓ gesendet, ✓✓ zugestellt, ✓✓ in Akzentfarbe gelesen), in Gruppen mit dem Vornamen des Absenders. Ein
+Symbol zeigt Foto, Dokument oder Standort. Rechts oben steht die Zeit: heute die Uhrzeit, dann **Gestern**, in der
+letzten Woche der Wochentag, sonst das Datum. Ungelesene Nachrichten zählt ein runder Zähler in Akzentfarbe rechts
+unten; die Zeit ist dann ebenfalls hervorgehoben. Stummgeschaltete Chats tragen eine durchgestrichene Glocke und einen
+grauen Zähler, „Sie wurden erwähnt“ ein **@**. Die neueste Unterhaltung steht oben, Entwürfe erscheinen rot als
+**Entwurf**.
+
+Mit dem Stift oben rechts (Android: **Neuer Chat** unten rechts) beginnen Sie einen **Neuen Chat** mit einer Person oder
+legen eine **Neue Gruppe** an. Das Suchfeld oben findet Unterhaltungen und auf dem iPhone auch Nachrichten über alle
+Chats. Auf dem iPhone wischen Sie eine Zeile nach rechts für **Gelesen** und nach links für **Stumm**.
 
 | Art | Wer gehört dazu |
 |---|---|
@@ -41,14 +50,24 @@ Ein Tipp auf den Namen oben öffnet die **Gruppeninfo** bzw. **Kontaktinfo**: Na
 **Mitglieder** (hinzufügen; nach links wischen zum Entfernen oder für Admin-Rechte), die verknüpfte Bauakte, **Medien und
 Dokumente**, **In diesem Chat suchen**, **Stummschalten** und **Gruppe verlassen**.
 
+### Der Verlauf
+
+Eigene Nachrichten stehen rechts in heller Akzentfarbe, die der anderen links auf neutralem Grund, vor einem ruhigen,
+leicht getönten Hintergrund. Folgen mehrere Nachrichten derselben Person aufeinander, rücken sie zusammen: nur die erste
+Blase trägt das kleine Schwänzchen und in Gruppen den Namen, jede Person in einer eigenen Farbe. Uhrzeit und Häkchen
+stehen unten rechts in der Blase. Kleine Kapseln in der Mitte trennen die Tage (**Heute**, **Gestern**, Wochentag oder
+Datum). Antworten zeigen das Zitat mit farbigem Balken in der Blase, Reaktionen stehen als kleine Kapsel darunter.
+Oben stehen Bild und Name der Unterhaltung, darunter bei Gruppen die Mitglieder.
+
 ### Nachrichten schreiben
 
-- Text eingeben und auf den Pfeil tippen. Mit `@Name` erwähnen Sie jemanden; die Person wird gezielt benachrichtigt.
+- Text in das abgerundete Feld eingeben. Ohne Text steht rechts das runde **Mikrofon** für das Diktat; sobald Text im
+  Feld steht, wird daraus der runde **Senden**-Knopf. Mit `@Name` erwähnen Sie jemanden; die Person wird gezielt benachrichtigt.
 - **Dateien und Fotos verschickt die App im Chat nicht mehr.** Unter dem Eingabefeld steht der Hinweis **„Für Datei- und
   Fotoaustausch bitte Microsoft Teams verwenden.“** Ist die Bauakte mit einer Teams-Unterhaltung verknüpft (oder Ihr
   Betrieb nutzt Teams), öffnet **In Teams öffnen** daneben direkt Teams. Das gilt in jedem Chat-Modus.
-- Das **Standort-Symbol** links neben dem Eingabefeld teilt **Mein Standort** oder die **Baustellenadresse** der
-  verknüpften Bauakte (nur iPhone/iPad).
+- Die **Büroklammer** im Eingabefeld teilt **Mein Standort** oder die **Baustellenadresse** der verknüpften Bauakte.
+  Eine Kamera gibt es im Chat bewusst nicht, weil Fotos und Dateien über Microsoft Teams laufen.
 - **Langes Drücken** auf eine Nachricht: **Antworten**, Reaktion (z. B. Daumen hoch), **Kopieren**, **Weiterleiten**,
   **Anheften**, **Bearbeiten** und **Für alle löschen** (eigene Nachrichten, für kurze Zeit nach dem Senden), **Gelesen
   von …** sowie bei Fotos und Dokumenten aus älteren Nachrichten **In Bauakte übernehmen**.
@@ -63,7 +82,7 @@ Dokumente**, **In diesem Chat suchen**, **Stummschalten** und **Gruppe verlassen
 
 ### Diktieren statt tippen
 
-Tippen Sie auf das **Mikrofon** im Eingabefeld und sprechen Sie. Der erkannte Text erscheint im Feld, Sie können ihn
+Tippen Sie auf das runde **Mikrofon** rechts neben dem leeren Eingabefeld und sprechen Sie. Der erkannte Text erscheint im Feld, Sie können ihn
 korrigieren und dann senden. Die Erkennung läuft (wenn das Gerät es unterstützt) direkt auf dem iPhone; **der Ton wird
 nie gespeichert oder gesendet**. Sprachnachrichten gibt es bewusst nicht. Beim ersten Mal fragt iOS nach Mikrofon und
 Spracherkennung.

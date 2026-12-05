@@ -104,13 +104,19 @@ public sealed class ChatTests(PostgresFixture postgres) : IAsyncLifetime
         var list = (await office.GetFromJsonAsync<List<ChatConversationSummary>>("/api/v1/chat/conversations", TestJson.Options, Ct))!;
         list.Single().UnreadCount.ShouldBe(1);
         list.Single().LastMessage!.Text.ShouldBe("Estrich in Halle 2 ist fertig, Heizestrich trocknet.");
+        // Häkchen nur an eigenen Nachrichten.
+        list.Single().LastMessage!.Status.ShouldBeNull();
 
         var mine = (await worker.GetFromJsonAsync<ChatMessagePage>($"/api/v1/chat/conversations/{conversation.Id}/messages", TestJson.Options, Ct))!;
         mine.Items.Single().Status.ShouldBe("delivered");
+        var workerList = (await worker.GetFromJsonAsync<List<ChatConversationSummary>>("/api/v1/chat/conversations", TestJson.Options, Ct))!;
+        workerList.Single().LastMessage!.Status.ShouldBe("delivered");
 
         (await office.PostAsync(new Uri($"/api/v1/chat/conversations/{conversation.Id}/read", UriKind.Relative), null, Ct)).EnsureSuccessStatusCode();
         mine = (await worker.GetFromJsonAsync<ChatMessagePage>($"/api/v1/chat/conversations/{conversation.Id}/messages", TestJson.Options, Ct))!;
         mine.Items.Single().Status.ShouldBe("read");
+        workerList = (await worker.GetFromJsonAsync<List<ChatConversationSummary>>("/api/v1/chat/conversations", TestJson.Options, Ct))!;
+        workerList.Single().LastMessage!.Status.ShouldBe("read");
         (await office.GetFromJsonAsync<UnreadCountResponse>("/api/v1/notifications/unread-count", TestJson.Options, Ct))!.Count.ShouldBe(0);
 
         // Fremde sehen die Unterhaltung nicht.

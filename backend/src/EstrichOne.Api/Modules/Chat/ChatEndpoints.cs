@@ -54,8 +54,9 @@ public sealed record ChatReactionGroup(string Emoji, int Count, bool Mine, IRead
 
 public sealed record ChatPerson(Guid Id, string Name);
 
+/// <param name="Status">Nur eigene Nachrichten: <c>sent</c>, <c>delivered</c> oder <c>read</c> (Häkchen in der Chat-Liste wie im Verlauf).</param>
 public sealed record ChatLastMessage(Guid Id, Guid SenderUserId, string SenderName, string? Text, DateTimeOffset CreatedAt, bool Mine, bool Deleted,
-    ChatAttachmentKind? Attachment = null, bool Location = false);
+    ChatAttachmentKind? Attachment = null, bool Location = false, string? Status = null);
 
 /// <param name="Title">Gruppenname bzw. bei Einzelchats der Name der anderen Person.</param>
 public sealed record ChatConversationSummary(
@@ -283,6 +284,10 @@ internal static partial class ChatEndpoints
             .GroupBy(x => x.ConversationId).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
         var names = await chat.NamesAsync(members.Select(m => m.UserId).Concat(last.Select(l => l.SenderUserId)), cancellationToken);
         var lastIds = last.Select(l => l.Id).ToList();
+        // Lesebestätigungen abgeschaltet: diese Personen zählen für „gelesen“ nicht (wie im Verlauf).
+        var memberIds = members.Select(m => m.UserId).Distinct().ToList();
+        var hidden = await db.Set<ChatUserSettings>().AsNoTracking().Where(s => memberIds.Contains(s.UserId) && !s.ReadReceipts).Select(s => s.UserId)
+            .ToListAsync(cancellationToken);
         var lastAttachments = await db.Set<ChatAttachment>().AsNoTracking().Where(a => a.MessageId != null && lastIds.Contains(a.MessageId.Value))
             .Select(a => new { a.MessageId, a.Kind }).ToListAsync(cancellationToken);
         var isChatAdmin = await chat.IsChatAdminAsync(cancellationToken);
@@ -296,7 +301,9 @@ internal static partial class ChatEndpoints
             var message = last.FirstOrDefault(l => l.ConversationId == c.Id);
             var preview = message is null ? null : new ChatLastMessage(message.Id, message.SenderUserId, names.GetValueOrDefault(message.SenderUserId) ?? "Unbekannt",
                 chat.Unprotect(message.ProtectedText) is { } text ? ChatService.Preview(text, 140) : null, message.CreatedAt, message.SenderUserId == userId,
-                message.DeletedAt is not null, lastAttachments.FirstOrDefault(a => a.MessageId == message.Id)?.Kind, message.ProtectedLocation is not null);
+                message.DeletedAt is not null, lastAttachments.FirstOrDefault(a => a.MessageId == message.Id)?.Kind, message.ProtectedLocation is not null,
+                message.SenderUserId == userId && message.DeletedAt is null ? LastStatus(members.Where(m => m.ConversationId == c.Id && m.UserId != userId).ToList(),
+                    hidden, message.CreatedAt) : null);
             var title = c.Kind == ChatConversationKind.Group ? c.Title ?? "Gruppe" : partner?.Name ?? "Einzelchat";
             var me = mine.FirstOrDefault(m => m.ConversationId == c.Id);
             var muted = me?.IsMuted(now) ?? false;
@@ -305,6 +312,22 @@ internal static partial class ChatEndpoints
                 muted, partner?.Id, c.Description, c.BauakteId, c.AnnouncementOnly, c.ImageUpdatedAt, muted ? me!.MutedUntil : null, admin,
                 !blocked && (!c.AnnouncementOnly || admin || isChatAdmin), mentions.GetValueOrDefault(c.Id));
         }).ToList();
+    }
+
+    /// <summary>Zustand der eigenen letzten Nachricht für die Liste, nach denselben Regeln wie <see cref="ToResponse"/>.</summary>
+    private static string LastStatus(List<ChatMember> others, List<Guid> hidden, DateTimeOffset createdAt)
+    {
+        if (others.Count == 0)
+        {
+            return "sent";
+        }
+
+        if (others.All(o => !hidden.Contains(o.UserId) && o.ReadUpTo >= createdAt))
+        {
+            return "read";
+        }
+
+        return others.All(o => o.DeliveredUpTo >= createdAt) ? "delivered" : "sent";
     }
 
     private static async Task<Results<Ok<ChatConversationSummary>, ProblemHttpResult>> StartDirectAsync(

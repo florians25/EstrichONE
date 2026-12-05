@@ -220,7 +220,7 @@ struct BauakteDetailView: View {
                 openPoints(content, wide: wide)
                 // Materialbedarf kompakt (offene Zeilen); „Material anfordern“ öffnet die Vollbild-Ansicht.
                 if modules.isOn(AppModules.orders) {
-                    MaterialSummarySection(bauakte: content.bauakte, access: material) { action = .material }
+                    MaterialSummarySection(bauakte: content.bauakte, access: material, request: { action = .material }, showAll: { action = .materialList })
                 }
                 history(content, wide: wide)
                 if modules.purchasesUploadOn {
@@ -1194,6 +1194,7 @@ struct BauakteDetailView: View {
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
             case "bauakte-anforderung": action = .material
+            case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
             case "foto-vorschau", "foto-kunde":
                 if viewing == nil, let photo = content?.photos.first(where: \.isPhoto) { viewing = photo }

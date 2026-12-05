@@ -1,6 +1,10 @@
 package de.estrichone.android.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -58,6 +62,10 @@ fun ScreenScaffold(
     root: Boolean = false,
     showBack: Boolean = !root,
     subtitle: String? = null,
+    /** Vor dem Titel, z. B. das Bild einer Unterhaltung im Chat. */
+    titleLeading: (@Composable () -> Unit)? = null,
+    /** Tippen auf den Titel (Chat: Info zur Unterhaltung). */
+    onTitleClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
@@ -75,10 +83,16 @@ fun ScreenScaffold(
             }
             TopAppBar(
                 title = {
-                    Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
-                            fontWeight = if (root) FontWeight.SemiBold else FontWeight.Normal)
-                        if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                    Row(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier, verticalAlignment = Alignment.CenterVertically) {
+                        if (titleLeading != null) {
+                            titleLeading()
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        Column {
+                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge,
+                                fontWeight = if (root || titleLeading != null) FontWeight.SemiBold else FontWeight.Normal)
+                            if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                        }
                     }
                 },
                 navigationIcon = navigation,

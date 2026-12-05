@@ -207,20 +207,20 @@ fun CircleAction(icon: ImageVector, label: String, onClick: () -> Unit, tint: Co
 }
 
 /**
- * Beschriftete Schnellaktion (Route, Anrufen, Chat, Bauakte): Symbol in getönter Fläche, darunter die Beschriftung.
- * Mindestens 64 dp hoch, auch mit Handschuhen gut zu treffen. Mehrere davon teilen sich eine Zeile gleichmäßig.
+ * Beschriftete Schnellaktion (Route, Anrufen, Chat, Bauakte): kleines Symbol in getönter Kapsel, darunter die Beschriftung, wie
+ * die Navigationsleiste von Material 3. Mindestens 56 dp hoch (Tippfläche über 48 dp). Mehrere davon teilen sich eine Zeile gleichmäßig.
  */
 @Composable
 fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false, onClick: () -> Unit) {
     val container = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
     val content = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
     Column(
-        modifier.heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
             .alpha(if (enabled) 1f else 0.38f).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(width = 56.dp, height = 32.dp).clip(RoundedCornerShape(16.dp)).background(container), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = content, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(width = 48.dp, height = 28.dp).clip(RoundedCornerShape(14.dp)).background(container), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = content, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,

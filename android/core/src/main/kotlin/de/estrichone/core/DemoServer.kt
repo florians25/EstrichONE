@@ -512,6 +512,7 @@ class DemoChat {
         const val ALL = "0193a1b2-de00-7000-8000-00000000d006"
         const val OFFICE = "0193a1b2-de00-7000-8000-00000000d001"
         const val COLLEAGUE = "0193a1b2-de00-7000-8000-00000000d003"
+        const val PHOTO_CHAT = "0193a1b2-de00-7000-8000-00000000d007"
         private const val SABINE = "0193a1b2-de00-7000-8000-00000000a0a2"
         private const val LUKAS = "0193a1b2-0000-7000-8000-00000000bbbb"
         private const val ANNA = "0193a1b2-de00-7000-8000-00000000a0a4"
@@ -537,6 +538,8 @@ class DemoChat {
         Conv(ALL, "Alle Mitarbeiter", "group", listOf(DemoData.USER_ID, SABINE, LUKAS, ANNA, JONAS), 0, announcementOnly = true,
             description = "Ankündigungen der Geschäftsleitung. Nur Admins schreiben."),
         Conv(COLLEAGUE, "Lukas Brandl", "direct", listOf(DemoData.USER_ID, LUKAS), 0),
+        // Letzte Nachricht ist ein Foto (Symbol in der Chat-Liste).
+        Conv(PHOTO_CHAT, "Jonas Wirth", "direct", listOf(DemoData.USER_ID, JONAS), 0),
     )
 
     private fun photo(id: String) = mapOf("id" to id, "kind" to "photo", "fileName" to "Foto.jpg", "contentType" to "image/jpeg", "sizeBytes" to 412_000,
@@ -566,6 +569,8 @@ class DemoChat {
         Msg("0193a1b2-de00-7000-8000-0000000e0003", OFFICE, SABINE, "Kurze Info: Die Rechnung für den Kran ist da, liegt im Büro.", 14.0),
         Msg("0193a1b2-de00-7000-8000-0000000e0007", COLLEAGUE, LUKAS, "Hast du den Laser noch im Wagen?", 60 * 26.0),
         Msg("0193a1b2-de00-7000-8000-0000000e0008", COLLEAGUE, DemoData.USER_ID, "Ja, bringe ich morgen mit.", 60 * 25.5),
+        Msg("0193a1b2-de00-7000-8000-0000000e0009", PHOTO_CHAT, DemoData.USER_ID, "Wie sieht der Untergrund im Keller aus?", 60 * 75.0),
+        Msg("0193a1b2-de00-7000-8000-0000000e0010", PHOTO_CHAT, JONAS, null, 60 * 74.0, attachments = listOf(photo("0193a1b2-de00-7000-8000-00000000a003"))),
     )
     private val uploads = HashMap<String, Pair<ByteArray, Map<String, Any?>>>()
 
@@ -575,7 +580,7 @@ class DemoChat {
         return mapOf(
             "id" to m.id, "conversationId" to m.conversationId, "senderUserId" to m.sender, "senderName" to (names[m.sender] ?: ""),
             "text" to if (m.deleted) null else m.text, "createdAt" to ApiDate.format(m.created), "mine" to (m.sender == DemoData.USER_ID), "deleted" to m.deleted,
-            "status" to "sent", "readBy" to recipients, "recipients" to recipients, "clientMessageId" to m.clientMessageId, "replyTo" to m.replyTo,
+            "status" to if (m.sender == DemoData.USER_ID) "read" else null, "readBy" to recipients, "recipients" to recipients, "clientMessageId" to m.clientMessageId, "replyTo" to m.replyTo,
             "attachments" to m.attachments,
             "reactions" to m.reactions.entries.groupBy { it.value }.map { (emoji, list) ->
                 mapOf("emoji" to emoji, "count" to list.size, "mine" to list.any { it.key == DemoData.USER_ID }, "names" to list.map { names[it.key] })

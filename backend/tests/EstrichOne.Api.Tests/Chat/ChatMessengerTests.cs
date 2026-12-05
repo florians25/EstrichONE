@@ -279,6 +279,10 @@ public sealed class ChatMessengerTests(PostgresFixture postgres) : IAsyncLifetim
         var page = (await worker.GetFromJsonAsync<ChatMessagePage>($"/api/v1/chat/conversations/{group.Id}/messages", TestJson.Options, Ct))!;
         page.Members.Single(m => m.UserId == secondId).ReadUpTo.ShouldBeNull();
         page.Items.Single(m => m.Id == sent.Id).ReadBy.ShouldBe(0);
+        // Auch die Häkchen der Chat-Liste verraten den Lesestand nicht.
+        (await office.PostAsync(new Uri($"/api/v1/chat/conversations/{group.Id}/read", UriKind.Relative), null, Ct)).EnsureSuccessStatusCode();
+        var listed = (await worker.GetFromJsonAsync<List<ChatConversationSummary>>("/api/v1/chat/conversations", TestJson.Options, Ct))!;
+        listed.Single(c => c.Id == group.Id).LastMessage!.Status.ShouldNotBe("read");
         (await second.GetFromJsonAsync<ChatStatusResponse>("/api/v1/chat/status", TestJson.Options, Ct))!.PrivacyAccepted.ShouldBeTrue();
 
         // Sperre durch die Verwaltung.

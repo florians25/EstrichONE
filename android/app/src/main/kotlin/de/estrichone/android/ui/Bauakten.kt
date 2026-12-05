@@ -378,7 +378,7 @@ fun NewBauakteSheet(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
                 Text("Vorhandenen Kunden wählen", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { newCustomer = false }.padding(6.dp))
             }
-            Button(onClick = { submit() }, enabled = title.isNotBlank() && !lexwareState.running, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Anlegen") }
+            Button(onClick = { submit() }, enabled = title.isNotBlank() && !lexwareState.running, modifier = Modifier.fillMaxWidth()) { Text("Anlegen") }
         }
     }
 }

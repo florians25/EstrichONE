@@ -197,7 +197,7 @@ final class ScreenshotDirector {
         if scene == "abnahme-unterschrift" { return 3800 }
         // Portal lädt online (Baustellen, dann die Baustelle mit Karte).
         if scene.hasPrefix("portal") { return 3600 }
-        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "raum", "basisdaten-neu", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung"]
+        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "raum", "basisdaten-neu", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }
@@ -207,7 +207,7 @@ final class ScreenshotDirector {
         // Blatt „Einplanen“: Kolonnen und Auslastung des Tages laden nach dem Öffnen.
         if scene == "bauakte-einplanen" { return 4200 }
         // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
-        if scene == "bauakte-anforderung" || scene == "bauakte-material" { return 4200 }
+        if scene == "bauakte-anforderung" || scene == "bauakte-materialliste" || scene == "bauakte-material" { return 4200 }
         if scene.hasPrefix("bauakte") { return 3000 }
         if scene == "kontakt-neu" || scene.hasPrefix("dispo-") { return 3400 }
         // Helpdesk der IT: Ticket bzw. Anleitung öffnen sich nach dem Laden der Liste (Anleitung zusätzlich nach den Stammdaten).

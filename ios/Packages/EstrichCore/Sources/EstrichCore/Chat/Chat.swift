@@ -467,6 +467,21 @@ public struct ChatConversation: Decodable, Sendable, Equatable, Identifiable, Ha
     public let canWrite: Bool
     /// Angeheftet in der Liste (oben).
     public let pinned: Bool
+    /// Letzte Nachricht stammt von der eigenen Person („Sie:“ und Häkchen in der Liste).
+    public let lastMessageMine: Bool
+    /// Häkchen der eigenen letzten Nachricht (Server ab 1.0.58); `nil` bei fremden oder gelöschten Nachrichten.
+    public let lastMessageState: ChatMessage.State?
+    /// Foto, Dokument oder Standort: Symbol vor der Vorschau.
+    public let lastMessageKind: ChatPreviewKind
+    /// Letzte Nachricht gelöscht.
+    public let lastMessageDeleted: Bool
+
+    /// Vorspann der Vorschau: „Sie: “, in Gruppen der Vorname des Absenders.
+    public var lastMessagePrefix: String {
+        guard lastMessageText != nil else { return "" }
+        return ChatPresentation.previewPrefix(mine: lastMessageMine, senderName: lastMessageSender, isDirect: chatKind == .direct,
+                                              deleted: lastMessageDeleted)
+    }
 
     public var chatKind: ChatKind { ChatKind(raw: kind) }
     public var isGroup: Bool { chatKind != .direct }
@@ -478,7 +493,8 @@ public struct ChatConversation: Decodable, Sendable, Equatable, Identifiable, Ha
 
     public init(id: UUID, title: String, kind: String, members: [ChatMember] = [], lastMessageText: String?, lastMessageSender: String?,
                 lastMessageAt: Date?, unreadCount: Int, mutedUntil: Date? = nil, mentioned: Bool = false, imageUpdatedAt: Date? = nil,
-                bauakteId: UUID? = nil, canWrite: Bool = true, pinned: Bool = false) {
+                bauakteId: UUID? = nil, canWrite: Bool = true, pinned: Bool = false, lastMessageMine: Bool = false,
+                lastMessageState: ChatMessage.State? = nil, lastMessageKind: ChatPreviewKind = .text, lastMessageDeleted: Bool = false) {
         self.id = id
         self.title = title
         self.kind = kind
@@ -493,6 +509,10 @@ public struct ChatConversation: Decodable, Sendable, Equatable, Identifiable, Ha
         self.bauakteId = bauakteId
         self.canWrite = canWrite
         self.pinned = pinned
+        self.lastMessageMine = lastMessageMine
+        self.lastMessageState = lastMessageState
+        self.lastMessageKind = lastMessageKind
+        self.lastMessageDeleted = lastMessageDeleted
     }
 
     public init(from decoder: any Decoder) throws {
@@ -517,12 +537,38 @@ public struct ChatConversation: Decodable, Sendable, Equatable, Identifiable, Ha
         }
         members = (try? c.decodeIfPresent([ChatMember].self, forKey: .members)) ?? []
         let last = try? c.decodeIfPresent(ChatMessage.self, forKey: .lastMessage)
+        // Server: Art des ersten Anhangs und „Standort geteilt“ statt der vollen Anhänge.
+        let extras = try? c.decodeIfPresent(LastMessageExtras.self, forKey: .lastMessage)
         if let last {
-            lastMessageText = last.summary
+            var kind = ChatPreviewKind.text
+            if last.deleted {
+                kind = .text
+            } else if extras?.attachment == "photo" || last.attachments.contains(where: { $0.isPhoto }) {
+                kind = .photo
+            } else if extras?.attachment == "document" || !last.attachments.isEmpty {
+                kind = .document
+            } else if extras?.location == true || last.location != nil {
+                kind = .location
+            }
+            let summary = last.summary
+            switch (summary.isEmpty, kind) {
+            case (true, .photo): lastMessageText = "Foto"
+            case (true, .document): lastMessageText = "Dokument"
+            case (true, .location): lastMessageText = "Standort"
+            default: lastMessageText = summary.split(whereSeparator: \.isNewline).joined(separator: " ")
+            }
             lastMessageSender = last.isSystem ? nil : (last.mine == true ? "Ich" : last.senderName)
+            lastMessageMine = last.mine == true && !last.isSystem
+            lastMessageState = lastMessageMine && !last.deleted ? last.state : nil
+            lastMessageKind = kind
+            lastMessageDeleted = last.deleted
         } else {
             lastMessageText = (try? c.decodeIfPresent(String.self, forKey: .lastMessageText)) ?? nil
             lastMessageSender = nil
+            lastMessageMine = false
+            lastMessageState = nil
+            lastMessageKind = .text
+            lastMessageDeleted = false
         }
         lastMessageAt = (try? c.decodeIfPresent(Date.self, forKey: .lastActivityAt)) ?? last?.createdAt
             ?? (try? c.decodeIfPresent(Date.self, forKey: .lastMessageAt))
@@ -542,6 +588,20 @@ public struct ChatConversation: Decodable, Sendable, Equatable, Identifiable, Ha
         pinned = (try? c.decodeIfPresent(Bool.self, forKey: .pinned)) ?? false
     }
 
+    /// Felder der letzten Nachricht, die nur der Server liefert (`attachment`: `photo`/`document`, `location`: Bool).
+    private struct LastMessageExtras: Decodable {
+        let attachment: String?
+        let location: Bool?
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            attachment = (try? c.decodeIfPresent(String.self, forKey: .attachment))?.lowercased()
+            location = try? c.decodeIfPresent(Bool.self, forKey: .location)
+        }
+
+        private enum Keys: String, CodingKey { case attachment, location }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case id, title, name, kind, type, members, lastMessage, lastMessageText, lastMessageAt, lastActivityAt, unreadCount
         case muted, mutedUntil, mentioned, unreadMentions, imageUpdatedAt, bauakteId, crewId, announcementOnly, canWrite, canPost, pinned
@@ -550,6 +610,7 @@ public struct ChatConversation: Decodable, Sendable, Equatable, Identifiable, Ha
     public static func == (lhs: ChatConversation, rhs: ChatConversation) -> Bool {
         lhs.id == rhs.id && lhs.unreadCount == rhs.unreadCount && lhs.lastMessageAt == rhs.lastMessageAt && lhs.title == rhs.title
             && lhs.mutedUntil == rhs.mutedUntil && lhs.lastMessageText == rhs.lastMessageText && lhs.imageUpdatedAt == rhs.imageUpdatedAt
+            && lhs.lastMessageState == rhs.lastMessageState
     }
 
     public func hash(into hasher: inout Hasher) { hasher.combine(id) }

@@ -125,6 +125,8 @@ final class DemoChat {
     static let allStaff = "0193a1b2-de00-7000-8000-00000000d006"
     static let office = "0193a1b2-de00-7000-8000-00000000d001"
     static let colleague = "0193a1b2-de00-7000-8000-00000000d003"
+    /// Einzelchat, dessen letzte Nachricht ein Foto ist (Symbol in der Chat-Liste).
+    static let photoChat = "0193a1b2-de00-7000-8000-00000000d007"
     /// Foto „Behandlungsraum 1, verlegt“ der Beispieldaten (Praxis Dr. Maier).
     static let samplePhoto = "0193a1b2-de00-7000-8000-00000000a007"
     private static let officeUser = "0193a1b2-de00-7000-8000-00000000a0a2"
@@ -167,6 +169,7 @@ final class DemoChat {
             Conversation(id: Self.office, title: "Sabine Wagner (Büro)", kind: "direct", members: [userId, Self.officeUser], admins: [], unread: 1),
             Conversation(id: Self.colleague, title: "Lukas Brandl", kind: "direct", members: [userId, Self.lukas], admins: [], unread: 0,
                          mutedUntil: now.addingTimeInterval(8 * 3600)),
+            Conversation(id: Self.photoChat, title: "Jonas Wimmer", kind: "direct", members: [userId, Self.jonas], admins: [], unread: 0),
         ]
         func message(_ id: String, _ conversation: String, _ sender: String, _ text: String, _ minutes: Double, read: Bool = true) -> Message {
             Message(id: "0193a1b2-de00-7000-8000-0000000\(id)", conversationId: conversation, senderId: sender, senderName: nameMap[sender] ?? "",
@@ -211,7 +214,10 @@ final class DemoChat {
             message("0e003", Self.office, Self.officeUser, "Kurze Info: Die Rechnung für den Kran ist da, liegt im Büro.", 14, read: false),
             message("0e007", Self.colleague, Self.lukas, "Hast du den Laser noch im Wagen?", 60 * 26),
             message("0e008", Self.colleague, userId, "Ja, bringe ich morgen mit.", 60 * 25.5),
+            message("0e009", Self.photoChat, userId, "Wie sieht der Untergrund im Keller aus?", 60 * 75),
+            message("0e010", Self.photoChat, Self.jonas, "", 60 * 74),
         ]
+        messages[messages.count - 1].attachments = [photo("0193a1b2-de00-7000-8000-00000000a003")]
     }
 
     // MARK: Anfragen

@@ -266,7 +266,7 @@ struct SignInView: View {
             content()
                 .font(Typo.body)
                 .padding(.horizontal, Space.m + 2)
-                .frame(minHeight: Size.button)
+                .frame(minHeight: Size.minTap)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1)

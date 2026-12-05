@@ -565,6 +565,17 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
+    /** Materialbedarf über „Alle anzeigen“: ohne Tastatur, Zeilen nach Stand gruppiert. */
+    @Test
+    fun materialListe() {
+        de.estrichone.android.ui.ShoppingPreset.filled = true
+        try {
+            main("material-liste", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH, focus = false)))
+        } finally {
+            de.estrichone.android.ui.ShoppingPreset.filled = false
+        }
+    }
+
     @Test
     fun kunden() = main("kunden", Tab.Customers)
 

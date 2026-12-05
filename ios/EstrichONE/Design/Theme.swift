@@ -81,10 +81,15 @@ enum Radius {
     static let xl: CGFloat = 22
 }
 
-/// Feste Größen: Tippflächen nie unter 44 pt, Hauptschaltflächen 52 pt (Handschuhe).
+/// Feste Größen: Tippflächen nie unter 44 pt; Schaltflächen in plattformüblicher Größe (sichtbar 40 bzw. 34 pt, Tippfläche 44 pt).
 enum Size {
     static let minTap: CGFloat = 44
-    static let button: CGFloat = 48
+    /// Sichtbare Höhe einer Schaltfläche in Standardgröße.
+    static let button: CGFloat = 40
+    /// Sichtbare Höhe einer kompakten Schaltfläche.
+    static let buttonCompact: CGFloat = 34
+    /// Schnellaktion (Symbol über Beschriftung).
+    static let tile: CGFloat = 48
     static let row: CGFloat = 56
     static let iconBadge: CGFloat = 32
     /// Breite des Inhalts auf großen Bildschirmen.

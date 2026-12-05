@@ -1,6 +1,21 @@
 package de.estrichone.android.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import de.estrichone.core.ChatLastMessage
+import de.estrichone.core.ChatReceipt
+import de.estrichone.core.ChatPreviewKind
+import de.estrichone.core.ChatPresentation
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -123,7 +138,11 @@ private fun chatIcon(type: ChatType) = when (type) {
     ChatType.Announcement -> Icons.Filled.Campaign
 }
 
-/** Unterhaltungen (WhatsApp-Ersatz): ungelesene oben fett, Abfrage alle 15 Sekunden (ohne Push). */
+/**
+ * Unterhaltungen im vertrauten Messenger-Muster: flache Liste mit rundem Bild, Name fett, letzte Nachricht einzeilig grau
+ * (mit „Sie:“ bzw. Absender, Häkchen und Symbol für Foto, Dokument oder Standort), rechts Zeit und runder Zähler in
+ * Akzentfarbe; Suche oben, „Neuer Chat“ unten rechts. Abfrage alle 15 Sekunden (ohne Push).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatListScreen(root: Boolean = false) {
@@ -146,7 +165,8 @@ fun ChatListScreen(root: Boolean = false) {
     val status by session.chat.collectAsState()
     val archive = status?.readOnly == true
     ScreenScaffold(if (archive) "Chat-Archiv" else "Chat", root = root, actions = { TeamsAction() }, floating = {
-        if (!archive) ExtendedFloatingActionButton(onClick = { starting = true }, icon = { Icon(Icons.Outlined.PersonAdd, null) }, text = { Text("Neuer Chat") })
+        if (!archive) ExtendedFloatingActionButton(onClick = { starting = true }, icon = { Icon(Icons.AutoMirrored.Outlined.Chat, null) }, text = { Text("Neuer Chat") },
+            modifier = Modifier.testTag("newChat"))
         // Modus „Microsoft Teams“: neuer Chat direkt in der Teams-App.
         else if (session.teams.collectAsState().value?.canStartChats == true) {
             ExtendedFloatingActionButton(onClick = { startingTeams = true }, icon = { Icon(Icons.Outlined.PersonAdd, null) }, text = { Text("Neuer Chat in Teams") })
@@ -167,19 +187,17 @@ fun ChatListScreen(root: Boolean = false) {
                     refreshing = false
                 }
             }, modifier = Modifier.fillMaxSize()) {
-            LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
-                if (archive) item { ChatArchiveCard() }
-                item { SearchField(search, { search = it }, "Unterhaltungen durchsuchen", Modifier.padding(bottom = 8.dp)) }
+            // Flache Liste ohne Karten: Zeilen über die ganze Breite, Trennlinie ab dem Text.
+            LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 96.dp),
+                modifier = Modifier.readable()) {
+                if (archive) item { Box(Modifier.padding(horizontal = 16.dp)) { ChatArchiveCard() } }
+                item { SearchField(search, { search = it }, "Unterhaltungen durchsuchen", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) }
                 when {
                     all.isEmpty() -> item { EmptyState(Icons.Outlined.Forum, "Keine Unterhaltungen", "Mit „Neuer Chat“ schreiben Sie eine Kollegin oder einen Kollegen an.") }
                     list.isEmpty() -> item { EmptyState(Icons.Outlined.Forum, "Keine Treffer", "Keine Unterhaltung enthält „$search“.") }
-                    else -> item {
-                        SectionCard {
-                            list.forEachIndexed { index, c ->
-                                if (index > 0) RowDivider(72.dp)
-                                ConversationRow(c) { nav.push(Route.Chat(c.id)) }
-                            }
-                        }
+                    else -> itemsIndexed(list, key = { _, c -> c.id }) { index, c ->
+                        ConversationRow(c) { nav.push(Route.Chat(c.id)) }
+                        if (index < list.lastIndex) RowDivider(84.dp)
                     }
                 }
             }
@@ -191,32 +209,127 @@ fun ChatListScreen(root: Boolean = false) {
 }
 
 @Composable
+private fun ChatAvatar(c: ChatConversation, size: androidx.compose.ui.unit.Dp) {
+    val icon = chatIcon(c.type)
+    if (icon == null) Avatar(initials(c.title), size)
+    else Box(Modifier.size(size).clip(CircleShape).background(tones.infoSoft), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(size * 0.46f))
+    }
+}
+
+@Composable
 private fun ConversationRow(c: ChatConversation, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        val icon = chatIcon(c.type)
-        if (icon == null) Avatar(initials(c.title), 40.dp) else Box(Modifier.size(40.dp).clip(CircleShape).background(tones.infoSoft), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        }
+    val unread = c.unreadCount > 0
+    val accent = unread && !c.muted
+    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp).testTag("chatConversation"),
+        verticalAlignment = Alignment.CenterVertically) {
+        ChatAvatar(c, 52.dp)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.title, style = MaterialTheme.typography.bodyLarge, fontWeight = if (c.unreadCount > 0) FontWeight.SemiBold else FontWeight.Medium,
+                Text(c.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                c.lastActivity?.let { Text(Dates.ago(it), style = MaterialTheme.typography.labelMedium, color = if (c.unreadCount > 0) MaterialTheme.colorScheme.primary else tones.textTertiary) }
+                c.lastActivity?.let {
+                    Spacer(Modifier.width(8.dp))
+                    Text(ChatPresentation.listTime(it), style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (accent) MaterialTheme.colorScheme.primary else tones.textSecondary)
+                }
             }
+            Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val last = c.lastMessage
-                val preview = when {
-                    last == null -> c.type.title
-                    c.isDirect || last.mine -> (if (last.mine) "Sie: " else "") + last.summary
-                    else -> "${last.senderName?.substringBefore(' ')}: ${last.summary}"
+                last?.receipt?.let { ReceiptIcon(it, tones.textTertiary, Modifier.padding(end = 3.dp)) }
+                last?.let { previewIcon(it) }?.let { icon ->
+                    Icon(icon, null, tint = tones.textTertiary, modifier = Modifier.size(16.dp).padding(end = 2.dp))
+                }
+                val preview = when (last) {
+                    null -> c.type.title
+                    else -> ChatPresentation.previewPrefix(last, c.isDirect) + last.summary
                 }
                 Text(preview, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
-                if (c.unreadMentions > 0) Text("@", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-                CountBadge(c.unreadCount)
+                    fontStyle = if (last?.deleted == true) FontStyle.Italic else FontStyle.Normal, modifier = Modifier.weight(1f))
+                if (c.muted) Icon(Icons.AutoMirrored.Filled.VolumeOff, "Stummgeschaltet", tint = tones.textTertiary,
+                    modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                if (c.unreadMentions > 0) Box(Modifier.padding(start = 6.dp).size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center) {
+                    Text("@", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                }
+                ChatPresentation.badge(c.unreadCount)?.let { badge ->
+                    Box(Modifier.padding(start = 6.dp).heightIn(min = 22.dp).widthIn(min = 22.dp).clip(CircleShape)
+                        .background(if (c.muted) tones.textTertiary else MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(badge, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
+    }
+}
+
+private fun previewIcon(last: ChatLastMessage) = when {
+    last.deleted -> Icons.Outlined.Block
+    last.kind == ChatPreviewKind.Photo -> Icons.Filled.PhotoCamera
+    last.kind == ChatPreviewKind.Document -> Icons.Filled.Description
+    last.kind == ChatPreviewKind.Location -> Icons.Filled.Place
+    else -> null
+}
+
+/** Häkchen: gesendet ✓, zugestellt ✓✓, gelesen ✓✓ in Akzentfarbe; wartet bzw. fehlgeschlagen. */
+@Composable
+private fun ReceiptIcon(receipt: ChatReceipt, tint: Color, modifier: Modifier = Modifier) {
+    val size = Modifier.size(16.dp)
+    when (receipt) {
+        ChatReceipt.Pending -> Icon(Icons.Filled.Schedule, "Wird gesendet", tint = tint, modifier = modifier.then(size))
+        ChatReceipt.Failed -> Icon(Icons.Filled.ErrorOutline, "Nicht gesendet", tint = tones.danger, modifier = modifier.then(size))
+        ChatReceipt.Sent -> Icon(Icons.Filled.Done, "Gesendet", tint = tint, modifier = modifier.then(size))
+        ChatReceipt.Delivered -> Icon(Icons.Filled.DoneAll, "Zugestellt", tint = tint, modifier = modifier.then(size))
+        ChatReceipt.Read -> Icon(Icons.Filled.DoneAll, "Gelesen", tint = MaterialTheme.colorScheme.primary, modifier = modifier.then(size))
+    }
+}
+
+/** Farben des Verlaufs aus dem eigenen Design: dezent getönter Hintergrund, eigene Blasen in heller Akzentfarbe, fremde neutral. */
+private data class ChatPalette(val background: Color, val mine: Color, val other: Color)
+
+@Composable
+private fun chatPalette() = if (tones.dark) ChatPalette(Color(0xFF0C1015), Color(0xFF173A63), Color(0xFF22262C))
+    else ChatPalette(Color(0xFFEBF0F6), Color(0xFFD3E5FB), Color.White)
+
+/**
+ * Umriss einer Sprechblase; die erste Blase einer Folge hat oben ein kleines Schwänzchen zur Seite des Absenders. Das
+ * Schwänzchen liegt innerhalb der Fläche (Streifen von [BUBBLE_TAIL] an der Seite des Absenders), damit nichts abgeschnitten wird.
+ */
+private val BUBBLE_TAIL = 7.dp
+
+private class BubbleShape(private val mine: Boolean, private val tail: Boolean) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val w = size.width - with(density) { BUBBLE_TAIL.toPx() }
+        val h = size.height
+        val r = minOf(with(density) { 16.dp.toPx() }, h / 2, w / 2)
+        val tailWidth = with(density) { BUBBLE_TAIL.toPx() }
+        val tailHeight = minOf(with(density) { 10.dp.toPx() }, h - r)
+        val full = size.width
+        // Für eigene Nachrichten gezeichnet (Körper links, Streifen für das Schwänzchen rechts), für fremde gespiegelt.
+        fun x(value: Float) = if (mine) value else full - value
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(x(r), 0f)
+            if (tail) {
+                lineTo(x(w + tailWidth), 0f)
+                quadraticTo(x(w + 1f), 2f, x(w), tailHeight)
+            } else {
+                lineTo(x(w - r), 0f)
+                quadraticTo(x(w), 0f, x(w), r)
+            }
+            lineTo(x(w), h - r)
+            quadraticTo(x(w), h, x(w - r), h)
+            lineTo(x(r), h)
+            quadraticTo(x(0f), h, x(0f), h - r)
+            lineTo(x(0f), r)
+            quadraticTo(x(0f), 0f, x(r), 0f)
+            close()
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
     }
 }
 
@@ -346,8 +459,20 @@ fun ConversationScreen(id: String) {
     val c = conversation
     val site = remember(c?.bauakteId) { c?.bauakteId?.let { session.service.bauakte(it) }?.takeIf { it.hasLocation } }
     var info by remember { mutableStateOf(false) }
-    ScreenScaffold(c?.title ?: "Chat", actions = {
-        IconButton(onClick = { info = true }) { Icon(Icons.Filled.Groups, "Info zur Unterhaltung") }
+    val palette = chatPalette()
+    // Kopfzeile wie im Messenger: Bild, Name, darunter die Mitglieder der Gruppe bzw. „Details anzeigen“.
+    val subtitle = when {
+        c == null -> null
+        !c.isDirect -> {
+            val people = detail?.members?.map { it.userId to it.name } ?: c.members.map { it.id to it.name }
+            (people.filter { it.first != session.user.id }.map { it.second.substringBefore(' ') } + listOfNotNull("Sie".takeIf { people.any { p -> p.first == session.user.id } }))
+                .joinToString(", ").ifBlank { c.type.title }
+        }
+        else -> "Details anzeigen"
+    }
+    val leading: (@Composable () -> Unit)? = c?.let { conv -> @Composable { ChatAvatar(conv, 38.dp) } }
+    ScreenScaffold(c?.title ?: "Chat", subtitle = subtitle, titleLeading = leading, onTitleClick = { info = true }, actions = {
+        IconButton(onClick = { info = true }) { Icon(Icons.Outlined.Info, "Info zur Unterhaltung") }
     }, bottomBar = {
         if (chatStatus?.readOnly == true) {
             Text("Chat-Archiv: nur lesen. Neue Nachrichten bitte in Microsoft Teams schreiben.", color = tones.textSecondary,
@@ -365,23 +490,28 @@ fun ConversationScreen(id: String) {
     }) { padding ->
         if (info) ConversationInfo(id) { info = false }
         if (!loaded) LoadView(Load.Loading) {} else
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            var lastDay: java.time.LocalDate? = null
+        LazyColumn(Modifier.fillMaxSize().background(palette.background), state = listState,
+            // Seitlich knapp: der Streifen für das Schwänzchen gehört zur Blase.
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = padding.calculateTopPadding() + 8.dp,
+            bottom = padding.calculateBottomPadding() + 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Datums-Trenner als Kapsel, Folgen desselben Absenders gruppiert (ChatPresentation).
+            val rows = ChatPresentation.layout(messages)
             messages.forEachIndexed { index, m ->
-                val day = m.created.atZone(Dates.zone).toLocalDate()
-                if (day != lastDay) {
-                    lastDay = day
+                val row = rows[index]
+                if (row.showsDay) {
+                    val day = m.created.atZone(Dates.zone).toLocalDate()
                     item(key = "day-$day") {
                         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(Dates.relativeDay(day), style = MaterialTheme.typography.labelMedium, color = tones.textSecondary,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(tones.fill).padding(horizontal = 12.dp, vertical = 4.dp))
+                            Text(ChatPresentation.dayLabel(day), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                                color = tones.textSecondary,
+                                modifier = Modifier.shadow(1.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(palette.other)
+                                    .padding(horizontal = 12.dp, vertical = 4.dp))
                         }
                     }
                 }
-                val showName = !m.mine && c?.isDirect != true && messages.getOrNull(index - 1)?.senderUserId != m.senderUserId
+                val showName = !m.mine && c?.isDirect != true && row.startsRun
                 item(key = m.clientMessageId ?: m.id) {
-                    Bubble(m, showName, session, windowMinutes, onReply = { replyTo = m }, onEdit = { editing = m; text = m.text ?: "" },
+                    Bubble(m, showName, row.startsRun && !row.showsDay, row.startsRun, palette, session, windowMinutes, onReply = { replyTo = m }, onEdit = { editing = m; text = m.text ?: "" },
                         onDelete = { scope.launch { runCatching { withContext(Dispatchers.IO) { session.api.deleteChatMessage(m.id) } }; reload() } },
                         onReact = { emoji -> scope.launch { runCatching { withContext(Dispatchers.IO) { session.api.reactToChatMessage(m.id, emoji) } }; reload() } })
                 }
@@ -434,56 +564,65 @@ private fun ConversationInfo(id: String, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * Sprechblase im Messenger-Muster: eigene rechts in heller Akzentfarbe, fremde links neutral; die erste Blase einer Folge
+ * trägt das Schwänzchen und in Gruppen den farbigen Namen. Zitat mit farbigem Balken, Uhrzeit und Häkchen unten rechts,
+ * Reaktionen als kleine Kapsel unter der Blase. Langes Drücken: Reaktionen und Aktionen.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Bubble(
-    m: ChatMessage, showName: Boolean, session: Session, windowMinutes: Int, onReply: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
-    onReact: (String?) -> Unit,
+    m: ChatMessage, showName: Boolean, gapAbove: Boolean, tail: Boolean, palette: ChatPalette, session: Session, windowMinutes: Int,
+    onReply: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onReact: (String?) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     val mine = m.mine
-    val bubbleColor = if (mine) MaterialTheme.colorScheme.primary else tones.card
-    val textColor = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+    val shape = remember(mine, tail) { BubbleShape(mine, tail) }
+    val bubbleColor = if (mine) palette.mine else palette.other
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val metaColor = tones.textSecondary
+    val inset = textColor.copy(alpha = 0.06f)
+    Row(Modifier.fillMaxWidth().padding(top = if (gapAbove) 6.dp else 0.dp), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.widthIn(max = 320.dp)) {
             Box {
                 Column(
-                    Modifier.clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (mine) 18.dp else 6.dp, bottomEnd = if (mine) 6.dp else 18.dp))
-                        .background(bubbleColor).combinedClickable(onClick = {}, onLongClick = { menu = true }).padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.background(bubbleColor, shape)
+                        .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
+                            onClick = {}, onLongClick = { menu = true })
+                        .padding(start = if (mine) 10.dp else 10.dp + BUBBLE_TAIL, end = if (mine) 10.dp + BUBBLE_TAIL else 10.dp, top = 6.dp, bottom = 6.dp),
                 ) {
-                    if (showName) Text(m.senderName ?: "", style = MaterialTheme.typography.labelLarge, color = nameColor(m.senderName))
+                    if (showName) Text(m.senderName ?: "", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                        color = nameColor(m.senderName), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     m.replyTo?.let { r ->
-                        Column(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(if (mine) Color.White.copy(alpha = 0.18f) else tones.fill)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            Text(r.senderName ?: "", style = MaterialTheme.typography.labelMedium, color = if (mine) textColor else MaterialTheme.colorScheme.primary)
-                            Text(if (r.deleted) "Nachricht gelöscht" else r.text ?: (if (r.attachment == "photo") "Foto" else ""), style = MaterialTheme.typography.bodySmall,
-                                color = textColor.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val tint = nameColor(r.senderName)
+                        Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(inset).height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                            Box(Modifier.width(4.dp).fillMaxHeight().background(tint))
+                            Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                Text(r.senderName ?: "", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
+                                Text(if (r.deleted) "Nachricht gelöscht" else r.text ?: (if (r.attachment == "photo") "Foto" else ""), style = MaterialTheme.typography.bodySmall,
+                                    color = metaColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
-                    m.attachments.forEach { a -> AttachmentView(a, session, mine) }
+                    m.attachments.forEach { a -> AttachmentView(a, session, inset) }
                     m.location?.let { loc ->
-                        Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(if (mine) Color.White.copy(alpha = 0.18f) else tones.fill)
+                        Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(inset)
                             .clickable { Links.route(context, loc.label, loc.latitude, loc.longitude) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Place, null, tint = if (mine) textColor else tones.danger)
+                            Icon(Icons.Filled.Place, null, tint = tones.danger)
                             Spacer(Modifier.width(6.dp))
                             Text(loc.label ?: "Standort", color = textColor, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    if (m.deleted) Text("Nachricht gelöscht", color = textColor.copy(alpha = 0.7f), fontStyle = FontStyle.Italic)
+                    if (m.deleted) Text("Nachricht gelöscht", color = metaColor, fontStyle = FontStyle.Italic)
                     else m.text?.takeIf { it.isNotBlank() }?.let { Text(it, color = textColor, style = MaterialTheme.typography.bodyLarge) }
-                    Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                        if (m.editedAt != null) Text("bearbeitet, ", style = MaterialTheme.typography.labelSmall, color = textColor.copy(alpha = 0.7f))
-                        Text(Dates.time(m.created), style = MaterialTheme.typography.labelSmall, color = textColor.copy(alpha = 0.7f))
+                    Row(Modifier.align(Alignment.End).padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (m.editedAt != null) Text("bearbeitet, ", style = MaterialTheme.typography.labelSmall, color = metaColor)
+                        Text(Dates.time(m.created), style = MaterialTheme.typography.labelSmall, color = metaColor)
                         if (mine) {
                             Spacer(Modifier.width(3.dp))
-                            when {
-                                m.localState == "sending" -> Icon(Icons.Filled.Schedule, "Wird gesendet", tint = textColor.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
-                                m.localState == "failed" -> Icon(Icons.Filled.Close, "Nicht gesendet", tint = tones.badge, modifier = Modifier.size(14.dp))
-                                else -> Icon(Icons.Filled.DoneAll, if (m.isRead) "Gelesen" else "Zugestellt",
-                                    tint = if (m.isRead) Color(0xFF8FD3FF) else textColor.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
-                            }
+                            ReceiptIcon(m.receipt, metaColor)
                         }
                     }
                 }
@@ -501,11 +640,15 @@ private fun Bubble(
                 }
             }
             if (m.reactions.isNotEmpty()) {
-                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Kleine Kapsel, leicht unter die Blase geschoben.
+                Row(Modifier.padding(horizontal = 8.dp).offset(y = (-4).dp).shadow(1.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50))
+                    .background(palette.other).padding(horizontal = 6.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     m.reactions.forEach { r ->
-                        Text("${r.emoji} ${r.count}", style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (r.mine) tones.infoSoft else tones.card).clickable { onReact(if (r.mine) null else r.emoji) }
-                                .padding(horizontal = 8.dp, vertical = 2.dp))
+                        Text(if (r.count > 1) "${r.emoji} ${r.count}" else r.emoji, style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (r.mine) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (r.mine) palette.mine else Color.Transparent)
+                                .clickable { onReact(if (r.mine) null else r.emoji) }.padding(horizontal = 4.dp, vertical = 1.dp))
                     }
                 }
             }
@@ -514,7 +657,7 @@ private fun Bubble(
 }
 
 @Composable
-private fun AttachmentView(a: ChatAttachment, session: Session, mine: Boolean) {
+private fun AttachmentView(a: ChatAttachment, session: Session, inset: Color) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     if (a.isPhoto) {
@@ -525,14 +668,14 @@ private fun AttachmentView(a: ChatAttachment, session: Session, mine: Boolean) {
             scope.launch { session.api.chatAttachment(a.id)?.let { Links.open(context, it, a.fileName.ifBlank { "Foto.jpg" }, a.contentType.ifBlank { "image/jpeg" }) } }
         }) { bitmap?.let { Image(it.asImageBitmap(), a.fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
     } else {
-        Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(if (mine) Color.White.copy(alpha = 0.18f) else tones.fill).clickable {
+        Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(inset).clickable {
             scope.launch { session.api.chatAttachment(a.id)?.let { Links.open(context, it, a.fileName, a.contentType) } }
         }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Description, null, tint = if (mine) Color.White else tones.danger)
+            Icon(Icons.Filled.Description, null, tint = tones.danger)
             Spacer(Modifier.width(8.dp))
             Column {
-                Text(a.fileName, style = MaterialTheme.typography.bodyMedium, color = if (mine) Color.White else MaterialTheme.colorScheme.onSurface)
-                Text("${(a.sizeBytes / 1024).coerceAtLeast(1)} KB", style = MaterialTheme.typography.labelSmall, color = if (mine) Color.White.copy(alpha = 0.8f) else tones.textSecondary)
+                Text(a.fileName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                Text("${(a.sizeBytes / 1024).coerceAtLeast(1)} KB", style = MaterialTheme.typography.labelSmall, color = tones.textSecondary)
             }
         }
     }
@@ -542,23 +685,32 @@ private fun AttachmentView(a: ChatAttachment, session: Session, mine: Boolean) {
 private fun nameColor(name: String?): Color {
     val palette = listOf(Color(0xFF0062CC), Color(0xFF1C7A45), Color(0xFFB4530A), Color(0xFF7B4FD0), Color(0xFFC0262D), Color(0xFF00838F))
     val dark = listOf(Color(0xFF4DA3FF), Color(0xFF5FCF8C), Color(0xFFF3B54A), Color(0xFFB79BFF), Color(0xFFFF7B7B), Color(0xFF4DD0E1))
-    val index = ((name ?: "").hashCode() and 0x7FFFFFFF) % palette.size
+    val index = ChatPresentation.colorIndex(name, palette.size)
     return if (tones.dark) dark[index] else palette[index]
 }
 
+/**
+ * Eingabeleiste wie im Messenger: abgerundetes Feld mit Anhang-Knopf (Standort und Baustellenadresse; Dateien und Fotos
+ * laufen über Microsoft Teams), rechts ein runder Knopf in Akzentfarbe: Senden, sobald Text da ist, sonst Diktat.
+ */
 @Composable
 private fun Composer(
     text: String, onText: (String) -> Unit, context: ChatMessage?, editing: Boolean, onCancel: () -> Unit, teamsTargets: TeamsTargets?, onSend: () -> Unit,
     site: de.estrichone.core.ChatLocation? = null, onLocation: (de.estrichone.core.ChatLocation) -> Unit = {},
 ) {
-    Surface(color = tones.card, tonalElevation = 2.dp) {
+    val palette = chatPalette()
+    Surface(color = palette.background) {
         Column(Modifier.navigationBarsPadding().imePadding()) {
             context?.let { m ->
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp).clip(RoundedCornerShape(10.dp)).background(palette.other)
+                    .height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(4.dp).fillMaxHeight().background(if (editing) MaterialTheme.colorScheme.primary else nameColor(m.senderName)))
+                    Spacer(Modifier.width(8.dp))
                     Icon(if (editing) Icons.Filled.Edit else Icons.AutoMirrored.Filled.Reply, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(if (editing) "Nachricht bearbeiten" else "Antwort an ${m.senderName ?: ""}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                        Text(if (editing) "Nachricht bearbeiten" else "Antwort an ${m.senderName ?: ""}", style = MaterialTheme.typography.labelLarge,
+                            color = if (editing) MaterialTheme.colorScheme.primary else nameColor(m.senderName))
                         Secondary(m.summary, maxLines = 1)
                     }
                     IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "Abbrechen") }
@@ -566,14 +718,29 @@ private fun Composer(
             }
             // Hinweis über dem Eingabefeld: Dateien und Fotos laufen über Microsoft Teams.
             if (!editing) FileExchangeHint(teamsTargets)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
-                if (!editing) LocationButton(site, onLocation)
-                TextField(text, onText, placeholder = { Text("Nachricht") }, maxLines = 5, shape = RoundedCornerShape(22.dp), modifier = Modifier.weight(1f),
-                    colors = TextFieldDefaults.colors(focusedContainerColor = tones.fill, unfocusedContainerColor = tones.fill,
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-                    trailingIcon = { DictationButton { onText(appendDictation(text, it)) } })
-                IconButton(onClick = onSend, enabled = text.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, "Senden", tint = if (text.isNotBlank()) MaterialTheme.colorScheme.primary else tones.textTertiary)
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.weight(1f).shadow(0.5.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(palette.other),
+                    verticalAlignment = Alignment.Bottom) {
+                    TextField(text, onText, placeholder = { Text("Nachricht") }, maxLines = 5, modifier = Modifier.weight(1f).testTag("chatInput"),
+                        colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+                    if (!editing) LocationButton(site, onLocation)
+                }
+                Spacer(Modifier.width(6.dp))
+                val canSend = text.isNotBlank()
+                Box(Modifier.size(48.dp).clip(CircleShape).background(if (canSend || !editing) MaterialTheme.colorScheme.primary else tones.fillStrong),
+                    contentAlignment = Alignment.Center) {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onPrimary) {
+                        if (canSend || editing) {
+                            IconButton(onClick = onSend, enabled = canSend, modifier = Modifier.testTag("chatSend")) {
+                                Icon(if (editing) Icons.Filled.Done else Icons.AutoMirrored.Filled.Send, if (editing) "Änderung sichern" else "Senden",
+                                    tint = MaterialTheme.colorScheme.onPrimary)
+                            }
+                        } else {
+                            // Ohne Text: Diktat (keine Sprachnachrichten, die Erkennung schreibt Text ins Feld).
+                            DictationButton { onText(appendDictation(text, it)) }
+                        }
+                    }
                 }
             }
         }
@@ -598,8 +765,9 @@ private fun LocationButton(site: de.estrichone.core.ChatLocation?, onLocation: (
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
     ) { result -> if (result.values.any { it }) shareOwn() else model.message("Ohne Freigabe der Ortung lässt sich der Standort nicht teilen.", FeedbackKind.Warning) }
     Box {
+        // Anhang-Knopf im Feld: nur Standort und Baustellenadresse (keine Dateien und Fotos, ChatComposerPolicy).
         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("chatLocation")) {
-            Icon(Icons.Filled.Place, "Standort teilen", tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Filled.AttachFile, "Anhang: Standort teilen", tint = tones.textSecondary)
         }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(text = { Text("Meinen Standort teilen") }, onClick = {

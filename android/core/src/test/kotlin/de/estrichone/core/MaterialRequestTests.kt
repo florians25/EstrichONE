@@ -150,4 +150,36 @@ class MaterialRequestTests {
         assertEquals("2 offen, 1 erledigt", ShoppingOverview.summary(lines))
         assertEquals("1 offen", ShoppingOverview.summary(lines.take(1)))
     }
+
+    @Test
+    fun `Liste nach Stand gruppiert, Abhaken per Kreis, kurze Zusatzzeile`() {
+        val lines = listOf(
+            ShoppingLine(description = "kantenschutz", quantity = 4.0),
+            ShoppingLine(description = "Estrichzusatz", quantity = 2.5, unit = "Eimer"),
+            ShoppingLine(description = "Zementestrich", quantity = 60.0, unit = "Sack", articleNumber = "ZE-2540", status = MaterialRequestStatus.Ordered,
+                orderNumber = "B-2026-0012", locked = true),
+            ShoppingLine(description = "PE-Folie", unit = "Rolle", status = MaterialRequestStatus.FromStock),
+            ShoppingLine(description = "Dübel", status = MaterialRequestStatus.Delivered, pending = true, notes = " 8 mm "),
+            ShoppingLine(description = "Gold", status = MaterialRequestStatus.Rejected),
+        )
+        val sections = ShoppingOverview.sections(lines)
+        assertEquals(listOf(ShoppingGroup.Open, ShoppingGroup.Ordered, ShoppingGroup.Done, ShoppingGroup.Rejected), sections.map { it.group })
+        assertEquals(listOf("Estrichzusatz", "kantenschutz"), sections[0].lines.map { it.description })
+        assertEquals(listOf("Dübel", "PE-Folie"), sections[2].lines.map { it.description })
+        assertEquals("Offen (2)", sections[0].title)
+        assertEquals(listOf(ShoppingGroup.Open), ShoppingOverview.sections(lines.take(2)).map { it.group })
+        assertTrue(ShoppingOverview.sections(emptyList()).isEmpty())
+
+        assertEquals("2,5 Eimer", lines[1].quantityText)
+        assertNull(lines[0].metaText)
+        assertEquals("Art.-Nr. ZE-2540, Bestellung B-2026-0012", lines[2].metaText)
+        assertEquals("8 mm, wird übertragen", lines[4].metaText)
+
+        assertEquals(MaterialRequestStatus.Delivered, lines[0].toggled().status)
+        assertEquals(MaterialRequestStatus.Requested, lines[0].toggled().toggled().status)
+        assertEquals(MaterialRequestStatus.Delivered, lines[2].toggled().status)
+        assertEquals(MaterialRequestStatus.Ordered, lines[2].toggled().toggled().status)
+        assertEquals(MaterialRequestStatus.Requested, lines[3].toggled().status)
+        assertEquals(MaterialRequestStatus.Requested, lines[5].toggled().status)
+    }
 }
