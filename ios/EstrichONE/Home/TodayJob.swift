@@ -431,7 +431,7 @@ struct TodayJobCard: View {
             SkeletonBar(width: 160, height: 14)
             HStack(spacing: Space.s) {
                 ForEach(0..<4, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: Radius.l, style: .continuous).fill(Theme.fill).frame(height: 54)
+                    RoundedRectangle(cornerRadius: Radius.m, style: .continuous).fill(Theme.fill).frame(height: Size.tile)
                 }
             }
         }

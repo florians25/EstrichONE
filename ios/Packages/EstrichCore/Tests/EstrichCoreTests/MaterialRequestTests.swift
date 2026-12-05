@@ -215,4 +215,36 @@ struct MaterialRequestTests {
         #expect(ShoppingOverview.summary(lines) == "2 offen, 1 erledigt")
         #expect(ShoppingOverview.summary(Array(lines.prefix(1))) == "1 offen")
     }
+
+    @Test("Liste nach Stand gruppiert, Abhaken per Kreis, kurze Zusatzzeile")
+    func shoppingSections() {
+        let lines = [
+            ShoppingLine(description: "kantenschutz", quantity: 4),
+            ShoppingLine(description: "Estrichzusatz", quantity: 2.5, unit: "Eimer"),
+            ShoppingLine(articleNumber: "ZE-2540", description: "Zementestrich", quantity: 60, unit: "Sack", status: .ordered, orderNumber: "B-2026-0012",
+                         locked: true),
+            ShoppingLine(description: "PE-Folie", unit: "Rolle", status: .fromStock),
+            ShoppingLine(description: "Dübel", notes: " 8 mm ", status: .delivered, pending: true),
+            ShoppingLine(description: "Gold", status: .rejected),
+        ]
+        let sections = ShoppingOverview.sections(lines)
+        #expect(sections.map(\.group) == [.open, .ordered, .done, .rejected])
+        #expect(sections[0].lines.map(\.description) == ["Estrichzusatz", "kantenschutz"])
+        #expect(sections[2].lines.map(\.description) == ["Dübel", "PE-Folie"])
+        #expect(sections[0].title == "Offen (2)")
+        #expect(ShoppingOverview.sections(Array(lines.prefix(2))).map(\.group) == [.open])
+        #expect(ShoppingOverview.sections([]).isEmpty)
+
+        #expect(lines[1].quantityText == "2,5 Eimer")
+        #expect(lines[0].metaText == nil)
+        #expect(lines[2].metaText == "Art.-Nr. ZE-2540, Bestellung B-2026-0012")
+        #expect(lines[4].metaText == "8 mm, wird übertragen")
+
+        #expect(lines[0].toggled().status == .delivered)
+        #expect(lines[0].toggled().toggled().status == .requested)
+        #expect(lines[2].toggled().status == .delivered)
+        #expect(lines[2].toggled().toggled().status == .ordered)
+        #expect(lines[3].toggled().status == .requested)
+        #expect(lines[5].toggled().status == .requested)
+    }
 }

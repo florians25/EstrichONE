@@ -36,7 +36,7 @@ struct ServerEntryView: View {
                         .focused($fieldFocused)
                         .onSubmit { Task { await check() } }
                         .padding(.horizontal, 14)
-                        .frame(minHeight: Size.button)
+                        .frame(minHeight: Size.minTap)
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                         .overlay {
                             RoundedRectangle(cornerRadius: Radius.m, style: .continuous)

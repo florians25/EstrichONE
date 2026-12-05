@@ -980,7 +980,7 @@ private fun QuickPlanSheet(
                 }
             }
             if (change != null) ConflictPreview(desk, change)
-            Button(onClick = { onDone(change) }, enabled = change != null, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Einplanen") }
+            Button(onClick = { onDone(change) }, enabled = change != null, modifier = Modifier.fillMaxWidth()) { Text("Einplanen") }
         }
     }
     if (picking) PlanDatePicker(day, today, onPick = { day = it }, onDismiss = { picking = false })

@@ -13,74 +13,69 @@ enum MaterialPermissions {
 }
 
 /// Materialbedarf in der Bauakte, kompakt: Stand, die offenen Zeilen und „Material anfordern“ bzw. „Alle anzeigen“. Beides öffnet
-/// die Vollbild-Ansicht `MaterialRequestScreen`. Nur mit Modul „Bestellungen“ und Recht; mit Leserecht allein nur zum Ansehen.
-/// Die Rechte kommen von der Bauakte (`access`): Ein leerer Abschnitt in einer Liste lädt sonst nie nach.
+/// die Vollbild-Ansicht `MaterialRequestScreen` („Material anfordern“ mit Eingabe, „Alle anzeigen“ ohne Tastatur). Nur mit Modul
+/// „Bestellungen“ und Recht; mit Leserecht allein nur zum Ansehen. Die Rechte kommen von der Bauakte (`access`): Ein leerer Abschnitt
+/// in einer Liste lädt sonst nie nach.
 struct MaterialSummarySection: View {
     let bauakte: Bauakte
     let access: MaterialAccess
-    let open: () -> Void
+    let request: () -> Void
+    let showAll: () -> Void
 
     @Environment(AppModel.self) private var model
     @State private var lines: [ShoppingLine] = []
 
     var body: some View {
         if access.canSee {
-                Section {
-                    Button(action: open) {
+            Section {
+                Button(action: access.offersRequest ? request : showAll) {
+                    HStack(spacing: Space.m) {
+                        Image(systemName: "shippingbox")
+                            .font(.body.weight(SymbolWeight.content))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 28)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(access.offersRequest ? "Material anfordern" : "Materialbedarf ansehen")
+                                .font(Typo.body).foregroundStyle(Theme.accent)
+                            Text(ShoppingOverview.summary(lines)).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Chevron()
+                    }
+                    .frame(minHeight: Size.minTap)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("materialRequestOpen")
+                ForEach(ShoppingOverview.open(lines).prefix(3)) { line in
+                    Button(action: showAll) {
                         HStack(spacing: Space.m) {
-                            Image(systemName: "shippingbox")
-                                .font(.title3)
-                                .foregroundStyle(Theme.accent)
+                            ShoppingStatusIcon(line: line, font: .body)
                                 .frame(width: 28)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(access.offersRequest ? "Material anfordern" : "Materialbedarf ansehen")
-                                    .font(Typo.bodyStrong).foregroundStyle(Theme.accent)
-                                Text(ShoppingOverview.summary(lines)).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-                            }
-                            Spacer(minLength: 0)
-                            Chevron()
+                            Text(line.description).font(Typo.body).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                            Spacer(minLength: Space.s)
+                            Text(line.quantityText).font(Typo.subhead.monospacedDigit()).foregroundStyle(Theme.textSecondary)
                         }
                         .frame(minHeight: Size.minTap)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("materialRequestOpen")
-                    let openLines = ShoppingOverview.open(lines)
-                    ForEach(openLines.prefix(3)) { line in
-                        Button(action: open) {
-                            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(line.description).font(Typo.body).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                                    Text([line.statusText, line.pending ? "wird übertragen" : nil].compactMap { $0 }.joined(separator: ", "))
-                                        .font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                                }
-                                Spacer(minLength: Space.s)
-                                Text("\(ShoppingQuantity.text(line.quantity)) \(line.unit)")
-                                    .font(Typo.bodyStrong.monospacedDigit()).foregroundStyle(Theme.textPrimary)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    if openLines.count > 3 {
-                        Button("Alle anzeigen (\(lines.count))", action: open)
-                            .frame(minHeight: Size.minTap)
-                    }
-                } header: {
-                    HStack {
-                        Text("Materialbedarf")
-                        Spacer()
-                        if !lines.isEmpty {
-                            Button("Alle anzeigen", action: open)
-                                .font(Typo.subhead)
-                                .textCase(nil)
-                                .accessibilityIdentifier("materialShowAll")
-                        }
+                }
+            } header: {
+                HStack {
+                    Text("Materialbedarf")
+                    Spacer()
+                    if !lines.isEmpty {
+                        Button("Alle anzeigen", action: showAll)
+                            .font(Typo.subhead)
+                            .textCase(nil)
+                            .accessibilityIdentifier("materialShowAll")
                     }
                 }
-                .id("materialSection")
-                .task(id: model.active?.sync?.revision ?? 0) { await load() }
+            }
+            .id("materialSection")
+            .task(id: model.active?.sync?.revision ?? 0) { await load() }
         }
     }
 
@@ -94,12 +89,15 @@ struct MaterialSummarySection: View {
     }
 }
 
-/// Vollbild-Ansicht „Materialbedarf“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte): oben die Eingabe, sofort bereit
-/// (Material frei oder Artikelsuche, Menge mit Plus und Minus, Einheit, Hinzufügen), darunter alle Zeilen mit Stand. Zeilen abhaken
-/// (Auf Lager, Bestellt, Erhalten, Erledigt), Bemerkung je Zeile, wischen zum Entfernen. Funktioniert offline (Outbox); Lager oder
-/// Bestellung entscheidet das Büro, Zeilen in einer Bestellung ändert nur das Büro. Mit Leserecht allein ohne Eingabe.
+/// Vollbild-Ansicht „Materialbedarf“ einer Bauakte (aus „Erfassen“, „Heute“ und der Bauakte), aufgebaut wie eine Einkaufsliste: oben eine
+/// kompakte Eingabezeile (Material frei oder Artikelsuche, Menge mit Plus und Minus, Einheit als Menü, Hinzufügen oder Zeilenschaltung),
+/// darunter die Zeilen gruppiert nach Stand. Kreis antippen oder nach rechts wischen hakt ab, nach links wischen entfernt, Antippen
+/// öffnet die Bearbeitung, langes Drücken bietet jeden Stand. Die Tastatur öffnet sich nur mit `focusEntry` („Material anfordern“).
+/// Funktioniert offline (Outbox); Lager oder Bestellung entscheidet das Büro, Zeilen in einer Bestellung ändert nur das Büro.
+/// Mit Leserecht allein ohne Eingabe.
 struct MaterialRequestScreen: View {
     let bauakte: Bauakte
+    var focusEntry = true
     let close: () -> Void
 
     @Environment(AppModel.self) private var model
@@ -115,27 +113,21 @@ struct MaterialRequestScreen: View {
     @State private var pdfURL: URL?
     @State private var loadingPDF = false
     @State private var toast: BannerMessage?
-    @FocusState private var addFocused: Bool
+    @FocusState private var focus: EntryField?
+
+    private enum EntryField: Hashable { case material, quantity }
 
     private var access: MaterialAccess {
         MaterialAccess(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions, cancelled: bauakte.status == .cancelled)
     }
 
-    private var sorted: [ShoppingLine] { lines.sorted { ($0.sortRank, $0.description) < ($1.sortRank, $1.description) } }
+    private var subtitle: String {
+        [bauakte.number, bauakte.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(bauakte.title).font(Typo.headline).foregroundStyle(Theme.textPrimary)
-                        let subtitle = [bauakte.number, bauakte.addressLine].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-                        if !subtitle.isEmpty {
-                            Text(subtitle).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
                 if loaded, !access.canSee {
                     Section {
                         Text("Für den Materialbedarf fehlt Ihnen die Berechtigung. Bitte wenden Sie sich an das Büro.")
@@ -143,14 +135,43 @@ struct MaterialRequestScreen: View {
                     }
                 } else {
                     if access.canRequest { entry }
-                    linesSection
+                    sections
                 }
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Materialbedarf")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: close).accessibilityIdentifier("materialDone") } }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text("Materialbedarf").font(.headline)
+                        if !subtitle.isEmpty {
+                            Text(subtitle).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        Task { await openList() }
+                    } label: {
+                        if loadingPDF {
+                            ProgressView()
+                        } else {
+                            Label("Materialliste (PDF)", systemImage: "doc.richtext")
+                        }
+                    }
+                    .disabled(lines.isEmpty || loadingPDF)
+                    .accessibilityIdentifier("materialListButton")
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: close).accessibilityIdentifier("materialDone") }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Tastatur ausblenden", systemImage: "keyboard.chevron.compact.down") { focus = nil }
+                }
+            }
             .task(id: model.active?.sync?.revision ?? 0) { await load() }
             .sheet(isPresented: $searching) {
                 if let catalog {
@@ -158,7 +179,6 @@ struct MaterialRequestScreen: View {
                         draft.pick(article)
                         quantityText = ShoppingQuantity.text(draft.quantity)
                         searching = false
-                        addFocused = true
                     }
                 }
             }
@@ -171,124 +191,149 @@ struct MaterialRequestScreen: View {
         .accessibilityIdentifier("materialRequestScreen")
     }
 
-    /// Eingabe „Material anfordern“: Feld sofort fokussiert, Artikelsuche, Menge mit Plus und Minus, Einheit, Hinzufügen.
+    /// Eingabezeile: Material (frei oder Suche), darunter Menge, Einheit und Hinzufügen in einer Zeile.
     private var entry: some View {
         Section {
             HStack(spacing: Space.s) {
-                TextField("Material", text: Binding(get: { draft.text }, set: { draft.setText($0) }), prompt: Text("z. B. Randdämmstreifen"))
-                    .focused($addFocused)
+                TextField("Material", text: Binding(get: { draft.text }, set: { draft.setText($0) }), prompt: Text("Material hinzufügen"))
+                    .focused($focus, equals: .material)
                     .submitLabel(.done)
                     .onSubmit { Task { await add() } }
                     .frame(minHeight: Size.minTap)
                     .accessibilityIdentifier("shoppingAdd")
-                Button {
-                    searching = true
-                } label: {
-                    Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
+                if catalog != nil {
+                    Button {
+                        searching = true
+                    } label: {
+                        Image(systemName: "magnifyingglass").frame(width: Size.minTap, height: Size.minTap)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Artikel suchen")
+                    .accessibilityIdentifier("shoppingSearch")
                 }
-                .buttonStyle(.borderless)
-                .disabled(catalog == nil)
-                .accessibilityLabel("Artikel suchen")
-                .accessibilityIdentifier("shoppingSearch")
             }
             HStack(spacing: Space.s) {
-                Text("Menge").foregroundStyle(Theme.textSecondary)
-                Spacer(minLength: 0)
-                Button {
-                    draft.step(-1)
+                QuantityStepper(text: $quantityText, canDecrease: draft.quantity > 1, focus: $focus, field: .quantity) { delta in
+                    draft.step(delta)
                     quantityText = ShoppingQuantity.text(draft.quantity)
-                } label: {
-                    Image(systemName: "minus").frame(width: 44, height: 44)
                 }
-                .disabled(draft.quantity <= 1)
-                .accessibilityLabel("Weniger")
-                TextField("Menge", text: $quantityText)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.center)
-                    .font(Typo.bodyStrong.monospacedDigit())
-                    .frame(width: 64)
-                    .onChange(of: quantityText) { _, value in draft.setQuantity(value) }
-                    .accessibilityIdentifier("shoppingQuantityInput")
-                Button {
-                    draft.step(1)
-                    quantityText = ShoppingQuantity.text(draft.quantity)
-                } label: {
-                    Image(systemName: "plus").frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Mehr")
-            }
-            .buttonStyle(.borderless)
-            HStack(spacing: Space.s) {
-                Text("Einheit").foregroundStyle(Theme.textSecondary)
-                Spacer(minLength: 0)
-                TextField("Einheit", text: $draft.unit)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 110)
+                .onChange(of: quantityText) { _, value in draft.setQuantity(value) }
                 Menu {
-                    ForEach(ShoppingDraft.units, id: \.self) { unit in
-                        Button(unit) { draft.unit = unit }
+                    Picker("Einheit", selection: $draft.unit) {
+                        ForEach(unitChoices, id: \.self) { Text($0).tag($0) }
                     }
                 } label: {
-                    Image(systemName: "chevron.up.chevron.down").frame(width: 44, height: 44)
+                    HStack(spacing: 4) {
+                        Text(draft.unit).monospacedDigit()
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .font(Typo.subhead)
+                    .padding(.horizontal, Space.m)
+                    .frame(minHeight: 32)
+                    .background(Theme.fill, in: Capsule())
+                    .frame(minHeight: Size.minTap)
+                    .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Einheit wählen")
+                .accessibilityLabel("Einheit \(draft.unit)")
+                .accessibilityIdentifier("shoppingUnit")
+                Spacer(minLength: 0)
+                Button {
+                    Task { await add() }
+                } label: {
+                    Text("Hinzufügen")
+                }
+                .estrichButton(.primary)
+                .disabled(!draft.canAdd)
+                .accessibilityIdentifier("shoppingAddButton")
             }
-            Button {
-                Task { await add() }
-            } label: {
-                Label("Hinzufügen", systemImage: "plus.circle.fill")
-            }
-            .estrichButton(.primary, size: .regular, fullWidth: true)
-            .disabled(!draft.canAdd)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
-            .accessibilityIdentifier("shoppingAddButton")
+            .buttonStyle(.borderless)
         } header: {
             Text("Material anfordern")
         } footer: {
-            Text("Wird auf dem Gerät gespeichert und übertragen, sobald eine Verbindung besteht.")
+            Text("Wird auch ohne Verbindung gespeichert und später übertragen.")
         }
     }
 
-    private var linesSection: some View {
-        Section {
-            ForEach(sorted) { line in
-                let editable = access.canRequest && (!line.locked || access.canManage)
-                ShoppingLineRow(line: line, editable: editable, canTick: editable) { changed in
-                    Task { await save(changed) }
-                } edit: {
-                    editing = line
-                }
-                .swipeActions(edge: .trailing) {
-                    if access.canRequest, !line.locked {
-                        Button(role: .destructive) {
-                            Task { await remove(line) }
-                        } label: {
-                            Label("Entfernen", systemImage: "trash")
-                        }
+    /// Einheit aus dem Artikel bleibt wählbar, auch wenn sie nicht in der Standardliste steht.
+    private var unitChoices: [String] {
+        ShoppingDraft.units.contains(draft.unit) ? ShoppingDraft.units : [draft.unit] + ShoppingDraft.units
+    }
+
+    @ViewBuilder
+    private var sections: some View {
+        let groups = ShoppingOverview.sections(lines)
+        if lines.isEmpty {
+            Section {
+                VStack(spacing: Space.xs) {
+                    Image(systemName: "cart").font(.title2).foregroundStyle(Theme.textTertiary).accessibilityHidden(true)
+                    Text("Noch nichts angefordert").font(Typo.bodyStrong)
+                    if access.canRequest {
+                        Text("Tragen Sie oben ein, was auf der Baustelle gebraucht wird.")
+                            .font(Typo.subhead).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
                     }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Space.m)
             }
-            if lines.isEmpty {
-                Text(access.canRequest ? "Noch nichts angefordert. Tragen Sie oben ein, was auf der Baustelle gebraucht wird." : "Noch nichts angefordert.")
-                    .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-            } else {
-                Button {
-                    Task { await openList() }
-                } label: {
-                    Label(loadingPDF ? "Materialliste wird geladen" : "Materialliste (PDF)", systemImage: "doc.richtext")
-                        .frame(minHeight: 44)
-                }
-                .disabled(loadingPDF)
-                .accessibilityIdentifier("materialListButton")
-            }
-        } header: {
-            Text(lines.isEmpty ? "Angefordert" : "Angefordert (\(lines.count))")
-        } footer: {
-            Text(access.canRequest ? "Lager oder Bestellung entscheidet das Büro. Zeilen in einer Bestellung ändert nur noch das Büro."
-                                   : "Nur Ansicht. Anfordern dürfen Sie in dieser Bauakte nicht.")
         }
-        .id("materialSection")
+        ForEach(groups) { group in
+            Section {
+                ForEach(group.lines) { line in
+                    row(line)
+                }
+            } header: {
+                Text(group.title)
+            } footer: {
+                if group.id == groups.last?.id {
+                    Text(access.canRequest ? "Lager oder Bestellung entscheidet das Büro." : "Nur Ansicht. Anfordern dürfen Sie in dieser Bauakte nicht.")
+                }
+            }
+        }
+    }
+
+    private func row(_ line: ShoppingLine) -> some View {
+        let editable = access.canRequest && (!line.locked || access.canManage)
+        return ShoppingLineRow(line: line, canTick: editable) {
+            Task { await save(line.toggled()) }
+        } edit: {
+            editing = line
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if editable {
+                Button {
+                    Task { await save(line.toggled()) }
+                } label: {
+                    Label(line.isChecked ? "Öffnen" : "Abhaken", systemImage: line.isChecked ? "arrow.uturn.backward" : "checkmark")
+                }
+                .tint(line.isChecked ? Theme.textTertiary : Theme.success)
+            }
+        }
+        .swipeActions(edge: .trailing) {
+            if access.canRequest, !line.locked {
+                Button(role: .destructive) {
+                    Task { await remove(line) }
+                } label: {
+                    Label("Entfernen", systemImage: "trash")
+                }
+            }
+        }
+        .contextMenu {
+            if editable {
+                Picker("Stand", selection: Binding(get: { line.status }, set: { status in
+                    var changed = line
+                    changed.status = status
+                    Task { await save(changed) }
+                })) {
+                    ForEach([MaterialRequestStatus.requested, .fromStock, .ordered, .delivered, .done], id: \.self) { status in
+                        Label(ShoppingLineRow.title(status), systemImage: ShoppingLineRow.symbol(status)).tag(status)
+                    }
+                }
+                Button("Bearbeiten", systemImage: "pencil") { editing = line }
+            }
+            if access.canRequest, !line.locked {
+                Button("Entfernen", systemImage: "trash", role: .destructive) { Task { await remove(line) } }
+            }
+        }
     }
 
     private func load() async {
@@ -298,9 +343,10 @@ struct MaterialRequestScreen: View {
         lines = await service.lines(bauakteId: bauakte.id)
         if !loaded {
             loaded = true
-            if access.canRequest {
+            // Tastatur nur beim Öffnen über „Material anfordern“; „Alle anzeigen“ zeigt die Liste frei.
+            if access.canRequest, focusEntry {
                 try? await Task.sleep(for: .milliseconds(350))
-                addFocused = true
+                focus = .material
             }
         }
         if access.canSee, let client = model.active?.client, let fresh = try? await client.materialRequests(bauakteId: bauakte.id) {
@@ -313,7 +359,7 @@ struct MaterialRequestScreen: View {
 
     /// Screenshot-Modus: typische Zeilen, damit die Ansicht nicht leer ist.
     private func fillShotSample(_ service: ShoppingListService) async {
-        guard shotScene == "bauakte-anforderung", lines.isEmpty, access.canRequest else { return }
+        guard shotScene == "bauakte-anforderung" || shotScene == "bauakte-materialliste", lines.isEmpty, access.canRequest else { return }
         for line in [ShoppingLine(description: "Kantenschutz", quantity: 4), ShoppingLine(description: "Estrichzusatz", quantity: 2, unit: "Eimer"),
                      ShoppingLine(description: "PE-Folie", quantity: 2, unit: "Rolle", status: .fromStock)] {
             try? await service.save(line, bauakteId: bauakte.id)
@@ -327,7 +373,7 @@ struct MaterialRequestScreen: View {
             draft = draft.cleared()
             quantityText = ShoppingQuantity.text(draft.quantity)
         }
-        addFocused = true
+        focus = .material
     }
 
     @discardableResult
@@ -336,7 +382,8 @@ struct MaterialRequestScreen: View {
         do {
             try await ShoppingListService(store: store).save(line, bauakteId: bauakte.id)
             model.active?.sync?.localChangeMade()
-            lines = await ShoppingListService(store: store).lines(bauakteId: bauakte.id)
+            let updated = await ShoppingListService(store: store).lines(bauakteId: bauakte.id)
+            withAnimation { lines = updated }
             return true
         } catch {
             toast = .error((error as? MaterialRequestError)?.message ?? "Die Zeile konnte nicht gespeichert werden.")
@@ -348,7 +395,7 @@ struct MaterialRequestScreen: View {
         guard let store = model.active?.sync?.store else { return }
         try? await ShoppingListService(store: store).delete(line.id)
         model.active?.sync?.localChangeMade()
-        lines.removeAll { $0.id == line.id }
+        withAnimation { lines.removeAll { $0.id == line.id } }
         toast = "\(line.description) von der Liste entfernt"
     }
 
@@ -378,78 +425,119 @@ struct MaterialRequestScreen: View {
     }
 }
 
-/// Zeile: Häkchen-Menü für den Stand, Material, Menge mit Plus und Minus (große Tippflächen), Antippen öffnet die Bearbeitung.
+/// Menge kompakt: Minus, Zahl (eintippbar), Plus in einer getönten Kapsel; jede Taste 44 pt breit und hoch.
+private struct QuantityStepper<Field: Hashable>: View {
+    @Binding var text: String
+    let canDecrease: Bool
+    var focus: FocusState<Field?>.Binding
+    let field: Field
+    let step: (Double) -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { step(-1) } label: {
+                Image(systemName: "minus").frame(width: 36, height: Size.minTap).contentShape(Rectangle())
+            }
+            .disabled(!canDecrease)
+            .accessibilityLabel("Weniger")
+            TextField("Menge", text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.center)
+                .font(Typo.bodyStrong.monospacedDigit())
+                .focused(focus, equals: field)
+                .frame(width: 44)
+                .accessibilityIdentifier("shoppingQuantityInput")
+            Button { step(1) } label: {
+                Image(systemName: "plus").frame(width: 36, height: Size.minTap).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Mehr")
+        }
+        .font(.body.weight(SymbolWeight.control))
+        .background(Theme.fill, in: Capsule().inset(by: 6))
+    }
+}
+
+/// Stand als Symbol: leerer Kreis (offen), Wagen (bestellt), grüner Haken (erledigt), rotes Kreuz (abgelehnt).
+struct ShoppingStatusIcon: View {
+    let line: ShoppingLine
+    var font: Font = .title2
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(font)
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(tint)
+            .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        switch line.group {
+        case .open: "circle"
+        case .ordered: "cart.circle"
+        case .done: "checkmark.circle.fill"
+        case .rejected: "xmark.circle"
+        }
+    }
+
+    private var tint: Color {
+        switch line.group {
+        case .open: Theme.textTertiary
+        case .ordered: Theme.warning
+        case .done: Theme.success
+        case .rejected: Theme.danger
+        }
+    }
+}
+
+/// Zeile wie in einer Einkaufsliste: links der Kreis zum Abhaken (Farbe je Stand), daneben das Material fett, darunter Menge und
+/// Einheit, ganz unten dezent Artikelnummer, Bestellung und Bemerkung. Antippen öffnet die Bearbeitung.
 struct ShoppingLineRow: View {
     let line: ShoppingLine
-    let editable: Bool
     let canTick: Bool
-    let change: (ShoppingLine) -> Void
+    let toggle: () -> Void
     let edit: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(alignment: .center, spacing: Space.s) {
-                Menu {
-                    ForEach([MaterialRequestStatus.requested, .fromStock, .ordered, .delivered, .done], id: \.self) { status in
-                        Button {
-                            var changed = line
-                            changed.status = status
-                            change(changed)
-                        } label: {
-                            Label(Self.title(status), systemImage: status == line.status ? "checkmark" : Self.symbol(status))
-                        }
-                    }
-                } label: {
-                    Image(systemName: line.isChecked ? "checkmark.circle.fill" : line.status == .ordered ? "cart.circle" : "circle")
-                        .font(.title2)
-                        .foregroundStyle(line.isChecked ? Theme.success : line.status == .ordered ? Theme.warning : Theme.textTertiary)
-                        .frame(width: 44, height: 44)
-                }
-                .disabled(!canTick)
-                .accessibilityLabel("Stand \(line.statusText), ändern")
-                Button(action: edit) {
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        Text(line.description).font(Typo.body).strikethrough(line.isChecked).foregroundStyle(Theme.textPrimary)
-                        Text([line.statusText, line.articleNumber.map { "Art.-Nr. \($0)" }, line.notes.isEmpty ? nil : line.notes,
-                              line.pending ? "wird übertragen" : nil].compactMap { $0 }.joined(separator: ", "))
-                            .font(Typo.meta).foregroundStyle(Theme.textSecondary).lineLimit(2)
-                        if line.locked, let number = line.orderNumber {
-                            Label("In Bestellung \(number). Änderungen nur durch das Büro.", systemImage: "lock")
-                                .font(Typo.meta).foregroundStyle(Theme.textTertiary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .center, spacing: Space.s) {
+            Button(action: toggle) {
+                ShoppingStatusIcon(line: line)
+                    .frame(width: Size.minTap, height: Size.minTap)
                     .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!editable)
-                HStack(spacing: 0) {
-                    Button {
-                        var changed = line
-                        changed.step(-1)
-                        change(changed)
-                    } label: {
-                        Image(systemName: "minus").frame(width: 40, height: 44)
-                    }
-                    .disabled(!editable || line.quantity <= 1)
-                    .accessibilityLabel("Weniger \(line.description)")
-                    Text("\(ShoppingQuantity.text(line.quantity)) \(line.unit)")
-                        .font(Typo.bodyStrong.monospacedDigit())
-                        .frame(minWidth: 64)
+            }
+            .buttonStyle(.borderless)
+            .disabled(!canTick)
+            .accessibilityLabel(line.isChecked ? "\(line.description) wieder öffnen" : "\(line.description) abhaken")
+            .accessibilityValue(line.statusText)
+            .sensoryFeedback(.success, trigger: line.isChecked) { _, checked in checked }
+            Button(action: edit) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(line.description)
+                        .font(Typo.bodyStrong)
+                        .foregroundStyle(line.isChecked ? Theme.textSecondary : Theme.textPrimary)
+                        .strikethrough(line.isChecked, color: Theme.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(line.quantityText)
+                        .font(Typo.subhead.monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
                         .accessibilityIdentifier("shoppingQuantity")
-                    Button {
-                        var changed = line
-                        changed.step(1)
-                        change(changed)
-                    } label: {
-                        Image(systemName: "plus").frame(width: 40, height: 44)
+                    if let meta = line.metaText {
+                        Text(meta).font(Typo.meta).foregroundStyle(Theme.textTertiary).lineLimit(2)
                     }
-                    .disabled(!editable)
-                    .accessibilityLabel("Mehr \(line.description)")
                 }
-                .buttonStyle(.borderless)
+                .padding(.vertical, Space.xxs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canTick)
+            if line.locked {
+                Image(systemName: "lock.fill")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textTertiary)
+                    .accessibilityLabel("In einer Bestellung, Änderungen nur durch das Büro")
             }
         }
+        .listRowInsets(EdgeInsets(top: Space.xxs, leading: Space.xs, bottom: Space.xxs, trailing: Space.l))
         .accessibilityElement(children: .contain)
     }
 

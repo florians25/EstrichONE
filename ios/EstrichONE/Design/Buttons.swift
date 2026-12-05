@@ -15,14 +15,23 @@ enum ButtonRank {
 }
 
 enum ButtonSize {
-    /// 48 pt, gut mit Handschuhen.
+    /// Standardgröße wie `.controlSize(.regular)` großer Formularschaltflächen: 40 pt sichtbar, Tippfläche 44 pt.
     case regular
-    /// 44 pt (Mindest-Tippfläche), in Zeilen und Leisten.
+    /// Kompakt wie Systemschaltflächen in Zeilen und Leisten: 34 pt sichtbar, Tippfläche 44 pt.
     case compact
+
+    /// Sichtbare Höhe der Kapsel.
+    var visibleHeight: CGFloat {
+        switch self {
+        case .regular: Size.button
+        case .compact: Size.buttonCompact
+        }
+    }
 }
 
-/// Schaltflächen von EstrichONE: Kapselform, klare Rangfolge, deutlicher Druckzustand mit leichter Haptik.
-/// Dynamic Type: Die Höhe ist eine Mindesthöhe; Beschriftungen dürfen in zwei Zeilen umbrechen.
+/// Schaltflächen von EstrichONE: Kapselform wie `.borderedProminent` bzw. `.bordered` des Systems, klare Rangfolge, normale
+/// Schriftgröße, deutlicher Druckzustand mit leichter Haptik. Sichtbar 40 bzw. 34 pt hoch; die Tippfläche reicht über die Kapsel
+/// hinaus bis mindestens 44 pt. Dynamic Type: Die Höhe ist eine Mindesthöhe; Beschriftungen dürfen in zwei Zeilen umbrechen.
 struct EstrichButtonStyle: ButtonStyle {
     var rank: ButtonRank = .primary
     var size: ButtonSize = .regular
@@ -43,18 +52,21 @@ private struct EstrichButtonBody: View {
 
     var body: some View {
         let pressed = configuration.isPressed
+        let height = size.visibleHeight
         configuration.label
-            .font(size == .regular ? .body.weight(.semibold) : .subheadline.weight(.semibold))
+            .font(size == .regular ? .body.weight(rank == .tertiary ? .regular : .semibold) : .subheadline.weight(.semibold))
             .labelStyle(TightLabelStyle())
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .foregroundStyle(foreground)
             .tint(foreground)
-            .padding(.horizontal, size == .regular ? 18 : 14)
-            .padding(.vertical, 6)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: size == .regular ? Size.button : Size.minTap)
+            .padding(.horizontal, size == .regular ? 16 : 12)
+            .padding(.vertical, 4)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background { Capsule().fill(fill(pressed: pressed)) }
-            .contentShape(Capsule())
+            // Unsichtbarer Rand: Tippfläche mindestens 44 pt, auch wenn die Kapsel kleiner ist.
+            .padding(.vertical, max(0, (Size.minTap - height) / 2))
+            .contentShape(Rectangle())
             .hoverEffect(.highlight)
             .scaleEffect(pressed ? 0.97 : 1)
             .opacity(isEnabled ? 1 : 0.4)
@@ -94,8 +106,9 @@ struct TightLabelStyle: LabelStyle {
     }
 }
 
-/// Aktion als Kachel: Symbol über kurzer Beschriftung. Für Leisten mit drei bis fünf gleichrangigen Aktionen (Foto,
-/// Tagebuch); 54 pt hoch, auf Karten wie auf dem Seitenhintergrund lesbar.
+/// Aktion als Kachel: kleines Symbol über kurzer Beschriftung, wie die Schnellaktionen der Kontakte-App. Für Leisten mit drei bis
+/// fünf gleichrangigen Aktionen (Route, Anrufen, Chat); 48 pt hoch, ruhig getönt. `primary` tönt nur in der Akzentfarbe statt
+/// gefüllt, damit die Leiste nicht wuchtig wirkt.
 struct ActionTileStyle: ButtonStyle {
     var rank: ButtonRank = .secondary
 
@@ -112,13 +125,13 @@ private struct ActionTileBody: View {
     var body: some View {
         let pressed = configuration.isPressed
         let prominent = rank == .primary || rank == .accent
-        let shape = RoundedRectangle(cornerRadius: Radius.l, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
         configuration.label
-            .labelStyle(VerticalLabelStyle(iconTint: prominent ? Theme.onAccent : Theme.accent))
-            .foregroundStyle(prominent ? Theme.onAccent : Theme.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .labelStyle(VerticalLabelStyle(iconTint: Theme.accent))
+            .foregroundStyle(prominent ? Theme.accent : Theme.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: Size.tile)
             .background {
-                shape.fill(prominent ? (pressed ? Theme.accentPressed : Theme.accentFill) : (pressed ? Theme.fillStrong : Theme.fill))
+                shape.fill(prominent ? (pressed ? Theme.fillStrong : Theme.accentSoft) : (pressed ? Theme.fillStrong : Theme.fill))
             }
             .contentShape(shape)
             .hoverEffect(.highlight)
@@ -133,19 +146,19 @@ private struct VerticalLabelStyle: LabelStyle {
     let iconTint: Color
 
     func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
             configuration.icon
-                .font(.body.weight(SymbolWeight.control))
+                .font(.callout.weight(SymbolWeight.content))
                 .foregroundStyle(iconTint)
-                .frame(height: 22)
+                .frame(height: 20)
                 .accessibilityHidden(true)
             configuration.title
-                .font(.footnote.weight(.semibold))
+                .font(.caption.weight(.medium))
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.8)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 4)
     }
 }
 
@@ -235,7 +248,7 @@ struct ChoiceButton: View {
                     .minimumScaleFactor(0.75)
             }
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(isSelected ? foreground : Theme.textSecondary)
             .background(isSelected ? background : Theme.fill, in: shape)
             .overlay(shape.strokeBorder(isSelected ? foreground.opacity(0.55) : .clear, lineWidth: 1.5))

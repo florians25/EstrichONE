@@ -136,6 +136,33 @@ data class ShoppingLine(
     val sortRank: Int get() = listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.FromStock,
         MaterialRequestStatus.Delivered, MaterialRequestStatus.Done, MaterialRequestStatus.Rejected).indexOf(status)
 
+    /** Gruppe in der Liste (Abschnitte nach Stand). */
+    val group: ShoppingGroup
+        get() = when (status) {
+            MaterialRequestStatus.Requested -> ShoppingGroup.Open
+            MaterialRequestStatus.Ordered -> ShoppingGroup.Ordered
+            MaterialRequestStatus.FromStock, MaterialRequestStatus.Delivered, MaterialRequestStatus.Done -> ShoppingGroup.Done
+            MaterialRequestStatus.Rejected -> ShoppingGroup.Rejected
+        }
+
+    /** Menge mit Einheit („4 Stk“, „2,5 m²“). */
+    val quantityText: String get() = "${text(quantity)} $unit"
+
+    /** Dezente Zusatzzeile: Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `null`, wenn nichts davon vorliegt. */
+    val metaText: String?
+        get() = listOfNotNull(articleNumber?.let { "Art.-Nr. $it" }, orderNumber?.let { "Bestellung $it" }, notes.trim().ifEmpty { null },
+            if (pending) "wird übertragen" else null).joinToString(", ").ifEmpty { null }
+
+    /**
+     * Kreis antippen bzw. wischen: offene Zeile abhaken (erhalten), abgehakte wieder öffnen (bestellt, wenn sie in einer Bestellung steht,
+     * sonst angefordert). Eine abgelehnte Zeile wird erneut angefordert.
+     */
+    fun toggled(): ShoppingLine = copy(status = when {
+        isChecked -> if (orderNumber != null) MaterialRequestStatus.Ordered else MaterialRequestStatus.Requested
+        status == MaterialRequestStatus.Rejected -> MaterialRequestStatus.Requested
+        else -> MaterialRequestStatus.Delivered
+    })
+
     /** Menge mit Plus und Minus: ganze Schritte, nie unter 1. */
     fun step(delta: Double): ShoppingLine = copy(quantity = maxOf(1.0, Math.round((quantity + delta) * 1000) / 1000.0))
 
@@ -279,6 +306,20 @@ data class ShoppingDraft(val text: String = "", val quantity: Double = 1.0, val 
     }
 }
 
+/** Abschnitte der Einkaufsliste nach Stand, in dieser Reihenfolge. */
+enum class ShoppingGroup(val title: String) {
+    Open("Offen"),
+    Ordered("Bestellt"),
+    Done("Erledigt"),
+    Rejected("Abgelehnt"),
+}
+
+/** Abschnitt der Einkaufsliste: Gruppe und ihre Zeilen (alphabetisch). */
+data class ShoppingSection(val group: ShoppingGroup, val lines: List<ShoppingLine>) {
+    /** Abschnittskopf mit Anzahl („Offen (3)“). */
+    val title: String get() = "${group.title} (${lines.size})"
+}
+
 /** Kurzfassung für die Bauakte: offene Zeilen (angefordert, bestellt) und eine Zeile zum Stand. */
 object ShoppingOverview {
     fun open(lines: List<ShoppingLine>): List<ShoppingLine> =
@@ -292,4 +333,11 @@ object ShoppingOverview {
         val done = lines.count { it.isChecked }
         return listOfNotNull("$open offen", if (done > 0) "$done erledigt" else null).joinToString(", ")
     }
+
+    /** Zeilen nach Stand gruppiert (offen, bestellt, erledigt, abgelehnt); leere Gruppen entfallen. */
+    fun sections(lines: List<ShoppingLine>): List<ShoppingSection> =
+        ShoppingGroup.entries.mapNotNull { group ->
+            lines.filter { it.group == group }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.description })
+                .takeIf { it.isNotEmpty() }?.let { ShoppingSection(group, it) }
+        }
 }
