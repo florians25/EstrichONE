@@ -335,6 +335,6 @@ internal sealed class FormSchemaStore(EstrichOneDbContext db) : IFormSchemas
     public async Task<IReadOnlyList<FormFieldInfo>> FieldsAsync(string schemaKey, CancellationToken cancellationToken)
     {
         var schema = await db.Set<FormSchema>().AsNoTracking().SingleOrDefaultAsync(s => s.Key == schemaKey, cancellationToken);
-        return schema is null ? [] : [.. FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields).Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List))];
+        return schema is null ? [] : [.. FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields.Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List, f.Path, g.Label)))];
     }
 }

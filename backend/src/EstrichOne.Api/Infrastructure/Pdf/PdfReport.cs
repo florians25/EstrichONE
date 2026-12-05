@@ -684,10 +684,90 @@ public static class PdfReport
         }
     }
 
+    /// <summary>Angabe eines zweispaltigen Angabenblocks; <see cref="Wide"/> nimmt die ganze Breite (lange Texte).</summary>
+    public readonly record struct InfoItem(string Label, string? Value, bool Wide = false);
+
+    /// <summary>
+    /// Angabenblock im Stil des Informationsblocks: kleine serifenlose Zwischenüberschrift mit feiner Linie, darunter die Angaben in zwei
+    /// Spalten (Bezeichnung klein und fett serifenlos, Wert darunter in Schreibmaschinenschrift). Leere Angaben entfallen, ein Block ohne
+    /// Angaben ebenso. Zeilenumbrüche im Wert bleiben erhalten.
+    /// </summary>
+    public static void AddInfoBlock(Section section, double width, string title, IEnumerable<InfoItem> items)
+    {
+        var list = items.Where(i => !string.IsNullOrWhiteSpace(i.Value)).ToList();
+        if (list.Count == 0)
+        {
+            return;
+        }
+
+        var heading = section.AddParagraph(title);
+        heading.Format.Font.Name = Font;
+        heading.Format.Font.Size = 8.5;
+        heading.Format.Font.Bold = true;
+        heading.Format.SpaceBefore = Unit.FromPoint(7);
+        heading.Format.SpaceAfter = Unit.FromPoint(3);
+        heading.Format.KeepWithNext = true;
+        heading.Format.Borders.Bottom.Width = 0.5;
+        heading.Format.Borders.Bottom.Color = Line;
+        heading.Format.Borders.DistanceFromBottom = Unit.FromPoint(1.5);
+
+        const double gap = 0.6;
+        var column = (width - gap) / 2;
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = 0;
+        table.RightPadding = 0;
+        table.AddColumn(Unit.FromCentimeter(column));
+        table.AddColumn(Unit.FromCentimeter(gap));
+        table.AddColumn(Unit.FromCentimeter(column));
+        Row? open = null;
+        foreach (var item in list)
+        {
+            Cell cell;
+            if (item.Wide)
+            {
+                var row = table.AddRow();
+                row.Cells[0].MergeRight = 2;
+                cell = row.Cells[0];
+                open = null;
+            }
+            else if (open is not null)
+            {
+                cell = open.Cells[2];
+                open = null;
+            }
+            else
+            {
+                open = table.AddRow();
+                cell = open.Cells[0];
+            }
+
+            var caption = cell.AddParagraph(item.Label);
+            caption.Style = "Label";
+            caption.Format.KeepWithNext = true;
+            var text = cell.AddParagraph();
+            text.Format.Font.Size = 9.5;
+            text.Format.SpaceAfter = Unit.FromPoint(3);
+            var lines = item.Value!.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i > 0)
+                {
+                    text.AddLineBreak();
+                }
+
+                text.AddText(Breakable(lines[i], item.Wide ? width : column));
+            }
+        }
+    }
+
     public static string Date(DateOnly? day) => day?.ToString("dd.MM.yyyy", German) ?? "–";
 
     public static string DateTime(DateTimeOffset? at) =>
         at is { } value ? TimeZoneInfo.ConvertTime(value, Berlin).ToString("dd.MM.yyyy, HH:mm", German) : "–";
+
+    /// <summary>Heutiger Tag in deutscher Zeit.</summary>
+    public static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Berlin).DateTime);
 
     public static string Number(decimal? value, int decimals = 2) => value?.ToString("N" + decimals, German) ?? "–";
 

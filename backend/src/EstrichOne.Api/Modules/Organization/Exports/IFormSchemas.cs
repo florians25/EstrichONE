@@ -6,7 +6,9 @@ public static class FormSchemaKeys
     public const string Erstbegehung = "erstbegehung";
 }
 
-public sealed record FormFieldInfo(string Key, string Label, string Type, string? Unit, string? List);
+/// <param name="Path">Ablage in der Bauakte, z. B. <c>project.totalArea</c> oder <c>project.custom.x</c>.</param>
+/// <param name="Group">Bezeichnung der Gruppe im Formular.</param>
+public sealed record FormFieldInfo(string Key, string Label, string Type, string? Unit, string? List, string? Path = null, string? Group = null);
 
 /// <summary>Formular-Schemas der Stammdaten (Basisdaten, Erstbegehung).</summary>
 public interface IFormSchemas

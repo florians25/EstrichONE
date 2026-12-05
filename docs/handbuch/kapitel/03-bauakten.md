@@ -175,6 +175,35 @@ Die Schaltflächen im Kopf:
 | **E-Mail an Baustellenkontakt** | Öffnet Ihr E-Mail-Programm |
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
+**Bauakte als PDF.** Die erste Seite des Berichts beginnt nach dem Kopf mit dem Block **Basisdaten**: alle Stammdaten der
+Akte, zweispaltig in Gruppen, Bezeichnung klein, Wert in Schreibmaschinenschrift. Enthalten sind:
+
+- **Bauvorhaben**: Bezeichnung, Aktennummer, Status (bei Storno mit Grund), Zuständig, Team, Bauabschnitte, Beschreibung
+  sowie die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Objektart, Geschosse, Gesamtfläche, Priorität).
+- **Baustelle**: Anschrift, Koordinaten, Ansprechpartner vor Ort mit Telefon und E-Mail, **Hinweise und Zugang** und die
+  Angaben der Formulargruppe „Baustelle“ (z. B. Wasser und Strom vor Ort).
+- **Kunde**: Name, Kundennummer, Anschrift, alle Telefonnummern und E-Mail-Adressen, abweichende Rechnungs- und
+  Lieferanschrift, Ansprechpartner beim Kunden.
+- **Beteiligte und Kontakte**: alle Beteiligten aus dem Abschnitt **Kontakte** (Bauherr, Bauleiter, Architekt, Planer …)
+  mit Firma, Anschrift, Telefon, E-Mail und Notiz; der Hauptkontakt ist gekennzeichnet.
+- **Termine**: Ausführung ab und bis, nächster Einsatz mit Uhrzeit und Tätigkeit, Kolonne, Zahl der Einsätze,
+  Erstbegehung (durchgeführt, nicht erforderlich mit Begründung oder noch offen) und Belegreife laut CM-Messung.
+- **Räume und Flächen (Summe)**: Fläche der Räume, Geschosse, Estrichart je Fläche, Estrich- und Dämmdicke, Heizestrich
+  und Stand der Räume.
+- **Kennwerte und eigene Felder** in den Gruppen und der Reihenfolge des Formulars (Stammdaten, Formulare), z. B. Estrichart,
+  Konstruktion, Nenndicke, Festigkeitsklasse, Fußbodenheizung, Dämmung. Werte eigener Felder, die nicht mehr im Formular
+  stehen, erscheinen unter **Weitere Angaben**.
+- **Lexware Office**: verknüpfter Kontakt mit Kundennummer und die Nummern der zugeordneten Angebote,
+  Auftragsbestätigungen, Rechnungen und Gutschriften (ohne Beträge).
+- **Erfassung**: angelegt am und von, zuletzt geändert.
+
+Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf der Baustelle zählt (Anschrift, Kunde,
+Ansprechpartner vor Ort). Der Bericht zeigt nur, was Sie sehen dürfen: Einsatzplanung nur mit eingeschaltetem Modul
+„Disposition und Kolonnenplanung“ und dem Recht „Einsatzplanung sehen“, Lexware Office nur mit eingeschaltetem Modul Lexware Office und
+dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, Erstbegehung und Belegreife nur mit eingeschaltetem Modul
+„Erstbegehung und Protokolle“. Danach folgen wie bisher Räume und Flächen, Bautagebuch,
+Prüfungen, Aufgaben und Mängel sowie die Fotodokumentation. Die Apps zeigen denselben Bericht vom Server.
+
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
 abgelegt. Alle PDFs (Bestellung, Materialliste, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung: Logo
 rechts oben, Folgeseiten mit Firma und Titel, Tabellen mit Linien statt Farbflächen, Fußzeile mit Firmendaten und Seitenzahl.

@@ -26,7 +26,8 @@ internal sealed class BauakteAssignments(EstrichOneDbContext db) : IBauakteAssig
             people.ExceptWith(a.ExcludedUserIds);
             decimal? hours = a.StartTime is { } start && a.EndTime is { } end && end > start ? Math.Round((decimal)(end - start).TotalHours, 2) : null;
             var kind = a.Kind.ToString();
-            return new BauakteAssignmentInfo(a.Id, a.Day, char.ToLowerInvariant(kind[0]) + kind[1..], a.Activity, people.Count, hours);
+            return new BauakteAssignmentInfo(a.Id, a.Day, char.ToLowerInvariant(kind[0]) + kind[1..], a.Activity, people.Count, hours, a.StartTime,
+                a.CrewId is { } id && crews.TryGetValue(id, out var named) ? named.Name : null);
         }).ToList();
     }
 }
