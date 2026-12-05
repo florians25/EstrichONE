@@ -19,19 +19,19 @@ struct ChatBubbleActions {
     var discard: (ChatMessage) -> Void = { _ in }
 }
 
-/// Farben des Chats aus dem eigenen Design (Akzentfarbe, neutrale Flächen, Dunkelmodus): eigene Blasen in heller
-/// Akzentfarbe, fremde neutral, dezent getönter, einfarbiger Hintergrund des Verlaufs.
+/// Farben des Chats wie in Apples App Nachrichten, aus Akzentfarbe und Systemfarben (Dunkelmodus automatisch): eigene
+/// Blasen in Akzentfarbe mit weißer Schrift, fremde in `systemGray5`, Hintergrund des Verlaufs `systemBackground`.
 enum ChatColors {
-    /// Hintergrund des Verlaufs (einfarbig, leicht getönt, kein Muster).
-    static let background = Color.dynamic(light: 0xEBF0F6, dark: 0x0C1015)
-    /// Eigene Nachrichten: helle Akzentfarbe.
-    static let mine = Color.dynamic(light: 0xD3E5FB, dark: 0x173A63)
-    /// Fremde Nachrichten: neutral.
-    static let other = Color.dynamic(light: 0xFFFFFF, dark: 0x22262C)
-    /// Datums-Trenner und Systemhinweise.
-    static let chip = Color.dynamic(light: 0xFFFFFF, dark: 0x22262C)
-    /// Fläche für Zitat, Dokument und Standort in der Blase.
-    static let inset = Color.primary.opacity(0.06)
+    /// Hintergrund des Verlaufs (Systemhintergrund, kein Muster).
+    static let background = Color(uiColor: .systemBackground)
+    /// Eigene Nachrichten: Akzentfarbe, Schrift weiß.
+    static let mine = Theme.accentFill
+    /// Fremde Nachrichten: Systemgrau.
+    static let other = Color(uiColor: .systemGray5)
+    /// Systemhinweise.
+    static let chip = Color(uiColor: .secondarySystemBackground)
+    /// Fläche für Zitat, Dokument und Standort in fremden Blasen.
+    static let inset = Color.primary.opacity(0.07)
 
     private static let names: [Color] = [
         .dynamic(light: 0x0062CC, dark: 0x4DA3FF), .dynamic(light: 0x1C7A45, dark: 0x5FCF8C), .dynamic(light: 0xB4530A, dark: 0xF3B54A),
@@ -42,27 +42,30 @@ enum ChatColors {
     static func name(_ key: String?) -> Color { names[ChatPresentation.colorIndex(key, count: names.count)] }
 }
 
-/// Umriss einer Sprechblase; die erste Blase einer Folge hat oben ein kleines Schwänzchen zur Seite des Absenders.
-/// Das Schwänzchen liegt in einem Streifen von `tailWidth` innerhalb der Fläche (Kontextmenü und Vorschau schneiden nichts ab).
+/// Umriss einer Sprechblase wie in Nachrichten: die letzte Blase einer Folge hat unten ein kleines Schwänzchen zur Seite
+/// des Absenders. Das Schwänzchen liegt in einem Streifen von `tailWidth` innerhalb der Fläche (Kontextmenü schneidet nichts ab).
 struct ChatBubbleShape: Shape {
-    static let tailWidth: CGFloat = 7
+    static let tailWidth: CGFloat = 6
     var mine: Bool
     var tail: Bool
-    var radius: CGFloat = 16
+    var radius: CGFloat = 18
 
     func path(in rect: CGRect) -> Path {
         let width = rect.width - Self.tailWidth, height = rect.height
         let r = max(0, min(radius, height / 2, width / 2))
         var path = Path()
         path.move(to: CGPoint(x: r, y: 0))
+        path.addArc(tangent1End: CGPoint(x: width, y: 0), tangent2End: CGPoint(x: width, y: r), radius: r)
         if tail {
-            path.addLine(to: CGPoint(x: width + Self.tailWidth, y: 0))
-            path.addQuadCurve(to: CGPoint(x: width, y: min(10, max(0, height - r))), control: CGPoint(x: width + 1, y: 2))
+            let start = max(r, height - 14)
+            path.addLine(to: CGPoint(x: width, y: start))
+            path.addQuadCurve(to: CGPoint(x: width + Self.tailWidth, y: height), control: CGPoint(x: width, y: height - 2))
+            path.addQuadCurve(to: CGPoint(x: max(r, width - 8), y: height), control: CGPoint(x: width - 2, y: height))
+            path.addArc(tangent1End: CGPoint(x: 0, y: height), tangent2End: CGPoint(x: 0, y: 0), radius: r)
         } else {
-            path.addArc(tangent1End: CGPoint(x: width, y: 0), tangent2End: CGPoint(x: width, y: r), radius: r)
+            path.addArc(tangent1End: CGPoint(x: width, y: height), tangent2End: CGPoint(x: 0, y: height), radius: r)
+            path.addArc(tangent1End: CGPoint(x: 0, y: height), tangent2End: CGPoint(x: 0, y: 0), radius: r)
         }
-        path.addArc(tangent1End: CGPoint(x: width, y: height), tangent2End: CGPoint(x: 0, y: height), radius: r)
-        path.addArc(tangent1End: CGPoint(x: 0, y: height), tangent2End: CGPoint(x: 0, y: 0), radius: r)
         path.addArc(tangent1End: CGPoint(x: 0, y: 0), tangent2End: CGPoint(x: width, y: 0), radius: r)
         path.closeSubpath()
         var transform = CGAffineTransform(translationX: rect.minX, y: rect.minY)
@@ -71,7 +74,7 @@ struct ChatBubbleShape: Shape {
     }
 }
 
-/// Datums-Trenner als kleine Kapsel in der Mitte („Heute“, „Gestern“, Datum).
+/// Datums-Trenner in der Mitte wie in Nachrichten („Heute“, „Gestern“, Wochentag, Datum), kleine graue Systemschrift.
 struct ChatDayChip: View {
     let date: Date
 
@@ -79,27 +82,24 @@ struct ChatDayChip: View {
         Text(ChatPresentation.dayLabel(date))
             .font(Typo.labelStrong)
             .foregroundStyle(Theme.textSecondary)
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, 5)
-            .background(ChatColors.chip, in: Capsule())
-            .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, Space.s)
+            .padding(.top, Space.m)
+            .padding(.bottom, Space.xs)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
 /// Sprechblase wie im Messenger: Zitat, Fotos, Dokumente, Standort, Text mit Links und Erwähnungen, „bearbeitet“,
 /// Zeit, Zustand und Reaktionen. Nach rechts wischen zitiert, langes Drücken zeigt Reaktionen und Aktionen.
-/// Eigene Nachrichten rechts in heller Akzentfarbe, fremde links neutral; die erste Blase einer Folge trägt das
-/// Schwänzchen und in Gruppen den farbigen Namen.
+/// Wie in Nachrichten: eigene rechts in Akzentfarbe mit weißer Schrift, fremde links in Systemgrau; die letzte Blase
+/// einer Folge trägt das Schwänzchen, in Gruppen steht der Name klein über der ersten.
 struct MessageBubble: View {
     let message: ChatMessage
     let isMine: Bool
     var isGroup = false
     let showsSender: Bool
-    /// Erste Nachricht einer Folge desselben Absenders (Schwänzchen).
-    var startsRun = true
+    /// Letzte Nachricht einer Folge desselben Absenders (Schwänzchen).
+    var endsRun = true
     var highlighted = false
     var members: [ChatMember] = []
     var canEdit = false
@@ -131,6 +131,13 @@ struct MessageBubble: View {
         HStack(alignment: .center) {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
+                if showsSender, let name = message.senderName {
+                    Text(name)
+                        .font(Typo.label)
+                        .foregroundStyle(ChatColors.name(name))
+                        .lineLimit(1)
+                        .padding(.leading, Space.m + ChatBubbleShape.tailWidth)
+                }
                 bubble
                     .contentShape(.contextMenuPreview, shape)
                     .contextMenu { if !message.deleted, message.state != .queued, message.state != .failed, message.state != .sending { menu } }
@@ -182,26 +189,19 @@ struct MessageBubble: View {
             }
     }
 
-    private var foreground: Color { Theme.textPrimary }
-    private var secondary: Color { Theme.textSecondary }
-    private var shape: ChatBubbleShape { ChatBubbleShape(mine: isMine, tail: startsRun) }
+    private var foreground: Color { isMine ? Theme.onAccent : Theme.textPrimary }
+    private var secondary: Color { isMine ? Theme.onAccent.opacity(0.78) : Theme.textSecondary }
+    private var shape: ChatBubbleShape { ChatBubbleShape(mine: isMine, tail: endsRun) }
 
     private var bubble: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if showsSender, let name = message.senderName {
-                Text(name)
-                    .font(Typo.labelStrong)
-                    .foregroundStyle(ChatColors.name(name))
-                    .lineLimit(1)
-                    .padding(.horizontal, message.attachments.contains(where: \.isPhoto) && message.text.isEmpty ? Space.s : 0)
-            }
             if message.forwarded, !message.deleted {
                 Label("Weitergeleitet", systemImage: "arrowshape.turn.up.right")
                     .font(Typo.label.italic())
                     .foregroundStyle(secondary)
             }
             if let quote = message.replyTo, !message.deleted {
-                Button { actions.openQuote(quote.id) } label: { QuoteView(quote: quote) }
+                Button { actions.openQuote(quote.id) } label: { QuoteView(quote: quote, onAccent: isMine) }
                     .buttonStyle(.plain)
             }
             if message.deleted {
@@ -214,17 +214,17 @@ struct MessageBubble: View {
                     ChatPhotoGrid(photos: photos) { actions.openAttachment(message, $0) }
                 }
                 ForEach(message.attachments.filter { !$0.isPhoto }) { document in
-                    Button { actions.openAttachment(message, document) } label: { DocumentChip(attachment: document) }
+                    Button { actions.openAttachment(message, document) } label: { DocumentChip(attachment: document, onAccent: isMine) }
                         .buttonStyle(.plain)
                 }
                 if let location = message.location {
-                    LocationCard(location: location) { if let url = location.mapsURL { openURL(url) } }
+                    LocationCard(location: location, onAccent: isMine) { if let url = location.mapsURL { openURL(url) } }
                 }
                 if !message.text.isEmpty {
-                    Text(ChatText.attributed(message.text, members: members, mentions: message.mentions, onAccent: false))
+                    Text(ChatText.attributed(message.text, members: members, mentions: message.mentions, onAccent: isMine))
                         .font(Typo.body)
                         .foregroundStyle(foreground)
-                        .tint(Theme.accent)
+                        .tint(isMine ? Theme.onAccent : Theme.accent)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
@@ -245,10 +245,9 @@ struct MessageBubble: View {
         }
         .padding(.horizontal, message.attachments.contains(where: \.isPhoto) && message.text.isEmpty ? 4 : Space.m)
         .padding(isMine ? .trailing : .leading, ChatBubbleShape.tailWidth)
-        .padding(.top, message.attachments.contains(where: \.isPhoto) && message.replyTo == nil && !message.forwarded && !showsSender ? 4 : 7)
+        .padding(.top, message.attachments.contains(where: \.isPhoto) && message.replyTo == nil && !message.forwarded ? 4 : 7)
         .padding(.bottom, 6)
         .background(shape.fill(isMine ? ChatColors.mine : ChatColors.other))
-        .background(shape.fill(Color.black.opacity(0.07)).offset(y: 0.6))
         .overlay {
             if highlighted {
                 shape.stroke(Theme.warning, lineWidth: 2)
@@ -267,9 +266,8 @@ struct MessageBubble: View {
                     }
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(reaction.mine ? ChatColors.mine : ChatColors.other, in: Capsule())
-                    .overlay(Capsule().strokeBorder(reaction.mine ? Theme.accent.opacity(0.5) : Theme.separator, lineWidth: 0.5))
-                    .shadow(color: .black.opacity(0.08), radius: 1, y: 1)
+                    .background(reaction.mine ? Theme.accentSoft : Color(uiColor: .secondarySystemBackground), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color(uiColor: .systemBackground), lineWidth: 2))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(reaction.emoji) \(reaction.count)\(reaction.names.isEmpty ? "" : ": " + reaction.names.joined(separator: ", "))")
@@ -331,7 +329,7 @@ struct MessageBubble: View {
         case .sending: Image(systemName: "clock")
         case .sent: Image(systemName: "checkmark")
         case .delivered: DoubleCheck()
-        case .read: DoubleCheck().foregroundStyle(Theme.accent)
+        case .read: DoubleCheck().foregroundStyle(isMine ? Theme.ice : Theme.accent)
         case .failed: Image(systemName: "exclamationmark.circle")
         }
     }
@@ -360,9 +358,10 @@ struct MessageBubble: View {
 /// Zitat in der Sprechblase: farbiger Balken und Name in der Farbe der zitierten Person.
 struct QuoteView: View {
     let quote: ChatReplyPreview
+    var onAccent = false
 
     var body: some View {
-        let tint = ChatColors.name(quote.senderName)
+        let tint = onAccent ? Theme.onAccent : ChatColors.name(quote.senderName)
         HStack(spacing: Space.s) {
             RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 4)
             VStack(alignment: .leading, spacing: 1) {
@@ -372,14 +371,14 @@ struct QuoteView: View {
                     .lineLimit(1)
                 Text(quote.deleted ? "Nachricht gelöscht" : (quote.text.isEmpty ? attachmentText : quote.text))
                     .font(Typo.meta)
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(onAccent ? Theme.onAccent.opacity(0.85) : Theme.textSecondary)
                     .lineLimit(2)
             }
             .padding(.vertical, 5)
             Spacer(minLength: 0)
         }
         .padding(.trailing, Space.s)
-        .background(ChatColors.inset)
+        .background(onAccent ? Color.white.opacity(0.18) : ChatColors.inset)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 

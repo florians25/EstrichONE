@@ -52,21 +52,23 @@ Dokumente**, **In diesem Chat suchen**, **Stummschalten** und **Gruppe verlassen
 
 ### Der Verlauf
 
-Eigene Nachrichten stehen rechts in heller Akzentfarbe, die der anderen links auf neutralem Grund, vor einem ruhigen,
-leicht getönten Hintergrund. Folgen mehrere Nachrichten derselben Person aufeinander, rücken sie zusammen: nur die erste
-Blase trägt das kleine Schwänzchen und in Gruppen den Namen, jede Person in einer eigenen Farbe. Uhrzeit und Häkchen
-stehen unten rechts in der Blase. Kleine Kapseln in der Mitte trennen die Tage (**Heute**, **Gestern**, Wochentag oder
-Datum). Antworten zeigen das Zitat mit farbigem Balken in der Blase, Reaktionen stehen als kleine Kapsel darunter.
+Der Verlauf sieht aus wie in der App Nachrichten des iPhones bzw. wie ein Material-Chat unter Android: eigene
+Nachrichten stehen rechts (iPhone: in Akzentfarbe mit weißer Schrift, Android: in heller Akzentfarbe), die der anderen
+links in Grau bzw. auf neutralem Grund. Folgen mehrere Nachrichten derselben Person aufeinander, rücken sie zusammen:
+nur eine Blase trägt das kleine Schwänzchen (iPhone die letzte, Android die erste), in Gruppen steht der Name einmal,
+jede Person in einer eigenen Farbe. Uhrzeit und Häkchen stehen unten rechts in der Blase. In der Mitte trennen
+**Heute**, **Gestern**, Wochentag oder Datum die Tage. Antworten zeigen das Zitat mit farbigem Balken in der Blase, Reaktionen stehen als kleine Kapsel darunter.
 Oben stehen Bild und Name der Unterhaltung, darunter bei Gruppen die Mitglieder.
 
 ### Nachrichten schreiben
 
-- Text in das abgerundete Feld eingeben. Ohne Text steht rechts das runde **Mikrofon** für das Diktat; sobald Text im
-  Feld steht, wird daraus der runde **Senden**-Knopf. Mit `@Name` erwähnen Sie jemanden; die Person wird gezielt benachrichtigt.
+- Text in das abgerundete Feld eingeben. Ohne Text steht dort das **Mikrofon** für das Diktat; sobald Text im Feld
+  steht, wird daraus der runde **Senden**-Pfeil (iPhone im Feld, Android als runder Knopf daneben). Mit `@Name` erwähnen Sie jemanden; die Person wird gezielt benachrichtigt.
 - **Dateien und Fotos verschickt die App im Chat nicht mehr.** Unter dem Eingabefeld steht der Hinweis **„Für Datei- und
   Fotoaustausch bitte Microsoft Teams verwenden.“** Ist die Bauakte mit einer Teams-Unterhaltung verknüpft (oder Ihr
   Betrieb nutzt Teams), öffnet **In Teams öffnen** daneben direkt Teams. Das gilt in jedem Chat-Modus.
-- Die **Büroklammer** im Eingabefeld teilt **Mein Standort** oder die **Baustellenadresse** der verknüpften Bauakte.
+- Das **Plus** links neben dem Eingabefeld (Android: die **Büroklammer** im Feld) teilt **Mein Standort** oder die
+  **Baustellenadresse** der verknüpften Bauakte.
   Eine Kamera gibt es im Chat bewusst nicht, weil Fotos und Dateien über Microsoft Teams laufen.
 - **Langes Drücken** auf eine Nachricht: **Antworten**, Reaktion (z. B. Daumen hoch), **Kopieren**, **Weiterleiten**,
   **Anheften**, **Bearbeiten** und **Für alle löschen** (eigene Nachrichten, für kurze Zeit nach dem Senden), **Gelesen
@@ -82,7 +84,7 @@ Oben stehen Bild und Name der Unterhaltung, darunter bei Gruppen die Mitglieder.
 
 ### Diktieren statt tippen
 
-Tippen Sie auf das runde **Mikrofon** rechts neben dem leeren Eingabefeld und sprechen Sie. Der erkannte Text erscheint im Feld, Sie können ihn
+Tippen Sie auf das **Mikrofon** am leeren Eingabefeld und sprechen Sie. Der erkannte Text erscheint im Feld, Sie können ihn
 korrigieren und dann senden. Die Erkennung läuft (wenn das Gerät es unterstützt) direkt auf dem iPhone; **der Ton wird
 nie gespeichert oder gesendet**. Sprachnachrichten gibt es bewusst nicht. Beim ersten Mal fragt iOS nach Mikrofon und
 Spracherkennung.

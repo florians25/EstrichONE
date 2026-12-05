@@ -3,9 +3,9 @@ import EstrichCore
 import SwiftUI
 import UIKit
 
-/// Verlauf einer Unterhaltung mit Eingabezeile im vertrauten Messenger-Muster: eigene Nachrichten rechts in heller
-/// Akzentfarbe, andere links neutral, Folgen desselben Absenders gruppiert, Datums-Trenner als Kapsel; je Nachricht
-/// Uhrzeit und Zustand (wartet, gesendet ✓, zugestellt ✓✓, gelesen ✓✓ in Akzentfarbe). Neues kommt über den
+/// Verlauf einer Unterhaltung mit Eingabezeile wie in Apples App Nachrichten: eigene Nachrichten rechts in Akzentfarbe
+/// mit weißer Schrift, andere links in Systemgrau, Folgen desselben Absenders gruppiert, Datums-Trenner in der Mitte; je
+/// Nachricht Uhrzeit und Zustand (wartet, gesendet ✓, zugestellt ✓✓, gelesen ✓✓ hell). Neues kommt über den
 /// Echtzeit-Kanal, sonst alle 5 Sekunden. Ältere Nachrichten lädt das Hochscrollen nach.
 struct ChatConversationView: View {
     let conversationId: UUID
@@ -131,7 +131,7 @@ struct ChatConversationView: View {
                 if row.showsDay {
                     ChatDayChip(date: message.createdAt)
                 }
-                bubble(message, startsRun: row.startsRun)
+                bubble(message, startsRun: row.startsRun, endsRun: row.endsRun)
                     .padding(.top, row.startsRun && !row.showsDay ? Space.s - 2 : 0)
                     .id(message.id)
             }
@@ -309,7 +309,7 @@ struct ChatConversationView: View {
         }
     }
 
-    private func bubble(_ message: ChatMessage, startsRun: Bool) -> some View {
+    private func bubble(_ message: ChatMessage, startsRun: Bool, endsRun: Bool) -> some View {
         let mine = message.isMine(userId: userId)
         var actions = ChatBubbleActions()
         actions.reply = { message in startReply(message) }
@@ -327,7 +327,7 @@ struct ChatConversationView: View {
         actions.retry = { message in Task { await chat?.retry(message.id) } }
         actions.discard = { message in Task { await chat?.discard(message.id) } }
         return MessageBubble(message: message, isMine: mine, isGroup: isGroup,
-                             showsSender: isGroup && !mine && startsRun, startsRun: startsRun, highlighted: highlight == message.id,
+                             showsSender: isGroup && !mine && startsRun, endsRun: endsRun, highlighted: highlight == message.id,
                              members: detail?.members ?? [],
                              canEdit: message.canEdit(userId: userId, windowMinutes: editWindow),
                              canDelete: mine || isAdmin, canPin: canWrite || isAdmin, readOnly: isReadOnly || !canWriteNow,
@@ -416,51 +416,48 @@ struct ChatConversationView: View {
             } else if let problem = dictation.problem {
                 NoticeLine(tone: .neutral, text: problem, symbol: "mic.slash")
             }
-            // Wie im Messenger: abgerundetes Feld mit Anhang-Knopf (Standort), rechts ein runder Knopf in Akzentfarbe:
-            // Senden, sobald Text da ist, sonst Diktat.
+            // Wie in Nachrichten: Plus links (Standort teilen), abgerundetes Feld, darin rechts der runde Senden-Pfeil,
+            // ohne Text das Mikrofon für das Diktat.
             HStack(alignment: .bottom, spacing: Space.s) {
+                if editing == nil { shareMenu }
                 HStack(alignment: .bottom, spacing: 0) {
                     TextField(editing == nil ? "Nachricht" : "Text", text: $draft, axis: .vertical)
                         .lineLimit(1...6)
                         .font(Typo.body)
                         .focused($focused)
-                        .padding(.leading, Space.m + 2)
-                        .padding(.vertical, 9)
+                        .padding(.leading, Space.m)
+                        .padding(.vertical, 7)
                         .accessibilityIdentifier("chatInput")
-                    if editing == nil { shareMenu }
+                    if showsDictationButton {
+                        Button { toggleDictation() } label: {
+                            Image(systemName: dictation.isActive ? "stop.circle.fill" : "mic")
+                                .font(.system(size: dictation.isActive ? 26 : 18, weight: .medium))
+                                .foregroundStyle(dictation.isActive ? Theme.danger : Theme.textSecondary)
+                                .frame(width: 34, height: 34)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel(dictation.isActive ? "Diktat beenden" : "Diktieren")
+                        .accessibilityIdentifier("dictationButton")
+                    } else {
+                        Button {
+                            Task { await send() }
+                        } label: {
+                            Image(systemName: editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
+                                .font(.system(size: 28, weight: .semibold))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(Color.white, canSend ? Theme.accentFill : Theme.fillStrong)
+                                .frame(width: 34, height: 34)
+                        }
+                        .disabled(!canSend)
+                        .accessibilityLabel(editing == nil ? "Senden" : "Änderung sichern")
+                        .accessibilityIdentifier("chatSend")
+                    }
                 }
                 .padding(.trailing, 2)
-                .background(ChatColors.other, in: RoundedRectangle(cornerRadius: 21, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous)
-                    .strokeBorder(dictation.isActive ? Theme.danger.opacity(0.6) : Theme.separator, lineWidth: dictation.isActive ? 1 : 0.5))
-                if showsDictationButton {
-                    Button { toggleDictation() } label: {
-                        Image(systemName: dictation.isActive ? "stop.fill" : "mic.fill")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 42, height: 42)
-                            .background(Circle().fill(dictation.isActive ? Theme.danger : Theme.accentFill))
-                    }
-                    .accessibilityLabel(dictation.isActive ? "Diktat beenden" : "Diktieren")
-                    .accessibilityIdentifier("dictationButton")
-                    .transition(.scale.combined(with: .opacity))
-                } else {
-                    Button {
-                        Task { await send() }
-                    } label: {
-                        Image(systemName: editing == nil ? "paperplane.fill" : "checkmark")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 42, height: 42)
-                            .background(Circle().fill(canSend ? Theme.accentFill : Theme.fillStrong))
-                    }
-                    .disabled(!canSend)
-                    .accessibilityLabel(editing == nil ? "Senden" : "Änderung sichern")
-                    .accessibilityIdentifier("chatSend")
-                    .transition(.scale.combined(with: .opacity))
-                }
+                .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(dictation.isActive ? Theme.danger.opacity(0.6) : Color(uiColor: .separator), lineWidth: dictation.isActive ? 1 : 0.5))
             }
-            .animation(.snappy(duration: 0.18), value: showsDictationButton)
             if editing == nil { ChatFileExchangeHint(targets: ChatComposerPolicy.teamsTargets(link: teamsLink, status: sync?.teams)) }
         }
         .padding(.horizontal, Space.m)
@@ -477,7 +474,7 @@ struct ChatConversationView: View {
         return ChatLimits.clean(draft) != nil || location != nil
     }
 
-    /// Anhang-Knopf im Eingabefeld: Standort und Baustellenadresse teilen. Keine Kamera, Fotos oder Dokumente
+    /// Plus links neben dem Eingabefeld (wie in Nachrichten): Standort und Baustellenadresse teilen. Keine Kamera, Fotos oder Dokumente
     /// (`ChatComposerPolicy`): dafür der Weg zu Microsoft Teams.
     private var shareMenu: some View {
         Menu {
@@ -499,13 +496,20 @@ struct ChatConversationView: View {
             }
         } label: {
             Group {
-                if locating { ProgressView() } else { Image(systemName: "paperclip").font(.system(size: 18, weight: .medium)) }
+                if locating {
+                    ProgressView()
+                } else {
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Color(uiColor: .secondarySystemFill)))
+                }
             }
-            .foregroundStyle(Theme.textSecondary)
-            .frame(width: 38, height: 38)
+            .frame(width: 36, height: 36)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel("Anhang: Standort teilen")
+        .accessibilityLabel("Teilen: Standort")
         .accessibilityIdentifier("chatShareLocationButton")
     }
 

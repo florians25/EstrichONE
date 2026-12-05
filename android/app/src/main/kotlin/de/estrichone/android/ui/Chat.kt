@@ -288,12 +288,15 @@ private fun ReceiptIcon(receipt: ChatReceipt, tint: Color, modifier: Modifier = 
     }
 }
 
-/** Farben des Verlaufs aus dem eigenen Design: dezent getönter Hintergrund, eigene Blasen in heller Akzentfarbe, fremde neutral. */
+/**
+ * Farben des Verlaufs nach Material 3 aus dem Farbschema der App: Hintergrund `surface`, eigene Blasen `primaryContainer`
+ * (helle Akzentfarbe), fremde `surfaceContainerHigh`; Dunkelmodus über das Schema.
+ */
 private data class ChatPalette(val background: Color, val mine: Color, val other: Color)
 
 @Composable
-private fun chatPalette() = if (tones.dark) ChatPalette(Color(0xFF0C1015), Color(0xFF173A63), Color(0xFF22262C))
-    else ChatPalette(Color(0xFFEBF0F6), Color(0xFFD3E5FB), Color.White)
+private fun chatPalette() = ChatPalette(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer,
+    if (tones.dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest)
 
 /**
  * Umriss einer Sprechblase; die erste Blase einer Folge hat oben ein kleines Schwänzchen zur Seite des Absenders. Das
