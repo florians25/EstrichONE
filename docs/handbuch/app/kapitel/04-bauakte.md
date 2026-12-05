@@ -177,6 +177,22 @@ Lieferscheine, Pläne oder unterschriebene Formulare scannen Sie direkt als **PD
 
 Dokumente öffnen Sie in **Fotos, Videos und Dokumente** mit einem Tipp in der Vorschau; von dort lassen sie sich auch teilen.
 
+### Archivierte Fotos und Dokumente
+
+Abgeschlossene Bauakten lagert das Büro nach einer Frist auf den Archivserver aus (Aktenarchiv). Ihre Fotos, Videos und
+Dokumente bleiben in der App sichtbar:
+
+- **Vorschaubilder** erscheinen wie gewohnt. Ein kleines Archiv-Symbol auf der Kachel bzw. am Dokument zeigt **Im
+  Archiv**.
+- Beim **Öffnen** oder **Teilen** holt der Server das Original vom Archivserver. Das dauert etwas länger, dabei steht
+  „Wird aus dem Archiv geladen …“. Danach zeigen und teilen Sie die Datei wie jede andere.
+- Ist der Archivserver gerade nicht erreichbar, erscheint oben die Meldung „Die Datei liegt im Archiv. Der Archivserver
+  ist gerade nicht erreichbar. Es gehen keine Daten verloren. Bitte versuchen Sie es später erneut.“ mit **Erneut
+  versuchen**.
+- Archivierte Dateien lädt die App nicht automatisch für unterwegs. Brauchen Sie ein Dokument auf der Baustelle ohne
+  Netz, wählen Sie im Kontextmenü des Dokuments (iPhone: lange drücken) bzw. über das Symbol rechts in der Zeile
+  (Android) **Offline verfügbar machen**. **Nicht mehr offline bereithalten** gibt es wieder frei.
+
 ## Bautagebuch
 
 ![Bautagebuch](bilder/iphone-bereich-tagebuch.jpg "Bautagebuch: Einträge nach Tagen")

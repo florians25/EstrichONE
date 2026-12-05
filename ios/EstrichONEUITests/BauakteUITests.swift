@@ -355,7 +355,7 @@ final class BauakteUITests: XCTestCase {
         let quickLookDone = app.buttons.matching(NSPredicate(
             format: "identifier == %@ OR label IN %@", "QLOverlayDoneButtonAccessibilityIdentifier", ["Fertig", "Done"])).firstMatch
         XCTAssertTrue(quickLookDone.waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertFalse(app.alerts["Vorschau nicht möglich"].exists)
+        XCTAssertFalse(app.element("previewBanner").exists)
         quickLookDone.tap()
         XCTAssertTrue(quickLookDone.waitForNonExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(document.waitForExistence(timeout: 10), app.debugDescription)

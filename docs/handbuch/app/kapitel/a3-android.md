@@ -83,6 +83,10 @@ Daten, Kontakte, Hinweise und Protokolle kommen mit dem Abgleich, dazu die Dokum
 und die Vorschaubilder der neuesten Fotos. Das Symbol oben rechts in der Bauakte zeigt den Stand, Antippen nennt
 die Zahl der geladenen Dokumente. Was zu keinem kommenden Einsatz mehr gehört, entfernt die App wieder. Eigene Aufnahmen sind davon nie betroffen.
 
+**Archivierte Dateien.** Fotos und Dokumente ausgelagerter Bauakten tragen ein kleines Archiv-Symbol. Vorschaubilder
+erscheinen wie gewohnt, beim Öffnen steht „Wird aus dem Archiv geladen …“. Vorab geladen werden sie nicht; das Symbol
+rechts in der Dokumentzeile macht ein Dokument **Offline verfügbar**, erneutes Antippen gibt es wieder frei.
+
 **Übertragung.** Alles Erfasste liegt zuerst verschlüsselt auf dem Gerät. Wartet etwas, zeigen **Heute** und die Bauakte
 eine ruhige Zeile, zum Beispiel „3 Fotos warten auf Übertragung“. Die App sendet automatisch: nach jeder Änderung, alle
 zwei Minuten und im Hintergrund, auch wenn sie geschlossen wurde. Lehnt der Server eine Datei ab, wird die Zeile rot und

@@ -65,6 +65,10 @@ struct PhotoThumbnail: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(alignment: .topLeading) {
+                // Ausgelagerte Akte: Vorschau wie gewohnt, Original kommt beim Öffnen vom Archivserver.
+                if file.isArchived { ArchiveBadge().padding(4) }
+            }
             .overlay(alignment: .topTrailing) {
                 if file.syncState != .synced {
                     Image(systemName: file.syncState == .problem ? "exclamationmark.triangle.fill" : "arrow.up.circle.fill")
@@ -276,7 +280,9 @@ private struct PhotoPage: View {
             } else if done {
                 VStack(spacing: 12) {
                     Image(systemName: "photo.badge.exclamationmark").font(.largeTitle).foregroundStyle(.white.opacity(0.8))
-                    Text(file.isStoredOnServer
+                    Text(file.isArchived
+                         ? "Das Foto liegt im Archiv und konnte gerade nicht geladen werden. Es gehen keine Daten verloren. Bitte später erneut versuchen."
+                         : file.isStoredOnServer
                          ? "Das Foto konnte nicht geladen werden. Bitte Verbindung prüfen."
                          : "Das Foto ist auf diesem Gerät nicht verfügbar und noch nicht auf dem Server.")
                         .foregroundStyle(.white).multilineTextAlignment(.center)
@@ -288,6 +294,8 @@ private struct PhotoPage: View {
                 }
                 .padding()
                 .accessibilityIdentifier("photoUnavailable")
+            } else if file.isArchived {
+                ProgressView(ArchivedFiles.loadingText).tint(.white).foregroundStyle(.white)
             } else {
                 ProgressView().tint(.white)
             }

@@ -595,6 +595,23 @@ benachrichtigt wird.
 möglich, danach archivieren Sie sie mit **Jetzt neu archivieren** wieder. **Bauakte archivieren …** lagert eine Akte von
 Hand aus.
 
+#### Dateien ausgelagerter Akten ansehen
+
+Auch ohne **Abrufen** bleiben Fotos, Videos und Dokumente einer ausgelagerten Akte in Web und Apps sichtbar:
+
+- Die **Vorschaubilder** bleiben im Produktivsystem. Galerie, Fotoraster und Listen zeigen sie wie gewohnt.
+- Archivierte Dateien tragen ein kleines Archiv-Symbol mit dem Hinweis **Im Archiv**.
+- Beim **Öffnen**, Herunterladen, Teilen oder im ZIP-Download holt EstrichONE das Original auf Anforderung vom
+  Archivserver. Das dauert etwas länger, in der Vorschau steht dabei „Wird aus dem Archiv geladen …“. Videos lassen sich
+  wie gewohnt abspielen und vorspulen.
+- Jedes Original wird gegen seine Prüfsumme geprüft. Bereits abgerufene Originale hält der Server eine Zeit lang im
+  Zwischenspeicher bereit (Standard 2 GB, Einstellung `EstrichOne:Archive:CacheLimitMb`, Ordner
+  `.offload-cache/archive`, nicht Teil der Sicherung).
+- Ist der Archivserver nicht erreichbar, erscheint „Die Datei liegt im Archiv. Der Archivserver ist gerade nicht
+  erreichbar. Es gehen keine Daten verloren. Bitte versuchen Sie es später erneut.“ Die Vorschaubilder bleiben trotzdem
+  sichtbar.
+- Ändern lässt sich die Akte weiterhin erst nach **Abrufen** und **Entsperren**.
+
 ## Überwachung
 
 **Verwaltung** → **Überwachung** zeigt den Zustand aller Systeme: Produktivsystem (Platte, Datenbank, Sicherung,

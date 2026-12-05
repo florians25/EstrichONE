@@ -116,7 +116,7 @@ export default class Documents extends SectionBase {
 				...r, icon: fileIcon(r.contentType, r.originalName), approvalStatus: a?.approvalStatus ?? null,
 				approvalText: a?.approvalStatus ? `${approvalStatus[a.approvalStatus].text}${a.approvalStatus === "pending" && a.approvalAssignee ? ` (${a.approvalAssignee})` : ""}` : "",
 				approvalState: a?.approvalStatus ? approvalStatus[a.approvalStatus].state : "None",
-				...archiveInfo(archiveById.get(r.id), ruleOf.get(r.kind === "document" ? r.category ?? "other" : r.kind), rules.length > 0),
+				...archiveInfo(archiveById.get(r.id), ruleOf.get(r.kind === "document" ? r.category ?? "other" : r.kind), rules.length > 0, r.archived),
 			};
 		});
 		this.refreshTree();
@@ -383,7 +383,9 @@ const triggerTexts: Record<string, string> = {
 
 /** Archivstatus je Dokument (B5): archiviert / wird archiviert / nicht archivpflichtig. */
 function archiveInfo(record: { status: string; retainUntil: string | null } | undefined, rule: { enabled: boolean; trigger: string; retentionYears: number } | undefined,
-	known: boolean): { archiveIcon: string; archiveText: string; archiveColor: string } {
+	known: boolean, contentArchived = false): { archiveIcon: string; archiveText: string; archiveColor: string } {
+	// Akte ausgelagert: Das Original liegt nur noch auf dem Archivserver und wird beim Öffnen von dort geladen.
+	if (contentArchived) return { archiveIcon: "sap-icon://inbox", archiveText: "Im Archiv, wird beim Öffnen vom Archivserver geladen", archiveColor: "Neutral" };
 	const status = record?.status.toLowerCase();
 	if (status === "archived") return { archiveIcon: "sap-icon://locked", archiveText: `Archiviert${record?.retainUntil ? ` (aufbewahrt bis ${new Date(record.retainUntil).toLocaleDateString("de-DE")})` : ""}`, archiveColor: "Positive" };
 	if (status === "pending") return { archiveIcon: "sap-icon://pending", archiveText: "Wird archiviert", archiveColor: "Critical" };

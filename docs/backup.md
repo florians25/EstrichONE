@@ -219,7 +219,7 @@ Anforderung der API (`requests/offload-backup.list` im Statusverzeichnis, Ergebn
 Zielen einen eigenen Snapshot mit genau diesen Dateien an (`restic backup --tag estrichone-auslagerung
 --files-from-verbatim …`). Diese Snapshots tragen nicht den Tag `estrichone` – Liste im Backup Center, „latest“ und
 Aufbewahrung lassen sie unberührt, sie bleiben dauerhaft. Erst nach „succeeded“ in allen Zielen wird lokal gelöscht.
-Der Zwischenspeicher `.offload-cache` ist von den normalen Sicherungen ausgenommen.
+Der Zwischenspeicher `.offload-cache` (auch `.offload-cache/archive` für Originale, die beim Öffnen ausgelagerter Akten vom Archivserver geholt werden) ist von den normalen Sicherungen ausgenommen.
 
 - **Wiederherstellen (ganzes System)** bringt Datenbank, Schlüsselring und lokale Dateien zurück; ausgelagerte Originale
   liegen weiter auf dem Storage (Abgleich nach dem Start, siehe docs/speicher.md). Der Papierkorb des Storage (30 Tage)

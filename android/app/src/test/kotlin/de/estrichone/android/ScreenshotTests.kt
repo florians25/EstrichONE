@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.estrichone.android.ui.Appearance
@@ -80,9 +82,20 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         return model
     }
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private fun shot(name: String, act: (() -> Unit)? = null, content: @Composable () -> Unit) {
         compose.setContent { EstrichTheme(appearance) { content() } }
         compose.waitForIdle()
+        if (act != null) {
+            // Erst laden lassen, dann bedienen (z. B. ein Dokument öffnen).
+            repeat(4) {
+                Thread.sleep(200)
+                ShadowLooper.idleMainLooper()
+                compose.mainClock.advanceTimeBy(500)
+                compose.waitForIdle()
+            }
+            act()
+            compose.waitForIdle()
+        }
         // Vorschaubilder und Abrufe laufen im Hintergrund.
         repeat(8) {
             Thread.sleep(200)
@@ -97,13 +110,13 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     private fun main(name: String, tab: Tab, routes: (Session) -> List<Route>) = scene(name, tab, {}, routes)
 
-    /** Hauptansicht mit vorbereitetem Modell (z. B. Zustand des App-Updates). */
-    private fun scene(name: String, tab: Tab, prepare: (AppModel) -> Unit, routes: (Session) -> List<Route>) {
+    /** Hauptansicht mit vorbereitetem Modell (z. B. Zustand des App-Updates), [act] bedient sie vor der Aufnahme. */
+    private fun scene(name: String, tab: Tab, prepare: (AppModel) -> Unit, act: (() -> Unit)? = null, routes: (Session) -> List<Route>) {
         val model = demo()
         prepare(model)
         val session = model.session.value!!
         val stack = routes(session)
-        shot(name) {
+        shot(name, act) {
             val nav = remember { Nav(tab).also { it.set(tab, stack) } }
             MainScreen(model, session, nav)
         }
@@ -248,6 +261,27 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     @Test
     fun fotos() = main("fotos", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Photos)))
+
+    /** Ausgelagerte Akte (Kindergarten, abgeschlossen): Vorschaubilder wie gewohnt, mit Archiv-Symbol. */
+    @Test
+    fun archivFotos() = main("archiv-fotos", Tab.Bauakten, listOf(Route.Bauakte(DemoData.KITA), Route.Area(DemoData.KITA, AreaKind.Photos)))
+
+    private fun archiveDocument(name: String, down: Boolean) = scene(name, Tab.Bauakten, { model ->
+        val demo = model.session.value!!.demo!!
+        demo.archiveDown = down
+        // Beim Öffnen: Ladeanzeige bleibt für die Aufnahme stehen; bei ausgefallenem Archivserver kommt die Meldung gleich.
+        demo.archiveDelayMillis = if (down) 50 else 20_000
+    }, act = {
+        compose.onNodeWithTag("document-Abnahme: abgenommen").performClick()
+    }) { listOf(Route.Bauakte(DemoData.KITA), Route.Area(DemoData.KITA, AreaKind.Documents)) }
+
+    /** Archiviertes Dokument öffnen: „Wird aus dem Archiv geladen …“. */
+    @Test
+    fun archivOeffnen() = archiveDocument("archiv-oeffnen", down = false)
+
+    /** Archivserver nicht erreichbar: verständliche Meldung oben mit „Erneut versuchen“. */
+    @Test
+    fun archivFehler() = archiveDocument("archiv-fehler", down = true)
 
     @Test
     fun kamera() = main("kamera", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Camera(DemoData.EFH)))

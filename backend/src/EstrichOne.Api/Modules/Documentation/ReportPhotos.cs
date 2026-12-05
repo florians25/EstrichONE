@@ -10,24 +10,24 @@ public sealed record ReportPhoto(PdfImageResult Image, string Title, IReadOnlyLi
 /// <summary>
 /// Fotos aus der Bauakte für PDF-Ausdrucke (Bauaktenbericht, Erstbegehung, Abnahme). Quelle in dieser Reihenfolge:
 /// Vorschau-Variante <c>display</c> bzw. <c>large</c> (schon aufgerichtet), sonst das Original, auch wenn es auf den Storage
-/// ausgelagert ist. Archivierte (ausgelagerte) Akten, HEIC ohne Decoder und Videos erscheinen als Hinweisfeld.
+/// bzw. die Akte ins Archiv ausgelagert ist. HEIC ohne Decoder, Videos und ein nicht erreichbares Archiv erscheinen als Hinweisfeld.
 /// </summary>
 public sealed partial class ReportPhotos
 {
     private readonly LocalFileStorage storage;
-    private readonly OffloadService offload;
+    private readonly OriginalFiles originals;
     private readonly ILogger<ReportPhotos> logger;
 
-    internal ReportPhotos(LocalFileStorage storage, OffloadService offload, ILogger<ReportPhotos> logger)
+    internal ReportPhotos(LocalFileStorage storage, OriginalFiles originals, ILogger<ReportPhotos> logger)
     {
         this.storage = storage;
-        this.offload = offload;
+        this.originals = originals;
         this.logger = logger;
     }
 
     public const string VideoHint = "Video. Die Wiedergabe ist nur in der Bauakte möglich (Web oder App).";
 
-    public const string ArchivedHint = "Foto liegt im Aktenarchiv. Bitte die Akte unter Aktenarchiv abrufen und den Bericht erneut erzeugen.";
+    public const string ArchivedHint = "Foto liegt im Archiv, der Archivserver ist gerade nicht erreichbar. Bitte den Bericht später erneut erzeugen.";
 
     public async Task<PdfImageResult> LoadAsync(FileRecord file, CancellationToken cancellationToken)
     {
@@ -51,25 +51,25 @@ public sealed partial class ReportPhotos
                 }
             }
 
-            if (file.StorageKey is not { } key)
+            if (file.StorageKey is null)
             {
                 return PdfImageResult.Missing(PdfImages.UnreadableHint);
             }
 
-            string? original;
+            string original;
             try
             {
-                original = await offload.OriginalPathAsync(key, cancellationToken);
+                // Lokal, vom Storage oder (ausgelagerte Akte) vom Archivserver.
+                (original, _) = await originals.LocateAsync(file, cancellationToken);
             }
             catch (OffloadUnavailableException exception)
             {
                 LogUnavailable(logger, file.Id, exception.Message);
                 return PdfImageResult.Missing("Foto liegt auf dem Storage, der gerade nicht erreichbar ist. Bitte später erneut drucken.");
             }
-
-            if (original is null || !File.Exists(original))
+            catch (Exports.ArchiveUnavailableException exception)
             {
-                // Akte archiviert und ausgelagert: Originale und Vorschauen liegen nur noch auf dem Archivserver.
+                LogUnavailable(logger, file.Id, exception.Message);
                 return PdfImageResult.Missing(ArchivedHint);
             }
 

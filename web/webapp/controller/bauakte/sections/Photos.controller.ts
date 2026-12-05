@@ -7,6 +7,8 @@ import type Control from "sap/ui/core/Control";
 import GridList from "sap/f/GridList";
 import GridListItem from "sap/f/GridListItem";
 import VBox from "sap/m/VBox";
+import HBox from "sap/m/HBox";
+import Icon from "sap/ui/core/Icon";
 import Image from "sap/m/Image";
 import Text from "sap/m/Text";
 import ObjectStatus from "sap/m/ObjectStatus";
@@ -113,8 +115,13 @@ export default class Photos extends SectionBase {
 			press: (event) => this.onOpen(event),
 			content: [new VBox({
 				items: [
-					new Image({ src: "{ph>thumb}", alt: "{= ${ph>caption} || 'Foto vom ' + ${ph>dayKey} }", width: "100%", lazyLoading: true, decorative: false })
-						.addStyleClass("eoPhoto"),
+					new HBox({ renderType: "Bare", items: [
+						new Image({ src: "{ph>thumb}", alt: "{= ${ph>caption} || 'Foto vom ' + ${ph>dayKey} }", width: "100%", lazyLoading: true, decorative: false })
+							.addStyleClass("eoPhoto"),
+						// Original im Archiv: kleines Symbol, die Vorschau kommt wie gewohnt vom Server.
+						new Icon({ src: "sap-icon://inbox", tooltip: "Im Archiv, wird beim Öffnen geladen", visible: "{= !!${ph>archived} }" })
+							.addStyleClass("eoPhotoArchive"),
+					] }).addStyleClass("eoPhotoArchiveWrap"),
 					new VBox({ items: [
 						new Text({ text: "{= ${ph>caption} || ${ph>originalName} }", wrapping: false }),
 						// Formatter als Funktion: „.formatTaken“ löst nur eine XML-Ansicht auf – hier stand sonst der rohe ISO-Text.

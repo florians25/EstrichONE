@@ -38,6 +38,9 @@ public struct Feedback: Equatable, Sendable {
             Feedback(kind: .error, text: error.message)
         case .invalidResponse:
             Feedback(kind: .error, text: error.message, retryable: true)
+        case let .server(_, code, _) where code == "ARCHIVE_UNAVAILABLE":
+            // Archivserver vorübergehend weg: nichts ist verloren, später erneut versuchen.
+            Feedback(kind: .warning, text: error.serverMessage ?? ArchivedFiles.unreachable, retryable: true)
         case let .server(status, _, _):
             Feedback(kind: .error, text: error.message, retryable: status >= 500)
         }

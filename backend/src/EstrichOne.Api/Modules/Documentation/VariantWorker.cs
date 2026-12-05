@@ -51,14 +51,7 @@ internal sealed partial class VariantWorker(
                 ? storage.PathOf(file.StorageKey)
                 : await scope.ServiceProvider.GetRequiredService<OffloadService>().OriginalPathAsync(file.StorageKey, cancellationToken)
                     ?? storage.PathOf(file.StorageKey);
-            var original = await File.ReadAllBytesAsync(source, cancellationToken);
-            foreach (var (name, size) in Sizes)
-            {
-                // Kleine Stufen etwas höher, große etwas niedriger komprimiert: scharf am Bildschirm, wenig Speicher.
-                using var image = Image.ThumbnailBuffer(original, size, height: size, size: Enums.Size.Down);
-                await storage.WriteVariantAsync(id, name, image.WebpsaveBuffer(q: size <= 400 ? 82 : size <= 1400 ? 80 : 78, effort: 5,
-                    smartSubsample: true, keep: Enums.ForeignKeep.None), cancellationToken);
-            }
+            await RenderAsync(storage, id, source, Sizes, cancellationToken);
 
             file.SetVariants(VariantState.Ready);
         }
@@ -95,6 +88,26 @@ internal sealed partial class VariantWorker(
             }
         }
     }
+
+    /// <summary>
+    /// Stufen aus dem Original erzeugen (WebP, ohne Metadaten). Auch für ausgelagerte Akten: Vorschauen bleiben beim Auslagern
+    /// erhalten bzw. entstehen bei Bedarf neu aus dem Original vom Archivserver. Wirft <see cref="VipsException"/>.
+    /// </summary>
+    public static async Task RenderAsync(LocalFileStorage storage, Guid id, string source, IEnumerable<(string Name, int Size)> sizes,
+        CancellationToken cancellationToken)
+    {
+        var original = await File.ReadAllBytesAsync(source, cancellationToken);
+        foreach (var (name, size) in sizes)
+        {
+            // Kleine Stufen etwas höher, große etwas niedriger komprimiert: scharf am Bildschirm, wenig Speicher.
+            using var image = Image.ThumbnailBuffer(original, size, height: size, size: Enums.Size.Down);
+            await storage.WriteVariantAsync(id, name, image.WebpsaveBuffer(q: size <= 400 ? 82 : size <= 1400 ? 80 : 78, effort: 5,
+                smartSubsample: true, keep: Enums.ForeignKeep.None), cancellationToken);
+        }
+    }
+
+    /// <summary>Stufen, die auch bei ausgelagerten Akten im Produktivsystem bleiben (Listen, Galerien, Großansicht).</summary>
+    public static readonly (string Name, int Size)[] KeptWhenArchived = [("thumb", 320), ("display", 1280)];
 
     private async Task EnqueuePendingAsync(CancellationToken cancellationToken)
     {

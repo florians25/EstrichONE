@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Documentation;
 
-internal sealed class ArchivableDocuments(EstrichOneDbContext db, LocalFileStorage storage, System.Threading.Channels.Channel<Guid> variants,
-    OffloadService offload)
+internal sealed partial class ArchivableDocuments(EstrichOneDbContext db, LocalFileStorage storage, System.Threading.Channels.Channel<Guid> variants,
+    OffloadService offload, TimeProvider clock, ILogger<ArchivableDocuments> logger)
     : IArchivableDocuments
 {
     public IQueryable<ArchivableDocument> Query() =>
@@ -57,14 +57,45 @@ internal sealed class ArchivableDocuments(EstrichOneDbContext db, LocalFileStora
 
     public async Task EvictAsync(Guid fileId, CancellationToken cancellationToken)
     {
-        if (await RecordAsync(fileId, cancellationToken) is not { StorageKey: { } key })
+        if (await RecordAsync(fileId, cancellationToken) is not { StorageKey: { } key } file)
         {
             return;
         }
 
-        // Dubletten teilen sich die Ablage: das Original nur löschen, wenn keine andere Datei es benutzt.
+        // Vorschauen (thumb, display) bleiben im Produktivsystem, damit Listen und Galerien in Web und Apps sofort Bilder
+        // zeigen. Fehlen sie noch (Erzeugung ausstehend), jetzt aus dem Original erzeugen, solange es noch lokal liegt.
+        if (file.Variants is VariantState.Ready or VariantState.Pending)
+        {
+            var missing = VariantWorker.KeptWhenArchived.Where(size => !File.Exists(storage.VariantPath(fileId, size.Name))).ToList();
+            string? source = null;
+            try
+            {
+                source = missing.Count == 0 ? null : await offload.OriginalPathAsync(key, cancellationToken);
+            }
+            catch (OffloadUnavailableException)
+            {
+                // Storage nicht erreichbar: Vorschau entsteht später bei Bedarf aus dem Original im Archiv.
+            }
+
+            if (source is not null && File.Exists(source))
+            {
+                try
+                {
+                    await VariantWorker.RenderAsync(storage, fileId, source, missing, cancellationToken);
+                    file.SetVariants(VariantState.Ready);
+                }
+                catch (NetVips.VipsException exception)
+                {
+                    LogPreviewFailed(logger, fileId, exception.Message);
+                }
+            }
+        }
+
+        // Dubletten teilen sich die Ablage: das Original nur löschen, wenn keine andere Datei es benutzt. Die große Stufe
+        // (2560 px) geht mit, die Großansicht nimmt dann „display“.
         var shared = await db.Set<FileRecord>().IgnoreQueryFilters().AnyAsync(f => f.StorageKey == key && f.Id != fileId, cancellationToken);
-        var paths = VariantWorker.Sizes.Select(size => storage.VariantPath(fileId, size.Name));
+        var paths = VariantWorker.Sizes.Where(size => VariantWorker.KeptWhenArchived.All(kept => kept.Name != size.Name))
+            .Select(size => storage.VariantPath(fileId, size.Name));
         foreach (var path in shared ? paths : paths.Prepend(storage.PathOf(key)))
         {
             if (File.Exists(path))
@@ -76,6 +107,30 @@ internal sealed class ArchivableDocuments(EstrichOneDbContext db, LocalFileStora
         if (!shared)
         {
             await offload.DiscardAsync(key, cancellationToken); // auch eine ausgelagerte Kopie aufgeben
+        }
+
+        // Kennzeichen „archiviert“ für Listen und Apps (über die Synchronisation). Gleichzeitige Änderungen: neu lesen.
+        var variantState = file.Variants;
+        for (var attempt = 1; ; attempt++)
+        {
+            if (!shared)
+            {
+                file.SetContentArchived(clock.GetUtcNow());
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < 5)
+            {
+                await db.Entry(file).ReloadAsync(cancellationToken);
+                if (variantState == VariantState.Ready)
+                {
+                    file.SetVariants(VariantState.Ready);
+                }
+            }
         }
     }
 
@@ -112,6 +167,7 @@ internal sealed class ArchivableDocuments(EstrichOneDbContext db, LocalFileStora
 
         File.Move(temp, path, overwrite: true);
         await offload.LocalRestoredAsync(key, cancellationToken);
+        file.SetContentArchived(null);
         if (file.Variants != VariantState.NotApplicable)
         {
             file.SetVariants(VariantState.Pending);
@@ -119,6 +175,10 @@ internal sealed class ArchivableDocuments(EstrichOneDbContext db, LocalFileStora
             await variants.Writer.WriteAsync(fileId, cancellationToken);
         }
 
+        await db.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Vorschau vor dem Auslagern von {FileId} nicht erzeugbar: {Reason}")]
+    private static partial void LogPreviewFailed(ILogger logger, Guid fileId, string reason);
 }

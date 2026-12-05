@@ -157,6 +157,26 @@ sieht ein **gelbes Banner** (`/system/health-banner`, Eintrag `offload` mit `adm
 nicht ausgeliefert) und bekommt täglich `storage.offload_unreachable`. Vorschaubilder und alle anderen Funktionen
 arbeiten weiter.
 
+### Dateien ausgelagerter Akten (Aktenarchiv)
+
+Das **Aktenarchiv** ist von der Speicher-Auslagerung getrennt: Eine abgeschlossene Bauakte wird komplett auf den
+**Archivserver** gebracht, danach entfernt der Server die Originale und die große Vorschaustufe (`large`) aus der
+Dateiablage. Die Vorschaustufen `thumb` (320 px) und `display` (1280 px) bleiben; fehlen sie, entstehen sie vor dem
+Entfernen bzw. bei Bedarf aus dem Original im Archiv. Die Datei erhält `archived = true` in Listen und Abgleich
+(`files.content_archived_at`), Web und Apps zeigen das Kennzeichen **Im Archiv**.
+
+`GET /files/{id}/content` holt das Original eines solchen Dokuments auf Anforderung vom Archivserver
+(`GET /api/v1/objects/{id}` über die gekoppelte Verbindung), prüft es gegen die SHA-256 und liefert es aus (mit `Range`,
+Kopfzeile `X-EstrichOne-Storage: archive`). Es bleibt im Zwischenspeicher `<Dateiablage>/.offload-cache/archive`
+(Standard höchstens 2048 MB, `EstrichOne:Archive:CacheLimitMb`, nicht in der Sicherung). ZIP-Download, Berichte mit Fotos
+und das Subunternehmerportal nutzen denselben Weg.
+
+**Archivserver nicht erreichbar:** `503` mit `code = ARCHIVE_UNAVAILABLE` („Die Datei liegt im Archiv. Der Archivserver ist
+gerade nicht erreichbar. Es gehen keine Daten verloren …“), kennt er die Datei nicht, `404` mit `ARCHIVE_NOT_FOUND`.
+Vorschaubilder bleiben sichtbar. Die Apps laden archivierte Dateien nicht automatisch vorab; einzelne Dokumente lassen
+sich dort **Offline verfügbar machen**. Bearbeiten setzt weiterhin **Abrufen** und **Entsperren** voraus (423 bei
+Schreibzugriffen).
+
 ### Rückholen
 
 *Ausgelagert* → je Datei **Zurückholen**, je Bauakte **Wieder lokal speichern** oder unten **Alles wieder lokal

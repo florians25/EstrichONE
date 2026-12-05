@@ -11,6 +11,7 @@ final class DemoSwitches: @unchecked Sendable {
     private var _archiveDown = false
     private var _maintenance = false
     private var _outage = false
+    private var _archiveDelay: Duration = .milliseconds(1500)
 
     var backupDown: Bool {
         get { lock.withLock { _backupDown } }
@@ -32,8 +33,15 @@ final class DemoSwitches: @unchecked Sendable {
         set { lock.withLock { _outage = newValue } }
     }
 
+    /// Wartezeit, bis das Original einer archivierten Datei „vom Archivserver“ kommt (Ladeanzeige sichtbar).
+    var archiveDelay: Duration {
+        get { lock.withLock { _archiveDelay } }
+        set { lock.withLock { _archiveDelay = newValue } }
+    }
+
     func reset() {
         lock.withLock {
+            _archiveDelay = .milliseconds(1500)
             _backupDown = false
             _archiveDown = false
             _maintenance = false

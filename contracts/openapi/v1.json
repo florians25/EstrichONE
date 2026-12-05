@@ -45966,6 +45966,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "archived": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

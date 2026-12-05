@@ -129,6 +129,28 @@ export function offloadFileRow(f: OffloadedFileDto): Record<string, unknown> {
 
 export interface StorageHint { type: "Information" | "Error"; text: string }
 
+/** Hinweis während des Ladens einer archivierten Datei (vor der Antwort des Servers). */
+export const ARCHIVE_LOADING = "Wird aus dem Archiv geladen. Das Original liegt auf dem Archivserver, das Öffnen kann einen Moment dauern.";
+
+/**
+ * Hinweis beim Öffnen einer Datei, deren Akte ins Archiv ausgelagert ist: „wird aus dem Archiv geladen“ bzw. klare Meldung,
+ * wenn der Archivserver nicht erreichbar ist (503 ARCHIVE_UNAVAILABLE). Der Abruf des ersten Bytes holt das Original
+ * zugleich in den Zwischenspeicher des Servers. Nicht archivierte Dateien: null.
+ */
+export async function archiveHint(file: { id: string; archived?: boolean }, fetcher: typeof fetch = fetch): Promise<StorageHint | null> {
+	if (!file.archived) return null;
+	try {
+		const probe = await fetcher(`/api/v1/files/${encodeURIComponent(file.id)}/content`, { credentials: "same-origin", headers: { Range: "bytes=0-0" } });
+		if (probe.status === 503 || probe.status === 404) {
+			const problem = (await probe.json().catch(() => null)) as { detail?: string } | null;
+			return { type: "Error", text: problem?.detail ?? "Der Archivserver ist gerade nicht erreichbar. Es gehen keine Daten verloren. Bitte später erneut versuchen." };
+		}
+		return { type: "Information", text: "Die Datei liegt im Archiv und wurde vom Archivserver geladen." };
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Hinweis beim Öffnen einer Datei, deren Original ausgelagert ist („wird vom Storage geladen“) bzw. klare Meldung, wenn der
  * Storage nicht erreichbar ist. Der Abruf des ersten Bytes lädt das Original zugleich in den Zwischenspeicher des Servers.

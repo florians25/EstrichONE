@@ -83,7 +83,8 @@ public sealed class LocalFileStorage(Microsoft.Extensions.Options.IOptions<FileS
     {
         var path = VariantPath(id, variant);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporary = path + ".tmp";
+        // Eindeutig, damit gleichzeitiges Erzeugen derselben Stufe (Abruf aus dem Archiv) sich nicht stört.
+        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         await File.WriteAllBytesAsync(temporary, content, cancellationToken);
         File.Move(temporary, path, overwrite: true);
     }

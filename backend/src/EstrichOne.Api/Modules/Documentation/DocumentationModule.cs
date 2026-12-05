@@ -23,7 +23,7 @@ public sealed class DocumentationModule : IModule
         services.AddScoped<Exports.IPortalFiles, PortalFiles>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<Exports.IArchivableDocuments, ArchivableDocuments>();
-        services.AddScoped(provider => new ReportPhotos(provider.GetRequiredService<LocalFileStorage>(), provider.GetRequiredService<OffloadService>(),
+        services.AddScoped(provider => new ReportPhotos(provider.GetRequiredService<LocalFileStorage>(), provider.GetRequiredService<OriginalFiles>(),
             provider.GetRequiredService<ILogger<ReportPhotos>>()));
         services.AddScoped<BauakteReportBuilder>();
         services.AddScoped<IBauakteHintSource, DocumentationHints>();
@@ -43,6 +43,8 @@ public sealed class DocumentationModule : IModule
         // Speicher-Auslagerung auf den Storage (Kombiserver/Archivrechner), docs/speicher.md
         services.AddSingleton<OffloadProgress>();
         services.AddSingleton<OffloadCache>();
+        services.AddSingleton<ArchiveFileCache>();
+        services.AddScoped<OriginalFiles>();
         services.AddScoped<OffloadService>();
         services.AddScoped<Exports.IOffloadHealth, OffloadHealth>();
         services.AddScoped<Exports.IFileArchiveState, OffloadFrozenFiles>();

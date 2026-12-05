@@ -33,7 +33,10 @@ public interface IArchivableDocuments
     /// <summary>Liegt der Inhalt im Produktivsystem (nicht ausgelagert)?</summary>
     Task<bool> HasContentAsync(Guid fileId, CancellationToken cancellationToken);
 
-    /// <summary>Inhalt und Vorschauen aus dem Produktivsystem entfernen (Aktenarchivierung). Metadaten bleiben.</summary>
+    /// <summary>
+    /// Inhalt aus dem Produktivsystem entfernen (Aktenarchivierung). Metadaten und die Vorschauen thumb und display bleiben,
+    /// die Datei ist danach als „archiviert“ gekennzeichnet und wird beim Öffnen vom Archivserver geholt.
+    /// </summary>
     Task EvictAsync(Guid fileId, CancellationToken cancellationToken);
 
     /// <summary>Inhalt aus dem Archiv zurückspielen; prüft die SHA-256 und erzeugt Vorschauen neu.</summary>

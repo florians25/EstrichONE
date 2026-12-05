@@ -16,10 +16,11 @@ struct FieldWorkTests {
         return (store, FileVault(directory: directory.appending(path: "files"), key: key))
     }
 
-    private func file(kind: String, size: Int64 = 1000, stored: Bool = true, created: String = "2026-11-20T08:00:00Z", id: UUID = UUID()) -> FileItem {
+    private func file(kind: String, size: Int64 = 1000, stored: Bool = true, created: String = "2026-11-20T08:00:00Z", id: UUID = UUID(),
+                      archived: Bool = false) -> FileItem {
         FileItem(LocalEntity(type: .file, id: id, data: .object([
             "kind": .string(kind), "sizeBytes": .number(Double(size)), "state": .string(stored ? "stored" : "awaitingUpload"),
-            "createdAt": .string(created), "capturedAt": .string(created),
+            "createdAt": .string(created), "capturedAt": .string(created), "archived": .bool(archived),
             "contentType": .string(kind == "document" ? "application/pdf" : "image/jpeg"),
         ]), syncState: .synced))
     }
@@ -239,6 +240,66 @@ struct FieldWorkTests {
         #expect(!index.contains(remote) && index.lastPlanned.isEmpty)
         for id in expired { service.removeOfflineCopy(of: id) }
         #expect(!service.hasLocalCopy(of: remote) && service.hasLocalCopy(of: own))
+    }
+
+    @Test("Archivierte Dateien: gekennzeichnet, nicht automatisch für unterwegs geladen, nicht mitgezählt")
+    func archivedFilesAreNotPlanned() {
+        let plan = file(kind: "document"), archivedPlan = file(kind: "document", archived: true)
+        let photo = file(kind: "photo"), archivedPhoto = file(kind: "photo", archived: true)
+        #expect(archivedPlan.isArchived && !plan.isArchived)
+        // Ältere Datensätze ohne Feld gelten als nicht archiviert.
+        #expect(!FileItem(LocalEntity(type: .file, id: UUID(), data: .object(["kind": .string("photo")]), syncState: .synced)).isArchived)
+
+        let wanted = OfflinePlan.wanted(files: [plan, archivedPlan, photo, archivedPhoto])
+        #expect(Set(wanted.map(\.id)) == [plan.id, photo.id])
+
+        let availability = OfflineAvailability(files: [plan, archivedPlan, photo, archivedPhoto], present: [plan.id, photo.id], isPlanned: true)
+        #expect(availability.state == .complete && availability.documents == 1 && availability.photos == 1)
+
+        #expect(ArchivedFiles.loadingMessage(for: archivedPlan) == "Wird aus dem Archiv geladen …")
+        #expect(ArchivedFiles.loadingMessage(for: plan) == "Wird geladen …")
+        #expect(ArchivedFiles.detail(for: archivedPhoto) == "Im Archiv, wird beim Öffnen geladen" && ArchivedFiles.detail(for: photo) == nil)
+    }
+
+    @Test("Archivierte Datei öffnen: Archivserver weg ergibt Warnung mit erneut versuchen, fehlt sie im Archiv, Fehler")
+    func archivedFileErrors() {
+        let archived = file(kind: "document", archived: true)
+        let unavailable = ArchivedFiles.feedback(for: .server(status: 503, code: "ARCHIVE_UNAVAILABLE",
+            message: "Die Datei liegt im Archiv. Der Archivserver ist gerade nicht erreichbar."), file: archived)
+        #expect(unavailable == Feedback(kind: .warning, text: "Die Datei liegt im Archiv. Der Archivserver ist gerade nicht erreichbar.", retryable: true))
+        // Ohne Text vom Server: eigener, verständlicher Hinweis.
+        let silent = ArchivedFiles.feedback(for: .server(status: 503, code: "ARCHIVE_UNAVAILABLE", message: nil), file: archived)
+        #expect(silent.kind == .warning && silent.retryable && silent.text.contains("Es gehen keine Daten verloren"))
+        #expect(Feedback.of(.server(status: 503, code: "ARCHIVE_UNAVAILABLE", message: nil)) == silent)
+
+        let missing = ArchivedFiles.feedback(for: .server(status: 404, code: "ARCHIVE_NOT_FOUND", message: nil), file: archived)
+        #expect(missing.kind == .error && !missing.retryable && missing.text.contains("Verwaltung"))
+
+        let offline = ArchivedFiles.feedback(for: .offline, file: archived)
+        #expect(offline.kind == .error && offline.retryable && offline.text.contains("liegt im Archiv"))
+        let offlineCurrent = ArchivedFiles.feedback(for: .offline, file: file(kind: "document"))
+        #expect(offlineCurrent.text.hasPrefix("Die Datei konnte nicht geladen werden.") && offlineCurrent.retryable)
+    }
+
+    @Test("„Offline verfügbar machen“: bleibt beim Aufräumen, lässt sich wieder freigeben, ältere Verzeichnisse lesbar")
+    func manualOfflineCopies() throws {
+        let bauakte = UUID(), manual = UUID(), planned = UUID()
+        let start = date("2026-11-20T08:00:00Z")
+        var index = OfflineIndex()
+        index.add(planned, bauakteId: bauakte, bytes: 10, at: start)
+        index.addManual(manual, bauakteId: bauakte, bytes: 20, at: start)
+        #expect(index.isManual(manual) && !index.isManual(planned) && index.totalBytes == 30)
+
+        let expired = index.removeExpired(planned: [], now: start.addingTimeInterval(30 * 86_400))
+        #expect(expired == [planned] && index.contains(manual))
+
+        #expect(index.removeManual(manual) && !index.contains(manual))
+        #expect(!index.removeManual(planned))
+
+        // Verzeichnis aus einer früheren Version (ohne „manual“) wird weiter gelesen.
+        let old = #"{"files":{"\#(planned.uuidString.lowercased())":{"bauakteId":"\#(bauakte.uuidString)","bytes":5,"storedAt":"2026-11-20T08:00:00Z"}},"pinned":[],"lastPlanned":{}}"#
+        let decoded = try JSONCoding.decoder.decode(OfflineIndex.self, from: Data(old.utf8))
+        #expect(decoded.contains(planned) && !decoded.isManual(planned))
     }
 
     // MARK: Ankunft und Abschluss

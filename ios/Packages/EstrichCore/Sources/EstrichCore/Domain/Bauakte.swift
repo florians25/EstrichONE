@@ -391,6 +391,9 @@ public struct FileItem: Identifiable, Equatable, Sendable {
     public let createdAt: Date?
     /// `stored`, sobald der Server den Inhalt vollständig hat.
     public let isStoredOnServer: Bool
+    /// Die Akte ist ausgelagert: Das Original liegt auf dem Archivserver, Vorschaubilder bleiben auf dem Server.
+    /// Beim Öffnen holt der Server das Original aus dem Archiv (dauert etwas länger, braucht den Archivserver).
+    public let isArchived: Bool
     public let syncState: SyncState
 
     public init(_ entity: LocalEntity) {
@@ -406,6 +409,7 @@ public struct FileItem: Identifiable, Equatable, Sendable {
         capturedAt = data["capturedAt"]?.string.flatMap(APIDate.parse)
         createdAt = data["createdAt"]?.string.flatMap(APIDate.parse)
         isStoredOnServer = data["state"]?.string == "stored"
+        isArchived = data["archived"]?.bool == true
         syncState = entity.syncState
     }
 

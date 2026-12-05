@@ -2582,6 +2582,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("category");
 
+                    b.Property<DateTimeOffset?>("ContentArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("content_archived_at");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(100)

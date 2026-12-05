@@ -282,6 +282,11 @@ class AppModel(private val context: Context, private val platform: Platform = Pl
         _banner.value = BannerMessage(Feedback(FeedbackKind.Error, text, retryable = retry != null), retry)
     }
 
+    /** Rückmeldung aus dem Kern (z. B. [de.estrichone.core.ArchivedFiles.feedback]); „Erneut versuchen“ nur, wenn sinnvoll. */
+    fun show(feedback: Feedback, retry: (() -> Unit)? = null) {
+        _banner.value = BannerMessage(feedback, retry.takeIf { feedback.retryable })
+    }
+
     fun dismissBanner(id: Long) {
         if (_banner.value?.id == id) _banner.value = null
     }

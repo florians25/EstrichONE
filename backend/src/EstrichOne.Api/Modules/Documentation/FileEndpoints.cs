@@ -48,11 +48,15 @@ public sealed record UpdateFileDetailsRequest(
 /// <summary>Beschriftung und Dokumentart nachträglich ändern.</summary>
 public sealed record UpdateFileRequest([property: MaxLength(500)] string? Caption, [property: MaxLength(30)] string? Category);
 
+/// <summary>
+/// Datei mit Metadaten. <c>Archived</c>: Das Original liegt nur auf dem Archivserver (Akte ausgelagert). Vorschauen kommen
+/// wie gewohnt sofort, das Original holt der Server beim Öffnen vom Archivserver (503 ARCHIVE_UNAVAILABLE, wenn er nicht erreichbar ist).
+/// </summary>
 public sealed record FileResponse(
     Guid Id, Guid? BauakteId, FileKind Kind, FileState State, VariantState Variants, string OriginalName, string ContentType,
     long SizeBytes, string Sha256, string? Caption, DateTimeOffset? CapturedAt, double? Latitude, double? Longitude,
     Guid UploadedByUserId, DateTimeOffset CreatedAt, long Version, string? Category = null, string? Folder = null,
-    Guid? RoomId = null, Guid? WorkItemId = null, Guid? PreviousVersionId = null);
+    Guid? RoomId = null, Guid? WorkItemId = null, Guid? PreviousVersionId = null, bool Archived = false);
 
 public sealed record UploadStatus(Guid Id, long ReceivedBytes, long SizeBytes, FileState State);
 
@@ -281,7 +285,7 @@ internal static class FileEndpoints
     /// synchrones Schreiben in die Antwort, ZipArchive schreibt synchron.
     /// </summary>
     private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> ArchiveAsync(
-        Guid bauakteId, [FromQuery] string ids, EstrichOneDbContext db, IBauakteAccess access, OffloadService offload,
+        Guid bauakteId, [FromQuery] string ids, EstrichOneDbContext db, IBauakteAccess access, OriginalFiles originals,
         CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(bauakteId, cancellationToken))
@@ -304,19 +308,22 @@ internal static class FileEndpoints
             return ProblemFor(FileFailure.NotFound);
         }
 
-        // Ausgelagerte Originale vorab vom Storage holen: Ist er nicht erreichbar, klare Meldung statt eines halben ZIP.
+        // Ausgelagerte Originale vorab vom Storage bzw. Archivserver holen: Ist er nicht erreichbar, klare Meldung statt eines halben ZIP.
         var paths = new Dictionary<Guid, string>();
         try
         {
             foreach (var file in files)
             {
-                paths[file.Id] = await offload.OriginalPathAsync(file.StorageKey!, cancellationToken)
-                    ?? throw new OffloadUnavailableException($"Original von „{file.OriginalName}“ nicht auffindbar.");
+                paths[file.Id] = (await originals.LocateAsync(file, cancellationToken)).Path;
             }
         }
         catch (OffloadUnavailableException exception)
         {
             return OffloadProblem(exception);
+        }
+        catch (Exports.ArchiveUnavailableException exception)
+        {
+            return ArchiveProblem(exception);
         }
 
         var temp = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920,
@@ -408,7 +415,7 @@ internal static class FileEndpoints
         await service.FindReadableAsync(id, cancellationToken) is { } file ? TypedResults.Ok(ToResponse(file)) : ProblemFor(FileFailure.NotFound);
 
     private static async Task<Results<PhysicalFileHttpResult, ProblemHttpResult>> DownloadAsync(
-        Guid id, FileService service, LocalFileStorage storage, OffloadService offload, HttpContext http, CancellationToken cancellationToken,
+        Guid id, FileService service, LocalFileStorage storage, OriginalFiles originals, HttpContext http, CancellationToken cancellationToken,
         [FromQuery] string variant = "original")
     {
         var file = await service.FindReadableAsync(id, cancellationToken);
@@ -422,11 +429,34 @@ internal static class FileEndpoints
             switch (file.Variants)
             {
                 case VariantState.Ready:
-                    // Ältere Dateien haben noch keine Stufe „large“: dann die größte vorhandene.
+                    // Ältere Dateien haben noch keine Stufe „large“, ausgelagerte Akten behalten nur thumb und display:
+                    // dann die größte vorhandene.
                     var path = storage.VariantPath(id, variant);
                     if (variant == "large" && !File.Exists(path))
                     {
                         path = storage.VariantPath(id, "display");
+                    }
+
+                    if (!File.Exists(path))
+                    {
+                        // Vor dieser Version ausgelagerte Akten: Vorschau einmal aus dem Original vom Archivserver erzeugen.
+                        try
+                        {
+                            if (!await originals.EnsureVariantsAsync(file, cancellationToken))
+                            {
+                                return Problem(StatusCodes.Status404NotFound, "VARIANT_NOT_AVAILABLE", "Für diese Datei gibt es keine Vorschau.");
+                            }
+                        }
+                        catch (OffloadUnavailableException exception)
+                        {
+                            return OffloadProblem(exception);
+                        }
+                        catch (Exports.ArchiveUnavailableException exception)
+                        {
+                            return ArchiveProblem(exception);
+                        }
+
+                        path = storage.VariantPath(id, variant == "large" ? "display" : variant);
                     }
 
                     return TypedResults.PhysicalFile(path, "image/webp", enableRangeProcessing: true);
@@ -458,21 +488,27 @@ internal static class FileEndpoints
         }
 
         string original;
+        OriginalSource source;
         try
         {
-            original = await offload.OriginalPathAsync(file.StorageKey, cancellationToken) ?? storage.PathOf(file.StorageKey);
+            (original, source) = await originals.LocateAsync(file, cancellationToken);
         }
         catch (OffloadUnavailableException exception)
         {
             return OffloadProblem(exception);
         }
-
-        if (original != storage.PathOf(file.StorageKey))
+        catch (Exports.ArchiveUnavailableException exception)
         {
-            // Hinweis für Clients: Original kam vom Storage (Speicher-Auslagerung), nicht von der lokalen Platte.
-            http.Response.Headers["X-EstrichOne-Storage"] = "offload";
+            return ArchiveProblem(exception);
         }
 
+        if (source != OriginalSource.Local)
+        {
+            // Hinweis für Clients: Original kam vom Storage (Speicher-Auslagerung) bzw. vom Archivserver (ausgelagerte Akte).
+            http.Response.Headers["X-EstrichOne-Storage"] = source == OriginalSource.Archive ? "archive" : "offload";
+        }
+
+        // Range (Videos) wie bei lokalen Dateien: Das Original liegt nach dem ersten Abruf im Zwischenspeicher.
         return TypedResults.PhysicalFile(original, contentType, fileDownloadName: inline ? null : file.OriginalName, enableRangeProcessing: true);
     }
 
@@ -521,7 +557,7 @@ internal static class FileEndpoints
 
     internal static FileResponse ToResponse(FileRecord f) => new(f.Id, f.BauakteId, f.Kind, f.State, f.Variants, f.OriginalName,
         f.ContentType, f.SizeBytes, f.Sha256, f.Caption, f.CapturedAt, f.Latitude, f.Longitude, f.UploadedByUserId, f.CreatedAt, f.Version,
-        f.Category, f.Folder, f.RoomId, f.WorkItemId, f.PreviousVersionId);
+        f.Category, f.Folder, f.RoomId, f.WorkItemId, f.PreviousVersionId, f.ContentArchivedAt is not null);
 
     private static ProblemHttpResult ProblemFor(FileFailure failure) => failure switch
     {
@@ -543,6 +579,16 @@ internal static class FileEndpoints
     internal static ProblemHttpResult OffloadProblem(OffloadUnavailableException exception) =>
         TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Datei liegt auf dem Storage", detail: exception.Message,
             extensions: new Dictionary<string, object?> { ["code"] = "OFFLOAD_UNAVAILABLE" });
+
+    /// <summary>
+    /// Original liegt nur auf dem Archivserver (ausgelagerte Akte), der gerade nicht erreichbar ist: 503 mit Code
+    /// ARCHIVE_UNAVAILABLE. Fehlt die Datei dort, 404 mit Code ARCHIVE_NOT_FOUND.
+    /// </summary>
+    internal static ProblemHttpResult ArchiveProblem(Exports.ArchiveUnavailableException exception) => exception.NotFound
+        ? TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Datei im Archiv nicht gefunden", detail: exception.Message,
+            extensions: new Dictionary<string, object?> { ["code"] = "ARCHIVE_NOT_FOUND" })
+        : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Archiv nicht erreichbar", detail: exception.Message,
+            extensions: new Dictionary<string, object?> { ["code"] = "ARCHIVE_UNAVAILABLE" });
 
     private static ProblemHttpResult Problem(int status, string code, string title) =>
         TypedResults.Problem(statusCode: status, title: title, extensions: new Dictionary<string, object?> { ["code"] = code });

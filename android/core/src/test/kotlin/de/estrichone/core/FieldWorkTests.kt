@@ -115,6 +115,63 @@ class FieldWorkTests {
     }
 
     @Test
+    @DisplayName("Archivierte Dateien: gekennzeichnet, nicht automatisch vorab geladen, nicht mitgezählt; von Hand offline gemacht bleibt")
+    fun archivedFiles() {
+        val plan = file("kind" to "document", "state" to "stored", "sizeBytes" to 1000)
+        val archivedPlan = file("kind" to "document", "state" to "stored", "sizeBytes" to 1000, "archived" to true)
+        val photo = file("kind" to "photo", "state" to "stored", "sizeBytes" to 900_000)
+        val archivedPhoto = file("kind" to "photo", "state" to "stored", "sizeBytes" to 900_000, "archived" to true)
+        assertTrue(archivedPlan.isArchived)
+        assertFalse(plan.isArchived)
+        // Ältere Datensätze ohne Feld gelten als nicht archiviert.
+        assertFalse(file("kind" to "photo").isArchived)
+
+        val wanted = OfflinePack.wanted(listOf(plan, archivedPlan, photo, archivedPhoto))
+        assertEquals(listOf(plan.id, OfflinePack.previewKey(photo.id)), wanted.map { it.key })
+
+        // „Auf dem Gerät verfügbar“ zählt archivierte Dokumente nur, wenn sie von Hand geladen wurden.
+        assertTrue(OfflinePack.state(listOf(plan, archivedPlan), mapOf(plan.id to 10L)).isComplete)
+        assertEquals("Auf dem Gerät verfügbar, mit 2 Dokumenten",
+            OfflinePack.state(listOf(plan, archivedPlan), mapOf(plan.id to 10L, archivedPlan.id to 10L)).text)
+
+        // Von Hand offline verfügbar gemacht: wird beim Aufräumen nicht entfernt.
+        val todo = OfflinePack.plan(wanted, mapOf(plan.id to 10L, archivedPlan.id to 10L, "alt" to 5L), manual = setOf(archivedPlan.id))
+        assertEquals(listOf("alt"), todo.evict)
+        val store = LocalStore(MemoryStorage())
+        assertEquals(emptySet<String>(), OfflinePack.manual(store))
+        OfflinePack.rememberManual(store, setOf(archivedPlan.id))
+        assertEquals(setOf(archivedPlan.id), OfflinePack.manual(store))
+        OfflinePack.rememberManual(store, emptySet())
+        assertEquals(emptySet<String>(), OfflinePack.manual(store))
+
+        assertEquals("Wird aus dem Archiv geladen …", ArchivedFiles.loadingText(archivedPlan))
+        assertEquals("Wird geladen …", ArchivedFiles.loadingText(plan))
+        assertEquals("Im Archiv, wird beim Öffnen geladen", ArchivedFiles.detail(archivedPhoto))
+        assertEquals("Im Archiv, offline verfügbar", ArchivedFiles.detail(archivedPlan, keptOffline = true))
+        assertNull(ArchivedFiles.detail(photo))
+    }
+
+    @Test
+    @DisplayName("Archivierte Datei öffnen: Archivserver weg ergibt Warnung mit erneut versuchen, fehlt sie im Archiv, Fehler; ohne Netz verständlich")
+    fun archivedFileErrors() {
+        val archived = file("kind" to "document", "state" to "stored", "archived" to true)
+        val unavailable = ArchivedFiles.feedback(ApiException(503, "ARCHIVE_UNAVAILABLE", "Der Archivserver ist gerade nicht erreichbar."), archived)
+        assertEquals(Feedback(FeedbackKind.Warning, "Der Archivserver ist gerade nicht erreichbar.", retryable = true), unavailable)
+        assertEquals(unavailable, Feedback.of(ApiException(503, "ARCHIVE_UNAVAILABLE", "Der Archivserver ist gerade nicht erreichbar.")))
+
+        val missing = ArchivedFiles.feedback(ApiException(404, "ARCHIVE_NOT_FOUND", "Die Datei wurde im Archiv nicht gefunden."), archived)
+        assertEquals(FeedbackKind.Error, missing.kind)
+        assertFalse(missing.retryable)
+
+        val offline = ArchivedFiles.feedback(ApiException(0, null, "offline"), archived)
+        assertEquals(FeedbackKind.Error, offline.kind)
+        assertTrue(offline.retryable)
+        assertTrue(offline.text.contains("liegt im Archiv"), offline.text)
+        val current = ArchivedFiles.feedback(ApiException(0, null, "offline"), file("kind" to "document"))
+        assertTrue(current.text.startsWith("Die Datei konnte nicht geladen werden."), current.text)
+    }
+
+    @Test
     @DisplayName("Anzeige je Bauakte: „Auf dem Gerät verfügbar“ mit Dokumentenstand; eigene, noch nicht übertragene Dateien zählen als vorhanden")
     fun offlineState() {
         val a = file("kind" to "document", "state" to "stored", "sizeBytes" to 10)

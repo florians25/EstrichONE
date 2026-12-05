@@ -17,6 +17,8 @@ export default class MediaThumb extends Control {
 			kind: { type: "string", defaultValue: "image" },
 			/** Name für Screenreader und Tooltip. */
 			alt: { type: "string", defaultValue: "" },
+			/** Original liegt im Archiv: kleines Archiv-Symbol in der Ecke. */
+			archived: { type: "boolean", defaultValue: false },
 		},
 		events: { press: {} },
 	};
@@ -27,12 +29,13 @@ export default class MediaThumb extends Control {
 			const kind = String(control.getProperty("kind") || "image");
 			const alt = String(control.getProperty("alt") || "");
 			const src = String(control.getProperty("src") || "");
+			const archived = control.getProperty("archived") === true;
 			rm.openStart("button", control);
 			rm.attr("type", "button");
 			rm.class("eoMediaThumb");
 			rm.attr("data-kind", kind);
 			rm.attr("title", alt);
-			rm.attr("aria-label", `${kind === "video" ? "Video" : kind === "image" ? "Foto" : "Datei"} öffnen: ${alt}`);
+			rm.attr("aria-label", `${kind === "video" ? "Video" : kind === "image" ? "Foto" : "Datei"} öffnen: ${alt}${archived ? ", im Archiv" : ""}`);
 			rm.openEnd();
 			if (kind === "video" && src) {
 				rm.openStart("video").class("eoMediaThumbMedia").attr("muted", "muted").attr("playsinline", "playsinline")
@@ -40,8 +43,17 @@ export default class MediaThumb extends Control {
 				rm.openStart("span").class("eoMediaThumbPlay").attr("aria-hidden", "true").openEnd().close("span");
 			} else if (kind === "image" && src) {
 				rm.voidStart("img").class("eoMediaThumbMedia").attr("loading", "lazy").attr("src", src).attr("alt", alt).voidEnd();
+			} else if (kind === "video") {
+				// Archiviertes Video: Symbol statt Standbild (das Standbild hieße, das Video vom Archivserver zu laden).
+				rm.icon("sap-icon://video", ["eoMediaThumbIcon"], { "aria-hidden": "true" });
+				rm.openStart("span").class("eoMediaThumbPlay").attr("aria-hidden", "true").openEnd().close("span");
 			} else {
 				rm.icon("sap-icon://document", ["eoMediaThumbIcon"], { "aria-hidden": "true" });
+			}
+			if (archived) {
+				rm.openStart("span").class("eoMediaThumbArchive").attr("title", "Im Archiv").attr("aria-hidden", "true").openEnd();
+				rm.icon("sap-icon://inbox", [], { "aria-hidden": "true" });
+				rm.close("span");
 			}
 			rm.close("button");
 		},

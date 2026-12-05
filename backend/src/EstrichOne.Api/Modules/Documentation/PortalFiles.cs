@@ -9,7 +9,7 @@ namespace EstrichOne.Api.Modules.Documentation;
 
 /// <summary>Dateien für das Subunternehmerportal (Freigabe prüft das Modul Subunternehmer).</summary>
 internal sealed class PortalFiles(
-    EstrichOneDbContext db, FileService files, LocalFileStorage storage, OffloadService offload, ICurrentUser currentUser,
+    EstrichOneDbContext db, FileService files, LocalFileStorage storage, OriginalFiles originals, ICurrentUser currentUser,
     IOptions<FileStorageSettings> settings, TimeProvider clock) : IPortalFiles
 {
     public async Task<IReadOnlyList<PortalFileInfo>> ListAsync(Guid bauakteId, CancellationToken cancellationToken)
@@ -54,9 +54,9 @@ internal sealed class PortalFiles(
         string path;
         try
         {
-            path = await offload.OriginalPathAsync(file.StorageKey, cancellationToken) ?? storage.PathOf(file.StorageKey);
+            (path, _) = await originals.LocateAsync(file, cancellationToken);
         }
-        catch (OffloadUnavailableException exception)
+        catch (Exception exception) when (exception is OffloadUnavailableException or ArchiveUnavailableException)
         {
             throw new InvalidOperationException(exception.Message, exception);
         }

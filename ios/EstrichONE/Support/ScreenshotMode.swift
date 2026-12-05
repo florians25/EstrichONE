@@ -121,6 +121,9 @@ final class ScreenshotDirector {
         model?.notice = scene == "sitzung-beendet"
             ? SessionEnd.passwordChanged.message + " Ihre Daten auf diesem Gerät bleiben erhalten."
             : nil
+        // „archiv-oeffnen“: Original kommt erst nach der Aufnahme (Ladeanzeige im Bild); „archiv-fehler“: Archivserver weg.
+        DemoSwitches.shared.archiveDelay = scene == "archiv-oeffnen" ? .seconds(60) : .milliseconds(1500)
+        DemoSwitches.shared.archiveDown = scene == "archiv-fehler"
         if scene.hasPrefix("wartung") {
             sync?.simulateMaintenance("Update auf Version 0.3, voraussichtlich bis 7:30 Uhr.")
         } else {
@@ -209,6 +212,9 @@ final class ScreenshotDirector {
         // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
         if scene == "bauakte-anforderung" || scene == "bauakte-materialliste" || scene == "bauakte-material" { return 4200 }
         if scene.hasPrefix("bauakte") { return 3000 }
+        // Ausgelagerte Akte: Liste, dann Bereich; beim Fehler zusätzlich Wartezeit des Archivs und Banner.
+        if scene == "archiv-fehler" { return 5200 }
+        if scene.hasPrefix("archiv-") { return 3600 }
         if scene == "kontakt-neu" || scene.hasPrefix("dispo-") { return 3400 }
         // Helpdesk der IT: Ticket bzw. Anleitung öffnen sich nach dem Laden der Liste (Anleitung zusätzlich nach den Stammdaten).
         if scene == "meldung-it" || scene == "meldung-aufnehmen" { return 3400 }

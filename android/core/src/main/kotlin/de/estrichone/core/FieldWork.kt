@@ -121,6 +121,7 @@ object OfflinePack {
     const val MAX_TOTAL_BYTES = 400L * 1024 * 1024
     const val PHOTO_PREVIEWS = 24
     private const val META = "offline_pack"
+    private const val MANUAL = "offline_manual"
 
     /** Schlüssel der Vorschau eines Fotos in der Dateiablage (das Original behält die Datei-ID). */
     fun previewKey(fileId: String) = "${fileId.lowercase()}-thumb"
@@ -136,9 +137,12 @@ object OfflinePack {
     /** Eine Datei, die geladen werden soll: [key] in der Dateiablage, [preview] = nur das Vorschaubild. */
     data class Wanted(val fileId: String, val key: String, val preview: Boolean, val size: Long)
 
-    /** Was für eine Bauakte geladen wird: Dokumente (Pläne, Aufträge) vollständig, von Fotos die Vorschau. */
+    /**
+     * Was für eine Bauakte geladen wird: Dokumente (Pläne, Aufträge) vollständig, von Fotos die Vorschau. Archivierte
+     * Dateien nicht: Sie kämen jedes Mal vom Archivserver. Die Person kann sie einzeln „Offline verfügbar machen“.
+     */
     fun wanted(files: List<FileItem>): List<Wanted> {
-        val stored = files.filter { it.isStoredOnServer }
+        val stored = files.filter { it.isStoredOnServer && !it.isArchived }
         val documents = stored.filter { it.isDocument && it.sizeBytes <= MAX_DOCUMENT_BYTES }.map { Wanted(it.id, it.id.lowercase(), false, it.sizeBytes) }
         val previews = stored.filter { it.isPhoto }.take(PHOTO_PREVIEWS).map { Wanted(it.id, previewKey(it.id), true, 40_000) }
         return documents + previews
@@ -193,8 +197,16 @@ object OfflinePack {
         store.backend.transaction { store.backend.setMeta(META, EstrichOneApi.json.encodeToString(MapSerializer(String.serializer(), Long.serializer()), loaded)) }
     }
 
+    /** Von Hand offline verfügbar gemachte Dateien (Schlüssel); bleiben, bis die Person sie freigibt oder den Speicher leert. */
+    fun manual(store: LocalStore): Set<String> = store.backend.meta(MANUAL)?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
+
+    fun rememberManual(store: LocalStore, keys: Set<String>) {
+        store.backend.transaction { store.backend.setMeta(MANUAL, keys.sorted().joinToString(",").ifEmpty { null }) }
+    }
+
+    /** Archivierte Dokumente zählen nicht mit: Sie werden nicht vorab geladen, sondern beim Öffnen aus dem Archiv. */
     fun state(files: List<FileItem>, loaded: Map<String, Long>, hasLocalOriginal: (String) -> Boolean = { false }): State {
-        val documents = files.filter { it.isDocument }
+        val documents = files.filter { it.isDocument && !(it.isArchived && it.id.lowercase() !in loaded) }
         val there = documents.count { it.id.lowercase() in loaded || !it.isStoredOnServer || hasLocalOriginal(it.id) }
         return State(documents.size, there, null)
     }
@@ -205,8 +217,9 @@ object OfflinePack {
      */
     data class Plan(val load: List<Wanted>, val evict: List<String>)
 
-    fun plan(wanted: List<Wanted>, loaded: Map<String, Long>): Plan {
-        val keys = wanted.map { it.key }.toSet()
+    /** [manual]: von Hand offline verfügbar gemacht, wird nie entfernt. */
+    fun plan(wanted: List<Wanted>, loaded: Map<String, Long>, manual: Set<String> = emptySet()): Plan {
+        val keys = wanted.map { it.key }.toSet() + manual
         var total = loaded.filterKeys { it in keys }.values.sum()
         val load = ArrayList<Wanted>()
         for (item in wanted.distinctBy { it.key }) {

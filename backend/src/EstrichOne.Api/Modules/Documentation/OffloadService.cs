@@ -894,11 +894,30 @@ internal sealed class EncryptingContent : HttpContent
 /// Zwischenspeicher für vom Storage geladene Originale (<c>&lt;Ablage&gt;/.offload-cache</c>, nicht in der Sicherung):
 /// entschlüsselt, gegen die SHA-256 geprüft, älteste zuerst verdrängt. Gleichzeitige Abrufe derselben Datei laden einmal.
 /// </summary>
-public sealed class OffloadCache(LocalFileStorage storage)
+public class OffloadCache(LocalFileStorage storage)
 {
     private readonly ConcurrentDictionary<Guid, Lazy<Task<string>>> _loading = new();
 
-    private string Dir => Path.Combine(storage.RootPath, ".offload-cache");
+    /// <summary>Wurzel der Dateiablage (für abgeleitete Zwischenspeicher).</summary>
+    protected string RootPath => storage.RootPath;
+
+    protected virtual string Dir => Path.Combine(storage.RootPath, ".offload-cache");
+
+    /// <summary>Fehler, wenn der geladene Inhalt nicht zur Prüfsumme passt.</summary>
+    protected virtual Exception ChecksumMismatch() => new OffloadUnavailableException("Das vom Storage geladene Original passt nicht zu seiner Prüfsumme.");
+
+    /// <summary>Bereits zwischengespeichert? Dann den Pfad (und als zuletzt benutzt markieren), sonst <c>null</c>.</summary>
+    public string? Cached(Guid objectId)
+    {
+        var path = PathOf(objectId);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        return path;
+    }
 
     private string PathOf(Guid objectId) => Path.Combine(Dir, objectId.ToString("N"));
 
@@ -964,7 +983,7 @@ public sealed class OffloadCache(LocalFileStorage storage)
                 await download(sink, timeout.Token);
                 if (sink.Sha256() != sha256)
                 {
-                    throw new OffloadUnavailableException("Das vom Storage geladene Original passt nicht zu seiner Prüfsumme.");
+                    throw ChecksumMismatch();
                 }
             }
 
@@ -1008,4 +1027,16 @@ public sealed class OffloadCache(LocalFileStorage storage)
             }
         }
     }
+}
+
+/// <summary>
+/// Zwischenspeicher für vom Archivserver geholte Originale ausgelagerter Akten (<c>&lt;Ablage&gt;/.offload-cache/archive</c>,
+/// wie der Storage-Zwischenspeicher nicht in der Sicherung). Geprüft gegen die SHA-256, älteste zuerst verdrängt.
+/// </summary>
+public sealed class ArchiveFileCache(LocalFileStorage storage) : OffloadCache(storage)
+{
+    protected override string Dir => Path.Combine(RootPath, ".offload-cache", "archive");
+
+    protected override Exception ChecksumMismatch() =>
+        new Exports.ArchiveUnavailableException("Die aus dem Archiv geladene Datei passt nicht zu ihrer Prüfsumme. Bitte wenden Sie sich an die Verwaltung.");
 }

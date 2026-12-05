@@ -189,7 +189,7 @@ enum BauakteArea: String, CaseIterable, Identifiable, Hashable {
     /// Screenshot-Modus: „bereich-fotos“ usw.
     static func shot(_ scene: String?) -> BauakteArea? {
         switch scene {
-        case "bereich-fotos": .media
+        case "bereich-fotos", "archiv-fotos", "archiv-oeffnen", "archiv-fehler": .media
         case "bereich-aufgaben": .work
         case "bereich-tagebuch": .diary
         case "bereich-raeume", "raum": .rooms

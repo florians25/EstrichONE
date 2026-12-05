@@ -63,7 +63,7 @@ object DemoData {
     /** Motiv der Beispielfotos (die App zeichnet daraus ruhige Bilder ohne Text). */
     enum class Motif { EdgeStrip, Heating, Screed, Pump, Crack, Access }
 
-    data class Photo(val id: String, val bauakteId: String, val caption: String, val ageSeconds: Long, val motif: Motif)
+    data class Photo(val id: String, val bauakteId: String, val caption: String, val ageSeconds: Long, val motif: Motif, val archived: Boolean = false)
 
     val photos = listOf(
         Photo("0193a1b2-de00-7000-8000-00000000a001", EFH, "Randdämmstreifen gesetzt, EG", 86_400 + 3600, Motif.EdgeStrip),
@@ -73,7 +73,14 @@ object DemoData {
         Photo("0193a1b2-de00-7000-8000-00000000a006", EFH, "Riss im Flur", 1200, Motif.Crack),
         Photo("0193a1b2-de00-7000-8000-00000000a004", HALLE, "Zufahrt Halle", 86_400 * 4, Motif.Access),
         Photo("0193a1b2-de00-7000-8000-00000000a007", PRAXIS, "Behandlungsraum 1, verlegt", 86_400 * 11, Motif.Screed),
+        // Abgeschlossen und ausgelagert (Aktenarchiv): Vorschaubilder wie gewohnt, Originale kommen beim Öffnen aus dem Archiv.
+        Photo("0193a1b2-de00-7000-8000-00000000a008", KITA, "Gruppenraum 1, Heizung verlegt", 86_400 * 39, Motif.Heating, archived = true),
+        Photo("0193a1b2-de00-7000-8000-00000000a009", KITA, "Gruppenraum 1, Estrich eingebracht", 86_400 * 38, Motif.Screed, archived = true),
+        Photo("0193a1b2-de00-7000-8000-00000000a00a", KITA, "Randfuge Flur", 86_400 * 38 - 3600, Motif.EdgeStrip, archived = true),
     )
+
+    /** Dateien der ausgelagerten Akte „Kindergarten Sonnenschein“ (Demoserver: Wartezeit bzw. Archivserver nicht erreichbar). */
+    val archivedFileIds: Set<String> get() = photos.filter { it.archived }.map { it.id }.toSet() + ACCEPTANCE_PDF
 
     private fun change(type: String, data: JsonObject) = SyncChange(type, data.str("id")!!, false, data)
 
@@ -178,7 +185,8 @@ object DemoData {
         // Abnahmeprotokoll als PDF (vom Server erzeugt und unter Dokumente abgelegt): ansehen, teilen, per E-Mail an den Kunden.
         result += change(EntityTypes.FILE, json("id" to ACCEPTANCE_PDF, "bauakteId" to KITA, "kind" to "document", "originalName" to "Abnahmeprotokoll Kindergarten.pdf",
             "contentType" to "application/pdf", "sizeBytes" to 96_256, "sha256" to "0".repeat(64), "state" to "stored", "caption" to "Abnahme: abgenommen",
-            "category" to "acceptance", "capturedAt" to time(-86_400 * 34), "createdAt" to time(-86_400 * 34), "uploadedByUserId" to user, "version" to 1))
+            "category" to "acceptance", "capturedAt" to time(-86_400 * 34), "createdAt" to time(-86_400 * 34), "uploadedByUserId" to user, "version" to 1,
+            "archived" to true))
 
         fun item(id: String, bauakteId: String, kind: String, title: String, status: String = "open", due: Long? = null) {
             result += change(EntityTypes.WORK_ITEM, json("id" to id, "bauakteId" to bauakteId, "kind" to kind, "title" to title, "status" to status,
@@ -225,7 +233,8 @@ object DemoData {
         for (p in photos) {
             result += change(EntityTypes.FILE, json("id" to p.id, "bauakteId" to p.bauakteId, "kind" to "photo", "originalName" to "Foto.jpg",
                 "contentType" to "image/jpeg", "sizeBytes" to 412_000, "sha256" to "0".repeat(64), "state" to "stored", "caption" to p.caption,
-                "capturedAt" to time(-p.ageSeconds), "createdAt" to time(-p.ageSeconds), "uploadedByUserId" to user, "version" to 1))
+                "capturedAt" to time(-p.ageSeconds), "createdAt" to time(-p.ageSeconds), "uploadedByUserId" to user, "version" to 1,
+                "archived" to p.archived))
         }
         result += change(EntityTypes.FILE, json("id" to PDF, "bauakteId" to EFH, "kind" to "document", "originalName" to "Lieferschein 4711.pdf",
             "contentType" to "application/pdf", "sizeBytes" to 184_320, "sha256" to "0".repeat(64), "state" to "stored", "caption" to "Lieferschein 4711",

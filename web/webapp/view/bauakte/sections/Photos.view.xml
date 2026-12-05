@@ -41,7 +41,7 @@
 		<Title text="{i18n>photos.videos} ({= ${ph>/videos}.length })" level="H3" class="sapUiMediumMarginTop sapUiTinyMarginBottom" visible="{= ${ph>/videos}.length > 0 }"/>
 		<FlexBox items="{ph>/videos}" visible="{= ${ph>/videos}.length > 0 }" wrap="Wrap" class="eoMediaGrid">
 			<VBox class="eoMediaCell eoPhotoCell">
-				<eo:MediaThumb src="{ph>thumb}" kind="{ph>thumbKind}" alt="{ph>originalName}" press=".onOpenVideo" class="eoMediaThumbFill"/>
+				<eo:MediaThumb src="{ph>thumb}" kind="{ph>thumbKind}" alt="{ph>originalName}" archived="{= !!${ph>archived} }" press=".onOpenVideo" class="eoMediaThumbFill"/>
 				<Text text="{= ${ph>caption} || ${ph>originalName} }" wrapping="false" tooltip="{ph>originalName}" class="sapUiTinyMarginTop"/>
 				<HBox justifyContent="SpaceBetween" alignItems="Center">
 					<Text text="{path: 'ph>sizeBytes', formatter: 'fmt.fileSize'}" class="eoMuted"/>

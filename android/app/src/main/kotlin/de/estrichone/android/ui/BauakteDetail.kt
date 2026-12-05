@@ -1,6 +1,7 @@
 package de.estrichone.android.ui
 
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Event
@@ -708,8 +709,18 @@ fun Thumbnail(file: FileItem, session: Session, size: Dp, modifier: Modifier = M
         .then(if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier.clickable(onClick = onClick))) {
         bitmap?.let { Image(it.asImageBitmap(), file.displayName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         if (file.isVideo) Icon(Icons.Filled.PlayCircle, "Video", tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.align(Alignment.Center).size(36.dp))
+        // Ausgelagerte Akte: Vorschau wie gewohnt, das Original kommt beim Öffnen vom Archivserver.
+        if (file.isArchived) ArchiveBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
         Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { SyncMark(file.syncState) }
     }
+}
+
+/** Kleines Archiv-Symbol für Kacheln archivierter Dateien. */
+@Composable
+fun ArchiveBadge(modifier: Modifier = Modifier) {
+    Icon(Icons.Filled.Inventory2, de.estrichone.core.ArchivedFiles.BADGE_LABEL, tint = tones.textSecondary,
+        modifier = modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tones.card).padding(4.dp)
+            .testTag("archiveBadge"))
 }
 
 /** Was die Kolonne zuerst braucht: Estrichart, Dicke, Fläche, Termin – danach alles in der Reihenfolge des Formulars. */

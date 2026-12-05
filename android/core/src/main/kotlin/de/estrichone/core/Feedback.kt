@@ -34,6 +34,8 @@ data class Feedback(val kind: FeedbackKind, val text: String, val retryable: Boo
             e.code == "INVALID_CREDENTIALS" -> error(e.message ?: "Anmeldename oder Passwort ist nicht korrekt.")
             e.code == CERTIFICATE_CODE -> error(e.message ?: "Das Sicherheitszertifikat des Servers ist ungültig.")
             e.isOffline -> error("Server nicht erreichbar. Bitte Netzverbindung prüfen und erneut versuchen.", retryable = true)
+            // Archivserver vorübergehend weg: nichts ist verloren, später erneut versuchen.
+            e.code == ArchivedFiles.UNAVAILABLE_CODE -> Feedback(FeedbackKind.Warning, e.message ?: ArchivedFiles.UNREACHABLE, retryable = true)
             e.status >= 500 && !e.isMaintenance -> error(e.message ?: "Der Server ist gestört.", retryable = true)
             else -> error(e.message ?: "Die Anfrage wurde abgelehnt.")
         }

@@ -79,6 +79,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             let data = object.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data()
             return (data, response)
         }
+        if demo != nil, let archived = try await demoArchive(path, request: request) { return archived }
         if let raw = demoFile(path, method: request.httpMethod ?? "GET") {
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
             return (raw, response)
@@ -115,6 +116,22 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         let open = ["/api/v1/system/notices", "/api/v1/server-info", "/api/v1/auth"]
         guard !open.contains(where: { path.hasPrefix($0) }) else { return nil }
         let body = #"{"status":503,"title":"Wartungsarbeiten","detail":"Update auf Version 0.2. EstrichONE ist in Kürze wieder verfügbar.","code":"MAINTENANCE","endsAt":"\#(APIDate.format(switches.maintenanceEndsAt))"}"#
+        let response = HTTPURLResponse(url: request.url!, statusCode: 503, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/problem+json"])!
+        return (Data(body.utf8), response)
+    }
+
+    /// Archivierte Dateien im Demomodus: Vorschaustufen sofort, das Original nach kurzer Wartezeit „vom Archivserver“.
+    /// Ist der Archivserver laut Menü „Demo“ ausgefallen, antwortet der Server wie in Betrieb mit 503 `ARCHIVE_UNAVAILABLE`.
+    private func demoArchive(_ path: String, request: URLRequest) async throws -> (Data, HTTPURLResponse)? {
+        guard let demo, (request.httpMethod ?? "GET") == "GET" else { return nil }
+        let parts = path.split(separator: "/")
+        guard parts.count >= 5, parts[2] == "files", parts.last == "content", demo.archivedFileIds.contains(String(parts[3]).lowercased()) else { return nil }
+        let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems ?? []
+        guard !query.contains(where: { $0.name == "variant" }) else { return nil }
+        let switches = DemoSwitches.shared
+        try await Task.sleep(for: switches.archiveDelay)
+        guard switches.archiveDown else { return nil }
+        let body = #"{"status":503,"title":"Archiv nicht erreichbar","detail":"Die Datei liegt im Archiv. Der Archivserver ist gerade nicht erreichbar. Es gehen keine Daten verloren. Bitte versuchen Sie es später erneut.","code":"ARCHIVE_UNAVAILABLE"}"#
         let response = HTTPURLResponse(url: request.url!, statusCode: 503, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/problem+json"])!
         return (Data(body.utf8), response)
     }

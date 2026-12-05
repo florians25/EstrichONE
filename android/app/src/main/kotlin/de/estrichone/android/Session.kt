@@ -16,6 +16,7 @@ import de.estrichone.core.LocalStore
 import de.estrichone.core.Dates
 import de.estrichone.core.Drafts
 import de.estrichone.core.MyPlanning
+import de.estrichone.core.ArchivedFiles
 import de.estrichone.core.OfflinePack
 import de.estrichone.core.myPlan
 import de.estrichone.core.SyncEngine
@@ -152,6 +153,9 @@ class Session(
     /** Vorab geladene Dokumente und Vorschaubilder der Bauakten kommender Einsätze (Schlüssel mit Größe). */
     private val _offlineFiles = MutableStateFlow(OfflinePack.loaded(store))
     val offlineFiles: StateFlow<Map<String, Long>> = _offlineFiles
+    /** Von Hand „Offline verfügbar gemachte“ Dateien (z. B. archivierte); bleiben beim Aufräumen liegen. */
+    private val _offlineManual = MutableStateFlow(OfflinePack.manual(store))
+    val offlineManual: StateFlow<Set<String>> = _offlineManual
     private val prefetchLock = Mutex()
 
     /** Zuletzt geladene Online-Daten je Seite (Urlaub, Aufgaben …): beim Wiederöffnen sofort sichtbar, ohne Ladekreis. */
@@ -219,7 +223,7 @@ class Session(
                     OfflinePack.wanted(service.files(id)).filter { it.preview || store.upload(it.fileId) == null }
                 }
                 var loaded = OfflinePack.loaded(store)
-                val todo = OfflinePack.plan(wanted, loaded)
+                val todo = OfflinePack.plan(wanted, loaded, OfflinePack.manual(store))
                 if (todo.evict.isNotEmpty()) {
                     todo.evict.forEach { files.remove(it) }
                     loaded = loaded - todo.evict.toSet()
@@ -376,7 +380,8 @@ class Session(
             val preview = if (local == null && file.isPhoto && OfflinePack.previewKey(file.id) in _offlineFiles.value) files.read(OfflinePack.previewKey(file.id)) else null
             val data = local ?: preview?.takeIf { size <= 600 } ?: if (file.isStoredOnServer) {
                 runCatching { api.bytes("files/${file.id}/content", mapOf("variant" to if (size > 600) "display" else "thumb")) }.getOrNull()
-                    ?: runCatching { api.bytes("files/${file.id}/content") }.getOrNull() ?: preview
+                    // Ersatz Original: nicht bei archivierten Dateien (käme vom Archivserver, der Server erzeugt die Vorschau selbst).
+                    ?: (if (file.isArchived) null else runCatching { api.bytes("files/${file.id}/content") }.getOrNull()) ?: preview
             } else {
                 null
             }
@@ -387,8 +392,44 @@ class Session(
     }
 
     /** Inhalt einer Datei (Dokument öffnen, teilen). */
-    suspend fun content(file: FileItem): ByteArray? = withContext(Dispatchers.IO) {
-        service.localContent(file.id) ?: runCatching { api.bytes("files/${file.id}/content") }.getOrNull()
+    suspend fun content(file: FileItem): ByteArray? = runCatching { open(file) }.getOrNull()
+
+    /**
+     * Inhalt einer Datei zum Öffnen oder Teilen: vom Gerät, sonst vom Server (bei archivierten Dateien holt der Server das
+     * Original vom Archivserver). Wirft [ApiException] mit dem Grund, z. B. `ARCHIVE_UNAVAILABLE`, für eine verständliche Meldung.
+     */
+    suspend fun open(file: FileItem): ByteArray = withContext(Dispatchers.IO) {
+        service.localContent(file.id)
+            ?: if (!file.isStoredOnServer) throw ApiException(404, "NOT_UPLOADED", "Die Datei ist noch nicht übertragen.")
+            else api.bytes("files/${file.id}/content")
+                ?: throw ApiException(404, if (file.isArchived) ArchivedFiles.NOT_FOUND_CODE else null, "Die Datei wurde auf dem Server nicht gefunden.")
+    }
+
+    /** „Offline verfügbar machen“: Original laden (archivierte Dateien vom Archivserver) und verschlüsselt auf dem Gerät ablegen. */
+    suspend fun keepOffline(file: FileItem) {
+        val bytes = open(file)
+        withContext(Dispatchers.IO) {
+            val key = file.id.lowercase()
+            if (service.localContent(file.id) == null) files.write(key, bytes)
+            val loaded = OfflinePack.loaded(store) + (key to bytes.size.toLong())
+            OfflinePack.remember(store, loaded)
+            _offlineFiles.value = loaded
+            val manual = OfflinePack.manual(store) + key
+            OfflinePack.rememberManual(store, manual)
+            _offlineManual.value = manual
+        }
+    }
+
+    /** Von Hand bereitgehaltene Datei wieder freigeben (eigene, noch nicht übertragene Aufnahmen bleiben unberührt). */
+    suspend fun releaseOffline(file: FileItem) = withContext(Dispatchers.IO) {
+        val key = file.id.lowercase()
+        val manual = OfflinePack.manual(store) - key
+        OfflinePack.rememberManual(store, manual)
+        _offlineManual.value = manual
+        if (store.upload(file.id) == null) files.remove(key)
+        val loaded = OfflinePack.loaded(store) - key
+        OfflinePack.remember(store, loaded)
+        _offlineFiles.value = loaded
     }
 
     fun close() {

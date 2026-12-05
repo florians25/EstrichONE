@@ -16,7 +16,7 @@ import MessageStrip from "sap/m/MessageStrip";
 import { akteHeader, type AkteContext } from "./akteHeader";
 import { dateTime, fileSize } from "./format";
 import { documentCategories } from "./labels";
-import { storageHint } from "./offload";
+import { ARCHIVE_LOADING, archiveHint, storageHint } from "./offload";
 import { session } from "./session";
 import type { FileResponse } from "./models";
 
@@ -76,7 +76,13 @@ export function openPreview(options: PreviewOptions): Dialog {
 		position.setText(options.files.length > 1 ? `${index + 1} von ${options.files.length}` : "");
 		storage.setVisible(false);
 		const shown = index;
-		void storageHint(file.id).then((hint) => {
+		if (file.archived) {
+			// Akte ausgelagert: sofort sagen, dass das Original aus dem Archiv kommt (kann dauern).
+			storage.setType("Information");
+			storage.setText(ARCHIVE_LOADING);
+			storage.setVisible(true);
+		}
+		void (file.archived ? archiveHint(file) : storageHint(file.id)).then((hint) => {
 			if (!hint || shown !== index || dialog.isDestroyed()) return;
 			storage.setType(hint.type);
 			storage.setText(hint.text);

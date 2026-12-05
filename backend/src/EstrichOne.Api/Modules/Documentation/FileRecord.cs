@@ -86,6 +86,12 @@ public sealed class FileRecord : IVersionedEntity, ISoftDeletable
     /// <summary>Neue Fassung eines Dokuments: verweist auf die vorige Fassung (Versionskette).</summary>
     public Guid? PreviousVersionId { get; private set; }
 
+    /// <summary>
+    /// Seit wann der Inhalt nur noch auf dem Archivserver liegt (Akte ausgelagert). Vorschauen bleiben im Produktivsystem,
+    /// das Original wird beim Öffnen vom Archivserver geholt. <c>null</c> = Inhalt liegt im Produktivsystem.
+    /// </summary>
+    public DateTimeOffset? ContentArchivedAt { get; private set; }
+
     public DateTimeOffset? CapturedAt { get; private set; }
     public double? Latitude { get; private set; }
     public double? Longitude { get; private set; }
@@ -134,6 +140,9 @@ public sealed class FileRecord : IVersionedEntity, ISoftDeletable
     }
 
     public void SetVariants(VariantState state) => Variants = state;
+
+    /// <summary>Inhalt wurde ausgelagert (liegt nur noch auf dem Archivserver) bzw. wieder zurückgeholt.</summary>
+    public void SetContentArchived(DateTimeOffset? at) => ContentArchivedAt = at?.ToUniversalTime();
 
     /// <summary>Verdichteter Inhalt ersetzt den hochgeladenen; Prüfsumme und Größe beziehen sich danach auf die Ablage.</summary>
     public void ReplaceContent(string sha256, long sizeBytes, string detectedContentType)

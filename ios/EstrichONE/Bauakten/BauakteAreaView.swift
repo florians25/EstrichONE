@@ -31,8 +31,24 @@ struct BauakteAreaView: View {
     @State private var editingParty: PartyEditing?
     @State private var removingParty: BauakteParty?
     @State private var waivingInspection = false
+    /// Datei, die gerade „Offline verfügbar gemacht“ wird.
+    @State private var keepingOffline: UUID?
 
     private var bauakte: Bauakte { content.bauakte }
+    private var offlineCenter: OfflineCenter? { model.active?.sync?.offline }
+
+    /// „Offline verfügbar machen“: Original laden (bei archivierten Dateien vom Archivserver) und auf dem Gerät ablegen.
+    private func keepOffline(_ file: FileItem) async {
+        guard let offlineCenter, keepingOffline == nil else { return }
+        keepingOffline = file.id
+        defer { keepingOffline = nil }
+        do throws(APIError) {
+            try await offlineCenter.makeAvailable(file)
+            toast = .success(ArchivedFiles.madeAvailableOffline)
+        } catch {
+            toast = BannerMessage(ArchivedFiles.feedback(for: error, file: file)) { Task { await keepOffline(file) } }
+        }
+    }
 
     var body: some View {
         List {
@@ -121,6 +137,12 @@ struct BauakteAreaView: View {
                 try? await Task.sleep(for: .milliseconds(400))
                 editingRoom = RoomEditing(room: room)
             }
+            // „archiv-oeffnen“: archiviertes Dokument öffnen (Ladeanzeige); „archiv-fehler“: Archivserver nicht erreichbar.
+            if shotScene == "archiv-oeffnen" || shotScene == "archiv-fehler", area == .media, previewing == nil,
+               let archived = content.documents.first(where: \.isArchived) {
+                try? await Task.sleep(for: .milliseconds(400))
+                previewing = archived
+            }
             if shotScene == "kontakt-neu", area == .contacts, editingParty == nil {
                 try? await Task.sleep(for: .milliseconds(400))
                 editingParty = PartyEditing()
@@ -208,14 +230,28 @@ struct BauakteAreaView: View {
                                actionTitle: "Dokument scannen", actionSymbol: "doc.viewfinder") { action = .scan }
             }
             ForEach(content.documents) { document in
+                let keptOffline = offlineCenter?.isManual(document.id) == true
                 Button { previewing = document } label: {
-                    DocumentRow(file: document, isLoading: previewing?.id == document.id)
+                    DocumentRow(file: document, isLoading: previewing?.id == document.id || keepingOffline == document.id,
+                                isKeptOffline: keptOffline)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("document-\(document.displayName)")
                 .contextMenu {
                     Button("Ansehen", systemImage: "eye") { previewing = document }
                     Button("Titel und Art ändern", systemImage: "pencil") { editingDocument = document }
+                    // Archivierte Dateien werden nicht automatisch für unterwegs geladen, auf Wunsch aber einzeln.
+                    if document.isArchived, offlineCenter != nil {
+                        if keptOffline {
+                            Button(ArchivedFiles.removeOffline, systemImage: "icloud.slash") {
+                                Task { await offlineCenter?.removeManual(document.id) }
+                            }
+                        } else {
+                            Button(ArchivedFiles.makeAvailableOffline, systemImage: "arrow.down.circle") {
+                                Task { await keepOffline(document) }
+                            }
+                        }
+                    }
                 }
                 .swipeActions {
                     Button { editingDocument = document } label: { Label("Bearbeiten", systemImage: "pencil") }

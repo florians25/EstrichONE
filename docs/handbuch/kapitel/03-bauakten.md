@@ -488,6 +488,8 @@ Liste** wechselt zurück zur Bauaktenliste.
 
 Abgeschlossene und stornierte Bauakten finden Sie unter **Auftragsbearbeitung** → **Altakten** bzw. im Reiter
 **Altakten** der Bauaktenliste. Sie lassen sich weiter öffnen, durchsuchen und drucken. Werden Bauakten nach einer
-Frist komplett auf den Archivserver ausgelagert, erscheinen sie im **Aktenarchiv** (Abschnitt 9.10).
+Frist komplett auf den Archivserver ausgelagert, erscheinen sie im **Aktenarchiv** (Abschnitt 9.10). Ihre Fotos und
+Dokumente lassen sich weiter ansehen: Vorschaubilder erscheinen wie gewohnt, Dateien mit dem Hinweis **Im Archiv** werden
+beim Öffnen vom Archivserver geladen.
 
 ![Altakten](bilder/altakten.png "Altakten: abgeschlossene und stornierte Bauakten")

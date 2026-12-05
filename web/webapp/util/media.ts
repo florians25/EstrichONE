@@ -22,6 +22,8 @@ export interface MediaItem {
 	meta?: string;
 	/** Beschriftung, falls vorhanden. */
 	caption?: string | null;
+	/** Original liegt im Archiv (wird beim Öffnen vom Archivserver geladen). */
+	archived?: boolean;
 }
 
 /** Art aus Inhaltstyp und Dateiname (HEIC/HEIF zeigt nicht jeder Browser an, daher nur mit Server-Vorschau als Bild). */
@@ -41,6 +43,7 @@ export interface StoredFile {
 	variants: string;
 	state?: string;
 	caption?: string | null;
+	archived?: boolean;
 }
 
 const content = (id: string) => `/api/v1/files/${id}/content`;
@@ -50,13 +53,16 @@ export function fileVariantUrl(file: Pick<StoredFile, "id" | "variants">, varian
 	return `${content(file.id)}?variant=${file.variants === "ready" ? variant : "original"}`;
 }
 
-/** Datei der Ablage (Bauakte, Meldungen, Helpdesk) als Medieneintrag. */
+/**
+ * Datei der Ablage (Bauakte, Meldungen, Helpdesk) als Medieneintrag. Archivierte Videos bekommen kein Standbild aus der
+ * Videodatei: Sonst holte schon die Kachel das ganze Video vom Archivserver.
+ */
 export function fileMedia(file: StoredFile, meta?: string): MediaItem {
 	const kind = mediaKind(file.contentType, file.originalName);
 	return {
-		id: file.id, name: file.originalName, kind, caption: file.caption ?? null, meta,
+		id: file.id, name: file.originalName, kind, caption: file.caption ?? null, meta, archived: !!file.archived,
 		src: kind === "image" ? fileVariantUrl(file, "large") : content(file.id),
-		thumb: kind === "image" ? fileVariantUrl(file, "thumb") : content(file.id),
+		thumb: kind === "image" ? fileVariantUrl(file, "thumb") : kind === "video" && file.archived ? "" : content(file.id),
 		fallback: kind === "image" ? content(file.id) : undefined,
 		download: content(file.id),
 	};

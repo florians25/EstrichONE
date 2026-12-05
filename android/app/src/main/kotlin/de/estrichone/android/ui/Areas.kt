@@ -88,6 +88,14 @@ import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Links
 import de.estrichone.core.CheckResult
 import de.estrichone.core.FeedbackKind
+import de.estrichone.android.AppModel
+import de.estrichone.android.Session
+import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.Inventory2
+import de.estrichone.core.FileItem
+import de.estrichone.core.ApiException
+import de.estrichone.core.ArchivedFiles
 import de.estrichone.core.Dates
 import de.estrichone.core.DiaryWeather
 import de.estrichone.core.DocumentCategory
@@ -197,11 +205,14 @@ private fun PhotosArea(id: String) {
     fun shareSelected() = scope.launch {
         val files = photos.filter { it.id in selected }
         val loaded = files.mapIndexedNotNull { index, file ->
-            sharing = if (files.size > 1) "Wird vorbereitet … ${index + 1} von ${files.size}" else "Wird vorbereitet …"
+            val text = if (file.isArchived) ArchivedFiles.LOADING_TEXT else "Wird vorbereitet …"
+            sharing = if (files.size > 1) "$text ${index + 1} von ${files.size}" else text
             session.content(file)?.let { Triple(it, file.shareName, file.shareMime) }
         }
         sharing = null
-        if (loaded.size < files.size) model.message("${files.size - loaded.size} Datei(en) noch nicht übertragen und daher nicht verfügbar.", FeedbackKind.Warning)
+        val missing = files.size - loaded.size
+        if (missing > 0) model.message(if (files.any { it.isArchived }) "$missing Datei(en) konnten nicht geladen werden. Archivierte Dateien brauchen den Archivserver, bitte später erneut versuchen."
+            else "$missing Datei(en) noch nicht übertragen und daher nicht verfügbar.", FeedbackKind.Warning)
         if (loaded.isNotEmpty() && Links.shareAll(context, loaded)) selected = emptySet()
     }
     ScreenScaffold(if (selecting) "${selected.size} ausgewählt" else AreaKind.Photos.title, actions = {
@@ -276,11 +287,10 @@ fun PhotoScreen(fileId: String) {
         }
         IconButton(onClick = {
             scope.launch {
-                loading = if (f.isVideo) "Video wird vorbereitet …" else "Wird vorbereitet …"
-                val bytes = session.content(f)
+                loading = ArchivedFiles.loadingText(f, if (f.isVideo) "Video wird vorbereitet …" else "Wird vorbereitet …")
+                val bytes = loadForOpening(session, model, f)
                 loading = null
-                if (bytes == null) model.message("Noch nicht verfügbar, die Übertragung steht aus.", FeedbackKind.Warning)
-                else Links.share(context, bytes, f.shareName, f.shareMime)
+                if (bytes != null) Links.share(context, bytes, f.shareName, f.shareMime)
             }
         }, enabled = loading == null) {
             Icon(Icons.Filled.Share, if (f.isVideo) "Video teilen" else "Teilen")
@@ -298,12 +308,10 @@ fun PhotoScreen(fileId: String) {
                     // Video mit der Abspiel-App des Geräts öffnen (echte Datei mit Videoendung).
                     IconButton(onClick = {
                         scope.launch {
-                            loading = "Video wird geladen …"
-                            val bytes = session.content(f)
+                            loading = ArchivedFiles.loadingText(f, "Video wird geladen …")
+                            val bytes = loadForOpening(session, model, f)
                             loading = null
-                            if (bytes == null || !Links.open(context, bytes, f.shareName, f.shareMime)) {
-                                if (bytes == null) model.message("Noch nicht verfügbar, die Übertragung steht aus.", FeedbackKind.Warning) else model.error("Keine App zum Abspielen gefunden.")
-                            }
+                            if (bytes != null && !Links.open(context, bytes, f.shareName, f.shareMime)) model.error("Keine App zum Abspielen gefunden.")
                         }
                     }, modifier = Modifier.size(72.dp)) {
                         Icon(Icons.Filled.PlayCircle, "Video abspielen", tint = Color.White, modifier = Modifier.size(64.dp))
@@ -319,8 +327,8 @@ fun PhotoScreen(fileId: String) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Secondary(listOfNotNull(f.time?.let { Dates.dateTime(it) }, if (f.isStoredOnServer) "übertragen" else "wird übertragen").joinToString(", "),
-                    Modifier.weight(1f))
+                Secondary(listOfNotNull(f.time?.let { Dates.dateTime(it) }, if (f.isStoredOnServer) "übertragen" else "wird übertragen",
+                    ArchivedFiles.detail(f)).joinToString(", "), Modifier.weight(1f))
                 SyncMark(f.syncState)
             }
             OutlinedTextField(caption, { caption = it }, label = { Text("Beschriftung") }, modifier = Modifier.fillMaxWidth(),
@@ -340,7 +348,35 @@ private fun DocumentsArea(id: String) {
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
+    // Datei, die gerade geladen wird (Öffnen oder „Offline verfügbar machen“).
+    var loading by remember { mutableStateOf<String?>(null) }
     val documents by session.local(id) { session.service.documents(id) }
+    val keptOffline by session.offlineManual.collectAsState()
+    fun open(file: FileItem) {
+        if (loading != null) return
+        scope.launch {
+            loading = file.id
+            val bytes = loadForOpening(session, model, file) { open(file) }
+            loading = null
+            if (bytes != null && !Links.open(context, bytes, file.originalName.ifBlank { "Dokument.pdf" }, file.contentType)) {
+                model.error("Keine App zum Öffnen dieses Dokuments gefunden.")
+            }
+        }
+    }
+    fun keepOffline(file: FileItem) {
+        if (loading != null) return
+        scope.launch {
+            loading = file.id
+            try {
+                session.keepOffline(file)
+                model.message(ArchivedFiles.MADE_AVAILABLE_OFFLINE)
+            } catch (e: ApiException) {
+                model.show(ArchivedFiles.feedback(e, file)) { keepOffline(file) }
+            } finally {
+                loading = null
+            }
+        }
+    }
     ScreenScaffold(AreaKind.Documents.title, actions = {
         IconButton(onClick = { nav.push(Route.Camera(id, scan = true)) }) { Icon(Icons.Filled.DocumentScanner, "Scannen") }
     }, floating = {
@@ -354,16 +390,28 @@ private fun DocumentsArea(id: String) {
                     SectionCard {
                         list.forEachIndexed { index, file ->
                             if (index > 0) RowDivider()
-                            RowItem(file.displayName, icon = Icons.Filled.PictureAsPdf, iconTint = tones.danger, iconBackground = tones.dangerSoft,
-                                subtitle = listOfNotNull(file.time?.let { Dates.ago(it) }, "${(file.sizeBytes / 1024).coerceAtLeast(1)} KB").joinToString(", "),
-                                onClick = {
-                                    scope.launch {
-                                        val bytes = session.content(file)
-                                        if (bytes == null || !Links.open(context, bytes, file.originalName.ifBlank { "Dokument.pdf" }, file.contentType)) {
-                                            model.error("Das Dokument kann gerade nicht geöffnet werden.")
+                            val kept = file.id.lowercase() in keptOffline
+                            val isLoading = loading == file.id
+                            RowItem(file.displayName, icon = if (file.isArchived) Icons.Filled.Inventory2 else Icons.Filled.PictureAsPdf,
+                                iconTint = if (file.isArchived) tones.textSecondary else tones.danger,
+                                iconBackground = if (file.isArchived) tones.fill else tones.dangerSoft,
+                                modifier = Modifier.testTag("document-${file.displayName}"),
+                                subtitle = if (isLoading && file.isArchived) ArchivedFiles.LOADING_TEXT
+                                    else listOfNotNull(file.time?.let { Dates.ago(it) }, "${(file.sizeBytes / 1024).coerceAtLeast(1)} KB",
+                                        ArchivedFiles.detail(file, kept)).joinToString(", "),
+                                onClick = { open(file) }, trailing = {
+                                    when {
+                                        isLoading -> androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        // Archivierte Dateien werden nicht automatisch vorab geladen, auf Wunsch aber einzeln.
+                                        file.isArchived && kept -> IconButton(onClick = { scope.launch { session.releaseOffline(file) } }) {
+                                            Icon(Icons.Filled.OfflinePin, ArchivedFiles.REMOVE_OFFLINE, tint = tones.success)
                                         }
+                                        file.isArchived -> IconButton(onClick = { keepOffline(file) }) {
+                                            Icon(Icons.Outlined.DownloadForOffline, ArchivedFiles.MAKE_AVAILABLE_OFFLINE)
+                                        }
+                                        else -> SyncMark(file.syncState)
                                     }
-                                }, trailing = { SyncMark(file.syncState) })
+                                })
                         }
                     }
                 }
@@ -372,6 +420,19 @@ private fun DocumentsArea(id: String) {
     }
     if (importing) DocumentImport(id) { importing = false }
 }
+
+/**
+ * Datei zum Öffnen oder Teilen laden. Schlägt es fehl, erscheint eine verständliche Meldung oben im Banner (z. B.
+ * Archivserver nicht erreichbar, mit „Erneut versuchen“) und das Ergebnis ist `null`.
+ */
+internal suspend fun loadForOpening(session: Session, model: AppModel, file: FileItem, retry: (() -> Unit)? = null): ByteArray? =
+    try {
+        session.open(file)
+    } catch (e: ApiException) {
+        model.show(if (e.code == "NOT_UPLOADED") de.estrichone.core.Feedback(FeedbackKind.Warning, "Noch nicht verfügbar, die Übertragung steht aus.")
+            else ArchivedFiles.feedback(e, file), retry)
+        null
+    }
 
 @Composable
 private fun TasksArea(id: String) {
@@ -513,9 +574,9 @@ private fun InitialInspectionArea(id: String) {
                                 subtitle = file.time?.let { Dates.ago(it) },
                                 onClick = {
                                     scope.launch {
-                                        val bytes = session.content(file)
-                                        if (bytes == null || !Links.open(context, bytes, file.originalName.ifBlank { "Erstbegehungsprotokoll.pdf" }, file.contentType)) {
-                                            model.error("Das Dokument kann gerade nicht geöffnet werden.")
+                                        val bytes = loadForOpening(session, model, file)
+                                        if (bytes != null && !Links.open(context, bytes, file.originalName.ifBlank { "Erstbegehungsprotokoll.pdf" }, file.contentType)) {
+                                            model.error("Keine App zum Öffnen dieses Dokuments gefunden.")
                                         }
                                     }
                                 }, trailing = { SyncMark(file.syncState) })

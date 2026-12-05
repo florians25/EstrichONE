@@ -22,6 +22,13 @@ describe('Medien: Vorschaukacheln und Detailfenster', () => {
     expect(fileVariantUrl({ id: 'a', variants: 'ready' }, 'display')).toBe('/api/v1/files/a/content?variant=display');
   });
 
+  it('archivierte Dateien: Fotos mit Vorschau wie gewohnt, Videos ohne Standbild aus dem Archiv', () => {
+    const photo = fileMedia({ id: 'p9', originalName: 'Alt.jpg', contentType: 'image/jpeg', variants: 'ready', archived: true });
+    expect(photo).toMatchObject({ archived: true, thumb: '/api/v1/files/p9/content?variant=thumb' });
+    const video = fileMedia({ id: 'v9', originalName: 'Alt.mp4', contentType: 'video/mp4', variants: 'notApplicable', archived: true });
+    expect(video).toMatchObject({ archived: true, thumb: '', src: '/api/v1/files/v9/content' });
+  });
+
   it('Anhänge aus Meldungen und Helpdesk', () => {
     expect(attachmentMedia({ id: 'a1', name: 'bildschirm.png', contentType: 'image/png' }).thumb).toBe('/api/v1/files/a1/content?variant=thumb');
     expect(attachmentMedia({ id: 'a2', name: 'log.txt', contentType: 'text/plain' }).kind).toBe('other');

@@ -18,6 +18,14 @@ struct DemoContent: Sendable {
     let photos: [Photo]
     let pdf: Data
     let pdfId = "0193a1b2-de00-7000-8000-00000000f001"
+    /// Abnahmeprotokoll der abgeschlossenen Bauakte „Kindergarten Sonnenschein“, deren Akte ausgelagert ist.
+    let archivedPdfId = "0193a1b2-de00-7000-8000-00000000f002"
+
+    /// Dateien der ausgelagerten Akte (Kindergarten): Vorschaubilder wie gewohnt, Originale kommen beim Öffnen „aus
+    /// dem Archiv“ (im Demomodus mit kurzer Wartezeit, mit Schalter „Archivserver nicht erreichbar“ als Fehler).
+    var archivedFileIds: Set<String> {
+        Set(photos.filter { $0.bauakteId == Self.kita }.map(\.id)).union([archivedPdfId])
+    }
 
     static let userId = "0193a1b2-0000-7000-8000-00000000aaaa"
     static let efh = "0193a1b2-de00-7000-8000-0000000b0001"
@@ -52,6 +60,13 @@ struct DemoContent: Sendable {
                   age: 86_400 * 4, jpeg: render(.access)),
             Photo(id: "0193a1b2-de00-7000-8000-00000000a007", bauakteId: praxis, caption: "Behandlungsraum 1, verlegt",
                   age: 86_400 * 11, jpeg: render(.screed)),
+            // Abgeschlossen und ausgelagert (Aktenarchiv).
+            Photo(id: "0193a1b2-de00-7000-8000-00000000a008", bauakteId: kita, caption: "Gruppenraum 1, Heizung verlegt",
+                  age: 86_400 * 39, jpeg: render(.heating)),
+            Photo(id: "0193a1b2-de00-7000-8000-00000000a009", bauakteId: kita, caption: "Gruppenraum 1, Estrich eingebracht",
+                  age: 86_400 * 38, jpeg: render(.screed)),
+            Photo(id: "0193a1b2-de00-7000-8000-00000000a00a", bauakteId: kita, caption: "Randfuge Flur",
+                  age: 86_400 * 38 - 3600, jpeg: render(.edgeStrip)),
         ]
         let page = renderDocument().jpegData(compressionQuality: 0.8).flatMap(ScanPDFBuilder.preparePage)
         let pdf = page.flatMap { ScanPDFBuilder.makePDF(pages: [$0], title: "Lieferschein 4711", author: "Demo") } ?? Data()
@@ -338,8 +353,14 @@ struct DemoContent: Sendable {
             result.append(change("file", ["id": photo.id, "bauakteId": photo.bauakteId, "kind": "photo", "originalName": "Foto.jpg",
                                           "contentType": "image/jpeg", "sizeBytes": photo.jpeg.count, "sha256": String(repeating: "0", count: 64),
                                           "state": "stored", "caption": photo.caption, "capturedAt": time(-photo.age),
-                                          "createdAt": time(-photo.age), "uploadedByUserId": user, "version": 1]))
+                                          "createdAt": time(-photo.age), "uploadedByUserId": user, "version": 1,
+                                          "archived": archivedFileIds.contains(photo.id)]))
         }
+        result.append(change("file", ["id": archivedPdfId, "bauakteId": Self.kita, "kind": "document", "originalName": "Abnahmeprotokoll Gruppenräume.pdf",
+                                      "contentType": "application/pdf", "sizeBytes": pdf.count, "sha256": String(repeating: "0", count: 64),
+                                      "state": "stored", "caption": "Abnahmeprotokoll Gruppenräume", "category": "acceptance",
+                                      "capturedAt": time(-36 * 86_400), "createdAt": time(-36 * 86_400), "uploadedByUserId": user, "version": 1,
+                                      "archived": true]))
         result.append(change("file", ["id": pdfId, "bauakteId": Self.efh, "kind": "document", "originalName": "Lieferschein 4711.pdf",
                                       "contentType": "application/pdf", "sizeBytes": pdf.count, "sha256": String(repeating: "0", count: 64),
                                       "state": "stored", "caption": "Lieferschein 4711", "category": "delivery", "capturedAt": time(-7200),
@@ -429,7 +450,7 @@ struct DemoContent: Sendable {
 
     /// Inhalt einer Beispieldatei (Fotos, Lieferschein, Bauakte-PDF).
     func content(of fileId: String) -> Data? {
-        if fileId == pdfId { return pdf }
+        if fileId == pdfId || fileId == archivedPdfId { return pdf }
         return photos.first { $0.id == fileId }?.jpeg
     }
 

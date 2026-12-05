@@ -13,6 +13,7 @@ public sealed class ArchiveModule : IModule
         services.AddScoped<ArchiveService>();
         services.AddScoped<Backup.Exports.IUpdatablePeerSource, ArchiveUpdatablePeers>();
         services.AddScoped<Documentation.Exports.IFileArchiveState, FileArchiveState>();
+        services.AddScoped<Documentation.Exports.IArchiveRetrieval, ArchiveRetrieval>();
         services.AddSingleton<ArchiveSignal>();
         services.AddScoped<DossierService>();
         services.AddScoped<MonitoringService>();

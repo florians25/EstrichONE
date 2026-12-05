@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offloadFileRow, offloadView, storageHint, usedPercent, type OffloadOverview } from '../webapp/util/offload';
+import { archiveHint, offloadFileRow, offloadView, storageHint, usedPercent, type OffloadOverview } from '../webapp/util/offload';
 
 const base: OffloadOverview = {
   status: { level: 'ok', text: 'Alles in Ordnung.' }, paired: true,
@@ -65,5 +65,19 @@ describe('Hinweis beim Öffnen', () => {
     expect(down).toEqual({ type: 'Error', text: 'Storage „Keller“ nicht erreichbar' });
     const missing = await storageHint('f1', (async () => respond(200, [{ fileId: 'f1', state: 'missing' }])) as typeof fetch);
     expect(missing?.type).toBe('Error');
+  });
+});
+
+describe('Archivierte Dateien', () => {
+  const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  it('fragt nur bei archivierten Dateien und meldet einen Ausfall des Archivservers verständlich', async () => {
+    let calls = 0;
+    const counting = (async () => { calls++; return new Response('x', { status: 206 }); }) as typeof fetch;
+    expect(await archiveHint({ id: 'f1', archived: false }, counting)).toBeNull();
+    expect(calls).toBe(0);
+    expect(await archiveHint({ id: 'f1', archived: true }, counting)).toMatchObject({ type: 'Information' });
+    const down = await archiveHint({ id: 'f1', archived: true }, (async () => respond(503, {
+      code: 'ARCHIVE_UNAVAILABLE', detail: 'Die Datei liegt im Archiv. Der Archivserver ist gerade nicht erreichbar.' })) as typeof fetch);
+    expect(down).toEqual({ type: 'Error', text: 'Die Datei liegt im Archiv. Der Archivserver ist gerade nicht erreichbar.' });
   });
 });

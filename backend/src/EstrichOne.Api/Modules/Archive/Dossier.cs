@@ -376,8 +376,8 @@ internal sealed partial class DossierService(
 }
 
 /// <summary>
-/// Schreibschutz für archivierte Akten: Änderungen an Bauakte und Dateien nur nach Entsperren (423 ARCHIVE_READ_ONLY);
-/// ausgelagerte Inhalte liefern einen verständlichen Hinweis statt eines Fehlers (409 ARCHIVE_EVICTED).
+/// Schreibschutz für archivierte Akten: Änderungen an Bauakte und Dateien nur nach Entsperren (423 ARCHIVE_READ_ONLY).
+/// Ausgelagerte Inhalte bleiben lesbar: Die Datei-Endpunkte holen das Original bei Bedarf vom Archivserver.
 /// </summary>
 internal sealed class DossierLockMiddleware(RequestDelegate next)
 {
@@ -398,18 +398,11 @@ internal sealed class DossierLockMiddleware(RequestDelegate next)
                     .FirstOrDefaultAsync(context.RequestAborted);
             if (status is { } s && s != DossierStatus.Unlocked)
             {
+                // Lesen bleibt erlaubt: Ausgelagerte Inhalte liefern die Datei-Endpunkte transparent vom Archivserver (OriginalFiles).
                 if (write)
                 {
                     await Problem(context, 423, "ARCHIVE_READ_ONLY", "Bauakte ist archiviert",
                         "Archivierte Bauakten sind nur zur Ansicht. Zum Ändern unter Aktenarchiv entsperren (Passwort erforderlich).");
-                    return;
-                }
-
-                if (segments[2] == "files" && segments.Length >= 5 && segments[4] is "content" or "variants" or "download"
-                    && !await documents.HasContentAsync(id, context.RequestAborted))
-                {
-                    await Problem(context, 409, "ARCHIVE_EVICTED", "Auf dem Archivserver",
-                        "Die Akte ist ausgelagert. Bitte „Akte abrufen“ wählen. Danach ist sie 5 Tage verfügbar.");
                     return;
                 }
             }

@@ -423,6 +423,9 @@ struct BauaktenListView: View {
             open(planned.id)
         } else if scene == "erstbegehung-entfaellt", let waived = all.first(where: \.initialInspectionWaived) {
             open(waived.id)
+        } else if scene.hasPrefix("archiv-"), let archived = all.first(where: { $0.id.uuidString.lowercased() == DemoContent.kita }) {
+            // Ausgelagerte Akte (Kindergarten, abgeschlossen): Fotos und Dokumente mit Archiv-Symbol.
+            open(archived.id)
         } else if let first = all.first(where: { $0.status == .inProgress }) ?? all.first {
             open(first.id)
         }

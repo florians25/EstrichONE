@@ -11,6 +11,7 @@ using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Archive;
 using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Bauakten.Exports;
+using EstrichOne.Api.Modules.Documentation;
 using EstrichOne.Api.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -231,11 +232,12 @@ public sealed class ArchiveTests(PostgresFixture postgres) : IAsyncLifetime
         var first = await DossierAsync();
         first.Status.ShouldBe(DossierStatus.Archived, first.ToString());
 
-        // Ausgelagert: Inhalt nicht im Produktivsystem, Akte schreibgeschützt.
+        // Ausgelagert: Inhalt nicht im Produktivsystem (kommt beim Öffnen vom Archivserver), Akte schreibgeschützt.
         using (var evicted = await _admin.GetAsync(new Uri($"/api/v1/files/{fileId}/content", UriKind.Relative)))
         {
-            evicted.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-            (await evicted.Content.ReadAsStringAsync()).ShouldContain("ARCHIVE_EVICTED");
+            evicted.StatusCode.ShouldBe(HttpStatusCode.OK);
+            evicted.Headers.GetValues("X-EstrichOne-Storage").ShouldBe(["archive"]);
+            (await evicted.Content.ReadAsByteArrayAsync()).ShouldBe(content);
         }
 
         (await PatchAsync()).ShouldBe((HttpStatusCode)423);
@@ -255,7 +257,8 @@ public sealed class ArchiveTests(PostgresFixture postgres) : IAsyncLifetime
         (await DossierAsync()).Status.ShouldBe(DossierStatus.Archived);
         using (var again = await _admin.GetAsync(new Uri($"/api/v1/files/{fileId}/content", UriKind.Relative)))
         {
-            again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+            again.StatusCode.ShouldBe(HttpStatusCode.OK);
+            again.Headers.GetValues("X-EstrichOne-Storage").ShouldBe(["archive"]);
         }
 
         // Entsperren nur mit Passwort, danach neue Fassung im Archiv.
@@ -291,6 +294,160 @@ public sealed class ArchiveTests(PostgresFixture postgres) : IAsyncLifetime
         // Prozentangaben deutsch formatiert (Komma), unabhängig von der Kultur des Servers.
         monitoring.Systems.SelectMany(s => s.Items).Where(i => i.Label == "Platte")
             .ShouldAllBe(i => !System.Text.RegularExpressions.Regex.IsMatch(i.Value, @"\(\d+\.\d+ %\)"));
+    }
+
+    [Fact]
+    public async Task ArchivedDossier_FilesOpenFromArchive_ThumbnailsStay_RangeWorks_UnreachableArchiveGives503()
+    {
+        await PairAsync();
+        var jpeg = TestFiles.Jpeg(1600, 1200);
+        var photoId = await UploadAsync("photo", "Estrich-EG.jpg", "image/jpeg", jpeg);
+        var video = new byte[300_000];
+        RandomNumberGenerator.Fill(video);
+        new byte[] { 0, 0, 0, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'i', (byte)'s', (byte)'o', (byte)'m' }.CopyTo(video, 0);
+        var videoId = await UploadAsync("video", "Einbau.mp4", "video/mp4", video);
+        var (documentId, document) = await UploadDocumentAsync("plan", "Plan-OG.pdf");
+        await WaitForThumbAsync(photoId);
+
+        using (var start = await _admin.PostAsync(new Uri($"/api/v1/archive/dossiers/{_bauakteId}", UriKind.Relative), null))
+        {
+            start.StatusCode.ShouldBe(HttpStatusCode.OK, await start.Content.ReadAsStringAsync());
+        }
+
+        await DossiersAsync();
+        (await DossierAsync()).Status.ShouldBe(DossierStatus.Archived);
+
+        // Listen kennzeichnen ausgelagerte Dateien; die Apps erfahren es auch über die Synchronisation (Version erhöht).
+        var files = (await _admin.GetFromJsonAsync<List<FileResponse>>($"/api/v1/bauakten/{_bauakteId}/files", TestJson.Options))!;
+        files.Where(f => f.Id == photoId || f.Id == videoId || f.Id == documentId).ShouldAllBe(f => f.Archived);
+        files.Single(f => f.Id == photoId).Version.ShouldBeGreaterThan(1);
+
+        // Originale liegen nicht mehr im Produktivsystem, die Vorschaustufen thumb und display schon (large entfällt).
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<EstrichOne.Api.Modules.Documentation.LocalFileStorage>();
+            var record = await scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>().Set<EstrichOne.Api.Modules.Documentation.FileRecord>()
+                .SingleAsync(f => f.Id == photoId);
+            File.Exists(storage.PathOf(record.StorageKey!)).ShouldBeFalse();
+            File.Exists(storage.VariantPath(photoId, "thumb")).ShouldBeTrue();
+            File.Exists(storage.VariantPath(photoId, "display")).ShouldBeTrue();
+            File.Exists(storage.VariantPath(photoId, "large")).ShouldBeFalse();
+        }
+
+        // Archivserver fällt aus: Vorschauen kommen weiter sofort, das Original meldet verständlich 503 ARCHIVE_UNAVAILABLE.
+        await _archive.StopAsync();
+        using (var thumb = await _admin.GetAsync(new Uri($"/api/v1/files/{photoId}/content?variant=thumb", UriKind.Relative)))
+        {
+            thumb.StatusCode.ShouldBe(HttpStatusCode.OK);
+            thumb.Content.Headers.ContentType!.MediaType.ShouldBe("image/webp");
+        }
+
+        using (var large = await _admin.GetAsync(new Uri($"/api/v1/files/{photoId}/content?variant=large", UriKind.Relative)))
+        {
+            large.StatusCode.ShouldBe(HttpStatusCode.OK, "Großansicht nimmt display, wenn large ausgelagert ist.");
+        }
+
+        using (var unavailable = await _admin.GetAsync(new Uri($"/api/v1/files/{documentId}/content", UriKind.Relative)))
+        {
+            unavailable.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            var problem = await unavailable.Content.ReadAsStringAsync();
+            problem.ShouldContain("ARCHIVE_UNAVAILABLE");
+            problem.ShouldContain("Archivserver ist gerade nicht erreichbar");
+        }
+
+        // Wieder erreichbar: Original transparent vom Archivserver, geprüft und zwischengespeichert.
+        await _archive.StartAgainAsync();
+        using (var opened = await _admin.GetAsync(new Uri($"/api/v1/files/{documentId}/content", UriKind.Relative)))
+        {
+            opened.StatusCode.ShouldBe(HttpStatusCode.OK);
+            opened.Headers.GetValues("X-EstrichOne-Storage").ShouldBe(["archive"]);
+            opened.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+            (await opened.Content.ReadAsByteArrayAsync()).ShouldBe(document);
+        }
+
+        // Fotos werden beim Upload ggf. verdichtet: Die Prüfsumme beschreibt den gespeicherten Inhalt.
+        var photo = await _admin.GetByteArrayAsync(new Uri($"/api/v1/files/{photoId}/content", UriKind.Relative));
+        Convert.ToHexStringLower(SHA256.HashData(photo)).ShouldBe(files.Single(f => f.Id == photoId).Sha256);
+
+        // Videos: Range-Anfragen (Vorspulen) wie bei lokalen Dateien.
+        using (var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/files/{videoId}/content"))
+        {
+            request.Headers.Range = new RangeHeaderValue(1000, 1999);
+            using var range = await _admin.SendAsync(request);
+            range.StatusCode.ShouldBe(HttpStatusCode.PartialContent);
+            range.Content.Headers.ContentRange!.Length.ShouldBe(video.Length);
+            (await range.Content.ReadAsByteArrayAsync()).ShouldBe(video[1000..2000]);
+        }
+
+        // Zwischengespeichert: auch bei erneutem Ausfall weiter lesbar.
+        await _archive.StopAsync();
+        (await _admin.GetByteArrayAsync(new Uri($"/api/v1/files/{documentId}/content", UriKind.Relative))).ShouldBe(document);
+
+        // ZIP der Bauakte enthält die ausgelagerten Originale.
+        using var zip = await _admin.GetAsync(new Uri($"/api/v1/bauakten/{_bauakteId}/files/archive?ids={documentId},{photoId}", UriKind.Relative));
+        zip.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var archive = new ZipArchive(await zip.Content.ReadAsStreamAsync());
+        archive.Entries.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ArchivedDossier_MissingThumbnailOfOlderVersion_IsRenderedFromArchiveOnDemand()
+    {
+        await PairAsync();
+        var jpeg = TestFiles.Jpeg(900, 600);
+        var photoId = await UploadAsync("photo", "Alt.jpg", "image/jpeg", jpeg);
+        await WaitForThumbAsync(photoId);
+        using (var start = await _admin.PostAsync(new Uri($"/api/v1/archive/dossiers/{_bauakteId}", UriKind.Relative), null))
+        {
+            start.EnsureSuccessStatusCode();
+        }
+
+        await DossiersAsync();
+
+        // Wie vor dieser Version ausgelagert: Vorschauen fehlen.
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var storage = scope.ServiceProvider.GetRequiredService<EstrichOne.Api.Modules.Documentation.LocalFileStorage>();
+            File.Delete(storage.VariantPath(photoId, "thumb"));
+            File.Delete(storage.VariantPath(photoId, "display"));
+        }
+
+        using var thumb = await _admin.GetAsync(new Uri($"/api/v1/files/{photoId}/content?variant=thumb", UriKind.Relative));
+        thumb.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var image = NetVips.Image.NewFromBuffer(await thumb.Content.ReadAsByteArrayAsync());
+        Math.Max(image.Width, image.Height).ShouldBe(320);
+    }
+
+    private async Task WaitForThumbAsync(Guid id)
+    {
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            using var response = await _admin.GetAsync(new Uri($"/api/v1/files/{id}/content?variant=thumb", UriKind.Relative));
+            if (response.IsSuccessStatusCode)
+            {
+                return;
+            }
+
+            await Task.Delay(200);
+        }
+
+        throw new TimeoutException("Vorschau wurde nicht erzeugt.");
+    }
+
+    private async Task<Guid> UploadAsync(string kind, string name, string contentType, byte[] content)
+    {
+        var id = Guid.CreateVersion7();
+        using var announce = await _admin.PostAsJsonAsync("/api/v1/files", new
+        {
+            id, bauakteId = _bauakteId, kind, originalName = name, contentType, sizeBytes = (long)content.Length,
+            sha256 = Convert.ToHexStringLower(SHA256.HashData(content)),
+        });
+        announce.StatusCode.ShouldBe(HttpStatusCode.Created, await announce.Content.ReadAsStringAsync());
+        var body = new ByteArrayContent(content);
+        body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        using var upload = await _admin.PutAsync(new Uri($"/api/v1/files/{id}/content", UriKind.Relative), body);
+        upload.EnsureSuccessStatusCode();
+        return id;
     }
 
     private async Task ReloginAsync()

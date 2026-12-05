@@ -3,10 +3,13 @@ import AVKit
 import QuickLook
 import SwiftUI
 
-/// Zeile eines Dokuments: Art als Symbol, Titel, Art · Datum · Größe, Übertragungszustand.
+/// Zeile eines Dokuments: Art als Symbol, Titel, Art, Datum, Größe, Übertragungszustand. Archivierte Dokumente tragen
+/// ein kleines Archiv-Symbol; beim Öffnen steht „Wird aus dem Archiv geladen …“ in der Zeile.
 struct DocumentRow: View {
     let file: FileItem
     var isLoading = false
+    /// Von Hand offline verfügbar gemacht.
+    var isKeptOffline = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -15,6 +18,9 @@ struct DocumentRow: View {
                 .foregroundStyle(Theme.accent)
                 .frame(width: 34, height: 40)
                 .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    if file.isArchived { ArchiveBadge().offset(x: 5, y: 5) }
+                }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.displayName)
@@ -25,6 +31,17 @@ struct DocumentRow: View {
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
+                if isLoading, file.isArchived {
+                    Text(ArchivedFiles.loadingText)
+                        .font(.caption)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityIdentifier("archiveLoading")
+                } else if let archived = ArchivedFiles.detail(for: file) {
+                    Label(isKeptOffline ? "Im Archiv, offline verfügbar" : archived, systemImage: "archivebox")
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                        .labelStyle(.titleAndIcon)
+                }
                 SyncStateBadge(state: file.syncState)
             }
             Spacer(minLength: 4)
@@ -51,6 +68,19 @@ struct DocumentRow: View {
     }
 }
 
+/// Kleines Archiv-Symbol für Kacheln und Zeilen archivierter Dateien (Original liegt auf dem Archivserver).
+struct ArchiveBadge: View {
+    var body: some View {
+        Image(systemName: "archivebox.fill")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(Theme.textSecondary)
+            .padding(4)
+            .background(.regularMaterial, in: Circle())
+            .accessibilityLabel(ArchivedFiles.badgeLabel)
+            .accessibilityIdentifier("archiveBadge")
+    }
+}
+
 /// Vorschau von Dateien (PDF, Bilder) mit QuickLook. Der Inhalt kommt aus der verschlüsselten Ablage des Geräts
 /// oder vom Server; für die Vorschau entsteht eine geschützte temporäre Kopie, die beim Schließen gelöscht wird.
 @MainActor
@@ -58,8 +88,8 @@ enum FilePreview {
     enum Failure: Error {
         /// Weder auf dem Gerät noch auf dem Server (noch nicht übertragen).
         case notAvailable
-        /// Auf dem Server, aber das Laden ist fehlgeschlagen (keine Verbindung, abgemeldet).
-        case downloadFailed(String)
+        /// Auf dem Server, aber das Laden ist fehlgeschlagen (keine Verbindung, Archivserver nicht erreichbar, abgemeldet).
+        case downloadFailed(APIError)
     }
 
     static func temporaryCopy(of file: FileItem, using model: AppModel) async throws(Failure) -> URL {
@@ -70,7 +100,7 @@ enum FilePreview {
                 let downloaded: Data = try await active.client.get("files/\(file.id.uuidString.lowercased())/content")
                 content = downloaded
             } catch {
-                throw .downloadFailed(error.message)
+                throw .downloadFailed(error)
             }
         }
         guard let content else { throw .notAvailable }
@@ -94,29 +124,28 @@ enum FilePreview {
     }
 }
 
-/// Öffnet Dateien per QuickLook: `preview(file)` lädt und zeigt, Fehler erscheinen als Meldung.
+/// Öffnet Dateien per QuickLook: `preview(file)` lädt und zeigt. Archivierte Dateien holt der Server erst vom
+/// Archivserver, dabei steht unten „Wird aus dem Archiv geladen …“. Fehler erscheinen als Meldung oben im Banner,
+/// mit „Erneut versuchen“, wenn es gleich noch einmal gelingen kann (z. B. Archivserver kurz nicht erreichbar).
 struct FilePreviewModifier: ViewModifier {
     @Binding var file: FileItem?
     @Environment(AppModel.self) private var model
     @State private var url: URL?
-    @State private var failed = false
-    @State private var failure: String?
+    @State private var loading: FileItem?
+    @State private var banner: BannerMessage?
 
     func body(content: Content) -> some View {
         content
             .quickLookPreview($url)
             .task(id: file?.id) {
                 guard let file else { return }
+                banner = nil
+                loading = file
+                defer { loading = nil }
                 do throws(FilePreview.Failure) {
                     url = try await FilePreview.temporaryCopy(of: file, using: model)
                 } catch {
-                    switch error {
-                    case .notAvailable:
-                        failure = "Die Datei ist auf diesem Gerät nicht vorhanden und noch nicht auf dem Server. Bitte nach der Übertragung erneut versuchen."
-                    case let .downloadFailed(message):
-                        failure = "Die Datei konnte nicht vom Server geladen werden. \(message)"
-                    }
-                    failed = true
+                    banner = Self.message(for: error, file: file) { self.file = file }
                     self.file = nil
                 }
             }
@@ -126,11 +155,38 @@ struct FilePreviewModifier: ViewModifier {
                     FilePreview.removeCopies()
                 }
             }
-            .alert("Vorschau nicht möglich", isPresented: $failed) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(failure ?? "")
+            .overlay(alignment: .bottom) {
+                if let loading, loading.isArchived {
+                    ArchiveLoadingIndicator()
+                }
             }
+            .messageBanner($banner, identifier: "previewBanner")
+    }
+
+    /// Meldung zum Fehler beim Öffnen; `retry` öffnet dieselbe Datei erneut.
+    static func message(for failure: FilePreview.Failure, file: FileItem, retry: @escaping @MainActor () -> Void) -> BannerMessage {
+        switch failure {
+        case .notAvailable:
+            .error("Die Datei ist auf diesem Gerät nicht vorhanden und noch nicht auf dem Server. Bitte nach der Übertragung erneut versuchen.")
+        case let .downloadFailed(error):
+            BannerMessage(ArchivedFiles.feedback(for: error, file: file), retry: retry)
+        }
+    }
+}
+
+/// Ladeanzeige beim Öffnen einer archivierten Datei.
+struct ArchiveLoadingIndicator: View {
+    var body: some View {
+        HStack(spacing: Space.s) {
+            ProgressView()
+            Text(ArchivedFiles.loadingText).font(.subheadline.weight(.medium))
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.bottom, Space.xl)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("archiveLoadingIndicator")
     }
 }
 
@@ -192,7 +248,6 @@ struct VideoPreview: View {
     @State private var player: AVPlayer?
     /// Entschlüsselte Kopie mit Videoendung – zum Abspielen und Teilen (WhatsApp, Mail, AirDrop …).
     @State private var url: URL?
-    @State private var failed = false
     @State private var failure: String?
 
     var body: some View {
@@ -202,11 +257,12 @@ struct VideoPreview: View {
                 if let player {
                     VideoPlayer(player: player)
                         .accessibilityIdentifier("videoPlayer")
-                } else if failed {
-                    Text("Das Video ist auf diesem Gerät nicht vorhanden und noch nicht auf dem Server.")
+                } else if let failure {
+                    Text(failure)
                         .foregroundStyle(.white).multilineTextAlignment(.center).padding()
+                        .accessibilityIdentifier("videoFailure")
                 } else {
-                    ProgressView("Video wird geladen …").tint(.white).foregroundStyle(.white)
+                    ProgressView(ArchivedFiles.loadingMessage(for: file, fallback: "Video wird geladen …")).tint(.white).foregroundStyle(.white)
                 }
             }
             .navigationTitle(file.displayName)
@@ -233,7 +289,12 @@ struct VideoPreview: View {
                 self.player = player
                 player.play()
             } catch {
-                failed = true
+                switch error {
+                case .notAvailable:
+                    failure = "Das Video ist auf diesem Gerät nicht vorhanden und noch nicht auf dem Server."
+                case let .downloadFailed(apiError):
+                    failure = ArchivedFiles.feedback(for: apiError, file: file).text
+                }
             }
         }
         .onDisappear {

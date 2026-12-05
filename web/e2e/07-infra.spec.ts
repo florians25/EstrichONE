@@ -1,3 +1,4 @@
+import { crc32 } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { adminPassword, apiCall, jpeg, openSection, pageTitle, pdf, signIn, toast } from './helpers';
 
@@ -126,6 +127,67 @@ test('Bauakte: „Abschließen & Archivieren“ schließt ab und archiviert sofo
   expect(records.json.every((r) => r.status === 'archived')).toBe(true);
   const audit = await apiCall<{ items: { details: string | null }[] }>(page, 'GET', '/api/v1/audit?action=archive.bauakte_queued');
   expect(JSON.stringify(audit.json)).toContain('completion');
+});
+
+/** PNG (1 x 1 Pixel) mit eigenem Textblock: eindeutiger Inhalt, damit der Server ihn nicht mit einer Dublette zusammenlegt. */
+function uniquePng(text: string): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const iend = pixel.length - 12;
+  return Buffer.concat([pixel.subarray(0, iend), chunk('tEXt', Buffer.from(`Comment\0${text}`, 'latin1')), pixel.subarray(iend)]);
+}
+
+test('Ausgelagerte Akte: Vorschaubilder bleiben, Dateien kommen beim Öffnen aus dem Archiv, Kennzeichen „im Archiv“', async ({ page }) => {
+  test.skip(!archiveCode, 'Kein Archivserver gestartet');
+  test.setTimeout(180_000);
+  await signIn(page, 'admin', adminPassword);
+  const id = '01a15700-0000-7000-8000-0000000e2ed1';
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id, title: 'Ausgelagert E2E', status: 'planned' })).status).toBe(201);
+  const doc = '01a15700-0000-7000-8000-0000000e2ed2';
+  const photo = '01a15700-0000-7000-8000-0000000e2ed3';
+  // Eigene Inhalte: Dubletten teilen sich die Ablage und bleiben deshalb im Produktivsystem.
+  const stamp = `${Date.now()}`;
+  await uploadFile(page, { id: doc, bauakteId: id, kind: 'document', name: 'Altplan-Archiv.pdf', type: 'application/pdf',
+    body: Buffer.concat([pdf, Buffer.from(`%${stamp}\n`)]) });
+  await uploadFile(page, { id: photo, bauakteId: id, kind: 'photo', name: 'archiv-foto.png', type: 'image/png', body: uniquePng(stamp) });
+  await expect.poll(async () => (await apiCall<{ variants: string }>(page, 'GET', `/api/v1/files/${photo}`)).json.variants, { timeout: 30_000 }).toBe('ready');
+
+  // Akte komplett auslagern (Aktenarchiv): Originale gehen auf den Archivserver, im Produktivsystem bleiben Daten und Vorschauen.
+  expect((await apiCall(page, 'POST', `/api/v1/archive/dossiers/${id}`)).status).toBe(200);
+  await expect.poll(async () => (await apiCall<{ status: string }>(page, 'GET', `/api/v1/archive/dossiers/${id}`)).json.status, { timeout: 120_000 })
+    .toBe('archived');
+  const files = await apiCall<{ id: string; archived: boolean }[]>(page, 'GET', `/api/v1/bauakten/${id}/files`);
+  expect(files.json.filter((f) => f.archived).map((f) => f.id).sort()).toEqual([doc, photo].sort());
+
+  // Galerie: Vorschaubild wird angezeigt (nicht leer), mit Archiv-Symbol.
+  await page.goto(`/bauakten/${id}`);
+  await expect(page.getByText('Dateien lassen sich weiter ansehen', { exact: false })).toBeVisible();
+  await openSection(page, 'Fotos & Videos');
+  const tile = page.locator('.eoPhotoTile').filter({ hasText: 'archiv-foto.png' });
+  await expect(tile.locator('.eoPhotoArchive')).toBeVisible();
+  await expect.poll(async () => tile.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+
+  // Dokument öffnen: Hinweis „aus dem Archiv“, Inhalt kommt vom Archivserver.
+  await openSection(page, 'Dokumente');
+  const row = page.getByRole('row').filter({ hasText: 'Altplan-Archiv.pdf' });
+  await expect(row.locator('.eoArchiveIcon')).toBeVisible();
+  await row.getByRole('link', { name: 'Altplan-Archiv.pdf' }).click();
+  const preview = page.getByRole('dialog', { name: 'Vorschau' });
+  await expect(preview.locator('.sapMMsgStrip')).toContainText('Archiv');
+  await expect(preview.locator('iframe.eoPreviewLarge')).toBeVisible();
+  const download = await page.evaluate(async (fileId) => {
+    const r = await fetch(`/api/v1/files/${fileId}/content`, { cache: 'no-store' });
+    return { status: r.status, storage: r.headers.get('X-EstrichOne-Storage') };
+  }, doc);
+  expect(download).toEqual({ status: 200, storage: 'archive' });
+  await preview.getByRole('button', { name: 'Schließen' }).click();
 });
 
 test('Backup-Ziele: Kombiserver koppeln – ein Code für Backup-Ziel und Archiv, Hinweis auf getrennten Standort', async ({ page }) => {

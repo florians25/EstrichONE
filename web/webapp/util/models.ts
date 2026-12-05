@@ -158,6 +158,8 @@ export interface FileResponse {
   latitude: number | null;
   longitude: number | null;
   version: number;
+  /** Original liegt nur auf dem Archivserver (Akte ausgelagert); Vorschauen kommen sofort, das Original beim Öffnen. */
+  archived?: boolean;
 }
 
 export interface RoleResponse {

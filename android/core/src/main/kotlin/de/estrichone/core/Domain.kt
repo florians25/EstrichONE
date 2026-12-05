@@ -200,6 +200,11 @@ data class FileItem(val entity: LocalEntity) {
     val capturedAt: Instant? = ApiDate.parse(d.str("capturedAt"))
     val createdAt: Instant? = ApiDate.parse(d.str("createdAt"))
     val isStoredOnServer: Boolean = d.str("state") == "stored"
+    /**
+     * Die Akte ist ausgelagert: Das Original liegt auf dem Archivserver, Vorschaubilder bleiben auf dem Server. Beim Öffnen
+     * holt der Server das Original aus dem Archiv (dauert etwas länger, braucht den Archivserver).
+     */
+    val isArchived: Boolean = d.bool("archived") == true
     val syncState: SyncState get() = entity.syncState
     val isPhoto: Boolean get() = kind == "photo"
     val isVideo: Boolean get() = kind == "video"

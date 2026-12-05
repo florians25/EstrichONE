@@ -36,6 +36,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     /** Störungen vorführen (Menü „Demo“). */
     @Volatile var backupDown = false
     @Volatile var archiveDown = false
+
+    /** Wartezeit, bis das Original einer archivierten Datei „vom Archivserver“ kommt (Ladeanzeige sichtbar). */
+    @Volatile var archiveDelayMillis = 1500L
     @Volatile var maintenance = false
 
     /** Demonutzer zusätzlich als IT-Bearbeiter (Recht helpdesk.agent) – Menü „Demo“ und Bildschirmfotos der Bearbeitung. */
@@ -56,7 +59,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
         val body = raw?.takeIf { request.body?.contentType()?.subtype == "json" && it.isNotEmpty() }
             ?.let { runCatching { EstrichOneApi.json.parseToJsonElement(String(it, Charsets.UTF_8)) as? JsonObject }.getOrNull() }
             ?: JsonObject(emptyMap())
-        val (status, payload) = synchronized(lock) { route(request.method, path, query, body, raw) }
+        val (status, payload) = archived(request.method, path, query) ?: synchronized(lock) { route(request.method, path, query, body, raw) }
         val bytes: ByteArray
         val type: String
         when (payload) {
@@ -66,6 +69,18 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
         }
         return Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("OK")
             .body(bytes.toResponseBody(type.toMediaType())).build()
+    }
+
+    /**
+     * Original einer archivierten Datei: nach kurzer Wartezeit wie gewohnt, bei ausgefallenem Archivserver (Menü „Demo“)
+     * 503 `ARCHIVE_UNAVAILABLE` wie in Betrieb. Vorschaustufen kommen sofort. Außerhalb der Sperre, damit nichts anderes wartet.
+     */
+    private fun archived(method: String, path: String, query: Map<String, String?>): Pair<Int, Any?>? {
+        val parts = path.split('/')
+        if (method != "GET" || parts.size != 3 || parts[0] != "files" || parts[2] != "content" || query["variant"] != null) return null
+        if (parts[1].lowercase() !in DemoData.archivedFileIds) return null
+        Thread.sleep(archiveDelayMillis)
+        return if (archiveDown) problem(503, ArchivedFiles.UNAVAILABLE_CODE, ArchivedFiles.UNREACHABLE) else null
     }
 
     private fun problem(status: Int, code: String, detail: String) = status to json("status" to status, "title" to "Fehler", "detail" to detail, "code" to code)

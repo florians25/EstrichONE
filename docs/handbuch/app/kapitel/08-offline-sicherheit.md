@@ -46,6 +46,11 @@ verfügbar**, mit Pfeil **Wird für unterwegs geladen**. Antippen zeigt, was ber
 **Weitere Aktionen** → **Auf dem Gerät bereithalten** ein. Nicht mehr geplante Bauakten gibt die App nach einigen Tagen
 wieder frei; **Cache leeren** entfernt alles Vorabgeladene sofort.
 
+Dateien ausgelagerter Bauakten (Kennzeichen **Im Archiv**) lädt die App nicht automatisch vorab, sie kämen jedes Mal vom
+Archivserver. Einzelne Dokumente machen Sie bei Bedarf mit **Offline verfügbar machen** für unterwegs bereit (Abschnitt
+„Archivierte Fotos und Dokumente“ im Kapitel zur Bauakte). Sie bleiben auf dem Gerät, bis Sie sie wieder freigeben oder
+**Cache leeren** wählen.
+
 Nur mit Verbindung möglich sind Dinge, die der Server erzeugt oder prüft: **PDFs** (Bauakte, Protokolle), der
 **Änderungsverlauf**, die **Konfliktprüfung** und **Freigabe** in der Disposition, Freigabelinks für die Abnahme und
 Tage der Planung, die noch nicht auf dem Gerät liegen.

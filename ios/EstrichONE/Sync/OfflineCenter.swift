@@ -140,6 +140,37 @@ final class OfflineCenter {
         await refresh(todayExtra: todayExtra, force: true)
     }
 
+    /// Von Hand offline verfügbar gemacht (z. B. archivierte Dateien, die nicht automatisch geladen werden).
+    func isManual(_ fileId: UUID) -> Bool { index?.isManual(fileId) == true }
+
+    /// „Offline verfügbar machen“: eine einzelne Datei (auch aus einer ausgelagerten Akte, dann vom Archivserver) im
+    /// Original laden und verschlüsselt ablegen. Bleibt beim Aufräumen liegen, bis die Person sie wieder freigibt.
+    func makeAvailable(_ file: FileItem) async throws(APIError) {
+        guard let bauakteId = file.bauakteId else { return }
+        var current = await loadedIndex()
+        if !service.hasLocalCopy(of: file.id) {
+            let data: Data = try await client.get("files/\(file.id.uuidString.lowercased())/content")
+            guard !data.isEmpty else { throw .invalidResponse }
+            let service = service
+            let stored = await Task.detached(priority: .userInitiated) { (try? service.storeOfflineCopy(data, of: file.id)) != nil }.value
+            guard stored else { throw .invalidResponse }
+            current.addManual(file.id, bauakteId: bauakteId, bytes: Int64(data.count), at: .now)
+        } else if !current.isManual(file.id), current.contains(file.id) {
+            // Schon vorab geladen: nur als „von Hand“ merken, damit es beim Aufräumen bleibt.
+            current.addManual(file.id, bauakteId: bauakteId, bytes: current.files[file.id.uuidString.lowercased()]?.bytes ?? 0, at: .now)
+        }
+        await keep(current)
+        revision += 1
+    }
+
+    /// Von Hand bereitgehaltene Datei wieder freigeben (eigene, noch nicht übertragene Aufnahmen bleiben unberührt).
+    func removeManual(_ fileId: UUID) async {
+        var current = await loadedIndex()
+        if current.removeManual(fileId) { service.removeOfflineCopy(of: fileId) }
+        await keep(current)
+        revision += 1
+    }
+
     /// „Cache leeren“: alles Vorabgeladene entfernen. Beim nächsten Abgleich wird das Nötige wieder geladen.
     func clear() async {
         var current = await loadedIndex()

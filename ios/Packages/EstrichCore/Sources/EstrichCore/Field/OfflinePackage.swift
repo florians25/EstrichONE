@@ -28,10 +28,13 @@ public enum OfflinePlan {
 
     /// Dateien einer Bauakte, die vorab geladen werden: alle Dokumente bis zur Größengrenze und die neuesten Fotos.
     /// Nur was schon beim Server liegt; eigene, noch nicht übertragene Aufnahmen sind ohnehin auf dem Gerät.
+    /// Archivierte Dateien nicht: Sie kämen jedes Mal vom Archivserver. Die Person kann sie einzeln
+    /// „Offline verfügbar machen“ (`OfflineIndex.addManual`).
     public static func wanted(files: [FileItem]) -> [FileItem] {
-        let documents = files.filter { $0.isDocument && $0.isStoredOnServer && $0.sizeBytes <= maxFileBytes }
+        let current = files.filter { $0.isStoredOnServer && !$0.isArchived }
+        let documents = current.filter { $0.isDocument && $0.sizeBytes <= maxFileBytes }
             .sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
-        let photos = files.filter { $0.isPhoto && $0.isStoredOnServer }
+        let photos = current.filter(\.isPhoto)
             .sorted { ($0.capturedAt ?? $0.createdAt ?? .distantPast) > ($1.capturedAt ?? $1.createdAt ?? .distantPast) }
             .prefix(photosPerBauakte)
         return documents + photos
@@ -78,9 +81,10 @@ public struct OfflineAvailability: Equatable, Sendable {
         self.isPlanned = isPlanned
     }
 
-    /// Aus den Dateien der Bauakte und dem, was auf dem Gerät liegt.
+    /// Aus den Dateien der Bauakte und dem, was auf dem Gerät liegt. Archivierte Dateien zählen nicht mit (sie werden
+    /// nicht vorab geladen, sondern beim Öffnen aus dem Archiv).
     public init(files: [FileItem], present: Set<UUID>, isPlanned: Bool) {
-        let stored = files.filter(\.isStoredOnServer)
+        let stored = files.filter { $0.isStoredOnServer && !$0.isArchived }
         let documents = stored.filter(\.isDocument)
         let wantedDocuments = documents.filter { $0.sizeBytes <= OfflinePlan.maxFileBytes }
         let wantedPhotos = OfflinePlan.wanted(files: files).filter(\.isPhoto)
@@ -136,11 +140,15 @@ public struct OfflineIndex: Codable, Equatable, Sendable {
         public var bauakteId: UUID
         public var bytes: Int64
         public var storedAt: Date
+        /// Von Hand „Offline verfügbar gemacht“ (z. B. eine archivierte Datei): bleibt, bis die Person es aufhebt
+        /// oder den Zwischenspeicher leert. Fehlt in älteren Verzeichnissen (dann `nil`).
+        public var manual: Bool?
 
-        public init(bauakteId: UUID, bytes: Int64, storedAt: Date) {
+        public init(bauakteId: UUID, bytes: Int64, storedAt: Date, manual: Bool? = nil) {
             self.bauakteId = bauakteId
             self.bytes = bytes
             self.storedAt = storedAt
+            self.manual = manual
         }
     }
 
@@ -160,14 +168,30 @@ public struct OfflineIndex: Codable, Equatable, Sendable {
         files[fileId.uuidString.lowercased()] = Entry(bauakteId: bauakteId, bytes: bytes, storedAt: date)
     }
 
+    /// Von Hand „Offline verfügbar machen“: wird beim Aufräumen nicht entfernt.
+    public mutating func addManual(_ fileId: UUID, bauakteId: UUID, bytes: Int64, at date: Date) {
+        files[fileId.uuidString.lowercased()] = Entry(bauakteId: bauakteId, bytes: bytes, storedAt: date, manual: true)
+    }
+
+    /// Ob die Datei von Hand offline verfügbar gemacht wurde.
+    public func isManual(_ fileId: UUID) -> Bool { files[fileId.uuidString.lowercased()]?.manual == true }
+
+    /// Von Hand gewählte Datei wieder freigeben; liefert `true`, wenn sie entfernt wurde.
+    public mutating func removeManual(_ fileId: UUID) -> Bool {
+        guard isManual(fileId) else { return false }
+        files[fileId.uuidString.lowercased()] = nil
+        return true
+    }
+
     public mutating func markPlanned(_ ids: [UUID], at date: Date) {
         for id in ids { lastPlanned[id.uuidString.lowercased()] = date }
     }
 
     /// Dateien, die entfernt werden können: ihre Bauakte ist seit `keep` nicht mehr geplant. Entfernt sie aus dem Verzeichnis.
+    /// Von Hand offline verfügbar gemachte Dateien bleiben.
     public mutating func removeExpired(planned: Set<UUID>, now: Date, keep: TimeInterval = OfflinePlan.keepAfterPlan) -> [UUID] {
         var removed: [UUID] = []
-        for (key, entry) in files where !planned.contains(entry.bauakteId) {
+        for (key, entry) in files where !planned.contains(entry.bauakteId) && entry.manual != true {
             let last = lastPlanned[entry.bauakteId.uuidString.lowercased()] ?? entry.storedAt
             if now.timeIntervalSince(last) > keep, let id = UUID(uuidString: key) {
                 removed.append(id)
