@@ -27,8 +27,8 @@ jobs:
     # Laufzeiten je Test stehen im Artefakt "testergebnisse" (TRX).
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Wiederherstellen
@@ -39,7 +39,7 @@ jobs:
         run: dotnet test --solution backend/EstrichOne.slnx --configuration Release --no-build --report-xunit-trx --results-directory "${{ github.workspace }}/testergebnisse"
       - name: Testergebnisse mit Laufzeiten hochladen
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: testergebnisse
           path: testergebnisse/*.trx
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Images bauen
         run: |
           docker build -f docker/api.Dockerfile -t estrichone/api:ci .
@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Images bauen
         run: |
           docker build -f docker/api.Dockerfile -t estrichone/api:ci .
