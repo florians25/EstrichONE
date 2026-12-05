@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Bauakten;
+using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Lexware;
 using EstrichOne.Api.Modules.Organization;
 using EstrichOne.Api.Modules.Sync.Exports;
@@ -154,6 +155,12 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             bauakteId = id, kind = "cmMeasurement", location = "Wohnen EG", binder = "calciumSulfate", heated = false, thicknessMm = 65, measuredCmPercent = 0.4,
         }))).Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
 
+        // Offene Mängel und Aufgaben (Zahl im Steckbrief)
+        (await _admin.PushAsync(SyncClient.Op("workitem.create", Guid.CreateVersion7(), new { bauakteId = id, kind = "defect", title = "Randstreifen fehlt" })))
+            .Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
+        (await _admin.PushAsync(SyncClient.Op("workitem.create", Guid.CreateVersion7(), new { bauakteId = id, kind = "task", title = "Pumpe bestellen" })))
+            .Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
+
         // Lexware Office: verknüpfter Kontakt und zugeordnete Belege (in EstrichONE gespeichert)
         using (var scope = _factory.Services.CreateScope())
         {
@@ -163,11 +170,12 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
                 ContactId = customerId, LexwareContactId = Guid.NewGuid().ToString(), LexwareName = "Bauträger Beispiel GmbH", LexwareNumber = "10042",
                 Origin = LexwareLinkOrigin.Linked, LinkedAt = _factory.Clock.GetUtcNow(),
             });
-            foreach (var (type, number) in new[] { ("quotation", "AN-1001"), ("orderconfirmation", "AB-2002"), ("invoice", "RE-3003") })
+            foreach (var (type, number, day) in new[] { ("quotation", "AN-1001", 1), ("orderconfirmation", "AB-2002", 2), ("invoice", "RE-3003", 3) })
             {
                 db.Add(new LexwareVoucherLink
                 {
                     Id = Guid.CreateVersion7(), BauakteId = id, LexwareId = Guid.NewGuid().ToString(), VoucherType = type, Number = number, Status = "open",
+                    VoucherDate = new DateOnly(2026, 11, day),
                     GrossAmount = 3570m, NetAmount = 3000m, Currency = "EUR", LinkedAt = _factory.Clock.GetUtcNow(),
                 });
             }
@@ -179,47 +187,58 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         var pdf = await ReportAsync(_admin, id);
         var text = Text(pdf, "bauakte-basisdaten-voll");
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        // Steckbrief und Kästen auf Seite 1 und 2, die Dokumentation beginnt auf einer neuen Seite.
         var first = string.Join(' ', document.GetPage(1).GetWords().Select(w => w.Text));
-        first.ShouldContain("Basisdaten");
+        first.ShouldContain("Aktennummer");
+        first.ShouldContain("Polier Schmid");
+        first.ShouldNotContain("Dokumentation der Bauakte");
+        document.GetPage(3).GetWords().Select(w => w.Text).ShouldContain("Dokumentation");
 
         string[] expected =
         [
+            // Steckbrief
+            $"Aktennummer {bauakte.Number} MFH Am Sonnenhang", $"Status {BauaktePhases.Name(bauakte.Phase)}", "Baustelle Sonnenhang 7, 84036 Kumhausen",
+            "Kunde Bauträger Beispiel GmbH", "Ansprechpartner vor Ort Polier Schmid Tel. 0171 444",
+            $"Ausführung {today.AddDays(2).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)} bis {today.AddDays(9).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)}", $"Nächster Einsatz", today.AddDays(3).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), "07:30 Uhr Estrich einbringen EG, Kolonne Süd",
+            "Fläche und Estrich 65,50 m² in 2 Räumen", "Heizestrich 40,00 m²", "Offene Mängel und Aufgaben 1 Mangel, 1 Aufgabe", "Belegreif ja, seit",
             // Bauvorhaben
-            "Bauvorhaben", "Bezeichnung MFH Am Sonnenhang", "Aktennummer", bauakte.Number!, "Status", "Zuständig", "Team", "Bauabschnitte", "Haus 2",
-            "Beschreibung", "Drei Wohneinheiten, Estrich in allen Geschossen.",
+            "Bauvorhaben", "Zuständig", "Team", "Bauabschnitte Haus 2", "Beschreibung Drei Wohneinheiten, Estrich in allen Geschossen.",
+            "Objektart Mehrfamilienhaus", "Geschosse EG, OG, DG", "Gesamtfläche 412,5 m²", "Priorität Hoch",
             // Baustelle
-            "Anschrift", "Sonnenhang 7, 84036 Kumhausen", "Koordinaten", "48,53726, 12,15184", "Ansprechpartner vor Ort", "Polier Schmid",
-            "Telefon vor Ort", "0171 444", "E-Mail vor Ort", "polier@example.org", "Hinweise und Zugang", "Zufahrt über Feldweg, Schlüssel beim Nachbarn.",
+            "E-Mail vor Ort polier@example.org", "Koordinaten 48,53726, 12,15184", "Hinweise und Zugang Zufahrt über Feldweg, Schlüssel beim Nachbarn.",
+            "Wasser vor Ort ja", "Strom vor Ort nein",
             // Kunde
-            "Kunde", "Bauträger Beispiel GmbH", "Kundennummer", customerNumber, "Hauptstraße 1, 84028 Landshut", "0871 111 (Festnetz)", "0170 222 (Bauleitung)",
-            "info@bautraeger.example", "rechnung@bautraeger.example (Rechnungen)", "Rechnungsanschrift", "Buchhaltung, Postfach 12, 84001 Landshut",
-            "Lieferanschrift", "Lager Nord, Industriestraße 9, 84030 Ergolding", "Ansprechpartner beim Kunden",
-            "Petra Muster, Einkauf, 0871 333, einkauf@bautraeger.example",
-            // Beteiligte
-            "Beteiligte und Kontakte", "Architekt", "Architekturbüro Linde, Linde Planung", "Ringstraße 3, 84034 Landshut", "0871 555", "linde@example.org",
-            "nur dienstags erreichbar", "Bauleiter (Hauptkontakt)", "Bauleiter Groß", "0160 666",
-            // Termine
-            "Termine", "Ausführung ab", today.AddDays(2).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), "Ausführung bis", today.AddDays(9).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture),
-            "Nächster Einsatz", today.AddDays(3).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), "07:30 Uhr, Estrich einbringen EG", "Kolonne", "Kolonne Süd",
-            "Einsätze", "2 insgesamt, 1 erledigt, 1 geplant", "Erstbegehung", "durchgeführt am", "Belegreif", "CM-Messung 0,4 CM-%",
-            // Räume in Summe
-            "Räume und Flächen (Summe)", "Fläche der Räume 65,50 m² in 2 Räumen", "Geschosse (Räume) EG, KG", "Estrichart je Fläche",
-            "Estrichdicke (Räume) 50 bis 65 mm", "Dämmdicke (Räume) 20 bis 40 mm", "Heizestrich (Räume) 40,00 m² in 1 Raum", "Stand der Räume 2 geplant",
-            // Kennwerte laut Formular
-            "Objektart", "Mehrfamilienhaus", "Gesamtfläche", "412,5 m²", "Priorität", "Hoch", "EG, OG, DG", "Zementestrich (CT)", "Konstruktion", "Schwimmend",
-            "Nenndicke", "65 mm", "Festigkeitsklasse", "C25-F4", "Fußbodenheizung", "Art der Heizung", "Warmwasser-Fußbodenheizung", "EPS (Polystyrol)",
-            "Dämmdicke", "40 mm", "Wasser vor Ort", "Strom vor Ort",
-            // Eigene Felder
-            "Zusatzangaben", "Kranstellplatz", "vor Haus 2", "Silozufahrt frei", "Lieferhinweis", "Anlieferung nur vormittags", "Weitere Angaben", "altfeld",
-            "aus Altbestand",
-            // Lexware Office (nur Nummern)
-            "Lexware Office", "Kontakt in Lexware", "Kundennummer 10042", "Angebote", "AN-1001", "Auftragsbestätigungen", "AB-2002", "Rechnungen", "RE-3003",
+            $"Kundennummer {customerNumber}", "Anschrift Hauptstraße 1, 84028 Landshut", "Telefon 0871 111 (Festnetz) 0170 222 (Bauleitung)",
+            "E-Mail info@bautraeger.example rechnung@bautraeger.example (Rechnungen)", "Rechnungsanschrift Buchhaltung, Postfach 12, 84001 Landshut",
+            "Lieferanschrift Lager Nord, Industriestraße 9, 84030 Ergolding", "Ansprechpartner beim Kunden Petra Muster, Einkauf, 0871 333, einkauf@bautraeger.example",
+            // Beteiligte als Tabelle
+            "Beteiligte und Kontakte Rolle Name, Firma, Anschrift Telefon E-Mail", "Bauleiter (Hauptkontakt) Bauleiter Groß 0160 666 (Mobil)",
+            "Architekt Architekturbüro Linde, Linde Planung Ringstraße 3, 84034 Landshut nur dienstags erreichbar 0871 555", "linde@example.org",
+            // Termine und Prüfungen, Räume und Flächen
+            "Termine und Prüfungen", "Einsätze 2 insgesamt, 1 erledigt, 1 geplant", "Erstbegehung durchgeführt am", "CM-Messung 0,4 CM-%",
+            "Räume und Flächen", "Geschosse EG, KG", "Estrichart je Fläche", "Estrichdicke 50 bis 65 mm", "Dämmdicke 20 bis 40 mm", "Heizestrich in 1 Raum",
+            "Stand der Räume 2 geplant",
+            // Kennwerte laut Formular mit eigenen Feldern
+            "Kennwerte", "Estrich", "Estrichart Zementestrich (CT)", "Konstruktion Schwimmend", "Nenndicke 65 mm", "Festigkeitsklasse C25-F4", "Fußbodenheizung ja",
+            "Art der Heizung Warmwasser-Fußbodenheizung", "Dämmung EPS (Polystyrol)", "Dämmdicke 40 mm", "Zusatzangaben", "Kranstellplatz vor Haus 2",
+            "Silozufahrt frei ja", "Lieferhinweis Anlieferung nur vormittags", "Weitere Angaben altfeld aus Altbestand",
+            // Lexware Office (Nummern und Datum)
+            "Lexware Office Kontakt in Lexware Bauträger Beispiel GmbH, Kundennummer 10042", "Beleg Nummer Belegdatum", "Angebot AN-1001 01.11.2026",
+            "Auftragsbestätigung AB-2002 02.11.2026", "Rechnung RE-3003 03.11.2026",
             // Erfassung
             "Erfassung", "Angelegt", "Zuletzt geändert", "Inhalt des Berichts",
+            // Trennung zum übrigen Bericht
+            "Dokumentation der Bauakte",
         ];
         foreach (var value in expected)
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
+        }
+
+        // Keine Wiederholungen: Kernwerte nur im Steckbrief
+        foreach (var once in new[] { "Polier Schmid", "Sonnenhang 7", "Kolonne Süd", "Bauträger Beispiel GmbH, Kundennummer", "Drei Wohneinheiten" })
+        {
+            System.Text.RegularExpressions.Regex.Count(text, System.Text.RegularExpressions.Regex.Escape(once)).ShouldBe(1, once);
         }
 
         // Keine Beträge aus Lexware Office
@@ -256,8 +275,9 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         var text = Text(pdf, "bauakte-basisdaten-leer");
         foreach (var value in new[]
                  {
-                     "Basisdaten", "Anfrage Garage", "Aktennummer", "Status", "Anschrift nicht erfasst", "Ansprechpartner vor Ort nicht erfasst",
-                     "Kunde nicht erfasst", "Nächster Einsatz nicht eingeplant", "Erstbegehung erforderlich, noch nicht durchgeführt", "Angelegt", "Inhalt des Berichts",
+                     "Aktennummer", "Anfrage Garage", "Status", "Baustelle nicht erfasst", "Ansprechpartner vor Ort nicht erfasst",
+                     "Kunde nicht erfasst", "Nächster Einsatz nicht eingeplant", "Offene Mängel und Aufgaben nichts offen", "Zuständig",
+                     "Erstbegehung erforderlich, noch nicht durchgeführt", "Angelegt", "Inhalt des Berichts", "Dokumentation der Bauakte",
                  })
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
@@ -265,13 +285,13 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
 
         // Leere Angaben entfallen
         foreach (var absent in new[] { "Koordinaten", "Telefon vor Ort", "Beschreibung", "Hinweise und Zugang", "Beteiligte und Kontakte", "Kolonne",
-                     "Belegreif", "Räume und Flächen (Summe)", "Objektart", "Lexware Office", "Bauabschnitte" })
+                     "Belegreif", "Estrichart je Fläche", "Kennwerte", "Objektart", "Lexware Office", "Bauabschnitte" })
         {
             text.ShouldNotContain(absent, customMessage: $"„{absent}“ sollte bei leerer Bauakte fehlen");
         }
 
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        document.NumberOfPages.ShouldBe(2); // Basisdaten auf Seite 1, danach die bisherigen Inhalte
+        document.NumberOfPages.ShouldBe(2); // Steckbrief und Basisdaten auf Seite 1, ab Seite 2 die Dokumentation
     }
 
     /// <summary>

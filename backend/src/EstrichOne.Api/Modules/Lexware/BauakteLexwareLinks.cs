@@ -10,6 +10,14 @@ internal sealed class BauakteLexwareLinks(EstrichOneDbContext db) : IBauakteLexw
     private static readonly string[] Order =
         [LexwareVoucherTypes.Quotation, LexwareVoucherTypes.OrderConfirmation, LexwareVoucherTypes.Invoice, LexwareVoucherTypes.CreditNote];
 
+    private static string Name(string type) => type switch
+    {
+        LexwareVoucherTypes.Quotation => "Angebot",
+        LexwareVoucherTypes.OrderConfirmation => "Auftragsbestätigung",
+        LexwareVoucherTypes.Invoice => "Rechnung",
+        _ => "Gutschrift",
+    };
+
     public async Task<BauakteLexwareLinkInfo> GetAsync(Guid bauakteId, Guid? customerId, CancellationToken cancellationToken)
     {
         var contact = customerId is { } id
@@ -18,10 +26,8 @@ internal sealed class BauakteLexwareLinks(EstrichOneDbContext db) : IBauakteLexw
             : null;
         var links = await db.Set<LexwareVoucherLink>().AsNoTracking().Where(l => l.BauakteId == bauakteId && Order.Contains(l.VoucherType))
             .Select(l => new { l.VoucherType, l.Number, l.VoucherDate, l.LinkedAt }).ToListAsync(cancellationToken);
-        var vouchers = Order
-            .Select(type => (Type: LexwareTaxTypes.VoucherName(type), Numbers: (IReadOnlyList<string>)links.Where(l => l.VoucherType == type)
-                .OrderBy(l => l.VoucherDate ?? DateOnly.MaxValue).ThenBy(l => l.LinkedAt).Select(l => l.Number ?? "Entwurf ohne Nummer").ToList()))
-            .Where(v => v.Numbers.Count > 0).ToList();
+        var vouchers = links.OrderBy(l => Array.IndexOf(Order, l.VoucherType)).ThenBy(l => l.VoucherDate ?? DateOnly.MaxValue).ThenBy(l => l.LinkedAt)
+            .Select(l => new BauakteLexwareVoucherInfo(Name(l.VoucherType), l.Number, l.VoucherDate)).ToList();
         return new BauakteLexwareLinkInfo(contact?.LexwareName, contact?.LexwareNumber, vouchers);
     }
 }

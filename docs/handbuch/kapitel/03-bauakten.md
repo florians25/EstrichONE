@@ -175,38 +175,43 @@ Die Schaltflächen im Kopf:
 | **E-Mail an Baustellenkontakt** | Öffnet Ihr E-Mail-Programm |
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
-**Bauakte als PDF.** Die erste Seite des Berichts beginnt nach dem Kopf mit dem Block **Basisdaten**: alle Stammdaten der
-Akte, zweispaltig in Gruppen, Bezeichnung klein, Wert in Schreibmaschinenschrift. Enthalten sind:
+**Bauakte als PDF.** Seite 1 beginnt mit einem **Steckbrief** im kräftigen Rahmen, der auf einen Blick zeigt, was Sache
+ist: groß die Aktennummer und das Bauvorhaben, daneben der Status als gerahmtes Feld, darunter in größerer Schrift
+Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Ausführungszeitraum, nächster Einsatz mit Uhrzeit, Tätigkeit und
+Kolonne, Fläche mit Estrichart und Heizestrich, offene Mängel und Aufgaben als Zahl sowie die Belegreife. Darunter folgen
+alle übrigen Stammdaten in gerahmten Kästen mit grauer Kopfzeile, jede Angabe nur einmal:
 
-- **Bauvorhaben**: Bezeichnung, Aktennummer, Status (bei Storno mit Grund), Zuständig, Team, Bauabschnitte, Beschreibung
-  sowie die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Objektart, Geschosse, Gesamtfläche, Priorität).
-- **Baustelle**: Anschrift, Koordinaten, Ansprechpartner vor Ort mit Telefon und E-Mail, **Hinweise und Zugang** und die
-  Angaben der Formulargruppe „Baustelle“ (z. B. Wasser und Strom vor Ort).
-- **Kunde**: Name, Kundennummer, Anschrift, alle Telefonnummern und E-Mail-Adressen, abweichende Rechnungs- und
-  Lieferanschrift, Ansprechpartner beim Kunden.
-- **Beteiligte und Kontakte**: alle Beteiligten aus dem Abschnitt **Kontakte** (Bauherr, Bauleiter, Architekt, Planer …)
-  mit Firma, Anschrift, Telefon, E-Mail und Notiz; der Hauptkontakt ist gekennzeichnet.
-- **Termine**: Ausführung ab und bis, nächster Einsatz mit Uhrzeit und Tätigkeit, Kolonne, Zahl der Einsätze,
-  Erstbegehung (durchgeführt, nicht erforderlich mit Begründung oder noch offen) und Belegreife laut CM-Messung.
-- **Räume und Flächen (Summe)**: Fläche der Räume, Geschosse, Estrichart je Fläche, Estrich- und Dämmdicke, Heizestrich
-  und Stand der Räume.
-- **Kennwerte und eigene Felder** in den Gruppen und der Reihenfolge des Formulars (Stammdaten, Formulare), z. B. Estrichart,
-  Konstruktion, Nenndicke, Festigkeitsklasse, Fußbodenheizung, Dämmung. Werte eigener Felder, die nicht mehr im Formular
-  stehen, erscheinen unter **Weitere Angaben**.
-- **Lexware Office**: verknüpfter Kontakt mit Kundennummer und die Nummern der zugeordneten Angebote,
-  Auftragsbestätigungen, Rechnungen und Gutschriften (ohne Beträge).
-- **Erfassung**: angelegt am und von, zuletzt geändert.
+- **Bauvorhaben**: Zuständig, Team, Bauabschnitte, Stornogrund, Beschreibung und die Kennwerte der Formulargruppe
+  „Bauvorhaben“ (z. B. Objektart, Geschosse, Gesamtfläche, Priorität).
+- **Baustelle**: E-Mail vor Ort, Koordinaten, Wasser und Strom vor Ort, **Hinweise und Zugang**.
+- **Kunde**: Kundennummer, Anschrift, alle Telefonnummern und E-Mail-Adressen, abweichende Rechnungs- und Lieferanschrift,
+  Ansprechpartner beim Kunden.
+- **Beteiligte und Kontakte** als Tabelle (Rolle, Name, Firma und Anschrift, Telefon, E-Mail); der Hauptkontakt ist
+  gekennzeichnet.
+- **Termine und Prüfungen** und **Räume und Flächen** nebeneinander: weitere Kolonnen, Zahl der Einsätze, Erstbegehung
+  (durchgeführt, nicht erforderlich mit Begründung oder noch offen), CM-Messung; Geschosse, Estrichart je Fläche, Estrich-
+  und Dämmdicke, Räume mit Heizestrich, Stand der Räume.
+- **Kennwerte** mit allen weiteren Gruppen und eigenen Feldern des Formulars (Stammdaten, Formulare); Werte eigener Felder,
+  die nicht mehr im Formular stehen, unter **Weitere Angaben**.
+- **Lexware Office**: verknüpfter Kontakt mit Kundennummer und eine Tabelle der zugeordneten Angebote,
+  Auftragsbestätigungen, Rechnungen und Gutschriften mit Nummer und Belegdatum (ohne Beträge).
+- **Erfassung** (angelegt, zuletzt geändert) und **Inhalt des Berichts**.
 
-Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf der Baustelle zählt (Anschrift, Kunde,
+Die Kästen werden nicht über Seiten hinweg getrennt; die Stammdaten passen in der Regel auf eine, höchstens zwei Seiten.
+Die Dokumentation (Räume und Flächen, Bautagebuch, Prüfungen, Aufgaben und Mängel, Fotodokumentation) beginnt auf einer
+neuen Seite unter **Dokumentation der Bauakte**, jeder Abschnitt mit einem grauen Abschnittskopf; die Folgeseiten nennen
+oben Aktennummer und Bauvorhaben.
+
+Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf der Baustelle zählt (Baustelle, Kunde,
 Ansprechpartner vor Ort). Der Bericht zeigt nur, was Sie sehen dürfen: Einsatzplanung nur mit eingeschaltetem Modul
 „Disposition und Kolonnenplanung“ und dem Recht „Einsatzplanung sehen“, Lexware Office nur mit eingeschaltetem Modul Lexware Office und
 dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, Erstbegehung und Belegreife nur mit eingeschaltetem Modul
-„Erstbegehung und Protokolle“. Danach folgen wie bisher Räume und Flächen, Bautagebuch,
-Prüfungen, Aufgaben und Mängel sowie die Fotodokumentation. Die Apps zeigen denselben Bericht vom Server.
+„Erstbegehung und Protokolle“. Offene Mängel und Aufgaben
+erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Bericht vom Server.
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
 abgelegt. Alle PDFs (Bestellung, Materialliste, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung: Logo
-rechts oben, Folgeseiten mit Firma und Titel, Tabellen mit Linien statt Farbflächen, Fußzeile mit Firmendaten und Seitenzahl.
+rechts oben, Folgeseiten mit Firma und Titel, Tabellen mit Linien, Kästen und Abschnittsköpfe mit hellgrauer Kopfzeile, Fußzeile mit Firmendaten und Seitenzahl.
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als
 Beteiligter ein, um zu bearbeiten.“ mit dem Link **Mich als Beteiligten eintragen**. Alle Inhalte (Fotos, Dokumente,
