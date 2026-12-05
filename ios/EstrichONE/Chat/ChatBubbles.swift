@@ -43,18 +43,20 @@ enum ChatColors {
 }
 
 /// Umriss einer Sprechblase; die erste Blase einer Folge hat oben ein kleines Schwänzchen zur Seite des Absenders.
+/// Das Schwänzchen liegt in einem Streifen von `tailWidth` innerhalb der Fläche (Kontextmenü und Vorschau schneiden nichts ab).
 struct ChatBubbleShape: Shape {
+    static let tailWidth: CGFloat = 7
     var mine: Bool
     var tail: Bool
     var radius: CGFloat = 16
 
     func path(in rect: CGRect) -> Path {
-        let width = rect.width, height = rect.height
+        let width = rect.width - Self.tailWidth, height = rect.height
         let r = max(0, min(radius, height / 2, width / 2))
         var path = Path()
         path.move(to: CGPoint(x: r, y: 0))
         if tail {
-            path.addLine(to: CGPoint(x: width + 7, y: 0))
+            path.addLine(to: CGPoint(x: width + Self.tailWidth, y: 0))
             path.addQuadCurve(to: CGPoint(x: width, y: min(10, max(0, height - r))), control: CGPoint(x: width + 1, y: 2))
         } else {
             path.addArc(tangent1End: CGPoint(x: width, y: 0), tangent2End: CGPoint(x: width, y: r), radius: r)
@@ -64,7 +66,7 @@ struct ChatBubbleShape: Shape {
         path.addArc(tangent1End: CGPoint(x: 0, y: 0), tangent2End: CGPoint(x: width, y: 0), radius: r)
         path.closeSubpath()
         var transform = CGAffineTransform(translationX: rect.minX, y: rect.minY)
-        if !mine { transform = transform.translatedBy(x: width, y: 0).scaledBy(x: -1, y: 1) }
+        if !mine { transform = transform.translatedBy(x: rect.width, y: 0).scaledBy(x: -1, y: 1) }
         return path.applying(transform)
     }
 }
@@ -130,6 +132,7 @@ struct MessageBubble: View {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 2) {
                 bubble
+                    .contentShape(.contextMenuPreview, shape)
                     .contextMenu { if !message.deleted, message.state != .queued, message.state != .failed, message.state != .sending { menu } }
                 if !message.reactions.isEmpty { reactionRow }
                 if message.state == .failed {
@@ -241,6 +244,7 @@ struct MessageBubble: View {
             .foregroundStyle(secondary)
         }
         .padding(.horizontal, message.attachments.contains(where: \.isPhoto) && message.text.isEmpty ? 4 : Space.m)
+        .padding(isMine ? .trailing : .leading, ChatBubbleShape.tailWidth)
         .padding(.top, message.attachments.contains(where: \.isPhoto) && message.replyTo == nil && !message.forwarded && !showsSender ? 4 : 7)
         .padding(.bottom, 6)
         .background(shape.fill(isMine ? ChatColors.mine : ChatColors.other))

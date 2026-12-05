@@ -295,17 +295,23 @@ private data class ChatPalette(val background: Color, val mine: Color, val other
 private fun chatPalette() = if (tones.dark) ChatPalette(Color(0xFF0C1015), Color(0xFF173A63), Color(0xFF22262C))
     else ChatPalette(Color(0xFFEBF0F6), Color(0xFFD3E5FB), Color.White)
 
-/** Umriss einer Sprechblase; die erste Blase einer Folge hat oben ein kleines Schwänzchen zur Seite des Absenders. */
+/**
+ * Umriss einer Sprechblase; die erste Blase einer Folge hat oben ein kleines Schwänzchen zur Seite des Absenders. Das
+ * Schwänzchen liegt innerhalb der Fläche (Streifen von [BUBBLE_TAIL] an der Seite des Absenders), damit nichts abgeschnitten wird.
+ */
+private val BUBBLE_TAIL = 7.dp
+
 private class BubbleShape(private val mine: Boolean, private val tail: Boolean) : androidx.compose.ui.graphics.Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
         density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
-        val w = size.width
+        val w = size.width - with(density) { BUBBLE_TAIL.toPx() }
         val h = size.height
         val r = minOf(with(density) { 16.dp.toPx() }, h / 2, w / 2)
-        val tailWidth = with(density) { 7.dp.toPx() }
+        val tailWidth = with(density) { BUBBLE_TAIL.toPx() }
         val tailHeight = minOf(with(density) { 10.dp.toPx() }, h - r)
-        // Für eigene Nachrichten gezeichnet, für fremde gespiegelt.
-        fun x(value: Float) = if (mine) value else w - value
+        val full = size.width
+        // Für eigene Nachrichten gezeichnet (Körper links, Streifen für das Schwänzchen rechts), für fremde gespiegelt.
+        fun x(value: Float) = if (mine) value else full - value
         val path = androidx.compose.ui.graphics.Path().apply {
             moveTo(x(r), 0f)
             if (tail) {
@@ -485,7 +491,8 @@ fun ConversationScreen(id: String) {
         if (info) ConversationInfo(id) { info = false }
         if (!loaded) LoadView(Load.Loading) {} else
         LazyColumn(Modifier.fillMaxSize().background(palette.background), state = listState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = padding.calculateTopPadding() + 8.dp,
+            // Seitlich knapp: der Streifen für das Schwänzchen gehört zur Blase.
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // Datums-Trenner als Kapsel, Folgen desselben Absenders gruppiert (ChatPresentation).
             val rows = ChatPresentation.layout(messages)
@@ -581,10 +588,10 @@ private fun Bubble(
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.widthIn(max = 320.dp)) {
             Box {
                 Column(
-                    Modifier.shadow(0.5.dp, shape, clip = false).background(bubbleColor, shape)
+                    Modifier.background(bubbleColor, shape)
                         .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
                             onClick = {}, onLongClick = { menu = true })
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(start = if (mine) 10.dp else 10.dp + BUBBLE_TAIL, end = if (mine) 10.dp + BUBBLE_TAIL else 10.dp, top = 6.dp, bottom = 6.dp),
                 ) {
                     if (showName) Text(m.senderName ?: "", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                         color = nameColor(m.senderName), maxLines = 1, overflow = TextOverflow.Ellipsis)

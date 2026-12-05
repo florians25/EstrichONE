@@ -142,7 +142,8 @@ struct ChatConversationView: View {
             }
             Color.clear.frame(height: 1).id("end")
         }
-        .padding(.horizontal, Space.m)
+        // Knapp: der Streifen für das Schwänzchen gehört zur Blase.
+        .padding(.horizontal, Space.s)
         .padding(.vertical, Space.s)
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)
