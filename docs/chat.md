@@ -148,6 +148,9 @@ Unterhaltung (`ChatConversationSummary`):
 ```
 
 `lastMessage.attachment` (`photo`/`document`) und `lastMessage.location` erlauben Vorschauen wie „📷 Foto“.
+`lastMessage.status` (ab 1.0.58, nur eigene Nachrichten): `sent`, `delivered` oder `read`, nach denselben Regeln wie im
+Verlauf (Personen mit abgeschalteten Lesebestätigungen zählen nicht als „gelesen“); die Apps zeigen damit die Häkchen in
+der Chat-Liste.
 `canPost = false` in Ankündigungsgruppen (für Nicht-Admins) und für gesperrte Personen – Eingabefeld dann ausblenden.
 Gruppen mit `bauakteId` sind Baustellen-Gruppen.
 

@@ -39740,6 +39740,12 @@
           "location": {
             "type": "boolean",
             "default": false
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

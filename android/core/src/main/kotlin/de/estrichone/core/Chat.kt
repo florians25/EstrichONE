@@ -1,7 +1,10 @@
 package de.estrichone.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import java.time.Duration
 import java.time.Instant
 
@@ -89,6 +92,68 @@ data class ChatMessage(
 
     fun isEditable(windowMinutes: Int, now: Instant = Instant.now()): Boolean =
         mine && !deleted && Duration.between(created, now).toMinutes() < windowMinutes
+
+    /** Häkchen der eigenen Nachricht (Server-Zustand, ältere Server: gelesen von allen Empfängern). */
+    val receipt: ChatReceipt
+        get() = when {
+            localState == "sending" -> ChatReceipt.Pending
+            localState == "failed" -> ChatReceipt.Failed
+            status == "read" || isRead -> ChatReceipt.Read
+            status == "delivered" -> ChatReceipt.Delivered
+            else -> ChatReceipt.Sent
+        }
+}
+
+/**
+ * Letzte Nachricht einer Unterhaltung in der Liste (`ChatLastMessage` des Servers). Der Server meldet die Art des ersten
+ * Anhangs (`attachment`) und ob ein Standort geteilt wurde (`location: true`); der Demoserver liefert die volle Nachricht.
+ */
+@Serializable
+data class ChatLastMessage(
+    val id: String = "",
+    val senderUserId: String? = null,
+    val senderName: String? = null,
+    val text: String? = null,
+    val createdAt: String? = null,
+    val mine: Boolean = false,
+    val deleted: Boolean = false,
+    /** Nur eigene Nachrichten: `sent`, `delivered`, `read` (Server ab 1.0.58). */
+    val status: String? = null,
+    val attachment: String? = null,
+    val attachments: List<ChatAttachment> = emptyList(),
+    val location: JsonElement? = null,
+) {
+    val created: Instant? get() = ApiDate.parse(createdAt)
+
+    private val hasLocation: Boolean get() = location is JsonObject || (location as? JsonPrimitive)?.booleanOrNull == true
+
+    val kind: ChatPreviewKind
+        get() = when {
+            deleted -> ChatPreviewKind.Text
+            attachment == "photo" || attachments.any { it.isPhoto } -> ChatPreviewKind.Photo
+            attachment == "document" || attachments.isNotEmpty() -> ChatPreviewKind.Document
+            hasLocation -> ChatPreviewKind.Location
+            else -> ChatPreviewKind.Text
+        }
+
+    /** Text der Vorschau; ohne Text die Art des Anhangs. */
+    val summary: String
+        get() = when {
+            deleted -> "Nachricht gelöscht"
+            !text.isNullOrBlank() -> text.replace(Regex("\\s+"), " ").trim()
+            kind == ChatPreviewKind.Photo -> if (attachments.count { it.isPhoto } > 1) "${attachments.count { it.isPhoto }} Fotos" else "Foto"
+            kind == ChatPreviewKind.Document -> attachments.firstOrNull()?.fileName?.takeIf { it.isNotBlank() } ?: "Dokument"
+            kind == ChatPreviewKind.Location -> "Standort"
+            else -> ""
+        }
+
+    /** Häkchen nur an eigenen, nicht gelöschten Nachrichten. */
+    val receipt: ChatReceipt?
+        get() = if (!mine || deleted) null else when (status) {
+            "read" -> ChatReceipt.Read
+            "delivered" -> ChatReceipt.Delivered
+            else -> ChatReceipt.Sent
+        }
 }
 
 @Serializable
@@ -98,7 +163,7 @@ data class ChatConversation(
     val title: String,
     val crewId: String? = null,
     val members: List<ChatPerson> = emptyList(),
-    val lastMessage: ChatMessage? = null,
+    val lastMessage: ChatLastMessage? = null,
     val lastActivityAt: String? = null,
     val unreadCount: Int = 0,
     val muted: Boolean = false,
