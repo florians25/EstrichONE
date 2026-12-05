@@ -508,7 +508,8 @@ struct ShoppingLineRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .disabled(!canTick)
+            // Nicht ausgrauen (Zeilen in einer Bestellung bleiben gut lesbar), nur nicht antippbar.
+            .allowsHitTesting(canTick)
             .accessibilityLabel(line.isChecked ? "\(line.description) wieder öffnen" : "\(line.description) abhaken")
             .accessibilityValue(line.statusText)
             .sensoryFeedback(.success, trigger: line.isChecked) { _, checked in checked }
@@ -532,7 +533,7 @@ struct ShoppingLineRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!canTick)
+            .allowsHitTesting(canTick)
             if line.locked {
                 Image(systemName: "lock.fill")
                     .font(.footnote)
