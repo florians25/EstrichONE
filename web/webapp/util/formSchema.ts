@@ -4,6 +4,7 @@
  */
 import { get } from "./api";
 import { area, date } from "./format";
+import { floorChoices, joinFloors, parseFloors } from "./floors";
 import type { Field } from "./forms";
 import type { BauakteDetail } from "./models";
 import type { BauakteProject } from "./project";
@@ -65,6 +66,7 @@ export function writeValues(schema: FormSchema, values: Record<string, unknown>,
 	for (const f of fieldsOf(schema)) {
 		if (!(f.key in values)) continue;
 		let v = values[f.key];
+		if (isFloorsField(f) && Array.isArray(v)) v = joinFloors(v as string[]);
 		if (typeof v === "string") v = v.trim() || null;
 		if (v === undefined || (typeof v === "number" && !Number.isFinite(v))) v = null;
 		if (f.type === "integer" && typeof v === "number") v = Math.round(v);
@@ -79,6 +81,11 @@ export function writeValues(schema: FormSchema, values: Record<string, unknown>,
 	}
 	if (!Object.keys(project.custom!).length) delete project.custom;
 	return out;
+}
+
+/** Eingebautes Feld „Geschosse“ (Text „KG, EG, OG“), im Formular als Mehrfachauswahl. */
+function isFloorsField(f: SchemaField): boolean {
+	return f.key === "floors" && f.path === "project.floors" && f.type === "text";
 }
 
 export function fieldsOf(schema: FormSchema): SchemaField[] {
@@ -99,7 +106,12 @@ export function formFields(schema: FormSchema, current?: Pick<BauakteDetail, "pr
 				case "select": out.push(f.builtin && f.key === "strengthClass"
 					? { ...base, maxLength: 30, suggestions: options?.map((o) => o.text) }
 					: { ...base, type: "select", options, placeholder: "–" }); break;
-				case "text": out.push({ ...base, maxLength: f.builtin ? 100 : 2000, suggestions: f.list ? (schema.lists[f.list] ?? []).map((o) => o.label) : undefined }); break;
+				// Geschosse werden gewählt, nicht getippt (gespeichert wie bisher als „KG, EG, OG“).
+				case "text": if (isFloorsField(f)) {
+					out.push({ ...base, type: "multi", placeholder: "Geschosse wählen", options: floorChoices(keep, []).map((x) => ({ key: x, text: x })) });
+					break;
+				}
+				out.push({ ...base, maxLength: f.builtin ? 100 : 2000, suggestions: f.list ? (schema.lists[f.list] ?? []).map((o) => o.label) : undefined }); break;
 				case "textarea": out.push({ ...base, type: "textarea", rows: 4, maxLength: f.builtin ? 1000 : 2000 }); break;
 				case "number": out.push({ ...base, type: "number", min: 0, max: 1_000_000 }); break;
 				case "integer": out.push({ ...base, type: "integer", min: 0, max: 100_000 }); break;
@@ -116,7 +128,7 @@ export function initialValues(schema: FormSchema, b: Pick<BauakteDetail, "projec
 	const out: Record<string, unknown> = {};
 	for (const f of fieldsOf(schema)) {
 		const v = readValue(b, f.path);
-		if (v !== null && v !== undefined) out[f.key] = v;
+		if (v !== null && v !== undefined) out[f.key] = isFloorsField(f) ? parseFloors(String(v)) : v;
 	}
 	return out;
 }

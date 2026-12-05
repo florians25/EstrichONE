@@ -1188,7 +1188,8 @@ struct BauakteDetailView: View {
             case "erstbegehung": action = .inspection
             case "abnahme", "abnahme-pruefen", "abnahme-unterschrift": action = .acceptance
             case "tagebuch-neu", "tagebuch-diktat", "tagebuch-entwurf": action = .diary
-            case "kamera-serie": action = .photo
+            case "kamera-serie", "kamera-geschoss": action = .photo
+            case "messung-neu": action = .measurement
             case "mangel-neu": action = .defect
             case "basisdaten-neu": action = .project
             case "kamera": action = .photo

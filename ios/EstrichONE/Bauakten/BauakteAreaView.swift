@@ -410,15 +410,9 @@ struct BauakteAreaView: View {
         return groups
     }
 
-    /// Geschosse zur Auswahl: aus den Basisdaten („KG, EG, OG“), sonst die üblichen, plus bereits verwendete.
+    /// Geschosse zur Auswahl: die der Bauakte (Basisdaten „KG, EG, OG“ und Räume) zuerst, dahinter die üblichen.
     private var floorChoices: [String] {
-        let planned = (bauakte.project.floors ?? "").split(whereSeparator: { $0 == "," || $0 == ";" || $0 == "/" })
-            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        var result = planned.isEmpty ? ["KG", "EG", "OG", "DG"] : planned
-        for floor in content.rooms.compactMap({ $0.floor?.compactText }) where !result.contains(floor) {
-            result.append(floor)
-        }
-        return Array(result.prefix(5))
+        FloorChoice.choices(project: bauakte.project, rooms: content.rooms)
     }
 
     // MARK: Erstbegehung

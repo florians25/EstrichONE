@@ -136,22 +136,10 @@ public enum RoomError: Error, Equatable, Sendable {
     }
 }
 
-/// Geschosse in der Reihenfolge des Baus: Keller, Erdgeschoss, Obergeschosse, Dach – unbekannte danach, ohne Angabe zuletzt.
+/// Geschosse in der Reihenfolge des Baus: Tiefgarage, Keller, Erdgeschoss, Obergeschosse, Dach, Außenbereich; unbekannte danach,
+/// ohne Angabe zuletzt (siehe `FloorChoice.rank`).
 public enum RoomFloor {
-    public static func rank(_ floor: String?) -> Int {
-        let key = (floor ?? "").trimmingCharacters(in: .whitespaces).uppercased().replacingOccurrences(of: " ", with: "")
-        switch key {
-        case "": return 1000
-        case "KG", "UG", "KELLER": return 0
-        case "EG": return 10
-        case "OG", "1.OG": return 20
-        case "2.OG": return 30
-        case "3.OG": return 40
-        case "DG": return 80
-        case "SPITZBODEN": return 90
-        default: return 500
-        }
-    }
+    public static func rank(_ floor: String?) -> Int { FloorChoice.rank(floor) }
 }
 
 /// Summen über die Räume einer Bauakte.

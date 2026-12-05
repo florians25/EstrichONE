@@ -805,7 +805,9 @@ private fun ProjectArea(id: String) {
                             Switch(bools[k] ?: (current(field)?.content == "true"), { bools[k] = it })
                         }
                         "select" -> SelectField(field.label, values[k] ?: current(field)?.content, lists.items(field.list ?: "").map { it.key to it.label }) { values[k] = it }
-                        else -> OutlinedTextField(values[k] ?: (field.display(current(field), lists)?.removeSuffix(" ${field.unit}") ?: ""), { values[k] = it },
+                        // Geschosse werden gewählt, nicht getippt (gespeichert wie bisher als „KG, EG, OG“).
+                        else -> if (field.type == "text" && k == "floors") FloorMultiChips(field.label, values[k] ?: current(field)?.takeIf { it.isString }?.content) { values[k] = it ?: "" }
+                        else OutlinedTextField(values[k] ?: (field.display(current(field), lists)?.removeSuffix(" ${field.unit}") ?: ""), { values[k] = it },
                             label = { Text(field.label) }, supportingText = field.help?.let { { Text(it) } }, suffix = field.unit?.let { { Text(it) } },
                             minLines = if (field.type == "textarea") 4 else 1, singleLine = field.type != "textarea", modifier = Modifier.fillMaxWidth())
                     }

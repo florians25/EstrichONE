@@ -436,7 +436,11 @@ Ihre eigenen offenen Aufgaben aus allen Bauakten sehen Sie in der Card **Meine A
 ![Räume und Flächen](bilder/bauakte-raeume.png "Räume mit Flächen, Aufbau und Status")
 
 **Raum hinzufügen** legt einen Raum an; mit **Bereiche** gliedern Sie größere Objekte (z. B. Haus A, Haus B). Die Räume
-sind Grundlage für den **Materialbedarf** und die Abnahme.
+sind Grundlage für den **Materialbedarf** und die Abnahme. Das **Geschoss** wählen Sie aus einer Liste: zuerst die Geschosse der Bauakte (Kennwert
+**Geschosse** und bereits erfasste Räume), dann die üblichen (KG, EG, OG, 1. bis 3. OG, DG, Spitzboden, Tiefgarage,
+Außenbereich). Fehlt ein Geschoss, nehmen Sie **Weitere …** am Ende der Liste. Der Browser merkt sich das zuletzt
+gewählte Geschoss je Bauakte für den nächsten Raum. Auch den Kennwert **Geschosse** wählen Sie unter **Kennwerte
+bearbeiten** als Mehrfachauswahl aus; gespeichert wird er wie bisher als „KG, EG, OG“.
 
 ## Material und Einsätze
 

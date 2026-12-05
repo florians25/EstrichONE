@@ -9,9 +9,11 @@ import CheckBox from "sap/m/CheckBox";
 import TextArea from "sap/m/TextArea";
 import DatePicker from "sap/m/DatePicker";
 import Label from "sap/m/Label";
+import MultiComboBox from "sap/m/MultiComboBox";
 import { formTitle } from "./formLayout";
 import type Control from "sap/ui/core/Control";
 import { area, parseNumber } from "./format";
+import { floorChoices, joinFloors } from "./floors";
 import type { Field } from "./forms";
 import type { FormSchema, SchemaField } from "./formSchema";
 
@@ -139,7 +141,7 @@ export function projectWizardControls(prefix: string): { content: Control[]; rea
 	const heating = new CheckBox(`${prefix}Heating`, { text: "Fußbodenheizung (Heizestrich)" });
 	const insulation = new Input(`${prefix}Insulation`, { width: "100%", maxLength: 100, placeholder: "Art, z. B. EPS 035 DEO" });
 	const insulationMm = new Input(`${prefix}InsulationMm`, { width: "100%", description: "mm", fieldWidth: "70%", textAlign: "End", type: "Number" });
-	const floors = new Input(`${prefix}Floors`, { width: "100%", maxLength: 100, placeholder: "z. B. KG, EG, OG" });
+	const floors = floorPicker(`${prefix}Floors`);
 	const start = new DatePicker(`${prefix}Start`, { width: "100%", valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy" });
 	const end = new DatePicker(`${prefix}End`, { width: "100%", valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy" });
 	const water = new CheckBox(`${prefix}Water`, { text: "Wasser vor Ort" });
@@ -171,11 +173,17 @@ export function projectWizardControls(prefix: string): { content: Control[]; rea
 			nominalThicknessMm: int(thickness), strengthClass: strength.getValue().trim() || null,
 			underfloorHeating: heating.getSelected() ? true : null, heatingType: null,
 			insulation: insulation.getValue().trim() || null, insulationThicknessMm: int(insulationMm),
-			floors: floors.getValue().trim() || null, priority: priority.getSelectedKey() || null,
+			floors: joinFloors(floors.getSelectedKeys()), priority: priority.getSelectedKey() || null,
 			waterOnSite: water.getSelected() ? true : null, powerOnSite: power.getSelected() ? true : null,
 		}),
 		period: () => ({ start: start.getValue() || null, end: end.getValue() || null }),
 	};
+}
+
+/** Mehrfachauswahl der Geschosse (übliche Liste, Reihenfolge des Baus); Ergebnis als „KG, EG, OG“ über joinFloors. */
+function floorPicker(id: string): MultiComboBox {
+	return new MultiComboBox(id, { width: "100%", placeholder: "Geschosse wählen", showSelectAll: false,
+		items: floorChoices(null, []).map((f) => new Item({ key: f, text: f })) });
 }
 
 /** Steuerelemente für den Anlage-Assistenten aus dem Formular-Schema (Gruppen als Zwischenüberschriften). */
@@ -217,6 +225,12 @@ export function schemaWizardControls(schema: FormSchema, prefix: string, onChang
 					control = inp; read = () => { const v = parseNumber(inp.getValue()); return v == null ? null : f.type === "integer" ? Math.round(v) : v; }; break;
 				}
 				default: {
+					if (f.key === "floors" && f.path === "project.floors" && f.type === "text") {
+						// Geschosse werden gewählt, nicht getippt.
+						const mc = floorPicker(id);
+						mc.attachSelectionFinish(onChange);
+						control = mc; read = () => joinFloors(mc.getSelectedKeys()); break;
+					}
 					const inp = new Input(id, { width: "100%", maxLength: 2000, placeholder: f.help ?? "", showSuggestion: options.length > 0,
 						suggestionItems: options.map((o) => new Item({ text: o.label })) });
 					inp.attachLiveChange(onChange);

@@ -66,7 +66,8 @@ test('Anfrage mit neuem Kunden im Assistenten, Dublettenprüfung, als Auftrag ü
   await page.getByRole('button', { name: 'Raum hinzufügen' }).click();
   const room = page.getByRole('dialog', { name: 'Raum hinzufügen' });
   await room.getByLabel('Raum', { exact: true }).fill('Wohnen/Essen');
-  await room.getByLabel('Geschoss').fill('EG');
+  // Geschoss wird gewählt, nicht getippt: Liste mit den üblichen Geschossen.
+  await choose(page, room.getByLabel('Geschoss'), /^EG$/);
   await room.getByLabel('Fläche (m²)').fill('42,5');
   await room.getByLabel('Dicke (mm)').fill('65');
   await room.getByRole('switch', { name: 'Fußbodenheizung' }).click();
@@ -453,11 +454,18 @@ test('Kennwerte bearbeiten und speichern, Bauakte bearbeiten im großen Fenster'
   // Großes Fenster: fast volle Breite, Feldgruppen zweispaltig.
   expect((await dialog.boundingBox())!.width).toBeGreaterThan(1200);
   await dialog.getByLabel('Nenndicke').fill('65');
+  // Geschosse werden gewählt (Mehrfachauswahl), gespeichert wie bisher als Text in der Reihenfolge des Baus.
+  await choose(page, dialog.getByLabel('Geschosse'), /^OG$/);
+  await choose(page, dialog.getByLabel('Geschosse'), /^KG$/);
+  // Offene Auswahlliste schließen (nicht den Dialog).
+  if (await page.locator('.sapMComboBoxBasePicker').filter({ visible: true }).count()) await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
   await expect(toast(page)).toContainText('Gespeichert');
-  const saved = await apiCall<{ project: { nominalThicknessMm: number | null } }>(page, 'GET', `/api/v1/bauakten/${id}`);
+  const saved = await apiCall<{ project: { nominalThicknessMm: number | null; floors: string | null } }>(page, 'GET', `/api/v1/bauakten/${id}`);
   expect(saved.json.project.nominalThicknessMm).toBe(65);
+  expect(saved.json.project.floors).toMatch(/^KG, (EG, )?OG$/);
   // Erneut öffnen: der gespeicherte Wert steht im Formular.
   await page.getByRole('button', { name: 'Kennwerte bearbeiten' }).click();
   await expect(dialog.getByLabel('Nenndicke')).toHaveValue('65');

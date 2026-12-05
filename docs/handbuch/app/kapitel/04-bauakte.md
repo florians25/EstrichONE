@@ -123,10 +123,11 @@ gespeichert und übertragen“.
 1. Tippen Sie in der Bauakte in der Aktionsleiste auf **Foto** (auf der Heute-Seite: **…** in der Karte des Einsatzes
    → **Foto aufnehmen**).
 2. Wählen Sie vor der Serie, was Sie fotografieren: über dem Auslöser die **Art** (**Vorher**, **Einbau**, **Nachher**,
-   **Mangel**), oben links **Raum oder Bereich** (die Räume der Bauakte stehen zur Auswahl, **Anderer Bereich …** nimmt
-   freien Text) und optional eine **Beschriftung**, z. B. „Randdämmstreifen“. Die Auswahl gilt für alle folgenden Fotos,
-   bis Sie sie ändern, und steht als Beschriftung an jedem Foto („Einbau, Bad OG, Randdämmstreifen“). Art und Raum der
-   letzten Serie merkt sich die App je Bauakte für denselben Arbeitstag.
+   **Mangel**), oben links **Raum oder Bereich** (Geschoss und Raum mit je einem Tipp, siehe **Geschoss schnell wählen**;
+   **Anderer Bereich …** nimmt freien Text) und optional eine **Beschriftung**, z. B. „Randdämmstreifen“. Die Auswahl
+   gilt für alle folgenden Fotos, bis Sie sie ändern, und steht als Beschriftung an jedem Foto („Einbau, Bad OG,
+   Randdämmstreifen“). Art und Raum der letzten Serie merkt sich die App je Bauakte für denselben Arbeitstag, das
+   Geschoss auch darüber hinaus.
 3. Fotografieren Sie beliebig viele Bilder hintereinander, die Kamera bleibt offen, der Zähler unten rechts zählt mit.
    Der Bildschirm bleibt dabei an.
    Ab iOS 18 lösen auch die **Lautstärketasten** (bzw. die Kamerasteuerung) aus, mit Handschuhen sicherer als der
@@ -219,6 +220,27 @@ dazwischenkommt oder die App beendet wird. Beim nächsten Öffnen desselben Form
 CM-Messung, Erstbegehung und Abnahme (einschließlich schon geleisteter Unterschriften). Entwürfe bleiben zwei Wochen
 erhalten und liegen verschlüsselt auf dem Gerät.
 
+## Geschoss schnell wählen
+
+![Geschoss wählen](bilder/iphone-kamera-geschoss.jpg "Raum oder Bereich: Geschoss und Raum mit einem Tipp")
+
+Geschosse tippen Sie nicht ein, Sie wählen sie aus. Überall, wo ein Geschoss gefragt ist (Fotos, Raum anlegen,
+CM-Messung, Mangel und Aufgabe, Basisdaten), stehen alle Geschosse als Auswahlfelder nebeneinander:
+
+- zuerst die Geschosse der Bauakte, also die aus den Basisdaten (**Geschosse**, z. B. „KG, EG, OG“ oder „EG bis 3. OG“)
+  und die der erfassten Räume, in der Reihenfolge des Baus (Tiefgarage, KG, EG, OG, DG),
+- dahinter die übrigen üblichen Geschosse: **KG**, **EG**, **OG**, **1. OG**, **2. OG**, **3. OG**, **DG**,
+  **Spitzboden**, **Tiefgarage** und **Außenbereich**.
+
+Ein Tipp wählt ein Geschoss, ein erneuter Tipp hebt die Wahl auf. Gibt es in diesem Geschoss Räume, erscheinen sie
+darunter ebenfalls zur Auswahl; aus Geschoss und Raum wird der Ort, z. B. „Bad OG“. Nur wenn ein Geschoss in der Liste
+fehlt (z. B. „Zwischengeschoss“), nehmen Sie ganz hinten **Weitere …**. Ältere, frei eingegebene Werte bleiben erhalten
+und stehen als eigenes Feld in der Liste.
+
+Die App merkt sich je Bauakte das zuletzt gewählte Geschoss und schlägt es bei der nächsten Erfassung vor: beim nächsten
+Foto, der nächsten CM-Messung und beim nächsten neuen Raum. So fotografieren oder messen Sie mehrere Stellen
+hintereinander im selben Geschoss, ohne es jedes Mal neu zu wählen.
+
 ## Mängel und Aufgaben
 
 ![Aufgaben und Mängel](bilder/iphone-bereich-aufgaben.jpg "Aufgaben und Mängel: offen und erledigt")
@@ -227,6 +249,8 @@ erhalten und liegen verschlüsselt auf dem Gerät.
 **Mangel melden** bzw. **Aufgabe anlegen** erfasst einen Punkt mit:
 
 - **Was ist mangelhaft?** bzw. **Was ist zu tun?** und optional **Details**,
+- **Ort (optional)**: Geschoss und Raum mit je einem Tipp; der Ort steht dann vor dem Titel, z. B. „Bad OG: Riss an
+  der Tür“,
 - **Frist**: **Ohne Frist**, **Heute**, **Morgen**, **In 3 Tagen**, **In 1 Woche** oder ein **Datum …**,
 - **Zuständig**: eine Person aus Ihrem Betrieb oder **Niemand**.
 
@@ -273,8 +297,11 @@ Mit der **CM-Messung** halten Sie die Restfeuchte des Estrichs fest und sehen so
 1. Öffnen Sie **CM-Messung** (Bauakte → **Erfassen** oder **Abnahme und Messungen**).
 2. Wählen Sie die **Estrichart** (**Zementestrich (CT)** oder **Calciumsulfatestrich (CA)**) und ob er **beheizt**
    ist (Fußbodenheizung).
-3. Tragen Sie den **Messort** (z. B. „Bad OG“) und den **Messwert** in CM-% ein, optional eine Bemerkung und Fotos
-   (z. B. vom Messgerät).
+3. Wählen Sie unter **Messort** das Geschoss und den Raum (z. B. **OG** und **Bad**, ergibt „Bad OG“); bei Bedarf
+   ergänzen Sie den Messort im Textfeld darunter. Tragen Sie den **Messwert** in CM-% ein, optional eine Bemerkung und
+   Fotos (z. B. vom Messgerät).
+
+![CM-Messung](bilder/iphone-messung-neu.jpg "CM-Messung: Messort mit Geschoss und Raum"){rechts}
 
 Die App vergleicht den Wert mit dem Grenzwert und zeigt **Belegreif** oder **Noch nicht belegreif**. Vor dem Sichern
 fasst sie Messort, Messwert, Grenzwert und Estrich noch einmal zusammen; mit **Messung sichern** schließen Sie ab.
@@ -327,7 +354,8 @@ selbst ab.
 ![Räume](bilder/iphone-bereich-raeume.jpg "Räume und Flächen: Summen und Räume nach Geschoss")
 ![Raum](bilder/iphone-raum.jpg "Raum mit Fläche, Aufbau und Stand")
 
-Unter **Räume und Flächen** erfassen Sie die Räume mit **Geschoss**, **Fläche**, **Estrichdicke**, **Dämmung** und
+Unter **Räume und Flächen** erfassen Sie die Räume mit **Geschoss** (ausgewählt, nicht getippt; ein neuer Raum
+bekommt das zuletzt gewählte Geschoss vorgeschlagen), **Fläche**, **Estrichdicke**, **Dämmung** und
 **Fußbodenheizung** sowie dem **Stand**: **Geplant**, **Eingebracht** oder **Belegreif**. Oben rechnet die App die
 Summen: Fläche gesamt, davon mit Heizung, und wie viele Räume bereits eingebracht sind, abgeglichen mit der Fläche aus
 den Basisdaten.
@@ -343,7 +371,8 @@ ihn aus der Bauakte, auch im Büro.
 Die **Basisdaten** fassen die Kenndaten des Bauvorhabens zusammen, für Kolonne und Büro auf einen Blick:
 Beschreibung, **Hinweise und Zugang** (z. B. „Zufahrt nur bis 7,5 t“, Schlüssel, Pumpenstandort), **geplanter Zeitraum**, **Objektart**, **Geschosse**, **Gesamtfläche**, **Priorität**, **Estrichart**,
 **Konstruktion**, **Nenndicke**, **Festigkeitsklasse**, **Fußbodenheizung** und **Art der Heizung**, **Dämmung** und
-**Dämmdicke** sowie **Vor Ort**: **Strom vorhanden** und **Wasser vorhanden**.
+**Dämmdicke** sowie **Vor Ort**: **Strom vorhanden** und **Wasser vorhanden**. Die **Geschosse** wählen Sie mit je
+einem Tipp aus (mehrere möglich); sie stehen danach bei Fotos, Räumen und Messungen zuerst zur Auswahl.
 Mit **Bearbeiten** ändern Sie die Angaben.
 
 ## Kontakte der Bauakte
