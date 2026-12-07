@@ -195,11 +195,11 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE bauakten ADD COLUMN review_requested_at timestamptz, ADD COLUMN review_reason varchar(300), ADD COLUMN review_stamp varchar(1000), "
             + "ADD COLUMN phase varchar(30) NOT NULL DEFAULT 'Ordered', ADD COLUMN auto_phase_rules varchar(500); "
-            + "ALTER TABLE users ADD COLUMN is_portal_user boolean NOT NULL DEFAULT false", Ct);
+            + "ALTER TABLE users ADD COLUMN is_portal_user boolean NOT NULL DEFAULT false; ALTER TABLE form_schemas ADD COLUMN key_fields jsonb", Ct);
         var cursor = (await office.PullUntilAsync(null, changes => changes.Any(c => c.Id == longTexts.Id))).Cursor;
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE bauakten DROP COLUMN review_requested_at, DROP COLUMN review_reason, DROP COLUMN review_stamp, DROP COLUMN phase, DROP COLUMN auto_phase_rules; "
-            + "ALTER TABLE users DROP COLUMN is_portal_user", Ct);
+            + "ALTER TABLE users DROP COLUMN is_portal_user; ALTER TABLE form_schemas DROP COLUMN key_fields", Ct);
 
         await migrator.MigrateAsync(cancellationToken: Ct);
         await AssertMigratedAsync();
