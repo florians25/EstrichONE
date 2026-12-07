@@ -19,6 +19,8 @@ SCENE_TIMEOUT=45
 # Erster Bildschirm nach dem Start: Anmeldung der Demo und erster Abgleich dauern auf langsamen Runnern länger.
 FIRST_TIMEOUT=100
 fresh=1
+# Bildschirm, der nach einer Zeitüberschreitung schon einmal neu versucht wurde.
+retried=""
 # Obergrenze je Gerät, damit die CI auch bei mehreren hängenden Bildschirmen zügig fertig wird.
 TOTAL_TIMEOUT=${TOTAL_TIMEOUT:-720}
 
@@ -146,6 +148,15 @@ while [ $index -lt ${#LIST[@]} ]; do
   if [ $fresh = 1 ]; then limit=$FIRST_TIMEOUT; fi
   if [ $index -lt ${#LIST[@]} ] && { ! running || [ $(( $(date +%s) - waiting_since )) -gt $limit ]; }; then
     scene=${LIST[$index]}
+    if running && [ "$retried" != "$scene" ]; then
+      # Einmal neu starten und denselben Bildschirm noch einmal versuchen (erster Start nach dem Booten ist oft zäh).
+      echo "  $PREFIX: '$scene' noch nicht fertig, neuer Versuch."
+      retried=$scene
+      launch "$(IFS=','; echo "${LIST[*]:$index}")"
+      waiting_since=$(date +%s)
+      sleep 0.2
+      continue
+    fi
     if running; then
       echo "::warning::$PREFIX: Bildschirm '$scene' wurde nicht fertig (Zeitüberschreitung) – weiter mit dem nächsten."
       xcrun simctl io "$UDID" screenshot --type=png "$OUT/$PREFIX-$scene-haengt.png" >/dev/null 2>&1
