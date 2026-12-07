@@ -32,6 +32,18 @@ object DemoData {
                 voucher("0193a1b2-de00-7000-8000-00000000e000", "quotation", "AG2026-0311", "2026-08-04", 25585.0, "accepted")))
     }
 
+    /** Beleg zuordnen im Demomodus: zwei Vorschläge mit Grund und ein weiterer Beleg des Kunden (zugeordnet wird in der Demo nicht). */
+    fun lexwareCandidates(bauakteId: String): JsonObject {
+        if (bauakteId != EFH) return json("customerLinked" to false, "vouchers" to emptyList<String>())
+        fun candidate(id: String, number: String, date: String, gross: Double, status: String, reason: String?) = mapOf(
+            "lexwareId" to id, "type" to "invoice", "number" to number, "voucherDate" to date, "grossAmount" to gross, "currency" to "EUR",
+            "status" to status, "contactName" to "Familie Müller", "url" to "", "suggested" to (reason != null), "suggestionReason" to reason)
+        return json("customerLinked" to true, "vouchers" to listOf(
+            candidate("lx-demo-k1", "RE2026-0958", "2026-11-12", 3180.4, "open", "Adresse stimmt überein, Kunde stimmt überein"),
+            candidate("lx-demo-k2", "RE2026-0944", "2026-11-03", 912.0, "paid", "Bauvorhaben im Text, Kunde stimmt überein"),
+            candidate("lx-demo-k3", "RE2026-0702", "2026-06-17", 1460.0, "paid", null)))
+    }
+
     /** Prüfung beim Anlegen eines Kunden im Demomodus: „Huber“ gibt es in Lexware Office bereits. */
     fun lexwareCheck(name: String): JsonObject = json("checked" to true, "canImport" to true,
         "candidates" to if (!name.contains("huber", ignoreCase = true)) emptyList() else listOf(mapOf(

@@ -146,4 +146,43 @@ class LexwareTests {
         assertEquals("1 Beleg", Lexware.voucherCountText(1))
         assertEquals("3 Belege", Lexware.voucherCountText(3))
     }
+
+    @Test
+    @DisplayName("Beleg zuordnen: Vorschläge mit Grund oben, übrige darunter, bei der Suche nur Treffer")
+    fun assignmentSplit() {
+        val text = """
+            {"customerLinked":true,"vouchers":[
+              {"lexwareId":"a","type":"invoice","number":"RE1","voucherDate":"2026-11-02","dueDate":null,"grossAmount":100.0,"currency":"EUR",
+               "status":"open","contactName":"Muster Bau","url":"","assignedBauakteId":null,"assignedBauakte":null,"suggested":true,
+               "suggestionReason":"Adresse stimmt überein","score":60},
+              {"lexwareId":"b","type":"invoice","number":"RE2","status":"paid","suggested":true},
+              {"lexwareId":"c","type":"invoice","number":"RE3","status":"paid","suggested":false}]}
+        """.trimIndent()
+        val result = EstrichOneApi.json.decodeFromString(BauakteVoucherCandidates.serializer(), text)
+        val split = LexwareAssignment.split(result.vouchers, searched = false)
+        assertEquals(listOf("a", "b"), split.suggestions.map { it.lexwareId })
+        assertEquals(listOf("c"), split.others.map { it.lexwareId })
+        assertEquals("Adresse stimmt überein", LexwareAssignment.reason(split.suggestions[0]))
+        assertEquals(LexwareAssignment.NUMBER_REASON, LexwareAssignment.reason(split.suggestions[1]))
+        assertNull(LexwareAssignment.reason(split.others[0]))
+        assertEquals("Weitere Belege des Kunden", LexwareAssignment.othersTitle(false))
+
+        val searched = LexwareAssignment.split(result.vouchers, searched = true)
+        assertTrue(searched.suggestions.isEmpty())
+        assertEquals(3, searched.others.size)
+        assertEquals("Suchergebnis", LexwareAssignment.othersTitle(true))
+        assertEquals("Rechnung RE1", Lexware.title(split.suggestions[0].asVoucher))
+    }
+
+    @Test
+    @DisplayName("Beleg zuordnen: Hinweise zu bereits zugeordneten Belegen und leerer Liste")
+    fun assignmentTexts() {
+        val free = LexwareVoucherCandidate("x", number = "RE9")
+        assertNull(LexwareAssignment.takenText(free, "b1"))
+        assertEquals("Dieser Bauakte bereits zugeordnet", LexwareAssignment.takenText(free.copy(assignedBauakteId = "B1"), "b1"))
+        assertEquals("Bereits zugeordnet: BV-2026-001", LexwareAssignment.takenText(free.copy(assignedBauakteId = "b2", assignedBauakte = "BV-2026-001"), "b1"))
+        assertTrue(LexwareAssignment.emptyText(customerLinked = false, searched = false).contains("Adresse"))
+        assertTrue(LexwareAssignment.emptyText(customerLinked = true, searched = true).contains("Nummer"))
+        assertFalse(EstrichOneApi.json.decodeFromString(BauakteLexware.serializer(), response).canAssign)
+    }
 }

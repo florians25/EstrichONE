@@ -604,6 +604,14 @@ public sealed class LexwareService(
     /// Kommt die Bauaktennummer in Titel, Einleitung oder Schlusstext des Belegs vor? Dafür wird der Beleg einzeln gelesen
     /// (zwischengespeichert). Nur ein Vorschlag: zugeordnet wird erst nach Bestätigung.
     /// </summary>
+    /// <summary>Texte und Anschrift eines Belegs für die Zuordnungsvorschläge (einzeln gelesen, zwischengespeichert).</summary>
+    public Task<string> VoucherMatchTextAsync(LexwareSettingsRow row, LexwareVoucher voucher, CancellationToken cancellationToken)
+    {
+        var connection = Connection(row);
+        return Directory.VoucherTextAsync($"{Stamp(row)}|{voucher.Id}", clock.GetUtcNow(), Options.ContactCacheDuration,
+            async () => (await client.GetVoucherAsync(connection, voucher.Type, voucher.Id, cancellationToken)).Text ?? string.Empty);
+    }
+
     public async Task<bool> MentionsAsync(LexwareSettingsRow row, LexwareVoucher voucher, string bauakteNumber, CancellationToken cancellationToken)
     {
         var connection = Connection(row);

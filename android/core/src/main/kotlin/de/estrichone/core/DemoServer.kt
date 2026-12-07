@@ -152,6 +152,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path.startsWith("bauakten/") && path.endsWith("/members/me") -> 200 to emptyList<String>()
             // Lexware Office (nur lesend): Daten des verknüpften Kontakts und Belege der Bauakte, Beleg-PDF, Prüfung beim Anlegen.
             parts.size == 3 && parts[0] == "bauakten" && parts[2] == "lexware" -> 200 to DemoData.lexware(parts[1])
+            parts.size == 4 && parts[0] == "bauakten" && parts[2] == "lexware" && parts[3] == "candidates" -> 200 to DemoData.lexwareCandidates(parts[1])
             parts.size == 6 && parts[0] == "bauakten" && parts[2] == "lexware" && parts[5] == "document" ->
                 if (parts[4].endsWith("-entwurf")) problem(409, "LEXWARE_NO_DOCUMENT", Lexware.DRAFT_HINT)
                 else content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")

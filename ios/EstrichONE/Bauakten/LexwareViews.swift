@@ -15,12 +15,18 @@ extension LexwareTone {
 }
 
 /// Lexware Office in der Bauakte als eine Zeile: Antippen öffnet ein eigenes Blatt mit Kontakt, Abgleichstand,
-/// Rechnungsplan und den zugeordneten Belegen. Die Akte selbst zeigt keine Lexware-Angaben mehr.
+/// Rechnungsplan und den zugeordneten Belegen. Mit dem Recht „Belege zuordnen“ dort auch Belege zuordnen und lösen.
+/// Die Akte selbst zeigt keine Lexware-Angaben mehr.
 struct LexwareBauakteEntry: View {
     let bauakteId: UUID
     let data: BauakteLexware
     /// Rechnungsplan (nur lesend); ohne Modul oder Recht leer.
     var plan: SalesPlan?
+    /// Nach Zuordnen oder Lösen: Lexware-Angaben der Bauakte neu laden.
+    var reload: () async -> Void = {}
+    /// Screenshot-Modus: Blatt (und Zuordnen) gleich geöffnet.
+    var initiallyOpen = false
+    var initiallyAssigning = false
 
     @State private var showsDetails = false
 
@@ -45,21 +51,9 @@ struct LexwareBauakteEntry: View {
             .accessibilityIdentifier("lexwareEntryRow")
             .accessibilityHint("Öffnet die Angaben aus Lexware Office in einem eigenen Fenster")
         }
+        .onAppear { if initiallyOpen { showsDetails = true } }
         .sheet(isPresented: $showsDetails) {
-            NavigationStack {
-                List {
-                    LexwareBauakteSections(bauakteId: bauakteId, data: data, plan: plan)
-                }
-                .listStyle(.insetGrouped)
-                .navigationTitle("Lexware Office")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Fertig") { showsDetails = false }
-                    }
-                }
-            }
-            .presentationDetents([.medium, .large])
+            LexwareBauakteSheet(bauakteId: bauakteId, data: data, plan: plan, reload: reload, initiallyAssigning: initiallyAssigning)
         }
     }
 
@@ -73,31 +67,191 @@ struct LexwareBauakteEntry: View {
     }
 }
 
-/// Lexware Office in der Bauakte (nur lesend, nur online): Kontakt in Lexware Office, Abgleichstand, Summenzeile und die
-/// zugeordneten Belege. Antippen eines Belegs öffnet das PDF, wenn Lexware Office eines bereitstellt. Keine Zuordnung,
-/// keine Bearbeitung. Wird nur gezeigt, wenn das Modul eingeschaltet und der Kunde der Bauakte verknüpft ist.
+/// Blatt „Lexware Office“ der Bauakte mit eigenem Navigationsstapel (Rechnungsplan, Beleg zuordnen).
+private struct LexwareBauakteSheet: View {
+    let bauakteId: UUID
+    let data: BauakteLexware
+    let plan: SalesPlan?
+    let reload: () async -> Void
+    let initiallyAssigning: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var assigning = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                LexwareBauakteSections(bauakteId: bauakteId, data: data, plan: plan, reload: reload)
+                if data.canAssign == true {
+                    Section {
+                        Button {
+                            assigning = true
+                        } label: {
+                            Label("Beleg zuordnen", systemImage: "link.badge.plus")
+                        }
+                        .accessibilityIdentifier("lexwareAssignButton")
+                    } footer: {
+                        Text("Vorschläge nach Adresse, Kunde, Bauvorhaben und Bauaktennummer. In Lexware Office ändert sich nichts.")
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Lexware Office")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $assigning) {
+                LexwareAssignView(bauakteId: bauakteId) {
+                    await reload()
+                    assigning = false
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                }
+            }
+            .onAppear { if initiallyAssigning { assigning = true } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Beleg zuordnen: oben die Vorschläge des Servers mit kurzem Grund, darunter die übrigen Belege des Kunden; die Suche
+/// findet Belege über die Belegnummer. Zugeordnet wird nur nach Antippen; in Lexware Office ändert sich nichts.
+struct LexwareAssignView: View {
+    let bauakteId: UUID
+    let assigned: () async -> Void
+
+    @Environment(AppModel.self) private var model
+    @State private var query = ""
+    @State private var searched = false
+    @State private var result: BauakteVoucherCandidates?
+    @State private var loading = false
+    @State private var working: String?
+    @State private var message: String?
+
+    var body: some View {
+        let split = LexwareAssignment.split(result?.vouchers ?? [], searched: searched)
+        List {
+            if !split.suggestions.isEmpty {
+                Section(LexwareAssignment.suggestionsTitle) {
+                    ForEach(split.suggestions) { candidateRow($0) }
+                }
+            }
+            if !split.others.isEmpty {
+                Section(searched ? "Suchergebnis" : "Weitere Belege des Kunden") {
+                    ForEach(split.others) { candidateRow($0) }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay {
+            if loading && result == nil {
+                ProgressView()
+            } else if let result, split.suggestions.isEmpty, split.others.isEmpty {
+                ContentUnavailableView("Keine Belege", systemImage: "doc.text.magnifyingglass",
+                                       description: Text(LexwareAssignment.emptyText(customerLinked: result.customerLinked, searched: searched)))
+            }
+        }
+        .navigationTitle("Beleg zuordnen")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Belegnummer, z. B. RE1042")
+        .onSubmit(of: .search) { Task { await load(query) } }
+        .onChange(of: query) { _, value in
+            if value.isEmpty, searched { Task { await load("") } }
+        }
+        .refreshable { await load(searched ? query : "") }
+        .task { await load("") }
+        .alert("Beleg zuordnen", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(message ?? "")
+        }
+    }
+
+    private func candidateRow(_ candidate: LexwareVoucherCandidate) -> some View {
+        let taken = LexwareAssignment.takenText(candidate, bauakteId: bauakteId)
+        return Button {
+            Task { await assign(candidate) }
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(Lexware.title(candidate.asVoucher)).foregroundStyle(Color.primary)
+                    Text(Lexware.detail(candidate.asVoucher)).font(.footnote).foregroundStyle(Color.secondary)
+                    if let name = candidate.contactName, !name.isEmpty {
+                        Text(name).font(.footnote).foregroundStyle(Color.secondary)
+                    }
+                    if let reason = LexwareAssignment.reason(candidate) {
+                        Label(reason, systemImage: "checkmark.seal")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.success)
+                    }
+                    if let taken {
+                        Text(taken).font(.footnote).foregroundStyle(Theme.warning)
+                    }
+                }
+                Spacer()
+                if working == candidate.id {
+                    ProgressView()
+                } else if taken == nil {
+                    Text("Zuordnen").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                }
+            }
+        }
+        .disabled(taken != nil || working != nil)
+        .accessibilityIdentifier("lexwareCandidateRow")
+    }
+
+    private func load(_ text: String) async {
+        guard let client = model.active?.client else {
+            message = Lexware.offlineHint
+            return
+        }
+        let number = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        loading = true
+        defer { loading = false }
+        do throws(APIError) {
+            result = try await client.lexwareCandidates(bauakteId, number: number.isEmpty ? nil : number)
+            searched = !number.isEmpty
+        } catch {
+            message = error == .offline ? "Belege zuordnen geht nur mit Verbindung zum Server." : error.message
+        }
+    }
+
+    private func assign(_ candidate: LexwareVoucherCandidate) async {
+        guard let client = model.active?.client else { return }
+        working = candidate.id
+        defer { working = nil }
+        do throws(APIError) {
+            _ = try await client.assignLexwareVoucher(bauakteId, candidate)
+            await assigned()
+        } catch {
+            message = error.message
+        }
+    }
+}
+
+/// Lexware Office in der Bauakte (nur online): Kontakt in Lexware Office, Abgleichstand, Rechnungsplan und die
+/// zugeordneten Belege. Antippen eines Belegs öffnet das PDF, wenn Lexware Office eines bereitstellt. Mit dem Recht
+/// „Belege zuordnen“ löst Wischen nach links die Zuordnung (nach Rückfrage).
 struct LexwareBauakteSections: View {
     let bauakteId: UUID
     let data: BauakteLexware
     /// Rechnungsplan (nur lesend); ohne Modul oder Recht leer.
     var plan: SalesPlan?
+    var reload: () async -> Void = {}
 
     @Environment(AppModel.self) private var model
     @State private var pdfURL: URL?
     @State private var message: String?
     @State private var loading: String?
+    @State private var releasing: LexwareVoucher?
 
     var body: some View {
-        if let contact = data.contact {
-            Section("Lexware Office") {
-                row("Kontakt in Lexware", contact.name ?? "Lexware-Kontakt", differs: Lexware.differs(contact, "name"))
-                    .accessibilityIdentifier("lexwareContactRow")
-                    .quickLookPreview($pdfURL)
-                    .alert("Beleg", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                        Button("OK", role: .cancel) {}
-                    } message: {
-                        Text(message ?? "")
-                    }
+        Group {
+            if let contact = data.contact {
+                Section("Lexware Office") {
+                    row("Kontakt in Lexware", contact.name ?? "Lexware-Kontakt", differs: Lexware.differs(contact, "name"))
+                        .accessibilityIdentifier("lexwareContactRow")
                 LabeledContent("Kundennummer in Lexware", value: contact.number ?? "ohne Kundennummer")
                 if !Lexware.address(contact).isEmpty {
                     row("Rechnungsanschrift", Lexware.address(contact), differs: Lexware.differs(contact, "street", "postalCode", "city"))
@@ -115,6 +269,7 @@ struct LexwareBauakteSections: View {
                             }
                         }
                     }
+                }
                 }
             }
             if let plan {
@@ -141,9 +296,40 @@ struct LexwareBauakteSections: View {
                         }
                         .disabled(loading != nil)
                         .accessibilityIdentifier("lexwareVoucherRow")
+                        .swipeActions(edge: .trailing) {
+                            if data.canAssign == true {
+                                Button("Lösen", systemImage: "link.badge.minus", role: .destructive) { releasing = voucher }
+                            }
+                        }
                     }
                 }
             }
+        }
+        .quickLookPreview($pdfURL)
+        .alert("Beleg", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(message ?? "")
+        }
+        .confirmationDialog("Zuordnung lösen?", isPresented: Binding(get: { releasing != nil }, set: { if !$0 { releasing = nil } }), titleVisibility: .visible,
+                            presenting: releasing) { voucher in
+            Button("Zuordnung lösen", role: .destructive) { Task { await release(voucher) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { voucher in
+            Text("\(Lexware.title(voucher)) wird von dieser Bauakte gelöst. Der Beleg bleibt in Lexware Office unverändert.")
+        }
+    }
+
+    private func release(_ voucher: LexwareVoucher) async {
+        guard let client = model.active?.client else {
+            message = Lexware.offlineHint
+            return
+        }
+        do throws(APIError) {
+            try await client.unassignLexwareVoucher(bauakteId, linkId: voucher.id)
+            await reload()
+        } catch {
+            message = error.message
         }
     }
 

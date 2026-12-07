@@ -254,13 +254,24 @@ Das Fenster enthält alles, was früher im Abschnitt **Lexware Office** und im B
 Die Tabelle **Belege aus Lexware Office** im Fenster zeigt die Belege, die Sie dieser Bauakte zugeordnet haben. Die
 Zuordnung liegt nur in EstrichONE; in Lexware Office ändert sich dadurch nichts.
 
-**Beleg zuordnen** öffnet die Belege des Kunden der Bauakte:
+**Beleg zuordnen** öffnet die Belege des Kunden der Bauakte. Ist der Kunde nicht mit Lexware Office verknüpft, sucht
+EstrichONE unter den neuesten Belegen aus Lexware Office.
 
-- Nennt ein Beleg die Bauaktennummer in Titel, Einleitung oder Schlusstext, steht er mit dem Hinweis **Nennt diese
-  Bauakte** oben. Es lohnt sich deshalb, die Bauaktennummer in Lexware Office in den Beleg zu schreiben. Zugeordnet
-  wird trotzdem erst mit Ihrem Klick auf **Zuordnen**.
+- Oben unter **Vorschläge** stehen die Belege, die zu dieser Bauakte passen, jeweils mit einem kurzen Grund:
+  **Nennt diese Bauakte** (Bauaktennummer im Beleg), **Adresse stimmt überein** (Straße und Hausnummer der Baustelle),
+  **Straße stimmt überein**, **PLZ und Ort stimmen überein**, **Kunde stimmt überein** (verknüpfter Lexware-Kontakt),
+  **Kundenname stimmt überein** und **Bauvorhaben im Text**. Es lohnt sich deshalb, die Bauaktennummer oder die
+  Baustellenadresse in Lexware Office in den Beleg zu schreiben. Zugeordnet wird trotzdem erst mit Ihrem Klick auf
+  **Zuordnen**.
+- Darunter folgen die übrigen Belege des Kunden. Belege, die bereits einer Bauakte zugeordnet sind, schlägt EstrichONE
+  nicht vor.
 - Über das Suchfeld finden Sie einen Beleg mit seiner Belegnummer, auch wenn er zu einem anderen Kontakt gehört.
 - Ein Beleg gehört zu genau einer Bauakte. Das Symbol am Zeilenende löst die Zuordnung wieder.
+
+**In den Apps** (iPhone, iPad, Android) ordnen Benutzer mit dem Recht **Belege zuordnen und Kunden verknüpfen** Belege
+ebenfalls zu: Zeile **Lexware Office** der Bauakte antippen, dann **Beleg zuordnen**. Die Vorschläge stehen oben mit
+ihrem Grund, das Suchfeld findet Belege über die Nummer. Die Zuordnung lösen Sie auf dem iPhone und iPad durch Wischen
+nach links über den Beleg, unter Android mit dem Symbol am Zeilenende. Dafür braucht die App eine Verbindung zum Server.
 
 **Automatisch zuordnen:** Ist unter **Verwaltung › Integrationen › Lexware Office** der Schalter **Belege automatisch
 zuordnen** an (Vorgabe), ordnet EstrichONE sichere Belege selbst zu: Belege, die Sie in EstrichONE erstellt haben, Belege
@@ -315,7 +326,7 @@ lädt die Datei ohne Vorschau herunter. In den Apps öffnet ein Tipp auf den Bel
   Blockiert der Browser den Tab, erscheint ein Hinweis; erlauben Sie dann Pop-ups für EstrichONE.
 - Kann das PDF nicht abgerufen werden, nennt eine Meldung den Grund. **In Lexware öffnen** führt weiterhin zum Beleg.
 
-![Beleg zuordnen](bilder/lexware-beleg-zuordnen.png "Dialog Beleg zuordnen mit Vorschlag über die Bauaktennummer")
+![Beleg zuordnen](bilder/lexware-beleg-zuordnen.png "Dialog Beleg zuordnen mit Vorschlägen und Grund")
 
 ## Artikel und Leistungen
 

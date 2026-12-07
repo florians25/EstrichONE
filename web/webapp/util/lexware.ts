@@ -174,6 +174,9 @@ export interface LexwareVoucherItem {
 	lexwareId: string; type: VoucherType | string; number: string | null; voucherDate: string | null; dueDate: string | null; grossAmount: number | null;
 	currency: string; status: VoucherStatus | string; contactName: string | null; url: string; assignedBauakteId: string | null; assignedBauakte: string | null;
 	suggested: boolean;
+	/** Kurzer Grund des Vorschlags, z. B. „Adresse stimmt überein“ (ältere Server: fehlt). */
+	suggestionReason?: string | null;
+	score?: number;
 }
 export interface CustomerVouchers { linked: boolean; vouchers: LexwareVoucherItem[]; loadedAt: string | null }
 export interface BauakteVoucherCandidates { customerLinked: boolean; vouchers: LexwareVoucherItem[] }
@@ -505,6 +508,23 @@ export function bauakteLexwareButton(data: Pick<BauakteLexware, "configured" | "
 		tooltip: count === 0 ? "Angaben aus Lexware Office zu dieser Bauakte in einem eigenen Fenster anzeigen"
 			: `Angaben aus Lexware Office und ${count === 1 ? "den zugeordneten Beleg" : `die ${count} zugeordneten Belege`} in einem eigenen Fenster anzeigen`,
 	};
+}
+
+/** Zuordnungsdialog: Vorschläge oben (mit Grund), darunter die übrigen Belege; bei der Suche nur die Treffer. */
+export function splitCandidates<T extends Pick<LexwareVoucherItem, "suggested" | "suggestionReason">>(vouchers: T[], searched: boolean):
+{ suggestions: (T & { reason: string })[]; others: T[] } {
+	if (searched) return { suggestions: [], others: vouchers };
+	return {
+		suggestions: vouchers.filter((v) => v.suggested).map((v) => ({ ...v, reason: v.suggestionReason || "Nennt diese Bauakte" })),
+		others: vouchers.filter((v) => !v.suggested),
+	};
+}
+
+/** Hinweis über den Vorschlägen bzw. ohne Treffer. */
+export function candidatesInfo(customerLinked: boolean, suggestions: number, searched: boolean): string {
+	if (searched) return "";
+	if (suggestions > 0) return suggestions === 1 ? "Ein Beleg passt zu dieser Bauakte und steht oben als Vorschlag." : `${suggestions} Belege passen zu dieser Bauakte und stehen oben als Vorschläge.`;
+	return customerLinked ? "" : "Der Kunde der Bauakte ist nicht mit Lexware Office verknüpft, und kein neuer Beleg passt zu Adresse, Kunde oder Bauvorhaben. Suchen Sie den Beleg über seine Nummer.";
 }
 
 // ---------- Prüfung beim Anlegen eines Kunden ----------

@@ -226,7 +226,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
 
     // Lexware Office einmal laden: für den Abschnitt am Ende.
     var lexware by remember(id) { mutableStateOf<BauakteLexware?>(null) }
-    LaunchedEffect(id, modules.lexwareOn, permissions) {
+    var lexwareReloads by remember(id) { mutableStateOf(0) }
+    LaunchedEffect(id, modules.lexwareOn, permissions, lexwareReloads) {
         lexware = if (Lexware.visible(modules, permissions)) runCatching { withContext(Dispatchers.IO) { session.api.bauakteLexware(id) } }.getOrNull() else null
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -323,7 +324,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             // 9. Verlauf
             item(key = "history") { History(session, b) }
             // 10. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
-            item(key = "lexware") { LexwareEntry(session, b, lexware) }
+            item(key = "lexware") { LexwareEntry(session, b, lexware, onChanged = { lexwareReloads++ }) }
             // 11. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
             item(key = "purchases") { PurchaseUploadSection(session, b) }
         }

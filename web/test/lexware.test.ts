@@ -3,7 +3,7 @@ import {
   assignedText, createAnywayQuestion, dueLabel, euro, lastTestText, lexwareVisible, linkText, matchLabel, placeText, reconciliationFigures, syncFieldVisible,
   syncInitial, syncStateText, uniquePairs, voucherNumber, voucherStatus, voucherSummary, voucherTypeText, type LexwareReconciliation,
   changeSyncHelp, changeSyncOptions, changeSyncStand, changeSyncState, deviationSummary, deviationValue, pdfAvailable, PDF_DRAFT_HINT, resolveRequest,
-  voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, bauakteLexwareButton, LEXWARE_NOT_CONFIGURED_HINT, type BauakteLexware,
+  voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, bauakteLexwareButton, LEXWARE_NOT_CONFIGURED_HINT, splitCandidates, candidatesInfo, type BauakteLexware,
   creationProblem, creationStateText, enableSyncQuestion, existsQuestion, LEXWARE_CHECK_RUNNING, UNCHECKED_QUESTION, lexwareCandidateAction, lexwareCandidateLine, lexwareCheckActive, lexwareCheckRequest, lexwareCheckText, LEXWARE_EXISTS_WARNING,
 } from '../webapp/util/lexware';
 import { adminAreas, matchesArea } from '../webapp/util/adminCatalog';
@@ -285,6 +285,26 @@ describe('Lexware Office: Block in der Übersicht der Bauakte', () => {
     expect(synced).toMatchObject({ stateText: 'Abgeglichen', emailDiffers: false, summary: 'Dieser Bauakte ist noch kein Beleg zugeordnet.' });
     const off = bauakteLexwareBlock({ ...base, contact: { ...contact, sync: { state: 'disabled', syncedAt: null, error: null, deviations: [] } } }, at);
     expect(off.stateText).toBe('Abgleich ausgeschaltet');
+  });
+});
+
+describe('Lexware Office: Vorschläge beim Zuordnen', () => {
+  const v = (id: string, suggested: boolean, suggestionReason?: string | null) => ({ lexwareId: id, suggested, suggestionReason });
+
+  it('Vorschläge oben mit Grund, übrige darunter; bei der Suche nur Treffer', () => {
+    const list = [v('a', true, 'Adresse stimmt überein'), v('b', true, null), v('c', false)];
+    const { suggestions, others } = splitCandidates(list, false);
+    expect(suggestions.map((x) => [x.lexwareId, x.reason])).toEqual([['a', 'Adresse stimmt überein'], ['b', 'Nennt diese Bauakte']]);
+    expect(others.map((x) => x.lexwareId)).toEqual(['c']);
+    expect(splitCandidates(list, true)).toEqual({ suggestions: [], others: list });
+  });
+
+  it('Hinweis nennt die Zahl der Vorschläge oder die Suche über die Nummer', () => {
+    expect(candidatesInfo(true, 1, false)).toBe('Ein Beleg passt zu dieser Bauakte und steht oben als Vorschlag.');
+    expect(candidatesInfo(false, 3, false)).toBe('3 Belege passen zu dieser Bauakte und stehen oben als Vorschläge.');
+    expect(candidatesInfo(true, 0, false)).toBe('');
+    expect(candidatesInfo(false, 0, false)).toContain('Suchen Sie den Beleg über seine Nummer.');
+    expect(candidatesInfo(false, 0, true)).toBe('');
   });
 });
 

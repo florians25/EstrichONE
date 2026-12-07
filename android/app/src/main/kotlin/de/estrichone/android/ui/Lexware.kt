@@ -57,6 +57,22 @@ import de.estrichone.core.checkLexwareContact
 import de.estrichone.core.importLexwareContact
 import de.estrichone.core.lexwareVoucherPdf
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.ImeAction
+import de.estrichone.core.BauakteVoucherCandidates
+import de.estrichone.core.LexwareAssignment
+import de.estrichone.core.LexwareVoucherCandidate
+import de.estrichone.core.assignLexwareVoucher
+import de.estrichone.core.lexwareCandidates
+import de.estrichone.core.unassignLexwareVoucher
 import kotlinx.coroutines.launch
 
 @Composable
@@ -81,14 +97,16 @@ private fun LexwareRow(label: String, value: String, note: String? = null, value
 
 /**
  * Lexware Office in der Bauakte als eine Zeile: Antippen öffnet ein eigenes Blatt mit Kontakt, Abgleichstand, Rechnungsplan
- * und den zugeordneten Belegen. Die Akte selbst zeigt keine Lexware-Angaben mehr. Nur mit Modul, Recht und verknüpftem Kunden.
+ * und den zugeordneten Belegen; mit dem Recht „Belege zuordnen“ dort auch Beleg zuordnen und Zuordnung lösen. Die Akte selbst
+ * zeigt keine Lexware-Angaben. Nur mit Modul und Recht, und wenn der Kunde verknüpft ist oder Belege zugeordnet werden dürfen.
+ * [onChanged] lädt nach Zuordnen oder Lösen die Lexware-Angaben der Bauakte neu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LexwareEntry(session: Session, b: Bauakte, data: BauakteLexware?) {
+fun LexwareEntry(session: Session, b: Bauakte, data: BauakteLexware?, onChanged: () -> Unit = {}) {
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
-    if (!Lexware.visible(modules, permissions) || data?.contact == null) return
+    if (!Lexware.visible(modules, permissions) || data == null || (data.contact == null && !data.canAssign)) return
     var open by remember(b.id) { mutableStateOf(false) }
     SectionCard(Modifier.padding(top = Space.xl).testTag("lexwareEntry")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -106,52 +124,60 @@ fun LexwareEntry(session: Session, b: Bauakte, data: BauakteLexware?) {
                 TextButton(onClick = { open = false }) { Text("Fertig") }
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp).testTag("lexwareSheet")) {
-                LexwareSection(session, b, data, loadSelf = false)
+                LexwareSection(session, b, data, loadSelf = false, onChanged = onChanged)
             }
         }
     }
 }
 
 /**
- * Lexware Office in der Bauakte (nur lesend, nur online): Kontakt in Lexware Office, Abgleichstand, Summenzeile und die
- * zugeordneten Belege. Antippen eines Belegs öffnet das PDF, wenn Lexware Office eines bereitstellt. Erscheint nur mit
- * eingeschaltetem Modul, dem Recht, Rechnungen und Angebote zu sehen, und verknüpftem Kunden. Keine Zuordnung, keine Bearbeitung.
+ * Lexware Office in der Bauakte (nur online): Kontakt in Lexware Office, Abgleichstand, Rechnungsplan und die zugeordneten
+ * Belege. Antippen eines Belegs öffnet das PDF, wenn Lexware Office eines bereitstellt. Mit dem Recht „Belege zuordnen“
+ * (serverseitig geprüft, [BauakteLexware.canAssign]) zusätzlich „Beleg zuordnen“ mit Vorschlägen und „Lösen“ je Beleg.
+ * In Lexware Office ändert sich dabei nichts.
  */
 @Composable
-fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = null, loadSelf: Boolean = true) {
+fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = null, loadSelf: Boolean = true, onChanged: () -> Unit = {},
+    initiallyAssigning: Boolean = false) {
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
     if (!Lexware.visible(modules, permissions)) return
     var loaded by remember(b.id) { mutableStateOf<BauakteLexware?>(null) }
-    if (loadSelf) LaunchedEffect(b.id) { loaded = runCatching { session.api.bauakteLexware(b.id) }.getOrNull() }
-    val data = if (loadSelf) loaded else provided
+    var reloads by remember(b.id) { mutableStateOf(0) }
+    if (loadSelf) LaunchedEffect(b.id, reloads) { loaded = runCatching { session.api.bauakteLexware(b.id) }.getOrNull() }
+    val data = (if (loadSelf) loaded else provided) ?: return
+    val changed: () -> Unit = { if (loadSelf) reloads++ else onChanged() }
     // Rechnungsplan aus den zugeordneten Belegen (nur lesend); ohne Recht bleibt er leer.
     var plan by remember(b.id) { mutableStateOf<SalesPlan?>(null) }
-    LaunchedEffect(b.id) { plan = runCatching { session.api.salesPlan(b.id) }.getOrNull() }
-    val contact = data?.contact ?: return
-    val vouchers = data?.vouchers.orEmpty()
+    LaunchedEffect(b.id, data.vouchers.size) { plan = if (data.contact == null) null else runCatching { session.api.salesPlan(b.id) }.getOrNull() }
+    if (data.contact == null && !data.canAssign) return
+    val vouchers = data.vouchers
     val model = LocalModel.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val differs = "weicht von EstrichONE ab"
+    var assigning by remember(b.id) { mutableStateOf(initiallyAssigning) }
+    var releasing by remember(b.id) { mutableStateOf<LexwareVoucher?>(null) }
 
-    SectionHeader("Lexware Office")
-    SectionCard(Modifier.testTag("lexwareBlock")) {
-        LexwareRow("Kontakt in Lexware", contact.name ?: "Lexware-Kontakt", differs.takeIf { Lexware.differs(contact, "name") })
-        RowDivider(16.dp)
-        LexwareRow("Kundennummer in Lexware", contact.number ?: "ohne Kundennummer")
-        Lexware.address(contact).takeIf { it.isNotEmpty() }?.let {
+    data.contact?.let { contact ->
+        SectionHeader("Lexware Office")
+        SectionCard(Modifier.testTag("lexwareBlock")) {
+            LexwareRow("Kontakt in Lexware", contact.name ?: "Lexware-Kontakt", differs.takeIf { Lexware.differs(contact, "name") })
             RowDivider(16.dp)
-            LexwareRow("Rechnungsanschrift", it, differs.takeIf { Lexware.differs(contact, "street", "postalCode", "city") })
-        }
-        contact.email?.let {
-            RowDivider(16.dp)
-            LexwareRow("E-Mail", it, differs.takeIf { Lexware.differs(contact, "email") })
-        }
-        val (stateText, tone) = Lexware.syncState(contact.sync)
-        if (stateText.isNotEmpty()) {
-            RowDivider(16.dp)
-            LexwareRow("Abgleich", stateText, Lexware.syncedAt(contact.sync), tone.color())
+            LexwareRow("Kundennummer in Lexware", contact.number ?: "ohne Kundennummer")
+            Lexware.address(contact).takeIf { it.isNotEmpty() }?.let {
+                RowDivider(16.dp)
+                LexwareRow("Rechnungsanschrift", it, differs.takeIf { Lexware.differs(contact, "street", "postalCode", "city") })
+            }
+            contact.email?.let {
+                RowDivider(16.dp)
+                LexwareRow("E-Mail", it, differs.takeIf { Lexware.differs(contact, "email") })
+            }
+            val (stateText, tone) = Lexware.syncState(contact.sync)
+            if (stateText.isNotEmpty()) {
+                RowDivider(16.dp)
+                LexwareRow("Abgleich", stateText, Lexware.syncedAt(contact.sync), tone.color())
+            }
         }
     }
     plan?.let { p ->
@@ -170,7 +196,7 @@ fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = nul
         SectionCard(Modifier.testTag("lexwareVouchers")) {
             vouchers.forEachIndexed { index, voucher ->
                 if (index > 0) RowDivider(16.dp)
-                VoucherRow(voucher) {
+                VoucherRow(voucher, onRelease = if (data.canAssign) ({ releasing = voucher }) else null) {
                     if (!Lexware.pdfAvailable(voucher)) {
                         model.message(Lexware.DRAFT_HINT)
                     } else scope.launch {
@@ -186,12 +212,146 @@ fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = nul
             }
         }
     }
+    if (data.canAssign) {
+        SectionCard(Modifier.padding(top = Space.l).testTag("lexwareAssign")) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { assigning = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.AddLink, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 12.dp))
+                Text("Beleg zuordnen", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            }
+        }
+        Text("Vorschläge nach Adresse, Kunde, Bauvorhaben und Bauaktennummer. In Lexware Office ändert sich nichts.",
+            style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+    }
+    if (assigning) {
+        LexwareAssignSheet(session, b.id, onDismiss = { assigning = false }) {
+            assigning = false
+            changed()
+        }
+    }
+    releasing?.let { voucher ->
+        AlertDialog(onDismissRequest = { releasing = null }, title = { Text("Zuordnung lösen?") },
+            text = { Text("${Lexware.title(voucher)} wird von dieser Bauakte gelöst. Der Beleg bleibt in Lexware Office unverändert.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    releasing = null
+                    scope.launch {
+                        runCatching { session.api.unassignLexwareVoucher(b.id, voucher.id) }
+                            .onSuccess { model.message("Zuordnung gelöst."); changed() }
+                            .onFailure { model.error(it.message ?: "Die Zuordnung konnte nicht gelöst werden.") }
+                    }
+                }) { Text("Zuordnung lösen", color = tones.danger) }
+            },
+            dismissButton = { TextButton(onClick = { releasing = null }) { Text("Abbrechen") } })
+    }
+}
+
+/**
+ * Beleg zuordnen als eigenes Blatt: Suchfeld für die Belegnummer, darüber die Vorschläge des Servers mit kurzem Grund,
+ * darunter die übrigen Belege des Kunden bzw. das Suchergebnis. Bereits zugeordnete Belege schlägt der Server nicht vor.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LexwareAssignSheet(session: Session, bauakteId: String, onDismiss: () -> Unit, onAssigned: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Beleg zuordnen", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onDismiss) { Text("Abbrechen") }
+        }
+        LexwareAssignContent(session, bauakteId, onAssigned)
+    }
+}
+
+/** Inhalt von „Beleg zuordnen“: Suchfeld, Vorschläge mit Grund, übrige Belege bzw. Suchergebnis. */
+@Composable
+fun LexwareAssignContent(session: Session, bauakteId: String, onAssigned: () -> Unit) {
+    val model = LocalModel.current
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var searched by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<BauakteVoucherCandidates?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf<String?>(null) }
+    fun load(text: String) {
+        scope.launch {
+            loading = true
+            runCatching { session.api.lexwareCandidates(bauakteId, text.trim().ifEmpty { null }) }
+                .onSuccess { result = it; searched = text.isNotBlank() }
+                .onFailure { model.error(if (it is ApiException) it.message ?: "Belege konnten nicht geladen werden." else "Belege zuordnen geht nur mit Verbindung zum Server.") }
+            loading = false
+        }
+    }
+    LaunchedEffect(bauakteId) { load("") }
+    Column {
+        OutlinedTextField(query, { value ->
+            query = value
+            if (value.isBlank() && searched) load("")
+        }, placeholder = { Text(LexwareAssignment.SEARCH_HINT) }, singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { load(query) }),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("lexwareAssignSearch"))
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp).testTag("lexwareAssignSheet")) {
+            val current = result
+            if (loading && current == null) {
+                Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+            } else if (current != null) {
+                val split = LexwareAssignment.split(current.vouchers, searched)
+                if (split.suggestions.isEmpty() && split.others.isEmpty()) {
+                    Text(LexwareAssignment.emptyText(current.customerLinked, searched), style = MaterialTheme.typography.bodyMedium,
+                        color = tones.textSecondary, modifier = Modifier.padding(16.dp))
+                }
+                listOf(LexwareAssignment.SUGGESTIONS_TITLE to split.suggestions, LexwareAssignment.othersTitle(searched) to split.others)
+                    .filter { it.second.isNotEmpty() }
+                    .forEach { (title, items) ->
+                        SectionHeader(title)
+                        SectionCard(Modifier.testTag(if (title == LexwareAssignment.SUGGESTIONS_TITLE) "lexwareSuggestions" else "lexwareOthers")) {
+                            items.forEachIndexed { index, candidate ->
+                                if (index > 0) RowDivider(16.dp)
+                                CandidateRow(candidate, LexwareAssignment.takenText(candidate, bauakteId), working == candidate.lexwareId, enabled = working == null) {
+                                    working = candidate.lexwareId
+                                    scope.launch {
+                                        runCatching { session.api.assignLexwareVoucher(bauakteId, candidate) }
+                                            .onSuccess { model.message("${Lexware.title(candidate.asVoucher)} zugeordnet."); onAssigned() }
+                                            .onFailure { model.error(it.message ?: "Der Beleg konnte nicht zugeordnet werden.") }
+                                        working = null
+                                    }
+                                }
+                            }
+                        }
+                    }
+            }
+        }
+    }
 }
 
 @Composable
-private fun VoucherRow(voucher: LexwareVoucher, onClick: () -> Unit) {
+private fun CandidateRow(candidate: LexwareVoucherCandidate, taken: String?, working: Boolean, enabled: Boolean, onAssign: () -> Unit) {
+    val voucher = candidate.asVoucher
+    val statusText = Lexware.status(voucher.status, voucher.type).first
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled && taken == null, role = Role.Button, onClick = onAssign)
+        .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${Lexware.typeText(voucher.type)} ${Lexware.number(voucher)}", style = MaterialTheme.typography.bodyLarge)
+            Text(listOf(Lexware.detail(voucher), statusText).filter { it.isNotEmpty() }.joinToString(", "),
+                style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+            candidate.contactName?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary) }
+            LexwareAssignment.reason(candidate)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = tones.success, modifier = Modifier.testTag("lexwareReason"))
+            }
+            taken?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.warning) }
+        }
+        when {
+            working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            taken == null -> Text("Zuordnen", style = MaterialTheme.typography.labelLarge, color = if (enabled) MaterialTheme.colorScheme.primary else tones.textTertiary,
+                modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun VoucherRow(voucher: LexwareVoucher, onRelease: (() -> Unit)? = null, onClick: () -> Unit) {
     val (statusText, tone) = Lexware.status(voucher.status, voucher.type)
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(start = 16.dp, end = if (onRelease != null) 4.dp else 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Description, null, tint = if (Lexware.pdfAvailable(voucher)) MaterialTheme.colorScheme.primary else tones.textTertiary,
             modifier = Modifier.padding(end = 12.dp))
@@ -200,6 +360,11 @@ private fun VoucherRow(voucher: LexwareVoucher, onClick: () -> Unit) {
             Text(Lexware.detail(voucher), style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
         }
         Text(statusText, style = MaterialTheme.typography.labelLarge, color = tone.color(), modifier = Modifier.padding(start = 8.dp))
+        onRelease?.let {
+            IconButton(onClick = it, modifier = Modifier.testTag("lexwareRelease")) {
+                Icon(Icons.Filled.LinkOff, "Zuordnung lösen", tint = tones.textSecondary)
+            }
+        }
     }
 }
 
