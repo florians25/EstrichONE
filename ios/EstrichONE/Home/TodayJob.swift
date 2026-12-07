@@ -93,259 +93,290 @@ struct TodayJob: Identifiable {
     }
 }
 
-/// Hauptkarte „Nächster Einsatz“ auf „Heute“: oben Uhrzeit mit „Jetzt“ bzw. „in 2 Std.“, dann Bauvorhaben mit Nummer
-/// und Status (Tipp öffnet die Bauakte), darunter in ruhigen Zeilen Adresse mit Entfernung, Leistung und Fläche, Kolonne
-/// und Fahrzeuge, Ansprechpartner, Zugang und Hinweise. Kennzahlen (Mängel, Aufgaben, Belegreife) als kleine Kapseln,
-/// die letzte Nachricht im Chat der Baustelle, unten vier gleich große Schnellaktionen: Route, Anrufen, Chat, Bauakte.
-/// Foto, Bautagebuch, Mangel und „Material anfordern“ stehen im Menü „…“ und im Kontextmenü; Foto und Mangel auch beim Wischen.
-struct TodayJobCard: View {
-    enum Action {
-        case open, photo, diary, defect, route, call, chat
-        /// Materialbedarf der Baustelle im Vollbild („Material anfordern“).
-        case material
-        /// Ankunft bzw. Abschluss mit Uhrzeit festhalten (als Eintrag im Bautagebuch).
-        case arrived, finished
-    }
+/// Aktionen zu einem Einsatz auf „Heute“.
+enum TodayJobAction {
+    case open, photo, diary, defect, route, call, chat
+    /// Materialbedarf der Baustelle im Vollbild („Material anfordern“).
+    case material
+    /// Ankunft bzw. Abschluss mit Uhrzeit festhalten (als Eintrag im Bautagebuch).
+    case arrived, finished
+}
 
+/// Alle Aktionen eines Einsatzes für Kontextmenü und das Menü „Mehr“.
+struct TodayJobMenu: View {
     let job: TodayJob
-    var glance: SiteGlance?
-    var extras: TodaySiteExtras?
-    /// „1,8 km“ (Luftlinie), falls Standort und Koordinaten bekannt.
-    var distance: String?
-    var phase: TodayGlance.Phase = .unknown
-    /// Bauakte liegt auf dem Gerät (sonst nur Öffnen, das lädt sie nach).
     var canCapture = true
-    /// Chat ist eingeschaltet (sonst ist „Chat“ ausgegraut).
     var chatAvailable = true
-    /// Heute festgehaltene Ankunft und Abschluss; `nil` blendet die beiden Schaltflächen aus (z. B. ohne Bautagebuch).
-    var visit: SiteVisit?
-    /// „Material anfordern“ im Menü (Modul „Bestellungen“ und Recht).
     var requestsMaterial = false
-    let perform: (Action) -> Void
+    let perform: (TodayJobAction) -> Void
+
+    var body: some View {
+        Section {
+            if job.route != nil {
+                Button("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond") { perform(.route) }
+            }
+            if job.phone != nil {
+                Button(job.contactName.map { "\($0) anrufen" } ?? "Anrufen", systemImage: "phone") { perform(.call) }
+            }
+            if chatAvailable {
+                Button("Chat der Baustelle", systemImage: "bubble.left.and.bubble.right") { perform(.chat) }
+            }
+        }
+        if canCapture {
+            Section {
+                Button("Foto aufnehmen", systemImage: "camera") { perform(.photo) }
+                Button("Bautagebuch-Eintrag", systemImage: "book") { perform(.diary) }
+                Button("Mangel melden", systemImage: "exclamationmark.triangle") { perform(.defect) }
+                if requestsMaterial {
+                    Button(SiteTask.material.title, systemImage: SiteTask.material.symbol) { perform(.material) }
+                }
+            }
+        }
+        Button("Bauakte öffnen", systemImage: "folder") { perform(.open) }
+            .accessibilityIdentifier("todayJobOpen")
+    }
+}
+
+/// Einsatz des Tages als Listenzeile wie in Kalender und Erinnerungen: links die Uhrzeit (mit „Jetzt“), rechts Bauvorhaben,
+/// Tätigkeit mit Kolonne (Farbpunkt) und Adresse mit Entfernung. Der ausgeklappte Einsatz zeigt Nummer und Phase der Akte.
+struct TodayJobRow: View {
+    let job: TodayJob
+    var phase: TodayGlance.Phase = .unknown
+    var distance: String?
+    /// Laufender bzw. nächster Einsatz: etwas mehr Angaben.
+    var expanded = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        full
-            .padding(Space.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
-            .overlay {
-                // Der laufende Einsatz ist dezent umrandet.
-                if phase == .running {
-                    RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
-                        .strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.5)
-                }
-            }
-            .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
-            .contextMenu { menuItems }
-    }
-
-    private var full: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            // Kopf: Uhrzeit mit Kennzeichnung und rechts „…“; darunter Baustelle (Tipp öffnet die Bauakte).
-            HStack(alignment: .center, spacing: Space.s) {
-                timeRow
-                Spacer(minLength: 0)
-                Menu { menuItems } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.body.weight(SymbolWeight.control))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: Size.minTap, height: Size.minTap)
-                        .contentShape(Rectangle())
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .padding(.vertical, -Space.s)
-                .padding(.trailing, -Space.s)
-                .accessibilityLabel("Weitere Aktionen")
-                .accessibilityIdentifier("todayJobMore")
-            }
-            Button { perform(.open) } label: { heading }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("todayJob-\(job.title)")
-                .accessibilityHint("Öffnet die Bauakte")
-
-            VStack(alignment: .leading, spacing: Space.s) {
-                if let address = job.address {
-                    line(symbol: "mappin.and.ellipse", text: address, detail: distance.map { "\($0) entfernt (Luftlinie)" })
-                }
-                line(symbol: "hammer", text: job.activity, detail: extras?.facts, strong: true)
-                if job.crewName != nil || !job.people.isEmpty || !job.resources.isEmpty {
-                    crewLine
-                }
-                if let contact = job.contactName {
-                    line(symbol: "person.crop.circle", text: "Vor Ort: \(contact)", detail: job.phoneText)
-                } else if let phone = job.phoneText {
-                    line(symbol: "phone", text: "Ansprechpartner vor Ort", detail: phone)
-                }
-            }
-
-            ForEach(job.warnings, id: \.self) { warning in
-                Callout(tone: .warning, message: warning)
-            }
-
-            actionBar
-            if let visit, canCapture { visitBar(visit) }
-
-            // Unter den Schnellaktionen: Kennzahlen, Hinweise und Zugang, Hinweis der Disposition und der Chat der Baustelle.
-            if let glance, !glance.isEmpty {
-                GlanceChips(glance: glance)
-                    .accessibilityIdentifier("todayJobGlance")
-            }
-            if extras?.access != nil || job.notes?.compactText != nil || extras?.pinned.first != nil {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    if let access = extras?.access {
-                        line(symbol: "key", text: access, caption: "Hinweise und Zugang", limit: 3)
-                    }
-                    if let notes = job.notes?.compactText {
-                        line(symbol: "text.bubble", text: notes, caption: "Hinweis der Disposition", limit: 2)
-                    }
-                    if let note = extras?.pinned.first {
-                        line(symbol: "pin", text: note, caption: "Angeheftete Notiz", limit: 2)
-                    }
-                }
-            }
-            if let chat = extras?.chat {
-                chatLine(chat)
-            }
-        }
-    }
-
-    /// Uhrzeit und „Jetzt“/„in 2 Std.“; bei sehr großer Schrift untereinander (nichts wird abgeschnitten).
-    private var timeRow: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-                                                  : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
-        return layout {
-            Text(job.timeText)
-                .font(Typo.time)
-                .foregroundStyle(Theme.textPrimary)
-            PhaseBadge(phase: phase)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var heading: some View {
-        HStack(alignment: .center, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: Space.xs) {
+                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
+        layout {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(job.startText ?? "ganztägig")
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(phase == .finished ? Color.secondary : Color.primary)
+                if let end = job.endText {
+                    Text(end)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(minWidth: 56, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                if let text = phase.text {
+                    Text(phase == .running ? "Läuft jetzt" : text)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(phase == .running ? Color.accentColor : Color.secondary)
+                }
                 Text(job.title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
+                    .font(.headline)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                // Nummer und Status: nebeneinander, bei sehr großer Schrift untereinander.
-                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xxs))
-                                                          : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
-                layout {
-                    if let number = job.number {
-                        Text(number)
-                            .font(Typo.subhead.monospacedDigit())
-                            .foregroundStyle(Theme.textSecondary)
-                            .fixedSize()
+                if expanded, job.number != nil || job.phase != nil {
+                    HStack(spacing: Space.s) {
+                        if let number = job.number {
+                            Text(number).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        if let phase = job.phase { BauaktePhaseBadge(phase: phase) }
                     }
-                    if let phase = job.phase { BauaktePhaseBadge(phase: phase) }
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if job.crewName != nil {
+                        Circle()
+                            .fill(job.crewColor ?? Color.accentColor)
+                            .frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                    }
+                    Text([job.activity, job.crewName].compactMap { $0 }.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let address = job.address {
+                    Text([address, distance].compactMap { $0 }.joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(expanded ? 2 : 1)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Chevron()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 2)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Öffnet die Bauakte")
     }
 
-    /// Vier gleich große Schnellaktionen; bei sehr großer Schrift zwei je Zeile.
-    private var actionBar: some View {
+    /// Platzhalter beim ersten Laden.
+    static var placeholder: some View {
+        HStack(alignment: .top, spacing: Space.m) {
+            SkeletonBar(width: 44, height: 16)
+            VStack(alignment: .leading, spacing: Space.s) {
+                SkeletonBar(width: 200, height: 16)
+                SkeletonBar(width: 150, height: 12)
+                SkeletonBar(width: 180, height: 12)
+            }
+        }
+        .padding(.vertical, Space.xs)
+        .pulsing()
+        .accessibilityHidden(true)
+    }
+}
+
+/// Zeilen unter dem laufenden bzw. nächsten Einsatz: Schnellaktionen (Route, Anrufen, Chat, Mehr), Ankunft und Abschluss,
+/// Hinweise der Disposition, Kolonne, Ansprechpartner, Kennzahlen der Baustelle, Zugang, angeheftete Notiz und Chat.
+struct TodayJobDetails: View {
+    let job: TodayJob
+    var glance: SiteGlance?
+    var extras: TodaySiteExtras?
+    var distance: String?
+    /// Bauakte liegt auf dem Gerät (sonst nur Öffnen, das lädt sie nach).
+    var canCapture = true
+    var chatAvailable = true
+    /// Heute festgehaltene Ankunft und Abschluss; `nil` blendet die beiden Schaltflächen aus (z. B. ohne Bautagebuch).
+    var visit: SiteVisit?
+    var requestsMaterial = false
+    let perform: (TodayJobAction) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        actions
+        if let visit { visitRow(visit) }
+        ForEach(job.warnings, id: \.self) { warning in
+            Label(warning, systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline)
+                .foregroundStyle(Color.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if job.crewName != nil || !job.people.isEmpty || !job.resources.isEmpty {
+            crewRow
+        }
+        if let facts = extras?.facts {
+            detailRow(symbol: "hammer", title: "Leistung", text: facts)
+        }
+        if let contact = job.contactName ?? (job.phoneText == nil ? nil : "Ansprechpartner vor Ort") {
+            Button { perform(.call) } label: {
+                detailRow(symbol: "person.crop.circle", title: "Vor Ort", text: contact, detail: job.phoneText)
+            }
+            .buttonStyle(.plain)
+            .disabled(job.phone == nil)
+            .accessibilityHint("Ruft an")
+        }
+        if let glance, !glance.isEmpty {
+            GlanceChips(glance: glance)
+                .accessibilityIdentifier("todayJobGlance")
+        }
+        if let access = extras?.access {
+            detailRow(symbol: "key", title: "Hinweise und Zugang", text: access, limit: 3)
+        }
+        if let notes = job.notes?.compactText {
+            detailRow(symbol: "text.bubble", title: "Hinweis der Disposition", text: notes, limit: 2)
+        }
+        if let note = extras?.pinned.first {
+            detailRow(symbol: "pin", title: "Angeheftete Notiz", text: note, limit: 2)
+        }
+        if let chat = extras?.chat {
+            chatRow(chat)
+        }
+    }
+
+    /// Route, Anrufen, Chat und „Mehr“ als gleich breite Schaltflächen wie in Karten und Kontakte; bei sehr großer Schrift zwei je Zeile.
+    private var actions: some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: Space.s), count: typeSize.isAccessibilitySize ? 2 : 4)
         return LazyVGrid(columns: columns, spacing: Space.s) {
-            Button { perform(.route) } label: { Label("Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
-                .buttonStyle(ActionTileStyle(rank: .primary))
+            actionButton("Route", symbol: "arrow.triangle.turn.up.right.diamond.fill", prominent: true) { perform(.route) }
                 .disabled(job.route == nil)
                 .accessibilityIdentifier("todayJobRoute")
-            Button { perform(.call) } label: { Label("Anrufen", systemImage: "phone.fill") }
+            actionButton("Anrufen", symbol: "phone.fill") { perform(.call) }
                 .disabled(job.phone == nil)
                 .accessibilityLabel(job.contactName.map { "\($0) anrufen" } ?? "Anrufen")
                 .accessibilityIdentifier("todayJobCall")
-            Button { perform(.chat) } label: { Label("Chat", systemImage: "bubble.left.and.bubble.right.fill") }
+            actionButton("Chat", symbol: "bubble.left.and.bubble.right.fill") { perform(.chat) }
                 .disabled(!chatAvailable)
                 .accessibilityLabel("Chat der Baustelle")
                 .accessibilityIdentifier("todayJobChatButton")
-            Button { perform(.open) } label: { Label("Bauakte", systemImage: "folder.fill") }
-                .accessibilityLabel("Bauakte öffnen")
-                .accessibilityIdentifier("todayJobOpenBauakte")
+            Menu {
+                TodayJobMenu(job: job, canCapture: canCapture, chatAvailable: chatAvailable, requestsMaterial: requestsMaterial, perform: perform)
+            } label: {
+                actionLabel("Mehr", symbol: "ellipsis")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Weitere Aktionen")
+            .accessibilityIdentifier("todayJobMore")
         }
-        .buttonStyle(ActionTileStyle())
+        .padding(.vertical, 2)
     }
 
-    /// „Angekommen“ und „Fertig“ mit Uhrzeit: zwei große Schaltflächen, nach dem Festhalten mit Haken und Uhrzeit.
-    private func visitBar(_ visit: SiteVisit) -> some View {
+    @ViewBuilder
+    private func actionButton(_ title: String, symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
+        if prominent {
+            Button(action: action) { actionLabel(title, symbol: symbol) }
+                .buttonStyle(.borderedProminent)
+        } else {
+            Button(action: action) { actionLabel(title, symbol: symbol) }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private func actionLabel(_ title: String, symbol: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+            Text(title)
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+    }
+
+    /// „Angekommen“ und „Fertig“ mit Uhrzeit; nach dem Festhalten mit Haken und Uhrzeit.
+    private func visitRow(_ visit: SiteVisit) -> some View {
         HStack(spacing: Space.s) {
             Button { perform(.arrived) } label: {
                 Label(visit.arrivedAt.map { "Angekommen \(SiteVisitLog.clock($0))" } ?? "Angekommen",
                       systemImage: visit.arrivedAt == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .estrichButton(.secondary, size: .regular, fullWidth: true)
             .accessibilityIdentifier("todayJobArrived")
             Button { perform(.finished) } label: {
                 Label(visit.finishedAt.map { "Fertig \(SiteVisitLog.clock($0))" } ?? "Fertig",
                       systemImage: visit.finishedAt == nil ? "flag.checkered" : "checkmark.circle.fill")
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .estrichButton(.secondary, size: .regular, fullWidth: true)
             .accessibilityIdentifier("todayJobFinished")
         }
+        .buttonStyle(.bordered)
+        .font(.subheadline.weight(.medium))
+        .padding(.vertical, 2)
     }
 
-    // MARK: Bausteine
-
-    @ViewBuilder
-    private var menuItems: some View {
-        if job.route != nil {
-            Button("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond") { perform(.route) }
-        }
-        if job.phone != nil {
-            Button(job.contactName.map { "\($0) anrufen" } ?? "Anrufen", systemImage: "phone") { perform(.call) }
-        }
-        if canCapture {
-            Button("Foto aufnehmen", systemImage: "camera") { perform(.photo) }
-            Button("Bautagebuch-Eintrag", systemImage: "book") { perform(.diary) }
-            Button("Mangel melden", systemImage: "exclamationmark.triangle") { perform(.defect) }
-            if requestsMaterial {
-                Button(SiteTask.material.title, systemImage: SiteTask.material.symbol) { perform(.material) }
-            }
-        }
-        if chatAvailable {
-            Button("Chat der Baustelle", systemImage: "bubble.left.and.bubble.right") { perform(.chat) }
-        }
-        Button("Bauakte öffnen", systemImage: "folder") { perform(.open) }
-            .accessibilityIdentifier("todayJobOpen")
-    }
-
-    private var crewLine: some View {
+    private var crewRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Image(systemName: "person.3")
-                .font(.subheadline.weight(SymbolWeight.content))
-                .foregroundStyle(Theme.textSecondary)
-                .frame(width: 22)
+                .foregroundStyle(.secondary)
+                .frame(width: 26)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 if let crew = job.crewName {
-                    HStack(spacing: 6) {
-                        StatusDot(color: job.crewColor ?? Theme.accent, size: 9)
-                        Text(crew).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary)
-                    }
+                    Text(crew).font(.subheadline.weight(.semibold))
                 }
                 if !job.people.isEmpty {
                     Text(job.people.joined(separator: ", "))
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textSecondary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if !job.resources.isEmpty {
                     Label(job.resources.joined(separator: ", "), systemImage: "truck.box")
                         .labelStyle(TightLabelStyle())
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textSecondary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -354,26 +385,24 @@ struct TodayJobCard: View {
     }
 
     /// Letzte Nachricht im Chat der Baustelle; Tipp öffnet die Unterhaltung im Reiter „Chat“.
-    private func chatLine(_ chat: ChatConversation) -> some View {
+    private func chatRow(_ chat: ChatConversation) -> some View {
         Button { perform(.chat) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                 Image(systemName: chat.unreadCount > 0 ? "bubble.left.fill" : "bubble.left")
-                    .font(.subheadline.weight(SymbolWeight.content))
-                    .foregroundStyle(chat.unreadCount > 0 ? Theme.accent : Theme.textSecondary)
-                    .frame(width: 22)
+                    .foregroundStyle(chat.unreadCount > 0 ? Color.accentColor : Color.secondary)
+                    .frame(width: 26)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Space.xs) {
                         Text(chat.unreadCount > 0 ? "Chat, \(chat.unreadCount) neu" : "Chat der Baustelle")
-                            .font(Typo.labelStrong)
-                            .foregroundStyle(chat.unreadCount > 0 ? Theme.accent : Theme.textSecondary)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(chat.unreadCount > 0 ? Color.accentColor : Color.secondary)
                         if let at = chat.lastMessageAt {
-                            Text(at.shortStamp).font(Typo.label).foregroundStyle(Theme.textSecondary)
+                            Text(at.shortStamp).font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     Text([chat.lastMessageSender.map { "\($0):" }, chat.lastMessageText].compactMap { $0 }.joined(separator: " "))
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textPrimary)
+                        .font(.subheadline)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -389,129 +418,63 @@ struct TodayJobCard: View {
         .accessibilityIdentifier("todayJobLastMessage")
     }
 
-    private func line(symbol: String, text: String, detail: String? = nil, caption: String? = nil, limit: Int? = nil,
-                      strong: Bool = false) -> some View {
+    private func detailRow(symbol: String, title: String, text: String, detail: String? = nil, limit: Int? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(SymbolWeight.content))
-                .foregroundStyle(Theme.textSecondary)
-                .frame(width: 22)
+                .foregroundStyle(.secondary)
+                .frame(width: 26)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                if let caption {
-                    Text(caption)
-                        .font(Typo.labelStrong)
-                        .foregroundStyle(Theme.textSecondary)
-                }
+                Text(title)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 Text(text)
-                    .font(strong ? Typo.subheadStrong : Typo.subhead)
-                    .foregroundStyle(Theme.textPrimary)
+                    .font(.subheadline)
                     .lineLimit(limit)
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
                     Text(detail)
-                        .font(Typo.subhead.monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(Color.accentColor)
                 }
             }
+            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// Platzhalter beim ersten Laden.
-    static var placeholder: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            SkeletonBar(width: 130, height: 20)
-            SkeletonBar(width: 220, height: 18)
-            SkeletonBar(width: 90, height: 12)
-            InsetDivider()
-            SkeletonBar(height: 14)
-            SkeletonBar(width: 200, height: 14)
-            SkeletonBar(width: 160, height: 14)
-            HStack(spacing: Space.s) {
-                ForEach(0..<4, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: Radius.m, style: .continuous).fill(Theme.fill).frame(height: Size.tile)
-                }
-            }
-        }
-        .padding(Space.l)
-        .card()
-        .pulsing()
-    }
-}
-
-/// Weiterer Einsatz des Tages als ruhige Listenzeile: Uhrzeit links, Bauvorhaben, Tätigkeit mit Kolonne, Adresse.
-/// Tipp öffnet die Bauakte; Route, Anrufen und Erfassen per Wischen bzw. Kontextmenü.
-struct TodayJobRow: View {
-    let job: TodayJob
-    var phase: TodayGlance.Phase = .unknown
-    var distance: String?
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
-        HStack(spacing: Space.s) {
-            layout {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(job.startText ?? "ganztägig")
-                        .font(Typo.headline.monospacedDigit())
-                        .foregroundStyle(phase == .finished ? Theme.textSecondary : Theme.textPrimary)
-                    if phase == .running {
-                        Text("Jetzt").font(Typo.labelStrong).foregroundStyle(Theme.accent)
-                    }
-                }
-                .frame(minWidth: 56, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(job.title)
-                        .font(Typo.headline)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text([job.activity, job.crewName].compactMap { $0 }.joined(separator: ", "))
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let address = job.address {
-                        Text([address, distance].compactMap { $0 }.joined(separator: ", "))
-                            .font(Typo.subhead)
-                            .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Chevron()
-        }
-        .padding(.vertical, Space.xxs)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Öffnet die Bauakte")
-        .accessibilityIdentifier("todayJob-\(job.title)")
     }
 }
 
-/// „Jetzt“ (Markenblau), „in 2 Std.“ (grau) oder „Vorbei“ – neben der Uhrzeit.
-private struct PhaseBadge: View {
-    let phase: TodayGlance.Phase
+/// Zeile im Abschnitt „Hinweise“: Symbol in der Farbe der Dringlichkeit, Titel mit Erläuterung, rechts die Zahl.
+struct TodayHintRow: View {
+    let hint: TodayHint
+
+    private var tint: Color {
+        switch hint.tone {
+        case .critical: .red
+        case .warning: .orange
+        case .normal: .accentColor
+        }
+    }
 
     var body: some View {
-        if let text = phase.text {
-            let running = phase == .running
-            HStack(spacing: 5) {
-                if running { StatusDot(color: Theme.accent, size: 7) }
-                Text(text)
+        LabeledContent {
+            Text(hint.value).monospacedDigit()
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(hint.title)
+                    if let detail = hint.detail {
+                        Text(detail)
+                            .font(.subheadline)
+                            .foregroundStyle(hint.tone == .normal ? Color.secondary : tint)
+                    }
+                }
+            } icon: {
+                Image(systemName: hint.symbol).foregroundStyle(tint)
             }
-            .font(Typo.labelStrong)
-            .foregroundStyle(running ? Theme.accent : Theme.textSecondary)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 22)
-            .background(running ? Theme.accentSoft : Theme.fill, in: Capsule())
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityLabel(running ? "Läuft jetzt" : text)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -522,40 +485,40 @@ private struct GlanceChips: View {
     var body: some View {
         ChipFlow(spacing: 6) {
             if let defects = glance.defectsText {
-                chip(defects, symbol: "exclamationmark.triangle.fill", foreground: Theme.danger, background: Theme.dangerSoft)
+                chip(defects, symbol: "exclamationmark.triangle.fill", foreground: .red)
             }
             if let tasks = glance.tasksText {
-                chip(tasks, symbol: "checklist", foreground: Theme.textSecondary, background: Theme.fill)
+                chip(tasks, symbol: "checklist", foreground: .secondary)
             }
             if let readiness = glance.readiness {
                 switch readiness {
                 case .ready:
-                    chip(readiness.text, symbol: "checkmark.seal.fill", foreground: Theme.success, background: Theme.successSoft)
+                    chip(readiness.text, symbol: "checkmark.seal.fill", foreground: .green)
                 case .notReady:
-                    chip(readiness.text, symbol: "hourglass", foreground: Theme.warning, background: Theme.warningSoft)
+                    chip(readiness.text, symbol: "hourglass", foreground: .orange)
                 case .rooms, .laid:
                     chip(readiness.text, symbol: readiness.isReady ? "checkmark.seal" : "square.split.2x2",
-                         foreground: readiness.isReady ? Theme.success : Theme.textSecondary,
-                         background: readiness.isReady ? Theme.successSoft : Theme.fill)
+                         foreground: readiness.isReady ? .green : .secondary)
                 }
             }
             if let weather = glance.weatherText {
-                chip(weather, symbol: glance.weather?.symbol ?? "thermometer.medium", foreground: Theme.textSecondary, background: Theme.fill)
+                chip(weather, symbol: glance.weather?.symbol ?? "thermometer.medium", foreground: .secondary)
             }
         }
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
-    private func chip(_ text: String, symbol: String, foreground: Color, background: Color) -> some View {
+    private func chip(_ text: String, symbol: String, foreground: Color) -> some View {
         HStack(spacing: 5) {
             Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
             Text(text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
-        .font(Typo.labelStrong)
+        .font(.footnote.weight(.medium))
         .foregroundStyle(foreground)
         .padding(.horizontal, 9)
         .padding(.vertical, 3)
         .frame(minHeight: 26)
-        .background(background, in: Capsule())
+        .background(foreground.opacity(0.12), in: Capsule())
     }
 }

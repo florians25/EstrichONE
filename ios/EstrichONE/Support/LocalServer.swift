@@ -47,6 +47,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private lazy var fuel = DemoFuel()
     /// Materialanforderungen im Demomodus.
     private lazy var requests = DemoRequests()
+    /// Stundenzettel im Demomodus.
+    private lazy var timesheets = DemoTimesheets()
 
     init(serverInfoStatus: Int, serverInfoBody: String, password: String, newDeviceStatus: String, demo: DemoContent? = nil) {
         self.serverInfoStatus = serverInfoStatus
@@ -87,6 +89,15 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if demo != nil, request.httpMethod == "PUT", path.hasPrefix("/api/v1/files/"), path.hasSuffix("/content"), let content = request.httpBody {
             let id = String(path.split(separator: "/")[3]).lowercased()
             lock.withLock { uploaded[id] = content }
+        }
+        if demo != nil, path == "/api/v1/timesheets" || path.hasPrefix("/api/v1/timesheets/") {
+            let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems ?? []
+            let method = request.httpMethod ?? "GET"
+            let (status, data) = lock.withLock {
+                timesheets.handle(method: method, path: String(path.dropFirst("/api/v1/timesheets".count)), query: query, body: request.httpBody)
+            }
+            let headers = status >= 400 ? ["Content-Type": "application/problem+json"] : ["Content-Type": "application/json"]
+            return (data, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!)
         }
         if demo != nil, path.hasPrefix("/api/v1/material-") {
             return demoRequests(path, request: request)
@@ -140,6 +151,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private func demoFile(_ path: String, method: String) -> Data? {
         guard let demo, method == "GET" else { return nil }
         if path.hasPrefix("/api/v1/bauakten/"), path.hasSuffix("/report.pdf") { return demo.pdf }
+        // Stundenzettel als PDF: Beispiel-PDF.
+        if path.hasPrefix("/api/v1/timesheets/"), path.hasSuffix("/pdf") { return demo.pdf }
         // Beleg-PDF aus Lexware Office im Demomodus; für den Entwurf gibt es keines (Meldung in demoLexware).
         if path.hasPrefix("/api/v1/bauakten/"), path.contains("/lexware/vouchers/"), path.hasSuffix("/document"), !path.contains("-entwurf/") {
             return demo.pdf
@@ -358,7 +371,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         case "/api/v1/access/me/permissions" where demo != nil:
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "planning.read", "planning.manage",
-                              "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request"])
+                              "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
+                              "timesheets.edit", "timesheets.release"])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }

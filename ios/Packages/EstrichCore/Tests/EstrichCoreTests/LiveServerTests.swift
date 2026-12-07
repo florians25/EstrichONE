@@ -515,6 +515,65 @@ struct LiveServerTests {
         #expect(await FuelOptionsStore(store: device.store).cached() == options, "Fahrzeuge auch offline")
     }
 
+    @Test("Stundenzettel über den echten Server: Monatsübersicht, Tage speichern, Kopieren, Abschließen, Wieder öffnen, PDF")
+    func timesheetsLive() async throws {
+        let device = try await syncingAccount()
+        let modules = try JSONSerialization.data(withJSONObject: ["modules": ["staff": true, "timesheets": true]])
+        struct Ignored: Decodable {}
+        let _: Ignored = try await device.client.send(APIRequest(method: "PUT", path: "settings/modules", body: modules, contentType: "application/json"))
+        let employee = try JSONSerialization.data(withJSONObject: [
+            "firstName": "Anton", "lastName": "Integrationstest", "entryDate": "2026-01-01", "weeklyHours": 40, "hourlyRate": 20, "vacationDaysPerYear": 30,
+        ])
+        struct Saved: Decodable { let id: UUID }
+        let staff: Saved = try await device.client.send(APIRequest(method: "PUT", path: "staff/employees/\(UUID.v7().key)", body: employee,
+                                                                   contentType: "application/json"))
+        let march = TimesheetMonth(year: 2026, month: 3)
+        let created = try await device.client.createTimesheet(employeeId: staff.id, month: march)
+
+        let list = try await device.client.timesheets(march)
+        let item = try #require(list.first { $0.employeeId == staff.id })
+        #expect(item.timesheetId == created.id)
+        #expect(item.status == .draft)
+
+        let sheet = try await device.client.timesheet(created.id)
+        #expect(sheet.days.count == 31)
+        #expect(TimesheetEditMode(sheet.can) == .all)
+        var rows = TimesheetEditing.rows(sheet)
+        // Mo 02.03.2026: 7 bis 1630 mit 30 Minuten Pause, dann bis Freitag übernehmen.
+        let monday = try #require(rows.firstIndex { $0.date == "2026-03-02" })
+        rows[monday].startText = "7"
+        rows[monday].endText = "1630"
+        rows[monday].pauseText = "30"
+        rows[monday].site = "Halle Integrationstest"
+        rows[monday].normalize()
+        let copied = TimesheetEditing.copy(rows, from: "2026-03-02", until: TimesheetEditing.copyUntilWeek("2026-03-02", last: "2026-03-31"),
+                                           options: .standard)
+        #expect(copied.dates == ["2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"])
+        rows = copied.rows
+        let expected = TimesheetEditing.totals(rows, rate: sheet.hourlyRateEffective, supplement: sheet.supplementEffective)
+        let saved = try await device.client.saveTimesheet(sheet.id, try TimesheetEditing.saveRequest(sheet, rows: rows, pieceRateText: "4,5"))
+        #expect(saved.totals.minutes == expected.minutes)
+        #expect(saved.totals.minutes == 5 * 540)
+        #expect(abs(saved.totals.wage - expected.wage) < 0.01)
+        #expect(saved.header.pieceRate == 4.5)
+        #expect(saved.days.first { $0.date == "2026-03-06" }?.site == "Halle Integrationstest")
+        #expect(!TimesheetEditing.hasChanges(saved, rows: TimesheetEditing.rows(saved), pieceRateText: "4,50"))
+
+        // Veralteter Stand wird abgelehnt.
+        await #expect(throws: APIError.self) {
+            _ = try await device.client.saveTimesheet(sheet.id, try TimesheetEditing.saveRequest(sheet, rows: rows, pieceRateText: nil))
+        }
+
+        let closed = try await device.client.timesheetWorkflow(saved.id, action: .close)
+        #expect(closed.status == .closed)
+        #expect(TimesheetEditMode(closed.can) == .readOnly)
+        #expect(TimesheetAction.available(closed.can) == [.reopen])
+        let reopened = try await device.client.timesheetWorkflow(saved.id, action: .reopen, comment: "Korrektur Integrationstest")
+        #expect(reopened.status == .draft)
+        let pdf = try await device.client.timesheetPDF(saved.id)
+        #expect(pdf.starts(with: Data("%PDF".utf8)))
+    }
+
     @Test("Mein Einsatz: im Büro geplant, in der App sichtbar und offline zwischengespeichert")
     func myPlanning() async throws {
         let device = try await syncingAccount()

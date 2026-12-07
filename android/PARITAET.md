@@ -45,6 +45,9 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Morgen bzw. Demnächst mit Meine Woche und Wer fährt wohin, Zuletzt geöffnet | ✅ | ✅ | Android: langes Drücken auf Einsatz- und Baustellenzeilen für Route, Foto, Tagebuch, Mangel; Wischen nur iOS |
 | Laden: graue Platzhalterzeilen statt Drehkreisel (Listen, Bauakte) | ✅ | ✅ | |
 | „Foto“ und „Tagebuch“ im Einsatz öffnen die Bauakte und erfassen dort (Zurück führt in die Bauakte) | ✅ | ✅ | ab 1.0.32 |
+| Heute als Liste im Stil der Systemapps: Datum und Begrüßung als großer Titel, alle Einsätze in zeitlicher Reihenfolge, der nächste ausgeklappt mit Route, Anrufen, Chat, Mehr | ✅ | 🟡 | Android behält Hauptkarte und Kopfzeile (Material Design); Begrüßung `TodayHints.greeting` |
+| Abschnitt „Hinweise“: Aufgaben und Mängel, Freigaben, wartende Stundenzettel, offenes Material, neue Benachrichtigungen | ✅ | 🟡 | `TodayHints` (unit-getestet); Android zeigt Aufgaben und Freigaben, ohne Stundenzettel und Material |
+| iPad: Heute zweispaltig (Liste links, gewählte Seite rechts) | ✅ | ❌ | Android-Tablets nutzen die Telefonansicht |
 
 ## Baustelle und Kunde vor Ort (ab 1.0.37)
 
@@ -67,6 +70,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Konto und Synchronisation, Kommunikation (Benachrichtigungen, Chat, Teams), Service (Urlaub, IT-Service/Helpdesk, Problem melden) | ✅ | ✅ | Meine Aufgaben, Wer fährt wohin, Meine Woche nur noch auf „Heute“ |
 | Selten Gebrauchtes gebündelt | ✅ „Gerät, Server und App“ (Gerät, Server, App-Update, Konto löschen, App zurücksetzen) | ✅ „Einstellungen“ (Sicherheit, Mitteilungen, Darstellung, Info) | |
 | Demo beenden | ✅ | ✅ | nur oben links unter „Demo“ |
+| Stundenzettel und Akkordpflege: Monatsübersicht, Tage bearbeiten (iPad als Tabelle), Übernehmen auf folgende Tage, Übergabe, Rückgabe, Abschluss, PDF | ✅ | ❌ | online; Rechenregeln in `EstrichCore/Timesheets` wie `web/webapp/util/timesheets.ts`; Android offen (Büroarbeit, vorrangig am iPad und im Web) |
 
 ## Baustellen (Bauakten)
 
@@ -183,3 +187,4 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 3. Ankunft und Abschluss am Einsatz an den Server melden (braucht ein Feld bzw. einen Endpunkt in der Planung)
 4. QR-Code bei der Einrichtung
 5. FCM, sobald der Server Android-Push anbietet
+6. Stundenzettel und Akkordpflege, Hinweise „Stundenzettel“ und „Material“ auf Heute

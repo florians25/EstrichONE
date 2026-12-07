@@ -14,10 +14,20 @@ Leiste; über das Seitenleisten-Symbol links daneben lässt sich stattdessen ein
 
 ## Heute
 
-Die Heute-Seite ordnet sich in zwei Spalten: links **Mein Einsatz** mit den Schnellaktionen und **Wer fährt wohin**,
-rechts **Offene Aufgaben** und **Morgen**.
+Die Heute-Seite steht auf dem iPad in zwei Spalten: links die Liste mit Begrüßung, Einsätzen, Hinweisen, Morgen und
+Planung, rechts die gewählte Seite. Beim Öffnen zeigt die rechte Spalte gleich die Bauakte des laufenden bzw. nächsten
+Einsatzes; ein Tipp links auf einen anderen Einsatz, auf **Meine Aufgaben**, **Stundenzettel** oder die Glocke öffnet
+dessen Seite rechts, die Liste bleibt stehen.
 
-![Heute auf dem iPad](bilder/ipad-heute.jpg "Heute auf dem iPad (hochkant): zwei Spalten"){ipadhoch}
+![Heute auf dem iPad](bilder/ipad-heute.jpg "Heute auf dem iPad (hochkant): links die Liste, rechts die Bauakte des nächsten Einsatzes"){ipadhoch}
+
+## Stundenzettel
+
+Auf dem iPad zeigt der Stundenzettel die Tage als **Tabelle** mit den Spalten der Excel-Vorlage: Tag, Anfang, Ende,
+Pause, Dauer, Art, Akkord, Arbeiter, m², Baustelle und Ausw. Sie tippen direkt in die Zellen; die Eingabetaste springt
+zum selben Feld am nächsten Tag. Die Bedienung beschreibt Kapitel 9 („Stundenzettel“).
+
+![Stundenzettel auf dem iPad](bilder/ipad-stundenzettel-detail-quer.jpg "Stundenzettel quer: alle Spalten, Feiertage rot, Krankheit orange, Summenzeile"){ipad}
 
 ## Baustellen und Bauakte
 

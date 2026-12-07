@@ -12,6 +12,8 @@ enum HomeRoute: Hashable {
     case chat
     /// Offene Urlaubsanträge zur Genehmigung.
     case approvals
+    /// Stundenzettel des Monats (Büro und Akkordpflege).
+    case timesheets
 }
 
 extension NewBauakteView.Next {

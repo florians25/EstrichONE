@@ -201,6 +201,8 @@ final class ScreenshotDirector {
         // Portal lädt online (Baustellen, dann die Baustelle mit Karte).
         if scene.hasPrefix("portal") { return 3600 }
         let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-neu", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
+        // Stundenzettel laden online: Liste, dann der Stundenzettel, für „-tag“ zusätzlich das Blatt eines Tages.
+        if scene.hasPrefix("stundenzettel") { return scene == "stundenzettel" ? 3200 : (scene.hasSuffix("tag") ? 5200 : 4400) }
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }

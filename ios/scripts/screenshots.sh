@@ -12,6 +12,8 @@ PREFIX=$2
 SCENES=$3
 OUT=$4
 DARK=${5:-1}
+# Ohne Dunkelmodus (DARK=0): diese Bildschirme (kommagetrennt) trotzdem auch dunkel aufnehmen.
+DARK_SCENES=${DARK_SCENES:-}
 BUNDLE=de.estrichone.EstrichONE
 SCENE_TIMEOUT=45
 # Obergrenze je Gerät, damit die CI auch bei mehreren hängenden Bildschirmen zügig fertig wird.
@@ -99,7 +101,7 @@ while [ $index -lt ${#LIST[@]} ]; do
         sleep 2
       fi
       xcrun simctl io "$UDID" screenshot --type=png "$OUT/$PREFIX-$name-hell.png" >/dev/null 2>&1
-      if [ "$DARK" = "1" ]; then
+      if [ "$DARK" = "1" ] || [[ ",$DARK_SCENES," == *",$name,"* ]]; then
         xcrun simctl ui "$UDID" appearance dark
         sleep 1.2
         xcrun simctl io "$UDID" screenshot --type=png "$OUT/$PREFIX-$name-dunkel.png" >/dev/null 2>&1

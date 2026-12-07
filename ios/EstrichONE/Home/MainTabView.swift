@@ -264,7 +264,7 @@ enum ShotRoute {
         case "baustellen", "bauakte", "bereich", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "protokoll", "kontakt": return .bauakten
         case "kunden", "kundenkarte": return .customers
         case "chat": return .chat
-        case "mehr", "sicherheit", "sync", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "postfach", "tankbelege", "tankbeleg": return .more
+        case "mehr", "sicherheit", "sync", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "postfach", "tankbelege", "tankbeleg", "stundenzettel": return .more
         default: return .today
         }
     }

@@ -11,13 +11,61 @@ Der Tab **Mehr** bündelt alles rund um Ihr Konto und das Gerät.
 |---|---|
 | Kopf | Ihr Name und Anmeldename, **Synchronisation** mit Stand (Kapitel 8) |
 | **Benachrichtigungen**, **Microsoft Teams** | Postfach mit Zahl neuer Einträge, Push an/aus; mit Teams-Anbindung **Microsoft Teams** und die Teams-Chats Ihrer Kolonnen (Kapitel 7). Der Chat hat einen eigenen Tab. |
-| **Service** | **Urlaub und Abwesenheit**, **Tankbelege** (unten), **IT-Service/Helpdesk** und **Problem melden** (Kapitel 6 und 7) |
+| **Service** | **Urlaub und Abwesenheit**, **Stundenzettel** und **Tankbelege** (unten), **IT-Service/Helpdesk** und **Problem melden** (Kapitel 6 und 7) |
 | Sperre und Gerät | auf persönlichen Geräten **Sperre und Face ID** (Kapitel 2); **Gerät, Server und App**: Gerätename, Nutzung (**Persönliches Gerät** oder **Poolgerät**), Status der Freigabe, **Speicher**, Server, **App-Update**, **Konto löschen beantragen**, **App zurücksetzen** und App-Version |
 | unten | **Sperren** bzw. **Benutzer wechseln** und **Abmelden** |
 
 **Meine Aufgaben**, **Wer fährt wohin** und **Meine Woche** stehen auf der Heute-Seite unter **Überblick** (Kapitel 3),
 **Demo beenden** oben links unter **Demo**. Android: Sicherheit, Mitteilungen, Darstellung und Info stehen unter
 **Einstellungen**, **Gerät zurücksetzen** unten (Anhang A3).
+
+## Stundenzettel
+
+Mit dem Modul **Stundenzettel** und einem der Rechte „Stundenzettel erfassen und pflegen“, „Akkord pflegen“ oder
+„Stundenzettel abschließen“ steht unter **Mehr** → **Service** der Eintrag **Stundenzettel**. Die App zeigt dieselben
+Stundenzettel wie die Weboberfläche (Webhandbuch, Kapitel Stundenzettel) und rechnet nach denselben Regeln. Stundenzettel
+brauchen eine Verbindung zum Server; ohne Netz zeigt die App „Keine Verbindung“ mit **Erneut versuchen**.
+
+![Stundenzettel](bilder/iphone-stundenzettel.jpg "Monatsübersicht: Mitarbeiter nach Status")
+![Stundenzettel eines Mitarbeiters](bilder/iphone-stundenzettel-detail.jpg "Ein Stundenzettel: Kopfdaten, Tage, Summen")
+![Tag bearbeiten](bilder/iphone-stundenzettel-tag.jpg "Ein Tag: Arbeitszeit, Art, Akkord, Baustelle")
+
+**Monatsübersicht.** Oben steht der **Monat** (Vorgabe: Vormonat); mit den Pfeilen oder über das Kalendersymbol oben
+rechts wechseln Sie ihn. Die Mitarbeiter stehen nach Status gruppiert: **In Bearbeitung**, **Zur Akkordpflege
+übergeben**, **Akkord gepflegt**, **Abgeschlossen** und **Ohne Stundenzettel**; wer nur den Akkord pflegt, sieht die
+übergebenen zuerst. Jede Zeile nennt Personalnummer, Stunden und Akkord. Über das Suchfeld finden Sie einen Mitarbeiter
+schnell. Fehlt ein Stundenzettel, legen Sie ihn mit langem Drücken oder Wischen nach links → **Anlegen** an (Recht
+„Stundenzettel erfassen und pflegen“).
+
+**Ein Stundenzettel.** Oben stehen Status, Monat, Personalnummer, Stundenlohn mit Herkunft, der **Akkordsatz je m²** und
+die Person der Akkordpflege. Darunter die Tage: auf dem iPhone ein Tag je Zeile mit Uhrzeiten, Baustelle, Akkord und
+Dauer, auf dem iPad als Tabelle (Kapitel 10). **Feiertage** sind rot, **Krank** und **Krank mit AU** orange,
+Wochenenden grau hinterlegt. Unter den Tagen stehen die **Summen** (Arbeitsdauer, Lohn, Akkord, m², Tage auswärts),
+darunter der **Verlauf** mit Übergaben und Abschluss.
+
+**Tage bearbeiten.** Tippen Sie auf einen Tag: Das Blatt zeigt **Anfang**, **Ende** und **Pause**, die **Art** (Urlaub,
+Urlaub halber Tag, Krank, Krank mit AU, Feiertag, Unbezahlt, Schlechtwetter, Bezahlt abwesend), **Akkord**, **Anzahl
+Arbeiter**, **m²**, **Baustelle**, **Auswärts** und eine **Notiz**. Uhrzeiten tippen Sie kurz wie in Excel: „7“ wird
+07:00, „1630“ wird 16:30, die Pause „30“ wird 0:30. Ungültige Eingaben sind rot, **Fertig** übernimmt den Tag. Sind m²
+und Akkordsatz bekannt, bietet die App **Vorschlag übernehmen** mit dem berechneten Akkord an.
+
+* **Auf folgende Tage übernehmen** (im Blatt, beim Wischen nach links oder mit langem Drücken): Zeiten, Baustelle,
+  Akkord und Auswärts bis Ende der Woche oder bis Monatsende kopieren. Übersprungen werden Wochenenden, Feiertage und
+  Tage mit Urlaub oder Krankheit; Tage mit eigenen Einträgen nur, wenn **Vorhandene Einträge überschreiben** an ist.
+* **Wie Vortag** (Wischen nach rechts oder langes Drücken): übernimmt die Einträge des letzten Arbeitstags.
+* **Speichern** oben rechts überträgt die Änderungen. Hat jemand den Stundenzettel inzwischen geändert, meldet die App
+  das; laden Sie ihn dann über **Aktionen** → **Neu laden** neu. Solange Änderungen nicht gespeichert sind, steht oben
+  links **Verwerfen** statt **Zurück**.
+
+**Aktionen** (oben rechts, je nach Recht und Status): **Zur Akkordpflege übergeben** (an eine bestimmte Person oder an
+alle mit dem Recht „Akkord pflegen“), **Akkord gepflegt, zurück an das Büro**, **Zurückholen**, **Abschließen** und
+**Wieder öffnen** (mit Grund). **PDF ansehen und teilen** zeigt den Stundenzettel im Aufbau der Excel-Vorlage; über das
+Teilen-Symbol drucken oder versenden Sie ihn. Ungespeicherte Änderungen speichert die App vor jedem Schritt.
+
+**Akkordpflege.** Wer nur das Recht „Akkord pflegen“ hat, ändert in übergebenen Stundenzetteln nur **Akkord**, **Anzahl
+Arbeiter**, **m²** und den **Akkordsatz**; alle anderen Felder sind gesperrt. Danach geben Sie den Stundenzettel mit
+**Akkord gepflegt, zurück an das Büro** zurück. Auf der Heute-Seite erscheinen Stundenzettel, die auf Sie warten, unter
+**Hinweise**.
 
 ## Tankbelege
 

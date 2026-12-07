@@ -5,7 +5,7 @@ import SwiftUI
 /// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
-        case sync, tasks, dispatch, week, absences, tickets, inbox, chat, security, device, fuel
+        case sync, tasks, dispatch, week, absences, tickets, inbox, chat, security, device, fuel, timesheets
         var id: String { rawValue }
     }
 
@@ -22,9 +22,14 @@ struct MoreView: View {
     @State private var canRecordFuel = false
     /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Disposition“ statt „Wer fährt wohin“.
     @State private var canPlan = false
+    /// Alle eigenen Rechte (zuletzt bekannter Stand), z. B. für „Stundenzettel“.
+    @State private var granted: Set<String> = []
 
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
+
+    /// Stundenzettel: Modul an und ein Recht zum Bearbeiten, Freigeben oder Akkord pflegen.
+    private var showsTimesheets: Bool { TimesheetAccess(modules: modules, permissions: granted).isVisible }
 
     var body: some View {
         NavigationStack {
@@ -88,11 +93,15 @@ struct MoreView: View {
 
                 // Systemeinstellungen › Module: Einträge abgeschalteter Module erscheinen nicht. Meine Aufgaben steht auf
                 // „Heute“ und hier nicht noch einmal.
-                if modules.anyOn(AppModules.absence, AppModules.helpdesk) || (modules.isOn(AppModules.fuel) && canRecordFuel) {
+                if modules.anyOn(AppModules.absence, AppModules.helpdesk) || (modules.isOn(AppModules.fuel) && canRecordFuel) || showsTimesheets {
                     Section("Service") {
                         if modules.isOn(AppModules.absence) {
                             Button { route = .absences } label: { row("Urlaub und Abwesenheit", symbol: "sun.max") }
                                 .accessibilityIdentifier("absencesRow")
+                        }
+                        if showsTimesheets {
+                            Button { route = .timesheets } label: { row("Stundenzettel", symbol: "clock.badge.checkmark") }
+                                .accessibilityIdentifier("timesheetsRow")
                         }
                         if modules.isOn(AppModules.fuel), canRecordFuel {
                             Button { route = .fuel } label: { row("Tankbelege", symbol: "fuelpump") }
@@ -160,6 +169,7 @@ struct MoreView: View {
                 case .security: LockSettingsView()
                 case .device: DeviceAndAppView()
                 case .fuel: FuelReceiptsView()
+                case .timesheets: TimesheetListView()
                 }
             }
             .navigationDestination(for: HomeRoute.self) { route in
@@ -172,6 +182,7 @@ struct MoreView: View {
                 case .inbox: NotificationInboxView()
                 case .chat: ChatListView()
                 case .approvals: AbsenceOverviewView(opensApprovals: true)
+                case .timesheets: TimesheetListView()
                 }
             }
             .confirmationDialog("Abmelden?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -190,6 +201,7 @@ struct MoreView: View {
             .task(id: model.active?.sync?.revision ?? 0) {
                 if let store = model.active?.sync?.store {
                     let granted = await MyPermissions(store: store).cached()
+                    self.granted = granted
                     canRecordFuel = granted.contains("fuel.record")
                     canPlan = granted.contains("planning.manage")
                 }
@@ -243,6 +255,7 @@ struct MoreView: View {
         case "disposition": route = .dispatch
         case "tankbelege", "tankbeleg-neu": route = .fuel
         case "aufgaben": route = .tasks
+        case let scene? where scene.hasPrefix("stundenzettel"): route = .timesheets
         case "woche": route = .week
         case "abwesenheit", "abwesenheit-antrag", "abwesenheit-genehmigung", "abwesenheit-aenderung": route = .absences
         case "meldung", "meldung-detail", "meldung-bearbeitung", "meldung-bewertung", "meldung-it", "meldung-aufnehmen", "meldung-anleitung", "meldung-support": route = .tickets
