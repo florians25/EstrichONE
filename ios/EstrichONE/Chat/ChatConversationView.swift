@@ -458,7 +458,6 @@ struct ChatConversationView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(dictation.isActive ? Theme.danger.opacity(0.6) : Color(uiColor: .separator), lineWidth: dictation.isActive ? 1 : 0.5))
             }
-            if editing == nil { ChatFileExchangeHint(targets: ChatComposerPolicy.teamsTargets(link: teamsLink, status: sync?.teams)) }
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)

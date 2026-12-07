@@ -459,7 +459,7 @@ struct BauakteAreaView: View {
             Text("Erstbegehung")
         } footer: {
             if overview.status == .open {
-                Text("Termine plant das Büro (Terminart „Erstbegehung“); sie erscheinen hier mit Kolonne und Uhrzeit.")
+                Text("Termine plant das Büro.")
             }
         }
         if !overview.protocols.isEmpty {
@@ -529,7 +529,7 @@ struct BauakteAreaView: View {
         } header: {
             Text("CM-Messungen")
         } footer: {
-            Text("Belegreife nach den gängigen Merkblättern; Vorgaben des Bodenbelagsherstellers können strenger sein.")
+            Text("Grenzwerte nach den gängigen Merkblättern.")
         }
     }
 

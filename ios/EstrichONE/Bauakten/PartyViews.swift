@@ -199,7 +199,7 @@ struct PartyEditView: View {
                         } header: {
                             Text("Aus dem Kundenstamm")
                         } footer: {
-                            Text("Name, Nummern und Anschrift kommen aus dem Kundenstamm. Eigene Angaben unten ergänzen sie für diese Bauakte.")
+                            Text("Eigene Angaben gelten nur für diese Bauakte.")
                         }
                     }
                     roleSection
@@ -264,7 +264,7 @@ struct PartyEditView: View {
             }
             Toggle("Hauptkontakt der Bauakte", isOn: $edit.isPrimary)
         } footer: {
-            Text("Es gibt nur einen Hauptkontakt. Ein bisheriger Hauptkontakt verliert die Markierung.")
+            Text("Es gibt nur einen Hauptkontakt.")
         }
     }
 
@@ -314,7 +314,7 @@ struct PartyEditView: View {
         } header: {
             Text("Bereits im Kundenstamm?")
         } footer: {
-            Text("Gleicher Name, gleiche Nummer oder E-Mail. „Verwenden“ verknüpft den vorhandenen Kontakt statt einer Dublette.")
+            Text("„Verwenden“ verknüpft den vorhandenen Kontakt.")
         }
     }
 

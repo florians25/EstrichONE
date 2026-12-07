@@ -108,7 +108,7 @@ struct ChatInfoView: View {
                         Label(detail?.bauakteTitle ?? "Bauakte öffnen", systemImage: "folder")
                     }
                 } footer: {
-                    Text("Baustellengruppe: Team und Bauleitung der Bauakte sind automatisch Mitglied. Fotos lassen sich mit langem Drücken in die Bauakte übernehmen.")
+                    Text("Team und Bauleitung der Bauakte sind automatisch Mitglied.")
                 }
             } else if detail?.crewId != nil {
                 Section {
@@ -377,7 +377,7 @@ struct ChatGroupEditor: View {
                 Toggle("Nur Admins dürfen schreiben", isOn: $onlyAdminsWrite)
                     .disabled(kind == .announcement)
             } footer: {
-                Text("Für Ankündigungen wie „Alle Mitarbeiter“: Alle lesen, nur Admins schreiben.")
+                Text("Alle lesen, nur Admins schreiben.")
             }
             if isCreate {
                 Section {
@@ -397,7 +397,7 @@ struct ChatGroupEditor: View {
                 } header: {
                     Text(kind == .crew || kind == .site ? "Weitere Mitglieder (optional)" : "Mitglieder")
                 } footer: {
-                    Text("Auswahl aus den Personen Ihres Betriebs. Telefonnummern sind nicht erforderlich.")
+                    Text("Auswahl aus den Personen Ihres Betriebs.")
                 }
             }
         }

@@ -32,7 +32,7 @@ struct NewNoteView: View {
                         .accessibilityIdentifier("noteTextField")
                     DictationRow(text: $text)
                 } footer: {
-                    Text("Für alle Beteiligten der Bauakte sichtbar. Zeilenumbrüche bleiben erhalten, Telefonnummern und Links sind antippbar.")
+                    Text("Für alle Beteiligten der Bauakte sichtbar.")
                 }
                 if let error {
                     Text(error).foregroundStyle(Theme.danger)

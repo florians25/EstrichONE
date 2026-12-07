@@ -73,7 +73,7 @@ struct NewCmMeasurementView: View {
                         ReadinessLabel(isReady: measured <= limit)
                     }
                 } footer: {
-                    Text("Grenzwerte nach den gängigen Merkblättern. Vorgaben des Bodenbelagsherstellers können strenger sein.")
+                    Text("Grenzwerte nach den gängigen Merkblättern.")
                 }
                 Section("Bemerkung (optional)") {
                     TextField("z. B. Messung nach 28 Tagen", text: $remarks, axis: .vertical)
@@ -414,7 +414,7 @@ struct InitialInspectionView: View {
         } header: {
             Text("Notizen")
         } footer: {
-            Text("Mehrzeilig und ohne Längenbegrenzung; erscheinen im Protokoll und im PDF.")
+            Text("Erscheinen im Protokoll und im PDF.")
         }
     }
 

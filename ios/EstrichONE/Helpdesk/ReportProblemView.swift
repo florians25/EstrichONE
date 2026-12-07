@@ -37,7 +37,7 @@ struct ReportProblemView: View {
                             .textContentType(.name)
                             .accessibilityIdentifier("reporterNameField")
                     } footer: {
-                        Text("Die Meldung kommt von diesem eingerichteten Gerät. Die IT sieht Ihren Namen so, wie Sie ihn eingeben.")
+                        Text("Die IT sieht Ihren Namen so, wie Sie ihn eingeben.")
                     }
                 }
                 Section {
