@@ -14,6 +14,63 @@ extension LexwareTone {
     }
 }
 
+/// Lexware Office in der Bauakte als eine Zeile: Antippen öffnet ein eigenes Blatt mit Kontakt, Abgleichstand,
+/// Rechnungsplan und den zugeordneten Belegen. Die Akte selbst zeigt keine Lexware-Angaben mehr.
+struct LexwareBauakteEntry: View {
+    let bauakteId: UUID
+    let data: BauakteLexware
+
+    @State private var showsDetails = false
+
+    var body: some View {
+        Section {
+            Button {
+                showsDetails = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "doc.text.magnifyingglass")
+                        .foregroundStyle(Theme.accent)
+                    Text("Lexware Office").foregroundStyle(Color.primary)
+                    Spacer()
+                    Text(Self.countText(data.vouchers.count))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.secondary)
+                }
+            }
+            .accessibilityIdentifier("lexwareEntryRow")
+            .accessibilityHint("Öffnet die Angaben aus Lexware Office in einem eigenen Fenster")
+        }
+        .sheet(isPresented: $showsDetails) {
+            NavigationStack {
+                List {
+                    LexwareBauakteSections(bauakteId: bauakteId, data: data)
+                }
+                .listStyle(.insetGrouped)
+                .navigationTitle("Lexware Office")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") { showsDetails = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// Zahl der zugeordneten Belege für die Zeile.
+    static func countText(_ count: Int) -> String {
+        switch count {
+        case 0: "keine Belege"
+        case 1: "1 Beleg"
+        default: "\(count) Belege"
+        }
+    }
+}
+
 /// Lexware Office in der Bauakte (nur lesend, nur online): Kontakt in Lexware Office, Abgleichstand, Summenzeile und die
 /// zugeordneten Belege. Antippen eines Belegs öffnet das PDF, wenn Lexware Office eines bereitstellt. Keine Zuordnung,
 /// keine Bearbeitung. Wird nur gezeigt, wenn das Modul eingeschaltet und der Kunde der Bauakte verknüpft ist.

@@ -3,9 +3,10 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { del, get } from "../../../util/api";
-import { date } from "../../../util/format";
+import { date, dateTime } from "../../../util/format";
+import EventBus from "sap/ui/core/EventBus";
 import {
-	euro, pdfAvailable, PDF_DRAFT_HINT, purchasePdfPath, voucherNumber, voucherPdfPath, voucherStatus, voucherSummary, voucherTitle, voucherTypeText, type BauakteLexware,
+	bauakteLexwareBlock, euro, pdfAvailable, PDF_DRAFT_HINT, purchasePdfPath, voucherNumber, voucherPdfPath, voucherStatus, voucherSummary, voucherTitle, voucherTypeText, type BauakteLexware,
 	type LexwareVoucher,
 } from "../../../util/lexware";
 import { session } from "../../../util/session";
@@ -23,6 +24,7 @@ import { date as day, money } from "../../../util/format";
 import { downloadVoucherPdf, openAssignVoucherDialog, openExternal, openVoucherPdf, type VoucherPdf } from "../../../util/lexwareDialogs";
 
 /**
+ * Fenster „Lexware Office“ der Bauakte (Schaltfläche „Lexware“ im Kopf): Kontakt des Kunden in Lexware Office, Rechnungsplan,
  * Rechnungen und Angebote der Bauakte aus Lexware Office (nur Anzeige): Art, Nummer, Datum, Betrag und Status, der Beleg
  * als PDF, „In Lexware öffnen“ und die Zuordnung vorhandener Belege. Erstellt und bearbeitet werden Belege ausschließlich in Lexware Office.
  * @namespace estrichone.controller.bauakte.sections
@@ -33,6 +35,7 @@ export default class Invoices extends SectionBase {
 			loaded: false, configured: false, canAssign: false, vouchers: [], summary: "", syncError: "", drafts: [], canQuote: false, canInvoice: false, plan: null,
 			costs: null, costRows: [], canUpload: false,
 			planBar: { billed: 0, label: "" }, planDetail: "", planOverview: false, planFields: {}, planRows: [],
+			lx: bauakteLexwareBlock(null, dateTime),
 		}), "inv");
 	}
 
@@ -45,12 +48,24 @@ export default class Invoices extends SectionBase {
 		await Promise.all([this.loadPlan(), this.loadCosts()]);
 	}
 
-	private dropReady = false;
+	/** Ablagefläche der Eingangsbelege; das Fenster kann beim erneuten Öffnen neu zeichnen, dann neu anmelden. */
+	private dropTarget: HTMLElement | null = null;
+
+	/** Vor jedem Seitenwechsel aus dem Fenster heraus (Belegeditor, Kunde, Eingangsbelege) das Fenster schließen. */
+	protected nav(path: string, replace = false): void {
+		EventBus.getInstance().publish("bauakte", "lexwareClose", { id: this.bauakteId });
+		super.nav(path, replace);
+	}
+
+	onToLexwareCustomer(): void {
+		const customerId = this.inv().getProperty("/lx/customerId") as string;
+		if (customerId) this.nav(`/kunden/${customerId}?abschnitt=lexware`);
+	}
 
 	onAfterRendering(): void {
 		const dom = this.v().byId("purchaseCostsTable")?.getDomRef() as HTMLElement | null;
-		if (!dom || this.dropReady) return;
-		this.dropReady = true;
+		if (!dom || this.dropTarget === dom) return;
+		this.dropTarget = dom;
 		attachDrop(dom, () => this.inv().getProperty("/canUpload") === true, (files) => void this.uploadPurchases(files));
 	}
 
@@ -213,6 +228,7 @@ export default class Invoices extends SectionBase {
 		m.setProperty("/canAssign", data.canAssign);
 		m.setProperty("/syncError", data.syncError ?? "");
 		m.setProperty("/summary", voucherSummary(data.vouchers));
+		m.setProperty("/lx", bauakteLexwareBlock(data, dateTime));
 		m.setProperty("/vouchers", data.vouchers.map((v: LexwareVoucher) => {
 			const status = voucherStatus(v.status, v.type);
 			return {

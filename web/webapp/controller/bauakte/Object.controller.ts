@@ -48,13 +48,18 @@ import { badges, bauakteSchema, viewGroups, type FormSchema } from "../../util/f
 import { freeTextBlocks, type FreeTextBlock } from "../../util/freeText";
 import { openMapDialog } from "../../util/mapDialog";
 import { dossierStrip } from "../../util/dossier";
+import { bauakteLexwareButton, lexwareVisible, type BauakteLexware } from "../../util/lexware";
+import { largeDialogSize } from "../../util/dialogSize";
 
 /** Abschnitte der Objektseite: Schlüssel (Adresse ?abschnitt=…) → eingebettete View. */
 const sections: Record<string, string> = {
 	uebersicht: "secOverview", dokumente: "secDocuments", fotos: "secPhotos", dokumentation: "secDocumentation", raeume: "secRooms",
-	aufgaben: "secWork", material: "secMaterial", einsaetze: "secAssignments", kontakte: "secContacts", notizen: "secNotes", rechnungen: "secInvoices",
+	aufgaben: "secWork", material: "secMaterial", einsaetze: "secAssignments", kontakte: "secContacts", notizen: "secNotes",
 	subunternehmer: "secSubcontractors",
 };
+
+/** Frühere Abschnittsadresse von Lexware Office: öffnet heute das Fenster „Lexware Office“ über der Übersicht. */
+const LEXWARE_KEY = "rechnungen";
 
 export interface SectionController {
 	show(bauakteId: string): Promise<void> | void;
@@ -72,7 +77,7 @@ export default class ObjectController extends BaseController {
 	private section = "uebersicht";
 
 	onInit(): void {
-		this.local({ busy: false, listShown: false, bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {} }, "akte");
+		this.local({ busy: false, listShown: false, bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {}, lexware: bauakteLexwareButton(null) }, "akte");
 		const bus = EventBus.getInstance();
 		bus.subscribe("bauakte", "updated", (_c: string, _e: string, data: object) => {
 			const updated = (data as { bauakte: BauakteDetail }).bauakte;
@@ -86,6 +91,13 @@ export default class ObjectController extends BaseController {
 				void this.loadHints();
 				void this.loadKpis();
 			}
+		});
+		// Seitenwechsel aus dem Fenster „Lexware Office“ heraus (Belegeditor, Kunde): Fenster schließen, Adresse nicht zurücksetzen.
+		bus.subscribe("bauakte", "lexwareClose", () => this.closeLexware(true));
+		// Zurück im Browser, während das Fenster offen ist: Fenster schließen, wenn die Adresse es nicht mehr nennt.
+		window.addEventListener("popstate", () => {
+			const here = window.location.pathname.startsWith(`/bauakten/${this.id}`);
+			if (!here || new URLSearchParams(window.location.search).get("abschnitt") !== LEXWARE_KEY) this.closeLexware(true);
 		});
 		// Serverseitige Folgen (z. B. Status nach Abnahme): Akte neu laden.
 		bus.subscribe("bauakte", "reload", (_c: string, _e: string, data: object) => {
@@ -105,14 +117,16 @@ export default class ObjectController extends BaseController {
 		const id = match.params.id;
 		const wanted = match.query.get("abschnitt") ?? (match.route.name === "bauakteItem" ? match.params.section : null);
 		this.m().setProperty("/listShown", match.query.get("liste") === "1");
-		let section = wanted && sections[wanted] ? wanted : wanted === "datei" ? this.section : "uebersicht";
-		// Rechnungen nur mit Modul Lexware Office und Leserecht (sonst wäre der Abschnitt unsichtbar ausgewählt).
-		if (section === "rechnungen" && !(session.data.modules?.lexware === true && session.has("invoices.read"))) section = "uebersicht";
+		const section = wanted && sections[wanted] ? wanted : wanted === "datei" ? this.section : "uebersicht";
+		// Lexware Office (frühere Adresse ?abschnitt=rechnungen): eigenes Fenster über der Übersicht, nur mit Modul und Leserecht.
+		const wantsLexware = wanted === LEXWARE_KEY && lexwareVisible(session.data.modules ?? {}, session.data.permissions ?? {});
+		if (!wantsLexware || id !== this.id) this.closeLexware(true);
 		if (id !== this.id) {
 			this.id = id;
 			this.section = section;
 			akte.clear(id);
-			this.m().setData({ busy: true, listShown: match.query.get("liste") === "1", bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {} });
+			this.m().setData({ busy: true, listShown: match.query.get("liste") === "1", bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {},
+				lexware: bauakteLexwareButton(null) });
 			try {
 				this.apply(await get<BauakteDetail>(`bauakten/${id}`));
 			} catch (error) {
@@ -123,10 +137,13 @@ export default class ObjectController extends BaseController {
 			}
 			this.m().setProperty("/busy", false);
 			void this.loadSide();
+			void this.loadLexware(id);
 			void this.loadHints();
 			void this.loadKpis();
 		}
 		this.select(section);
+		if (wantsLexware) void this.openLexware();
+		else if (wanted === LEXWARE_KEY) this.setQuery({ abschnitt: null });
 		if (match.query.get("erstbegehung") === "1") {
 			// Aus dem Anlage-Assistenten: nahtlos in die Erstbegehung der neuen Akte.
 			this.nav(`/bauakten/${id}?abschnitt=dokumentation`, true);
@@ -166,6 +183,60 @@ export default class ObjectController extends BaseController {
 		} catch (error) {
 			this.showError(error);
 		}
+	}
+
+	private lexwareDialog(): Dialog {
+		return this.v().byId("lexwareDialog") as Dialog;
+	}
+
+	/** Schaltfläche „Lexware“: Fenster mit Kontakt, Rechnungsplan, Belegen und Eingangsbelegen; die Adresse nennt es (Deep-Link). */
+	onLexware(): void {
+		this.setQuery({ abschnitt: LEXWARE_KEY });
+		void this.openLexware();
+	}
+
+	private async openLexware(): Promise<void> {
+		const dialog = this.lexwareDialog();
+		if (!dialog.isOpen()) {
+			this.lexwareLeaving = false;
+			dialog.setContentWidth(largeDialogSize(Math.min(window.innerWidth, 1400)).contentWidth);
+			dialog.open();
+		}
+		const view = this.v().byId("secInvoices") as View;
+		await view.loaded();
+		try {
+			await (view.getController() as unknown as SectionController).show(this.id);
+		} catch (error) {
+			this.showError(error);
+		}
+	}
+
+	/** Seitenwechsel schließt das Fenster ohne die Adresse anzufassen; „Schließen“ setzt sie auf den gewählten Abschnitt zurück. */
+	private lexwareLeaving = false;
+
+	private closeLexware(leaving: boolean): void {
+		const dialog = this.lexwareDialog();
+		if (!dialog?.isOpen()) return;
+		this.lexwareLeaving = leaving;
+		dialog.close();
+	}
+
+	onLexwareClose(): void {
+		this.closeLexware(false);
+	}
+
+	onLexwareClosed(): void {
+		if (!this.lexwareLeaving && new URLSearchParams(window.location.search).get("abschnitt") === LEXWARE_KEY) this.setQuery({ abschnitt: this.section });
+		this.lexwareLeaving = false;
+		// Zuordnungen können sich im Fenster geändert haben: Zähler an der Schaltfläche neu laden.
+		if (this.id) void this.loadLexware(this.id);
+	}
+
+	/** Zähler und Zustand der Schaltfläche „Lexware“ (ohne Aufruf bei Lexware Office, gespeicherter Stand). */
+	private async loadLexware(id: string): Promise<void> {
+		if (!lexwareVisible(session.data.modules ?? {}, session.data.permissions ?? {})) return;
+		const data = await get<BauakteLexware>(`bauakten/${id}/lexware`).catch(() => null);
+		if (id === this.id) this.m().setProperty("/lexware", bauakteLexwareButton(data));
 	}
 
 	onSectionNavigate(event: Event): void {

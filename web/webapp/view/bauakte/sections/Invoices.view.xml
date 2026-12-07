@@ -1,9 +1,48 @@
-<mvc:View controllerName="estrichone.controller.bauakte.sections.Invoices" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core">
+<mvc:View controllerName="estrichone.controller.bauakte.sections.Invoices" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
 	<VBox renderType="Bare">
 		<MessageStrip id="invoicesNotConfigured" type="Information" showIcon="true" class="sapUiSmallMarginBottom" visible="{= ${inv>/loaded} === true &amp;&amp; ${inv>/configured} !== true }"
 			text="Lexware Office ist noch nicht eingerichtet. Der API-Schlüssel wird unter Verwaltung › Integrationen › Lexware Office hinterlegt."/>
 		<MessageStrip id="invoicesSyncError" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" visible="{= !!${inv>/syncError} }"
 			text="{= 'Der Status konnte nicht mit Lexware Office abgeglichen werden. Angezeigt wird der zuletzt gespeicherte Stand. ' + ${inv>/syncError} }"/>
+		<!-- Kontakt des Kunden in Lexware Office: Anschrift, Abgleichstand und Summenzeile der zugeordneten Belege. -->
+		<VBox id="lexwareContact" renderType="Bare" class="sapUiSmallMarginBottom" visible="{= ${inv>/lx/linked} === true }">
+			<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsXL="2" columnsL="2" columnsM="1" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12"
+				emptySpanXL="0" emptySpanL="0" emptySpanM="0" adjustLabelSpan="false" singleContainerFullSize="false" class="eoDenseForm">
+				<core:Title text="Kontakt in Lexware Office"/>
+				<Label text="Kontakt in Lexware"/>
+				<VBox>
+					<Text id="lexwareContactName" text="{inv>/lx/name}"/>
+					<Text text="weicht von EstrichONE ab" class="eoMuted" visible="{inv>/lx/nameDiffers}"/>
+				</VBox>
+				<Label text="Kundennummer in Lexware"/><Text text="{= ${inv>/lx/number} || 'ohne Kundennummer' }"/>
+				<Label text="Rechnungsanschrift"/>
+				<VBox>
+					<Text text="{= ${inv>/lx/address} || 'noch nicht abgeglichen' }"/>
+					<Text text="weicht von EstrichONE ab" class="eoMuted" visible="{inv>/lx/addressDiffers}"/>
+				</VBox>
+				<Label text="E-Mail"/>
+				<VBox>
+					<Text text="{= ${inv>/lx/email} || 'keine Angabe' }"/>
+					<Text text="weicht von EstrichONE ab" class="eoMuted" visible="{inv>/lx/emailDiffers}"/>
+				</VBox>
+				<core:Title text="Abgleich und Belege"/>
+				<Label text="Abgleich"/>
+				<VBox>
+					<ObjectStatus id="lexwareContactState" text="{inv>/lx/stateText}" state="{inv>/lx/stateState}" visible="{= !!${inv>/lx/stateText} }"/>
+					<Text text="{inv>/lx/stateHint}" class="eoMuted" visible="{= !!${inv>/lx/stateHint} }"/>
+				</VBox>
+				<Label text="Belege"/><Text id="lexwareContactSummary" text="{inv>/lx/summary}"/>
+				<Label text=""/>
+				<HBox renderType="Bare" wrap="Wrap">
+					<Link text="In Lexware öffnen" href="{inv>/lx/url}" target="_blank" class="sapUiSmallMarginEnd"/>
+					<Link text="Zum Kunden" press=".onToLexwareCustomer"/>
+				</HBox>
+			</form:SimpleForm>
+		</VBox>
+		<HBox id="lexwareContactHint" renderType="Bare" wrap="Wrap" class="sapUiSmallMarginBottom" visible="{= ${inv>/lx/unlinkedHint} === true }">
+			<Text text="Der Kunde ist nicht mit Lexware Office verknüpft." class="eoMuted sapUiTinyMarginEnd"/>
+			<Link text="Beim Kunden verknüpfen" press=".onToLexwareCustomer"/>
+		</HBox>
 		<!-- Rechnungsplan: mit Modul Verkauf auch Erstellen; ohne Verkauf eine Übersicht der zugeordneten Belege aus Lexware Office. -->
 		<Panel id="billingPlan" headerText="Rechnungsplan" visible="{= ${inv>/plan} !== null }" class="sapUiSmallMarginBottom eoBillingPlan">
 			<headerToolbar>
@@ -104,7 +143,7 @@
 				<Column hAlign="End" width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Netto"/></Column>
 				<Column hAlign="End" width="8rem"><Text text="Brutto"/></Column>
 				<Column width="9rem"><Text text="Status"/></Column>
-				<Column hAlign="End" width="19rem" minScreenWidth="Tablet" demandPopin="true"/>
+				<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true"/>
 			</columns>
 			<items>
 				<ColumnListItem>

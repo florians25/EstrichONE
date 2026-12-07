@@ -3,7 +3,7 @@ import {
   assignedText, createAnywayQuestion, dueLabel, euro, lastTestText, lexwareVisible, linkText, matchLabel, placeText, reconciliationFigures, syncFieldVisible,
   syncInitial, syncStateText, uniquePairs, voucherNumber, voucherStatus, voucherSummary, voucherTypeText, type LexwareReconciliation,
   changeSyncHelp, changeSyncOptions, changeSyncStand, changeSyncState, deviationSummary, deviationValue, pdfAvailable, PDF_DRAFT_HINT, resolveRequest,
-  voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, type BauakteLexware,
+  voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, bauakteLexwareButton, LEXWARE_NOT_CONFIGURED_HINT, type BauakteLexware,
   creationProblem, creationStateText, enableSyncQuestion, existsQuestion, LEXWARE_CHECK_RUNNING, UNCHECKED_QUESTION, lexwareCandidateAction, lexwareCandidateLine, lexwareCheckActive, lexwareCheckRequest, lexwareCheckText, LEXWARE_EXISTS_WARNING,
 } from '../webapp/util/lexware';
 import { adminAreas, matchesArea } from '../webapp/util/adminCatalog';
@@ -285,6 +285,27 @@ describe('Lexware Office: Block in der Übersicht der Bauakte', () => {
     expect(synced).toMatchObject({ stateText: 'Abgeglichen', emailDiffers: false, summary: 'Dieser Bauakte ist noch kein Beleg zugeordnet.' });
     const off = bauakteLexwareBlock({ ...base, contact: { ...contact, sync: { state: 'disabled', syncedAt: null, error: null, deviations: [] } } }, at);
     expect(off.stateText).toBe('Abgleich ausgeschaltet');
+  });
+});
+
+describe('Lexware Office: Schaltfläche im Kopf der Bauakte', () => {
+  const voucher = { id: 'v1' } as unknown as BauakteLexware['vouchers'][number];
+
+  it('ohne geladene Daten bedienbar und ohne Zähler', () => {
+    expect(bauakteLexwareButton(null)).toMatchObject({ text: 'Lexware', configured: true, count: 0 });
+  });
+
+  it('zählt die zugeordneten Belege', () => {
+    expect(bauakteLexwareButton({ configured: true, vouchers: [] })).toMatchObject({ text: 'Lexware', count: 0 });
+    const one = bauakteLexwareButton({ configured: true, vouchers: [voucher] });
+    expect(one).toMatchObject({ text: 'Lexware (1)', count: 1 });
+    expect(one.tooltip).toContain('den zugeordneten Beleg');
+    expect(bauakteLexwareButton({ configured: true, vouchers: [voucher, voucher, voucher] }).tooltip).toContain('die 3 zugeordneten Belege');
+  });
+
+  it('ohne Einrichtung gesperrt mit Hinweis, wo der Schlüssel hinterlegt wird', () => {
+    expect(bauakteLexwareButton({ configured: false, vouchers: [] })).toEqual({ text: 'Lexware', configured: false, count: 0, tooltip: LEXWARE_NOT_CONFIGURED_HINT });
+    expect(LEXWARE_NOT_CONFIGURED_HINT).not.toMatch(/[–—·]/);
   });
 });
 

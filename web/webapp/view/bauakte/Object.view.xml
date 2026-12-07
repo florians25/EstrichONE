@@ -67,6 +67,10 @@
 							</Menu>
 						</menu>
 					</MenuButton>
+					<!-- Lexware Office: Kontakt, Rechnungsplan, Belege und Eingangsbelege in einem eigenen Fenster statt in der Akte. -->
+					<Button id="lexwareButton" text="{akte>/lexware/text}" icon="sap-icon://receipt" press=".onLexware"
+						visible="{= ${session>/modules/lexware} === true &amp;&amp; ${session>/permissions/invoices.read} === true }"
+						enabled="{= ${akte>/lexware/configured} !== false }" tooltip="{akte>/lexware/tooltip}"/>
 					<Button id="orderMaterialButton" text="{i18n>material.order}" icon="sap-icon://cart" press=".onOrderMaterial"
 						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
@@ -251,12 +255,6 @@
 					<mvc:XMLView id="secAssignments" viewName="estrichone.view.bauakte.sections.Assignments" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="rechnungen" title="{i18n>akte.sec.invoices}" titleUppercase="false"
-				visible="{= ${session>/modules/lexware} === true &amp;&amp; ${session>/permissions/invoices.read} === true }">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secInvoices" viewName="estrichone.view.bauakte.sections.Invoices" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="notizen" title="{i18n>akte.sec.notes}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secNotes" viewName="estrichone.view.bauakte.sections.Notes" async="true"/>
@@ -264,5 +262,18 @@
 			</uxap:ObjectPageSection>
 		</uxap:sections>
 	</uxap:ObjectPageLayout>
+	<mvc:dependents>
+		<!-- Fenster „Lexware Office“: alle Angaben und Aktionen zu Lexware Office dieser Bauakte. -->
+		<Dialog id="lexwareDialog" title="{= 'Lexware Office zu ' + (${akte>/bauakte/number} || ${akte>/bauakte/title} || 'dieser Bauakte') }" contentHeight="75vh"
+			resizable="true" draggable="true" stretch="{device>/system/phone}" verticalScrolling="true" horizontalScrolling="false" afterClose=".onLexwareClosed"
+			class="sapUiContentPadding eoLexwareDialog">
+			<content>
+				<mvc:XMLView id="secInvoices" viewName="estrichone.view.bauakte.sections.Invoices" async="true"/>
+			</content>
+			<endButton>
+				<Button id="lexwareDialogClose" text="{i18n>common.close}" press=".onLexwareClose"/>
+			</endButton>
+		</Dialog>
+	</mvc:dependents>
 	<core:InvisibleText id="statusLabel" text="Status: {parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"/>
 </mvc:View>

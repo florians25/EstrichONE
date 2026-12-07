@@ -164,7 +164,7 @@ enum class AreaKind(val title: String, val icon: ImageVector) {
 /**
  * Bauakte (gleiches Konzept wie iOS): 1. Kopf mit Aktionsleiste, 2. heute bzw. nächster Termin,
  * 3. Basisdaten, 4. Beschreibung, Hinweise und Zugang (angeheftete Notiz), 5. Fotos, Videos und Dokumente, 6. Kontakte,
- * 7. offene Aufgaben und Mängel, 8. Verlauf, 9. Lexware Office ganz am Ende. Oben rechts das Symbol zur Offline-Verfügbarkeit und
+ * 7. offene Aufgaben und Mängel, 8. Verlauf, 9. Lexware Office ganz am Ende (eine Zeile, Details im Blatt). Oben rechts das Symbol zur Offline-Verfügbarkeit und
  * das Menü. Planer planen die Baustelle über „Einplanen“ direkt ein. Erfassen als „Erfassen“ unten rechts (klappt beim
  * Scrollen ein und verdeckt keinen Inhalt).
  */
@@ -320,8 +320,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             item(key = "material") { ShoppingListSection(session, b) }
             // 9. Verlauf
             item(key = "history") { History(session, b) }
-            // 10. Lexware Office ganz am Ende (nur lesend): Kontakt, Abgleichstand und zugeordnete Belege, wenn der Kunde verknüpft ist.
-            item(key = "lexware") { LexwareSection(session, b, lexware, loadSelf = false) }
+            // 10. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
+            item(key = "lexware") { LexwareEntry(session, b, lexware) }
             // 11. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
             item(key = "purchases") { PurchaseUploadSection(session, b) }
         }

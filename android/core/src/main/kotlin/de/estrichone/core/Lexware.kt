@@ -82,6 +82,13 @@ object Lexware {
     /** Block und Belege nur mit eingeschaltetem Modul und dem Recht, Rechnungen und Angebote zu sehen. */
     fun visible(modules: AppModules, permissions: Set<String>): Boolean = modules.lexwareOn && "invoices.read" in permissions
 
+    /** Zeile „Lexware Office“ in der Bauakte: Zahl der zugeordneten Belege. */
+    fun voucherCountText(count: Int): String = when (count) {
+        0 -> "keine Belege"
+        1 -> "1 Beleg"
+        else -> "$count Belege"
+    }
+
     /** Die Prüfung beim Anlegen läuft mit eingeschaltetem Modul, unabhängig vom Schalter am Kunden. */
     fun checkActive(modules: AppModules, permissions: Set<String>): Boolean = modules.lexwareOn && "contacts.edit" in permissions
 

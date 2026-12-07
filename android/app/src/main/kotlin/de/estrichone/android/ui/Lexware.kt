@@ -1,6 +1,15 @@
 package de.estrichone.android.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,6 +75,39 @@ private fun LexwareRow(label: String, value: String, note: String? = null, value
         Column(Modifier.weight(1.4f).padding(start = 8.dp), horizontalAlignment = Alignment.End) {
             Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, color = valueColor)
             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, textAlign = TextAlign.End) }
+        }
+    }
+}
+
+/**
+ * Lexware Office in der Bauakte als eine Zeile: Antippen öffnet ein eigenes Blatt mit Kontakt, Abgleichstand, Rechnungsplan
+ * und den zugeordneten Belegen. Die Akte selbst zeigt keine Lexware-Angaben mehr. Nur mit Modul, Recht und verknüpftem Kunden.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LexwareEntry(session: Session, b: Bauakte, data: BauakteLexware?) {
+    val modules by session.modules.collectAsState()
+    val permissions by session.permissions.collectAsState()
+    if (!Lexware.visible(modules, permissions) || data?.contact == null) return
+    var open by remember(b.id) { mutableStateOf(false) }
+    SectionCard(Modifier.padding(top = Space.xl).testTag("lexwareEntry")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Description, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 12.dp))
+            Text("Lexware Office", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(Lexware.voucherCountText(data.vouchers.size), style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textSecondary, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+        }
+    }
+    if (open) {
+        ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Lexware Office", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { open = false }) { Text("Fertig") }
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp).testTag("lexwareSheet")) {
+                LexwareSection(session, b, data, loadSelf = false)
+            }
         }
     }
 }
