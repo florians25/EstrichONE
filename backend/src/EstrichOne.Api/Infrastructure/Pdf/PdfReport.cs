@@ -180,6 +180,137 @@ public static class PdfReport
         AddFooter(section.Footers.Primary, company, usable);
     }
 
+    /// <summary>
+    /// Kopf und Fuß im Stil eines ERP-Lieferscheins auf jeder Seite gleich (Hochformat, z. B. Bauakte): links Firmenlogo oder Firmenname,
+    /// rechts der Dokumenttitel und darunter Nummer, Datum und „Seite x von y“ mit fester Bezeichnungsbreite, darunter eine durchgehende Linie.
+    /// Fußzeile mit Firmendaten in drei Spalten. Schriftgrößen: Titel 13 pt, Werte 8,5 pt, Bezeichnungen 7,5 pt.
+    /// </summary>
+    public static void DecorateSheet(Section section, PdfCompany company, string title, IReadOnlyList<(string Label, string Value)> info)
+    {
+        const double labelWidth = 2.6;
+        const double valueWidth = 3.4;
+        var usable = Usable(section);
+        var setup = section.PageSetup;
+        setup.DifferentFirstPageHeaderFooter = false;
+        setup.TopMargin = Unit.FromCentimeter(HeaderDistance + 2.6);
+        section.Headers.FirstPage.Elements.Clear();
+        section.Headers.Primary.Elements.Clear();
+        section.Footers.FirstPage.Elements.Clear();
+        section.Footers.Primary.Elements.Clear();
+
+        var header = section.Headers.Primary;
+        var table = header.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = 0;
+        table.RightPadding = 0;
+        table.TopPadding = Unit.FromPoint(0.5);
+        table.BottomPadding = Unit.FromPoint(0.5);
+        table.AddColumn(Unit.FromCentimeter(usable - labelWidth - valueWidth));
+        table.AddColumn(Unit.FromCentimeter(labelWidth));
+        table.AddColumn(Unit.FromCentimeter(valueWidth));
+        var titleRow = table.AddRow();
+        titleRow.BottomPadding = Unit.FromPoint(3);
+        var heading = titleRow.Cells[1].AddParagraph(title);
+        titleRow.Cells[1].MergeRight = 1;
+        heading.Format.Font.Name = Font;
+        heading.Format.Font.Size = 13;
+        heading.Format.Font.Bold = true;
+        heading.Format.SpaceAfter = 0;
+        heading.Format.LineSpacingRule = LineSpacingRule.Single;
+
+        var lines = info.Append(("Seite", string.Empty)).ToList();
+        foreach (var (label, value) in lines)
+        {
+            var row = table.AddRow();
+            var caption = row.Cells[1].AddParagraph(label);
+            caption.Format.Font.Name = Font;
+            caption.Format.Font.Size = 7.5;
+            caption.Format.Font.Bold = true;
+            caption.Format.SpaceAfter = 0;
+            caption.Format.LineSpacingRule = LineSpacingRule.Single;
+            row.Cells[1].VerticalAlignment = VerticalAlignment.Center;
+            var text = row.Cells[2].AddParagraph();
+            text.Format.Font.Size = 8.5;
+            text.Format.SpaceAfter = 0;
+            text.Format.LineSpacingRule = LineSpacingRule.Single;
+            if (label == "Seite" && value.Length == 0)
+            {
+                text.AddPageField();
+                text.AddText(" von ");
+                text.AddNumPagesField();
+            }
+            else
+            {
+                text.AddText(value);
+            }
+        }
+
+        // Firmenlogo links über die ganze Höhe, unten bündig.
+        var brand = titleRow.Cells[0];
+        brand.MergeDown = lines.Count;
+        brand.VerticalAlignment = VerticalAlignment.Bottom;
+        var logo = brand.AddParagraph();
+        logo.Format.SpaceAfter = 0;
+        if (company.Logo is { } image)
+        {
+            PdfImages.Add(logo, image, Math.Min(6.0, usable * 0.4), 1.25);
+        }
+        else
+        {
+            logo.AddFormattedText(company.Name, new Font { Name = Font, Size = 13, Bold = true, Color = Accent(company) });
+        }
+
+        var last = table.Rows[table.Rows.Count - 1];
+        last.BottomPadding = Unit.FromPoint(4);
+        for (var c = 0; c < 3; c++)
+        {
+            table.Rows[0].Cells[c].Borders.Bottom.Visible = false;
+            last.Cells[c].Borders.Bottom.Width = 0.75;
+            last.Cells[c].Borders.Bottom.Color = Text;
+        }
+
+        brand.Borders.Bottom.Width = 0.75;
+        brand.Borders.Bottom.Color = Text;
+        AddMarks(header);
+
+        var footer = section.Footers.Primary.AddTable();
+        footer.Borders.Visible = false;
+        footer.LeftPadding = 0;
+        footer.RightPadding = Unit.FromPoint(4);
+        footer.AddColumn(Unit.FromCentimeter(usable * 0.34));
+        footer.AddColumn(Unit.FromCentimeter(usable * 0.33));
+        footer.AddColumn(Unit.FromCentimeter(usable * 0.33));
+        var foot = footer.AddRow();
+        foot.Borders.Top.Width = 0.5;
+        foot.Borders.Top.Color = Text;
+        foot.TopPadding = Unit.FromPoint(3);
+        foot.Format.Font.Name = Font;
+        foot.Format.Font.Size = 7.5;
+        foot.Format.Font.Color = Muted;
+        foot.Format.SpaceAfter = 0;
+        foot.Format.LineSpacingRule = LineSpacingRule.Single;
+        foot.Cells[0].AddParagraph(company.Name).Format.Font.Bold = true;
+        if (company.AddressLine.Length > 0)
+        {
+            foot.Cells[0].AddParagraph(company.AddressLine);
+        }
+
+        foreach (var line in new[] { company.Phone is null ? null : $"Telefon {company.Phone}", company.Email, company.Website }.Where(v => !string.IsNullOrWhiteSpace(v)))
+        {
+            foot.Cells[1].AddParagraph(Breakable(line!, usable * 0.33));
+        }
+
+        if (!string.IsNullOrWhiteSpace(company.FooterText))
+        {
+            foot.Cells[2].AddParagraph(company.FooterText);
+        }
+
+        if (company.ShowEstrichOneLogo)
+        {
+            foot.Cells[2].AddParagraph("Erstellt mit EstrichONE");
+        }
+    }
+
     private static void AddHeader(HeaderFooter header, PdfCompany company, string? title, double usable, double logoHeight, double height)
     {
         var table = header.AddTable();

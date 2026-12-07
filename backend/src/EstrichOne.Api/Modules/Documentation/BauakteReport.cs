@@ -91,10 +91,12 @@ internal sealed class BauakteReportBuilder(
         }
 
         var pdfCompany = await branding.GetAsync(cancellationToken);
+        var title = inspectionId is null ? "Bauakte" : "Erstbegehungsprotokoll";
         var label = inspectionId is null
             ? $"Bauakte {info.Number ?? "(ohne Nummer)"}: {info.Title}"
             : $"Erstbegehungsprotokoll {info.Number ?? ""}: {info.Title}";
-        var (document, section) = Create(label, "Bauakte", pdfCompany);
+        var (document, section) = Create(label, title, pdfCompany);
+        DecorateSheet(section, pdfCompany, title, [("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer"), ("Datum", Date(Today(clock)))]);
         var width = Usable(section);
 
         var diary = parts.Contains("tagebuch")
@@ -117,47 +119,41 @@ internal sealed class BauakteReportBuilder(
             .Distinct().ToList();
         var names = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
 
-        // Bauakte-Bericht mit Übersicht: Block „Basisdaten“ direkt nach dem Kopf; er enthält alle Angaben der früheren Übersicht.
+        // Seite 1: Bauvorhaben als Titel, darunter Steckbrief, Bemerkungen und alle übrigen Basisdaten (Bauakte-Bericht mit Übersicht)
+        // oder nur die Eckdaten (Erstbegehungsprotokoll, Auszüge ohne Übersicht).
         var baseData = inspectionId is null && parts.Contains("uebersicht");
-        Cover(section, info, inspectionId is null ? "Bauakte" : "Erstbegehungsprotokoll", width, diary.Count, inspections.Count,
-            parts.Contains("maengel") ? workItems.Count : 0, photos.Count(p => p.Kind == FileKind.Photo), photos.Count(p => p.Kind == FileKind.Video),
-            baseData ? await BaseDataAsync(info, cancellationToken) : null);
+        var videoCount = photos.Count(p => p.Kind == FileKind.Video);
+        var photoCount = photos.Count - videoCount;
+        var workCount = parts.Contains("maengel") ? workItems.Count : 0;
+        var content = string.Join("\n",
+            diary.Count == 1 ? "1 Tagesbericht" : $"{diary.Count} Tagesberichte", inspections.Count == 1 ? "1 Prüfung" : $"{inspections.Count} Prüfungen",
+            $"{workCount} Aufgaben und Mängel", photoCount == 1 ? "1 Foto" : $"{photoCount} Fotos") + (videoCount > 0 ? $"\n{videoCount} {(videoCount == 1 ? "Video" : "Videos")}" : string.Empty);
+        PdfForm.Title(section, width, info.Title);
+        if (baseData)
+        {
+            (await BaseDataAsync(info, cancellationToken))(section, width, content);
+        }
+        else
+        {
+            AddFields(section, width,
+            [
+                new("Status", BauaktePhases.Name(info.Phase)), new("Zuständig", info.ResponsibleName),
+                new("Baustelle", Address(info.Street, info.PostalCode, info.City, "\n")),
+                new("Kunde", info.Customer?.Name), new("Ausführung", Period(info.PlannedStart, info.PlannedEnd)),
+                new("Fläche", info.Rooms.Count > 0 ? $"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {RoomCount(info.Rooms.Count)}" : null),
+                new("Inhalt", content), new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
+            ]);
+        }
+
         if (baseData && parts.Overlaps(["raeume", "tagebuch", "pruefungen", "maengel"]))
         {
             // Klare Trennung: die Dokumentation beginnt auf einer neuen Seite.
             section.AddPageBreak();
-            SectionHead(section, "Dokumentation der Bauakte", major: true);
-        }
-
-        if (parts.Contains("uebersicht") && !baseData)
-        {
-            if (inspectionId is null)
-            {
-                section.AddPageBreak();
-            }
-
-            section.AddParagraph("Übersicht", StyleNames.Heading1);
-            AddFacts(section, width,
-                ("Bauvorhaben", info.Title), ("Aktennummer", info.Number), ("Status", BauaktePhases.Name(info.Phase)),
-                ("Baustelle", Address(info.Street, info.PostalCode, info.City)), ("Ausführung", Period(info.PlannedStart, info.PlannedEnd)),
-                ("Zuständig", info.ResponsibleName), ("Team", info.Team.Count > 0 ? string.Join(", ", info.Team) : null),
-                ("Ansprechpartner vor Ort", string.Join(", ", new[] { info.SiteContactName, info.SiteContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)))),
-                ("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)} von {info.CreatedByName}"));
-            if (info.Customer is { } c)
-            {
-                section.AddParagraph("Kunde", StyleNames.Heading2);
-                AddFacts(section, width, ("Name", c.Name), ("Kundennummer", c.CustomerNumber), ("Anschrift", Address(c.Street, c.PostalCode, c.City)),
-                    ("Telefon", c.Phone), ("E-Mail", c.Email));
-            }
-
-            if (!string.IsNullOrWhiteSpace(info.Description) || !string.IsNullOrWhiteSpace(info.SiteNotes))
-            {
-                section.AddParagraph("Beschreibung und Hinweise", StyleNames.Heading2);
-                foreach (var text in new[] { info.Description, info.SiteNotes }.Where(t => !string.IsNullOrWhiteSpace(t)))
-                {
-                    section.AddParagraph(text!);
-                }
-            }
+            var heading = section.AddParagraph("Dokumentation der Bauakte", StyleNames.Heading1);
+            heading.Format.Font.Size = PdfForm.Large;
+            heading.Format.Borders.Bottom.Visible = false;
+            heading.Format.SpaceBefore = 0;
+            heading.Format.SpaceAfter = 0;
         }
 
         if (parts.Contains("raeume"))
@@ -165,25 +161,21 @@ internal sealed class BauakteReportBuilder(
             SectionHead(section, "Räume und Flächen");
             if (info.Rooms.Count == 0)
             {
-                section.AddParagraph("Keine Räume erfasst.").Style = "Muted";
+                Note(section, "Keine Räume erfasst.");
             }
             else
             {
-                var table = AddTable(section, ("Raum", 3.9, ParagraphAlignment.Left), ("Geschoss", 1.8, ParagraphAlignment.Left),
-                    ("Fläche", 2.0, ParagraphAlignment.Right), ("Estrich", 3.4, ParagraphAlignment.Left), ("Dicke / Dämmung", 2.6, ParagraphAlignment.Left),
-                    ("Status", 2.8, ParagraphAlignment.Left));
+                var table = AddPositions(section, new("Raum", 3.9), new("Geschoss", 1.4), new("Fläche", 2.5, true), new("Estrich", 2.7),
+                    new("Dicke", 1.3, true), new("Dämmung", 1.6, true), new("Heizung", 1.6), new("Status", 1.5));
                 foreach (var r in info.Rooms)
                 {
-                    AddRow(table, r.Name, r.Floor, r.AreaSquareMeters is { } a ? $"{Number(a)} m²" : null,
-                        string.Join(", ", new[] { r.ScreedType, r.UnderfloorHeating ? "Heizestrich" : null }.Where(v => v is not null)),
-                        string.Join(" / ", new[] { r.ThicknessMillimeters is { } t ? $"{t} mm" : null, r.InsulationMillimeters is { } i ? $"{i} mm" : null }.Where(v => v is not null)),
-                        r.Status);
+                    AddPosition(table, r.Name, r.Floor, r.AreaSquareMeters is { } a ? $"{Number(a)} m²" : null, r.ScreedType,
+                        r.ThicknessMillimeters is { } t ? $"{t} mm" : null, r.InsulationMillimeters is { } i ? $"{i} mm" : null,
+                        r.UnderfloorHeating ? "ja" : "nein", r.Status);
                 }
 
-                var total = table.AddRow();
-                total.Format.Font.Bold = true;
-                total.Cells[0].AddParagraph("Summe");
-                total.Cells[2].AddParagraph($"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m²");
+                AddSum(table, $"Summe ({info.Rooms.Count} {(info.Rooms.Count == 1 ? "Raum" : "Räume")})", null, $"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m²");
+                Space(section, 2);
             }
         }
 
@@ -192,25 +184,25 @@ internal sealed class BauakteReportBuilder(
             SectionHead(section, "Bautagebuch");
             if (diary.Count == 0)
             {
-                section.AddParagraph("Keine Einträge.").Style = "Muted";
+                Note(section, "Keine Einträge.");
             }
-
-            foreach (var entry in diary)
+            else
             {
-                var head = section.AddParagraph();
-                head.Format.KeepWithNext = true;
-                head.Format.SpaceBefore = Unit.FromPoint(6);
-                head.AddFormattedText(entry.Day.ToString("dddd, dd.MM.yyyy", German), TextFormat.Bold);
-                var meta = new[]
+                var table = AddPositions(section, new("Datum", 2.8), new("Angaben", 3.6), new("Eintrag", 10.1));
+                foreach (var entry in diary)
                 {
-                    entry.StartTime is { } s ? $"{s:HH\\:mm}{(entry.EndTime is { } e ? $" bis {e:HH\\:mm}" : string.Empty)} Uhr" : null,
-                    entry.Weather is { } w ? Weather.GetValueOrDefault(w) : null,
-                    entry.TemperatureCelsius is { } temp ? $"{temp} °C" : null,
-                    entry.WorkersPresent is { } n ? $"{n} anwesend" : null,
-                    entry.Crew, names.GetValueOrDefault(entry.AuthorUserId),
-                }.Where(v => !string.IsNullOrWhiteSpace(v));
-                section.AddParagraph(string.Join(", ", meta)).Style = "Muted";
-                section.AddParagraph(entry.Text);
+                    var details = string.Join("\n", new[]
+                    {
+                        entry.StartTime is { } s ? $"{s:HH\\:mm}{(entry.EndTime is { } e ? $" bis {e:HH\\:mm}" : string.Empty)} Uhr" : null,
+                        string.Join(", ", new[] { entry.Weather is { } w ? Weather.GetValueOrDefault(w) : null, entry.TemperatureCelsius is { } temp ? $"{temp} °C" : null }
+                            .Where(v => !string.IsNullOrWhiteSpace(v))),
+                        entry.WorkersPresent is { } n ? $"{n} anwesend" : null,
+                        entry.Crew, names.GetValueOrDefault(entry.AuthorUserId),
+                    }.Where(v => !string.IsNullOrWhiteSpace(v)));
+                    AddPosition(table, entry.Day.ToString("ddd dd.MM.yyyy", German), details, entry.Text);
+                }
+
+                Close(section, table);
             }
         }
 
@@ -221,30 +213,29 @@ internal sealed class BauakteReportBuilder(
             var cm = inspections.Where(i => i.Kind == InspectionKind.CmMeasurement).ToList();
             if (info.InitialInspectionWaiver is { } waiver && initial.Count == 0)
             {
-                var by = string.Join(", ", new[] { waiver.ByName, waiver.At is { } at ? PdfReport.DateTime(at) : null }.Where(v => !string.IsNullOrWhiteSpace(v)));
-                var line = section.AddParagraph();
-                line.AddFormattedText("Keine Erstbegehung erforderlich", TextFormat.Bold);
-                line.AddText((by.Length > 0 ? $", {by}" : string.Empty) + (string.IsNullOrWhiteSpace(waiver.Reason) ? string.Empty : $", Begründung: {waiver.Reason}"));
+                AddFields(section, width,
+                [
+                    new("Erstbegehung", "nicht erforderlich"), new("Vermerkt", string.Join(", ", new[] { waiver.ByName, waiver.At is { } at ? PdfReport.DateTime(at) : null }
+                        .Where(v => !string.IsNullOrWhiteSpace(v)))),
+                    new("Begründung", waiver.Reason),
+                ], columns: 1);
             }
             else if (inspections.Count == 0)
             {
-                section.AddParagraph("Keine Prüfungen erfasst.").Style = "Muted";
+                Note(section, "Keine Prüfungen erfasst.");
             }
 
             foreach (var i in initial)
             {
-                var title = section.AddParagraph();
-                title.Format.KeepWithNext = true;
-                title.AddFormattedText($"Erstbegehung am {PdfReport.DateTime(i.PerformedAt)}", TextFormat.Bold);
-                title.AddText($", {names.GetValueOrDefault(i.PerformedByUserId) ?? "?"}{(i.CorrectsInspectionId is null ? string.Empty : ", Korrektur")}");
+                SubHead(section, $"Erstbegehung am {PdfReport.DateTime(i.PerformedAt)}, {names.GetValueOrDefault(i.PerformedByUserId) ?? "?"}"
+                    + (i.CorrectsInspectionId is null ? string.Empty : ", Korrektur"));
                 if (i.NotRequired)
                 {
-                    section.AddParagraph($"Nicht notwendig: {i.Remarks}");
-                    AddNotes(section, i.Notes);
+                    AddFields(section, width, [new("Nicht notwendig", i.Remarks ?? "ja"), new("Notizen", i.Notes)], columns: 1);
                     continue;
                 }
 
-                var table = AddTable(section, ("Prüfpunkt", 11.0, ParagraphAlignment.Left), ("Ergebnis", 5.5, ParagraphAlignment.Left));
+                var table = AddPositions(section, new("Prüfpunkt", 7.6), new("Ergebnis", 2.4), new("Bemerkung", 6.5));
                 // Prüfpunkte in der Reihenfolge des Formulars (Stammdaten), ältere Punkte mit ihren festen Bezeichnungen.
                 var schemaFields = await forms.FieldsAsync(FormSchemaKeys.Erstbegehung, cancellationToken);
                 var titles = schemaFields.Where(f => f.Type == "check").Select(f => (f.Key, f.Label))
@@ -253,20 +244,20 @@ internal sealed class BauakteReportBuilder(
                 {
                     if (i.Checks.TryGetValue(key, out var result))
                     {
-                        var checkLabel = i.CheckRemarks.TryGetValue(key, out var remark) ? $"{text}: {remark}" : text;
-                        var row = AddRow(table, checkLabel, result switch { CheckResult.Ok => "in Ordnung", CheckResult.NotOk => "Mangel", _ => "entfällt" });
+                        var row = AddPosition(table, text, result switch { CheckResult.Ok => "in Ordnung", CheckResult.NotOk => "Mangel", _ => "entfällt" },
+                            i.CheckRemarks.GetValueOrDefault(key));
                         if (result == CheckResult.NotOk)
                         {
-                            row.Cells[1].Format.Font.Color = Color.FromRgb(0xAA, 0x08, 0x08);
                             row.Cells[1].Format.Font.Bold = true;
                         }
                     }
                 }
 
+                Close(section, table);
                 if (i.Values.Count > 0)
                 {
                     var lists = await valueLists.GetAllAsync(cancellationToken);
-                    var values = AddTable(section, ("Angabe", 11.0, ParagraphAlignment.Left), ("Wert", 5.5, ParagraphAlignment.Left));
+                    var values = AddPositions(section, new("Angabe", 7.6), new("Wert", 8.9));
                     foreach (var f in schemaFields.Where(f => f.Type != "check" && i.Values.ContainsKey(f.Key))
                         .Concat(i.Values.Keys.Where(k => schemaFields.All(f => f.Key != k)).Select(k => new FormFieldInfo(k, k, "text", null, null))))
                     {
@@ -278,34 +269,34 @@ internal sealed class BauakteReportBuilder(
                             System.Text.Json.JsonValueKind.Number => $"{v.GetDecimal().ToString("0.##", PdfReport.German)}{(f.Unit is null ? "" : $" {f.Unit}")}",
                             _ => f.List is not null && lists.TryGetValue(f.List, out var l) ? l.FirstOrDefault(e => e.Key == v.GetString())?.Label ?? v.GetString() ?? "" : v.GetString() ?? "",
                         };
-                        AddRow(values, f.Label, text);
+                        AddPosition(values, f.Label, text);
                     }
+
+                    Close(section, values);
                 }
 
-                if (!string.IsNullOrWhiteSpace(i.Remarks))
-                {
-                    section.AddParagraph($"Bemerkungen: {i.Remarks}");
-                }
-
-                AddNotes(section, i.Notes);
+                AddFields(section, width, [new("Bemerkungen", i.Remarks), new("Notizen", i.Notes)], columns: 1);
             }
 
             if (cm.Count > 0)
             {
-                var p = section.AddParagraph();
-                p.Format.SpaceBefore = Unit.FromPoint(8);
-                p.AddFormattedText("CM-Messungen (Belegreife)", TextFormat.Bold);
-                var table = AddTable(section, ("Datum", 3.0, ParagraphAlignment.Left), ("Messort", 3.5, ParagraphAlignment.Left),
-                    ("Estrich", 3.4, ParagraphAlignment.Left), ("Messwert", 2.3, ParagraphAlignment.Right), ("Grenzwert", 2.3, ParagraphAlignment.Right),
-                    ("Ergebnis", 2.0, ParagraphAlignment.Left));
+                SubHead(section, "CM-Messungen (Belegreife)");
+                var table = AddPositions(section, new("Datum", 3.4), new("Messort", 2.5), new("Estrich", 3.6), new("Messwert", 2.0, true),
+                    new("Grenzwert", 2.0, true), new("Ergebnis", 3.0));
                 foreach (var i in cm)
                 {
-                    var row = AddRow(table, PdfReport.DateTime(i.PerformedAt), i.Location,
-                        $"{(i.Binder == ScreedBinderKind.Cement ? "Zement (CT)" : "Calciumsulfat (CA)")}{(i.Heated == true ? ", beheizt" : string.Empty)}{(i.ThicknessMm is { } t ? $", {t} mm" : string.Empty)}",
+                    var row = AddPosition(table, PdfReport.DateTime(i.PerformedAt), i.Location,
+                        string.Join("\n", new[]
+                        {
+                            i.Binder == ScreedBinderKind.Cement ? "Zement (CT)" : "Calciumsulfat (CA)",
+                            string.Join(", ", new[] { i.Heated == true ? "beheizt" : null, i.ThicknessMm is { } t ? $"{t} mm" : null }.Where(v => v is not null)),
+                        }.Where(v => v.Length > 0)),
                         $"{Number(i.MeasuredCmPercent, 1)} CM-%", i.LimitCmPercent is { } l ? $"{Number(l, 1)} CM-%" : null,
-                        i.IsReadyForCovering switch { true => "belegreif", false => "nicht belegreif", _ => "–" });
+                        i.IsReadyForCovering switch { true => "belegreif", false => "nicht belegreif", _ => null });
                     row.Cells[5].Format.Font.Bold = true;
                 }
+
+                Close(section, table);
             }
         }
 
@@ -314,24 +305,30 @@ internal sealed class BauakteReportBuilder(
             SectionHead(section, "Aufgaben und Mängel");
             if (workItems.Count == 0)
             {
-                section.AddParagraph("Keine Aufgaben oder Mängel.").Style = "Muted";
+                Note(section, "Keine Aufgaben oder Mängel.");
             }
             else
             {
-                var table = AddTable(section, ("Art", 1.8, ParagraphAlignment.Left), ("Beschreibung", 7.1, ParagraphAlignment.Left),
-                    ("Fällig", 2.2, ParagraphAlignment.Left), ("Zuständig", 3.0, ParagraphAlignment.Left), ("Status", 2.4, ParagraphAlignment.Left));
+                var table = AddPositions(section, new("Art", 1.7), new("Bezeichnung", 7.2), new("Fällig", 2.2), new("Zuständig", 3.0), new("Status", 2.4));
                 foreach (var w in workItems)
                 {
-                    AddRow(table, w.IsDefect ? "Mangel" : "Aufgabe", string.IsNullOrWhiteSpace(w.Description) ? w.Title : $"{w.Title}\n{w.Description}",
-                        Date(w.DueDate), w.AssigneeName, w.CompletedAt is { } done ? $"{w.Status} {PdfReport.Date(DateOnly.FromDateTime(done.Date))}" : w.Status);
+                    AddPosition(table, w.IsDefect ? "Mangel" : "Aufgabe", string.IsNullOrWhiteSpace(w.Description) ? w.Title : $"{w.Title}\n{w.Description}",
+                        w.DueDate is null ? null : Date(w.DueDate), w.AssigneeName,
+                        w.CompletedAt is { } done ? $"{w.Status}\n{PdfReport.Date(DateOnly.FromDateTime(done.Date))}" : w.Status);
                 }
+
+                var defects = workItems.Count(w => w.IsDefect);
+                AddSum(table, "Summe", $"{defects} {(defects == 1 ? "Mangel" : "Mängel")}, {workItems.Count - defects} {(workItems.Count - defects == 1 ? "Aufgabe" : "Aufgaben")}, "
+                    + $"davon {workItems.Count(w => w.IsOpen)} offen");
+                Space(section, 2);
             }
         }
 
         if (parts.Contains("fotos") && photos.Count > 0)
         {
             section.AddPageBreak();
-            SectionHead(section, "Fotodokumentation", major: true);
+            var head = SectionHead(section, "Fotodokumentation");
+            head.Format.SpaceBefore = 0;
             var entries = new List<ReportPhoto>(photos.Count);
             for (var index = 0; index < photos.Count; index++)
             {
@@ -357,18 +354,20 @@ internal sealed class BauakteReportBuilder(
                 new Dictionary<string, string?> { ["parts"] = string.Join(",", parts.Order(StringComparer.Ordinal)), ["photos"] = photos.Count.ToString(German) });
             await db.SaveChangesAsync(cancellationToken);
         }
+
         var pdf = Render(document);
         var name = SafeName($"Bauakte {info.Number ?? string.Empty} {info.Title}".Trim());
         return (pdf, $"{name} ({clock.GetUtcNow():yyyy-MM-dd}).pdf");
     }
 
     /// <summary>
-    /// Seite 1 des Bauakte-Berichts: oben der Steckbrief (in drei Sekunden lesbar: Aktennummer, Bauvorhaben, Status, Baustelle, Kunde,
-    /// Ansprechpartner vor Ort, Ausführung, nächster Einsatz, Fläche mit Estrichart und Heizestrich, offene Mängel und Aufgaben, Belegreife),
-    /// darunter alle übrigen Stammdaten in gerahmten Kästen (Bauvorhaben, Baustelle, Kunde, Beteiligte, Termine, Räume und Flächen,
-    /// Kennwerte, Lexware Office, Erfassung). Jede Angabe steht nur einmal; leere Angaben entfallen, „nicht erfasst“ nur dort, wo das Fehlen
-    /// auf der Baustelle zählt. Einsatzplanung, Aufgaben und Mängel und Lexware Office nur mit eingeschaltetem Modul und Leserecht,
-    /// Erstbegehung und Belegreife nur mit Modul. Preise und Beträge enthält die Seite nicht.
+    /// Basisdaten auf Seite 1 des Bauakte-Berichts im Stil eines ERP-Lieferscheins: oben der Steckbrief als zweispaltiges Feldraster
+    /// (Nummer, Status, Baustelle, Kunde, Ansprechpartner vor Ort, Zuständig, Ausführung, nächster Einsatz, Fläche, Estrich, Heizestrich,
+    /// offene Punkte, Belegreife), danach immer der Block „Bemerkungen“ (auch leer), dann alle übrigen Stammdaten in Abschnitten mit Kopf und
+    /// Linie: Bauvorhaben, Baustelle, Kunde, Beteiligte, Flächen nach Geschoss, Termine und Prüfungen, Kennwerte, Lexware Office, Erfassung.
+    /// Jede Angabe steht nur einmal; leere Angaben entfallen, „nicht erfasst“ nur dort, wo das Fehlen auf der Baustelle zählt.
+    /// Einsatzplanung, Aufgaben und Mängel und Lexware Office nur mit eingeschaltetem Modul und Leserecht, Erstbegehung und Belegreife nur
+    /// mit Modul. Preise und Beträge enthält die Seite nicht.
     /// </summary>
     private async Task<Action<Section, double, string>> BaseDataAsync(BauakteReportInfo info, CancellationToken cancellationToken)
     {
@@ -382,8 +381,6 @@ internal sealed class BauakteReportBuilder(
             var text = string.Join(separator, values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim()));
             return text.Length == 0 ? null : text;
         }
-
-        static string Rooms(int count) => count == 1 ? "1 Raum" : $"{count} Räumen";
 
         // Einsatzplanung
         IReadOnlyList<BauakteAssignmentInfo>? planned = modules.IsEnabled(AppModules.Planning) && granted.Contains(Permissions.PlanningRead)
@@ -400,71 +397,67 @@ internal sealed class BauakteReportBuilder(
         var showWork = granted.Contains(Permissions.WorkRead) && (modules.IsEnabled(AppModules.Tasks) || modules.IsEnabled(AppModules.Defects));
         var open = showWork ? (await work.ListAsync(info.Id, cancellationToken)).Where(w => w.IsOpen).ToList() : [];
         var overdue = open.Count(w => w.DueDate < today);
+        var openDefects = open.Count(w => w.IsDefect);
 
         // Steckbrief
         var rooms = info.Rooms;
         var heated = rooms.Where(r => r.UnderfloorHeating).ToList();
         var screeds = rooms.Where(r => r.ScreedType is not null).Select(r => r.ScreedType!).Distinct().ToList();
-        var profile = new List<InfoItem>
+        var profile = new List<Field>
         {
-            new("Baustelle", Address(info.Street, info.PostalCode, info.City) ?? Missing),
+            new("Bauvorhaben-Nr.", info.Number ?? "noch ohne Nummer"),
+            new("Status", BauaktePhases.Name(info.Phase)),
+            new("Baustelle", Address(info.Street, info.PostalCode, info.City, "\n") ?? Missing),
             new("Kunde", info.Customer?.Name ?? Missing),
             new("Ansprechpartner vor Ort", info.SiteContactName is null && info.SiteContactPhone is null
                 ? Missing : Join("\n", info.SiteContactName, info.SiteContactPhone is null ? null : $"Tel. {info.SiteContactPhone}")),
+            new("Zuständig", info.ResponsibleName ?? "nicht zugewiesen"),
             new("Ausführung", info.PlannedStart is null && info.PlannedEnd is null ? null
                 : info.PlannedEnd is null ? $"ab {Date(info.PlannedStart)}" : info.PlannedStart is null ? $"bis {Date(info.PlannedEnd)}"
                 : $"{Date(info.PlannedStart)} bis {Date(info.PlannedEnd)}"),
             new("Nächster Einsatz", planned is null ? null : next is null
                 ? (planned.Count == 0 ? "nicht eingeplant" : "kein weiterer geplant")
-                : Join("\n", Join(", ", next.Day.ToString("ddd, dd.MM.yyyy", German), next.StartTime is { } t ? $"{t:HH\\:mm} Uhr" : null),
-                    Join(", ", next.Activity, next.CrewName))),
-            new("Fläche und Estrich", rooms.Count == 0 ? null : Join("\n", $"{Number(rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {Rooms(rooms.Count)}",
-                screeds.Count > 0 ? string.Join(", ", screeds) : null,
-                heated.Count > 0 ? $"Heizestrich {Number(heated.Sum(r => r.AreaSquareMeters ?? 0))} m²" : "ohne Heizestrich")),
-            new("Offene Mängel und Aufgaben", showWork ? (open.Count == 0 ? "nichts offen"
-                : Join(", ", $"{open.Count(w => w.IsDefect)} {(open.Count(w => w.IsDefect) == 1 ? "Mangel" : "Mängel")}",
-                    $"{open.Count(w => !w.IsDefect)} {(open.Count(w => !w.IsDefect) == 1 ? "Aufgabe" : "Aufgaben")}",
+                : Join("\n", Join(", ", next.Day.ToString("ddd dd.MM.yyyy", German), next.StartTime is { } t ? $"{t:HH\\:mm} Uhr" : null),
+                    next.Activity, next.CrewName)),
+            new("Fläche", rooms.Count == 0 ? null : $"{Number(rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {RoomCount(rooms.Count)}"),
+            new("Estrich", screeds.Count > 0 ? string.Join("\n", screeds) : null),
+            new("Heizestrich", rooms.Count == 0 ? null : heated.Count > 0 ? $"{Number(heated.Sum(r => r.AreaSquareMeters ?? 0))} m²" : "ohne"),
+            new("Offene Punkte", showWork ? (open.Count == 0 ? "nichts offen"
+                : Join(", ", $"{openDefects} {(openDefects == 1 ? "Mangel" : "Mängel")}",
+                    $"{open.Count - openDefects} {(open.Count - openDefects == 1 ? "Aufgabe" : "Aufgaben")}",
                     overdue > 0 ? $"{overdue} überfällig" : null)) : null),
             new("Belegreif", checks is null ? null : ready is not null ? $"ja, seit {Date(DateOnly.FromDateTime(ready.PerformedAt.UtcDateTime))}"
                 : cm.Count > 0 ? "noch nicht" : null),
         };
 
-        // Bauvorhaben
-        var boxes = new List<(string Title, List<InfoItem> Items)>();
-        List<InfoItem> Group(string title)
-        {
-            var found = boxes.FirstOrDefault(b => string.Equals(b.Title, title, StringComparison.OrdinalIgnoreCase));
-            if (found.Items is not null)
-            {
-                return found.Items;
-            }
-
-            var items = new List<InfoItem>();
-            boxes.Add((title, items));
-            return items;
-        }
-
-        var project = Group("Bauvorhaben");
+        // Bemerkungen (immer als eigener Block): Storno- und Prüfgrund, Hinweise und Zugang, Beschreibung, mehrzeilige Felder des Formulars.
+        var remarks = new List<Field>();
         if (info.Phase == BauaktePhase.Cancelled)
         {
-            project.Add(new("Stornogrund", data?.CancellationReason, Wide: true));
+            remarks.Add(new("Stornogrund", data?.CancellationReason));
         }
 
         if (info.Phase == BauaktePhase.Review)
         {
-            project.Add(new("Grund der Abschlussprüfung", data?.ReviewReason, Wide: true));
+            remarks.Add(new("Abschlussprüfung", data?.ReviewReason));
         }
 
-        project.Add(new("Zuständig", info.ResponsibleName ?? "nicht zugewiesen"));
-        project.Add(new("Team", info.Team.Count > 0 ? string.Join(", ", info.Team) : null));
-        project.Add(new("Bauabschnitte", data is { Sections.Count: > 0 } ? string.Join(", ", data.Sections) : null));
-        var site = Group("Baustelle");
-        site.Add(new("E-Mail vor Ort", data?.SiteContactEmail));
-        site.Add(new("Koordinaten", data is { Latitude: { } lat, Longitude: { } lon }
-            ? $"{lat.ToString("0.00000", German)}, {lon.ToString("0.00000", German)}" : null));
+        remarks.Add(new("Hinweise und Zugang", info.SiteNotes));
+        remarks.Add(new("Beschreibung", info.Description));
 
-        // Kennwerte und eigene Felder in Gruppen und Reihenfolge des Formulars; Gruppen „Bauvorhaben“ und „Baustelle“ in die Kästen oben.
-        var figures = new List<InfoItem>();
+        // Abschnitte in fester Reihenfolge; Kennwerte und eigene Felder in Gruppen und Reihenfolge des Formulars.
+        var project = new List<Field>
+        {
+            new("Team", info.Team.Count > 0 ? string.Join(", ", info.Team) : null),
+            new("Bauabschnitte", data is { Sections.Count: > 0 } ? string.Join(", ", data.Sections) : null),
+        };
+        var site = new List<Field>
+        {
+            new("E-Mail vor Ort", data?.SiteContactEmail),
+            new("Koordinaten", data is { Latitude: { } lat, Longitude: { } lon }
+                ? $"{lat.ToString("0.00000", German)}, {lon.ToString("0.00000", German)}" : null),
+        };
+        var figures = new List<(string Group, List<Field> Items)>();
         if (data is not null)
         {
             var fields = await forms.FieldsAsync(FormSchemaKeys.Bauakte, cancellationToken);
@@ -472,16 +465,30 @@ internal sealed class BauakteReportBuilder(
             var json = System.Text.Json.JsonSerializer.SerializeToElement(data.Project, ProjectJson);
             foreach (var group in fields.Where(f => f.Path is { } path && path.StartsWith("project.", StringComparison.Ordinal)).GroupBy(f => f.Group ?? "Weitere Angaben"))
             {
-                var items = group.Select(f => Read(json, f.Path!["project.".Length..]) is { } v
-                    ? new InfoItem(f.Label, Format(f, v, lists), Wide: f.Type == "textarea") : default).Where(i => i.Label is not null).ToList();
-                if (string.Equals(group.Key, "Bauvorhaben", StringComparison.OrdinalIgnoreCase) || string.Equals(group.Key, "Baustelle", StringComparison.OrdinalIgnoreCase))
+                var items = new List<Field>();
+                foreach (var f in group)
                 {
-                    Group(group.Key).AddRange(items);
-                    continue;
+                    if (Read(json, f.Path!["project.".Length..]) is not { } v)
+                    {
+                        continue;
+                    }
+
+                    // Mehrzeilige Felder sind Bemerkungen.
+                    (f.Type == "textarea" ? remarks : items).Add(new(f.Label, Format(f, v, lists)));
                 }
 
-                figures.Add(new(group.Key, null, Heading: true));
-                figures.AddRange(items);
+                if (string.Equals(group.Key, "Bauvorhaben", StringComparison.OrdinalIgnoreCase))
+                {
+                    project.AddRange(items);
+                }
+                else if (string.Equals(group.Key, "Baustelle", StringComparison.OrdinalIgnoreCase))
+                {
+                    site.AddRange(items);
+                }
+                else
+                {
+                    figures.Add((group.Key, items));
+                }
             }
 
             // Eigene Felder, die nicht mehr im Formular stehen, gehen nicht verloren.
@@ -490,109 +497,193 @@ internal sealed class BauakteReportBuilder(
                 .Where(c => !known.Contains($"project.custom.{c.Key}")).ToList();
             if (orphans.Count > 0)
             {
-                figures.Add(new("Weitere Angaben", null, Heading: true));
-                figures.AddRange(orphans.Select(c => new InfoItem(c.Key, Format(new FormFieldInfo(c.Key, c.Key, "text", null, null), c.Value, lists))));
+                figures.Add(("Weitere Angaben", [.. orphans.Select(c => new Field(c.Key, Format(new FormFieldInfo(c.Key, c.Key, "text", null, null), c.Value, lists)))]));
             }
         }
 
-        // Freitexte zuletzt, über die ganze Breite.
-        project.Add(new("Beschreibung", info.Description, Wide: true));
-        site.Add(new("Hinweise und Zugang", info.SiteNotes, Wide: true));
-
         // Kunde (Name steht im Steckbrief)
-        var customer = new List<InfoItem>();
+        var customer = new List<Field>();
         if (info.Customer is { } c)
         {
             var details = data?.Customer;
             customer.Add(new("Kundennummer", c.CustomerNumber));
-            customer.Add(new("Anschrift", Address(c.Street, c.PostalCode, c.City)));
-            customer.Add(new("Telefon", details is { Phones.Count: > 0 } ? string.Join("\n", details.Phones) : c.Phone));
-            customer.Add(new("E-Mail", details is { Emails.Count: > 0 } ? string.Join("\n", details.Emails) : c.Email));
-            customer.Add(new("Rechnungsanschrift", details?.BillingAddress));
-            customer.Add(new("Lieferanschrift", details?.DeliveryAddress));
-            customer.Add(new("Ansprechpartner beim Kunden", details is { Persons.Count: > 0 }
-                ? string.Join("\n", details.Persons.Select(p => Join(", ", p.Name, p.Function, p.Phone, p.Email))) : null, Wide: true));
+            customer.Add(new("Anschrift", Address(c.Street, c.PostalCode, c.City, "\n")));
+            customer.Add(new("Telefon", details is { Phones.Count: > 0 } ? string.Join("\n", details.Phones.Select(Split)) : c.Phone));
+            customer.Add(new("E-Mail", details is { Emails.Count: > 0 } ? string.Join("\n", details.Emails.Select(Split)) : c.Email));
+            customer.Add(new("Rechnungsanschrift", details?.BillingAddress?.Replace(", ", "\n", StringComparison.Ordinal)));
+            customer.Add(new("Lieferanschrift", details?.DeliveryAddress?.Replace(", ", "\n", StringComparison.Ordinal)));
         }
 
-        // Beteiligte als Tabelle
-        var parties = (data?.Parties ?? []).Select(p => new string?[]
-        {
-            p.IsPrimary ? $"{p.Role}\n(Hauptkontakt)" : p.Role,
-            Join("\n", Join(", ", p.Name, p.Company), p.Address, p.Note),
-            string.Join("\n", p.Phones), string.Join("\n", p.Emails),
-        }).ToList();
+        var persons = data?.Customer?.Persons ?? [];
 
-        // Termine und Räume
-        var dates = new List<InfoItem>();
+        // Lange Einträge mit Zusatz in Klammern: Zusatz in die nächste Zeile statt Umbruch mitten in der Adresse.
+        static string Split(string entry) => entry.Length > 26 && entry.IndexOf(" (", StringComparison.Ordinal) is > 0 and var at
+            ? $"{entry[..at]}\n{entry[(at + 1)..]}" : entry;
+
+        // Termine und Prüfungen
+        var dates = new List<Field>();
         if (planned is not null)
         {
             // Die Kolonne des nächsten Einsatzes steht im Steckbrief.
             List<string> crews = [.. planned.Select(a => a.CrewName).OfType<string>().Distinct().Where(c => c != next?.CrewName)];
             dates.Add(new(next?.CrewName is null ? "Kolonnen" : "Weitere Kolonnen", crews.Count > 0 ? string.Join(", ", crews) : null));
             dates.Add(new("Einsätze", planned.Count > 0
-                ? $"{planned.Count} insgesamt, {planned.Count(a => a.Day < today)} erledigt, {planned.Count(a => a.Day >= today)} geplant" : null));
+                ? $"{planned.Count} insgesamt\n{planned.Count(a => a.Day < today)} erledigt, {planned.Count(a => a.Day >= today)} geplant" : null));
         }
 
         if (checks is not null)
         {
             var initial = checks.FirstOrDefault(i => i.Kind == InspectionKind.InitialInspection);
             dates.Add(new("Erstbegehung", initial is not null
-                ? (initial.NotRequired ? Join(", ", $"nicht notwendig ({PdfReport.DateTime(initial.PerformedAt)})", initial.Remarks) : $"durchgeführt am {PdfReport.DateTime(initial.PerformedAt)}")
+                ? (initial.NotRequired ? Join("\n", $"nicht notwendig, {PdfReport.DateTime(initial.PerformedAt)}", initial.Remarks) : $"durchgeführt\n{PdfReport.DateTime(initial.PerformedAt)}")
                 : info.InitialInspectionWaiver is { } waiver
-                    ? Join(", ", "nicht erforderlich", waiver.ByName, waiver.At is { } at ? PdfReport.DateTime(at) : null, waiver.Reason is null ? null : $"Begründung: {waiver.Reason}")
-                    : "erforderlich, noch nicht durchgeführt"));
-            dates.Add(new("CM-Messung", ready is not null ? $"{Number(ready.MeasuredCmPercent, 1)} CM-% am {PdfReport.DateTime(ready.PerformedAt)}"
-                : cm.Count > 0 ? $"zuletzt {Number(cm[^1].MeasuredCmPercent, 1)} CM-% am {PdfReport.DateTime(cm[^1].PerformedAt)}" : null));
+                    ? Join("\n", "nicht erforderlich", Join(", ", waiver.ByName, waiver.At is { } at ? PdfReport.DateTime(at) : null), waiver.Reason is null ? null : $"Begründung: {waiver.Reason}")
+                    : "erforderlich, noch offen"));
+            dates.Add(new("CM-Messung", ready is not null ? $"{Number(ready.MeasuredCmPercent, 1)} CM-%\n{PdfReport.DateTime(ready.PerformedAt)}"
+                : cm.Count > 0 ? $"zuletzt {Number(cm[^1].MeasuredCmPercent, 1)} CM-%\n{PdfReport.DateTime(cm[^1].PerformedAt)}" : null));
         }
 
-        var area = new List<InfoItem>();
-        if (rooms.Count > 0)
+        // Flächen nach Geschoss und Estrich (Tabelle mit Summe) und Kennzahlen der Räume
+        var floors = rooms.GroupBy(r => (Floor: r.Floor ?? string.Empty, Screed: r.ScreedType ?? string.Empty))
+            .Select(g => (g.Key.Floor, g.Key.Screed, Count: g.Count(), Area: g.Sum(r => r.AreaSquareMeters ?? 0), Heated: g.Where(r => r.UnderfloorHeating).Sum(r => r.AreaSquareMeters ?? 0)))
+            .ToList();
+        var roomFacts = rooms.Count == 0 ? [] : new List<Field>
         {
-            area.Add(new("Geschosse", Join(", ", [.. rooms.Select(r => r.Floor).Distinct()])));
-            area.Add(new("Estrichart je Fläche", Join("\n", [.. rooms.Where(r => r.ScreedType is not null).GroupBy(r => r.ScreedType!)
-                .Select(g => $"{g.Key}: {Number(g.Sum(r => r.AreaSquareMeters ?? 0))} m²")])));
-            area.Add(new("Estrichdicke", Range(rooms.Select(r => r.ThicknessMillimeters))));
-            area.Add(new("Dämmdicke", Range(rooms.Select(r => r.InsulationMillimeters))));
-            area.Add(new("Heizestrich", heated.Count > 0 ? $"in {Rooms(heated.Count)}" : null));
-            area.Add(new("Stand der Räume", string.Join(", ", rooms.GroupBy(r => r.Status).Select(g => $"{g.Count()} {g.Key}"))));
-        }
+            new("Estrichdicke", Range(rooms.Select(r => r.ThicknessMillimeters))),
+            new("Dämmdicke", Range(rooms.Select(r => r.InsulationMillimeters))),
+            new("Stand der Räume", string.Join(", ", rooms.GroupBy(r => r.Status).Select(g => $"{g.Count()} {g.Key}"))),
+        };
 
         // Lexware Office: Kontakt und Belege (nur Nummern und Datum, keine Beträge)
-        TableBox? lexware = null;
+        BauakteLexwareLinkInfo? lexware = null;
         if (modules.IsEnabled(AppModules.Lexware) && granted.Contains(Permissions.InvoicesRead))
         {
-            var links = await lexwareLinks.GetAsync(info.Id, data?.Customer?.Id, cancellationToken);
-            lexware = new TableBox("Lexware Office", [("Beleg", 2), ("Nummer", 2), ("Belegdatum", 1.5)],
-                [.. links.Vouchers.Select(v => new string?[] { v.Type, v.Number ?? "Entwurf ohne Nummer", v.Date is null ? null : Date(v.Date) })],
-                [new("Kontakt in Lexware", info.Customer is null ? null
-                    : Join(", ", links.ContactName, links.ContactNumber is null ? null : $"Kundennummer {links.ContactNumber}") ?? "nicht verknüpft")]);
+            lexware = await lexwareLinks.GetAsync(info.Id, data?.Customer?.Id, cancellationToken);
         }
 
-        var number = info.Number ?? "noch ohne Nummer";
-        var status = BauaktePhases.Name(info.Phase);
         return (section, width, content) =>
         {
-            AddProfile(section, width, number, info.Title, status, profile);
-            foreach (var (title, items) in boxes)
+            SectionHead(section, "Steckbrief");
+            AddFields(section, width, profile);
+
+            SectionHead(section, "Bemerkungen");
+            if (Filled(remarks).Count == 0)
             {
-                AddBoxes(section, width, new Box(title, items, 3));
+                Note(section, "Keine Bemerkungen");
+            }
+            else
+            {
+                AddFields(section, width, remarks, columns: 1);
             }
 
-            AddBoxes(section, width, new Box("Kunde", customer));
-            AddTableBox(section, width, new TableBox("Beteiligte und Kontakte", [("Rolle", 3.3), ("Name, Firma, Anschrift", 5.3), ("Telefon", 3.4), ("E-Mail", 4.5)], parties));
-            AddBoxes(section, width, new Box("Termine und Prüfungen", dates, 2), new Box("Räume und Flächen", area, 2));
-            AddBoxes(section, width, new Box("Kennwerte", figures, 3));
+            Block("Bauvorhaben", project);
+            Block("Baustelle", site);
+            if (customer.Count > 0 || persons.Count > 0)
+            {
+                SectionHead(section, "Kunde");
+                AddFields(section, width, customer);
+                if (persons.Count > 0)
+                {
+                    SubHead(section, "Ansprechpartner beim Kunden");
+                    var table = AddPositions(section, new("Name", 4.6), new("Funktion", 3.4), new("Telefon", 3.4), new("E-Mail", 5.1));
+                    foreach (var p in persons)
+                    {
+                        AddPosition(table, p.Name, p.Function, p.Phone, p.Email);
+                    }
+
+                    Close(section, table);
+                }
+            }
+
+            var parties = data?.Parties ?? [];
+            if (parties.Count > 0)
+            {
+                SectionHead(section, "Beteiligte und Kontakte");
+                var table = AddPositions(section, new("Rolle", 3.2), new("Name und Anschrift", 5.8), new("Telefon", 3.3), new("E-Mail", 4.2));
+                foreach (var p in parties)
+                {
+                    AddPosition(table, p.IsPrimary ? $"{p.Role}\n(Hauptkontakt)" : p.Role, Join("\n", p.Name, p.Company, p.Address, p.Note),
+                        string.Join("\n", p.Phones), string.Join("\n", p.Emails));
+                }
+
+                Close(section, table);
+            }
+
+            if (floors.Count > 0)
+            {
+                SectionHead(section, "Flächen nach Geschoss");
+                var table = AddPositions(section, new("Geschoss", 2.6), new("Estrich", 4.4), new("Räume", 2.0, true), new("Fläche", 3.5, true),
+                    new("davon Heizestrich", 4.0, true));
+                foreach (var f in floors)
+                {
+                    AddPosition(table, f.Floor, f.Screed, f.Count.ToString(German), $"{Number(f.Area)} m²", f.Heated > 0 ? $"{Number(f.Heated)} m²" : null);
+                }
+
+                AddSum(table, "Summe", null, rooms.Count.ToString(German), $"{Number(floors.Sum(f => f.Area))} m²", $"{Number(floors.Sum(f => f.Heated))} m²");
+                Space(section, 2);
+                AddFields(section, width, roomFacts);
+            }
+
+            Block("Termine und Prüfungen", dates);
+            if (figures.Any(f => Filled(f.Items).Count > 0))
+            {
+                SectionHead(section, "Kennwerte");
+                var first = true;
+                foreach (var (group, items) in figures.Where(f => Filled(f.Items).Count > 0))
+                {
+                    var sub = SubHead(section, group);
+                    if (first)
+                    {
+                        sub.Format.SpaceBefore = Unit.FromPoint(2);
+                        first = false;
+                    }
+
+                    AddFields(section, width, items);
+                }
+            }
+
             if (lexware is not null)
             {
-                AddTableBox(section, width, lexware);
+                SectionHead(section, "Lexware Office");
+                AddFields(section, width, [new("Kontakt in Lexware", info.Customer is null ? null
+                    : Join(", ", lexware.ContactName, lexware.ContactNumber is null ? null : $"Kundennummer {lexware.ContactNumber}") ?? "nicht verknüpft")], columns: 1);
+                if (lexware.Vouchers.Count > 0)
+                {
+                    var table = AddPositions(section, new("Beleg", 6.0), new("Nummer", 5.5), new("Belegdatum", 5.0));
+                    foreach (var v in lexware.Vouchers)
+                    {
+                        AddPosition(table, v.Type, v.Number ?? "Entwurf ohne Nummer", v.Date is null ? null : Date(v.Date));
+                    }
+
+                    Close(section, table);
+                }
+                else if (info.Customer is null)
+                {
+                    Note(section, "Keine Belege verknüpft.");
+                }
             }
 
-            AddBoxes(section, width,
-                new Box("Erfassung", [new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)} von {info.CreatedByName}"),
-                    new("Zuletzt geändert", data is null ? null : PdfReport.DateTime(data.UpdatedAt))], 1),
-                new Box("Inhalt des Berichts", [new("Inhalt", content)], 1));
+            Block("Erfassung",
+            [
+                new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
+                new("Zuletzt geändert", data is null ? null : PdfReport.DateTime(data.UpdatedAt)),
+                new("Inhalt", content),
+            ]);
+
+            void Block(string title, List<Field> fields)
+            {
+                if (Filled(fields).Count == 0)
+                {
+                    return;
+                }
+
+                SectionHead(section, title);
+                AddFields(section, width, fields);
+            }
         };
     }
+
+    private static string RoomCount(int count) => count == 1 ? "1 Raum" : $"{count} Räumen";
 
     private static readonly System.Text.Json.JsonSerializerOptions ProjectJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
@@ -653,46 +744,15 @@ internal sealed class BauakteReportBuilder(
         }
     }
 
-    /// <summary>
-    /// Erste Seite im Belegstil: Titel und Informationsblock rechts, Bauvorhaben als Betreff, darunter die Basisdaten (Bauakte-Bericht) oder die
-    /// Eckdaten (Erstbegehungsprotokoll, Auszüge ohne Übersicht).
-    /// </summary>
-    private void Cover(Section section, BauakteReportInfo info, string title, double width, int diary, int inspections, int work, int photos, int videos,
-        Action<Section, double, string>? baseData)
-    {
-        var content = $"{diary} Tagesberichte, {inspections} Prüfungen, {work} Aufgaben/Mängel, {photos} {(photos == 1 ? "Foto" : "Fotos")}"
-            + (videos > 0 ? $", {videos} {(videos == 1 ? "Video" : "Videos")}" : string.Empty);
-        if (baseData is not null)
-        {
-            // Aktennummer, Status und Bauvorhaben stehen groß im Steckbrief; der Kopf nennt nur, wann gedruckt wurde.
-            Head(section, title, [("Erstellt", PdfReport.DateTime(clock.GetUtcNow()))]);
-            baseData(section, width, content);
-            return;
-        }
-
-        Head(section, title,
-        [
-            ("Aktennummer", info.Number), ("Status", BauaktePhases.Name(info.Phase)), ("Zuständig", info.ResponsibleName),
-            ("Erstellt", PdfReport.DateTime(clock.GetUtcNow())),
-        ], $"Bauvorhaben {info.Title}");
-        AddFacts(section, width,
-            ("Baustelle", Address(info.Street, info.PostalCode, info.City)),
-            ("Kunde", info.Customer is { } c ? string.Join(", ", new[] { c.Name, Address(c.Street, c.PostalCode, c.City) }.Where(v => !string.IsNullOrWhiteSpace(v))) : null),
-            ("Ausführung", Period(info.PlannedStart, info.PlannedEnd)),
-            ("Fläche", info.Rooms.Count > 0 ? $"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m² in {info.Rooms.Count} Räumen" : null),
-            ("Inhalt", content),
-            ("Angelegt von", $"{info.CreatedByName} am {PdfReport.DateTime(info.CreatedAt)}"));
-    }
-
-    private static string? Address(string? street, string? postalCode, string? city)
+    private static string? Address(string? street, string? postalCode, string? city, string separator = ", ")
     {
         var place = string.Join(' ', new[] { postalCode, city }.Where(v => !string.IsNullOrWhiteSpace(v)));
-        var text = string.Join(", ", new[] { street, place }.Where(v => !string.IsNullOrWhiteSpace(v)));
+        var text = string.Join(separator, new[] { street, place }.Where(v => !string.IsNullOrWhiteSpace(v)));
         return text.Length == 0 ? null : text;
     }
 
     private static string? Period(DateOnly? from, DateOnly? to) =>
-        from is null && to is null ? null : $"{Date(from)} bis {Date(to)}";
+        from is null && to is null ? null : from is null ? $"bis {Date(to)}" : to is null ? $"ab {Date(from)}" : $"{Date(from)} bis {Date(to)}";
 
     private static string SafeName(string value)
     {
