@@ -78,7 +78,7 @@ Oben stehen Bild und Name der Unterhaltung, darunter bei Gruppen die Mitglieder.
   von …** sowie bei Fotos und Dokumenten aus älteren Nachrichten **In Bauakte übernehmen**.
 - **Entwürfe** bleiben je Unterhaltung erhalten, auch wenn Sie die App verlassen.
 
-![Eingabe](bilder/iphone-chat-anhang.jpg "Eingabe mit Standort und Hinweis auf Microsoft Teams")
+![Eingabe](bilder/iphone-chat-anhang.jpg "Eingabe mit geteiltem Standort")
 ![Diktat](bilder/iphone-chat-diktat.jpg "Diktat: gesprochener Text landet bearbeitbar im Eingabefeld")
 
 > **Hinweis:** Fotos und Dokumente, die früher im Chat verschickt wurden, bleiben sichtbar und lassen sich öffnen. **In
