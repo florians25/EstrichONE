@@ -158,7 +158,7 @@ Die Schaltflächen im Kopf:
     kopieren** bzw. **Link zum Kanal abrufen**).
   - **Teams-Chat löschen …** (Recht `teams.delete`), löscht den Chat in Teams nach Eintippen der Bauaktennummer;
     **Nur Verknüpfung lösen** lässt ihn in Teams bestehen. Ohne dieses Recht steht hier **Verknüpfung lösen**.
-- **Bearbeiten**: Bezeichnung, Baustelle, Termine, Beschreibung; im großen Fenster (Basisdaten links, Baustelle rechts).
+- **Bearbeiten**: Bezeichnung, Baustelle, Termine, Bemerkungen; im großen Fenster (Basisdaten links, Baustelle rechts).
 - **Aktionen**: alle Ausdrucke und weitere Funktionen:
 
 ![Menü Aktionen](bilder/bauakte-aktionen.png "Das Menü Aktionen der Bauakte"){halb}
@@ -224,9 +224,13 @@ der Mitte klappen Sie den Kopf ein, damit mehr Platz für den Inhalt bleibt.
 
 **Übersicht** fasst Basisdaten, Baustellendaten, Termine, den Stand der Dokumentation, offene Aufgaben, die nächsten
 Einsätze, neueste Dokumente, Freigaben, angeheftete Notizen, den Standort auf der Karte und die neuesten Bilder
-zusammen. Ganz oben stehen die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und
+zusammen. Ganz oben stehen die **Wichtigsten Angaben**: bis zu fünf Felder der Basisdaten, die Ihr Betrieb unter
+**Verwaltung** → **Stammdaten** → **Wichtigste Angaben** festlegt (ab Werk Estrichart, Nenndicke, Gesamtfläche,
+Fußbodenheizung und Ausführung von). Darunter folgen die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und
 Zugang** (farbig markiert, ein Feld für Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis
-3000 Zeichen), **Beschreibung** und eigene mehrzeilige Felder aus dem Formular. Das frühere zweite Feld
+3000 Zeichen), **Bemerkungen** (immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen)
+und eigene mehrzeilige Felder aus dem Formular. Alle übrigen Felder der Basisdaten stehen darunter unter **Alle
+Basisdaten**. Das frühere zweite Feld
 **Zugang / Besonderheiten** ist in **Hinweise und Zugang** aufgegangen; vorhandene Texte wurden dorthin übernommen.
 Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,

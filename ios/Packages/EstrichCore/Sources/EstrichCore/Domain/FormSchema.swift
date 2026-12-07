@@ -114,20 +114,38 @@ public struct FormSchema: Equatable, Sendable {
         }
     }
 
-    public init(key: String, version: Int, groups: [Group]) {
+    public init(key: String, version: Int, groups: [Group], keyFields: [String]? = nil) {
         self.key = key
         self.version = version
         self.groups = groups
+        self.configuredKeyFields = keyFields
     }
 
     public let key: String
     public let version: Int
     public let groups: [Group]
+    /// Wichtigste Angaben laut Server (Verwaltung › Stammdaten), `nil` bei älteren Servern.
+    public let configuredKeyFields: [String]?
+
+    /// Höchstzahl der Wichtigsten Angaben.
+    public static let maxKeyFields = 5
+    /// Vorgabe des Servers, wenn er (noch) keine Auswahl liefert.
+    public static let defaultKeyFields = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"]
+
+    /// Wichtigste Angaben in Anzeigereihenfolge: Auswahl des Büros bzw. Vorgabe, nur vorhandene Felder ohne mehrzeilige
+    /// Texte, höchstens fünf. Bemerkungen sind kein Feld des Schemas, sie stehen in der Bauakte immer separat.
+    public var keyFields: [Field] {
+        let byKey = Dictionary(fields.filter { $0.type != .textarea }.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        return (configuredKeyFields ?? Self.defaultKeyFields).filter { seen.insert($0).inserted }.compactMap { byKey[$0] }
+            .prefix(Self.maxKeyFields).map { $0 }
+    }
 
     public init?(_ data: JSONValue) {
         guard let groups = data["groups"]?.array else { return nil }
         key = data["key"]?.string ?? "bauakte"
         version = data["version"]?.number.map { Int($0) } ?? 0
+        configuredKeyFields = data["keyFields"]?.array.map { $0.compactMap(\.string) }
         self.groups = groups.compactMap { group in
             guard let key = group["key"]?.string else { return nil }
             let fields = (group["fields"]?.array ?? []).compactMap { field -> Field? in

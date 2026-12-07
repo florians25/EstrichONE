@@ -306,9 +306,11 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             if (modules.isOn(AppModules.PLANNING)) {
                 item(key = "next") { NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onMove = move) }
             }
-            // 3. Basisdaten (Leistung und Kennwerte)
+            // 3. Wichtigste Angaben (Verwaltung › Stammdaten), darunter aufklappbar „Alle Basisdaten“
             item(key = "keyData") { KeyData(session, b) }
-            // 4. Beschreibung, Hinweise und Zugang, angeheftete Notiz, fehlende Erstbegehung
+            // 4. Bemerkungen: immer sichtbar, auch leer
+            item(key = "remarks") { Remarks(b, viewOnly) }
+            // 5. Hinweise und Zugang, angeheftete Notiz, fehlende Erstbegehung
             item(key = "texts") { DescriptionAndHints(session, b, viewOnly) }
             // 5. Fotos, Videos und Dokumente
             item(key = "docs") { Documentation(session, b) }
@@ -507,12 +509,30 @@ private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointme
     }
 }
 
-/** Reihenfolge im Block „Beschreibung und Hinweise“: Beschreibung und weitere Freitexte, danach Hinweise und Zugang. */
-private fun textRank(block: de.estrichone.core.FreeText.Block): Int = if (block.important) 1 else 0
+/** Reihenfolge im Block „Hinweise“: Hinweise und Zugang zuerst, danach weitere Freitexte des Büros. */
+private fun textRank(block: de.estrichone.core.FreeText.Block): Int = if (block.important) 0 else 1
+
+/** Bemerkungen (description der Bauakte): immer sichtbar, auch leer („Keine Bemerkungen“), und direkt bearbeitbar. */
+@Composable
+private fun Remarks(b: Bauakte, viewOnly: Boolean) {
+    val nav = LocalNav.current
+    val text = b.description?.trim()?.takeIf { it.isNotEmpty() }
+    val edit = if (viewOnly) null else ({ nav.push(Route.Area(b.id, AreaKind.Project)) })
+    SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (viewOnly) null else if (text == null) "Hinzufügen" else "Bearbeiten",
+        onAction = { edit?.invoke() })
+    if (text != null) {
+        FreeTextCard(de.estrichone.core.FreeText.Block("description", de.estrichone.core.FreeText.REMARKS_LABEL, text), onEdit = edit)
+    } else {
+        SectionCard(Modifier.testTag("remarksEmpty")) {
+            Text(de.estrichone.core.FreeText.REMARKS_EMPTY, style = MaterialTheme.typography.bodyLarge, color = tones.textSecondary,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
+        }
+    }
+}
 
 /**
- * Beschreibung und Hinweise als zusammenhängender Block nach den Kennwerten: Beschreibung, Hinweise und Zugang (ein
- * Block), angeheftete Notizen; darunter bei Bedarf der Hinweis auf die fehlende Erstbegehung.
+ * Hinweise als zusammenhängender Block nach den Bemerkungen: Hinweise und Zugang (ein Block), weitere Freitexte des
+ * Büros, angeheftete Notizen; darunter bei Bedarf der Hinweis auf die fehlende Erstbegehung.
  */
 @Composable
 private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean) {
@@ -521,7 +541,7 @@ private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean)
     val blocks = remember(b) { de.estrichone.core.FreeText.blocks(b, schema).sortedBy { textRank(it) } }
     val pinned by session.local(b.id) { session.service.notes(b.id).filter { it.isPinned } }
     if (blocks.isNotEmpty() || pinned.isNotEmpty()) {
-        SectionHeader("Beschreibung und Hinweise")
+        SectionHeader("Hinweise")
         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
             blocks.forEach { block ->
                 FreeTextCard(block, onEdit = if (viewOnly) null else ({ nav.push(Route.Area(b.id, AreaKind.Project)) }))
@@ -587,7 +607,10 @@ private fun FreeTextCard(block: de.estrichone.core.FreeText.Block, onEdit: (() -
 }
 
 
-/** Leistung und Kennwerte: Estrichart, Dicke, Fläche, Termin zuerst, dazu die Räume; alle weiteren aufklappbar. */
+/**
+ * Wichtigste Angaben: die vom Büro gewählten Felder (bis zu fünf, feste Reihenfolge, auch ohne Wert), dazu die Räume;
+ * alle übrigen Basisdaten aufklappbar unter „Alle Basisdaten“. Ohne Schema die ersten fünf Kennwerte.
+ */
 @Composable
 private fun KeyData(session: Session, b: Bauakte) {
     val nav = LocalNav.current
@@ -595,27 +618,31 @@ private fun KeyData(session: Session, b: Bauakte) {
     val lists = remember(b.id) { session.service.valueLists() }
     val rooms by session.local(b.id) { session.service.rooms(b.id) }
     var expanded by remember(b.id) { mutableStateOf(false) }
-    // Mehrzeilige Freitexte stehen als eigene Textblöcke (DescriptionAndHints).
-    val fields = keyDataFirst(schema?.groups?.flatMap { it.fields }.orEmpty().filter { it.type != "textarea" }.mapNotNull { field ->
-        field.display(b.project[field.path.removePrefix("project.")], lists)?.let { field.label to it }
-    })
+    fun value(field: de.estrichone.core.FormField): String? =
+        field.display(if (field.path.startsWith("project.")) de.estrichone.core.FreeText.projectValue(b, field.path) else b.entity.data[field.path], lists)
+    val keyFields = schema?.keyFieldList().orEmpty()
+    val keyKeys = keyFields.map { it.key }.toSet()
+    // Mehrzeilige Freitexte stehen als eigene Textblöcke (Hinweise); Wichtigste Angaben nur oben.
+    val all = schema?.fields.orEmpty().filter { it.type != "textarea" }.mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
+    val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to value(it) }
+        else keyDataFirst(all.map { it.second to it.third }).take(de.estrichone.core.FormSchema.MAX_KEY_FIELDS)
+    val rest = all.filter { it.first !in keyKeys }.map { it.second to it.third }
     val roomsText = if (rooms.isEmpty()) null else {
         val area = rooms.mapNotNull { it.area }.sum()
         listOfNotNull(if (rooms.size == 1) "1 Raum" else "${rooms.size} Räume",
             area.takeIf { it > 0 }?.let { String.format(java.util.Locale.GERMANY, "%.1f m²", it) }).joinToString(", ")
     }
-    SectionHeader("Leistung und Kennwerte", action = if (LocalViewOnly.current) null else "Bearbeiten", onAction = { nav.push(Route.Area(b.id, AreaKind.Project)) })
-    SectionCard {
-        if (fields.isEmpty() && roomsText == null) {
+    SectionHeader("Wichtigste Angaben", action = if (LocalViewOnly.current) null else "Bearbeiten", onAction = { nav.push(Route.Area(b.id, AreaKind.Project)) })
+    SectionCard(Modifier.testTag("keyFacts")) {
+        if (facts.isEmpty() && rest.isEmpty() && roomsText == null) {
             RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Area(b.id, AreaKind.Project)) })
         }
-        val shown = if (expanded) fields else fields.take(4)
-        shown.forEachIndexed { index, (label, value) ->
+        facts.forEachIndexed { index, (label, value) ->
             if (index > 0) RowDivider(16.dp)
             KeyValueRow(label, value)
         }
         roomsText?.let {
-            if (shown.isNotEmpty()) RowDivider(16.dp)
+            if (facts.isNotEmpty()) RowDivider(16.dp)
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { nav.push(Route.Area(b.id, AreaKind.Rooms)) }.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text("Räume", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
@@ -623,22 +650,28 @@ private fun KeyData(session: Session, b: Bauakte) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp))
             }
         }
-        if (fields.size > 4) {
+        if (schema != null && rest.isNotEmpty()) {
             RowDivider(16.dp)
-            RowItem(if (expanded) "Weniger anzeigen" else "Alle Kennwerte (${fields.size})", titleColor = MaterialTheme.colorScheme.primary,
+            RowItem("Alle Basisdaten (${rest.size})", titleColor = MaterialTheme.colorScheme.primary,
                 onClick = { expanded = !expanded }, trailing = {
-                    Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Zuklappen" else "Aufklappen",
+                        tint = MaterialTheme.colorScheme.primary)
                 })
+            if (expanded) rest.forEach { (label, value) ->
+                RowDivider(16.dp)
+                KeyValueRow(label, value)
+            }
         }
     }
 }
 
 /** Bezeichnung links (sekundär), Wert rechts (betont): ruhige Tabellenzeile. */
 @Composable
-private fun KeyValueRow(label: String, value: String) {
+private fun KeyValueRow(label: String, value: String?) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1.4f).padding(start = 8.dp))
+        Text(value ?: "Keine Angabe", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End,
+            color = if (value == null) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1.4f).padding(start = 8.dp))
     }
 }
 

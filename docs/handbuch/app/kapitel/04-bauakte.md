@@ -54,7 +54,7 @@ es an derselben Adresse schon eine Bauakte, weist die App darauf hin und bietet 
 
 ## Die Bauakte im Überblick
 
-![Bauakte oben](bilder/iphone-bauakte.jpg "Kopf mit Status und Adresse, Aktionsleiste, Basisdaten und Beschreibung")
+![Bauakte oben](bilder/iphone-bauakte.jpg "Kopf mit Status und Adresse, Aktionsleiste, Wichtigste Angaben und Bemerkungen")
 ![Bauakte Mitte](bilder/iphone-bauakte-mitte.jpg "Fotos und Videos, Dokumente aus Lexware Office")
 ![Bauakte unten](bilder/iphone-bauakte-unten.jpg "Kontakte, offene Aufgaben und Mängel, Verlauf")
 
@@ -67,10 +67,12 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
    Bauleiter und weitere), **Chat** (Chat der Baustelle im Tab **Chat**), **Foto**, **Material** (Material anfordern,
    Abschnitt „Materialbedarf“) und, wenn verknüpft, **Teams**.
 2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
-3. **Basisdaten und Beschreibung**: die vier wichtigsten Kennwerte, zuerst **Estrichart**, **Dicke**, **Fläche** und
-   **Termin** (soweit erfasst), darunter die **Beschreibung**, **Räume und Flächen** mit Fortschritt und **Alle
-   Basisdaten**. **Bearbeiten** ändert sie.
-4. **Bemerkungen und Hinweise**: gut lesbare Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für
+3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**,
+   **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Ausführung von**), auch ohne Eintrag („Keine Angabe“).
+   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern. **Bearbeiten** ändert sie.
+4. **Bemerkungen**: immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“. **Hinzufügen** bzw.
+   **Bearbeiten** öffnet die Basisdaten mit dem Feld **Bemerkungen**. Danach folgen die **Hinweise**: gut lesbare
+   Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für
    Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen), weitere mehrzeilige Felder Ihres Betriebs,
    angeheftete Notizen und der Hinweis der Disposition für heute. Zeilenumbrüche bleiben erhalten, Telefonnummern,
    E-Mail-Adressen und Links lassen sich antippen, lange Texte öffnet **Mehr anzeigen**.
@@ -262,7 +264,7 @@ zusätzlich unter **Meine Aufgaben** (Kapitel 3).
 
 **Notiz schreiben** legt eine kurze Notiz an, die alle in der Bauakte sehen, z. B. „Schlüssel beim Nachbarn
 (Nr. 5)“. Das Feld ist mehrzeilig, Zeilenumbrüche bleiben erhalten. Notizen, die im Büro **angeheftet** wurden,
-stehen in der Übersicht unter **Bemerkungen und Hinweise** und auf der Heute-Seite in der Karte des Einsatzes. Der **Änderungsverlauf**
+stehen in der Übersicht unter **Hinweise** und auf der Heute-Seite in der Karte des Einsatzes. Der **Änderungsverlauf**
 in **Notizen und Verlauf** zeigt, wer was wann geändert hat; er ist nur mit Verbindung zum Server verfügbar.
 
 ## Erstbegehung

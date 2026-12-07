@@ -19,6 +19,11 @@ object FreeText {
     const val SITE_NOTES_HELP = "Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort, Behinderungen"
     const val SITE_NOTES_MAX = 3000
 
+    /** Bemerkungen (description der Bauakte): in der Bauakte immer sichtbar, auch leer; kein wählbares Feld der Wichtigsten Angaben. */
+    const val REMARKS_LABEL = "Bemerkungen"
+    const val REMARKS_EMPTY = "Keine Bemerkungen"
+    const val REMARKS_MAX = 4000
+
     /** Früheres Feld „Zugang / Besonderheiten“: aufgegangen in „Hinweise und Zugang“; ältere Server liefern es noch. */
     const val RETIRED_ACCESS_PATH = "project.siteAccess"
 
@@ -92,13 +97,12 @@ object FreeText {
 
     /**
      * Textblöcke der Bauakte: Hinweise und Zugang (ein hervorgehobener Block, auch wenn ein älterer Server den Zugang noch
-     * getrennt liefert), Beschreibung, dann eigene mehrzeilige Felder aus dem Formular-Schema. Nur Blöcke mit Inhalt, damit
-     * die Bauakte ruhig bleibt.
+     * getrennt liefert), dann eigene mehrzeilige Felder aus dem Formular-Schema. Nur Blöcke mit Inhalt, damit die Bauakte
+     * ruhig bleibt. Die Bemerkungen (description) stehen immer in einem eigenen Abschnitt.
      */
     fun blocks(b: Bauakte, schema: FormSchema?): List<Block> {
         val out = mutableListOf<Block>()
         b.siteNotesAndAccess?.let { out += Block("siteNotes", SITE_NOTES_LABEL, it, important = true) }
-        b.description?.trim()?.takeIf { it.isNotEmpty() }?.let { out += Block("description", "Beschreibung", it) }
         schema?.groups?.flatMap { it.fields }?.filter { it.type == "textarea" && it.path != RETIRED_ACCESS_PATH }?.forEach { field ->
             val value = (projectValue(b, field.path) as? JsonPrimitive)?.contentOrNull?.trim()
             if (!value.isNullOrEmpty()) out += Block(field.key, field.label, value, fromSchema = true)

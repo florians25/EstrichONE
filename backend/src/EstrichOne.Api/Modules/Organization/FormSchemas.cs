@@ -24,6 +24,12 @@ public sealed class FormSchema : IVersionedEntity
     public Guid Id { get; private set; }
     public string Key { get; private set; } = string.Empty;
     public string Definition { get; private set; } = "[]";
+
+    /// <summary>
+    /// Nur Formular „bauakte“: Schlüssel der „Wichtigsten Angaben“ (höchstens fünf, geordnet) als JSON-Liste, in der Verwaltung
+    /// gewählt. <c>null</c>: Vorgabe (<see cref="BauakteKeyFields.Default"/>).
+    /// </summary>
+    public string? KeyFields { get; private set; }
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -35,6 +41,8 @@ public sealed class FormSchema : IVersionedEntity
     public static FormSchema Create(Guid id, string key, string definition) => new() { Id = id, Key = key, Definition = definition };
 
     public void Change(string definition) => Definition = definition;
+
+    public void ChangeKeyFields(string? keyFields) => KeyFields = keyFields;
 }
 
 internal sealed class FormSchemaConfiguration : IEntityTypeConfiguration<FormSchema>
@@ -46,6 +54,7 @@ internal sealed class FormSchemaConfiguration : IEntityTypeConfiguration<FormSch
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Property(e => e.Key).HasMaxLength(40);
         builder.Property(e => e.Definition).HasColumnType("jsonb");
+        builder.Property(e => e.KeyFields).HasColumnType("jsonb");
         builder.HasIndex(e => e.Key).IsUnique();
     }
 }
@@ -71,8 +80,51 @@ public sealed record FormSchemaGroup(
 
 public sealed record ValueListOption(string Key, string Label, string? ShortLabel);
 
+/// <param name="KeyFields">
+/// Nur Formular „bauakte“: Schlüssel der „Wichtigsten Angaben“ in Anzeigereihenfolge (höchstens fünf, nur vorhandene Felder),
+/// gewählt in der Verwaltung oder die Vorgabe. Alle übrigen Felder stehen unter „Alle Basisdaten“. Fehlt bei älteren Servern.
+/// </param>
 public sealed record FormSchemaResponse(Guid Id, string Key, long Version, IReadOnlyList<FormSchemaGroup> Groups,
-    IReadOnlyDictionary<string, IReadOnlyList<ValueListOption>>? Lists = null);
+    IReadOnlyDictionary<string, IReadOnlyList<ValueListOption>>? Lists = null, IReadOnlyList<string>? KeyFields = null);
+
+/// <summary>Wählbares Feld für die „Wichtigsten Angaben“.</summary>
+public sealed record BauakteKeyFieldOption(string Key, string Label, string Type, string Group);
+
+/// <param name="KeyFields">Wirksame Auswahl in Anzeigereihenfolge (gespeicherte Auswahl oder Vorgabe, nur vorhandene Felder).</param>
+/// <param name="IsDefault">Keine eigene Auswahl gespeichert: Es gilt die Vorgabe.</param>
+/// <param name="DefaultKeyFields">Vorgabe ab Werk (nur vorhandene Felder).</param>
+/// <param name="MaxCount">Höchstzahl der Wichtigsten Angaben (5).</param>
+/// <param name="Available">Wählbare Felder in der Reihenfolge des Formulars (ohne mehrzeilige Texte; Bemerkungen stehen immer separat).</param>
+public sealed record BauakteKeyFieldsResponse(IReadOnlyList<string> KeyFields, bool IsDefault, IReadOnlyList<string> DefaultKeyFields, int MaxCount,
+    IReadOnlyList<BauakteKeyFieldOption> Available, long Version);
+
+/// <param name="KeyFields">Schlüssel in Anzeigereihenfolge (0 bis 5, ohne Doppelte, nur Felder des Formulars); <c>null</c> stellt die Vorgabe wieder her.</param>
+public sealed record SaveBauakteKeyFieldsRequest(IReadOnlyList<string>? KeyFields);
+
+/// <summary>
+/// „Wichtigste Angaben“ der Bauakte: bis zu fünf Felder der Basisdaten, die Web, Apps und Ausdrucke vorne zeigen; der Rest steht
+/// unter „Alle Basisdaten“. Bemerkungen (Freitext der Bauakte) sind kein wählbares Feld, sie stehen immer separat.
+/// </summary>
+public static class BauakteKeyFields
+{
+    public const int Max = 5;
+
+    /// <summary>Vorgabe: was die Kolonne zuerst braucht.</summary>
+    public static readonly IReadOnlyList<string> Default = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"];
+
+    /// <summary>Wählbar sind alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke).</summary>
+    public static bool Selectable(FormSchemaField field) => field.Type != "textarea";
+
+    public static IReadOnlyList<string>? Stored(FormSchema schema) =>
+        schema.KeyFields is null ? null : JsonSerializer.Deserialize<List<string>>(schema.KeyFields, FormSchemaEndpoints.Json) ?? [];
+
+    /// <summary>Wirksame Auswahl: gespeichert oder Vorgabe, nur vorhandene wählbare Felder, höchstens fünf.</summary>
+    public static IReadOnlyList<string> Effective(FormSchema schema, IReadOnlyList<FormSchemaGroup> groups)
+    {
+        var available = groups.SelectMany(g => g.Fields).Where(Selectable).Select(f => f.Key).ToHashSet();
+        return [.. (Stored(schema) ?? Default).Where(available.Contains).Distinct().Take(Max)];
+    }
+}
 
 public sealed record SaveFormSchemaRequest([property: Required] IReadOnlyList<FormSchemaGroup> Groups);
 
@@ -189,13 +241,24 @@ internal static partial class FormSchemaEndpoints
             .WithSummary("Formular-Designer: Gruppen und Felder speichern (eingebaute Felder und eigene Felder)")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.SettingsManage);
+        group.MapGet("/bauakte/key-fields", GetKeyFieldsAsync).WithName("GetBauakteKeyFields")
+            .WithSummary("Wichtigste Angaben der Bauakte: gewählte Felder in Anzeigereihenfolge (bzw. Vorgabe) und wählbare Felder")
+            .RequirePermission(Permissions.BauaktenRead);
+        group.MapPut("/bauakte/key-fields", SaveKeyFieldsAsync).WithName("SaveBauakteKeyFields")
+            .WithSummary("Wichtigste Angaben der Bauakte festlegen (bis zu 5 Felder, geordnet; null stellt die Vorgabe wieder her)")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .RequirePermission(Permissions.SettingsManage);
     }
 
     internal static IReadOnlyList<FormSchemaGroup> Groups(FormSchema schema) =>
         JsonSerializer.Deserialize<List<FormSchemaGroup>>(schema.Definition, Json) ?? [];
 
-    internal static FormSchemaResponse ToResponse(FormSchema schema, IReadOnlyDictionary<string, IReadOnlyList<ValueListOption>>? lists = null) =>
-        new(schema.Id, schema.Key, schema.Version, Groups(schema), lists);
+    internal static FormSchemaResponse ToResponse(FormSchema schema, IReadOnlyDictionary<string, IReadOnlyList<ValueListOption>>? lists = null)
+    {
+        var groups = Groups(schema);
+        return new(schema.Id, schema.Key, schema.Version, groups, lists,
+            schema.Key == FormSchemaKeys.Bauakte ? BauakteKeyFields.Effective(schema, groups) : null);
+    }
 
     private static async Task<Results<Ok<FormSchemaResponse>, ProblemHttpResult>> GetAsync(
         string key, EstrichOneDbContext db, IValueLists valueLists, HttpContext http, CancellationToken cancellationToken)
@@ -212,7 +275,7 @@ internal static partial class FormSchemaEndpoints
             .Where(l => used.Contains(l.Key))
             .ToDictionary(l => l.Key, l => (IReadOnlyList<ValueListOption>)l.Value.Where(e => e.IsActive).Select(e => new ValueListOption(e.Key, e.Label, e.ShortLabel)).ToList());
         http.Response.Headers.ETag = $"\"{schema.Version}\"";
-        return TypedResults.Ok(new FormSchemaResponse(schema.Id, schema.Key, schema.Version, groups, lists));
+        return TypedResults.Ok(ToResponse(schema, lists));
     }
 
     private static async Task<Results<Ok<FormSchemaResponse>, ProblemHttpResult>> SaveAsync(
@@ -300,6 +363,77 @@ internal static partial class FormSchemaEndpoints
         return TypedResults.Ok(ToResponse(schema));
     }
 
+    private static async Task<FormSchema> BauakteSchemaAsync(EstrichOneDbContext db, CancellationToken cancellationToken)
+    {
+        var schema = await db.Set<FormSchema>().SingleOrDefaultAsync(s => s.Key == FormSchemaKeys.Bauakte, cancellationToken);
+        if (schema is null)
+        {
+            schema = FormSchema.Create(Guid.CreateVersion7(), FormSchemaKeys.Bauakte, JsonSerializer.Serialize(BauakteFormFields.Default(), Json));
+            db.Add(schema);
+        }
+
+        return schema;
+    }
+
+    private static BauakteKeyFieldsResponse KeyFieldsResponse(FormSchema schema)
+    {
+        var groups = Groups(schema);
+        var available = groups.SelectMany(g => g.Fields.Where(BauakteKeyFields.Selectable).Select(f => new BauakteKeyFieldOption(f.Key, f.Label, f.Type, g.Label))).ToList();
+        var keys = available.Select(a => a.Key).ToHashSet();
+        return new(BauakteKeyFields.Effective(schema, groups), schema.KeyFields is null, [.. BauakteKeyFields.Default.Where(keys.Contains)],
+            BauakteKeyFields.Max, available, schema.Version);
+    }
+
+    private static async Task<Ok<BauakteKeyFieldsResponse>> GetKeyFieldsAsync(EstrichOneDbContext db, CancellationToken cancellationToken)
+    {
+        var schema = await db.Set<FormSchema>().AsNoTracking().SingleOrDefaultAsync(s => s.Key == FormSchemaKeys.Bauakte, cancellationToken)
+            ?? FormSchema.Create(Guid.Empty, FormSchemaKeys.Bauakte, JsonSerializer.Serialize(BauakteFormFields.Default(), Json));
+        return TypedResults.Ok(KeyFieldsResponse(schema));
+    }
+
+    private static async Task<Results<Ok<BauakteKeyFieldsResponse>, ProblemHttpResult>> SaveKeyFieldsAsync(
+        SaveBauakteKeyFieldsRequest request, EstrichOneDbContext db, IAuditLog audit, ICurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        var schema = await BauakteSchemaAsync(db, cancellationToken);
+        var fields = Groups(schema).SelectMany(g => g.Fields).ToDictionary(f => f.Key);
+        if (request.KeyFields is { } keys)
+        {
+            if (keys.Count > BauakteKeyFields.Max)
+            {
+                return KeyFieldProblem("TOO_MANY_KEY_FIELDS", $"Höchstens {BauakteKeyFields.Max} wichtigste Angaben.");
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var key in keys)
+            {
+                if (!seen.Add(key))
+                {
+                    return KeyFieldProblem("DUPLICATE_KEY_FIELD", $"Das Feld „{(fields.TryGetValue(key, out var d) ? d.Label : key)}“ ist doppelt gewählt.");
+                }
+
+                if (!fields.TryGetValue(key, out var field))
+                {
+                    return KeyFieldProblem("UNKNOWN_KEY_FIELD", $"Unbekanntes Feld „{key}“. Wählbar sind die Felder des Formulars Basisdaten.");
+                }
+
+                if (!BauakteKeyFields.Selectable(field))
+                {
+                    return KeyFieldProblem("UNKNOWN_KEY_FIELD", $"Das Feld „{field.Label}“ ist ein mehrzeiliger Text und steht immer als eigener Textblock.");
+                }
+            }
+        }
+
+        schema.ChangeKeyFields(request.KeyFields is null ? null : JsonSerializer.Serialize(request.KeyFields, Json));
+        audit.Record("formSchema.keyFieldsSaved", currentUser.UserId, "formSchema", FormSchemaKeys.Bauakte,
+            new Dictionary<string, string?> { ["keyFields"] = request.KeyFields is null ? "(Vorgabe)" : string.Join(',', request.KeyFields) });
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(KeyFieldsResponse(schema));
+    }
+
+    private static ProblemHttpResult KeyFieldProblem(string code, string detail) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Ungültige Auswahl", detail: detail,
+            extensions: new Dictionary<string, object?> { ["code"] = code });
+
     /// <summary>Ziel einer Erstbegehungs-Angabe: eingebautes Basisdaten-Feld oder eigenes Feld (project.custom.x).</summary>
     private static bool ValidTarget(string target) =>
         BauakteFormFields.Builtin.Values.Any(b => b.Path == target)
@@ -336,5 +470,18 @@ internal sealed class FormSchemaStore(EstrichOneDbContext db) : IFormSchemas
     {
         var schema = await db.Set<FormSchema>().AsNoTracking().SingleOrDefaultAsync(s => s.Key == schemaKey, cancellationToken);
         return schema is null ? [] : [.. FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields.Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List, f.Path, g.Label)))];
+    }
+
+    public async Task<IReadOnlyList<FormFieldInfo>> KeyFieldsAsync(CancellationToken cancellationToken)
+    {
+        var schema = await db.Set<FormSchema>().AsNoTracking().SingleOrDefaultAsync(s => s.Key == FormSchemaKeys.Bauakte, cancellationToken);
+        if (schema is null)
+        {
+            return [];
+        }
+
+        var groups = FormSchemaEndpoints.Groups(schema);
+        var fields = groups.SelectMany(g => g.Fields.Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List, f.Path, g.Label))).ToDictionary(f => f.Key);
+        return [.. BauakteKeyFields.Effective(schema, groups).Select(k => fields[k])];
     }
 }

@@ -30,7 +30,36 @@ export interface SchemaField {
 
 export interface SchemaGroup { key: string; label: string; fields: SchemaField[] }
 export interface ListOption { key: string; label: string; shortLabel: string | null }
-export interface FormSchema { id: string; key: string; version: number; groups: SchemaGroup[]; lists: Record<string, ListOption[]> }
+export interface FormSchema {
+	id: string; key: string; version: number; groups: SchemaGroup[]; lists: Record<string, ListOption[]>;
+	/** Nur „bauakte“: Wichtigste Angaben in Anzeigereihenfolge (Verwaltung › Stammdaten); fehlt bei älteren Servern. */
+	keyFields?: string[] | null;
+}
+
+/** Höchstzahl der Wichtigsten Angaben. */
+export const KEY_FIELDS_MAX = 5;
+/** Vorgabe des Servers, falls er noch keine Auswahl liefert (ältere Server). */
+export const DEFAULT_KEY_FIELDS = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"];
+
+/** Für die Wichtigsten Angaben wählbar: alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke). */
+export function isKeyFieldSelectable(f: SchemaField): boolean {
+	return f.type !== "textarea";
+}
+
+/** Wichtigste Angaben: Schlüssel in Anzeigereihenfolge, nur vorhandene wählbare Felder, höchstens fünf. */
+export function keyFieldKeys(schema: FormSchema): string[] {
+	const available = new Set(fieldsOf(schema).filter(isKeyFieldSelectable).map((f) => f.key));
+	return [...new Set(schema.keyFields ?? DEFAULT_KEY_FIELDS)].filter((k) => available.has(k)).slice(0, KEY_FIELDS_MAX);
+}
+
+/** Wichtigste Angaben mit lesbaren Werten; leere Felder stehen mit „Keine Angabe“ da, damit die Reihe immer gleich aussieht. */
+export function keyFacts(schema: FormSchema, b: Pick<BauakteDetail, "project" | "plannedStart" | "plannedEnd"> | null): { key: string; label: string; value: string }[] {
+	const byKey = new Map(fieldsOf(schema).map((f) => [f.key, f]));
+	return keyFieldKeys(schema).map((k) => byKey.get(k)!).map((f) => {
+		const v = readValue(b, f.path);
+		return { key: f.key, label: f.label, value: v === null || v === undefined || v === "" ? "Keine Angabe" : displayValue(schema, f, v) };
+	});
+}
 
 const cached = new Map<string, Promise<FormSchema | null>>();
 
@@ -146,10 +175,12 @@ export function displayValue(schema: FormSchema, f: SchemaField, v: unknown): st
 
 /** Gruppen mit lesbaren Werten für die Basisdaten-Anzeige. */
 export function viewGroups(schema: FormSchema, b: Pick<BauakteDetail, "project" | "plannedStart" | "plannedEnd"> | null,
-	options: { skipTextareas?: boolean } = {}): { label: string; rows: { label: string; value: string }[] }[] {
-	// Mehrzeilige Freitexte stehen auf Wunsch als eigene Textblöcke (util/freeText.ts) statt in der Spaltenansicht.
+	options: { skipTextareas?: boolean; skipKeys?: Iterable<string> } = {}): { label: string; rows: { label: string; value: string }[] }[] {
+	// Mehrzeilige Freitexte stehen auf Wunsch als eigene Textblöcke (util/freeText.ts) statt in der Spaltenansicht,
+	// die Wichtigsten Angaben auf Wunsch nur oben (skipKeys).
+	const skip = new Set(options.skipKeys ?? []);
 	return schema.groups
-		.map((g) => ({ label: g.label, rows: g.fields.filter((f) => !(options.skipTextareas && f.type === "textarea"))
+		.map((g) => ({ label: g.label, rows: g.fields.filter((f) => !(options.skipTextareas && f.type === "textarea") && !skip.has(f.key))
 			.map((f) => ({ label: f.label, value: displayValue(schema, f, readValue(b, f.path)) })) }))
 		.filter((g) => g.rows.length > 0);
 }

@@ -794,7 +794,7 @@ private fun ProjectArea(id: String) {
             // Freitexte mehrzeilig (wachsen mit dem Text); Zeilenumbrüche bleiben erhalten.
             DictationField(siteNotes, { siteNotes = it.take(de.estrichone.core.FreeText.SITE_NOTES_MAX) }, de.estrichone.core.FreeText.SITE_NOTES_LABEL, minLines = 3)
             Text(de.estrichone.core.FreeText.SITE_NOTES_HELP, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
-            DictationField(description, { description = it }, "Beschreibung", minLines = 4)
+            DictationField(description, { description = it.take(de.estrichone.core.FreeText.REMARKS_MAX) }, de.estrichone.core.FreeText.REMARKS_LABEL, minLines = 4)
             schema?.groups?.forEach { group ->
                 Text(group.label, style = SectionTitle, modifier = Modifier.padding(top = 12.dp))
                 group.fields.forEach { field ->

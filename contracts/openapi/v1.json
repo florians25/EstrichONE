@@ -4343,6 +4343,82 @@
         ]
       }
     },
+    "/api/v1/forms/bauakte/key-fields": {
+      "get": {
+        "tags": [
+          "Stammdaten"
+        ],
+        "summary": "Wichtigste Angaben der Bauakte: gewählte Felder in Anzeigereihenfolge (bzw. Vorgabe) und wählbare Felder",
+        "operationId": "GetBauakteKeyFields",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BauakteKeyFieldsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Stammdaten"
+        ],
+        "summary": "Wichtigste Angaben der Bauakte festlegen (bis zu 5 Felder, geordnet; null stellt die Vorgabe wieder her)",
+        "operationId": "SaveBauakteKeyFields",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBauakteKeyFieldsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BauakteKeyFieldsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/contacts": {
       "get": {
         "tags": [
@@ -37483,6 +37559,71 @@
           }
         }
       },
+      "BauakteKeyFieldOption": {
+        "required": [
+          "key",
+          "label",
+          "type",
+          "group"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          }
+        }
+      },
+      "BauakteKeyFieldsResponse": {
+        "required": [
+          "keyFields",
+          "isDefault",
+          "defaultKeyFields",
+          "maxCount",
+          "available",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "keyFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "defaultKeyFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "maxCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BauakteKeyFieldOption"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "BauakteLexwareResponse": {
         "required": [
           "bauakteId",
@@ -46123,6 +46264,15 @@
               "items": {
                 "$ref": "#/components/schemas/ValueListOption"
               }
+            }
+          },
+          "keyFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -57925,6 +58075,23 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        }
+      },
+      "SaveBauakteKeyFieldsRequest": {
+        "required": [
+          "keyFields"
+        ],
+        "type": "object",
+        "properties": {
+          "keyFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
             }
           }
         }

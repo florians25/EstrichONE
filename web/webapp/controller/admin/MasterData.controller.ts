@@ -6,16 +6,17 @@ import { openForm } from "../../util/forms";
 import { uuidv7 } from "../../util/ids";
 import { documentCategories, options } from "../../util/labels";
 import { listNames, valueLists, type ValueListItem } from "../../util/valueLists";
-import { bauakteSchema, formSchema, fieldsOf, type FormSchema, type SchemaField, type SchemaFieldType } from "../../util/formSchema";
+import { bauakteSchema, formSchema, fieldsOf, KEY_FIELDS_MAX, type FormSchema, type SchemaField, type SchemaFieldType } from "../../util/formSchema";
+import { keyFieldRows, moveKeyField, type KeyFieldOption, type KeyFieldSettings } from "../../util/keyFields";
 import { invalidateCatalog, roomsToText, textToRooms, type CatalogEntry, type CatalogKind, type TemplateRoom } from "../../util/catalog";
 
-type Tab = CatalogKind | "valueList" | "form" | "inspectionForm";
+type Tab = CatalogKind | "valueList" | "form" | "inspectionForm" | "keyFields";
 const addTexts: Record<Tab, string> = {
 	textBlock: "Textbaustein anlegen", folderTemplate: "Ordnervorlage anlegen", bauakteTemplate: "Vorlage anlegen",
-	valueList: "Eintrag anlegen", form: "Feld hinzufügen", inspectionForm: "Prüfpunkt oder Feld hinzufügen",
+	valueList: "Eintrag anlegen", form: "Feld hinzufügen", inspectionForm: "Prüfpunkt oder Feld hinzufügen", keyFields: "",
 };
 const tabTitles: Record<Tab, string> = {
-	valueList: "Wertelisten", form: "Formular: Basisdaten", inspectionForm: "Formular: Erstbegehung", textBlock: "Textbausteine",
+	valueList: "Wertelisten", form: "Formular: Basisdaten", inspectionForm: "Formular: Erstbegehung", keyFields: "Wichtigste Angaben der Bauakte", textBlock: "Textbausteine",
 	folderTemplate: "Ordnervorlagen der Dokumentablage", bauakteTemplate: "Bauakten-Vorlagen",
 };
 const formHints: Record<string, string> = {
@@ -54,7 +55,8 @@ interface FormRow { group: boolean; gi: number; fi: number; label: string; typeT
 export default class MasterData extends BaseController {
 	onInit(): void {
 		this.local({ tab: "textBlock", addText: addTexts.textBlock, tabTitle: tabTitles.textBlock, formHint: "", canManage: false, textBlock: [], folderTemplate: [], bauakteTemplate: [],
-			list: "screedType", lists: [], listItems: [], formRows: [], formDirty: false });
+			list: "screedType", lists: [], listItems: [], formRows: [], formDirty: false,
+			keyFields: [], keyFieldChoices: [], keyFieldsMax: KEY_FIELDS_MAX, keyFieldsDefault: true, keyFieldsDirty: false });
 	}
 
 	onRouteMatched(): void {
@@ -79,7 +81,7 @@ export default class MasterData extends BaseController {
 			...e, roomsText: ((e.content.rooms as TemplateRoom[]) ?? []).map((r) => [r.name, r.floor].filter(Boolean).join(" ")).join(", ") || "–",
 		})));
 		invalidateCatalog();
-		await Promise.all([this.loadLists(), this.loadForm()]);
+		await Promise.all([this.loadLists(), this.loadForm(), this.loadKeyFields()]);
 		const lists = Number(m.getProperty("/listCount") ?? 0);
 		this.statusLine([], `${lists === 1 ? "1 Werteliste" : `${lists} Wertelisten`} mit ${this.items.length} Einträgen, ${all.length === 1 ? "1 Vorlage oder Textbaustein" : `${all.length} Vorlagen und Textbausteine`}, Änderungen gelten sofort für alle`);
 	}
@@ -93,6 +95,7 @@ export default class MasterData extends BaseController {
 		m.setProperty("/addText", addTexts[tab]);
 		m.setProperty("/tabTitle", tabTitles[tab]);
 		if (tab === "form" || tab === "inspectionForm") void this.loadForm();
+		if (tab === "keyFields" && !m.getProperty("/keyFieldsDirty")) void this.loadKeyFields();
 	}
 
 	private formKey(): string {
@@ -103,6 +106,7 @@ export default class MasterData extends BaseController {
 		const tab = this.model().getProperty("/tab") as Tab;
 		if (tab === "valueList") void this.editItem(null);
 		else if (tab === "form" || tab === "inspectionForm") void this.onAddField();
+		else if (tab === "keyFields") void this.onAddKeyField();
 		else void this.edit(tab, null);
 	}
 
@@ -365,8 +369,85 @@ export default class MasterData extends BaseController {
 		const saved = await this.run(() => put<FormSchema>(`forms/${this.formKey()}`, { groups: this.schema!.groups }));
 		if (saved) {
 			this.toast("Formular gespeichert");
-			await this.loadForm();
+			await Promise.all([this.loadForm(), this.loadKeyFields()]);
 		}
+	}
+
+	// ---- Wichtigste Angaben der Bauakte (bis zu fünf Felder, geordnet) -------------------------------------------------
+
+	private keyFieldSettings: KeyFieldSettings | null = null;
+	private keyFieldKeys: string[] = [];
+
+	private async loadKeyFields(): Promise<void> {
+		const settings = await get<KeyFieldSettings>("forms/bauakte/key-fields").catch(() => null);
+		if (!settings) return;
+		this.keyFieldSettings = settings;
+		this.keyFieldKeys = [...settings.keyFields];
+		const m = this.model();
+		m.setProperty("/keyFieldsMax", settings.maxCount);
+		m.setProperty("/keyFieldsDefault", settings.isDefault);
+		m.setProperty("/keyFieldsDirty", false);
+		this.showKeyFields();
+	}
+
+	private showKeyFields(): void {
+		const available = this.keyFieldSettings?.available ?? [];
+		const m = this.model();
+		m.setProperty("/keyFields", keyFieldRows(this.keyFieldKeys, available));
+		m.setProperty("/keyFieldChoices", available.filter((a) => !this.keyFieldKeys.includes(a.key)));
+	}
+
+	private keyFieldsChanged(): void {
+		this.model().setProperty("/keyFieldsDirty", true);
+		this.showKeyFields();
+	}
+
+	async onAddKeyField(): Promise<void> {
+		const choices = this.model().getProperty("/keyFieldChoices") as KeyFieldOption[];
+		if (!choices.length || this.keyFieldKeys.length >= (this.keyFieldSettings?.maxCount ?? KEY_FIELDS_MAX)) return;
+		const v = await openForm<Record<string, unknown>>({
+			title: "Feld hinzufügen", width: "28rem", submitText: "Hinzufügen", initial: { key: choices[0].key },
+			fields: [{ key: "key", label: "Feld", type: "select", required: true, options: choices.map((c) => ({ key: c.key, text: `${c.label} (${c.group})` })) }],
+			submit: async (x) => x,
+		});
+		if (!v || !v.key || this.keyFieldKeys.includes(String(v.key))) return;
+		this.keyFieldKeys.push(String(v.key));
+		this.keyFieldsChanged();
+	}
+
+	onMoveKeyField(e: Event): void {
+		const src = e.getSource() as Control;
+		const row = src.getBindingContext("view")?.getObject() as { key: string };
+		this.keyFieldKeys = moveKeyField(this.keyFieldKeys, row.key, Number(src.data("dir")));
+		this.keyFieldsChanged();
+	}
+
+	onRemoveKeyField(e: Event): void {
+		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as { key: string };
+		this.keyFieldKeys = this.keyFieldKeys.filter((k) => k !== row.key);
+		this.keyFieldsChanged();
+	}
+
+	async onResetKeyFields(): Promise<void> {
+		if (!(await this.confirm("Die Wichtigsten Angaben auf die Vorgabe zurücksetzen (Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung von)?", { action: "Zurücksetzen" }))) return;
+		await this.saveKeyFields(null);
+	}
+
+	async onSaveKeyFields(): Promise<void> {
+		await this.saveKeyFields(this.keyFieldKeys);
+	}
+
+	private async saveKeyFields(keys: string[] | null): Promise<void> {
+		const saved = await this.run(() => put<KeyFieldSettings>("forms/bauakte/key-fields", { keyFields: keys }));
+		if (!saved) return;
+		this.toast("Wichtigste Angaben gespeichert");
+		// Bauakten zeigen die neue Auswahl sofort (Schema neu laden).
+		void bauakteSchema(true);
+		this.keyFieldSettings = saved;
+		this.keyFieldKeys = [...saved.keyFields];
+		this.model().setProperty("/keyFieldsDefault", saved.isDefault);
+		this.model().setProperty("/keyFieldsDirty", false);
+		this.showKeyFields();
 	}
 
 	onEdit(e: Event): void {

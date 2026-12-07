@@ -7,7 +7,18 @@
 			<ToolbarSpacer/>
 			<Button text="Kennwerte bearbeiten" icon="sap-icon://edit" type="Transparent" press=".onEditProject" visible="{= ${akte>/canEdit} === true }"/>
 		</OverflowToolbar>
-		<!-- Freitexte (Hinweise und Zugang, Beschreibung …) als lesbare Textblöcke: Zeilenumbrüche bleiben,
+		<!-- Wichtigste Angaben (Verwaltung › Stammdaten, bis zu fünf Felder in fester Reihenfolge); der Rest steht unter „Alle Basisdaten“ -->
+		<VBox id="keyFacts" renderType="Bare" class="eoKeyFacts" visible="{= (${akte>/keyFacts} || []).length > 0 }">
+			<Title text="Wichtigste Angaben" level="H3" titleStyle="H5" class="eoKeyFactsTitle"/>
+			<grid:CSSGrid items="{path: 'akte>/keyFacts', templateShareable: false}" gridTemplateColumns="repeat(auto-fill, minmax(11rem, 1fr))" gridGap="0.5rem 1.5rem">
+				<VBox renderType="Bare" class="eoKeyFact">
+					<customData><core:CustomData key="field" value="{akte>key}" writeToDom="true"/></customData>
+					<Label text="{akte>label}" wrapping="true"/>
+					<Text text="{akte>value}" class="eoKeyFactValue"/>
+				</VBox>
+			</grid:CSSGrid>
+		</VBox>
+		<!-- Freitexte (Hinweise und Zugang, Bemerkungen …) als lesbare Textblöcke: Zeilenumbrüche bleiben,
 		     Links, E-Mail-Adressen und Telefonnummern sind anklickbar, lange Texte zuerst gekürzt (util/freeText.ts) -->
 		<grid:CSSGrid id="freeTextGrid" items="{path: 'akte>/freeTexts', templateShareable: false}" gridTemplateColumns="repeat(auto-fit, minmax(22rem, 1fr))"
 			gridGap="0.75rem 1.5rem" class="eoFreeTexts">
@@ -23,11 +34,25 @@
 				</HBox>
 				<!-- Eigenes, bereits escaptes HTML (nur a und br, util/freeText.ts); FormattedText würde tel: und mailto: entfernen -->
 				<core:HTML content="{akte>html}" visible="{= !!${akte>text} }" sanitizeContent="false" preferDOM="false"/>
-				<Text text="Nicht erfasst" visible="{= !${akte>text} }" class="eoMuted"/>
+				<Text text="{akte>emptyText}" visible="{= !${akte>text} }" class="eoMuted"/>
 				<Link text="{= ${akte>expanded} ? 'Weniger anzeigen' : 'Mehr anzeigen' }" press=".onToggleFreeText" visible="{= ${akte>long} === true }"
 					class="eoFreeTextMore"/>
 			</VBox>
 		</grid:CSSGrid>
+
+		<!-- Alle Basisdaten: übrige Kennwerte des Bauvorhabens aus dem Formular-Schema (Formular-Designer der Stammdaten) -->
+		<Title id="allBaseDataTitle" text="Alle Basisdaten" level="H3" titleStyle="H5" class="eoAllBaseDataTitle" visible="{= (${akte>/projectGroups} || []).length > 0 }"/>
+		<form:Form id="allBaseData" formContainers="{akte>/projectGroups}" editable="false" class="eoDenseForm">
+			<form:layout>
+				<form:ResponsiveGridLayout columnsXL="4" columnsL="3" columnsM="2" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="12"
+					emptySpanXL="0" emptySpanL="0" emptySpanM="0" adjustLabelSpan="false" singleContainerFullSize="false" breakpointXL="1400"/>
+			</form:layout>
+			<form:FormContainer title="{akte>label}" formElements="{path: 'akte>rows', templateShareable: false}">
+				<form:FormElement label="{akte>label}">
+					<Text text="{akte>value}"/>
+				</form:FormElement>
+			</form:FormContainer>
+		</form:Form>
 
 		<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsXL="4" columnsL="3" columnsM="2" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="12" emptySpanXL="0" emptySpanL="0" emptySpanM="0" adjustLabelSpan="false" singleContainerFullSize="false" breakpointXL="1400"
 			class="eoDenseForm">
@@ -59,18 +84,6 @@
 			<Label text="{i18n>overview.photos}"/><Link text="{= ${ov>/photoText} || '0 Fotos' }" press=".onToPhotos"/>
 			<Label text="{i18n>overview.diary}"/><Text text="{= (${ov>/diaryCount} || '0') + (${ov>/diaryFooter} ? ', ' + ${ov>/diaryFooter} : '') }"/>
 		</form:SimpleForm>
-		<!-- Kennwerte des Bauvorhabens aus dem Formular-Schema (Formular-Designer der Stammdaten) -->
-		<form:Form formContainers="{akte>/projectGroups}" editable="false" class="eoDenseForm">
-			<form:layout>
-				<form:ResponsiveGridLayout columnsXL="4" columnsL="3" columnsM="2" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="12"
-					emptySpanXL="0" emptySpanL="0" emptySpanM="0" adjustLabelSpan="false" singleContainerFullSize="false" breakpointXL="1400"/>
-			</form:layout>
-			<form:FormContainer title="{akte>label}" formElements="{path: 'akte>rows', templateShareable: false}">
-				<form:FormElement label="{akte>label}">
-					<Text text="{akte>value}"/>
-				</form:FormElement>
-			</form:FormContainer>
-		</form:Form>
 
 		<!-- Listen als kompakte Tabellen -->
 		<grid:CSSGrid gridTemplateColumns="repeat(auto-fit, minmax(26rem, 1fr))" gridGap="0.5rem 2rem" class="eoOverviewGrid">
