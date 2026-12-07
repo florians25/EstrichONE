@@ -26,6 +26,7 @@ struct CaptureFlowTests {
         #expect(BauakteAction.material.title == "Material anfordern")
         #expect(BauakteAction.material.captureIdentifier == "add-material")
         #expect(ShotRoute.tab(for: "bauakte-anforderung") == .bauakten)
+        #expect(ShotRoute.tab(for: "archiv-oeffnen") == .bauakten)
     }
 
     @Test("Reiter: Chat direkt erreichbar, Erfassen nur noch in der Bauakte")
