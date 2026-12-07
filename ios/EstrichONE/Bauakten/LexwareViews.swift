@@ -270,6 +270,7 @@ struct LexwareBauakteSections: View {
                         }
                     }
                 }
+                }
             }
             if let plan {
                 Section {
