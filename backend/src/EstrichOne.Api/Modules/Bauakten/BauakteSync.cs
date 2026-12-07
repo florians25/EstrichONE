@@ -22,7 +22,8 @@ internal sealed class BauakteSync(
     ICurrentUser currentUser,
     IBauakteHistory history,
     TimeProvider clock,
-    BauakteProjectValidator projectValidator) : ISyncOperationHandler
+    BauakteProjectValidator projectValidator,
+    BauaktePhaseAvailability phases) : ISyncOperationHandler
 {
     private static readonly HashSet<string> EditableFields =
         ["title", "status", "phase", "street", "postalCode", "city", "latitude", "longitude", "description", "customerId", "responsibleUserId",
@@ -178,13 +179,18 @@ internal sealed class BauakteSync(
                         throw new SyncValidationException("Stornieren ist nur im Büro mit Begründung möglich.");
                     }
 
-                    bauakte.ChangeStatus(status);
+                    bauakte.ChangeStatus(phases.Legacy(status));
                     break;
                 case "phase":
                     var phase = SyncPayload.Value<BauaktePhase>(value, field);
                     if (phase == BauaktePhase.Cancelled && bauakte.Phase != BauaktePhase.Cancelled)
                     {
                         throw new SyncValidationException("Stornieren ist nur im Büro mit Begründung möglich.");
+                    }
+
+                    if (phase != bauakte.Phase && phases.IsUnavailable(phase))
+                    {
+                        throw new SyncValidationException(BauaktePhaseAvailability.Message(phase));
                     }
 
                     if (!BauakteStatusRules.CanChangePhase(bauakte.Phase, phase))
@@ -347,7 +353,7 @@ internal sealed class BauakteSync(
         BauakteStatus? baseStatus;
         try
         {
-            status = SyncPayload.Read<BauakteStatus?>(op.Payload, "status") ?? throw new SyncValidationException("Der neue Status fehlt.");
+            status = phases.Legacy(SyncPayload.Read<BauakteStatus?>(op.Payload, "status") ?? throw new SyncValidationException("Der neue Status fehlt."));
             baseStatus = SyncPayload.Read<BauakteStatus?>(op.Payload, "baseStatus");
         }
         catch (JsonException)
@@ -418,6 +424,11 @@ internal sealed class BauakteSync(
         {
             return SyncOperationResult.Rejected(op.OpId, "STATUS_CHANGED",
                 $"Der Status wurde inzwischen auf „{BauaktePhases.Name(bauakte.Phase)}“ geändert. Bitte prüfen und erneut wählen.") with { Entity = entity };
+        }
+
+        if (phases.IsUnavailable(phase))
+        {
+            return SyncOperationResult.Rejected(op.OpId, BauaktePhaseAvailability.Code, BauaktePhaseAvailability.Message(phase)) with { Entity = entity };
         }
 
         if (phase != BauaktePhase.Cancelled && !BauakteStatusRules.CanChangePhase(bauakte.Phase, phase))

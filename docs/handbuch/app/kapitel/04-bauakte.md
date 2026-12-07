@@ -11,8 +11,8 @@ Sie können sie ohne Netz öffnen und ergänzen. Was Sie erfassen, wird übertra
 Der Tab **Baustellen** zeigt unter der Suche einen **Filter**: **Heute** (wo Sie heute eingeplant sind), **Laufend**
 (Standard), **Archiv** (abgeschlossen, storniert und abgelehnt) und **Alle**; im Menü oben rechts filtert **Status** nach
 einem einzelnen Status (iPhone und iPad), auf Android stehen die Status als eigene Filter. Unter **Laufend** stehen oben
-**Heute im Einsatz** und darunter die laufenden Bauakten, gruppiert nach Status (z. B. „In Ausführung“, „Trocknung“,
-„Belegreif“, „Geplant“, „Beauftragt“),
+**Heute im Einsatz** und darunter die laufenden Bauakten, gruppiert nach Status (z. B. „In Ausführung“, „Geplant“,
+„Beauftragt“),
 innerhalb einer Gruppe nach dem nächsten Termin. Jede Zeile nennt Bauvorhaben, den **Stand als farbige Kennzeichnung**,
 Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne Huber“, „Morgen, 07:30“).
 
@@ -467,10 +467,12 @@ dass noch nicht übertragene Zeilen fehlen.
 ## Stand, PDF und Stornieren
 
 - **Status ändern** (Antippen des Status im Kopf): alle Status in Gruppen, **Vor dem Auftrag** (Anfrage, Angebot erstellt,
-  Beauftragt), **Ausführung** (Geplant, In Ausführung, Trocknung, Belegreif), **Abschluss** (Abgenommen, Abgerechnet, Zur
-  Abschlussprüfung, Abgeschlossen) und **Sonderstatus** (Angebot abgelehnt, Pausiert). Viele Wechsel macht EstrichONE
-  automatisch, z. B. **In Ausführung** mit dem Bautagebuch, **Belegreif** mit einer belegreifen CM-Messung und
-  **Abgenommen** mit der unterschriebenen Abnahme. Mit einem älteren Server zeigt die App die bisherigen Status.
+  Beauftragt), **Ausführung** (Geplant, In Ausführung), **Abschluss** (Abgenommen, Abgerechnet, Zur
+  Abschlussprüfung, Abgeschlossen) und **Sonderstatus** (Angebot abgelehnt, Pausiert). Die App zeigt nur die Status, die
+  der Server anbietet: **Trocknung** und **Belegreif** sind vorerst deaktiviert, auf **In Ausführung** folgt
+  **Abgenommen**. CM-Messungen und der Stand der Räume werden weiter erfasst, ändern den Status aber nicht. Viele Wechsel
+  macht EstrichONE automatisch, z. B. **In Ausführung** mit dem Bautagebuch und **Abgenommen** mit der unterschriebenen
+  Abnahme. Mit einem älteren Server zeigt die App die bisherigen Status.
 - **Stornieren …** verlangt einen **Grund**. Die Bauakte bleibt mit Verlauf erhalten; Löschen ist nur im Büro möglich.
   Abgeschlossene, stornierte und abgelehnte Bauakten finden Sie in der Baustellenliste unter **Abgeschlossen und
   storniert** bzw. **Altakten**.

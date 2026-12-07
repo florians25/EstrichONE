@@ -19,6 +19,8 @@ export interface SystemSettings {
 		disabledPhases?: string[] | null;
 		/** Aktivierte Status in Ablaufreihenfolge (vom Server berechnet; ältere Server liefern es nicht). */
 		enabledPhases?: string[];
+		/** Auf diesem Server vorerst deaktivierte Status (Serverschalter, z. B. Trocknung und Belegreif); nicht wählbar, nicht gespeichert. */
+		unavailablePhases?: string[] | null;
 	};
 	/**
 	 * Materialstamm neben Lexware Office wieder einblenden; Bestellungen: Material ausschließlich aus Lexware Office, freie Positionen,

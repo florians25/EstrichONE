@@ -566,13 +566,15 @@ export default class Company extends BaseController {
 		const m = this.model();
 		const rules = (m.getProperty("/s/bauakte/autoPhase") as Record<string, boolean> | null | undefined) ?? {};
 		const disabled = new Set((m.getProperty("/s/bauakte/disabledPhases") as string[] | null | undefined) ?? []);
+		// Vom Server vorerst deaktivierte Status (z. B. Trocknung und Belegreif) erscheinen weder als Schalter noch als Regelziel.
+		const unavailable = new Set((m.getProperty("/s/bauakte/unavailablePhases") as string[] | null | undefined) ?? []);
 		// Statuskonfiguration: jeder Status mit Schalter, Pflichtstatus fest aktiviert, Gruppen wie in der Statusauswahl.
-		m.setProperty("/phaseConfig", allPhases.map((key) => ({
+		m.setProperty("/phaseConfig", allPhases.filter((key) => !unavailable.has(key)).map((key) => ({
 			key, text: bauaktePhase[key].text, description: bauaktePhase[key].description, icon: bauaktePhase[key].icon,
 			group: phaseGroups.find((g) => g.key === bauaktePhase[key].group)?.text ?? "", required: requiredPhases.includes(key),
 			on: requiredPhases.includes(key) || !disabled.has(key),
 		})));
-		m.setProperty("/autoPhaseRules", autoPhaseRules.map((r) => ({
+		m.setProperty("/autoPhaseRules", autoPhaseRules.filter((r) => !unavailable.has(r.target)).map((r) => ({
 			...r, icon: bauaktePhase[r.target].icon, on: rules[r.key] ?? !["siteActivity", "scheduledFromInquiry"].includes(r.key),
 			// Ziel deaktiviert: Die Regel bleibt gespeichert, schaltet aber nicht (auch nicht auf einen späteren Status).
 			targetOff: disabled.has(r.target), targetText: bauaktePhase[r.target].text,

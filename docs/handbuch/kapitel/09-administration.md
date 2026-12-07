@@ -241,7 +241,9 @@ der Statusauswahl, im Statusfluss der Bauakte, in den Reitern der Bauaktenliste,
 den Apps. **Beauftragt**, **In Ausführung**, **Abgeschlossen** und **Storniert** sind Pflicht und lassen sich nicht
 abschalten: Sie sind Ziel von „Übernehmen“ und „Reaktivieren“, der grobe Status vieler Phasen für ältere Apps, Abschluss
 und Archiv bzw. das Stornieren mit Grund. Bauakten, die bereits in einem deaktivierten Status stehen, behalten ihn und
-zeigen ihn weiter an. Ist **Anfrage** deaktiviert, legt der Assistent nur Bauakten als Auftrag an.
+zeigen ihn weiter an. Ist **Anfrage** deaktiviert, legt der Assistent nur Bauakten als Auftrag an. **Trocknung** und
+**Belegreif** sind auf dem Server vorerst deaktiviert und erscheinen hier weder als Schalter noch als Regel; ihre Auswahl
+bleibt gespeichert und gilt wieder, sobald der Server sie freischaltet (Serverschalter `EstrichOne:Bauakten:DryingPhases`).
 
 **Automatische Statuswechsel:** Die Liste enthält alle Regeln der automatischen Statuswechsel mit Schalter und kurzer Erklärung. Vorgabe: an für
 alle eindeutigen Regeln; **Geplant auch aus Anfrage** und **In Ausführung bei Fotos und Erstbegehung** sind zunächst aus,

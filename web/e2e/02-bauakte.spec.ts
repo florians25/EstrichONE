@@ -41,7 +41,8 @@ test('Anfrage mit neuem Kunden im Assistenten, Dublettenprüfung, als Auftrag ü
   await expect(page.getByRole('link', { name: 'Familie Kraus' })).toBeVisible();
   await page.getByRole('button', { name: 'Als Auftrag übernehmen' }).click();
   await expect(page.getByRole('button', { name: /Status: Beauftragt/ })).toBeVisible();
-  await expect(page.locator('.eoHintBadges').getByText('Erstbegehung noch nicht ausgeführt', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  // Kopf: Erstbegehung als ruhige Angabe „Offen“ in der Attributzeile (keine Chip-Zeile).
+  await expect(page.locator('[id$="inspectionStatus"]').filter({ visible: true }).first()).toContainText('Offen');
 
   // Gleicher Kunde frei eingegeben: Dublettenprüfung bietet den vorhandenen Kunden an.
   await page.locator('[id$="newBauakteButton"]').click();
@@ -539,7 +540,7 @@ test('Kontakte, Zuweisung, Storno mit Begründung, Löschen mit Passwort', async
   const cancel = page.getByRole('dialog', { name: 'Bauakte stornieren' });
   await cancel.getByLabel('Stornogrund').fill('Kunde hat verschoben');
   await cancel.getByRole('button', { name: 'Stornieren' }).click();
-  await expect(page.locator('.eoHintBadges').getByText('Storniert: Kunde hat verschoben', { exact: false }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator('[id$="hintsLink"]').filter({ visible: true }).first()).toContainText('Storniert: Kunde hat verschoben');
   await page.getByRole('button', { name: 'Aktionen' }).click();
   await page.getByRole('menuitem', { name: 'Storno aufheben' }).click();
   await expect(page.getByRole('button', { name: /Status: Beauftragt/ })).toBeVisible();

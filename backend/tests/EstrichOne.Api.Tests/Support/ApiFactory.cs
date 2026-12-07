@@ -26,6 +26,9 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         // Die bestehenden Tests des Verkaufs und des Belegeingangs laufen mit freigeschalteter Belegerstellung; Tests mit
         // Abrechnung in Lexware Office setzen den Schalter selbst auf „false“.
         builder.UseSetting("EstrichOne:Lexware:VoucherCreation", "true");
+        // Ebenso laufen die bestehenden Tests mit den Status „Trocknung“ und „Belegreif“; die Tests mit vorerst deaktivierten Status
+        // (Vorgabe auf dem Server) setzen den Schalter selbst auf „false“.
+        builder.UseSetting("EstrichOne:Bauakten:DryingPhases", "true");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);

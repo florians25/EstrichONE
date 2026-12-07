@@ -149,6 +149,7 @@ internal sealed class BauakteAutoStartJob(IServiceScopeFactory scopes, TimeProvi
         {
             try
             {
+                await CorrectUnavailablePhasesAsync(stoppingToken);
                 await RunOnceAsync(stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -158,6 +159,24 @@ internal sealed class BauakteAutoStartJob(IServiceScopeFactory scopes, TimeProvi
 
             await Task.Delay(TimeSpan.FromMinutes(30), clock, stoppingToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Bauakten in einem vom Server deaktivierten Status (z. B. „Trocknung“, „Belegreif“) auf „In Ausführung“ stellen, damit
+    /// keine Bauakte in einem Status hängt, der nirgends mehr angeboten wird (<see cref="BauaktePhaseAvailability.CorrectAsync"/>).
+    /// </summary>
+    internal async Task<int> CorrectUnavailablePhasesAsync(CancellationToken cancellationToken)
+    {
+        using var scope = scopes.CreateScope();
+        var services = scope.ServiceProvider;
+        var corrected = await services.GetRequiredService<BauaktePhaseAvailability>()
+            .CorrectAsync(services.GetRequiredService<EstrichOneDbContext>(), services.GetRequiredService<IAuditLog>(), cancellationToken);
+        if (corrected > 0 && logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("{Count} Bauakten aus einem deaktivierten Status auf „In Ausführung“ gestellt", corrected);
+        }
+
+        return corrected;
     }
 
     internal async Task<int> RunOnceAsync(CancellationToken cancellationToken)

@@ -110,19 +110,6 @@ export function projectView(p: BauakteProject | null | undefined): Record<string
 	};
 }
 
-/** Kompakte farbige Badges für den Kopf. */
-export function projectBadges(p: BauakteProject | null | undefined): { text: string; state: string; icon: string }[] {
-	const q = p ?? {};
-	const out: { text: string; state: string; icon: string }[] = [];
-	if (q.screedType) out.push({ text: [screedShort[q.screedType] ?? q.screedType, q.strengthClass].filter(Boolean).join(" "), state: "Information", icon: "sap-icon://product" });
-	if (q.construction && q.construction !== "heated") out.push({ text: constructions[q.construction] ?? q.construction, state: "Information", icon: "" });
-	if (q.underfloorHeating || q.construction === "heated") out.push({ text: "Heizestrich", state: "Indication05", icon: "sap-icon://temperature" });
-	if (q.nominalThicknessMm != null) out.push({ text: `${q.nominalThicknessMm} mm`, state: "None", icon: "" });
-	if (q.objectType) out.push({ text: objectTypes[q.objectType] ?? q.objectType, state: "None", icon: "sap-icon://building" });
-	if (q.priority === "high" || q.priority === "urgent") out.push({ text: `Priorität ${priorities[q.priority].text}`, state: priorities[q.priority].state, icon: "sap-icon://high-priority" });
-	return out;
-}
-
 /** Steuerelemente für den Anlage-Assistenten (Abschnitt „Estrich-Kennwerte“). */
 export function projectWizardControls(prefix: string): { content: Control[]; read: () => BauakteProject; period: () => { start: string | null; end: string | null } } {
 	const select = (id: string, map: Record<string, string>) => {

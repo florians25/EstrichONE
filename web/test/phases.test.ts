@@ -67,6 +67,22 @@ describe('Phasen der Bauakte', () => {
     expect(phaseSteps('inProgress')).toHaveLength(11);
   });
 
+  it('Trocknung und Belegreif vom Server deaktiviert: Statuszeile mit neun Schritten, In Ausführung führt zu Abgenommen, nichts hängt', () => {
+    try {
+      setEnabledPhases(['inquiry', 'quoted', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'review', 'completed', 'declined', 'paused', 'cancelled']);
+      expect(phaseSteps('inProgress').map((s) => s.key)).toEqual(['inquiry', 'quoted', 'ordered', 'planned', 'inProgress', 'accepted', 'invoiced', 'review',
+        'completed']);
+      expect(nextPhases('inProgress')).toEqual(['accepted', 'paused']);
+      // Eine Bauakte, die noch in einem der Status steht, kommt mit dem nächsten Schritt weiter.
+      expect(nextPhases('drying')).toEqual(['accepted', 'paused']);
+      expect(nextPhases('readyForCovering')).toEqual(['accepted', 'paused']);
+      expect(visiblePhases()).not.toContain('drying');
+      expect(visiblePhases()).not.toContain('readyForCovering');
+    } finally {
+      setEnabledPhases(null);
+    }
+  });
+
   it('nächste Phasen: vorwärts im Ablauf, Pausieren möglich, Abschließen nur aus der Prüfung', () => {
     expect(nextPhases('inquiry')).toEqual(['quoted', 'ordered', 'declined']);
     expect(nextPhases('planned')).toEqual(['inProgress', 'paused']);

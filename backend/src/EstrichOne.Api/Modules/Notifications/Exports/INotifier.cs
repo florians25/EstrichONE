@@ -145,7 +145,7 @@ public static class NotificationEvents
         new(BauakteComment, "Bauakten", "Notiz in meiner Bauakte", "Neue Notiz in einer Bauakte, in der Sie Mitglied oder zuständig sind."),
         new(AcceptanceSigned, "Bauakten", "Abnahme unterschrieben", "Ein Abnahmeprotokoll Ihrer Bauakte wurde unterschrieben."),
         new(BauakteLexwareStatus, "Bauakten", "Automatischer Statuswechsel",
-            "Ihre Bauakte hat automatisch einen wichtigen Status erreicht, z. B. „Beauftragt“, „Angebot abgelehnt“, „Belegreif“, „Abgenommen“ oder „Zur Abschlussprüfung“."),
+            "Ihre Bauakte hat automatisch einen wichtigen Status erreicht, z. B. „Beauftragt“, „Angebot abgelehnt“, „Abgenommen“ oder „Zur Abschlussprüfung“."),
         new(SubcontractorFeedback, "Bauakten", "Rückmeldung eines Subunternehmers",
             "Ein Subunternehmer hat in Ihrer Bauakte Fotos oder Dokumente hochgeladen oder eine Nachricht geschrieben (Modul Subunternehmerportal)."),
         new(WorkAssigned, "Aufgaben", "Aufgabe oder Mangel mir zugewiesen", "Ihnen wurde eine Aufgabe oder ein Mangel zugewiesen."),

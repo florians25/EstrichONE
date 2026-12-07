@@ -22,8 +22,8 @@ async function openAkte(page: Page) {
 test('Erstbegehung nicht erforderlich: am Hinweis vermerken, im Reiter „Erstbegehung“ anzeigen und rückgängig machen', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await openAkte(page);
-  const hint = page.locator('.eoHintBadges').getByText('Erstbegehung noch nicht ausgeführt', { exact: true }).filter({ visible: true });
-  await expect(hint.first()).toBeVisible();
+  const hint = page.locator('[id$="inspectionStatus"]').filter({ visible: true });
+  await expect(hint.first()).toContainText('Offen');
   await openSection(page, 'Dokumentation');
   await page.getByRole('tab', { name: /Erstbegehung/ }).click();
   const status = page.locator('[id$="initialStatus"]');
@@ -32,8 +32,10 @@ test('Erstbegehung nicht erforderlich: am Hinweis vermerken, im Reiter „Erstbe
   await expect(waive).toBeVisible();
   await shot(page, 'web-bauakte-erstbegehung-vorher');
 
-  // Am Hinweis im Kopf: kurze Bestätigung mit optionaler Begründung.
-  await page.locator('[id$="waiveInitialHintButton"]').click();
+  // Am Hinweis im Kopf (Menü an „Erstbegehung: Offen“): kurze Bestätigung mit optionaler Begründung.
+  await hint.first().click();
+  await expect(page.getByRole('menuitem', { name: 'Erstbegehung erfassen …' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Nicht erforderlich …' }).click();
   const dialog = page.getByRole('dialog', { name: 'Erstbegehung nicht erforderlich' });
   await expect(dialog).toContainText('jederzeit rückgängig');
   await dialog.getByRole('textbox').fill('Bestandsgebäude, Untergrund bekannt');
@@ -41,7 +43,6 @@ test('Erstbegehung nicht erforderlich: am Hinweis vermerken, im Reiter „Erstbe
   await expect(toast(page)).toContainText('Keine Erstbegehung erforderlich');
 
   await expect(hint).toHaveCount(0);
-  await expect(page.locator('[id$="waiveInitialHintButton"]').filter({ visible: true })).toHaveCount(0);
   const strip = page.locator('[id$="waiverStatus"]');
   await expect(strip).toContainText(/Keine Erstbegehung erforderlich \(.+, \d{2}\.\d{2}\.\d{4}, Bestandsgebäude, Untergrund bekannt\)/);
   await expect(waive.filter({ visible: true })).toHaveCount(0);

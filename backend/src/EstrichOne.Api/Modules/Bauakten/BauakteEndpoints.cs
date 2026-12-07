@@ -348,7 +348,7 @@ internal static class BauakteEndpoints
     private static async Task<Results<Ok<BauakteDetail>, ProblemHttpResult>> UpdateAsync(
         Guid id, UpdateBauakteRequest request, EstrichOneDbContext db, IBauakteAccess access, IBauakteHistory history, HttpContext http,
         BauakteProjectValidator projectValidator, Notifications.Exports.INotifier notifier, Teams.Exports.ITeamsIntegration teams,
-        CancellationToken cancellationToken)
+        BauaktePhaseAvailability phases, CancellationToken cancellationToken)
     {
         if (BauakteWriteProblems.For(await access.CheckWriteAsync(id, cancellationToken)) is { } denied)
         {
@@ -384,7 +384,15 @@ internal static class BauakteEndpoints
         }
 
         // Neue Clients senden die Phase, ältere nur den groben Status (gleicher Status lässt die Phase unverändert).
-        var targetPhase = request.Phase ?? (request.Status == bauakte.Status ? bauakte.Phase : BauaktePhases.FromStatus(request.Status));
+        // Vom Server deaktivierte Status (z. B. „Trocknung“): ältere Clients mit grobem Status kommen auf „In Ausführung“, eine
+        // ausdrücklich gewählte Phase wird abgelehnt.
+        var legacyStatus = phases.Legacy(request.Status);
+        var targetPhase = request.Phase ?? (legacyStatus == bauakte.Status ? bauakte.Phase : BauaktePhases.FromStatus(legacyStatus));
+        if (targetPhase != bauakte.Phase && phases.IsUnavailable(targetPhase))
+        {
+            return Validation(BauaktePhaseAvailability.Message(targetPhase), BauaktePhaseAvailability.Code);
+        }
+
         if (targetPhase == BauaktePhase.Cancelled && bauakte.Phase != BauaktePhase.Cancelled && string.IsNullOrWhiteSpace(request.CancellationReason))
         {
             return Validation("Bitte einen Stornogrund angeben.", "CANCELLATION_REASON_REQUIRED");

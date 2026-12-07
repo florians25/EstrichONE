@@ -16,8 +16,6 @@ an vielen Stellen automatisch. Die Status sind in vier Gruppen geordnet:
 | | **Beauftragt** | Der Kunde hat beauftragt (Angebot angenommen oder Auftragsbestätigung). Noch kein Einsatz geplant. |
 | Ausführung | **Geplant** | Mindestens ein Einsatz ist eingeplant. |
 | | **In Ausführung** | Die Kolonne arbeitet auf der Baustelle. |
-| | **Trocknung** | Der Estrich ist eingebracht und trocknet bis zur Belegreife. |
-| | **Belegreif** | Die CM-Messung hat die Belegreife bestätigt. Der Oberbelag kann folgen. |
 | Abschluss | **Abgenommen** | Das Abnahmeprotokoll ist unterschrieben. |
 | | **Abgerechnet** | Die Schlussrechnung ist gestellt. Wir warten auf die Zahlung. |
 | | **Zur Abschlussprüfung** | Alle Rechnungen sind bezahlt. Bitte prüfen und abschließen. |
@@ -25,6 +23,12 @@ an vielen Stellen automatisch. Die Status sind in vier Gruppen geordnet:
 | Sonderstatus | **Angebot abgelehnt** | Der Kunde hat abgelehnt. Die Bauakte zählt zu den Altakten. |
 | | **Pausiert** | Vorübergehend angehalten, z. B. weil die Baustelle nicht frei ist. |
 | | **Storniert** | Der Auftrag ist entfallen (mit Grund). Mit **Storno aufheben** lässt er sich wiederherstellen. |
+
+Die Status **Trocknung** und **Belegreif** sind vorerst deaktiviert. Sie erscheinen weder im Statusfluss noch in der
+Statusauswahl, in den Reitern der Liste oder in den Apps; auf **In Ausführung** folgt direkt **Abgenommen**. CM-Messungen
+und der Stand der Räume (eingebracht, belegreif) werden weiter erfasst und angezeigt, ändern den Status aber nicht.
+Bauakten, die noch in einem dieser Status standen, hat EstrichONE auf **In Ausführung** gestellt; im Verlauf steht dazu
+„Automatisch: Status „Trocknung“ und „Belegreif“ vorerst deaktiviert“.
 
 Abgeschlossene, stornierte und abgelehnte Bauakten heißen **Altakten**. Sie bleiben vollständig erhalten und sind über die
 Suche und **Auftragsbearbeitung** → **Altakten** jederzeit erreichbar.
@@ -43,8 +47,6 @@ Person eine Benachrichtigung.
 | Alle Angebote abgelehnt, keines offen oder angenommen | Angebot abgelehnt |
 | Erster Einsatz eingeplant | Geplant |
 | Erster Einsatztag erreicht oder Bautagebuch geschrieben | In Ausführung |
-| Alle Räume unter **Räume & Flächen** eingebracht | Trocknung |
-| CM-Messung belegreif oder alle Räume belegreif | Belegreif |
 | Abnahmeprotokoll unterschrieben | Abgenommen |
 | Schlussrechnung erstellt oder Rechnung aus Lexware Office zugeordnet | Abgerechnet |
 | Alle Rechnungen bezahlt | Zur Abschlussprüfung |
@@ -123,15 +125,23 @@ Vollbild oder schließen die Akte wieder.
 
 ![Bauakte, Übersicht](bilder/bauakte-uebersicht.png "Kopf der Bauakte mit Status, Kennwerten, Hinweisen und Kennzahlen")
 
-Der **Kopf** der Bauakte zeigt Nummer, Bauvorhaben und Status. Darunter stehen farbige Marken mit den wichtigsten
-Kennwerten (z. B. Objektart, Priorität, Estrichart, Dicke, Fußbodenheizung) und Hinweise, die Aufmerksamkeit brauchen:
-überfällige Aufgaben, fehlende Erstbegehung, offene Mängel, ausstehende Freigaben, der heutige Einsatz und die nächste
-Lieferung. Die Kennzahlenleiste nennt Kunde, Baustelle, Zuständige, nächsten Einsatz, Anlagedatum, offene Punkte,
-Fläche und die Zahl der Fotos und Dokumente.
+Der **Kopf** der Bauakte ist bewusst ruhig gehalten und hat drei Ebenen:
 
-Unter den Hinweisen zeigt der **Statusfluss** den üblichen Ablauf von der Anfrage bis zum Abschluss: erledigte Schritte
-gedämpft, der aktuelle Status hervorgehoben. Darunter stehen unter **Nächster Schritt** die sinnvollen nächsten
-Status zum direkten Anklicken.
+1. **Statusfluss**: der übliche Ablauf von der Anfrage bis zum Abschluss, erledigte Schritte gedämpft, der aktuelle
+   Status hervorgehoben.
+2. **Nächster Schritt**: die sinnvollen nächsten Status zum direkten Anklicken (z. B. **Geplant**, **Pausieren**).
+3. **Angaben** in einer ausgerichteten Zeile: Kunde, Baustelle, Zuständig, nächster Einsatz und Anlagedatum, rechts offene
+   Punkte, Fläche sowie Fotos und Dokumente. Nur wenn es zutrifft, kommen hinzu: **Priorität** (bei hoher oder dringender
+   Priorität), **Erstbegehung** „Offen“, **Belegreife** (letzte CM-Messung), ausstehende **Freigaben** und **Hinweise**
+   (z. B. Storno mit Grund, fehlende Adresse, Lieferungen; ein Klick zeigt alle).
+
+Die Kennwerte des Bauvorhabens wie Objektart, Estrichart, Nenndicke und Fußbodenheizung stehen nicht im Kopf, sondern in
+der Übersicht unter **Wichtigste Angaben** und **Alle Basisdaten**. Welche Felder dort oben stehen, legt die Administration
+unter **Verwaltung** → **Stammdaten** fest.
+
+Fehlt die Erstbegehung, steht unter **Erstbegehung** der Hinweis **Offen**. Ein Klick darauf öffnet ein Menü mit
+**Erstbegehung erfassen …**, **Nicht erforderlich …** (mit optionaler Begründung, jederzeit rückgängig) und **Zum Reiter
+Erstbegehung**.
 
 Die Schaltflächen im Kopf:
 

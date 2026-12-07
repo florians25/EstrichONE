@@ -27,7 +27,8 @@ public sealed record NewBauakte(
     DateOnly? PlannedEnd = null, string? SiteNotes = null, BauaktePhase? InitialPhase = null);
 
 /// <summary>Anlage einer Bauakte – gemeinsam für REST-API und Synchronisation.</summary>
-public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser currentUser, BauakteNumberGenerator numbers, IBauakteHistory history)
+public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser currentUser, BauakteNumberGenerator numbers, IBauakteHistory history,
+    BauaktePhaseAvailability phases)
 {
     /// <summary>Erwartet eine offene Transaktion des Aufrufers oder legt selbst eine an.</summary>
     public async Task<(Bauakte? Bauakte, CreateBauakteOutcome Outcome)> CreateAsync(NewBauakte request, CancellationToken cancellationToken)
@@ -75,7 +76,8 @@ public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser current
         if (request.InitialPhase is { } phase && !BauaktePhases.IsClosed(phase) && phase != BauaktePhase.Review)
         {
             // Neue Clients wählen die Phase direkt (z. B. „Angebot erstellt“ oder „Geplant“).
-            bauakte.ChangePhase(phase);
+            // Vom Server deaktivierter Status (z. B. „Trocknung“): Die Bauakte beginnt mit „In Ausführung“.
+            bauakte.ChangePhase(phases.IsUnavailable(phase) ? BauaktePhase.InProgress : phase);
         }
         else if (request.InitialStatus == BauakteStatus.Inquiry)
         {

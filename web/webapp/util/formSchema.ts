@@ -185,17 +185,3 @@ export function viewGroups(schema: FormSchema, b: Pick<BauakteDetail, "project" 
 		.filter((g) => g.rows.length > 0);
 }
 
-/** Badges für den Kopf: Felder mit „badge“, nur wenn gesetzt (Ja/Nein nur bei „ja“). */
-export function badges(schema: FormSchema, b: Pick<BauakteDetail, "project" | "plannedStart" | "plannedEnd"> | null): { text: string; state: string; icon: string }[] {
-	const out: { text: string; state: string; icon: string }[] = [];
-	for (const f of fieldsOf(schema).filter((x) => x.badge)) {
-		const v = readValue(b, f.path);
-		if (v === null || v === undefined || v === "" || v === false) continue;
-		if (f.key === "priority" && !(v === "high" || v === "urgent")) continue;
-		const short = f.type === "select" && f.list ? (schema.lists[f.list] ?? []).find((o) => o.key === v)?.shortLabel : null;
-		const text = f.type === "boolean" ? f.label : short ?? displayValue(schema, f, v);
-		const state = f.key === "priority" ? (v === "urgent" ? "Error" : "Warning") : f.key === "underfloorHeating" ? "Indication05" : f.key === "screedType" ? "Information" : "None";
-		out.push({ text: f.key === "priority" ? `Priorität ${text}` : text, state, icon: f.key === "underfloorHeating" ? "sap-icon://temperature" : "" });
-	}
-	return out;
-}

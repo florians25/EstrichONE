@@ -23,6 +23,7 @@ public sealed class BauaktenModule : IModule
         services.AddScoped<BauakteAutoStatus>();
         services.AddScoped<IBauakteAutoStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());
         services.AddScoped<IBauakteExternalStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());
+        services.AddSingleton<BauaktePhaseAvailability>();
         services.AddSingleton<BauakteAutoStartJob>();
         services.AddHostedService(sp => sp.GetRequiredService<BauakteAutoStartJob>());
         services.AddScoped<IBauakteRooms, BauakteRooms>();

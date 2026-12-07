@@ -82,8 +82,32 @@ alle aktiviert) und berechnet `settings.bauakte.enabledPhases` (aktivierte Statu
   „Zur Abschlussprüfung“ `RequestReviewAsync`) und springt auch nicht auf einen späteren Status, weil der etwas behaupten würde,
   das nicht eingetreten ist (etwa „Beauftragt“ ohne Auftrag). Die Einstellungen kennzeichnen sie als „Nicht wirksam“; der
   Schalter der Regel bleibt gespeichert.
-- **Schreiben:** Der Server lehnt deaktivierte Status beim Schreiben nicht ab, damit ältere Apps mit dem groben Status
-  weiterarbeiten.
+- **Schreiben:** Der Server lehnt in der Statuskonfiguration deaktivierte Status beim Schreiben nicht ab, damit ältere Apps mit
+  dem groben Status weiterarbeiten.
+
+### Vom Server deaktiviert: Trocknung und Belegreif
+
+Serverschalter `EstrichOne:Bauakten:DryingPhases` (`PhaseAvailabilityOptions`, Vorgabe `false`): Die Status `drying` und
+`readyForCovering` sind vorerst deaktiviert. Enum-Werte, Spalten und Messdaten bleiben unverändert; mit `true` gilt wieder das
+bisherige Verhalten.
+
+- **Einstellungen:** `GET settings` liefert `settings.bauakte.unavailablePhases` (`["drying", "readyForCovering"]`, nur lesend,
+  nie gespeichert); `enabledPhases` enthält beide nicht. Die eigene Auswahl in `disabledPhases` bleibt unberührt. Web,
+  iOS, Android und Desktop richten sich nach `enabledPhases`: kein Schritt im Statusfluss, kein „Nächster Schritt“, nicht in
+  Statusauswahl, Reitern und Filtern; die Statuskonfiguration im Web zeigt beide weder als Schalter noch als Regelziel.
+- **Ablauf:** „In Ausführung“ führt direkt zu „Abgenommen“ (Regel `accepted` gilt ab „Beauftragt“).
+- **Automatik:** Die Regeln `screedPlaced` und `readyForCovering` schalten nicht (Ziel nicht aktiviert). CM-Messungen,
+  `isReadyForCovering` und der Raumstand werden weiter gespeichert und angezeigt.
+- **Schreiben:** Eine ausdrücklich gewählte Phase `drying` bzw. `readyForCovering` lehnt der Server ab (`PUT bauakten/{id}`:
+  422 `STATUS_UNAVAILABLE`; Sync `bauakte.setStatus`: abgelehnt mit `STATUS_UNAVAILABLE`, `bauakte.update`: Validierungsfehler).
+  Der grobe Status `drying` älterer Clients wird zu `inProgress`, damit diese Apps weiterarbeiten. Eine neue Bauakte mit
+  Anfangsphase `drying` beginnt in „In Ausführung“.
+- **Bestand:** Der Hintergrunddienst (`BauakteAutoStartJob`, kurz nach dem Start und dann alle 30 Minuten) stellt Bauakten in
+  `drying` oder `readyForCovering` (auch gelöschte) auf `inProgress` und vermerkt im Verlauf „Automatisch: Status
+  „Trocknung“ und „Belegreif“ vorerst deaktiviert. Status von „Trocknung“ auf „In Ausführung“ gesetzt.“ Begründung:
+  Fachlich laufen die Arbeiten bis zur Abnahme; so hängt keine Bauakte in einem Status, der nirgends mehr angeboten wird, und
+  ältere Apps sehen den groben Status „In Ausführung“. Die Messdaten zur Belegreife bleiben vollständig erhalten. Wird der
+  Schalter wieder eingeschaltet, bleiben diese Bauakten in „In Ausführung“ und lassen sich von Hand weiterschalten.
 
 ## Automatische Statuswechsel
 

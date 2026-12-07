@@ -12,6 +12,7 @@ public sealed class OrganizationModule : IModule
     {
         services.AddScoped<ICompanyProfiles, CompanyProfiles>();
         services.AddOptions<ModuleAvailabilityOptions>().Bind(configuration.GetSection(ModuleAvailabilityOptions.SectionName));
+        services.AddOptions<PhaseAvailabilityOptions>().Bind(configuration.GetSection(PhaseAvailabilityOptions.SectionName));
         services.AddScoped<ISystemSettings, SystemSettingsStore>();
         services.AddScoped<NumberRangeService>();
         services.AddScoped<INumberRanges>(provider => provider.GetRequiredService<NumberRangeService>());

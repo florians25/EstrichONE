@@ -13,6 +13,11 @@ import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import MessageStrip from "sap/m/MessageStrip";
 import MessageBox from "sap/m/MessageBox";
+import Menu from "sap/m/Menu";
+import MenuItemControl from "sap/m/MenuItem";
+import ResponsivePopover from "sap/m/ResponsivePopover";
+import List from "sap/m/List";
+import StandardListItem from "sap/m/StandardListItem";
 import VBox from "sap/m/VBox";
 import { ValueState } from "sap/ui/core/library";
 import { del, get, post, problemMessage, put } from "../../util/api";
@@ -42,9 +47,9 @@ import { askWaiveInitialInspection } from "../../util/inspectionWaiverDialog";
 import { openArchiveProof } from "../../util/archiveProof";
 import { akteContextOf } from "../../util/akteHeader";
 import { catalog, textBlocks, type BauakteTemplate, type TextBlock } from "../../util/catalog";
-import { projectBadges, projectView } from "../../util/project";
+import { priorities, projectView } from "../../util/project";
 import { REMARKS_LABEL, REMARKS_MAX, SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "../../util/freeText";
-import { badges, bauakteSchema, keyFacts, keyFieldKeys, viewGroups, type FormSchema } from "../../util/formSchema";
+import { bauakteSchema, keyFacts, keyFieldKeys, viewGroups, type FormSchema } from "../../util/formSchema";
 import { freeTextBlocks, type FreeTextBlock } from "../../util/freeText";
 import { openMapDialog } from "../../util/mapDialog";
 import { dossierStrip } from "../../util/dossier";
@@ -68,6 +73,17 @@ export interface SectionController {
 const hintTypes: Record<string, string> = { info: "Information", success: "Success", warning: "Warning", danger: "Error" };
 
 /**
+ * Hinweise, die der Kopf schon an anderer Stelle zeigt (Erstbegehung, Belegreife, Status, Offen, Nächster Einsatz); alle übrigen
+ * stehen gesammelt unter „Hinweise“, damit der Kopf ruhig bleibt.
+ */
+const headCoveredHints = new Set(["initial_inspection_missing", "cm_ready", "cm_not_ready", "declined", "paused", "defects_open", "work_overdue",
+	"assignment_today", "assignment_next"]);
+const hintOrder: Record<string, number> = { danger: 0, warning: 1, info: 2, success: 3 };
+const hintIcons: Record<string, string> = {
+	danger: "sap-icon://error", warning: "sap-icon://alert", info: "sap-icon://information", success: "sap-icon://sys-enter-2",
+};
+
+/**
  * Bauakte als Objektseite (sap.uxap): dynamischer Kopf mit Status-Workflow, Kennzahlen, Mini-Karte und Hinweisen;
  * Abschnitte als eigene Views, die beim Öffnen laden.
  * @namespace estrichone.controller.bauakte
@@ -77,7 +93,7 @@ export default class ObjectController extends BaseController {
 	private section = "uebersicht";
 
 	onInit(): void {
-		this.local({ busy: false, listShown: false, bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {}, lexware: bauakteLexwareButton(null) }, "akte");
+		this.local({ busy: false, listShown: false, bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {}, head: {}, lexware: bauakteLexwareButton(null) }, "akte");
 		const bus = EventBus.getInstance();
 		bus.subscribe("bauakte", "updated", (_c: string, _e: string, data: object) => {
 			const updated = (data as { bauakte: BauakteDetail }).bauakte;
@@ -125,7 +141,7 @@ export default class ObjectController extends BaseController {
 			this.id = id;
 			this.section = section;
 			akte.clear(id);
-			this.m().setData({ busy: true, listShown: match.query.get("liste") === "1", bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {},
+			this.m().setData({ busy: true, listShown: match.query.get("liste") === "1", bauakte: null, customer: null, members: [], hints: [], markers: [], kpi: {}, head: {},
 				lexware: bauakteLexwareButton(null) });
 			try {
 				this.apply(await get<BauakteDetail>(`bauakten/${id}`));
@@ -277,11 +293,12 @@ export default class ObjectController extends BaseController {
 			: place !== "–" ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(place)}` : "");
 		m.setProperty("/placeText", place);
 		m.setProperty("/projectView", projectView(b.project));
-		m.setProperty("/projectBadges", projectBadges(b.project));
+		// Priorität nur, wenn hoch oder dringend; Merkmale wie Estrichart oder Dicke stehen in den Basisdaten.
+		const priority = b.project?.priority;
+		m.setProperty("/head/priority", priority === "high" || priority === "urgent" ? priorities[priority].text : "");
 		this.applyFreeTexts(b, null);
 		void bauakteSchema().then((schema) => {
 			if (!schema || this.cur()?.id !== b.id) return;
-			m.setProperty("/projectBadges", badges(schema, b));
 			// Wichtigste Angaben oben (Verwaltung › Stammdaten), alle übrigen unter „Alle Basisdaten“.
 			m.setProperty("/keyFacts", keyFacts(schema, b));
 			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true, skipKeys: keyFieldKeys(schema) }));
@@ -467,12 +484,58 @@ export default class ObjectController extends BaseController {
 		if (await askWaiveInitialInspection(this.id)) this.toast("Vermerkt: Keine Erstbegehung erforderlich");
 	}
 
+	/** „Erstbegehung: Offen“ im Kopf: Menü mit „Erstbegehung erfassen …“ und „Nicht erforderlich …“ (je nach Recht). */
+	onInspectionMenu(event: Event): void {
+		const writable = this.m().getProperty("/writable") !== false;
+		const canCapture = session.has("inspections.write") && writable;
+		const canWaive = session.has("bauakten.edit") && writable;
+		const id = this.id;
+		const menu = new Menu({
+			title: "Erstbegehung",
+			items: [
+				new MenuItemControl({ key: "capture", text: "Erstbegehung erfassen …", icon: "sap-icon://inspection", enabled: canCapture }),
+				new MenuItemControl({ key: "waive", text: "Nicht erforderlich …", icon: "sap-icon://decline", enabled: canWaive }),
+				new MenuItemControl({ key: "tab", text: "Zum Reiter Erstbegehung", icon: "sap-icon://navigation-right-arrow", startsSection: true }),
+			],
+			itemSelected: (selected) => {
+				const key = (selected.getParameter("item") as MenuItemControl | undefined)?.getKey();
+				if (key === "capture") void this.startInspection(id);
+				else if (key === "waive") void this.onWaiveInitialInspection();
+				else if (key === "tab") {
+					this.select("dokumentation");
+					EventBus.getInstance().publish("bauakte", "docuTab", { id, tab: "erstbegehung" });
+				}
+			},
+			closed: () => setTimeout(() => menu.destroy(), 0),
+		});
+		this.getView()?.addDependent(menu);
+		menu.openBy(event.getSource() as Control, false);
+	}
+
+	/** „Hinweise“ im Kopf: alle Hinweise als ruhige Liste. */
+	onHints(event: Event): void {
+		const items = (this.m().getProperty("/hints") as { text: string; type: string; icon: string }[] | undefined) ?? [];
+		const popover = new ResponsivePopover({
+			title: "Hinweise", placement: "Bottom", contentWidth: "24rem",
+			content: [new List({ showSeparators: "Inner", items: items.map((h) => new StandardListItem({ title: h.text, icon: h.icon, wrapping: true })) })],
+			afterClose: () => popover.destroy(),
+		});
+		this.getView()?.addDependent(popover);
+		popover.openBy(event.getSource() as Control);
+	}
+
 	private async loadHints(): Promise<void> {
 		const hints = await get<BauakteHint[]>(`bauakten/${this.id}/hints`).catch(() => [] as BauakteHint[]);
-		this.m().setProperty("/hints", hints.map((h) => ({ text: h.text.replace(/\.$/, ""), type: hintTypes[h.severity] ?? "Information" })));
-		this.m().setProperty("/inspectionMissing", hints.some((h) => h.kind === "initial_inspection_missing"));
+		const rest = hints.filter((h) => !headCoveredHints.has(h.kind))
+			.sort((a, b) => (hintOrder[a.severity] ?? 9) - (hintOrder[b.severity] ?? 9))
+			.map((h) => ({ text: h.text.replace(/\.$/, ""), type: hintTypes[h.severity] ?? "Information", icon: hintIcons[h.severity] ?? hintIcons.info }));
+		this.m().setProperty("/hints", rest);
+		this.m().setProperty("/head/hintText", rest.length === 0 ? "" : rest.length === 1 ? rest[0].text : `${rest[0].text} und ${rest.length - 1} weitere`);
+		this.m().setProperty("/head/hintTooltip", rest.map((h) => h.text).join("\n"));
+		const missing = hints.some((h) => h.kind === "initial_inspection_missing");
+		this.m().setProperty("/inspectionMissing", missing);
 		void get<{ items: unknown[] }>("documents", { bauakteId: this.id, approval: "pending" })
-			.then((r) => this.m().setProperty("/approvalsText", r.items.length ? `${r.items.length} Freigabe${r.items.length === 1 ? "" : "n"} ausstehend` : ""))
+			.then((r) => this.m().setProperty("/approvalsText", r.items.length ? `${r.items.length} ausstehend` : ""))
 			.catch(() => this.m().setProperty("/approvalsText", ""));
 	}
 

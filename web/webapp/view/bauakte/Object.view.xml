@@ -144,20 +144,6 @@
 					</HBox>
 				</HBox>
 			</VBox>
-			<HBox wrap="Wrap" alignItems="Center" class="eoHintBadges eoBadgeRow">
-				<HBox items="{akte>/projectBadges}" wrap="Wrap" class="eoHintBadges">
-					<ObjectStatus text="{akte>text}" state="{akte>state}" icon="{akte>icon}" inverted="true"/>
-				</HBox>
-				<ObjectStatus text="{akte>/approvalsText}" state="Warning" inverted="true" icon="sap-icon://pending" visible="{= !!${akte>/approvalsText} }"/>
-				<HBox items="{akte>/hints}" wrap="Wrap" class="eoHintBadges">
-					<customData><core:CustomData key="role" value="list" writeToDom="true"/></customData>
-					<ObjectStatus text="{akte>text}" state="{akte>type}" inverted="true" tooltip="{akte>text}">
-						<customData><core:CustomData key="role" value="listitem" writeToDom="true"/></customData>
-					</ObjectStatus>
-				</HBox>
-				<Button id="waiveInitialHintButton" text="{i18n>inspections.waive}" icon="sap-icon://decline" type="Transparent" press=".onWaiveInitialInspection"
-					visible="{= !!${akte>/inspectionMissing} &amp;&amp; (${session>/permissions/bauakten.edit} === true &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${session>/modules/inspections} !== false }"/>
-			</HBox>
 			<FlexBox class="eoHeadRow" alignItems="Start" justifyContent="SpaceBetween" width="100%">
 				<FlexBox class="eoHeadFields" wrap="Wrap">
 					<VBox class="eoHeadField">
@@ -183,6 +169,29 @@
 					<VBox class="eoHeadField">
 						<Label text="Angelegt"/>
 						<Text text="{akte>/createdDate}" tooltip="{akte>/createdText}" wrapping="false"/>
+					</VBox>
+					<!-- Ruhiger Kopf: Merkmale wie Objektart, Estrichart, Dicke und Fußbodenheizung stehen in den Basisdaten (wichtigste
+					     Angaben), nicht als Chips im Kopf. Hier nur, was gerade zählt, ausgerichtet wie die übrigen Angaben. -->
+					<VBox id="priorityField" class="eoHeadField" visible="{= !!${akte>/head/priority} }">
+						<Label text="Priorität"/>
+						<ObjectStatus id="priorityStatus" text="{akte>/head/priority}" icon="sap-icon://high-priority" state="None"/>
+					</VBox>
+					<VBox id="inspectionField" class="eoHeadField" visible="{= !!${akte>/inspectionMissing} }">
+						<Label text="Erstbegehung"/>
+						<ObjectStatus id="inspectionStatus" text="Offen" state="Warning" icon="sap-icon://inspection" active="true" press=".onInspectionMenu"
+							tooltip="Für diese Bauakte ist noch keine Erstbegehung erfasst. Erfassen oder als nicht erforderlich vermerken."/>
+					</VBox>
+					<VBox id="readyField" class="eoHeadField" visible="{= !!${akte>/kpi/readyText} }">
+						<Label text="Belegreife"/>
+						<Text text="{akte>/kpi/readyText}" wrapping="false" tooltip="Letzte CM-Messung"/>
+					</VBox>
+					<VBox id="approvalsField" class="eoHeadField" visible="{= !!${akte>/approvalsText} }">
+						<Label text="Freigaben"/>
+						<Text text="{akte>/approvalsText}" wrapping="false"/>
+					</VBox>
+					<VBox id="hintsField" class="eoHeadField eoHeadWide" visible="{= !!${akte>/head/hintText} }">
+						<Label text="Hinweise"/>
+						<Link id="hintsLink" text="{akte>/head/hintText}" tooltip="{akte>/head/hintTooltip}" press=".onHints" wrapping="true" class="eoClamp2"/>
 					</VBox>
 				</FlexBox>
 				<HBox class="eoKpis">

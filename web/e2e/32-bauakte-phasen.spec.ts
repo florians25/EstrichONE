@@ -23,9 +23,11 @@ test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async 
   await expect(page.getByRole('button', { name: /Status: Anfrage/ })).toBeVisible();
 
   const flow = page.locator('[id$="phaseFlow"]');
-  // Stepper: geordnete Liste mit elf Schritten, aktueller Schritt mit aria-current, Tooltip mit Bezeichnung und Bedeutung.
+  // Stepper: geordnete Liste mit neun Schritten (Trocknung und Belegreif vorerst deaktiviert), aktueller Schritt mit
+  // aria-current, Tooltip mit Bezeichnung und Bedeutung.
   const steps = flow.getByRole('list', { name: 'Statusverlauf der Bauakte' }).getByRole('listitem');
-  await expect(steps).toHaveCount(11);
+  await expect(steps).toHaveCount(9);
+  await expect(flow.locator('li[title^="Trocknung:"], li[title^="Belegreif:"]')).toHaveCount(0);
   await expect(flow).toContainText('Angebot erstellt');
   await expect(flow.locator('li[title^="Zur Abschlussprüfung:"]')).toHaveCount(1);
   await expect(flow.locator('[aria-current="step"]')).toContainText('Anfrage');
@@ -43,7 +45,9 @@ test('Statusauswahl mit allen Phasen, Statusfluss und nächster Schritt', async 
   await expect(dialog).toContainText('Ausführung');
   await expect(dialog).toContainText('Sonderstatus');
   await expect(dialog).toContainText('Viele Wechsel macht EstrichONE automatisch');
-  await expect(dialog).toContainText('Die CM-Messung hat die Belegreife bestätigt');
+  await expect(dialog).toContainText('Die Arbeiten auf der Baustelle laufen');
+  await expect(dialog.getByText('Trocknung', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('Belegreif', { exact: true })).toHaveCount(0);
   await shot(page, 'web-statusauswahl');
   await dialog.getByText('Pausiert', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Übernehmen' }).click();
@@ -65,16 +69,22 @@ test('Statuskonfiguration: Status deaktivieren, Pflichtstatus fest, Kette, Auswa
   await expect(config).toContainText('Status der Bauakte');
   // Pflichtstatus ohne Schalter zum Abschalten.
   await expect(config.getByRole('listitem').filter({ hasText: 'Beauftragt' }).getByRole('switch')).toBeDisabled();
+  // Trocknung und Belegreif sind auf dem Server vorerst deaktiviert: weder Schalter noch Regel.
   for (const name of ['Trocknung', 'Belegreif']) {
+    await expect(config.getByRole('heading', { name, exact: true })).toHaveCount(0);
+  }
+  await expect(page.locator('[id$="autoPhaseRules"]')).not.toContainText('In „Räume und Flächen“ sind alle Räume eingebracht.');
+  for (const name of ['Angebot erstellt', 'Zur Abschlussprüfung']) {
     await config.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) }).getByRole('switch').click();
   }
   const rules = page.locator('[id$="autoPhaseRules"]');
-  await expect(rules.getByRole('listitem').filter({ hasText: 'In „Räume und Flächen“ sind alle Räume eingebracht.' })).toContainText('Nicht wirksam');
+  await expect(rules.getByRole('listitem').filter({ hasText: 'Alle Rechnungen sind bezahlt' })).toContainText('Nicht wirksam');
   await shot(page, 'web-statuskonfiguration');
   await page.locator('[id$="settingsSaveFooter"]').click();
   await expect(toast(page)).toContainText('Einstellungen gespeichert');
   const saved = (await apiCall<{ settings: { bauakte: { disabledPhases: string[]; enabledPhases: string[] } } }>(page, 'GET', '/api/v1/settings')).json;
-  expect(saved.settings.bauakte.disabledPhases).toEqual(['drying', 'readyForCovering']);
+  expect(saved.settings.bauakte.disabledPhases).toEqual(['quoted', 'review']);
+  expect(saved.settings.bauakte.enabledPhases).not.toContain('quoted');
   expect(saved.settings.bauakte.enabledPhases).not.toContain('drying');
 
   // Bauakte: Auswahl und Kette ohne die deaktivierten Status; „In Ausführung“ führt direkt zu „Abgenommen“.
@@ -82,12 +92,12 @@ test('Statuskonfiguration: Status deaktivieren, Pflichtstatus fest, Kette, Auswa
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id, title: 'E2E Statuskonfiguration', city: 'Landshut' })).status).toBe(201);
   await page.goto(`/bauakten/${id}`);
   const flow = page.locator('[id$="phaseFlow"]');
-  await expect(flow.getByRole('list', { name: 'Statusverlauf der Bauakte' }).getByRole('listitem')).toHaveCount(9);
-  await expect(flow.locator('li[title^="Trocknung:"]')).toHaveCount(0);
+  await expect(flow.getByRole('list', { name: 'Statusverlauf der Bauakte' }).getByRole('listitem')).toHaveCount(7);
+  await expect(flow.locator('li[title^="Angebot erstellt:"]')).toHaveCount(0);
   await page.locator('[id$="statusButton"]').click();
   const dialog = page.getByRole('dialog', { name: 'Status der Bauakte' });
   await expect(dialog).toContainText('Abgenommen');
-  await expect(dialog.getByText('Trocknung', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('Angebot erstellt', { exact: true })).toHaveCount(0);
   await dialog.getByText('In Ausführung', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByRole('button', { name: /Status: In Ausführung/ })).toBeVisible();
@@ -95,6 +105,7 @@ test('Statuskonfiguration: Status deaktivieren, Pflichtstatus fest, Kette, Auswa
   await shot(page, 'web-statusfluss-konfiguriert');
   await page.goto('/bauakten');
   await expect(page.locator('[id$="statusTabs"]')).not.toContainText('Trocknung');
+  await expect(page.locator('[id$="statusTabs"]')).not.toContainText('Angebot erstellt');
 
   // Zurück auf die Vorgabe (alle aktiviert).
   const current = (await apiCall<{ settings: { bauakte: Record<string, unknown> }; version: number }>(page, 'GET', '/api/v1/settings')).json;

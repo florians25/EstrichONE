@@ -256,17 +256,25 @@ public sealed record BauakteDefaults
     /// </summary>
     public IReadOnlyList<string>? DisabledPhases { get; init; }
 
+    /// <summary>
+    /// Auf diesem Server vorerst deaktivierte Status (Serverschalter <see cref="PhaseAvailabilityOptions"/>, z. B. „drying“ und
+    /// „readyForCovering“). Vom Server gesetzt, nicht gespeichert und beim Speichern ohne Wirkung; die eigene Auswahl in
+    /// <see cref="DisabledPhases"/> bleibt unverändert, damit die Status nach dem Freischalten wieder so sind wie vorher.
+    /// </summary>
+    public IReadOnlyList<string>? UnavailablePhases { get; init; }
+
     /// <summary>Aktivierte Status in Ablaufreihenfolge (berechnet, für Clients; beim Speichern ohne Wirkung).</summary>
     public IReadOnlyList<string> EnabledPhases => BauaktePhaseKeys.All.Where(PhaseEnabled).ToList();
 
-    /// <summary>Status aktiviert? Unbekannte Schlüssel gelten als aktiviert.</summary>
-    public bool PhaseEnabled(string key) => DisabledPhases?.Contains(key) != true;
+    /// <summary>Status aktiviert? Unbekannte Schlüssel gelten als aktiviert; vom Server deaktivierte Status nie.</summary>
+    public bool PhaseEnabled(string key) => DisabledPhases?.Contains(key) != true && UnavailablePhases?.Contains(key) != true;
 
     public BauakteDefaults Normalize() => this with
     {
         AcceptanceLinkDays = Math.Clamp(AcceptanceLinkDays, 1, 60),
         AutoPhase = AutoPhase ?? AutoPhaseSettings.FromLegacy(AutoStart),
         AutoCompleteAfterAcceptance = false,
+        UnavailablePhases = null,
         DisabledPhases = (DisabledPhases ?? []).Where(k => BauaktePhaseKeys.All.Contains(k) && !BauaktePhaseKeys.Required.Contains(k)).Distinct()
             .OrderBy(k => BauaktePhaseKeys.All.ToList().IndexOf(k)).ToList(),
     };
@@ -288,6 +296,27 @@ public static class BauaktePhaseKeys
     /// Storniert (Stornieren mit Grund, Altakte).
     /// </summary>
     public static IReadOnlyList<string> Required { get; } = ["ordered", "inProgress", "completed", "cancelled"];
+
+    /// <summary>Trocknung und Belegreif: hängen am Serverschalter <see cref="PhaseAvailabilityOptions.DryingPhases"/>.</summary>
+    public static IReadOnlyList<string> Drying { get; } = ["drying", "readyForCovering"];
+}
+
+/// <summary>
+/// Serverschalter zu Status der Bauakte (Abschnitt <c>EstrichOne:Bauakten</c>). <see cref="DryingPhases"/> aus (Vorgabe): Die
+/// Status „Trocknung“ und „Belegreif“ sind vorerst deaktiviert. Sie erscheinen nicht im Statusfluss, nicht als nächster Schritt
+/// und nicht in Auswahl und Filtern; „In Ausführung“ führt direkt zu „Abgenommen“. Automatiken setzen sie nicht, Bauakten in
+/// diesen Status kommen auf „In Ausführung“ (mit Vermerk im Verlauf). Messdaten (CM-Messungen, Räume) bleiben unverändert.
+/// Umkehrbar: Mit <c>true</c> sind die Status wieder wie vorher wählbar; die Enum-Werte und Daten bleiben erhalten.
+/// </summary>
+public sealed class PhaseAvailabilityOptions
+{
+    public const string SectionName = "EstrichOne:Bauakten";
+
+    /// <summary>Status „Trocknung“ und „Belegreif“ anbieten.</summary>
+    public bool DryingPhases { get; set; }
+
+    /// <summary>Auf diesem Server nicht verfügbare Status (Schlüssel wie <c>phase</c>).</summary>
+    public IReadOnlyList<string> Unavailable => DryingPhases ? [] : BauaktePhaseKeys.Drying;
 }
 
 /// <summary>
