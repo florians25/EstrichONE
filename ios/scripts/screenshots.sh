@@ -94,6 +94,15 @@ while [ $index -lt ${#LIST[@]} ]; do
       name=${state#ready:}
       rm -f "$STATE"
       fresh=0
+      # Meldung für einen schon aufgenommenen Bildschirm (App nach einem Neustart wieder am Anfang): weiter ohne Aufnahme.
+      pending=",$(IFS=','; echo "${LIST[*]:$index}"),"
+      if [[ "$pending" != *",$name,"* ]]; then
+        echo "  $PREFIX: '$name' schon aufgenommen, weiter."
+        touch "$NEXT"
+        waiting_since=$(date +%s)
+        sleep 0.2
+        continue
+      fi
       # „…-quer“: ins Querformat drehen (bleibt für folgende „-quer“-Bildschirme), sonst zurück ins Hochformat.
       if [[ "$name" == *-quer ]] && [ $ROTATED = 0 ]; then rotate 124; ROTATED=1; fi
       if [[ "$name" != *-quer ]] && [ $ROTATED = 1 ]; then rotate 123; ROTATED=0; fi
