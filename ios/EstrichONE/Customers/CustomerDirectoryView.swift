@@ -653,7 +653,7 @@ struct CustomerEditView: View {
                 Toggle("Mit Lexware Office abgleichen", isOn: Binding(get: { edit.lexwareSync ?? false }, set: { edit.lexwareSync = $0 }))
                     .accessibilityIdentifier("customerEditLexwareSync")
             } footer: {
-                Text("Aus: Der Kunde bleibt nur in EstrichONE und wird nicht nach Lexware Office übertragen.")
+                Text("Aus: keine Übertragung nach Lexware Office.")
             }
         }
     }

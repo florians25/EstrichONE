@@ -40,6 +40,9 @@ struct BauakteDetailView: View {
     @State private var pdfURL: URL?
     /// Lexware Office (nur lesend, nur online): Kontakt, Abgleichstand und zugeordnete Belege des verknüpften Kunden.
     @State private var lexware: BauakteLexware?
+    /// Rechnungsplan der Bauakte (nur lesend, nur online); eigene Seite über die Zeile im Abschnitt Lexware Office.
+    @State private var salesPlan: SalesPlan?
+    @State private var showsSalesPlan = false
     @State private var loadingPDF = false
     @State private var pdfMessage: String?
     @State private var showsNavigationTitle = false
@@ -105,6 +108,9 @@ struct BauakteDetailView: View {
                 }
                 .navigationDestination(item: $area) { area in
                     BauakteAreaView(area: area, content: self.content ?? content, schema: schema, lists: lists) { await reload() }
+                }
+                .navigationDestination(isPresented: $showsSalesPlan) {
+                    if let salesPlan { SalesPlanView(plan: salesPlan) }
                 }
                 .fullScreenCover(item: $viewing) { file in
                     PhotoViewer(photos: content.photos.filter(\.isPhoto), selection: file.id) { Task { await reload() } }
@@ -213,7 +219,7 @@ struct BauakteDetailView: View {
                 siteNotes(content)
                 media(content, wide: wide)
                 if let lexware, lexware.contact != nil {
-                    LexwareBauakteSections(bauakteId: bauakteId, data: lexware)
+                    LexwareBauakteSections(bauakteId: bauakteId, data: lexware, plan: salesPlan)
                 }
                 appointment(content)
                 records(content, wide: wide)
@@ -1312,6 +1318,8 @@ struct BauakteDetailView: View {
             return
         }
         lexware = try? await client.bauakteLexware(bauakteId)
+        salesPlan = lexware?.contact == nil ? nil : try? await client.salesPlan(bauakteId)
+        if shotScene?.hasPrefix("rechnungsplan") == true, salesPlan != nil { showsSalesPlan = true }
     }
 
     /// Bauakte-PDF vom Server (alle Teile), angezeigt mit QuickLook (Teilen über QuickLook).
@@ -1426,7 +1434,7 @@ struct MissingBauakteView: View {
                     .accessibilityIdentifier("assignToMeButton")
                 }
             } footer: {
-                Text("Auf dem Gerät liegen nur Bauakten, denen Sie zugeteilt sind. Nach dem Eintragen wird die Bauakte vollständig geladen, auch für unterwegs ohne Verbindung.")
+                Text("Danach wird die Bauakte vollständig geladen.")
             }
         }
         .listStyle(.insetGrouped)

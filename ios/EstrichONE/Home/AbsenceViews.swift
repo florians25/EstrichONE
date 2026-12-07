@@ -154,7 +154,7 @@ struct AbsenceOverviewView: View {
                     Text("Meine Anträge")
                 } footer: {
                     if mine.requests.contains(where: { mine.canRequestChange($0) }) {
-                        Text("Genehmigte Abwesenheiten, die noch nicht begonnen haben, lassen sich nach links wischen und ändern. Bis zur Genehmigung der Änderung gilt der bisherige Zeitraum.")
+                        Text("Zum Ändern nach links wischen.")
                     }
                 }
                 let today = CalendarDay.string(.now)

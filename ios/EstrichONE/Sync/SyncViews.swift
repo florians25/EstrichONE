@@ -126,7 +126,7 @@ struct SyncView: View {
                 } header: {
                     Text("Abgelehnt")
                 } footer: {
-                    Text("Diese Vorgänge hat der Server nicht übernommen. Sie werden nicht erneut gesendet. Zum Entfernen nach links wischen.")
+                    Text("Nicht übernommen. Zum Entfernen nach links wischen.")
                 }
             }
 
@@ -187,7 +187,7 @@ struct SyncView: View {
                 } header: {
                     Text("Dateien (\(openUploads.count))")
                 } footer: {
-                    Text("Fotos, Videos und Dokumente liegen verschlüsselt auf dem Gerät, bis sie vollständig beim Server sind. Die Übertragung wird automatisch fortgesetzt, auch nach einem Neustart der App.")
+                    Text("Die Übertragung läuft automatisch weiter.")
                 }
             }
         }

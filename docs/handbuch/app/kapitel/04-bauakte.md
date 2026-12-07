@@ -404,6 +404,19 @@ Datum, Betrag und Status. Tippen Sie auf einen Beleg, öffnet sich das PDF. Für
 bereit. Der Abschnitt ist nur mit Verbindung zum Server sichtbar. In der App ordnen Sie keine Belege zu und bearbeiten
 nichts; das geschieht im Büro bzw. in Lexware Office.
 
+![Rechnungsplan](bilder/iphone-rechnungsplan.jpg "Rechnungsplan: Belege mit Betrag und Status, darunter die Summen"){rechts}
+
+Die Zeile **Rechnungsplan** zeigt den Stand der Abrechnung in Kurzform, z. B. „49 % berechnet, 2 Abschläge“. Ein Tipp
+öffnet den Plan als eigene Seite (iPhone und iPad; Android zeigt den Text des Plans in der Bauakte):
+
+- oben der berechnete Anteil der Auftragssumme mit Balken,
+- unter **Belege** je Beleg eine Zeile: links die Bezeichnung (z. B. **1. Abschlagsrechnung**) mit Nummer und Datum,
+  bei offenen Rechnungen die Fälligkeit, rechts Betrag und Status; überfällige Rechnungen sind rot markiert,
+- unter **Summen** Auftragssumme, berechnet und noch nicht berechnet (netto) sowie bezahlt und offen (brutto).
+
+Langes Drücken auf einen Beleg (oder nach links wischen) öffnet ihn in Lexware Office oder teilt den Link. Der Plan ist
+nur lesend; Abschläge und Schlussrechnung erstellt das Büro.
+
 ## Materialbedarf
 
 ![Materialbedarf](bilder/iphone-bauakte-anforderung.jpg "Material anfordern: Eingabe oben, darunter die Zeilen mit Stand"){rechts}

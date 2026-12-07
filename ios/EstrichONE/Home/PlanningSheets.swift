@@ -324,7 +324,7 @@ struct SwapCrewsSheet: View {
                 } header: {
                     Text("Tauschen mit")
                 } footer: {
-                    Text("Die Baustellen beider Kolonnen werden für diesen Tag getauscht. Besetzung und Fahrzeuge bleiben unverändert.")
+                    Text("Besetzung und Fahrzeuge bleiben unverändert.")
                 }
             }
             .navigationTitle("Kolonnen")
@@ -401,7 +401,7 @@ struct ReleasePlanSheet: View {
                 } header: {
                     Text("Freigabe")
                 } footer: {
-                    Text("Hält den aktuellen Stand fest. Spätere Änderungen werden danach als „Neu“ bzw. „Geändert“ markiert.")
+                    Text("Spätere Änderungen werden danach markiert.")
                 }
                 Section(plan.release == nil ? "Umfang" : "Änderungen seit der Freigabe") {
                     if plan.release == nil {

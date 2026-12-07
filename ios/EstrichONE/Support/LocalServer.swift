@@ -546,6 +546,9 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if path.contains("/lexware/vouchers/"), path.hasSuffix("/document") {
             return problem(409, "LEXWARE_NO_DOCUMENT", "Für Entwürfe stellt Lexware Office kein PDF bereit.")
         }
+        if path.hasSuffix("/lexware/plan") {
+            return demoSalesPlan(path)
+        }
         guard path.hasSuffix("/lexware") else { return nil }
         let parts = path.split(separator: "/")
         guard parts.count == 5, String(parts[3]).lowercased() == DemoContent.efh else {
@@ -572,6 +575,37 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         ]
         let response: [String: Any] = ["contact": contact, "vouchers": vouchers,
                                        "summary": "2 Rechnungen: offen 5.176,50 €, bezahlt 7.378,00 €, 1 im Entwurf. 1 Angebot: angenommen 25.585,00 €"]
+        return json(200, response)
+    }
+
+    /// Rechnungsplan im Demomodus (Beispielbauakte): Angebot, zwei Abschläge (bezahlt, überfällig), Schlussrechnung im Entwurf.
+    private func demoSalesPlan(_ path: String) -> (Int, String) {
+        let parts = path.split(separator: "/")
+        guard parts.count == 6, String(parts[3]).lowercased() == DemoContent.efh else {
+            return problem(404, "NOT_FOUND", "Kein Rechnungsplan.")
+        }
+        func voucher(_ id: String, _ type: String, _ typeName: String, _ number: String?, _ title: String?, _ date: String, _ due: String?,
+                     _ net: Double, _ gross: Double, _ open: Double?, _ status: String) -> [String: Any] {
+            var item: [String: Any] = ["lexwareId": id, "type": type, "typeName": typeName, "voucherDate": date, "net": net, "gross": gross,
+                                       "status": status, "lexwareUrl": "https://app.lexware.de/permalink/invoices/view/\(id)"]
+            if let number { item["number"] = number }
+            if let title { item["title"] = title }
+            if let due { item["dueDate"] = due }
+            if let open { item["openAmount"] = open }
+            return item
+        }
+        let vouchers: [[String: Any]] = [
+            voucher("lx-e000", "quotation", "Angebot", "AG2026-0311", nil, "2026-08-04", nil, 21_500, 25_585, nil, "accepted"),
+            voucher("lx-e001", "invoice", "Abschlagsrechnung", "RE2026-0871", "1. Abschlagsrechnung", "2026-09-18", "2026-10-02", 6200, 7378, 0, "paid"),
+            voucher("lx-e002", "invoice", "Abschlagsrechnung", "RE2026-0903", "2. Abschlagsrechnung", "2026-10-06", "2026-10-20", 4350, 5176.5, 5176.5, "overdue"),
+            voucher("lx-e003", "invoice", "Schlussrechnung", nil, "Schlussrechnung", "2026-11-26", nil, 12_114.69, 14_415.48, nil, "draft"),
+        ]
+        let response: [String: Any] = [
+            "bauakteId": DemoContent.efh, "customerLinked": true, "orderNet": 21_500, "orderGross": 25_585, "downPaymentsNet": 10_550,
+            "downPaymentCount": 2, "invoicedNet": 10_550, "paidGross": 7378, "openGross": 5176.5, "notBilledNet": 10_950,
+            "progressPercent": 49, "finalInvoiceExists": false, "voucherCreation": false, "hints": [String](),
+            "text": "Auftrag 21.500,00 € netto, berechnet 10.550,00 €, offen 5.176,50 €.", "vouchers": vouchers,
+        ]
         return json(200, response)
     }
 

@@ -331,7 +331,7 @@ struct DeviceAndAppView: View {
                 Button("App zurücksetzen", role: .destructive) { confirmReset = true }
                     .accessibilityIdentifier("resetAppButton")
             } footer: {
-                Text("Ihr Benutzerkonto verwaltet Ihr Betrieb; die Löschung beantragen Sie hier, die Administration führt sie aus. „App zurücksetzen“ löscht alles auf diesem Gerät (Server, Gerät, Personen, Fotos, Einstellungen) und startet bei der Einrichtung. Startet die App nicht mehr richtig: Einstellungen-App › EstrichONE › „Beim nächsten Start zurücksetzen“.\n\nEstrichONE \(AppEnvironment.appVersionText)")
+                Text("EstrichONE \(AppEnvironment.appVersionText)")
             }
         }
         .listStyle(.insetGrouped)
@@ -382,7 +382,7 @@ struct DeviceAndAppView: View {
                 HStack {
                     Text("Cache leeren")
                     Spacer()
-                    if clearing { ProgressView() }
+                    if clearing { ProgressView() } else { Text(releasableText).foregroundStyle(.secondary) }
                 }
             }
             .disabled(clearing || usage == nil)
@@ -390,13 +390,13 @@ struct DeviceAndAppView: View {
         } header: {
             Text("Speicher")
         } footer: {
-            Text("Gibt bereits übertragene Fotos und Videos, Vorschaubilder und temporäre Dateien frei\(releasableText). Noch nicht hochgeladene Daten bleiben immer erhalten; Übertragenes lädt die App bei Bedarf wieder vom Server.")
+            Text("Nicht übertragene Daten bleiben erhalten.")
         }
     }
 
     private var releasableText: String {
         guard let usage, usage.releasable > 0 else { return "" }
-        return " (etwa \(Self.megabytes(usage.releasable)))"
+        return "etwa \(Self.megabytes(usage.releasable))"
     }
 
     private func clearCache(_ sync: SyncController) async {

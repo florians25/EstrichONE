@@ -55,24 +55,165 @@ public struct LexwareVoucher: Decodable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// Rechnungsplan der Bauakte (Modul „Verkauf“, nur lesend): `GET sales/bauakten/{id}/plan`.
+/// Rechnungsplan der Bauakte (nur lesend): `GET bauakten/{id}/lexware/plan` bzw. `sales/bauakten/{id}/plan`.
+/// Ältere Server liefern nur Text und Summen; Belege und Beträge sind deshalb optional.
 public struct SalesPlan: Decodable, Equatable, Sendable {
     public let orderNet: Double?
     public let invoicedNet: Double
     public let text: String
     public let progressPercent: Double?
+    public let orderGross: Double?
+    public let downPaymentsNet: Double?
+    public let downPaymentCount: Int?
+    public let paidGross: Double?
+    public let openGross: Double?
+    public let notBilledNet: Double?
+    public let finalInvoiceExists: Bool?
+    public let vouchers: [SalesPlanVoucher]?
 
-    public init(orderNet: Double?, invoicedNet: Double, text: String, progressPercent: Double?) {
+    public init(orderNet: Double?, invoicedNet: Double, text: String, progressPercent: Double?, orderGross: Double? = nil,
+                downPaymentsNet: Double? = nil, downPaymentCount: Int? = nil, paidGross: Double? = nil, openGross: Double? = nil,
+                notBilledNet: Double? = nil, finalInvoiceExists: Bool? = nil, vouchers: [SalesPlanVoucher]? = nil) {
         self.orderNet = orderNet
         self.invoicedNet = invoicedNet
         self.text = text
         self.progressPercent = progressPercent
+        self.orderGross = orderGross
+        self.downPaymentsNet = downPaymentsNet
+        self.downPaymentCount = downPaymentCount
+        self.paidGross = paidGross
+        self.openGross = openGross
+        self.notBilledNet = notBilledNet
+        self.finalInvoiceExists = finalInvoiceExists
+        self.vouchers = vouchers
     }
 
     /// Anteil der Auftragssumme, der berechnet ist (0 bis 1), für einen schlichten Balken; ohne Auftragssumme nichts.
     public var billedFraction: Double? {
         guard let orderNet, orderNet > 0 else { return nil }
         return min(1, max(0, invoicedNet / orderNet))
+    }
+}
+
+/// Beleg im Rechnungsplan (`SalesListItem`).
+public struct SalesPlanVoucher: Decodable, Equatable, Sendable {
+    public let voucherId: UUID?
+    public let lexwareId: String?
+    public let type: String
+    public let typeName: String
+    public let number: String?
+    public let title: String?
+    public let voucherDate: String?
+    public let dueDate: String?
+    public let net: Double?
+    public let gross: Double?
+    public let openAmount: Double?
+    public let status: String
+    public let lexwareUrl: String?
+
+    enum CodingKeys: String, CodingKey {
+        case voucherId = "id"
+        case lexwareId, type, typeName, number, title, voucherDate, dueDate, net, gross, openAmount, status, lexwareUrl
+    }
+
+    public init(voucherId: UUID? = nil, lexwareId: String?, type: String, typeName: String, number: String?, title: String?,
+                voucherDate: String?, dueDate: String?, net: Double?, gross: Double?, openAmount: Double?, status: String, lexwareUrl: String? = nil) {
+        self.voucherId = voucherId
+        self.lexwareId = lexwareId
+        self.type = type
+        self.typeName = typeName
+        self.number = number
+        self.title = title
+        self.voucherDate = voucherDate
+        self.dueDate = dueDate
+        self.net = net
+        self.gross = gross
+        self.openAmount = openAmount
+        self.status = status
+        self.lexwareUrl = lexwareUrl
+    }
+}
+
+/// Zeile des Rechnungsplans in der App: Bezeichnung links, Betrag rechts, Status und Fälligkeit als Sekundärtext.
+public struct SalesPlanRow: Equatable, Identifiable, Sendable {
+    public let id: String
+    public let title: String
+    /// Belegnummer und Datum, z. B. „RE-1042 vom 03.11.2026“.
+    public let detail: String
+    /// „fällig 17.11.2026“ bei offenen Rechnungen, sonst leer.
+    public let due: String
+    public let amount: String
+    public let status: String
+    public let tone: LexwareTone
+    public let lexwareURL: URL?
+}
+
+/// Summenzeile des Rechnungsplans.
+public struct SalesPlanTotal: Equatable, Identifiable, Sendable {
+    public let label: String
+    public let amount: String
+    public let emphasized: Bool
+
+    public var id: String { label }
+}
+
+/// Darstellung des Rechnungsplans: Belege in der Reihenfolge des Auftrags und Summen (wie in der Weboberfläche).
+public enum SalesPlanPresentation {
+    /// Auftragsbestätigungen und angenommene Angebote, dann Rechnungen, dann Gutschriften, jeweils nach Datum.
+    /// Nur Belege aus Lexware Office; stornierte, offene Angebote und Entwürfe von Auftragsbestätigungen zählen nicht.
+    public static func rows(_ plan: SalesPlan) -> [SalesPlanRow] {
+        func rank(_ voucher: SalesPlanVoucher) -> Int {
+            switch voucher.type {
+            case "orderconfirmation", "quotation": 0
+            case "invoice": 1
+            default: 2
+            }
+        }
+        let relevant = (plan.vouchers ?? []).filter { voucher in
+            guard voucher.lexwareId != nil, voucher.status != "voided" else { return false }
+            if voucher.type == "orderconfirmation" { return voucher.status != "draft" }
+            return voucher.type != "quotation" || voucher.status == "accepted"
+        }
+        let sorted = relevant.enumerated().sorted { lhs, rhs in
+            let left = (rank(lhs.element), lhs.element.voucherDate ?? "", lhs.offset)
+            let right = (rank(rhs.element), rhs.element.voucherDate ?? "", rhs.offset)
+            return left < right
+        }
+        return sorted.map { offset, voucher in
+            let ownTitle = voucher.title.flatMap { $0.isEmpty ? nil : $0 }
+            let title = voucher.type == "quotation" ? "Angebot (angenommen)" : (ownTitle ?? voucher.typeName)
+            let number = voucher.number.flatMap { $0.isEmpty ? nil : $0 } ?? "ohne Nummer"
+            let date = Lexware.date(voucher.voucherDate)
+            let open = voucher.status == "open" || voucher.status == "overdue"
+            let due = Lexware.isPayable(voucher.type) && open && voucher.dueDate != nil ? "fällig \(Lexware.date(voucher.dueDate))" : ""
+            return SalesPlanRow(id: voucher.lexwareId ?? voucher.voucherId?.uuidString ?? "\(offset)", title: title,
+                                detail: date.isEmpty ? number : "\(number) vom \(date)", due: due,
+                                amount: Lexware.euro(voucher.gross ?? voucher.net),
+                                status: Lexware.statusText(voucher.status, type: voucher.type),
+                                tone: Lexware.statusTone(voucher.status, type: voucher.type),
+                                lexwareURL: voucher.lexwareUrl.flatMap(URL.init(string:)))
+        }
+    }
+
+    /// Summen: Auftrag, berechnet und noch nicht berechnet (netto), bezahlt und offen (brutto). Fehlende Werte entfallen.
+    public static func totals(_ plan: SalesPlan) -> [SalesPlanTotal] {
+        var totals: [SalesPlanTotal] = []
+        if let order = plan.orderNet { totals.append(SalesPlanTotal(label: "Auftragssumme netto", amount: Lexware.euro(order), emphasized: true)) }
+        totals.append(SalesPlanTotal(label: "Berechnet netto", amount: Lexware.euro(plan.invoicedNet), emphasized: false))
+        if let notBilled = plan.notBilledNet { totals.append(SalesPlanTotal(label: "Noch nicht berechnet", amount: Lexware.euro(notBilled), emphasized: false)) }
+        if let paid = plan.paidGross { totals.append(SalesPlanTotal(label: "Bezahlt brutto", amount: Lexware.euro(paid), emphasized: false)) }
+        if let open = plan.openGross { totals.append(SalesPlanTotal(label: "Offen brutto", amount: Lexware.euro(open), emphasized: open > 0)) }
+        return totals
+    }
+
+    /// Kurzfassung für die Zeile in der Bauakte, z. B. „65 % berechnet, 2 Abschläge“.
+    public static func summary(_ plan: SalesPlan) -> String {
+        var parts: [String] = []
+        if let fraction = plan.billedFraction { parts.append("\(Int((fraction * 100).rounded())) % berechnet") }
+        if let count = plan.downPaymentCount, count > 0 { parts.append(count == 1 ? "1 Abschlag" : "\(count) Abschläge") }
+        if plan.finalInvoiceExists == true { parts.append("Schlussrechnung gestellt") }
+        if parts.isEmpty { parts.append(plan.invoicedNet > 0 ? "\(Lexware.euro(plan.invoicedNet)) berechnet" : "Noch nichts berechnet") }
+        return parts.joined(separator: ", ")
     }
 }
 

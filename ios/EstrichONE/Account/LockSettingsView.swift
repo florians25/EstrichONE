@@ -43,7 +43,7 @@ struct LockSettingsView: View {
             } header: {
                 Text("Sitzung")
             } footer: {
-                Text("Jede Nutzung verlängert die Anmeldung (Frist legt Ihr Betrieb fest, Standard 90 Tage). Das Passwort ist nur nötig nach dem Abmelden, nach einer Passwortänderung, wenn das Gerät im IT Center gesperrt oder entfernt wurde oder die App so lange nicht genutzt wurde.")
+                Text("Jede Nutzung verlängert die Anmeldung.")
             }
         }
         .listStyle(.insetGrouped)
