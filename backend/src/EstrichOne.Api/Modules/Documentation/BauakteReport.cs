@@ -405,7 +405,6 @@ internal sealed class BauakteReportBuilder(
         var screeds = rooms.Where(r => r.ScreedType is not null).Select(r => r.ScreedType!).Distinct().ToList();
         var profile = new List<Field>
         {
-            new("Bauvorhaben-Nr.", info.Number ?? "noch ohne Nummer"),
             new("Status", BauaktePhases.Name(info.Phase)),
             new("Baustelle", Address(info.Street, info.PostalCode, info.City, "\n") ?? Missing),
             new("Kunde", info.Customer?.Name ?? Missing),
@@ -429,6 +428,34 @@ internal sealed class BauakteReportBuilder(
             new("Belegreif", checks is null ? null : ready is not null ? $"ja, seit {Date(DateOnly.FromDateTime(ready.PerformedAt.UtcDateTime))}"
                 : cm.Count > 0 ? "noch nicht" : null),
         };
+
+        // Wichtigste Angaben (Verwaltung, Stammdaten; bis zu fünf, geordnet) stehen im Steckbrief zuerst und nur dort. Ausführung von
+        // und bis erscheinen zusammen als „Ausführung“.
+        var keyFields = await forms.KeyFieldsAsync(cancellationToken);
+        var keyKeys = keyFields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
+        var keyLists = await valueLists.GetAllAsync(cancellationToken);
+        System.Text.Json.JsonElement? projectJson = data is null ? null : System.Text.Json.JsonSerializer.SerializeToElement(data.Project, ProjectJson);
+        var period = profile.Single(f => f.Label == "Ausführung");
+        var key = new List<Field>();
+        foreach (var f in keyFields)
+        {
+            if (f.Key is "plannedStart" or "plannedEnd")
+            {
+                if (!key.Any(k => k.Label == period.Label))
+                {
+                    key.Add(period with { Value = period.Value ?? Missing });
+                    profile.Remove(period);
+                }
+
+                continue;
+            }
+
+            var value = f.Path is { } path && path.StartsWith("project.", StringComparison.Ordinal) && projectJson is { } projectValues
+                ? Read(projectValues, path["project.".Length..]) : null;
+            key.Add(new(f.Label, value is { } v ? Format(f, v, keyLists) ?? Missing : Missing));
+        }
+
+        profile.InsertRange(0, key);
 
         // Bemerkungen (immer als eigener Block): Storno- und Prüfgrund, Hinweise und Zugang, Beschreibung, mehrzeilige Felder des Formulars.
         var remarks = new List<Field>();
@@ -466,7 +493,7 @@ internal sealed class BauakteReportBuilder(
             foreach (var group in fields.Where(f => f.Path is { } path && path.StartsWith("project.", StringComparison.Ordinal)).GroupBy(f => f.Group ?? "Weitere Angaben"))
             {
                 var items = new List<Field>();
-                foreach (var f in group)
+                foreach (var f in group.Where(f => !keyKeys.Contains(f.Key)))
                 {
                     if (Read(json, f.Path!["project.".Length..]) is not { } v)
                     {

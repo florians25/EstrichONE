@@ -23,6 +23,8 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
     private ApiFactory _factory = null!;
     private HttpClient _admin = null!;
 
+    private static readonly string[] ChosenKeyFields = ["priority", "objectType"];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
@@ -59,7 +61,9 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             // Kopf auf jeder Seite: Firma, Dokumenttitel, Nummer, Datum, Seite x von y
             $"Bauakte Bauvorhaben-Nr. {bauakte.Number} Datum {day(0)} Seite 1 von {document.NumberOfPages}", "MFH Am Sonnenhang Steckbrief",
             // Steckbrief (zweispaltig: Bezeichnung, Wert)
-            $"Bauvorhaben-Nr. {bauakte.Number}", $"Status {BauaktePhases.Name(bauakte.Phase)}", "Baustelle Sonnenhang 7 84036 Kumhausen",
+            // Steckbrief: zuerst die Wichtigsten Angaben (Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung)
+            "Steckbrief Estrichart Zementestrich (CT)", "Nenndicke 65 mm", "Gesamtfläche 412,5 m²",
+            "Fußbodenheizung ja", $"Status {BauaktePhases.Name(bauakte.Phase)}", "Baustelle Sonnenhang 7 84036 Kumhausen",
             "Kunde Bauträger Beispiel GmbH", "Ansprechpartner vor Ort Polier Schmid Tel. 0171 444", "Zuständig",
             $"Ausführung {day(2)} bis {day(9)}", $"Nächster Einsatz", day(3), "07:30 Uhr Estrich einbringen EG Kolonne Süd",
             "Fläche 65,50 m² in 2 Räumen", "Estrich CT-C25-F4", "Heizestrich 40,00 m²", "Offene Punkte 1 Mangel, 1 Aufgabe", "Belegreif ja, seit",
@@ -67,7 +71,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             "Bemerkungen Hinweise und Zugang Zufahrt über Feldweg, Schlüssel beim Nachbarn. Beschreibung Drei Wohneinheiten, Estrich in allen Geschossen. "
                 + "Lieferhinweis Anlieferung nur vormittags",
             // Bauvorhaben
-            "Bauvorhaben Team", "Bauabschnitte Haus 2", "Objektart Mehrfamilienhaus", "Geschosse EG, OG, DG", "Gesamtfläche 412,5 m²", "Priorität Hoch",
+            "Bauvorhaben Team", "Bauabschnitte Haus 2", "Objektart Mehrfamilienhaus", "Geschosse EG, OG, DG", "Priorität Hoch",
             // Baustelle
             "E-Mail vor Ort polier@example.org", "Koordinaten 48,53726, 12,15184", "Wasser vor Ort ja", "Strom vor Ort nein",
             // Kunde
@@ -84,7 +88,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             // Termine und Prüfungen
             "Termine und Prüfungen", "Einsätze 2 insgesamt 1 erledigt, 1 geplant", "Erstbegehung durchgeführt", "CM-Messung 0,4 CM-%",
             // Kennwerte laut Formular mit eigenen Feldern
-            "Kennwerte Estrich Estrichart Zementestrich (CT)", "Konstruktion Schwimmend", "Nenndicke 65 mm", "Festigkeitsklasse C25-F4", "Fußbodenheizung ja",
+            "Kennwerte Estrich Konstruktion Schwimmend", "Festigkeitsklasse C25-F4",
             "Art der Heizung Warmwasser-", "Dämmung EPS (Polystyrol)", "Dämmdicke 40 mm", "Zusatzangaben Kranstellplatz vor Haus 2",
             "Silozufahrt frei ja", "Weitere Angaben altfeld aus Altbestand",
             // Lexware Office (Nummern und Datum)
@@ -118,7 +122,8 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         text.ShouldNotContain("\u2013");
 
         // Keine Wiederholungen: Kernwerte nur im Steckbrief
-        foreach (var once in new[] { "Polier Schmid", "Sonnenhang 7", "Kolonne Süd", "Bauträger Beispiel GmbH, Kundennummer", "Drei Wohneinheiten" })
+        foreach (var once in new[] { "Polier Schmid", "Sonnenhang 7", "Kolonne Süd", "Bauträger Beispiel GmbH, Kundennummer", "Drei Wohneinheiten",
+                     "Zementestrich (CT)", "Nenndicke", "Gesamtfläche", "Fußbodenheizung ja", "Ausführung" })
         {
             System.Text.RegularExpressions.Regex.Count(text, System.Text.RegularExpressions.Regex.Escape(once)).ShouldBe(1, once);
         }
@@ -145,6 +150,15 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         off.ShouldNotContain("Lexware Office");
         off.ShouldNotContain("Kolonne Süd");
         off.ShouldContain("Polier Schmid");
+
+        // Eigene Auswahl der Wichtigsten Angaben: Priorität und Objektart stehen zuerst im Steckbrief, Estrichart wieder unter Kennwerte.
+        (await _admin.PutAsJsonAsync("/api/v1/forms/bauakte/key-fields", new { keyFields = ChosenKeyFields }, Ct)).EnsureSuccessStatusCode();
+        var chosen = Text(await ReportAsync(_admin, id));
+        chosen.ShouldContain("Steckbrief Priorität Hoch");
+        System.Text.RegularExpressions.Regex.Count(chosen, "Objektart Mehrfamilienhaus").ShouldBe(1);
+        chosen.IndexOf("Objektart", StringComparison.Ordinal).ShouldBeLessThan(chosen.IndexOf("Bemerkungen", StringComparison.Ordinal));
+        chosen.ShouldContain("Kennwerte Estrich Estrichart Zementestrich (CT)");
+        System.Text.RegularExpressions.Regex.Count(chosen, "Priorität").ShouldBe(1);
     }
 
     [Fact]
@@ -162,6 +176,8 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
                      "Erstbegehung erforderlich, noch offen", "Angelegt", "Inhalt", "Dokumentation der Bauakte",
                      // Bemerkungen stehen immer als eigener Block, auch leer
                      "Bemerkungen Keine Bemerkungen",
+                     // Wichtigste Angaben ohne Wert: „nicht erfasst“
+                     "Steckbrief Estrichart nicht erfasst", "Nenndicke nicht erfasst", "Ausführung nicht erfasst",
                  })
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");

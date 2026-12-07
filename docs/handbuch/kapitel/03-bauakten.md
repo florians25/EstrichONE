@@ -177,8 +177,8 @@ Die Schaltflächen im Kopf:
 
 **Bauakte als PDF.** Der Bericht ist wie ein Lieferschein aus einem ERP-System aufgebaut. Jede Seite trägt denselben Kopf:
 links Ihr Firmenlogo, rechts der Titel **Bauakte** mit Bauvorhaben-Nr., Datum und „Seite x von y“, darunter eine Linie.
-Seite 1 nennt groß das Bauvorhaben und darunter den **Steckbrief** als zweispaltiges Feldraster: Bauvorhaben-Nr., Status,
-Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit,
+Seite 1 nennt groß das Bauvorhaben und darunter den **Steckbrief** als zweispaltiges Feldraster: zuerst die **Wichtigsten
+Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit,
 Tätigkeit und Kolonne, Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt danach
 folgt immer der Block **Bemerkungen** mit Hinweisen und Zugang, Beschreibung und den mehrzeiligen Feldern des Formulars;
 ist nichts erfasst, steht dort „Keine Bemerkungen“. Alle übrigen Stammdaten stehen in Abschnitten mit fetter Überschrift
