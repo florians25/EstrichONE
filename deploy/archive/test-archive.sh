@@ -155,8 +155,12 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 [[ "$STATE" == "archived" ]] || { echo "Akte nicht ausgelagert ($STATE)"; exit 1; }
-CODE_EVICTED="$("${CURL_NOFAIL[@]}" "${AUTH[@]}" -o /dev/null -w '%{http_code}' "https://localhost/api/v1/files/$FILE/content")"
-[[ "$CODE_EVICTED" == "409" ]] || { echo "Ausgelagerte Datei noch im Produktivsystem ($CODE_EVICTED)"; exit 1; }
+# Ausgelagert: Original nicht mehr im Produktivsystem, beim Öffnen holt der Server es vom Archivserver (Kennzeichen „archived“).
+LISTED="$(api "https://localhost/api/v1/bauakten/$BAUAKTE/files" | python3 -c "import sys,json; print([f['archived'] for f in json.load(sys.stdin) if f['id']=='$FILE'][0])")"
+[[ "$LISTED" == "True" ]] || { echo "Datei nicht als archiviert gekennzeichnet ($LISTED)"; exit 1; }
+STORAGE="$("${CURL_NOFAIL[@]}" "${AUTH[@]}" -o "$WORK/evicted.bin" -D - "https://localhost/api/v1/files/$FILE/content" | tr -d '\r' | sed -n 's/^[Xx]-[Ee]strich[Oo]ne-[Ss]torage: //p')"
+[[ "$STORAGE" == "archive" ]] || { echo "Ausgelagerte Datei nicht vom Archivserver geladen ($STORAGE)"; exit 1; }
+[[ "$(sha256sum "$WORK/evicted.bin" | cut -d' ' -f1)" == "$SHA" ]] || { echo "Datei aus dem Archiv verändert"; exit 1; }
 api -X POST -o /dev/null "https://localhost/api/v1/archive/dossiers/$BAUAKTE/restore"
 for _ in $(seq 1 60); do
   STATE="$(api "https://localhost/api/v1/archive/dossiers/$BAUAKTE" | json "['status']")"

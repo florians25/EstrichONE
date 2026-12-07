@@ -110,7 +110,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     private fun main(name: String, tab: Tab, routes: List<Route> = emptyList()) = scene(name, tab, {}) { routes }
 
-    private fun main(name: String, tab: Tab, routes: (Session) -> List<Route>) = scene(name, tab, {}, routes)
+    private fun main(name: String, tab: Tab, routes: (Session) -> List<Route>) = scene(name, tab, {}, routes = routes)
 
     /** Hauptansicht mit vorbereitetem Modell (z. B. Zustand des App-Updates), [act] bedient sie vor der Aufnahme. */
     private fun scene(name: String, tab: Tab, prepare: (AppModel) -> Unit, act: (() -> Unit)? = null, routes: (Session) -> List<Route>) {

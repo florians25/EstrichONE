@@ -293,8 +293,10 @@ struct FieldWorkTests {
         let expired = index.removeExpired(planned: [], now: start.addingTimeInterval(30 * 86_400))
         #expect(expired == [planned] && index.contains(manual))
 
-        #expect(index.removeManual(manual) && !index.contains(manual))
-        #expect(!index.removeManual(planned))
+        let removedManual = index.removeManual(manual)
+        #expect(removedManual && !index.contains(manual))
+        let removedPlanned = index.removeManual(planned)
+        #expect(!removedPlanned)
 
         // Verzeichnis aus einer früheren Version (ohne „manual“) wird weiter gelesen.
         let old = #"{"files":{"\#(planned.uuidString.lowercased())":{"bauakteId":"\#(bauakte.uuidString)","bytes":5,"storedAt":"2026-11-20T08:00:00Z"}},"pinned":[],"lastPlanned":{}}"#
