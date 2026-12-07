@@ -231,7 +231,7 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           echo "Simulator bereit nach $(( SECONDS - begin )) s"
           case "$DEVICE" in
-            ipad) DARK_SCENES="$IPAD_DARK_SCENES" bash ios/scripts/screenshots.sh "$UDID" ipad "$IPAD_SCENES" "$RUNNER_TEMP/shots" 0 ;;
+            ipad) TOTAL_TIMEOUT=900 DARK_SCENES="$IPAD_DARK_SCENES" bash ios/scripts/screenshots.sh "$UDID" ipad "$IPAD_SCENES" "$RUNNER_TEMP/shots" 0 ;;
             iphone2) bash ios/scripts/screenshots.sh "$UDID" iphone "$IPHONE_SCENES_2" "$RUNNER_TEMP/shots" 1 ;;
             iphone3) bash ios/scripts/screenshots.sh "$UDID" iphone "$IPHONE_SCENES_3" "$RUNNER_TEMP/shots" 1 ;;
             *) bash ios/scripts/screenshots.sh "$UDID" iphone "${SCENES_INPUT:-$IPHONE_SCENES}" "$RUNNER_TEMP/shots" 1 ;;

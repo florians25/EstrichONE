@@ -27,7 +27,7 @@ Auf dem iPad zeigt der Stundenzettel die Tage als **Tabelle** mit den Spalten de
 Pause, Dauer, Art, Akkord, Arbeiter, m², Baustelle und Ausw. Sie tippen direkt in die Zellen; die Eingabetaste springt
 zum selben Feld am nächsten Tag. Die Bedienung beschreibt Kapitel 9 („Stundenzettel“).
 
-![Stundenzettel auf dem iPad](bilder/ipad-stundenzettel-detail-quer.jpg "Stundenzettel quer: alle Spalten, Feiertage rot, Krankheit orange, Summenzeile"){ipad}
+![Stundenzettel auf dem iPad](bilder/ipad-stundenzettel-detail.jpg "Stundenzettel auf dem iPad: Tage als Tabelle, Feiertage rot, Krankheit orange"){ipadhoch}
 
 ## Baustellen und Bauakte
 

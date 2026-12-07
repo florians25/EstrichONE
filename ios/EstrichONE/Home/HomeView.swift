@@ -346,16 +346,18 @@ struct HomeView: View {
         if modules.isOn(AppModules.planning), canPlan {
             NavigationLink(value: HomeRoute.dispatch) {
                 HStack(spacing: Space.m) {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Disposition heute")
-                            Text(todayPlan.map { DispatchSummary.text($0) } ?? (todayPlanLoaded ? "Plan für heute nicht verfügbar" : "Wird geladen"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
-                        }
-                    } icon: {
-                        Image(systemName: "car.2").foregroundStyle(Color.accentColor)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "car.2")
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 30)
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Disposition heute")
+                        Text(todayPlan.map { DispatchSummary.text($0) } ?? (todayPlanLoaded ? "Plan für heute nicht verfügbar" : "Wird geladen"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let plan = todayPlan {

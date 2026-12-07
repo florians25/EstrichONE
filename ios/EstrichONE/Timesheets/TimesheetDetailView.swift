@@ -137,11 +137,13 @@ struct TimesheetDetailView: View {
             HStack(spacing: 6) {
                 Text("Status")
                 Spacer(minLength: 8)
-                Image(systemName: sheet.status.symbol)
-                    .accessibilityHidden(true)
-                Text(sheet.statusText)
+                Group {
+                    Image(systemName: sheet.status.symbol)
+                        .accessibilityHidden(true)
+                    Text(sheet.statusText)
+                }
+                .foregroundStyle(sheet.status.tint)
             }
-            .foregroundStyle(sheet.status.tint)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("timesheetStatus")
             LabeledContent("Monat", value: sheet.monthTitle)
