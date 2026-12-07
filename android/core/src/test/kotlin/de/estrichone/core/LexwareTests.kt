@@ -138,4 +138,12 @@ class LexwareTests {
             PurchaseUpload.text(result))
         assertTrue(PurchaseUpload.text(result.copy(duplicate = true)).startsWith("Diesen Beleg gibt es schon."))
     }
+
+    @Test
+    @DisplayName("Zeile Lexware Office in der Bauakte nennt die Zahl der Belege")
+    fun voucherCountText() {
+        assertEquals("keine Belege", Lexware.voucherCountText(0))
+        assertEquals("1 Beleg", Lexware.voucherCountText(1))
+        assertEquals("3 Belege", Lexware.voucherCountText(3))
+    }
 }

@@ -218,8 +218,9 @@ struct BauakteDetailView: View {
                 remarks(content)
                 siteNotes(content)
                 media(content, wide: wide)
+                // Lexware Office nur als Zeile; die Angaben stehen in einem eigenen Blatt.
                 if let lexware, lexware.contact != nil {
-                    LexwareBauakteSections(bauakteId: bauakteId, data: lexware, plan: salesPlan)
+                    LexwareBauakteEntry(bauakteId: bauakteId, data: lexware, plan: salesPlan)
                 }
                 appointment(content)
                 records(content, wide: wide)

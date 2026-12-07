@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, apiCall, openSection, signIn, toast } from './helpers';
+import { adminPassword, apiCall, signIn, toast } from './helpers';
 import { LexwareStub, STUB_KEY } from './lexwareStub';
 
 // Lexware Office ohne echtes Konto: Die API des Servers spricht mit einer nachgebildeten Lexware-API in diesem Testprozess
@@ -36,6 +36,8 @@ test('Lexware Office: ausgeschaltet unsichtbar, einrichten, Verbindung testen', 
   await page.goto(`/bauakten/${probe}?abschnitt=rechnungen`);
   await expect(page.getByRole('tab', { name: 'Übersicht', exact: true }).first()).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Lexware Office', exact: true })).toHaveCount(0);
+  await expect(page.locator('[id$="lexwareButton"]').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.goto('/verwaltung');
   await page.locator('.eoAdminTile').filter({ has: page.getByRole('heading', { name: 'Lexware Office', exact: true }) }).first().click();
@@ -161,9 +163,10 @@ test('Lexware Office: Kunde mit Dublettenprüfung verknüpfen, Rechnungen und An
   await expect(page.locator('[id$="customerVoucherSummary"]')).toContainText('2 Rechnungen');
   await expect(page.locator('[id$="customerVoucherSummary"]')).toContainText('1 Angebot');
 
-  // Bauakte: Abschnitt „Lexware Office“. Es gibt keine Aktion, die einen Beleg erstellt.
+  // Bauakte: Fenster „Lexware Office“ über die Schaltfläche „Lexware“ im Kopf. Es gibt keine Aktion, die einen Beleg erstellt.
   await page.goto(`/bauakten/${bauakte}`);
-  await openSection(page, 'Lexware Office');
+  await page.locator('[id$="lexwareButton"]').click();
+  await expect(page.getByRole('dialog', { name: /^Lexware Office zu / })).toBeVisible();
   await expect(page.getByText('Dieser Bauakte ist noch kein Beleg aus Lexware Office zugeordnet.')).toBeVisible();
   await expect(page.getByText('Rechnungen werden in Lexware Office erstellt', { exact: false })).toBeVisible();
   // Ohne das Modul „Angebote (Beta)“ gibt es keine Schaltfläche, die einen Beleg erstellt.
@@ -442,19 +445,36 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   // In der Bauakte: PDF des zugeordneten Angebots; kennt Lexware den neuen Pfad nicht, greift der ältere Weg.
   stub.fileRoute = false;
   await page.goto(`/bauakten/${huberBauakte}`);
-  // Übersicht der Bauakte: Block „Lexware Office“ mit Kontakt, Abgleichstand und Summenzeile der zugeordneten Belege.
-  const block = page.locator('[id$="overviewLexware"]');
-  await expect(block.locator('span[id$="overviewLexwareName"]')).toHaveText('Huber Bau GmbH');
+  // Lexware Office steht nicht mehr in der Akte: kein Reiter, kein Block in der Übersicht, nur die Schaltfläche „Lexware“ im Kopf.
+  await expect(page.locator('[id$="bauakteTitle"]')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Lexware Office', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Kontakt in Lexware', { exact: true })).toHaveCount(0);
+  await expect(page.locator('[id$="invoiceTable"]')).toHaveCount(0);
+  const lexwareButton = page.locator('[id$="lexwareButton"]');
+  await expect(lexwareButton).toContainText('Lexware (2)');
+  await lexwareButton.click();
+  // Das Fenster zeigt Kontakt, Abgleichstand, Summenzeile und die Belege; die Adresse nennt es.
+  const lexwareDialog = page.getByRole('dialog', { name: /^Lexware Office zu / });
+  await expect(lexwareDialog).toBeVisible();
+  await expect(page).toHaveURL(/abschnitt=rechnungen/);
+  const block = lexwareDialog.locator('[id$="lexwareContact"]');
+  await expect(block.locator('span[id$="lexwareContactName"]')).toHaveText('Huber Bau GmbH');
   await expect(block).toContainText('10001');
   await expect(block).toContainText('Am Anger 9, 83022 Kolbermoor');
   await expect(block).toContainText('rechnung@huber-bau.example');
-  await expect(block.locator('.sapMObjStatus[id$="overviewLexwareState"]')).toContainText('Abgeglichen');
-  await expect(block.locator('span[id$="overviewLexwareSummary"]')).toContainText('1 Rechnung: offen 5.407,66 €, davon überfällig 5.407,66 €. 1 Angebot: angenommen 5.355,00 €');
+  await expect(block.locator('.sapMObjStatus[id$="lexwareContactState"]')).toContainText('Abgeglichen');
+  await expect(block.locator('span[id$="lexwareContactSummary"]')).toContainText('1 Rechnung: offen 5.407,66 €, davon überfällig 5.407,66 €. 1 Angebot: angenommen 5.355,00 €');
   await expect(block.getByRole('link', { name: 'In Lexware öffnen' })).toHaveAttribute('href', new RegExp(`/permalink/contacts/view/${lexwareHuber}$`));
-  await block.getByRole('link', { name: 'Belege anzeigen' }).click();
-  await expect(page.getByRole('tab', { name: 'Lexware Office', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(lexwareDialog.locator('[id$="invoiceTable"]')).toBeVisible();
+  // Schließen: zurück zur Akte, die Adresse nennt wieder den Abschnitt der Akte.
+  await lexwareDialog.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await expect(lexwareDialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/abschnitt=rechnungen/);
+  // Deep-Link (z. B. aus dem Belegeditor zurück): öffnet das Fenster direkt über der Übersicht.
+  await page.goto(`/bauakten/${huberBauakte}?abschnitt=rechnungen`);
+  await expect(lexwareDialog).toBeVisible();
   const table = page.locator('[id$="invoiceTable"]');
-  // Öffnen aus dem Tab „Lexware Office“ der Bauakte: Vorschau lädt das PDF (200, %PDF-), auch nach abgelaufenem Zugriffstoken.
+  // Öffnen aus dem Fenster „Lexware Office“ der Bauakte: Vorschau lädt das PDF (200, %PDF-), auch nach abgelaufenem Zugriffstoken.
   await page.context().clearCookies({ name: 'eo_at' });
   const [framePdf] = await Promise.all([
     page.waitForResponse((r) => /\/api\/v1\/bauakten\/[0-9a-f-]+\/lexware\/vouchers\/[0-9a-f-]+\/document$/.test(r.url()) && r.status() === 200),

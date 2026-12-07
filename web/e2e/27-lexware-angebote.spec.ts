@@ -139,6 +139,10 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   expect((await apiCall<{ phase: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json.phase).toBe('ordered');
 
   // Von Hand „In Ausführung“ über die Statusauswahl (Zahlungen zählen erst ab Beginn der Ausführung).
+  // Das Fenster „Lexware Office“ zuerst schließen; die Adresse nennt es danach nicht mehr.
+  const lexwareDialog = page.getByRole('dialog', { name: /^Lexware Office zu / });
+  await lexwareDialog.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await expect(lexwareDialog).toHaveCount(0);
   await page.reload();
   await page.locator('[id$="statusButton"]').click();
   const choice = page.getByRole('dialog', { name: 'Status der Bauakte' });
@@ -150,8 +154,10 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   // Alle Rechnungen bezahlt: zur Abschlussprüfung, Abschließen bleibt von Hand.
   const invoice = stub.addVoucher({ type: 'invoice', status: 'paid', number: 'RE-2026-0100', date: '2026-11-20', dueDate: '2026-12-04', net: 7000, gross: 8330, contactId: contact });
   expect((await apiCall(page, 'POST', `/api/v1/bauakten/${bauakte}/lexware/vouchers/assign`, { lexwareId: invoice, type: 'invoice' })).status).toBe(201);
-  await page.reload();
+  await page.goto(`/bauakten/${bauakte}?abschnitt=rechnungen`);
   await page.locator('[id$="invoiceRefresh"]').click();
+  await expect(toast(page)).toContainText('Status mit Lexware Office abgeglichen');
+  await lexwareDialog.getByRole('button', { name: 'Schließen', exact: true }).click();
   await page.reload();
   await expect(page.locator('[id$="reviewStrip"]')).toContainText('Rechnungen vollständig bezahlt, bitte prüfen und abschließen');
   await expect(page.getByRole('button', { name: /Status: Zur Abschlussprüfung/ })).toBeVisible();

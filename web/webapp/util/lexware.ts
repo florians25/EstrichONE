@@ -485,6 +485,28 @@ export function bauakteLexwareBlock(data: BauakteLexware | null, at: (iso: strin
 	};
 }
 
+/** Schaltfläche „Lexware“ im Kopf der Bauakte: öffnet das Fenster mit allen Angaben zu Lexware Office. */
+export interface BauakteLexwareButton {
+	text: string;
+	/** false: Lexware Office ist noch nicht eingerichtet, die Schaltfläche ist gesperrt. */
+	configured: boolean;
+	count: number;
+	tooltip: string;
+}
+
+export const LEXWARE_NOT_CONFIGURED_HINT = "Lexware Office ist noch nicht eingerichtet. Der API-Schlüssel wird unter Verwaltung, Integrationen, Lexware Office hinterlegt.";
+
+/** Beschriftung, Zähler der zugeordneten Belege und Hinweis der Schaltfläche; ohne Daten (noch nicht geladen) bedienbar ohne Zähler. */
+export function bauakteLexwareButton(data: Pick<BauakteLexware, "configured" | "vouchers"> | null): BauakteLexwareButton {
+	if (data && !data.configured) return { text: "Lexware", configured: false, count: 0, tooltip: LEXWARE_NOT_CONFIGURED_HINT };
+	const count = data?.vouchers.length ?? 0;
+	return {
+		text: count > 0 ? `Lexware (${count})` : "Lexware", configured: true, count,
+		tooltip: count === 0 ? "Angaben aus Lexware Office zu dieser Bauakte in einem eigenen Fenster anzeigen"
+			: `Angaben aus Lexware Office und ${count === 1 ? "den zugeordneten Beleg" : `die ${count} zugeordneten Belege`} in einem eigenen Fenster anzeigen`,
+	};
+}
+
 // ---------- Prüfung beim Anlegen eines Kunden ----------
 
 export interface LexwareContactCheck { checked: boolean; message: string | null; candidates: LexwareContactCandidate[]; canImport: boolean }
