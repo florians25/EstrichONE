@@ -19,6 +19,8 @@ extension LexwareTone {
 struct LexwareBauakteEntry: View {
     let bauakteId: UUID
     let data: BauakteLexware
+    /// Rechnungsplan (nur lesend); ohne Modul oder Recht leer.
+    var plan: SalesPlan?
 
     @State private var showsDetails = false
 
@@ -46,7 +48,7 @@ struct LexwareBauakteEntry: View {
         .sheet(isPresented: $showsDetails) {
             NavigationStack {
                 List {
-                    LexwareBauakteSections(bauakteId: bauakteId, data: data)
+                    LexwareBauakteSections(bauakteId: bauakteId, data: data, plan: plan)
                 }
                 .listStyle(.insetGrouped)
                 .navigationTitle("Lexware Office")
@@ -77,20 +79,19 @@ struct LexwareBauakteEntry: View {
 struct LexwareBauakteSections: View {
     let bauakteId: UUID
     let data: BauakteLexware
+    /// Rechnungsplan (nur lesend); ohne Modul oder Recht leer.
+    var plan: SalesPlan?
 
     @Environment(AppModel.self) private var model
     @State private var pdfURL: URL?
     @State private var message: String?
     @State private var loading: String?
-    /// Rechnungsplan (Modul „Verkauf“, nur lesend); ohne Modul oder Recht bleibt er leer.
-    @State private var plan: SalesPlan?
 
     var body: some View {
         if let contact = data.contact {
             Section("Lexware Office") {
                 row("Kontakt in Lexware", contact.name ?? "Lexware-Kontakt", differs: Lexware.differs(contact, "name"))
                     .accessibilityIdentifier("lexwareContactRow")
-                    .task(id: bauakteId) { plan = try? await model.active?.client.salesPlan(bauakteId) }
                     .quickLookPreview($pdfURL)
                     .alert("Beleg", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                         Button("OK", role: .cancel) {}
@@ -117,17 +118,16 @@ struct LexwareBauakteSections: View {
                 }
             }
             if let plan {
-                Section("Rechnungsplan") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(plan.text)
-                            .font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let fraction = plan.billedFraction {
-                            ProgressView(value: fraction)
-                                .accessibilityLabel("Berechnet: \(Int((fraction * 100).rounded())) Prozent der Auftragssumme")
+                Section {
+                    NavigationLink {
+                        SalesPlanView(plan: plan)
+                    } label: {
+                        LabeledContent {
+                            Text(SalesPlanPresentation.summary(plan))
+                        } label: {
+                            Label("Rechnungsplan", systemImage: "list.bullet.rectangle")
                         }
                     }
-                    .padding(.vertical, 4)
                     .accessibilityIdentifier("salesPlanRow")
                 }
             }

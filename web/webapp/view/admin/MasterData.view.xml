@@ -20,6 +20,7 @@
 							<StandardListItem title="Wertelisten" icon="sap-icon://list" selected="{= ${view>/tab} === 'valueList' }" info="{= String(${view>/listCount} || '') }"><customData><core:CustomData key="tab" value="valueList"/></customData></StandardListItem>
 							<GroupHeaderListItem title="Formulare"/>
 							<StandardListItem title="Basisdaten" icon="sap-icon://form" selected="{= ${view>/tab} === 'form' }"><customData><core:CustomData key="tab" value="form"/></customData></StandardListItem>
+							<StandardListItem id="keyFieldsNav" title="Wichtigste Angaben" icon="sap-icon://favorite-list" selected="{= ${view>/tab} === 'keyFields' }" info="{= ${view>/keyFields}.length + '/' + ${view>/keyFieldsMax} }"><customData><core:CustomData key="tab" value="keyFields"/></customData></StandardListItem>
 							<StandardListItem title="Erstbegehung" icon="sap-icon://inspection" selected="{= ${view>/tab} === 'inspectionForm' }"><customData><core:CustomData key="tab" value="inspectionForm"/></customData></StandardListItem>
 							<GroupHeaderListItem title="Vorlagen und Texte"/>
 							<StandardListItem title="Textbausteine" icon="sap-icon://text" selected="{= ${view>/tab} === 'textBlock' }" info="{= String(${view>/textBlock}.length) }"><customData><core:CustomData key="tab" value="textBlock"/></customData></StandardListItem>
@@ -102,6 +103,43 @@
 											</Button>
 											<Button icon="sap-icon://edit" type="Transparent" tooltip="Bearbeiten" press=".onEditRow"/>
 											<Button icon="sap-icon://delete" type="Transparent" tooltip="Entfernen" press=".onRemoveRow"/>
+										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+											</VBox>
+					<VBox id="keyFieldsPane" visible="{= ${view>/tab} === 'keyFields' }" class="eoMdPane">
+							<MessageStrip text="Diese Angaben stehen in jeder Bauakte ganz oben unter „Wichtigste Angaben“, im Web wie in der iPhone- und Android-App, in dieser Reihenfolge. Wählen Sie bis zu fünf Felder. Alle übrigen Felder stehen darunter unter „Alle Basisdaten“. Die Bemerkungen sind immer sichtbar und deshalb nicht wählbar."
+								type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
+							<OverflowToolbar style="Clear">
+								<Button id="keyFieldAdd" text="Feld hinzufügen" icon="sap-icon://add" press=".onAddKeyField" visible="{view>/canManage}"
+									enabled="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} &amp;&amp; ${view>/keyFieldChoices}.length > 0 }"
+									tooltip="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} ? 'Feld zu den Wichtigsten Angaben hinzufügen' : 'Es sind bereits ' + ${view>/keyFieldsMax} + ' Felder gewählt.' }"/>
+								<Button text="Vorgabe wiederherstellen" icon="sap-icon://reset" press=".onResetKeyFields" visible="{view>/canManage}" enabled="{= !${view>/keyFieldsDefault} || ${view>/keyFieldsDirty} }"/>
+								<ToolbarSpacer/>
+								<ObjectStatus text="Vorgabe" state="Information" visible="{= ${view>/keyFieldsDefault} &amp;&amp; !${view>/keyFieldsDirty} }"/>
+								<Button id="keyFieldSave" text="Speichern" type="Emphasized" icon="sap-icon://save" press=".onSaveKeyFields" enabled="{view>/keyFieldsDirty}" visible="{view>/canManage}"/>
+							</OverflowToolbar>
+							<Table id="keyFieldTable" items="{view>/keyFields}" noDataText="Keine Wichtigsten Angaben gewählt. Alle Felder stehen unter „Alle Basisdaten“." popinLayout="GridSmall" class="eoDenseTable">
+								<columns>
+									<Column width="3rem"><Text text="Platz"/></Column>
+									<Column><Text text="Feld"/></Column>
+									<Column width="12rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Gruppe im Formular"/></Column>
+									<Column width="9rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<Text text="{view>position}"/>
+										<Text text="{view>label}"/>
+										<Text text="{view>group}" class="eoMuted"/>
+										<HBox justifyContent="End">
+											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>label} nach oben" press=".onMoveKeyField" enabled="{= ${view>position} > 1 }">
+												<customData><core:CustomData key="dir" value="-1"/></customData>
+											</Button>
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>label} nach unten" press=".onMoveKeyField" enabled="{= ${view>position} &lt; ${view>/keyFields}.length }">
+												<customData><core:CustomData key="dir" value="1"/></customData>
+											</Button>
+											<Button icon="sap-icon://decline" type="Transparent" tooltip="{view>label} entfernen" press=".onRemoveKeyField"/>
 										</HBox>
 									</ColumnListItem>
 								</items>

@@ -3,7 +3,7 @@ import QuickLook
 import SwiftUI
 
 /// Bauakte, das Herzstück: Kopf (Nummer, Titel, Phase, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Material, Teams),
-/// danach nach Vorrang: Basisdaten und Beschreibung, Bemerkungen und Hinweise, Fotos und Videos, Dokumente aus Lexware
+/// danach nach Vorrang: Wichtigste Angaben (mit „Alle Basisdaten“), Bemerkungen (immer), Hinweise, Fotos und Videos, Dokumente aus Lexware
 /// Office, dann der Rest (Termin, Bautagebuch und Prüfungen, Kontakte, offene Aufgaben und Mängel, Verlauf). Erfasst wird
 /// über „+“ oben rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts
 /// verdeckt Inhalt. Breite Darstellung (iPad quer): Übersicht links, gewählter Bereich rechts. Alles offline aus der
@@ -40,6 +40,9 @@ struct BauakteDetailView: View {
     @State private var pdfURL: URL?
     /// Lexware Office (nur lesend, nur online): Kontakt, Abgleichstand und zugeordnete Belege des verknüpften Kunden.
     @State private var lexware: BauakteLexware?
+    /// Rechnungsplan der Bauakte (nur lesend, nur online); eigene Seite über die Zeile im Abschnitt Lexware Office.
+    @State private var salesPlan: SalesPlan?
+    @State private var showsSalesPlan = false
     @State private var loadingPDF = false
     @State private var pdfMessage: String?
     @State private var showsNavigationTitle = false
@@ -105,6 +108,9 @@ struct BauakteDetailView: View {
                 }
                 .navigationDestination(item: $area) { area in
                     BauakteAreaView(area: area, content: self.content ?? content, schema: schema, lists: lists) { await reload() }
+                }
+                .navigationDestination(isPresented: $showsSalesPlan) {
+                    if let salesPlan { SalesPlanView(plan: salesPlan) }
                 }
                 .fullScreenCover(item: $viewing) { file in
                     PhotoViewer(photos: content.photos.filter(\.isPhoto), selection: file.id) { Task { await reload() } }
@@ -195,8 +201,8 @@ struct BauakteDetailView: View {
 
     // MARK: Übersicht
 
-    /// Reihenfolge nach Vorrang: 1. Kopf mit Aktionsleiste, Hinweise (Storno, Prüfung, Warnungen), 2. Basisdaten und
-    /// Beschreibung, 3. Bemerkungen und Hinweise, 4. Fotos und Videos, 5. Dokumente aus Lexware Office, danach der Rest:
+    /// Reihenfolge nach Vorrang: 1. Kopf mit Aktionsleiste, Hinweise (Storno, Prüfung, Warnungen), 2. Wichtigste Angaben
+    /// mit „Alle Basisdaten“, 3. Bemerkungen (immer) und Hinweise, 4. Fotos und Videos, 5. Dokumente aus Lexware Office, danach der Rest:
     /// heute bzw. nächster Termin, Bautagebuch und Prüfungen, Kontakte, offene Aufgaben und Mängel, Verlauf, Eingangsbelege.
     /// Erfasst wird über „+“.
     private func overview(_ content: BauakteContent, wide: Bool) -> some View {
@@ -209,11 +215,12 @@ struct BauakteDetailView: View {
                 }
                 highlights(content)
                 keyData(content, wide: wide)
+                remarks(content)
                 siteNotes(content)
                 media(content, wide: wide)
                 // Lexware Office nur als Zeile; die Angaben stehen in einem eigenen Blatt.
                 if let lexware, lexware.contact != nil {
-                    LexwareBauakteEntry(bauakteId: bauakteId, data: lexware)
+                    LexwareBauakteEntry(bauakteId: bauakteId, data: lexware, plan: salesPlan)
                 }
                 appointment(content)
                 records(content, wide: wide)
@@ -587,7 +594,7 @@ struct BauakteDetailView: View {
         var tint: Color = Theme.accent
     }
 
-    /// Bemerkungen und Hinweise direkt nach den Basisdaten: Hinweise und Zugang (ein Block, auch wenn ein älterer Server
+    /// Hinweise direkt nach den Bemerkungen: Hinweise und Zugang (ein Block, auch wenn ein älterer Server
     /// den Zugang noch getrennt liefert), weitere mehrzeilige Felder des Büros, angeheftete Notizen, Hinweise der
     /// Disposition für heute. Die Beschreibung steht bei den Basisdaten.
     private func siteNoteItems(_ content: BauakteContent) -> [SiteNote] {
@@ -622,7 +629,7 @@ struct BauakteDetailView: View {
                 }
             } header: {
                 sectionTitleLayout {
-                    Text("Bemerkungen und Hinweise")
+                    Text("Hinweise")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if !content.viewOnly {
                         Button("Bearbeiten") { action = .project }
@@ -707,38 +714,49 @@ struct BauakteDetailView: View {
         }.map(\.element)
     }
 
-    /// Die vier wichtigsten Kennwerte direkt, darunter die Beschreibung, Räume mit Fortschritt und alle Basisdaten als
-    /// eigener Bereich.
+    /// Wichtigste Angaben: die vom Büro gewählten Felder (Verwaltung › Stammdaten, bis zu fünf) in fester Reihenfolge,
+    /// auch ohne Wert; ältere Server ohne Auswahl: Vorgabe. Ohne Schema die ersten fünf Kennwerte.
+    private func keyFacts(_ bauakte: Bauakte) -> [InfoItem] {
+        guard let schema else { return Array(projectItems(bauakte).prefix(FormSchema.maxKeyFields)) }
+        return schema.keyFields.map { field in
+            InfoItem(label: field.label, value: FormSchema.display(field, FormSchema.value(field, in: bauakte.projectData), lists: lists) ?? "",
+                     symbol: field.builtinSymbol)
+        }
+    }
+
+    /// Wichtigste Angaben direkt sichtbar, darunter Räume und „Alle Basisdaten“ (alle Felder als eigener Bereich).
     private func keyData(_ content: BauakteContent, wide: Bool) -> some View {
+        let facts = keyFacts(content.bauakte)
         let items = projectItems(content.bauakte)
-        let first = Array(items.prefix(4))
-        let description = FreeText.clean(content.bauakte.description)
         return Section {
-            if items.isEmpty {
+            if facts.isEmpty && items.isEmpty {
                 Button("Basisdaten erfassen", systemImage: "pencil") { action = .project }
                     .frame(minHeight: Size.minTap)
                     .disabled(content.viewOnly)
                     .id("keyData")
             } else {
-                ForEach(Array(first.enumerated()), id: \.element.id) { index, item in
-                    LabeledContent(item.label, value: item.value)
-                        .id(index == 0 ? "keyData" : item.id)
+                ForEach(Array(facts.enumerated()), id: \.element.id) { index, item in
+                    LabeledContent(item.label) {
+                        if item.value.isEmpty {
+                            Text("Keine Angabe").foregroundStyle(Theme.textTertiary)
+                        } else {
+                            Text(item.value).foregroundStyle(Theme.textPrimary)
+                        }
+                    }
+                    .accessibilityIdentifier("keyFact-\(index)")
+                    .id(index == 0 ? "keyData" : item.id)
                 }
             }
-            if let description {
-                FreeTextBlock(title: "Beschreibung", text: description, symbol: "doc.text", tint: Theme.textSecondary)
-                    .id("description")
-            }
             areaRow(.rooms, content: content, wide: wide)
-            if items.count > first.count {
+            if !items.isEmpty {
                 areaRow(.project, content: content, wide: wide, title: "Alle Basisdaten (\(items.count))")
                     .accessibilityIdentifier("allKeyDataButton")
             }
         } header: {
             sectionTitleLayout {
-                Text("Basisdaten und Beschreibung")
+                Text("Wichtigste Angaben")
                 if !typeSize.isAccessibilitySize { Spacer() }
-                if !items.isEmpty || description != nil, !content.viewOnly {
+                if !content.viewOnly {
                     Button("Bearbeiten") { action = .project }
                         .font(Typo.subhead)
                         .textCase(nil)
@@ -746,6 +764,35 @@ struct BauakteDetailView: View {
                 }
             }
         }
+        .accessibilityIdentifier("keyFactsSection")
+    }
+
+    /// Bemerkungen (Freitext der Bauakte): immer sichtbar, auch leer, und direkt bearbeitbar.
+    private func remarks(_ content: BauakteContent) -> some View {
+        let text = FreeText.clean(content.bauakte.description)
+        return Section {
+            if let text {
+                FreeTextBlock(title: "Bemerkungen", text: text, symbol: "text.bubble", tint: Theme.textSecondary)
+                    .id("description")
+            } else {
+                Text("Keine Bemerkungen")
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(minHeight: Size.minTap, alignment: .leading)
+                    .id("description")
+            }
+        } header: {
+            sectionTitleLayout {
+                Text("Bemerkungen")
+                if !typeSize.isAccessibilitySize { Spacer() }
+                if !content.viewOnly {
+                    Button(text == nil ? "Hinzufügen" : "Bearbeiten") { action = .project }
+                        .font(Typo.subhead)
+                        .textCase(nil)
+                        .accessibilityIdentifier("editRemarksButton")
+                }
+            }
+        }
+        .accessibilityIdentifier("remarksSection")
     }
 
     // MARK: Offene Aufgaben und Mängel
@@ -1272,6 +1319,8 @@ struct BauakteDetailView: View {
             return
         }
         lexware = try? await client.bauakteLexware(bauakteId)
+        salesPlan = lexware?.contact == nil ? nil : try? await client.salesPlan(bauakteId)
+        if shotScene?.hasPrefix("rechnungsplan") == true, salesPlan != nil { showsSalesPlan = true }
     }
 
     /// Bauakte-PDF vom Server (alle Teile), angezeigt mit QuickLook (Teilen über QuickLook).
@@ -1386,7 +1435,7 @@ struct MissingBauakteView: View {
                     .accessibilityIdentifier("assignToMeButton")
                 }
             } footer: {
-                Text("Auf dem Gerät liegen nur Bauakten, denen Sie zugeteilt sind. Nach dem Eintragen wird die Bauakte vollständig geladen, auch für unterwegs ohne Verbindung.")
+                Text("Danach wird die Bauakte vollständig geladen.")
             }
         }
         .listStyle(.insetGrouped)

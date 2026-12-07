@@ -230,7 +230,8 @@ struct ProjectSection: View {
     }
 }
 
-/// „Hinweise und Zugang“ und die Werte des Bauvorhabens bearbeiten (offline, `bauakte.update` mit `siteNotes` und `project`).
+/// „Hinweise und Zugang“, Bemerkungen und die Werte des Bauvorhabens bearbeiten (offline, `bauakte.update` mit `siteNotes`,
+/// `description` und `project`).
 struct EditProjectView: View {
     let bauakte: Bauakte
     var schema: FormSchema?
@@ -241,6 +242,7 @@ struct EditProjectView: View {
     @State private var project = BauakteProject()
     @State private var values: [String: JSONValue] = [:]
     @State private var siteNotes = ""
+    @State private var remarks = ""
     @State private var error: String?
     @State private var loaded = false
 
@@ -248,6 +250,7 @@ struct EditProjectView: View {
         NavigationStack {
             Form {
                 SiteNotesSection(text: $siteNotes)
+                RemarksSection(text: $remarks)
                 if let schema {
                     SchemaProjectFields(schema: schema, lists: lists, values: $values)
                 } else {
@@ -268,6 +271,7 @@ struct EditProjectView: View {
                     project = bauakte.project
                     values = bauakte.projectData
                     siteNotes = bauakte.siteNotesAndAccess ?? ""
+                    remarks = bauakte.description ?? ""
                     loaded = true
                 }
             }
@@ -283,10 +287,12 @@ struct EditProjectView: View {
                     error = "Bitte noch angeben: \(missing.joined(separator: ", "))."
                     return
                 }
-                if try await service.updateBasics(of: bauakte, siteNotes: siteNotes, project: values != bauakte.projectData ? .object(values) : nil) {
+                if try await service.updateBasics(of: bauakte, siteNotes: siteNotes, project: values != bauakte.projectData ? .object(values) : nil,
+                                                  remarks: remarks) {
                     model.active?.sync?.localChangeMade()
                 }
-            } else if try await service.updateBasics(of: bauakte, siteNotes: siteNotes, project: project != bauakte.project ? project.json : nil) {
+            } else if try await service.updateBasics(of: bauakte, siteNotes: siteNotes, project: project != bauakte.project ? project.json : nil,
+                                                     remarks: remarks) {
                 model.active?.sync?.localChangeMade()
             }
             onDone()
@@ -307,6 +313,20 @@ struct SiteNotesSection: View {
                            text: $text, identifier: "siteNotesField")
                 .onChange(of: text) { _, value in
                     if value.count > Bauakte.maxSiteNotesLength { text = String(value.prefix(Bauakte.maxSiteNotesLength)) }
+                }
+        }
+    }
+}
+
+/// Bemerkungen der Bauakte (Feld `description`): allgemeiner Freitext, in der Bauakte immer sichtbar.
+struct RemarksSection: View {
+    @Binding var text: String
+
+    var body: some View {
+        Section {
+            FreeTextEditor(title: "Bemerkungen", prompt: "Absprachen, Besonderheiten, Hinweise für Büro und Kolonne", text: $text, identifier: "remarksField")
+                .onChange(of: text) { _, value in
+                    if value.count > Bauakte.maxRemarksLength { text = String(value.prefix(Bauakte.maxRemarksLength)) }
                 }
         }
     }

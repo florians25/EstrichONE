@@ -178,7 +178,7 @@ struct ScanReviewView: View {
                         if pages.count > 1 { EditButton().font(.subheadline) }
                     }
                 } footer: {
-                    Text("Reihenfolge über „Bearbeiten“ ändern, einzelne Seiten nach links wischen zum Löschen.")
+                    Text("Zum Löschen nach links wischen.")
                 }
 
                 Section {

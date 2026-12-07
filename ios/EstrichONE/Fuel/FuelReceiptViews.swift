@@ -294,7 +294,7 @@ struct NewFuelReceiptView: View {
                 } header: {
                     Text("Weitere Positionen")
                 } footer: {
-                    Text("Kanister für Estrichpumpe, Kompressor oder Maschinen und die Wäsche stehen mit auf demselben Beleg.")
+                    Text("Kanister und Wäsche stehen mit auf dem Beleg.")
                 }
 
                 Section {
@@ -396,9 +396,9 @@ struct NewFuelReceiptView: View {
             Text("Beleg")
         } footer: {
             if suggested {
-                Text("Betrag, Liter und Datum wurden aus dem Beleg vorgeschlagen. Bitte prüfen.")
+                Text("Aus dem Beleg vorgeschlagen. Bitte prüfen.")
             } else {
-                Text("Das Foto wird mit dem Beleg übertragen und im Büro geprüft.")
+                Text("Das Büro prüft den Beleg.")
             }
         }
     }

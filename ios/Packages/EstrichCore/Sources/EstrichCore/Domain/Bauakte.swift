@@ -202,6 +202,9 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     /// Höchstlänge von „Hinweise und Zugang“ (wie auf dem Server).
     public static let maxSiteNotesLength = 3000
 
+    /// Höchstlänge der Bemerkungen (`description`, wie auf dem Server).
+    public static let maxRemarksLength = 4000
+
     /// Text des einen Blocks „Hinweise und Zugang“. Ältere Server liefern „Zugang / Besonderheiten“ noch getrennt
     /// (`project.siteAccess`); dann stehen beide Texte zusammen, ohne Doppelung.
     public var siteNotesAndAccess: String? { FreeText.merged(siteNotes, project.siteAccess) }

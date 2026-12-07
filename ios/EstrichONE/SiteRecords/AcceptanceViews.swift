@@ -91,7 +91,7 @@ struct NewAcceptanceView: View {
                     Text("Ergebnis")
                 } footer: {
                     if result == .acceptedWithReservations || result == .refused {
-                        Text("Bitte Mängel und Vorbehalte unten erfassen. Jeder Eintrag wird als Aufgabe mit Frist angelegt.")
+                        Text("Jeder Eintrag wird als Aufgabe mit Frist angelegt.")
                     }
                 }
                 // Beschriftung bleibt sichtbar, auch wenn die Felder vorausgefüllt sind.
@@ -137,7 +137,7 @@ struct NewAcceptanceView: View {
                 } header: {
                     Text("Unterschriften")
                 } footer: {
-                    Text("Unterschrieben wird am besten im nächsten Schritt in der Zusammenfassung, die Sie dem Auftraggeber zeigen. Unterschreibt er nicht vor Ort, kann er das Protokoll später über einen Freigabelink bestätigen.")
+                    Text("Unterschrieben wird im nächsten Schritt.")
                 }
             }
             .navigationTitle("Abnahme")
@@ -464,7 +464,7 @@ struct AcceptanceDetailView: View {
                     } header: {
                         Text("Protokoll als PDF")
                     } footer: {
-                        Text("Das PDF liegt auch in den Dokumenten der Bauakte. Die E-Mail sehen Sie vor dem Senden im Mail-Programm.")
+                        Text("Das PDF liegt auch in den Dokumenten der Bauakte.")
                     }
                 } else if acceptance.state != .completed || acceptance.syncState != .synced {
                     Section("Protokoll als PDF") {
@@ -559,7 +559,7 @@ struct AcceptanceDetailView: View {
         } header: {
             Text("Freigabe durch den Kunden")
         } footer: {
-            Text("Der Kunde sieht das Protokoll ohne Anmeldung und kann es freigeben oder mit Begründung ablehnen. Der Link ist befristet.")
+            Text("Der Link ist befristet und ohne Anmeldung nutzbar.")
         }
     }
 

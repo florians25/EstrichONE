@@ -174,7 +174,7 @@ struct TimesheetDetailView: View {
         } footer: {
             switch mode {
             case .piecework:
-                Text("In der Akkordpflege lassen sich nur Akkord, Anzahl Arbeiter, m² und der Akkordsatz ändern.")
+                Text("In der Akkordpflege sind nur die Akkordangaben änderbar.")
             case .readOnly:
                 Text(sheet.status == .closed ? "Der Stundenzettel ist abgeschlossen." : "Sie können diesen Stundenzettel in diesem Status nur ansehen.")
             case .all:
@@ -198,7 +198,7 @@ struct TimesheetDetailView: View {
             Text("Tage")
         } footer: {
             if mode.isEditable {
-                Text("Uhrzeiten kurz tippen, z. B. 7 oder 1630; Pause als 30 oder 0:30. Lange drücken auf einen Tag: übernehmen auf folgende Tage, wie Vortag, Akkordvorschlag.")
+                Text("Lange drücken auf einen Tag für weitere Aktionen.")
             }
         }
         .accessibilityIdentifier("timesheetGrid")
@@ -918,7 +918,7 @@ struct TimesheetCopySheet: View {
                         Text("Monatsende, \(TimesheetEditing.shortDate(last))").tag(false)
                     }
                 } footer: {
-                    Text("Übernommen wird auf Arbeitstage ohne Urlaub, Krankheit oder Feiertag.")
+                    Text("Nur Arbeitstage ohne Abwesenheit.")
                 }
                 Section("Übernehmen") {
                     Toggle("Anfang, Ende und Pause", isOn: $options.times)

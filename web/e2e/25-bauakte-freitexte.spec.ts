@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, signIn, toast } from './helpers';
 
-// Bauakte: Freitexte (Hinweise und Zugang, Beschreibung) als Textblöcke mit Überschrift, Zeilenumbrüchen,
+// Bauakte: Freitexte (Hinweise und Zugang, Bemerkungen) als Textblöcke mit Überschrift, Zeilenumbrüchen,
 // erkannten Links und Telefonnummern, „Mehr anzeigen“ und mehrzeiligem Editor.
 const shot = (page: Page, name: string) => process.env['SCREENSHOTS']
   ? page.waitForTimeout(700).then(() => page.screenshot({ path: `test-results/screenshots/${name}.png` }))
@@ -28,7 +28,7 @@ test('Bauakte: Freitexte als Textblöcke, Links, Mehr anzeigen, mehrzeilig bearb
   const blocks = page.locator('.eoFreeText').filter({ visible: true });
   await expect(blocks.first()).toBeVisible();
   const notes = blocks.filter({ hasText: 'Hinweise und Zugang' });
-  const text = blocks.filter({ hasText: 'Beschreibung' });
+  const text = blocks.filter({ hasText: 'Bemerkungen' });
   await expect(notes).toContainText('Nicht erfasst');
 
   // Zeilenumbrüche bleiben, Links und Telefonnummern sind anklickbar, lange Texte zunächst gekürzt.

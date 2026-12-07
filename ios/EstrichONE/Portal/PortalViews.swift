@@ -608,7 +608,7 @@ struct PortalSiteView: View {
                 .padding(.vertical, Space.xs)
             }
         } footer: {
-            if !list.isEmpty { Text("Tippen öffnet die Galerie im Vollbild. Wischen blättert.") }
+            if !list.isEmpty { Text("Tippen öffnet die Galerie.") }
         }
     }
 
@@ -637,7 +637,7 @@ struct PortalSiteView: View {
                 Button { Task { await openCalendar() } } label: { Label("In den Kalender übernehmen", systemImage: "calendar.badge.plus") }
                     .accessibilityIdentifier("portalCalendar")
             } footer: {
-                Text("Öffnet die Termine als Kalenderdatei. Mit „Alle hinzufügen“ übernehmen Sie sie in Ihren Kalender.")
+                Text("Öffnet die Termine als Kalenderdatei.")
             }
         }
     }

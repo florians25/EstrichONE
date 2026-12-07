@@ -3,6 +3,7 @@ package de.estrichone.core
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
 import java.time.LocalDate
 
@@ -437,8 +438,26 @@ data class FormField(
 
 data class FormGroup(val key: String, val label: String, val fields: List<FormField>)
 
-data class FormSchema(val key: String, val version: Long, val groups: List<FormGroup>) {
+/**
+ * [keyFields]: Wichtigste Angaben laut Server (Verwaltung › Stammdaten, geordnet, bis zu fünf); `null` bei älteren Servern,
+ * dann gilt [DEFAULT_KEY_FIELDS].
+ */
+data class FormSchema(val key: String, val version: Long, val groups: List<FormGroup>, val keyFields: List<String>? = null) {
+    val fields: List<FormField> get() = groups.flatMap { it.fields }
+
+    /**
+     * Wichtigste Angaben in Anzeigereihenfolge: Auswahl des Büros bzw. Vorgabe, nur vorhandene Felder ohne mehrzeilige Texte,
+     * höchstens fünf. Bemerkungen sind kein Feld des Schemas, sie stehen in der Bauakte immer separat.
+     */
+    fun keyFieldList(): List<FormField> {
+        val byKey = fields.filter { it.type != "textarea" }.associateBy { it.key }
+        return (keyFields ?: DEFAULT_KEY_FIELDS).distinct().mapNotNull { byKey[it] }.take(MAX_KEY_FIELDS)
+    }
+
     companion object {
+        const val MAX_KEY_FIELDS = 5
+        val DEFAULT_KEY_FIELDS = listOf("screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart")
+
         fun from(entity: LocalEntity): FormSchema {
             val d = entity.data
             val groups = d.arr("groups")?.mapNotNull { it as? JsonObject }?.map { g ->
@@ -454,7 +473,8 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
                     } ?: emptyList(),
                 )
             } ?: emptyList()
-            return FormSchema(d.str("key") ?: "", d.long("version") ?: 1, groups)
+            val keyFields = d.arr("keyFields")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            return FormSchema(d.str("key") ?: "", d.long("version") ?: 1, groups, keyFields)
         }
     }
 }
@@ -476,6 +496,9 @@ class ValueLists(items: List<ValueListItem>) {
 fun FormField.display(value: JsonElement?, lists: ValueLists): String? {
     val text = when (type) {
         "select" -> (value as? JsonPrimitive)?.content?.let { lists.label(list, it) }
+        "date" -> (value as? JsonPrimitive)?.contentOrNull?.let { raw ->
+            runCatching { LocalDate.parse(raw.take(10)).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")) }.getOrDefault(raw)
+        }
         "boolean", "check" -> (value as? JsonPrimitive)?.let { p ->
             when (p.content) {
                 "true" -> "Ja"

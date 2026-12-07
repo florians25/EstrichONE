@@ -261,7 +261,7 @@ enum ShotRoute {
     static func tab(for scene: String) -> MainTabView.Tab {
         let prefix = scene.split(separator: "-").first.map(String.init) ?? scene
         switch prefix {
-        case "baustellen", "bauakte", "archiv", "bereich", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "protokoll", "kontakt": return .bauakten
+        case "baustellen", "bauakte", "archiv", "bereich", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "protokoll", "kontakt", "rechnungsplan": return .bauakten
         case "kunden", "kundenkarte": return .customers
         case "chat": return .chat
         case "mehr", "sicherheit", "sync", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "postfach", "tankbelege", "tankbeleg", "stundenzettel": return .more

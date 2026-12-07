@@ -36,10 +36,12 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
    **Chat** der Baustelle, für Planer **Einplanen** und **Teams**, wenn die Bauakte mit Microsoft Teams verknüpft ist.
 2. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit, Kolonne mit Besetzung, Fahrzeuge.
    Planer sehen den nächsten Einsatz jeder Kolonne und darunter **Einplanen** und **Verschieben**.
-3. **Leistung und Kennwerte**: Estrichart, Dicke, Fläche und Termin zuerst, dazu die Räume mit Gesamtfläche; **Alle
-   Kennwerte** klappt die übrigen Basisdaten auf, **Bearbeiten** öffnet sie.
-4. **Beschreibung und Hinweise** als zusammenhängender Block: Beschreibung, **Hinweise und Zugang** und
-   **angeheftete Notizen**, bei Bedarf der Hinweis auf eine fehlende Erstbegehung.
+3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt, in dieser Reihenfolge
+   (ohne Eintrag „Keine Angabe“), dazu die Räume mit Gesamtfläche; **Alle Basisdaten** klappt die übrigen Felder auf,
+   **Bearbeiten** öffnet sie.
+4. **Bemerkungen**: immer sichtbar, ohne Eintrag „Keine Bemerkungen“; **Hinzufügen** bzw. **Bearbeiten** öffnet die
+   Basisdaten mit dem Feld **Bemerkungen**. Darunter die **Hinweise**: **Hinweise und Zugang**, weitere mehrzeilige
+   Felder und **angeheftete Notizen**, bei Bedarf der Hinweis auf eine fehlende Erstbegehung.
 5. **Offene Aufgaben und Mängel**, Mängel zuerst; der Kreis hakt einen Punkt ab.
 6. **Fotos und Dokumentation**: neueste Fotos, darunter Fotos und Videos, Dokumente, Bautagebuch, Notizen, Protokolle,
    Erstbegehung und Räume mit Anzahl.

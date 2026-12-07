@@ -364,9 +364,9 @@ struct CustomerChooser: View {
             Text(newCustomer != nil ? "Neuer Kunde *" : "Kunde *")
         } footer: {
             if newCustomer != nil {
-                Text("Wird mit der Bauakte gespeichert und beim nächsten Abgleich übertragen.")
+                Text("Wird mit der Bauakte gespeichert.")
             } else if customer == nil {
-                Text("Pflichtangabe. Gesucht wird auf dem Gerät und bei bestehender Verbindung auf dem Server.")
+                Text("Pflichtangabe.")
             }
         }
         .task { recent = (try? await model.active?.service?.recentCustomers()) ?? [] }

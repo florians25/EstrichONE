@@ -126,6 +126,13 @@ Wichtige Rechte im Überblick:
   und Dokumentart, jeweils mit Bezeichnung, Kurzform, Schlüssel, Reihenfolge und Aktiv-Schalter.
 - **Formulare**: die Felder der **Basisdaten** (Kennwerte der Bauakte) und der **Erstbegehung** (Prüfpunkte,
   Messwerte). Mit **Feld hinzufügen** und **Gruppe anlegen** passen Sie die Formulare an Ihren Betrieb an.
+- **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die jede Bauakte ganz oben zeigt, im Web wie in der
+  iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
+  Basisdaten, die Pfeile ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die Auswahl für
+  alle. Alle übrigen Felder stehen in der Bauakte unter **Alle Basisdaten**. Ab Werk gilt die Vorgabe Estrichart,
+  Nenndicke, Gesamtfläche, Fußbodenheizung und Ausführung von; **Vorgabe wiederherstellen** kehrt dorthin zurück.
+  Die **Bemerkungen** sind kein wählbares Feld: Sie stehen in jeder Bauakte immer sichtbar, auch wenn noch nichts
+  eingetragen ist.
 - **Textbausteine**: wiederkehrende Texte für Notizen, Helpdesk-Antworten und Schreiben.
 - **Ordnervorlagen**: Unterordner, die in jeder neuen Bauakte angelegt werden.
 - **Bauakten-Vorlagen**: Vorlagen mit Ordnern, Räumen und Kennwerten für typische Objekte (z. B. „Einfamilienhaus mit

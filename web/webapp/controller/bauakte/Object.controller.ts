@@ -43,8 +43,8 @@ import { openArchiveProof } from "../../util/archiveProof";
 import { akteContextOf } from "../../util/akteHeader";
 import { catalog, textBlocks, type BauakteTemplate, type TextBlock } from "../../util/catalog";
 import { projectBadges, projectView } from "../../util/project";
-import { SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "../../util/freeText";
-import { badges, bauakteSchema, viewGroups, type FormSchema } from "../../util/formSchema";
+import { REMARKS_LABEL, REMARKS_MAX, SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "../../util/freeText";
+import { badges, bauakteSchema, keyFacts, keyFieldKeys, viewGroups, type FormSchema } from "../../util/formSchema";
 import { freeTextBlocks, type FreeTextBlock } from "../../util/freeText";
 import { openMapDialog } from "../../util/mapDialog";
 import { dossierStrip } from "../../util/dossier";
@@ -282,7 +282,9 @@ export default class ObjectController extends BaseController {
 		void bauakteSchema().then((schema) => {
 			if (!schema || this.cur()?.id !== b.id) return;
 			m.setProperty("/projectBadges", badges(schema, b));
-			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true }));
+			// Wichtigste Angaben oben (Verwaltung › Stammdaten), alle übrigen unter „Alle Basisdaten“.
+			m.setProperty("/keyFacts", keyFacts(schema, b));
+			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true, skipKeys: keyFieldKeys(schema) }));
 			this.applyFreeTexts(b, schema);
 		});
 		m.setProperty("/subtitle", "");
@@ -619,7 +621,7 @@ export default class ObjectController extends BaseController {
 				{ key: "postalCode", label: "PLZ", maxLength: 10 },
 				{ key: "city", label: "Ort", maxLength: 100 },
 				{ key: "siteNotes", label: SITE_NOTES_LABEL, type: "textarea", rows: 5, maxLength: SITE_NOTES_MAX, placeholder: SITE_NOTES_PLACEHOLDER },
-				{ key: "description", label: "Beschreibung", type: "textarea", rows: 8, maxLength: 4000 },
+				{ key: "description", label: REMARKS_LABEL, type: "textarea", rows: 8, maxLength: REMARKS_MAX },
 			],
 			submit: async (v) => {
 				const text = (key: string) => (v[key] ? String(v[key]) : null);

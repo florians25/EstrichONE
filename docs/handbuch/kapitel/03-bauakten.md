@@ -158,7 +158,7 @@ Die Schaltflächen im Kopf:
     kopieren** bzw. **Link zum Kanal abrufen**).
   - **Teams-Chat löschen …** (Recht `teams.delete`), löscht den Chat in Teams nach Eintippen der Bauaktennummer;
     **Nur Verknüpfung lösen** lässt ihn in Teams bestehen. Ohne dieses Recht steht hier **Verknüpfung lösen**.
-- **Bearbeiten**: Bezeichnung, Baustelle, Termine, Beschreibung; im großen Fenster (Basisdaten links, Baustelle rechts).
+- **Bearbeiten**: Bezeichnung, Baustelle, Termine, Bemerkungen; im großen Fenster (Basisdaten links, Baustelle rechts).
 - **Aktionen**: alle Ausdrucke und weitere Funktionen:
 
 ![Menü Aktionen](bilder/bauakte-aktionen.png "Das Menü Aktionen der Bauakte"){halb}
@@ -175,32 +175,36 @@ Die Schaltflächen im Kopf:
 | **E-Mail an Baustellenkontakt** | Öffnet Ihr E-Mail-Programm |
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
-**Bauakte als PDF.** Seite 1 beginnt mit einem **Steckbrief** im kräftigen Rahmen, der auf einen Blick zeigt, was Sache
-ist: groß die Aktennummer und das Bauvorhaben, daneben der Status als gerahmtes Feld, darunter in größerer Schrift
-Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Ausführungszeitraum, nächster Einsatz mit Uhrzeit, Tätigkeit und
-Kolonne, Fläche mit Estrichart und Heizestrich, offene Mängel und Aufgaben als Zahl sowie die Belegreife. Darunter folgen
-alle übrigen Stammdaten in gerahmten Kästen mit grauer Kopfzeile, jede Angabe nur einmal:
+**Bauakte als PDF.** Der Bericht ist wie ein Lieferschein aus einem ERP-System aufgebaut. Jede Seite trägt denselben Kopf:
+links Ihr Firmenlogo, rechts der Titel **Bauakte** mit Bauvorhaben-Nr., Datum und „Seite x von y“, darunter eine Linie.
+Seite 1 nennt groß das Bauvorhaben und darunter den **Steckbrief** als zweispaltiges Feldraster: zuerst die **Wichtigsten
+Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit,
+Tätigkeit und Kolonne, Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt danach
+folgt immer der Block **Bemerkungen** mit Hinweisen und Zugang, Beschreibung und den mehrzeiligen Feldern des Formulars;
+ist nichts erfasst, steht dort „Keine Bemerkungen“. Alle übrigen Stammdaten stehen in Abschnitten mit fetter Überschrift
+und Linie, jede Angabe nur einmal:
 
-- **Bauvorhaben**: Zuständig, Team, Bauabschnitte, Stornogrund, Beschreibung und die Kennwerte der Formulargruppe
-  „Bauvorhaben“ (z. B. Objektart, Geschosse, Gesamtfläche, Priorität).
-- **Baustelle**: E-Mail vor Ort, Koordinaten, Wasser und Strom vor Ort, **Hinweise und Zugang**.
+- **Bauvorhaben**: Team, Bauabschnitte und die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Objektart, Geschosse,
+  Gesamtfläche, Priorität). Storno- oder Prüfgrund steht unter Bemerkungen.
+- **Baustelle**: E-Mail vor Ort, Koordinaten, Wasser und Strom vor Ort.
 - **Kunde**: Kundennummer, Anschrift, alle Telefonnummern und E-Mail-Adressen, abweichende Rechnungs- und Lieferanschrift,
-  Ansprechpartner beim Kunden.
-- **Beteiligte und Kontakte** als Tabelle (Rolle, Name, Firma und Anschrift, Telefon, E-Mail); der Hauptkontakt ist
+  Ansprechpartner beim Kunden als Tabelle.
+- **Beteiligte und Kontakte** als Tabelle (Rolle, Name und Anschrift, Telefon, E-Mail); der Hauptkontakt ist
   gekennzeichnet.
-- **Termine und Prüfungen** und **Räume und Flächen** nebeneinander: weitere Kolonnen, Zahl der Einsätze, Erstbegehung
-  (durchgeführt, nicht erforderlich mit Begründung oder noch offen), CM-Messung; Geschosse, Estrichart je Fläche, Estrich-
-  und Dämmdicke, Räume mit Heizestrich, Stand der Räume.
+- **Flächen nach Geschoss** als Tabelle (Geschoss, Estrich, Räume, Fläche, davon Heizestrich) mit Summenzeile, darunter
+  Estrich- und Dämmdicke und Stand der Räume.
+- **Termine und Prüfungen**: weitere Kolonnen, Zahl der Einsätze, Erstbegehung (durchgeführt, nicht erforderlich mit
+  Begründung oder noch offen), CM-Messung.
 - **Kennwerte** mit allen weiteren Gruppen und eigenen Feldern des Formulars (Stammdaten, Formulare); Werte eigener Felder,
   die nicht mehr im Formular stehen, unter **Weitere Angaben**.
 - **Lexware Office**: verknüpfter Kontakt mit Kundennummer und eine Tabelle der zugeordneten Angebote,
   Auftragsbestätigungen, Rechnungen und Gutschriften mit Nummer und Belegdatum (ohne Beträge).
-- **Erfassung** (angelegt, zuletzt geändert) und **Inhalt des Berichts**.
+- **Erfassung**: angelegt, zuletzt geändert und Inhalt des Berichts.
 
-Die Kästen werden nicht über Seiten hinweg getrennt; die Stammdaten passen in der Regel auf eine, höchstens zwei Seiten.
 Die Dokumentation (Räume und Flächen, Bautagebuch, Prüfungen, Aufgaben und Mängel, Fotodokumentation) beginnt auf einer
-neuen Seite unter **Dokumentation der Bauakte**, jeder Abschnitt mit einem grauen Abschnittskopf; die Folgeseiten nennen
-oben Aktennummer und Bauvorhaben.
+neuen Seite unter **Dokumentation der Bauakte**. Alle Tabellen haben eine Kopfzeile, die auf jeder Folgeseite wiederholt
+wird; Zahlen mit Einheit stehen rechtsbündig, Räume und Aufgaben enden mit einer Summenzeile. Eine Abschnittsüberschrift
+steht nie allein am Seitenende.
 
 Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf der Baustelle zählt (Baustelle, Kunde,
 Ansprechpartner vor Ort). Der Bericht zeigt nur, was Sie sehen dürfen: Einsatzplanung nur mit eingeschaltetem Modul
@@ -210,8 +214,8 @@ dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, Erstbegehung und
 erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Bericht vom Server.
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
-abgelegt. Alle PDFs (Bestellung, Materialliste, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung: Logo
-rechts oben, Folgeseiten mit Firma und Titel, Tabellen mit Linien, Kästen und Abschnittsköpfe mit hellgrauer Kopfzeile, Fußzeile mit Firmendaten und Seitenzahl.
+abgelegt. Alle PDFs (Bestellung, Materialliste, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung:
+Firmenlogo im Kopf, Tabellen mit Linien, Fußzeile mit Firmendaten und Seitenzahl.
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als
 Beteiligter ein, um zu bearbeiten.“ mit dem Link **Mich als Beteiligten eintragen**. Alle Inhalte (Fotos, Dokumente,
@@ -224,9 +228,13 @@ der Mitte klappen Sie den Kopf ein, damit mehr Platz für den Inhalt bleibt.
 
 **Übersicht** fasst Basisdaten, Baustellendaten, Termine, den Stand der Dokumentation, offene Aufgaben, die nächsten
 Einsätze, neueste Dokumente, Freigaben, angeheftete Notizen, den Standort auf der Karte und die neuesten Bilder
-zusammen. Ganz oben stehen die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und
+zusammen. Ganz oben stehen die **Wichtigsten Angaben**: bis zu fünf Felder der Basisdaten, die Ihr Betrieb unter
+**Verwaltung** → **Stammdaten** → **Wichtigste Angaben** festlegt (ab Werk Estrichart, Nenndicke, Gesamtfläche,
+Fußbodenheizung und Ausführung von). Darunter folgen die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und
 Zugang** (farbig markiert, ein Feld für Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis
-3000 Zeichen), **Beschreibung** und eigene mehrzeilige Felder aus dem Formular. Das frühere zweite Feld
+3000 Zeichen), **Bemerkungen** (immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen)
+und eigene mehrzeilige Felder aus dem Formular. Alle übrigen Felder der Basisdaten stehen darunter unter **Alle
+Basisdaten**. Das frühere zweite Feld
 **Zugang / Besonderheiten** ist in **Hinweise und Zugang** aufgegangen; vorhandene Texte wurden dorthin übernommen.
 Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,

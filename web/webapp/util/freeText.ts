@@ -1,5 +1,5 @@
 /**
- * Freitextfelder der Bauakte (Hinweise und Zugang, Beschreibung sowie mehrzeilige Felder aus dem
+ * Freitextfelder der Bauakte (Hinweise und Zugang, Bemerkungen sowie mehrzeilige Felder aus dem
  * Formular-Designer) als gut lesbare Textblöcke: Zeilenumbrüche bleiben, Links, E-Mail-Adressen und Telefonnummern
  * werden anklickbar, lange Texte zeigen zuerst nur den Anfang. Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */
@@ -22,6 +22,8 @@ export interface FreeTextBlock {
 	source: "bauakte" | "schema";
 	path: string;
 	maxLength: number;
+	/** Text, wenn nichts erfasst ist (Bemerkungen: „Keine Bemerkungen“). */
+	emptyText: string;
 }
 
 /**
@@ -31,6 +33,14 @@ export interface FreeTextBlock {
 export const SITE_NOTES_LABEL = "Hinweise und Zugang";
 export const SITE_NOTES_MAX = 3000;
 export const SITE_NOTES_PLACEHOLDER = "Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort, Behinderungen";
+
+/**
+ * „Bemerkungen“ (description der Bauakte): der allgemeine Freitext. Steht in der Bauakte immer sichtbar (auch leer) und
+ * ist kein wählbares Feld der Wichtigsten Angaben.
+ */
+export const REMARKS_LABEL = "Bemerkungen";
+export const REMARKS_EMPTY = "Keine Bemerkungen";
+export const REMARKS_MAX = 4000;
 
 /** Ab so vielen Zeichen bzw. Zeilen wird zunächst gekürzt. */
 export const LONG_CHARS = 320;
@@ -82,19 +92,20 @@ export function isLong(text: string | null | undefined): boolean {
 }
 
 /**
- * Textblöcke für die Übersicht: zuerst Hinweise und Zugang (hervorgehoben), dann Beschreibung, dann eigene mehrzeilige
- * Felder aus dem Formular-Schema. Hinweise und Beschreibung erscheinen immer (leer = „Nicht erfasst“), Schema-Felder nur
- * mit Inhalt, damit die Übersicht ruhig bleibt.
+ * Textblöcke für die Übersicht: zuerst Hinweise und Zugang (hervorgehoben), dann Bemerkungen, dann eigene mehrzeilige
+ * Felder aus dem Formular-Schema. Hinweise und Bemerkungen erscheinen immer (leer = „Nicht erfasst“ bzw. „Keine
+ * Bemerkungen“), Schema-Felder nur mit Inhalt, damit die Übersicht ruhig bleibt.
  */
 export function freeTextBlocks(schema: FormSchema | null, b: { siteNotes?: string | null; description?: string | null } & Parameters<typeof readValue>[0]): FreeTextBlock[] {
 	const block = (key: string, label: string, text: string | null | undefined, source: FreeTextBlock["source"], path: string, maxLength: number,
-		important = false): FreeTextBlock => {
+		important = false, emptyText = "Nicht erfasst"): FreeTextBlock => {
 		const value = (text ?? "").trim();
-		return { key, label, text: value, html: `<div class="eoFreeTextBody">${freeTextHtml(value)}</div>`, long: isLong(value), expanded: false, important, source, path, maxLength };
+		return { key, label, text: value, html: `<div class="eoFreeTextBody">${freeTextHtml(value)}</div>`, long: isLong(value), expanded: false, important, source, path,
+			maxLength, emptyText };
 	};
 	const out = [
 		block("siteNotes", SITE_NOTES_LABEL, b?.siteNotes, "bauakte", "siteNotes", SITE_NOTES_MAX, true),
-		block("description", "Beschreibung", b?.description, "bauakte", "description", 4000),
+		block("description", REMARKS_LABEL, b?.description, "bauakte", "description", REMARKS_MAX, false, REMARKS_EMPTY),
 	];
 	for (const g of schema?.groups ?? []) {
 		for (const f of g.fields) {

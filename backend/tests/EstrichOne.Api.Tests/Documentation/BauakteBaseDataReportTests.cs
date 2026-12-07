@@ -23,6 +23,8 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
     private ApiFactory _factory = null!;
     private HttpClient _admin = null!;
 
+    private static readonly string[] ChosenKeyFields = ["priority", "objectType"];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
@@ -39,6 +41,223 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
 
     [Fact]
     public async Task FullBauakte_ShowsEveryBaseDataField_OnTheFirstPage()
+    {
+        var (id, customerNumber, today) = await SeedFullAsync();
+        var bauakte = (await _admin.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{id}", TestJson.Options, Ct))!;
+        var pdf = await ReportAsync(_admin, id);
+        var text = Text(pdf, "bauakte-basisdaten-voll");
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        // Steckbrief und Bemerkungen auf Seite 1, die Dokumentation beginnt auf einer neuen Seite.
+        var first = string.Join(' ', document.GetPage(1).GetWords().Select(w => w.Text));
+        first.ShouldContain("Steckbrief");
+        first.ShouldContain("Bemerkungen");
+        first.ShouldContain("Polier Schmid");
+        first.ShouldNotContain("Dokumentation");
+        document.GetPage(document.NumberOfPages).GetWords().Select(w => w.Text).ShouldContain("Dokumentation");
+
+        var day = (int offset) => today.AddDays(offset).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        string[] expected =
+        [
+            // Kopf auf jeder Seite: Firma, Dokumenttitel, Nummer, Datum, Seite x von y
+            $"Bauakte Bauvorhaben-Nr. {bauakte.Number} Datum {day(0)} Seite 1 von {document.NumberOfPages}", "MFH Am Sonnenhang Steckbrief",
+            // Steckbrief (zweispaltig: Bezeichnung, Wert)
+            // Steckbrief: zuerst die Wichtigsten Angaben (Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung)
+            "Steckbrief Estrichart Zementestrich (CT)", "Nenndicke 65 mm", "Gesamtfläche 412,5 m²",
+            "Fußbodenheizung ja", $"Status {BauaktePhases.Name(bauakte.Phase)}", "Baustelle Sonnenhang 7 84036 Kumhausen",
+            "Kunde Bauträger Beispiel GmbH", "Ansprechpartner vor Ort Polier Schmid Tel. 0171 444", "Zuständig",
+            $"Ausführung {day(2)} bis {day(9)}", $"Nächster Einsatz", day(3), "07:30 Uhr Estrich einbringen EG Kolonne Süd",
+            "Fläche 65,50 m² in 2 Räumen", "Estrich CT-C25-F4", "Heizestrich 40,00 m²", "Offene Punkte 1 Mangel, 1 Aufgabe", "Belegreif ja, seit",
+            // Bemerkungen: Hinweise, Beschreibung, mehrzeilige Felder
+            "Bemerkungen Hinweise und Zugang Zufahrt über Feldweg, Schlüssel beim Nachbarn. Beschreibung Drei Wohneinheiten, Estrich in allen Geschossen. "
+                + "Lieferhinweis Anlieferung nur vormittags",
+            // Bauvorhaben
+            "Bauvorhaben Team", "Bauabschnitte Haus 2", "Objektart Mehrfamilienhaus", "Geschosse EG, OG, DG", "Priorität Hoch",
+            // Baustelle
+            "E-Mail vor Ort polier@example.org", "Koordinaten 48,53726, 12,15184", "Wasser vor Ort ja", "Strom vor Ort nein",
+            // Kunde
+            $"Kundennummer {customerNumber}", "Anschrift Hauptstraße 1 84028 Landshut", "Telefon 0871 111 (Festnetz) 0170 222 (Bauleitung)",
+            "E-Mail info@bautraeger.example rechnung@bautraeger.example (Rechnungen)", "Rechnungsanschrift Buchhaltung Postfach 12 84001 Landshut",
+            "Lieferanschrift Lager Nord Industriestraße 9 84030 Ergolding",
+            "Ansprechpartner beim Kunden Name Funktion Telefon E-Mail Petra Muster Einkauf 0871 333 einkauf@bautraeger.example",
+            // Beteiligte als Tabelle
+            "Beteiligte und Kontakte Rolle Name und Anschrift Telefon E-Mail", "Bauleiter (Hauptkontakt) Bauleiter Groß 0160 666 (Mobil)",
+            "Architekt Architekturbüro Linde Linde Planung Ringstraße 3, 84034 Landshut nur dienstags erreichbar 0871 555 (Büro) linde@example.org",
+            // Flächen nach Geschoss mit Summenzeile
+            "Flächen nach Geschoss Geschoss Estrich Räume Fläche davon Heizestrich", "EG CT-C25-F4 1 40,00 m² 40,00 m²", "KG CT-C25-F4 1 25,50 m²",
+            "Summe 2 65,50 m² 40,00 m²", "Estrichdicke 50 bis 65 mm", "Dämmdicke 20 bis 40 mm", "Stand der Räume 2 geplant",
+            // Termine und Prüfungen
+            "Termine und Prüfungen", "Einsätze 2 insgesamt 1 erledigt, 1 geplant", "Erstbegehung durchgeführt", "CM-Messung 0,4 CM-%",
+            // Kennwerte laut Formular mit eigenen Feldern
+            "Kennwerte Estrich Konstruktion Schwimmend", "Festigkeitsklasse C25-F4",
+            "Art der Heizung Warmwasser-", "Dämmung EPS (Polystyrol)", "Dämmdicke 40 mm", "Zusatzangaben Kranstellplatz vor Haus 2",
+            "Silozufahrt frei ja", "Weitere Angaben altfeld aus Altbestand",
+            // Lexware Office (Nummern und Datum)
+            "Lexware Office Kontakt in Lexware Bauträger Beispiel GmbH, Kundennummer 10042", "Beleg Nummer Belegdatum", "Angebot AN-1001 01.11.2026",
+            "Auftragsbestätigung AB-2002 02.11.2026", "Rechnung RE-3003 03.11.2026",
+            // Erfassung
+            "Erfassung Angelegt", "Zuletzt geändert", "Inhalt 0 Tagesberichte 2 Prüfungen 2 Aufgaben und Mängel 0 Fotos",
+            // Dokumentation: Tabellen mit Kopf und Summenzeile
+            "Dokumentation der Bauakte Räume und Flächen Raum Geschoss Fläche Estrich Dicke Dämmung Heizung Status",
+            "Wohnen EG 40,00 m² CT-C25-F4 65 mm 40 mm ja geplant", "Summe (2 Räume) 65,50 m²", "Bautagebuch Keine Einträge.",
+            "Prüfpunkt Ergebnis Bemerkung Untergrund tragfähig, eben und sauber in Ordnung",
+            "CM-Messungen (Belegreife) Datum Messort Estrich Messwert Grenzwert Ergebnis", "Wohnen EG Calciumsulfat (CA) 65 mm 0,4 CM-% 0,5 CM-% belegreif",
+            "Aufgaben und Mängel Art Bezeichnung Fällig Zuständig Status", "Mangel Randstreifen fehlt offen",
+            "Summe 1 Mangel, 1 Aufgabe, davon 2 offen",
+        ];
+        foreach (var value in expected)
+        {
+            text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
+        }
+
+        // Jede Seite mit Kopf (Titel, Nummer, Seite x von y)
+        for (var n = 1; n <= document.NumberOfPages; n++)
+        {
+            PageText(document.GetPage(n)).ShouldContain($"Seite {n} von {document.NumberOfPages}");
+        }
+
+        // Drei Schriftgrößen im Inhalt (Titel, Werte und Text, Bezeichnungen und Tabellenköpfe)
+        var sizes = document.GetPages().SelectMany(p => p.Letters).Select(l => Math.Round(l.PointSize, 1)).Distinct().Order().ToList();
+        sizes.Count.ShouldBeLessThanOrEqualTo(3, string.Join(", ", sizes));
+        // Keine Gedankenstriche als Platzhalter
+        text.ShouldNotContain("\u2013");
+
+        // Keine Wiederholungen: Kernwerte nur im Steckbrief
+        foreach (var once in new[] { "Polier Schmid", "Sonnenhang 7", "Kolonne Süd", "Bauträger Beispiel GmbH, Kundennummer", "Drei Wohneinheiten",
+                     "Zementestrich (CT)", "Nenndicke", "Gesamtfläche", "Fußbodenheizung ja", "Ausführung" })
+        {
+            System.Text.RegularExpressions.Regex.Count(text, System.Text.RegularExpressions.Regex.Escape(once)).ShouldBe(1, once);
+        }
+
+        // Keine Beträge aus Lexware Office
+        text.ShouldNotContain("3.570");
+        text.ShouldNotContain("3.000,00");
+        // Die bisherigen Inhalte folgen
+        text.ShouldContain("Räume und Flächen");
+        text.ShouldContain("Prüfungen");
+        text.ShouldContain("CM-Messungen (Belegreife)");
+
+        // Ohne Recht „Rechnungen sehen“ (Baustelle) kein Block Lexware Office, Einsatzplanung bleibt
+        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var siteText = Text(await ReportAsync(site, id));
+        siteText.ShouldNotContain("Lexware Office");
+        siteText.ShouldNotContain("AN-1001");
+        siteText.ShouldContain("Kolonne Süd");
+
+        // Modul Lexware aus: auch für die Chefin nicht
+        (await _admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["lexware"] = false, ["planning"] = false, ["machines"] = false, ["fuel"] = false } }, Ct))
+            .EnsureSuccessStatusCode();
+        var off = Text(await ReportAsync(_admin, id));
+        off.ShouldNotContain("Lexware Office");
+        off.ShouldNotContain("Kolonne Süd");
+        off.ShouldContain("Polier Schmid");
+
+        // Eigene Auswahl der Wichtigsten Angaben: Priorität und Objektart stehen zuerst im Steckbrief, Estrichart wieder unter Kennwerte.
+        (await _admin.PutAsJsonAsync("/api/v1/forms/bauakte/key-fields", new { keyFields = ChosenKeyFields }, Ct)).EnsureSuccessStatusCode();
+        var chosen = Text(await ReportAsync(_admin, id));
+        chosen.ShouldContain("Steckbrief Priorität Hoch");
+        System.Text.RegularExpressions.Regex.Count(chosen, "Objektart Mehrfamilienhaus").ShouldBe(1);
+        chosen.IndexOf("Objektart", StringComparison.Ordinal).ShouldBeLessThan(chosen.IndexOf("Bemerkungen", StringComparison.Ordinal));
+        chosen.ShouldContain("Kennwerte Estrich Estrichart Zementestrich (CT)");
+        System.Text.RegularExpressions.Regex.Count(chosen, "Priorität").ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AlmostEmptyBauakte_ShowsOnlyWhatMatters_AndMarksImportantGaps()
+    {
+        var id = Guid.CreateVersion7();
+        (await _admin.PostAsJsonAsync("/api/v1/bauakten", new { id, title = "Anfrage Garage" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var pdf = await ReportAsync(_admin, id);
+        var text = Text(pdf, "bauakte-basisdaten-leer");
+        foreach (var value in new[]
+                 {
+                     "Bauvorhaben-Nr.", "Anfrage Garage", "Status", "Baustelle nicht erfasst", "Ansprechpartner vor Ort nicht erfasst",
+                     "Kunde nicht erfasst", "Nächster Einsatz nicht eingeplant", "Offene Punkte nichts offen", "Zuständig",
+                     "Erstbegehung erforderlich, noch offen", "Angelegt", "Inhalt", "Dokumentation der Bauakte",
+                     // Bemerkungen stehen immer als eigener Block, auch leer
+                     "Bemerkungen Keine Bemerkungen",
+                     // Wichtigste Angaben ohne Wert: „nicht erfasst“
+                     "Steckbrief Estrichart nicht erfasst", "Nenndicke nicht erfasst", "Ausführung nicht erfasst",
+                 })
+        {
+            text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
+        }
+
+        // Leere Angaben entfallen
+        foreach (var absent in new[] { "Koordinaten", "Telefon vor Ort", "Beschreibung", "Hinweise und Zugang", "Beteiligte und Kontakte", "Kolonne",
+                     "Belegreif", "Flächen nach Geschoss", "Kennwerte", "Objektart", "Lexware Office", "Bauabschnitte" })
+        {
+            text.ShouldNotContain(absent, customMessage: $"„{absent}“ sollte bei leerer Bauakte fehlen");
+        }
+
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        document.NumberOfPages.ShouldBe(2); // Steckbrief und Basisdaten auf Seite 1, ab Seite 2 die Dokumentation
+    }
+
+    /// <summary>
+    /// Langer Bericht (viele Räume, Bautagebuch): Tabellen wiederholen ihren Kopf auf jeder Folgeseite, kein Abschnittskopf steht allein am
+    /// Seitenende, jede Seite trägt Kopf und Fußzeile mit „Seite x von y“.
+    /// </summary>
+    [Fact]
+    public async Task LongBauakte_RepeatsTableHeader_AndKeepsSectionHeadsWithContent()
+    {
+        var (id, _, today) = await SeedFullAsync(extraRooms: 70);
+        foreach (var (offset, text) in new[]
+                 {
+                     (-6, "Untergrund geprüft, Randdämmstreifen in allen Räumen gestellt."),
+                     (-5, "Dämmung EG verlegt, Heizungsrohre durch Heizungsbauer verlegt und abgedrückt."),
+                     (-2, "Aufmaß mit Bauleitung abgestimmt. Restflächen DG folgen nach Trockenbau."),
+                 })
+        {
+            (await _admin.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new
+            {
+                bauakteId = id, day = today.AddDays(offset).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), text,
+                weather = "cloudy", temperatureCelsius = 8, workersPresent = 3,
+            }))).Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
+        }
+
+        var pdf = await ReportAsync(_admin, id);
+        _ = Text(pdf, "bauakte-lang");
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        document.NumberOfPages.ShouldBeGreaterThan(3);
+        var pages = document.GetPages().Select(PageText).ToList();
+        for (var n = 0; n < pages.Count; n++)
+        {
+            pages[n].ShouldContain($"Seite {n + 1} von {pages.Count}");
+            pages[n].ShouldContain("Bauakte");
+        }
+
+        // Räume über mehrere Seiten: jede Seite mit Raumzeilen beginnt mit dem Tabellenkopf.
+        var roomPages = pages.Select((text, index) => (text, index)).Where(p => p.text.Contains("Zimmer", StringComparison.Ordinal)).ToList();
+        roomPages.Count.ShouldBeGreaterThan(1);
+        foreach (var (text, index) in roomPages)
+        {
+            text.ShouldContain("Raum Geschoss", customMessage: $"Tabellenkopf fehlt auf Seite {index + 1}");
+        }
+
+        // Summenzeile am Ende der Raumtabelle
+        string.Join(' ', pages).ShouldContain("Summe");
+
+        // Kein Abschnittskopf allein am Seitenende: unter jedem Abschnittskopf (fett, serifenlos, 8,5 pt) folgt auf derselben Seite Inhalt
+        // in Schreibmaschinenschrift.
+        var heads = 0;
+        foreach (var page in document.GetPages())
+        {
+            var headLines = page.Letters.Where(l => (l.FontName ?? string.Empty).Contains("Liberation Sans,Bold", StringComparison.Ordinal) && Math.Abs(l.PointSize - 8.5) < 0.2)
+                .Select(l => Math.Round(l.StartBaseLine.Y)).Distinct().ToList();
+            foreach (var y in headLines)
+            {
+                heads++;
+                page.Letters.ShouldContain(l => (l.FontName ?? string.Empty).Contains("Courier Prime", StringComparison.Ordinal) && l.StartBaseLine.Y < y - 4,
+                    $"Abschnittskopf allein am Ende von Seite {page.Number}");
+            }
+        }
+
+        heads.ShouldBeGreaterThan(5);
+    }
+
+    /// <summary>Bauakte mit allen Stammdaten (erfundene Beispieldaten); <paramref name="extraRooms"/> weitere Räume für lange Berichte.</summary>
+    private async Task<(Guid Id, string CustomerNumber, DateOnly Today)> SeedFullAsync(int extraRooms = 0)
     {
         (await _admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["lexware"] = true } }, Ct)).EnsureSuccessStatusCode();
 
@@ -115,7 +334,13 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         (await _admin.PutAsJsonAsync($"/api/v1/bauakten/{id}/sections/{house}", new { id = house, name = "Haus 2" }, Ct)).EnsureSuccessStatusCode();
         var types = (await _admin.GetFromJsonAsync<List<ScreedTypeResponse>>("/api/v1/screed-types", TestJson.Options, Ct))!;
         var cement = types.First(t => t.Binder == ScreedBinder.Cement);
-        foreach (var (name, floor, area, thickness, insulation, heated) in new[] { ("Wohnen", "EG", 40m, 65, 40, true), ("Keller", "KG", 25.5m, 50, 20, false) })
+        var roomList = new List<(string, string, decimal, int, int, bool)> { ("Wohnen", "EG", 40m, 65, 40, true), ("Keller", "KG", 25.5m, 50, 20, false) };
+        for (var n = 1; n <= extraRooms; n++)
+        {
+            roomList.Add(($"Wohnung {(n + 1) / 2} Zimmer {n}", n % 3 == 0 ? "DG" : n % 2 == 0 ? "OG" : "EG", 10m + n, 65, 40, true));
+        }
+
+        foreach (var (name, floor, area, thickness, insulation, heated) in roomList)
         {
             var room = Guid.CreateVersion7();
             (await _admin.PutAsJsonAsync($"/api/v1/bauakten/{id}/rooms/{room}", new
@@ -183,115 +408,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             await db.SaveChangesAsync(Ct);
         }
 
-        bauakte = (await _admin.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{id}", TestJson.Options, Ct))!;
-        var pdf = await ReportAsync(_admin, id);
-        var text = Text(pdf, "bauakte-basisdaten-voll");
-        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        // Steckbrief und Kästen auf Seite 1 und 2, die Dokumentation beginnt auf einer neuen Seite.
-        var first = string.Join(' ', document.GetPage(1).GetWords().Select(w => w.Text));
-        first.ShouldContain("Aktennummer");
-        first.ShouldContain("Polier Schmid");
-        first.ShouldNotContain("Dokumentation der Bauakte");
-        document.GetPage(3).GetWords().Select(w => w.Text).ShouldContain("Dokumentation");
-
-        string[] expected =
-        [
-            // Steckbrief
-            $"Aktennummer {bauakte.Number} MFH Am Sonnenhang", $"Status {BauaktePhases.Name(bauakte.Phase)}", "Baustelle Sonnenhang 7, 84036 Kumhausen",
-            "Kunde Bauträger Beispiel GmbH", "Ansprechpartner vor Ort Polier Schmid Tel. 0171 444",
-            $"Ausführung {today.AddDays(2).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)} bis {today.AddDays(9).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture)}", $"Nächster Einsatz", today.AddDays(3).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), "07:30 Uhr Estrich einbringen EG, Kolonne Süd",
-            "Fläche und Estrich 65,50 m² in 2 Räumen", "Heizestrich 40,00 m²", "Offene Mängel und Aufgaben 1 Mangel, 1 Aufgabe", "Belegreif ja, seit",
-            // Bauvorhaben
-            "Bauvorhaben", "Zuständig", "Team", "Bauabschnitte Haus 2", "Beschreibung Drei Wohneinheiten, Estrich in allen Geschossen.",
-            "Objektart Mehrfamilienhaus", "Geschosse EG, OG, DG", "Gesamtfläche 412,5 m²", "Priorität Hoch",
-            // Baustelle
-            "E-Mail vor Ort polier@example.org", "Koordinaten 48,53726, 12,15184", "Hinweise und Zugang Zufahrt über Feldweg, Schlüssel beim Nachbarn.",
-            "Wasser vor Ort ja", "Strom vor Ort nein",
-            // Kunde
-            $"Kundennummer {customerNumber}", "Anschrift Hauptstraße 1, 84028 Landshut", "Telefon 0871 111 (Festnetz) 0170 222 (Bauleitung)",
-            "E-Mail info@bautraeger.example rechnung@bautraeger.example (Rechnungen)", "Rechnungsanschrift Buchhaltung, Postfach 12, 84001 Landshut",
-            "Lieferanschrift Lager Nord, Industriestraße 9, 84030 Ergolding", "Ansprechpartner beim Kunden Petra Muster, Einkauf, 0871 333, einkauf@bautraeger.example",
-            // Beteiligte als Tabelle
-            "Beteiligte und Kontakte Rolle Name, Firma, Anschrift Telefon E-Mail", "Bauleiter (Hauptkontakt) Bauleiter Groß 0160 666 (Mobil)",
-            "Architekt Architekturbüro Linde, Linde Planung Ringstraße 3, 84034 Landshut nur dienstags erreichbar 0871 555", "linde@example.org",
-            // Termine und Prüfungen, Räume und Flächen
-            "Termine und Prüfungen", "Einsätze 2 insgesamt, 1 erledigt, 1 geplant", "Erstbegehung durchgeführt am", "CM-Messung 0,4 CM-%",
-            "Räume und Flächen", "Geschosse EG, KG", "Estrichart je Fläche", "Estrichdicke 50 bis 65 mm", "Dämmdicke 20 bis 40 mm", "Heizestrich in 1 Raum",
-            "Stand der Räume 2 geplant",
-            // Kennwerte laut Formular mit eigenen Feldern
-            "Kennwerte", "Estrich", "Estrichart Zementestrich (CT)", "Konstruktion Schwimmend", "Nenndicke 65 mm", "Festigkeitsklasse C25-F4", "Fußbodenheizung ja",
-            "Art der Heizung Warmwasser-Fußbodenheizung", "Dämmung EPS (Polystyrol)", "Dämmdicke 40 mm", "Zusatzangaben", "Kranstellplatz vor Haus 2",
-            "Silozufahrt frei ja", "Lieferhinweis Anlieferung nur vormittags", "Weitere Angaben altfeld aus Altbestand",
-            // Lexware Office (Nummern und Datum)
-            "Lexware Office Kontakt in Lexware Bauträger Beispiel GmbH, Kundennummer 10042", "Beleg Nummer Belegdatum", "Angebot AN-1001 01.11.2026",
-            "Auftragsbestätigung AB-2002 02.11.2026", "Rechnung RE-3003 03.11.2026",
-            // Erfassung
-            "Erfassung", "Angelegt", "Zuletzt geändert", "Inhalt des Berichts",
-            // Trennung zum übrigen Bericht
-            "Dokumentation der Bauakte",
-        ];
-        foreach (var value in expected)
-        {
-            text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
-        }
-
-        // Keine Wiederholungen: Kernwerte nur im Steckbrief
-        foreach (var once in new[] { "Polier Schmid", "Sonnenhang 7", "Kolonne Süd", "Bauträger Beispiel GmbH, Kundennummer", "Drei Wohneinheiten" })
-        {
-            System.Text.RegularExpressions.Regex.Count(text, System.Text.RegularExpressions.Regex.Escape(once)).ShouldBe(1, once);
-        }
-
-        // Keine Beträge aus Lexware Office
-        text.ShouldNotContain("3.570");
-        text.ShouldNotContain("3.000,00");
-        // Die bisherigen Inhalte folgen
-        text.ShouldContain("Räume und Flächen");
-        text.ShouldContain("Prüfungen");
-        text.ShouldContain("CM-Messungen (Belegreife)");
-
-        // Ohne Recht „Rechnungen sehen“ (Baustelle) kein Block Lexware Office, Einsatzplanung bleibt
-        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
-        var siteText = Text(await ReportAsync(site, id));
-        siteText.ShouldNotContain("Lexware Office");
-        siteText.ShouldNotContain("AN-1001");
-        siteText.ShouldContain("Kolonne Süd");
-
-        // Modul Lexware aus: auch für die Chefin nicht
-        (await _admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["lexware"] = false, ["planning"] = false, ["machines"] = false, ["fuel"] = false } }, Ct))
-            .EnsureSuccessStatusCode();
-        var off = Text(await ReportAsync(_admin, id));
-        off.ShouldNotContain("Lexware Office");
-        off.ShouldNotContain("Kolonne Süd");
-        off.ShouldContain("Polier Schmid");
-    }
-
-    [Fact]
-    public async Task AlmostEmptyBauakte_ShowsOnlyWhatMatters_AndMarksImportantGaps()
-    {
-        var id = Guid.CreateVersion7();
-        (await _admin.PostAsJsonAsync("/api/v1/bauakten", new { id, title = "Anfrage Garage" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
-
-        var pdf = await ReportAsync(_admin, id);
-        var text = Text(pdf, "bauakte-basisdaten-leer");
-        foreach (var value in new[]
-                 {
-                     "Aktennummer", "Anfrage Garage", "Status", "Baustelle nicht erfasst", "Ansprechpartner vor Ort nicht erfasst",
-                     "Kunde nicht erfasst", "Nächster Einsatz nicht eingeplant", "Offene Mängel und Aufgaben nichts offen", "Zuständig",
-                     "Erstbegehung erforderlich, noch nicht durchgeführt", "Angelegt", "Inhalt des Berichts", "Dokumentation der Bauakte",
-                 })
-        {
-            text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
-        }
-
-        // Leere Angaben entfallen
-        foreach (var absent in new[] { "Koordinaten", "Telefon vor Ort", "Beschreibung", "Hinweise und Zugang", "Beteiligte und Kontakte", "Kolonne",
-                     "Belegreif", "Estrichart je Fläche", "Kennwerte", "Objektart", "Lexware Office", "Bauabschnitte" })
-        {
-            text.ShouldNotContain(absent, customMessage: $"„{absent}“ sollte bei leerer Bauakte fehlen");
-        }
-
-        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        document.NumberOfPages.ShouldBe(2); // Steckbrief und Basisdaten auf Seite 1, ab Seite 2 die Dokumentation
+        return (id, customerNumber, today);
     }
 
     /// <summary>
@@ -303,8 +420,17 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         _ = PdfText.Of(pdf, sample);
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
         var text = string.Join(' ', document.GetPages().Select(p => UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(p)));
-        return System.Text.RegularExpressions.Regex.Replace(text.Replace("\u00AD", string.Empty, StringComparison.Ordinal), @"\s+", " ");
+        var result = System.Text.RegularExpressions.Regex.Replace(text.Replace("\u00AD", string.Empty, StringComparison.Ordinal), @"\s+", " ");
+        if (sample is not null && Environment.GetEnvironmentVariable("ESTRICHONE_PDF_SAMPLES") is { Length: > 0 } folder)
+        {
+            File.WriteAllText(Path.Combine(folder, sample + ".txt"), result);
+        }
+
+        return result;
     }
+
+    private static string PageText(UglyToad.PdfPig.Content.Page page) => System.Text.RegularExpressions.Regex.Replace(
+        UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(page).Replace("\u00AD", string.Empty, StringComparison.Ordinal), @"\s+", " ");
 
     private static async Task<byte[]> ReportAsync(HttpClient client, Guid bauakte)
     {

@@ -115,4 +115,50 @@ struct LexwareTests {
         #expect(Lexware.purchaseUploadText(PurchaseUploadResult(document: doc, duplicate: false)).hasSuffix("das Büro prüft sie."))
         #expect(Lexware.purchaseUploadText(PurchaseUploadResult(document: doc, duplicate: true)).hasPrefix("Diesen Beleg gibt es schon."))
     }
+
+    @Test("Rechnungsplan: Belege in Auftragsreihenfolge, Fälligkeit, Summen")
+    func salesPlanPresentation() throws {
+        let json = """
+        {"bauakteId":"b1","orderNet":20000,"orderGross":23800,"invoicedNet":12000,"paidGross":7140,"openGross":7140,"notBilledNet":8000,
+         "downPaymentsNet":12000,"downPaymentCount":2,"finalInvoiceExists":false,"progressPercent":60,"text":"Plan","hints":["lang"],"neu":1,
+         "vouchers":[
+          {"id":null,"lexwareId":"r2","type":"invoice","typeName":"Abschlagsrechnung","number":"RE-1043","title":"2. Abschlagsrechnung",
+           "voucherDate":"2026-11-20","dueDate":"2026-12-04","net":6000,"gross":7140,"openAmount":7140,"status":"overdue","lexwareUrl":"https://app.lexware.de/v/r2"},
+          {"id":null,"lexwareId":"a1","type":"orderconfirmation","typeName":"Auftragsbestätigung","number":"AB-77","title":null,
+           "voucherDate":"2026-10-01","dueDate":null,"net":20000,"gross":23800,"openAmount":null,"status":"open","lexwareUrl":null},
+          {"id":null,"lexwareId":"r1","type":"invoice","typeName":"Abschlagsrechnung","number":"RE-1042","title":"1. Abschlagsrechnung",
+           "voucherDate":"2026-11-03","dueDate":"2026-11-17","net":6000,"gross":7140,"openAmount":0,"status":"paid","lexwareUrl":null},
+          {"id":null,"lexwareId":"q1","type":"quotation","typeName":"Angebot","number":"AN-5","title":null,
+           "voucherDate":"2026-09-01","dueDate":null,"net":21000,"gross":24990,"openAmount":null,"status":"open","lexwareUrl":null},
+          {"id":null,"lexwareId":"x1","type":"invoice","typeName":"Rechnung","number":"RE-9","title":null,
+           "voucherDate":"2026-11-01","dueDate":null,"net":10,"gross":11.9,"openAmount":0,"status":"voided","lexwareUrl":null},
+          {"id":"6f1c2a52-8a43-4c3e-9a55-1d2b8c0e7a10","lexwareId":null,"type":"invoice","typeName":"Rechnung","number":null,"title":null,
+           "voucherDate":null,"dueDate":null,"net":5,"gross":5.95,"openAmount":null,"status":"local","lexwareUrl":null}]}
+        """
+        let plan = try JSONCoding.decoder.decode(SalesPlan.self, from: Data(json.utf8))
+        let rows = SalesPlanPresentation.rows(plan)
+        // Offenes Angebot, Storno und Beleg ohne Lexware-ID zählen nicht; Auftragsbestätigung zuerst, Rechnungen nach Datum.
+        #expect(rows.map(\.id) == ["a1", "r1", "r2"])
+        #expect(rows[0].title == "Auftragsbestätigung")
+        #expect(rows[0].status == "Erstellt")
+        #expect(rows[0].due.isEmpty)
+        #expect(rows[1].title == "1. Abschlagsrechnung")
+        #expect(rows[1].detail == "RE-1042 vom 03.11.2026")
+        #expect(rows[1].due.isEmpty)
+        #expect(rows[1].status == "Bezahlt")
+        #expect(rows[2].amount == "7.140,00 €")
+        #expect(rows[2].due == "fällig 04.12.2026")
+        #expect(rows[2].tone == .danger)
+        #expect(rows[2].lexwareURL?.host() == "app.lexware.de")
+        let totals = SalesPlanPresentation.totals(plan)
+        #expect(totals.map(\.label) == ["Auftragssumme netto", "Berechnet netto", "Noch nicht berechnet", "Bezahlt brutto", "Offen brutto"])
+        #expect(totals.last?.amount == "7.140,00 €")
+        #expect(totals.last?.emphasized == true)
+        #expect(SalesPlanPresentation.summary(plan) == "60 % berechnet, 2 Abschläge")
+        // Älterer Server: nur Text und Summe.
+        let old = SalesPlan(orderNet: nil, invoicedNet: 0, text: "", progressPercent: nil)
+        #expect(SalesPlanPresentation.rows(old).isEmpty)
+        #expect(SalesPlanPresentation.totals(old).map(\.label) == ["Berechnet netto"])
+        #expect(SalesPlanPresentation.summary(old) == "Noch nichts berechnet")
+    }
 }

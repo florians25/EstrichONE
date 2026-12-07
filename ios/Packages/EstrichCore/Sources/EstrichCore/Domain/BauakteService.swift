@@ -229,10 +229,15 @@ public struct BauakteService: Sendable {
     /// gespeichertes „Zugang / Besonderheiten“ (ältere Server), damit nichts doppelt steht. Ohne Änderung geschieht
     /// nichts (Ergebnis `false`).
     @discardableResult
-    public func updateBasics(of bauakte: Bauakte, siteNotes: String?, project: JSONValue? = nil) async throws(BauakteError) -> Bool {
+    /// `remarks`: Bemerkungen (Feld `description`); `nil` lässt sie unverändert, ein leerer Text löscht sie.
+    public func updateBasics(of bauakte: Bauakte, siteNotes: String?, project: JSONValue? = nil, remarks: String? = nil) async throws(BauakteError) -> Bool {
         let notes = FreeText.clean(siteNotes).map { String($0.prefix(Bauakte.maxSiteNotesLength)) }
         var changes: [String: JSONValue] = [:]
         if let project { changes["project"] = project }
+        if let remarks {
+            let cleaned = FreeText.clean(remarks).map { String($0.prefix(Bauakte.maxRemarksLength)) }
+            if cleaned != FreeText.clean(bauakte.description) { changes["description"] = JSONValue(cleaned) }
+        }
         if notes != bauakte.siteNotesAndAccess {
             changes["siteNotes"] = JSONValue(notes)
             if bauakte.project.siteAccess != nil {

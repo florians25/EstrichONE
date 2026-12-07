@@ -817,7 +817,7 @@ struct RecordTicketView: View {
                 } header: {
                     Text("Melder")
                 } footer: {
-                    if reporter == nil { Text("Ohne Zugang zu EstrichONE: Namen eintragen, dann wird er als Melder vermerkt.") }
+                    if reporter == nil { Text("Ohne Zugang zu EstrichONE: Namen eintragen.") }
                 }
                 Section("Problem") {
                     TextField("Kurzbeschreibung", text: $title, axis: .vertical)
