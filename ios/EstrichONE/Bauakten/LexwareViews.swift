@@ -64,7 +64,7 @@ struct LexwareBauakteEntry: View {
     }
 
     /// Zahl der zugeordneten Belege für die Zeile.
-    static func countText(_ count: Int) -> String {
+    nonisolated static func countText(_ count: Int) -> String {
         switch count {
         case 0: "keine Belege"
         case 1: "1 Beleg"
