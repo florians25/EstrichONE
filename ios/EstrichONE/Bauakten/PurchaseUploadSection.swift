@@ -38,7 +38,7 @@ struct PurchaseUploadSection: View {
                 } header: {
                     Text("Eingangsbelege")
                 } footer: {
-                    Text("Lieferschein, Rechnung oder Quittung zu dieser Bauakte. Das Büro prüft den Beleg und gibt ihn an Lexware Office weiter.")
+                    Text("Das Büro prüft den Beleg.")
                 }
             }
         }

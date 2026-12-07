@@ -10,16 +10,17 @@ den Tab **Chat** in der Tab-Leiste; die Zahl ungelesener Nachrichten steht am Ta
 des Einsatzes die letzte Nachricht im Chat der Baustelle, ein Tipp öffnet die Unterhaltung.
 
 **Was wo läuft:** Nachrichten, Diktat und das Teilen des Standorts laufen über EstrichONE. **Dateien und Fotos tauschen
-Sie über Microsoft Teams aus**, in allen Systemen (iPhone, iPad, Android und Web). Ein Hinweis oben in der Chatliste und
-unter dem Eingabefeld erinnert daran; nutzt Ihr Betrieb Teams, öffnet **In Teams öffnen** direkt die Teams-App.
-Baustellenfotos gehören weiterhin in die Bauakte.
+Sie über Microsoft Teams aus**, in allen Systemen (iPhone, iPad, Android und Web). Auf dem iPhone und iPad steht der
+Hinweis darauf im **Plus** neben dem Eingabefeld; nutzt Ihr Betrieb Teams, öffnet **In Teams öffnen** direkt die
+Teams-App. Baustellenfotos gehören weiterhin in die Bauakte.
 
 ![Chats](bilder/iphone-chat.jpg "Chatliste mit Einzel-, Kolonnen- und Baustellenchats")
 ![Unterhaltung](bilder/iphone-chat-verlauf.jpg "Unterhaltung mit Fotos, Standort, Reaktionen und Erwähnung")
 
 > **Hinweis:** Nachrichten, Fotos und Dokumente liegen verschlüsselt auf dem Server Ihres Betriebs, nicht bei einem
 > Messenger-Anbieter. Telefonnummern sind nicht nötig: Sie wählen Personen aus Ihrem Betrieb aus einer Liste. Was im
-> Betrieb dazu gilt (Löschfrist, Ihre Rechte), steht in der Chatliste unter **Chat im Betrieb**.
+> Betrieb dazu gilt (Löschfrist, Ihre Rechte), steht unter **Chat im Betrieb**; auf dem iPhone und iPad öffnen Sie es
+> über **Hinweise zum Chat** im Menü oben rechts in der Chatliste.
 
 ### Unterhaltungen und Gruppen
 
@@ -30,7 +31,8 @@ Symbol zeigt Foto, Dokument oder Standort. Rechts oben steht die Zeit: heute die
 letzten Woche der Wochentag, sonst das Datum. Ungelesene Nachrichten zählt ein runder Zähler in Akzentfarbe rechts
 unten; die Zeit ist dann ebenfalls hervorgehoben. Stummgeschaltete Chats tragen eine durchgestrichene Glocke und einen
 grauen Zähler, „Sie wurden erwähnt“ ein **@**. Die neueste Unterhaltung steht oben, Entwürfe erscheinen rot als
-**Entwurf**.
+**Entwurf**. Unter der Liste stehen keine weiteren Texte; ohne Unterhaltungen zeigt die App nur **Keine
+Unterhaltungen** mit **Neuer Chat**.
 
 Mit dem Stift oben rechts (Android: **Neuer Chat** unten rechts) beginnen Sie einen **Neuen Chat** mit einer Person oder
 legen eine **Neue Gruppe** an. Das Suchfeld oben findet Unterhaltungen und auf dem iPhone auch Nachrichten über alle
@@ -64,9 +66,10 @@ Oben stehen Bild und Name der Unterhaltung, darunter bei Gruppen die Mitglieder.
 
 - Text in das abgerundete Feld eingeben. Ohne Text steht dort das **Mikrofon** für das Diktat; sobald Text im Feld
   steht, wird daraus der runde **Senden**-Pfeil (iPhone im Feld, Android als runder Knopf daneben). Mit `@Name` erwähnen Sie jemanden; die Person wird gezielt benachrichtigt.
-- **Dateien und Fotos verschickt die App im Chat nicht mehr.** Unter dem Eingabefeld steht der Hinweis **„Für Datei- und
-  Fotoaustausch bitte Microsoft Teams verwenden.“** Ist die Bauakte mit einer Teams-Unterhaltung verknüpft (oder Ihr
-  Betrieb nutzt Teams), öffnet **In Teams öffnen** daneben direkt Teams. Das gilt in jedem Chat-Modus.
+- **Dateien und Fotos verschickt die App im Chat nicht mehr.** Im **Plus** neben dem Eingabefeld steht der Hinweis
+  **„Für Datei- und Fotoaustausch bitte Microsoft Teams verwenden.“** (Android: unter dem Eingabefeld). Ist die Bauakte
+  mit einer Teams-Unterhaltung verknüpft (oder Ihr Betrieb nutzt Teams), öffnet **In Teams öffnen** direkt Teams. Das
+  gilt in jedem Chat-Modus.
 - Das **Plus** links neben dem Eingabefeld (Android: die **Büroklammer** im Feld) teilt **Mein Standort** oder die
   **Baustellenadresse** der verknüpften Bauakte.
   Eine Kamera gibt es im Chat bewusst nicht, weil Fotos und Dateien über Microsoft Teams laufen.
@@ -75,7 +78,7 @@ Oben stehen Bild und Name der Unterhaltung, darunter bei Gruppen die Mitglieder.
   von …** sowie bei Fotos und Dokumenten aus älteren Nachrichten **In Bauakte übernehmen**.
 - **Entwürfe** bleiben je Unterhaltung erhalten, auch wenn Sie die App verlassen.
 
-![Eingabe](bilder/iphone-chat-anhang.jpg "Eingabe mit Standort und Hinweis auf Microsoft Teams")
+![Eingabe](bilder/iphone-chat-anhang.jpg "Eingabe mit geteiltem Standort")
 ![Diktat](bilder/iphone-chat-diktat.jpg "Diktat: gesprochener Text landet bearbeitbar im Eingabefeld")
 
 > **Hinweis:** Fotos und Dokumente, die früher im Chat verschickt wurden, bleiben sichtbar und lassen sich öffnen. **In

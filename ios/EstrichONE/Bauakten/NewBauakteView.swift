@@ -246,7 +246,7 @@ struct NewBauakteView: View {
         } header: {
             Text("Baustelle")
         } footer: {
-            Text("Empfohlen, aber nicht erforderlich. Die Adresse kann später ergänzt werden.")
+            Text("Kann später ergänzt werden.")
         }
     }
 
@@ -315,7 +315,7 @@ struct NewBauakteView: View {
         } header: {
             Text("Gleich danach")
         } footer: {
-            Text("Vor Ort kann die Erstbegehung im Anschluss erfasst werden, auch ohne Verbindung.")
+            Text("Die Erstbegehung kann im Anschluss erfasst werden.")
         }
     }
 

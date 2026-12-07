@@ -174,7 +174,7 @@ struct BauakteCaptureSheet: View {
                     .padding(.vertical, Space.xxs)
                     .accessibilityElement(children: .combine)
                 } footer: {
-                    Text("Alles wird zuerst auf dem Gerät gespeichert und übertragen, sobald eine Verbindung besteht.")
+                    Text("Wird auch ohne Verbindung gespeichert.")
                 }
                 Section("Fotos und Dokumente") {
                     row(.photo)

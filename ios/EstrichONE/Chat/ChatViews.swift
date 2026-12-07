@@ -66,6 +66,9 @@ struct ChatListView: View {
             openById = requested
         }
         .toolbar {
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Hinweise zum Chat", systemImage: "info.circle") { showsPrivacy = true }
+            }
             if let teams, teams.available {
                 ToolbarItem(placement: .primaryAction) {
                     OpenInTeamsButton(targets: teams.homeTargets)
@@ -143,13 +146,6 @@ struct ChatListView: View {
             if !search.isEmpty {
                 searchResults
             } else {
-                if loaded, conversations.isEmpty, failure == nil {
-                    Section {
-                        EmptyStateView(symbol: "bubble.left.and.bubble.right", title: "Noch keine Unterhaltungen",
-                                       message: "Sobald das Büro oder Ihre Kolonne schreibt, erscheint die Unterhaltung hier.",
-                                       actionTitle: archive ? nil : "Neuer Chat", actionSymbol: "square.and.pencil") { startsChat = true }
-                    }
-                }
                 Section {
                     ForEach(conversations) { conversation in
                         Button { open = conversation } label: {
@@ -169,26 +165,23 @@ struct ChatListView: View {
                         }
                         .contextMenu { muteMenu(conversation) }
                     }
-                } footer: {
-                    if !conversations.isEmpty {
-                        Text(footer)
-                    }
                 }
-                if !archive, loaded {
-                    // Dateien und Fotos laufen über Microsoft Teams; Nachrichten, Diktat und Standort bleiben hier.
-                    // Unter den Unterhaltungen, damit die Liste oben beginnt.
-                    Section {
-                        ChatTeamsInfo(targets: ChatComposerPolicy.teamsTargets(link: nil, status: teams))
+            }
+        }
+        .overlay {
+            // Leere Liste wie in Nachrichten: nur ein Systemhinweis, keine Erklärtexte darunter.
+            if loaded, search.isEmpty, conversations.isEmpty, failure == nil {
+                ContentUnavailableView {
+                    Label("Keine Unterhaltungen", systemImage: "bubble.left.and.bubble.right")
+                } description: {
+                    Text("Neue Nachrichten erscheinen hier.")
+                } actions: {
+                    if !archive {
+                        Button("Neuer Chat") { startsChat = true }
                     }
                 }
             }
         }
-    }
-
-    private var footer: String {
-        var text = "Nachrichten werden verschlüsselt auf dem Server Ihres Betriebs gespeichert"
-        if let days = status?.retentionDays { text += " und nach \(days) Tagen gelöscht" }
-        return text + ". Sprachnachrichten werden nicht unterstützt; zum Diktieren auf das Mikrofon tippen."
     }
 
     @ViewBuilder
@@ -203,30 +196,32 @@ struct ChatListView: View {
                 }
             }
         }
-        Section("Nachrichten") {
-            if searching, hits.isEmpty {
-                HStack { Spacer(); ProgressView(); Spacer() }
-            } else if hits.isEmpty {
-                Text(term.count < 2 ? "Mindestens zwei Zeichen eingeben." : "Keine Nachrichten gefunden.")
-                    .font(Typo.subhead)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            ForEach(hits) { hit in
-                Button { openHit = hit } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(hit.conversationTitle).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                            Spacer()
-                            Text(ChatTime.short(hit.message.createdAt)).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+        if searching, hits.isEmpty {
+            HStack { Spacer(); ProgressView(); Spacer() }
+                .listRowSeparator(.hidden)
+        } else if hits.isEmpty, titleMatches.isEmpty, term.count >= 2 {
+            ContentUnavailableView.search(text: search)
+                .listRowSeparator(.hidden)
+        }
+        if !hits.isEmpty {
+            Section("Nachrichten") {
+                ForEach(hits) { hit in
+                    Button { openHit = hit } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(hit.conversationTitle).font(Typo.bodyStrong).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                Spacer()
+                                Text(ChatTime.short(hit.message.createdAt)).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                            }
+                            Text(highlighted(hit.message.summary, term: term))
+                                .font(Typo.subhead)
+                                .foregroundStyle(Theme.textSecondary)
+                                .lineLimit(2)
                         }
-                        Text(highlighted(hit.message.summary, term: term))
-                            .font(Typo.subhead)
-                            .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(2)
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
     }
@@ -637,7 +632,7 @@ private struct NewChatSheet: View {
                         }
                         .accessibilityIdentifier("newGroupButton")
                     } footer: {
-                        Text("Gruppe, Kolonnen-, Baustellen- oder Ankündigungsgruppe. Mitglieder wählen Sie aus der Liste aus. Telefonnummern sind nicht erforderlich.")
+                        Text("Mitglieder wählen Sie aus der Liste aus.")
                     }
                 }
                 Section {
