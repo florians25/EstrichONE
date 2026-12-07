@@ -13,13 +13,13 @@ struct TodayHintsTests {
         #expect(hints[0].detail == "davon 2 offene Mängel")
         #expect(hints[0].value == "5")
         #expect(hints[1].detail == "1 Antrag wartet auf Sie")
-        #expect(hints[2].detail == "3 Stundenzettel zur Akkordpflege")
+        #expect(hints[2].detail == "Zur Akkordpflege übergeben")
         #expect(hints[3].detail == "EFH Beispiel: 4 Positionen offen")
         #expect(hints[4].detail == "7 neue Benachrichtigungen")
 
         let calm = TodayHints.make(TodayHintInput(openTasks: 2, pendingApprovals: 2, timesheetsWaiting: 1))
         #expect(calm.map(\.kind) == [.approvals, .timesheets, .tasks])
-        #expect(calm[1].detail == "1 Stundenzettel mit gepflegtem Akkord")
+        #expect(calm[1].detail == "Akkord gepflegt, bitte abschließen")
         #expect(calm[2].detail == nil)
     }
 

@@ -16,6 +16,9 @@ DARK=${5:-1}
 DARK_SCENES=${DARK_SCENES:-}
 BUNDLE=de.estrichone.EstrichONE
 SCENE_TIMEOUT=45
+# Erster Bildschirm nach dem Start: Anmeldung der Demo und erster Abgleich dauern auf langsamen Runnern länger.
+FIRST_TIMEOUT=100
+fresh=1
 # Obergrenze je Gerät, damit die CI auch bei mehreren hängenden Bildschirmen zügig fertig wird.
 TOTAL_TIMEOUT=${TOTAL_TIMEOUT:-720}
 
@@ -45,6 +48,7 @@ crash_report() {
 # Startet die App mit den noch fehlenden Bildschirmen.
 launch() {
   rm -f "$STATE" "$NEXT" "$DATA/Documents/shot-orientation"
+  fresh=1
   # APPSTORE=1: Aufnahmen für den App Store ohne Demo-Kennzeichnung.
   xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" \
     -EstrichShots "$1" -EstrichAppStore "$( [ "${APPSTORE:-0}" = "1" ] && echo YES || echo NO )" \
@@ -87,6 +91,7 @@ while [ $index -lt ${#LIST[@]} ]; do
     ready:*)
       name=${state#ready:}
       rm -f "$STATE"
+      fresh=0
       # „…-quer“: ins Querformat drehen (bleibt für folgende „-quer“-Bildschirme), sonst zurück ins Hochformat.
       if [[ "$name" == *-quer ]] && [ $ROTATED = 0 ]; then rotate 124; ROTATED=1; fi
       if [[ "$name" != *-quer ]] && [ $ROTATED = 1 ]; then rotate 123; ROTATED=0; fi
@@ -137,7 +142,9 @@ while [ $index -lt ${#LIST[@]} ]; do
       break
       ;;
   esac
-  if [ $index -lt ${#LIST[@]} ] && { ! running || [ $(( $(date +%s) - waiting_since )) -gt $SCENE_TIMEOUT ]; }; then
+  limit=$SCENE_TIMEOUT
+  if [ $fresh = 1 ]; then limit=$FIRST_TIMEOUT; fi
+  if [ $index -lt ${#LIST[@]} ] && { ! running || [ $(( $(date +%s) - waiting_since )) -gt $limit ]; }; then
     scene=${LIST[$index]}
     if running; then
       echo "::warning::$PREFIX: Bildschirm '$scene' wurde nicht fertig (Zeitüberschreitung) – weiter mit dem nächsten."

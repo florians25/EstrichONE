@@ -295,7 +295,7 @@ struct HomeView: View {
                     .accessibilityIdentifier("todayDate")
                 Text(greeting)
                     .font(.largeTitle.bold())
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("todayGreeting")

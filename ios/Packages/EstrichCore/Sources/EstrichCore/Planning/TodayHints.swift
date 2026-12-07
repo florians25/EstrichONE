@@ -78,9 +78,8 @@ public enum TodayHints {
         }
         if input.timesheetsWaiting > 0 {
             let count = input.timesheetsWaiting
-            let detail = input.timesheetsPiecework
-                ? (count == 1 ? "1 Stundenzettel zur Akkordpflege" : "\(count) Stundenzettel zur Akkordpflege")
-                : (count == 1 ? "1 Stundenzettel mit gepflegtem Akkord" : "\(count) Stundenzettel mit gepflegtem Akkord")
+            // Kurz, damit die Zahl rechts in derselben Zeile bleibt.
+            let detail = input.timesheetsPiecework ? "Zur Akkordpflege übergeben" : "Akkord gepflegt, bitte abschließen"
             result.append(TodayHint(kind: .timesheets, title: "Stundenzettel", detail: detail, value: "\(count)", tone: .warning, symbol: "clock"))
         }
         if input.openMaterial > 0 {

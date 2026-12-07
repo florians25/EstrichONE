@@ -21,6 +21,21 @@ struct TimesheetListView: View {
 
     var body: some View {
         List {
+            // Monat gut sichtbar über der Liste; Blättern mit den Pfeilen wie im Kalender.
+            Section {
+                HStack {
+                    Button { month = month.previous } label: { Image(systemName: "chevron.left") }
+                        .accessibilityLabel("Vormonat")
+                    Spacer()
+                    Text(month.title)
+                        .font(.headline)
+                        .accessibilityIdentifier("timesheetMonth")
+                    Spacer()
+                    Button { month = month.next } label: { Image(systemName: "chevron.right") }
+                        .accessibilityLabel("Folgemonat")
+                }
+                .buttonStyle(.borderless)
+            }
             if let items {
                 let shown = TimesheetEditing.filter(items, search: search)
                 if items.isEmpty {
@@ -53,24 +68,6 @@ struct TimesheetListView: View {
         .searchable(text: $search, prompt: "Mitarbeiter suchen")
         .toolbar {
             ToolbarItem(placement: .primaryAction) { monthMenu }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            // Monat gut sichtbar unter dem Titel; Blättern mit den Pfeilen wie im Kalender.
-            HStack {
-                Button { month = month.previous } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Vormonat")
-                Spacer()
-                Text(month.title)
-                    .font(.headline)
-                    .accessibilityIdentifier("timesheetMonth")
-                Spacer()
-                Button { month = month.next } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel("Folgemonat")
-            }
-            .buttonStyle(.borderless)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
-            .background(.bar)
         }
         .refreshable { await load() }
         .task(id: month) { await load() }

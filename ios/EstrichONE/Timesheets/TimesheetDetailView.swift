@@ -134,10 +134,15 @@ struct TimesheetDetailView: View {
 
     private func overviewSection(_ sheet: Timesheet) -> some View {
         Section {
-            LabeledContent("Status") {
-                Label(sheet.statusText, systemImage: sheet.status.symbol)
-                    .foregroundStyle(sheet.status.tint)
+            HStack(spacing: 6) {
+                Text("Status")
+                Spacer(minLength: 8)
+                Image(systemName: sheet.status.symbol)
+                    .accessibilityHidden(true)
+                Text(sheet.statusText)
             }
+            .foregroundStyle(sheet.status.tint)
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("timesheetStatus")
             LabeledContent("Monat", value: sheet.monthTitle)
             if let number = sheet.personnelNumber {
@@ -597,7 +602,8 @@ struct TimesheetGridRow: View {
                       prompt: String? = nil) -> some View {
         if mode.allows(field) {
             let invalid = row.invalid.contains(field)
-            TextField(field.title, text: text, prompt: prompt.map { Text($0) })
+            // Leere Zellen ohne Platzhalter (die Spaltenköpfe benennen sie); Akkord zeigt den Vorschlag grau.
+            TextField(field.title, text: text, prompt: Text(prompt ?? ""))
                 .multilineTextAlignment(alignment)
                 .keyboardType(.numbersAndPunctuation)
                 .autocorrectionDisabled()
@@ -631,9 +637,11 @@ struct TimesheetGridRow: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(row.kind == .none ? "Keine" : row.kind.title)
-                            .foregroundStyle(row.kind == .none ? Color(uiColor: .tertiaryLabel) : row.tone.color)
-                            .lineLimit(1)
+                        if row.kind != .none {
+                            Text(row.kind.title)
+                                .foregroundStyle(row.tone.color)
+                                .lineLimit(1)
+                        }
                         Image(systemName: "chevron.up.chevron.down")
                             .imageScale(.small)
                             .foregroundStyle(Color(uiColor: .tertiaryLabel))
@@ -663,7 +671,7 @@ struct TimesheetGridRow: View {
                 // Freitext statt der gewählten Bauakte.
                 row.site = value
                 row.bauakteId = nil
-            }))
+            }), prompt: Text(""))
             .textFieldStyle(.plain)
             .lineLimit(1)
             .padding(.horizontal, 6)
@@ -826,7 +834,8 @@ struct TimesheetDayEditor: View {
                     entry("Akkord in €", text: $row.pieceText, field: .piece, prompt: "0,00", keyboard: .decimalPad)
                     entry("Anzahl Arbeiter", text: $row.workersText, field: .workers, prompt: "1", keyboard: .numberPad)
                     entry("m²", text: $row.areaText, field: .area, prompt: "0,00", keyboard: .decimalPad)
-                    if mode.allows(.piece), let suggestion = row.suggestion(pieceRate: pieceRate) {
+                    if mode.allows(.piece), let suggestion = row.suggestion(pieceRate: pieceRate),
+                       TimesheetMath.parseAmount(row.pieceText).value != suggestion {
                         Button("Vorschlag übernehmen: \(TimesheetMath.money(suggestion))") {
                             row.pieceText = TimesheetMath.number(suggestion)
                         }
