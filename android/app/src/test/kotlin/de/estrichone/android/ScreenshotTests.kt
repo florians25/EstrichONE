@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import de.estrichone.core.DemoChat
 import de.estrichone.core.ApiDate
 import de.estrichone.core.DemoData
+import de.estrichone.core.bauakteLexware
 import de.estrichone.core.DemoPortal
 import de.estrichone.core.InboxNotification
 import de.estrichone.core.NotificationFilter
@@ -348,6 +349,23 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun bauakteLexware() = lexwareShot("bauakte-lexware") { _, session ->
         de.estrichone.android.ui.LexwareSection(session, session.service.bauakte(DemoData.EFH)!!)
+    }
+
+    /** Lexware Office mit dem Recht „Belege zuordnen“: „Beleg zuordnen“ und „Lösen“ je Beleg. */
+    @Test
+    fun bauakteLexwareZuordnen() = lexwareShot("bauakte-lexware-zuordnen") { _, session ->
+        var data by remember { androidx.compose.runtime.mutableStateOf<de.estrichone.core.BauakteLexware?>(null) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            data = runCatching { session.api.bauakteLexware(DemoData.EFH) }.getOrNull()?.copy(canAssign = true)
+        }
+        data?.let { de.estrichone.android.ui.LexwareSection(session, session.service.bauakte(DemoData.EFH)!!, it, loadSelf = false) }
+    }
+
+    /** Beleg zuordnen: Vorschläge mit Grund (Adresse, Kunde, Bauvorhaben), darunter weitere Belege des Kunden. */
+    @Test
+    fun lexwareVorschlaege() = lexwareShot("lexware-vorschlaege") { _, session ->
+        androidx.compose.material3.Text("Beleg zuordnen", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        de.estrichone.android.ui.LexwareAssignContent(session, DemoData.EFH) {}
     }
 
     /** Neuer Kunde: Warnung, wenn es den Kunden in Lexware Office schon gibt. */

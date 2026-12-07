@@ -502,6 +502,57 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   stub.vouchers.delete(draft);
 });
 
+test('Lexware Office: Beleg zuordnen schlägt passende Belege über die Baustellenadresse vor', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  // Bauakte ohne verknüpften Kunden: Vorschläge aus den neuesten Belegen, gerankt nach Adresse, Kunde und Bauvorhaben.
+  const bauakte = crypto.randomUUID();
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: bauakte, title: 'Halle Seeweg', street: 'Seeweg 4', postalCode: '83026', city: 'Rosenheim' })).status)
+    .toBe(201);
+  stub.addVoucher({ type: 'invoice', status: 'open', number: 'RE7001', date: '2026-11-10', dueDate: '2099-11-24', net: 2000, gross: 2380,
+    contactName: 'Bautraeger Seeweg GmbH', introduction: 'Leistungsort: Seeweg 4, 83026 Rosenheim' });
+  const other = stub.addVoucher({ type: 'invoice', status: 'open', number: 'RE7002', date: '2026-11-11', dueDate: '2099-11-25', net: 100, gross: 119,
+    contactName: 'Werkstatt Anderswo GmbH', introduction: 'Leistungsort: Industriestr. 9, 80000 Anderswo' });
+
+  await page.goto(`/bauakten/${bauakte}`);
+  await page.locator('[id$="lexwareButton"]').click();
+  const lexwareDialog = page.getByRole('dialog', { name: /^Lexware Office zu / });
+  await lexwareDialog.getByRole('button', { name: 'Beleg zuordnen' }).click();
+  const assign = page.getByRole('dialog', { name: 'Beleg zuordnen' });
+  const suggestions = assign.locator('.eoVoucherSuggestions');
+  await expect(suggestions.getByRole('heading', { name: 'Vorschläge' })).toBeVisible();
+  const row = suggestions.getByRole('row').filter({ hasText: 'RE7001' });
+  await expect(row).toContainText('Adresse stimmt überein');
+  await expect(assign).toContainText('Ein Beleg passt zu dieser Bauakte und steht oben als Vorschlag.');
+  // Unpassende Belege erscheinen ohne verknüpften Kunden nicht; die freie Suche über die Nummer findet sie.
+  await expect(assign).not.toContainText('RE7002');
+  await assign.getByRole('searchbox').fill('RE7002');
+  await assign.getByRole('searchbox').press('Enter');
+  await expect(suggestions).toBeHidden();
+  await expect(assign.locator('tbody tr')).toHaveCount(1);
+  await expect(assign.locator('tbody tr').first()).toContainText('RE7002');
+  await assign.getByRole('searchbox').fill('');
+  await assign.getByRole('searchbox').press('Enter');
+  await expect(row).toBeVisible();
+  await page.screenshot({ path: 'test-results/lexware-vorschlaege.png' });
+  await row.getByRole('button', { name: 'Zuordnen' }).click();
+  await expect(toast(page)).toContainText('Rechnung RE7001 zugeordnet');
+  await expect(lexwareDialog.locator('[id$="invoiceTable"]')).toContainText('RE7001');
+  // Bereits zugeordnet: kein Vorschlag mehr.
+  await lexwareDialog.getByRole('button', { name: 'Beleg zuordnen' }).click();
+  await expect(assign.getByRole('row').filter({ hasText: 'RE7001' })).toHaveCount(0);
+  await assign.getByRole('button', { name: 'Schließen' }).click();
+  // Zuordnung lösen: Der Beleg steht danach wieder als Vorschlag bereit.
+  await lexwareDialog.locator('[id$="invoiceTable"]').getByRole('row').filter({ hasText: 'RE7001' })
+    .getByRole('button', { name: /Zuordnung zur Bauakte lösen/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Lösen' }).click();
+  await expect(toast(page)).toContainText('Zuordnung gelöst');
+  await expect(lexwareDialog.locator('[id$="invoiceTable"]')).not.toContainText('RE7001');
+  await lexwareDialog.getByRole('button', { name: 'Beleg zuordnen' }).click();
+  await expect(assign.locator('.eoVoucherSuggestions').getByRole('row').filter({ hasText: 'RE7001' })).toBeVisible();
+  await assign.getByRole('button', { name: 'Schließen' }).click();
+  stub.vouchers.delete(other);
+});
+
 test('Lexware Office: Kundenabgleich mit Listen und Übernahme nach Dublettenprüfung, Modul wieder aus', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await page.goto('/system/lexware-office?reiter=kunden');

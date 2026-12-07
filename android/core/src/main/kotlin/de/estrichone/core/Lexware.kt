@@ -8,7 +8,8 @@ import java.util.Locale
 /**
  * Lexware Office in den Apps (nur lesend): Daten des verknüpften Lexware-Kontakts und zugeordnete Belege in der Bauakte,
  * Beleg als PDF und die Prüfung beim Anlegen eines Kunden. Rechnungen und Angebote entstehen ausschließlich in Lexware
- * Office; die Apps ordnen nichts zu und bearbeiten nichts.
+ * Office. Mit dem Recht „Belege zuordnen“ ordnen die Apps Belege der Bauakte zu und lösen Zuordnungen; in Lexware Office
+ * ändert sich dabei nichts.
  */
 @Serializable
 data class LexwareDeviationField(val field: String, val label: String = "", val estrichOne: String? = null, val lexware: String? = null)
@@ -44,7 +45,56 @@ data class SalesPlan(
 data class BauakteLexware(
     val bauakteId: String = "", val configured: Boolean = false, val vouchers: List<LexwareVoucher> = emptyList(), val syncError: String? = null,
     val contact: LexwareBauakteContact? = null, val summary: String? = null,
+    /** Recht „Belege zuordnen“: Belege zuordnen und Zuordnungen lösen (serverseitig geprüft). */
+    val canAssign: Boolean = false,
 )
+
+/** Beleg zum Zuordnen (`GET bauakten/{id}/lexware/candidates`): vom Server gerankt, Vorschläge mit kurzem Grund. */
+@Serializable
+data class LexwareVoucherCandidate(
+    val lexwareId: String, val type: String = "invoice", val number: String? = null, val voucherDate: String? = null,
+    val grossAmount: Double? = null, val status: String = "open", val contactName: String? = null, val assignedBauakteId: String? = null,
+    val assignedBauakte: String? = null, val suggested: Boolean = false, val suggestionReason: String? = null,
+) {
+    /** Als Belegzeile (Titel, Datum und Betrag, Status). */
+    val asVoucher: LexwareVoucher get() = LexwareVoucher(id = lexwareId, lexwareId = lexwareId, type = type, number = number,
+        voucherDate = voucherDate, grossAmount = grossAmount, status = status)
+}
+
+@Serializable
+data class BauakteVoucherCandidates(val customerLinked: Boolean = false, val vouchers: List<LexwareVoucherCandidate> = emptyList())
+
+@Serializable
+data class AssignLexwareVoucherRequest(val lexwareId: String, val type: String)
+
+/** Beleg zuordnen in der App: Vorschläge oben mit Grund, darunter die übrigen Belege; bei der Suche nur Treffer. */
+object LexwareAssignment {
+    const val SUGGESTIONS_TITLE = "Vorschläge"
+    const val NUMBER_REASON = "Nennt diese Bauakte"
+    const val SEARCH_HINT = "Belegnummer, z. B. RE1042"
+
+    data class Split(val suggestions: List<LexwareVoucherCandidate>, val others: List<LexwareVoucherCandidate>)
+
+    fun split(vouchers: List<LexwareVoucherCandidate>, searched: Boolean): Split =
+        if (searched) Split(emptyList(), vouchers) else Split(vouchers.filter { it.suggested }, vouchers.filterNot { it.suggested })
+
+    fun othersTitle(searched: Boolean): String = if (searched) "Suchergebnis" else "Weitere Belege des Kunden"
+
+    /** Kurzer Grund des Vorschlags (ältere Server ohne Grund: Bauaktennummer). */
+    fun reason(voucher: LexwareVoucherCandidate): String? = if (!voucher.suggested) null else voucher.suggestionReason ?: NUMBER_REASON
+
+    /** Hinweis zu bereits zugeordneten Belegen (nur Suchergebnis). */
+    fun takenText(voucher: LexwareVoucherCandidate, bauakteId: String): String? {
+        val other = voucher.assignedBauakteId ?: return null
+        return if (other.equals(bauakteId, ignoreCase = true)) "Dieser Bauakte bereits zugeordnet" else "Bereits zugeordnet: ${voucher.assignedBauakte ?: "andere Bauakte"}"
+    }
+
+    fun emptyText(customerLinked: Boolean, searched: Boolean): String = when {
+        searched -> "Kein Beleg mit dieser Nummer gefunden. Entwürfe haben noch keine Nummer."
+        customerLinked -> "Zu diesem Kunden gibt es in Lexware Office keine weiteren Belege."
+        else -> "Kein neuer Beleg passt zu Adresse, Kunde oder Bauvorhaben. Suchen Sie den Beleg über seine Nummer."
+    }
+}
 
 @Serializable
 data class LexwareContactSummary(
@@ -223,6 +273,23 @@ suspend fun EstrichOneApi.uploadPurchase(bytes: ByteArray, fileName: String, bau
 }
 
 suspend fun EstrichOneApi.bauakteLexware(bauakteId: String): BauakteLexware = send("GET", "bauakten/$bauakteId/lexware", null)
+
+/**
+ * Belege zum Zuordnen: ohne Nummer Vorschläge (Adresse, Kunde, Bauvorhaben, Bauaktennummer) und Belege des Kunden, mit Nummer
+ * die freie Suche über die Belegnummer. Nur mit dem Recht „Belege zuordnen“.
+ */
+suspend fun EstrichOneApi.lexwareCandidates(bauakteId: String, number: String? = null): BauakteVoucherCandidates =
+    send("GET", "bauakten/$bauakteId/lexware/candidates", null,
+        query = if (number.isNullOrBlank()) mapOf("refresh" to "true") else mapOf("number" to number.trim()))
+
+/** Beleg der Bauakte zuordnen (nur in EstrichONE; in Lexware Office ändert sich nichts). */
+suspend fun EstrichOneApi.assignLexwareVoucher(bauakteId: String, voucher: LexwareVoucherCandidate): LexwareVoucher =
+    send("POST", "bauakten/$bauakteId/lexware/vouchers/assign", AssignLexwareVoucherRequest(voucher.lexwareId, voucher.type))
+
+/** Zuordnung lösen ([linkId] = ID des zugeordneten Belegs in EstrichONE); der Beleg bleibt in Lexware Office unverändert. */
+suspend fun EstrichOneApi.unassignLexwareVoucher(bauakteId: String, linkId: String) {
+    send<Unit>("DELETE", "bauakten/$bauakteId/lexware/vouchers/$linkId", null)
+}
 
 /**
  * Rechnungsplan der Bauakte aus den zugeordneten Belegen (`GET bauakten/{id}/lexware/plan`, Recht „Belege sehen“, auch ohne

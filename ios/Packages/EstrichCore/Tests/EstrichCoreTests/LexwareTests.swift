@@ -162,3 +162,49 @@ struct LexwareTests {
         #expect(SalesPlanPresentation.summary(old) == "Noch nichts berechnet")
     }
 }
+
+@Suite("Lexware Office: Belege zuordnen in der App")
+struct LexwareAssignmentTests {
+    private let candidates = """
+    {"customerLinked":false,"vouchers":[
+      {"lexwareId":"a","type":"invoice","number":"RE1","voucherDate":"2026-11-02","grossAmount":1190.0,"currency":"EUR","status":"open","contactName":"Bautraeger Beispiel AG",
+       "url":"https://app.lexware.de/a","assignedBauakteId":null,"assignedBauakte":null,"suggested":true,"suggestionReason":"Adresse stimmt überein","score":60},
+      {"lexwareId":"b","type":"quotation","number":"AG2","voucherDate":null,"grossAmount":null,"currency":"EUR","status":"draft","contactName":null,
+       "url":"","assignedBauakteId":null,"assignedBauakte":null,"suggested":true},
+      {"lexwareId":"c","type":"invoice","number":"RE3","status":"paid","url":"","suggested":false,"neuesFeld":1}]}
+    """
+
+    @Test("liest Vorschläge mit Grund, auch von älteren Servern")
+    func decodesAndSplits() throws {
+        let data = try JSONCoding.decoder.decode(BauakteVoucherCandidates.self, from: Data(candidates.utf8))
+        #expect(!data.customerLinked)
+        let split = LexwareAssignment.split(data.vouchers, searched: false)
+        #expect(split.suggestions.map(\.id) == ["a", "b"])
+        #expect(split.others.map(\.id) == ["c"])
+        #expect(LexwareAssignment.reason(split.suggestions[0]) == "Adresse stimmt überein")
+        #expect(LexwareAssignment.reason(split.suggestions[1]) == "Nennt diese Bauakte")
+        #expect(LexwareAssignment.reason(split.others[0]) == nil)
+        #expect(LexwareAssignment.split(data.vouchers, searched: true).suggestions.isEmpty)
+        #expect(split.suggestions[0].asVoucher.number == "RE1")
+    }
+
+    @Test("nennt bereits zugeordnete Belege und leere Ergebnisse verständlich")
+    func texts() {
+        let here = UUID()
+        let taken = LexwareVoucherCandidate(lexwareId: "x", type: "invoice", number: "RE9", voucherDate: nil, grossAmount: nil, status: "open",
+                                            contactName: nil, assignedBauakteId: "b-1", assignedBauakte: "2026-007 Halle")
+        #expect(LexwareAssignment.takenText(taken, bauakteId: here) == "Bereits zugeordnet: 2026-007 Halle")
+        let same = LexwareVoucherCandidate(lexwareId: "y", type: "invoice", number: nil, voucherDate: nil, grossAmount: nil, status: "draft",
+                                           contactName: nil, assignedBauakteId: here.uuidString)
+        #expect(LexwareAssignment.takenText(same, bauakteId: here) == "Dieser Bauakte bereits zugeordnet")
+        #expect(LexwareAssignment.emptyText(customerLinked: false, searched: true).hasPrefix("Kein Beleg mit dieser Nummer"))
+        #expect(LexwareAssignment.emptyText(customerLinked: false, searched: false).contains("über seine Nummer"))
+    }
+
+    @Test("Antwort der Bauakte nennt das Recht zum Zuordnen")
+    func canAssign() throws {
+        let json = #"{"vouchers":[],"canAssign":true}"#
+        #expect(try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(json.utf8)).canAssign == true)
+        #expect(try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(#"{"vouchers":[]}"#.utf8)).canAssign == nil)
+    }
+}

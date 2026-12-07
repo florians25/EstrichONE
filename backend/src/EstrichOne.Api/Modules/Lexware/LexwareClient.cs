@@ -202,7 +202,7 @@ public sealed record LexwareCreated(string Id, int? Version);
 /// <summary>Beleg aus Lexware Office (nur gelesen).</summary>
 /// <param name="Type"><c>invoice</c>, <c>quotation</c>, <c>creditnote</c>, <c>orderconfirmation</c> oder <c>deliverynote</c>.</param>
 /// <param name="DueDate">Fälligkeit der Rechnung bzw. „gültig bis“ des Angebots.</param>
-/// <param name="Text">Titel, Einleitung und Schlusstext (nur beim Einzelabruf), für den Zuordnungsvorschlag über die Bauaktennummer.</param>
+/// <param name="Text">Titel, Einleitung, Schlusstext, Positionstexte und Anschrift (nur beim Einzelabruf), für die Zuordnungsvorschläge.</param>
 public sealed record LexwareVoucher(
     string Id, string Type, string Status, string? Number, string? Title, DateOnly? VoucherDate, DateOnly? DueDate, decimal? NetAmount,
     decimal? GrossAmount, string Currency, string? ContactId, string? ContactName, string? Text = null, IReadOnlyList<string>? Preceding = null);
@@ -565,7 +565,11 @@ public sealed class LexwareClient(IHttpClientFactory http, IOptions<LexwareOptio
         var total = json?["totalPrice"];
         var address = json?["address"];
         var lineTexts = (json?["lineItems"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(l => new[] { Str(l["name"]), Str(l["description"]) });
-        var text = string.Join('\n', new[] { Str(json?["title"]), Str(json?["introduction"]), Str(json?["remark"]) }.Concat(lineTexts).Where(p => p is not null));
+        // Anschrift des Belegs mit in den Text: für Vorschläge über die Baustellenadresse beim Zuordnen.
+        var addressTexts = new[] { Str(address?["street"]), string.Join(' ', new[] { Str(address?["zip"]), Str(address?["city"]) }.Where(p => p is not null)) }
+            .Where(p => !string.IsNullOrWhiteSpace(p));
+        var text = string.Join('\n', new[] { Str(json?["title"]), Str(json?["introduction"]), Str(json?["remark"]) }.Concat(lineTexts).Concat(addressTexts)
+            .Where(p => !string.IsNullOrEmpty(p)));
         // Belegkette: Vorgänger laut Lexware Office (Feldnamen nach bisherigem Wissen, siehe Prüfliste).
         var preceding = new[] { Str(json?["precedingSalesVoucherId"]) }
             .Concat((json?["relatedVouchers"] as JsonArray ?? []).OfType<JsonObject>().Select(r => Str(r["id"])))

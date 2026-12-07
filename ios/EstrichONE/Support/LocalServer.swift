@@ -549,6 +549,9 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if path.hasSuffix("/lexware/plan") {
             return demoSalesPlan(path)
         }
+        if path.hasSuffix("/lexware/candidates") {
+            return demoVoucherCandidates()
+        }
         guard path.hasSuffix("/lexware") else { return nil }
         let parts = path.split(separator: "/")
         guard parts.count == 5, String(parts[3]).lowercased() == DemoContent.efh else {
@@ -573,8 +576,34 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             voucher("0193a1b2-de00-7000-8000-00000000e001", "invoice", "RE2026-0871", "2026-09-18", 7378.0, "paid"),
             voucher("0193a1b2-de00-7000-8000-00000000e000", "quotation", "AG2026-0311", "2026-08-04", 25585.0, "accepted"),
         ]
-        let response: [String: Any] = ["contact": contact, "vouchers": vouchers,
+        let response: [String: Any] = ["contact": contact, "vouchers": vouchers, "canAssign": Self.demoCanAssign,
                                        "summary": "2 Rechnungen: offen 5.176,50 €, bezahlt 7.378,00 €, 1 im Entwurf. 1 Angebot: angenommen 25.585,00 €"]
+        return json(200, response)
+    }
+
+    /// Belege zuordnen zeigt der Demomodus nur für die Aufnahme „lexware-zuordnen“ (die Demo ändert nichts).
+    private static var demoCanAssign: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "EstrichShots")?.contains("lexware-zuordnen") == true
+        #else
+        false
+        #endif
+    }
+
+    /// Vorschläge für „Beleg zuordnen“ im Demomodus (nur Aufnahme): zwei passende Belege mit Grund, ein weiterer des Kunden.
+    private func demoVoucherCandidates() -> (Int, String) {
+        func candidate(_ id: String, _ number: String, _ date: String, _ gross: Double, _ status: String, _ reason: String?) -> [String: Any] {
+            var item: [String: Any] = ["lexwareId": id, "type": "invoice", "number": number, "voucherDate": date, "grossAmount": gross,
+                                       "status": status, "contactName": "Familie Müller", "suggested": reason != nil]
+            if let reason { item["suggestionReason"] = reason }
+            return item
+        }
+        let vouchers: [[String: Any]] = [
+            candidate("lx-demo-k1", "RE2026-0958", "2026-11-12", 3180.4, "open", "Adresse stimmt überein, Kunde stimmt überein"),
+            candidate("lx-demo-k2", "RE2026-0944", "2026-11-03", 912.0, "paid", "Bauvorhaben im Text, Kunde stimmt überein"),
+            candidate("lx-demo-k3", "RE2026-0702", "2026-06-17", 1460.0, "paid", nil),
+        ]
+        let response: [String: Any] = ["customerLinked": true, "vouchers": vouchers]
         return json(200, response)
     }
 

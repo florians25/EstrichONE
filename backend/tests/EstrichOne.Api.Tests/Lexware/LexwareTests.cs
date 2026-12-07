@@ -779,6 +779,42 @@ public sealed class LexwareTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Candidates_SuggestBySiteAddress_WithReason_WithoutLinkedCustomer_AndExcludeAssigned()
+    {
+        await ConfigureAsync();
+        var customer = await CustomerAsync("Muster Wohnbau GmbH");
+        var bauakte = await BauakteAsync("Wohnanlage Lindenhof", customer);
+        var other = await BauakteAsync("Halle Beispiel", null);
+        // Bauakte: Am Anger 7, 83022 Rosenheim (siehe BauakteAsync). Belege anderer Kontakte, Kunde nicht verknüpft.
+        var byAddress = _lexware.AddVoucher("invoice", "open", "RE2001", "2026-11-02", "2026-11-16", 1000m, 1190m, "lx-bautraeger", "Bautraeger Beispiel AG",
+            introduction: "Leistungsort: Am Anger 7, 83022 Rosenheim");
+        var byName = _lexware.AddVoucher("quotation", "open", "AG2002", "2026-11-01", "2026-11-30", 500m, 595m, "lx-muster", "MUSTER WOHNBAU GMBH",
+            title: "Angebot Wohnanlage Lindenhof");
+        var unrelated = _lexware.AddVoucher("invoice", "paid", "RE2003", "2026-10-01", "2026-10-15", 100m, 119m, "lx-fremd", "Fremd GmbH",
+            introduction: "Werkstatt, Industriestr. 1, 80000 Anderswo");
+        var assignedElsewhere = _lexware.AddVoucher("invoice", "open", "RE2004", "2026-09-01", "2026-09-15", 100m, 119m, "lx-bautraeger", "Bautraeger Beispiel AG",
+            introduction: "Am Anger 7, 83022 Rosenheim");
+        await SendAsync<LexwareVoucherResponse>(_admin, HttpMethod.Post, $"/api/v1/bauakten/{other}/lexware/vouchers/assign",
+            new { lexwareId = assignedElsewhere, type = "invoice" }, HttpStatusCode.Created);
+
+        var result = await SendAsync<BauakteVoucherCandidatesResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware/candidates");
+        result.CustomerLinked.ShouldBeFalse();
+        // Nur Vorschläge, bester zuerst, mit kurzem Grund; bereits zugeordnete und unpassende Belege fehlen.
+        result.Vouchers.Select(v => v.LexwareId).ShouldBe([byAddress, byName]);
+        result.Vouchers.ShouldAllBe(v => v.Suggested);
+        result.Vouchers[0].SuggestionReason.ShouldBe("Adresse stimmt überein, PLZ und Ort stimmen überein");
+        result.Vouchers[1].SuggestionReason.ShouldBe("Kundenname stimmt überein, Bauvorhaben im Text");
+        result.Vouchers[0].Score.ShouldBeGreaterThan(result.Vouchers[1].Score);
+        result.Vouchers.ShouldNotContain(v => v.LexwareId == unrelated || v.LexwareId == assignedElsewhere);
+
+        // Freie Suche über die Nummer findet auch den zugeordneten Beleg, mit Hinweis auf die andere Bauakte.
+        (await SendAsync<BauakteVoucherCandidatesResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{bauakte}/lexware/candidates?number=RE2004"))
+            .Vouchers.ShouldHaveSingleItem().AssignedBauakteId.ShouldBe(other);
+        (await DbAsync(db => db.Set<LexwareVoucherLink>().CountAsync(Ct))).ShouldBe(1);
+        _lexware.Calls.ShouldAllBe(c => c.Method == "GET");
+    }
+
+    [Fact]
     public async Task Voucher_IsFoundByNumber_AssignedOnce_AndCanBeReleased()
     {
         await ConfigureAsync();
@@ -794,7 +830,8 @@ public sealed class LexwareTests(PostgresFixture postgres) : IAsyncLifetime
             .Vouchers.ShouldHaveSingleItem();
         (hit.LexwareId, hit.Type, hit.Status, hit.GrossAmount, hit.ContactName).ShouldBe((invoice, "invoice", "overdue", 1190m, "Huber Bau GmbH"));
         hit.AssignedBauakteId.ShouldBeNull();
-        _lexware.CallsTo("GET", "/v1/voucherlist").ShouldHaveSingleItem().Query.ShouldContain("voucherNumber=RE0815");
+        // Ohne Verknüpfung: neueste Belege nur als Quelle für Vorschläge (ohne Treffer leer), dann die Suche über die Nummer.
+        _lexware.CallsTo("GET", "/v1/voucherlist").Select(c => c.Query.Contains("voucherNumber=RE0815", StringComparison.Ordinal)).ShouldBe([false, true]);
         (await SendAsync<BauakteVoucherCandidatesResponse>(_admin, HttpMethod.Get, $"/api/v1/bauakten/{first}/lexware/candidates?number=GIBTSNICHT"))
             .Vouchers.ShouldBeEmpty();
 

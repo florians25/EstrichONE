@@ -232,16 +232,18 @@ public sealed record BauakteLexwareResponse(
 /// <summary>Beleg aus der Belegliste von Lexware Office (Kunde, Zuordnungsdialog).</summary>
 /// <param name="GrossAmount">Bruttobetrag laut Belegliste.</param>
 /// <param name="AssignedBauakteId">Bauakte, der der Beleg bereits zugeordnet ist.</param>
-/// <param name="Suggested">Die Bauaktennummer kommt in Titel, Einleitung oder Schlusstext vor (Vorschlag für die Zuordnung).</param>
+/// <param name="Suggested">Vorschlag für die Zuordnung: Bauaktennummer, Baustellenadresse, Kunde oder Bauvorhaben stimmen überein.</param>
+/// <param name="SuggestionReason">Kurzer Grund des Vorschlags, z. B. „Adresse stimmt überein, Kunde stimmt überein“.</param>
+/// <param name="Score">Punkte des Vorschlags (höher passt besser); 0 ohne Übereinstimmung.</param>
 public sealed record LexwareVoucherItem(
     string LexwareId, string Type, string? Number, DateOnly? VoucherDate, DateOnly? DueDate, decimal? GrossAmount, string Currency, string Status,
-    string? ContactName, string Url, Guid? AssignedBauakteId, string? AssignedBauakte, bool Suggested = false);
+    string? ContactName, string Url, Guid? AssignedBauakteId, string? AssignedBauakte, bool Suggested = false, string? SuggestionReason = null, int Score = 0);
 
 /// <summary>Belege eines Kunden aus Lexware Office (nur Anzeige).</summary>
 /// <param name="Linked">Der Kunde ist mit einem Lexware-Kontakt verknüpft; sonst ist die Liste leer.</param>
 public sealed record CustomerVouchersResponse(bool Linked, IReadOnlyList<LexwareVoucherItem> Vouchers, DateTimeOffset? LoadedAt);
 
-/// <param name="CustomerLinked">Der Kunde der Bauakte ist verknüpft; sonst geht nur die Suche über die Belegnummer.</param>
+/// <param name="CustomerLinked">Der Kunde der Bauakte ist verknüpft. Ohne Verknüpfung enthält die Liste nur Vorschläge aus den neuesten Belegen.</param>
 public sealed record BauakteVoucherCandidatesResponse(bool CustomerLinked, IReadOnlyList<LexwareVoucherItem> Vouchers);
 
 public sealed record AssignLexwareVoucherRequest([property: Required, MaxLength(100)] string LexwareId, [property: Required, MaxLength(30)] string Type);
@@ -1537,6 +1539,9 @@ internal static class LexwareEndpoints
     /// <summary>Höchstzahl der Belege, die für den Vorschlag einzeln gelesen werden (Lexware erlaubt zwei Anfragen je Sekunde).</summary>
     private const int SuggestionLimit = 12;
 
+    /// <summary>Neueste Belege, aus denen ohne verknüpften Kunden Vorschläge gesucht werden.</summary>
+    private const int RecentPoolSize = 50;
+
     private static async Task<Results<Ok<BauakteVoucherCandidatesResponse>, ProblemHttpResult>> CandidatesForBauakteAsync(Guid id, LexwareService lexware,
         IBauakteAccess access, [FromQuery, MaxLength(100)] string? number, CancellationToken cancellationToken, [FromQuery] bool refresh = false)
     {
@@ -1550,41 +1555,47 @@ internal static class LexwareEndpoints
         var customer = await BauakteCustomerAsync(lexware.Db, bauakte, cancellationToken);
         if (!string.IsNullOrWhiteSpace(number))
         {
+            // Freie Suche über die Belegnummer: auch Belege anderer Kontakte und bereits zugeordnete (mit Hinweis).
             var hits = await lexware.Client.ListVouchersAsync(connection, null, number.Trim(), 25, cancellationToken);
             return TypedResults.Ok(new BauakteVoucherCandidatesResponse(customer?.LexwareContactId is not null,
                 await ItemsAsync(lexware, row, hits, null, cancellationToken)));
         }
 
-        if (customer?.LexwareContactId is null)
-        {
-            return TypedResults.Ok(new BauakteVoucherCandidatesResponse(false, []));
-        }
+        var linked = customer?.LexwareContactId is not null;
+        // Belege des verknüpften Kunden; ohne Verknüpfung die neuesten Belege, aus denen nur passende vorgeschlagen werden.
+        var pool = linked
+            ? (await lexware.ContactVouchersAsync(row, customer!.LexwareContactId!, refresh, cancellationToken)).Vouchers
+            : await lexware.Client.ListVouchersAsync(connection, null, null, RecentPoolSize, cancellationToken);
+        var taken = (await lexware.Db.Set<LexwareVoucherLink>().AsNoTracking().Select(l => l.LexwareId).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.Ordinal);
+        // Bereits zugeordnete Belege (auch zu dieser Bauakte) stehen nicht zur Auswahl.
+        var open = pool.Where(v => !taken.Contains(v.Id)).ToList();
+        var target = new VoucherRankingTarget(bauakte.Number, bauakte.Title, bauakte.Street, bauakte.PostalCode, bauakte.City, customer?.Name,
+            customer?.LexwareContactId);
 
-        var (vouchers, _) = await lexware.ContactVouchersAsync(row, customer.LexwareContactId, refresh, cancellationToken);
-        var taken = await lexware.Db.Set<LexwareVoucherLink>().AsNoTracking().Select(l => l.LexwareId).ToListAsync(cancellationToken);
-        // Vorschlag statt automatischer Zuordnung: Die Nummer kann auch als Verweis in einem Beleg zu einer anderen Bauakte
-        // stehen (Nachtrag, Sammelrechnung). Zugeordnet wird deshalb immer erst nach Bestätigung.
-        var suggested = new HashSet<string>(StringComparer.Ordinal);
-        if (bauakte.Number is { Length: >= 3 } bauakteNumber)
+        // Texte und Anschrift werden einzeln gelesen (zwischengespeichert), höchstens für die ersten Belege; ohne Verknüpfung
+        // zuerst die mit passendem Kontaktnamen. Vorschlag statt automatischer Zuordnung: zugeordnet wird erst nach Bestätigung.
+        var readOrder = linked ? open : open.OrderByDescending(v => LexwareVoucherRanking.SameName(customer?.Name, v.ContactName)).ToList();
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var voucher in readOrder.Take(SuggestionLimit))
         {
-            foreach (var voucher in vouchers.Where(v => !taken.Contains(v.Id)).Take(SuggestionLimit))
+            try
             {
-                try
-                {
-                    if (await lexware.MentionsAsync(row, voucher, bauakteNumber, cancellationToken))
-                    {
-                        suggested.Add(voucher.Id);
-                    }
-                }
-                catch (LexwareException)
-                {
-                    break; // Die Liste bleibt nutzbar, nur ohne weitere Vorschläge.
-                }
+                texts[voucher.Id] = await lexware.VoucherMatchTextAsync(row, voucher, cancellationToken);
+            }
+            catch (LexwareException)
+            {
+                break; // Die Liste bleibt nutzbar, nur ohne weitere Vorschläge.
             }
         }
 
-        var items = await ItemsAsync(lexware, row, vouchers, suggested, cancellationToken);
-        return TypedResults.Ok(new BauakteVoucherCandidatesResponse(true, items.OrderByDescending(i => i.Suggested).ToList()));
+        var ranks = open.ToDictionary(v => v.Id, v => LexwareVoucherRanking.Rank(target, new VoucherRankingInput(v.ContactId, v.ContactName, texts.GetValueOrDefault(v.Id))),
+            StringComparer.Ordinal);
+        var shown = linked ? open : open.Where(v => ranks[v.Id].Suggested).ToList();
+        var items = await ItemsAsync(lexware, row, shown, null, cancellationToken);
+        var ranked = items.Select(i => ranks[i.LexwareId] switch { var rank => i with { Suggested = rank.Suggested, SuggestionReason = rank.ReasonText, Score = rank.Score } })
+            .OrderByDescending(i => i.Suggested).ThenByDescending(i => i.Suggested ? i.Score : 0).ToList();
+        return TypedResults.Ok(new BauakteVoucherCandidatesResponse(linked, ranked));
     }
 
     private static async Task<Results<Created<LexwareVoucherResponse>, ProblemHttpResult>> AssignVoucherAsync(Guid id, AssignLexwareVoucherRequest request,

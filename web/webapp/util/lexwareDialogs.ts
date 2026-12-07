@@ -15,6 +15,8 @@ import Table from "sap/m/Table";
 import Column from "sap/m/Column";
 import ColumnListItem from "sap/m/ColumnListItem";
 import Toolbar from "sap/m/Toolbar";
+import OverflowToolbar from "sap/m/OverflowToolbar";
+import type Event from "sap/ui/base/Event";
 import ToolbarSpacer from "sap/m/ToolbarSpacer";
 import Title from "sap/m/Title";
 import MessageStrip from "sap/m/MessageStrip";
@@ -32,7 +34,7 @@ import { date } from "./format";
 import { largeDialogSize } from "./dialogSize";
 import { showToast } from "./toast";
 import {
-	assignedText, createAnywayQuestion, deviationValue, euro, matchLabel, placeText, resolveRequest, voucherNumber, voucherStatus, voucherTypeText,
+	assignedText, candidatesInfo, createAnywayQuestion, splitCandidates, deviationValue, euro, matchLabel, placeText, resolveRequest, voucherNumber, voucherStatus, voucherTypeText,
 	type DeviationSource, type LexwareDeviationField,
 	type BauakteVoucherCandidates, type CreateLexwareContactResponse, type CustomerLexware, type ImportLexwareContactResponse, type LexwareCandidates,
 	type LexwareContactCandidate, type LexwareContactList, type LexwareContactSummary, type LexwareCustomerCandidate, type LexwareVoucher,
@@ -336,88 +338,96 @@ export function openLexwareImportDialog(): Promise<boolean> {
 }
 
 interface VoucherRow extends LexwareVoucherItem {
+	reason: string;
 	typeText: string; numberText: string; statusText: string; statusState: string; dateText: string; amountText: string; taken: boolean; takenText: string;
 }
 
 /**
- * Beleg aus Lexware Office der Bauakte zuordnen: zeigt die Belege des Kunden der Bauakte (Vorschläge zuerst, wenn die
- * Bauaktennummer im Beleg vorkommt) und sucht auf Wunsch über die Belegnummer. Zugeordnet wird nur nach Klick; in Lexware
- * Office ändert sich nichts. Liefert true, wenn etwas zugeordnet wurde.
+ * Beleg aus Lexware Office der Bauakte zuordnen: oben die Vorschläge mit kurzem Grund (Bauaktennummer, Baustellenadresse,
+ * Kunde, Bauvorhaben; vom Server gerankt, bereits zugeordnete Belege fehlen), darunter die freie Suche über die Belegnummer
+ * und die übrigen Belege des Kunden. Zugeordnet wird nur nach Klick; in Lexware Office ändert sich nichts. Liefert true,
+ * wenn etwas zugeordnet wurde.
  */
 export function openAssignVoucherDialog(bauakteId: string): Promise<boolean> {
 	return new Promise((resolve) => {
 		let changed = false;
-		const model = new JSONModel({ rows: [] as VoucherRow[], busy: true, searched: false, linked: true, info: "" });
+		const model = new JSONModel({ rows: [] as VoucherRow[], suggestions: [] as VoucherRow[], busy: true, searched: false, linked: true, info: "" });
+		const toRow = (v: LexwareVoucherItem & { reason?: string }): VoucherRow => {
+			const status = voucherStatus(v.status, v.type);
+			return { ...v, typeText: voucherTypeText(v.type), numberText: voucherNumber(v), statusText: status.text, statusState: status.state,
+				dateText: date(v.voucherDate), amountText: euro(v.grossAmount, v.currency), taken: !!v.assignedBauakteId, takenText: assignedText(v, bauakteId),
+				reason: v.reason ?? "" };
+		};
 		const load = async (number: string): Promise<void> => {
 			model.setProperty("/busy", true);
 			try {
-				// Ohne Nummer: Belege des Kunden, beim Öffnen frisch aus Lexware Office (ein Aufruf), damit neue Belege sofort erscheinen.
+				// Ohne Nummer: Vorschläge und Belege des Kunden, beim Öffnen frisch aus Lexware Office, damit neue Belege sofort erscheinen.
 				const result = await get<BauakteVoucherCandidates>(`bauakten/${bauakteId}/lexware/candidates`, number ? { number } : { refresh: true });
-				model.setProperty("/rows", result.vouchers.map((v): VoucherRow => {
-					const status = voucherStatus(v.status, v.type);
-					return { ...v, typeText: voucherTypeText(v.type), numberText: voucherNumber(v), statusText: status.text, statusState: status.state,
-						dateText: date(v.voucherDate), amountText: euro(v.grossAmount, v.currency), taken: !!v.assignedBauakteId, takenText: assignedText(v, bauakteId) };
-				}));
+				const { suggestions, others } = splitCandidates(result.vouchers, !!number);
+				model.setProperty("/suggestions", suggestions.map(toRow));
+				model.setProperty("/rows", others.map(toRow));
 				model.setProperty("/searched", !!number);
 				model.setProperty("/linked", result.customerLinked);
-				const suggested = result.vouchers.filter((v) => v.suggested).length;
-				model.setProperty("/info", number ? "" : !result.customerLinked
-					? "Der Kunde der Bauakte ist nicht mit Lexware Office verknüpft. Suchen Sie den Beleg über seine Nummer."
-					: suggested > 0 ? `${suggested === 1 ? "Ein Beleg nennt" : `${suggested} Belege nennen`} die Nummer dieser Bauakte und ${suggested === 1 ? "steht" : "stehen"} oben.`
-						: "");
+				model.setProperty("/info", candidatesInfo(result.customerLinked, suggestions.length, !!number));
 			} catch (error) {
 				fail(error, "Beleg zuordnen");
 			} finally {
 				model.setProperty("/busy", false);
 			}
 		};
-		const table = new Table({
+		const assign = async (e: Event): Promise<void> => {
+			const row = (e.getSource() as Control).getBindingContext()?.getObject() as VoucherRow;
+			dialog.setBusy(true);
+			try {
+				await post<LexwareVoucher>(`bauakten/${bauakteId}/lexware/vouchers/assign`, { lexwareId: row.lexwareId, type: row.type });
+				changed = true;
+				showToast(row.number ? `${row.typeText} ${row.number} zugeordnet` : `${row.typeText} im Entwurf zugeordnet`);
+				dialog.close();
+			} catch (error) {
+				fail(error, "Beleg zuordnen");
+			} finally {
+				dialog.setBusy(false);
+			}
+		};
+		const voucherTable = (path: string, options: { suggestions: boolean }): Table => new Table({
 			busy: "{/busy}", busyIndicatorDelay: 0, growing: true, growingThreshold: 50,
-			noDataText: "{= ${/searched} ? 'Kein Beleg mit dieser Nummer gefunden. Entwürfe haben noch keine Nummer.' : (${/linked} ? 'Zu diesem Kunden gibt es in Lexware Office noch keine Belege.' : 'Bitte geben Sie die vollständige Belegnummer ein.') }",
+			visible: options.suggestions ? "{= ${/suggestions}.length > 0 }" : true,
+			noDataText: options.suggestions ? "" : "{= ${/searched} ? 'Kein Beleg mit dieser Nummer gefunden. Entwürfe haben noch keine Nummer.' : (${/linked} ? 'Zu diesem Kunden gibt es in Lexware Office keine weiteren Belege.' : 'Bitte geben Sie die vollständige Belegnummer ein.') }",
+			headerToolbar: new OverflowToolbar({ content: [new Title({ text: options.suggestions ? "Vorschläge" : "{= ${/searched} ? 'Suchergebnis' : 'Weitere Belege des Kunden' }", level: "H3" })],
+				visible: options.suggestions ? true : "{= ${/searched} || ${/linked} }" }),
 			columns: [column("Art", { width: "10rem" }), column("Nummer"), column("Datum", { width: "7rem" }), column("Kunde", { minScreenWidth: "Desktop", demandPopin: true }),
 				column("Betrag brutto", { hAlign: "End", width: "9rem" }), column("Status"), column("", { width: "9rem", hAlign: "End" })],
 			items: {
-				path: "/rows",
+				path,
 				template: new ColumnListItem({
 					cells: [
 						new VBox({ items: [new Text({ text: "{typeText}" }),
-							new ObjectStatus({ text: "Nennt diese Bauakte", state: "Success", icon: "sap-icon://sys-enter-2", visible: "{suggested}" })] }),
+							new ObjectStatus({ text: "{reason}", state: "Success", icon: "sap-icon://sys-enter-2", visible: "{= !!${reason} }" })] }),
 						new Text({ text: "{numberText}" }), new Text({ text: "{dateText}" }), new Text({ text: "{contactName}" }), new Text({ text: "{amountText}" }),
 						new VBox({ items: [new ObjectStatus({ text: "{statusText}", state: "{statusState}" }), new ObjectStatus({ text: "{takenText}", state: "Warning", visible: "{taken}" })] }),
-						new Button({ text: "Zuordnen", type: "Emphasized", enabled: "{= !${taken} }", press: (e) => void (async () => {
-							const row = (e.getSource() as Control).getBindingContext()?.getObject() as VoucherRow;
-							dialog.setBusy(true);
-							try {
-								await post<LexwareVoucher>(`bauakten/${bauakteId}/lexware/vouchers/assign`, { lexwareId: row.lexwareId, type: row.type });
-								changed = true;
-								showToast(row.number ? `${row.typeText} ${row.number} zugeordnet` : `${row.typeText} im Entwurf zugeordnet`);
-								dialog.close();
-							} catch (error) {
-								fail(error, "Beleg zuordnen");
-							} finally {
-								dialog.setBusy(false);
-							}
-						})() }),
+						new Button({ text: "Zuordnen", type: "Emphasized", enabled: "{= !${taken} }", press: (e) => void assign(e) }),
 					],
 				}),
 			},
-		});
-		table.setModel(model);
+		}).addStyleClass(options.suggestions ? "sapUiSmallMarginBottom eoVoucherSuggestions" : "");
+		const suggestionTable = voucherTable("/suggestions", { suggestions: true });
+		const table = voucherTable("/rows", { suggestions: false });
 		const info = new MessageStrip({ text: "{/info}", type: "Information", showIcon: true, visible: "{= !!${/info} }" }).addStyleClass("sapUiSmallMarginBottom");
-		info.setModel(model);
 		const dialog = new Dialog({
 			title: "Beleg zuordnen", ...largeDialogSize(Math.min(window.innerWidth, 1150)), resizable: true, draggable: true,
 			content: [new VBox({ items: [
 				new Text({ text: "Rechnungen und Angebote entstehen in Lexware Office. Hier ordnen Sie einen vorhandenen Beleg dieser Bauakte zu; der Beleg selbst wird nicht verändert." })
 					.addStyleClass("sapUiSmallMarginBottom"),
 				info,
-				new SearchField({ width: "100%", placeholder: "Über die Belegnummer suchen, z. B. RE1042 oder AG0311 (leer: Belege des Kunden)",
-					search: (e) => void load(String(e.getParameter("query") ?? "").trim()) }),
+				suggestionTable,
+				new SearchField({ width: "100%", placeholder: "Über die Belegnummer suchen, z. B. RE1042 oder AG0311 (leer: Vorschläge und Belege des Kunden)",
+					search: (e) => void load(String(e.getParameter("query") ?? "").trim()) }).addStyleClass("sapUiTinyMarginBottom"),
 				table,
 			] }).addStyleClass("sapUiSmallMargin")],
 			endButton: new Button({ text: "Schließen", press: () => dialog.close() }),
 			afterClose: () => { dialog.destroy(); model.destroy(); resolve(changed); },
 		});
+		dialog.setModel(model);
 		dialog.open();
 		void load("");
 	});

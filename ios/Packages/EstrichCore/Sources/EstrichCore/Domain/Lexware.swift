@@ -222,6 +222,92 @@ public struct BauakteLexware: Decodable, Equatable, Sendable {
     public let vouchers: [LexwareVoucher]
     public let contact: LexwareBauakteContact?
     public let summary: String?
+    /// Der Benutzer darf Belege zuordnen und Zuordnungen lösen (Recht „Belege zuordnen“; ältere Server: fehlt).
+    public let canAssign: Bool?
+}
+
+/// Beleg zum Zuordnen (`GET bauakten/{id}/lexware/candidates`): Vorschläge mit Grund, vom Server gerankt.
+public struct LexwareVoucherCandidate: Decodable, Equatable, Identifiable, Sendable {
+    public let lexwareId: String
+    public let type: String
+    public let number: String?
+    public let voucherDate: String?
+    public let grossAmount: Double?
+    public let status: String
+    public let contactName: String?
+    public let assignedBauakteId: String?
+    public let assignedBauakte: String?
+    public let suggested: Bool?
+    public let suggestionReason: String?
+
+    public var id: String { lexwareId }
+
+    public init(lexwareId: String, type: String, number: String?, voucherDate: String?, grossAmount: Double?, status: String, contactName: String?,
+                assignedBauakteId: String? = nil, assignedBauakte: String? = nil, suggested: Bool? = nil, suggestionReason: String? = nil) {
+        self.lexwareId = lexwareId
+        self.type = type
+        self.number = number
+        self.voucherDate = voucherDate
+        self.grossAmount = grossAmount
+        self.status = status
+        self.contactName = contactName
+        self.assignedBauakteId = assignedBauakteId
+        self.assignedBauakte = assignedBauakte
+        self.suggested = suggested
+        self.suggestionReason = suggestionReason
+    }
+
+    /// Als Zeile wie ein zugeordneter Beleg (Titel, Datum und Betrag, Status).
+    public var asVoucher: LexwareVoucher {
+        LexwareVoucher(id: lexwareId, type: type, number: number, voucherDate: voucherDate, grossAmount: grossAmount, status: status)
+    }
+}
+
+public struct BauakteVoucherCandidates: Decodable, Equatable, Sendable {
+    public let customerLinked: Bool
+    public let vouchers: [LexwareVoucherCandidate]
+}
+
+/// Anfrage zum Zuordnen eines Belegs.
+public struct AssignLexwareVoucher: Encodable, Equatable, Sendable {
+    public let lexwareId: String
+    public let type: String
+
+    public init(lexwareId: String, type: String) {
+        self.lexwareId = lexwareId
+        self.type = type
+    }
+}
+
+/// Zuordnungsdialog der App: Vorschläge oben mit Grund, darunter die übrigen Belege; bei der Suche nur Treffer.
+public enum LexwareAssignment {
+    public static let suggestionsTitle = "Vorschläge"
+    public static let numberReason = "Nennt diese Bauakte"
+
+    public static func split(_ vouchers: [LexwareVoucherCandidate], searched: Bool) -> (suggestions: [LexwareVoucherCandidate], others: [LexwareVoucherCandidate]) {
+        if searched { return ([], vouchers) }
+        return (vouchers.filter { $0.suggested == true }, vouchers.filter { $0.suggested != true })
+    }
+
+    /// Kurzer Grund des Vorschlags (ältere Server ohne Grund: Bauaktennummer).
+    public static func reason(_ voucher: LexwareVoucherCandidate) -> String? {
+        guard voucher.suggested == true else { return nil }
+        return voucher.suggestionReason ?? numberReason
+    }
+
+    /// Hinweis zu bereits anderswo zugeordneten Belegen (nur Suchergebnis).
+    public static func takenText(_ voucher: LexwareVoucherCandidate, bauakteId: UUID) -> String? {
+        guard let other = voucher.assignedBauakteId else { return nil }
+        if other.lowercased() == bauakteId.uuidString.lowercased() { return "Dieser Bauakte bereits zugeordnet" }
+        return "Bereits zugeordnet: \(voucher.assignedBauakte ?? "andere Bauakte")"
+    }
+
+    /// Hinweis, wenn nichts vorgeschlagen wird.
+    public static func emptyText(customerLinked: Bool, searched: Bool) -> String {
+        if searched { return "Kein Beleg mit dieser Nummer gefunden. Entwürfe haben noch keine Nummer." }
+        return customerLinked ? "Zu diesem Kunden gibt es in Lexware Office keine weiteren Belege."
+            : "Kein neuer Beleg passt zu Adresse, Kunde oder Bauvorhaben. Suchen Sie den Beleg über seine Nummer."
+    }
 }
 
 public struct LexwareContactSummary: Decodable, Equatable, Sendable {
@@ -523,6 +609,25 @@ public extension AuthorizedClient {
     /// Lexware-Daten der Bauakte: Kontakt des verknüpften Kunden, Abgleichstand und zugeordnete Belege.
     func bauakteLexware(_ bauakteId: UUID) async throws(APIError) -> BauakteLexware {
         try await get("bauakten/\(bauakteId.uuidString.lowercased())/lexware")
+    }
+
+    /// Belege zum Zuordnen: ohne Nummer Vorschläge (Adresse, Kunde, Bauvorhaben, Bauaktennummer) und Belege des Kunden,
+    /// mit Nummer die freie Suche über die Belegnummer. Nur mit dem Recht „Belege zuordnen“.
+    func lexwareCandidates(_ bauakteId: UUID, number: String? = nil) async throws(APIError) -> BauakteVoucherCandidates {
+        let query = number.map { [URLQueryItem(name: "number", value: $0)] } ?? [URLQueryItem(name: "refresh", value: "true")]
+        return try await get("bauakten/\(bauakteId.uuidString.lowercased())/lexware/candidates", query: query)
+    }
+
+    /// Beleg der Bauakte zuordnen (nur in EstrichONE; in Lexware Office ändert sich nichts).
+    func assignLexwareVoucher(_ bauakteId: UUID, _ voucher: LexwareVoucherCandidate) async throws(APIError) -> LexwareVoucher {
+        try await post("bauakten/\(bauakteId.uuidString.lowercased())/lexware/vouchers/assign",
+                       body: AssignLexwareVoucher(lexwareId: voucher.lexwareId, type: voucher.type))
+    }
+
+    /// Zuordnung lösen (`linkId` = ID des zugeordneten Belegs in EstrichONE); der Beleg bleibt in Lexware Office unverändert.
+    func unassignLexwareVoucher(_ bauakteId: UUID, linkId: String) async throws(APIError) {
+        let _: NoContent = try await send(APIRequest(method: "DELETE",
+            path: "bauakten/\(bauakteId.uuidString.lowercased())/lexware/vouchers/\(linkId.lowercased())"))
     }
 
     /// Beleg-PDF, vom Server aus Lexware Office durchgereicht; für Entwürfe meldet der Server, dass es kein PDF gibt.
