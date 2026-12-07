@@ -117,7 +117,7 @@ struct HomeView: View {
     }
 
     private var greeting: String {
-        TodayHints.greeting(name: model.active?.user?.displayName ?? "", hour: Calendar.current.component(.hour, from: now))
+        TodayHints.greeting(name: model.active?.user.displayName ?? "", hour: Calendar.current.component(.hour, from: now))
     }
 
     var body: some View {
