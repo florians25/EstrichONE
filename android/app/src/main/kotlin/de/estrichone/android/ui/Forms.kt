@@ -143,17 +143,22 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
     var start by remember(generation) { mutableStateOf(initial("start")) }
     var end by remember(generation) { mutableStateOf(initial("end")) }
     var text by remember(generation) { mutableStateOf(initial("text")) }
+    // Fotos und Videos des Eintrags (schon in der Bauakte gespeichert); im Entwurf als Liste der Datei-IDs.
+    var media by remember(generation) { mutableStateOf(initial("media").split(',').filter { it.isNotBlank() }) }
     // Vorgaben allein (Uhrzeiten aus Ankunft und Abschluss) sind kein Entwurf.
-    DraftAutosave(Drafts.DIARY, bauakteId, if (text.isBlank() && temperature.isBlank() && workers.isBlank() && weather == null) emptyMap() else mapOf(
-        "weather" to (weather?.raw ?: ""), "temperature" to temperature, "workers" to workers, "start" to start, "end" to end, "text" to text))
+    DraftAutosave(Drafts.DIARY, bauakteId, if (text.isBlank() && temperature.isBlank() && workers.isBlank() && weather == null && media.isEmpty()) emptyMap() else mapOf(
+        "weather" to (weather?.raw ?: ""), "temperature" to temperature, "workers" to workers, "start" to start, "end" to end, "text" to text,
+        "media" to media.joinToString(",")))
     val day = remember { LocalDate.now(Dates.zone) }
     // Fotos von heute zu dieser Baustelle (wie auf iOS am Tagebucheintrag).
     val todaysPhotos = remember { session.service.photos(bauakteId).filter { it.time?.atZone(Dates.zone)?.toLocalDate() == day && it.isPhoto } }
     var attachPhotos by remember { mutableStateOf(true) }
     FormSheet("Bautagebuch: ${Dates.relativeDay(day)}", bauakteId, onDismiss, canSave = text.isNotBlank(), onSave = {
+        val attached = media.mapNotNull { session.service.file(it) }
         session.service.addDiary(bauakteId, day, text, weather, temperature.toIntOrNull(), workers.toIntOrNull(),
             start.takeIf { it.length == 5 }?.let { "$it:00" }, end.takeIf { it.length == 5 }?.let { "$it:00" },
-            photoFileIds = if (attachPhotos) todaysPhotos.map { it.id } else emptyList())
+            photoFileIds = ((if (attachPhotos) todaysPhotos.map { it.id } else emptyList()) + attached.filter { it.isPhoto }.map { it.id }).distinct(),
+            videoFileIds = attached.filter { it.isVideo }.map { it.id })
         session.drafts.clear(Drafts.DIARY, bauakteId)
         model.message("Bautagebuch gespeichert.")
     }) {
@@ -174,7 +179,8 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
             TimeField(end, { end = it }, "Ende", Modifier.weight(1f))
         }
         DictationField(text, { text = it }, "Was wurde gemacht?", minLines = 5)
-        if (todaysPhotos.isNotEmpty()) {
+        DiaryMediaSection(bauakteId, media) { media = it.distinct() }
+        if (todaysPhotos.any { it.id !in media }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Fotos von heute anhängen")

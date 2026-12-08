@@ -39,6 +39,29 @@ struct SiteRecordTests {
         #expect(server.entity(newer)?["temperatureCelsius"]?.number == 9)
     }
 
+    @Test("Bautagebuch mit Fotos und Videos: Verknüpfung lokal und im Auftrag an den Server, Obergrenze")
+    func diaryWithMedia() async throws {
+        let server = SimulatedSyncServer()
+        let (service, engine) = try makeService(server: server)
+        let bauakte = try await service.create(NewBauakte(title: "Halle"))
+        let photo = UUID(), video = UUID()
+        let id = try await service.addDiaryEntry(NewDiaryEntry(day: "2026-10-20", text: "Estrich eingebracht",
+                                                               photoFileIds: [photo, photo], videoFileIds: [video]), to: bauakte)
+        let local = try #require(try await service.diary(of: bauakte).first { $0.id == id })
+        #expect(local.photoFileIds == [photo] && local.videoFileIds == [video])
+        _ = await engine.synchronize()
+        #expect(server.entity(id)?["videoFileIds"]?.array?.compactMap { $0.string?.lowercased() } == [video.uuidString.lowercased()])
+
+        let plain = try await service.addDiaryEntry(NewDiaryEntry(day: "2026-10-21", text: "Folie verlegt"), to: bauakte)
+        let payload = try #require(try await service.store.operations().first { $0.entityId == plain }?.payload)
+        #expect(payload["videoFileIds"] == nil && payload["photoFileIds"] == nil, "ohne Medien keine neuen Felder (ältere Server)")
+
+        await #expect(throws: SiteRecordError.tooManyMedia) {
+            try await service.addDiaryEntry(NewDiaryEntry(day: "2026-10-21", text: "Zu viele Videos",
+                                                          videoFileIds: (0...NewDiaryEntry.maxVideos).map { _ in UUID() }), to: bauakte)
+        }
+    }
+
     @Test("CM-Messung: Belegreife sofort lokal, Grenzwerte wie auf dem Server")
     func cmMeasurement() async throws {
         let (service, _) = try makeService(server: SimulatedSyncServer())

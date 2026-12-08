@@ -13,6 +13,8 @@ export interface UploadOptions {
 	folder?: string | null;
 	caption?: string | null;
 	previousVersionId?: string | null;
+	/** Länge eines Videos in Sekunden (für Hinweise wie im Bauakte-PDF). */
+	durationSeconds?: number | null;
 	onProgress?: (loaded: number, total: number) => void;
 	signal?: AbortSignal;
 }
@@ -203,11 +205,32 @@ export async function uploadFile(original: File, options: UploadOptions): Promis
 		folder: kind === "document" ? options.folder ?? null : null,
 		caption: options.caption ?? null,
 		previousVersionId: options.previousVersionId ?? null,
+		durationSeconds: kind === "video" ? options.durationSeconds ?? null : null,
 	});
 	pending.set(key, id);
 	const result = await sendContent(id, bytes, options);
 	pending.delete(key);
 	return result;
+}
+
+/** Länge eines Videos in Sekunden aus den Metadaten (Browser); `null`, wenn sie sich nicht ermitteln lässt. */
+export function videoDuration(file: Blob, timeoutMs = 8000): Promise<number | null> {
+	if (typeof document === "undefined" || typeof URL.createObjectURL !== "function") return Promise.resolve(null);
+	return new Promise((resolve) => {
+		const video = document.createElement("video");
+		const url = URL.createObjectURL(file);
+		const done = (value: number | null) => {
+			clearTimeout(timer);
+			URL.revokeObjectURL(url);
+			video.removeAttribute("src");
+			resolve(value);
+		};
+		const timer = setTimeout(() => done(null), timeoutMs);
+		video.preload = "metadata";
+		video.onloadedmetadata = () => done(Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration) : null);
+		video.onerror = () => done(null);
+		video.src = url;
+	});
 }
 
 /** Dateityp aus der Endung, falls der Browser keinen meldet (z. B. HEIC, DWG). */

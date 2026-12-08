@@ -208,8 +208,17 @@ Das Bautagebuch hält fest, was auf der Baustelle passiert ist. Tippen Sie auf *
   verlegt“, „Material angeliefert“, „CM-Messung durchgeführt“, „Aufheizen begonnen“, „Baustelle nicht frei“, „Wartezeit
   wegen Vorgewerk“.
 - **Wetter und Anwesende** (optional): Wetter, Temperatur und anwesende Personen.
+- **Fotos und Videos** (optional): **Foto oder Video aufnehmen** öffnet die Kamera (in der Kamera zwischen Foto und
+  Video umschalten), **Aus der Mediathek wählen** übernimmt bis zu zehn Aufnahmen auf einmal. Die Vorschau steht im
+  Eintrag; das Kreuz löst eine Aufnahme wieder aus dem Eintrag, sie bleibt aber in der Bauakte.
 
-Tippen Sie auf **Sichern**. Die Einträge stehen nach Tagen sortiert in der Bauakte und im Büro.
+Jede Aufnahme wird sofort auf dem Gerät gesichert und wie die übrigen Fotos der Bauakte im Hintergrund übertragen, auch
+ohne Verbindung. Videos sind höchstens 2 Minuten lang und werden vorher auf 720p verkleinert (rund 15 MB je Minute).
+Je Eintrag sind bis zu 50 Fotos und 10 Videos möglich.
+
+Tippen Sie auf **Sichern**. Die Einträge stehen nach Tagen sortiert in der Bauakte und im Büro, mit
+Miniaturen der Fotos und Videos (Tippen öffnet die Großansicht bzw. spielt das Video ab). Im Bauakte-PDF stehen die Fotos
+als Miniaturen und die Videos mit Dateiname und Länge.
 
 **Diktieren:** Unter dem Textfeld steht **Diktieren**. Tippen Sie darauf und sprechen Sie; der erkannte Text wird an den
 vorhandenen angehängt und bleibt bearbeitbar. **Diktat beenden** stoppt die Erkennung. Sie läuft, wo das Gerät es kann,

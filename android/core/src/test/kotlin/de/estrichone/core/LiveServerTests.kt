@@ -114,11 +114,15 @@ class LiveServerTests {
             newCustomer = NewCustomer("Familie Android", phone = "0171 1"))
         service.addNote(id, "Schlüssel beim Nachbarn", pinned = true)
         service.addTask(id, WorkItemKind.Defect, "Riss im Flur")
-        service.addDiary(id, java.time.LocalDate.now(), "Randdämmstreifen gesetzt", DiaryWeather.Sunny, 12, 3)
         service.saveRoom(id, null, "Wohnen", "EG", 41.2, 65, 40, true, RoomStatus.Planned, null)
         val image = java.awt.image.BufferedImage(64, 48, java.awt.image.BufferedImage.TYPE_INT_RGB)
         val jpeg = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(image, "jpg", it) }.toByteArray()
         val fileId = service.addFile(id, "photo", jpeg, "Foto.jpg", "image/jpeg", caption = "Einfahrt")
+        // Video des Tages im Bautagebuch (Kopf einer MP4-Datei genügt dem Server), Länge für Anzeige und PDF.
+        val movie = byteArrayOf(0, 0, 0, 0x18) + "ftypisom".toByteArray() + ByteArray(2048)
+        val videoId = service.addFile(id, "video", movie, "Video.mp4", "video/mp4", durationSeconds = 42)
+        service.addDiary(id, java.time.LocalDate.now(), "Randdämmstreifen gesetzt", DiaryWeather.Sunny, 12, 3,
+            photoFileIds = listOf(fileId), videoFileIds = listOf(videoId))
         service.updateBauakte(id, mapOf("city" to "Ergolding"))
 
         assertEquals(SyncOutcome.Completed, engine.synchronize())
@@ -129,6 +133,8 @@ class LiveServerTests {
         assertEquals("Ergolding", synced.city)
         assertEquals("Familie Android", service.contact(synced.customerId)!!.name)
         assertTrue(service.file(fileId)!!.isStoredOnServer)
+        assertEquals(42, service.file(videoId)!!.durationSeconds)
+        assertEquals(listOf(videoId.lowercase()), service.diary(id).single().videoFileIds)
 
         // Zweites Gerät desselben Benutzers: Erstabgleich bringt alles mit.
         val other = EstrichOneApi(server, MemorySessionStore(), SoftwareDeviceKeys())
@@ -142,7 +148,8 @@ class LiveServerTests {
         assertEquals("Riss im Flur", otherService.tasks(id).single().title)
         assertEquals(1, otherService.diary(id).size)
         assertEquals("Wohnen", otherService.rooms(id).single().name)
-        assertEquals("Einfahrt", otherService.photos(id).single().caption)
+        assertEquals("Einfahrt", otherService.photos(id).single { it.isPhoto }.caption)
+        assertEquals(listOf(fileId.lowercase()), otherService.diary(id).single().photoFileIds)
         assertTrue(other.bytes("files/$fileId/content")!!.isNotEmpty())
         assertNotNull(other.systemNotices())
         assertNotNull(other.notifications())
