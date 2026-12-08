@@ -13,17 +13,7 @@ internal sealed class BauakteAssignments(EstrichOneDbContext db) : IBauakteAssig
         var crews = await db.Set<Crew>().AsNoTracking().Where(c => crewIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, cancellationToken);
         return assignments.Select(a =>
         {
-            var people = new HashSet<Guid>(a.UserIds);
-            if (a.CrewId is { } crewId && crews.TryGetValue(crewId, out var crew))
-            {
-                people.UnionWith(crew.MemberUserIds);
-                if (crew.LeaderUserId is { } leader)
-                {
-                    people.Add(leader);
-                }
-            }
-
-            people.ExceptWith(a.ExcludedUserIds);
+            var people = a.People; // Tagesbesetzung
             decimal? hours = a.StartTime is { } start && a.EndTime is { } end && end > start ? Math.Round((decimal)(end - start).TotalHours, 2) : null;
             var kind = a.Kind.ToString();
             return new BauakteAssignmentInfo(a.Id, a.Day, char.ToLowerInvariant(kind[0]) + kind[1..], a.Activity, people.Count, hours, a.StartTime,

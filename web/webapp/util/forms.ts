@@ -311,7 +311,8 @@ function build(field: Field, initial: unknown, prefix: string, handle: () => For
 			return { field, control: c, read, write };
 		}
 		case "multi": {
-			const c = new MultiComboBox(id, { width: "100%", placeholder: field.placeholder, showSelectAll: false });
+			const c = new MultiComboBox(id, { width: "100%", placeholder: field.placeholder, showSelectAll: false,
+				showSecondaryValues: (field.options ?? []).some((o) => !!o.additionalText) });
 			for (const o of field.options ?? []) c.addItem(new ListItem({ key: o.key, text: o.text, additionalText: o.additionalText }));
 			c.setSelectedKeys((initial as string[]) ?? []);
 			c.attachSelectionFinish(() => notify(c.getSelectedKeys()));

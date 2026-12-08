@@ -10,7 +10,7 @@ import type { RouteMatch } from "../../util/router";
 import { get, post, put } from "../../util/api";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
-import { assignmentKinds, bauaktePhase, phaseOf, visiblePhases } from "../../util/labels";
+import { bauaktePhase, offeredAssignmentKinds, phaseOf, visiblePhases } from "../../util/labels";
 import { draftOf, newDraft, openAssignment, planningChanged, planningLookups } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
 import { startDrag, type BoardData, type Lane } from "../../control/PlanBoard";
@@ -68,8 +68,8 @@ export default class Planning extends BaseController {
 		});
 		const m = this.model();
 		m.setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...visiblePhases().map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
-		m.setProperty("/kindOptions", [{ key: "", text: "Alle Terminarten" }, ...Object.entries(assignmentKinds).map(([key, k]) => ({ key, text: k.text }))]);
-		m.setProperty("/legend", Object.values(assignmentKinds).map((k) => ({ color: k.color, text: k.text })));
+		m.setProperty("/kindOptions", [{ key: "", text: "Alle Terminarten" }, ...offeredAssignmentKinds((k) => session.moduleOn(k)).map(([key, k]) => ({ key, text: k.text }))]);
+		m.setProperty("/legend", offeredAssignmentKinds((k) => session.moduleOn(k)).map(([, k]) => ({ color: k.color, text: k.text })));
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
 	}
 
@@ -236,21 +236,28 @@ export default class Planning extends BaseController {
 	private lanes(assignments: AssignmentView[]): Lane[] {
 		const m = this.model();
 		const crewFilter = String(m.getProperty("/filter/crew") ?? "");
+		const all = this.range?.assignments ?? [];
 		if (m.getProperty("/rows") === "mitarbeiter") {
-			const ids = crewFilter && crewFilter !== "none" ? new Set(this.crews.find((c) => c.id === crewFilter)?.memberUserIds ?? []) : null;
+			// Kolonnenfilter: wer im Zeitraum bei dieser Kolonne eingeteilt ist (Tagesbesetzung), nicht die Stammbesetzung.
+			const ids = crewFilter && crewFilter !== "none" ? new Set(all.filter((a) => a.crewId === crewFilter).flatMap((a) => a.people.map((p) => p.id))) : null;
 			return this.people.filter((p) => !ids || ids.has(p.id)).map((p) => {
-				const crew = this.crews.find((c) => c.memberUserIds.includes(p.id) || c.leaderUserId === p.id);
-				const count = assignments.filter((a) => a.people.some((x) => x.id === p.id)).length;
-				return { id: p.id, name: p.displayName, color: crew?.color ?? null, userIds: [p.id], sub: [crew?.name, count ? `${count} ${count === 1 ? "Einsatz" : "Einsätze"}` : "frei"].filter(Boolean).join(", ") };
+				const mine = assignments.filter((a) => a.people.some((x) => x.id === p.id));
+				const crewNames = [...new Set(mine.map((a) => a.crewName).filter((x): x is string => !!x))];
+				const color = mine.find((a) => a.crewColor)?.crewColor ?? null;
+				return { id: p.id, name: p.displayName, color, userIds: [p.id],
+					sub: [crewNames.slice(0, 2).join(", "), mine.length ? `${mine.length} ${mine.length === 1 ? "Einsatz" : "Einsätze"}` : "frei"].filter(Boolean).join(", ") };
 			});
 		}
-		const name = (id: string) => this.people.find((p) => p.id === id)?.displayName ?? "?";
 		const lanes: Lane[] = this.crews.filter((c) => !crewFilter || crewFilter === c.id).map((c) => {
+			const jobs = all.filter((a) => a.crewId === c.id);
 			const count = assignments.filter((a) => a.crewId === c.id).length;
-			const members = [...new Set([c.leaderUserId, ...c.memberUserIds].filter((x): x is string => !!x))];
+			// Tagesbesetzung je Tag: Abwesenheiten nur für Personen, die an dem Tag bei der Kolonne eingeteilt sind.
+			const dayUserIds: Record<string, string[]> = {};
+			for (const a of jobs) dayUserIds[a.day] = [...new Set([...(dayUserIds[a.day] ?? []), ...a.people.map((p) => p.id)])];
+			const unstaffed = jobs.filter((a) => a.people.length === 0).length;
 			return {
-				id: c.id, name: c.name, color: c.color, userIds: members, load: this.mode() === "monat" ? null : crewLoad(c.id, this.range?.assignments ?? [], this.days()),
-				sub: `${count === 0 ? "Kapazität offen" : `${count} ${count === 1 ? "Einsatz" : "Einsätze"}`}${members.length ? `, ${members.map(name).join(", ")}` : ""}`,
+				id: c.id, name: c.name, color: c.color, userIds: [], dayUserIds, load: this.mode() === "monat" ? null : crewLoad(c.id, all, this.days()),
+				sub: `${count === 0 ? "Kapazität offen" : `${count} ${count === 1 ? "Einsatz" : "Einsätze"}`}${unstaffed ? `, ${unstaffed} ohne Besetzung` : ""}`,
 			};
 		});
 		if (!crewFilter || crewFilter === "none") lanes.push({ id: null, name: "Termine ohne Kolonne", color: null, userIds: [], sub: "Einzelne Mitarbeiter" });
@@ -325,7 +332,7 @@ export default class Planning extends BaseController {
 		});
 	}
 
-	/** Einsatz auf anderen Tag, andere Kolonne oder anderen Mitarbeiter ziehen; zusätzliche Mitarbeiter und Geräte bleiben erhalten. */
+	/** Einsatz auf anderen Tag, andere Kolonne oder andere Person ziehen; Tagesbesetzung und Geräte bleiben beim Einsatz. */
 	async onMove(e: Event): Promise<void> {
 		const a = this.find(String(e.getParameter("id" as never)));
 		if (!a) return;
@@ -333,26 +340,22 @@ export default class Planning extends BaseController {
 		const target = String(e.getParameter("laneId" as never) || "") || null;
 		const byPeople = this.model().getProperty("/rows") === "mitarbeiter" && this.mode() !== "monat";
 		const monthView = this.mode() === "monat";
-		const crewMembers = new Set(this.crews.find((c) => c.id === a.crewId)?.memberUserIds ?? []);
-		let crewId = monthView || byPeople ? a.crewId : target;
-		let extras = a.people.map((p) => p.id).filter((id) => !crewMembers.has(id));
+		const crewId = monthView || byPeople ? a.crewId : target;
+		const before = a.people.map((p) => p.id);
+		let staff = before;
 		if (byPeople) {
+			// In die Zeile einer anderen Person gezogen: Diese Person übernimmt den Platz in der Tagesbesetzung.
 			const from = String(e.getParameter("fromLaneId" as never) || "");
-			const source = a.people.find((p) => p.id === from)?.id ?? null;
-			if (target && !a.people.some((p) => p.id === target)) {
-				// Person tauschen: aus der Kolonne gezogen → Einsatz bleibt bei der Kolonne, Person kommt zusätzlich dazu.
-				extras = [...extras.filter((id) => id !== source), target];
-				if (source && crewMembers.has(source)) crewId = a.crewId;
-			}
+			if (target && !before.includes(target)) staff = [...before.filter((id) => id !== from), target];
 		}
-		if (a.day === day && (a.crewId ?? null) === (crewId ?? null) && extras.join() === a.people.map((p) => p.id).filter((id) => !crewMembers.has(id)).join()) return;
-		if (!crewId && extras.length === 0) {
+		if (a.day === day && (a.crewId ?? null) === (crewId ?? null) && staff.join() === before.join()) return;
+		if (!crewId && staff.length === 0) {
 			showToast("Ohne Kolonne braucht der Einsatz mindestens einen Mitarbeiter. Bitte im Einsatz Mitarbeiter wählen.");
 			return;
 		}
 		const saved = await this.run(() => put<AssignmentView>(`planning/assignments/${a.id}`, {
 			bauakteId: a.bauakteId, kind: a.kind, day, startTime: a.startTime, endTime: a.endTime, activity: a.activity, crewId,
-			userIds: extras, resourceIds: a.resources.map((r) => r.id), notes: a.notes,
+			userIds: [], staffUserIds: staff, resourceIds: a.resources.map((r) => r.id), notes: a.notes,
 		}));
 		if (!saved) return;
 		showToast(saved.warnings.length ? `Verschoben. ${saved.warnings.join(" ")}` : `„${a.activity}“ auf ${weekday(day)}, ${short(day)} verschoben`);

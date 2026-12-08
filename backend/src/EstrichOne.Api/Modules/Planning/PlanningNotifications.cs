@@ -5,13 +5,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Planning;
 
-/// <summary>Kolonnenmitglieder als Empfänger für Nachrichten aus dem Büro.</summary>
-internal sealed class CrewAudience(EstrichOneDbContext db) : INotificationAudience
+/// <summary>
+/// Empfänger „Kolonne“ für Nachrichten aus dem Büro: wer heute bei der Kolonne eingeteilt ist (Tagesbesetzung ihrer Einsätze bzw.
+/// Vorbesetzung) und die Stammbesetzung.
+/// </summary>
+internal sealed class CrewAudience(EstrichOneDbContext db, TimeProvider clock) : INotificationAudience
 {
+    private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+
     public async Task<IReadOnlyList<Guid>> CrewMembersAsync(IReadOnlyCollection<Guid> crewIds, CancellationToken cancellationToken)
     {
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Berlin).DateTime);
         var crews = await db.Set<Crew>().AsNoTracking().Where(c => crewIds.Contains(c.Id)).ToListAsync(cancellationToken);
-        return crews.SelectMany(c => c.MemberUserIds).Distinct().ToList();
+        var staffed = await db.Set<Assignment>().AsNoTracking().Where(a => a.Day == today && a.CrewId != null && crewIds.Contains(a.CrewId.Value))
+            .Select(a => a.UserIds).ToListAsync(cancellationToken);
+        var rosters = await db.Set<CrewDay>().AsNoTracking().Where(d => d.Day == today && crewIds.Contains(d.CrewId)).Select(d => d.MemberUserIds)
+            .ToListAsync(cancellationToken);
+        return crews.SelectMany(c => c.MemberUserIds).Concat(staffed.SelectMany(u => u)).Concat(rosters.SelectMany(u => u)).Distinct().ToList();
     }
 
     public async Task<IReadOnlyList<AudienceOption>> CrewsAsync(CancellationToken cancellationToken)

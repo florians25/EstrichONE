@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cockpitDays, hours, isWeekend, stepDay, visibleDays, minutes, toSave, toTime, urgencyOf, type PlanAssignment } from '../webapp/util/cockpitModels';
+import { cockpitDays, hours, isWeekend, stepDay, visibleDays, minutes, personDay, toSave, toTime, urgencyOf, withPerson, type PlanAssignment } from '../webapp/util/cockpitModels';
 
 describe('Disponenten-Cockpit', () => {
   it('Tage je Ansicht', () => {
@@ -31,16 +31,29 @@ describe('Disponenten-Cockpit', () => {
     expect(urgencyOf({ plannedStart: null }, '2026-10-27')).toBe('none');
   });
 
-  it('Speicherform: Kolonnenmitglieder des Tages zählen nicht als zusätzliche Mitarbeiter', () => {
+  it('Speicherform: die Tagesbesetzung wird vollständig gespeichert, unabhängig von der Kolonne', () => {
     const a = {
       id: '1', day: '2026-10-27', startTime: '07:00:00', endTime: null, activity: 'Estrich', bauakteId: 'b', bauakteNumber: null, bauakteTitle: 'EFH',
       bauakteAddress: null, crewId: 'c', crewName: 'Nord', crewColor: null, people: [{ id: 'u1', name: 'A' }, { id: 'u2', name: 'B' }],
       resources: [{ id: 'r', name: 'Sprinter', kind: 'vehicle' }], notes: null, warnings: [], version: 1, kind: 'screed', bauakteStatus: null,
     } as PlanAssignment;
-    const save = toSave(a, ['u1']);
-    expect(save.userIds).toEqual(['u2']);
+    const save = toSave(a);
+    expect(save.staffUserIds).toEqual(['u1', 'u2']);
+    expect(save.userIds).toEqual([]);
     expect(save.resourceIds).toEqual(['r']);
-    expect(toSave({ ...a, crewId: null }, []).userIds).toEqual(['u1', 'u2']);
+    expect(toSave({ ...a, crewId: null }).staffUserIds).toEqual(['u1', 'u2']);
+  });
+
+  it('Einteilen: Person hinzufügen oder entfernen, Status am Tag', () => {
+    expect(withPerson(['u1'], 'u2', true)).toEqual(['u1', 'u2']);
+    expect(withPerson(['u1', 'u2'], 'u2', true)).toEqual(['u1', 'u2']);
+    expect(withPerson(['u1', 'u2'], 'u1', false)).toEqual(['u2']);
+    const job = { id: '1', day: '2026-10-27', bauakteTitle: 'EFH', crewName: null, people: [{ id: 'u1', name: 'A' }] } as unknown as PlanAssignment;
+    const absence = { userId: 'u3', from: '2026-10-26', to: '2026-10-30', kind: 'vacation' } as never;
+    const text = () => 'Urlaub';
+    expect(personDay({ id: 'u1', name: 'A' }, '2026-10-27', [], [job], text)).toMatchObject({ state: 'busy', text: 'eingeteilt: EFH' });
+    expect(personDay({ id: 'u2', name: 'B' }, '2026-10-27', [], [job], text)).toMatchObject({ state: 'free' });
+    expect(personDay({ id: 'u3', name: 'C' }, '2026-10-27', [absence], [job], text)).toMatchObject({ state: 'absent', text: 'Urlaub' });
   });
 
   it('Wochenende: standardmäßig ausgeblendet, Sa/So mit Einsätzen bleiben sichtbar', () => {

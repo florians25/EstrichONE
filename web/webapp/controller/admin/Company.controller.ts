@@ -31,7 +31,7 @@ const moduleIcons: Record<string, string> = {
 	bauakten: "sap-icon://folder-full", contacts: "sap-icon://customer", access: "sap-icon://key-user-settings", settings: "sap-icon://action-settings",
 	backup: "sap-icon://upload-to-cloud", calls: "sap-icon://call", map: "sap-icon://map-2", planning: "sap-icon://gantt-bars",
 	machines: "sap-icon://shipping-status", materials: "sap-icon://product", orders: "sap-icon://cart", staff: "sap-icon://employee-lookup",
-	absence: "sap-icon://general-leave-request", inspections: "sap-icon://inspection", diary: "sap-icon://notes", acceptance: "sap-icon://signature",
+	absence: "sap-icon://general-leave-request", inspections: "sap-icon://inspection", dryingPhases: "sap-icon://temperature", diary: "sap-icon://notes", acceptance: "sap-icon://signature",
 	tasks: "sap-icon://task", defects: "sap-icon://warning2", approvals: "sap-icon://approvals", dossiers: "sap-icon://folder-blank",
 	helpdesk: "sap-icon://headset", feedback: "sap-icon://feedback", chat: "sap-icon://discussion-2", lexware: "sap-icon://chain-link",
 	lexwareArticles: "sap-icon://product", purchases: "sap-icon://expense-report", sales: "sap-icon://sales-document", fuel: "sap-icon://mileage",

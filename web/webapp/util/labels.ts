@@ -266,6 +266,18 @@ export const assignmentKinds: Record<AssignmentKind, { text: string; color: stri
 	other: { text: "Sonstiges", color: "#94A3B8", icon: "sap-icon://overflow", activity: "" },
 };
 
+/** Module, ohne die eine Terminart nicht angeboten wird (Einstellungen › Module). */
+const assignmentKindModules: Partial<Record<AssignmentKind, string>> = { initialInspection: "inspections" };
+
+/**
+ * Terminarten zur Auswahl (Dialog, Filter, Legende): ohne die Arten abgeschalteter Module, z. B. „Erstbegehung“ ohne das Modul
+ * Erstbegehung. <paramref name="keep"/>: die Art eines vorhandenen Termins bleibt wählbar.
+ */
+export function offeredAssignmentKinds(moduleOn: (key: string) => boolean, keep?: string | null): [AssignmentKind, (typeof assignmentKinds)[AssignmentKind]][] {
+	return (Object.entries(assignmentKinds) as [AssignmentKind, (typeof assignmentKinds)[AssignmentKind]][])
+		.filter(([key]) => key === keep || !assignmentKindModules[key] || moduleOn(assignmentKindModules[key]!));
+}
+
 export const absenceKinds: Record<string, string> = {
 	vacation: "Urlaub", sick: "Krank", training: "Schulung", other: "Sonstiges", specialLeave: "Sonderurlaub", school: "Berufsschule",
 };
@@ -304,7 +316,7 @@ export const auditTexts: Record<string, string> = {
 	"auth.two_factor.recovery_code_used": "Wiederherstellungscode verwendet",
 	"documents.approval_requested": "Freigabe angefordert", "documents.approved": "Dokument freigegeben", "documents.rejected": "Freigabe abgelehnt",
 	"documents.approval_cancelled": "Freigabeanfrage zurückgezogen", "catalog.saved": "Stammdaten gespeichert", "catalog.deleted": "Stammdaten gelöscht",
-	"valueList.saved": "Werteliste gespeichert", "formSchema.saved": "Formular gespeichert",
+	"valueList.saved": "Werteliste gespeichert", "valueList.deleted": "Werteliste: Eintrag gelöscht", "formSchema.saved": "Formular gespeichert",
 	"access.role.saved": "Rolle gespeichert", "access.role.deleted": "Rolle gelöscht", "bauakte.report_printed": "Bauakte als PDF erstellt",
 	"users.created": "Benutzer angelegt", "users.updated": "Benutzer geändert", "users.password_reset": "Passwort zurückgesetzt",
 	"users.activated": "Benutzer aktiviert", "users.deactivated": "Benutzer deaktiviert", "users.unlocked": "Sperre nach Fehlversuchen aufgehoben", "users.letter_printed": "Zugangsbrief gedruckt",
@@ -351,6 +363,7 @@ export const auditTexts: Record<string, string> = {
 	"fuel.receipt_reopen": "Tankbeleg wieder geöffnet",
 	"lexware.settings_changed": "Lexware Office: Einstellungen geändert", "lexware.contact_linked": "Kunde mit Lexware Office verknüpft",
 	"lexware.contact_created": "Kunde in Lexware Office angelegt", "lexware.contact_imported": "Kunde aus Lexware Office übernommen",
+	"lexware.contacts_bulk_imported": "Kunden aus Lexware Office gesammelt übernommen",
 	"lexware.contact_unlinked": "Verknüpfung mit Lexware Office gelöst", "lexware.contacts_linked_bulk": "Eindeutige Treffer mit Lexware Office verknüpft",
 	"lexware.voucher_assigned": "Beleg aus Lexware Office der Bauakte zugeordnet", "lexware.voucher_unassigned": "Zuordnung des Belegs gelöst", "lexware.sync_changed": "Abgleich mit Lexware Office für Kunden umgestellt",
 	"lexware.sync_enabled_bulk": "Abgleich mit Lexware Office für mehrere Kunden eingeschaltet",

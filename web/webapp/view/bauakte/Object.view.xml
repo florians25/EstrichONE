@@ -225,12 +225,6 @@
 					<mvc:XMLView id="secContacts" viewName="estrichone.view.bauakte.sections.Contacts" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="subunternehmer" title="{i18n>akte.sec.subcontractors}" titleUppercase="false"
-				visible="{= ${session>/permissions/subcontractors.manage} === true &amp;&amp; ${session>/modules/subcontractors} === true }">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secSubcontractors" viewName="estrichone.view.bauakte.sections.Subcontractors" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="dokumente" title="{i18n>akte.sec.documents}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secDocuments" viewName="estrichone.view.bauakte.sections.Documents" async="true"/>
@@ -271,13 +265,20 @@
 					<mvc:XMLView id="secNotes" viewName="estrichone.view.bauakte.sections.Notes" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
+			<!-- Subunternehmer immer als letzter Reiter. -->
+			<uxap:ObjectPageSection id="subunternehmer" title="{i18n>akte.sec.subcontractors}" titleUppercase="false"
+				visible="{= ${session>/permissions/subcontractors.manage} === true &amp;&amp; ${session>/modules/subcontractors} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secSubcontractors" viewName="estrichone.view.bauakte.sections.Subcontractors" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
 		</uxap:sections>
 	</uxap:ObjectPageLayout>
 	<mvc:dependents>
 		<!-- Fenster „Lexware Office“: alle Angaben und Aktionen zu Lexware Office dieser Bauakte. -->
-		<Dialog id="lexwareDialog" title="{= 'Lexware Office zu ' + (${akte>/bauakte/number} || ${akte>/bauakte/title} || 'dieser Bauakte') }" contentHeight="75vh"
+		<Dialog id="lexwareDialog" title="{= 'Lexware Office zu ' + (${akte>/bauakte/number} || ${akte>/bauakte/title} || 'dieser Bauakte') }" contentWidth="72rem" contentHeight="75vh"
 			resizable="true" draggable="true" stretch="{device>/system/phone}" verticalScrolling="true" horizontalScrolling="false" afterClose=".onLexwareClosed"
-			class="sapUiContentPadding eoLexwareDialog">
+			class="sapUiContentPadding sapUiSizeCompact eoLexwareDialog">
 			<content>
 				<mvc:XMLView id="secInvoices" viewName="estrichone.view.bauakte.sections.Invoices" async="true"/>
 			</content>

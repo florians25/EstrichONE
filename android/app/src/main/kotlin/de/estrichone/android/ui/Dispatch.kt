@@ -143,6 +143,7 @@ import de.estrichone.core.PlanningOutbox
 import de.estrichone.core.PlanningResource
 import de.estrichone.core.QuickPlan
 import de.estrichone.core.SiteAppointment
+import de.estrichone.core.TodayStaffing
 import de.estrichone.core.RosterSwap
 import de.estrichone.core.planningBacklog
 import de.estrichone.core.planningResources
@@ -1380,5 +1381,70 @@ fun DispatchTodayRow(refreshKey: Any?, modifier: Modifier = Modifier) {
                     else -> Unit
                 }
             })
+    }
+}
+
+/**
+ * Planung und Bauleitung auf „Heute“: alle Einsätze des Tages mit Tagesbesetzung (wer eingeteilt ist), Kolonne und Fahrzeuge
+ * als Nebeninfo. Einsätze ohne Besetzung rot, Hinweise (doppelt eingeteilt, abwesend) orange; darunter, wer ohne Einsatz ist.
+ */
+@Composable
+fun StaffingToday(refreshKey: Any?, modifier: Modifier = Modifier) {
+    val session = LocalSession.current
+    val nav = LocalNav.current
+    val desk = remember(session) { DispatchDesk(session.api, session.store.backend) }
+    val today = remember { LocalDate.now(Dates.zone).toString() }
+    var plan by remember { mutableStateOf<DayPlan?>(null) }
+    LaunchedEffect(refreshKey) {
+        if (plan == null) plan = withContext(Dispatchers.IO) { desk.cached(today)?.plan }
+        plan = withContext(Dispatchers.IO) { desk.load(today).plan } ?: plan
+    }
+    val current = plan ?: return
+    val rows = TodayStaffing.overview(current)
+    Column(modifier) {
+        SectionHeader("Alle Einsätze heute")
+        SectionCard {
+            if (rows.isEmpty()) {
+                RowItem("Für heute ist noch kein Einsatz geplant.", icon = Icons.Filled.EventBusy, iconTint = tones.textSecondary)
+            }
+            rows.forEachIndexed { index, row ->
+                if (index > 0) RowDivider(16.dp)
+                StaffingRow(row) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(row.bauakteId)) }
+            }
+            if (current.free.isNotEmpty()) {
+                RowDivider(16.dp)
+                RowItem("Ohne Einsatz", subtitle = current.free.joinToString(", ") { it.name }, icon = Icons.Filled.People, iconTint = tones.textSecondary)
+            }
+        }
+        Text(TodayStaffing.summary(rows), style = MaterialTheme.typography.bodySmall, color = tones.textSecondary,
+            modifier = Modifier.padding(start = 4.dp, top = Space.s))
+    }
+}
+
+@Composable
+private fun StaffingRow(row: TodayStaffing.Row, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Bauakte öffnen", onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+        Text(row.timeText, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.width(88.dp))
+        Column(Modifier.weight(1f)) {
+            Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(row.peopleText, style = MaterialTheme.typography.bodyMedium, color = if (row.isUnstaffed) tones.danger else tones.textSecondary)
+            row.sideText?.let { side ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (row.crewName != null) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(parseColor(row.crewColor) ?: MaterialTheme.colorScheme.primary))
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(side, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                }
+            }
+            row.warnings.forEach { warning ->
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Warning, null, tint = tones.warning, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(warning, style = MaterialTheme.typography.bodySmall, color = tones.warning)
+                }
+            }
+        }
     }
 }

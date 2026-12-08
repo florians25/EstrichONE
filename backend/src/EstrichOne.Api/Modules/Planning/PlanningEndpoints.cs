@@ -22,6 +22,7 @@ public sealed record SaveResourceRequest(
     [property: MaxLength(50)] IReadOnlyList<Guid>? DocumentFileIds = null, Guid? CrewId = null,
     [property: MaxLength(30)] string? InventoryNumber = null, decimal? TankCapacityLiters = null);
 
+/// <param name="MemberUserIds">Stammbesetzung (optional): wird beim Einplanen nur vorgeschlagen.</param>
 public sealed record CrewResponse(Guid Id, string Name, Guid? LeaderUserId, IReadOnlyList<Guid> MemberUserIds, string? Color, bool IsActive,
     int SortOrder, long Version, int? MinimumStaff = null, string? Number = null);
 
@@ -34,10 +35,15 @@ public sealed record SaveCrewRequest(
 public sealed record SaveAbsenceRequest(Guid UserId, DateOnly From, DateOnly To, AbsenceKind Kind, [property: MaxLength(500)] string? Note,
     Guid? TypeId = null, bool HalfDayStart = false, bool HalfDayEnd = false);
 
+/// <param name="StaffUserIds">
+/// Tagesbesetzung: alle Personen des Einsatzes (vollständig). Ohne Angabe (ältere Clients) gilt der Vorschlag der Kolonne
+/// (Vorbesetzung des Tages oder Stammbesetzung) ohne <paramref name="ExcludedUserIds"/> plus <paramref name="UserIds"/>.
+/// </param>
 public sealed record SaveAssignmentRequest(
     Guid BauakteId, DateOnly Day, TimeOnly? StartTime, [property: Required, MaxLength(200)] string Activity, Guid? CrewId,
     IReadOnlyList<Guid>? UserIds, IReadOnlyList<Guid>? ResourceIds, [property: MaxLength(2000)] string? Notes,
-    AssignmentKind? Kind = null, TimeOnly? EndTime = null, IReadOnlyList<Guid>? ExcludedUserIds = null);
+    AssignmentKind? Kind = null, TimeOnly? EndTime = null, IReadOnlyList<Guid>? ExcludedUserIds = null,
+    [property: MaxLength(50)] IReadOnlyList<Guid>? StaffUserIds = null);
 
 /// <summary>
 /// Teamplaner: Einsatz per Ziehen verschieben bzw. Dauer ändern. Optional andere Kolonne (<see cref="ChangeCrew"/>)
@@ -83,11 +89,11 @@ internal static class PlanningEndpoints
             .WithSummary("Einsätze und Abwesenheiten von–bis (höchstens 62 Tage), mit Konflikthinweisen")
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
         planning.MapGet("/mine", MineAsync).WithName("GetMyPlanning")
-            .WithSummary("Eigene Einsätze („Mein Einsatz heute“) – über die Kolonne oder direkt eingeplant")
+            .WithSummary("Eigene Einsätze („Meine Einsätze“) aus der Tagesbesetzung der Einsätze")
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
         planning.MapPut("/assignments/{id:guid}", SaveAssignmentAsync).WithName("SaveAssignment")
             .WithSummary("Einsatz anlegen oder ändern; Antwort enthält Konflikthinweise")
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.PlanningManage);
         planning.MapPost("/assignments/{id:guid}/move", MoveAssignmentAsync).WithName("MoveAssignment")
             .WithSummary("Teamplaner: Tag/Uhrzeit ändern (Ziehen, Dauer ziehen), Kolonne wechseln oder Person tauschen; Antwort mit Konflikthinweisen")
@@ -259,11 +265,19 @@ internal static class PlanningEndpoints
 
     private static async Task<Results<Ok<AssignmentView>, ProblemHttpResult>> SaveAssignmentAsync(
         Guid id, SaveAssignmentRequest request, PlanningService planning, IBauakteAccess access, EstrichOneDbContext db,
-        IBauakteAutoStatus autoStatus, CancellationToken cancellationToken)
+        IBauakteAutoStatus autoStatus, StaffingService staffing, ISystemSettings systemSettings, CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(request.BauakteId, cancellationToken))
         {
             return NotFound("Bauakte nicht gefunden", "BAUAKTE_NOT_FOUND");
+        }
+
+        // Modul „Erstbegehung“ aus: keine Termine dieser Art (vorhandene bleiben gespeichert).
+        if (request.Kind == AssignmentKind.InitialInspection && !(await systemSettings.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Inspections))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Modul ausgeschaltet",
+                detail: "Das Modul „Erstbegehung“ ist ausgeschaltet. Termine der Art „Erstbegehung“ sind derzeit nicht möglich.",
+                extensions: new Dictionary<string, object?> { ["code"] = AppModules.DisabledCode });
         }
 
         // Einplanen nur für vorhandene, laufende Bauvorhaben; Termine ohne Bauvorhaben gehören in den Kalender.
@@ -278,7 +292,7 @@ internal static class PlanningEndpoints
             return Validation("Die Bauakte ist storniert und kann nicht eingeplant werden.");
         }
 
-        var users = (request.UserIds ?? []).Distinct().ToList();
+        var users = (request.UserIds ?? []).Concat(request.StaffUserIds ?? []).Distinct().ToList();
         var resources = (request.ResourceIds ?? []).Distinct().ToList();
         if (await db.Set<User>().CountAsync(u => users.Contains(u.Id) && !u.IsPortalUser, cancellationToken) != users.Count
             || await db.Set<Resource>().CountAsync(r => resources.Contains(r.Id), cancellationToken) != resources.Count
@@ -296,9 +310,11 @@ internal static class PlanningEndpoints
                 db.Add(assignment);
             }
 
+            var staff = await staffing.ResolveAsync(assignment.CrewId is null && assignment.UserIds.Count == 0 ? null : assignment, request.CrewId, request.Day,
+                request.StaffUserIds, request.UserIds, request.ExcludedUserIds, cancellationToken);
             assignment.MoveTo(request.BauakteId);
-            assignment.Update(request.Day, request.StartTime, request.Activity, request.CrewId, users, resources, request.Notes,
-                request.Kind ?? AssignmentKind.Screed, request.EndTime, request.ExcludedUserIds);
+            assignment.Update(request.Day, request.StartTime, request.Activity, request.CrewId, staff, resources, request.Notes,
+                request.Kind ?? AssignmentKind.Screed, request.EndTime);
             await autoStatus.TryAdvanceAsync(request.BauakteId, BauakteAutoRule.Scheduled, "Erster Einsatz eingeplant", null, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -307,7 +323,7 @@ internal static class PlanningEndpoints
             return Validation(exception.Message);
         }
 
-        var range = await planning.RangeAsync(request.Day, request.Day, null, cancellationToken);
+        var range = await planning.RangeAsync(request.Day, request.Day, null, cancellationToken, includeHidden: true);
         return TypedResults.Ok(range.Assignments.Single(a => a.Id == id));
     }
 
@@ -331,6 +347,7 @@ internal static class PlanningEndpoints
                     return Validation("Unbekannte Kolonne.");
                 }
 
+                // Die Tagesbesetzung bleibt beim Einsatz; die Kolonne ist nur Planungszeile bzw. Fahrzeugteam.
                 crewId = request.ToCrewId;
                 assignment.Update(assignment.Day, assignment.StartTime, assignment.Activity, crewId, assignment.UserIds, assignment.ResourceIds,
                     assignment.Notes, assignment.Kind, assignment.EndTime);
@@ -343,13 +360,12 @@ internal static class PlanningEndpoints
                     return Validation("Unbekannter Mitarbeiter.");
                 }
 
-                var members = crewId is { } c ? (await db.Set<Crew>().AsNoTracking().SingleAsync(x => x.Id == c, cancellationToken)).MemberUserIds : [];
                 if (request.FromUserId is { } from)
                 {
-                    assignment.SetPerson(from, false, members);
+                    assignment.SetPerson(from, false);
                 }
 
-                assignment.SetPerson(to, true, members);
+                assignment.SetPerson(to, true);
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -359,7 +375,7 @@ internal static class PlanningEndpoints
             return Validation(exception.Message);
         }
 
-        var range = await planning.RangeAsync(assignment.Day, assignment.Day, null, cancellationToken);
+        var range = await planning.RangeAsync(assignment.Day, assignment.Day, null, cancellationToken, includeHidden: true);
         return TypedResults.Ok(range.Assignments.Single(a => a.Id == id));
     }
 

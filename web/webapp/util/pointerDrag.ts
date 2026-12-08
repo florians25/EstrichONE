@@ -80,8 +80,16 @@ function settle(ghost: HTMLElement, to: DOMRect | null, done: () => void): void 
 		{ left: `${from.left}px`, top: `${from.top}px`, opacity: 0.9, transform: "rotate(-1.5deg) scale(1.03)" },
 		{ left: `${to.left + (to.width - from.width) / 2}px`, top: `${to.top + Math.min(8, Math.max(0, (to.height - from.height) / 2))}px`, opacity: 0.2, transform: "rotate(0) scale(0.96)" },
 	], { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" });
-	animation.onfinish = done;
-	animation.oncancel = done;
+	// Einmal aufräumen, auch wenn die Animation nicht endet (z. B. Fenster im Hintergrund).
+	let finished = false;
+	const once = (): void => {
+		if (finished) return;
+		finished = true;
+		done();
+	};
+	animation.onfinish = once;
+	animation.oncancel = once;
+	setTimeout(once, 400);
 }
 /** Kurz nach einem Ziehen keinen Klick werten (z. B. Karte öffnen). */
 export const justDragged = (): boolean => Date.now() - lastDragEnd < 300;

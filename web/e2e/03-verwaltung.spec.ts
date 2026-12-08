@@ -68,7 +68,7 @@ test('Planung: Kolonne und Pumpe anlegen, Einsatz planen, Doppelbelegung wird an
   await page.getByRole('button', { name: 'Kolonne anlegen' }).click();
   const crew = page.getByRole('dialog', { name: 'Kolonne anlegen' });
   await crew.getByLabel('Name der Kolonne').fill('Kolonne Admin');
-  await choose(page, crew.getByLabel('Kolonnenführer'), 'Anna Admin');
+  await choose(page, crew.getByLabel('Verantwortlich'), 'Anna Admin');
   await crew.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('row', { name: /Kolonne Admin/ })).toContainText('Anna Admin');
 
@@ -94,7 +94,7 @@ test('Planung: Kolonne und Pumpe anlegen, Einsatz planen, Doppelbelegung wird an
   const second = page.getByRole('dialog', { name: 'Einsatz planen' });
   await choose(page, second.getByLabel('Bauakte', { exact: true }), /Kraus/, 'Kraus');
   await second.getByLabel('Tätigkeit').fill('Randdämmung stellen');
-  await choose(page, second.getByLabel('Weitere Mitarbeiter'), 'Anna Admin');
+  await choose(page, second.getByLabel('Eingeteilte Personen'), 'Anna Admin');
   await second.getByRole('heading', { name: 'Einsatz planen' }).click();
   await choose(page, second.getByLabel('Fahrzeuge und Geräte'), 'Mixokret 2');
   await second.getByRole('heading', { name: 'Einsatz planen' }).click();
@@ -158,7 +158,7 @@ test('Rollen und Rechte: eigene Rolle anlegen, Rechtematrix bearbeiten', async (
   await page.getByRole('button', { name: 'Rolle anlegen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Rolle anlegen' });
   await dialog.getByLabel('Name', { exact: true }).fill('Disposition');
-  await choose(page, dialog.getByLabel('Rechte übernehmen von'), 'Baustelle');
+  await choose(page, dialog.getByLabel('Ausgangspunkt'), 'Wie Rolle Baustelle');
   await dialog.getByRole('button', { name: 'Anlegen' }).click();
   await expect(toast(page)).toContainText('Rolle angelegt');
   const box = page.locator('.sapMCb[title="Disposition: Einsätze planen"]');
@@ -173,6 +173,7 @@ test('Stammdaten: Textbaustein, Ordnervorlage und Bauakten-Vorlage', async ({ pa
   await signIn(page, 'admin', adminPassword);
   await adminNav(page, 'Stammdaten');
   await expect(pageTitle(page)).toHaveText('Stammdaten');
+  await page.locator('.eoMdList').getByText('Textbausteine', { exact: true }).click();
   await page.getByRole('button', { name: 'Textbaustein anlegen' }).click();
   let dialog = page.getByRole('dialog', { name: 'Textbaustein anlegen' });
   await dialog.getByLabel('Name', { exact: true }).fill('Untergrund');
@@ -180,7 +181,7 @@ test('Stammdaten: Textbaustein, Ordnervorlage und Bauakten-Vorlage', async ({ pa
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('row', { name: /Untergrund besenrein/ })).toBeVisible();
 
-  await page.locator('.eoMdNavList').getByText('Bauakten-Vorlagen', { exact: true }).click();
+  await page.locator('.eoMdList').getByText('Bauakten-Vorlagen', { exact: true }).click();
   await page.getByRole('button', { name: 'Vorlage anlegen' }).click();
   dialog = page.getByRole('dialog', { name: 'Vorlage anlegen' });
   await dialog.getByLabel('Name', { exact: true }).fill('EFH Heizestrich');

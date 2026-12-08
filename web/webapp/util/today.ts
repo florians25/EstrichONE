@@ -1,11 +1,12 @@
 /**
- * Tagesübersicht: Einsätze eines Tages je Kolonne gruppieren und Tagesbezeichnungen bilden.
+ * Heute und Tagesübersicht: Einsätze eines Tages je Kolonne gruppieren, eigene Einsätze aufbereiten, Tagesbezeichnungen bilden.
  * Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */
 import { addDays } from "./days";
-import { time } from "./format";
+import { time, weekdayDate } from "./format";
 import { assignmentKinds } from "./labels";
-import type { AssignmentView } from "./models";
+import type { AssignmentKind, AssignmentView, ResourceKind } from "./models";
+import type { StaffingConflict } from "./cockpitModels";
 
 export interface DayAssignment extends AssignmentView {
 	startText: string;
@@ -75,4 +76,114 @@ export function groupByCrew(assignments: AssignmentView[]): DayCrew[] {
 		crew.warningText = warnings ? plural(warnings, "Hinweis", "Hinweise") : "";
 	}
 	return list;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Heute: „Meine Einsätze heute“ aus der Tagesbesetzung, „Nächste Einsätze“, für die Planung die Tagesübersicht (GET planning/today).
+
+export interface TodayAssignment {
+	assignmentId: string;
+	day: string;
+	order: number;
+	startTime: string | null;
+	endTime: string | null;
+	kind: AssignmentKind;
+	activity: string;
+	bauakteId: string;
+	number: string | null;
+	title: string;
+	address: string | null;
+	latitude: number | null;
+	longitude: number | null;
+	navigationUrl: string | null;
+	siteContactName: string | null;
+	siteContactPhone: string | null;
+	notes: string | null;
+	people: { id: string; name: string }[];
+	resources: { id: string; name: string; kind: ResourceKind }[];
+	crewId: string | null;
+	crewName: string | null;
+	crewColor: string | null;
+	warnings: string[];
+	conflicts: StaffingConflict[];
+	change: "new" | "changed" | null;
+	isMine: boolean;
+	version: number;
+}
+
+export interface TodayOverview {
+	assignments: TodayAssignment[];
+	unstaffed: number;
+	withConflicts: number;
+	absent: { id: string; name: string; absenceNote: string | null }[];
+	free: { id: string; name: string }[];
+}
+
+export interface TodayPlan {
+	day: string;
+	holiday: string | null;
+	released: boolean;
+	myAbsence: string | null;
+	mine: TodayAssignment[];
+	upcoming: TodayAssignment[];
+	overview: TodayOverview | null;
+	canPlan: boolean;
+}
+
+export interface TodayRow extends TodayAssignment {
+	timeText: string;
+	dayText: string;
+	siteText: string;
+	kindText: string;
+	kindIcon: string;
+	kindColor: string;
+	/** Mitarbeitende im Einsatz; bei eigenen Einsätzen ohne die angemeldete Person („mit …“). */
+	peopleText: string;
+	/** Nebeninfo: Kolonne und Fahrzeuge bzw. Geräte. */
+	sideText: string;
+	staffText: string;
+	staffState: "None" | "Warning" | "Error";
+	conflictText: string;
+}
+
+/** Uhrzeit eines Einsatzes: „07:00 bis 12:00“, „ab 07:00“ oder „ganztags“. */
+export function timeText(start: string | null, end: string | null): string {
+	if (!start) return "ganztags";
+	return end ? `${time(start)} bis ${time(end)}` : `ab ${time(start)}`;
+}
+
+/** Zeilen für Heute. `me` ist die angemeldete Person: sie erscheint nicht unter „Mitarbeitende“. */
+export function todayRows(items: TodayAssignment[], today: string, me: string | null): TodayRow[] {
+	return items.map((a) => {
+		const kind = assignmentKinds[a.kind] ?? assignmentKinds.other;
+		const others = a.people.filter((p) => p.id !== me).map((p) => p.name);
+		const peopleText = a.isMine
+			? others.length ? `mit ${others.join(", ")}` : "allein eingeteilt"
+			: a.people.map((p) => p.name).join(", ");
+		const conflicts = a.conflicts.map((c) => c.text);
+		return {
+			...a,
+			timeText: timeText(a.startTime, a.endTime),
+			dayText: a.day === today ? "Heute" : `${relativeDay(a.day, today)}, ${weekdayDate(a.day)}`,
+			siteText: [a.number, a.title].filter(Boolean).join(" "),
+			kindText: a.activity && a.activity !== kind.activity ? `${kind.text}, ${a.activity}` : kind.text,
+			kindIcon: kind.icon,
+			kindColor: kind.color,
+			peopleText,
+			sideText: [a.crewName, ...a.resources.map((r) => r.name)].filter(Boolean).join(", "),
+			staffText: a.people.length ? plural(a.people.length, "Person", "Personen") : "niemand eingeteilt",
+			staffState: !a.people.length ? "Error" : conflicts.length ? "Warning" : "None",
+			conflictText: conflicts.join(" "),
+		};
+	});
+}
+
+/** Untertitel der Tagesübersicht, z. B. „6 Einsätze, 1 ohne Besetzung, 2 mit Konflikten“. */
+export function overviewSubtitle(o: TodayOverview): string {
+	if (!o.assignments.length) return "Nichts eingeplant";
+	return [
+		plural(o.assignments.length, "Einsatz", "Einsätze"),
+		o.unstaffed ? `${o.unstaffed} ohne Besetzung` : "",
+		o.withConflicts ? `${o.withConflicts} mit ${o.withConflicts === 1 ? "Konflikt" : "Konflikten"}` : "",
+	].filter(Boolean).join(", ");
 }

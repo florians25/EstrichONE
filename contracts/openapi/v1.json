@@ -1815,7 +1815,7 @@
         "tags": [
           "Rechte und Rollen"
         ],
-        "summary": "Alle verfügbaren Rechte",
+        "summary": "Alle verfügbaren Rechte mit Bereich, kurzem Namen und Erklärung",
         "operationId": "GetPermissionCatalog",
         "responses": {
           "200": {
@@ -1826,6 +1826,70 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PermissionInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/access/permission-groups": {
+      "get": {
+        "tags": [
+          "Rechte und Rollen"
+        ],
+        "summary": "Bereiche der Rechtevergabe in fester Reihenfolge mit kurzer Erklärung",
+        "operationId": "GetPermissionGroups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionGroupInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/access/role-templates": {
+      "get": {
+        "tags": [
+          "Rechte und Rollen"
+        ],
+        "summary": "Vorlagen für neue Rollen (Bauleitung, Büro, Kolonnenführer, Mitarbeiter Baustelle); Baustellenvorlagen ohne Lexware Office",
+        "operationId": "GetRoleTemplates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleTemplate"
                   }
                 }
               }
@@ -4235,6 +4299,57 @@
             "bearer": []
           }
         ]
+      },
+      "delete": {
+        "tags": [
+          "Stammdaten"
+        ],
+        "summary": "Eintrag löschen. Wird er noch verwendet (Kennwerte einer Bauakte, Dokumentart einer Datei), lehnt der Server mit 409 IN_USE ab; dann bitte deaktivieren.",
+        "operationId": "DeleteValueListItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/forms/{key}": {
@@ -5776,6 +5891,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12908,7 +13033,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Eigene Einsätze („Mein Einsatz heute“) – über die Kolonne oder direkt eingeplant",
+        "summary": "Eigene Einsätze („Meine Einsätze“) aus der Tagesbesetzung der Einsätze",
         "operationId": "GetMyPlanning",
         "parameters": [
           {
@@ -12999,6 +13124,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14057,6 +14192,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -14212,7 +14357,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Tagesbesetzung einer Kolonne setzen (Mitglieder, Fahrzeuge/Geräte, Notiz)",
+        "summary": "Tagesbesetzung einer Kolonne setzen (Personen, Fahrzeuge/Geräte, Notiz); gilt für alle Einsätze der Kolonne an dem Tag",
         "operationId": "SaveCrewRoster",
         "parameters": [
           {
@@ -14298,7 +14443,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Tagesbesetzung zurücksetzen (wieder Stammbesetzung)",
+        "summary": "Vorbesetzung des Tages verwerfen (Einsätze behalten ihre Besetzung)",
         "operationId": "ResetCrewRoster",
         "parameters": [
           {
@@ -14570,6 +14715,103 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/staffing/copy": {
+      "post": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Tagesbesetzung vom Vortag oder aus der Vorwoche übernehmen (Kolonnen und Einsätze ohne Kolonne)",
+        "operationId": "CopyStaffing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffingCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffingCopyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/today": {
+      "get": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Heute: eigene Einsätze aus der Tagesbesetzung, nächste Einsätze und für die Planung die Tagesübersicht aller Einsätze mit Besetzung",
+        "operationId": "GetToday",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -29153,6 +29395,171 @@
         ]
       }
     },
+    "/api/v1/lexware/contacts/bulk-import/preview": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Vorschau „Kunden aus Lexware übernehmen“: alle Kunden aus Lexware Office (alle Seiten) mit Stand neu, bereits verknüpft oder mögliche Dublette (Name, Anschrift, E-Mail-Adresse, Telefon)",
+        "operationId": "PreviewLexwareContactsImport",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareImportPreviewResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Failed Dependency",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/contacts/bulk-import": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Stand des Hintergrundauftrags „Kunden aus Lexware übernehmen“ (Fortschritt, Ergebnis, übersprungene Kontakte mit Grund)",
+        "operationId": "GetLexwareContactsImportStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareImportJobStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Ausgewählte Kunden aus Lexware Office als Hintergrundauftrag übernehmen: idempotent über die Lexware-Kontakt-ID, bereits verknüpfte werden übersprungen, „create“ legt bei möglicher Dublette nichts an",
+        "operationId": "StartLexwareContactsImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartLexwareImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareImportJobStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/lexware/contacts/{lexwareContactId}/import": {
       "post": {
         "tags": [
@@ -36250,6 +36657,15 @@
                 "$ref": "#/components/schemas/BauaktePhase"
               }
             ]
+          },
+          "conflicts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StaffingConflict"
+            }
           }
         }
       },
@@ -37700,6 +38116,10 @@
               "null",
               "string"
             ]
+          },
+          "canOpen": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -49571,6 +49991,189 @@
           }
         }
       },
+      "LexwareImportIssue": {
+        "required": [
+          "lexwareContactId",
+          "name",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareContactId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "LexwareImportItem": {
+        "required": [
+          "lexwareContactId"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareContactId": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "action": {
+            "maxLength": 20,
+            "type": "string",
+            "default": "create"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "LexwareImportJobStatus": {
+        "required": [
+          "running",
+          "total",
+          "processed",
+          "created",
+          "linked",
+          "skipped",
+          "failed",
+          "startedAt",
+          "finishedAt",
+          "message",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "processed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareImportIssue"
+            }
+          }
+        }
+      },
+      "LexwareImportPreviewItem": {
+        "required": [
+          "contact",
+          "state",
+          "match"
+        ],
+        "type": "object",
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/LexwareContactSummary"
+          },
+          "state": {
+            "type": "string"
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareCustomerCandidate"
+              }
+            ]
+          }
+        }
+      },
+      "LexwareImportPreviewResponse": {
+        "required": [
+          "loadedAt",
+          "total",
+          "new",
+          "linked",
+          "duplicates",
+          "items",
+          "truncated"
+        ],
+        "type": "object",
+        "properties": {
+          "loadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "new": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareImportPreviewItem"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
       "LexwareInternalDuplicate": {
         "required": [
           "system",
@@ -50021,6 +50624,14 @@
             "type": "boolean"
           },
           "syncDefault": {
+            "type": "boolean",
+            "default": false
+          },
+          "canOpen": {
+            "type": "boolean",
+            "default": false
+          },
+          "canImport": {
             "type": "boolean",
             "default": false
           }
@@ -51539,6 +52150,12 @@
           },
           "timesheets": {
             "type": "boolean"
+          },
+          "dryingPhases": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -54041,6 +54658,21 @@
           }
         }
       },
+      "PermissionGroupInfo": {
+        "required": [
+          "name",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
       "PermissionInfo": {
         "required": [
           "code",
@@ -54057,6 +54689,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -54273,6 +54909,17 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "staffUserIds": {
+            "maxItems": 50,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -56598,6 +57245,32 @@
           }
         }
       },
+      "RoleTemplate": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "RoomOverview": {
         "required": [
           "sections",
@@ -58186,6 +58859,17 @@
             "format": "time"
           },
           "excludedUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "staffUserIds": {
+            "maxItems": 50,
             "type": [
               "null",
               "array"
@@ -62279,6 +62963,81 @@
           }
         }
       },
+      "StaffingConflict": {
+        "required": [
+          "userId",
+          "kind",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "otherAssignmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "StaffingCopyRequest": {
+        "required": [
+          "sourceFrom",
+          "targetFrom"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "targetFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "StaffingCopyResult": {
+        "required": [
+          "assignments",
+          "rosters",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "assignments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rosters": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "StartDirectChatRequest": {
         "required": [
           "userId"
@@ -62288,6 +63047,22 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "StartLexwareImportRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareImportItem"
+            }
           }
         }
       },
@@ -66565,6 +67340,282 @@
             "type": "number",
             "format": "double",
             "default": 0
+          }
+        }
+      },
+      "TodayAssignment": {
+        "required": [
+          "assignmentId",
+          "day",
+          "order",
+          "startTime",
+          "endTime",
+          "kind",
+          "activity",
+          "bauakteId",
+          "number",
+          "title",
+          "address",
+          "latitude",
+          "longitude",
+          "navigationUrl",
+          "siteContactName",
+          "siteContactPhone",
+          "notes",
+          "people",
+          "resources",
+          "crewId",
+          "crewName",
+          "crewColor",
+          "warnings",
+          "conflicts",
+          "change",
+          "isMine",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssignmentKind"
+          },
+          "activity": {
+            "type": "string"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "navigationUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteContactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteContactPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceRef"
+            }
+          },
+          "crewId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "crewName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "crewColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffingConflict"
+            }
+          },
+          "change": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isMine": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TodayOverview": {
+        "required": [
+          "assignments",
+          "unstaffed",
+          "withConflicts",
+          "absent",
+          "free"
+        ],
+        "type": "object",
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayAssignment"
+            }
+          },
+          "unstaffed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withConflicts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "absent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CockpitMember"
+            }
+          },
+          "free": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            }
+          }
+        }
+      },
+      "TodayPlan": {
+        "required": [
+          "day",
+          "holiday",
+          "released",
+          "myAbsence",
+          "mine",
+          "upcoming",
+          "overview",
+          "canPlan"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "holiday": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "released": {
+            "type": "boolean"
+          },
+          "myAbsence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mine": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayAssignment"
+            }
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayAssignment"
+            }
+          },
+          "overview": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TodayOverview"
+              }
+            ]
+          },
+          "canPlan": {
+            "type": "boolean"
           }
         }
       },

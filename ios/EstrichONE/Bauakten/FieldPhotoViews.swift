@@ -40,8 +40,9 @@ struct FieldPhotoDrafts: View {
                     }
                 }
             }
+            let addTitle = photos.isEmpty ? "Fotos zum \(title) hinzufügen" : "Weitere Fotos hinzufügen"
             PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - photos.count), matching: .images) {
-                Label(photos.isEmpty ? "Fotos zum \(title) hinzufügen" : "Weitere Fotos hinzufügen", systemImage: "photo.badge.plus")
+                Label(addTitle, systemImage: "photo.badge.plus")
             }
             .disabled(photos.count >= FieldPhotos.max)
             .accessibilityIdentifier("fieldPhotosAdd")
@@ -94,10 +95,12 @@ struct FieldPhotosEditor: View {
                     }
                 }
             }
+            let addTitle = "Fotos zum \(field.label) hinzufügen"
+            let isSaving = saving
             PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - ids.count), matching: .images) {
                 HStack {
-                    Label("Fotos zum \(field.label) hinzufügen", systemImage: "photo.badge.plus")
-                    if saving {
+                    Label(addTitle, systemImage: "photo.badge.plus")
+                    if isSaving {
                         Spacer()
                         ProgressView()
                     }
@@ -114,7 +117,7 @@ struct FieldPhotosEditor: View {
     }
 
     private func load() async {
-        files = ((try? await model.active?.service.files(of: bauakteId)) ?? []).filter(\.isPhoto)
+        files = ((try? await model.active?.service?.files(of: bauakteId)) ?? []).filter(\.isPhoto)
     }
 
     private func add(_ items: [PhotosPickerItem]) async {

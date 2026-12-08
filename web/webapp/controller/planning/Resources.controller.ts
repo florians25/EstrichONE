@@ -53,7 +53,7 @@ export default class Resources extends BaseController {
 		const key = match.path.startsWith("/planung/geraete") || match.query.get("reiter") === "geraete" ? "geraete" : "kolonnen";
 		this.model().setProperty("/tab", key);
 		this.model().setProperty("/title", key === "geraete" ? "Geräte & Fahrzeuge" : "Kolonnen");
-		this.model().setProperty("/subtitle", key === "geraete" ? "Fahrzeuge, Pumpen und Maschinen für die Einsatzplanung" : "Kolonnen mit Kolonnenführer und Mitgliedern");
+		this.model().setProperty("/subtitle", key === "geraete" ? "Fahrzeuge, Pumpen und Maschinen für die Einsatzplanung" : "Kolonnen als Planungszeilen und Fahrzeugteams, Personen werden je Tag eingeteilt");
 		this.model().setProperty("/addText", addTexts[key]);
 		void this.load();
 	}
@@ -79,7 +79,7 @@ export default class Resources extends BaseController {
 		this.crewList = lookups?.crews ?? [];
 		const m = this.model();
 		m.setProperty("/teamsCrews", teamsCrews ?? { available: false });
-		m.setProperty("/crews", this.crewList.map((c) => ({ ...c, teamsChat: crewChats.get(c.id) ?? null, leaderName: this.name(c.leaderUserId), memberNames: c.memberUserIds.map((id) => this.name(id)).join(", ") || "–",
+		m.setProperty("/crews", this.crewList.map((c) => ({ ...c, teamsChat: crewChats.get(c.id) ?? null, leaderName: this.name(c.leaderUserId), memberNames: c.memberUserIds.map((id) => this.name(id)).join(", ") || "keine (Einteilung je Tag)",
 			load: crewLoad(c.id, range?.assignments ?? [], week) })));
 		const crewName = new Map(this.crewList.map((x) => [x.id, x.name]));
 		const resources = (lookups?.resources ?? []).map((r) => ({
@@ -185,9 +185,11 @@ export default class Resources extends BaseController {
 				minimumStaff: crew?.minimumStaff ?? null, number: crew?.number ?? "" },
 			fields: [
 				numberField("number", "Kolonnennummer", !crew),
-				{ key: "name", label: "Name der Kolonne", required: true, placeholder: "z. B. Kolonne Nord", maxLength: 100 },
-				{ key: "leaderUserId", label: "Kolonnenführer", type: "select", options: [{ key: "", text: "–" }, ...this.activePeople()] },
-				{ key: "memberUserIds", label: "Mitglieder", type: "multi", options: this.activePeople() },
+				{ key: "name", label: "Name der Kolonne", required: true, placeholder: "z. B. Kolonne Nord, Sprinter 1 oder Pumpe 2", maxLength: 100,
+					help: "Kolonnen sind Planungszeilen bzw. Fahrzeug- und Geräteteams. Personen werden je Tag und Einsatz eingeteilt." },
+				{ key: "leaderUserId", label: "Verantwortlich (optional)", type: "select", options: [{ key: "", text: "–" }, ...this.activePeople()] },
+				{ key: "memberUserIds", label: "Stammbesetzung (optional)", type: "multi", options: this.activePeople(),
+					help: "Wird beim Einplanen nur vorgeschlagen. Wer tatsächlich dabei ist, steht in der Tagesbesetzung des Einsatzes." },
 				{ key: "color", label: "Farbe in der Plantafel", type: "select", options: crewColors },
 				{ key: "minimumStaff", label: "Mindestbesetzung", type: "integer", min: 0, max: 100, unit: "Personen",
 					help: "Hinweis bei Urlaubsanträgen, wenn weniger anwesend wären (nicht blockierend). Leer: keine." },

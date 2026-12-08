@@ -77,7 +77,7 @@ public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser current
         {
             // Neue Clients wählen die Phase direkt (z. B. „Angebot erstellt“ oder „Geplant“).
             // Vom Server deaktivierter Status (z. B. „Trocknung“): Die Bauakte beginnt mit „In Ausführung“.
-            bauakte.ChangePhase(phases.IsUnavailable(phase) ? BauaktePhase.InProgress : phase);
+            bauakte.ChangePhase(await phases.IsUnavailableAsync(phase, cancellationToken) ? BauaktePhase.InProgress : phase);
         }
         else if (request.InitialStatus == BauakteStatus.Inquiry)
         {

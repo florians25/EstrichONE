@@ -1,6 +1,7 @@
 using EstrichOne.Api.Infrastructure.Hosting;
 using EstrichOne.Api.Infrastructure.Modules;
 using EstrichOne.Api.Modules.Bauakten.Exports;
+using EstrichOne.Api.Modules.Organization.Exports;
 using EstrichOne.Api.Modules.Sync.Exports;
 
 namespace EstrichOne.Api.Modules.Bauakten;
@@ -14,6 +15,7 @@ public sealed class BauaktenModule : IModule
         services.AddScoped<IBauakteAccess, BauakteAccess>();
         services.AddScoped<IDataInitializer, ScreedTypeSeed>();
         services.AddScoped<BauakteProjectValidator>();
+        services.AddScoped<IValueListUsage, BauakteValueListUsage>();
         services.AddScoped<IBauakteDataFill, BauakteDataFill>();
         services.AddScoped<IBauakteHistory, BauakteHistory>();
         services.AddScoped<BauakteCommands>();
@@ -23,7 +25,7 @@ public sealed class BauaktenModule : IModule
         services.AddScoped<BauakteAutoStatus>();
         services.AddScoped<IBauakteAutoStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());
         services.AddScoped<IBauakteExternalStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());
-        services.AddSingleton<BauaktePhaseAvailability>();
+        services.AddScoped<BauaktePhaseAvailability>();
         services.AddSingleton<BauakteAutoStartJob>();
         services.AddHostedService(sp => sp.GetRequiredService<BauakteAutoStartJob>());
         services.AddScoped<IBauakteRooms, BauakteRooms>();

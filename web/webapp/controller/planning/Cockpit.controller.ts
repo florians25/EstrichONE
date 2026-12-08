@@ -27,23 +27,24 @@ import Switch from "sap/m/Switch";
 import Icon from "sap/ui/core/Icon";
 import HTML from "sap/ui/core/HTML";
 import Item from "sap/ui/core/Item";
+import ListItem from "sap/ui/core/ListItem";
 import type { RouteMatch } from "../../util/router";
 import { del, get, post, put } from "../../util/api";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
-import { assignmentKinds, bauaktePhase, phaseOf, visiblePhases } from "../../util/labels";
+import { absenceKinds, assignmentKinds, bauaktePhase, offeredAssignmentKinds, phaseOf, visiblePhases } from "../../util/labels";
 import { uuidv7 } from "../../util/ids";
 import { draftOf, newDraft, openAssignment, planningLookups } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
 import { download } from "../../util/planningModels";
-import type { BacklogItem, BauakteDetail, CrewResponse, DirectoryUser, ResourceResponse } from "../../util/models";
+import type { AbsenceView, BacklogItem, BauakteDetail, CrewResponse, DirectoryUser, ResourceResponse } from "../../util/models";
 import type Cockpit from "../../control/Cockpit";
 import type { CockpitMode, CockpitPayload, CockpitRender, MenuItem } from "../../control/Cockpit";
 import type { BacklogCard, Urgency } from "../../control/CockpitBacklog";
 import LeafletMap from "../../control/LeafletMap";
 import {
-	cockpitDays, stepDay, visibleDays, hhmm, hours, minutes, ofTime, toSave, toTime, urgencyOf, type CockpitBoard, type DayPlan, type PlanAssignment, type PlanBatchResult, type PlanOperation,
-	type PlanReleaseInfo, type SaveAssignment,
+	cockpitDays, isWeekend, personDay, stepDay, visibleDays, hhmm, hours, minutes, ofTime, toSave, toTime, urgencyOf, withPerson, type CockpitBoard, type DayPlan,
+	type PersonDay, type PlanAssignment, type PlanBatchResult, type PlanOperation, type PlanReleaseInfo, type SaveAssignment,
 } from "../../util/cockpitModels";
 
 /** Schritt für Rückgängig/Wiederholen. */
@@ -79,6 +80,7 @@ export default class CockpitController extends BaseController {
 			mode: "week", anchor: isoDay(new Date()), period: "", subtitle: "", filterCount: 0, compact: false, weekend: false, canPlan: false, busy: false, error: "", render: null,
 			filter: { crews: [], region: "", status: "", search: "" }, crewOptions: [], regionOptions: [], statusOptions: [],
 			pool: { mode: "free", search: "", sort: "urgency", urgency: [] }, poolItems: [], poolCounts: {}, poolCount: 0, poolFacts: "", poolOpen: true,
+			poolTab: "sites", peopleFilter: { mode: "free", search: "" }, peopleItems: [], peopleHint: "",
 			kpi: { unplanned: 0, overdue: 0, assignments: 0, loadText: "–", loadState: "None", releaseText: "–", releaseState: "None", conflicts: 0, changed: 0 },
 			undoText: "", redoText: "", selectedCount: 0,
 		});
@@ -230,6 +232,7 @@ export default class CockpitController extends BaseController {
 		m.setProperty("/busy", false);
 		this.render();
 		this.renderPool();
+		this.renderPeople();
 	}
 
 	private header(all: string[]): void {
@@ -364,6 +367,48 @@ export default class CockpitController extends BaseController {
 		popover.openBy(e.getSource() as Button);
 	}
 
+	onPoolTab(): void { this.renderPeople(); }
+
+	onPeopleFilter(): void { this.renderPeople(); }
+
+	/** Tag, für den die Personenliste gilt: in der Tagesansicht der Tag, sonst heute (falls sichtbar) bzw. der erste Tag. */
+	private peopleDay(): string {
+		const days = this.days();
+		const today = isoDay(new Date());
+		return this.mode() === "day" ? days[0] : days.includes(today) ? today : days[0];
+	}
+
+	private renderPeople(): void {
+		const m = this.model();
+		const f = m.getProperty("/peopleFilter") as { mode: string; search: string };
+		const q = (f.search ?? "").trim().toLowerCase();
+		const day = this.peopleDay();
+		const rank = { free: 0, busy: 1, absent: 2 };
+		const items = this.peopleOn(day).filter((p) => (f.mode === "all" || p.state === "free") && (!q || p.name.toLowerCase().includes(q)))
+			.sort((a, b) => rank[a.state] - rank[b.state] || a.name.localeCompare(b.name, "de"));
+		m.setProperty("/peopleItems", items);
+		m.setProperty("/peopleHint", `Stand ${longDay(day)}. Auf Kolonne und Tag ziehen, um einzuteilen.`);
+	}
+
+	/** Tastatur: Person auswählen und über die Tagesbesetzung einer Kolonne einteilen. */
+	onPersonChoose(e: Event): void {
+		const id = String(e.getParameter("id" as never));
+		const person = this.people.find((p) => p.id === id);
+		const board = this.board;
+		if (!person || !board) return;
+		const day = this.peopleDay();
+		const select = new Select({ width: "100%", items: board.crews.map((c) => new Item({ key: c.id, text: c.name })) });
+		const dialog = new Dialog({
+			title: `${person.displayName} einteilen, ${longDay(day)}`, contentWidth: "24rem",
+			content: [new VBox({ items: [new Label({ text: "Kolonne", labelFor: select }), select] }).addStyleClass("sapUiSmallMargin")],
+			beginButton: new Button({ text: "Einteilen", type: "Emphasized", press: () => { dialog.close(); void this.staffPerson(id, person.displayName, select.getSelectedKey(), day); } }),
+			endButton: new Button({ text: "Abbrechen", press: () => dialog.close() }),
+			afterClose: () => dialog.destroy(),
+		});
+		this.v().addDependent(dialog);
+		dialog.open();
+	}
+
 	onTogglePool(): void {
 		const m = this.model();
 		const open = !m.getProperty("/poolOpen");
@@ -423,12 +468,84 @@ export default class CockpitController extends BaseController {
 
 	private find(id: string): PlanAssignment | undefined { return this.board?.assignments.find((a) => a.id === id); }
 
-	/** Mitglieder einer Kolonne an einem Tag (Tagesbesetzung bzw. Stamm). */
-	private membersOn(crewId: string | null, day: string): string[] {
-		if (!crewId) return [];
-		const crew = this.board?.crews.find((c) => c.id === crewId);
-		const cell = crew?.cells.find((c) => c.day === day);
-		return (cell?.members ?? crew?.members ?? []).map((p) => p.id);
+	/** Abwesenheit als kurzer Text (Krankheit heißt in der Planung „abwesend“). */
+	private absenceText(a: AbsenceView): string {
+		const label = (a as AbsenceView & { label?: string | null }).label;
+		return label && a.kind !== "sick" ? label : absenceKinds[a.kind] && a.kind !== "sick" ? absenceKinds[a.kind] : "abwesend";
+	}
+
+	/** Personen mit Status am Tag (frei, eingeteilt, abwesend) für Einteilung und Auswahl. */
+	private peopleOn(day: string): PersonDay[] {
+		const board = this.board;
+		return this.people.map((p) => personDay({ id: p.id, name: p.displayName }, day, board?.absences ?? [], board?.assignments ?? [], (a) => this.absenceText(a)));
+	}
+
+	/**
+	 * Person per Ziehen auf Kolonne und Tag einteilen: Sie kommt in die Tagesbesetzung aller Einsätze der Kolonne an dem Tag
+	 * (rückgängig machbar), ohne Einsatz in die Vorbesetzung des Tages.
+	 */
+	private async staffPerson(userId: string, name: string, crewId: string | null, day: string): Promise<void> {
+		const jobs = (this.board?.assignments ?? []).filter((a) => a.day === day && (a.crewId ?? null) === crewId);
+		if (!crewId) {
+			if (jobs.length !== 1) {
+				showToast("Bitte auf eine Kolonne ziehen oder den Einsatz öffnen und die Person dort auswählen.");
+				return;
+			}
+		}
+		const status = this.peopleOn(day).find((p) => p.id === userId);
+		const where = crewId ? this.crewInfo(crewId).crewName ?? "" : jobs[0].bauakteTitle;
+		if (jobs.length) {
+			const todo = jobs.filter((a) => !a.people.some((p) => p.id === userId));
+			if (!todo.length) {
+				showToast(`${name} ist bei ${where} am ${short(day)} schon eingeteilt.`);
+				return;
+			}
+			await this.perform(`${name} eingeteilt: ${where}, ${short(day)}`,
+				todo.map((a) => ({ op: "move", id: a.id, staffUserIds: withPerson(a.people.map((p) => p.id), userId, true) }) as PlanOperation),
+				todo.map((a) => ({ op: "move", id: a.id, staffUserIds: a.people.map((p) => p.id) }) as PlanOperation));
+			return;
+		}
+		try {
+			const cell = this.board?.crews.find((c) => c.id === crewId)?.cells.find((c) => c.day === day);
+			await put(`planning/crews/${crewId}/days/${day}/roster`, {
+				memberUserIds: withPerson((cell?.members ?? []).map((m) => m.id), userId, true), resourceIds: (cell?.vehicles ?? []).map((v) => v.id),
+				note: cell?.rosterNote ?? null,
+			});
+			showToast(`${name} für ${where} am ${short(day)} vorgesehen${status && status.state !== "free" ? `. Hinweis: ${status.text}` : ""}.`);
+			void this.load(false);
+		} catch (error) {
+			this.showError(error);
+		}
+	}
+
+	/** Tagesbesetzung übernehmen: vom vorherigen Arbeitstag auf den gewählten Tag oder aus der Vorwoche auf die Woche. */
+	onCopyStaffing(e: Event): void {
+		const week = (e.getSource() as unknown as { data(key: string): unknown }).data("scope") === "week";
+		const anchor = String(this.model().getProperty("/anchor"));
+		let source = addDays(anchor, -1);
+		while (!week && isWeekend(source)) source = addDays(source, -1);
+		const target = week ? mondayOf(anchor) : anchor;
+		const text = week
+			? `Tagesbesetzung der Woche ab ${short(addDays(target, -7))} auf die Woche ab ${short(target)} übernehmen?`
+			: `Tagesbesetzung vom ${longDay(source)} auf ${longDay(target)} übernehmen?`;
+		MessageBox.confirm(`${text} Kolonnen bekommen die Besetzung des Quelltages, Einsätze ohne Kolonne die Besetzung derselben Baustelle. `
+			+ "„Nur leere“ lässt bereits besetzte Einsätze unverändert.", {
+			title: "Besetzung übernehmen", actions: ["Nur leere", "Alle ersetzen", MessageBox.Action.CANCEL], emphasizedAction: "Nur leere",
+			onClose: async (action: string) => {
+				if (action !== "Nur leere" && action !== "Alle ersetzen") return;
+				try {
+					const result = await post<{ assignments: number; rosters: number; skipped: number }>("planning/staffing/copy", {
+						sourceFrom: week ? addDays(target, -7) : source, targetFrom: target, days: week ? 7 : 1, overwrite: action === "Alle ersetzen",
+					});
+					showToast(result.assignments + result.rosters === 0
+						? `Nichts übernommen${result.skipped ? `, ${result.skipped} bereits besetzt` : ""}.`
+						: `${result.assignments} ${result.assignments === 1 ? "Einsatz" : "Einsätze"} und ${result.rosters} Kolonnentage besetzt${result.skipped ? `, ${result.skipped} unverändert` : ""}.`);
+					void this.load(false);
+				} catch (error) {
+					this.showError(error);
+				}
+			},
+		});
 	}
 
 	private crewInfo(crewId: string | null): { crewName: string | null; crewColor: string | null } {
@@ -446,6 +563,7 @@ export default class CockpitController extends BaseController {
 				if (i >= 0) board.assignments.splice(i, 1);
 			} else if (op.op === "move" && i >= 0) {
 				const a = { ...board.assignments[i] };
+				if (op.staffUserIds) a.people = op.staffUserIds.map((id) => ({ id, name: this.people.find((p) => p.id === id)?.displayName ?? "…" }));
 				if (op.day) a.day = op.day;
 				if (op.changeCrew) Object.assign(a, { crewId: op.crewId ?? null, ...this.crewInfo(op.crewId ?? null) });
 				if (op.setTime) { a.startTime = op.startTime ?? null; a.endTime = op.endTime ?? null; }
@@ -457,7 +575,8 @@ export default class CockpitController extends BaseController {
 				const view: PlanAssignment = {
 					id: op.id, day: s.day, startTime: s.startTime, endTime: s.endTime, activity: s.activity, bauakteId: s.bauakteId,
 					bauakteNumber: template?.bauakteNumber ?? null, bauakteTitle: template?.bauakteTitle ?? "…", bauakteAddress: template?.bauakteAddress ?? null,
-					crewId: s.crewId, ...this.crewInfo(s.crewId), people: template?.people ?? [], resources: template?.resources ?? [], notes: s.notes,
+					crewId: s.crewId, ...this.crewInfo(s.crewId),
+					people: s.staffUserIds ? s.staffUserIds.map((pid) => ({ id: pid, name: this.people.find((p) => p.id === pid)?.displayName ?? "…" })) : template?.people ?? [], resources: template?.resources ?? [], notes: s.notes,
 					warnings: [], version: 0, kind: s.kind, bauakteStatus: template?.bauakteStatus ?? null, bauaktePhase: template?.bauaktePhase ?? null, sequence: op.sequence ?? 0, change: null,
 				};
 				if (i >= 0) board.assignments[i] = view;
@@ -537,14 +656,14 @@ export default class CockpitController extends BaseController {
 
 	private copyOp(a: PlanAssignment, day: string, crewId: string | null, start?: string | null): { op: PlanOperation; view: PlanAssignment } {
 		const id = uuidv7();
-		const save: SaveAssignment = { ...toSave(a, this.membersOn(a.crewId, a.day)), day, crewId };
-		if (crewId !== a.crewId) save.excludedUserIds = [];
+		// Die Tagesbesetzung wandert mit; auf einem anderen Tag gilt sie als Vorschlag und wird auf Konflikte geprüft.
+		const save: SaveAssignment = { ...toSave(a), day, crewId };
 		if (start) {
 			const length = minutes(a.startTime, a.endTime);
 			save.startTime = start;
 			save.endTime = a.endTime ? toTime(Math.min(23 * 60 + 45, ofTime(start) + length)) : null;
 		}
-		if (!save.crewId && save.userIds.length === 0) save.userIds = a.people.map((p) => p.id);
+		if (!save.crewId && !save.staffUserIds?.length) save.staffUserIds = a.people.map((p) => p.id);
 		return { op: { op: "upsert", id, assignment: save }, view: { ...a, id } };
 	}
 
@@ -561,6 +680,10 @@ export default class CockpitController extends BaseController {
 			await this.planBauakte(payload.id, crewId, day, start);
 			return;
 		}
+		if (payload.kind === "person") {
+			await this.staffPerson(payload.id, payload.label, crewId, day);
+			return;
+		}
 		const dragged = this.find(payload.id);
 		if (!dragged) return;
 		const ids = this.selected.includes(dragged.id) ? this.selected : [dragged.id];
@@ -569,7 +692,7 @@ export default class CockpitController extends BaseController {
 		const changeCrew = (dragged.crewId ?? null) !== crewId;
 		if (copy) {
 			const copies = group.map((a) => this.copyOp(a, addDays(a.day, delta), changeCrew ? crewId : a.crewId, a.id === dragged.id ? start : null));
-			if (copies.some((c) => c.op.op === "upsert" && !c.op.assignment.crewId && c.op.assignment.userIds.length === 0)) {
+			if (copies.some((c) => c.op.op === "upsert" && !c.op.assignment.crewId && !c.op.assignment.staffUserIds?.length)) {
 				showToast("Ohne Kolonne braucht ein Einsatz mindestens einen Mitarbeiter.");
 				return;
 			}
@@ -772,7 +895,7 @@ export default class CockpitController extends BaseController {
 		}
 		const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 		const sw = (style: string, text: string, cls = "eoCkLegendSw") => `<div class="eoCkLegendItem"><span class="${cls}" style="${style}"></span><span>${esc(text)}</span></div>`;
-		const kinds = Object.values(assignmentKinds).map((k) => sw(`background:${k.color}`, k.text)).join("");
+		const kinds = offeredAssignmentKinds((k) => session.moduleOn(k)).map(([, k]) => sw(`background:${k.color}`, k.text)).join("");
 		const html = `<div class="eoCkLegend">
 			<div class="eoCkLegendTitle">Terminarten (Farbleiste der Karte)</div><div class="eoCkLegendGrid">${kinds}</div>
 			<div class="eoCkLegendTitle">Auslastung (Balken je Zelle und Kolonne)</div><div class="eoCkLegendGrid">
@@ -841,7 +964,15 @@ export default class CockpitController extends BaseController {
 
 	onAdd(e: Event): void {
 		const crewId = String(e.getParameter("crewId" as never) || "") || null;
-		void openAssignment(newDraft(String(e.getParameter("day" as never)), crewId));
+		void openAssignment(this.draftFor(String(e.getParameter("day" as never)), crewId));
+	}
+
+	/** Neuer Einsatz in einer Zelle: Tagesbesetzung der Kolonne an dem Tag (auch Vorbesetzung ohne Einsatz) vorschlagen. */
+	private draftFor(day: string, crewId: string | null) {
+		const draft = newDraft(day, crewId);
+		const cell = crewId ? this.board?.crews.find((c) => c.id === crewId)?.cells.find((c) => c.day === day) : undefined;
+		if (cell?.members.length) draft.userIds = cell.members.map((m) => m.id);
+		return draft;
 	}
 
 	// ---- Schnellaktionen -------------------------------------------------------------------------------------------------
@@ -889,7 +1020,7 @@ export default class CockpitController extends BaseController {
 		this.selected = [];
 		await this.perform(group.length === 1 ? `„${group[0].bauakteTitle}“ entfernt` : `${group.length} Einsätze entfernt`,
 			group.map((a) => ({ op: "delete", id: a.id }) as PlanOperation),
-			group.map((a) => ({ op: "upsert", id: a.id, assignment: toSave(a, this.membersOn(a.crewId, a.day)), sequence: a.sequence ?? 0 }) as PlanOperation), [], group);
+			group.map((a) => ({ op: "upsert", id: a.id, assignment: toSave(a), sequence: a.sequence ?? 0 }) as PlanOperation), [], group);
 	}
 
 	/** Alle Einsätze einer Kolonne an einem Tag auf die übrigen Arbeitstage der Woche kopieren. */
@@ -971,7 +1102,7 @@ export default class CockpitController extends BaseController {
 		}
 		const crew = this.board?.crews.find((c) => c.id === crewId);
 		const items: MenuItem[] = [
-			{ text: "Einsatz planen …", icon: "sap-icon://add", disabled: !can, action: () => void openAssignment(newDraft(day, crewId)) },
+			{ text: "Einsatz planen …", icon: "sap-icon://add", disabled: !can, action: () => void openAssignment(this.draftFor(day, crewId)) },
 			{ text: "Zeitachse dieses Tages", icon: "sap-icon://gantt-bars", action: () => this.go({ ansicht: "day", datum: day }) },
 			{ text: "Karte und Fahrtreihenfolge", icon: "sap-icon://map-2", action: () => void this.openMap(day) },
 		];
@@ -1068,11 +1199,22 @@ export default class CockpitController extends BaseController {
 		const crew = this.board?.crews.find((c) => c.id === crewId);
 		const cell = crew?.cells.find((c) => c.day === day);
 		if (!crew || !cell) return;
-		const absence = new Map(cell.members.filter((m) => m.absenceNote).map((m) => [m.id, m.absenceNote]));
+		// Status jeder Person an dem Tag: frei, woanders eingeteilt oder abwesend (Urlaub, Schule …).
+		const status = new Map(this.peopleOn(day).map((p) => [p.id, p]));
 		const members = new MultiComboBox({
-			width: "100%", selectedKeys: cell.members.map((m) => m.id),
-			items: this.people.map((p) => new Item({ key: p.id, text: absence.has(p.id) ? `${p.displayName} (${absence.get(p.id)})` : p.displayName })),
+			width: "100%", selectedKeys: cell.members.map((m) => m.id), showSecondaryValues: true,
+			items: this.people.map((p) => {
+				const st = status.get(p.id);
+				const own = cell.members.some((m) => m.id === p.id);
+				return new ListItem({ key: p.id, text: p.displayName, additionalText: own && st?.state === "busy" ? "eingeteilt" : st?.text ?? "" });
+			}),
 		});
+		const previous = (() => {
+			let d = addDays(day, -1);
+			while (isWeekend(d)) d = addDays(d, -1);
+			return d;
+		})();
+		const prevMembers = crew.cells.find((c) => c.day === previous)?.members.map((m) => m.id);
 		const vehicles = new MultiComboBox({
 			width: "100%", selectedKeys: cell.vehicles.map((v) => v.id),
 			items: this.resources.map((r) => new Item({ key: r.id, text: `${r.name}${r.identifier ? ` (${r.identifier})` : ""}` })),
@@ -1083,7 +1225,9 @@ export default class CockpitController extends BaseController {
 				if (reset) await del(`planning/crews/${crewId}/days/${day}/roster`);
 				else await put(`planning/crews/${crewId}/days/${day}/roster`, { memberUserIds: members.getSelectedKeys(), resourceIds: vehicles.getSelectedKeys(), note: note.getValue() });
 				dialog.close();
-				showToast(reset ? "Stammbesetzung gilt wieder." : `Tagesbesetzung ${crew.name} am ${short(day)} gespeichert.`);
+				const absent = members.getSelectedKeys().map((k) => status.get(k)).filter((p) => p?.state === "absent");
+				showToast(reset ? "Vorbesetzung des Tages verworfen." : `Tagesbesetzung ${crew.name} am ${short(day)} gespeichert${absent.length
+					? `. Hinweis: ${absent.map((p) => `${p!.name} ${p!.text}`).join(", ")}` : ""}.`);
 				void this.load(false);
 			} catch (error) {
 				this.showError(error);
@@ -1093,15 +1237,25 @@ export default class CockpitController extends BaseController {
 			title: `Tagesbesetzung ${crew.name}, ${longDay(day)}`, contentWidth: "30rem",
 			content: [new VBox({
 				items: [
-					new Text({ text: "Gilt nur für diesen Tag: wer mitfährt und welches Fahrzeug/Gerät die Kolonne nutzt. Konflikte und „Wer fährt wohin“ richten sich danach." }).addStyleClass("eoMuted sapUiSmallMarginBottom"),
-					new Label({ text: "Mitarbeiter", labelFor: members }), members,
+					new Text({ text: "Personen sind nicht fest der Kolonne zugeordnet. Die Tagesbesetzung gilt für alle Einsätze der Kolonne an diesem Tag; "
+						+ "ohne Einsatz wird sie für spätere Einsätze vorgemerkt. Konflikte und „Wer fährt wohin“ richten sich danach." }).addStyleClass("eoMuted sapUiSmallMarginBottom"),
+					new Label({ text: "Eingeteilte Personen", labelFor: members }), members,
+					new HBox({ wrap: "Wrap", items: [
+						new Button({ text: "Stammbesetzung übernehmen", type: "Transparent", icon: "sap-icon://group", enabled: crew.members.length > 0,
+							tooltip: crew.members.length ? crew.members.map((p) => p.name).join(", ") : "Keine Stammbesetzung hinterlegt",
+							press: () => members.setSelectedKeys(crew.members.map((p) => p.id)) }),
+						new Button({ text: "Vom Vortag übernehmen", type: "Transparent", icon: "sap-icon://past", enabled: !!prevMembers?.length,
+							tooltip: prevMembers?.length ? `Besetzung vom ${short(previous)}` : "Vortag nicht im angezeigten Zeitraum oder ohne Besetzung",
+							press: () => members.setSelectedKeys(prevMembers ?? []) }),
+					] }),
 					new Label({ text: "Fahrzeuge und Geräte", labelFor: vehicles }).addStyleClass("sapUiSmallMarginTop"), vehicles,
 					new Label({ text: "Notiz", labelFor: note }).addStyleClass("sapUiSmallMarginTop"), note,
 				],
 			}).addStyleClass("sapUiSmallMargin")],
 			buttons: [
 				new Button({ text: "Speichern", type: "Emphasized", press: () => void save(false) }),
-				...(cell.rosterChanged ? [new Button({ text: "Stammbesetzung", press: () => void save(true) })] : []),
+				...(cell.rosterNote !== null || (cell.assignmentIds.length === 0 && cell.members.length > 0)
+					? [new Button({ text: "Vorbesetzung verwerfen", press: () => void save(true) })] : []),
 				new Button({ text: "Abbrechen", press: () => dialog.close() }),
 			],
 			afterClose: () => dialog.destroy(),

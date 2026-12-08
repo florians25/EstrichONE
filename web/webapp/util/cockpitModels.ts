@@ -3,8 +3,13 @@ import type { AbsenceView, AssignmentKind, AssignmentView as BaseAssignment } fr
 import type { CalendarOccurrence, PersonRef, ResourceRef } from "./planningModels";
 import { addDays, mondayOf, parseDay } from "./days";
 
+/** Konflikt einer eingeteilten Person: doppelt eingeteilt, abwesend (Urlaub, krank, Schule) oder Termin. */
+export interface StaffingConflict { userId: string; kind: "double" | "absence" | "appointment"; text: string; otherAssignmentId?: string | null }
+
 export interface PlanAssignment extends BaseAssignment {
+	/** Veraltet, immer leer: die Tagesbesetzung steht vollständig in `people`. */
 	excludedUserIds?: string[] | null;
+	conflicts?: StaffingConflict[] | null;
 	/** Fahrtreihenfolge (0 = nach Uhrzeit). */
 	sequence?: number;
 	/** Seit der Freigabe: neu bzw. geändert. */
@@ -43,26 +48,49 @@ export interface DayPlan {
 	withoutCrew: DayPlanStop[]; absent: CockpitMember[]; free: PersonRef[];
 }
 
+/**
+ * Einsatz speichern. `staffUserIds` ist die vollständige Tagesbesetzung; ohne Angabe schlägt der Server die Besetzung der Kolonne
+ * vor (Vorbesetzung des Tages, andere Einsätze der Kolonne am Tag, sonst Stammbesetzung) und ergänzt `userIds`.
+ */
 export interface SaveAssignment {
 	bauakteId: string; day: string; startTime: string | null; endTime: string | null; activity: string; crewId: string | null; userIds: string[];
-	resourceIds: string[]; notes: string | null; kind: AssignmentKind; excludedUserIds?: string[] | null;
+	resourceIds: string[]; notes: string | null; kind: AssignmentKind; staffUserIds?: string[] | null;
 }
 
 export type PlanOperation =
 	| { op: "upsert"; id: string; assignment: SaveAssignment; sequence?: number }
-	| { op: "move"; id: string; day?: string; changeCrew?: boolean; crewId?: string | null; setTime?: boolean; startTime?: string | null; endTime?: string | null; sequence?: number }
+	| { op: "move"; id: string; day?: string; changeCrew?: boolean; crewId?: string | null; setTime?: boolean; startTime?: string | null; endTime?: string | null; sequence?: number;
+		staffUserIds?: string[] }
 	| { op: "delete"; id: string };
 
 export interface PlanBatchResult { assignments: PlanAssignment[]; deletedIds: string[]; warnings: string[]; dryRun: boolean }
 
-/** Speicherbare Form eines Einsatzes (für Kopieren und Rückgängig). Zusätzliche Personen = nicht in der Kolonne des Tages. */
-export function toSave(a: PlanAssignment, crewMembers: string[]): SaveAssignment {
-	const members = new Set(crewMembers);
+/** Speicherbare Form eines Einsatzes (für Kopieren und Rückgängig) mit der vollständigen Tagesbesetzung. */
+export function toSave(a: PlanAssignment): SaveAssignment {
 	return {
 		bauakteId: a.bauakteId, day: a.day, startTime: a.startTime, endTime: a.endTime, activity: a.activity, crewId: a.crewId,
-		userIds: a.crewId ? a.people.map((p) => p.id).filter((id) => !members.has(id)) : a.people.map((p) => p.id),
-		resourceIds: a.resources.map((r) => r.id), notes: a.notes, kind: a.kind, excludedUserIds: a.excludedUserIds ?? [],
+		userIds: [], staffUserIds: a.people.map((p) => p.id), resourceIds: a.resources.map((r) => r.id), notes: a.notes, kind: a.kind,
 	};
+}
+
+/** Tagesbesetzung um eine Person ergänzen bzw. ohne sie (Reihenfolge bleibt). */
+export function withPerson(ids: string[], id: string, present: boolean): string[] {
+	return present ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((x) => x !== id);
+}
+
+/** Status einer Person an einem Tag für die Einteilung: abwesend (Urlaub …), eingeteilt (Baustellen) oder frei. */
+export interface PersonDay { id: string; name: string; state: "absent" | "busy" | "free"; text: string }
+
+export function personDay(person: { id: string; name: string }, day: string, absences: AbsenceView[], assignments: PlanAssignment[],
+	absenceText: (a: AbsenceView) => string): PersonDay {
+	const absence = absences.find((a) => a.userId === person.id && a.from <= day && day <= a.to);
+	if (absence) return { ...person, state: "absent", text: absenceText(absence) };
+	const sites = assignments.filter((a) => a.day === day && a.people.some((p) => p.id === person.id));
+	if (sites.length) {
+		const names = [...new Set(sites.map((a) => a.crewName ?? a.bauakteTitle))];
+		return { ...person, state: "busy", text: `eingeteilt: ${names.join(", ")}` };
+	}
+	return { ...person, state: "free", text: "frei" };
 }
 
 /** Minuten wie im Server (CockpitService.Minutes): ganztägig 8 h, ohne Ende bis 16 Uhr. */

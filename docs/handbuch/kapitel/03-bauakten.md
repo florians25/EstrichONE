@@ -24,10 +24,11 @@ an vielen Stellen automatisch. Die Status sind in vier Gruppen geordnet:
 | | **Pausiert** | Vorübergehend angehalten, z. B. weil die Baustelle nicht frei ist. |
 | | **Storniert** | Der Auftrag ist entfallen (mit Grund). Mit **Storno aufheben** lässt er sich wiederherstellen. |
 
-Die Status **Trocknung** und **Belegreif** sind vorerst deaktiviert. Sie erscheinen weder im Statusfluss noch in der
+Die Status **Trocknung** und **Belegreif** gibt es nur, wenn in **Einstellungen** → **Module** das Modul **Trocknung und
+Belegreife** eingeschaltet ist (ab Werk aus). Ist es ausgeschaltet, erscheinen sie weder im Statusfluss noch in der
 Statusauswahl, in den Reitern der Liste oder in den Apps; auf **In Ausführung** folgt direkt **Abgenommen**. CM-Messungen
 und der Stand der Räume (eingebracht, belegreif) werden weiter erfasst und angezeigt, ändern den Status aber nicht.
-Bauakten, die noch in einem dieser Status standen, hat EstrichONE auf **In Ausführung** gestellt; im Verlauf steht dazu
+Bauakten, die noch in einem dieser Status standen, stellt EstrichONE auf **In Ausführung**; im Verlauf steht dazu
 „Automatisch: Status „Trocknung“ und „Belegreif“ vorerst deaktiviert“.
 
 Abgeschlossene, stornierte und abgelehnte Bauakten heißen **Altakten**. Sie bleiben vollständig erhalten und sind über die
@@ -67,8 +68,8 @@ stehen gesammelt im letzten Schritt, damit Sie die Eckdaten zügig der Reihe nac
 1. Klicken Sie oben auf **Neue Bauakte** (oder in der Bauaktenliste auf **Neue Bauakte** bzw. **Neue Anfrage**).
 2. **Kunde:** Geben Sie den Namen ein. Schon beim Tippen schlägt EstrichONE vorhandene Kunden vor; ein Klick übernimmt
    den Kunden mit allen Angaben. Für einen neuen Kunden wählen Sie **Person** oder **Firma** und ergänzen Anschrift,
-   Telefon und E-Mail. Ist Lexware Office verbunden und haben Sie die Rechte, Belege zuzuordnen und Kunden zu
-   bearbeiten, übernimmt **Aus Lexware Office übernehmen …** einen Kontakt direkt aus Lexware Office (mit
+   Telefon und E-Mail. Ist Lexware Office verbunden und haben Sie die Rechte **Kunden aus Lexware übernehmen**
+   und **Kontakte bearbeiten**, übernimmt **Aus Lexware Office übernehmen …** einen Kontakt direkt aus Lexware Office (mit
    Dublettenprüfung; schon verknüpfte Kontakte werden einfach verwendet). Ohne Verbindung oder Recht ist die
    Schaltfläche ausgeblendet.
 3. Klicken Sie auf **Weiter**. Der Server prüft jetzt auf **Dubletten**, nach Name, Telefon, E-Mail und Anschrift.
@@ -200,8 +201,10 @@ Die Schaltflächen im Kopf:
 | **E-Mail an Baustellenkontakt** | Öffnet Ihr E-Mail-Programm |
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
-**Bauakte als PDF.** Der Bericht ist wie ein Lieferschein aus einem ERP-System aufgebaut. Jede Seite trägt denselben Kopf:
-links Ihr Firmenlogo, rechts der Titel **Bauakte** mit Bauvorhaben-Nr., Datum und „Seite x von y“, darunter eine Linie.
+**Bauakte als PDF.** Der Bericht ist wie ein Lieferschein aus einem ERP-System aufgebaut. Seite 1 trägt links Ihr
+Firmenlogo, rechts den Titel **Bauakte** mit Bauvorhaben-Nr., Datum und „Seite x von y“, darunter eine Linie. Ab Seite 2
+steht kein Logo mehr im Kopf: links der Titel **Bauakte**, rechts an derselben Stelle Bauvorhaben-Nr., Datum und
+„Seite x von y“, darunter eine feine Linie.
 Seite 1 nennt groß das Bauvorhaben und darunter den **Steckbrief** als zweispaltiges Feldraster: zuerst die **Wichtigsten
 Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit,
 Tätigkeit und Kolonne, Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt danach
@@ -235,13 +238,14 @@ Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf d
 Ansprechpartner vor Ort). Der Bericht zeigt nur, was Sie sehen dürfen: Einsatzplanung nur mit eingeschaltetem Modul
 „Disposition und Kolonnenplanung“ und dem Recht „Einsatzplanung sehen“, Lexware Office nur mit eingeschaltetem Modul Lexware Office und
 dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, Erstbegehung und Belegreife nur mit eingeschaltetem Modul
-„Erstbegehung und Protokolle“. Offene Mängel und Aufgaben
+„Erstbegehung“. Offene Mängel und Aufgaben
 erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Bericht vom Server.
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
 abgelegt. Alle PDFs (Bestellung, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung:
-Firmenlogo im Kopf, Tabellen mit Linien, Fußzeile mit Firmendaten und Seitenzahl. Die Materialliste ist als Formular zum
-Ausfüllen gestaltet (Kapitel 7).
+Firmenlogo im Kopf von Seite 1, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und „Seite x von y“, Tabellen mit Linien,
+Fußzeile mit Firmendaten. Die Materialliste ist als Formular zum Ausfüllen gestaltet (Kapitel 7), das Logo steht auch dort
+nur auf Seite 1.
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als
 Beteiligter ein, um zu bearbeiten.“ mit dem Link **Mich als Beteiligten eintragen**. Alle Inhalte (Fotos, Dokumente,
@@ -412,8 +416,10 @@ Alles zur Erstbegehung steht im eigenen Reiter **Dokumentation** → **Erstbegeh
 - **Nicht erforderlich** vermerkt, dass keine Erstbegehung nötig ist (mit optionaler Begründung); **Vermerk aufheben**
   macht das rückgängig.
 
-Ist in **Einstellungen** → **Module** „Erstbegehung und Protokolle“ ausgeschaltet, entfallen die Reiter
-**Erstbegehung** und **CM-Messungen**.
+Ist in **Einstellungen** → **Module** „Erstbegehung“ ausgeschaltet, entfallen die Reiter **Erstbegehung** und
+**CM-Messungen**, der Hinweis „Erstbegehung: Offen“ im Kopf, das Erstbegehungsprotokoll als PDF und die Terminart
+**Erstbegehung** in der Planung. Bereits erfasste Erstbegehungen und geplante Termine bleiben gespeichert und erscheinen
+nach dem Einschalten wieder.
 
 So führen Sie die Erstbegehung durch:
 
@@ -520,13 +526,15 @@ neben dem Titel (oder <kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd>) blätter
 Sie zu einem beliebigen Tag, **Heute** führt zurück. Die Adresse merkt sich den Tag, so lässt er sich als Link
 weitergeben.
 
-- **Kennzahlen** oben: Einsätze des Tages (mit Hinweisen auf Konflikte), offene Aufgaben und Mängel (mit
-  überfälligen), Freigaben für Sie, fällige Wiedervorlagen, offene Anfragen und neue Tickets. Ein Klick öffnet die
-  passende Liste.
-- **Einsätze** links als Zeitleiste je Kolonne (mit Kolonnenfarbe, Anzahl Einsätze und Personen): Beginn und Ende,
-  Bauakte und Adresse, Art des Einsatzes, Team, Geräte, Notiz und Hinweise. Ein Klick öffnet die Einsätze der Bauakte;
-  **Cockpit** und **Kolonnenplanung** öffnen denselben Tag dort. Ist nichts eingeplant, bietet die Karte **Einsatz
-  planen** an. Darunter stehen die **Abwesenden** des Tages.
+- **Meine Einsätze heute** steht oben links: alle Einsätze, für die Sie an dem Tag eingeteilt sind (Tagesbesetzung,
+  nicht die Kolonne). Je Einsatz Uhrzeit, Bauakte, Art, Adresse mit **Route** (öffnet die Navigation),
+  Ansprechpartner vor Ort, wer mit Ihnen eingeteilt ist, Notiz und Hinweise; Kolonne bzw. Fahrzeugteam und Geräte stehen
+  als Nebeninfo darunter. Sind Sie an dem Tag abwesend oder ist ein Feiertag, steht das als Hinweis darüber.
+- **Nächste Einsätze** zeigt Ihre Einsätze der folgenden 14 Tage mit Tag, Uhrzeit, Baustelle und Mitarbeitenden.
+- **Alle Einsätze** (nur mit dem Recht zur Planung, z. B. Disposition und Bauleitung): alle Einsätze des Tages nach
+  Uhrzeit mit Tagesbesetzung. **Niemand eingeteilt** ist rot markiert, Konflikte (doppelt eingeteilt, abwesend, Termin)
+  orange. Darunter stehen die Mitarbeiter **ohne Einsatz** und die **Abwesenden** des Tages. **Cockpit** und
+  **Kolonnenplanung** öffnen denselben Tag dort; ist nichts eingeplant, bietet die Karte **Einsatz planen** an.
 - **Rechts** die offenen Punkte (Stand jetzt): Lieferungen des Tages, Wiedervorlagen (mit **Erledigt**), Freigaben,
   Aufgaben und Mängel, neue Tickets, offene Anfragen. Leere Bereiche fasst eine grüne Zeile „Nichts offen: …“
   zusammen. Es folgen die zuletzt geänderten Bauakten und (für Administratoren) der **Systemstatus** (Sicherung,

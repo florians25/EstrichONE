@@ -28,6 +28,9 @@ public sealed class LexwareModule : IModule
         services.AddScoped<SalesVoucherService>();
         services.AddScoped<LexwareAutoAssignService>();
         services.AddScoped<LexwareBauakteStatusService>();
+        services.AddScoped<LexwareCustomerImport>();
+        services.AddSingleton<LexwareImportJob>();
+        services.AddHostedService(provider => provider.GetRequiredService<LexwareImportJob>());
         services.AddSingleton<LexwareChangeSyncJob>();
         services.AddHostedService(provider => provider.GetRequiredService<LexwareChangeSyncJob>());
         services.AddScoped<ICustomerReferenceSource, LexwareCustomerReferences>();

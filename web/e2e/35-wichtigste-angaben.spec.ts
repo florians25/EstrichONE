@@ -20,9 +20,9 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   });
   expect(created.status).toBe(201);
 
-  // Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung von; Bemerkungen leer, aber sichtbar.
+  // Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Wunschtermin; Bemerkungen leer, aber sichtbar.
   await page.goto(`/bauakten/${id}`);
-  await expect(factLabels(page)).toHaveText(['Estrichart', 'Nenndicke', 'Gesamtfläche', 'Fußbodenheizung', 'Ausführung von'], { timeout: 30_000 });
+  await expect(factLabels(page)).toHaveText(['Estrichart', 'Nenndicke', 'Gesamtfläche', 'Fußbodenheizung', 'Wunschtermin'], { timeout: 30_000 });
   await expect(keyFacts(page)).toContainText('65 mm');
   const remarks = page.locator('.eoFreeText').filter({ visible: true }).filter({ hasText: 'Bemerkungen' });
   await expect(remarks).toContainText('Keine Bemerkungen');
@@ -44,7 +44,7 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
 
   // Verwaltung: Auswahl ändern (entfernen, hinzufügen, verschieben), höchstens fünf.
   await page.goto('/verwaltung/stammdaten');
-  await page.locator('.eoMdNavList').getByText('Wichtigste Angaben', { exact: true }).click();
+  await page.locator('.eoMdList').getByText('Wichtigste Angaben', { exact: true }).click();
   const pane = page.locator('[id$="keyFieldsPane"]');
   const table = pane.locator('[id$="keyFieldTable"]');
   await expect(table.getByRole('row')).toHaveCount(6);
@@ -52,7 +52,7 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   await expect(pane.getByText('Vorgabe', { exact: true })).toBeVisible();
   await shot(page, 'wichtigste-angaben-verwaltung');
 
-  for (const label of ['Fußbodenheizung', 'Ausführung von', 'Gesamtfläche']) {
+  for (const label of ['Fußbodenheizung', 'Wunschtermin', 'Gesamtfläche']) {
     await table.getByRole('button', { name: `${label} entfernen` }).click();
   }
   await expect(table.getByRole('row')).toHaveCount(3);
@@ -66,7 +66,8 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   await expect(table.getByRole('row').nth(2)).toContainText('Priorität');
   await table.getByRole('button', { name: 'Priorität nach oben' }).click();
   await expect(table.getByRole('row').nth(1)).toContainText('Priorität');
-  await pane.locator('[id$="keyFieldSave"]').click();
+  await expect(page.locator('[id$="mdFooter"]')).toContainText('Ungespeicherte Änderungen');
+  await page.locator('[id$="mdSave"]').click();
   await expect(toast(page)).toHaveText('Wichtigste Angaben gespeichert');
   const saved = await apiCall<{ keyFields: string[]; isDefault: boolean }>(page, 'GET', '/api/v1/forms/bauakte/key-fields');
   expect(saved.json).toMatchObject({ keyFields: ['priority', 'screedType', 'nominalThicknessMm'], isDefault: false });

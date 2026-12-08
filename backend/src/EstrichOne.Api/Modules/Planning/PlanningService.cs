@@ -2,6 +2,7 @@ using System.Globalization;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
+using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Planning;
@@ -16,7 +17,12 @@ public sealed record AssignmentView(
     string? BauakteAddress, Guid? CrewId, string? CrewName, string? CrewColor, IReadOnlyList<PersonRef> People,
     IReadOnlyList<ResourceRef> Resources, string? Notes, IReadOnlyList<string> Warnings, long Version,
     AssignmentKind Kind = AssignmentKind.Screed, TimeOnly? EndTime = null, BauakteStatus? BauakteStatus = null,
-    IReadOnlyList<Guid>? ExcludedUserIds = null, int Sequence = 0, string? Change = null, BauaktePhase? BauaktePhase = null);
+    IReadOnlyList<Guid>? ExcludedUserIds = null, int Sequence = 0, string? Change = null, BauaktePhase? BauaktePhase = null,
+    IReadOnlyList<StaffingConflict>? Conflicts = null);
+
+/// <summary>Konflikt einer eingeteilten Person: „double“ (am selben Tag doppelt eingeteilt), „absence“ (Urlaub, krank, Schule …), „appointment“ (Termin).</summary>
+/// <param name="OtherAssignmentId">Bei „double“: der andere Einsatz.</param>
+public sealed record StaffingConflict(Guid UserId, string Kind, string Text, Guid? OtherAssignmentId = null);
 
 /// <param name="TypeId">Abwesenheitsart (Krankheitsarten ohne Recht als „Sonstige Abwesenheit“).</param>
 /// <param name="Label">Bezeichnung der Art für die Anzeige (Krankheit ohne Recht: „Abwesend“).</param>
@@ -41,7 +47,7 @@ public sealed record PlanningRange(
     IReadOnlyList<CalendarOccurrence>? Appointments = null, IReadOnlyList<Holiday>? Holidays = null);
 
 /// <summary>Einsätze lesen und auf Konflikte prüfen (Doppelbelegung von Personen und Geräten, Abwesenheiten).</summary>
-public sealed class PlanningService(EstrichOneDbContext db, CalendarService calendar, HrService hr)
+public sealed class PlanningService(EstrichOneDbContext db, CalendarService calendar, HrService hr, ISystemSettings systemSettings)
 {
     private static readonly Dictionary<AbsenceKind, string> AbsenceNames = new()
     {
@@ -49,8 +55,14 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         [AbsenceKind.Other] = "abwesend", [AbsenceKind.SpecialLeave] = "im Sonderurlaub", [AbsenceKind.School] = "in der Berufsschule",
     };
 
-    public async Task<PlanningRange> RangeAsync(DateOnly from, DateOnly to, Guid? onlyForUser, CancellationToken cancellationToken)
+    /// <summary>
+    /// Einsätze, Abwesenheiten und Termine eines Zeitraums. Termine der Art „Erstbegehung“ entfallen, solange das Modul
+    /// „Erstbegehung“ aus ist (sie bleiben gespeichert und erscheinen nach dem Einschalten wieder); Konflikte berücksichtigen sie
+    /// weiterhin. <paramref name="includeHidden"/>: auch diese (Antwort auf eine Änderung genau dieses Einsatzes).
+    /// </summary>
+    public async Task<PlanningRange> RangeAsync(DateOnly from, DateOnly to, Guid? onlyForUser, CancellationToken cancellationToken, bool includeHidden = false)
     {
+        var hideInitialInspections = !includeHidden && !(await systemSettings.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Inspections);
         var assignments = await db.Set<Assignment>().AsNoTracking().Where(a => a.Day >= from && a.Day <= to).ToListAsync(cancellationToken);
         var crews = await db.Set<Crew>().AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
         var absences = await db.Set<Absence>().AsNoTracking().Where(a => a.From <= to && a.To >= from).ToListAsync(cancellationToken);
@@ -59,10 +71,8 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         var releases = (await db.Set<PlanRelease>().AsNoTracking().Where(r => r.Day >= from && r.Day <= to).ToListAsync(cancellationToken))
             .ToDictionary(r => r.Day, r => r.Items().ToDictionary(i => i.AssignmentId, i => i.Version));
 
-        // Tagesbesetzung (CrewDay) ersetzt an dem Tag die Stammbesetzung der Kolonne.
-        IReadOnlyList<Guid> PeopleOf(Assignment a) => a.PeopleWith(a.CrewId is { } crewId
-            ? rosters.TryGetValue((crewId, a.Day), out var roster) ? roster.MemberUserIds : crews.TryGetValue(crewId, out var crew) ? crew.MemberUserIds : []
-            : []);
+        // Tagesbesetzung: maßgeblich sind die im Einsatz eingeteilten Personen, nicht die Mitglieder der Kolonne.
+        static IReadOnlyList<Guid> PeopleOf(Assignment a) => a.People;
         IReadOnlyList<Guid> ResourcesOf(Assignment a) => a.CrewId is { } c && rosters.TryGetValue((c, a.Day), out var r)
             ? a.ResourceIds.Union(r.ResourceIds).ToList() : a.ResourceIds;
 
@@ -105,10 +115,17 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
 
         string Name(Guid id) => users.GetValueOrDefault(id) ?? "Unbekannt";
 
-        var views = assignments.OrderBy(a => a.Day).ThenBy(a => a.Sequence == 0 ? int.MaxValue : a.Sequence).ThenBy(a => a.StartTime).ThenBy(a => a.Activity).Select(a =>
+        var views = assignments.Where(a => !hideInitialInspections || a.Kind != AssignmentKind.InitialInspection)
+            .OrderBy(a => a.Day).ThenBy(a => a.Sequence == 0 ? int.MaxValue : a.Sequence).ThenBy(a => a.StartTime).ThenBy(a => a.Activity).Select(a =>
         {
             var warnings = new List<string>();
+            var conflicts = new List<StaffingConflict>();
             var people = PeopleOf(a);
+            if (people.Count == 0)
+            {
+                warnings.Add("Noch niemand eingeteilt.");
+            }
+
             var (spanFrom, spanTo) = a.Span();
             bool Overlaps(Assignment other)
             {
@@ -120,20 +137,28 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
             var dayEnd = spanTo == TimeOnly.MaxValue ? a.Day.AddDays(1).ToDateTime(TimeOnly.MinValue) : a.Day.ToDateTime(spanTo);
             foreach (var person in people)
             {
-                if (allOfDays.Any(other => Overlaps(other) && PeopleOf(other).Contains(person)))
+                // Mehrere Einsätze derselben Kolonne am Tag sind eine Tour (Fahrtreihenfolge), kein Konflikt.
+                if (allOfDays.FirstOrDefault(other => Overlaps(other) && PeopleOf(other).Contains(person) && !(a.CrewId is not null && other.CrewId == a.CrewId))
+                    is { } twice)
                 {
-                    warnings.Add($"{Name(person)} ist an diesem Tag mehrfach eingeplant.");
+                    var text = $"{Name(person)} ist an diesem Tag mehrfach eingeplant.";
+                    warnings.Add(text);
+                    conflicts.Add(new StaffingConflict(person, "double", text, twice.Id));
                 }
 
                 if (allAbsences.FirstOrDefault(abs => abs.UserId == person && abs.Covers(a.Day)) is { } absence)
                 {
                     var half = (a.Day == absence.From && absence.HalfDayStart) || (a.Day == absence.To && absence.HalfDayEnd);
-                    warnings.Add($"{Name(person)} ist {AbsenceNames[HrService.Mask(absence.Kind, maySeeSickness)]}{(half ? " (halber Tag)" : string.Empty)}.");
+                    var text = $"{Name(person)} ist {AbsenceNames[HrService.Mask(absence.Kind, maySeeSickness)]}{(half ? " (halber Tag)" : string.Empty)}.";
+                    warnings.Add(text);
+                    conflicts.Add(new StaffingConflict(person, "absence", text));
                 }
 
                 if (busy.FirstOrDefault(o => o.Start < dayEnd && dayStart < o.End && o.People.Any(p => p.Id == person)) is { } appointment)
                 {
-                    warnings.Add($"{Name(person)} hat zur selben Zeit den Termin „{appointment.Title}“.");
+                    var text = $"{Name(person)} hat zur selben Zeit den Termin „{appointment.Title}“.";
+                    warnings.Add(text);
+                    conflicts.Add(new StaffingConflict(person, "appointment", text));
                 }
             }
 
@@ -155,7 +180,7 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
                 a.ResourceIds.Where(resources.ContainsKey).Select(id => new ResourceRef(id, resources[id].Name, resources[id].Kind)).ToList(),
                 a.Notes, warnings.Distinct().ToList(), a.Version, a.Kind, a.EndTime, bauakte?.Status, a.ExcludedUserIds, a.Sequence,
                 releases.TryGetValue(a.Day, out var released) ? released.TryGetValue(a.Id, out var version) ? version == a.Version ? null : "changed" : "new" : null,
-                bauakte?.Phase);
+                bauakte?.Phase, conflicts);
         }).ToList();
 
         return new PlanningRange(from, to, views,
