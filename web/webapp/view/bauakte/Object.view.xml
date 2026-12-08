@@ -35,8 +35,10 @@
 				</uxap:snappedContent>
 				<uxap:actions>
 					<!-- Status (Phase) wählen: Dialog mit allen Phasen in Gruppen und Hinweis auf die automatischen Wechsel -->
-					<Button id="statusButton" text="Status: {parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"
-						icon="sap-icon://flag" enabled="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }" press=".onStatusDialog"
+					<!-- Sichtbar nur die Phase (Fahne als Zeichen für Status), damit Bearbeiten und Aktionen auch bei „In Ausführung“ Platz haben;
+					     Screenreader hören „Status: …“ über statusLabel. -->
+					<Button id="statusButton" text="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseText'}"
+						icon="sap-icon://flag" tooltip="Status ändern" enabled="{= ${akte>/canEdit} &amp;&amp; ${akte>/phase} !== 'cancelled' }" press=".onStatusDialog"
 						ariaLabelledBy="statusLabel"/>
 					<Button text="{i18n>akte.takeOver}" type="Emphasized" icon="sap-icon://accept" press=".onTakeOver"
 						visible="{= ${akte>/canEdit} &amp;&amp; (${akte>/phase} === 'inquiry' || ${akte>/phase} === 'quoted') }"/>
@@ -75,12 +77,8 @@
 						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 					</Button>
-					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}">
-						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-					</Button>
+					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">
-						<!-- Bearbeiten und Aktionen bleiben immer sichtbar (auch bei langem Status wie „In Ausführung“); vorher wandern Chat und Material ins Überlaufmenü. -->
-						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 						<menu>
 							<Menu>
 								<MenuItem text="Letzte Aktivitäten …" icon="sap-icon://history" press=".onActivities"/>
