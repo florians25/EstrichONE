@@ -91,6 +91,7 @@ final class ScreenshotDirector {
         for scene in scenes {
             // „…-quer“: gleicher Bildschirm im Querformat (iPad; gedreht wird der Simulator vom Skript).
             let base = scene.hasSuffix("-quer") ? String(scene.dropLast(5)) : scene
+            requestOrientation(landscape: scene.hasSuffix("-quer"))
             prepare(base, model: model())
             if base == "uebertragung" || base == "sync-warteschlange" { await queueSamples(model: model()) }
             current = base
@@ -237,6 +238,18 @@ final class ScreenshotDirector {
         if scene == "meldung-it" || scene == "meldung-aufnehmen" { return 3400 }
         if scene == "meldung-anleitung" { return 4600 }
         return sheets.contains { scene.hasPrefix($0) } ? 2800 : 2000
+    }
+
+    /// „…-quer“: Querformat bei der Szene anfragen. Auf dem CI-Runner dreht sich der Simulator weder über Tastenkürzel
+    /// (Bedienungshilfen-Recht fehlt) noch über XCUIDevice; die Anfrage der App ist der verbleibende Weg.
+    private func requestOrientation(landscape: Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .pad,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let isLandscape = scene.effectiveGeometry.interfaceOrientation.isLandscape
+        guard landscape != isLandscape else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscapeRight : .portrait)) { error in
+            print("ScreenshotDirector: Ausrichtung nicht geändert: \(error.localizedDescription)")
+        }
     }
 
     private func writeOrientation() {
