@@ -30,7 +30,16 @@ internal static class AccessEndpoints
             .AllowPendingDevice().AllowPortalUser();
 
         access.MapGet("/permissions", () => TypedResults.Ok(Permissions.All))
-            .WithName("GetPermissionCatalog").WithSummary("Alle verfügbaren Rechte")
+            .WithName("GetPermissionCatalog").WithSummary("Alle verfügbaren Rechte mit Bereich, kurzem Namen und Erklärung")
+            .RequirePermission(Permissions.RolesManage);
+
+        access.MapGet("/permission-groups", () => TypedResults.Ok(Permissions.Groups))
+            .WithName("GetPermissionGroups").WithSummary("Bereiche der Rechtevergabe in fester Reihenfolge mit kurzer Erklärung")
+            .RequirePermission(Permissions.RolesManage);
+
+        access.MapGet("/role-templates", () => TypedResults.Ok(RoleTemplates.All))
+            .WithName("GetRoleTemplates")
+            .WithSummary("Vorlagen für neue Rollen (Bauleitung, Büro, Kolonnenführer, Mitarbeiter Baustelle); Baustellenvorlagen ohne Lexware Office")
             .RequirePermission(Permissions.RolesManage);
 
         access.MapGet("/roles", GetRolesAsync)

@@ -207,4 +207,17 @@ struct LexwareAssignmentTests {
         #expect(try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(json.utf8)).canAssign == true)
         #expect(try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(#"{"vouchers":[]}"#.utf8)).canAssign == nil)
     }
+
+    @Test("Ohne Recht „Belege und Beträge sehen“ ausgeblendet, PDF nur mit „Beleg-PDF öffnen“")
+    func permissions() throws {
+        let on = AppModules(states: ["lexware": true])
+        #expect(!Lexware.visible(modules: on, permissions: ["bauakten.read", "diary.write"]), "Mitarbeiter Baustelle: ausgeblendet")
+        #expect(!Lexware.visible(modules: AppModules(states: ["lexware": false]), permissions: ["invoices.read"]))
+        #expect(Lexware.visible(modules: on, permissions: ["invoices.read"]))
+        let legacy = try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(response.utf8))
+        #expect(Lexware.canOpen(legacy), "ältere Server ohne Angabe: der Server prüft beim Öffnen")
+        let denied = try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(#"{"vouchers":[],"canOpen":false}"#.utf8))
+        #expect(!Lexware.canOpen(denied))
+        #expect(!Lexware.noPdfPermission.contains("–"))
+    }
 }

@@ -8,7 +8,7 @@ namespace EstrichOne.Api.Modules.Access;
 
 /// <summary>
 /// Standardrollen (docs/reengineering/03, Abschnitt 6). Sie werden angelegt, wenn sie fehlen, und danach nicht
-/// mehr verändert – mit einer Ausnahme: Die Administratorrolle erhält immer alle Rechte des Katalogs.
+/// mehr verändert, mit einer Ausnahme: Die Administratorrolle erhält immer alle Rechte des Katalogs.
 /// </summary>
 internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
 {
@@ -30,7 +30,7 @@ internal sealed class StandardRoles(EstrichOneDbContext db) : IDataInitializer
             P.BauaktenRead, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenDelete, P.BauaktenAssign,
             P.ContactsRead, P.ContactsEdit, P.ContactsDelete, P.FilesUpload, P.FilesDelete, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
             P.PlanningRead, P.PlanningManage, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.DevicesRead, P.DevicesSelfEnroll,
-            P.NotificationsSend, P.ChatUse, P.ChatAdmin, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.InvoicesAssign,
+            P.NotificationsSend, P.ChatUse, P.ChatAdmin, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.InvoicesAssign, P.LexwareOpen, P.LexwareContacts,
             P.QuotationsPrepare, P.QuotationsRead, P.OrderConfirmationsRead, P.OrderConfirmationsEdit, P.SalesInvoicesRead, P.SalesInvoicesEdit,
             P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage,
             P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,

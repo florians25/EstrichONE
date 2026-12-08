@@ -224,6 +224,8 @@ public struct BauakteLexware: Decodable, Equatable, Sendable {
     public let summary: String?
     /// Der Benutzer darf Belege zuordnen und Zuordnungen lösen (Recht „Belege zuordnen“; ältere Server: fehlt).
     public let canAssign: Bool?
+    /// Der Benutzer darf Belege als PDF öffnen (Recht „Beleg-PDF öffnen“, `lexware.open`; ältere Server: fehlt).
+    public let canOpen: Bool?
 }
 
 /// Beleg zum Zuordnen (`GET bauakten/{id}/lexware/candidates`): Vorschläge mit Grund, vom Server gerankt.
@@ -373,6 +375,18 @@ public enum Lexware {
     public static let draftHint = "Für Entwürfe stellt Lexware Office kein PDF bereit."
     public static let offlineHint = "Das PDF ist nur mit Verbindung zum Server verfügbar."
     public static let differsText = "weicht von EstrichONE ab"
+    public static let noPdfPermission = "Zum Öffnen des PDF fehlt Ihnen das Recht „Beleg-PDF öffnen“."
+
+    /// Lexware Office nur mit eingeschaltetem Modul und dem Recht „Belege und Beträge sehen“ (`invoices.read`). Ohne dieses
+    /// Recht blendet die App Lexware Office vollständig aus, auch am Kunden (Mitarbeiter auf der Baustelle).
+    public static func visible(modules: AppModules, permissions: Set<String>) -> Bool {
+        modules.lexwareOn && permissions.contains("invoices.read")
+    }
+
+    /// Beleg als PDF öffnen (`lexware.open`): Angabe des Servers; ältere Server ohne Angabe prüfen erst beim Öffnen.
+    public static func canOpen(_ data: BauakteLexware) -> Bool {
+        data.canOpen ?? true
+    }
 
     public static func typeText(_ type: String) -> String {
         switch type {

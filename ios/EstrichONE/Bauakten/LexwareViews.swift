@@ -347,7 +347,7 @@ struct LexwareBauakteSections: View {
     private func voucherRow(_ voucher: LexwareVoucher) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "doc.text")
-                .foregroundStyle(Lexware.pdfAvailable(voucher) ? Theme.accent : Color.secondary)
+                .foregroundStyle(Lexware.canOpen(data) && Lexware.pdfAvailable(voucher) ? Theme.accent : Color.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Lexware.title(voucher)).foregroundStyle(Color.primary)
                 Text(Lexware.detail(voucher)).font(.footnote).foregroundStyle(Color.secondary)
@@ -365,6 +365,10 @@ struct LexwareBauakteSections: View {
 
     /// Beleg-PDF vom Server (aus Lexware Office durchgereicht), angezeigt mit QuickLook. Für Entwürfe gibt es kein PDF.
     private func open(_ voucher: LexwareVoucher) async {
+        guard Lexware.canOpen(data) else {
+            message = Lexware.noPdfPermission
+            return
+        }
         guard Lexware.pdfAvailable(voucher) else {
             message = Lexware.draftHint
             return

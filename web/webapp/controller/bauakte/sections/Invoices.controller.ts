@@ -32,7 +32,7 @@ import { downloadVoucherPdf, openAssignVoucherDialog, openExternal, openVoucherP
 export default class Invoices extends SectionBase {
 	protected init(): void {
 		this.v().setModel(new JSONModel({
-			loaded: false, configured: false, canAssign: false, vouchers: [], summary: "", syncError: "", drafts: [], canQuote: false, canInvoice: false, plan: null,
+			loaded: false, configured: false, canAssign: false, canOpen: false, vouchers: [], summary: "", syncError: "", drafts: [], canQuote: false, canInvoice: false, plan: null,
 			costs: null, costRows: [], canUpload: false,
 			planBar: { billed: 0, label: "" }, planDetail: "", planOverview: false, planFields: {}, planRows: [],
 			lx: bauakteLexwareBlock(null, dateTime),
@@ -226,6 +226,7 @@ export default class Invoices extends SectionBase {
 		m.setProperty("/loaded", true);
 		m.setProperty("/configured", data.configured);
 		m.setProperty("/canAssign", data.canAssign);
+		m.setProperty("/canOpen", data.canOpen !== false);
 		m.setProperty("/syncError", data.syncError ?? "");
 		m.setProperty("/summary", voucherSummary(data.vouchers));
 		m.setProperty("/lx", bauakteLexwareBlock(data, dateTime));
@@ -235,6 +236,7 @@ export default class Invoices extends SectionBase {
 				...v, typeText: voucherTypeText(v.type), numberText: voucherNumber(v), dateText: date(v.voucherDate), dueText: date(v.dueDate),
 				netText: euro(v.netAmount, v.currency), grossText: euro(v.grossAmount, v.currency), statusText: status.text, statusState: status.state, statusIcon: status.icon,
 				pdf: pdfAvailable(v), pdfHint: pdfAvailable(v) ? "Beleg als PDF anzeigen" : PDF_DRAFT_HINT,
+				titleText: v.title ?? "", autoAssigned: v.autoAssigned ?? "",
 			};
 		}));
 	}

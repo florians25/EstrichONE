@@ -196,8 +196,10 @@ fun LexwareSection(session: Session, b: Bauakte, provided: BauakteLexware? = nul
         SectionCard(Modifier.testTag("lexwareVouchers")) {
             vouchers.forEachIndexed { index, voucher ->
                 if (index > 0) RowDivider(16.dp)
-                VoucherRow(voucher, onRelease = if (data.canAssign) ({ releasing = voucher }) else null) {
-                    if (!Lexware.pdfAvailable(voucher)) {
+                VoucherRow(voucher, canOpen = Lexware.canOpen(data), onRelease = if (data.canAssign) ({ releasing = voucher }) else null) {
+                    if (!Lexware.canOpen(data)) {
+                        model.message(Lexware.NO_PDF_PERMISSION)
+                    } else if (!Lexware.pdfAvailable(voucher)) {
                         model.message(Lexware.DRAFT_HINT)
                     } else scope.launch {
                         val result = runCatching { session.api.lexwareVoucherPdf(b.id, voucher.id) }
@@ -349,11 +351,11 @@ private fun CandidateRow(candidate: LexwareVoucherCandidate, taken: String?, wor
 }
 
 @Composable
-private fun VoucherRow(voucher: LexwareVoucher, onRelease: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun VoucherRow(voucher: LexwareVoucher, canOpen: Boolean = true, onRelease: (() -> Unit)? = null, onClick: () -> Unit) {
     val (statusText, tone) = Lexware.status(voucher.status, voucher.type)
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(start = 16.dp, end = if (onRelease != null) 4.dp else 16.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Description, null, tint = if (Lexware.pdfAvailable(voucher)) MaterialTheme.colorScheme.primary else tones.textTertiary,
+        Icon(Icons.Outlined.Description, null, tint = if (canOpen && Lexware.pdfAvailable(voucher)) MaterialTheme.colorScheme.primary else tones.textTertiary,
             modifier = Modifier.padding(end = 12.dp))
         Column(Modifier.weight(1f)) {
             Text("${Lexware.typeText(voucher.type)} ${Lexware.number(voucher)}", style = MaterialTheme.typography.bodyLarge)
