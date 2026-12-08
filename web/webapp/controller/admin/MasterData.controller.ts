@@ -334,6 +334,34 @@ export default class MasterData extends BaseController {
 		if (info && info.from !== info.to) this.setValueRows(moveTo(this.model().getProperty("/rows") as ValueRow[], info.from, info.to));
 	}
 
+	/** Eintrag löschen (nach Rückfrage). Noch verwendete Einträge lehnt der Server ab, dann bleibt nur „inaktiv“. */
+	async onDeleteValue(e: Event): Promise<void> {
+		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as ValueRow;
+		const name = row.label.trim() || "Neuer Eintrag";
+		if (!row.isNew && !(await this.confirm(`„${name}“ endgültig löschen? Der Eintrag verschwindet aus der Auswahl in Web und Apps. `
+			+ "Wird er noch in Bauakten oder Dokumenten verwendet, ist Löschen nicht möglich; schalten Sie ihn dann auf inaktiv.",
+		{ title: "Eintrag löschen", action: "Löschen", danger: true }))) return;
+		if (!row.isNew) {
+			this.v().setBusy(true);
+			try {
+				await del(`value-lists/${row.id}`);
+			} catch (error) {
+				this.showError(error, "Löschen nicht möglich");
+				return;
+			} finally {
+				this.v().setBusy(false);
+			}
+			this.items = this.items.filter((i) => i.id !== row.id);
+			this.contents[this.selected!] = this.items.filter((i) => i.list === this.list()).map((i) => [i.label, i.shortLabel].filter(Boolean).join(" "));
+			this.toast(`„${name}“ gelöscht`);
+		}
+		const rows = (this.model().getProperty("/rows") as ValueRow[]).filter((r) => r !== row);
+		rows.forEach((r, n) => (r.position = n + 1));
+		this.model().setProperty("/rows", rows);
+		this.valuesInfo();
+		this.renderList();
+	}
+
 	private async saveValues(): Promise<void> {
 		const rows = this.model().getProperty("/rows") as ValueRow[];
 		if (rows.some((r) => !r.label.trim())) {
@@ -665,7 +693,7 @@ export default class MasterData extends BaseController {
 	}
 
 	async onResetKeyFields(): Promise<void> {
-		if (!(await this.confirm("Die Wichtigsten Angaben auf die Vorgabe zurücksetzen (Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung von)?", { action: "Zurücksetzen" }))) return;
+		if (!(await this.confirm("Die Wichtigsten Angaben auf die Vorgabe zurücksetzen (Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Wunschtermin)?", { action: "Zurücksetzen" }))) return;
 		await this.saveKeyFields(null);
 	}
 

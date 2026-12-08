@@ -51,7 +51,7 @@ geben Sie sie sicher weiter. Bei der ersten Anmeldung vergibt der Subunternehmer
 
 ## Bauakte freigeben
 
-Freigaben legen Sie in der Bauakte im Abschnitt **Subunternehmer** an (**Für Subunternehmer freigeben**) oder auf der
+Freigaben legen Sie in der Bauakte im Abschnitt **Subunternehmer** (letzter Reiter, rechts) an (**Für Subunternehmer freigeben**) oder auf der
 Objektseite des Subunternehmers (**Bauakte freigeben**). Der Dialog zeigt links den Zeitraum und die Bereiche als
 Schalter, jeweils mit einer kurzen Erklärung, und rechts laufend **So sieht der Subunternehmer die Baustelle**: welche
 Bereiche sichtbar sind, wie viele Pläne und Fotos die Bauakte hat und wie viele Dokumente ausgewählt sind. Je Freigabe

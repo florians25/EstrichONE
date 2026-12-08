@@ -80,6 +80,79 @@ test('Stammdaten: Suche, Inline-Bearbeiten mit Ungespeichert-Hinweis, Verwerfen,
   await page.locator('[id$="mdDiscard"]').click();
 });
 
+test('Wertelisten: Eintrag löschen mit Rückfrage, verwendeter Eintrag wird abgelehnt', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, 'admin', adminPassword);
+  const bauakte = crypto.randomUUID();
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: bauakte, title: 'Löschtest Estrichart', project: { screedType: 'ct' } })).status).toBe(201);
+  const label = `Gefälleestrich ${Date.now() % 100000}`;
+  await page.goto('/verwaltung/stammdaten?bereich=liste-construction');
+  const table = page.locator('[id$="valueTable"]');
+  const rows = table.locator('tbody tr');
+  const count = (await apiCall<Item[]>(page, 'GET', '/api/v1/value-lists')).json.filter((i) => i.list === 'construction').length;
+  await expect(rows).toHaveCount(count);
+
+  // Neuen Eintrag anlegen und speichern.
+  await page.locator('[id$="detailAdd"]').click();
+  await rows.last().getByRole('textbox').first().fill(label);
+  await page.locator('[id$="mdSave"]').click();
+  await expect(toast(page)).toHaveText('Konstruktionen gespeichert');
+  await expect(rows).toHaveCount(count + 1);
+
+  // Löschen: Rückfrage, dann verschwindet der Eintrag (auch auf dem Server).
+  await table.getByRole('button', { name: `${label} löschen` }).click();
+  const ask = page.getByRole('alertdialog', { name: 'Eintrag löschen' }).or(page.getByRole('dialog', { name: 'Eintrag löschen' }));
+  await expect(ask).toContainText(`„${label}“ endgültig löschen?`);
+  await expect(ask).toContainText('auf inaktiv');
+  await shot(page, 'web-stammdaten-loeschen-rueckfrage');
+  await ask.getByRole('button', { name: 'Löschen' }).click();
+  await expect(toast(page)).toHaveText(`„${label}“ gelöscht`);
+  await expect(rows).toHaveCount(count);
+  const items = (await apiCall<Item[]>(page, 'GET', '/api/v1/value-lists')).json;
+  expect(items.some((i) => i.label === label)).toBe(false);
+
+  // Noch verwendet (Estrichart einer Bauakte): klare Meldung, Eintrag bleibt.
+  await page.goto('/verwaltung/stammdaten?bereich=liste-screedType');
+  await table.getByRole('button', { name: 'Zementestrich (CT) löschen' }).click();
+  await ask.getByRole('button', { name: 'Löschen' }).click();
+  const refused = page.getByRole('alertdialog', { name: 'Löschen nicht möglich' }).or(page.getByRole('dialog', { name: 'Löschen nicht möglich' }));
+  await expect(refused).toContainText(/„Zementestrich \(CT\)“ wird noch in \d+ Bauakten? verwendet/);
+  await shot(page, 'web-stammdaten-loeschen-abgelehnt');
+  await refused.getByRole('button').first().click();
+  await expect(table.getByRole('button', { name: 'Zementestrich (CT) löschen' })).toBeVisible();
+  expect((await apiCall(page, 'DELETE', `/api/v1/bauakten/${bauakte}`)).status).toBeLessThan(500);
+});
+
+test('Bauakte: Reiter „Subunternehmer“ steht ganz rechts', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  const id = crypto.randomUUID();
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id, title: 'Reiterfolge Beispiel' })).status).toBe(201);
+  const before = (await apiCall<{ modules: { key: string; enabled: boolean }[] }>(page, 'GET', '/api/v1/settings/modules')).json
+    .modules.find((m) => m.key === 'subcontractors')?.enabled;
+  try {
+    expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { subcontractors: true } })).status).toBe(200);
+    await page.goto(`/bauakten/${id}`);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Reiterfolge Beispiel' })).toBeVisible();
+    // Reihenfolge der sichtbaren Abschnitte (auch die im Überlauf „+n“): Subunternehmer zuletzt.
+    await expect(page.getByRole('tab', { name: 'Übersicht', exact: true })).toBeVisible();
+    const order = await page.evaluate(() => {
+      const Element = (window as unknown as { sap: { ui: { require: (n: string) => { registry: { filter: (f: (e: { isA: (t: string) => boolean }) => boolean) => unknown[] } } } } })
+        .sap.ui.require('sap/ui/core/Element');
+      const layout = Element.registry.filter((e) => e.isA('sap.uxap.ObjectPageLayout'))[0] as
+        { getSections: () => { getVisible: () => boolean; getId: () => string }[] };
+      return layout.getSections().filter((x) => x.getVisible()).map((x) => x.getId().split('--').pop());
+    });
+    expect(order.at(-1)).toBe('subunternehmer');
+    expect(order.indexOf('notizen')).toBeLessThan(order.indexOf('subunternehmer'));
+    await openSection(page, 'Subunternehmer');
+    await shot(page, 'web-bauakte-reiter-subunternehmer');
+  } finally {
+    if (before === false) await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { subcontractors: false } });
+    await apiCall(page, 'DELETE', `/api/v1/bauakten/${id}`);
+  }
+});
+
 test('Module: Erstbegehung ausschalten blendet Hinweis, Reiter und Terminart aus, Einschalten bringt alles zurück', async ({ page }) => {
   test.setTimeout(150_000);
   await signIn(page, 'admin', adminPassword);

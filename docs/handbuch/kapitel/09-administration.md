@@ -160,10 +160,14 @@ ziehen. Sobald etwas geändert ist, erscheint unten die Leiste **Ungespeicherte 
 **Verwerfen**. Wechseln Sie mit ungespeicherten Änderungen zu einer anderen Liste oder verlassen die Seite, fragt
 EstrichONE vorher nach.
 
-**Aktiv statt Löschen.** Einträge von Wertelisten werden nicht gelöscht, sondern mit dem Schalter **Aktiv**
-ausgeschaltet. Inaktive Einträge stehen nicht mehr zur Auswahl, Bauakten, die sie bereits verwenden, zeigen sie weiter
-an. Textbausteine, Ordnervorlagen und Bauakten-Vorlagen haben ebenfalls einen Schalter **Aktiv**, der sofort gilt;
-löschen lässt sich nur ein inaktiver Eintrag.
+**Inaktiv oder löschen.** Einträge von Wertelisten schalten Sie mit dem Schalter **Aktiv** aus: Inaktive Einträge
+stehen nicht mehr zur Auswahl, Bauakten, die sie bereits verwenden, zeigen sie weiter an. Einen Eintrag, den Sie nicht
+mehr brauchen, löschen Sie mit dem Papierkorb am Ende der Zeile; EstrichONE fragt vorher nach. Wird der Eintrag noch in den
+Kennwerten einer Bauakte (auch einer gelöschten oder archivierten) oder als Dokumentart einer Datei verwendet, lehnt
+EstrichONE das Löschen mit einem Hinweis ab, z. B. „wird noch in 3 Bauakten verwendet“. Schalten Sie ihn dann auf
+inaktiv: Die Bauakten speichern den Schlüssel des Eintrags, nicht die Bezeichnung, und behalten so ihre Angaben.
+Textbausteine, Ordnervorlagen und Bauakten-Vorlagen haben ebenfalls einen Schalter **Aktiv**, der sofort gilt; löschen
+lässt sich dort nur ein inaktiver Eintrag.
 
 - **Auswahllisten** (Wertelisten): mit Bezeichnung, Kurzform, Schlüssel, Reihenfolge und Aktiv-Schalter. Den Schlüssel
   vergibt EstrichONE beim ersten Speichern aus der Bezeichnung; er bleibt danach fest. **Neue Werteliste** legt eine

@@ -212,8 +212,8 @@ public static class PdfForm
             head.Cells[i].AddParagraph(columns[i].Title);
         }
 
-        // Kopf nie allein am Seitenende.
-        head.KeepWith = 1;
+        // Kein KeepWith am Kopf: MigraDoc wiederholt sonst die damit verbundene erste Zeile auf jeder Folgeseite. Einen Kopf ohne Zeile setzt
+        // MigraDoc ohnehin nicht allein ans Seitenende.
         return table;
     }
 

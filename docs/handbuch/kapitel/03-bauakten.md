@@ -201,8 +201,10 @@ Die Schaltflächen im Kopf:
 | **E-Mail an Baustellenkontakt** | Öffnet Ihr E-Mail-Programm |
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
-**Bauakte als PDF.** Der Bericht ist wie ein Lieferschein aus einem ERP-System aufgebaut. Jede Seite trägt denselben Kopf:
-links Ihr Firmenlogo, rechts der Titel **Bauakte** mit Bauvorhaben-Nr., Datum und „Seite x von y“, darunter eine Linie.
+**Bauakte als PDF.** Der Bericht ist wie ein Lieferschein aus einem ERP-System aufgebaut. Seite 1 trägt links Ihr
+Firmenlogo, rechts den Titel **Bauakte** mit Bauvorhaben-Nr., Datum und „Seite x von y“, darunter eine Linie. Ab Seite 2
+steht kein Logo mehr im Kopf: links der Titel **Bauakte**, rechts an derselben Stelle Bauvorhaben-Nr., Datum und
+„Seite x von y“, darunter eine feine Linie.
 Seite 1 nennt groß das Bauvorhaben und darunter den **Steckbrief** als zweispaltiges Feldraster: zuerst die **Wichtigsten
 Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit,
 Tätigkeit und Kolonne, Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt danach
@@ -241,8 +243,9 @@ erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Beric
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
 abgelegt. Alle PDFs (Bestellung, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung:
-Firmenlogo im Kopf, Tabellen mit Linien, Fußzeile mit Firmendaten und Seitenzahl. Die Materialliste ist als Formular zum
-Ausfüllen gestaltet (Kapitel 7).
+Firmenlogo im Kopf von Seite 1, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und „Seite x von y“, Tabellen mit Linien,
+Fußzeile mit Firmendaten. Die Materialliste ist als Formular zum Ausfüllen gestaltet (Kapitel 7), das Logo steht auch dort
+nur auf Seite 1.
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als
 Beteiligter ein, um zu bearbeiten.“ mit dem Link **Mich als Beteiligten eintragen**. Alle Inhalte (Fotos, Dokumente,

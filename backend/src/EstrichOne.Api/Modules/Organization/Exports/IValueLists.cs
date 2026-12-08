@@ -26,3 +26,13 @@ public static class ValueLists
     public const string DocumentCategory = "documentCategory";
     public const string ResidualSand = "residualSand";
 }
+
+/// <summary>
+/// Verwendung eines Werteliste-Eintrags in anderen Daten (Bauakten, Dokumente). Ein verwendeter Eintrag lässt sich nicht löschen,
+/// nur deaktivieren: Die Daten speichern den Schlüssel, nicht die Bezeichnung.
+/// </summary>
+public interface IValueListUsage
+{
+    /// <summary>Kurze Beschreibung der Verwendung, z. B. „3 Bauakten“; <c>null</c>, wenn nicht verwendet.</summary>
+    Task<string?> DescribeAsync(string list, string key, CancellationToken cancellationToken);
+}

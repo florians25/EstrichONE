@@ -156,9 +156,9 @@ public static class PdfReport
         (section.PageSetup.Orientation == Orientation.Landscape ? 29.7 : 21.0) - section.PageSetup.LeftMargin.Centimeter - section.PageSetup.RightMargin.Centimeter;
 
     /// <summary>
-    /// Kopf- und Fußzeilen aller Ausdrucke: Firmenlogo links oben (ohne Logo der Firmenname als Text) mit durchgehender Linie darunter, auf
-    /// Folgeseiten zusätzlich der Belegtitel rechts über der Linie; im Hochformat Falz- und Lochmarken; Fußzeile mit Firmendaten in Spalten und
-    /// „Seite x von y“. Breiten in cm.
+    /// Kopf- und Fußzeilen aller Ausdrucke: auf Seite 1 das Firmenlogo links oben (ohne Logo der Firmenname als Text) mit durchgehender Linie
+    /// darunter; Folgeseiten ohne Logo mit ruhiger Kopfzeile (Belegtitel links, „Seite x von y“ rechts, feine Linie auf derselben Höhe); im
+    /// Hochformat Falz- und Lochmarken; Fußzeile mit Firmendaten in Spalten, auf Seite 1 mit „Seite x von y“. Breiten in cm.
     /// </summary>
     public static void Decorate(Section section, PdfCompany company, string documentTitle, double usable, double logoHeight)
     {
@@ -176,38 +176,99 @@ public static class PdfReport
 
         section.Footers.Primary.Elements.Clear();
         section.Footers.FirstPage.Elements.Clear();
-        AddFooter(section.Footers.FirstPage, company, usable);
-        AddFooter(section.Footers.Primary, company, usable);
+        AddFooter(section.Footers.FirstPage, company, usable, pages: true);
+        AddFooter(section.Footers.Primary, company, usable, pages: false);
     }
 
     /// <summary>
-    /// Kopf und Fuß im Stil eines ERP-Lieferscheins auf jeder Seite gleich (Hochformat, z. B. Bauakte): links Firmenlogo oder Firmenname,
-    /// rechts der Dokumenttitel und darunter Nummer, Datum und „Seite x von y“ mit fester Bezeichnungsbreite, darunter eine durchgehende Linie.
-    /// Fußzeile mit Firmendaten in drei Spalten. Schriftgrößen: Titel 13 pt, Werte 8,5 pt, Bezeichnungen 7,5 pt.
+    /// Kopf und Fuß im Stil eines ERP-Lieferscheins (Hochformat, z. B. Bauakte). Seite 1: links Firmenlogo oder Firmenname, rechts der
+    /// Dokumenttitel und darunter Nummer, Datum und „Seite x von y“ mit fester Bezeichnungsbreite, darunter eine durchgehende Linie. Folgeseiten
+    /// ohne Logo mit ruhiger Kopfzeile: links Dokumenttitel und die erste Angabe (Nummer), rechts die übrigen Angaben und „Seite x von y“ an
+    /// derselben Stelle wie auf Seite 1, darunter eine feine Linie. Fußzeile mit Firmendaten in drei Spalten. Schriftgrößen: Titel 13 pt,
+    /// Werte 8,5 pt, Bezeichnungen 7,5 pt.
     /// </summary>
     public static void DecorateSheet(Section section, PdfCompany company, string title, IReadOnlyList<(string Label, string Value)> info)
     {
-        const double labelWidth = 2.6;
-        const double valueWidth = 3.4;
         var usable = Usable(section);
         var setup = section.PageSetup;
-        setup.DifferentFirstPageHeaderFooter = false;
+        setup.DifferentFirstPageHeaderFooter = true;
         setup.TopMargin = Unit.FromCentimeter(HeaderDistance + 2.6);
         section.Headers.FirstPage.Elements.Clear();
         section.Headers.Primary.Elements.Clear();
         section.Footers.FirstPage.Elements.Clear();
         section.Footers.Primary.Elements.Clear();
 
-        var header = section.Headers.Primary;
+        SheetFirstHeader(section.Headers.FirstPage, company, title, info, usable);
+        SheetFollowHeader(section.Headers.Primary, title, info, usable);
+        AddMarks(section.Headers.FirstPage);
+        AddMarks(section.Headers.Primary);
+        SheetFooter(section.Footers.FirstPage, company, usable);
+        SheetFooter(section.Footers.Primary, company, usable);
+    }
+
+    private const double SheetLabelWidth = 2.6;
+    private const double SheetValueWidth = 3.4;
+
+    /// <summary>Informationsblock: Tabelle mit freier Spalte links und Bezeichnung und Wert rechts (feste Breiten).</summary>
+    private static Table SheetTable(HeaderFooter header, double usable)
+    {
         var table = header.AddTable();
         table.Borders.Visible = false;
         table.LeftPadding = 0;
         table.RightPadding = 0;
         table.TopPadding = Unit.FromPoint(0.5);
         table.BottomPadding = Unit.FromPoint(0.5);
-        table.AddColumn(Unit.FromCentimeter(usable - labelWidth - valueWidth));
-        table.AddColumn(Unit.FromCentimeter(labelWidth));
-        table.AddColumn(Unit.FromCentimeter(valueWidth));
+        table.AddColumn(Unit.FromCentimeter(usable - SheetLabelWidth - SheetValueWidth));
+        table.AddColumn(Unit.FromCentimeter(SheetLabelWidth));
+        table.AddColumn(Unit.FromCentimeter(SheetValueWidth));
+        return table;
+    }
+
+    /// <summary>Zeile des Informationsblocks; ohne Wert bei „Seite“ die laufende Seitenzahl.</summary>
+    private static Row SheetInfo(Table table, string label, string value)
+    {
+        var row = table.AddRow();
+        var caption = row.Cells[1].AddParagraph(label);
+        caption.Format.Font.Name = Font;
+        caption.Format.Font.Size = 7.5;
+        caption.Format.Font.Bold = true;
+        caption.Format.SpaceAfter = 0;
+        caption.Format.LineSpacingRule = LineSpacingRule.Single;
+        row.Cells[1].VerticalAlignment = VerticalAlignment.Center;
+        var text = row.Cells[2].AddParagraph();
+        text.Format.Font.Size = 8.5;
+        text.Format.SpaceAfter = 0;
+        text.Format.LineSpacingRule = LineSpacingRule.Single;
+        if (label == "Seite" && value.Length == 0)
+        {
+            text.AddPageField();
+            text.AddText(" von ");
+            text.AddNumPagesField();
+        }
+        else
+        {
+            text.AddText(value);
+        }
+
+        return row;
+    }
+
+    /// <summary>Linie unter dem Kopf über die ganze Breite (an der letzten Zeile).</summary>
+    private static void SheetRule(Table table, double width)
+    {
+        var last = table.Rows[table.Rows.Count - 1];
+        last.BottomPadding = Unit.FromPoint(4);
+        for (var c = 0; c < table.Columns.Count; c++)
+        {
+            last.Cells[c].Borders.Bottom.Width = width;
+            last.Cells[c].Borders.Bottom.Color = Text;
+        }
+    }
+
+    /// <summary>Kopf von Seite 1: Logo links über die ganze Höhe (unten bündig), rechts Titel und Informationsblock mit Seitenzahl.</summary>
+    private static void SheetFirstHeader(HeaderFooter header, PdfCompany company, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
+    {
+        var table = SheetTable(header, usable);
         var titleRow = table.AddRow();
         titleRow.BottomPadding = Unit.FromPoint(3);
         var heading = titleRow.Cells[1].AddParagraph(title);
@@ -221,59 +282,63 @@ public static class PdfReport
         var lines = info.Append(("Seite", string.Empty)).ToList();
         foreach (var (label, value) in lines)
         {
-            var row = table.AddRow();
-            var caption = row.Cells[1].AddParagraph(label);
-            caption.Format.Font.Name = Font;
-            caption.Format.Font.Size = 7.5;
-            caption.Format.Font.Bold = true;
-            caption.Format.SpaceAfter = 0;
-            caption.Format.LineSpacingRule = LineSpacingRule.Single;
-            row.Cells[1].VerticalAlignment = VerticalAlignment.Center;
-            var text = row.Cells[2].AddParagraph();
-            text.Format.Font.Size = 8.5;
-            text.Format.SpaceAfter = 0;
-            text.Format.LineSpacingRule = LineSpacingRule.Single;
-            if (label == "Seite" && value.Length == 0)
-            {
-                text.AddPageField();
-                text.AddText(" von ");
-                text.AddNumPagesField();
-            }
-            else
-            {
-                text.AddText(value);
-            }
+            SheetInfo(table, label, value);
         }
 
-        // Firmenlogo links über die ganze Höhe, unten bündig.
+        // Firmenlogo links über die ganze Höhe, unten bündig; die Spalte endet mit Abstand vor dem Informationsblock.
         var brand = titleRow.Cells[0];
         brand.MergeDown = lines.Count;
         brand.VerticalAlignment = VerticalAlignment.Bottom;
         var logo = brand.AddParagraph();
         logo.Format.SpaceAfter = 0;
+        var room = usable - SheetLabelWidth - SheetValueWidth - 0.5;
         if (company.Logo is { } image)
         {
-            PdfImages.Add(logo, image, Math.Min(6.0, usable * 0.4), 1.25);
+            PdfImages.Add(logo, image, Math.Min(6.0, room), 1.25);
         }
         else
         {
-            logo.AddFormattedText(company.Name, new Font { Name = Font, Size = 13, Bold = true, Color = Accent(company) });
+            logo.AddFormattedText(Breakable(company.Name, room), new Font { Name = Font, Size = 13, Bold = true, Color = Accent(company) });
         }
 
-        var last = table.Rows[table.Rows.Count - 1];
-        last.BottomPadding = Unit.FromPoint(4);
-        for (var c = 0; c < 3; c++)
-        {
-            table.Rows[0].Cells[c].Borders.Bottom.Visible = false;
-            last.Cells[c].Borders.Bottom.Width = 0.75;
-            last.Cells[c].Borders.Bottom.Color = Text;
-        }
-
+        SheetRule(table, 0.75);
         brand.Borders.Bottom.Width = 0.75;
         brand.Borders.Bottom.Color = Text;
-        AddMarks(header);
+    }
 
-        var footer = section.Footers.Primary.AddTable();
+    /// <summary>
+    /// Kopf der Folgeseiten ohne Logo: links der Dokumenttitel fett (13 pt wie auf Seite 1), rechts der Informationsblock mit „Seite x von y“ an derselben Stelle wie auf
+    /// Seite 1, darunter eine feine Linie auf derselben Höhe wie auf Seite 1 (oben eine leere Zeile anstelle des großen Titels).
+    /// </summary>
+    private static void SheetFollowHeader(HeaderFooter header, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
+    {
+        var table = SheetTable(header, usable);
+        var spacer = table.AddRow();
+        spacer.Height = Unit.FromPoint(FirstTitleRow);
+        spacer.HeightRule = RowHeightRule.Exactly;
+        foreach (var (label, value) in info.Append(("Seite", string.Empty)))
+        {
+            SheetInfo(table, label, value);
+        }
+
+        var left = table.Rows[1].Cells[0];
+        left.MergeDown = table.Rows.Count - 2;
+        left.VerticalAlignment = VerticalAlignment.Bottom;
+        var heading = left.AddParagraph(Breakable(title, usable - SheetLabelWidth - SheetValueWidth - 0.5));
+        heading.Format.Font.Name = Font;
+        heading.Format.Font.Size = 13;
+        heading.Format.Font.Bold = true;
+        heading.Format.SpaceAfter = Unit.FromPoint(1);
+        heading.Format.LineSpacingRule = LineSpacingRule.Single;
+        SheetRule(table, 0.5);
+    }
+
+    /// <summary>Höhe der Titelzeile im Kopf von Seite 1 in Punkt (13 pt Titel, Abstände), für die Leerzeile der Folgeseiten.</summary>
+    private const double FirstTitleRow = 19;
+
+    private static void SheetFooter(HeaderFooter header, PdfCompany company, double usable)
+    {
+        var footer = header.AddTable();
         footer.Borders.Visible = false;
         footer.LeftPadding = 0;
         footer.RightPadding = Unit.FromPoint(4);
@@ -311,6 +376,10 @@ public static class PdfReport
         }
     }
 
+    /// <summary>
+    /// Kopf einer Seite: Seite 1 mit Firmenlogo (ohne Logo der Firmenname), Folgeseiten (<paramref name="title"/> gesetzt) ohne Logo mit dem
+    /// Belegtitel links und „Seite x von y“ rechts. Die Linie steht auf allen Seiten auf derselben Höhe.
+    /// </summary>
     private static void AddHeader(HeaderFooter header, PdfCompany company, string? title, double usable, double logoHeight, double height)
     {
         var table = header.AddTable();
@@ -326,25 +395,43 @@ public static class PdfReport
         row.BottomPadding = Unit.FromPoint(4);
         row.Borders.Bottom.Width = 0.5;
         row.Borders.Bottom.Color = Text;
-        var logo = row.Cells[0].AddParagraph();
-        logo.Format.SpaceAfter = 0;
-        if (company.Logo is { } image)
+        if (title is null)
         {
-            PdfImages.Add(logo, image, Math.Min(6.0, usable * 0.4), Math.Min(logoHeight, height - 0.25));
-        }
-        else
-        {
-            logo.AddFormattedText(company.Name, new Font { Name = Font, Size = 16, Bold = true, Color = Accent(company) });
+            var logo = row.Cells[0].AddParagraph();
+            logo.Format.SpaceAfter = 0;
+            if (company.Logo is { } image)
+            {
+                PdfImages.Add(logo, image, Math.Min(6.0, usable * 0.4), Math.Min(logoHeight, height - 0.25));
+            }
+            else
+            {
+                logo.AddFormattedText(company.Name, new Font { Name = Font, Size = 16, Bold = true, Color = Accent(company) });
+            }
+
+            return;
         }
 
-        if (title is not null)
-        {
-            var right = row.Cells[1].AddParagraph(title);
-            right.Format.Alignment = ParagraphAlignment.Right;
-            right.Format.Font.Name = Font;
-            right.Format.Font.Size = 8;
-            right.Format.SpaceAfter = 0;
-        }
+        var left = row.Cells[0].AddParagraph(Breakable(title, usable * 0.6));
+        left.Format.Font.Name = Font;
+        left.Format.Font.Size = 9.5;
+        left.Format.Font.Bold = true;
+        left.Format.SpaceAfter = 0;
+        left.Format.LineSpacingRule = LineSpacingRule.Single;
+        RunningPages(row.Cells[1].AddParagraph());
+    }
+
+    /// <summary>„Seite x von y“ rechtsbündig in der Kopfzeile der Folgeseiten (klein, serifenlos).</summary>
+    private static void RunningPages(Paragraph pages)
+    {
+        pages.Format.Alignment = ParagraphAlignment.Right;
+        pages.Format.Font.Name = Font;
+        pages.Format.Font.Size = 8;
+        pages.Format.SpaceAfter = 0;
+        pages.Format.LineSpacingRule = LineSpacingRule.Single;
+        pages.AddText("Seite ");
+        pages.AddPageField();
+        pages.AddText(" von ");
+        pages.AddNumPagesField();
     }
 
     /// <summary>Falzmarken (105 und 210 mm) und Lochmarke (148,5 mm) am linken Rand.</summary>
@@ -365,7 +452,7 @@ public static class PdfReport
         }
     }
 
-    private static void AddFooter(HeaderFooter footer, PdfCompany company, double usable)
+    private static void AddFooter(HeaderFooter footer, PdfCompany company, double usable, bool pages)
     {
         var table = footer.AddTable();
         table.Borders.Visible = false;
@@ -415,13 +502,17 @@ public static class PdfReport
             third.AddParagraph("Erstellt mit EstrichONE");
         }
 
-        var pages = third.AddParagraph();
-        pages.Format.Alignment = ParagraphAlignment.Right;
-        pages.Format.SpaceBefore = Unit.FromPoint(2);
-        pages.AddText("Seite ");
-        pages.AddPageField();
-        pages.AddText(" von ");
-        pages.AddNumPagesField();
+        // Folgeseiten tragen die Seitenzahl in der Kopfzeile.
+        if (pages)
+        {
+            var number = third.AddParagraph();
+            number.Format.Alignment = ParagraphAlignment.Right;
+            number.Format.SpaceBefore = Unit.FromPoint(2);
+            number.AddText("Seite ");
+            number.AddPageField();
+            number.AddText(" von ");
+            number.AddNumPagesField();
+        }
     }
 
     /// <summary>

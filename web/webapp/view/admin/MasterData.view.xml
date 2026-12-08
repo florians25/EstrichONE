@@ -71,6 +71,7 @@
 									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Schlüssel"/></Column>
 									<Column width="5rem" hAlign="Center"><Text text="Aktiv"/></Column>
 									<Column width="6rem" hAlign="End" visible="{view>/canManage}"><Text text="Reihenfolge"/></Column>
+									<Column width="3rem" hAlign="Center" visible="{view>/canManage}"/>
 								</columns>
 								<items>
 									<ColumnListItem highlight="{= ${view>isNew} ? 'Information' : 'None' }">
@@ -92,6 +93,7 @@
 												<customData><core:CustomData key="dir" value="1"/></customData>
 											</Button>
 										</HBox>
+										<Button icon="sap-icon://delete" type="Transparent" tooltip="{view>label} löschen" press=".onDeleteValue"/>
 									</ColumnListItem>
 								</items>
 							</Table>
