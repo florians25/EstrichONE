@@ -241,7 +241,8 @@ jobs:
               # Querformat: Simulator über XCUIDevice drehen (Tastenkürzel ans Fenster kommen auf dem Runner nicht an).
               PRE_ROTATED=0
               if bash ios/scripts/rotate-simulator.sh "$UDID" landscape "$RUNNER_TEMP/dd/Build/Products"; then PRE_ROTATED=1; fi
-              PRE_ROTATED=$PRE_ROTATED TOTAL_TIMEOUT=780 DARK_SCENES="$IPAD_DARK_SCENES" bash ios/scripts/screenshots.sh "$UDID" ipad "$IPAD_SCENES_QUER" "$RUNNER_TEMP/shots" 0
+              LAUNCH_FILE=""; if [ "$PRE_ROTATED" = 1 ]; then LAUNCH_FILE="$RUNNER_TEMP/estrich-launch"; fi
+              LAUNCH_FILE=$LAUNCH_FILE PRE_ROTATED=$PRE_ROTATED TOTAL_TIMEOUT=780 DARK_SCENES="$IPAD_DARK_SCENES" bash ios/scripts/screenshots.sh "$UDID" ipad "$IPAD_SCENES_QUER" "$RUNNER_TEMP/shots" 0
               bash ios/scripts/rotate-simulator.sh release
               ;;
             iphone2) bash ios/scripts/screenshots.sh "$UDID" iphone "$IPHONE_SCENES_2" "$RUNNER_TEMP/shots" 1 ;;
