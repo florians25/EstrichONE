@@ -102,12 +102,16 @@ public sealed class MaterialListFormTests
     /// <summary>
     /// Alle Rahmen geschlossen: Jede feine waagrechte Linie, die an der linken oder rechten Kante des Formulars endet (Tabelle, Kopffelder,
     /// Lieferfelder, Hinweisfeld), trifft dort auf eine senkrechte Linie. Die rechten Kanten liegen alle auf derselben x-Position.
-    /// Unterschriftslinien (unter dem Hinweisfeld) und die kräftigeren Kopf- und Fußlinien sind keine Rahmen.
+    /// Unterschriftslinien (unter dem Hinweisfeld), die kräftigeren Kopflinien und die Fußzeile unterhalb des Satzspiegels (Linie mit Quadrat in der
+    /// Akzentfarbe) sind keine Rahmen.
     /// </summary>
     internal static void AssertClosedFrames(Page page, int minimumEdges = 20)
     {
+        // Satzspiegel endet 2,5 cm über dem unteren Rand; darunter steht nur die Fußzeile.
+        const double footer = 2.4 / 2.54 * 72;
         var segments = page.Paths.Where(p => p.LineWidth <= 0.6).SelectMany(p => p.SelectMany(sp => sp.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()))
-            .Select(l => (X1: Math.Min(l.From.X, l.To.X), X2: Math.Max(l.From.X, l.To.X), Y1: Math.Min(l.From.Y, l.To.Y), Y2: Math.Max(l.From.Y, l.To.Y))).ToList();
+            .Select(l => (X1: Math.Min(l.From.X, l.To.X), X2: Math.Max(l.From.X, l.To.X), Y1: Math.Min(l.From.Y, l.To.Y), Y2: Math.Max(l.From.Y, l.To.Y)))
+            .Where(l => l.Y1 > footer).ToList();
         var cutoff = page.GetWords().FirstOrDefault(w => w.Text is "Erstellt" or "Kommissioniert")?.BoundingBox.Top + 10 ?? 0;
         var horizontal = segments.Where(l => l.Y2 - l.Y1 < 0.1 && l.X2 - l.X1 > 5 && l.Y1 > cutoff).ToList();
         var vertical = segments.Where(l => l.X2 - l.X1 < 0.1 && l.Y2 - l.Y1 > 5).ToList();

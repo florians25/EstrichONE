@@ -776,10 +776,37 @@ public sealed record PdfSettings
     public string? FooterText { get; init; }
     public int PhotosPerRow { get; init; } = 2;
 
+    /// <summary>Firmenlogo auf Seite 1 rechts statt links (Briefbogen mit Logo rechts oben).</summary>
+    public bool LogoRight { get; init; }
+
+    /// <summary>Absenderzeile über der Anschrift in Briefen und Bestellungen (Rücksendeangabe).</summary>
+    public bool ShowSenderLine { get; init; } = true;
+
+    /// <summary>Faxnummer für die Spalte „Kontakt“ der Fußzeile.</summary>
+    public string? Fax { get; init; }
+
+    /// <summary>Umsatzsteuer-Identifikationsnummer (Spalte „Steuerdaten“; ohne Steuerdaten entfällt die Spalte).</summary>
+    public string? VatId { get; init; }
+
+    public string? TaxNumber { get; init; }
+
+    /// <summary>Bankverbindung (Spalte „Bankverbindung“; ohne Angaben entfällt die Spalte).</summary>
+    public string? BankName { get; init; }
+
+    public string? Iban { get; init; }
+
+    public string? Bic { get; init; }
+
     public PdfSettings Normalize() => this with
     {
         AccentColor = AccentColor is { Length: 7 } c && c[0] == '#' && c[1..].All(Uri.IsHexDigit) ? c.ToUpperInvariant() : "#1F4E79",
         FooterText = SystemSettings.Text(FooterText, 200),
         PhotosPerRow = Math.Clamp(PhotosPerRow, 1, 3),
+        Fax = SystemSettings.Text(Fax, 50),
+        VatId = SystemSettings.Text(VatId, 30),
+        TaxNumber = SystemSettings.Text(TaxNumber, 30),
+        BankName = SystemSettings.Text(BankName, 100),
+        Iban = SystemSettings.Text(Iban, 42),
+        Bic = SystemSettings.Text(Bic, 11),
     };
 }

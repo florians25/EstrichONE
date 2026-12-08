@@ -54,7 +54,8 @@ public sealed class PdfLayoutTests
         // Das lange Wort bleibt in seiner Spalte (2,5 cm Rand links, Spalten 3,0 und 2,2 cm): kein Buchstabe ragt in die Spalte „Menge“.
         var columnLeft = (2.5 + 3.0) / 2.54 * 72;
         var columnRight = (2.5 + 3.0 + 2.2) / 2.54 * 72;
-        var inColumn = pages[0].Letters.Where(l => l.BoundingBox.Left > columnLeft && l.BoundingBox.Left < columnRight && l.PointSize < 10).ToList();
+        var inColumn = pages[0].Letters.Where(l => l.BoundingBox.Left > columnLeft && l.BoundingBox.Left < columnRight && l.PointSize < 10
+            && l.BoundingBox.Bottom > 2.8 / 2.54 * 72).ToList(); // ohne Fußzeile
         string.Concat(inColumn.Select(l => l.Value)).Replace("-", "", StringComparison.Ordinal).ShouldContain("SonderanfertigungRanddämmstreifen");
         inColumn.ShouldAllBe(l => l.BoundingBox.Right <= columnRight + 1);
     }

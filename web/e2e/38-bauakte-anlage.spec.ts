@@ -99,7 +99,12 @@ test('Neue Bauakte: Schritte, Baustellenbedingungen, Mischplatz-Fotos, Wunschter
   await shot(page, '7-abschluss');
   await wizard.getByRole('button', { name: 'Anlegen', exact: true }).click();
 
-  await expect(page.getByRole('heading', { name: 'EFH Sommer, Garage und Wohnhaus' })).toBeVisible();
+  // Ist Lexware Office verbunden (vorher gelaufene Specs), fragt EstrichONE beim neuen Kunden ggf. nach.
+  const heading = page.getByRole('heading', { name: 'EFH Sommer, Garage und Wohnhaus' });
+  const lexwareQuestion = page.getByRole('alertdialog').getByRole('button', { name: /^(Ohne Prüfung anlegen|Trotzdem neu anlegen)$/ });
+  await expect(heading.or(lexwareQuestion)).toBeVisible({ timeout: 60_000 });
+  if (await lexwareQuestion.isVisible()) await lexwareQuestion.click();
+  await expect(heading).toBeVisible({ timeout: 30_000 });
   const base = page.locator('[id$="allBaseData"]');
   await expect(base).toContainText('Außenhahn an der Garage');
   await expect(base).toContainText('BigPack');

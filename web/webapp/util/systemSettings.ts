@@ -33,7 +33,12 @@ export interface SystemSettings {
 	approvals: { defaultDueDays: number; defaultRoleId: string | null; requireCommentOnApprove: boolean };
 	notifications: { approvalRequested: boolean; approvalDecided: boolean; helpdeskUpdates: boolean; newUserLetterByEmail: boolean };
 	appearance: { defaultTheme: string; density: "compact" | "cozy"; showCompanyLogo: boolean };
-	pdf: { showCompanyLogo: boolean; showEstrichOneLogo: boolean; accentColor: string; footerText: string | null; photosPerRow: number };
+	pdf: {
+		showCompanyLogo: boolean; showEstrichOneLogo: boolean; accentColor: string; footerText: string | null; photosPerRow: number;
+		/** Briefbogen: Logo rechts oben, Absenderzeile, Fußzeilenspalten Kontakt, Steuerdaten und Bankverbindung (leer: Spalte entfällt). */
+		logoRight?: boolean; showSenderLine?: boolean; fax?: string | null; vatId?: string | null; taxNumber?: string | null;
+		bankName?: string | null; iban?: string | null; bic?: string | null;
+	};
 	/** Abschaltbare Module (Einstellungen › Module); Ändern über PUT settings/modules. */
 	modules: Record<string, boolean>;
 	media: { photoQuality: number; photoMaxEdge: number; keepOriginalPhotos: boolean; optimizePdfs: boolean };

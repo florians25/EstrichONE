@@ -22,6 +22,24 @@ public sealed record PdfCompany(string Name, string? Street, string? PostalCode,
     /// <summary>Zusätzliche Zeile in der Fußzeile (z. B. Bankverbindung, Registergericht).</summary>
     public string? FooterText { get; init; }
 
+    /// <summary>Firmenlogo auf Seite 1 rechts statt links.</summary>
+    public bool LogoRight { get; init; }
+
+    /// <summary>Absenderzeile über der Anschrift (Briefe, Bestellungen).</summary>
+    public bool ShowSenderLine { get; init; } = true;
+
+    public string? Fax { get; init; }
+
+    public string? VatId { get; init; }
+
+    public string? TaxNumber { get; init; }
+
+    public string? BankName { get; init; }
+
+    public string? Iban { get; init; }
+
+    public string? Bic { get; init; }
+
     public string AddressLine => string.Join(", ", new[] { Street, string.Join(' ', new[] { PostalCode, City }.Where(v => !string.IsNullOrWhiteSpace(v))) }
         .Where(v => !string.IsNullOrWhiteSpace(v)));
 
@@ -142,11 +160,12 @@ public static class PdfReport
         setup.Orientation = landscape ? Orientation.Landscape : Orientation.Portrait;
         // Querformat (Planungslisten, Stundenzettel): flacherer Kopf und Fuß, damit Tabellen auf eine Seite passen.
         setup.TopMargin = Unit.FromCentimeter(HeaderDistance + (landscape ? LandscapeHeaderHeight + 0.4 : HeaderHeight + 0.5));
-        setup.BottomMargin = Unit.FromCentimeter(landscape ? 1.9 : 2.4);
+        // Unten Platz für die Fußzeile im Briefbogenstil (Linie, Überschriften, bis zu vier Zeilen).
+        setup.BottomMargin = Unit.FromCentimeter(landscape ? 2.2 : 2.8);
         setup.LeftMargin = Unit.FromCentimeter(landscape ? 1.5 : 2.5);
         setup.RightMargin = Unit.FromCentimeter(landscape ? 1.5 : 2.0);
         setup.HeaderDistance = Unit.FromCentimeter(HeaderDistance);
-        setup.FooterDistance = Unit.FromCentimeter(0.8);
+        setup.FooterDistance = Unit.FromCentimeter(landscape ? 0.5 : 0.7);
         Decorate(section, company, title, Usable(section), 1.25);
         return (document, section);
     }
@@ -176,8 +195,8 @@ public static class PdfReport
 
         section.Footers.Primary.Elements.Clear();
         section.Footers.FirstPage.Elements.Clear();
-        AddFooter(section.Footers.FirstPage, company, usable, pages: true);
-        AddFooter(section.Footers.Primary, company, usable, pages: false);
+        Letterhead(section.Footers.FirstPage, company, usable, "Seite");
+        Letterhead(section.Footers.Primary, company, usable, null);
     }
 
     /// <summary>
@@ -199,18 +218,25 @@ public static class PdfReport
         section.Footers.Primary.Elements.Clear();
 
         SheetFirstHeader(section.Headers.FirstPage, company, title, info, usable);
-        SheetFollowHeader(section.Headers.Primary, title, info, usable);
+        SheetFollowHeader(section.Headers.Primary, company.LogoRight, title, info, usable);
         AddMarks(section.Headers.FirstPage);
         AddMarks(section.Headers.Primary);
-        SheetFooter(section.Footers.FirstPage, company, usable);
-        SheetFooter(section.Footers.Primary, company, usable);
+        // Nur die drei Schriftgrößen des Berichts: Fußzeile in 7,5 pt wie die Bezeichnungen.
+        Letterhead(section.Footers.FirstPage, company, usable, null, size: 7.5);
+        Letterhead(section.Footers.Primary, company, usable, null, size: 7.5);
     }
 
     private const double SheetLabelWidth = 2.6;
     private const double SheetValueWidth = 3.4;
 
-    /// <summary>Informationsblock: Tabelle mit freier Spalte links und Bezeichnung und Wert rechts (feste Breiten).</summary>
-    private static Table SheetTable(HeaderFooter header, double usable)
+    /// <summary>Spalten des Kopfes: freie Spalte (Logo, Titel), Bezeichnung und Wert; mit Logo rechts steht der Informationsblock links.</summary>
+    private readonly record struct SheetColumns(int Free, int Label, int Value)
+    {
+        public static SheetColumns For(bool logoRight) => logoRight ? new(2, 0, 1) : new(0, 1, 2);
+    }
+
+    /// <summary>Informationsblock: Tabelle mit freier Spalte und Bezeichnung und Wert (feste Breiten); die freie Spalte steht auf der Seite des Logos.</summary>
+    private static Table SheetTable(HeaderFooter header, double usable, bool logoRight)
     {
         var table = header.AddTable();
         table.Borders.Visible = false;
@@ -218,24 +244,27 @@ public static class PdfReport
         table.RightPadding = 0;
         table.TopPadding = Unit.FromPoint(0.5);
         table.BottomPadding = Unit.FromPoint(0.5);
-        table.AddColumn(Unit.FromCentimeter(usable - SheetLabelWidth - SheetValueWidth));
-        table.AddColumn(Unit.FromCentimeter(SheetLabelWidth));
-        table.AddColumn(Unit.FromCentimeter(SheetValueWidth));
+        var free = usable - SheetLabelWidth - SheetValueWidth;
+        foreach (var width in logoRight ? new[] { SheetLabelWidth, SheetValueWidth, free } : [free, SheetLabelWidth, SheetValueWidth])
+        {
+            table.AddColumn(Unit.FromCentimeter(width));
+        }
+
         return table;
     }
 
     /// <summary>Zeile des Informationsblocks; ohne Wert bei „Seite“ die laufende Seitenzahl.</summary>
-    private static Row SheetInfo(Table table, string label, string value)
+    private static Row SheetInfo(Table table, SheetColumns at, string label, string value)
     {
         var row = table.AddRow();
-        var caption = row.Cells[1].AddParagraph(label);
+        var caption = row.Cells[at.Label].AddParagraph(label);
         caption.Format.Font.Name = Font;
         caption.Format.Font.Size = 7.5;
         caption.Format.Font.Bold = true;
         caption.Format.SpaceAfter = 0;
         caption.Format.LineSpacingRule = LineSpacingRule.Single;
-        row.Cells[1].VerticalAlignment = VerticalAlignment.Center;
-        var text = row.Cells[2].AddParagraph();
+        row.Cells[at.Label].VerticalAlignment = VerticalAlignment.Center;
+        var text = row.Cells[at.Value].AddParagraph();
         text.Format.Font.Size = 8.5;
         text.Format.SpaceAfter = 0;
         text.Format.LineSpacingRule = LineSpacingRule.Single;
@@ -265,14 +294,18 @@ public static class PdfReport
         }
     }
 
-    /// <summary>Kopf von Seite 1: Logo links über die ganze Höhe (unten bündig), rechts Titel und Informationsblock mit Seitenzahl.</summary>
+    /// <summary>
+    /// Kopf von Seite 1: Logo über die ganze Höhe (unten bündig), daneben Titel und Informationsblock mit Seitenzahl. Standard: Logo links,
+    /// Block rechts; mit „Logo rechts“ (Briefbogen) umgekehrt.
+    /// </summary>
     private static void SheetFirstHeader(HeaderFooter header, PdfCompany company, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
     {
-        var table = SheetTable(header, usable);
+        var at = SheetColumns.For(company.LogoRight);
+        var table = SheetTable(header, usable, company.LogoRight);
         var titleRow = table.AddRow();
         titleRow.BottomPadding = Unit.FromPoint(3);
-        var heading = titleRow.Cells[1].AddParagraph(title);
-        titleRow.Cells[1].MergeRight = 1;
+        var heading = titleRow.Cells[at.Label].AddParagraph(title);
+        titleRow.Cells[at.Label].MergeRight = 1;
         heading.Format.Font.Name = Font;
         heading.Format.Font.Size = 13;
         heading.Format.Font.Bold = true;
@@ -282,15 +315,16 @@ public static class PdfReport
         var lines = info.Append(("Seite", string.Empty)).ToList();
         foreach (var (label, value) in lines)
         {
-            SheetInfo(table, label, value);
+            SheetInfo(table, at, label, value);
         }
 
-        // Firmenlogo links über die ganze Höhe, unten bündig; die Spalte endet mit Abstand vor dem Informationsblock.
-        var brand = titleRow.Cells[0];
+        // Firmenlogo über die ganze Höhe, unten bündig; die Spalte hält Abstand zum Informationsblock.
+        var brand = titleRow.Cells[at.Free];
         brand.MergeDown = lines.Count;
         brand.VerticalAlignment = VerticalAlignment.Bottom;
         var logo = brand.AddParagraph();
         logo.Format.SpaceAfter = 0;
+        logo.Format.Alignment = company.LogoRight ? ParagraphAlignment.Right : ParagraphAlignment.Left;
         var room = usable - SheetLabelWidth - SheetValueWidth - 0.5;
         if (company.Logo is { } image)
         {
@@ -310,18 +344,19 @@ public static class PdfReport
     /// Kopf der Folgeseiten ohne Logo: links der Dokumenttitel fett (13 pt wie auf Seite 1), rechts der Informationsblock mit „Seite x von y“ an derselben Stelle wie auf
     /// Seite 1, darunter eine feine Linie auf derselben Höhe wie auf Seite 1 (oben eine leere Zeile anstelle des großen Titels).
     /// </summary>
-    private static void SheetFollowHeader(HeaderFooter header, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
+    private static void SheetFollowHeader(HeaderFooter header, bool logoRight, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
     {
-        var table = SheetTable(header, usable);
+        var at = SheetColumns.For(logoRight);
+        var table = SheetTable(header, usable, logoRight);
         var spacer = table.AddRow();
         spacer.Height = Unit.FromPoint(FirstTitleRow);
         spacer.HeightRule = RowHeightRule.Exactly;
         foreach (var (label, value) in info.Append(("Seite", string.Empty)))
         {
-            SheetInfo(table, label, value);
+            SheetInfo(table, at, label, value);
         }
 
-        var left = table.Rows[1].Cells[0];
+        var left = table.Rows[1].Cells[at.Free];
         left.MergeDown = table.Rows.Count - 2;
         left.VerticalAlignment = VerticalAlignment.Bottom;
         var heading = left.AddParagraph(Breakable(title, usable - SheetLabelWidth - SheetValueWidth - 0.5));
@@ -329,52 +364,13 @@ public static class PdfReport
         heading.Format.Font.Size = 13;
         heading.Format.Font.Bold = true;
         heading.Format.SpaceAfter = Unit.FromPoint(1);
+        heading.Format.Alignment = logoRight ? ParagraphAlignment.Right : ParagraphAlignment.Left;
         heading.Format.LineSpacingRule = LineSpacingRule.Single;
         SheetRule(table, 0.5);
     }
 
     /// <summary>Höhe der Titelzeile im Kopf von Seite 1 in Punkt (13 pt Titel, Abstände), für die Leerzeile der Folgeseiten.</summary>
     private const double FirstTitleRow = 19;
-
-    private static void SheetFooter(HeaderFooter header, PdfCompany company, double usable)
-    {
-        var footer = header.AddTable();
-        footer.Borders.Visible = false;
-        footer.LeftPadding = 0;
-        footer.RightPadding = Unit.FromPoint(4);
-        footer.AddColumn(Unit.FromCentimeter(usable * 0.34));
-        footer.AddColumn(Unit.FromCentimeter(usable * 0.33));
-        footer.AddColumn(Unit.FromCentimeter(usable * 0.33));
-        var foot = footer.AddRow();
-        foot.Borders.Top.Width = 0.5;
-        foot.Borders.Top.Color = Text;
-        foot.TopPadding = Unit.FromPoint(3);
-        foot.Format.Font.Name = Font;
-        foot.Format.Font.Size = 7.5;
-        foot.Format.Font.Color = Muted;
-        foot.Format.SpaceAfter = 0;
-        foot.Format.LineSpacingRule = LineSpacingRule.Single;
-        foot.Cells[0].AddParagraph(company.Name).Format.Font.Bold = true;
-        if (company.AddressLine.Length > 0)
-        {
-            foot.Cells[0].AddParagraph(company.AddressLine);
-        }
-
-        foreach (var line in new[] { company.Phone is null ? null : $"Telefon {company.Phone}", company.Email, company.Website }.Where(v => !string.IsNullOrWhiteSpace(v)))
-        {
-            foot.Cells[1].AddParagraph(Breakable(line!, usable * 0.33));
-        }
-
-        if (!string.IsNullOrWhiteSpace(company.FooterText))
-        {
-            foot.Cells[2].AddParagraph(company.FooterText);
-        }
-
-        if (company.ShowEstrichOneLogo)
-        {
-            foot.Cells[2].AddParagraph("Erstellt mit EstrichONE");
-        }
-    }
 
     /// <summary>
     /// Kopf einer Seite: Seite 1 mit Firmenlogo (ohne Logo der Firmenname), Folgeseiten (<paramref name="title"/> gesetzt) ohne Logo mit dem
@@ -397,8 +393,10 @@ public static class PdfReport
         row.Borders.Bottom.Color = Text;
         if (title is null)
         {
-            var logo = row.Cells[0].AddParagraph();
+            // Logo links (Standard) oder rechts oben wie im Briefbogen.
+            var logo = row.Cells[company.LogoRight ? 1 : 0].AddParagraph();
             logo.Format.SpaceAfter = 0;
+            logo.Format.Alignment = company.LogoRight ? ParagraphAlignment.Right : ParagraphAlignment.Left;
             if (company.Logo is { } image)
             {
                 PdfImages.Add(logo, image, Math.Min(6.0, usable * 0.4), Math.Min(logoHeight, height - 0.25));
@@ -452,67 +450,163 @@ public static class PdfReport
         }
     }
 
-    private static void AddFooter(HeaderFooter footer, PdfCompany company, double usable, bool pages)
+    /// <summary>
+    /// Fußzeile im Stil eines Briefbogens auf jeder Seite: feine Linie mit kleinem Quadrat in der Akzentfarbe am linken Ende, darunter bis zu vier
+    /// Spalten mit kleiner Überschrift in der Akzentfarbe: Anschrift, Kontakt (Telefon, Telefax, E-Mail, Website), Steuerdaten (USt-IdNr.,
+    /// Steuernummer) und Bankverbindung (Bank, IBAN, BIC). Spalten ohne Angaben entfallen, die übrigen rücken nach links. Rechts optional die
+    /// Seitenzahl (<paramref name="pageWord"/> „Seite“ oder „Blatt“), darunter die zusätzliche Fußzeile und der Hinweis „Erstellt mit EstrichONE“.
+    /// </summary>
+    /// <param name="size">Schriftgröße der Angaben und Überschriften (Standard: Überschrift 6 pt, Angaben 6,5 pt, Schreibmaschinenschrift 6 pt).</param>
+    public static void Letterhead(HeaderFooter footer, PdfCompany company, double usable, string? pageWord, string font = Font, double? size = null)
     {
+        const double square = 0.16;
+        var accent = Accent(company);
+        var rule = footer.AddTable();
+        rule.Borders.Visible = false;
+        rule.LeftPadding = 0;
+        rule.RightPadding = 0;
+        rule.TopPadding = 0;
+        rule.BottomPadding = 0;
+        rule.AddColumn(Unit.FromCentimeter(square));
+        rule.AddColumn(Unit.FromCentimeter(usable - square));
+        for (var i = 0; i < 2; i++)
+        {
+            var half = rule.AddRow();
+            half.Height = Unit.FromCentimeter(square / 2);
+            half.HeightRule = RowHeightRule.Exactly;
+        }
+
+        rule.Rows[0].Cells[0].MergeDown = 1;
+        rule.Rows[0].Cells[0].Shading.Color = accent;
+        rule.Rows[0].Cells[1].Borders.Bottom.Width = 0.5;
+        rule.Rows[0].Cells[1].Borders.Bottom.Color = Muted;
+
+        var columns = FooterColumns(company);
+        // Schreibmaschinenschrift läuft breiter: etwas kleiner, damit vier Spalten und die Seitenzahl nebeneinander passen.
+        var valueSize = size ?? (font == Mono ? 6.0 : 6.5);
+        var captionSize = size ?? 6.0;
+        var pageWidth = pageWord is null ? 0 : (Measure($"{pageWord} 99 von 99", font, valueSize) / 72 * 2.54) + 0.3;
+        var widths = FooterWidths(columns, usable - square - pageWidth, font, valueSize);
         var table = footer.AddTable();
         table.Borders.Visible = false;
         table.LeftPadding = 0;
         table.RightPadding = Unit.FromPoint(4);
-        table.AddColumn(Unit.FromCentimeter(usable * 0.34));
-        table.AddColumn(Unit.FromCentimeter(usable * 0.34));
-        table.AddColumn(Unit.FromCentimeter(usable * 0.32));
+        table.TopPadding = 0;
+        table.BottomPadding = 0;
+        table.AddColumn(Unit.FromCentimeter(square));
+        foreach (var width in widths)
+        {
+            table.AddColumn(Unit.FromCentimeter(width));
+        }
+
+        table.AddColumn(Unit.FromCentimeter(Math.Max(0.01, usable - square - widths.Sum())));
         var row = table.AddRow();
-        row.Borders.Top.Width = 0.5;
-        row.Borders.Top.Color = Line;
         row.TopPadding = Unit.FromPoint(4);
-        row.Format.Font.Name = Font;
-        row.Format.Font.Size = 6.5;
+        row.Format.Font.Name = font;
+        row.Format.Font.Size = valueSize;
         row.Format.Font.Color = Muted;
         row.Format.SpaceAfter = 0;
         row.Format.LineSpacingRule = LineSpacingRule.Single;
-
-        var first = row.Cells[0];
-        first.AddParagraph(company.Name).Format.Font.Bold = true;
-        if (!string.IsNullOrWhiteSpace(company.Street))
+        for (var c = 0; c < columns.Count; c++)
         {
-            first.AddParagraph(company.Street);
+            var cell = row.Cells[1 + c];
+            var caption = cell.AddParagraph(columns[c].Caption);
+            caption.Format.Font.Size = captionSize;
+            caption.Format.Font.Bold = true;
+            caption.Format.Font.Color = accent;
+            caption.Format.SpaceAfter = Unit.FromPoint(1.5);
+            foreach (var line in columns[c].Lines)
+            {
+                cell.AddParagraph(Breakable(line, widths[c] - 0.15));
+            }
         }
 
-        var city = string.Join(' ', new[] { company.PostalCode, company.City }.Where(v => !string.IsNullOrWhiteSpace(v)));
-        if (city.Length > 0)
+        var last = row.Cells[1 + columns.Count];
+        last.Format.Alignment = ParagraphAlignment.Right;
+        if (pageWord is not null)
         {
-            first.AddParagraph(city);
-        }
-
-        var second = row.Cells[1];
-        foreach (var line in new[] { company.Phone is null ? null : $"Telefon {company.Phone}", company.Email, company.Website }.Where(v => !string.IsNullOrWhiteSpace(v)))
-        {
-            second.AddParagraph(Breakable(line!, usable * 0.34));
-        }
-
-        var third = row.Cells[2];
-        if (!string.IsNullOrWhiteSpace(company.FooterText))
-        {
-            third.AddParagraph(company.FooterText);
-        }
-
-        if (company.ShowEstrichOneLogo)
-        {
-            // Nur auf Wunsch (Einstellungen, PDF-Layout) und nur als Text: kein Produktlogo neben dem Firmenlogo.
-            third.AddParagraph("Erstellt mit EstrichONE");
-        }
-
-        // Folgeseiten tragen die Seitenzahl in der Kopfzeile.
-        if (pages)
-        {
-            var number = third.AddParagraph();
+            var number = last.AddParagraph();
             number.Format.Alignment = ParagraphAlignment.Right;
-            number.Format.SpaceBefore = Unit.FromPoint(2);
-            number.AddText("Seite ");
+            number.Format.SpaceBefore = Unit.FromPoint(7.5);
+            number.AddText(pageWord + " ");
             number.AddPageField();
             number.AddText(" von ");
             number.AddNumPagesField();
         }
+
+        var notes = new[] { company.FooterText, company.ShowEstrichOneLogo ? "Erstellt mit EstrichONE" : null }.Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
+        if (notes.Count > 0)
+        {
+            // Zusätzliche Fußzeile und, nur auf Wunsch, der Hinweis auf EstrichONE als Text (kein Produktlogo neben dem Firmenlogo).
+            var extra = table.AddRow();
+            extra.TopPadding = Unit.FromPoint(2);
+            extra.Cells[1].MergeRight = columns.Count;
+            var text = extra.Cells[1].AddParagraph(string.Join("    ", notes));
+            text.Format.Font.Name = font;
+            text.Format.Font.Size = valueSize;
+            text.Format.Font.Color = Muted;
+            text.Format.SpaceAfter = 0;
+        }
+    }
+
+    /// <summary>
+    /// Breiten der Fußzeilenspalten in cm: je ein Viertel des Platzes, damit die Spalten auf allen Belegen gleich stehen; braucht eine Spalte mehr
+    /// (lange E-Mail-Adresse, IBAN), erhält sie den Platz, die anderen geben ab, solange ihr Inhalt einzeilig passt.
+    /// </summary>
+    private static List<double> FooterWidths(List<(string Caption, List<string> Lines)> columns, double available, string font, double size)
+    {
+        const double padding = 0.4;
+        var slot = available / 4;
+        var need = columns.Select(c => c.Lines.Max(l => Measure(l, font, size)) / 72 * 2.54 + padding).ToList();
+        var widths = need.Select(n => Math.Max(n, slot)).ToList();
+        var over = widths.Sum() - available;
+        var slack = widths.Select((w, i) => w - need[i]).Sum();
+        if (over > 0 && slack > 0)
+        {
+            var factor = Math.Min(1, over / slack);
+            widths = [.. widths.Select((w, i) => w - ((w - need[i]) * factor))];
+        }
+
+        // Reicht der Platz auch dann nicht, werden alle Spalten gleich verkleinert; lange Wörter brechen um.
+        var total = widths.Sum();
+        return total > available ? [.. widths.Select(w => w * available / total)] : widths;
+    }
+
+    private static readonly Dictionary<string, PdfSharp.Drawing.XFont> MeasureFonts = [];
+
+    /// <summary>Breite eines Textes in Punkt in der eingebetteten Schrift.</summary>
+    private static double Measure(string text, string font, double size)
+    {
+        lock (MeasureLock)
+        {
+            EnsureFonts();
+            measure ??= PdfSharp.Drawing.XGraphics.CreateMeasureContext(new PdfSharp.Drawing.XSize(2000, 2000), PdfSharp.Drawing.XGraphicsUnit.Point,
+                PdfSharp.Drawing.XPageDirection.Downwards);
+            var key = $"{font}/{size}";
+            if (!MeasureFonts.TryGetValue(key, out var xfont))
+            {
+                xfont = new PdfSharp.Drawing.XFont(font, size, PdfSharp.Drawing.XFontStyleEx.Regular);
+                MeasureFonts[key] = xfont;
+            }
+
+            return measure.MeasureString(text, xfont).Width;
+        }
+    }
+
+    /// <summary>Spalten der Fußzeile mit Angaben; Spalten ohne Angaben entfallen.</summary>
+    internal static List<(string Caption, List<string> Lines)> FooterColumns(PdfCompany company)
+    {
+        static List<string> Lines(params string?[] values) => [.. values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim())];
+        static string? With(string label, string? value) => string.IsNullOrWhiteSpace(value) ? null : $"{label} {value.Trim()}";
+        var city = string.Join(' ', new[] { company.PostalCode, company.City }.Where(v => !string.IsNullOrWhiteSpace(v)));
+        var columns = new List<(string Caption, List<string> Lines)>
+        {
+            ("ANSCHRIFT", Lines(company.Name, company.Street, city)),
+            ("KONTAKT", Lines(With("Telefon", company.Phone), With("Telefax", company.Fax), company.Email, company.Website)),
+            ("STEUERDATEN", Lines(With("USt-IdNr.", company.VatId), With("Steuernr.", company.TaxNumber))),
+            ("BANKVERBINDUNG", Lines(company.BankName, With("IBAN", company.Iban), With("BIC", company.Bic))),
+        };
+        return [.. columns.Where(c => c.Lines.Count > 0)];
     }
 
     /// <summary>
@@ -870,7 +964,11 @@ public static class PdfReport
         return builder.ToString();
     }
 
-    private static readonly Lock MeasureLock = new();
+    /// <summary>
+    /// Eine Sperre für Messen und Rendern: PDFsharp und MigraDoc teilen Schrift-Zwischenspeicher über alle Threads; gleichzeitige Ausdrucke
+    /// setzten sonst gelegentlich Text in der falschen Schrift. Ausdrucke dauern Millisekunden, die Reihenfolge fällt nicht ins Gewicht.
+    /// </summary>
+    internal static readonly Lock MeasureLock = new();
     private static PdfSharp.Drawing.XGraphics? measure;
     private static PdfSharp.Drawing.XFont? measureFont;
 
@@ -934,11 +1032,14 @@ public static class PdfReport
     {
         EnsureFonts();
         Finish(document);
-        var renderer = new PdfDocumentRenderer { Document = document };
-        renderer.RenderDocument();
-        using var stream = new MemoryStream();
-        renderer.PdfDocument.Save(stream, false);
-        return stream.ToArray();
+        lock (MeasureLock)
+        {
+            var renderer = new PdfDocumentRenderer { Document = document };
+            renderer.RenderDocument();
+            using var stream = new MemoryStream();
+            renderer.PdfDocument.Save(stream, false);
+            return stream.ToArray();
+        }
     }
 
     /// <summary>Schlusslinie unter der letzten Zeile jeder Positionstabelle (nur über Spalten mit Überschrift).</summary>

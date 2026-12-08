@@ -703,7 +703,11 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		if (responsible.getSelectedKey() && who) rows.push(["Zuständig", who.getText()]);
 		const a = siteAddress();
 		if (hasAddress(a)) rows.push(["Baustelle", `${addressLine(a)}${siteMode.getSelectedKey() === "customer" ? " (wie Kundenanschrift)" : ""}`]);
-		if (addressHint.getVisible()) rows.push(["Hinweis", addressHint.getText()]);
+		// Kurz: der ausführliche Hinweis mit Links steht im Schritt Baustelle (nicht doppelt).
+		if (addressHint.getVisible()) {
+			const count = addressLinks.getItems().length;
+			rows.push(["Hinweis", count > 1 ? "Bauakten an derselben Adresse vorhanden" : "Bauakte an derselben Adresse vorhanden"]);
+		}
 		out.push({ title: "Baustelle", rows });
 		const valueRows = (area: keyof typeof parts): [string, string][] => {
 			if (!schema) return [];
