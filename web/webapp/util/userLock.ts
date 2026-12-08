@@ -23,13 +23,19 @@ export function userState(u: LockInfo, now: Date = new Date()): UserState {
 	return isLocked(u, now) ? "locked" : "active";
 }
 
-/** „Gesperrt bis 14:35 Uhr“, an einem anderen Tag mit Datum. */
+/**
+ * Kurz, damit die Spalte nicht abschneidet: „Gesperrt bis 14:35 Uhr“ am selben Tag, „Gesperrt bis morgen, 00:03 Uhr“ am Folgetag
+ * (Sperre kurz vor Mitternacht), sonst „Gesperrt bis 09.12., 00:03 Uhr“ (Jahr nur, wenn es abweicht).
+ */
 export function lockedUntilText(lockedUntil: string, now: Date = new Date()): string {
 	const until = new Date(lockedUntil);
 	const time = until.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-	const sameDay = until.toDateString() === now.toDateString();
-	return sameDay ? `Gesperrt bis ${time} Uhr`
-		: `Gesperrt bis ${until.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}, ${time} Uhr`;
+	if (until.toDateString() === now.toDateString()) return `Gesperrt bis ${time} Uhr`;
+	const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+	if (until.toDateString() === tomorrow.toDateString()) return `Gesperrt bis morgen, ${time} Uhr`;
+	const date = until.toLocaleDateString("de-DE", until.getFullYear() === now.getFullYear()
+		? { day: "2-digit", month: "2-digit" } : { day: "2-digit", month: "2-digit", year: "numeric" });
+	return `Gesperrt bis ${date}, ${time} Uhr`;
 }
 
 /** Grund der Sperre für Tooltip und Detail. */

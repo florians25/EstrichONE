@@ -14,9 +14,13 @@ describe('Kontosperre in der Benutzerverwaltung', () => {
     expect(isLocked({ isActive: false, lockedUntil: later }, now)).toBe(true);
   });
 
-  it('zeigt das Ende der Sperre mit Uhrzeit, an anderen Tagen mit Datum', () => {
+  it('zeigt das Ende der Sperre kurz: Uhrzeit, am Folgetag „morgen“, sonst Tag und Monat', () => {
     expect(lockedUntilText(new Date(2026, 11, 2, 10, 12).toISOString(), now)).toBe('Gesperrt bis 10:12 Uhr');
-    expect(lockedUntilText(new Date(2026, 11, 3, 0, 5).toISOString(), now)).toBe('Gesperrt bis 03.12.2026, 00:05 Uhr');
+    expect(lockedUntilText(new Date(2026, 11, 3, 0, 5).toISOString(), now)).toBe('Gesperrt bis morgen, 00:05 Uhr');
+    expect(lockedUntilText(new Date(2026, 11, 5, 9, 0).toISOString(), now)).toBe('Gesperrt bis 05.12., 09:00 Uhr');
+    expect(lockedUntilText(new Date(2027, 0, 4, 9, 0).toISOString(), now)).toBe('Gesperrt bis 04.01.2027, 09:00 Uhr');
+    // Kurz vor Mitternacht gesperrt (Sperre 15 Minuten): über den Jahreswechsel ebenfalls „morgen“.
+    expect(lockedUntilText(new Date(2027, 0, 1, 0, 3).toISOString(), new Date(2026, 11, 31, 23, 48))).toBe('Gesperrt bis morgen, 00:03 Uhr');
   });
 
   it('nennt den Grund und fasst gesperrte Benutzer zusammen', () => {

@@ -1290,6 +1290,8 @@ li[data-dot] { display: flex; align-items: center; }
 .sapMListTbl .sapMObjStatusInverted .sapMObjStatusText, .sapUiTable .sapMObjStatusInverted .sapMObjStatusText,
 .eoTableStatus .sapMObjStatusText { white-space: nowrap; }
 .eoTableStatus .sapMObjStatusIcon { vertical-align: middle; }
+/* Ausnahme Kontosperre („Gesperrt bis morgen, 00:03 Uhr“): bei wenig Platz lieber umbrechen als abschneiden. */
+.sapMListTbl .eoWrapStatus.sapMObjStatusInverted, .sapMListTbl .eoWrapStatus .sapMObjStatusText { white-space: normal; }
 
 /* Dateivorschau der Bauakte (ganzseitig): Datei links, Angaben rechts; bei wenig Platz Angaben unter der Datei. */
 .eoItemLayout { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: flex-start; container-type: inline-size; }

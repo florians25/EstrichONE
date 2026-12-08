@@ -24,7 +24,11 @@ test('Gesperrten Benutzer erkennen und sofort entsperren', async ({ page, reques
 
   await adminNav(page, 'Benutzer');
   const row = page.getByRole('row', { name: /Erika Sperrprobe/ });
-  await expect(row.getByTestId('user-locked')).toContainText(/Gesperrt bis \d{2}:\d{2} Uhr/);
+  // Sperre 15 Minuten: am selben Tag nur die Uhrzeit, kurz vor Mitternacht „morgen“ (unabhängig von der Tageszeit des Laufs).
+  const lockText = row.getByTestId('user-locked').locator('.sapMObjStatusText');
+  await expect(lockText).toHaveText(/^Gesperrt bis (morgen, )?\d{2}:\d{2} Uhr$/);
+  // Vollständig lesbar, nicht abgeschnitten.
+  expect(await lockText.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   await expect(row).toContainText('Zu viele Fehlversuche');
   await expect(page.locator('.eoAdminStatus')).toContainText('nach zu vielen Fehlversuchen gesperrt');
 
@@ -61,4 +65,36 @@ test('Gesperrten Benutzer erkennen und sofort entsperren', async ({ page, reques
   const audit = await apiCall<{ items: { entityId: string; details: Record<string, string | null> }[] }>(page, 'GET', '/api/v1/audit?action=users.unlocked');
   expect(audit.json.items.map((i) => i.entityId)).toContain(userId);
   expect(audit.json.items.find((i) => i.entityId === userId)?.details['failedAttempts']).toBe('5');
+});
+
+// Sperre kurz vor Mitternacht: Die Spalte zeigt „Gesperrt bis morgen, hh:mm Uhr“ vollständig, auch bei 1280 px mit 150 %
+// (CSS-Fenster 853 × 480). Die Browser-Uhr steht fest auf dem Vortag des Sperrendes, unabhängig von der Uhrzeit des Laufs.
+test('Sperre über Mitternacht: kurzer Text „morgen“, nicht abgeschnitten bei 150 %', async ({ browser, page, request }) => {
+  await signIn(page, 'admin', adminPassword);
+  const created = await apiCall<{ user: { id: string }; oneTimePassword: string }>(page, 'POST', '/api/v1/users',
+    { displayName: 'Norbert Nachtsperre', userName: 'n.nachtsperre', email: null, phone: null, roleIds: [] });
+  expect(created.status).toBe(201);
+  for (let i = 0; i < 5; i++) {
+    await request.post('/api/v1/auth/login', { data: { login: 'n.nachtsperre', password: 'Falsches-Passwort-1', client: 'web', clientName: 'E2E' } });
+  }
+  const users = await apiCall<{ id: string; lockedUntil: string | null }[]>(page, 'GET', '/api/v1/users');
+  const until = new Date(users.json.find((u) => u.id === created.json.user.id)!.lockedUntil!);
+  // Genau einen Tag vor dem Sperrende: Das Ende liegt dann „morgen“, die Sperre gilt noch.
+  const fakeNow = new Date(until.getTime() - 24 * 60 * 60_000);
+
+  const context = await browser.newContext({ viewport: { width: 853, height: 480 }, deviceScaleFactor: 1.5, locale: 'de-DE', timezoneId: 'Europe/Berlin',
+    storageState: await page.context().storageState() });
+  try {
+    const night = await context.newPage();
+    await night.clock.setFixedTime(fakeNow);
+    await night.goto('/verwaltung/benutzer');
+    const row = night.getByRole('row', { name: /Norbert Nachtsperre/ });
+    const lockText = row.getByTestId('user-locked').locator('.sapMObjStatusText');
+    await expect(lockText).toHaveText(/^Gesperrt bis morgen, \d{2}:\d{2} Uhr$/);
+    expect(await lockText.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(await night.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  } finally {
+    await context.close();
+    await apiCall(page, 'POST', `/api/v1/users/${created.json.user.id}/unlock`);
+  }
 });
