@@ -479,7 +479,7 @@ private fun MaterialSearch(
                     items(group, key = { "$title-${it.id}" }) { suggestion ->
                         val present = lines.firstOrNull { it.draft && suggestion.matches(it) && it.unit == suggestion.unit && it.floor == wanted }
                         ListItem(
-                            headlineContent = { Text(if (suggestion.isFree) "„${suggestion.name}“" else suggestion.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            headlineContent = { Text(if (suggestion.isFree && !suggestion.recent) "„${suggestion.name}“" else suggestion.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = { Text(suggestion.detail, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingContent = {
                                 Icon(when {

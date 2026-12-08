@@ -291,7 +291,7 @@ public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     /// Reihenfolge nach Stand: offene oben, abgehakte unten.
     public var sortRank: Int {
         if draft { return -1 }
-        switch status {
+        return switch status {
         case .requested: 0
         case .ordered: 1
         case .fromStock: 2

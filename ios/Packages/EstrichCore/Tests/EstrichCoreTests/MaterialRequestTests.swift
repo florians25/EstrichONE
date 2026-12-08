@@ -181,28 +181,28 @@ struct MaterialRequestTests {
 
     @Test("Vorschläge: zuletzt verwendet oben, Artikel nach Anfang der Bezeichnung, Suchtext als freie Position")
     func suggestions() throws {
-        let catalog = try catalog()
+        let shop = try catalog()
         let recent = ShoppingSuggestion(name: "Kantenschutz", unit: "Stk")
-        let empty = ShoppingSuggestions.list(query: "", catalog: catalog, recents: [recent])
+        let empty = ShoppingSuggestions.list(query: "", catalog: shop, recents: [recent])
         #expect(empty.map(\.name) == ["Kantenschutz", "EPS 035 DEO 40 mm", "Zementestrich CT-C25-F4"])
         #expect(empty[0].recent && !empty[1].recent)
         #expect(empty[1].detail == "Art.-Nr. EPS-40, je m², Dämmstoffe Süd GmbH")
         #expect(empty[0].detail == "Freie Position, je Stk")
 
-        let zement = ShoppingSuggestions.list(query: "zem", catalog: catalog, recents: [recent])
+        let zement = ShoppingSuggestions.list(query: "zem", catalog: shop, recents: [recent])
         #expect(zement.map(\.name) == ["Zementestrich CT-C25-F4", "zem"], "Bezeichnung beginnt so: freie Position hinten")
         #expect(zement[1].isFree)
-        let folie = ShoppingSuggestions.list(query: "PE-Folie", catalog: catalog, recents: [recent])
+        let folie = ShoppingSuggestions.list(query: "PE-Folie", catalog: shop, recents: [recent])
         #expect(folie.map(\.name) == ["PE-Folie"], "Nichts passt: nur die freie Position")
-        let byNumber = ShoppingSuggestions.list(query: "eps-40", catalog: catalog, recents: [])
+        let byNumber = ShoppingSuggestions.list(query: "eps-40", catalog: shop, recents: [])
         #expect(byNumber.first?.name == "eps-40", "Keine Bezeichnung beginnt so: freie Position vorn")
         #expect(byNumber.contains { $0.articleNumber == "EPS-40" })
-        #expect(!ShoppingSuggestions.list(query: "zementestrich ct-c25-f4", catalog: catalog, recents: []).contains(where: \.isFree))
+        #expect(!ShoppingSuggestions.list(query: "zementestrich ct-c25-f4", catalog: shop, recents: []).contains { $0.isFree })
 
-        #expect(ShoppingSuggestions.best(query: "zementestrich ct-c25-f4", catalog: catalog, recents: [])?.catalogItemId == catalog.articles[0].id)
-        #expect(ShoppingSuggestions.best(query: "Isartal", catalog: catalog, recents: [])?.articleNumber == "ZE-2540")
-        #expect(ShoppingSuggestions.best(query: "Kies", catalog: catalog, recents: [])?.isFree == true)
-        #expect(ShoppingSuggestions.best(query: "  ", catalog: catalog, recents: []) == nil)
+        #expect(ShoppingSuggestions.best(query: "zementestrich ct-c25-f4", catalog: shop, recents: [])?.catalogItemId == shop.articles[0].id)
+        #expect(ShoppingSuggestions.best(query: "Isartal", catalog: shop, recents: [])?.articleNumber == "ZE-2540")
+        #expect(ShoppingSuggestions.best(query: "Kies", catalog: shop, recents: [])?.isFree == true)
+        #expect(ShoppingSuggestions.best(query: "  ", catalog: shop, recents: []) == nil)
 
         var list: [ShoppingSuggestion] = []
         for index in 0..<10 { list = ShoppingSuggestions.remember(ShoppingSuggestion(name: "Material \(index)"), in: list) }
@@ -214,15 +214,15 @@ struct MaterialRequestTests {
 
     @Test("Offene Positionen: gleicher Vorschlag erhöht die Menge, Geschoss steht in der Bemerkung")
     func basket() throws {
-        let catalog = try catalog()
-        let zement = ShoppingSuggestion(article: catalog.articles[0])
+        let shop = try catalog()
+        let zement = ShoppingSuggestion(article: shop.articles[0])
         var basket = ShoppingBasket()
         basket.add(zement, floor: "og")
         let again = basket.add(zement, floor: "OG")
         #expect(basket.count == 1)
         #expect(again.quantity == 2)
         #expect(again.unit == "Sack")
-        #expect(again.catalogItemId == catalog.articles[0].id)
+        #expect(again.catalogItemId == shop.articles[0].id)
         #expect(again.floor == "OG")
         #expect(again.draft && again.group == .open)
         basket.add(zement, floor: "EG")

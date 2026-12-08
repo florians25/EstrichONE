@@ -7,8 +7,8 @@ import Item from "sap/ui/core/Item";
 import { get } from "../../util/api";
 import { customerInput } from "../../util/forms";
 import { address, dateTime } from "../../util/format";
-import { bauaktePhase, phaseOf } from "../../util/labels";
-import type { BauakteListItem, BauaktePage, BauakteStatus } from "../../util/models";
+import { bauaktePhase, closedPhases, phaseOf } from "../../util/labels";
+import type { BauakteDetail, BauakteListItem, BauaktePage, BauakteStatus } from "../../util/models";
 import type { RouteMatch } from "../../util/router";
 import { session } from "../../util/session";
 import { openBauakteWizard } from "../../util/bauakteWizard";
@@ -17,10 +17,11 @@ import { openBauakteWizard } from "../../util/bauakteWizard";
 export default class List extends BaseController {
 	private customer: ReturnType<typeof customerInput> | null = null;
 	private lastQuery = "";
+	private openQuery = new URLSearchParams();
 
 	onInit(): void {
 		this.local({ items: [] as BauakteListItem[], cursor: null as string | null, busy: false, search: "", status: "", statusKey: "all",
-			responsible: "", customer: "", countText: "", scope: "all" });
+			responsible: "", customer: "", countText: "", scope: "all", openId: "", openHint: "", openHintAction: "", openHintStatus: "" });
 	}
 
 	async show(match: RouteMatch): Promise<void> {
@@ -40,10 +41,58 @@ export default class List extends BaseController {
 			void this.create(neu === "anfrage" ? "inquiry" : "planned");
 		}
 		const key = ["search", "status", "zustaendig", "kunde", "meine"].map((k) => q.get(k) ?? "").join("|");
+		m.setProperty("/openId", match.params.id ?? "");
+		this.openQuery = new URLSearchParams(q);
 		if (key !== this.lastQuery || match.route.name === "bauakten" || m.getProperty("/items").length === 0) {
 			this.lastQuery = key;
 			await this.load(false);
 		}
+		await this.explainOpen();
+	}
+
+	/**
+	 * Steht die geöffnete Bauakte (Liste neben der Akte) nicht in der Auswahl, etwa weil sie abgeschlossen ist und
+	 * „Laufend“ gewählt ist: Hinweis mit passendem Filter, damit Liste und Akte sich nicht widersprechen.
+	 */
+	private async explainOpen(): Promise<void> {
+		const m = this.model();
+		const id = m.getProperty("/openId") as string;
+		const items = m.getProperty("/items") as BauakteListItem[];
+		if (!id || items.some((b) => b.id === id)) {
+			m.setProperty("/openHint", "");
+			return;
+		}
+		const b = await get<BauakteDetail>(`bauakten/${id}`).catch(() => null);
+		if (!b || m.getProperty("/openId") !== id) return;
+		const phase = phaseOf(b);
+		const name = b.number ?? b.title;
+		const status = String(m.getProperty("/status") || "");
+		const closed = closedPhases.includes(phase);
+		if (closed && status !== "old") {
+			m.setProperty("/openHint", `Die geöffnete Bauakte ${name} hat den Status „${bauaktePhase[phase].text}“ und steht deshalb unter „Altakten“.`);
+			m.setProperty("/openHintAction", "Altakten anzeigen");
+			m.setProperty("/openHintStatus", "old");
+		} else if (m.getProperty("/cursor")) {
+			// Weitere Seiten nicht geladen: Die Akte kann dort stehen.
+			m.setProperty("/openHint", "");
+		} else {
+			m.setProperty("/openHint", `Die geöffnete Bauakte ${name} passt nicht zu den gewählten Filtern.`);
+			m.setProperty("/openHintAction", "Filter zurücksetzen");
+			m.setProperty("/openHintStatus", closed ? "old" : "");
+		}
+	}
+
+	/** Filter passend zur geöffneten Bauakte setzen; die Akte bleibt daneben offen. */
+	onOpenHint(): void {
+		const m = this.model();
+		const query = new URLSearchParams();
+		query.set("liste", "1");
+		const section = this.openQuery.get("abschnitt");
+		if (section) query.set("abschnitt", section);
+		const status = m.getProperty("/openHintStatus") as string;
+		if (status) query.set("status", status);
+		this.customer?.write(null);
+		this.nav(`/bauakten/${m.getProperty("/openId")}?${query.toString()}`, true);
 	}
 
 	private async fillPeople(): Promise<void> {

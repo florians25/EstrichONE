@@ -9,7 +9,9 @@ export interface ColumnController {
 /**
  * Bauakten als Liste → Objektseite → Unterobjekt (FlexibleColumnLayout). Die Spaltenaufteilung ergibt sich aus
  * der Adresse: /bauakten (Liste), /bauakten/<id> (Objektseite, mit ?liste=1 neben der Liste),
- * /bauakten/<id>/datei/<id> (Dateivorschau rechts).
+ * /bauakten/<id>/datei/<id> (Dateivorschau). Die Vorschau belegt die ganze Breite: Drei Spalten nebeneinander lassen
+ * bei 1366 bis 1920 Pixel Breite für Liste und Bauakte je nur ein Viertel, Ablage und Dokumentliste würden unlesbar schmal.
+ * Zurück zur Bauakte führt „Schließen“, zwischen den Dateien blättert die Vorschau selbst.
  * @namespace estrichone.controller.bauakte
  */
 export default class Fcl extends BaseController {
@@ -26,16 +28,15 @@ export default class Fcl extends BaseController {
 	async onRouteMatched(match: RouteMatch): Promise<void> {
 		const { route, query } = match;
 		const list = query.get("liste") === "1";
-		const full = query.get("voll") === "1";
 		let layout = "OneColumn";
 		if (route.name === "bauakte") {
 			layout = list ? "TwoColumnsMidExpanded" : "MidColumnFullScreen";
 		} else if (route.name === "bauakteItem") {
-			layout = full ? "EndColumnFullScreen" : "ThreeColumnsEndExpanded";
+			layout = "EndColumnFullScreen";
 		}
 		this.model().setProperty("/layout", layout);
 		const tasks: Promise<void>[] = [];
-		if (route.name === "bauakten" || route.name === "bauakteItem" || list) {
+		if (route.name === "bauakten" || (route.name === "bauakte" && list)) {
 			tasks.push(this.controllerOf("listView").then((c) => c.show(match)));
 		}
 		if (route.name !== "bauakten") {
