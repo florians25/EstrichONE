@@ -31,7 +31,8 @@ public sealed record DispatchAbsentMember(Guid Id, string Name, string Note);
 /// <param name="Vehicles">Fahrzeuge der Kolonne: an Mitglieder ausgegebene Fahrzeuge (Personalakte, Geräte/Fahrzeuge).</param>
 /// <param name="SiteIds">Baustellen der Kolonne an dem Tag, nach Beginn sortiert (mehrere sind möglich).</param>
 /// <param name="Warnings">Hinweise, z. B. zeitliche Überschneidung zweier Einsätze der Kolonne.</param>
-/// <param name="AbsentMembers">Mitglieder, die an dem Tag abwesend sind oder einen Termin haben.</param>
+/// <param name="MemberCount">Tagesbesetzung: eingeteilte Personen in den Einsätzen der Kolonne an dem Tag (ohne Einsatz die Stammbesetzung).</param>
+/// <param name="AbsentMembers">Eingeteilte Personen, die an dem Tag abwesend sind oder einen Termin haben.</param>
 public sealed record DispatchCrew(
     Guid Id, string Name, string? Color, string? LeaderName, int MemberCount, IReadOnlyList<ResourceRef> Vehicles, IReadOnlyList<Guid> SiteIds,
     IReadOnlyList<DispatchAbsentMember> AbsentMembers, IReadOnlyList<string>? Warnings = null);
@@ -179,7 +180,7 @@ internal static class DispatchEndpoints
 }
 
 public sealed class DispatchService(
-    EstrichOneDbContext db, PlanningService planning, IBauakteAccess access, ICurrentUser currentUser, IUserPermissions permissions)
+    EstrichOneDbContext db, PlanningService planning, IBauakteAccess access, ICurrentUser currentUser, IUserPermissions permissions, StaffingService staffing)
 {
     public async Task<DispatchBoard> BoardAsync(DateOnly day, CancellationToken cancellationToken)
     {
@@ -222,9 +223,11 @@ public sealed class DispatchService(
             [AbsenceKind.Vacation] = "Urlaub", [AbsenceKind.Sick] = "krank", [AbsenceKind.Training] = "Schulung", [AbsenceKind.Other] = "abwesend",
             [AbsenceKind.SpecialLeave] = "Sonderurlaub", [AbsenceKind.School] = "Berufsschule",
         };
+        // Kolonne einer Person: die Kolonne, bei der sie an dem Tag eingeteilt ist (Tagesbesetzung), sonst keine.
+        var dayCrewPeople = crews.ToDictionary(c => c.Id, c => range.Assignments.Where(a => a.CrewId == c.Id).SelectMany(a => a.People.Select(p => p.Id)).ToHashSet());
         var people = users.Select(u =>
         {
-            var crew = crews.FirstOrDefault(c => c.MemberUserIds.Contains(u.Id));
+            var crew = crews.FirstOrDefault(c => dayCrewPeople[c.Id].Contains(u.Id));
             var absence = range.Absences.FirstOrDefault(a => a.UserId == u.Id);
             var appointment = appointments.FirstOrDefault(a => a.People.Any(p => p.Id == u.Id));
             var note = absence is not null ? absenceText[absence.Kind] : appointment is not null ? $"Termin: {appointment.Title}" : null;
@@ -236,7 +239,8 @@ public sealed class DispatchService(
         var mine = sites.Where(s => s.People.Any(p => p.Id == currentUser.UserId)).Select(s => s.BauakteId).ToList();
 
         // Fahrzeuge der Kolonne: an Mitglieder ausgegeben (Personalakte) und an dem Tag nicht zurückgegeben.
-        var memberIds = crews.SelectMany(c => c.MemberUserIds).Distinct().ToList();
+        IReadOnlyCollection<Guid> StaffOf(Crew c) => dayCrewPeople[c.Id].Count > 0 ? dayCrewPeople[c.Id] : c.MemberUserIds;
+        var memberIds = crews.SelectMany(StaffOf).Distinct().ToList();
         var issued = await (from q in db.Set<EmployeeEquipment>().AsNoTracking()
                             join e in db.Set<Employee>().AsNoTracking() on q.EmployeeId equals e.Id
                             where e.UserId != null && memberIds.Contains(e.UserId.Value) && q.ResourceId != null
@@ -246,10 +250,10 @@ public sealed class DispatchService(
         var crewList = crews.Select(c =>
         {
             // Fest zugeordnete Fahrzeuge der Kolonne und an Mitglieder ausgegebene.
-            var crewVehicles = vehicles.Where(v => v.CrewId == c.Id).Select(v => v.Id).Concat(issued.Where(i => c.MemberUserIds.Contains(i.UserId)).Select(i => i.ResourceId)).Distinct()
+            var crewVehicles = vehicles.Where(v => v.CrewId == c.Id).Select(v => v.Id).Concat(issued.Where(i => StaffOf(c).Contains(i.UserId)).Select(i => i.ResourceId)).Distinct()
                 .Select(id => vehicles.FirstOrDefault(v => v.Id == id)).Where(v => v is { Kind: ResourceKind.Vehicle })
                 .Select(v => new ResourceRef(v!.Id, v.Name, v.Kind)).ToList();
-            var absent = people.Where(p => c.MemberUserIds.Contains(p.Id) && p.Note is not null)
+            var absent = people.Where(p => StaffOf(c).Contains(p.Id) && p.Note is not null)
                 .Select(p => new DispatchAbsentMember(p.Id, p.Name, p.Note!)).ToList();
             // Einsätze der Kolonne nach Uhrzeit; ohne Ende gilt der Rest des Tages, ohne Beginn der ganze Tag.
             var jobs = sites.SelectMany(s => s.Crews.Where(x => x.Id == c.Id).Select(x => (Site: s, Job: x)))
@@ -272,7 +276,7 @@ public sealed class DispatchService(
             }
 
             return new DispatchCrew(c.Id, c.Name, c.Color, c.LeaderUserId is { } leader && names.TryGetValue(leader, out var n) ? n : null,
-                c.MemberUserIds.Count(names.ContainsKey), crewVehicles, jobs.Select(j => j.Site.BauakteId).Distinct().ToList(), absent, warnings);
+                StaffOf(c).Count(names.ContainsKey), crewVehicles, jobs.Select(j => j.Site.BauakteId).Distinct().ToList(), absent, warnings);
         }).ToList();
         return new DispatchBoard(day, sites, people, vehicleList, appointments, mine, await permissions.HasAsync(Permissions.PlanningManage, cancellationToken),
             crewList);
@@ -306,8 +310,6 @@ public sealed class DispatchService(
         }
 
         var assignments = await db.Set<Assignment>().Where(a => a.Day == day).OrderBy(a => a.StartTime).ThenBy(a => a.CreatedAt).ToListAsync(cancellationToken);
-        var crews = await db.Set<Crew>().AsNoTracking().ToDictionaryAsync(c => c.Id, c => (IReadOnlyCollection<Guid>)c.MemberUserIds, cancellationToken);
-        IReadOnlyCollection<Guid> Members(Assignment a) => a.CrewId is { } id && crews.TryGetValue(id, out var m) ? m : [];
 
         if (!request.Keep)
         {
@@ -315,7 +317,7 @@ public sealed class DispatchService(
             {
                 if (person)
                 {
-                    a.SetPerson(request.Id, false, Members(a));
+                    a.SetPerson(request.Id, false);
                 }
                 else
                 {
@@ -350,7 +352,7 @@ public sealed class DispatchService(
             }
             else if (person)
             {
-                job.SetPerson(request.Id, true, Members(job));
+                job.SetPerson(request.Id, true);
             }
             else
             {
@@ -382,9 +384,9 @@ public sealed class DispatchService(
     }
 
     /// <summary>
-    /// Kolonne verlegen: Der bisherige Einsatz der Kolonne (mit Fahrzeugen und Tätigkeit) wandert auf die Ziel-Baustelle;
-    /// gibt es dort schon einen Einsatz der Kolonne, wird nur die Herkunft aufgelöst. Ohne Ziel wird die Kolonne herausgenommen.
-    /// Einzeln eingeplante Mitarbeiter bleiben an der Herkunft. <c>Keep</c> legt zusätzlich einen Einsatz an.
+    /// Kolonne verlegen: Der bisherige Einsatz der Kolonne (mit Tagesbesetzung, Fahrzeugen und Tätigkeit) wandert auf die Ziel-Baustelle;
+    /// gibt es dort schon einen Einsatz der Kolonne, kommen Besetzung und Fahrzeuge dazu und die Herkunft entfällt. Ohne Ziel wird die
+    /// Kolonne mit ihrem Einsatz herausgenommen. <c>Keep</c> legt zusätzlich einen Einsatz mit derselben Besetzung an.
     /// </summary>
     private async Task<ProblemHttpResult?> MoveCrewAsync(DateOnly day, DispatchMoveRequest request, CancellationToken cancellationToken)
     {
@@ -398,42 +400,47 @@ public sealed class DispatchService(
             if (request.ToBauakteId is { } to)
             {
                 target = crewJobs.FirstOrDefault(a => a.BauakteId == to);
-                if (target is null && sources.FirstOrDefault(a => a.UserIds.Count == 0) is { } movable)
+                if (target is null && sources.FirstOrDefault() is { } movable)
                 {
                     movable.Relocate(to);
                     sources.Remove(movable);
                     target = movable;
+                    if (request.StartTime is not null || request.EndTime is not null || !string.IsNullOrWhiteSpace(request.Activity))
+                    {
+                        var start = request.StartTime ?? movable.StartTime;
+                        var end = request.EndTime ?? (movable.EndTime is { } e && start is { } s && e <= s ? null : movable.EndTime);
+                        movable.Update(day, start, string.IsNullOrWhiteSpace(request.Activity) ? movable.Activity : request.Activity, movable.CrewId,
+                            movable.UserIds, movable.ResourceIds, movable.Notes, movable.Kind, end);
+                    }
                 }
-
-                if (target is null)
+                else if (target is null)
                 {
-                    var template = sources.FirstOrDefault() ?? crewJobs.FirstOrDefault();
+                    var template = crewJobs.FirstOrDefault();
+                    var staff = await staffing.SuggestionAsync(request.Id, day, null, cancellationToken);
                     target = Assignment.Create(Guid.CreateVersion7(), to);
                     target.Update(day, request.StartTime ?? template?.StartTime ?? new TimeOnly(7, 0),
                         string.IsNullOrWhiteSpace(request.Activity) ? template?.Activity ?? "Estrich einbringen" : request.Activity,
-                        request.Id, [], [], null, template?.Kind ?? AssignmentKind.Screed, request.EndTime);
+                        request.Id, staff, [], null, template?.Kind ?? AssignmentKind.Screed, request.EndTime);
                     db.Add(target);
                 }
                 else if (!string.IsNullOrWhiteSpace(request.Activity) || request.StartTime is not null || request.EndTime is not null)
                 {
                     var end = request.EndTime ?? (request.StartTime is { } s && target.EndTime is { } e && e <= s ? null : target.EndTime);
                     target.Update(day, request.StartTime ?? target.StartTime, string.IsNullOrWhiteSpace(request.Activity) ? target.Activity : request.Activity,
-                        target.CrewId, target.UserIds, target.ResourceIds, target.Notes, target.Kind, end, target.ExcludedUserIds);
+                        target.CrewId, target.UserIds, target.ResourceIds, target.Notes, target.Kind, end);
                 }
             }
 
             foreach (var source in sources)
             {
-                if (source.UserIds.Count > 0)
+                // Besetzung, Fahrzeuge und Geräte fahren mit der Kolonne mit.
+                if (target is not null)
                 {
-                    source.DetachCrew();
-                    continue;
-                }
-
-                // Fahrzeuge und Geräte fahren mit der Kolonne mit.
-                foreach (var resourceId in source.ResourceIds)
-                {
-                    target?.SetResource(resourceId, true);
+                    target.SetStaff(target.UserIds.Concat(source.UserIds));
+                    foreach (var resourceId in source.ResourceIds)
+                    {
+                        target.SetResource(resourceId, true);
+                    }
                 }
 
                 db.Remove(source);

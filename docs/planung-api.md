@@ -13,6 +13,7 @@ Vertrag: `contracts/openapi/` (Operation-IDs in Klammern).
 | GET | `/day/{day}` (`GetDayPlan`) | **Wer fährt wohin je Kolonne**: `crews[]` mit `members[]` (inkl. `absenceNote`), `vehicles[]`, `rosterChanged`, `isMine`, `stops[]` in Fahrtreihenfolge (`order`, `startTime`, `endTime`, `activity`, `title`, `address`, `latitude/longitude`, `siteContactName/Phone`, `navigationUrl`, `notes`, `people`, `warnings`, `change` = `new`/`changed`/leer, `version`); dazu `withoutCrew[]`, `absent[]`, `free[]`, `myCrewIds`, `canPlan`, `holiday`, `release` |
 | GET | `/cockpit?from&to` (`GetPlanningCockpit`) | Kolonnen × Tage (≤ 62 Tage): je Zelle Besetzung, Fahrzeuge, `assignmentIds` (sortiert), `plannedMinutes`/`capacityMinutes` (8 h), `availableMembers`, `warnings` (Doppelbelegung, Abwesenheit, Gerät bei anderer Kolonne, Wochenende/Feiertag); `days[]` mit `isWorkday`, `holiday`, `release`; `assignments[]` wie `/range` (+ `sequence`, `change`) |
 | GET | `/backlog` | Vorrat ungeplanter Bauvorhaben (bestehend) |
+| GET | `/today?day=` (`GetToday`) | **Heute** (Web, iOS, Android): `mine[]` (eigene Einsätze aus der Tagesbesetzung, je Einsatz Uhrzeit, Baustelle, `address`, `navigationUrl`, `people[]`, `resources[]`, `crewName`, `conflicts[]`), `upcoming[]` (eigene Einsätze der nächsten 14 Tage, höchstens 10), `myAbsence`, `holiday`, `released`, `canPlan`; mit `planning.manage` zusätzlich `overview` (alle Einsätze des Tages mit Besetzung, `unstaffed`, `withConflicts`, `absent[]`, `free[]`) |
 
 `release` (je Tag): `releasedAt`, `releasedByName`, `note`, `changedCount` (neu + geändert + entfernt seit Freigabe), `removed[]` (`assignmentId`, `title`, `crewName`, `activity`). `null` = Tag noch nicht freigegeben (Entwurf).
 
@@ -25,7 +26,8 @@ Vertrag: `contracts/openapi/` (Operation-IDs in Klammern).
 | POST | `/assignments/{id}/next-free-day` | `{}` | `AssignmentView` am nächsten freien Arbeitstag der Kolonne |
 | PUT | `/crews/{crewId}/days/{day}/order` (`OrderCrewStops`) | `{ assignmentIds: [...], startTimes?: ["06:30:00", null, ...] }` | `DayPlan` |
 | PUT | `/crews/{crewId}/days/{day}/roster` (`SaveCrewRoster`) | `{ memberUserIds, resourceIds, note }` | Zelle (`CockpitCell`) |
-| DELETE | `/crews/{crewId}/days/{day}/roster` | – | 204, wieder Stammbesetzung |
+| DELETE | `/crews/{crewId}/days/{day}/roster` | – | 204, Vorbesetzung des Tages entfernt (Einsätze behalten ihre Besetzung) |
+| POST | `/staffing/copy` (`CopyStaffing`) | `{ sourceFrom, targetFrom, days = 1 (1 bis 14), overwrite = false }` | `{ assignments, rosters, skipped }` |
 | POST | `/crews/{crewId}/days/{day}/swap` (`SwapCrewRoster`) | `{ fromUserId?, toUserId?, fromResourceId?, toResourceId?, exchange = true }` | `DayPlan` |
 | POST | `/days/{day}/swap-crews` (`SwapCrews`) | `{ crewA, crewB }` | `DayPlan` |
 | POST | `/releases` (`ReleasePlan`) | `{ from, to, note? }` | `PlanReleaseInfo[]` |
@@ -53,9 +55,26 @@ Bestehend und weiter gültig: `PUT /assignments/{id}` (anlegen/ändern), `POST /
 
 ### Tagesbesetzung
 
-Ohne Eintrag gilt die Stammbesetzung der Kolonne (Mitglieder, fest zugeordnete Fahrzeuge). Eine Tagesbesetzung ersetzt sie
-für diesen Tag – auch für Konfliktprüfung, „Mein Einsatz“ (`/mine`) und Sichtbarkeit der Bauakte. `swap` legt sie bei Bedarf an;
-ist der Neue bei einer anderen Kolonne, wechselt er von dort, und mit `exchange` geht der Bisherige im Gegenzug dorthin.
+Personen sind nicht fest einer Kolonne zugeordnet. Jeder Einsatz trägt seine vollständige Tagesbesetzung in `people`
+(gespeichert in `userIds`); sie allein bestimmt Konfliktprüfung, „Meine Einsätze“ (`/mine`, `/today`), Sichtbarkeit der
+Bauakte, Benachrichtigungen und die Vorbelegung der Stundenzettel. Die Mitglieder einer Kolonne sind nur noch
+**Stammbesetzung** (Vorschlag), der Kolonnenführer heißt in der Oberfläche **Verantwortlich**; beides ist optional.
+
+- `PUT /assignments/{id}` mit `staffUserIds` setzt die Tagesbesetzung vollständig (aktuelle Clients). Ohne `staffUserIds`
+  (ältere Clients) gilt: ein bestehender Einsatz derselben Kolonne am selben Tag behält seine Besetzung plus `userIds`,
+  ohne `excludedUserIds`; sonst der Vorschlag der Kolonne (Vorbesetzung des Tages, Besetzung anderer Einsätze der
+  Kolonne am Tag, sonst Stammbesetzung) ohne `excludedUserIds` plus `userIds`. `excludedUserIds` ist veraltet und immer leer.
+- Batch-`move` nimmt optional `staffUserIds` (vollständige Besetzung) an.
+- `roster` (Vorbesetzung) hält die Besetzung einer Kolonne für einen Tag fest, auch ohne Einsatz, und überträgt sie auf
+  alle Einsätze der Kolonne an dem Tag. `swap` ändert sie; ist der Neue an dem Tag bei einer anderen Kolonne eingeteilt,
+  wechselt er von dort, und mit `exchange` geht der Bisherige im Gegenzug dorthin.
+- `staffing/copy` übernimmt die Besetzung vom Vortag bzw. aus der Vorwoche; ohne `overwrite` bleiben besetzte Einsätze
+  unverändert (`skipped`).
+- Konflikte stehen strukturiert in `conflicts[]` (`userId`, `kind` = `double`/`absence`/`appointment`, `text`,
+  `otherAssignmentId`) und wie bisher als Text in `warnings`. Einsätze derselben Kolonne am Tag (Tour) gelten nicht als
+  Doppelbelegung; ein Einsatz einer Kolonne ohne Personen meldet „Noch niemand eingeteilt.“
+- Migration `TagesbesetzungImEinsatz`: Die bisher wirksame Besetzung (Vorbesetzung bzw. Kolonnenmitglieder ohne
+  Ausnahmen, plus Zusatzpersonen) wurde in alle bestehenden Einsätze übernommen; die Mitglieder bleiben als Stammbesetzung.
 
 ### Freigabe
 

@@ -520,13 +520,15 @@ neben dem Titel (oder <kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd>) blätter
 Sie zu einem beliebigen Tag, **Heute** führt zurück. Die Adresse merkt sich den Tag, so lässt er sich als Link
 weitergeben.
 
-- **Kennzahlen** oben: Einsätze des Tages (mit Hinweisen auf Konflikte), offene Aufgaben und Mängel (mit
-  überfälligen), Freigaben für Sie, fällige Wiedervorlagen, offene Anfragen und neue Tickets. Ein Klick öffnet die
-  passende Liste.
-- **Einsätze** links als Zeitleiste je Kolonne (mit Kolonnenfarbe, Anzahl Einsätze und Personen): Beginn und Ende,
-  Bauakte und Adresse, Art des Einsatzes, Team, Geräte, Notiz und Hinweise. Ein Klick öffnet die Einsätze der Bauakte;
-  **Cockpit** und **Kolonnenplanung** öffnen denselben Tag dort. Ist nichts eingeplant, bietet die Karte **Einsatz
-  planen** an. Darunter stehen die **Abwesenden** des Tages.
+- **Meine Einsätze heute** steht oben links: alle Einsätze, für die Sie an dem Tag eingeteilt sind (Tagesbesetzung,
+  nicht die Kolonne). Je Einsatz Uhrzeit, Bauakte, Art, Adresse mit **Route** (öffnet die Navigation),
+  Ansprechpartner vor Ort, wer mit Ihnen eingeteilt ist, Notiz und Hinweise; Kolonne bzw. Fahrzeugteam und Geräte stehen
+  als Nebeninfo darunter. Sind Sie an dem Tag abwesend oder ist ein Feiertag, steht das als Hinweis darüber.
+- **Nächste Einsätze** zeigt Ihre Einsätze der folgenden 14 Tage mit Tag, Uhrzeit, Baustelle und Mitarbeitenden.
+- **Alle Einsätze** (nur mit dem Recht zur Planung, z. B. Disposition und Bauleitung): alle Einsätze des Tages nach
+  Uhrzeit mit Tagesbesetzung. **Niemand eingeteilt** ist rot markiert, Konflikte (doppelt eingeteilt, abwesend, Termin)
+  orange. Darunter stehen die Mitarbeiter **ohne Einsatz** und die **Abwesenden** des Tages. **Cockpit** und
+  **Kolonnenplanung** öffnen denselben Tag dort; ist nichts eingeplant, bietet die Karte **Einsatz planen** an.
 - **Rechts** die offenen Punkte (Stand jetzt): Lieferungen des Tages, Wiedervorlagen (mit **Erledigt**), Freigaben,
   Aufgaben und Mängel, neue Tickets, offene Anfragen. Leere Bereiche fasst eine grüne Zeile „Nichts offen: …“
   zusammen. Es folgen die zuletzt geänderten Bauakten und (für Administratoren) der **Systemstatus** (Sicherung,

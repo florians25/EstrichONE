@@ -420,12 +420,10 @@ internal static class HrEndpoints
         }
 
         var assignments = await db.Set<Assignment>().AsNoTracking().Where(a => a.Day >= r.From && a.Day <= r.To).ToListAsync(cancellationToken);
-        var crewMembers = await db.Set<Crew>().AsNoTracking().ToDictionaryAsync(c => c.Id, c => (IReadOnlyCollection<Guid>)c.MemberUserIds, cancellationToken);
-        var planned = assignments.Where(a => a.PeopleWith(a.CrewId is { } id && crewMembers.TryGetValue(id, out var m) ? m : []).Contains(r.UserId))
-            .Select(a => a.Day).Distinct().Order().ToList();
+        var planned = assignments.Where(a => a.People.Contains(r.UserId)).Select(a => a.Day).Distinct().Order().ToList();
         if (planned.Count > 0)
         {
-            var count = assignments.Count(a => a.PeopleWith(a.CrewId is { } id && crewMembers.TryGetValue(id, out var m) ? m : []).Contains(r.UserId));
+            var count = assignments.Count(a => a.People.Contains(r.UserId));
             warnings.Add($"Im Zeitraum {(count == 1 ? "ist ein Einsatz" : $"sind {count} Einsätze")} eingeplant ("
                 + string.Join(", ", planned.Take(5).Select(d => d.ToString("dd.MM.", German))) + (planned.Count > 5 ? " …" : string.Empty) + ").");
         }

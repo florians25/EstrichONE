@@ -4,7 +4,7 @@ Die Heute-Seite ist der Startpunkt für jeden Arbeitstag. Sie zeigt, wo Sie heut
 wer wohin fährt, und bietet die wichtigsten Handgriffe für die Baustelle mit einem Tipp.
 
 ![Heute](bilder/iphone-heute.jpg "Oben: Datum und Begrüßung, darunter die Einsätze des Tages, der nächste ausgeklappt")
-![Heute weiter unten](bilder/iphone-heute-unten.jpg "Weiter unten: Hinweise, Morgen, Planung und Zuletzt geöffnet")
+![Heute weiter unten](bilder/iphone-heute-unten.jpg "Weiter unten: Nächste Einsätze, Hinweise, Planung und Zuletzt geöffnet")
 
 ## Aufbau der Seite
 
@@ -18,24 +18,31 @@ danach alles Weitere. Von oben nach unten:
 2. **Mitteilungen** in einer Zeile: bei einer Mitteilung deren Titel, bei mehreren „3 Mitteilungen“ mit der
    wichtigsten. Eine **Störung** ist rot hinterlegt. Ein Tipp öffnet die Liste aller Mitteilungen mit **Details**;
    Mitteilungen mit **x** lassen sich dort ausblenden, Störungen und laufende Wartung nicht. Ebenfalls je eine Zeile:
-   **Wartung des Servers** und **Übertragung prüfen**, nur wenn es sie gibt. Fehlt heute jemand aus Ihrer Kolonne, steht
-   das als eine Zeile darunter. Wer das Recht zur Planung hat, sieht **Disposition heute** mit dem Stand des Tages
+   **Wartung des Servers** und **Übertragung prüfen**, nur wenn es sie gibt. Fehlt heute jemand, der mit Ihnen eingeteilt
+   ist, steht das als eine Zeile darunter. Wer das Recht zur Planung hat, sieht **Disposition heute** mit dem Stand des Tages
    (z. B. „3 Kolonnen, freigegeben“); ein Tipp öffnet die Disposition (Kapitel 6).
-3. **Einsätze**: alle Einsätze des Tages in zeitlicher Reihenfolge mit Uhrzeit, Bauvorhaben, Tätigkeit, Kolonne (mit
-   Farbpunkt) und Adresse. Der laufende, sonst der nächste Einsatz ist ausgeklappt (siehe unten). Ein Tipp auf einen
-   Einsatz öffnet die Bauakte.
-4. **Hinweise**: was heute Aufmerksamkeit braucht, Wichtiges zuerst. **Meine Aufgaben** (offen, offene Mängel in Rot),
+3. **Meine Einsätze heute**: alle Einsätze, für die Sie heute eingeteilt sind, in zeitlicher Reihenfolge mit Uhrzeit,
+   Bauvorhaben, Adresse, den **Mitarbeitenden im Einsatz** („mit Ben Beispiel“) und Tätigkeit mit Kolonne bzw.
+   Fahrzeugteam als Nebeninfo. Maßgeblich ist die Tagesbesetzung des Einsatzes, nicht eine feste Kolonne: Wer Sie
+   heute wo einteilt, legt die Planung je Tag fest. Der laufende, sonst der nächste Einsatz ist ausgeklappt (siehe
+   unten). Ein Tipp auf einen Einsatz öffnet die Bauakte.
+4. **Nächste Einsätze**: Ihre folgenden Einsätze mit Tag („Morgen“, „Übermorgen“, Wochentag), Uhrzeit, Adresse und wer
+   mit eingeteilt ist.
+5. **Alle Einsätze heute** (nur mit dem Recht zur Planung, z. B. Disposition und Bauleitung): jeder Einsatz des Tages
+   mit Uhrzeit, Baustelle und Tagesbesetzung. **Niemand eingeteilt** steht in Rot, Hinweise wie doppelt eingeteilt oder
+   abwesend in Orange; darunter, wer heute **ohne Einsatz** ist. Unter der Liste fasst eine Zeile zusammen, z. B.
+   „6 Einsätze, 1 ohne Besetzung“.
+6. **Hinweise**: was heute Aufmerksamkeit braucht, Wichtiges zuerst. **Meine Aufgaben** (offen, offene Mängel in Rot),
    **Anträge genehmigen** (für Genehmiger, wenn Urlaubsanträge warten), **Stundenzettel**, die auf Sie warten (Büro: mit
    gepflegtem Akkord zurück; Akkordpflege: zur Akkordpflege übergeben), **Material** (offene Positionen der heutigen
    Baustellen; ein Tipp öffnet den Materialbedarf) und **Benachrichtigungen** (neue Einträge im Postfach).
-5. **Morgen** (Android: **Diese Woche**), Ihre nächsten Einsätze mit Adresse.
-6. **Planung**: **Wer fährt wohin** (Kolonnen heute, für Planer oben als **Disposition heute**) und **Meine Woche**
+7. **Planung**: **Wer fährt wohin** (Kolonnen heute, für Planer oben als **Disposition heute**) und **Meine Woche**
    (Einsätze der nächsten Tage).
-7. **Zuletzt geöffnet**: die Bauakten, die Sie zuletzt angesehen haben. Wischen nach rechts legt gleich ein **Foto**
+8. **Zuletzt geöffnet**: die Bauakten, die Sie zuletzt angesehen haben. Wischen nach rechts legt gleich ein **Foto**
    an; langes Drücken zeigt **Foto aufnehmen**, **Bautagebuch-Eintrag** und **Route starten**.
 
-Ziehen Sie die Seite nach unten, um sie sofort zu aktualisieren. Ist nichts eingeplant, steht unter **Einsätze**
-„Keine Einsätze heute“ mit dem ersten Einsatz von morgen, falls bekannt, und der Schaltfläche **Meine Woche**.
+Ziehen Sie die Seite nach unten, um sie sofort zu aktualisieren. Sind Sie heute nirgends eingeteilt, steht unter
+**Meine Einsätze heute** „Heute nicht eingeteilt“ mit der Schaltfläche **Meine Woche**.
 
 ## Der nächste Einsatz auf einen Blick
 
@@ -47,7 +54,7 @@ Unter dem laufenden bzw. nächsten Einsatz stehen in eigenen Zeilen alle Angaben
 | **Bauvorhaben**, Nummer und farbiger Status | Antippen öffnet die Bauakte. |
 | **Adresse** mit Entfernung | „1,8 km“ (Luftlinie), nur wenn die App Ihren Standort ohnehin verwenden darf |
 | **Hinweise der Disposition** | in Orange, z. B. „Zufahrt nur über die Gartenstraße“ |
-| **Kolonne** mit Besetzung, **Fahrzeuge und Geräte** | z. B. Kolonne Huber, Estrichpumpe 1 |
+| **Im Einsatz**: Tagesbesetzung, darunter Kolonne, **Fahrzeuge und Geräte** | z. B. Ben Beispiel, Carla Muster; Fahrzeugteam 1, Estrichpumpe 1 |
 | **Leistung** laut Basisdaten | z. B. „142,5 m², Zementestrich CT, 65 mm, Fußbodenheizung“ |
 | **Vor Ort**: Ansprechpartner mit Telefonnummer | Antippen ruft an. |
 | **Kennzahlen** als kleine Kapseln | offene **Mängel** (rot) und **Aufgaben**, **Belegreife**, **Wetter** laut heutigem Bautagebuch |
@@ -95,8 +102,8 @@ Kolonne und Adresse. Ein Tipp öffnet die Bauakte.
 
 ## Wer fährt wohin
 
-**Wer fährt wohin** zeigt für einen Tag alle Kolonnen mit Besetzung, Fahrzeugen und Baustellen in Fahrtreihenfolge.
-Ihre eigene Kolonne ist als **Meine** gekennzeichnet. Über die Tagesleiste oben wechseln Sie den Tag. Solange der Plan
+**Wer fährt wohin** zeigt für einen Tag alle Kolonnen mit Tagesbesetzung, Fahrzeugen und Baustellen in Fahrtreihenfolge.
+Die Kolonne, bei der Sie an dem Tag eingeteilt sind, ist als **Meine** gekennzeichnet. Über die Tagesleiste oben wechseln Sie den Tag. Solange der Plan
 nicht freigegeben ist, sehen Mitarbeiter ihn als **vorläufig**.
 
 Wer in EstrichONE das Recht zur Planung hat, kann hier auch disponieren, das beschreibt Kapitel 6.
