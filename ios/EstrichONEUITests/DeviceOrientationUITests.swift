@@ -14,6 +14,8 @@ final class DeviceOrientationUITests: XCTestCase {
         let wanted = environment["ESTRICH_ORIENTATION"]
         try XCTSkipUnless(wanted == "landscape" || wanted == "portrait", "Nur für die Screenshot-Aufnahmen der CI.")
         let target: UIDeviceOrientation = wanted == "landscape" ? .landscapeLeft : .portrait
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        print("ESTRICH-ORIENTATION-BEFORE \(springboard.frame.size)")
         XCUIDevice.shared.orientation = target
         // Der Simulator braucht einen Moment für die Drehung; danach muss sie anliegen.
         let deadline = Date().addingTimeInterval(10)
@@ -22,7 +24,8 @@ final class DeviceOrientationUITests: XCTestCase {
         }
         XCTAssertEqual(XCUIDevice.shared.orientation, target)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        print("ESTRICH-ORIENTATION-SET \(wanted ?? "")")
+        // Diagnose im CI-Protokoll: Breite und Höhe der Oberfläche nach der Drehung.
+        print("ESTRICH-ORIENTATION-SET \(wanted ?? "") \(springboard.frame.size)")
         guard let hold = environment["ESTRICH_HOLD_FILE"], !hold.isEmpty else { return }
         let end = Date().addingTimeInterval(30 * 60)
         while !FileManager.default.fileExists(atPath: hold), Date() < end {

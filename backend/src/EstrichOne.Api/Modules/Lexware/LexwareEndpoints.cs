@@ -17,9 +17,12 @@ namespace EstrichOne.Api.Modules.Lexware;
 /// <param name="Configured">API-Schlüssel hinterlegt.</param>
 /// <param name="CanRead">Recht <c>invoices.read</c>.</param>
 /// <param name="CanAssign">Recht <c>invoices.assign</c>.</param>
-/// <param name="CanManage">Recht <c>settings.integrations</c>.</param>
+/// <param name="CanManage">Recht <c>lexware.settings</c> (Lexware Office einrichten).</param>
 /// <param name="SyncDefault">Vorgabe für „Mit Lexware Office abgleichen“ bei neuen Kunden (Modul an und Einstellung gesetzt).</param>
-public sealed record LexwareStatusResponse(bool Enabled, bool Configured, bool CanRead, bool CanAssign, bool CanManage, bool SyncDefault = false);
+/// <param name="CanOpen">Recht <c>lexware.open</c>: Belege als PDF öffnen.</param>
+/// <param name="CanImport">Rechte <c>lexware.contacts</c> und <c>contacts.edit</c>: Kunden aus Lexware Office übernehmen.</param>
+public sealed record LexwareStatusResponse(bool Enabled, bool Configured, bool CanRead, bool CanAssign, bool CanManage, bool SyncDefault = false,
+    bool CanOpen = false, bool CanImport = false);
 
 /// <param name="HasApiKey">Schlüssel hinterlegt; der Schlüssel selbst wird nie zurückgegeben.</param>
 /// <param name="BaseUrl">Wirksame Basis-URL der API.</param>
@@ -147,7 +150,7 @@ public sealed record CheckLexwareContactRequest(
 /// <summary>Ergebnis der Prüfung „Gibt es diesen Kunden schon in Lexware Office?“ beim Anlegen eines Kunden.</summary>
 /// <param name="Checked">Die Prüfung war möglich. Sonst nennt <paramref name="Message"/> den Grund; das Anlegen wird nie blockiert.</param>
 /// <param name="Candidates">Passende Kontakte in Lexware Office mit Grund; <c>LinkedContactId</c> nennt den EstrichONE-Kunden, mit dem ein Kontakt schon verknüpft ist.</param>
-/// <param name="CanImport">Der Nutzer darf den Kontakt aus Lexware Office übernehmen (<c>invoices.assign</c> und <c>contacts.edit</c>).</param>
+/// <param name="CanImport">Der Nutzer darf den Kontakt aus Lexware Office übernehmen (<c>lexware.contacts</c> und <c>contacts.edit</c>).</param>
 public sealed record CheckLexwareContactResponse(bool Checked, string? Message, IReadOnlyList<LexwareContactCandidate> Candidates, bool CanImport);
 
 public sealed record LexwareContactListResponse(
@@ -225,9 +228,10 @@ public sealed record LexwareBauakteContact(
 /// <param name="SyncError">Abgleich mit Lexware Office fehlgeschlagen; die Liste zeigt den zuletzt gespeicherten Stand.</param>
 /// <param name="Contact">Verknüpfter Lexware-Kontakt des Kunden der Bauakte; fehlt ohne Verknüpfung.</param>
 /// <param name="Summary">Summen der zugeordneten Belege als Textzeile, z. B. „2 Rechnungen: offen 1.190,00 €. 1 Angebot: angenommen 5.355,00 €“.</param>
+/// <param name="CanOpen">Recht <c>lexware.open</c>: Belege als PDF öffnen und herunterladen.</param>
 public sealed record BauakteLexwareResponse(
     Guid BauakteId, bool Configured, bool CanAssign, LexwareBauakteCustomer? Customer, IReadOnlyList<LexwareVoucherResponse> Vouchers, string? SyncError,
-    LexwareBauakteContact? Contact = null, string? Summary = null);
+    LexwareBauakteContact? Contact = null, string? Summary = null, bool CanOpen = false);
 
 /// <summary>Beleg aus der Belegliste von Lexware Office (Kunde, Zuordnungsdialog).</summary>
 /// <param name="GrossAmount">Bruttobetrag laut Belegliste.</param>
@@ -301,7 +305,7 @@ public static class LexwareVoucherSummary
 }
 
 /// <summary>
-/// Lexware Office: Einstellungen (nur mit <c>settings.integrations</c>), Kundenverknüpfung mit beidseitiger
+/// Lexware Office: Einstellungen (nur mit <c>lexware.settings</c>), Kundenverknüpfung mit beidseitiger
 /// Dublettenprüfung, Abgleich späterer Änderungen an verknüpften Kunden und die Anzeige von Rechnungen und Angeboten an
 /// Kunde und Bauakte (Liste, Status, PDF). Belege werden nur gelesen und in EstrichONE Bauakten zugeordnet; angelegt oder
 /// geändert werden sie ausschließlich in Lexware Office.
@@ -317,7 +321,7 @@ internal static class LexwareEndpoints
             .WithSummary("Stand der Lexware-Office-Anbindung für die Oberfläche (alle Angemeldeten)");
 
         // Einstellungen bleiben auch bei abgeschaltetem Modul erreichbar (erst einrichten, dann einschalten).
-        var settings = api.MapGroup("/settings/integrations/lexware").WithTags(Tag).RequirePermission(Permissions.SettingsIntegrations)
+        var settings = api.MapGroup("/settings/integrations/lexware").WithTags(Tag).RequirePermission(Permissions.LexwareSettings)
             .AddEndpointFilter(GuardAsync);
         settings.MapGet("/", GetSettingsAsync).WithName("GetLexwareSettings").WithSummary("Einstellungen (der API-Schlüssel wird nie zurückgegeben)");
         settings.MapPut("/", SaveSettingsAsync).WithName("SaveLexwareSettings")
@@ -390,7 +394,7 @@ internal static class LexwareEndpoints
             .Produces<FileContentHttpResult>(StatusCodes.Status200OK, "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status424FailedDependency).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .RequirePermission(Permissions.InvoicesRead);
+            .RequirePermission(Permissions.InvoicesRead).RequirePermission(Permissions.LexwareOpen);
         customers.MapDelete("/link", UnlinkCustomerAsync).WithName("UnlinkCustomerFromLexware")
             .WithSummary("Verknüpfung lösen (in Lexware Office wird nichts gelöscht)").ProducesProblem(StatusCodes.Status404NotFound)
             .RequirePermission(Permissions.InvoicesAssign);
@@ -399,7 +403,7 @@ internal static class LexwareEndpoints
         contacts.MapGet("/", ListContactsAsync).WithName("ListLexwareContacts")
             .WithSummary("Kunden aus Lexware Office, seitenweise mit Suche (Liste kurz zwischengespeichert); unlinked=true nur ohne Verknüpfung")
             .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status424FailedDependency)
-            .ProducesProblem(StatusCodes.Status503ServiceUnavailable).RequirePermission(Permissions.InvoicesAssign);
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable).RequireAnyPermission(Permissions.InvoicesAssign, Permissions.LexwareContacts);
         contacts.MapPost("/check", CheckContactAsync).WithName("CheckLexwareContact")
             .WithSummary("Beim Anlegen eines Kunden prüfen, ob es ihn in Lexware Office schon gibt (Dublettenprüfung mit Gründen; blockiert nie, auch wenn Lexware Office nicht erreichbar ist)")
             .RequirePermission(Permissions.ContactsEdit);
@@ -407,12 +411,23 @@ internal static class LexwareEndpoints
             .WithSummary("Dublettenprüfung in EstrichONE für einen Lexware-Kontakt")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status424FailedDependency).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .RequirePermission(Permissions.InvoicesAssign);
+            .RequireAnyPermission(Permissions.InvoicesAssign, Permissions.LexwareContacts);
+        contacts.MapGet("/bulk-import/preview", BulkPreviewAsync).WithName("PreviewLexwareContactsImport")
+            .WithSummary("Vorschau „Kunden aus Lexware übernehmen“: alle Kunden aus Lexware Office (alle Seiten) mit Stand neu, bereits verknüpft oder mögliche Dublette (Name, Anschrift, E-Mail-Adresse, Telefon)")
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status424FailedDependency)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable).RequirePermission(Permissions.LexwareContacts).RequirePermission(Permissions.ContactsEdit);
+        contacts.MapGet("/bulk-import", BulkStatus).WithName("GetLexwareContactsImportStatus")
+            .WithSummary("Stand des Hintergrundauftrags „Kunden aus Lexware übernehmen“ (Fortschritt, Ergebnis, übersprungene Kontakte mit Grund)")
+            .RequirePermission(Permissions.LexwareContacts);
+        contacts.MapPost("/bulk-import", BulkStartAsync).WithName("StartLexwareContactsImport")
+            .WithSummary("Ausgewählte Kunden aus Lexware Office als Hintergrundauftrag übernehmen: idempotent über die Lexware-Kontakt-ID, bereits verknüpfte werden übersprungen, „create“ legt bei möglicher Dublette nichts an")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .RequirePermission(Permissions.LexwareContacts).RequirePermission(Permissions.ContactsEdit);
         contacts.MapPost("/{lexwareContactId}/import", ImportContactAsync).WithName("ImportLexwareContact")
             .WithSummary("Lexware-Kontakt als Kunde nach EstrichONE übernehmen; vorher immer Dublettenprüfung, bei Treffern nur mit createAnyway")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status424FailedDependency).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .RequirePermission(Permissions.InvoicesAssign);
+            .RequirePermission(Permissions.LexwareContacts);
 
         var bauakte = api.MapGroup("/bauakten/{id:guid}/lexware").WithTags(Tag).RequireModule(AppModules.Lexware).AddEndpointFilter(GuardAsync);
         bauakte.MapGet("/", BauakteAsync).WithName("GetBauakteLexware")
@@ -433,7 +448,7 @@ internal static class LexwareEndpoints
             .Produces<FileContentHttpResult>(StatusCodes.Status200OK, "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status424FailedDependency).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
-            .RequirePermission(Permissions.InvoicesRead);
+            .RequirePermission(Permissions.InvoicesRead).RequirePermission(Permissions.LexwareOpen);
         bauakte.MapDelete("/vouchers/{linkId:guid}", UnassignVoucherAsync).WithName("UnassignLexwareVoucher")
             .WithSummary("Zuordnung des Belegs zur Bauakte lösen (in Lexware Office ändert sich nichts)")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.InvoicesAssign);
@@ -448,7 +463,9 @@ internal static class LexwareEndpoints
         var enabled = (await system.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Lexware);
         var row = await lexware.SettingsAsync(cancellationToken);
         return TypedResults.Ok(new LexwareStatusResponse(enabled, row.Configured, granted.Contains(Permissions.InvoicesRead),
-            granted.Contains(Permissions.InvoicesAssign), granted.Contains(Permissions.SettingsIntegrations), enabled && row.NewCustomersSync));
+            granted.Contains(Permissions.InvoicesAssign), granted.Contains(Permissions.LexwareSettings), enabled && row.NewCustomersSync,
+            granted.Contains(Permissions.InvoicesRead) && granted.Contains(Permissions.LexwareOpen),
+            granted.Contains(Permissions.LexwareContacts) && granted.Contains(Permissions.ContactsEdit)));
     }
 
     private static async Task<LexwareSettingsResponse> ToResponseAsync(LexwareService lexware, ISystemSettings system, LexwareSettingsRow row,
@@ -636,14 +653,10 @@ internal static class LexwareEndpoints
 
     // ---------- Kunde und Lexware-Kontakt ----------
 
-    private static LexwareCustomerSummary Summary(Contact c, string? lexwareContactId) => new(
-        c.Id, c.Name, c.Kind == ContactKind.Company, c.CustomerNumber, c.BillingAddress?.Street ?? c.Street, c.BillingAddress?.PostalCode ?? c.PostalCode,
-        c.BillingAddress?.City ?? c.City, c.Email, c.Phone, c.ArchivedAt is not null, lexwareContactId, c.LexwareSync);
+    private static LexwareCustomerSummary Summary(Contact c, string? lexwareContactId) => LexwareCustomerImport.Summary(c, lexwareContactId);
 
     private static LexwareContactSummary Summary(LexwareService lexware, LexwareSettingsRow row, LexwareContact c, Guid? linkedId = null,
-        string? linkedName = null) => new(
-        c.Id, c.Name, c.IsCompany, c.CustomerNumber, c.Street, c.PostalCode, c.City, c.Emails.Count > 0 ? c.Emails[0] : null, c.Phones.Count > 0 ? c.Phones[0] : null,
-        lexware.ContactUrl(row, c.Id), linkedId, linkedName);
+        string? linkedName = null) => LexwareCustomerImport.Summary(lexware, row, c, linkedId, linkedName);
 
     private static LexwareContactLinkResponse ToResponse(LexwareService lexware, LexwareSettingsRow row, LexwareContactLink link) => new(
         link.LexwareContactId, link.LexwareName, link.LexwareNumber, lexware.ContactUrl(row, link.LexwareContactId), link.Origin, link.LinkedAt);
@@ -1134,7 +1147,7 @@ internal static class LexwareEndpoints
     private static async Task<Ok<CheckLexwareContactResponse>> CheckContactAsync(CheckLexwareContactRequest request, LexwareService lexware,
         IUserPermissions permissions, CancellationToken cancellationToken)
     {
-        var canImport = await permissions.HasAsync(Permissions.InvoicesAssign, cancellationToken);
+        var canImport = await permissions.HasAsync(Permissions.LexwareContacts, cancellationToken);
         var name = request.Name?.Trim() ?? string.Empty;
         if (name.Length < 2 && string.IsNullOrWhiteSpace(request.Email))
         {
@@ -1177,22 +1190,11 @@ internal static class LexwareEndpoints
         }).ToList();
     }
 
-    private static async Task<(List<Contact> Customers, Dictionary<Guid, string> Links)> CustomersAsync(EstrichOneDbContext db, CancellationToken cancellationToken)
-    {
-        var customers = await db.Set<Contact>().AsNoTracking().Include(c => c.Persons).Where(c => c.AnonymizedAt == null).ToListAsync(cancellationToken);
-        var links = await db.Set<LexwareContactLink>().AsNoTracking().ToDictionaryAsync(l => l.ContactId, l => l.LexwareContactId, cancellationToken);
-        return (customers, links);
-    }
+    private static Task<(List<Contact> Customers, Dictionary<Guid, string> Links)> CustomersAsync(EstrichOneDbContext db, CancellationToken cancellationToken) =>
+        LexwareCustomerImport.CustomersAsync(db, cancellationToken);
 
-    private static List<LexwareCustomerCandidate> CustomerCandidates(LexwareContact remote, List<Contact> customers, Dictionary<Guid, string> links)
-    {
-        var byId = customers.ToDictionary(c => c.Id.ToString(), StringComparer.Ordinal);
-        return LexwareMatching.Find(LexwareService.Party(remote), customers.Select(LexwareService.Party), 25).Select(r =>
-        {
-            var customer = byId[r.Party.Key];
-            return new LexwareCustomerCandidate(Summary(customer, links.GetValueOrDefault(customer.Id)), r.Match.Score, r.Match.Reasons, r.Match.Strong);
-        }).ToList();
-    }
+    private static List<LexwareCustomerCandidate> CustomerCandidates(LexwareContact remote, List<Contact> customers, Dictionary<Guid, string> links) =>
+        LexwareCustomerImport.Candidates(remote, customers, links);
 
     private static async Task<Results<Ok<List<LexwareCustomerCandidate>>, ProblemHttpResult>> CustomerCandidatesAsync(string lexwareContactId,
         LexwareService lexware, CancellationToken cancellationToken)
@@ -1213,7 +1215,7 @@ internal static class LexwareEndpoints
     }
 
     private static async Task<Results<Ok<ImportLexwareContactResponse>, ProblemHttpResult>> ImportContactAsync(string lexwareContactId,
-        ImportLexwareContactRequest request, LexwareService lexware, ICustomerNumbers numbers, IUserPermissions permissions, IAuditLog audit,
+        ImportLexwareContactRequest request, LexwareService lexware, LexwareCustomerImport import, IUserPermissions permissions,
         ICurrentUser currentUser, CancellationToken cancellationToken)
     {
         if (!await permissions.HasAsync(Permissions.ContactsEdit, cancellationToken))
@@ -1238,20 +1240,10 @@ internal static class LexwareEndpoints
             return TypedResults.Ok(new ImportLexwareContactResponse(false, null, null, candidates));
         }
 
-        var kind = remote.IsCompany ? ContactKind.Company : ContactKind.Person;
-        var name = LexwareService.Cut(remote.Name, 200)!;
-        var contact = Contact.Create(Guid.CreateVersion7(), kind, name);
-        var phones = remote.Phones.Select(p => LexwareService.Cut(p, 50)!).Take(10).ToList();
-        var emails = remote.Emails.Select(e => LexwareService.Cut(e, 320)!).Take(10).ToList();
-        contact.Update(kind, name, null, LexwareService.Cut(remote.Street, 200), LexwareService.Cut(remote.PostalCode, 10), LexwareService.Cut(remote.City, 100),
-            phones.FirstOrDefault(), emails.FirstOrDefault(), null);
-        contact.UpdateDetails(new ContactDetails(phones.Select(p => new ContactPhone(ContactPhoneKind.Landline, p)).ToList(),
-            emails.Select(e => new ContactEmail(e)).ToList(), LexwareService.Cut(remote.Salutation, 30), null, null, null,
-            LexwareService.Cut(remote.VatId, 30), LexwareService.Cut(remote.TaxNumber, 30), null, null, null));
-        contact.SetLexwareSync(true); // kommt aus Lexware Office und ist damit verknüpft
+        Contact contact;
         try
         {
-            await numbers.AssignIfMissingAsync(contact, cancellationToken);
+            contact = await import.CreateAsync(remote, currentUser.UserId, candidates.Count, cancellationToken);
         }
         catch (NumberRangeExhaustedException exception)
         {
@@ -1259,15 +1251,44 @@ internal static class LexwareEndpoints
                 extensions: Code(CustomerNumbersExhaustedException.Code));
         }
 
-        db.Add(contact);
-        await lexware.LinkAsync(contact, remote, LexwareLinkOrigin.ImportedFromLexware, currentUser.UserId, cancellationToken);
-        audit.Record("lexware.contact_imported", currentUser.UserId, "contact", contact.Id.ToString(), new Dictionary<string, string?>
-        {
-            ["name"] = contact.Name, ["lexwareNumber"] = remote.CustomerNumber,
-            ["duplicatesIgnored"] = candidates.Count > 0 ? candidates.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
-        });
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(new ImportLexwareContactResponse(true, contact.Id, contact.CustomerNumber, []));
+    }
+
+    // ---------- Sammelübernahme ----------
+
+    private static async Task<Results<Ok<LexwareImportPreviewResponse>, ProblemHttpResult>> BulkPreviewAsync(LexwareCustomerImport import,
+        CancellationToken cancellationToken, [FromQuery] bool refresh = false) =>
+        TypedResults.Ok(await import.PreviewAsync(refresh, cancellationToken));
+
+    private static Ok<LexwareImportJobStatus> BulkStatus(LexwareImportJob job) => TypedResults.Ok(job.Status);
+
+    private static async Task<Results<Accepted<LexwareImportJobStatus>, ProblemHttpResult>> BulkStartAsync(StartLexwareImportRequest request,
+        LexwareImportJob job, LexwareService lexware, IUserPermissions permissions, ICurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        var actions = new[] { LexwareCustomerImport.Create, LexwareCustomerImport.CreateAnyway, LexwareCustomerImport.Link };
+        if (request.Items.FirstOrDefault(i => !actions.Contains(i.Action) || (i.Action == LexwareCustomerImport.Link && i.ContactId is null)) is { } invalid)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Ungültige Auswahl",
+                detail: $"Für den Lexware-Kontakt {invalid.LexwareContactId} ist keine gültige Aktion angegeben.", extensions: Code("VALIDATION_FAILED"));
+        }
+
+        if (request.Items.Any(i => i.Action == LexwareCustomerImport.Link) && !await permissions.HasAsync(Permissions.InvoicesAssign, cancellationToken))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Nicht erlaubt",
+                detail: "Zum Verknüpfen mit vorhandenen Kunden benötigen Sie zusätzlich das Recht „Belege zuordnen und Kunden verknüpfen“.",
+                extensions: Code("PERMISSION_DENIED"));
+        }
+
+        if (!(await lexware.SettingsAsync(cancellationToken)).Configured)
+        {
+            return Problem(LexwareService.NotConfigured());
+        }
+
+        return job.TryStart(request.Items, currentUser.UserId)
+            ? TypedResults.Accepted("lexware/contacts/bulk-import", job.Status)
+            : TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Übernahme läuft bereits",
+                detail: "Es läuft bereits eine Übernahme aus Lexware Office. Bitte warten Sie, bis sie abgeschlossen ist.", extensions: Code("IMPORT_RUNNING"));
     }
 
     // ---------- Abgleichübersicht ----------
@@ -1508,7 +1529,8 @@ internal static class LexwareEndpoints
         return TypedResults.Ok(new BauakteLexwareResponse(id, row.Configured,
             row.Configured && await permissions.HasAsync(Permissions.InvoicesAssign, cancellationToken),
             await BauakteCustomerAsync(db, bauakte, cancellationToken), vouchers, error,
-            await BauakteContactAsync(lexware, row, bauakte, cancellationToken), LexwareVoucherSummary.Text(vouchers)));
+            await BauakteContactAsync(lexware, row, bauakte, cancellationToken), LexwareVoucherSummary.Text(vouchers),
+            await permissions.HasAsync(Permissions.LexwareOpen, cancellationToken)));
     }
 
     /// <summary>Lexware-Seite des verknüpften Kunden aus dem gemerkten Abgleichstand (zuletzt abgeglichene Werte, bei Abweichungen der Wert aus Lexware Office).</summary>

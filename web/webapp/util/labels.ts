@@ -351,6 +351,7 @@ export const auditTexts: Record<string, string> = {
 	"fuel.receipt_reopen": "Tankbeleg wieder geöffnet",
 	"lexware.settings_changed": "Lexware Office: Einstellungen geändert", "lexware.contact_linked": "Kunde mit Lexware Office verknüpft",
 	"lexware.contact_created": "Kunde in Lexware Office angelegt", "lexware.contact_imported": "Kunde aus Lexware Office übernommen",
+	"lexware.contacts_bulk_imported": "Kunden aus Lexware Office gesammelt übernommen",
 	"lexware.contact_unlinked": "Verknüpfung mit Lexware Office gelöst", "lexware.contacts_linked_bulk": "Eindeutige Treffer mit Lexware Office verknüpft",
 	"lexware.voucher_assigned": "Beleg aus Lexware Office der Bauakte zugeordnet", "lexware.voucher_unassigned": "Zuordnung des Belegs gelöst", "lexware.sync_changed": "Abgleich mit Lexware Office für Kunden umgestellt",
 	"lexware.sync_enabled_bulk": "Abgleich mit Lexware Office für mehrere Kunden eingeschaltet",

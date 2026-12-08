@@ -1815,7 +1815,7 @@
         "tags": [
           "Rechte und Rollen"
         ],
-        "summary": "Alle verfügbaren Rechte",
+        "summary": "Alle verfügbaren Rechte mit Bereich, kurzem Namen und Erklärung",
         "operationId": "GetPermissionCatalog",
         "responses": {
           "200": {
@@ -1826,6 +1826,70 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PermissionInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/access/permission-groups": {
+      "get": {
+        "tags": [
+          "Rechte und Rollen"
+        ],
+        "summary": "Bereiche der Rechtevergabe in fester Reihenfolge mit kurzer Erklärung",
+        "operationId": "GetPermissionGroups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionGroupInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/access/role-templates": {
+      "get": {
+        "tags": [
+          "Rechte und Rollen"
+        ],
+        "summary": "Vorlagen für neue Rollen (Bauleitung, Büro, Kolonnenführer, Mitarbeiter Baustelle); Baustellenvorlagen ohne Lexware Office",
+        "operationId": "GetRoleTemplates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleTemplate"
                   }
                 }
               }
@@ -29153,6 +29217,171 @@
         ]
       }
     },
+    "/api/v1/lexware/contacts/bulk-import/preview": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Vorschau „Kunden aus Lexware übernehmen“: alle Kunden aus Lexware Office (alle Seiten) mit Stand neu, bereits verknüpft oder mögliche Dublette (Name, Anschrift, E-Mail-Adresse, Telefon)",
+        "operationId": "PreviewLexwareContactsImport",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareImportPreviewResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "424": {
+            "description": "Failed Dependency",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/contacts/bulk-import": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Stand des Hintergrundauftrags „Kunden aus Lexware übernehmen“ (Fortschritt, Ergebnis, übersprungene Kontakte mit Grund)",
+        "operationId": "GetLexwareContactsImportStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareImportJobStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Ausgewählte Kunden aus Lexware Office als Hintergrundauftrag übernehmen: idempotent über die Lexware-Kontakt-ID, bereits verknüpfte werden übersprungen, „create“ legt bei möglicher Dublette nichts an",
+        "operationId": "StartLexwareContactsImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartLexwareImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareImportJobStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/lexware/contacts/{lexwareContactId}/import": {
       "post": {
         "tags": [
@@ -37700,6 +37929,10 @@
               "null",
               "string"
             ]
+          },
+          "canOpen": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -49571,6 +49804,189 @@
           }
         }
       },
+      "LexwareImportIssue": {
+        "required": [
+          "lexwareContactId",
+          "name",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareContactId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "LexwareImportItem": {
+        "required": [
+          "lexwareContactId"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareContactId": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "action": {
+            "maxLength": 20,
+            "type": "string",
+            "default": "create"
+          },
+          "contactId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "LexwareImportJobStatus": {
+        "required": [
+          "running",
+          "total",
+          "processed",
+          "created",
+          "linked",
+          "skipped",
+          "failed",
+          "startedAt",
+          "finishedAt",
+          "message",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "processed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareImportIssue"
+            }
+          }
+        }
+      },
+      "LexwareImportPreviewItem": {
+        "required": [
+          "contact",
+          "state",
+          "match"
+        ],
+        "type": "object",
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/LexwareContactSummary"
+          },
+          "state": {
+            "type": "string"
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareCustomerCandidate"
+              }
+            ]
+          }
+        }
+      },
+      "LexwareImportPreviewResponse": {
+        "required": [
+          "loadedAt",
+          "total",
+          "new",
+          "linked",
+          "duplicates",
+          "items",
+          "truncated"
+        ],
+        "type": "object",
+        "properties": {
+          "loadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "new": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareImportPreviewItem"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
       "LexwareInternalDuplicate": {
         "required": [
           "system",
@@ -50021,6 +50437,14 @@
             "type": "boolean"
           },
           "syncDefault": {
+            "type": "boolean",
+            "default": false
+          },
+          "canOpen": {
+            "type": "boolean",
+            "default": false
+          },
+          "canImport": {
             "type": "boolean",
             "default": false
           }
@@ -54041,6 +54465,21 @@
           }
         }
       },
+      "PermissionGroupInfo": {
+        "required": [
+          "name",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
       "PermissionInfo": {
         "required": [
           "code",
@@ -54057,6 +54496,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -56595,6 +57038,32 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "RoleTemplate": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "permissions"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -62288,6 +62757,22 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "StartLexwareImportRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareImportItem"
+            }
           }
         }
       },

@@ -426,6 +426,10 @@ Datum, Betrag und Status. Tippen Sie auf einen Beleg, öffnet sich das PDF. Für
 bereit. Der Abschnitt ist nur mit Verbindung zum Server sichtbar. In der App ordnen Sie keine Belege zu und bearbeiten
 nichts; das geschieht im Büro bzw. in Lexware Office.
 
+Den Abschnitt sehen nur Benutzer, deren Rolle das Recht **Belege und Beträge sehen** hat; das PDF öffnet sich nur mit
+dem Recht **Beleg-PDF öffnen**, sonst erscheint ein Hinweis. Mitarbeiter auf der Baustelle sehen Lexware Office in der
+App nicht, auch nicht am Kunden.
+
 ![Rechnungsplan](bilder/iphone-rechnungsplan.jpg "Rechnungsplan: Belege mit Betrag und Status, darunter die Summen"){rechts}
 
 Die Zeile **Rechnungsplan** zeigt den Stand der Abrechnung in Kurzform, z. B. „49 % berechnet, 2 Abschläge“. Ein Tipp

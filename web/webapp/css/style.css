@@ -1246,6 +1246,10 @@ li[data-dot] { display: flex; align-items: center; }
 /* Rechnungsplan ohne Erstellen: Beträge als Feldgruppe */
 .eoPlanFields { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 1.5rem; }
 .eoPlanField { min-width: 0; }
+/* Fenster Lexware Office der Bauakte: breit, aber nie breiter als der Bildschirm; Zeilen ohne Umbruch in Status und Aktionen */
+.eoLexwareDialog { max-width: 90vw; }
+.eoLexwareDialog .eoNoWrap { flex-wrap: nowrap; white-space: nowrap; }
+.eoLexwareDialog .sapMListTbl .sapMListTblCell { vertical-align: middle; }
 .eoAutoPhaseRules .sapMLIB { padding: 0; }
 
 /* Bestellen: links das Bestell-PDF als Vorschau, rechts die E-Mail an den Lieferanten; schmal untereinander. */
