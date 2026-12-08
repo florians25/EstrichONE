@@ -16,9 +16,8 @@ async function seed(page: Page): Promise<{ id: string; number: string; files: Re
     type Api = { get: (p: string, q?: object) => Promise<any>; post: (p: string, b: object) => Promise<any> };
     const load = (names: string[]) => new Promise<any[]>((resolve) => (window as any).sap.ui.require(names, (...m: any[]) => resolve(m)));
     const [api, upload, bauakte] = (await load(['estrichone/util/api', 'estrichone/util/upload', 'estrichone/util/bauakte'])) as [Api, any, any];
-    const contact = await api.post('contacts', { id: crypto.randomUUID(), kind: 'person', name: 'Familie Ansicht', customerNumber: null, street: 'Probeweg 3',
-      postalCode: '12345', city: 'Beispielstadt', phone: null, email: null, notes: null });
-    const created = await api.post('bauakten', { id: crypto.randomUUID(), title, customerId: contact.id, street: 'Probeweg 3', postalCode: '12345',
+    // Ohne Kunden: Ist Lexware Office aus früheren Tests eingerichtet, prüft die Kundenanlage dort und hängt vom Testdienst ab.
+    const created = await api.post('bauakten', { id: crypto.randomUUID(), title, customerId: null, street: 'Probeweg 3', postalCode: '12345',
       city: 'Beispielstadt', description: null, status: 'planned', templateKey: null });
     const bytes = Uint8Array.from(atob(pdfBase64), (c) => c.charCodeAt(0));
     const files: Record<string, string> = {};
