@@ -503,7 +503,12 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
         using var picking = await _admin.GetAsync("/api/v1/material-requests/list.pdf?status=requested", Ct);
         picking.StatusCode.ShouldBe(HttpStatusCode.OK);
         picking.Content.Headers.ContentDisposition!.FileNameStar!.ShouldStartWith("Kommissionierliste");
-        PdfText.Of(await picking.Content.ReadAsByteArrayAsync(Ct), "kommissionierliste").ShouldContain("Kantenschutz");
+        var pickingText = PdfText.Of(await picking.Content.ReadAsByteArrayAsync(Ct), "kommissionierliste");
+        foreach (var expected in new[] { "KOMMISSIONIERLISTE", "Kantenschutz", "MFH Lindenstraße", "Lindenstraße 5", "GEPACKT", "ZUSAMMENSTELLUNG", "Kommissioniert durch",
+            "Geprüft / verladen durch", "Blatt 1 von 1" })
+        {
+            pickingText.ShouldContain(expected);
+        }
 
         // Zurückziehen, solange nicht disponiert.
         using var deleted = await worker.DeleteAsync(new Uri($"/api/v1/material-requests/{id}", UriKind.Relative), Ct);

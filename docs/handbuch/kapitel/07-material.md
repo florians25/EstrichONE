@@ -80,7 +80,15 @@ Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
   Lieferanten. Lieferung auf die **Baustelle** (nur bei Positionen einer Bauakte), ins **Lager** oder an eine **andere
   Adresse**. Es entsteht ein Entwurf, der mit den Anforderungen verknüpft bleibt.
 - **Weitere**: **Erledigt**, **Ablehnen** oder **Zurück auf angefordert**.
-- **Kommissionierliste (PDF)**: die gefilterten Positionen als Liste fürs Lager.
+- **Kommissionierliste (PDF)**: die gefilterten Positionen als Formular fürs Lager, gestaltet wie die Materialliste. Oben stehen
+  Betrieb, Ladetag / Datum, Erstellt von und die Auswahl (Stand, Suche, Zahl der Bauakten und Positionen); Fahrzeug / Kolonne und
+  Listen-Nr. bleiben zum Ausfüllen frei. Je Bauakte folgt ein gerahmter Block mit Bauvorhaben, Liefertermin (frühester Termin der
+  Zeilen), Lieferadresse, Ansprechpartner vor Ort und Hinweisen (Notizen der Anforderungen, Hinweise und Zugang der Baustelle),
+  darunter die Positionen mit Nr., Bezeichnung (klein darunter Stand, Lagerhinweis der Disposition, Bemerkung), Art.-Nr., Menge,
+  Einheit und der Ankreuzspalte **Gepackt**. Geht ein Block über das Blattende, stehen seine Angaben und der Tabellenkopf auch oben
+  auf dem nächsten Blatt. Am Ende fasst die **Zusammenstellung** gleiches Material über alle Bauakten zusammen (Gesamtmenge je
+  Artikel und Einheit, Zahl der Bauakten, Ankreuzspalte **Bereit**). Danach folgen das Hinweisfeld und die Unterschriften
+  „Kommissioniert durch“ und „Geprüft / verladen durch“, unten rechts „Blatt x von y“.
 
 Der Wareneingang einer Bestellung setzt die Anforderung auf **Geliefert**. Wird eine Bestellung storniert oder gelöscht,
 sind die Positionen wieder **angefordert**. Alle Schritte stehen im Verlauf der Bauakte.

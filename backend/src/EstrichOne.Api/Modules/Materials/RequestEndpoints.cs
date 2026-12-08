@@ -211,7 +211,7 @@ internal static class RequestEndpoints
         }
 
         var lines = await QueryLinesAsync(db, access, bauakteId is null ? status : status ?? "all", bauakteId, search, neededTo, cancellationToken);
-        var (bytes, name) = await pdf.RenderAsync(bauakteId, lines, status, cancellationToken);
+        var (bytes, name) = await pdf.RenderAsync(bauakteId, lines, status, cancellationToken, search, neededTo);
         // Anzeige im Rahmen derselben Herkunft (PDF-Vorschau im Web); immer frisch, nie aus einem Zwischenspeicher (Browser, App, Proxy).
         http.Items[EstrichOne.Api.Infrastructure.Http.SecurityHeadersMiddleware.AllowSameOriginFramingKey] = true;
         http.Response.Headers.CacheControl = "private, no-store";

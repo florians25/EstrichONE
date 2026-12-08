@@ -104,14 +104,14 @@ public sealed class MaterialListFormTests
     /// Lieferfelder, Hinweisfeld), trifft dort auf eine senkrechte Linie. Die rechten Kanten liegen alle auf derselben x-Position.
     /// Unterschriftslinien (unter dem Hinweisfeld) und die kräftigeren Kopf- und Fußlinien sind keine Rahmen.
     /// </summary>
-    private static void AssertClosedFrames(Page page)
+    internal static void AssertClosedFrames(Page page, int minimumEdges = 20)
     {
         var segments = page.Paths.Where(p => p.LineWidth <= 0.6).SelectMany(p => p.SelectMany(sp => sp.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()))
             .Select(l => (X1: Math.Min(l.From.X, l.To.X), X2: Math.Max(l.From.X, l.To.X), Y1: Math.Min(l.From.Y, l.To.Y), Y2: Math.Max(l.From.Y, l.To.Y))).ToList();
-        var cutoff = page.GetWords().FirstOrDefault(w => w.Text == "Erstellt")?.BoundingBox.Top + 10 ?? 0;
+        var cutoff = page.GetWords().FirstOrDefault(w => w.Text is "Erstellt" or "Kommissioniert")?.BoundingBox.Top + 10 ?? 0;
         var horizontal = segments.Where(l => l.Y2 - l.Y1 < 0.1 && l.X2 - l.X1 > 5 && l.Y1 > cutoff).ToList();
         var vertical = segments.Where(l => l.X2 - l.X1 < 0.1 && l.Y2 - l.Y1 > 5).ToList();
-        horizontal.Count.ShouldBeGreaterThan(10);
+        horizontal.Count.ShouldBeGreaterThan(Math.Min(10, minimumEdges / 2));
         var left = horizontal.Min(l => l.X1);
         var right = horizontal.Max(l => l.X2);
         var checkedEdges = 0;
@@ -130,9 +130,10 @@ public sealed class MaterialListFormTests
             }
         }
 
-        checkedEdges.ShouldBeGreaterThan(20);
-        vertical.Where(v => v.X1 > right - 5).ShouldAllBe(v => Math.Abs(v.X1 - right) < 0.5);
-        vertical.Where(v => v.X1 < left + 5).ShouldAllBe(v => Math.Abs(v.X1 - left) < 0.5);
+        checkedEdges.ShouldBeGreaterThan(minimumEdges);
+        var edges = string.Join(", ", vertical.Where(v => v.X1 > right - 5 || v.X1 < left + 5).Select(v => $"{v.X1:0.00}:{v.Y1:0}-{v.Y2:0}"));
+        vertical.Where(v => v.X1 > right - 5).ShouldAllBe(v => Math.Abs(v.X1 - right) < 0.5, $"rechte Kante {right:0.00}, senkrechte Linien {edges}");
+        vertical.Where(v => v.X1 < left + 5).ShouldAllBe(v => Math.Abs(v.X1 - left) < 0.5, $"linke Kante {left:0.00}, senkrechte Linien {edges}");
     }
 
     [Fact]
