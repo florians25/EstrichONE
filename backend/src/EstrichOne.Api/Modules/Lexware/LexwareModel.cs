@@ -31,6 +31,21 @@ public sealed class LexwareSettingsRow : IVersionedEntity
     public DateTimeOffset? LastChangeSyncAt { get; set; }
     public string? LastChangeSyncError { get; set; }
 
+    /// <summary>Kundenabgleich als Grundeinstellung: aus, alle 2 Stunden oder sofort bei Änderungen (Vorgabe).</summary>
+    public LexwareCustomerSync CustomerSync { get; set; } = LexwareCustomerSync.Immediate;
+
+    /// <summary>Neue Kontakte aus Lexware Office beim Kundenabgleich als Kunden übernehmen (ohne mögliche Dublette; Vorgabe aus).</summary>
+    public bool ImportNewContacts { get; set; }
+
+    /// <summary>Letzter vollständiger Kundenabgleich, sein Ergebnis als Satz und sein Fehler (ohne Versionswechsel geschrieben).</summary>
+    public DateTimeOffset? LastCustomerSyncAt { get; set; }
+    public string? LastCustomerSyncResult { get; set; }
+    public string? LastCustomerSyncError { get; set; }
+
+    /// <summary>Stand der lokalen Kontaktliste (<see cref="LexwareContactMirror"/>) und Stempel der Verbindung, zu der sie gehört.</summary>
+    public DateTimeOffset? ContactsMirroredAt { get; set; }
+    public string? ContactsMirrorStamp { get; set; }
+
     /// <summary>Richtung des Artikelabgleichs (Modul „Lexware Office: Artikel“); Vorgabe: aus Lexware Office nach EstrichONE.</summary>
     public LexwareArticleSync ArticleSync { get; set; } = LexwareArticleSync.FromLexware;
 
@@ -69,6 +84,43 @@ public sealed class LexwareSettingsRow : IVersionedEntity
     public DateTimeOffset UpdatedAt { get; set; }
 
     public bool Configured => ProtectedApiKey is not null;
+}
+
+/// <summary>Kundenabgleich mit Lexware Office als Grundeinstellung des Betriebs.</summary>
+public enum LexwareCustomerSync
+{
+    /// <summary>Kein automatischer Abgleich; „Jetzt abgleichen“ und die Aktionen am Kunden bleiben möglich.</summary>
+    Off,
+
+    /// <summary>Alle 2 Stunden ein vollständiger Abgleich im Hintergrund.</summary>
+    Interval,
+
+    /// <summary>Änderungen in EstrichONE gehen sofort nach Lexware Office; dazu regelmäßig der vollständige Abgleich (Vorgabe).</summary>
+    Immediate,
+}
+
+/// <summary>
+/// Lokale Kopie der Kontaktliste aus Lexware Office (Kunden, nicht archiviert), geschrieben bei jedem vollständigen Laden
+/// der Liste. Dublettenprüfung, Kundenanlage und Übernahme lesen sie, statt Lexware Office jedes Mal live abzufragen.
+/// </summary>
+public sealed class LexwareContactMirror
+{
+    public string LexwareContactId { get; set; } = "";
+
+    /// <summary>Kontakt als JSON (<see cref="LexwareContact"/>).</summary>
+    public string Data { get; set; } = "";
+
+    public DateTimeOffset SyncedAt { get; set; }
+}
+
+internal sealed class LexwareContactMirrorConfiguration : IEntityTypeConfiguration<LexwareContactMirror>
+{
+    public void Configure(EntityTypeBuilder<LexwareContactMirror> builder)
+    {
+        builder.ToTable("lexware_contact_mirror");
+        builder.HasKey(m => m.LexwareContactId);
+        builder.Property(m => m.LexwareContactId).HasMaxLength(100);
+    }
 }
 
 /// <summary>Wie eine Verknüpfung entstanden ist.</summary>
@@ -190,6 +242,10 @@ internal sealed class LexwareSettingsRowConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.ChangeSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareChangeSync.Both);
         builder.Property(s => s.LastChangeSyncError).HasMaxLength(2000);
         builder.Property(s => s.AutoCreate).HasDefaultValue(true);
+        builder.Property(s => s.CustomerSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareCustomerSync.Immediate);
+        builder.Property(s => s.LastCustomerSyncResult).HasMaxLength(500);
+        builder.Property(s => s.LastCustomerSyncError).HasMaxLength(2000);
+        builder.Property(s => s.ContactsMirrorStamp).HasMaxLength(32);
         builder.Property(s => s.ArticleSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareArticleSync.FromLexware);
         builder.Property(s => s.LastArticleSyncError).HasMaxLength(2000);
         builder.Property(s => s.StatusOnQuotationAccepted).HasDefaultValue(true);

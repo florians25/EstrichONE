@@ -51,6 +51,11 @@ export interface LexwareSettings {
 	taxTypes?: LexwareTaxTypes | null;
 	autoAssign?: boolean; autoAssignSingleOpen?: boolean;
 	newCustomersSync: boolean;
+	/** Kundenabgleich als Grundeinstellung (aus, alle 2 Stunden, sofort bei Änderungen). */
+	customerSync?: CustomerSync;
+	/** Neue Kontakte aus Lexware Office beim Kundenabgleich als Kunden übernehmen. */
+	importNewContacts?: boolean;
+	customerSyncStatus?: LexwareCustomerSyncStatus | null;
 	/** Richtung des Änderungsabgleichs verknüpfter Kunden. */
 	changeSync: ChangeSync;
 	lastChangeSyncAt: string | null;
@@ -371,6 +376,58 @@ export function lexwareVisible(modules: Record<string, boolean | undefined>, per
 // ---------- Änderungsabgleich verknüpfter Kunden ----------
 
 /** Richtungen des Änderungsabgleichs für die Auswahl in den Einstellungen. */
+export type CustomerSync = "off" | "interval" | "immediate";
+
+/** Stand des Kundenabgleichs (GET settings/integrations/lexware/customer-sync). */
+export interface LexwareCustomerSyncStatus {
+	mode: CustomerSync;
+	importNewContacts: boolean;
+	running: boolean;
+	lastAt: string | null;
+	lastResult: string | null;
+	lastError: string | null;
+	contactsAt: string | null;
+	contactsCount: number;
+	nextAt: string | null;
+}
+
+export const customerSyncOptions: { key: CustomerSync; text: string }[] = [
+	{ key: "immediate", text: "Sofort bei Änderungen" },
+	{ key: "interval", text: "Alle 2 Stunden" },
+	{ key: "off", text: "Aus" },
+];
+
+/** Erläuterung zur gewählten Grundeinstellung des Kundenabgleichs. */
+export function customerSyncHelp(mode: CustomerSync | string | null | undefined): string {
+	switch (mode) {
+		case "interval": return "Alle 2 Stunden gleicht EstrichONE die Kunden im Hintergrund mit Lexware Office ab. Änderungen aus EstrichONE gehen beim nächsten Lauf nach Lexware Office.";
+		case "off": return "EstrichONE gleicht Kunden nicht von selbst ab. Mit „Jetzt abgleichen“ starten Sie einen Abgleich von Hand. Listen und Suche fragen Lexware Office dann wieder direkt.";
+		default: return "Angelegte und geänderte Kunden gehen sofort nach Lexware Office. Änderungen aus Lexware Office holt EstrichONE spätestens alle 15 Minuten.";
+	}
+}
+
+/** „Letzter Abgleich …“ mit Ergebnis, Fehler oder laufendem Abgleich. */
+export function customerSyncStand(status: LexwareCustomerSyncStatus | null | undefined, at: (iso: string) => string): { text: string; state: State } {
+	if (!status) return { text: "", state: "None" };
+	if (status.running) return { text: "Der Kundenabgleich läuft gerade.", state: "Information" };
+	if (!status.lastAt) {
+		return { text: status.mode === "off" ? "Noch kein Kundenabgleich." : "Der erste Kundenabgleich läuft in Kürze im Hintergrund.", state: "None" };
+	}
+	if (status.lastError) {
+		return { text: `Letzter Abgleich ${at(status.lastAt)} fehlgeschlagen: ${status.lastError} Der nächste Lauf versucht es erneut.`, state: "Error" };
+	}
+	return { text: `Letzter Abgleich ${at(status.lastAt)}${status.lastResult ? `: ${status.lastResult}` : ""}`, state: "Success" };
+}
+
+/** Nächster geplanter Lauf und Stand der lokalen Kontaktliste. */
+export function customerSyncNext(status: LexwareCustomerSyncStatus | null | undefined, at: (iso: string) => string): string {
+	if (!status) return "";
+	const parts: string[] = [];
+	if (status.nextAt && status.mode !== "off") parts.push(`Nächster vollständiger Abgleich: ${at(status.nextAt)}`);
+	if (status.contactsAt) parts.push(`Lokale Kontaktliste: ${status.contactsCount} ${status.contactsCount === 1 ? "Kontakt" : "Kontakte"}, Stand ${at(status.contactsAt)}`);
+	return parts.join(". ");
+}
+
 export const changeSyncOptions: { key: ChangeSync; text: string }[] = [
 	{ key: "both", text: "Beide Richtungen" },
 	{ key: "toLexware", text: "Nur von EstrichONE nach Lexware Office" },

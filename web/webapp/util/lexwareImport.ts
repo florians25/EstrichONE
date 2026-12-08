@@ -72,6 +72,20 @@ export function importItems(rows: ImportRow[]): LexwareImportItem[] {
 			: { lexwareContactId: r.id, action: r.action === "link" ? "createAnyway" : r.action });
 }
 
+/**
+ * „Alle übernehmen“: alle neuen Kunden anlegen, unabhängig von Auswahl, Filter und Suche. Mögliche Dubletten bleiben
+ * sicherheitshalber stehen (weder verknüpft noch angelegt); über sie entscheiden Sie einzeln. Bereits verknüpfte werden nie angelegt.
+ */
+export function allItems(rows: ImportRow[]): LexwareImportItem[] {
+	return rows.filter((r) => r.state === "new" && r.selectable).map((r) => ({ lexwareContactId: r.id, action: "create" }));
+}
+
+/** Text der Schaltfläche „Alle übernehmen“ mit Anzahl der neuen Kunden. */
+export function allText(rows: ImportRow[]): string {
+	const n = allItems(rows).length;
+	return n === 0 ? "Alle übernehmen" : `Alle übernehmen (${n})`;
+}
+
 function count(n: number, one: string, many: string): string {
 	return `${n} ${n === 1 ? one : many}`;
 }

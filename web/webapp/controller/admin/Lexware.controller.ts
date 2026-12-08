@@ -9,7 +9,7 @@ import { dateTime } from "../../util/format";
 import { session } from "../../util/session";
 import type { RouteMatch } from "../../util/router";
 import {
-	changeSyncHelp, changeSyncOptions, changeSyncStand, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
+	changeSyncHelp, changeSyncOptions, changeSyncStand, customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
 	type DeviationSource, type LexwareContactSummary, type LexwareCustomerSummary, type LexwareDeviationItem, type LexwareInternalDuplicate, type LexwareLinkedPair,
 	type LexwareReconciliation, type LexwareSettings, type LexwareSuggestion, type LexwareAutoAssigned, type LexwareTaxTypes, type LexwareTestResponse, voucherTypeText,
 } from "../../util/lexware";
@@ -25,11 +25,13 @@ export default class Lexware extends BaseController {
 		this.local({
 			s: null, autoAssigned: [], loaded: false, busy: false, apiKey: "", baseUrl: "", lastTestText: "", tab: "connection",
 			rec: null, recBusy: false, recStand: "", figures: [], list: "suggestions", suggestions: [], internal: [], onlyEstrichOne: [], onlyLexware: [], linked: [], excluded: [], excludedSelected: 0,
-			deviations: [], changeSyncOptions, changeSyncHelp: "", changeSyncStand: { text: "", state: "None" },
+			deviations: [], customerSyncOptions, customerSyncHelp: "", customerSyncStand: { text: "", state: "None" }, customerSyncNext: "", syncStatus: null,
+			changeSyncOptions, changeSyncHelp: "", changeSyncStand: { text: "", state: "None" },
 			articleSyncOptions, articleSyncHelp: "", articleSyncStand: { text: "", state: "None" }, ruleTexts: statusRuleTexts,
 		});
 		this.model().bindProperty("/s/articleSync").attachChange(() => this.model().setProperty("/articleSyncHelp", articleSyncHelp(this.model().getProperty("/s/articleSync") as string)));
 		// Die Erläuterung folgt der Auswahl, noch vor dem Speichern.
+		this.model().bindProperty("/s/customerSync").attachChange(() => this.model().setProperty("/customerSyncHelp", customerSyncHelp(this.model().getProperty("/s/customerSync") as string)));
 		this.model().bindProperty("/s/changeSync").attachChange(() => this.model().setProperty("/changeSyncHelp", changeSyncHelp(this.model().getProperty("/s/changeSync") as string)));
 	}
 
@@ -69,6 +71,8 @@ export default class Lexware extends BaseController {
 		m.setProperty("/baseUrl", s.customBaseUrl ? s.baseUrl : "");
 		m.setProperty("/lastTestText", lastTestText(s, dateTime));
 		m.setProperty("/changeSyncHelp", changeSyncHelp(s.changeSync));
+		m.setProperty("/customerSyncHelp", customerSyncHelp(s.customerSync));
+		this.applySyncStatus(s.customerSyncStatus ?? null);
 		m.setProperty("/changeSyncStand", changeSyncStand(s, dateTime));
 		m.setProperty("/articleSyncHelp", articleSyncHelp(s.articleSync));
 		m.setProperty("/taxTypesText", taxTypesText(s.taxTypes ?? null, dateTime));
@@ -101,6 +105,7 @@ export default class Lexware extends BaseController {
 			version: s.version, newCustomersSync: s.newCustomersSync === true, changeSync: s.changeSync, autoCreate: s.autoCreate === true,
 			articleSync: s.articleSync, statusOnQuotationAccepted: s.statusOnQuotationAccepted !== false, statusOnInvoicesPaid: s.statusOnInvoicesPaid !== false,
 			autoAssign: s.autoAssign !== false, autoAssignSingleOpen: s.autoAssignSingleOpen === true,
+			customerSync: s.customerSync ?? "immediate", importNewContacts: s.importNewContacts === true,
 		}));
 		if (saved) {
 			this.apply(saved);
@@ -108,6 +113,44 @@ export default class Lexware extends BaseController {
 			void session.reloadPermissions();
 		}
 		return saved;
+	}
+
+	private syncTimer: ReturnType<typeof setTimeout> | null = null;
+
+	private applySyncStatus(status: LexwareCustomerSyncStatus | null): void {
+		const m = this.model();
+		m.setProperty("/syncStatus", status);
+		m.setProperty("/customerSyncStand", customerSyncStand(status, dateTime));
+		m.setProperty("/customerSyncNext", customerSyncNext(status, dateTime));
+	}
+
+	/** „Jetzt abgleichen“: Einstellungen speichern, Abgleich im Hintergrund starten und den Stand verfolgen. */
+	async onCustomerSyncRun(): Promise<void> {
+		if (!await this.save()) return;
+		const started = await this.run(() => post<LexwareCustomerSyncStatus>("settings/integrations/lexware/customer-sync/run"));
+		if (!started) return;
+		this.applySyncStatus(started);
+		this.pollSync(0);
+	}
+
+	private pollSync(round: number): void {
+		if (this.syncTimer) clearTimeout(this.syncTimer);
+		this.syncTimer = setTimeout(() => {
+			void get<LexwareCustomerSyncStatus>("settings/integrations/lexware/customer-sync").then((status) => {
+				this.applySyncStatus(status);
+				if (status.running && round < 300) {
+					this.pollSync(round + 1);
+					return;
+				}
+				this.syncTimer = null;
+				this.model().setProperty("/rec", null);
+				if (!status.running) this.toast(status.lastError ? "Kundenabgleich fehlgeschlagen" : "Kundenabgleich abgeschlossen");
+			}).catch(() => { this.syncTimer = null; });
+		}, round === 0 ? 500 : 1500);
+	}
+
+	onExit(): void {
+		if (this.syncTimer) clearTimeout(this.syncTimer);
 	}
 
 	async onSave(): Promise<void> {

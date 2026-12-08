@@ -18,6 +18,8 @@ public static class PersistenceServiceCollectionExtensions
         {
             Configure(options, connectionString);
             options.AddInterceptors(provider.GetRequiredService<AuditingInterceptor>());
+            // Weitere Interceptoren der Module (z. B. Lexware: Kunde geändert, Abgleich sofort anstoßen).
+            options.AddInterceptors(provider.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>());
         });
         return services;
     }

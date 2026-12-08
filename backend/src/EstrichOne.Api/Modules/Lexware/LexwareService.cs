@@ -18,14 +18,18 @@ namespace EstrichOne.Api.Modules.Lexware;
 internal sealed class LexwareDirectory : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private (string Stamp, DateTimeOffset LoadedAt, List<LexwareContact> Contacts)? _state;
+    private (string Stamp, DateTimeOffset LoadedAt, List<LexwareContact> Contacts, DateTimeOffset DataAt)? _state;
 
+    /// <summary>
+    /// Kontaktliste aus dem Arbeitsspeicher, sonst über <paramref name="load"/> (lokale Kopie oder Lexware Office). Geliefert
+    /// wird der Stand der Daten (<c>DataAt</c>), nicht der Zeitpunkt des Ladens in den Arbeitsspeicher.
+    /// </summary>
     public async Task<(IReadOnlyList<LexwareContact> Contacts, DateTimeOffset LoadedAt)> GetAsync(string stamp, DateTimeOffset now, TimeSpan maxAge,
-        Func<CancellationToken, Task<List<LexwareContact>>> load, CancellationToken cancellationToken)
+        Func<CancellationToken, Task<(List<LexwareContact> Contacts, DateTimeOffset DataAt)>> load, CancellationToken cancellationToken)
     {
         if (_state is { } fresh && fresh.Stamp == stamp && now - fresh.LoadedAt < maxAge)
         {
-            return (fresh.Contacts, fresh.LoadedAt);
+            return (fresh.Contacts, fresh.DataAt);
         }
 
         await _gate.WaitAsync(cancellationToken);
@@ -33,12 +37,12 @@ internal sealed class LexwareDirectory : IDisposable
         {
             if (_state is { } current && current.Stamp == stamp && now - current.LoadedAt < maxAge)
             {
-                return (current.Contacts, current.LoadedAt);
+                return (current.Contacts, current.DataAt);
             }
 
-            var contacts = await load(cancellationToken);
-            _state = (stamp, now, contacts);
-            return (contacts, now);
+            var (contacts, dataAt) = await load(cancellationToken);
+            _state = (stamp, now, contacts, dataAt);
+            return (contacts, dataAt);
         }
         finally
         {
@@ -51,7 +55,7 @@ internal sealed class LexwareDirectory : IDisposable
     {
         if (_state is { } state && state.Stamp == stamp)
         {
-            _state = (state.Stamp, state.LoadedAt, [.. state.Contacts.Where(c => c.Id != contact.Id), contact]);
+            _state = (state.Stamp, state.LoadedAt, [.. state.Contacts.Where(c => c.Id != contact.Id), contact], state.DataAt);
         }
     }
 
@@ -219,6 +223,8 @@ public sealed class LexwareService(
 
     public EstrichOneDbContext Db => db;
 
+    public IServiceProvider Services => services;
+
     public LexwareClient Client => client;
 
     public TimeProvider Clock => clock;
@@ -366,7 +372,13 @@ public sealed class LexwareService(
 
     // ---------- Kontakte ----------
 
-    /// <summary>Alle Kunden aus Lexware Office (seitenweise geladen, kurz zwischengespeichert).</summary>
+    private static readonly System.Text.Json.JsonSerializerOptions MirrorJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// Alle Kunden aus Lexware Office. Reihenfolge: Arbeitsspeicher (kurz), dann die lokale Kopie aus dem letzten
+    /// Kundenabgleich (<see cref="MirrorFresh"/>), erst dann live aus Lexware Office (seitenweise, mit Ratenbegrenzung).
+    /// Jedes Laden live schreibt die lokale Kopie neu. <paramref name="refresh"/> lädt immer live.
+    /// </summary>
     public async Task<(IReadOnlyList<LexwareContact> Contacts, DateTimeOffset LoadedAt)> ContactsAsync(LexwareSettingsRow row, bool refresh,
         CancellationToken cancellationToken)
     {
@@ -378,6 +390,11 @@ public sealed class LexwareService(
 
         return await Directory.GetAsync(Stamp(row), clock.GetUtcNow(), Options.ContactCacheDuration, async ct =>
         {
+            if (!refresh && MirrorFresh(row) && await MirrorAsync(ct) is { } mirrored)
+            {
+                return (mirrored, row.ContactsMirroredAt!.Value);
+            }
+
             var all = new List<LexwareContact>();
             for (var page = 0; page < Options.MaxContactPages; page++)
             {
@@ -389,8 +406,61 @@ public sealed class LexwareService(
                 }
             }
 
-            return all;
+            var now = clock.GetUtcNow();
+            await SaveMirrorAsync(row, all, now, ct);
+            return (all, now);
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Die lokale Kopie gilt, solange der Kundenabgleich eingeschaltet ist, sie zur aktuellen Verbindung gehört und jünger als
+    /// <see cref="LexwareOptions.ContactMirrorMaxAge"/> ist (der Abgleich erneuert sie spätestens alle 2 Stunden).
+    /// </summary>
+    public bool MirrorFresh(LexwareSettingsRow row) => row.CustomerSync != LexwareCustomerSync.Off && row.ContactsMirroredAt is { } at
+        && row.ContactsMirrorStamp == Stamp(row) && clock.GetUtcNow() - at < Options.ContactMirrorMaxAge;
+
+    private async Task<List<LexwareContact>?> MirrorAsync(CancellationToken cancellationToken)
+    {
+        var rows = await db.Set<LexwareContactMirror>().AsNoTracking().Select(m => m.Data).ToListAsync(cancellationToken);
+        try
+        {
+            return rows.Select(d => System.Text.Json.JsonSerializer.Deserialize<LexwareContact>(d, MirrorJson)!).Where(c => c is not null).ToList();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null; // ältere oder beschädigte Kopie: live laden und neu schreiben
+        }
+    }
+
+    /// <summary>Lokale Kopie in einem eigenen Kontext schreiben (offene Änderungen des Aufrufers bleiben unberührt).</summary>
+    private async Task SaveMirrorAsync(LexwareSettingsRow row, List<LexwareContact> contacts, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var stamp = Stamp(row);
+        await using var scope = services.CreateAsyncScope();
+        var writer = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+        await using var transaction = await writer.Database.BeginTransactionAsync(cancellationToken);
+        await writer.Set<LexwareContactMirror>().ExecuteDeleteAsync(cancellationToken);
+        foreach (var chunk in contacts.DistinctBy(c => c.Id, StringComparer.Ordinal).Chunk(500))
+        {
+            writer.Set<LexwareContactMirror>().AddRange(chunk.Select(c => new LexwareContactMirror
+            {
+                LexwareContactId = c.Id, Data = System.Text.Json.JsonSerializer.Serialize(c, MirrorJson), SyncedAt = now,
+            }));
+            await writer.SaveChangesAsync(cancellationToken);
+            writer.ChangeTracker.Clear();
+        }
+
+        await writer.Set<LexwareSettingsRow>().ExecuteUpdateAsync(s => s.SetProperty(r => r.ContactsMirroredAt, now)
+            .SetProperty(r => r.ContactsMirrorStamp, stamp), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Lokale Kopie verwerfen (andere Verbindung, Schlüssel entfernt).</summary>
+    public async Task ForgetMirrorAsync(CancellationToken cancellationToken)
+    {
+        await db.Set<LexwareContactMirror>().ExecuteDeleteAsync(cancellationToken);
+        await db.Set<LexwareSettingsRow>().ExecuteUpdateAsync(s => s.SetProperty(r => r.ContactsMirroredAt, (DateTimeOffset?)null)
+            .SetProperty(r => r.ContactsMirrorStamp, (string?)null), cancellationToken);
     }
 
     public void Remember(LexwareSettingsRow row, LexwareContact contact) => Directory.Add(Stamp(row), contact);
@@ -398,7 +468,8 @@ public sealed class LexwareService(
     /// <summary>
     /// Kontakte für die verbindliche Prüfung vor dem Anlegen eines Kunden: die vollständige Kontaktliste (alle Seiten, kurz
     /// zwischengespeichert) und dazu frische, gezielte Abfragen nach Name und E-Mail-Adresse, jeweils über alle Seiten der
-    /// Treffer. So fällt auch ein Kontakt auf, der erst vor wenigen Minuten in Lexware Office entstanden ist.
+    /// Treffer. So fällt auch ein Kontakt auf, der erst vor wenigen Minuten in Lexware Office entstanden ist. Die vollständige
+    /// Liste kommt bei eingeschaltetem Kundenabgleich aus der lokalen Kopie; die gezielten Abfragen bleiben zur Sicherheit live.
     /// </summary>
     public async Task<IReadOnlyList<LexwareContact>> PreciseContactsAsync(LexwareSettingsRow row, MatchParty subject, CancellationToken cancellationToken)
     {
@@ -708,7 +779,7 @@ internal sealed class LexwareCustomerCreationCheck(LexwareService lexware, ISyst
             return CustomerCreationCheck.Inactive;
         }
 
-        var canImport = await permissions.HasAsync(Access.Exports.Permissions.InvoicesAssign, cancellationToken);
+        var canImport = await permissions.HasAsync(Access.Exports.Permissions.LexwareContacts, cancellationToken);
         try
         {
             var candidates = await LexwareEndpoints.CheckCandidatesAsync(lexware, row, LexwareService.Party(draft), cancellationToken);

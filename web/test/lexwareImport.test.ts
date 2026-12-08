@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  filterRows, importItems, previewRows, previewSummary, progressPercent, progressText, resultText, startText,
+  allItems, allText, filterRows, importItems, previewRows, previewSummary, progressPercent, progressText, resultText, startText,
   type LexwareImportJobStatus, type LexwareImportPreview,
 } from '../webapp/util/lexwareImport';
 
@@ -66,5 +66,16 @@ describe('Kunden aus Lexware übernehmen', () => {
     expect(resultText(job)).toBe('40 Kunden angelegt, 3 verknüpft, 2 übersprungen.');
     expect(resultText({ ...job, created: 1, failed: 1 })).toBe('1 Kunde angelegt, 3 verknüpft, 2 übersprungen, 1 fehlgeschlagen.');
     for (const text of [previewSummary(preview), resultText(job)]) expect(text).not.toMatch(/[–—·]/);
+  });
+
+  it('Alle übernehmen: alle neuen anlegen, Dubletten und verknüpfte bleiben stehen, unabhängig von Auswahl und Filter', () => {
+    const rows = previewRows(preview, true);
+    rows[0].selected = false;
+    rows[1].selected = true;
+    rows[2].selected = true;
+    expect(allItems(rows)).toEqual([{ lexwareContactId: 'lx-1', action: 'create' }]);
+    expect(allText(rows)).toBe('Alle übernehmen (1)');
+    expect(allText(rows.filter((r) => r.state !== 'new'))).toBe('Alle übernehmen');
+    expect(allItems([])).toEqual([]);
   });
 });

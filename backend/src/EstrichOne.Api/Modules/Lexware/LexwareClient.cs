@@ -42,6 +42,12 @@ public sealed class LexwareOptions
     /// <summary>Wie lange die Kontaktliste aus Lexware zwischengespeichert wird.</summary>
     public TimeSpan ContactCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>Höchstalter der lokalen Kontaktliste aus dem Kundenabgleich; danach wird wieder live gelesen.</summary>
+    public TimeSpan ContactMirrorMaxAge { get; set; } = TimeSpan.FromHours(3);
+
+    /// <summary>Abstand des vollständigen Kundenabgleichs bei der Einstellung „Alle 2 Stunden“.</summary>
+    public TimeSpan CustomerSyncInterval { get; set; } = TimeSpan.FromHours(2);
+
     /// <summary>Wie lange der Status eines Belegs als aktuell gilt, bevor die Anzeige ihn neu abruft.</summary>
     public TimeSpan StatusCacheDuration { get; set; } = TimeSpan.FromMinutes(2);
 

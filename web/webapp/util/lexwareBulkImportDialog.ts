@@ -31,7 +31,7 @@ import { get, post, problemMessage } from "./api";
 import { largeDialogSize } from "./dialogSize";
 import { showToast } from "./toast";
 import {
-	filterRows, importItems, previewRows, previewSummary, progressPercent, progressText, resultText, startText,
+	allItems, allText, filterRows, importItems, previewRows, previewSummary, progressPercent, progressText, resultText, startText,
 	type ImportFilter, type ImportRow, type LexwareImportJobStatus, type LexwareImportPreview,
 } from "./lexwareImport";
 
@@ -46,7 +46,7 @@ export function openLexwareBulkImportDialog(options: { canLink: boolean }): Prom
 		let timer: number | undefined;
 		const model = new JSONModel({
 			phase: "loading", rows: [] as ImportRow[], filter: "open" as ImportFilter, query: "", summary: "", loadedAt: "", truncated: false,
-			counts: { open: 0, new: 0, duplicate: 0, linked: 0 }, selected: 0, startText: startText(0),
+			counts: { open: 0, new: 0, duplicate: 0, linked: 0 }, selected: 0, startText: startText(0), allCount: 0, allText: allText([]),
 			job: null as LexwareImportJobStatus | null, percent: 0, progress: "", result: "", error: "",
 		});
 		const refreshRows = (): void => {
@@ -54,6 +54,8 @@ export function openLexwareBulkImportDialog(options: { canLink: boolean }): Prom
 			const selected = all.filter((r) => r.selected && r.selectable).length;
 			model.setProperty("/selected", selected);
 			model.setProperty("/startText", startText(selected));
+			model.setProperty("/allCount", allItems(all).length);
+			model.setProperty("/allText", allText(all));
 		};
 		const applyJob = (job: LexwareImportJobStatus): void => {
 			model.setProperty("/job", job);
@@ -103,8 +105,8 @@ export function openLexwareBulkImportDialog(options: { canLink: boolean }): Prom
 				dialog.setBusy(false);
 			}
 		};
-		const start = async (): Promise<void> => {
-			const items = importItems(all);
+		const start = async (everything = false): Promise<void> => {
+			const items = everything ? allItems(all) : importItems(all);
 			if (items.length === 0) return;
 			try {
 				const job = await post<LexwareImportJobStatus>(BASE, { items });
@@ -127,6 +129,15 @@ export function openLexwareBulkImportDialog(options: { canLink: boolean }): Prom
 			noDataText: "{= ${/filter} === 'linked' ? 'Kein Kunde aus Lexware Office ist bereits verknüpft.' : 'Keine Kunden zum Übernehmen gefunden.' }",
 			selectionChange: (e) => {
 				const items = (e.getParameter("listItems") ?? []) as ColumnListItem[];
+				// Kopfzeilen-Häkchen: gilt für alle Zeilen des Filters, auch die noch nicht nachgeladenen.
+				if (e.getParameter("selectAll") === true) {
+					setAll(true);
+					return;
+				}
+				if (e.getParameter("selected") === false && items.length > 1 && items.length === table.getItems().length) {
+					setAll(false);
+					return;
+				}
 				for (const item of items) {
 					const row = item.getBindingContext()?.getObject() as ImportRow | undefined;
 					if (row) row.selected = item.getSelected();
@@ -199,7 +210,7 @@ export function openLexwareBulkImportDialog(options: { canLink: boolean }): Prom
 			content: [new VBox({ items: [
 				new MessageStrip({ type: "Information", showIcon: true, text: "EstrichONE lädt alle Kunden aus Lexware Office und vergleicht sie mit den vorhandenen Kunden. "
 					+ "Neue Kunden sind vorausgewählt. Bei möglichen Dubletten entscheiden Sie selbst: mit dem Treffer verknüpfen oder trotzdem neu anlegen. "
-					+ "Bereits verknüpfte Kunden werden nie doppelt angelegt." }).addStyleClass("sapUiSmallMarginBottom"),
+					+ "„Alle übernehmen“ legt alle neuen Kunden an; mögliche Dubletten bleiben dabei stehen. Bereits verknüpfte Kunden werden nie doppelt angelegt." }).addStyleClass("sapUiSmallMarginBottom"),
 				new MessageStrip({ type: "Error", showIcon: true, text: "{/error}", visible: "{= !!${/error} }" }).addStyleClass("sapUiSmallMarginBottom"),
 				new Text({ text: "Kunden werden aus Lexware Office geladen. Bei vielen Kunden kann das einen Moment dauern.", visible: "{= ${/phase} === 'loading' }" }),
 				new Text({ text: "{/summary}", visible: "{= ${/phase} === 'preview' && !!${/summary} }" }).addStyleClass("eoStrong sapUiTinyMarginBottom"),
@@ -210,6 +221,9 @@ export function openLexwareBulkImportDialog(options: { canLink: boolean }): Prom
 				progress,
 			] }).addStyleClass("sapUiSmallMargin")],
 			buttons: [
+				new Button({ text: "{/allText}", icon: "sap-icon://download", enabled: "{= ${/allCount} > 0 }", visible: "{= ${/phase} === 'preview' }",
+					tooltip: "Alle neuen Kunden mit einem Klick anlegen. Mögliche Dubletten bleiben stehen; über sie entscheiden Sie einzeln.",
+					press: () => void start(true) }),
 				new Button({ text: "{/startText}", type: "Emphasized", icon: "sap-icon://download", enabled: "{= ${/selected} > 0 }",
 					visible: "{= ${/phase} === 'preview' }", press: () => void start() }),
 				new Button({ text: "Vorschau neu laden", visible: "{= ${/phase} === 'done' }", press: () => void load(true) }),

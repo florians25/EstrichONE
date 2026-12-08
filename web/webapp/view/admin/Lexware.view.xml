@@ -50,6 +50,26 @@
 								<Label text="Organisation in Lexware" visible="{= !!${view>/s/organizationName} }"/>
 								<Text id="lxOrganization" text="{view>/s/organizationName}" visible="{= !!${view>/s/organizationName} }"/>
 								<core:Title text="Kunden"/>
+								<Label text="Kundenabgleich" labelFor="lxCustomerSync"/>
+								<VBox>
+									<Select id="lxCustomerSync" selectedKey="{view>/s/customerSync}" items="{view>/customerSyncOptions}" width="24rem">
+										<core:Item key="{view>key}" text="{view>text}"/>
+									</Select>
+									<Text id="lxCustomerSyncHelp" text="{view>/customerSyncHelp}"/>
+									<Text text="Neue und geänderte Kontakte aus Lexware Office kommen beim Abgleich nach EstrichONE, angelegte und geänderte Kunden aus EstrichONE nach Lexware Office. Ändert nur eine Seite ein Feld, gilt diese Änderung. Ändern beide Seiten dasselbe Feld unterschiedlich, entscheiden Sie im Kundenabgleich. Gelöscht oder archiviert wird nie etwas, weder in EstrichONE noch in Lexware Office. Listen, Suche und die Prüfung beim Anlegen lesen die abgeglichene Kontaktliste in EstrichONE und sind dadurch schneller."/>
+									<HBox alignItems="Center" wrap="Wrap" renderType="Bare" class="sapUiTinyMarginTop">
+										<ObjectStatus id="lxCustomerSyncStand" text="{view>/customerSyncStand/text}" state="{view>/customerSyncStand/state}"
+											icon="{= ${view>/syncStatus/running} ? 'sap-icon://synchronize' : '' }" visible="{= !!${view>/customerSyncStand/text} }" class="sapUiSmallMarginEnd"/>
+										<Button id="lxCustomerSyncRun" text="Jetzt abgleichen" icon="sap-icon://synchronize" press=".onCustomerSyncRun"
+											enabled="{= ${view>/s/moduleEnabled} === true &amp;&amp; ${view>/s/hasApiKey} === true &amp;&amp; ${view>/syncStatus/running} !== true }"/>
+									</HBox>
+									<Text id="lxCustomerSyncNext" text="{view>/customerSyncNext}" visible="{= !!${view>/customerSyncNext} }" class="eoMuted"/>
+								</VBox>
+								<Label text="Neue Kontakte aus Lexware Office übernehmen" labelFor="lxImportNew"/>
+								<VBox>
+									<Switch id="lxImportNew" state="{view>/s/importNewContacts}" customTextOn=" " customTextOff=" " enabled="{= ${view>/s/customerSync} !== 'off' }"/>
+									<Text text="Beim Kundenabgleich legt EstrichONE neue Kunden aus Lexware Office automatisch an und verknüpft sie. Gibt es in EstrichONE schon einen ähnlichen Kunden, wird nichts angelegt; der Kontakt steht dann unter „Kunden aus Lexware übernehmen“ zur Entscheidung. Zunächst aus."/>
+								</VBox>
 								<Label text="Neue Kunden standardmäßig mit Lexware Office abgleichen" labelFor="lxNewSync"/>
 								<VBox>
 									<Switch id="lxNewSync" state="{view>/s/newCustomersSync}" customTextOn=" " customTextOff=" "/>

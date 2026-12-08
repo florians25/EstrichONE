@@ -31,6 +31,9 @@ public sealed class LexwareModule : IModule
         services.AddScoped<LexwareCustomerImport>();
         services.AddSingleton<LexwareImportJob>();
         services.AddHostedService(provider => provider.GetRequiredService<LexwareImportJob>());
+        services.AddScoped<LexwareCustomerSyncService>();
+        services.AddSingleton<LexwareCustomerSyncRunner>();
+        services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor, LexwareCustomerChangeInterceptor>();
         services.AddSingleton<LexwareChangeSyncJob>();
         services.AddHostedService(provider => provider.GetRequiredService<LexwareChangeSyncJob>());
         services.AddScoped<ICustomerReferenceSource, LexwareCustomerReferences>();

@@ -28011,6 +28011,74 @@
         ]
       }
     },
+    "/api/v1/settings/integrations/lexware/customer-sync": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Stand des Kundenabgleichs: Grundeinstellung, letzter Abgleich mit Ergebnis und Fehler, lokale Kontaktliste, nächster Lauf",
+        "operationId": "GetLexwareCustomerSync",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareCustomerSyncStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings/integrations/lexware/customer-sync/run": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Jetzt abgleichen: vollständiger Kundenabgleich im Hintergrund (höchstens einer zugleich)",
+        "operationId": "RunLexwareCustomerSync",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareCustomerSyncStatus"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/settings/integrations/lexware/auto-assigned": {
       "get": {
         "tags": [
@@ -49921,6 +49989,76 @@
           }
         }
       },
+      "LexwareCustomerSync": {
+        "enum": [
+          "off",
+          "interval",
+          "immediate"
+        ],
+        "default": "immediate"
+      },
+      "LexwareCustomerSyncStatus": {
+        "required": [
+          "mode",
+          "importNewContacts",
+          "running",
+          "lastAt",
+          "lastResult",
+          "lastError",
+          "contactsAt",
+          "contactsCount",
+          "nextAt"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/LexwareCustomerSync"
+          },
+          "importNewContacts": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "lastAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "contactsCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "LexwareDeviationField": {
         "required": [
           "field",
@@ -50595,6 +50733,23 @@
           "autoAssignSingleOpen": {
             "type": "boolean",
             "default": false
+          },
+          "customerSync": {
+            "$ref": "#/components/schemas/LexwareCustomerSync"
+          },
+          "importNewContacts": {
+            "type": "boolean",
+            "default": false
+          },
+          "customerSyncStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareCustomerSyncStatus"
+              }
+            ]
           }
         }
       },
@@ -60638,6 +60793,22 @@
             ]
           },
           "autoAssignSingleOpen": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "customerSync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareCustomerSync"
+              }
+            ]
+          },
+          "importNewContacts": {
             "type": [
               "null",
               "boolean"

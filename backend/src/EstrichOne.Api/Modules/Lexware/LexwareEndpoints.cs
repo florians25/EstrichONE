@@ -35,7 +35,8 @@ public sealed record LexwareSettingsResponse(
     string? LastChangeSyncError = null, int CustomersWithDeviations = 0, bool AutoCreate = true,
     LexwareArticleSync ArticleSync = LexwareArticleSync.FromLexware, DateTimeOffset? LastArticleSyncAt = null, string? LastArticleSyncError = null,
     int CatalogItems = 0, int ArticlesWithDeviations = 0, bool StatusOnQuotationAccepted = true, bool StatusOnInvoicesPaid = true,
-    LexwareTaxTypesResponse? TaxTypes = null, bool AutoAssign = true, bool AutoAssignSingleOpen = false);
+    LexwareTaxTypesResponse? TaxTypes = null, bool AutoAssign = true, bool AutoAssignSingleOpen = false,
+    LexwareCustomerSync CustomerSync = LexwareCustomerSync.Immediate, bool ImportNewContacts = false, LexwareCustomerSyncStatus? CustomerSyncStatus = null);
 
 /// <summary>Erlaubte Steuerarten laut Lexware Office (Einstellungen › Lexware Office).</summary>
 /// <param name="SmallBusiness">Kleinunternehmer nach § 19 UStG laut <c>GET /v1/profile</c> (<c>null</c>: nicht geliefert bzw. noch nicht geprüft).</param>
@@ -53,12 +54,15 @@ public sealed record LexwareTaxTypeRejectionResponse(string VoucherType, string 
 /// <param name="ChangeSync">Richtung des Änderungsabgleichs verknüpfter Kunden; ohne Angabe unverändert.</param>
 /// <param name="AutoCreate">Neue Kunden ohne Treffer automatisch in Lexware Office anlegen; ohne Angabe unverändert.</param>
 /// <param name="ArticleSync">Richtung des Artikelabgleichs; ohne Angabe unverändert.</param>
+/// <param name="CustomerSync">Kundenabgleich als Grundeinstellung (aus, alle 2 Stunden, sofort bei Änderungen); ohne Angabe unverändert.</param>
+/// <param name="ImportNewContacts">Neue Kontakte aus Lexware Office beim Kundenabgleich als Kunden übernehmen; ohne Angabe unverändert.</param>
 /// <param name="StatusOnQuotationAccepted">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
 /// <param name="StatusOnInvoicesPaid">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
 public sealed record SaveLexwareSettingsRequest(
     [property: MaxLength(500)] string? ApiKey = null, bool ClearApiKey = false, [property: MaxLength(LexwareSettingsRow.MaxUrl)] string? BaseUrl = null,
     long? Version = null, bool? NewCustomersSync = null, LexwareChangeSync? ChangeSync = null, bool? AutoCreate = null, LexwareArticleSync? ArticleSync = null,
-    bool? StatusOnQuotationAccepted = null, bool? StatusOnInvoicesPaid = null, bool? AutoAssign = null, bool? AutoAssignSingleOpen = null);
+    bool? StatusOnQuotationAccepted = null, bool? StatusOnInvoicesPaid = null, bool? AutoAssign = null, bool? AutoAssignSingleOpen = null,
+    LexwareCustomerSync? CustomerSync = null, bool? ImportNewContacts = null);
 
 public sealed record LexwareTestResponse(bool Ok, string? OrganizationName, string? Error, DateTimeOffset At);
 
@@ -327,6 +331,11 @@ internal static class LexwareEndpoints
         settings.MapPut("/", SaveSettingsAsync).WithName("SaveLexwareSettings")
             .WithSummary("Speichern (Schlüssel verschlüsselt; ohne Angabe bleibt der gespeicherte Schlüssel)")
             .ProducesProblem(StatusCodes.Status412PreconditionFailed).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        settings.MapGet("/customer-sync", CustomerSyncAsync).WithName("GetLexwareCustomerSync")
+            .WithSummary("Stand des Kundenabgleichs: Grundeinstellung, letzter Abgleich mit Ergebnis und Fehler, lokale Kontaktliste, nächster Lauf");
+        settings.MapPost("/customer-sync/run", RunCustomerSyncAsync).WithName("RunLexwareCustomerSync")
+            .WithSummary("Jetzt abgleichen: vollständiger Kundenabgleich im Hintergrund (höchstens einer zugleich)")
+            .RequireModule(AppModules.Lexware).ProducesProblem(StatusCodes.Status409Conflict);
         settings.MapGet("/auto-assigned", AutoAssignedAsync).WithName("ListLexwareAutoAssignedVouchers")
             .WithSummary("Zuletzt automatisch zugeordnete Belege mit Bauakte und Grund");
         settings.MapPost("/tax-types/check", CheckTaxTypesAsync).WithName("CheckLexwareTaxTypes")
@@ -490,7 +499,42 @@ internal static class LexwareEndpoints
             row.ChangeSync == LexwareChangeSync.Off ? 0 : await db.Set<LexwareContactLink>().CountAsync(l => l.DeviationCount > 0, cancellationToken),
             row.AutoCreate, row.ArticleSync, row.LastArticleSyncAt, row.LastArticleSyncError, await db.Set<CatalogItem>().CountAsync(cancellationToken),
             await db.Set<CatalogItem>().CountAsync(c => c.DeviationCount > 0, cancellationToken), row.StatusOnQuotationAccepted, row.StatusOnInvoicesPaid,
-            TaxTypes(LexwareTaxTypes.State(row)), row.AutoAssign, row.AutoAssignSingleOpen);
+            TaxTypes(LexwareTaxTypes.State(row)), row.AutoAssign, row.AutoAssignSingleOpen, row.CustomerSync, row.ImportNewContacts,
+            await CustomerSyncStatusAsync(lexware, row, cancellationToken));
+    }
+
+    internal static async Task<LexwareCustomerSyncStatus> CustomerSyncStatusAsync(LexwareService lexware, LexwareSettingsRow row,
+        CancellationToken cancellationToken)
+    {
+        var runner = lexware.Services.GetRequiredService<LexwareCustomerSyncRunner>();
+        var interval = row.CustomerSync == LexwareCustomerSync.Immediate ? lexware.Options.ChangeSyncInterval : lexware.Options.CustomerSyncInterval;
+        DateTimeOffset? next = row.CustomerSync == LexwareCustomerSync.Off || !row.Configured ? null
+            : row.LastCustomerSyncAt is { } last ? last + interval : lexware.Clock.GetUtcNow();
+        return new LexwareCustomerSyncStatus(row.CustomerSync, row.ImportNewContacts, runner.Running, row.LastCustomerSyncAt, row.LastCustomerSyncResult,
+            row.LastCustomerSyncError, row.ContactsMirroredAt, await lexware.Db.Set<LexwareContactMirror>().CountAsync(cancellationToken), next);
+    }
+
+    private static async Task<Ok<LexwareCustomerSyncStatus>> CustomerSyncAsync(LexwareService lexware, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await CustomerSyncStatusAsync(lexware, await lexware.SettingsAsync(cancellationToken), cancellationToken));
+
+    private static async Task<Results<Accepted<LexwareCustomerSyncStatus>, ProblemHttpResult>> RunCustomerSyncAsync(LexwareService lexware,
+        LexwareCustomerSyncRunner runner, ICurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        var row = await lexware.SettingsAsync(cancellationToken);
+        if (!row.Configured)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: Tag, detail: "Lexware Office ist noch nicht eingerichtet.",
+                extensions: Code("LEXWARE_NOT_CONFIGURED"));
+        }
+
+        if (!runner.TryStart(currentUser.UserId))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: Tag, detail: "Es läuft bereits ein Kundenabgleich.",
+                extensions: Code("SYNC_RUNNING"));
+        }
+
+        var status = await CustomerSyncStatusAsync(lexware, row, cancellationToken);
+        return TypedResults.Accepted("/api/v1/settings/integrations/lexware/customer-sync", status with { Running = true });
     }
 
     internal static LexwareTaxTypesResponse TaxTypes(LexwareTaxTypeState state) => new(state.SmallBusiness, state.ProfileTaxType, state.CheckedAt,
@@ -581,6 +625,15 @@ internal static class LexwareEndpoints
         }
 
         row.ArticleSync = articleSync;
+        var customerSync = request.CustomerSync ?? row.CustomerSync;
+        if (!Enum.IsDefined(customerSync))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: Tag,
+                detail: "Die Einstellung des Kundenabgleichs ist unbekannt.", extensions: Code("LEXWARE_INVALID_CUSTOMER_SYNC"));
+        }
+
+        row.CustomerSync = customerSync;
+        row.ImportNewContacts = request.ImportNewContacts ?? row.ImportNewContacts;
         row.StatusOnQuotationAccepted = request.StatusOnQuotationAccepted ?? row.StatusOnQuotationAccepted;
         row.StatusOnInvoicesPaid = request.StatusOnInvoicesPaid ?? row.StatusOnInvoicesPaid;
         row.AutoAssign = request.AutoAssign ?? row.AutoAssign;
@@ -593,6 +646,7 @@ internal static class LexwareEndpoints
             row.OrganizationId = null;
             row.OrganizationName = null;
             lexware.ForgetContacts();
+            await lexware.ForgetMirrorAsync(cancellationToken);
         }
 
         // Der Schlüssel selbst gehört nie ins Protokoll.
@@ -601,6 +655,7 @@ internal static class LexwareEndpoints
             ["apiKey"] = keyChange, ["baseUrl"] = baseUrl ?? LexwareOptions.DefaultBaseUrl, ["newCustomersSync"] = row.NewCustomersSync ? "ja" : "nein",
             ["changeSync"] = row.ChangeSync.ToString(), ["autoCreate"] = row.AutoCreate ? "ja" : "nein", ["articleSync"] = row.ArticleSync.ToString(),
             ["statusOnQuotationAccepted"] = row.StatusOnQuotationAccepted ? "ja" : "nein", ["statusOnInvoicesPaid"] = row.StatusOnInvoicesPaid ? "ja" : "nein",
+            ["customerSync"] = row.CustomerSync.ToString(), ["importNewContacts"] = row.ImportNewContacts ? "ja" : "nein",
         });
         if (keepExisting)
         {

@@ -4858,6 +4858,28 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("lexware_contact_links", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Lexware.LexwareContactMirror", b =>
+                {
+                    b.Property<string>("LexwareContactId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lexware_contact_id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("SyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("synced_at");
+
+                    b.HasKey("LexwareContactId")
+                        .HasName("pk_lexware_contact_mirror");
+
+                    b.ToTable("lexware_contact_mirror", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Lexware.LexwareSettingsRow", b =>
                 {
                     b.Property<int>("Id")
@@ -4901,9 +4923,30 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Both")
                         .HasColumnName("change_sync");
 
+                    b.Property<string>("ContactsMirrorStamp")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("contacts_mirror_stamp");
+
+                    b.Property<DateTimeOffset?>("ContactsMirroredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("contacts_mirrored_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("CustomerSync")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Immediate")
+                        .HasColumnName("customer_sync");
+
+                    b.Property<bool>("ImportNewContacts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("import_new_contacts");
 
                     b.Property<DateTimeOffset?>("LastArticleSyncAt")
                         .HasColumnType("timestamp with time zone")
@@ -4922,6 +4965,20 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("last_change_sync_error");
+
+                    b.Property<DateTimeOffset?>("LastCustomerSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_customer_sync_at");
+
+                    b.Property<string>("LastCustomerSyncError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_customer_sync_error");
+
+                    b.Property<string>("LastCustomerSyncResult")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_customer_sync_result");
 
                     b.Property<DateTimeOffset?>("LastTestAt")
                         .HasColumnType("timestamp with time zone")

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assignedText, createAnywayQuestion, dueLabel, euro, lastTestText, lexwareVisible, linkText, matchLabel, placeText, reconciliationFigures, syncFieldVisible,
   syncInitial, syncStateText, uniquePairs, voucherNumber, voucherStatus, voucherSummary, voucherTypeText, type LexwareReconciliation,
+  customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus,
   changeSyncHelp, changeSyncOptions, changeSyncStand, changeSyncState, deviationSummary, deviationValue, pdfAvailable, PDF_DRAFT_HINT, resolveRequest,
   voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, bauakteLexwareButton, LEXWARE_NOT_CONFIGURED_HINT, splitCandidates, candidatesInfo, type BauakteLexware,
   creationProblem, creationStateText, enableSyncQuestion, existsQuestion, LEXWARE_CHECK_RUNNING, UNCHECKED_QUESTION, lexwareCandidateAction, lexwareCandidateLine, lexwareCheckActive, lexwareCheckRequest, lexwareCheckText, LEXWARE_EXISTS_WARNING,
@@ -182,7 +183,7 @@ describe('Lexware Office: Einstellungen, Modul und Rechte', () => {
 
   it('Protokolltexte vorhanden und ohne Gedankenstriche oder Trennpunkte', () => {
     const texts = Object.entries(auditTexts).filter(([key]) => key.startsWith('lexware.'));
-    expect(texts.length).toBe(24);
+    expect(texts.length).toBe(25);
     expect(auditTexts['lexware.contact_synced']).toBe('Kundendaten mit Lexware Office abgeglichen');
     for (const [, text] of texts) expect(text).not.toMatch(/[–—·]/);
   });
@@ -417,5 +418,39 @@ describe('Lexware Office: verbindliche Prüfung beim Klick auf Anlegen', () => {
     expect(question).toContain('Malerbetrieb Kern GmbH: Kundennummer 10003, Färberweg 3, 83059 Kolbermoor, gleicher Name und PLZ');
     expect(question).toContain('trotzdem neu anlegen');
     for (const text of [question, UNCHECKED_QUESTION, LEXWARE_CHECK_RUNNING]) expect(text).not.toMatch(/[–—·]/);
+  });
+});
+
+describe('Kundenabgleich als Grundeinstellung', () => {
+  const at = (iso: string) => `am ${iso.slice(0, 10)}`;
+  const status = (extra: Partial<LexwareCustomerSyncStatus> = {}): LexwareCustomerSyncStatus => ({
+    mode: 'immediate', importNewContacts: false, running: false, lastAt: null, lastResult: null, lastError: null, contactsAt: null, contactsCount: 0,
+    nextAt: null, ...extra,
+  });
+
+  it('Auswahl und Erläuterung', () => {
+    expect(customerSyncOptions.map((o) => o.key)).toEqual(['immediate', 'interval', 'off']);
+    expect(customerSyncHelp('interval')).toContain('Alle 2 Stunden');
+    expect(customerSyncHelp('off')).toContain('Jetzt abgleichen');
+    expect(customerSyncHelp(undefined)).toContain('sofort');
+    for (const text of [customerSyncHelp('interval'), customerSyncHelp('off'), customerSyncHelp('immediate')]) expect(text).not.toMatch(/[–—·]/);
+  });
+
+  it('Letzter Abgleich mit Ergebnis, Fehler, laufend und noch nie', () => {
+    expect(customerSyncStand(null, at)).toEqual({ text: '', state: 'None' });
+    expect(customerSyncStand(status(), at).text).toBe('Der erste Kundenabgleich läuft in Kürze im Hintergrund.');
+    expect(customerSyncStand(status({ mode: 'off' }), at).text).toBe('Noch kein Kundenabgleich.');
+    expect(customerSyncStand(status({ running: true, lastAt: '2026-12-08T10:00:00Z' }), at)).toEqual({ text: 'Der Kundenabgleich läuft gerade.', state: 'Information' });
+    expect(customerSyncStand(status({ lastAt: '2026-12-08T10:00:00Z', lastResult: '3 Kunden übernommen, 2 Kunden aktualisiert' }), at))
+      .toEqual({ text: 'Letzter Abgleich am 2026-12-08: 3 Kunden übernommen, 2 Kunden aktualisiert', state: 'Success' });
+    const failed = customerSyncStand(status({ lastAt: '2026-12-08T10:00:00Z', lastError: 'Lexware Office ist nicht erreichbar.' }), at);
+    expect(failed.state).toBe('Error');
+    expect(failed.text).toContain('Der nächste Lauf versucht es erneut.');
+  });
+
+  it('Nächster Lauf und lokale Kontaktliste', () => {
+    expect(customerSyncNext(status({ nextAt: '2026-12-08T12:00:00Z', contactsAt: '2026-12-08T10:00:00Z', contactsCount: 1 }), at))
+      .toBe('Nächster vollständiger Abgleich: am 2026-12-08. Lokale Kontaktliste: 1 Kontakt, Stand am 2026-12-08');
+    expect(customerSyncNext(status({ mode: 'off', nextAt: '2026-12-08T12:00:00Z' }), at)).toBe('');
   });
 });

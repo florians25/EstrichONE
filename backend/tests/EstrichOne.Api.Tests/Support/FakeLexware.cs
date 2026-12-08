@@ -31,6 +31,9 @@ public sealed class FakeLexware : HttpMessageHandler
     /// <summary>Nächste N Aufrufe auf Pfade mit diesem Anfang mit 429 beantworten.</summary>
     public ConcurrentDictionary<string, int> Throttle { get; } = new();
 
+    /// <summary>Hält das Laden der Kontaktliste an, bis die Aufgabe erfüllt ist (für „läuft bereits“).</summary>
+    public TaskCompletionSource? HoldContactList { get; set; }
+
     /// <summary>Pfade mit diesem Anfang antworten mit festem Status und Text.</summary>
     public ConcurrentDictionary<string, (int Status, string Text)> Raw { get; } = new();
 
@@ -219,6 +222,11 @@ public sealed class FakeLexware : HttpMessageHandler
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         var method = request.Method.Method;
         Calls.Enqueue(new LexwareCall(method, path, query, body, request.Headers.Authorization?.ToString(), request.Headers.Accept.ToString()));
+
+        if (HoldContactList is { } hold && request.Method == HttpMethod.Get && path == "/v1/contacts")
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
 
         foreach (var (start, _) in Throttle.Where(t => path.StartsWith(t.Key, StringComparison.Ordinal) && t.Value > 0))
         {

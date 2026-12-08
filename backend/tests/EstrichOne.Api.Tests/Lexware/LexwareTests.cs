@@ -477,9 +477,10 @@ public sealed class LexwareTests(PostgresFixture postgres) : IAsyncLifetime
         _lexware.CallsTo("GET", "/v1/contacts").Count(c => c.Query.Contains("page=", StringComparison.Ordinal) && !c.Path.Contains("/v1/contacts/", StringComparison.Ordinal)).ShouldBe(1);
         await SendAsync<LexwareReconciliationResponse>(_admin, HttpMethod.Get, "/api/v1/settings/integrations/lexware/reconciliation?refresh=true");
         _lexware.Calls.Count(c => c.Path == "/v1/contacts" && c.Method == "GET").ShouldBe(2);
+        // Nach Ablauf des Zwischenspeichers liest EstrichONE die lokale Kontaktliste (Kundenabgleich eingeschaltet) statt live.
         _factory.Clock.Advance(TimeSpan.FromMinutes(6));
         await SendAsync<LexwareReconciliationResponse>(_admin, HttpMethod.Get, "/api/v1/settings/integrations/lexware/reconciliation");
-        _lexware.Calls.Count(c => c.Path == "/v1/contacts" && c.Method == "GET").ShouldBe(3);
+        _lexware.Calls.Count(c => c.Path == "/v1/contacts" && c.Method == "GET").ShouldBe(2);
     }
 
     [Fact]

@@ -288,7 +288,8 @@ public sealed class LexwareChangeSyncService(
 /// gleicht in größerem Abstand alle Verknüpfungen gegen die Kontaktliste aus Lexware Office ab. Das Speichern eines Kunden
 /// wartet nie auf Lexware Office; ist es nicht erreichbar, pausiert der Dienst und holt den Abgleich nach.
 /// </summary>
-internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProvider clock, IOptions<LexwareOptions> options, ILogger<LexwareChangeSyncJob> logger)
+internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProvider clock, IOptions<LexwareOptions> options, LexwareCustomerSyncRunner runner,
+    ILogger<LexwareChangeSyncJob> logger)
     : BackgroundService
 {
     private DateTimeOffset _lastFull = DateTimeOffset.MinValue;
@@ -315,7 +316,11 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
                 logger.LogWarning(exception, "Lexware-Änderungsabgleich fehlgeschlagen");
             }
 
-            await Task.Delay(options.Value.ChangePollInterval, clock, stoppingToken).ConfigureAwait(false);
+            // Nächster Lauf nach dem Abstand oder sofort, wenn ein Kunde gespeichert wurde (kurz gebündelt).
+            if (await runner.WaitAsync(options.Value.ChangePollInterval, stoppingToken).ConfigureAwait(false))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500), clock, stoppingToken).ConfigureAwait(false);
+            }
         }
     }
 
@@ -327,10 +332,17 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
             return null;
         }
 
-        var full = now - _lastFull >= options.Value.ChangeSyncInterval;
-        using (var creation = scopes.CreateScope())
+        LexwareSettingsRow row;
+        using (var settings = scopes.CreateScope())
         {
-            // Neue Kunden ohne ähnlichen Kontakt zuerst anlegen; ihr Erstabgleich folgt im selben Lauf.
+            row = await settings.ServiceProvider.GetRequiredService<LexwareService>().SettingsAsync(cancellationToken);
+        }
+
+        var mode = row.CustomerSync;
+        if (mode == LexwareCustomerSync.Immediate)
+        {
+            using var creation = scopes.CreateScope();
+            // Neue Kunden ohne ähnlichen Kontakt sofort anlegen; ihr Erstabgleich folgt im selben Lauf.
             await creation.ServiceProvider.GetRequiredService<LexwareAutoCreateService>().RunAsync(cancellationToken);
         }
 
@@ -353,15 +365,46 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
             _lastStatus = now;
         }
 
+        if (mode == LexwareCustomerSync.Off)
+        {
+            return new LexwareChangeSyncRun(false, false, 0, 0, null);
+        }
+
+        // Vollständiger Kundenabgleich: bei „Sofort“ im kurzen Abstand, bei „Alle 2 Stunden“ nach dem letzten Abgleich (auch über
+        // einen Neustart hinweg).
+        var fullDue = mode == LexwareCustomerSync.Immediate
+            ? now - _lastFull >= options.Value.ChangeSyncInterval
+            : row.LastCustomerSyncAt is not { } last || now - last >= options.Value.CustomerSyncInterval;
+        if (fullDue)
+        {
+            var result = await runner.RunAsync(false, null, cancellationToken);
+            if (result is null)
+            {
+                return null; // „Jetzt abgleichen“ läuft gerade
+            }
+
+            if (result.Error is not null)
+            {
+                _pausedUntil = now + options.Value.ChangeSyncPause;
+            }
+            else if (result.Active)
+            {
+                _lastFull = now;
+            }
+
+            return new LexwareChangeSyncRun(result.Active, true, result.Checked, result.Failed, result.Error);
+        }
+
+        if (mode != LexwareCustomerSync.Immediate)
+        {
+            return new LexwareChangeSyncRun(true, false, 0, 0, null);
+        }
+
         using var scope = scopes.CreateScope();
-        var run = await scope.ServiceProvider.GetRequiredService<LexwareChangeSyncService>().RunAsync(full, cancellationToken, reload: true);
+        var run = await scope.ServiceProvider.GetRequiredService<LexwareChangeSyncService>().RunAsync(false, cancellationToken);
         if (run.Error is not null)
         {
             _pausedUntil = now + options.Value.ChangeSyncPause;
-        }
-        else if (run.Full && run.Active)
-        {
-            _lastFull = now;
         }
 
         return run;

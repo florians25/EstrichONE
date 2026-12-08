@@ -165,11 +165,12 @@ Systemen gleich: Name (bei Personen Anrede, Vor- und Nachname), Rechnungsanschri
 E-Mail-Adresse, Telefon und bei Firmen die USt-ID. Alle anderen Angaben des Kontakts in Lexware Office bleiben
 unberührt. **Kundennummern werden nie überschrieben**, jedes System behält seine eigene.
 
-- **Änderung in EstrichONE** (Web oder App): Der Kontakt in Lexware Office wird kurz darauf im Hintergrund
-  aktualisiert. Das Speichern in EstrichONE wartet nicht auf Lexware Office. Ist Lexware Office gerade nicht
-  erreichbar, holt EstrichONE die Änderung nach.
-- **Änderung in Lexware Office**: EstrichONE vergleicht alle Verknüpfungen etwa alle 15 Minuten mit Lexware Office und
-  übernimmt die Änderung in den Kunden. Sofort geht es mit **Jetzt abgleichen** am Kunden oder **Aktualisieren** im
+- **Änderung in EstrichONE** (Web oder App): Der Kontakt in Lexware Office wird im Hintergrund aktualisiert, mit der
+  Grundeinstellung **Sofort bei Änderungen** wenige Sekunden nach dem Speichern, mit **Alle 2 Stunden** beim nächsten
+  Lauf. Das Speichern in EstrichONE wartet nicht auf Lexware Office. Ist Lexware Office gerade nicht erreichbar, holt
+  EstrichONE die Änderung nach.
+- **Änderung in Lexware Office**: EstrichONE vergleicht alle Verknüpfungen regelmäßig mit Lexware Office (mit
+  **Sofort bei Änderungen** etwa alle 15 Minuten, sonst alle 2 Stunden) und übernimmt die Änderung in den Kunden. Sofort geht es mit **Jetzt abgleichen** am Kunden oder **Aktualisieren** im
   Kundenabgleich.
 - **Beide Seiten haben dasselbe Feld unterschiedlich geändert**: EstrichONE überschreibt nichts. Das Feld erscheint
   als **Abweichung** und Sie entscheiden.
@@ -209,6 +210,48 @@ Schalten Sie den Abgleich nach einer Pause wieder ein, zeigt EstrichONE die Unte
 Abweichungen und übernimmt sie nicht von selbst. Dasselbe gilt, wenn Sie **Mit Lexware Office abgleichen** bei einem
 Kunden aus- und später wieder einschalten.
 
+### Kundenabgleich als Grundeinstellung
+
+Unter **Verwaltung** → **Integrationen** → **Lexware Office** legen Sie bei **Kundenabgleich** fest, wann EstrichONE
+die Kunden mit Lexware Office abgleicht:
+
+| Einstellung | Wirkung |
+|---|---|
+| Sofort bei Änderungen (Vorgabe) | Angelegte und geänderte Kunden gehen wenige Sekunden nach dem Speichern nach Lexware Office. Etwa alle 15 Minuten folgt zusätzlich ein vollständiger Abgleich, der auch Änderungen aus Lexware Office holt. |
+| Alle 2 Stunden | Ein vollständiger Abgleich alle 2 Stunden im Hintergrund, auch über einen Neustart des Servers hinweg |
+| Aus | kein Abgleich von selbst; **Jetzt abgleichen** startet ihn von Hand |
+
+Ein vollständiger Abgleich lädt die Kontaktliste aus Lexware Office neu, gleicht alle verknüpften Kunden in der
+eingestellten Richtung ab und legt neue Kunden aus EstrichONE in Lexware Office an, wenn **Neue Kunden ohne Treffer
+automatisch in Lexware Office anlegen** eingeschaltet ist. Ist zusätzlich **Neue Kontakte aus Lexware Office
+übernehmen** eingeschaltet (zunächst aus), legt EstrichONE neue Kunden aus Lexware Office als Kunden an und verknüpft
+sie. Ein neuer Kontakt, zu dem es in EstrichONE schon einen ähnlichen Kunden gibt, wird dabei weder angelegt noch
+verknüpft; er bleibt unter **Kunden aus Lexware übernehmen** als mögliche Dublette zur Entscheidung stehen. Jeder Kontakt
+wird nur einmal übernommen, auch wenn der Abgleich mehrfach läuft.
+
+Es gilt immer dieselbe Regel für Konflikte:
+
+- Hat nur eine Seite ein Feld geändert, gilt diese Änderung, in der eingestellten Richtung.
+- Haben beide Seiten dasselbe Feld unterschiedlich geändert, gewinnt keine Seite. Das Feld erscheint als **Abweichung**
+  und Sie entscheiden.
+- Gelöscht oder archiviert wird nie etwas, weder in EstrichONE noch in Lexware Office.
+
+Unter der Auswahl steht **Letzter Abgleich** mit Zeitpunkt und Ergebnis, zum Beispiel „Letzter Abgleich 08.12.2026,
+14:05: 3 Kunden übernommen, 2 Kunden aktualisiert, 1 mögliche Dublette offen“. Ist ein Abgleich fehlgeschlagen, steht
+dort der Grund; der nächste Lauf versucht es erneut. **Jetzt abgleichen** speichert die Einstellungen und startet einen
+vollständigen Abgleich im Hintergrund. Es läuft höchstens ein Abgleich zugleich. Jeder Abgleich von Hand und jeder, der
+etwas übernommen oder angelegt hat oder fehlgeschlagen ist, steht im Protokoll.
+
+Bei eingeschaltetem Kundenabgleich hält EstrichONE eine Kopie der Kontaktliste aus Lexware Office. Kundenabgleich,
+Vorschau der Übernahme und die Prüfung beim Anlegen eines Kunden lesen diese Kopie, statt die ganze Liste jedes Mal
+seitenweise aus Lexware Office zu laden. Das spart bei vielen Kontakten mehrere Sekunden je Aufruf. Die Prüfung beim
+Anlegen fragt zur Sicherheit zusätzlich gezielt nach Name und E-Mail-Adresse in Lexware Office. Die Kopie gilt höchstens
+drei Stunden; ist der Kundenabgleich aus, lädt EstrichONE die Liste wie bisher direkt.
+
+Dafür benötigen Sie das Recht **Lexware Office einrichten**.
+
+![Kundenabgleich in den Einstellungen](bilder/lexware-kundenabgleich-einstellung.png "Kundenabgleich alle 2 Stunden mit letztem Abgleich und Jetzt abgleichen")
+
 ### Was nicht geschieht
 
 - EstrichONE archiviert oder löscht in Lexware Office keinen Kontakt. Löschen Sie einen Kunden in EstrichONE, endet nur
@@ -230,8 +273,11 @@ lädt die Kontakte seitenweise (auch bei mehreren tausend Kunden) und vergleicht
 - **Bereits verknüpft**: Der Kontakt gehört schon zu einem Kunden und wird nicht noch einmal übernommen.
 
 Die Schaltflächen oben filtern nach diesen Gruppen, das Suchfeld nach Name, Anschrift und E-Mail-Adresse. **Alle
-auswählen** und **Auswahl aufheben** wirken auf die angezeigten Zeilen. **Kunden übernehmen** (mit der Anzahl) startet
-die Übernahme auf dem Server. Ein Fortschrittsbalken zeigt den Stand; Sie können das Fenster schließen, die Übernahme
+auswählen** und **Auswahl aufheben** wirken auf die angezeigten Zeilen, ebenso das Häkchen im Tabellenkopf (auch auf
+Zeilen, die erst beim Blättern nachgeladen werden). **Kunden übernehmen** (mit der Anzahl) übernimmt die ausgewählten
+Zeilen. **Alle übernehmen** (mit der Anzahl) legt mit einem Klick alle neuen Kunden an, unabhängig von Auswahl, Filter
+und Suche. Mögliche Dubletten bleiben dabei sicherheitshalber stehen und werden weder verknüpft noch angelegt; über sie
+entscheiden Sie einzeln. Beide Schaltflächen starten die Übernahme auf dem Server. Ein Fortschrittsbalken zeigt den Stand; Sie können das Fenster schließen, die Übernahme
 läuft weiter, und beim erneuten Öffnen sehen Sie den Stand. Am Ende nennt EstrichONE, wie viele Kunden angelegt,
 verknüpft und übersprungen wurden, mit dem Grund je übersprungenem Kontakt.
 
@@ -261,7 +307,7 @@ Unter den möglichen Dubletten stehen als Hinweis auch doppelte Einträge innerh
 nichts automatisch zusammen und löscht nichts. **Eindeutige Treffer verknüpfen** zeigt eine Vorschau und verknüpft dann
 nur Paare, bei denen es auf beiden Seiten genau ein Gegenstück mit gleicher E-Mail-Adresse oder gleicher Kundennummer
 gibt. **Aktualisieren** lädt die Kontaktliste neu aus Lexware Office und gleicht die Änderungen aller verknüpften
-Kunden ab; sonst hält EstrichONE die Liste einige Minuten vor.
+Kunden ab; sonst liest EstrichONE die abgeglichene Kopie der Kontaktliste (siehe Kundenabgleich als Grundeinstellung).
 
 ## Lexware Office in der Bauakte
 
