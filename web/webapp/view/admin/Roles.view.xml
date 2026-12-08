@@ -3,7 +3,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.roles}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="Rollen mit fein abgestuften Rechten, Rechtematrix bearbeiten, eigene Rollen anlegen"/></f:expandedContent>
+				<f:expandedContent><Text text="Rollen mit fein abgestuften Rechten je Bereich, Vorlagen für Bauleitung, Büro, Kolonnenführer und Mitarbeiter Baustelle"/></f:expandedContent>
 				<f:actions>
 					<Button text="Rolle anlegen" icon="sap-icon://add" type="Emphasized" press=".onNew" visible="{view>/canManage}"/>
 					<Button text="Änderungen speichern" icon="sap-icon://save" press=".onSave" enabled="{= ${view>/dirty} &amp;&amp; ${view>/canManage} }"
@@ -20,7 +20,14 @@
 					type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
 				<MessageStrip text="Ohne das Recht „Rollen und Rechte verwalten“ ist die Matrix nur lesbar." type="Warning" showIcon="true"
 					visible="{= !${view>/canManage} }" class="sapUiSmallMarginBottom"/>
-				<SearchField value="{view>/filter}" liveChange=".onFilter" placeholder="Recht suchen" width="20rem" class="sapUiTinyMarginBottom"/>
+				<MessageStrip text="Rechte sind nach Bereichen gruppiert. Mit „Ganzer Bereich“ vergeben oder entziehen Sie alle Rechte eines Bereichs. Mitarbeiter auf der Baustelle erhalten in der Regel keine Rechte unter „Lexware Office“, „Verkauf“ und „Eingangsbelege“: dann blenden Web und Apps Lexware Office mit allen Beträgen vollständig aus."
+					type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
+				<HBox wrap="Wrap" alignItems="Center" class="sapUiTinyMarginBottom">
+					<SearchField id="roleFilter" value="{view>/filter}" liveChange=".onFilter" placeholder="Recht suchen" width="20rem" class="sapUiSmallMarginEnd"/>
+					<Select id="roleGroupFilter" selectedKey="{view>/group}" change=".onFilter" items="{view>/groups}" width="16rem" tooltip="Bereich">
+						<core:Item key="{view>key}" text="{view>text}"/>
+					</Select>
+				</HBox>
 				<ScrollContainer horizontal="true" vertical="false" width="100%">
 					<VBox id="matrixHost"/>
 				</ScrollContainer>

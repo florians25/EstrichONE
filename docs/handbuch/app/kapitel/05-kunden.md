@@ -38,7 +38,7 @@ einem Anruf erscheint. Die App fragt dafür einmalig nach dem Zugriff auf Ihre K
    (Pflicht), dazu Telefonnummern, E-Mail-Adressen, Anschrift und den **bevorzugten Kontaktweg**.
 3. Tippen Sie auf **Sichern**.
 
-Nutzt Ihr Betrieb Lexware Office, zeigt das Formular zusätzlich den Schalter **Mit Lexware Office abgleichen**. Er ist
+Nutzt Ihr Betrieb Lexware Office und hat Ihre Rolle das Recht **Belege und Beträge sehen**, zeigt das Formular zusätzlich den Schalter **Mit Lexware Office abgleichen**. Er ist
 mit der Vorgabe Ihres Betriebs vorbelegt. Schalten Sie ihn aus, bleibt der Kunde nur in EstrichONE und wird nicht nach
 Lexware Office übertragen. Die Kundenansicht nennt den Stand unter **Lexware Office**. Verknüpft wird
 im Büro in der Weboberfläche.

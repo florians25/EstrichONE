@@ -1,19 +1,23 @@
 /**
  * Geführte Anlage einer Bauakte oder Anfrage (sap.m.Wizard in einem großen Dialog mit Zusammenfassung rechts):
- *  1. Kunde (Pflicht) – Suche mit Vorschlägen vorhandener Kunden oder Neuanlage (kurz im Schritt oder ausführlich im
- *     Kundendialog). Schon beim Tippen prüft der Server auf Dubletten (Name, Telefon, E-Mail, Anschrift); Treffer
- *     werden angezeigt: vorhandenen Kunden wählen oder bewusst neu anlegen.
- *  2. Bauvorhaben – Bezeichnung, Vorlage, Zuständige(r), Baustellenadresse „wie Kundenanschrift“ oder abweichend (mit
- *     Hinweis auf Bauakten an derselben Adresse), Eckdaten (Objektart, Geschosse, Fläche, Estrich, Dicke, Heizung) und
- *     Ausführung (Zeitraum, Priorität) aus dem Formular-Schema der Stammdaten.
- *  3. Beteiligte (optional) – Ansprechpartner vor Ort, Bauleitung, Architekt oder Planer.
- *  4. Weitere Angaben (optional) – übrige Kennwerte, Erstbegehung (später, Termin eintragen, direkt im Anschluss oder
- *     nicht erforderlich) und eine interne Notiz.
- *  5. Prüfen und anlegen; danach öffnet der Aufrufer die neue Bauakte.
- * „Anlegen“ steht ab Schritt 2 zur Verfügung: die Schritte 3 und 4 sind Ergänzungen und können entfallen.
+ *  1. Kunde (Pflicht): Suche mit Vorschlägen vorhandener Kunden, Übernahme aus Lexware Office (mit Verbindung und Recht)
+ *     oder Neuanlage (kurz im Schritt oder ausführlich im Kundendialog). Schon beim Tippen prüft der Server auf Dubletten
+ *     (Name, Telefon, E-Mail, Anschrift); Treffer werden angezeigt: vorhandenen Kunden wählen oder bewusst neu anlegen.
+ *  2. Baustelle: Bezeichnung, Anlegen als, Vorlage, Zuständige(r), Baustellenadresse „wie Kundenanschrift“ oder
+ *     abweichend (mit Hinweis auf Bauakten an derselben Adresse).
+ *  3. Objekt und Estrich: Felder des Formular-Schemas der Stammdaten in ihren Gruppen.
+ *  4. Baustellenbedingungen: Zugang, Mischplatz mit Fotos, Anlieferung mit Sattelzug, Wasser und Strom, Restsand.
+ *  5. Termine: Wunschtermin, Priorität, Erstbegehung. Die Ausführung ergibt sich später aus der Einsatzplanung.
+ *  6. Beteiligte (optional): Ansprechpartner vor Ort, Bauleitung, Architekt oder Planer.
+ *  7. Abschluss: alle Freitexte (Beschreibung, Hinweise vor Ort, interne Notiz, mehrzeilige Felder) und Zusammenfassung.
+ * Pflichtfelder prüft jeder Schritt selbst. „Anlegen“ steht ab Schritt 2 zur Verfügung und ist aktiv, sobald alle Schritte
+ * gültig sind; nicht erfasste Angaben lassen sich später in der Bauakte ergänzen.
  */
 import { createCustomerChecked } from "./lexwareCreate";
 import { schemaWizardControls } from "./project";
+import { canPickFromLexware, pickLexwareCustomer } from "./lexwarePick";
+import { pendingPhotos } from "./sitePhotos";
+import { uploadFile } from "./upload";
 import { SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "./freeText";
 import Link from "sap/m/Link";
 import { openNewCustomerDialog } from "./customerDialog";
@@ -24,7 +28,7 @@ import { ensureActive } from "./customerRemovalDialog";
 import { session } from "./session";
 import { AUTO_NUMBER } from "./numberField";
 import { bauaktePhase, phaseEnabled, phaseOf } from "./labels";
-import { bauakteSchema, displayValue, fieldsOf, writeValues, type FormSchema } from "./formSchema";
+import { bauakteSchema, displayValue, fieldsOf, photoKey, writeValues, type FormSchema } from "./formSchema";
 import Dialog from "sap/m/Dialog";
 import { loadSystemSettings } from "./systemSettings";
 import Button from "sap/m/Button";
@@ -160,7 +164,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		customerKind.setEnabled(false);
 		chosen.setText(`Vorhandener Kunde: ${contact.name}${contact.customerNumber ? ` (${contact.customerNumber})` : ""}${contact.city ? `, ${contact.city}` : ""}`);
 		chosen.setVisible(true);
-		detailed.setVisible(false);
+		customerActions.setVisible(false);
 		showDuplicates([]);
 		checkedFor = fingerprint();
 		validate();
@@ -171,7 +175,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		c.number.setValue(AUTO_NUMBER);
 		customerKind.setEnabled(true);
 		chosen.setVisible(false);
-		detailed.setVisible(true);
+		customerActions.setVisible(true);
 	};
 	chosen.attachClose(() => { release(); validate(); });
 
@@ -279,6 +283,21 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		},
 	});
 
+	// Kunden direkt aus Lexware Office übernehmen (nur mit Verbindung und Recht; sonst ausgeblendet).
+	const fromLexware = new Button("newCustomerLexware", {
+		text: "Aus Lexware Office übernehmen …", icon: "sap-icon://download", type: "Transparent", visible: canPickFromLexware(),
+		press: async () => {
+			const id = await pickLexwareCustomer(c.name.getValue());
+			if (!id) return;
+			try {
+				useExisting(await get<ContactResponse>(`contacts/${id}`));
+			} catch (error) {
+				MessageBox.error(problemMessage(error));
+			}
+		},
+	});
+	const customerActions = new VBox({ renderType: "Bare", items: [detailed, fromLexware] });
+
 	const customerStep = new WizardStep("newStepCustomer", {
 		title: "Kunde", icon: "sap-icon://customer", validated: false,
 		content: [
@@ -287,7 +306,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 				form([
 					formTitle("Kunde"),
 					new Label({ text: "Name des Kunden", labelFor: c.name, required: true }), c.name,
-					new Label({ text: "" }), detailed,
+					new Label({ text: "" }), customerActions,
 					new Label({ text: "Art", labelFor: customerKind }), customerKind,
 					new Label({ text: "Kundennummer", labelFor: c.number }), c.number,
 				]),
@@ -304,7 +323,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		],
 	});
 
-	// ---- Schritt 2: Bauvorhaben und Baustelle -----------------------------------------------------------------------
+	// ---- Schritt 2: Baustelle (Bezeichnung, Vorlage, Zuständig, Adresse) ----------------------------------------------
 	const title = new Input("newTitle", { placeholder: "z. B. EFH Müller, Neubau", width: "100%", maxLength: 200 });
 	const kind = new SegmentedButton("newKind", {
 		selectedKey: options.status,
@@ -423,38 +442,55 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 	}).catch(() => undefined);
 	responsible.attachChange(() => refreshSummary());
 
-	// Kennwerte aus dem Formular-Schema der Stammdaten (B7): Eckdaten und Ausführung hier, weitere Kennwerte in Schritt 4.
+	// Felder aus dem Formular-Schema der Stammdaten (B7), verteilt auf die Schritte 3 (Objekt und Estrich),
+	// 4 (Baustellenbedingungen), 5 (Termine) und 7 (Freitexte).
 	let schema: FormSchema | null = null;
-	const parts: ReturnType<typeof schemaWizardControls>[] = [];
-	const eckdatenForm = form([]);
+	type Part = ReturnType<typeof schemaWizardControls>;
+	const parts: Record<"object" | "conditions" | "schedule" | "texts", Part[]> = { object: [], conditions: [], schedule: [], texts: [] };
+	const objectGrid = grid([]);
+	const conditionsForm = form([]);
 	const scheduleForm = form([]);
-	const figuresGrid = grid([eckdatenForm, scheduleForm]);
-	const moreGrid = grid([]);
-	const moreIntro = new Text({ text: "Weitere Kennwerte aus den Stammdaten. Alles lässt sich später in der Bauakte ergänzen.", visible: false })
-		.addStyleClass("eoMuted eoNewAkteIntro");
+	const textsForm = form([]);
+	// Fotos zu Feldern mit Fotos (Mischplatz): vorgemerkt, nach dem Anlegen hochgeladen.
+	const photoDrafts: { key: string; caption: string; files: () => File[] }[] = [];
 	void bauakteSchema().then((loaded) => {
 		if (!loaded) return;
 		schema = loaded;
-		const { primary, schedule, more } = splitSchema(loaded);
-		const add = (part: FormSchema, target: SimpleForm) => {
-			const controls = schemaWizardControls(part, "new", () => validate());
-			parts.push(controls);
+		const split = splitSchema(loaded);
+		const add = (area: keyof typeof parts, part: FormSchema, target: SimpleForm, yesNo = false) => {
+			const controls = schemaWizardControls(part, "new", () => validate(), {
+				yesNo,
+				extra: (f) => {
+					const key = photoKey(f);
+					if (!key) return null;
+					const draft = pendingPhotos(`newPhotos_${f.key}`, () => refreshSummary());
+					photoDrafts.push({ key, caption: f.label, files: draft.files });
+					return draft.control;
+				},
+			});
+			parts[area].push(controls);
 			for (const x of controls.content) target.addContent(x);
 		};
-		if (primary.groups.length) add(primary, eckdatenForm);
-		if (schedule.groups.length) add(schedule, scheduleForm);
-		for (const g of more.groups) {
+		for (const g of split.object.groups) {
 			const target = form([]);
-			add({ ...more, groups: [g] }, target);
-			moreGrid.addItem(target);
+			add("object", { ...split.object, groups: [g] }, target);
+			objectGrid.addItem(target);
 		}
-		moreIntro.setVisible(more.groups.length > 0);
+		if (split.conditions.groups.length) add("conditions", split.conditions, conditionsForm, true);
+		if (split.schedule.groups.length) add("schedule", split.schedule, scheduleForm);
+		if (split.texts.groups.length) add("texts", split.texts, textsForm);
+		objectEmpty.setVisible(!split.object.groups.length);
+		conditionsForm.setVisible(split.conditions.groups.length > 0);
+		conditionsEmpty.setVisible(!split.conditions.groups.length);
+		textsForm.setVisible(split.texts.groups.length > 0);
 		validate();
 	}).catch(() => undefined);
-	const readKennwerte = (): Record<string, unknown> => Object.assign({}, ...parts.map((p) => p.read())) as Record<string, unknown>;
+	const readKennwerte = (area?: keyof typeof parts): Record<string, unknown> =>
+		Object.assign({}, ...(area ? parts[area] : Object.values(parts).flat()).map((p) => p.read())) as Record<string, unknown>;
+	const missingIn = (area: keyof typeof parts): string[] => parts[area].flatMap((p) => p.missing());
 
 	const projectStep = new WizardStep("newStepProject", {
-		title: "Bauvorhaben", icon: "sap-icon://building", validated: false,
+		title: "Baustelle", icon: "sap-icon://building", validated: false,
 		content: [
 			grid([
 				form([
@@ -463,7 +499,6 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 					new Label({ text: "Anlegen als", labelFor: kind, visible: kind.getVisible() }), kind,
 					new Label({ text: "Vorlage", labelFor: template }), template,
 					new Label({ text: "Zuständig", labelFor: responsible }), responsible,
-					new Label({ text: "Beschreibung", labelFor: site.description }), site.description,
 				]),
 				form([
 					formTitle("Baustelle"),
@@ -474,11 +509,28 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 					new Label({ text: "" }), new VBox({ renderType: "Bare", items: [addressHint, addressLinks] }),
 				]),
 			]),
-			figuresGrid,
 		],
 	});
 
-	// ---- Schritt 3: Beteiligte ---------------------------------------------------------------------------------------
+	// ---- Schritt 3: Objekt und Estrich -------------------------------------------------------------------------------
+	const objectEmpty = new Text({ text: "In den Stammdaten sind keine Felder zu Objekt und Estrich festgelegt.", visible: false }).addStyleClass("eoMuted eoNewAkteIntro");
+	const objectStep = new WizardStep("newStepObject", {
+		title: "Objekt und Estrich", icon: "sap-icon://home", validated: true,
+		content: [objectEmpty, objectGrid],
+	});
+
+	// ---- Schritt 4: Baustellenbedingungen ----------------------------------------------------------------------------
+	const conditionsEmpty = new Text({ text: "In den Stammdaten sind keine Baustellenbedingungen festgelegt.", visible: false }).addStyleClass("eoMuted eoNewAkteIntro");
+	const conditionsStep = new WizardStep("newStepConditions", {
+		title: "Baustellenbedingungen", icon: "sap-icon://shipping-status", validated: true,
+		content: [
+			new Text({ text: "Was die Kolonne vor Ort wissen muss. Angaben, die noch offen sind, lassen sich später in der Bauakte ergänzen." })
+				.addStyleClass("eoMuted eoNewAkteIntro"),
+			conditionsEmpty, grid([conditionsForm]),
+		],
+	});
+
+	// ---- Schritt 6: Beteiligte ---------------------------------------------------------------------------------------
 	const input = (id: string, maxLength: number, type: "Text" | "Tel" | "Email" = "Text", placeholder = "") => {
 		const field = new Input(id, { width: "100%", maxLength, type, placeholder });
 		field.attachLiveChange(() => validate());
@@ -535,7 +587,6 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 					new Label({ text: "Name", labelFor: onSite.name }), onSite.name,
 					new Label({ text: "Telefon", labelFor: onSite.phone }), onSite.phone,
 					new Label({ text: "E-Mail", labelFor: onSite.email }), onSite.email,
-					new Label({ text: SITE_NOTES_LABEL, labelFor: onSite.notes }), onSite.notes,
 				]),
 				partyForm("Bauleitung", manager),
 				partyForm("Architekt oder Planer", architect, [new Label({ text: "Rolle", labelFor: partyRole }), partyRole]),
@@ -543,7 +594,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		],
 	});
 
-	// ---- Schritt 4: Weitere Angaben (Kennwerte, Erstbegehung, Notiz) -------------------------------------------------
+	// ---- Schritt 5: Termine (Wunschtermin, Priorität, Erstbegehung); Schritt 7: Abschluss (Freitexte) ----------------
 	const canPlan = session.has("planning.read");
 	const canWaive = session.has("bauakten.edit");
 	const canNote = session.has("notes.write");
@@ -586,29 +637,41 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 	note.attachLiveChange(() => refreshSummary());
 	applyInspection();
 
-	const moreStep = new WizardStep("newStepMore", {
-		title: "Weitere Angaben", icon: "sap-icon://add-activity", validated: true,
+	const scheduleStep = new WizardStep("newStepSchedule", {
+		title: "Termine", icon: "sap-icon://appointment-2", validated: true,
 		content: [
+			new Text({ text: "Der Wunschtermin des Kunden dient der Planung. Die Ausführung ergibt sich aus den geplanten Einsätzen." })
+				.addStyleClass("eoMuted eoNewAkteIntro"),
 			grid([
+				scheduleForm,
 				form([
 					formTitle("Erstbegehung"),
 					new Label({ text: "Vorgehen", labelFor: inspection }), inspection,
 					inspectionLabels.day, inspDay, inspectionLabels.time, inspTime, inspectionLabels.duration, inspDuration,
 					inspectionLabels.reason, waiveReason,
 				]).setVisible(inspectionsOn),
-				form([
-					formTitle("Interne Notiz"),
-					new Label({ text: "Notiz", labelFor: note }), note,
-				]),
 			]),
-			moreIntro, moreGrid,
 		],
 	});
 
-	// ---- Schritt 5: Prüfen -------------------------------------------------------------------------------------------
+	// ---- Schritt 7: Abschluss (Freitexte und Zusammenfassung) --------------------------------------------------------
 	const review = new VBox({ renderType: "Bare" }).addStyleClass("eoNewAkteSummary eoNewAkteReview");
-	const reviewStep = new WizardStep("newStepReview", { title: "Prüfen", icon: "sap-icon://accept", validated: true,
-		content: [new Text({ text: "Bitte die Angaben prüfen. Nach dem Anlegen öffnet sich die Bauakte." }).addStyleClass("eoMuted eoNewAkteIntro"), review] });
+	const reviewStep = new WizardStep("newStepReview", { title: "Abschluss", icon: "sap-icon://accept", validated: true,
+		content: [
+			new Text({ text: "Zum Schluss die Freitexte. Bitte danach die Angaben prüfen; nach dem Anlegen öffnet sich die Bauakte." })
+				.addStyleClass("eoMuted eoNewAkteIntro"),
+			grid([
+				form([
+					formTitle("Beschreibung und Hinweise"),
+					new Label({ text: "Beschreibung", labelFor: site.description }), site.description,
+					new Label({ text: SITE_NOTES_LABEL, labelFor: onSite.notes }), onSite.notes,
+					new Label({ text: "Interne Notiz", labelFor: note }), note,
+				]),
+				textsForm,
+			]),
+			new Title({ text: "Zusammenfassung", level: "H4" }).addStyleClass("sapUiSmallMarginTop"),
+			review,
+		] });
 
 	const inspectionText = (): string => {
 		switch (inspectionChoice()) {
@@ -641,26 +704,37 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		const a = siteAddress();
 		if (hasAddress(a)) rows.push(["Baustelle", `${addressLine(a)}${siteMode.getSelectedKey() === "customer" ? " (wie Kundenanschrift)" : ""}`]);
 		if (addressHint.getVisible()) rows.push(["Hinweis", addressHint.getText()]);
-		const description = site.description.getValue().trim();
-		if (description) rows.push(["Beschreibung", description.length > 160 ? `${description.slice(0, 160)} …` : description]);
-		out.push({ title: "Bauvorhaben", rows });
-		if (schema) {
-			const values = readKennwerte();
-			out.push({ title: "Kennwerte", rows: fieldsOf(schema).filter((fl) => values[fl.key] !== null && values[fl.key] !== undefined && values[fl.key] !== "")
-				.map((fl) => [fl.label, displayValue(schema!, fl, values[fl.key])] as [string, string]) });
+		out.push({ title: "Baustelle", rows });
+		const valueRows = (area: keyof typeof parts): [string, string][] => {
+			if (!schema) return [];
+			const values = readKennwerte(area);
+			return fieldsOf(schema).filter((fl) => values[fl.key] !== null && values[fl.key] !== undefined && values[fl.key] !== "")
+				.map((fl) => [fl.label, displayValue(schema!, fl, values[fl.key])] as [string, string]);
+		};
+		out.push({ title: "Objekt und Estrich", rows: valueRows("object") });
+		const conditions = valueRows("conditions");
+		for (const d of photoDrafts) {
+			const n = d.files().length;
+			if (n) conditions.push([`Fotos ${d.caption}`, n === 1 ? "1 Foto" : `${n} Fotos`]);
 		}
+		out.push({ title: "Baustellenbedingungen", rows: conditions });
+		out.push({ title: "Termine", rows: [...valueRows("schedule"), ...(inspectionsOn ? [["Erstbegehung", inspectionText()] as [string, string]] : [])] });
 		const person = (d: PartyDraft) => [d.name.trim(), d.company.trim() && d.company.trim() !== d.name.trim() ? d.company.trim() : "", d.phone.trim(), d.email.trim()]
 			.filter(Boolean).join(", ");
 		const people: [string, string][] = [];
 		const vorOrt = person({ name: onSite.name.getValue(), company: "", phone: onSite.phone.getValue(), email: onSite.email.getValue() });
 		if (vorOrt) people.push(["Vor Ort", vorOrt]);
-		if (onSite.notes.getValue().trim()) people.push([SITE_NOTES_LABEL, onSite.notes.getValue().trim()]);
 		if (person(partyDraft(manager))) people.push(["Bauleitung", person(partyDraft(manager))]);
 		if (person(partyDraft(architect))) people.push([partyRole.getSelectedKey() === "planner" ? "Planer" : "Architekt", person(partyDraft(architect))]);
 		out.push({ title: "Beteiligte", rows: people });
-		const extra: [string, string][] = inspectionsOn ? [["Erstbegehung", inspectionText()]] : [];
+		const short = (t: string) => (t.length > 160 ? `${t.slice(0, 160)} …` : t);
+		const extra: [string, string][] = [];
+		const description = site.description.getValue().trim();
+		if (description) extra.push(["Beschreibung", short(description)]);
+		if (onSite.notes.getValue().trim()) extra.push([SITE_NOTES_LABEL, short(onSite.notes.getValue().trim())]);
 		const n = note.getValue().trim();
-		if (n) extra.push(["Notiz", n.length > 160 ? `${n.slice(0, 160)} …` : n]);
+		if (n) extra.push(["Notiz", short(n)]);
+		extra.push(...valueRows("texts").map(([l, v]) => [l, short(v)] as [string, string]));
 		out.push({ title: "Abschluss", rows: extra });
 		return out;
 	};
@@ -681,7 +755,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		}, 120);
 	};
 
-	const steps = [customerStep, projectStep, partiesStep, moreStep, reviewStep];
+	const steps = [customerStep, projectStep, objectStep, conditionsStep, scheduleStep, partiesStep, reviewStep];
 	const wizard = new Wizard("newBauakteWizard", {
 		steps, showNextButton: false, renderMode: "Page", height: "100%", enableBranching: false,
 	});
@@ -698,8 +772,11 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		c.email.setValueStateText("Bitte eine gültige E-Mail-Adresse angeben.");
 		const pendingDuplicates = !existing && candidates.length > 0 && checkedFor === fingerprint() && !forceNew.getSelected();
 		customerStep.setValidated(!!f.name && emailOk && !pendingDuplicates);
-		const missing = parts.flatMap((p) => p.missing());
-		projectStep.setValidated(!!title.getValue().trim() && missing.length === 0);
+		projectStep.setValidated(!!title.getValue().trim());
+		objectStep.setValidated(missingIn("object").length === 0);
+		conditionsStep.setValidated(missingIn("conditions").length === 0);
+		scheduleStep.setValidated(missingIn("schedule").length === 0);
+		reviewStep.setValidated(missingIn("texts").length === 0);
 		// Beteiligte: E-Mail-Adressen prüfen.
 		let partiesOk = true;
 		for (const field of [onSite.email, manager.email, architect.email]) {
@@ -726,9 +803,9 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 			next.setVisible(!last);
 			// Im Kundenschritt prüft „Weiter“ selbst (Pflichtname, Dubletten) und erklärt, was fehlt.
 			next.setEnabled(stepIndex === 0 || (steps[stepIndex]?.getValidated() ?? false));
-			// Anlegen ab „Bauvorhaben“: Beteiligte und weitere Angaben sind optional.
+			// Anlegen ab „Baustelle“, sobald alle Schritte gültig sind (Pflichtfelder je Schritt).
 			create.setVisible(stepIndex >= 1);
-			create.setEnabled(customerStep.getValidated() && projectStep.getValidated() && partiesStep.getValidated());
+			create.setEnabled(steps.every((x) => x.getValidated()));
 			create.setType(last ? "Emphasized" : "Default");
 			layout.toggleStyleClass("eoNewAkteLast", last);
 		};
@@ -807,16 +884,19 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		const submit = async () => {
 			strip.setVisible(false);
 			if (!(await customerReady())) return;
-			if (!projectStep.getValidated()) {
-				go(1);
-				strip.setText("Bitte die Bezeichnung des Bauvorhabens und alle Pflichtfelder angeben.");
+			const invalid = steps.findIndex((x, i) => i > 0 && !x.getValidated());
+			if (invalid > 0) {
+				go(invalid);
+				const missing = [[], [], missingIn("object"), missingIn("conditions"), missingIn("schedule"), [], missingIn("texts")][invalid] ?? [];
+				strip.setText(invalid === 1 ? "Bitte die Bezeichnung des Bauvorhabens angeben."
+					: missing.length ? `Bitte die Pflichtfelder angeben: ${missing.join(", ")}.` : "Bitte die Angaben in diesem Schritt prüfen.");
 				strip.setVisible(true);
 				return;
 			}
 			const choice = inspectionChoice();
 			const span = choice === "appointment" ? appointmentSpan(inspDay.getValue(), inspTime.getValue(), Number(inspDuration.getSelectedKey() || 60)) : null;
 			if (choice === "appointment" && !span) {
-				go(3);
+				go(steps.indexOf(scheduleStep));
 				strip.setText("Bitte Datum und Uhrzeit der Erstbegehung angeben oder „Später planen“ wählen.");
 				strip.setVisible(true);
 				return;
@@ -876,6 +956,23 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 				if (managerBody) await attempt("Bauleitung", () => put(`bauakten/${created.id}/parties/${uuidv7()}`, managerBody));
 				const plannerBody = partyBody(partyRole.getSelectedKey() || "architect", partyDraft(architect));
 				if (plannerBody) await attempt("Architekt oder Planer", () => put(`bauakten/${created.id}/parties/${uuidv7()}`, plannerBody));
+				// Fotos zu Feldern (Mischplatz) hochladen und im Projekt vermerken.
+				const photoIds: Record<string, string[]> = {};
+				for (const d of photoDrafts) {
+					const files = d.files();
+					if (!files.length) continue;
+					await attempt(`Fotos ${d.caption}`, async () => {
+						const ids: string[] = [];
+						for (const file of files) ids.push((await uploadFile(file, { bauakteId: created.id, caption: d.caption })).id);
+						photoIds[d.key] = ids;
+					});
+				}
+				if (Object.keys(photoIds).length) {
+					await attempt("Fotos im Projekt vermerken", async () => {
+						const current = result ?? created;
+						result = await saveBauakte(current, { project: { ...(current.project ?? {}), ...photoIds } });
+					});
+				}
 				const noteText = note.getValue().trim();
 				if (noteText && canNote) await attempt("Notiz", () => post(`bauakten/${created.id}/notes`, { id: uuidv7(), text: noteText }));
 				if (choice === "waived") {

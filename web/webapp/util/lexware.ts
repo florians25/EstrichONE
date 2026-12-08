@@ -12,6 +12,10 @@ export interface LexwareStatus {
 	canManage: boolean;
 	/** Vorgabe für „Mit Lexware Office abgleichen“ bei neuen Kunden (Modul an und Einstellung gesetzt). */
 	syncDefault?: boolean;
+	/** Recht lexware.open: Belege als PDF öffnen (fehlt bei älteren Servern). */
+	canOpen?: boolean;
+	/** Rechte lexware.contacts und contacts.edit: Kunden aus Lexware Office übernehmen. */
+	canImport?: boolean;
 }
 
 export interface LexwareTaxTypeRejection { voucherType: string; voucherName: string; taxType: string; taxTypeName: string; at: string }
@@ -164,6 +168,8 @@ export interface BauakteLexware {
 	contact?: LexwareBauakteContact | null;
 	/** Summen der zugeordneten Belege als Textzeile. */
 	summary?: string | null;
+	/** Recht lexware.open: Belege als PDF öffnen (fehlt bei älteren Servern; dann entscheidet der Server beim Öffnen). */
+	canOpen?: boolean;
 }
 export interface LexwareBauakteContact {
 	lexwareContactId: string; name: string | null; number: string | null; url: string; street: string | null; postalCode: string | null; city: string | null;
@@ -298,9 +304,9 @@ const origins: Record<LexwareLinkOrigin, string> = {
 export const SYNC_LABEL = "Mit Lexware Office abgleichen";
 export const SYNC_HELP = "Aus: Der Kunde bleibt nur in EstrichONE und wird weder mit Lexware Office verknüpft noch dort angelegt.";
 
-/** Schalter im Kunden-Formular nur mit eingeschaltetem Modul. */
-export function syncFieldVisible(modules: Record<string, boolean | undefined>): boolean {
-	return modules.lexware === true;
+/** Schalter im Kunden-Formular nur mit eingeschaltetem Modul und dem Recht, Lexware Office zu sehen. */
+export function syncFieldVisible(modules: Record<string, boolean | undefined>, permissions?: Record<string, boolean | undefined>): boolean {
+	return modules.lexware === true && (permissions === undefined || permissions["invoices.read"] === true);
 }
 
 /** Vorbelegung des Schalters: beim Bearbeiten der Stand des Kunden, beim Anlegen die Vorgabe aus den Einstellungen. */

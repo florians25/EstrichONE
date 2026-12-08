@@ -158,7 +158,7 @@ test('Rollen und Rechte: eigene Rolle anlegen, Rechtematrix bearbeiten', async (
   await page.getByRole('button', { name: 'Rolle anlegen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Rolle anlegen' });
   await dialog.getByLabel('Name', { exact: true }).fill('Disposition');
-  await choose(page, dialog.getByLabel('Rechte übernehmen von'), 'Baustelle');
+  await choose(page, dialog.getByLabel('Ausgangspunkt'), 'Wie Rolle Baustelle');
   await dialog.getByRole('button', { name: 'Anlegen' }).click();
   await expect(toast(page)).toContainText('Rolle angelegt');
   const box = page.locator('.sapMCb[title="Disposition: Einsätze planen"]');

@@ -1,5 +1,5 @@
 import BaseController from "./BaseController";
-import { openLexwareImportDialog } from "../util/lexwareDialogs";
+import { openLexwareBulkImportDialog } from "../util/lexwareBulkImportDialog";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type FileUploader from "sap/ui/unified/FileUploader";
@@ -97,9 +97,9 @@ export default class Customers extends BaseController {
 		this.nav(`/kunden/${result.contact.id}`);
 	}
 
-	/** Kunden aus Lexware Office übernehmen (jeweils mit Dublettenprüfung gegen die vorhandenen Kunden). */
+	/** Kunden aus Lexware Office übernehmen: Vorschau aller Kunden (neu, bereits verknüpft, mögliche Dubletten), Auswahl, Hintergrundauftrag. */
 	async onLexwareImport(): Promise<void> {
-		if (await openLexwareImportDialog()) await this.load();
+		if (await openLexwareBulkImportDialog({ canLink: this.has("invoices.assign") })) await this.load();
 	}
 
 	onOpen(event: Event): void {

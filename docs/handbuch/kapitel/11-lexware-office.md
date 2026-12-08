@@ -25,7 +25,7 @@ Voraussetzung ist ein Tarif von Lexware Office mit Public API (im Tarif XL entha
 2. Öffnen Sie in EstrichONE **Verwaltung** → **Integrationen** → **Lexware Office**, fügen Sie den Schlüssel ein und
    wählen Sie **Verbindung testen**. Bei Erfolg zeigt EstrichONE den Firmennamen Ihrer Organisation in Lexware Office.
 3. Schalten Sie **Lexware Office verwenden** ein. Derselbe Schalter steht unter **Systemeinstellungen** → **Module**.
-4. Geben Sie den zuständigen Rollen unter **Rollen und Rechte** die Rechte der Gruppe **Rechnungen**.
+4. Geben Sie den zuständigen Rollen unter **Rollen und Rechte** die Rechte des Bereichs **Lexware Office**.
 
 Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt. Die **Basis-URL** ändern Sie nur, wenn Lexware
 eine andere Adresse vorgibt. Unter **Kunden** legen Sie fest, ob neue Kunden abgeglichen werden und in welche Richtung
@@ -33,11 +33,28 @@ spätere Änderungen laufen (siehe „Spätere Änderungen abgleichen“).
 
 ![Lexware Office einrichten](bilder/lexware-einstellungen.png "Verwaltung, Integrationen, Lexware Office")
 
+Die Rechte stehen unter **Rollen und Rechte** im Bereich **Lexware Office**. Sie bauen aufeinander auf: Ohne
+**Belege und Beträge sehen** zeigt EstrichONE nichts aus Lexware Office an, auch wenn andere Rechte vergeben sind.
+
 | Recht | Erlaubt |
 |---|---|
-| Rechnungen und Angebote sehen | Belege am Kunden und in der Bauakte ansehen |
-| Belege zuordnen und Kunden verknüpfen | Belege Bauakten zuordnen, Kunden verknüpfen, anlegen und übernehmen, Abweichungen entscheiden |
-| Integrationen einrichten | Schlüssel, Vorgaben und den Kundenabgleich in der Verwaltung |
+| Belege und Beträge sehen | Belege, Beträge und den Stand des Abgleichs am Kunden und in der Bauakte ansehen, auch im PDF der Bauakte |
+| Beleg-PDF öffnen | Belege als PDF anzeigen und herunterladen |
+| Belege zuordnen und Kunden verknüpfen | Belege Bauakten zuordnen, Kunden verknüpfen und anlegen, Abweichungen entscheiden |
+| Kunden aus Lexware übernehmen | Kontakte aus Lexware Office als Kunden anlegen, einzeln oder alle auf einmal (zusätzlich ist das Recht nötig, Kunden zu bearbeiten) |
+| Lexware Office einrichten | Schlüssel, Vorgaben und den Kundenabgleich in der Verwaltung |
+
+Die Standardrolle **Büro** hat alle Rechte außer der Einrichtung, die **Bauleitung** sieht Belege und Beträge und öffnet
+PDFs. Die Rolle **Baustelle** und Rollen, die nur Baustellenrechte haben, erhalten kein Recht aus diesem Bereich. Für
+Mitarbeiter auf der Baustelle ist Lexware Office damit ganz ausgeblendet: keine Schaltfläche in der Bauakte, kein
+Abschnitt am Kunden, keine Beträge in den Apps und im PDF der Bauakte. Der Server prüft jedes Recht selbst, auch bei
+Zugriffen aus den Apps.
+
+> **Hinweis:** Beim Update auf diese Version erhalten Rollen, die bisher Rechnungen sehen durften, zusätzlich **Beleg-PDF
+> öffnen**; Rollen mit dem Recht, Belege zuzuordnen und Kunden zu bearbeiten, zusätzlich **Kunden aus Lexware
+> übernehmen**; Rollen mit dem Recht, Integrationen einzurichten, zusätzlich **Lexware Office einrichten**. Reine
+> Baustellenrollen verlieren alle Rechte aus Lexware Office. Das Recht **Integrationen einrichten** umfasst danach nur
+> noch Microsoft Teams.
 
 ## Welche Kunden abgeglichen werden
 
@@ -202,10 +219,29 @@ Kunden aus- und später wieder einschalten.
 
 ### Kunden aus Lexware Office übernehmen
 
-In der Kundenliste öffnet **Aus Lexware übernehmen** die Kunden aus Lexware Office, die noch nicht verknüpft sind, mit
-Suche. **Übernehmen** prüft zuerst, ob es den Kunden in EstrichONE schon gibt. Bei Treffern verknüpfen Sie den
-Lexware-Kontakt mit dem vorhandenen Kunden oder legen ihn bewusst neu an. Die Kundennummer in EstrichONE wird
-automatisch vergeben.
+In der Kundenliste öffnet **Kunden aus Lexware übernehmen** eine Vorschau aller Kunden aus Lexware Office. EstrichONE
+lädt die Kontakte seitenweise (auch bei mehreren tausend Kunden) und vergleicht jeden mit den vorhandenen Kunden:
+
+- **Neu**: Es gibt keinen passenden Kunden. Diese Zeilen sind vorausgewählt.
+- **Mögliche Dublette**: Ein vorhandener Kunde passt (der Grund steht daneben, zum Beispiel „gleiche Anschrift“). Diese
+  Zeilen sind nicht vorausgewählt. Unter **Übernehmen als** wählen Sie **Mit Treffer verknüpfen** (dafür benötigen Sie
+  das Recht, Belege zuzuordnen und Kunden zu verknüpfen) oder **Trotzdem neu anlegen**.
+- **Bereits verknüpft**: Der Kontakt gehört schon zu einem Kunden und wird nicht noch einmal übernommen.
+
+Die Schaltflächen oben filtern nach diesen Gruppen, das Suchfeld nach Name, Anschrift und E-Mail-Adresse. **Alle
+auswählen** und **Auswahl aufheben** wirken auf die angezeigten Zeilen. **Kunden übernehmen** (mit der Anzahl) startet
+die Übernahme auf dem Server. Ein Fortschrittsbalken zeigt den Stand; Sie können das Fenster schließen, die Übernahme
+läuft weiter, und beim erneuten Öffnen sehen Sie den Stand. Am Ende nennt EstrichONE, wie viele Kunden angelegt,
+verknüpft und übersprungen wurden, mit dem Grund je übersprungenem Kontakt.
+
+Die Übernahme lässt sich gefahrlos wiederholen: EstrichONE erkennt jeden Kontakt an seiner Kennung in Lexware Office.
+Ein bereits verknüpfter Kontakt wird übersprungen, und ein als neu gewählter Kontakt, zu dem es inzwischen einen
+passenden Kunden gibt, wird nicht angelegt, sondern mit Grund übersprungen. Die Kundennummer in EstrichONE wird
+automatisch vergeben, die übernommenen Kunden werden abgeglichen. Es läuft höchstens eine Übernahme zugleich.
+
+Dafür benötigen Sie die Rechte **Kunden aus Lexware übernehmen** und Kunden zu bearbeiten.
+
+![Kunden aus Lexware übernehmen](bilder/lexware-kunden-uebernehmen.png "Vorschau mit neuen Kunden, möglichen Dubletten und bereits verknüpften Kontakten")
 
 ### Kundenabgleich in der Verwaltung
 
@@ -233,8 +269,11 @@ und dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, steht im Kop
 **Lexware**. In Klammern steht die Zahl der zugeordneten Belege, zum Beispiel **Lexware (3)**. Ist Lexware Office noch
 nicht eingerichtet, ist die Schaltfläche gesperrt; der Hinweis daran nennt, wo der API-Schlüssel hinterlegt wird.
 
-Die Schaltfläche öffnet das Fenster **Lexware Office zu** mit der Bauaktennummer. Es lässt sich verschieben und in der
-Größe ändern, auf dem Smartphone füllt es den Bildschirm. **Schließen** führt zurück zur Akte. Die Adresse der Bauakte
+Die Schaltfläche öffnet das Fenster **Lexware Office zu** mit der Bauaktennummer. Es ist breit genug für alle Spalten
+der Belegliste (höchstens 90 Prozent des Bildschirms), lässt sich verschieben und in der Größe ändern, auf dem
+Smartphone füllt es den Bildschirm. Die Zeilen sind kompakt: Lange Betreffzeilen werden gekürzt (der volle Text steht
+im Hinweis), Hinweise wie „automatisch zugeordnet“ erscheinen als Symbol neben dem Status, und die Aktionen (PDF
+anzeigen, herunterladen, in Lexware öffnen, Zuordnung lösen) sind Symbole mit Hinweistext. **Schließen** führt zurück zur Akte. Die Adresse der Bauakte
 mit `?abschnitt=rechnungen` öffnet das Fenster direkt, zum Beispiel nach dem Senden eines Belegs aus dem Belegeditor.
 Das Fenster enthält alles, was früher im Abschnitt **Lexware Office** und im Block der Übersicht stand:
 
@@ -318,6 +357,7 @@ lädt die Datei ohne Vorschau herunter. In den Apps öffnet ein Tipp auf den Bel
 - Das gilt für alle Belegarten (Angebote, Auftragsbestätigungen, Rechnungen, Gutschriften, Lieferscheine und
   Eingangsbelege) und auch dann, wenn Belege in Lexware Office statt in EstrichONE erstellt werden.
 - Für Entwürfe stellt Lexware Office kein PDF bereit. Die Schaltflächen sind dann nicht wählbar.
+- Ohne das Recht **Beleg-PDF öffnen** fehlen die Schaltflächen für das PDF; in den Apps erscheint beim Tippen ein Hinweis.
 - EstrichONE holt das PDF bei jedem Öffnen aus Lexware Office und speichert es nicht. Sie sehen also immer den
   aktuellen Stand.
 - Eingangsbelege, die in Lexware Office als Foto oder Scan (JPG, PNG) oder aus mehreren Dateien bestehen, zeigt
@@ -535,7 +575,7 @@ Leistungen** sind dann der Katalog. Unter **Module** lässt er sich wieder einbl
 |---|---|
 | Der Verbindungstest meldet einen abgelehnten Schlüssel. | Erzeugen Sie in Lexware Office einen neuen Schlüssel und hinterlegen Sie ihn. |
 | Der Verbindungstest meldet fehlenden Zugriff. | Die Public API ist im gebuchten Tarif nicht enthalten. |
-| Der Abschnitt am Kunden oder die Schaltfläche **Lexware** in der Bauakte fehlt. | Das Modul ist ausgeschaltet oder Ihrer Rolle fehlen die Rechte der Gruppe Rechnungen. |
+| Der Abschnitt am Kunden oder die Schaltfläche **Lexware** in der Bauakte fehlt. | Das Modul ist ausgeschaltet oder Ihrer Rolle fehlt das Recht **Belege und Beträge sehen** im Bereich Lexware Office. |
 | Kann ich in EstrichONE eine Rechnung oder ein Angebot schreiben? | Ja, mit dem Modul „Verkauf“. EstrichONE sendet die Belege an Lexware Office; Nummer, Buchhaltung und Archiv bleiben dort. |
 | Ein Beleg zeigt „In Lexware Office nicht mehr vorhanden“. | Er wurde dort gelöscht. Lösen Sie die Zuordnung in der Bauakte. |
 | Ein Kunde soll nie nach Lexware Office. | Schalten Sie beim Kunden **Mit Lexware Office abgleichen** aus. |

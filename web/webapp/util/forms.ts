@@ -70,6 +70,8 @@ export interface Field {
 	editable?: boolean;
 	/** Zusätzliche Prüfung, liefert Fehlermeldung oder null. */
 	validate?: (value: unknown, values: Record<string, unknown>) => string | null;
+	/** Nur sichtbar, solange der Schalter mit diesem Schlüssel an ist (z. B. „Ort Wasseranschluss“ bei „Wasser vor Ort“). */
+	visibleWhen?: string;
 	/** Bei Änderung andere Felder anpassen (z. B. Tätigkeit aus Terminart). */
 	onChange?: (value: unknown, form: FormHandle) => void;
 }
@@ -424,6 +426,7 @@ export function openForm<T>(spec: FormSpec<T>): Promise<T | null> {
 	if (spec.intro) {
 		form.addContent(new Text().setText(spec.intro).addStyleClass("sapUiSmallMarginBottom"));
 	}
+	const parts = new Map<string, Control[]>();
 	for (const field of spec.fields) {
 		const b = build(field, spec.initial?.[field.key], prefix, () => handle);
 		bound.push(b);
@@ -431,15 +434,29 @@ export function openForm<T>(spec: FormSpec<T>): Promise<T | null> {
 			form.addContent(b.control);
 			continue;
 		}
+		const own: Control[] = [];
 		if (field.label && field.type !== "info") {
-			form.addContent(new Label({ text: field.label, labelFor: b.control, required: !!field.required }));
+			own.push(new Label({ text: field.label, labelFor: b.control, required: !!field.required }));
 		}
 		if (field.help && field.type !== "info") {
 			// Hinweis unter dem Feld statt daneben: das Feld behält die volle Breite.
-			form.addContent(new VBox({ width: "100%", items: [b.control, new Text().setText(field.help).addStyleClass("eoHelpText")] }));
+			own.push(new VBox({ width: "100%", items: [b.control, new Text().setText(field.help).addStyleClass("eoHelpText")] }));
 		} else {
-			form.addContent(b.control);
+			own.push(b.control);
 		}
+		for (const c of own) form.addContent(c);
+		parts.set(field.key, own);
+	}
+	// Abhängige Felder (visibleWhen) nur zeigen, solange ihr Schalter an ist.
+	for (const b of bound.filter((x) => x.field.visibleWhen)) {
+		const owner = bound.find((x) => x.field.key === b.field.visibleWhen);
+		if (!owner) continue;
+		const apply = () => { for (const c of parts.get(b.field.key) ?? []) c.setVisible(owner.read() === true); };
+		const control = owner.control as Control & { attachChange?: (f: () => void) => void; attachSelect?: (f: () => void) => void };
+		if (owner.control instanceof Switch) owner.control.attachChange(apply);
+		else if (owner.control instanceof CheckBox) owner.control.attachSelect(apply);
+		else control.attachChange?.(apply);
+		apply();
 	}
 
 	return new Promise<T | null>((resolve) => {

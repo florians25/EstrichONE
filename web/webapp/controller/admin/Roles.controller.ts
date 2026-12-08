@@ -14,21 +14,28 @@ import { del, get, put } from "../../util/api";
 import { openForm } from "../../util/forms";
 import { uuidv7 } from "../../util/ids";
 import type { RoleResponse } from "../../util/models";
-
-interface PermissionInfo { code: string; group: string; description: string }
+import {
+	groupPermissions, groupState, matchesPermission, permissionLabel, startHelp, startOptions, startPermissions,
+	type PermissionGroupInfo, type PermissionInfo, type RoleTemplate,
+} from "../../util/roles";
 
 /**
- * Verwaltung › Rollen und Rechte: Rechtematrix (Zeilen Rechte nach Bereich, Spalten Rollen), eigene Rollen anlegen,
- * umbenennen und löschen. Gespeichert wird je geänderter Rolle.
+ * Verwaltung › Rollen und Rechte: Rechtematrix (Zeilen Rechte nach Bereich mit kurzem Namen und Erklärung, Spalten
+ * Rollen), je Bereich ein Schalter „ganzer Bereich“, eigene Rollen aus Vorlagen (Bauleitung, Büro, Kolonnenführer,
+ * Mitarbeiter Baustelle) oder vorhandenen Rollen anlegen, umbenennen und löschen. Gespeichert wird je geänderter Rolle.
  * @namespace estrichone.controller.admin
  */
 export default class Roles extends BaseController {
 	private roles: RoleResponse[] = [];
 	private catalog: PermissionInfo[] = [];
+	private groups: PermissionGroupInfo[] = [];
+	private templates: RoleTemplate[] = [];
 	private draft = new Map<string, Set<string>>();
+	/** Kästchen der Matrix, damit ein Klick nur die betroffenen Kästchen nachführt (Scrollstand bleibt). */
+	private boxes: { roleId: string; codes: string[]; box: CheckBox }[] = [];
 
 	onInit(): void {
-		this.local({ dirty: false, filter: "", canManage: false });
+		this.local({ dirty: false, filter: "", group: "", groups: [], canManage: false });
 	}
 
 	onRouteMatched(): void {
@@ -44,12 +51,20 @@ export default class Roles extends BaseController {
 	}
 
 	private async load(): Promise<void> {
-		const [roles, catalog] = await Promise.all([
+		const manage = this.has("roles.manage");
+		const [roles, catalog, groups, templates] = await Promise.all([
 			this.run(() => get<RoleResponse[]>("access/roles")),
-			this.has("roles.manage") ? this.run(() => get<PermissionInfo[]>("access/permissions")) : Promise.resolve(undefined),
+			manage ? this.run(() => get<PermissionInfo[]>("access/permissions")) : Promise.resolve(undefined),
+			// Ältere Server ohne Bereiche und Vorlagen: Matrix wie bisher.
+			manage ? get<PermissionGroupInfo[]>("access/permission-groups").catch(() => []) : Promise.resolve([]),
+			manage ? get<RoleTemplate[]>("access/role-templates").catch(() => []) : Promise.resolve([]),
 		]);
 		this.roles = (roles ?? []).sort((a, b) => Number(b.isSystem) - Number(a.isSystem) || a.name.localeCompare(b.name, "de"));
 		this.catalog = catalog ?? [...new Set(this.roles.flatMap((r) => r.permissions))].map((code) => ({ code, group: code.split(".")[0], description: code }));
+		this.groups = groups;
+		this.templates = templates;
+		this.model().setProperty("/groups", [{ key: "", text: "Alle Bereiche" },
+			...groupPermissions(this.catalog, this.groups).map((g) => ({ key: g.name, text: g.name }))]);
 		this.draft = new Map(this.roles.map((r) => [r.id, new Set(r.permissions)]));
 		this.model().setProperty("/dirty", false);
 		this.rolesStatus();
@@ -61,6 +76,7 @@ export default class Roles extends BaseController {
 	private render(): void {
 		const host = this.byId("matrixHost") as VBox;
 		host.destroyItems();
+		this.boxes = [];
 		const canManage = this.model().getProperty("/canManage") === true;
 		const q = String(this.model().getProperty("/filter") ?? "").trim().toLowerCase();
 		const table = new Table({ fixedLayout: false, sticky: ["ColumnHeaders"], ariaLabelledBy: [] });
@@ -81,30 +97,70 @@ export default class Roles extends BaseController {
 			] });
 			table.addColumn(new Column({ hAlign: "Center", width: "8.5rem", header }));
 		}
-		let group = "";
-		for (const p of this.catalog.filter((x) => !q || x.description.toLowerCase().includes(q) || x.code.includes(q))) {
-			if (p.group !== group) {
-				group = p.group;
-				table.addItem(new GroupHeaderListItem({ title: group }));
-			}
-			const cells: Control[] = [new VBox({ items: [new Text({ text: p.description }), new Text({ text: p.code }).addStyleClass("eoMuted eoTabular")] })];
+		const only = String(this.model().getProperty("/group") ?? "");
+		for (const group of groupPermissions(this.catalog, this.groups).filter((g) => !only || g.name === only)) {
+			const visible = group.permissions.filter((p) => matchesPermission(p, q));
+			if (visible.length === 0) continue;
+			table.addItem(new GroupHeaderListItem({ title: group.name, count: `${group.permissions.length} Rechte` }));
+			// Erste Zeile je Bereich: kurze Erklärung und ein Schalter je Rolle für den ganzen Bereich.
+			const codes = group.permissions.map((p) => p.code);
+			const head: Control[] = [new VBox({ items: [
+				new Text({ text: "Ganzer Bereich" }).addStyleClass("eoStrong"),
+				...(group.description ? [new Text({ text: group.description }).addStyleClass("eoMuted")] : []),
+			] })];
 			for (const role of this.roles) {
 				const admin = role.isSystem && role.name === "Administrator";
-				cells.push(new CheckBox({
-					selected: this.draft.get(role.id)?.has(p.code) ?? false,
-					enabled: canManage && !admin,
-					tooltip: `${role.name}: ${p.description}`,
+				const state = groupState(this.draft.get(role.id) ?? new Set(), codes);
+				head.push(this.box(role.id, codes, new CheckBox({
+					selected: state !== "none", partiallySelected: state === "some", enabled: canManage && !admin,
+					tooltip: `${role.name}: alle Rechte im Bereich ${group.name} vergeben oder entziehen`,
 					select: (e) => {
 						const set = this.draft.get(role.id)!;
-						if (e.getParameter("selected")) set.add(p.code); else set.delete(p.code);
-						this.model().setProperty("/dirty", this.changedRoles().length > 0);
-						this.rolesStatus();
+						for (const code of codes) if (e.getParameter("selected")) set.add(code); else set.delete(code);
+						this.changed();
 					},
-				}));
+				})));
 			}
-			table.addItem(new ColumnListItem({ cells }));
+			table.addItem(new ColumnListItem({ cells: head }).addStyleClass("eoRoleGroupRow"));
+			for (const p of visible) {
+				const cells: Control[] = [new VBox({ items: [
+					new Text({ text: permissionLabel(p), tooltip: p.code }).addStyleClass("eoStrong"),
+					...(permissionLabel(p) !== p.description ? [new Text({ text: p.description })] : []),
+					new Text({ text: p.code }).addStyleClass("eoMuted eoTabular"),
+				] })];
+				for (const role of this.roles) {
+					const admin = role.isSystem && role.name === "Administrator";
+					cells.push(this.box(role.id, [p.code], new CheckBox({
+						selected: this.draft.get(role.id)?.has(p.code) ?? false,
+						enabled: canManage && !admin,
+						tooltip: `${role.name}: ${permissionLabel(p)}`,
+						select: (e) => {
+							const set = this.draft.get(role.id)!;
+							if (e.getParameter("selected")) set.add(p.code); else set.delete(p.code);
+							this.changed();
+						},
+					})));
+				}
+				table.addItem(new ColumnListItem({ cells }));
+			}
 		}
 		host.addItem(table);
+	}
+
+	private box(roleId: string, codes: string[], box: CheckBox): CheckBox {
+		this.boxes.push({ roleId, codes, box });
+		return box;
+	}
+
+	/** Nach einer Änderung: alle Kästchen (Einzelrecht und ganzer Bereich) aus dem Entwurf nachführen, Status aktualisieren. */
+	private changed(): void {
+		for (const { roleId, codes, box } of this.boxes) {
+			const state = groupState(this.draft.get(roleId) ?? new Set(), codes);
+			box.setSelected(state !== "none");
+			box.setPartiallySelected(codes.length > 1 && state === "some");
+		}
+		this.model().setProperty("/dirty", this.changedRoles().length > 0);
+		this.rolesStatus();
 	}
 
 	private changedRoles(): RoleResponse[] {
@@ -131,18 +187,29 @@ export default class Roles extends BaseController {
 	onDiscard(): void { void this.load(); }
 
 	async onNew(): Promise<void> {
+		const first = this.templates.length > 0 ? `vorlage:${this.templates[this.templates.length - 1].key}` : "";
 		const created = await openForm<RoleResponse>({
 			title: "Rolle anlegen", submitText: "Anlegen",
-			intro: "Rechte danach in der Matrix ankreuzen. Optional die Rechte einer vorhandenen Rolle übernehmen.",
-			initial: { copyFrom: "" },
+			intro: "Wählen Sie eine Vorlage oder eine vorhandene Rolle als Ausgangspunkt. Die Rechte passen Sie danach in der Matrix an. "
+				+ "Die Vorlagen für die Baustelle enthalten keine Rechte für Lexware Office.",
+			initial: { copyFrom: first, name: this.templates.find((t) => `vorlage:${t.key}` === first)?.name ?? "", description: "" },
 			fields: [
+				{ key: "copyFrom", label: "Ausgangspunkt", type: "select", required: true, options: startOptions(this.templates, this.roles),
+					help: startHelp(first, this.templates),
+					onChange: (value, form) => {
+						const template = this.templates.find((t) => `vorlage:${t.key}` === value);
+						if (template && !String(form.get("name") ?? "").trim()) form.set("name", template.name);
+						const select = form.control("copyFrom") as unknown as { setValueState?: (s: string) => void; setValueStateText?: (t: string) => void };
+						select.setValueStateText?.(startHelp(String(value ?? ""), this.templates));
+						select.setValueState?.("Information");
+					} },
 				{ key: "name", label: "Name", required: true, maxLength: 100, placeholder: "z. B. Disposition" },
 				{ key: "description", label: "Beschreibung", type: "textarea", rows: 2, maxLength: 500 },
-				{ key: "copyFrom", label: "Rechte übernehmen von", type: "select", options: [{ key: "", text: "(keine)" }, ...this.roles.map((r) => ({ key: r.id, text: r.name }))] },
 			],
 			submit: (v) => put<RoleResponse>(`access/roles/${uuidv7()}`, {
-				name: String(v.name).trim(), description: (v.description as string) || null,
-				permissions: this.roles.find((r) => r.id === v.copyFrom)?.permissions ?? [],
+				name: String(v.name).trim(),
+				description: (v.description as string) || this.templates.find((t) => `vorlage:${t.key}` === v.copyFrom)?.description || null,
+				permissions: startPermissions(String(v.copyFrom ?? ""), this.templates, this.roles),
 			}),
 		});
 		if (created) {

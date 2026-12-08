@@ -99,17 +99,17 @@
 						<Column hAlign="End" width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Netto"/></Column>
 						<Column hAlign="End" width="8rem"><Text text="Brutto"/></Column>
 						<Column width="8rem"><Text text="Status"/></Column>
-						<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true"/>
+						<Column hAlign="End" width="3rem"/>
 					</columns>
 					<items>
 						<ColumnListItem>
-							<Text text="{inv>role}" class="eoStrong"/>
-							<Text text="{inv>number}" class="eoTabular"/>
-							<Text text="{inv>dateText}" class="eoTabular"/>
-							<Text text="{inv>netText}" class="eoTabular"/>
-							<Text text="{inv>grossText}" class="eoTabular eoStrong"/>
+							<Text text="{inv>role}" class="eoStrong" wrapping="false"/>
+							<Text text="{inv>number}" class="eoTabular" wrapping="false"/>
+							<Text text="{inv>dateText}" class="eoTabular" wrapping="false"/>
+							<Text text="{inv>netText}" class="eoTabular" wrapping="false"/>
+							<Text text="{inv>grossText}" class="eoTabular eoStrong" wrapping="false"/>
 							<ObjectStatus text="{inv>statusText}" state="{inv>statusState}"/>
-							<Button text="In Lexware Office öffnen" icon="sap-icon://action" type="Transparent" press=".onOpenPlanRow" visible="{= !!${inv>lexwareUrl} }"
+							<Button icon="sap-icon://action" type="Transparent" press=".onOpenPlanRow" visible="{= !!${inv>lexwareUrl} }"
 								tooltip="{= 'Beleg ' + ${inv>number} + ' in Lexware Office öffnen (neues Fenster)' }"/>
 						</ColumnListItem>
 					</items>
@@ -135,36 +135,41 @@
 					</Button>
 				</OverflowToolbar>
 			</headerToolbar>
+			<!-- Kompakte Zeilen: je Angabe eine Spalte in einer Zeile, Nebeninfos (Betreff, automatisch zugeordnet, Abgleichfehler) dezent
+			     bzw. als Symbol mit Hinweis; Aktionen als Symbolschaltflächen, damit nichts umbricht oder abgeschnitten wird. -->
 			<columns>
-				<Column width="11.5rem"><Text text="Art"/></Column>
-				<Column width="11rem"><Text text="Nummer"/></Column>
-				<Column width="7rem"><Text text="Datum"/></Column>
-				<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Fällig bzw. gültig bis"/></Column>
-				<Column hAlign="End" width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Netto"/></Column>
-				<Column hAlign="End" width="8rem"><Text text="Brutto"/></Column>
-				<Column width="9rem"><Text text="Status"/></Column>
-				<Column hAlign="End" minScreenWidth="Tablet" demandPopin="true"/>
+				<Column width="10rem"><Text text="Art"/></Column>
+				<Column width="9rem"><Text text="Nummer"/></Column>
+				<Column minScreenWidth="60rem" demandPopin="false"><Text text="Betreff"/></Column>
+				<Column width="6.5rem"><Text text="Datum"/></Column>
+				<Column width="6.5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Frist" tooltip="Fällig (Rechnung) bzw. gültig bis (Angebot)"/></Column>
+				<Column hAlign="End" width="7.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Netto"/></Column>
+				<Column hAlign="End" width="7.5rem"><Text text="Brutto"/></Column>
+				<Column width="10rem"><Text text="Status"/></Column>
+				<Column hAlign="End" width="10.5rem"><Text text="Aktionen" class="eoMuted"/></Column>
 			</columns>
 			<items>
 				<ColumnListItem>
-					<Text text="{inv>typeText}" class="eoStrong"/>
-					<VBox>
-						<Text text="{inv>numberText}" class="eoTabular"/>
-						<Text text="{inv>title}" class="eoMuted" visible="{= !!${inv>title} }" maxLines="1"/>
-					</VBox>
-					<Text text="{inv>dateText}" class="eoTabular"/>
-					<Text text="{inv>dueText}" class="eoTabular"/>
-					<Text text="{inv>netText}" class="eoTabular"/>
-					<Text text="{inv>grossText}" class="eoTabular eoStrong"/>
-					<VBox>
+					<Text text="{inv>typeText}" class="eoStrong" wrapping="false"/>
+					<Text text="{inv>numberText}" class="eoTabular" wrapping="false" tooltip="{inv>titleText}"/>
+					<Text text="{inv>titleText}" class="eoMuted" wrapping="false" tooltip="{inv>titleText}"/>
+					<Text text="{inv>dateText}" class="eoTabular" wrapping="false"/>
+					<Text text="{inv>dueText}" class="eoTabular" wrapping="false"/>
+					<Text text="{inv>netText}" class="eoTabular" wrapping="false"/>
+					<Text text="{inv>grossText}" class="eoTabular eoStrong" wrapping="false"/>
+					<HBox alignItems="Center" renderType="Bare" class="eoNoWrap">
 						<ObjectStatus text="{inv>statusText}" state="{inv>statusState}" icon="{inv>statusIcon}" inverted="true"/>
-						<ObjectStatus text="{inv>syncError}" state="Warning" visible="{= !!${inv>syncError} }"/>
-						<Text text="{inv>autoAssigned}" class="eoMuted" visible="{= !!${inv>autoAssigned} }"/>
-					</VBox>
-					<HBox justifyContent="End" renderType="Bare" wrap="Wrap">
-						<Button text="PDF anzeigen" icon="sap-icon://pdf-attachment" type="Transparent" press=".onPdf" enabled="{inv>pdf}" tooltip="{inv>pdfHint}"/>
-						<Button icon="sap-icon://download" type="Transparent" press=".onDownload" enabled="{inv>pdf}" tooltip="{= ${inv>pdf} ? 'PDF herunterladen' : ${inv>pdfHint} }"/>
-						<Button text="In Lexware Office öffnen" icon="sap-icon://action" type="Transparent" press=".onOpen"/>
+						<core:Icon src="sap-icon://message-warning" color="Critical" visible="{= !!${inv>syncError} }" tooltip="{inv>syncError}"
+							class="sapUiTinyMarginBegin" decorative="false" alt="{inv>syncError}"/>
+						<core:Icon src="sap-icon://process" visible="{= !!${inv>autoAssigned} }" tooltip="{inv>autoAssigned}" class="sapUiTinyMarginBegin eoMuted"
+							decorative="false" alt="{inv>autoAssigned}"/>
+					</HBox>
+					<HBox justifyContent="End" alignItems="Center" renderType="Bare" class="eoNoWrap">
+						<Button icon="sap-icon://pdf-attachment" type="Transparent" press=".onPdf" enabled="{inv>pdf}" tooltip="{inv>pdfHint}"
+							visible="{= ${inv>/canOpen} === true }"/>
+						<Button icon="sap-icon://download" type="Transparent" press=".onDownload" enabled="{inv>pdf}" tooltip="{= ${inv>pdf} ? 'PDF herunterladen' : ${inv>pdfHint} }"
+							visible="{= ${inv>/canOpen} === true }"/>
+						<Button icon="sap-icon://action" type="Transparent" press=".onOpen" tooltip="In Lexware Office öffnen (neues Fenster)"/>
 						<Button icon="sap-icon://broken-link" type="Transparent" tooltip="Zuordnung zur Bauakte lösen (der Beleg bleibt in Lexware Office unverändert)" press=".onUnassign"
 							visible="{= ${inv>/canAssign} === true }"/>
 					</HBox>

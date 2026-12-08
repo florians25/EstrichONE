@@ -123,10 +123,10 @@ final class BauakteUITests: XCTestCase {
         XCTAssertTrue(app.text(containing: "Huber Bau GmbH").exists)
         app.tap("wizardNextButton")
 
-        // Schritt 2 – Bezeichnung und Baustelle, Schritt 3 – Bauvorhaben, Schritt 4 – Übersicht.
+        // Schritt 2: Bezeichnung und Baustelle; Schritte 3 bis 5 (Objekt, Bedingungen, Termine) sind optional; Schritt 6: Abschluss.
         app.type("EFH Schneider", into: "newTitleField")
         app.tap("wizardNextButton")
-        app.tap("wizardNextButton") // Bauvorhaben (optional)
+        for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)
         XCTAssertTrue(app.text(containing: "Huber Bau GmbH").waitForExistence(timeout: 10))
         app.tap("createButton")
 
@@ -244,7 +244,7 @@ final class BauakteUITests: XCTestCase {
         app.tap("wizardNextButton")
         app.type("EFH Berger", into: "newTitleField")
         app.tap("wizardNextButton")
-        app.tap("wizardNextButton") // Bauvorhaben (optional)
+        for _ in 0..<3 { app.tap("wizardNextButton") } // Objekt, Bedingungen, Termine (optional)
 
         // Beim Kunden vor Ort: Anlegen und direkt die Erstbegehung durchführen.
         app.tapElement(app.reveal("createAndInspectButton"), "createAndInspectButton")

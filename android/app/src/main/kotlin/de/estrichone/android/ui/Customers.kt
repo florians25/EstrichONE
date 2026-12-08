@@ -58,6 +58,7 @@ import de.estrichone.core.Contact
 import de.estrichone.core.ContactPhoneKind
 import de.estrichone.core.CustomerReferences
 import de.estrichone.core.CustomerRemoval
+import de.estrichone.core.Lexware
 import de.estrichone.core.archiveCustomer
 import de.estrichone.core.customerReferences
 import de.estrichone.core.deleteCustomer
@@ -203,7 +204,8 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
                 item { SectionHeader("Anschrift") }
                 item { SectionCard { RowItem(address, icon = Icons.Outlined.Place, onClick = { Links.route(context, address) }) } }
             }
-            if (modules.lexwareOn) {
+            // Lexware Office nur mit Recht „Belege und Beträge sehen“; Mitarbeiter auf der Baustelle sehen den Abschnitt nicht.
+            if (Lexware.visible(modules, permissions)) {
                 item { SectionHeader("Lexware Office") }
                 item { SectionCard { RowItem("Abgleich", value = if (c.lexwareSync) "wird abgeglichen" else "bleibt nur in EstrichONE") } }
             }
@@ -318,10 +320,12 @@ private fun CustomerSheet(contact: Contact, onDismiss: () -> Unit) {
     var website by remember { mutableStateOf(contact.website ?: "") }
     // „Mit Lexware Office abgleichen“ nur mit eingeschaltetem Modul; sonst bleibt der Wert unverändert.
     val modules by session.modules.collectAsState()
+    val permissions by session.permissions.collectAsState()
+    val lexwareShown = Lexware.visible(modules, permissions)
     var lexwareSync by remember { mutableStateOf(contact.lexwareSync) }
     FormSheet("Kunde bearbeiten", null, onDismiss, canSave = name.isNotBlank(), onSave = {
         session.service.updateContact(contact, mapOf("name" to name, "street" to street, "postalCode" to postalCode, "city" to city, "notes" to notes, "website" to website) +
-            (if (modules.lexwareOn) mapOf("lexwareSync" to lexwareSync) else emptyMap()))
+            (if (lexwareShown) mapOf("lexwareSync" to lexwareSync) else emptyMap()))
     }) {
         OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(contact.customerNumber ?: "wird automatisch vergeben", {}, label = { Text("Kundennummer") }, readOnly = true, enabled = false,
@@ -333,7 +337,7 @@ private fun CustomerSheet(contact: Contact, onDismiss: () -> Unit) {
         }
         OutlinedTextField(website, { website = it }, label = { Text("Webseite") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         DictationField(notes, { notes = it }, "Notiz", minLines = 2)
-        if (modules.lexwareOn) {
+        if (lexwareShown) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Mit Lexware Office abgleichen")

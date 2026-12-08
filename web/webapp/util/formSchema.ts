@@ -22,8 +22,10 @@ export interface SchemaField {
 	help?: string | null;
 	badge?: boolean;
 	builtin?: boolean;
-	/** Erstbegehung: Fotos je Punkt anbieten. */
+	/** Erstbegehung: Fotos je Punkt anbieten. Bauakte (eingebaut, z. B. Mischplatz): Fotos zum Feld unter `<path>PhotoIds`. */
 	photos?: boolean;
+	/** Nur anzeigen, wenn das Ja/Nein-Feld mit diesem Schlüssel auf „ja“ steht (z. B. Ort des Wasseranschlusses). */
+	showIf?: string | null;
 	/** Erstbegehung: Ziel in den Basisdaten (z. B. project.totalArea). */
 	target?: string | null;
 }
@@ -39,7 +41,7 @@ export interface FormSchema {
 /** Höchstzahl der Wichtigsten Angaben. */
 export const KEY_FIELDS_MAX = 5;
 /** Vorgabe des Servers, falls er noch keine Auswahl liefert (ältere Server). */
-export const DEFAULT_KEY_FIELDS = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"];
+export const DEFAULT_KEY_FIELDS = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"];
 
 /** Für die Wichtigsten Angaben wählbar: alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke). */
 export function isKeyFieldSelectable(f: SchemaField): boolean {
@@ -108,8 +110,26 @@ export function writeValues(schema: FormSchema, values: Record<string, unknown>,
 			out[f.path] = v as string | null;
 		}
 	}
+	// Angaben „nur bei Ja“ entfallen, wenn das Ja/Nein-Feld auf „nein“ steht (wie auf dem Server).
+	for (const f of fieldsOf(schema)) {
+		const owner = f.showIf ? fieldsOf(schema).find((x) => x.key === f.showIf) : undefined;
+		if (owner && owner.key in values && values[owner.key] === false && f.path.startsWith("project.") && !f.path.startsWith("project.custom.")) {
+			(project as Record<string, unknown>)[f.path.slice("project.".length)] = null;
+		}
+	}
 	if (!Object.keys(project.custom!).length) delete project.custom;
 	return out;
+}
+
+/** Feld sichtbar? Felder mit `showIf` nur, wenn das zugehörige Ja/Nein-Feld auf „ja“ steht. */
+export function isShown(schema: FormSchema, f: SchemaField, values: (key: string) => unknown): boolean {
+	if (!f.showIf) return true;
+	return !fieldsOf(schema).some((x) => x.key === f.showIf) || values(f.showIf) === true;
+}
+
+/** Weg der Foto-IDs eines Feldes mit Fotos (z. B. „mixingSitePhotoIds“ in project); sonst null. */
+export function photoKey(f: SchemaField): string | null {
+	return f.photos && f.builtin && f.path.startsWith("project.") && !f.path.startsWith("project.custom.") ? `${f.path.slice("project.".length)}PhotoIds` : null;
 }
 
 /** Eingebautes Feld „Geschosse“ (Text „KG, EG, OG“), im Formular als Mehrfachauswahl. */
@@ -130,7 +150,8 @@ export function formFields(schema: FormSchema, current?: Pick<BauakteDetail, "pr
 			const keep = current ? readValue(current, f.path) as string | null : null;
 			const options = f.list ? (schema.lists[f.list] ?? []).map((o) => ({ key: o.key, text: o.label })) : undefined;
 			if (options && keep && !options.some((o) => o.key === keep)) options.push({ key: keep, text: keep });
-			const base: Field = { key: f.key, label: f.label, required: !!f.required, help: f.help ?? undefined, unit: f.unit ?? undefined };
+			const base: Field = { key: f.key, label: f.label, required: !!f.required, help: f.help ?? undefined, unit: f.unit ?? undefined,
+				visibleWhen: f.showIf && fieldsOf(schema).some((x) => x.key === f.showIf) ? f.showIf : undefined };
 			switch (f.type) {
 				case "select": out.push(f.builtin && f.key === "strengthClass"
 					? { ...base, maxLength: 30, suggestions: options?.map((o) => o.text) }
@@ -140,7 +161,7 @@ export function formFields(schema: FormSchema, current?: Pick<BauakteDetail, "pr
 					out.push({ ...base, type: "multi", placeholder: "Geschosse wählen", options: floorChoices(keep, []).map((x) => ({ key: x, text: x })) });
 					break;
 				}
-				out.push({ ...base, maxLength: f.builtin ? 100 : 2000, suggestions: f.list ? (schema.lists[f.list] ?? []).map((o) => o.label) : undefined }); break;
+				out.push({ ...base, maxLength: textMaxLength(f), suggestions: f.list ? (schema.lists[f.list] ?? []).map((o) => o.label) : undefined }); break;
 				case "textarea": out.push({ ...base, type: "textarea", rows: 4, maxLength: f.builtin ? 1000 : 2000 }); break;
 				case "number": out.push({ ...base, type: "number", min: 0, max: 1_000_000 }); break;
 				case "integer": out.push({ ...base, type: "integer", min: 0, max: 100_000 }); break;
@@ -150,6 +171,14 @@ export function formFields(schema: FormSchema, current?: Pick<BauakteDetail, "pr
 		}
 	}
 	return out;
+}
+
+/** Höchstlänge eines Textfeldes wie auf dem Server (eingebaute Baustellenbedingungen länger als übrige eingebaute Felder). */
+export function textMaxLength(f: SchemaField): number {
+	if (!f.builtin) return 2000;
+	if (["buildingAccess", "mixingSite", "semiTrailerNote"].includes(f.key)) return 1000;
+	if (["waterOnSiteLocation", "powerOnSiteLocation"].includes(f.key)) return 200;
+	return 100;
 }
 
 /** Startwerte für openForm aus der Bauakte. */
@@ -180,7 +209,8 @@ export function viewGroups(schema: FormSchema, b: Pick<BauakteDetail, "project" 
 	// die Wichtigsten Angaben auf Wunsch nur oben (skipKeys).
 	const skip = new Set(options.skipKeys ?? []);
 	return schema.groups
-		.map((g) => ({ label: g.label, rows: g.fields.filter((f) => !(options.skipTextareas && f.type === "textarea") && !skip.has(f.key))
+		.map((g) => ({ label: g.label, rows: g.fields.filter((f) => !(options.skipTextareas && f.type === "textarea") && !skip.has(f.key)
+			&& isShown(schema, f, (key) => readValue(b, fieldsOf(schema).find((x) => x.key === key)?.path ?? "")))
 			.map((f) => ({ label: f.label, value: displayValue(schema, f, readValue(b, f.path)) })) }))
 		.filter((g) => g.rows.length > 0);
 }

@@ -69,6 +69,8 @@ test('Bauaktenanlage mit neuem Kunden: Kunde ausführlich erfassen, Adresse wie 
   await expect(wizard.getByRole('option', { name: 'Wie Kundenanschrift', selected: true })).toBeVisible();
   await expect(wizard.getByLabel('Ort', { exact: true })).toHaveValue('Kumhausen');
   await choose(page, wizard.getByLabel('Zuständig'), 'Anna Admin');
+  await wizard.getByRole('button', { name: 'Weiter' }).click();
+  // Objekt und Estrich im eigenen Schritt.
   await wizard.getByLabel('Gesamtfläche').fill('145');
   await wizard.getByRole('button', { name: 'Weiter' }).click();
   await expect(wizard).toContainText('Lindenweg 7, 84036 Kumhausen (wie Kundenanschrift)');

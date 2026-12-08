@@ -1234,6 +1234,10 @@ li[data-dot] { display: flex; align-items: center; }
 /* Rechnungsplan ohne Erstellen: Beträge als Feldgruppe */
 .eoPlanFields { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 1.5rem; }
 .eoPlanField { min-width: 0; }
+/* Fenster Lexware Office der Bauakte: breit, aber nie breiter als der Bildschirm; Zeilen ohne Umbruch in Status und Aktionen */
+.eoLexwareDialog { max-width: 90vw; }
+.eoLexwareDialog .eoNoWrap { flex-wrap: nowrap; white-space: nowrap; }
+.eoLexwareDialog .sapMListTbl .sapMListTblCell { vertical-align: middle; }
 .eoAutoPhaseRules .sapMLIB { padding: 0; }
 
 /* Bestellen: links das Bestell-PDF als Vorschau, rechts die E-Mail an den Lieferanten; schmal untereinander. */
@@ -1295,3 +1299,8 @@ li[data-dot] { display: flex; align-items: center; }
 @container (max-width: 60rem) { .eoItemSide { flex-basis: 100%; } }
 .eoItemSide .sapUiFormCLContent { padding-top: 0; }
 .eoBreakAll { word-break: break-all; }
+
+/* Fotos zu einem Feld der Basisdaten (Mischplatz): Vorschaubilder mit Entfernen. */
+.eoFieldPhotos { gap: 0.5rem; margin: 0.25rem 0; }
+.eoFieldPhotoItem { align-items: center; }
+.eoFieldPhoto img, img.eoFieldPhoto { object-fit: cover; border-radius: 0.25rem; border: 1px solid var(--sapList_BorderColor); }

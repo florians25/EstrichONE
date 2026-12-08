@@ -87,6 +87,21 @@ public struct BauakteProject: Equatable, Sendable {
     public var siteAccess: String?
     public var waterOnSite: Bool?
     public var powerOnSite: Bool?
+    /// Wunschtermin des Kunden (yyyy-MM-dd); die Ausführung ergibt sich aus der Einsatzplanung.
+    public var desiredDate: String?
+    /// Zugang zum Gebäude.
+    public var buildingAccess: String?
+    /// Mischplatz (Beschreibung); Fotos in `mixingSitePhotoIds`.
+    public var mixingSite: String?
+    public var mixingSitePhotoIds: [UUID] = []
+    /// Anlieferung mit Sattelzug möglich.
+    public var semiTrailerAccess: Bool?
+    public var semiTrailerNote: String?
+    /// Wo Wasser bzw. Strom vor Ort ist (nur bei „ja“).
+    public var waterOnSiteLocation: String?
+    public var powerOnSiteLocation: String?
+    /// Restsand: Schlüssel der Werteliste `residualSand` (container, bigPack, staysOnSite).
+    public var residualSand: String?
 
     public init() {}
 
@@ -108,6 +123,15 @@ public struct BauakteProject: Equatable, Sendable {
         siteAccess = text("siteAccess")
         waterOnSite = value["waterOnSite"]?.bool
         powerOnSite = value["powerOnSite"]?.bool
+        desiredDate = text("desiredDate")
+        buildingAccess = text("buildingAccess")
+        mixingSite = text("mixingSite")
+        mixingSitePhotoIds = (value["mixingSitePhotoIds"]?.array ?? []).compactMap { $0.string.flatMap(UUID.init(uuidString:)) }
+        semiTrailerAccess = value["semiTrailerAccess"]?.bool
+        semiTrailerNote = text("semiTrailerNote")
+        waterOnSiteLocation = text("waterOnSiteLocation")
+        powerOnSiteLocation = text("powerOnSiteLocation")
+        residualSand = text("residualSand")
     }
 
     /// Für Sync-Payloads: alle Felder, leere Texte als `null`, auf die Längen des Servers gekürzt.
@@ -124,6 +148,13 @@ public struct BauakteProject: Equatable, Sendable {
             "insulation": text(insulation, 100), "insulationThicknessMm": JSONValue(insulationThicknessMm.map(Double.init)),
             "floors": text(floors, 100), "priority": JSONValue(priority?.rawValue), "siteAccess": text(siteAccess, 1000),
             "waterOnSite": waterOnSite.map(JSONValue.bool) ?? .null, "powerOnSite": powerOnSite.map(JSONValue.bool) ?? .null,
+            "desiredDate": text(desiredDate, 10), "buildingAccess": text(buildingAccess, 1000), "mixingSite": text(mixingSite, 1000),
+            "mixingSitePhotoIds": mixingSitePhotoIds.isEmpty ? .null : .array(mixingSitePhotoIds.map { .string($0.uuidString.lowercased()) }),
+            "semiTrailerAccess": semiTrailerAccess.map(JSONValue.bool) ?? .null, "semiTrailerNote": text(semiTrailerNote, 1000),
+            // Ort nur bei „ja“ (wie der Server).
+            "waterOnSiteLocation": waterOnSite == false ? .null : text(waterOnSiteLocation, 200),
+            "powerOnSiteLocation": powerOnSite == false ? .null : text(powerOnSiteLocation, 200),
+            "residualSand": text(residualSand, 20),
         ])
     }
 

@@ -141,6 +141,9 @@ struct ProjectSection: View {
     let bauakte: Bauakte
     var schema: FormSchema?
     var lists = ValueLists([])
+    /// Fotos der Bauakte (für Fotos zu Feldern wie dem Mischplatz).
+    var photos: [FileItem] = []
+    var onPhoto: (FileItem) -> Void = { _ in }
     let edit: () -> Void
 
     var body: some View {
@@ -172,6 +175,15 @@ struct ProjectSection: View {
                 ForEach(texts) { item in
                     FreeTextBlock(title: item.title, text: item.text, symbol: item.symbol)
                 }
+                ForEach(Self.fieldPhotos(bauakte, schema: schema, photos: photos), id: \.title) { group in
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Label(group.title, systemImage: "photo.on.rectangle")
+                            .font(Typo.subhead.weight(.semibold))
+                            .foregroundStyle(Theme.textSecondary)
+                        PhotoGrid(photos: group.files, minimum: 80, onSelect: onPhoto)
+                    }
+                    .accessibilityIdentifier("fieldPhotos")
+                }
             }
         }
         .accessibilityIdentifier("projectSection")
@@ -183,6 +195,16 @@ struct ProjectSection: View {
         let title: String
         let text: String
         let symbol: String
+    }
+
+    /// Fotos zu Feldern der Basisdaten (z. B. „Fotos zum Mischplatz“), nur gespeicherte Fotos dieser Bauakte.
+    static func fieldPhotos(_ bauakte: Bauakte, schema: FormSchema?, photos: [FileItem]) -> [(title: String, files: [FileItem])] {
+        guard let schema else { return [] }
+        return schema.fields.compactMap { field in
+            guard let key = field.photoKey else { return nil }
+            let files = FieldPhotos.ids(in: bauakte.projectData, key: key).compactMap { id in photos.first { $0.id == id } }
+            return files.isEmpty ? nil : (title: "Fotos zum \(field.label)", files: files)
+        }
     }
 
     /// Eigene mehrzeilige Felder des Büros: nach dem Schema alle Felder vom Typ „Textbereich“.
@@ -199,7 +221,7 @@ struct ProjectSection: View {
     static func items(_ bauakte: Bauakte, schema: FormSchema, lists: ValueLists) -> [(title: String, value: String, symbol: String)] {
         let period: [(title: String, value: String, symbol: String)] = BauakteDetailView.period(bauakte).map { [(title: "Geplant", value: $0, symbol: "calendar")] } ?? []
         // Mehrzeilige Freitexte erscheinen als eigene Textblöcke (`freeTexts`).
-        return period + schema.fields.filter { $0.type != .textarea }.compactMap { field in
+        return period + schema.fields.filter { $0.type != .textarea && schema.isShown($0, in: bauakte.projectData) }.compactMap { field in
             FormSchema.display(field, FormSchema.value(field, in: bauakte.projectData), lists: lists)
                 .map { (title: field.label, value: $0, symbol: field.builtinSymbol) }
         }
@@ -219,8 +241,13 @@ struct ProjectSection: View {
             ("Festigkeit", project.strengthClass, "scalemass"),
             ("Fußbodenheizung", project.underfloorHeating.map { $0 ? ["ja", project.heatingType].compactMap { $0 }.joined(separator: ", ") : "nein" }, "flame"),
             ("Dämmung", [project.insulation, project.insulationThicknessMm.map { "\($0) mm" }].compactMap { $0 }.joined(separator: ", "), "square.split.1x2"),
-            ("Wasser", yesNo(project.waterOnSite), "drop"),
-            ("Strom", yesNo(project.powerOnSite), "bolt"),
+            ("Zugang zum Gebäude", project.buildingAccess, "door.left.hand.open"),
+            ("Mischplatz", project.mixingSite, "shippingbox"),
+            ("Sattelzug", yesNo(project.semiTrailerAccess).map { [$0, project.semiTrailerNote].compactMap { $0 }.joined(separator: ", ") }, "truck.box"),
+            ("Wasser", yesNo(project.waterOnSite).map { project.waterOnSite == true ? [$0, project.waterOnSiteLocation].compactMap { $0 }.joined(separator: ", ") : $0 }, "drop"),
+            ("Strom", yesNo(project.powerOnSite).map { project.powerOnSite == true ? [$0, project.powerOnSiteLocation].compactMap { $0 }.joined(separator: ", ") : $0 }, "bolt"),
+            ("Restsand", project.residualSand.map { ["container": "Container", "bigPack": "BigPack", "staysOnSite": "Bleibt vor Ort"][$0] ?? $0 }, "trash"),
+            ("Wunschtermin", project.desiredDate.flatMap { CalendarDay.date($0) }?.formatted(date: .abbreviated, time: .omitted), "calendar.badge.clock"),
             ("Priorität", project.priority?.title, "flag"),
         ]
         return rows.compactMap { title, value, symbol in
@@ -252,7 +279,9 @@ struct EditProjectView: View {
                 SiteNotesSection(text: $siteNotes)
                 RemarksSection(text: $remarks)
                 if let schema {
-                    SchemaProjectFields(schema: schema, lists: lists, values: $values)
+                    SchemaProjectFields(schema: schema, lists: lists, values: $values) { field in
+                        AnyView(FieldPhotosEditor(bauakteId: bauakte.id, field: field, values: $values))
+                    }
                 } else {
                     ProjectFields(project: $project)
                 }
@@ -338,12 +367,20 @@ struct SchemaProjectFields: View {
     let schema: FormSchema
     let lists: ValueLists
     @Binding var values: [String: JSONValue]
+    /// Nur diese Gruppen zeigen (Schritte der Anlage); ohne Angabe alle Gruppen des Schemas.
+    var groups: [FormSchema.Group]? = nil
+    /// Ja/Nein-Felder als Auswahl „Keine Angabe, Ja, Nein“ (bei der Anlage, damit „nein“ ausdrückbar ist).
+    var triState = false
+    /// Fotos zu Feldern mit Fotos (z. B. Mischplatz) unter dem Feld.
+    var photos: ((FormSchema.Field) -> AnyView)? = nil
 
     var body: some View {
-        ForEach(schema.groups) { group in
+        ForEach(groups ?? schema.groups) { group in
             Section {
-                ForEach(group.fields) { field in
+                // Angaben „nur bei Ja“ (z. B. Ort des Wasseranschlusses) erscheinen erst, wenn das Ja/Nein-Feld auf „ja“ steht.
+                ForEach(group.fields.filter { schema.isShown($0, in: values) }) { field in
                     fieldView(field)
+                    if field.photoKey != nil, let photos { photos(field) }
                 }
             } header: {
                 Text(group.label)
@@ -397,8 +434,21 @@ struct SchemaProjectFields: View {
                     Text(item.isActive ? item.label : "\(item.label) (nicht mehr verwendet)").tag(item.key)
                 }
             }
+        case .boolean where triState:
+            Picker(title(field), selection: Binding<Int> {
+                current.bool.map { $0 ? 1 : 2 } ?? 0
+            } set: {
+                values = schema.clearingHidden(FormSchema.setting($0 == 0 ? .null : .bool($0 == 1), for: field, in: values))
+            }) {
+                Text("Keine Angabe").tag(0)
+                Text("Ja").tag(1)
+                Text("Nein").tag(2)
+            }
+            .accessibilityIdentifier("schemaField-\(field.key)")
         case .boolean:
-            Toggle(title(field), isOn: Binding { current.bool ?? false } set: { values = FormSchema.setting(.bool($0), for: field, in: values) })
+            Toggle(title(field), isOn: Binding { current.bool ?? false } set: {
+                values = schema.clearingHidden(FormSchema.setting(.bool($0), for: field, in: values))
+            })
         case .check:
             // Prüfpunkte gibt es nur in der Erstbegehung; dort eigene Darstellung.
             EmptyView()
@@ -452,9 +502,14 @@ extension FormSchema.Field {
         case "strengthClass": "scalemass"
         case "underfloorHeating", "heatingType": "flame"
         case "insulation", "insulationThicknessMm": "square.split.1x2"
-        case "waterOnSite": "drop"
-        case "powerOnSite": "bolt"
+        case "waterOnSite", "waterOnSiteLocation": "drop"
+        case "powerOnSite", "powerOnSiteLocation": "bolt"
         case "priority": "flag"
+        case "desiredDate": "calendar.badge.clock"
+        case "buildingAccess": "door.left.hand.open"
+        case "mixingSite": "shippingbox"
+        case "semiTrailerAccess", "semiTrailerNote": "truck.box"
+        case "residualSand": "trash"
         default: "list.bullet"
         }
     }

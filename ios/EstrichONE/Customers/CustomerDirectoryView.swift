@@ -321,6 +321,8 @@ struct CustomerCardView: View {
     @State private var removing = false
     @State private var canEdit = false
     @State private var canDelete = false
+    /// Lexware Office nur mit Recht „Belege und Beträge sehen“ (Mitarbeiter auf der Baustelle sehen den Abschnitt nicht).
+    @State private var lexwareShown = false
     @Environment(\.dismiss) private var dismiss
 
     /// Breite Darstellung (iPad): Kontaktdaten links, Bauakten rechts.
@@ -429,6 +431,7 @@ struct CustomerCardView: View {
             let granted = await MyPermissions(store: store).load(using: model.active?.client)
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
+            lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
         }
     }
 
@@ -470,7 +473,7 @@ struct CustomerCardView: View {
             if let billing = contact.billingAddress?.line { addressRow("Rechnung", billing) }
             if let delivery = contact.deliveryAddress?.line { addressRow("Lieferung", delivery) }
         }
-        if (model.active?.sync?.modules ?? .allOn).lexwareOn {
+        if lexwareShown {
             Section("Lexware Office") {
                 LabeledContent("Abgleich", value: contact.lexwareSync ? "wird abgeglichen" : "bleibt nur in EstrichONE")
                     .accessibilityIdentifier("customerLexwareSync")
@@ -609,6 +612,7 @@ struct CustomerCardView: View {
             let granted = await MyPermissions(store: store).cached()
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
+            lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
         }
         contact = try? await service.contact(contactId)
         bauakten = ((try? await service.bauakten(ofCustomer: contactId)) ?? [])
@@ -644,11 +648,14 @@ struct CustomerEditView: View {
     @State private var saving = false
 
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
+    /// Rechte des Benutzers: Lexware Office nur mit „Belege und Beträge sehen“.
+    @State private var permissions: Set<String> = []
 
-    /// Nur mit eingeschaltetem Modul Lexware Office: aus = der Kunde bleibt nur in EstrichONE.
+    /// Nur mit eingeschaltetem Modul Lexware Office und Leserecht: aus = der Kunde bleibt nur in EstrichONE. Ohne Recht bleibt
+    /// der Wert unverändert (wird nicht mitgesendet bzw. bei neuen Kunden gilt die Vorgabe des Servers).
     @ViewBuilder
     private var lexwareSection: some View {
-        if modules.lexwareOn {
+        if Lexware.visible(modules: modules, permissions: permissions) {
             Section {
                 Toggle("Mit Lexware Office abgleichen", isOn: Binding(get: { edit.lexwareSync ?? false }, set: { edit.lexwareSync = $0 }))
                     .accessibilityIdentifier("customerEditLexwareSync")
@@ -753,6 +760,7 @@ struct CustomerEditView: View {
             .task(id: "\(edit.name)|\(edit.phones.first?.number ?? "")|\(edit.emails.first?.address ?? "")|\(edit.city)") {
                 await checkDuplicates()
             }
+            .task { permissions = await MaterialPermissions.load(model) }
         }
     }
 

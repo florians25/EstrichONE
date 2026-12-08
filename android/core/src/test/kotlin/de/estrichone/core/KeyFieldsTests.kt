@@ -18,7 +18,8 @@ class KeyFieldsTests {
              {"key":"bauvorhaben","label":"Bauvorhaben","fields":[
               {"key":"objectType","label":"Objektart","type":"select","list":"objectType","path":"project.objectType"},
               {"key":"totalArea","label":"Gesamtfläche","type":"number","unit":"m²","path":"project.totalArea"},
-              {"key":"plannedStart","label":"Ausführung von","type":"date","path":"plannedStart"}]},
+              {"key":"plannedStart","label":"Ausführung von","type":"date","path":"plannedStart"},
+              {"key":"desiredDate","label":"Wunschtermin","type":"date","path":"project.desiredDate"}]},
              {"key":"estrich","label":"Estrich","fields":[
               {"key":"screedType","label":"Estrichart","type":"select","list":"screedType","path":"project.screedType"},
               {"key":"nominalThicknessMm","label":"Nenndicke","type":"integer","unit":"mm","path":"project.nominalThicknessMm"},
@@ -41,7 +42,7 @@ class KeyFieldsTests {
         val older = schema(null)
         assertNull(older.keyFields)
         assertEquals(FormSchema.MAX_KEY_FIELDS, FormSchema.DEFAULT_KEY_FIELDS.size)
-        assertEquals(listOf("screedType", "nominalThicknessMm", "totalArea", "plannedStart"), older.keyFieldList().map { it.key })
+        assertEquals(listOf("screedType", "nominalThicknessMm", "totalArea", "desiredDate"), older.keyFieldList().map { it.key })
         assertEquals(5, schema("""["objectType","totalArea","plannedStart","screedType","nominalThicknessMm"]""").keyFieldList().size)
     }
 

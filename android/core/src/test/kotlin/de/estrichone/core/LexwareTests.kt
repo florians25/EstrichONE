@@ -185,4 +185,18 @@ class LexwareTests {
         assertTrue(LexwareAssignment.emptyText(customerLinked = true, searched = true).contains("Nummer"))
         assertFalse(EstrichOneApi.json.decodeFromString(BauakteLexware.serializer(), response).canAssign)
     }
+
+    @Test
+    @DisplayName("Lexware: ohne Recht „Belege und Beträge sehen“ ausgeblendet, PDF nur mit „Beleg-PDF öffnen“")
+    fun permissions() {
+        val on = modules(true)
+        assertFalse(Lexware.visible(on, setOf("bauakten.read", "diary.write")), "Mitarbeiter Baustelle: Lexware Office ausgeblendet")
+        assertFalse(Lexware.visible(modules(false), setOf("invoices.read")))
+        assertTrue(Lexware.visible(on, setOf("invoices.read")))
+        val data = EstrichOneApi.json.decodeFromString(BauakteLexware.serializer(), response)
+        assertTrue(Lexware.canOpen(data), "ältere Server ohne Angabe: der Server prüft beim Öffnen")
+        assertFalse(Lexware.canOpen(data.copy(canOpen = false)))
+        assertTrue(Lexware.canOpen(EstrichOneApi.json.decodeFromString(BauakteLexware.serializer(), response.replace("\"canAssign\":false", "\"canAssign\":false,\"canOpen\":true"))))
+        assertFalse(Lexware.NO_PDF_PERMISSION.contains("–"))
+    }
 }

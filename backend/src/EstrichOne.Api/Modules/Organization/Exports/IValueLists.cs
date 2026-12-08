@@ -24,4 +24,5 @@ public static class ValueLists
     public const string HeatingType = "heatingType";
     public const string Insulation = "insulation";
     public const string DocumentCategory = "documentCategory";
+    public const string ResidualSand = "residualSand";
 }

@@ -126,6 +126,8 @@ describe('Lexware Office: Schalter „Mit Lexware Office abgleichen“', () => {
     expect(syncFieldVisible({ lexware: true })).toBe(true);
     expect(syncFieldVisible({ lexware: false })).toBe(false);
     expect(syncFieldVisible({})).toBe(false);
+    expect(syncFieldVisible({ lexware: true }, { "invoices.read": true })).toBe(true);
+    expect(syncFieldVisible({ lexware: true }, { "contacts.edit": true })).toBe(false);
   });
 
   it('Vorbelegung: beim Anlegen die Vorgabe, beim Bearbeiten der Stand des Kunden', () => {
@@ -165,20 +167,22 @@ describe('Lexware Office: Einstellungen, Modul und Rechte', () => {
     expect(lexwareVisible({ lexware: true }, {})).toBe(false);
     expect(filterPermissions({ lexware: false }, ['invoices.read', 'invoices.assign', 'contacts.read'])).toEqual(['contacts.read']);
     expect(filterPermissions({ lexware: true }, ['invoices.read', 'contacts.read'])).toEqual(['invoices.read', 'contacts.read']);
+    // Feine Lexware-Rechte: ohne Modul weg, nur „einrichten“ bleibt (Einrichtung vor dem Einschalten).
+    expect(filterPermissions({ lexware: false }, ['lexware.open', 'lexware.contacts', 'lexware.settings'])).toEqual(['lexware.settings']);
   });
 
   it('Seite unter Integrationen mit eigenem Recht und auffindbar', () => {
     const area = adminAreas.find((a) => a.key === 'lexwareSettings')!;
     expect(area.group).toBe('groupAdminIntegrations');
-    expect(area.permission).toBe('settings.integrations');
-    expect(routes.find((r) => r.pattern === area.path)?.permission).toBe('settings.integrations');
+    expect(area.permission).toBe('lexware.settings');
+    expect(routes.find((r) => r.pattern === area.path)?.permission).toBe('lexware.settings');
     expect(matchesArea(area, 'lexoffice')).toBe(true);
     expect(matchesArea(area, 'e-rechnung')).toBe(true);
   });
 
   it('Protokolltexte vorhanden und ohne Gedankenstriche oder Trennpunkte', () => {
     const texts = Object.entries(auditTexts).filter(([key]) => key.startsWith('lexware.'));
-    expect(texts.length).toBe(23);
+    expect(texts.length).toBe(24);
     expect(auditTexts['lexware.contact_synced']).toBe('Kundendaten mit Lexware Office abgeglichen');
     for (const [, text] of texts) expect(text).not.toMatch(/[–—·]/);
   });

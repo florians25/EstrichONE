@@ -1,6 +1,7 @@
 package de.estrichone.core
 
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -441,10 +442,24 @@ data class Party(val entity: LocalEntity) {
 }
 
 /** Formular-Schema (Basisdaten der Bauakte, Erstbegehung) aus dem Feed. */
+/**
+ * Feld des Formular-Schemas. [photos]: Erstbegehung Fotos je Punkt; Bauakte (eingebautes Feld, z. B. Mischplatz) Fotos zum Feld,
+ * Datei-IDs in `project.<feld>PhotoIds` ([photoKey]). [showIf]: nur zeigen, wenn das Ja/Nein-Feld mit diesem Schlüssel auf „ja“ steht.
+ */
 data class FormField(
     val key: String, val label: String, val type: String, val list: String?, val unit: String?, val help: String?, val badge: Boolean,
-    val path: String, val target: String?, val photos: Boolean,
-)
+    val path: String, val target: String?, val photos: Boolean, val showIf: String? = null,
+) {
+    /** Schlüssel der Foto-IDs in `project` (z. B. „mixingSitePhotoIds“), nur bei eingebauten Feldern mit Fotos. */
+    val photoKey: String?
+        get() = if (photos && path.startsWith("project.") && !path.removePrefix("project.").contains('.')) "${path.removePrefix("project.")}PhotoIds" else null
+
+    /** Schlüssel in `project` (eingebaute Felder flach, eigene unter `custom`). */
+    val projectKey: String get() = path.removePrefix("project.")
+}
+
+/** Felder je Schritt der Anlage: Objekt und Estrich, Baustellenbedingungen, Termine und Freitexte (zuletzt). */
+data class CreationParts(val objectGroups: List<FormGroup>, val conditions: List<FormField>, val schedule: List<FormField>, val texts: List<FormField>)
 
 data class FormGroup(val key: String, val label: String, val fields: List<FormField>)
 
@@ -464,9 +479,58 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
         return (keyFields ?: DEFAULT_KEY_FIELDS).distinct().mapNotNull { byKey[it] }.take(MAX_KEY_FIELDS)
     }
 
+    /** Wert eines Feldes in `project` (eigene Felder unter `custom`). */
+    fun valueOf(field: FormField, project: Map<String, JsonElement>): JsonElement? {
+        var current: JsonElement? = JsonObject(project)
+        for (part in field.projectKey.split('.')) current = (current as? JsonObject)?.get(part)
+        return current
+    }
+
+    /** Sichtbar? Felder mit `showIf` nur, wenn das zugehörige Ja/Nein-Feld auf „ja“ steht. */
+    fun isShown(field: FormField, project: Map<String, JsonElement>): Boolean {
+        val owner = field.showIf?.let { key -> fields.firstOrNull { it.key == key } } ?: return true
+        return (valueOf(owner, project) as? JsonPrimitive)?.content == "true"
+    }
+
+    /** Angaben „nur bei Ja“ leeren, wenn das Ja/Nein-Feld auf „nein“ steht (wie der Server). */
+    fun clearingHidden(project: Map<String, JsonElement>): Map<String, JsonElement> {
+        val result = project.toMutableMap()
+        for (field in fields.filter { it.showIf != null && !it.projectKey.contains('.') }) {
+            val owner = fields.firstOrNull { it.key == field.showIf } ?: continue
+            if ((valueOf(owner, result) as? JsonPrimitive)?.content == "false" && result[field.projectKey] != null) result[field.projectKey] = JsonNull
+        }
+        return result
+    }
+
+    /**
+     * Felder je Schritt der Anlage. Ausführung von/bis wird nicht gefragt (ergibt sich aus der Einsatzplanung); Termine sind
+     * Wunschtermin und Priorität; Baustellenbedingungen die Gruppe „Baustelle“ und die eingebauten Bedingungen.
+     */
+    fun creationParts(): CreationParts {
+        val scheduleKeys = listOf("desiredDate", "priority")
+        val skipped = setOf("plannedStart", "plannedEnd")
+        val schedule = scheduleKeys.mapNotNull { key -> fields.firstOrNull { it.key == key && it.type != "textarea" } }
+        val conditions = groups.flatMap { group ->
+            val site = group.key == "baustelle" || group.label.trim().equals("Baustelle", ignoreCase = true)
+            group.fields.filter { f ->
+                f.type != "textarea" && f.key !in scheduleKeys && f.key !in skipped &&
+                    (site || (f.path.startsWith("project.") && !f.projectKey.contains('.') && f.key in SITE_CONDITION_KEYS))
+            }
+        }
+        val used = (schedule + conditions).map { it.key }.toSet()
+        val objectGroups = groups.map { g -> g.copy(fields = g.fields.filter { it.type != "textarea" && it.key !in used && it.key !in skipped }) }
+            .filter { it.fields.isNotEmpty() }
+        return CreationParts(objectGroups, conditions, schedule, fields.filter { it.type == "textarea" })
+    }
+
     companion object {
+        /** Eingebaute Baustellenbedingungen (Gruppe „Baustelle“), auch wenn sie im Designer verschoben wurden. */
+        val SITE_CONDITION_KEYS = setOf("buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite", "waterOnSiteLocation",
+            "powerOnSite", "powerOnSiteLocation", "residualSand")
+        /** Höchstzahl der Fotos zu einem Feld (wie der Server). */
+        const val MAX_FIELD_PHOTOS = 20
         const val MAX_KEY_FIELDS = 5
-        val DEFAULT_KEY_FIELDS = listOf("screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart")
+        val DEFAULT_KEY_FIELDS = listOf("screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate")
 
         fun from(entity: LocalEntity): FormSchema {
             val d = entity.data
@@ -478,7 +542,7 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
                         val key = f.str("key") ?: ""
                         FormField(
                             key, f.str("label") ?: key, f.str("type") ?: "text", f.str("list"), f.str("unit"), f.str("help"), f.bool("badge") ?: false,
-                            f.str("path") ?: "project.custom.$key", f.str("target"), f.bool("photos") ?: false,
+                            f.str("path") ?: "project.custom.$key", f.str("target"), f.bool("photos") ?: false, f.str("showIf"),
                         )
                     } ?: emptyList(),
                 )
