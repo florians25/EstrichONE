@@ -322,7 +322,11 @@ struct BauakteAreaView: View {
         }
         ForEach(content.diary) { entry in
             Section {
-                DiaryRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] })
+                let linked = Set(entry.photoFileIds + entry.videoFileIds)
+                DiaryRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] },
+                         media: content.photos.filter { linked.contains($0.id) }) { file in
+                    if file.isVideo { playing = file } else { viewing = file }
+                }
             } header: {
                 Text(DiaryRow.dayTitle(entry.day))
             }

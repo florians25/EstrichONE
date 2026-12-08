@@ -355,7 +355,7 @@ Fotos und Videos der Baustelle kommen meist aus der App, mit Aufnahmezeit und St
 ## Bautagebuch
 
 Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle: je Tag Wetter, Temperatur,
-Arbeitszeit, Kolonne, Zahl der Anwesenden, was gemacht wurde, und die Fotos des Tages. Die Kolonnen erfassen ihre
+Arbeitszeit, Kolonne, Zahl der Anwesenden, was gemacht wurde, und die Fotos und Videos des Tages. Die Kolonnen erfassen ihre
 Tagesberichte meist in der App; im Web ergänzen oder korrigieren Sie sie.
 
 ![Bautagebuch](bilder/bauakte-dokumentation.png "Die Tageschronik im Bautagebuch")
@@ -363,10 +363,15 @@ Tagesberichte meist in der App; im Web ergänzen oder korrigieren Sie sie.
 1. Klicken Sie auf **Tagesbericht erfassen**.
 2. Füllen Sie **Tag** und **Was wurde gemacht?** aus (Pflicht). Ergänzen Sie Wetter, Temperatur, Arbeitsbeginn und
    -ende, Kolonne und Anwesende.
-3. Unter **Fotos des Tages** verknüpfen Sie Fotos der Bauakte.
+3. Unter **Fotos und Videos** verknüpfen Sie Fotos und Videos der Bauakte. Mit **Foto oder Video hinzufügen** laden
+   Sie Dateien vom Rechner hoch (Fotos sowie Videos als MP4 oder MOV bis 200 MB); sie werden in der Bauakte mit der
+   Beschriftung „Bautagebuch“ abgelegt und gleich ausgewählt. Je Bericht sind bis zu 50 Fotos und 10 Videos möglich.
 4. **Speichern** (oder <kbd>Strg</kbd> + <kbd>Enter</kbd>).
 
 ![Tagesbericht erfassen](bilder/bautagebuch-dialog.png "Dialog Tagesbericht erfassen")
+
+In der Chronik stehen die Fotos als Miniaturen und die Videos mit Länge. Im Bauakte-PDF erscheinen bis zu acht
+Fotos je Bericht als Miniaturen, Videos als Hinweis mit Dateiname und Länge.
 
 Mit dem Stift bearbeiten, mit dem Papierkorb löschen Sie einen Bericht. Die Suche über der Chronik findet Texte,
 Kolonnen und Daten.

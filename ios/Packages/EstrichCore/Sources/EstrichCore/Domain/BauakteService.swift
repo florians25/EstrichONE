@@ -495,22 +495,26 @@ public struct BauakteService: Sendable {
     /// Video (MP4 oder QuickTime): wie Fotos zuerst verschlüsselt auf dem Gerät, dann Ankündigung und Upload in Teilen.
     @discardableResult
     public func addVideo(_ movie: Data, to bauakteId: UUID?, capturedAt: Date, contentType: String = "video/mp4",
-                         caption: String? = nil) async throws -> UUID {
+                         caption: String? = nil, durationSeconds: Double? = nil) async throws -> UUID {
         try await addMedia(movie, kind: "video", prefix: "Video", fileExtension: contentType == "video/quicktime" ? "mov" : "mp4",
-                           to: bauakteId, capturedAt: capturedAt, latitude: nil, longitude: nil, contentType: contentType, caption: caption)
+                           to: bauakteId, capturedAt: capturedAt, latitude: nil, longitude: nil, contentType: contentType, caption: caption,
+                           durationSeconds: durationSeconds)
     }
 
     private func addMedia(_ content: Data, kind: String, prefix: String, fileExtension: String, to bauakteId: UUID?, capturedAt: Date,
-                          latitude: Double?, longitude: Double?, contentType: String, caption: String?) async throws -> UUID {
+                          latitude: Double?, longitude: Double?, contentType: String, caption: String?,
+                          durationSeconds: Double? = nil) async throws -> UUID {
         let id = UUID.v7(now: now())
         let sha = try files.store(content, for: id)
         let stamp = Self.fileNameFormatter.string(from: capturedAt)
-        let payload: [String: JSONValue] = [
+        var payload: [String: JSONValue] = [
             "bauakteId": JSONValue(bauakteId), "kind": .string(kind), "originalName": .string("\(prefix)_\(stamp).\(fileExtension)"),
             "contentType": .string(contentType), "sizeBytes": .number(Double(content.count)), "sha256": .string(sha),
             "capturedAt": .string(APIDate.format(capturedAt)), "latitude": JSONValue(latitude), "longitude": JSONValue(longitude),
             "caption": JSONValue(Self.cleanCaption(caption)),
         ]
+        // Videolänge (Sekunden) für Anzeige und Bauakte-PDF; ältere Server ignorieren die Angabe.
+        if let durationSeconds, durationSeconds > 0 { payload["durationSeconds"] = .number(durationSeconds.rounded()) }
         let local = JSONValue.object(payload).merging([
             "id": JSONValue(id), "state": "awaitingUpload", "uploadedByUserId": JSONValue(userId),
             "createdAt": .string(APIDate.format(now())), "version": 0,

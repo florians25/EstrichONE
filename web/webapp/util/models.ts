@@ -160,6 +160,8 @@ export interface FileResponse {
   version: number;
   /** Original liegt nur auf dem Archivserver (Akte ausgelagert); Vorschauen kommen sofort, das Original beim Öffnen. */
   archived?: boolean;
+  /** Länge eines Videos in Sekunden, falls beim Hochladen gemeldet. */
+  durationSeconds?: number | null;
 }
 
 export interface RoleResponse {
@@ -283,6 +285,8 @@ export interface DiaryEntry {
   endTime: string | null;
   crew: string | null;
   photoFileIds: string[] | null;
+  /** Videos des Tages (ältere Server liefern das Feld nicht). */
+  videoFileIds?: string[] | null;
 }
 
 export type CheckResult = "ok" | "notOk" | "notApplicable";

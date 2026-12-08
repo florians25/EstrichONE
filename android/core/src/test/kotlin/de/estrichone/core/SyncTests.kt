@@ -199,6 +199,30 @@ class SyncTests {
     }
 
     @Test
+    @DisplayName("Bautagebuch mit Fotos und Videos: Verknüpfung, Videolänge, Obergrenze, ohne Videos kein neues Feld")
+    fun diaryWithMedia() {
+        val store = LocalStore(MemoryStorage())
+        val service = BauakteService(store, MemoryFileVault()) { "u" }
+        val photo = service.addFile("b1", "photo", byteArrayOf(1, 2, 3), "Foto.jpg", "image/jpeg")
+        val video = service.addFile("b1", "video", byteArrayOf(4, 5, 6), "Video.mp4", "video/mp4", durationSeconds = 95)
+        assertEquals(95, service.files("b1").first { it.id == video }.durationSeconds)
+        assertEquals("1:35", videoLength(95))
+        assertEquals("1:02:05", videoLength(3725))
+        assertEquals(null, videoLength(0))
+        val entry = service.addDiary("b1", java.time.LocalDate.of(2026, 11, 6), "Estrich eingebracht", null, null, null,
+            photoFileIds = listOf(photo, photo), videoFileIds = listOf(video))
+        val saved = service.diary("b1").single { it.id == entry }
+        assertEquals(listOf(photo), saved.photoFileIds)
+        assertEquals(listOf(video), saved.videoFileIds)
+        val plain = service.addDiary("b1", java.time.LocalDate.of(2026, 11, 7), "Folie verlegt", null, null, null)
+        assertFalse(store.entity(EntityTypes.DIARY, plain)!!.data.containsKey("videoFileIds"))
+        assertThrows<IllegalArgumentException> {
+            service.addDiary("b1", java.time.LocalDate.of(2026, 11, 7), "Zu viele", null, null, null,
+                videoFileIds = (0..DiaryEntry.MAX_VIDEOS).map { "v$it" })
+        }
+    }
+
+    @Test
     @DisplayName("Benutzer-ID v7: Version und Variante, zeitlich sortierbar")
     fun uuidV7() {
         val a = Ids.v7(1_700_000_000_000)

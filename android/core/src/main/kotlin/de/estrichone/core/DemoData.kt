@@ -175,7 +175,8 @@ object DemoData {
             "authorUserId" to user, "createdAt" to time(-86_400), "version" to 1))
         result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0002", "bauakteId" to EFH, "day" to day(0),
             "text" to "Estrich im EG eingebracht, 65 mm.\nPumpe lief ohne Störung.", "weather" to "sunny", "temperatureCelsius" to 15, "workersPresent" to 4,
-            "startTime" to "07:00:00", "endTime" to "15:00:00", "crew" to "Kolonne Huber", "authorUserId" to user, "createdAt" to time(-3600), "version" to 1))
+            "startTime" to "07:00:00", "endTime" to "15:00:00", "crew" to "Kolonne Huber", "photoFileIds" to listOf(photos[2].id, photos[3].id),
+            "authorUserId" to user, "createdAt" to time(-3600), "version" to 1))
         result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0003", "bauakteId" to PRAXIS, "day" to day(-11),
             "text" to "Fließestrich im Behandlungsbereich eingebracht.", "weather" to "rain", "temperatureCelsius" to 9, "workersPresent" to 3,
             "authorUserId" to user, "createdAt" to time(-86_400 * 11), "version" to 1))

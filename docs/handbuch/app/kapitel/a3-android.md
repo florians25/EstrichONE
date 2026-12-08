@@ -108,6 +108,11 @@ auf einen Einsatz oder eine Baustelle in den Listen bietet Route, Foto, Bautageb
 **Angekommen und Fertig.** Am Einsatz von heute merkt **Angekommen** die Uhrzeit, **Fertig** ebenso und öffnet das
 Bautagebuch mit Beginn, Ende und einem Textvorschlag. Die Uhrzeiten bleiben auf dem Gerät, bis Sie den Eintrag speichern.
 
+**Fotos und Videos im Bautagebuch.** Im Eintrag nehmen Sie mit **Foto** und **Video** direkt auf oder wählen über
+**Galerie** bis zu zehn Aufnahmen aus (Android-Fotoauswahl, ohne Speicherberechtigung). Videos sind höchstens 2 Minuten
+lang und werden vor dem Speichern verkleinert. Die Aufnahmen liegen sofort in der Bauakte und werden im Hintergrund
+übertragen; das Kreuz in der Vorschau löst sie nur aus dem Eintrag.
+
 **Entwürfe.** Bautagebuch, Mangel, Aufgabe, Notiz, CM-Messung, Erstbegehung und Abnahme sichern Ihre Eingaben laufend.
 Nach einem Abbruch, einem Anruf oder einem Neustart der App steht beim Öffnen **Entwurf wiederhergestellt**,
 **Verwerfen** beginnt neu. Während der Erfassung bleibt der Bildschirm an. Diktieren können Sie in allen Textfeldern

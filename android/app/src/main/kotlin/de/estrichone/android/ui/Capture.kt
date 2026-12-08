@@ -294,7 +294,7 @@ fun GalleryImport(bauakteId: String, onDone: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
         scope.launch {
             var count = 0
-            for (uri in uris) if (importMedia(context, session, bauakteId, uri)) count++
+            for (uri in uris) if (importMedia(context, session, bauakteId, uri) != null) count++
             if (count > 0) model.message(if (count == 1) "1 Foto gespeichert." else "$count Fotos gespeichert.")
             onDone()
         }
@@ -302,25 +302,30 @@ fun GalleryImport(bauakteId: String, onDone: () -> Unit) {
     LaunchedEffect(Unit) { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
 }
 
-private suspend fun importMedia(context: android.content.Context, session: Session, bauakteId: String, uri: Uri): Boolean {
+/** Foto oder Video aus der Galerie speichern; liefert die Datei-ID oder `null` (nicht lesbar bzw. nicht gespeichert). */
+internal suspend fun importMedia(context: android.content.Context, session: Session, bauakteId: String, uri: Uri, caption: String? = null): String? {
     val type = context.contentResolver.getType(uri) ?: "image/jpeg"
     if (type.startsWith("video/")) {
         // Videos wie Aufnahmen auf 720p/2 Mbit/s verkleinern; gelingt das nicht, das Original übernehmen.
+        val original = withContext(Dispatchers.IO) { Videos.durationSeconds(context, uri) }
         val small = Videos.compress(context.applicationContext, uri)
         val bytes = withContext(Dispatchers.IO) {
             small?.readBytes() ?: context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        } ?: return false
+        } ?: return null
         small?.delete()
-        return withContext(Dispatchers.IO) { session.service.addFile(bauakteId, "video", bytes, "Video.mp4", if (small != null) "video/mp4" else type) != "" }
+        val seconds = if (small != null) original?.coerceAtMost((VideoTarget.MAX_DURATION_MS / 1000).toInt()) else original
+        return withContext(Dispatchers.IO) {
+            session.service.addFile(bauakteId, "video", bytes, "Video.mp4", if (small != null) "video/mp4" else type, caption, durationSeconds = seconds)
+        }.ifEmpty { null }
     }
     return withContext(Dispatchers.IO) {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext false
-        session.service.addFile(bauakteId, "photo", Images.preparePhoto(bytes), "Foto.jpg", "image/jpeg") != ""
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext null
+        session.service.addFile(bauakteId, "photo", Images.preparePhoto(bytes), "Foto.jpg", "image/jpeg", caption).ifEmpty { null }
     }
 }
 
 /** Kamera-App mit Höchstdauer (2 Minuten), wie auf iOS. */
-private class CaptureLimitedVideo : ActivityResultContracts.CaptureVideo() {
+internal class CaptureLimitedVideo : ActivityResultContracts.CaptureVideo() {
     override fun createIntent(context: android.content.Context, input: Uri) =
         super.createIntent(context, input).putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, (VideoTarget.MAX_DURATION_MS / 1000).toInt())
 }
@@ -340,12 +345,8 @@ fun VideoCapture(bauakteId: String, onDone: () -> Unit) {
         if (ok && source.length() > 0) {
             model.message("Video wird für die Übertragung verkleinert …", FeedbackKind.Info)
             session.scope.launch {
-                val small = Videos.compress(context.applicationContext, Uri.fromFile(source))
-                withContext(Dispatchers.IO) {
-                    session.service.addFile(bauakteId, "video", (small ?: source).readBytes(), "Video.mp4", "video/mp4")
-                    small?.delete()
-                    source.delete()
-                }
+                saveVideo(context, session, bauakteId, Uri.fromFile(source), caption = null)
+                withContext(Dispatchers.IO) { source.delete() }
                 model.message("Video gespeichert. Es wird übertragen, sobald eine Verbindung besteht.")
             }
         }
