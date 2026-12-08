@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { documentRows, folderTree, inFolder, sortRows } from '../webapp/util/documents';
+import { documentRows, fileTypeLabel, flattenFolders, folderTree, inFolder, pdfViewUrl, sortRows } from '../webapp/util/documents';
 import { requirements } from '../webapp/util/needs';
 import { sha256Fallback } from '../webapp/util/sha256';
 import { resolve, logos } from '../webapp/util/theme';
@@ -14,6 +14,30 @@ const file = (id: string, extra: Partial<FileResponse> = {}): FileResponse => ({
 });
 
 describe('Dokumentablage', () => {
+  it('nennt den Dateityp kurz', () => {
+    expect(fileTypeLabel('application/pdf', 'Plan.pdf')).toBe('PDF');
+    expect(fileTypeLabel('application/octet-stream', 'Plan.PDF')).toBe('PDF');
+    expect(fileTypeLabel('image/jpeg', 'Foto.jpg')).toBe('Bild (JPG)');
+    expect(fileTypeLabel('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Aufmaß.xlsx')).toBe('Excel');
+    expect(fileTypeLabel('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'Brief.docx')).toBe('Word');
+    expect(fileTypeLabel('application/octet-stream', 'Zeichnung.dwg')).toBe('DWG');
+    expect(fileTypeLabel('application/octet-stream', 'ohne-endung')).toBe('Datei');
+  });
+
+  it('macht den Ordnerbaum zur eingerückten Auswahlliste in Baumreihenfolge', () => {
+    const rows = documentRows([file('a', { folder: 'Pläne/EG' }), file('bb', { category: 'plan' })]);
+    const options = flattenFolders([folderTree(rows)]);
+    expect(options[0]).toMatchObject({ key: '', level: 0, count: 2 });
+    const offer = options.findIndex((o) => o.key === 'offer');
+    expect(options[offer + 1]).toMatchObject({ key: 'offer/Pläne', level: 2, folder: 'Pläne' });
+    expect(options[offer + 2]).toMatchObject({ key: 'offer/Pläne/EG', level: 3, count: 1 });
+    expect(options[offer + 2].text.startsWith('\u00a0'.repeat(9))).toBe(true);
+  });
+
+  it('öffnet PDFs ohne Seitenleiste in voller Breite', () => {
+    expect(pdfViewUrl('/api/v1/files/x/content')).toBe('/api/v1/files/x/content#view=FitH&navpanes=0&pagemode=none');
+  });
+
   it('erkennt Fassungen über den Vorgänger', () => {
     const rows = documentRows([file('a'), file('bb', { previousVersionId: 'a' }), file('ccc', { previousVersionId: 'bb' })]);
     const latest = rows.find((r) => r.id === 'ccc')!;

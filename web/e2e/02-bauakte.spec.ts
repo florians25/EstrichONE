@@ -101,7 +101,8 @@ test('Dokumente: Ablage, Mehrfach-Upload, Umbenennen, Unterordner, Fassungen, Vo
   await signIn(page, 'admin', adminPassword);
   await openAkte(page);
   await openSection(page, 'Dokumente');
-  await page.locator('.sapMTreeItemBase').filter({ hasText: 'Angebote (0)' }).click();
+  // Ablage mit dezentem Zähler: leere Ordner ohne Zahl.
+  await page.locator('.sapMTreeItemBase').filter({ hasText: /^Angebote$/ }).click();
   // Hochladen im Dialog: Kopf mit Aktendaten, Ziel aus dem gewählten Ordner vorbelegt.
   const upload = await uploadViaDialog(page, [
     { name: 'Angebot.pdf', mimeType: 'application/pdf', buffer: pdf },
@@ -114,7 +115,7 @@ test('Dokumente: Ablage, Mehrfach-Upload, Umbenennen, Unterordner, Fassungen, Vo
   await expect(upload).toBeHidden();
   const table = page.locator('.eoDocTablePane').filter({ hasText: 'Angebote (2)' }).last();
   await expect(table.getByRole('link', { name: 'Angebot.pdf' })).toBeVisible();
-  await expect(page.locator('.sapMTreeItemBase').filter({ hasText: 'Angebote (2)' })).toBeVisible();
+  await expect(page.locator('.sapMTreeItemBase').filter({ hasText: /^Angebote/ }).locator('.sapMLIBCounter')).toHaveText('2');
 
   // Umbenennen
   const angebot = page.getByRole('row').filter({ hasText: 'Angebot.pdf' });
@@ -132,13 +133,13 @@ test('Dokumente: Ablage, Mehrfach-Upload, Umbenennen, Unterordner, Fassungen, Vo
   await folder.getByRole('textbox').fill('Ausschreibung');
   await folder.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Angebote / Ausschreibung (0)')).toBeVisible();
-  await page.locator('.sapMTreeItemBase').filter({ hasText: /^Bauakte \S+ \(/ }).first().click();
+  await page.locator('.sapMTreeItemBase').filter({ hasText: /^Bauakte \S+/ }).first().click();
   const lv = page.getByRole('row').filter({ hasText: 'Leistungsverzeichnis.pdf' });
   await rowMenu(page, lv, 'Verschieben …');
   const move = page.getByRole('dialog', { name: /verschieben/ });
   await move.getByLabel('Unterordner').fill('Ausschreibung');
   await move.getByRole('button', { name: 'Verschieben' }).click();
-  await expect(page.locator('.sapMTreeItemBase').filter({ hasText: 'Ausschreibung (1)' })).toBeVisible();
+  await expect(page.locator('.sapMTreeItemBase').filter({ hasText: /^Ausschreibung/ }).locator('.sapMLIBCounter')).toHaveText('1');
   await expect(page.getByRole('row').filter({ hasText: 'Leistungsverzeichnis.pdf' })).toContainText('Ausschreibung');
 
   // Neue Fassung
@@ -148,13 +149,13 @@ test('Dokumente: Ablage, Mehrfach-Upload, Umbenennen, Unterordner, Fassungen, Vo
   await version.getByRole('button', { name: 'Als neue Fassung hochladen' }).click();
   await expect(toast(page)).toContainText('Neue Fassung hochgeladen');
   const current = page.getByRole('row').filter({ hasText: 'Angebot 2026-117 v2.pdf' });
-  await expect(current).toContainText('v2');
+  await expect(current).toContainText('Fassung 2 von 2');
   await expect(page.getByRole('link', { name: 'Angebot 2026-117.pdf' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Alle Fassungen' }).click();
   await expect(page.getByRole('link', { name: 'Angebot 2026-117.pdf' })).toBeVisible();
   await page.getByRole('button', { name: 'Alle Fassungen' }).click();
 
-  // Große Vorschau im Dialog, von dort zu den Details (rechte Spalte) mit Fassungen
+  // Große Vorschau im Dialog, von dort zu den Details (ganzseitig, ohne schmale Spalten daneben) mit Fassungen
   await current.getByRole('link', { name: 'Angebot 2026-117 v2.pdf' }).click();
   const preview = page.getByRole('dialog', { name: 'Vorschau' });
   await expect(preview.locator('iframe.eoPreviewLarge')).toBeVisible();
@@ -164,6 +165,7 @@ test('Dokumente: Ablage, Mehrfach-Upload, Umbenennen, Unterordner, Fassungen, Vo
   await preview.getByRole('button', { name: 'Details' }).click();
   await expect(page).toHaveURL(/\/datei\//);
   await expect(page.locator('iframe.eoPreviewFrame')).toBeVisible();
+  expect((await page.locator('.sapFFCLColumnBegin').boundingBox())?.width ?? 0).toBeLessThan(2);
   await expect(page.getByText('Fassung 1: Angebot 2026-117.pdf')).toBeVisible();
   await page.getByRole('button', { name: 'Schließen' }).last().click();
   await expect(page).not.toHaveURL(/\/datei\//);
@@ -239,8 +241,10 @@ test('Zentrale Dokumentverwaltung: Ordner, Suche, Freigabe anfordern, ablehnen m
   await page.getByRole('button', { name: 'Freigeben', exact: true }).click();
   await page.getByRole('dialog', { name: 'Dokument freigeben' }).getByRole('button', { name: 'Freigeben' }).click();
   await expect(toast(page)).toContainText('Dokument freigegeben');
-  await expect(page.getByText('Freigegeben', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Abgelehnt', { exact: true }).first()).toBeVisible();
+  // Verlauf in der ganzseitigen Vorschau (die Bauakte dahinter ist ausgeblendet).
+  const itemPage = page.locator('.eoItemPage');
+  await expect(itemPage.getByText('Freigegeben', { exact: true }).first()).toBeVisible();
+  await expect(itemPage.getByText('Abgelehnt', { exact: true }).first()).toBeVisible();
 });
 
 test('Fotos: Upload, Zeitstrahl, Großansicht mit Vor/Zurück, Beschriftung, Zuordnung zum Raum, Filter, ZIP', async ({ page }) => {
@@ -385,7 +389,7 @@ test('Baustellendokumentation: Tagesbericht mit Arbeitszeit, Kolonne und Fotos, 
   await page.getByRole('button', { name: 'PDF erstellen' }).nth(1).click();
   expect((await form).suggestedFilename()).toBe('Abnahmeprotokoll (Vordruck).pdf');
   await openSection(page, 'Dokumente');
-  await expect(page.locator('.sapMTreeItemBase').filter({ hasText: /^Protokolle \([1-9]/ }).first()).toBeVisible();
+  await expect(page.locator('.sapMTreeItemBase').filter({ hasText: /^Protokolle[1-9]/ }).first()).toBeVisible();
 });
 
 test('Prüfungen und Bautagebuch aus der App erscheinen in der Bauakte', async ({ page }) => {

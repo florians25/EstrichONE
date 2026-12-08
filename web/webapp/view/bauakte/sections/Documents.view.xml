@@ -1,35 +1,46 @@
 <mvc:View controllerName="estrichone.controller.bauakte.sections.Documents" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
-	xmlns:core="sap.ui.core" xmlns:l="sap.ui.layout"
+	xmlns:core="sap.ui.core"
 	core:require="{fmt: 'estrichone/model/formatter'}">
-	<FlexBox id="docLayout" wrap="Wrap" alignItems="Start" width="100%" class="eoDocLayout">
-		<VBox class="sapUiSmallMarginEnd eoDocTreePane" width="15rem">
-			<layoutData><FlexItemData shrinkFactor="0"/></layoutData>
-			<OverflowToolbar style="Clear">
-				<Title text="{i18n>docs.folders}" level="H3"/>
-				<ToolbarSpacer/>
-				<Button icon="sap-icon://add-folder" tooltip="{i18n>docs.newFolder}" press=".onNewFolder" visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }"/>
-			</OverflowToolbar>
+	<!-- Ablage links (feste Breite), Dokumentliste rechts (mindestens 30rem). Ist der Bereich dafür zu schmal (Liste eingeblendet,
+	     Tablet), steht die Ablage als Auswahl über der Liste und die Liste nutzt die volle Breite (doc>/compact, aus der Breite). -->
+	<FlexBox id="docLayout" alignItems="Start" width="100%" class="eoDocLayout" renderType="Bare">
+		<VBox id="docTreePane" class="eoDocTreePane" visible="{= !${doc>/compact} }" renderType="Bare">
+			<Title id="foldersLabel" text="{i18n>docs.folders}" level="H3" class="eoDocTreeTitle"/>
 			<Tree id="folderTree" items="{path: 'doc>/tree', parameters: {arrayNames: ['nodes']}}" mode="SingleSelectMaster"
-				selectionChange=".onFolder" includeItemInSelection="true" ariaLabelledBy="foldersLabel">
-				<StandardTreeItem title="{doc>text} ({doc>count})" icon="{doc>icon}" selected="{= ${doc>key} === ${doc>/selected} }"/>
+				selectionChange=".onFolder" includeItemInSelection="true" ariaLabelledBy="foldersLabel" class="eoDocTree">
+				<StandardTreeItem title="{doc>text}" icon="{doc>icon}" counter="{doc>count}" selected="{= ${doc>key} === ${doc>/selected} }"
+					tooltip="{= ${doc>text} + ': ' + ${doc>count} + (${doc>count} === 1 ? ' Dokument' : ' Dokumente') }">
+					<customData><core:CustomData key="empty" value="{= ${doc>count} === 0 ? 'true' : 'false' }" writeToDom="true"/></customData>
+				</StandardTreeItem>
 			</Tree>
-			<core:InvisibleText id="foldersLabel" text="{i18n>docs.folders}"/>
 		</VBox>
-		<VBox class="eoDocTablePane">
-			<layoutData><FlexItemData growFactor="1" shrinkFactor="1" baseSize="0" minWidth="0"/></layoutData>
-			<OverflowToolbar style="Clear">
-				<Title text="{doc>/title}" level="H3"/>
+		<VBox id="docTablePane" class="eoDocTablePane" renderType="Bare">
+			<HBox visible="{doc>/compact}" alignItems="Center" class="eoDocFolderSelect" renderType="Bare">
+				<Label id="folderSelectLabel" text="{i18n>docs.folders}" labelFor="folderSelect" showColon="true" wrapping="false" class="sapUiSmallMarginEnd">
+					<layoutData><FlexItemData shrinkFactor="0"/></layoutData>
+				</Label>
+				<Select id="folderSelect" items="{path: 'doc>/folders', templateShareable: false}" selectedKey="{doc>/selected}" change=".onFolderSelect"
+					width="100%" ariaLabelledBy="folderSelectLabel">
+					<layoutData><FlexItemData growFactor="1" minWidth="0"/></layoutData>
+					<core:Item key="{doc>key}" text="{doc>text} ({doc>count})"/>
+				</Select>
+			</HBox>
+			<OverflowToolbar style="Clear" class="eoDocToolbar" visible="{doc>/shown}">
+				<Title id="docTableTitle" text="{doc>/title}" level="H3" tooltip="{doc>/title}"/>
 				<ToolbarSpacer/>
+				<SearchField width="12rem" placeholder="{i18n>docs.search}" liveChange=".onSearch" value="{doc>/query}">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</SearchField>
+				<Button text="{i18n>docs.newFolder}" icon="sap-icon://add-folder" press=".onNewFolder"
+					visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }">
+					<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
+				</Button>
 				<Button id="docUpload" text="{i18n>docs.uploadButton}" icon="sap-icon://upload" type="Emphasized" press=".onUpload"
 					visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }">
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 				</Button>
-				<SearchField width="14rem" placeholder="{i18n>docs.search}" liveChange=".onSearch" value="{doc>/query}">
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
-				</SearchField>
 			</OverflowToolbar>
-			<OverflowToolbar style="Clear" class="eoDocActions">
-				<ToolbarSpacer/>
+			<OverflowToolbar style="Clear" class="eoDocActions" visible="{doc>/shown}">
 				<Select selectedKey="{doc>/sort}" change=".refreshRows" tooltip="{i18n>docs.sort}" ariaLabelledBy="sortLabel">
 					<core:Item key="newest" text="Neueste zuerst"/>
 					<core:Item key="oldest" text="Älteste zuerst"/>
@@ -38,6 +49,7 @@
 					<core:Item key="category" text="Nach Ablage"/>
 				</Select>
 				<ToggleButton text="{i18n>docs.allVersions}" pressed="{doc>/allVersions}" press=".refreshRows" icon="sap-icon://history"/>
+				<ToolbarSpacer/>
 				<Button text="{i18n>docs.download}" icon="sap-icon://download" enabled="{= ${doc>/selectedCount} > 0 }" press=".onDownloadSelected"/>
 				<Button text="{i18n>docs.move}" icon="sap-icon://move" enabled="{= ${doc>/selectedCount} > 0 &amp;&amp; (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }" press=".onMoveSelected"/>
 				<Button text="{i18n>common.delete}" icon="sap-icon://delete" type="Reject"
@@ -45,14 +57,16 @@
 			</OverflowToolbar>
 			<Table id="docTable" contextualWidth="Auto" items="{path: 'doc>/rows', templateShareable: false}" mode="MultiSelect" selectionChange=".onSelection"
 				sticky="ColumnHeaders" growing="true" growingThreshold="100" noDataText="{doc>/noData}" popinLayout="GridSmall"
-				class="eoDropTarget">
+				class="eoDropTarget" ariaLabelledBy="docTableTitle">
 				<columns>
-					<Column><Text text="{i18n>docs.file}"/></Column>
-					<Column width="5rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>docs.version}"/></Column>
-					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>docs.place}"/></Column>
-					<Column width="6rem" hAlign="End" minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>docs.size}"/></Column>
-					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="{i18n>docs.uploaded}"/></Column>
-					<Column width="9rem" hAlign="End"><Text text="" /></Column>
+					<!-- Spalten nach Breite der Liste (nicht des Bildschirms), der Name behält mindestens etwa 13rem: Weniger Wichtiges entfällt bei wenig Platz, Datum und Ablage rücken unter den Namen. -->
+					<Column><Text text="{i18n>docs.name}"/></Column>
+					<Column width="5rem" minScreenWidth="37rem"><Text text="{i18n>docs.type}" wrapping="false"/></Column>
+					<Column width="9rem" minScreenWidth="52rem" demandPopin="true"><Text text="{i18n>docs.place}" wrapping="false"/></Column>
+					<Column width="5.5rem" hAlign="End" minScreenWidth="42rem"><Text text="{i18n>docs.size}" wrapping="false"/></Column>
+					<Column width="9rem" minScreenWidth="32rem" demandPopin="true"><Text text="{i18n>docs.date}" wrapping="false"/></Column>
+					<Column width="9rem" minScreenWidth="62rem"><Text text="{i18n>docs.uploadedBy}" wrapping="false"/></Column>
+					<Column width="8rem" hAlign="End"><Text text="{i18n>docs.actions}" wrapping="false" class="sapUiPseudoInvisibleText"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem type="Inactive" highlight="{= ${doc>superseded} ? 'None' : 'Information' }">
@@ -63,22 +77,21 @@
 							<VBox>
 								<Link text="{doc>originalName}" press=".onPreview" wrapping="true" enabled="{= ${doc>state} === 'stored' }"/>
 								<Text text="{doc>caption}" visible="{= !!${doc>caption} }" class="eoMuted"/>
+								<ObjectStatus text="Fassung {doc>versionNumber} von {doc>versionCount}" state="{= ${doc>superseded} ? 'None' : 'Information' }"
+									visible="{= ${doc>versionCount} > 1 }" tooltip="{= ${doc>superseded} ? 'Ersetzt durch eine neuere Fassung' : 'Aktuelle Fassung' }"/>
 								<ObjectStatus text="{i18n>docs.pending}" state="Warning" visible="{= ${doc>state} !== 'stored' }"/>
 								<ObjectStatus text="{doc>approvalText}" state="{doc>approvalState}" icon="sap-icon://approvals" visible="{= !!${doc>approvalText} }"/>
 							</VBox>
 						</HBox>
-						<ObjectStatus text="v{doc>versionNumber}" state="{= ${doc>superseded} ? 'None' : 'Information' }"
-							tooltip="{= ${doc>superseded} ? 'Ersetzt durch eine neuere Fassung' : ${doc>versionCount} + ' Fassung(en)' }"/>
+						<Text text="{doc>typeText}" wrapping="false"/>
 						<VBox>
 							<Text text="{path: 'doc>category', formatter: 'fmt.documentCategoryText'}"/>
 							<Text text="{doc>folder}" visible="{= !!${doc>folder} }" class="eoMuted"/>
 						</VBox>
-						<Text text="{path: 'doc>sizeBytes', formatter: 'fmt.fileSize'}" class="eoTabular"/>
-						<VBox>
-							<Text text="{path: 'doc>createdAt', formatter: 'fmt.dateTime'}" class="eoTabular"/>
-							<Text text="{path: 'doc>uploadedByUserId', formatter: 'fmt.person'}" class="eoMuted"/>
-						</VBox>
-						<HBox justifyContent="End">
+						<Text text="{path: 'doc>sizeBytes', formatter: 'fmt.fileSize'}" class="eoTabular" wrapping="false"/>
+						<Text text="{path: 'doc>createdAt', formatter: 'fmt.dateTime'}" class="eoTabular"/>
+						<Text text="{path: 'doc>uploadedByUserId', formatter: 'fmt.person'}"/>
+						<HBox justifyContent="End" renderType="Bare" class="eoDocRowActions">
 							<Button icon="sap-icon://show" type="Transparent" tooltip="{i18n>docs.preview}" press=".onPreview" enabled="{= ${doc>state} === 'stored' }"
 								ariaLabelledBy="previewLabel"/>
 							<Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>docs.downloadOne}" press=".onDownload" enabled="{= ${doc>state} === 'stored' }"/>
