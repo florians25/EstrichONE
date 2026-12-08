@@ -624,7 +624,9 @@ private fun KeyData(session: Session, b: Bauakte) {
     val keyFields = schema?.keyFieldList().orEmpty()
     val keyKeys = keyFields.map { it.key }.toSet()
     // Mehrzeilige Freitexte stehen als eigene Textblöcke (Hinweise); Wichtigste Angaben nur oben.
-    val all = schema?.fields.orEmpty().filter { it.type != "textarea" }.mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
+    // Angaben „nur bei Ja“ (Ort Wasser- und Stromanschluss) nur bei „ja“.
+    val all = schema?.fields.orEmpty().filter { it.type != "textarea" && schema?.isShown(it, b.project) != false }
+        .mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
     val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to value(it) }
         else keyDataFirst(all.map { it.second to it.third }).take(de.estrichone.core.FormSchema.MAX_KEY_FIELDS)
     val rest = all.filter { it.first !in keyKeys }.map { it.second to it.third }
@@ -662,6 +664,14 @@ private fun KeyData(session: Session, b: Bauakte) {
                 RowDivider(16.dp)
                 KeyValueRow(label, value)
             }
+        }
+    }
+    // Fotos zu Feldern der Basisdaten (Mischplatz).
+    schema?.fields.orEmpty().forEach { field ->
+        val key = field.photoKey ?: return@forEach
+        val ids = (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
+        if (ids.isNotEmpty()) SectionCard(Modifier.padding(top = 8.dp), padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+            FieldPhotosRow(session, b.id, field, ids, editable = false) {}
         }
     }
 }

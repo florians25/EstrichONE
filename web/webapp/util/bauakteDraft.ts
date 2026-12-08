@@ -10,26 +10,39 @@ const iso = (d: Date): string => {
 	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00`;
 };
 
-/** Eckdaten zum Objekt und Estrich, die der Assistent im Schritt „Bauvorhaben“ zeigt. */
-const objectFields = ["objectType", "floors", "totalArea", "screedType", "nominalThicknessMm", "underfloorHeating", "heatingType"];
-/** Ausführung: gewünschter Zeitraum und Priorität. */
-const scheduleFields = ["plannedStart", "plannedEnd", "priority"];
+/** Termine bei der Anlage: Wunschtermin des Kunden und Priorität. Der Ausführungszeitraum ergibt sich aus der Planung. */
+const scheduleFields = ["desiredDate", "priority"];
+/** Bei der Anlage nicht erfragt (ergibt sich aus der Einsatzplanung; in der Bauakte weiter bearbeitbar). */
+const notOnCreate = ["plannedStart", "plannedEnd"];
+/** Eingebaute Baustellenbedingungen (Gruppe „Baustelle“), auch wenn sie im Designer in eine andere Gruppe verschoben sind. */
+export const siteConditionKeys = ["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite", "waterOnSiteLocation",
+	"powerOnSite", "powerOnSiteLocation", "residualSand"];
+
+type Fields = FormSchema["groups"][number]["fields"];
 
 /**
- * Formular-Schema aufteilen: Eckdaten (Objekt, Estrich; dazu alle Pflichtfelder), Ausführung (Zeitraum, Priorität)
- * und weitere Kennwerte (alles Übrige, in den Gruppen der Stammdaten).
+ * Formular-Schema auf die Schritte des Anlage-Assistenten verteilen:
+ *  - object: Objekt und Estrich (alle übrigen Felder in den Gruppen der Stammdaten),
+ *  - conditions: Baustellenbedingungen (Gruppe „Baustelle“ und die eingebauten Bedingungen),
+ *  - schedule: Termine (Wunschtermin, Priorität),
+ *  - texts: Freitexte (mehrzeilige Felder), erst im letzten Schritt.
+ * Ausführung von/bis entfällt bei der Anlage.
  */
-export function splitSchema(schema: FormSchema): { primary: FormSchema; schedule: FormSchema; more: FormSchema } {
+export function splitSchema(schema: FormSchema): { object: FormSchema; conditions: FormSchema; schedule: FormSchema; texts: FormSchema } {
 	const all = fieldsOf(schema);
-	const pick = (keys: string[]) => keys.map((k) => all.find((f) => f.key === k)).filter((f) => !!f);
-	const scheduleList = pick(scheduleFields);
-	const primaryFields = [...pick(objectFields), ...all.filter((f) => f.required && !objectFields.includes(f.key) && !scheduleFields.includes(f.key))];
-	const used = new Set([...primaryFields, ...scheduleList].map((f) => f!.key));
-	type Fields = FormSchema["groups"][number]["fields"];
+	const isText = (f: Fields[number]) => f.type === "textarea";
+	const scheduleList = scheduleFields.map((k) => all.find((f) => f.key === k && !isText(f))).filter((f) => !!f) as Fields;
+	const isSiteGroup = (g: FormSchema["groups"][number]) => g.key === "baustelle" || g.label.trim().toLowerCase() === "baustelle";
+	const conditionList = schema.groups.flatMap((g) => g.fields.filter((f) => !isText(f) && !scheduleFields.includes(f.key) && !notOnCreate.includes(f.key)
+		&& (isSiteGroup(g) || (f.builtin && siteConditionKeys.includes(f.key)))));
+	const used = new Set([...scheduleList, ...conditionList].map((f) => f.key));
+	const groupsWhere = (keep: (f: Fields[number]) => boolean) =>
+		schema.groups.map((g) => ({ ...g, fields: g.fields.filter(keep) })).filter((g) => g.fields.length > 0);
 	return {
-		primary: { ...schema, groups: primaryFields.length ? [{ key: "eckdaten", label: "Eckdaten", fields: primaryFields as Fields }] : [] },
-		schedule: { ...schema, groups: scheduleList.length ? [{ key: "ausfuehrung", label: "Ausführung", fields: scheduleList as Fields }] : [] },
-		more: { ...schema, groups: schema.groups.map((g) => ({ ...g, fields: g.fields.filter((f) => !used.has(f.key)) })).filter((g) => g.fields.length > 0) },
+		object: { ...schema, groups: groupsWhere((f) => !isText(f) && !used.has(f.key) && !notOnCreate.includes(f.key)) },
+		conditions: { ...schema, groups: conditionList.length ? [{ key: "baustelle", label: "Baustellenbedingungen", fields: conditionList }] : [] },
+		schedule: { ...schema, groups: scheduleList.length ? [{ key: "termine", label: "Termine", fields: scheduleList }] : [] },
+		texts: { ...schema, groups: groupsWhere(isText) },
 	};
 }
 

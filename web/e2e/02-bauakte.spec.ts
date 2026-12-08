@@ -32,7 +32,7 @@ test('Anfrage mit neuem Kunden im Assistenten, Dublettenprüfung, als Auftrag ü
   await expect(dialog.getByRole('option', { name: 'Wie Kundenanschrift', selected: true })).toBeVisible();
   await expect(dialog.getByLabel('Ort', { exact: true })).toHaveValue('Landshut');
   await dialog.getByRole('button', { name: 'Weiter' }).click();
-  // Schritt 3: Prüfen.
+  // Schritt 3 (Objekt und Estrich): Anlegen ist schon möglich, die Zusammenfassung steht rechts.
   await expect(dialog).toContainText('Familie Kraus (wird neu angelegt)');
   await dialog.getByRole('button', { name: 'Anlegen', exact: true }).click();
 

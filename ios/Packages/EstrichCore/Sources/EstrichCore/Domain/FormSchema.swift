@@ -73,14 +73,18 @@ public struct FormSchema: Equatable, Sendable {
         public let unit: String?
         public let help: String?
         public let badge: Bool
-        /// Erstbegehung: Fotos je Punkt anbieten.
+        /// Erstbegehung: Fotos je Punkt anbieten. Bauakte (eingebautes Feld, z. B. Mischplatz): Fotos zum Feld,
+        /// Datei-IDs in `project.<feld>PhotoIds` (siehe `photoKey`).
         public let photos: Bool
+        /// Nur zeigen, wenn das Ja/Nein-Feld mit diesem Schlüssel auf „ja“ steht (z. B. Ort des Wasseranschlusses).
+        public let showIf: String?
         /// Erstbegehung: Basisdaten-Pfad, in den der Server den Wert übernimmt (z. B. `project.totalArea`).
         public let target: String?
         public var id: String { path }
 
         public init(key: String, label: String, type: FieldType, list: String? = nil, path: String, required: Bool = false,
-                    unit: String? = nil, help: String? = nil, badge: Bool = false, photos: Bool = false, target: String? = nil) {
+                    unit: String? = nil, help: String? = nil, badge: Bool = false, photos: Bool = false, target: String? = nil,
+                    showIf: String? = nil) {
             self.key = key
             self.label = label
             self.type = type
@@ -92,6 +96,14 @@ public struct FormSchema: Equatable, Sendable {
             self.badge = badge
             self.photos = photos
             self.target = target
+            self.showIf = showIf
+        }
+
+        /// Schlüssel der Foto-IDs in `project` (z. B. „mixingSitePhotoIds“), nur bei eingebauten Feldern mit Fotos.
+        public var photoKey: String? {
+            let parts = projectPath
+            guard photos, path.hasPrefix("project."), parts.count == 1 else { return nil }
+            return "\(parts[0])PhotoIds"
         }
 
         /// Weg innerhalb von `project`: `["totalArea"]` bzw. `["custom", "fliesen"]`.
@@ -130,7 +142,7 @@ public struct FormSchema: Equatable, Sendable {
     /// Höchstzahl der Wichtigsten Angaben.
     public static let maxKeyFields = 5
     /// Vorgabe des Servers, wenn er (noch) keine Auswahl liefert.
-    public static let defaultKeyFields = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"]
+    public static let defaultKeyFields = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"]
 
     /// Wichtigste Angaben in Anzeigereihenfolge: Auswahl des Büros bzw. Vorgabe, nur vorhandene Felder ohne mehrzeilige
     /// Texte, höchstens fünf. Bemerkungen sind kein Feld des Schemas, sie stehen in der Bauakte immer separat.
@@ -156,7 +168,7 @@ public struct FormSchema: Equatable, Sendable {
                 return Field(key: key, label: field["label"]?.string ?? key, type: type, list: field["list"]?.string,
                              path: field["path"]?.string ?? "project.custom.\(key)", required: field["required"]?.bool ?? false,
                              unit: field["unit"]?.string, help: field["help"]?.string, badge: field["badge"]?.bool ?? false,
-                             photos: field["photos"]?.bool ?? false, target: field["target"]?.string)
+                             photos: field["photos"]?.bool ?? false, target: field["target"]?.string, showIf: field["showIf"]?.string)
             }
             return Group(key: key, label: group["label"]?.string ?? key, fields: fields)
         }
@@ -164,9 +176,57 @@ public struct FormSchema: Equatable, Sendable {
 
     public var fields: [Field] { groups.flatMap(\.fields) }
 
-    /// Fehlende Pflichtangaben (Beschriftungen), in Anzeigereihenfolge.
+    /// Sichtbar? Felder mit `showIf` nur, wenn das zugehörige Ja/Nein-Feld auf „ja“ steht.
+    public func isShown(_ field: Field, in project: [String: JSONValue]) -> Bool {
+        guard let owner = field.showIf.flatMap({ key in fields.first { $0.key == key } }) else { return true }
+        return Self.value(owner, in: project).bool == true
+    }
+
+    /// Angaben „nur bei Ja“ leeren, wenn das Ja/Nein-Feld auf „nein“ steht (wie der Server).
+    public func clearingHidden(_ project: [String: JSONValue]) -> [String: JSONValue] {
+        var result = project
+        for field in fields where field.showIf != nil {
+            guard let owner = fields.first(where: { $0.key == field.showIf }), Self.value(owner, in: result).bool == false else { continue }
+            if !Self.isEmpty(Self.value(field, in: result)) { result = Self.setting(.null, for: field, in: result) }
+        }
+        return result
+    }
+
+    /// Fehlende Pflichtangaben (Beschriftungen), in Anzeigereihenfolge; ausgeblendete Felder zählen nicht.
     public func missingRequired(in project: [String: JSONValue]) -> [String] {
-        fields.filter { $0.required && Self.isEmpty(Self.value($0, in: project)) }.map(\.label)
+        fields.filter { $0.required && isShown($0, in: project) && Self.isEmpty(Self.value($0, in: project)) }.map(\.label)
+    }
+
+    /// Eingebaute Baustellenbedingungen (Gruppe „Baustelle“), auch wenn sie im Designer verschoben wurden.
+    public static let siteConditionKeys: Set<String> = ["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite",
+                                                        "waterOnSiteLocation", "powerOnSite", "powerOnSiteLocation", "residualSand"]
+
+    /// Felder je Schritt der Anlage: Objekt und Estrich, Baustellenbedingungen, Termine (Wunschtermin, Priorität) und
+    /// Freitexte (mehrzeilig, zuletzt). Ausführung von/bis ergibt sich aus der Planung und wird bei der Anlage nicht gefragt.
+    public struct CreationParts: Equatable, Sendable {
+        public let object: [Group]
+        public let conditions: [Field]
+        public let schedule: [Field]
+        public let texts: [Field]
+    }
+
+    public var creationParts: CreationParts {
+        let scheduleKeys = ["desiredDate", "priority"]
+        let skipped: Set<String> = ["plannedStart", "plannedEnd"]
+        let schedule = scheduleKeys.compactMap { key in fields.first { $0.key == key && $0.type != .textarea } }
+        let isSite = { (group: Group) in group.key == "baustelle" || group.label.trimmingCharacters(in: .whitespaces).lowercased() == "baustelle" }
+        let conditions = groups.flatMap { group in
+            group.fields.filter { field in
+                field.type != .textarea && !scheduleKeys.contains(field.key) && !skipped.contains(field.key)
+                    && (isSite(group) || (field.path.hasPrefix("project.") && field.projectPath.count == 1 && Self.siteConditionKeys.contains(field.key)))
+            }
+        }
+        let used = Set((schedule + conditions).map(\.key))
+        let object = groups.map { group in
+            Group(key: group.key, label: group.label,
+                  fields: group.fields.filter { $0.type != .textarea && !used.contains($0.key) && !skipped.contains($0.key) })
+        }.filter { !$0.fields.isEmpty }
+        return CreationParts(object: object, conditions: conditions, schedule: schedule, texts: fields.filter { $0.type == .textarea })
     }
 
     /// Kurzangaben für den Kopf (Felder mit `badge`), z. B. „182,5 m²“, „Zementestrich CT“.

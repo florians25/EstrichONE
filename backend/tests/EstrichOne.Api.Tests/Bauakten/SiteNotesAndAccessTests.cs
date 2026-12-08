@@ -151,7 +151,9 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         var schema = (await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bauakte", TestJson.Options, Ct))!;
         schema.Groups.SelectMany(g => g.Fields).ShouldNotContain(f => f.Key == "siteAccess");
-        schema.Groups.Single(g => g.Key == "baustelle").Fields.Select(f => f.Key).ShouldBe(["waterOnSite", "powerOnSite"]);
+        // „Zugang zum Gebäude“ ist ein eigenes, neues Feld (project.buildingAccess), nicht das frühere „Zugang / Besonderheiten“.
+        schema.Groups.Single(g => g.Key == "baustelle").Fields.Select(f => f.Key).ShouldBe(["buildingAccess", "mixingSite", "semiTrailerAccess",
+            "semiTrailerNote", "waterOnSite", "waterOnSiteLocation", "powerOnSite", "powerOnSiteLocation", "residualSand"]);
 
         var groups = schema.Groups.Select(g => g.Key != "baustelle" ? g
             : g with { Fields = [new FormSchemaField("siteAccess", "Zugang / Besonderheiten", "textarea", "project.siteAccess", Builtin: true), .. g.Fields] }).ToList();
@@ -235,8 +237,10 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
 
             var schema = (await office.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bauakte", TestJson.Options, Ct))!;
             schema.Groups.Select(g => g.Key).ShouldBe(["bauvorhaben", "baustelle"]);
-            schema.Groups[0].Fields.Select(f => f.Key).ShouldBe(["floors"]);
-            schema.Groups[1].Fields.Select(f => f.Key).ShouldBe(["waterOnSite"]);
+            // Spätere Migration BaustellenbedingungenFelder: Wunschtermin und Baustellenbedingungen kommen dazu.
+            schema.Groups[0].Fields.Select(f => f.Key).ShouldBe(["floors", "desiredDate"]);
+            schema.Groups[1].Fields.Select(f => f.Key).ShouldBe(["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite",
+                "waterOnSiteLocation", "powerOnSiteLocation", "residualSand"]);
         }
     }
 

@@ -10,6 +10,7 @@ const schema: FormSchema = {
       { key: 'objectType', label: 'Objektart', type: 'text', path: 'project.objectType' },
       { key: 'totalArea', label: 'Gesamtfläche', type: 'number', path: 'project.totalArea', unit: 'm²' },
       { key: 'plannedStart', label: 'Ausführung von', type: 'date', path: 'plannedStart' },
+      { key: 'desiredDate', label: 'Wunschtermin', type: 'date', path: 'project.desiredDate' },
     ] },
     { key: 'estrich', label: 'Estrich', fields: [
       { key: 'screedType', label: 'Estrichart', type: 'select', path: 'project.screedType', list: 'screedType' },
@@ -30,7 +31,7 @@ describe('Wichtigste Angaben', () => {
 
   it('nutzt bei älteren Servern ohne Auswahl die Vorgabe', () => {
     expect(DEFAULT_KEY_FIELDS).toHaveLength(5);
-    expect(keyFieldKeys(schema)).toEqual(['screedType', 'nominalThicknessMm', 'totalArea', 'plannedStart']);
+    expect(keyFieldKeys(schema)).toEqual(['screedType', 'nominalThicknessMm', 'totalArea', 'desiredDate']);
   });
 
   it('zeigt die Wichtigsten Angaben oben und den Rest unter Alle Basisdaten', () => {
@@ -40,7 +41,7 @@ describe('Wichtigste Angaben', () => {
       { key: 'screedType', label: 'Estrichart', value: 'Zementestrich (CT)' },
     ]);
     const rest = viewGroups(s, akte, { skipTextareas: true, skipKeys: keyFieldKeys(s) });
-    expect(rest.flatMap((g) => g.rows.map((r) => r.label))).toEqual(['Objektart', 'Gesamtfläche', 'Ausführung von']);
+    expect(rest.flatMap((g) => g.rows.map((r) => r.label))).toEqual(['Objektart', 'Gesamtfläche', 'Ausführung von', 'Wunschtermin']);
   });
 
   it('Bemerkungen stehen immer als Textblock, auch leer', () => {

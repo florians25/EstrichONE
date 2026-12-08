@@ -8,23 +8,36 @@ describe('Anlage-Assistent: Formular-Schema aufteilen', () => {
   const schema: FormSchema = {
     id: 's', key: 'bauakte', version: 1, lists: {},
     groups: [
-      { key: 'bauvorhaben', label: 'Bauvorhaben', fields: [field('objectType'), field('floors'), field('totalArea'), field('plannedStart'), field('plannedEnd'), field('priority')] },
+      { key: 'bauvorhaben', label: 'Bauvorhaben', fields: [field('objectType'), field('floors'), field('totalArea'), field('desiredDate'), field('plannedStart'), field('plannedEnd'), field('priority')] },
       { key: 'estrich', label: 'Estrich', fields: [field('screedType'), field('construction'), field('nominalThicknessMm'), field('strengthClass')] },
-      { key: 'eigene', label: 'Eigene Felder', fields: [field('bauherrNummer', true), field('farbe')] },
+      { key: 'baustelle', label: 'Baustelle', fields: [field('buildingAccess'), field('mixingSite'), { ...field('waterOnSite'), type: 'boolean' }, field('residualSand')] },
+      { key: 'eigene', label: 'Eigene Felder', fields: [field('bauherrNummer', true), field('farbe'), { ...field('anfahrt'), type: 'textarea' }, { ...field('kranstellplatz'), builtin: false }] },
+      { key: 'bemerkungen', label: 'Bemerkungen', fields: [{ ...field('hinweise'), type: 'textarea' }, { ...field('semiTrailerAccess'), type: 'boolean', builtin: true }] },
     ],
   };
 
-  it('Eckdaten mit Pflichtfeldern, Ausführung getrennt, übrige Felder je Gruppe', () => {
-    const { primary, schedule, more } = splitSchema(schema);
-    expect(primary.groups.map((g) => g.fields.map((f) => f.key))).toEqual([['objectType', 'floors', 'totalArea', 'screedType', 'nominalThicknessMm', 'bauherrNummer']]);
-    expect(schedule.groups.map((g) => g.fields.map((f) => f.key))).toEqual([['plannedStart', 'plannedEnd', 'priority']]);
-    expect(more.groups.map((g) => [g.label, g.fields.map((f) => f.key)])).toEqual([['Estrich', ['construction', 'strengthClass']], ['Eigene Felder', ['farbe']]]);
+  it('Objekt und Estrich, Baustellenbedingungen, Termine ohne Ausführung von/bis, Freitexte zuletzt', () => {
+    const { object, conditions, schedule, texts } = splitSchema(schema);
+    expect(object.groups.map((g) => [g.label, g.fields.map((f) => f.key)])).toEqual([
+      ['Bauvorhaben', ['objectType', 'floors', 'totalArea']],
+      ['Estrich', ['screedType', 'construction', 'nominalThicknessMm', 'strengthClass']],
+      ['Eigene Felder', ['bauherrNummer', 'farbe', 'kranstellplatz']],
+    ]);
+    expect(conditions.groups.map((g) => g.fields.map((f) => f.key))).toEqual([['buildingAccess', 'mixingSite', 'waterOnSite', 'residualSand', 'semiTrailerAccess']]);
+    expect(schedule.groups.map((g) => g.fields.map((f) => f.key))).toEqual([['desiredDate', 'priority']]);
+    expect(texts.groups.map((g) => [g.label, g.fields.map((f) => f.key)])).toEqual([['Eigene Felder', ['anfahrt']], ['Bemerkungen', ['hinweise']]]);
+    // Kein Feld doppelt, Ausführung von/bis bei der Anlage nicht gefragt.
+    const keys = [object, conditions, schedule, texts].flatMap((p) => p.groups.flatMap((g) => g.fields.map((f) => f.key)));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).not.toContain('plannedStart');
+    expect(keys).not.toContain('plannedEnd');
   });
 
   it('leere Bereiche entfallen', () => {
-    const { schedule, more } = splitSchema({ ...schema, groups: [{ key: 'x', label: 'X', fields: [field('objectType')] }] });
+    const { conditions, schedule, texts } = splitSchema({ ...schema, groups: [{ key: 'x', label: 'X', fields: [field('objectType')] }] });
     expect(schedule.groups).toEqual([]);
-    expect(more.groups).toEqual([]);
+    expect(conditions.groups).toEqual([]);
+    expect(texts.groups).toEqual([]);
   });
 });
 

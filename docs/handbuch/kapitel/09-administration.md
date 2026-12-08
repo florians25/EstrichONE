@@ -130,7 +130,7 @@ Wichtige Rechte im Überblick:
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
   Basisdaten, die Pfeile ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die Auswahl für
   alle. Alle übrigen Felder stehen in der Bauakte unter **Alle Basisdaten**. Ab Werk gilt die Vorgabe Estrichart,
-  Nenndicke, Gesamtfläche, Fußbodenheizung und Ausführung von; **Vorgabe wiederherstellen** kehrt dorthin zurück.
+  Nenndicke, Gesamtfläche, Fußbodenheizung und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin zurück.
   Die **Bemerkungen** sind kein wählbares Feld: Sie stehen in jeder Bauakte immer sichtbar, auch wenn noch nichts
   eingetragen ist.
 - **Textbausteine**: wiederkehrende Texte für Notizen, Helpdesk-Antworten und Schreiben.

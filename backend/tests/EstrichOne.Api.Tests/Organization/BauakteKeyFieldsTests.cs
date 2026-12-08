@@ -31,7 +31,7 @@ public sealed class BauakteKeyFieldsTests(PostgresFixture postgres) : IAsyncLife
         var settings = await admin.GetFromJsonAsync<BauakteKeyFieldsResponse>("/api/v1/forms/bauakte/key-fields", TestJson.Options, Ct);
         settings!.IsDefault.ShouldBeTrue();
         settings.MaxCount.ShouldBe(5);
-        settings.KeyFields.ShouldBe(["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"]);
+        settings.KeyFields.ShouldBe(["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"]);
         settings.DefaultKeyFields.ShouldBe(settings.KeyFields);
         settings.Available.ShouldContain(f => f.Key == "objectType" && f.Label == "Objektart" && f.Group == "Bauvorhaben");
 
@@ -81,7 +81,7 @@ public sealed class BauakteKeyFieldsTests(PostgresFixture postgres) : IAsyncLife
         using var reset = await admin.PutAsJsonAsync("/api/v1/forms/bauakte/key-fields", new { keyFields = (string[]?)null }, Ct);
         var restored = await reset.Content.ReadFromJsonAsync<BauakteKeyFieldsResponse>(TestJson.Options, Ct);
         restored!.IsDefault.ShouldBeTrue();
-        restored.KeyFields.ShouldBe(["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"]);
+        restored.KeyFields.ShouldBe(["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"]);
     }
 
     [Theory]

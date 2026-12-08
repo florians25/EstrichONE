@@ -1307,3 +1307,8 @@ li[data-dot] { display: flex; align-items: center; }
 @container (max-width: 60rem) { .eoItemSide { flex-basis: 100%; } }
 .eoItemSide .sapUiFormCLContent { padding-top: 0; }
 .eoBreakAll { word-break: break-all; }
+
+/* Fotos zu einem Feld der Basisdaten (Mischplatz): Vorschaubilder mit Entfernen. */
+.eoFieldPhotos { gap: 0.5rem; margin: 0.25rem 0; }
+.eoFieldPhotoItem { align-items: center; }
+.eoFieldPhoto img, img.eoFieldPhoto { object-fit: cover; border-radius: 0.25rem; border: 1px solid var(--sapList_BorderColor); }

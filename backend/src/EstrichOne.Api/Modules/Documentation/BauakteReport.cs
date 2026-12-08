@@ -496,7 +496,9 @@ internal sealed class BauakteReportBuilder(
             new("Ansprechpartner vor Ort", info.SiteContactName is null && info.SiteContactPhone is null
                 ? Missing : Join("\n", info.SiteContactName, info.SiteContactPhone is null ? null : $"Tel. {info.SiteContactPhone}")),
             new("Zuständig", info.ResponsibleName ?? "nicht zugewiesen"),
-            new("Ausführung", info.PlannedStart is null && info.PlannedEnd is null ? null
+            // Ausführung: erfasster Zeitraum, sonst aus der Einsatzplanung (erster bis letzter Einsatz).
+            new("Ausführung", info.PlannedStart is null && info.PlannedEnd is null
+                ? planned is { Count: > 0 } ? $"{Period(planned.Min(a => a.Day), planned.Max(a => a.Day))}\nlaut Einsatzplanung" : null
                 : info.PlannedEnd is null ? $"ab {Date(info.PlannedStart)}" : info.PlannedStart is null ? $"bis {Date(info.PlannedEnd)}"
                 : $"{Date(info.PlannedStart)} bis {Date(info.PlannedEnd)}"),
             new("Nächster Einsatz", planned is null ? null : next is null
@@ -585,6 +587,12 @@ internal sealed class BauakteReportBuilder(
                         continue;
                     }
 
+                    // „Wo“ bei Wasser und Strom entfällt bei „nein“ (der Server leert es dann ohnehin).
+                    if ((f.Key == "waterOnSiteLocation" && data.Project.WaterOnSite == false) || (f.Key == "powerOnSiteLocation" && data.Project.PowerOnSite == false))
+                    {
+                        continue;
+                    }
+
                     // Mehrzeilige Felder sind Bemerkungen.
                     (f.Type == "textarea" ? remarks : items).Add(new(f.Label, Format(f, v, lists)));
                 }
@@ -612,6 +620,22 @@ internal sealed class BauakteReportBuilder(
                 figures.Add(("Weitere Angaben", [.. orphans.Select(c => new Field(c.Key, Format(new FormFieldInfo(c.Key, c.Key, "text", null, null), c.Value, lists)))]));
             }
         }
+
+        // Fotos zum Mischplatz (Basisdaten, Baustellenbedingungen): kleine Bildreihe unter „Baustelle“.
+        var mixingPhotos = new List<ReportPhoto>();
+        if (data?.Project.MixingSitePhotoIds is { Count: > 0 } mixingIds)
+        {
+            var files = await db.Set<FileRecord>().AsNoTracking()
+                .Where(f => mixingIds.Contains(f.Id) && f.BauakteId == info.Id && f.Kind == FileKind.Photo && f.State == FileState.Stored)
+                .ToListAsync(cancellationToken);
+            foreach (var file in files.OrderBy(f => mixingIds.ToList().IndexOf(f.Id)))
+            {
+                mixingPhotos.Add(new ReportPhoto(await photoSource.LoadAsync(file, cancellationToken),
+                    $"Mischplatz, Foto {mixingPhotos.Count + 1}", [PdfReport.DateTime(file.CapturedAt ?? file.CreatedAt), file.Caption]));
+            }
+        }
+
+        var photosPerRow = (await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow;
 
         // Kunde (Name steht im Steckbrief)
         var customer = new List<Field>();
@@ -690,6 +714,16 @@ internal sealed class BauakteReportBuilder(
 
             Block("Bauvorhaben", project);
             Block("Baustelle", site);
+            if (mixingPhotos.Count > 0)
+            {
+                if (Filled(site).Count == 0)
+                {
+                    SectionHead(section, "Baustelle");
+                }
+
+                SubHead(section, "Fotos zum Mischplatz");
+                ReportPhotos.AddGrid(section, width, Math.Max(photosPerRow, 3), mixingPhotos);
+            }
             if (customer.Count > 0 || persons.Count > 0)
             {
                 SectionHead(section, "Kunde");
@@ -864,7 +898,8 @@ internal sealed class BauakteReportBuilder(
     }
 
     private static string? Period(DateOnly? from, DateOnly? to) =>
-        from is null && to is null ? null : from is null ? $"bis {Date(to)}" : to is null ? $"ab {Date(from)}" : $"{Date(from)} bis {Date(to)}";
+        from is null && to is null ? null : from is null ? $"bis {Date(to)}" : to is null ? $"ab {Date(from)}"
+        : from == to ? Date(from) : $"{Date(from)} bis {Date(to)}";
 
     private static string SafeName(string value)
     {

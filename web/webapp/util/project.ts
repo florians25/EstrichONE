@@ -15,7 +15,7 @@ import type Control from "sap/ui/core/Control";
 import { area, parseNumber } from "./format";
 import { floorChoices, joinFloors } from "./floors";
 import type { Field } from "./forms";
-import type { FormSchema, SchemaField } from "./formSchema";
+import { textMaxLength, type FormSchema, type SchemaField } from "./formSchema";
 
 export interface BauakteProject {
 	objectType?: string | null;
@@ -32,6 +32,17 @@ export interface BauakteProject {
 	priority?: string | null;
 	waterOnSite?: boolean | null;
 	powerOnSite?: boolean | null;
+	/** Wunschtermin des Kunden (ISO-Datum); die Ausführung ergibt sich aus der Planung. */
+	desiredDate?: string | null;
+	buildingAccess?: string | null;
+	mixingSite?: string | null;
+	/** Fotos zum Mischplatz (Datei-IDs dieser Bauakte). */
+	mixingSitePhotoIds?: string[] | null;
+	semiTrailerAccess?: boolean | null;
+	semiTrailerNote?: string | null;
+	waterOnSiteLocation?: string | null;
+	powerOnSiteLocation?: string | null;
+	residualSand?: string | null;
 	/** Eigene Felder aus dem Formular-Designer. */
 	custom?: Record<string, unknown> | null;
 }
@@ -173,64 +184,98 @@ function floorPicker(id: string): MultiComboBox {
 		items: floorChoices(null, []).map((f) => new Item({ key: f, text: f })) });
 }
 
+/** Optionen für schemaWizardControls. */
+export interface WizardControlOptions {
+	/** Ja/Nein-Felder als Auswahl „Keine Angabe, Ja, Nein“ statt Ankreuzfeld (damit „nein“ ausdrückbar ist). */
+	yesNo?: boolean;
+	/** Zusätzliches Element unter einem Feld (z. B. Fotos zum Mischplatz). */
+	extra?: (field: SchemaField) => Control | null;
+	/** Gruppenüberschriften weglassen (eine Gruppe je Formular). */
+	noTitles?: boolean;
+}
+
 /** Steuerelemente für den Anlage-Assistenten aus dem Formular-Schema (Gruppen als Zwischenüberschriften). */
-export function schemaWizardControls(schema: FormSchema, prefix: string, onChange: () => void):
+export function schemaWizardControls(schema: FormSchema, prefix: string, onChange: () => void, options: WizardControlOptions = {}):
 	{ content: Control[]; read: () => Record<string, unknown>; missing: () => string[] } {
 	const content: Control[] = [];
-	const readers: { field: SchemaField; read: () => unknown }[] = [];
+	const readers: { field: SchemaField; read: () => unknown; parts: Control[] }[] = [];
+	const visible = (f: SchemaField): boolean => {
+		if (!f.showIf) return true;
+		const owner = readers.find((r) => r.field.key === f.showIf);
+		return !owner || owner.read() === true;
+	};
+	const applyVisibility = () => {
+		for (const r of readers) for (const c of r.parts) c.setVisible(visible(r.field));
+	};
+	const changed = () => {
+		applyVisibility();
+		onChange();
+	};
 	for (const g of schema.groups) {
-		content.push(formTitle(g.label));
+		if (!options.noTitles) content.push(formTitle(g.label));
 		for (const f of g.fields) {
 			const id = `${prefix}F_${f.key}`;
 			let control: Control;
 			let read: () => unknown;
-			const options = f.list ? schema.lists[f.list] ?? [] : [];
+			const options_ = f.list ? schema.lists[f.list] ?? [] : [];
 			switch (f.type) {
 				case "select": {
-					const sel = new Select(id, { width: "100%", forceSelection: false, items: [new Item({ key: "", text: "–" }), ...options.map((o) => new Item({ key: o.key, text: o.label }))] });
-					sel.attachChange(onChange);
+					const sel = new Select(id, { width: "100%", forceSelection: false, items: [new Item({ key: "", text: "–" }), ...options_.map((o) => new Item({ key: o.key, text: o.label }))] });
+					sel.attachChange(changed);
 					control = sel; read = () => sel.getSelectedKey() || null; break;
 				}
 				case "boolean": {
+					if (options.yesNo) {
+						const sel = new Select(id, { width: "100%", forceSelection: false, selectedKey: "", items: [
+							new Item({ key: "", text: "Keine Angabe" }), new Item({ key: "yes", text: "Ja" }), new Item({ key: "no", text: "Nein" })] });
+						sel.attachChange(changed);
+						control = sel; read = () => (sel.getSelectedKey() === "yes" ? true : sel.getSelectedKey() === "no" ? false : null); break;
+					}
 					const cb = new CheckBox(id, { text: f.label });
-					cb.attachSelect(onChange);
+					cb.attachSelect(changed);
 					control = cb; read = () => (cb.getSelected() ? true : null); break;
 				}
 				case "date": {
 					const dp = new DatePicker(id, { width: "100%", valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy" });
-					dp.attachChange(onChange);
+					dp.attachChange(changed);
 					control = dp; read = () => dp.getValue() || null; break;
 				}
 				case "textarea": {
-					const ta = new TextArea(id, { rows: 2, width: "100%", maxLength: 2000, placeholder: f.help ?? "" });
-					ta.attachLiveChange(onChange);
+					const ta = new TextArea(id, { rows: 3, width: "100%", maxLength: f.builtin ? 1000 : 2000, placeholder: f.help ?? "", growing: true, growingMaxLines: 8 });
+					ta.attachLiveChange(changed);
 					control = ta; read = () => ta.getValue().trim() || null; break;
 				}
 				case "number": case "integer": {
 					const inp = new Input(id, { width: "100%", description: f.unit ?? "", fieldWidth: f.unit ? "70%" : "100%", textAlign: "End" });
-					inp.attachLiveChange(onChange);
+					inp.attachLiveChange(changed);
 					control = inp; read = () => { const v = parseNumber(inp.getValue()); return v == null ? null : f.type === "integer" ? Math.round(v) : v; }; break;
 				}
 				default: {
 					if (f.key === "floors" && f.path === "project.floors" && f.type === "text") {
 						// Geschosse werden gewählt, nicht getippt.
 						const mc = floorPicker(id);
-						mc.attachSelectionFinish(onChange);
+						mc.attachSelectionFinish(changed);
 						control = mc; read = () => joinFloors(mc.getSelectedKeys()); break;
 					}
-					const inp = new Input(id, { width: "100%", maxLength: 2000, placeholder: f.help ?? "", showSuggestion: options.length > 0,
-						suggestionItems: options.map((o) => new Item({ text: o.label })) });
-					inp.attachLiveChange(onChange);
+					const inp = new Input(id, { width: "100%", maxLength: textMaxLength(f), placeholder: f.help ?? "", showSuggestion: options_.length > 0,
+						suggestionItems: options_.map((o) => new Item({ text: o.label })) });
+					inp.attachLiveChange(changed);
 					control = inp; read = () => inp.getValue().trim() || null;
 				}
 			}
-			content.push(new Label({ text: f.type === "boolean" ? "" : f.label, labelFor: control, required: !!f.required }), control);
-			readers.push({ field: f, read });
+			const label = new Label({ text: f.type === "boolean" && !options.yesNo ? "" : f.label, labelFor: control, required: !!f.required });
+			const parts: Control[] = [label, control];
+			const extra = options.extra?.(f);
+			if (extra) parts.push(new Label({ text: "" }), extra);
+			content.push(...parts);
+			const field = f;
+			readers.push({ field, read: () => (visible(field) ? read() : null), parts });
 		}
 	}
+	applyVisibility();
 	return {
 		content,
 		read: () => Object.fromEntries(readers.map((r) => [r.field.key, r.read()])),
-		missing: () => readers.filter((r) => r.field.required && (r.read() === null || r.read() === "")).map((r) => r.field.label),
+		missing: () => readers.filter((r) => r.field.required && visible(r.field) && (r.read() === null || r.read() === "")).map((r) => r.field.label),
 	};
 }
