@@ -77,6 +77,7 @@ struct NewDiaryEntryView: View {
                 }
                 DiaryMediaSection(bauakteId: bauakteId, attached: $media, error: $error)
             }
+            .defaultScrollAnchor(shotScene == "tagebuch-medien" ? .bottom : nil)
             .errorBanner($error)
             .navigationTitle("Bautagebuch")
             .navigationBarTitleDisplayMode(.inline)
@@ -91,7 +92,7 @@ struct NewDiaryEntryView: View {
             .task {
                 await restoreDraft()
                 // Mit wiederhergestelltem Entwurf bleibt die Tastatur zu, damit der Hinweis zu sehen ist.
-                focused = restoredAt == nil && shotScene != "tagebuch-diktat"
+                focused = restoredAt == nil && shotScene != "tagebuch-diktat" && shotScene != "tagebuch-medien"
             }
             .autosavesDraft(keeper, value: draft)
             .keepsScreenAwake()
@@ -113,8 +114,9 @@ struct NewDiaryEntryView: View {
             restoredAt = Date.now.addingTimeInterval(-25 * 60)
             return
         }
-        if shotScene == "tagebuch-neu" {
+        if shotScene == "tagebuch-medien" {
             // Zwei Demofotos des Einfamilienhauses als bereits aufgenommene Medien.
+            text = "Estrich im OG eingebracht, Randstreifen nachgesetzt."
             media = ["0193a1b2-de00-7000-8000-00000000a003", "0193a1b2-de00-7000-8000-00000000a005"].compactMap(UUID.init(uuidString:))
             return
         }
