@@ -4,12 +4,12 @@
 #   docker run -d --name estrichone-backup-target --restart unless-stopped -p 8444:8443 -v estrichone-backup-target:/data ghcr.io/florians25/estrichone-backup-target:latest
 # rest-server aus den Quellen mit aktuellem Go bauen (das offizielle Image bringt einen veralteten Go-Compiler mit
 # bekannten Schwachstellen in der Standardbibliothek mit). Version und Basis-Image fest (Digest).
-FROM golang:1.27-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb AS rest-server
+FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS rest-server
 ARG REST_SERVER_VERSION=v0.14.0
 RUN CGO_ENABLED=0 GOBIN=/out go install -trimpath -ldflags "-s -w" github.com/restic/rest-server/cmd/rest-server@${REST_SERVER_VERSION} \
  && test -x /out/rest-server
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS build
 WORKDIR /src
 COPY global.json ./
 COPY backend/Directory.Build.props backend/Directory.Packages.props backend/
@@ -21,7 +21,7 @@ RUN dotnet publish backend/src/EstrichOne.Archive/EstrichOne.Archive.csproj --co
       -p:Version=${ESTRICHONE_VERSION}
 
 # Ohne Shell und Paketmanager, Benutzer app (UID 1654); „extra“ enthält die Zeitzonendaten (Europe/Berlin).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:9b755ea799ae649141a073e30d8b62d8095a5465af2b7694d17866e8c05131d8
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:34effe1dcde0312696c4d45bcb8782f8b3f8dbc7b05510e4c80b3d7ba23252b6
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=rest-server /out/rest-server /usr/local/bin/rest-server
