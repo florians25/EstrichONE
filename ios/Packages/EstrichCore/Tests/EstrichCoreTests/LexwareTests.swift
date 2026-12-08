@@ -214,7 +214,7 @@ struct LexwareAssignmentTests {
         #expect(!Lexware.visible(modules: on, permissions: ["bauakten.read", "diary.write"]), "Mitarbeiter Baustelle: ausgeblendet")
         #expect(!Lexware.visible(modules: AppModules(states: ["lexware": false]), permissions: ["invoices.read"]))
         #expect(Lexware.visible(modules: on, permissions: ["invoices.read"]))
-        let legacy = try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(response.utf8))
+        let legacy = try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(#"{"vouchers":[]}"#.utf8))
         #expect(Lexware.canOpen(legacy), "ältere Server ohne Angabe: der Server prüft beim Öffnen")
         let denied = try JSONCoding.decoder.decode(BauakteLexware.self, from: Data(#"{"vouchers":[],"canOpen":false}"#.utf8))
         #expect(!Lexware.canOpen(denied))

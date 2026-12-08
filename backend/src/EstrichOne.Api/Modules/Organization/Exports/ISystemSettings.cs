@@ -302,7 +302,8 @@ public static class BauaktePhaseKeys
 }
 
 /// <summary>
-/// Serverschalter zu Status der Bauakte (Abschnitt <c>EstrichOne:Bauakten</c>). <see cref="DryingPhases"/> aus (Vorgabe): Die
+/// Serverschalter zu Status der Bauakte (Abschnitt <c>EstrichOne:Bauakten</c>), Vorgabe für das Modul „Trocknung und Belegreife“
+/// (Einstellungen › Module), solange dort nichts gespeichert ist. <see cref="DryingPhases"/> aus (Vorgabe): Die
 /// Status „Trocknung“ und „Belegreif“ sind vorerst deaktiviert. Sie erscheinen nicht im Statusfluss, nicht als nächster Schritt
 /// und nicht in Auswahl und Filtern; „In Ausführung“ führt direkt zu „Abgenommen“. Automatiken setzen sie nicht, Bauakten in
 /// diesen Status kommen auf „In Ausführung“ (mit Vermerk im Verlauf). Messdaten (CM-Messungen, Räume) bleiben unverändert.
@@ -315,8 +316,17 @@ public sealed class PhaseAvailabilityOptions
     /// <summary>Status „Trocknung“ und „Belegreif“ anbieten.</summary>
     public bool DryingPhases { get; set; }
 
-    /// <summary>Auf diesem Server nicht verfügbare Status (Schlüssel wie <c>phase</c>).</summary>
+    /// <summary>Auf diesem Server nicht verfügbare Status (Schlüssel wie <c>phase</c>), ohne Modulschalter (nur Serverschalter).</summary>
     public IReadOnlyList<string> Unavailable => DryingPhases ? [] : BauaktePhaseKeys.Drying;
+
+    /// <summary>
+    /// Modul „Trocknung und Belegreife“ wirksam: der gespeicherte Schalter, sonst die Vorgabe dieses Serverschalters (ältere
+    /// Installationen behalten so ihren bisherigen Stand).
+    /// </summary>
+    public ModuleSettings Apply(ModuleSettings modules) => modules.DryingPhases is null ? modules with { DryingPhases = DryingPhases } : modules;
+
+    /// <summary>Nicht verfügbare Status nach dem Modul „Trocknung und Belegreife“ (Einstellungen › Module).</summary>
+    public IReadOnlyList<string> UnavailableFor(ModuleSettings modules) => (modules.DryingPhases ?? DryingPhases) ? [] : BauaktePhaseKeys.Drying;
 }
 
 /// <summary>
@@ -554,6 +564,13 @@ public sealed record ModuleSettings
     /// <summary>Stundenzettel (setzt Personal voraus). Zunächst aus.</summary>
     public bool Timesheets { get; init; }
 
+    /// <summary>
+    /// Status „Trocknung“ und „Belegreif“ (Modul „Trocknung und Belegreife“). Nicht gespeichert (ältere Installationen): Vorgabe des
+    /// Serverschalters <see cref="PhaseAvailabilityOptions.DryingPhases"/> (ab Werk aus); wirksam setzt sie
+    /// <see cref="PhaseAvailabilityOptions.Apply"/>.
+    /// </summary>
+    public bool? DryingPhases { get; init; }
+
     /// <summary>Eingeschaltet? Kernmodule und unbekannte Schlüssel gelten als eingeschaltet.</summary>
     public bool IsEnabled(string key) => key switch
     {
@@ -590,6 +607,7 @@ public sealed record ModuleSettings
         AppModules.LexwareStatus => LexwareStatus,
         AppModules.Subcontractors => Subcontractors,
         AppModules.Timesheets => Timesheets,
+        AppModules.DryingPhases => DryingPhases == true,
         _ => true,
     };
 
@@ -628,6 +646,7 @@ public sealed record ModuleSettings
         AppModules.LexwareStatus => this with { LexwareStatus = on },
         AppModules.Subcontractors => this with { Subcontractors = on },
         AppModules.Timesheets => this with { Timesheets = on },
+        AppModules.DryingPhases => this with { DryingPhases = on },
         _ => this,
     };
 

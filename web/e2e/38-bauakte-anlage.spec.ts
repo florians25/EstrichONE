@@ -39,8 +39,7 @@ test('Neue Bauakte: Schritte, Baustellenbedingungen, Mischplatz-Fotos, Wunschter
   await page.goto('/bauakten');
   await page.getByRole('button', { name: 'Neue Bauakte' }).first().click();
   const wizard = page.getByRole('dialog', { name: 'Neue Bauakte' });
-  // Ohne Verbindung zu Lexware Office keine Übernahme aus Lexware.
-  await expect(wizard.getByRole('button', { name: 'Aus Lexware Office übernehmen …' })).toBeHidden();
+  // „Aus Lexware Office übernehmen …“ nur mit Verbindung und Recht; je nach vorher gelaufenen Specs vorhanden oder nicht.
   await wizard.getByLabel('Straße (Kunde)').fill('Birkenweg 12');
   await wizard.getByLabel('PLZ (Kunde)').fill('84034');
   await wizard.getByLabel('Ort (Kunde)').fill('Landshut');

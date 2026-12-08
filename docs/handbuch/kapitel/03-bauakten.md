@@ -24,10 +24,11 @@ an vielen Stellen automatisch. Die Status sind in vier Gruppen geordnet:
 | | **Pausiert** | Vorübergehend angehalten, z. B. weil die Baustelle nicht frei ist. |
 | | **Storniert** | Der Auftrag ist entfallen (mit Grund). Mit **Storno aufheben** lässt er sich wiederherstellen. |
 
-Die Status **Trocknung** und **Belegreif** sind vorerst deaktiviert. Sie erscheinen weder im Statusfluss noch in der
+Die Status **Trocknung** und **Belegreif** gibt es nur, wenn in **Einstellungen** → **Module** das Modul **Trocknung und
+Belegreife** eingeschaltet ist (ab Werk aus). Ist es ausgeschaltet, erscheinen sie weder im Statusfluss noch in der
 Statusauswahl, in den Reitern der Liste oder in den Apps; auf **In Ausführung** folgt direkt **Abgenommen**. CM-Messungen
 und der Stand der Räume (eingebracht, belegreif) werden weiter erfasst und angezeigt, ändern den Status aber nicht.
-Bauakten, die noch in einem dieser Status standen, hat EstrichONE auf **In Ausführung** gestellt; im Verlauf steht dazu
+Bauakten, die noch in einem dieser Status standen, stellt EstrichONE auf **In Ausführung**; im Verlauf steht dazu
 „Automatisch: Status „Trocknung“ und „Belegreif“ vorerst deaktiviert“.
 
 Abgeschlossene, stornierte und abgelehnte Bauakten heißen **Altakten**. Sie bleiben vollständig erhalten und sind über die
@@ -235,7 +236,7 @@ Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf d
 Ansprechpartner vor Ort). Der Bericht zeigt nur, was Sie sehen dürfen: Einsatzplanung nur mit eingeschaltetem Modul
 „Disposition und Kolonnenplanung“ und dem Recht „Einsatzplanung sehen“, Lexware Office nur mit eingeschaltetem Modul Lexware Office und
 dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, Erstbegehung und Belegreife nur mit eingeschaltetem Modul
-„Erstbegehung und Protokolle“. Offene Mängel und Aufgaben
+„Erstbegehung“. Offene Mängel und Aufgaben
 erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Bericht vom Server.
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
@@ -412,8 +413,10 @@ Alles zur Erstbegehung steht im eigenen Reiter **Dokumentation** → **Erstbegeh
 - **Nicht erforderlich** vermerkt, dass keine Erstbegehung nötig ist (mit optionaler Begründung); **Vermerk aufheben**
   macht das rückgängig.
 
-Ist in **Einstellungen** → **Module** „Erstbegehung und Protokolle“ ausgeschaltet, entfallen die Reiter
-**Erstbegehung** und **CM-Messungen**.
+Ist in **Einstellungen** → **Module** „Erstbegehung“ ausgeschaltet, entfallen die Reiter **Erstbegehung** und
+**CM-Messungen**, der Hinweis „Erstbegehung: Offen“ im Kopf, das Erstbegehungsprotokoll als PDF und die Terminart
+**Erstbegehung** in der Planung. Bereits erfasste Erstbegehungen und geplante Termine bleiben gespeichert und erscheinen
+nach dem Einschalten wieder.
 
 So führen Sie die Erstbegehung durch:
 

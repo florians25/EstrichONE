@@ -177,7 +177,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
                      // Bemerkungen stehen immer als eigener Block, auch leer
                      "Bemerkungen Keine Bemerkungen",
                      // Wichtigste Angaben ohne Wert: „nicht erfasst“
-                     "Steckbrief Estrichart nicht erfasst", "Nenndicke nicht erfasst", "Ausführung nicht erfasst",
+                     "Steckbrief Estrichart nicht erfasst", "Nenndicke nicht erfasst", "Wunschtermin nicht erfasst",
                  })
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");

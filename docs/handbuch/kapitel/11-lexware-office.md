@@ -44,8 +44,9 @@ Die Rechte stehen unter **Rollen und Rechte** im Bereich **Lexware Office**. Sie
 | Kunden aus Lexware übernehmen | Kontakte aus Lexware Office als Kunden anlegen, einzeln oder alle auf einmal (zusätzlich ist das Recht nötig, Kunden zu bearbeiten) |
 | Lexware Office einrichten | Schlüssel, Vorgaben und den Kundenabgleich in der Verwaltung |
 
-Die Standardrolle **Büro** hat alle Rechte außer der Einrichtung, die **Bauleitung** sieht Belege und Beträge und öffnet
-PDFs. Die Rolle **Baustelle** und Rollen, die nur Baustellenrechte haben, erhalten kein Recht aus diesem Bereich. Für
+Die Standardrolle **Büro und Bauleitung** hat alle Rechte außer der Einrichtung. Die Vorlage **Bauleitung** für neue
+Rollen sieht Belege und Beträge und öffnet PDFs. Die Rolle **Baustelle**, die Vorlagen **Kolonnenführer** und
+**Mitarbeiter Baustelle** sowie Rollen, die nur Baustellenrechte haben, erhalten kein Recht aus diesem Bereich. Für
 Mitarbeiter auf der Baustelle ist Lexware Office damit ganz ausgeblendet: keine Schaltfläche in der Bauakte, kein
 Abschnitt am Kunden, keine Beträge in den Apps und im PDF der Bauakte. Der Server prüft jedes Recht selbst, auch bei
 Zugriffen aus den Apps.
