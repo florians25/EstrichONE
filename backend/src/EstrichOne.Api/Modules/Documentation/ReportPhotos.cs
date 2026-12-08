@@ -88,6 +88,37 @@ public sealed partial class ReportPhotos
         }
     }
 
+    /// <summary>Kleine Fassung für Miniaturen (z. B. Fotos im Bautagebuch): Vorschau <c>thumb</c>, sonst wie <see cref="LoadAsync"/>.</summary>
+    public async Task<PdfImageResult> LoadThumbnailAsync(FileRecord file, CancellationToken cancellationToken)
+    {
+        if (file.Kind == FileKind.Photo)
+        {
+            try
+            {
+                var path = storage.VariantPath(file.Id, "thumb");
+                if (File.Exists(path))
+                {
+                    var prepared = PdfImages.PreparePhoto(await File.ReadAllBytesAsync(path, cancellationToken));
+                    if (prepared.Image is not null)
+                    {
+                        return prepared;
+                    }
+                }
+            }
+            catch (IOException exception)
+            {
+                LogUnavailable(logger, file.Id, exception.Message);
+            }
+        }
+
+        return await LoadAsync(file, cancellationToken);
+    }
+
+    /// <summary>Videolänge als „m:ss“ bzw. „h:mm:ss“ (für Hinweise im PDF).</summary>
+    public static string? Duration(int? seconds) => seconds is not > 0 ? null
+        : seconds >= 3600 ? $"{seconds / 3600}:{seconds % 3600 / 60:00}:{seconds % 60:00}"
+        : $"{seconds / 60}:{seconds % 60:00}";
+
     /// <summary>
     /// Raster mit 1 bis 3 Spalten. Jede Zelle hält Bild und Bildunterschrift zusammen; eine Tabellenzeile wird von MigraDoc
     /// nicht über einen Seitenumbruch geteilt, und die Bildhöhe ist so begrenzt, dass zwei Zeilen auf eine Seite passen.

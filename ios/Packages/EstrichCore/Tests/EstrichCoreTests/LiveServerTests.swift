@@ -276,7 +276,13 @@ struct LiveServerTests {
         let device = try await syncingAccount()
         let service = BauakteService(store: device.store, files: device.files, userId: device.userId)
         let bauakte = try await service.create(NewBauakte(title: "Prüfungen Integrationstest"))
-        try await service.addDiaryEntry(NewDiaryEntry(day: "2026-10-20", text: "Estrich eingebracht", weather: .cloudy, temperatureCelsius: 12), to: bauakte)
+        // Foto und Video des Tages: zuerst auf dem Gerät gespeichert, im Eintrag verknüpft, offline übertragen.
+        let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+        let photo = try await service.addPhoto(png, to: bauakte, capturedAt: Date(), contentType: "image/png", caption: "Einbau EG")
+        let movie = Data([0, 0, 0, 0x18] + Array("ftypisom".utf8) + Array(repeating: 0, count: 2048))
+        let video = try await service.addVideo(movie, to: bauakte, capturedAt: Date(), caption: "Einbau EG", durationSeconds: 42.4)
+        let entry = try await service.addDiaryEntry(NewDiaryEntry(day: "2026-10-20", text: "Estrich eingebracht", weather: .cloudy, temperatureCelsius: 12,
+                                                                  photoFileIds: [photo], videoFileIds: [video]), to: bauakte)
         let cm = try await service.addCmMeasurement(to: bauakte, location: "Bad", binder: .calciumSulfate, heated: true, thicknessMm: 50,
                                                     measuredCmPercent: 0.3)
         let initial = try await service.addInitialInspection(to: bauakte, notRequired: false, checks: [.substrate: .ok, .access: .notOk],
@@ -292,6 +298,10 @@ struct LiveServerTests {
         #expect(try await service.inspections(of: bauakte).first { $0.id == initial }?.checks[.access] == .notOk)
         #expect(try await service.inspections(of: bauakte).first { $0.id == initial }?.notes == "Erste Zeile\nZweite Zeile")
         #expect(try await service.diary(of: bauakte).first?.weather == .cloudy)
+        let diary = try #require(try await service.diary(of: bauakte).first { $0.id == entry })
+        #expect(diary.photoFileIds == [photo] && diary.videoFileIds == [video] && diary.syncState == .synced)
+        let clip = try #require(try await service.files(of: bauakte).first { $0.id == video })
+        #expect(clip.durationSeconds == 42 && clip.isStoredOnServer)
 
         let history = try await device.client.history(of: bauakte)
         #expect(history.contains { $0.text.hasSuffix("hat das Bautagebuch für den 20.10.2026 ergänzt.") })

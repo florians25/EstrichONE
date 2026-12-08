@@ -25,6 +25,8 @@ struct NewDiaryEntryView: View {
     @State private var recordsTemperature = false
     @State private var temperature = 10
     @State private var workers = 0
+    /// Verknüpfte Fotos und Videos (bereits in der Bauakte gesichert).
+    @State private var media: [UUID] = []
     @State private var error: String?
     @FocusState private var focused: Bool
 
@@ -73,7 +75,9 @@ struct NewDiaryEntryView: View {
                     }
                     Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
                 }
+                DiaryMediaSection(bauakteId: bauakteId, attached: $media, error: $error)
             }
+            .defaultScrollAnchor(shotScene == "tagebuch-medien" ? .bottom : nil)
             .errorBanner($error)
             .navigationTitle("Bautagebuch")
             .navigationBarTitleDisplayMode(.inline)
@@ -88,7 +92,7 @@ struct NewDiaryEntryView: View {
             .task {
                 await restoreDraft()
                 // Mit wiederhergestelltem Entwurf bleibt die Tastatur zu, damit der Hinweis zu sehen ist.
-                focused = restoredAt == nil && shotScene != "tagebuch-diktat"
+                focused = restoredAt == nil && shotScene != "tagebuch-diktat" && shotScene != "tagebuch-medien"
             }
             .autosavesDraft(keeper, value: draft)
             .keepsScreenAwake()
@@ -97,7 +101,7 @@ struct NewDiaryEntryView: View {
 
     private var draft: DiaryDraft {
         DiaryDraft(day: CalendarDay.string(day), text: text, weather: weather?.rawValue,
-                   temperature: recordsTemperature ? temperature : nil, workers: workers)
+                   temperature: recordsTemperature ? temperature : nil, workers: workers, media: media.isEmpty ? nil : media)
     }
 
     private func restoreDraft() async {
@@ -108,6 +112,12 @@ struct NewDiaryEntryView: View {
             weather = .cloudy
             workers = 3
             restoredAt = Date.now.addingTimeInterval(-25 * 60)
+            return
+        }
+        if shotScene == "tagebuch-medien" {
+            // Zwei Demofotos des Einfamilienhauses als bereits aufgenommene Medien.
+            text = "Estrich im OG eingebracht, Randstreifen nachgesetzt."
+            media = ["0193a1b2-de00-7000-8000-00000000a003", "0193a1b2-de00-7000-8000-00000000a005"].compactMap(UUID.init(uuidString:))
             return
         }
         if shotScene != nil { return }
@@ -124,6 +134,7 @@ struct NewDiaryEntryView: View {
             temperature = degrees
         }
         workers = stored.value.workers
+        media = stored.value.media ?? []
         restoredAt = stored.savedAt
     }
 
@@ -132,6 +143,7 @@ struct NewDiaryEntryView: View {
         weather = nil
         recordsTemperature = false
         workers = 0
+        media = []
         day = .now
         restoredAt = nil
         Task { await keeper.discardRestored() }
@@ -146,9 +158,12 @@ struct NewDiaryEntryView: View {
     private func save() async {
         guard let service = model.active?.service else { return }
         do throws(SiteRecordError) {
+            let videos = Set((try? await service.files(of: bauakteId))?.filter(\.isVideo).map(\.id) ?? [])
             try await service.addDiaryEntry(NewDiaryEntry(day: CalendarDay.string(day), text: text, weather: weather,
                                                           temperatureCelsius: recordsTemperature ? temperature : nil,
-                                                          workersPresent: workers == 0 ? nil : workers), to: bauakteId)
+                                                          workersPresent: workers == 0 ? nil : workers,
+                                                          photoFileIds: media.filter { !videos.contains($0) },
+                                                          videoFileIds: media.filter { videos.contains($0) }), to: bauakteId)
             model.active?.sync?.localChangeMade()
             await keeper.finish()
             onDone()
@@ -163,8 +178,21 @@ struct DiaryRow: View {
     var authorName: String?
     /// Datum in der Zeile, wenn kein Abschnittskopf es zeigt.
     var showsDate = false
+    /// Verknüpfte Fotos und Videos (soweit auf dem Gerät bekannt), als Miniaturen unter dem Text.
+    var media: [FileItem] = []
+    var onOpenMedia: ((FileItem) -> Void)?
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            summary
+            if !media.isEmpty {
+                DiaryMediaStrip(files: media, onOpen: onOpenMedia)
+            }
+        }
+        .padding(.vertical, Space.xs)
+    }
+
+    private var summary: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
                 if showsDate {
@@ -189,7 +217,6 @@ struct DiaryRow: View {
                 Text(meta.joined(separator: ", ")).font(Typo.meta).foregroundStyle(Theme.textSecondary)
             }
         }
-        .padding(.vertical, Space.xs)
         .accessibilityElement(children: .combine)
     }
 

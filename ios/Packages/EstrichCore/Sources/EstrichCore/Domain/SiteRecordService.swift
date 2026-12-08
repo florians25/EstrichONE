@@ -11,12 +11,17 @@ extension BauakteService {
     public func addDiaryEntry(_ input: NewDiaryEntry, to bauakteId: UUID) async throws(SiteRecordError) -> UUID {
         let text = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw .textRequired }
+        let photos = input.photoFileIds.uniqued(), videos = input.videoFileIds.uniqued()
+        guard photos.count <= NewDiaryEntry.maxPhotos, videos.count <= NewDiaryEntry.maxVideos else { throw .tooManyMedia }
         let id = UUID.v7(now: currentDate())
-        let payload: [String: JSONValue] = [
+        var payload: [String: JSONValue] = [
             "bauakteId": JSONValue(bauakteId), "day": .string(input.day), "text": .string(text),
             "weather": JSONValue(input.weather?.rawValue), "temperatureCelsius": JSONValue(input.temperatureCelsius.map(Double.init)),
             "workersPresent": JSONValue(input.workersPresent.map(Double.init)),
         ]
+        // Nur mitsenden, wenn etwas verknüpft ist: ältere Server kennen die Felder nicht (Fotos kennen sie, Videos nicht).
+        if !photos.isEmpty { payload["photoFileIds"] = .array(photos.map { JSONValue($0) }) }
+        if !videos.isEmpty { payload["videoFileIds"] = .array(videos.map { JSONValue($0) }) }
         let local = JSONValue.object(payload).merging([
             "id": JSONValue(id), "authorUserId": JSONValue(userId), "createdAt": .string(APIDate.format(currentDate())),
             "editedAt": .null, "version": 0,
@@ -113,5 +118,13 @@ extension BauakteService {
     static func cleanNotes(_ notes: String?) -> String? {
         guard let notes, !notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return String(notes.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100_000))
+    }
+}
+
+private extension Array where Element: Hashable {
+    /// Reihenfolge bleibt, Doppelte entfallen.
+    func uniqued() -> [Element] {
+        var seen = Set<Element>()
+        return filter { seen.insert($0).inserted }
     }
 }

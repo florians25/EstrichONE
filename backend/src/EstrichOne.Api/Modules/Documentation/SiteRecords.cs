@@ -15,11 +15,11 @@ namespace EstrichOne.Api.Modules.Documentation;
 public sealed record DiaryEntryDto(
     Guid Id, Guid BauakteId, Guid AuthorUserId, DateOnly Day, string Text, DiaryWeather? Weather, int? TemperatureCelsius,
     int? WorkersPresent, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, long Version, TimeOnly? StartTime = null,
-    TimeOnly? EndTime = null, string? Crew = null, IReadOnlyList<Guid>? PhotoFileIds = null)
+    TimeOnly? EndTime = null, string? Crew = null, IReadOnlyList<Guid>? PhotoFileIds = null, IReadOnlyList<Guid>? VideoFileIds = null)
 {
     public static DiaryEntryDto From(DiaryEntry entry) => new(entry.Id, entry.BauakteId, entry.AuthorUserId, entry.Day, entry.Text,
         entry.Weather, entry.TemperatureCelsius, entry.WorkersPresent, entry.CreatedAt, entry.EditedAt, entry.Version, entry.StartTime,
-        entry.EndTime, entry.Crew, entry.PhotoFileIds);
+        entry.EndTime, entry.Crew, entry.PhotoFileIds, entry.VideoFileIds);
 }
 
 /// <param name="LimitCmPercent">Grenzwert für die Belegreife, vom Server aus Bindemittel und Beheizung bestimmt.</param>
@@ -92,7 +92,8 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
             SyncPayload.Read<DiaryWeather?>(op.Payload, "weather"), SyncPayload.Read<int?>(op.Payload, "temperatureCelsius"),
             SyncPayload.Read<int?>(op.Payload, "workersPresent"));
         entry.SetWorkDetails(SyncPayload.Read<TimeOnly?>(op.Payload, "startTime"), SyncPayload.Read<TimeOnly?>(op.Payload, "endTime"),
-            SyncPayload.Read<string>(op.Payload, "crew"), SyncPayload.Read<List<Guid>>(op.Payload, "photoFileIds") ?? []);
+            SyncPayload.Read<string>(op.Payload, "crew"), SyncPayload.Read<List<Guid>>(op.Payload, "photoFileIds") ?? [],
+            SyncPayload.Read<List<Guid>>(op.Payload, "videoFileIds") ?? []);
         db.Add(entry);
         history.Record(bauakteId, BauakteHistoryActions.DiaryAdded, new Dictionary<string, string?> { ["day"] = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
         await autoStatus.TryStartAsync(bauakteId, BauakteAutoTrigger.Diary, cancellationToken);
@@ -120,7 +121,7 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
         }
 
         var changes = op.Payload["changes"] as JsonObject ?? new JsonObject();
-        var allowed = new HashSet<string> { "text", "weather", "temperatureCelsius", "workersPresent", "startTime", "endTime", "crew", "photoFileIds" };
+        var allowed = new HashSet<string> { "text", "weather", "temperatureCelsius", "workersPresent", "startTime", "endTime", "crew", "photoFileIds", "videoFileIds" };
         if (changes.Select(pair => pair.Key).FirstOrDefault(field => !allowed.Contains(field)) is { } invalid)
         {
             throw new SyncValidationException($"Das Feld „{invalid}“ kann nicht geändert werden.");
@@ -136,7 +137,8 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
             changes.ContainsKey("startTime") ? SyncPayload.Read<TimeOnly?>(changes, "startTime") : entry.StartTime,
             changes.ContainsKey("endTime") ? SyncPayload.Read<TimeOnly?>(changes, "endTime") : entry.EndTime,
             changes.ContainsKey("crew") ? SyncPayload.Read<string>(changes, "crew") : entry.Crew,
-            changes.ContainsKey("photoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "photoFileIds") ?? [] : entry.PhotoFileIds);
+            changes.ContainsKey("photoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "photoFileIds") ?? [] : entry.PhotoFileIds,
+            changes.ContainsKey("videoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "videoFileIds") ?? [] : null);
         await db.SaveChangesAsync(cancellationToken);
         return Applied(op, entry.Version, DiaryEntryDto.From(entry));
     }

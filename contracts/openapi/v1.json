@@ -35046,6 +35046,15 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "durationSeconds": {
+            "maximum": 86400,
+            "minimum": 0,
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -43626,6 +43635,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "videoFileIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -46226,6 +46245,13 @@
           "archived": {
             "type": "boolean",
             "default": false
+          },
+          "durationSeconds": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
