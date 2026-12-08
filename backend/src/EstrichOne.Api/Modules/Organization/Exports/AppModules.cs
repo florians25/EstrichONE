@@ -34,6 +34,12 @@ public static class AppModules
     /// <summary>Stundenzettel je Mitarbeiter und Monat (wie die bisherige Excel), Akkordpflege, PDF für den Steuerberater.</summary>
     public const string Timesheets = "timesheets";
     public const string Inspections = "inspections";
+
+    /// <summary>
+    /// Status „Trocknung“ und „Belegreif“ der Bauakte. Ab Werk aus (Vorgabe aus dem Serverschalter
+    /// <see cref="PhaseAvailabilityOptions.DryingPhases"/>, solange nichts gespeichert ist).
+    /// </summary>
+    public const string DryingPhases = "dryingPhases";
     public const string Diary = "diary";
     public const string Acceptance = "acceptance";
     public const string Tasks = "tasks";
@@ -135,7 +141,12 @@ public static class AppModules
             "Monatliche Stundenzettel je Mitarbeiter im Aufbau der bisherigen Excel: Zeiten, Baustellen, Akkord, Urlaub, Krankheit und Lohnarten. Ablauf Büro, Akkordpflege und Abschluss, PDF und Excel für den Steuerberater.",
             [Staff], NotificationEvents: ["timesheet.handed_over", "timesheet.returned"]),
 
-        new(Inspections, "site", "Erstbegehung und Protokolle", "Erstbegehung mit Prüfungen, Messwerten und Protokoll-PDF.", []),
+        new(Inspections, "site", "Erstbegehung",
+            "Erstbegehung mit Prüfpunkten, Messwerten, CM-Messungen und Protokoll-PDF, Hinweis „Erstbegehung offen“ im Kopf der Bauakte und Termine der Art „Erstbegehung“ in der Planung.",
+            []),
+        new(DryingPhases, "site", "Trocknung und Belegreife",
+            "Status „Trocknung“ und „Belegreif“ im Ablauf der Bauakte. Ausgeschaltet folgt auf „In Ausführung“ direkt „Abgenommen“; Bauakten in diesen Status kommen auf „In Ausführung“, Messwerte bleiben erhalten.",
+            []),
         new(Diary, "site", "Bautagebuch", "Tägliche Einträge zu Wetter, Arbeiten und Personal je Bauakte.", []),
         new(Acceptance, "site", "Abnahmen", "Abnahmeprotokoll mit Unterschrift vor Ort oder Freigabelink für Kunden.", [],
             NotificationEvents: ["acceptance.signed"]),

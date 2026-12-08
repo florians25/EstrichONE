@@ -84,7 +84,7 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
 
   // Personen mit Status des Tages: abwesend, eingeteilt, frei.
   await page.locator('[id$="ckPoolTab"]').getByText('Personen', { exact: true }).click();
-  const person = (name: string) => page.locator('.eoCkPerson', { hasText: name });
+  const person = (name: string) => page.locator('.eoCkPerson:not(.eoDragGhostCard)', { hasText: name });
   await expect(person('Rita Tagwerk')).toHaveClass(/eoCkPerson-free/);
   await expect(person('Udo Urlauber')).toHaveCount(0);
   await page.locator('.eoCkPeopleBox').getByText('Alle', { exact: true }).click();

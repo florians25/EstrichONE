@@ -10,7 +10,7 @@ import type { RouteMatch } from "../../util/router";
 import { get, post, put } from "../../util/api";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
-import { assignmentKinds, bauaktePhase, phaseOf, visiblePhases } from "../../util/labels";
+import { bauaktePhase, offeredAssignmentKinds, phaseOf, visiblePhases } from "../../util/labels";
 import { draftOf, newDraft, openAssignment, planningChanged, planningLookups } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
 import { startDrag, type BoardData, type Lane } from "../../control/PlanBoard";
@@ -68,8 +68,8 @@ export default class Planning extends BaseController {
 		});
 		const m = this.model();
 		m.setProperty("/statusOptions", [{ key: "", text: "Alle Status" }, ...visiblePhases().map((s) => ({ key: s, text: bauaktePhase[s].text }))]);
-		m.setProperty("/kindOptions", [{ key: "", text: "Alle Terminarten" }, ...Object.entries(assignmentKinds).map(([key, k]) => ({ key, text: k.text }))]);
-		m.setProperty("/legend", Object.values(assignmentKinds).map((k) => ({ color: k.color, text: k.text })));
+		m.setProperty("/kindOptions", [{ key: "", text: "Alle Terminarten" }, ...offeredAssignmentKinds((k) => session.moduleOn(k)).map(([key, k]) => ({ key, text: k.text }))]);
+		m.setProperty("/legend", offeredAssignmentKinds((k) => session.moduleOn(k)).map(([, k]) => ({ color: k.color, text: k.text })));
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
 	}
 

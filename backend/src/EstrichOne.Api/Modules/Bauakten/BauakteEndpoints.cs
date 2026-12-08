@@ -6,6 +6,7 @@ using EstrichOne.Api.Modules.Access.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Contacts.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
+using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -127,8 +128,9 @@ internal static class BauakteEndpoints
             .WithSummary("Erstbegehung als nicht erforderlich vermerken oder den Vermerk aufheben")
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .RequirePermission(Permissions.BauaktenEdit);
+            .RequirePermission(Permissions.BauaktenEdit).RequireModule(AppModules.Inspections);
 
         group.MapPost("/{id:guid}/review/dismiss", DismissReviewAsync).WithName("DismissBauakteReview")
             .WithSummary("„Prüfung zurückstellen“: Phase „Zur Abschlussprüfung“ zurück auf „Abgerechnet“ (wird bei geändertem Zahlstatus erneut gesetzt)")
@@ -386,9 +388,9 @@ internal static class BauakteEndpoints
         // Neue Clients senden die Phase, ältere nur den groben Status (gleicher Status lässt die Phase unverändert).
         // Vom Server deaktivierte Status (z. B. „Trocknung“): ältere Clients mit grobem Status kommen auf „In Ausführung“, eine
         // ausdrücklich gewählte Phase wird abgelehnt.
-        var legacyStatus = phases.Legacy(request.Status);
+        var legacyStatus = await phases.LegacyAsync(request.Status, cancellationToken);
         var targetPhase = request.Phase ?? (legacyStatus == bauakte.Status ? bauakte.Phase : BauaktePhases.FromStatus(legacyStatus));
-        if (targetPhase != bauakte.Phase && phases.IsUnavailable(targetPhase))
+        if (targetPhase != bauakte.Phase && await phases.IsUnavailableAsync(targetPhase, cancellationToken))
         {
             return Validation(BauaktePhaseAvailability.Message(targetPhase), BauaktePhaseAvailability.Code);
         }

@@ -76,7 +76,7 @@ internal static class CockpitEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
         planning.MapPost("/batch", BatchAsync).WithName("ApplyPlanBatch")
             .WithSummary("Mehrere Einsätze auf einmal anlegen, verschieben, umsortieren oder löschen (alles oder nichts); dryRun = nur Konflikte prüfen")
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.PlanningManage);
         planning.MapPost("/check", CheckAsync).WithName("CheckAssignment")
             .WithSummary("Konfliktprüfung ohne Speichern (Doppelbelegung, Abwesenheit, Gerät belegt, Termin); id = vorhandener Einsatz beim Ändern")
@@ -264,11 +264,19 @@ internal static class CockpitEndpoints
 
     private static async Task<Results<Ok<PlanBatchResult>, ProblemHttpResult>> BatchAsync(
         PlanBatchRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, IBauakteAutoStatus autoStatus,
-        StaffingService staffing, CancellationToken cancellationToken)
+        StaffingService staffing, ISystemSettings systemSettings, CancellationToken cancellationToken)
     {
         if (request.Operations is not { Count: > 0 and <= 200 })
         {
             return Validation("Zwischen 1 und 200 Änderungen auf einmal.");
+        }
+
+        // Modul „Erstbegehung“ aus: keine Termine dieser Art (vorhandene bleiben gespeichert).
+        if (request.Operations.Any(o => o.Op == PlanOperationKind.Upsert && o.Assignment?.Kind == AssignmentKind.InitialInspection)
+            && !(await systemSettings.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Inspections))
+        {
+            return Problem(StatusCodes.Status409Conflict, "Modul ausgeschaltet",
+                "Das Modul „Erstbegehung“ ist ausgeschaltet. Termine der Art „Erstbegehung“ sind derzeit nicht möglich.", AppModules.DisabledCode);
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -332,10 +340,10 @@ internal static class CockpitEndpoints
 
     private static async Task<Results<Ok<PlanCheckResult>, ProblemHttpResult>> CheckAsync(
         SaveAssignmentRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, IBauakteAutoStatus autoStatus,
-        StaffingService staffing, CancellationToken cancellationToken, [FromQuery] Guid? id = null)
+        StaffingService staffing, ISystemSettings systemSettings, CancellationToken cancellationToken, [FromQuery] Guid? id = null)
     {
         var result = await BatchAsync(new PlanBatchRequest([new PlanOperation(PlanOperationKind.Upsert, id ?? Guid.CreateVersion7(), request)], true),
-            db, access, planning, autoStatus, staffing, cancellationToken);
+            db, access, planning, autoStatus, staffing, systemSettings, cancellationToken);
         return result.Result is Ok<PlanBatchResult> ok ? TypedResults.Ok(new PlanCheckResult(ok.Value!.Warnings)) : (ProblemHttpResult)result.Result;
     }
 
@@ -360,7 +368,7 @@ internal static class CockpitEndpoints
 
         assignment.Reschedule(day, assignment.StartTime, assignment.EndTime);
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok((await planning.RangeAsync(day, day, null, cancellationToken)).Assignments.Single(a => a.Id == id));
+        return TypedResults.Ok((await planning.RangeAsync(day, day, null, cancellationToken, includeHidden: true)).Assignments.Single(a => a.Id == id));
     }
 
     private static async Task<ProblemHttpResult?> CheckPeopleAsync(EstrichOneDbContext db, List<Guid> users, List<Guid> resources,

@@ -58,8 +58,10 @@ internal sealed class SystemSettingsStore(EstrichOneDbContext db, IOptions<Modul
     /// </summary>
     internal static SystemSettings Effective(SystemSettings settings, ModuleAvailabilityOptions availability, PhaseAvailabilityOptions phases)
     {
-        var result = availability.Unavailable.Count == 0 ? settings : settings with { Modules = settings.Modules.Effective(availability.Unavailable) };
-        return phases.Unavailable.Count == 0 ? result : result with { Bauakte = result.Bauakte with { UnavailablePhases = phases.Unavailable } };
+        var modules = phases.Apply(settings.Modules);
+        var result = settings with { Modules = availability.Unavailable.Count == 0 ? modules : modules.Effective(availability.Unavailable) };
+        var unavailablePhases = phases.UnavailableFor(modules);
+        return unavailablePhases.Count == 0 ? result : result with { Bauakte = result.Bauakte with { UnavailablePhases = unavailablePhases } };
     }
 
     internal static SystemSettings Parse(string? data)
@@ -137,6 +139,8 @@ internal static class SystemSettingsEndpoints
         var unavailable = availability.Value.Unavailable;
         var normalized = request.Settings.Normalize();
         normalized = normalized with { Modules = normalized.Modules.KeepUnavailable(before.Modules, unavailable).WithSubModuleDefaults(before.Modules) };
+        // Ältere Oberflächen kennen „Trocknung und Belegreife“ nicht: ohne Angabe bleibt der gespeicherte Schalter.
+        normalized = normalized with { Modules = normalized.Modules with { DryingPhases = normalized.Modules.DryingPhases ?? before.Modules.DryingPhases } };
         row.Update(JsonSerializer.Serialize(normalized, SystemSettingsStore.Json));
         audit.Record("settings.saved", currentUser.UserId, "settings", "system");
         ModuleEndpoints.RecordChanges(audit, currentUser.UserId, before.Modules, normalized.Modules);

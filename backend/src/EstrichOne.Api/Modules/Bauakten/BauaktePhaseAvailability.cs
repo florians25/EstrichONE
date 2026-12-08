@@ -3,28 +3,40 @@ using EstrichOne.Api.Modules.Audit.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace EstrichOne.Api.Modules.Bauakten;
 
 /// <summary>
-/// Vom Server vorerst deaktivierte Status (Serverschalter <see cref="PhaseAvailabilityOptions"/>, z. B. „Trocknung“ und
-/// „Belegreif“): Prüfung beim Statuswechsel von Hand und aus den Apps, Abbildung des groben Status älterer Clients und Umstellung
-/// von Bauakten, die noch in einem solchen Status stehen.
+/// Deaktivierte Status (Modul „Trocknung und Belegreife“ aus bzw. Serverschalter <see cref="PhaseAvailabilityOptions"/>, z. B.
+/// „Trocknung“ und „Belegreif“): Prüfung beim Statuswechsel von Hand und aus den Apps, Abbildung des groben Status älterer
+/// Clients und Umstellung von Bauakten, die noch in einem solchen Status stehen. Je Anfrage einmal gelesen.
 /// </summary>
-public sealed class BauaktePhaseAvailability(IOptions<PhaseAvailabilityOptions> options)
+public sealed class BauaktePhaseAvailability(ISystemSettings settings)
 {
-    /// <summary>Status auf diesem Server derzeit nicht verfügbar?</summary>
-    public bool IsUnavailable(BauaktePhase phase) => options.Value.Unavailable.Contains(BauakteAutoStatus.PhaseKey(phase));
+    private IReadOnlyList<BauaktePhase>? unavailable;
 
-    /// <summary>Vom Server deaktivierte Phasen.</summary>
-    public IReadOnlyList<BauaktePhase> Unavailable => Enum.GetValues<BauaktePhase>().Where(IsUnavailable).ToList();
+    /// <summary>Derzeit deaktivierte Phasen.</summary>
+    public async Task<IReadOnlyList<BauaktePhase>> UnavailableAsync(CancellationToken cancellationToken)
+    {
+        if (unavailable is null)
+        {
+            var keys = (await settings.GetAsync(cancellationToken)).Bauakte.UnavailablePhases ?? [];
+            unavailable = Enum.GetValues<BauaktePhase>().Where(p => keys.Contains(BauakteAutoStatus.PhaseKey(p))).ToList();
+        }
+
+        return unavailable;
+    }
+
+    /// <summary>Status derzeit nicht verfügbar?</summary>
+    public async Task<bool> IsUnavailableAsync(BauaktePhase phase, CancellationToken cancellationToken) =>
+        (await UnavailableAsync(cancellationToken)).Contains(phase);
 
     /// <summary>
     /// Grober Status eines älteren Clients: „Trocknung“ (Belegreif / Trocknung) wird bei deaktivierten Status zu „In Ausführung“,
     /// damit ältere Apps weiterarbeiten können, ohne einen deaktivierten Status zu setzen.
     /// </summary>
-    public BauakteStatus Legacy(BauakteStatus status) => IsUnavailable(BauaktePhases.FromStatus(status)) ? BauakteStatus.InProgress : status;
+    public async Task<BauakteStatus> LegacyAsync(BauakteStatus status, CancellationToken cancellationToken) =>
+        await IsUnavailableAsync(BauaktePhases.FromStatus(status), cancellationToken) ? BauakteStatus.InProgress : status;
 
     /// <summary>Meldung, wenn jemand einen deaktivierten Status wählt.</summary>
     public static string Message(BauaktePhase phase) =>
@@ -45,7 +57,7 @@ public sealed class BauaktePhaseAvailability(IOptions<PhaseAvailabilityOptions> 
     /// </summary>
     internal async Task<int> CorrectAsync(EstrichOneDbContext db, IAuditLog audit, CancellationToken cancellationToken)
     {
-        var unavailable = Unavailable;
+        var unavailable = await UnavailableAsync(cancellationToken);
         if (unavailable.Count == 0)
         {
             return 0;
