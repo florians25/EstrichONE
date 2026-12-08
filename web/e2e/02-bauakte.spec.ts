@@ -140,7 +140,8 @@ test('Dokumente: Ablage, Mehrfach-Upload, Umbenennen, Unterordner, Fassungen, Vo
   await move.getByLabel('Unterordner').fill('Ausschreibung');
   await move.getByRole('button', { name: 'Verschieben' }).click();
   await expect(page.locator('.sapMTreeItemBase').filter({ hasText: /^Ausschreibung/ }).locator('.sapMLIBCounter')).toHaveText('1');
-  await expect(page.getByRole('row').filter({ hasText: 'Leistungsverzeichnis.pdf' })).toContainText('Ausschreibung');
+  // Ablage steht je nach Breite in der Spalte oder unter dem Namen (eigene Zeile); nur das Leistungsverzeichnis liegt dort.
+  await expect(page.locator('.eoDocTablePane').filter({ visible: true }).locator('tbody')).toContainText('Ausschreibung');
 
   // Neue Fassung
   await rowMenu(page, page.getByRole('row').filter({ hasText: 'Angebot 2026-117.pdf' }), 'Neue Fassung hochladen …');
