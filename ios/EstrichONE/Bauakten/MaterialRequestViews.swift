@@ -391,7 +391,7 @@ struct MaterialRequestScreen: View {
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(suggestion.isFree ? "„\(suggestion.name)“" : suggestion.name)
+                    Text(suggestion.isFree && !suggestion.recent ? "„\(suggestion.name)“" : suggestion.name)
                         .font(Typo.body)
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(2)
