@@ -197,7 +197,7 @@ struct MaterialRequestTests {
         let byNumber = ShoppingSuggestions.list(query: "eps-40", catalog: shop, recents: [])
         #expect(byNumber.first?.name == "eps-40", "Keine Bezeichnung beginnt so: freie Position vorn")
         #expect(byNumber.contains { $0.articleNumber == "EPS-40" })
-        #expect(!ShoppingSuggestions.list(query: "zementestrich ct-c25-f4", catalog: shop, recents: []).contains(where: \.isFree))
+        #expect(!ShoppingSuggestions.list(query: "zementestrich ct-c25-f4", catalog: shop, recents: []).contains { $0.isFree })
 
         #expect(ShoppingSuggestions.best(query: "zementestrich ct-c25-f4", catalog: shop, recents: [])?.catalogItemId == shop.articles[0].id)
         #expect(ShoppingSuggestions.best(query: "Isartal", catalog: shop, recents: [])?.articleNumber == "ZE-2540")
