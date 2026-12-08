@@ -20,9 +20,9 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   });
   expect(created.status).toBe(201);
 
-  // Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung von; Bemerkungen leer, aber sichtbar.
+  // Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Wunschtermin; Bemerkungen leer, aber sichtbar.
   await page.goto(`/bauakten/${id}`);
-  await expect(factLabels(page)).toHaveText(['Estrichart', 'Nenndicke', 'Gesamtfläche', 'Fußbodenheizung', 'Ausführung von'], { timeout: 30_000 });
+  await expect(factLabels(page)).toHaveText(['Estrichart', 'Nenndicke', 'Gesamtfläche', 'Fußbodenheizung', 'Wunschtermin'], { timeout: 30_000 });
   await expect(keyFacts(page)).toContainText('65 mm');
   const remarks = page.locator('.eoFreeText').filter({ visible: true }).filter({ hasText: 'Bemerkungen' });
   await expect(remarks).toContainText('Keine Bemerkungen');
@@ -52,7 +52,7 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   await expect(pane.getByText('Vorgabe', { exact: true })).toBeVisible();
   await shot(page, 'wichtigste-angaben-verwaltung');
 
-  for (const label of ['Fußbodenheizung', 'Ausführung von', 'Gesamtfläche']) {
+  for (const label of ['Fußbodenheizung', 'Wunschtermin', 'Gesamtfläche']) {
     await table.getByRole('button', { name: `${label} entfernen` }).click();
   }
   await expect(table.getByRole('row')).toHaveCount(3);
