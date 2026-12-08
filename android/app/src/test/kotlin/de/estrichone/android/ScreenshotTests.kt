@@ -546,6 +546,23 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
+    /** Bautagebuch der Baustelle: Eintrag von heute mit Fotos des Tages. */
+    @Test
+    fun tagebuch() = main("tagebuch", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Diary)))
+
+    /** Neuer Tagebucheintrag mit Fotos und Videos: Aufnehmen, Galerie, Vorschau der verknüpften Aufnahmen. */
+    @Test
+    fun tagebuchMedien() {
+        val model = demo()
+        val session = model.session.value!!
+        session.drafts.save(de.estrichone.core.Drafts.DIARY, DemoData.EFH, mapOf("text" to "Estrich im OG eingebracht, Randstreifen nachgesetzt.",
+            "workers" to "3", "start" to "07:00", "weather" to "sunny", "media" to listOf(DemoData.photos[2].id, DemoData.photos[3].id).joinToString(",")))
+        shot("tagebuch-medien") {
+            val nav = remember { Nav(Tab.Bauakten).also { it.set(Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH))); it.captureTask = de.estrichone.android.ui.SiteTask.Diary.with(DemoData.EFH) } }
+            MainScreen(model, session, nav)
+        }
+    }
+
     /** Heute: am laufenden Einsatz ist die Ankunft gemerkt, „Fertig“ schließt ab. */
     @Test
     fun heuteAngekommen() = scene("heute-angekommen", Tab.Today, { model ->

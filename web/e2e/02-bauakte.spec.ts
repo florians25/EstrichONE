@@ -325,7 +325,13 @@ test('Baustellendokumentation: Tagesbericht mit Arbeitszeit, Kolonne und Fotos, 
   await diary.getByRole('combobox', { name: 'Kolonne' }).fill('Kolonne Nord');
   await diary.getByLabel('Anwesende').fill('3');
   await diary.getByLabel('Was wurde gemacht?').fill('Heizestrich im EG eingebracht, 65 mm');
-  await choose(page, diary.getByLabel('Fotos des Tages'), 'Randdämmung Bad OG');
+  await choose(page, diary.getByLabel('Fotos und Videos'), 'Randdämmung Bad OG');
+  // Neues Foto direkt im Tagesbericht hochladen: landet in der Bauakte und ist gleich ausgewählt.
+  const chooser = page.waitForEvent('filechooser');
+  await diary.getByRole('button', { name: 'Foto oder Video hinzufügen' }).click();
+  await (await chooser).setFiles({ name: 'Estrich EG.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') });
+  await expect(diary.locator('.sapMToken').filter({ hasText: 'Bautagebuch' })).toBeVisible({ timeout: 15_000 });
   await diary.locator('.sapMDialogTitle, .sapMTitle').first().click();
   await diary.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText('Tagesbericht erfasst');
@@ -334,6 +340,7 @@ test('Baustellendokumentation: Tagesbericht mit Arbeitszeit, Kolonne und Fotos, 
   await expect(entry).toContainText('07:00 bis 15:30');
   await expect(entry).toContainText('Kolonne Nord');
   await expect(entry.getByRole('button', { name: 'Randdämmung Bad OG' })).toBeVisible();
+  await expect(entry.getByRole('button', { name: 'Bautagebuch' })).toBeVisible();
 
   await page.getByRole('tab', { name: /CM-Messungen/ }).click();
   await page.getByRole('button', { name: 'CM-Messung erfassen' }).click();

@@ -552,8 +552,9 @@ struct TimesheetGridMetrics {
         time = wide ? 64 : 54
         pause = wide ? 58 : 48
         duration = wide ? 56 : 46
-        kind = wide ? 150 : 108
-        piece = wide ? 92 : 74
+        // Schmal (iPad hochkant): Art und Akkord knapper, damit die Baustelle lesbar bleibt.
+        kind = wide ? 150 : 96
+        piece = wide ? 92 : 68
         workers = wide ? 44 : 36
         area = wide ? 76 : 62
         away = 40
@@ -598,6 +599,7 @@ extension TimesheetDayTone {
 
 struct TimesheetGridHeader: View {
     let metrics: TimesheetGridMetrics
+    static let kindInset: CGFloat = 8
 
     var body: some View {
         HStack(spacing: metrics.spacing) {
@@ -606,7 +608,8 @@ struct TimesheetGridHeader: View {
             Text("Ende").frame(width: metrics.time)
             Text("Pause").frame(width: metrics.pause)
             Text("Dauer").frame(width: metrics.duration, alignment: .trailing)
-            Text("Art").frame(width: metrics.kind, alignment: .leading)
+            // Abstand zur rechtsbündigen Dauer, sonst lesen sich die Köpfe als „Dauer Art“.
+            Text("Art").padding(.leading, Self.kindInset).frame(width: metrics.kind, alignment: .leading)
             Text("Akkord").frame(width: metrics.piece, alignment: .trailing)
             Text("Arb.").frame(width: metrics.workers)
             Text("m²").frame(width: metrics.area, alignment: .trailing)
@@ -641,7 +644,7 @@ struct TimesheetGridRow: View {
             Text(row.durationText)
                 .monospacedDigit()
                 .frame(width: metrics.duration, alignment: .trailing)
-            kindCell.frame(width: metrics.kind, alignment: .leading)
+            kindCell.padding(.leading, TimesheetGridHeader.kindInset).frame(width: metrics.kind, alignment: .leading)
             cell(.piece, text: $row.pieceText, width: metrics.piece, alignment: .trailing,
                  prompt: row.suggestion(pieceRate: pieceRate).map { TimesheetMath.number($0) })
             cell(.workers, text: $row.workersText, width: metrics.workers)

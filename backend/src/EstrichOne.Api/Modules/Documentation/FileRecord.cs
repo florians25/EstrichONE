@@ -93,6 +93,9 @@ public sealed class FileRecord : IVersionedEntity, ISoftDeletable
     public DateTimeOffset? ContentArchivedAt { get; private set; }
 
     public DateTimeOffset? CapturedAt { get; private set; }
+
+    /// <summary>Länge eines Videos in Sekunden, vom Client beim Ankündigen gemeldet (z. B. für den Hinweis im PDF).</summary>
+    public int? DurationSeconds { get; private set; }
     public double? Latitude { get; private set; }
     public double? Longitude { get; private set; }
     public Guid UploadedByUserId { get; private set; }
@@ -209,6 +212,13 @@ public sealed class FileRecord : IVersionedEntity, ISoftDeletable
     }
 
     public void Supersede(Guid previousVersionId) => PreviousVersionId = previousVersionId;
+
+    public const int MaxDurationSeconds = 24 * 60 * 60;
+
+    /// <summary>Videolänge setzen (nur Videos; ungültige Werte werden verworfen, die Angabe ist rein informativ).</summary>
+    public void SetDuration(double? seconds) => DurationSeconds = Kind == FileKind.Video && seconds is > 0 and <= MaxDurationSeconds
+        ? (int)Math.Round(seconds.Value, MidpointRounding.AwayFromZero)
+        : null;
 
     public void SetLocation(double? latitude, double? longitude)
     {

@@ -94,7 +94,10 @@ final class ScreenshotDirector {
             prepare(base, model: model())
             if base == "uebertragung" || base == "sync-warteschlange" { await queueSamples(model: model()) }
             current = base
-            try? await Task.sleep(for: .milliseconds(Self.settleMilliseconds(scene)))
+            // iPad: Split-Ansicht lädt Liste und Bauakte nebeneinander, Bereiche und Blätter öffnen sich auf dem
+            // CI-Simulator deutlich später (sonst standen noch Platzhalter oder die Übergangsanimation im Bild).
+            let padExtra = UIDevice.current.userInterfaceIdiom == .pad ? 1800 : 0
+            try? await Task.sleep(for: .milliseconds(Self.settleMilliseconds(scene) + padExtra))
             writeOrientation()
             write("ready:\(scene)")
             var polls = 0

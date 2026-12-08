@@ -207,6 +207,8 @@ data class FileItem(val entity: LocalEntity) {
      * holt der Server das Original aus dem Archiv (dauert etwas länger, braucht den Archivserver).
      */
     val isArchived: Boolean = d.bool("archived") == true
+    /** Länge eines Videos in Sekunden (falls beim Speichern bekannt). */
+    val durationSeconds: Int? = d.long("durationSeconds")?.toInt()
     val syncState: SyncState get() = entity.syncState
     val isPhoto: Boolean get() = kind == "photo"
     val isVideo: Boolean get() = kind == "video"
@@ -321,7 +323,15 @@ data class DiaryEntry(val entity: LocalEntity) {
     val endTime: String? = d.str("endTime")
     val crew: String? = d.str("crew")
     val photoFileIds: List<String> = d.strings("photoFileIds").map { it.lowercase() }
+    /** Videos des Tages (eigene Liste, damit ältere Apps beim Bearbeiten keine Videos verlieren). */
+    val videoFileIds: List<String> = d.strings("videoFileIds").map { it.lowercase() }
     val syncState: SyncState get() = entity.syncState
+
+    companion object {
+        /** Höchstzahlen je Eintrag (wie der Server). */
+        const val MAX_PHOTOS = 50
+        const val MAX_VIDEOS = 10
+    }
 }
 
 enum class CheckResult(val raw: String, val label: String) { Ok("ok", "In Ordnung"), NotOk("notOk", "Mangel"), NotApplicable("notApplicable", "Entfällt") }
@@ -645,4 +655,11 @@ class InitialInspectionOverview(bauakte: Bauakte, inspections: List<Inspection>,
         fun isProtocolDocument(file: FileItem): Boolean =
             file.kind == "document" && (file.originalName.startsWith("Erstbegehungsprotokoll") || file.caption?.startsWith("Erstbegehung") == true)
     }
+}
+
+/** Videolänge als „m:ss“ bzw. „h:mm:ss“ (Tagebuch, Vorschau); `null` ohne Angabe. */
+fun videoLength(seconds: Int?): String? = when {
+    seconds == null || seconds <= 0 -> null
+    seconds >= 3600 -> "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60)
+    else -> "%d:%02d".format(seconds / 60, seconds % 60)
 }

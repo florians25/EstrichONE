@@ -71,6 +71,12 @@ internal sealed class FileSync(FileService files, EstrichOneDbContext db, IUserP
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        if (failure is null && file!.DurationSeconds is null && SyncPayload.Read<double?>(p, "durationSeconds") is { } duration)
+        {
+            file.SetDuration(duration);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         return failure switch
         {
             null => new SyncOperationResult(op.OpId, SyncOperationStatus.Applied, Version: file!.Version, Entity: SyncPayload.ToNode(FileEndpoints.ToResponse(file))),

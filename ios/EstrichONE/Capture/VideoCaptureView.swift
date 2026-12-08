@@ -134,7 +134,7 @@ struct VideoCaptureView: View {
         do {
             let data = try Data(contentsOf: prepared.url)
             try await service.addVideo(data, to: bauakte.id, capturedAt: .now, contentType: "video/mp4",
-                                       caption: caption.isEmpty ? nil : caption)
+                                       caption: caption.isEmpty ? nil : caption, durationSeconds: prepared.duration)
             model.active?.sync?.localChangeMade()
             finish(saved: true)
         } catch {

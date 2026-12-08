@@ -75,6 +75,18 @@ object Videos {
         return output
     }
 
+    /** Länge in ganzen Sekunden (gerundet) oder `null`, wenn sie sich nicht lesen lässt. */
+    fun durationSeconds(context: Context, source: Uri): Int? = runCatching {
+        MediaMetadataRetriever().run {
+            try {
+                setDataSource(context, source)
+                extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { ((it + 500) / 1000).toInt() }?.takeIf { it > 0 }
+            } finally {
+                release()
+            }
+        }
+    }.getOrNull()
+
     /** Breite und Höhe wie angezeigt (Drehung berücksichtigt). */
     private fun displaySize(context: Context, source: Uri): Pair<Int, Int>? = runCatching {
         MediaMetadataRetriever().run {

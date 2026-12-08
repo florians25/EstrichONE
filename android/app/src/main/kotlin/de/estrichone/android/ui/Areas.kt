@@ -479,11 +479,35 @@ private fun DiaryArea(id: String) {
                         listOfNotNull(Dates.clock(entry.startTime), Dates.clock(entry.endTime)).joinToString("–").ifEmpty { null }, entry.crew)
                     if (facts.isNotEmpty()) Secondary(facts.joinToString(", "), Modifier.padding(top = 2.dp, bottom = 6.dp))
                     Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+                    DiaryEntryMedia(entry)
                 }
             }
         }
     }
     if (adding) DiarySheet(id) { adding = false }
+}
+
+/** Fotos und Videos eines Tagebucheintrags als Vorschaubilder (Videos mit Länge); Antippen öffnet die Ansicht. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DiaryEntryMedia(entry: de.estrichone.core.DiaryEntry) {
+    val session = LocalSession.current
+    val nav = LocalNav.current
+    val files = (entry.photoFileIds + entry.videoFileIds).mapNotNull { session.service.file(it) }
+    if (files.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 10.dp)) {
+        files.forEach { file ->
+            Box {
+                Thumbnail(file, session, 72.dp) { nav.push(Route.Photo(file.id)) }
+                de.estrichone.core.videoLength(file.durationSeconds)?.let { length ->
+                    Text(length, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(5.dp)
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+                }
+            }
+        }
+    }
 }
 
 /**
