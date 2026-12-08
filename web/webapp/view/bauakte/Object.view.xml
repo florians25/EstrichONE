@@ -77,6 +77,8 @@
 					</Button>
 					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">
+						<!-- Aktionen bleiben immer sichtbar (auch bei langem Status wie „In Ausführung“); vorher wandern Chat, Material und Lexware ins Überlaufmenü. -->
+						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 						<menu>
 							<Menu>
 								<MenuItem text="Letzte Aktivitäten …" icon="sap-icon://history" press=".onActivities"/>

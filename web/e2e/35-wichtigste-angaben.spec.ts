@@ -61,7 +61,9 @@ test('Wichtigste Angaben wählen und ordnen, Bauakte zeigt sie oben, Bemerkungen
   await choose(page, add.getByLabel('Feld'), 'Priorität (Bauvorhaben)');
   await add.getByRole('button', { name: 'Hinzufügen' }).click();
   // Priorität ganz nach oben.
+  // Nach jedem Schritt die neue Position abwarten: die Tabelle zeichnet die Zeilen neu, ein zweiter Klick auf den alten Knopf ginge verloren.
   await table.getByRole('button', { name: 'Priorität nach oben' }).click();
+  await expect(table.getByRole('row').nth(2)).toContainText('Priorität');
   await table.getByRole('button', { name: 'Priorität nach oben' }).click();
   await expect(table.getByRole('row').nth(1)).toContainText('Priorität');
   await pane.locator('[id$="keyFieldSave"]').click();

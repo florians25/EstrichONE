@@ -529,7 +529,10 @@ test('Kontakte, Zuweisung, Storno mit Begründung, Löschen mit Passwort', async
   await expect(activities.getByText(/„Frau Lehner“ als Architekt hinzugefügt/)).toBeVisible();
   await activities.getByRole('button', { name: 'Schließen' }).click();
 
-  await page.locator('[id$="--assignButton"]').filter({ visible: true }).first().click();
+  // Nach dem Blättern in den Kontakten ist der Kopf eingeklappt; „Zuständig“ steht im Kopf, also erst aufklappen.
+  const assignLink = page.locator('[id$="--assignButton"]').filter({ visible: true });
+  if (await assignLink.count() === 0) await page.getByRole('button', { name: 'Kopfbereich expandieren' }).filter({ visible: true }).first().click();
+  await assignLink.first().click();
   const assign = page.getByRole('dialog', { name: 'Bauakte zuweisen' });
   await expect(assign.getByRole('combobox', { name: 'Zugewiesene Mitarbeiter' })).toBeVisible();
   await assign.getByRole('button', { name: 'Zuweisen' }).click();
