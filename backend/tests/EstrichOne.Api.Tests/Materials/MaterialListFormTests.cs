@@ -35,7 +35,7 @@ public sealed class MaterialListFormTests
         [
             new("Randdämmstreifen 8 mm", "Bestellung B-2026-0001, für das Erdgeschoss", "RD-8", "12", "Rolle", "Baustoffe Nord", Ordered: true, Delivered: false),
             new("PE-Folie 0,2 mm", "Aus Lager bereitgestellt", null, "2,50", "Rolle", "Lager", Ordered: false, Delivered: false),
-            new("Zementestrich CT-C25-F4", null, "ZE-25", "1.250", "Sack", "Baustoffe Nord", Ordered: true, Delivered: true),
+            new("Zementestrich CT-C25-F4", null, "ZE-25", "1.250", "Sack", "Baustoffhandel Isartal KG", Ordered: true, Delivered: true),
         ]));
         var text = PdfText.Of(pdf, "materialliste-formular");
         using var document = PdfDocument.Open(pdf);
@@ -82,6 +82,11 @@ public sealed class MaterialListFormTests
         page.Letters.Where(l => "BEZEICHNUNG".Contains(l.Value, StringComparison.Ordinal) && l.PointSize < 8)
             .ShouldContain(l => (l.FontName ?? string.Empty).Contains("Bold", StringComparison.Ordinal));
 
+        AssertClosedFrames(page);
+        // Lange Lieferantennamen: kleiner gesetzt und nur an Wortgrenzen umbrochen, kein Trennstrich.
+        words.Where(w => w.Text.StartsWith("Baustoffh", StringComparison.Ordinal)).Select(w => w.Text).ShouldBe(["Baustoffhandel"]);
+        words.Single(w => w.Text == "Baustoffhandel").BoundingBox.Left.ShouldBeGreaterThan(words.Single(w => w.Text == "LIEFERANT").BoundingBox.Left - 4);
+
         // Hinweise und Unterschriften unten, darüber leere Zeilen zum Ergänzen bis die Seite gefüllt ist.
         var notes = words.First(w => w.Text == "HINWEISE").BoundingBox.Bottom;
         notes.ShouldBeLessThan(page.Height * 0.5);
@@ -93,6 +98,42 @@ public sealed class MaterialListFormTests
     private static List<double> Lines(Page page) =>
         [.. page.Paths.SelectMany(p => p).SelectMany(p => p.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()).Where(l => Math.Abs(l.From.Y - l.To.Y) < 0.1
             && Math.Abs(l.From.X - l.To.X) > 10).Select(l => Math.Round(l.From.Y, 1)).Distinct()];
+
+    /// <summary>
+    /// Alle Rahmen geschlossen: Jede feine waagrechte Linie, die an der linken oder rechten Kante des Formulars endet (Tabelle, Kopffelder,
+    /// Lieferfelder, Hinweisfeld), trifft dort auf eine senkrechte Linie. Die rechten Kanten liegen alle auf derselben x-Position.
+    /// Unterschriftslinien (unter dem Hinweisfeld) und die kräftigeren Kopf- und Fußlinien sind keine Rahmen.
+    /// </summary>
+    private static void AssertClosedFrames(Page page)
+    {
+        var segments = page.Paths.Where(p => p.LineWidth <= 0.6).SelectMany(p => p.SelectMany(sp => sp.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()))
+            .Select(l => (X1: Math.Min(l.From.X, l.To.X), X2: Math.Max(l.From.X, l.To.X), Y1: Math.Min(l.From.Y, l.To.Y), Y2: Math.Max(l.From.Y, l.To.Y))).ToList();
+        var cutoff = page.GetWords().FirstOrDefault(w => w.Text == "Erstellt")?.BoundingBox.Top + 10 ?? 0;
+        var horizontal = segments.Where(l => l.Y2 - l.Y1 < 0.1 && l.X2 - l.X1 > 5 && l.Y1 > cutoff).ToList();
+        var vertical = segments.Where(l => l.X2 - l.X1 < 0.1 && l.Y2 - l.Y1 > 5).ToList();
+        horizontal.Count.ShouldBeGreaterThan(10);
+        var left = horizontal.Min(l => l.X1);
+        var right = horizontal.Max(l => l.X2);
+        var checkedEdges = 0;
+        foreach (var line in horizontal)
+        {
+            foreach (var (end, edge) in new[] { (line.X1, left), (line.X2, right) })
+            {
+                if (Math.Abs(end - edge) > 1)
+                {
+                    continue;
+                }
+
+                checkedEdges++;
+                vertical.ShouldContain(v => Math.Abs(v.X1 - edge) < 1 && v.Y1 - 1 <= line.Y1 && v.Y2 + 1 >= line.Y1,
+                    $"Rahmen bei y={line.Y1:0.0} an der {(edge == right ? "rechten" : "linken")} Kante offen");
+            }
+        }
+
+        checkedEdges.ShouldBeGreaterThan(20);
+        vertical.Where(v => v.X1 > right - 5).ShouldAllBe(v => Math.Abs(v.X1 - right) < 0.5);
+        vertical.Where(v => v.X1 < left + 5).ShouldAllBe(v => Math.Abs(v.X1 - left) < 0.5);
+    }
 
     [Fact]
     public void EmptyForm_HasAllLabels_AndOnlyBlankRows()
@@ -111,6 +152,7 @@ public sealed class MaterialListFormTests
         var head = page.GetWords().First(w => w.Text == "BEZEICHNUNG").BoundingBox.Bottom;
         var notes = page.GetWords().First(w => w.Text == "HINWEISE").BoundingBox.Top;
         Lines(page).Count(y => y < head && y > notes).ShouldBeGreaterThan(15);
+        AssertClosedFrames(page);
     }
 
     [Fact]
@@ -138,6 +180,7 @@ public sealed class MaterialListFormTests
             text.Contains("Geprüft / bestellt durch", StringComparison.Ordinal).ShouldBe(last);
             text.Contains("BETRIEB", StringComparison.Ordinal).ShouldBe(i == 0);
             pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Courier Prime", StringComparison.Ordinal));
+            AssertClosedFrames(pages[i]);
         }
 
         // Jede Position genau einmal, Mengen ohne Zeilenumbruch (eine Zeile, ein Wort).
