@@ -18,6 +18,7 @@ public sealed class PlanningModule : IModule
         services.AddHostedService(sp => sp.GetRequiredService<AbsenceWarningScanner>());
         services.AddScoped<DispatchService>();
         services.AddScoped<CockpitService>();
+        services.AddScoped<StaffingService>();
         services.AddScoped<Exports.IVehicleDirectory, VehicleDirectory>();
         services.AddScoped<Exports.IBauakteAssignments, BauakteAssignments>();
         services.AddScoped<Exports.ITimesheetStaff, TimesheetStaff>();

@@ -23,12 +23,12 @@ import { placeText, type LexwareContactList, type LexwareContactSummary } from "
 import { session } from "./session";
 
 /**
- * Übernahme aus Lexware Office anbieten? Modul an, Lexware Office verbunden und die Rechte, Belege zuzuordnen und Kunden zu
- * bearbeiten (wie „Aus Lexware übernehmen“ in der Kundenliste). Sonst ist die Funktion ausgeblendet.
+ * Übernahme aus Lexware Office anbieten? Modul an, Lexware Office verbunden und die Rechte „Kunden aus Lexware übernehmen“
+ * (lexware.contacts) und „Kontakte bearbeiten“ (wie „Aus Lexware übernehmen“ in der Kundenliste). Sonst ausgeblendet.
  */
 export function canPickFromLexware(): boolean {
 	const status = session.data.lexware;
-	return session.moduleOn("lexware") && !!status?.enabled && !!status.configured && session.has("invoices.assign") && session.has("contacts.edit");
+	return session.moduleOn("lexware") && !!status?.enabled && !!status.configured && session.has("lexware.contacts") && session.has("contacts.edit");
 }
 
 interface Row extends LexwareContactSummary { place: string; action: string; linkedText: string }

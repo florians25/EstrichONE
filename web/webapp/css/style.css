@@ -851,20 +851,8 @@ li[data-dot] { display: flex; align-items: center; }
 .eoDayLine { gap: 0.75rem; flex-wrap: wrap; }
 .eoDayText.sapMText { font-size: var(--sapFontLargeSize); color: var(--sapContent_LabelColor); }
 .eoDayNav { gap: 0.25rem; flex-wrap: nowrap; }
-.eoDayKpis.sapMList { background: transparent; }
-.eoDayKpis.sapMList > .sapMListUl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; background: transparent; }
-.eoDayKpis .sapMLIB.eoDayKpiItem { padding: 0; height: auto; min-height: 0; border: 1px solid var(--sapTile_BorderColor, var(--sapGroup_ContentBorderColor));
 	border-radius: var(--sapTile_BorderCornerRadius, 0.75rem); background: var(--sapTile_Background, var(--sapGroup_ContentBackground));
 	box-shadow: var(--sapContent_Shadow0); transition: box-shadow 0.15s ease; }
-.eoDayKpis .sapMLIB.eoDayKpiItem:hover { box-shadow: var(--sapContent_Shadow1); background: var(--sapTile_Hover_Background, var(--sapTile_Background)); }
-.eoDayKpis .sapMLIB.eoDayKpiItem .sapMLIBContent { width: 100%; }
-.eoDayKpi { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-items: end; padding: 0.625rem 0.875rem 0.5rem; min-width: 0; }
-.eoDayKpiHead { gap: 0.375rem; min-width: 0; grid-column: 1 / span 2; }
-.eoDayKpiIcon { color: var(--sapContent_IconColor); flex: none; font-size: 0.875rem; }
-.eoDayKpiTitle.sapMText { color: var(--sapContent_LabelColor); font-size: var(--sapFontSize); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.eoDayKpiValue.sapMObjectNumber { line-height: 2.25rem; }
-.eoDayKpiValue.sapMObjectNumber .sapMObjectNumberText { font-size: 1.75rem; line-height: 2.25rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.eoDayKpiHint.sapMText { padding-bottom: 0.4375rem; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eoDayBody { display: flex; flex-direction: column; }
 .eoDayGrid { display: grid !important; grid-template-columns: minmax(0, 1.75fr) minmax(19rem, 1fr); gap: 1rem; align-items: start; }
 @media (max-width: 1100px) { .eoDayGrid { grid-template-columns: minmax(0, 1fr); } }
@@ -896,10 +884,11 @@ li[data-dot] { display: flex; align-items: center; }
 .eoDayItemSub.sapMText { font-size: var(--sapFontSmallSize); }
 .eoDayItem > .sapUiIcon { color: var(--sapContent_IconColor); flex: none; }
 .eoDayAllClear { margin: 0 !important; }
+.eoTodayWhen { flex-basis: 8.5rem; }
+.eoTodayFree { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem; border-top: 1px solid var(--sapList_BorderColor); }
+.eoTodayMine .eoAssignSite.sapMTitle { font-size: var(--sapFontLargeSize); }
 .eoPrintOnly { display: none !important; }
 @media (max-width: 600px) {
-	.eoDayKpis.sapMList > .sapMListUl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
-	.eoDayKpiValue.sapMObjectNumber .sapMObjectNumberText { font-size: 1.5rem; line-height: 2rem; }
 	.eoDayNav .eoDayPicker { width: 9rem !important; }
 }
 @media print {
@@ -908,7 +897,6 @@ li[data-dot] { display: flex; align-items: center; }
 	.eoToday, .eoToday .sapFDynamicPageContentWrapper, .eoToday .sapFDynamicPageHeader, .eoToday .sapFDynamicPageTitleWrapper { background: #fff !important; }
 	.eoDayEmpty .sapMIllustratedMessageIllustration { display: none !important; }
 	.eoDayGrid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-	.eoDayCard.sapFCard, .eoDayKpis .sapMLIB.eoDayKpiItem { box-shadow: none !important; break-inside: avoid; }
 	.eoCrew { break-inside: avoid; }
 	.eoCardTools, .eoDayEmpty .sapMIllustratedMessageAdditionalContent, .eoDayRow .sapMBtn { display: none !important; }
 	.sapFDynamicPage, .sapFDynamicPageContentWrapper, .sapFDynamicPageContentFitContainer { overflow: visible !important; height: auto !important; position: static !important; }

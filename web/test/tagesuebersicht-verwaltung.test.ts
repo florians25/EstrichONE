@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByCrew, relativeDay } from '../webapp/util/today';
+import { groupByCrew, overviewSubtitle, relativeDay, timeText, todayRows, type TodayAssignment } from '../webapp/util/today';
 import { adminAreas, adminGroups, adminSections, companyTabKeys, matchesArea } from '../webapp/util/adminCatalog';
 import { adminStatus } from '../webapp/util/adminStatus';
 import { fixedNavigation, navKeyFor, navigation, navTargets, routes } from '../webapp/util/routes';
@@ -40,6 +40,55 @@ describe('Tagesübersicht', () => {
     const [crew] = groupByCrew([a({ activity: 'Estrich einbringen EG' })]);
     expect(crew.items[0].startText).toBe('ganztags');
     expect(crew.items[0].kindText).toBe('Estrich / Ausführung, Estrich einbringen EG');
+  });
+});
+
+const t = (over: Partial<TodayAssignment>): TodayAssignment => ({
+  assignmentId: 'x', day: '2026-11-04', order: 1, startTime: null, endTime: null, kind: 'screed', activity: '', bauakteId: 'b', number: '2026-001',
+  title: 'Halle Nord', address: 'Musterweg 1, 12345 Musterstadt', latitude: null, longitude: null, navigationUrl: null, siteContactName: null,
+  siteContactPhone: null, notes: null, people: [], resources: [], crewId: null, crewName: null, crewColor: null, warnings: [], conflicts: [],
+  change: null, isMine: false, version: 1, ...over,
+});
+
+describe('Heute: Einsätze aus der Tagesbesetzung', () => {
+  it('Uhrzeit', () => {
+    expect(timeText(null, null)).toBe('ganztags');
+    expect(timeText('07:00:00', null)).toBe('ab 07:00');
+    expect(timeText('07:00:00', '12:30:00')).toBe('07:00 bis 12:30');
+  });
+
+  it('eigener Einsatz: Mitarbeitende ohne mich, Kolonne und Fahrzeug als Nebeninfo', () => {
+    const [row] = todayRows([t({
+      isMine: true, startTime: '07:00:00', people: [{ id: 'me', name: 'Ich' }, { id: 'p2', name: 'Ben Beispiel' }],
+      crewName: 'Kolonne 1', resources: [{ id: 'r', name: 'Sprinter 2', kind: 'vehicle' }],
+    })], '2026-11-04', 'me');
+    expect(row.peopleText).toBe('mit Ben Beispiel');
+    expect(row.sideText).toBe('Kolonne 1, Sprinter 2');
+    expect(row.siteText).toBe('2026-001 Halle Nord');
+    expect(row.dayText).toBe('Heute');
+    expect(row.staffState).toBe('None');
+    const [alone] = todayRows([t({ isMine: true, people: [{ id: 'me', name: 'Ich' }] })], '2026-11-04', 'me');
+    expect(alone.peopleText).toBe('allein eingeteilt');
+  });
+
+  it('nächste Einsätze mit Tagesbezeichnung', () => {
+    const [row] = todayRows([t({ day: '2026-11-05', isMine: true })], '2026-11-04', 'me');
+    expect(row.dayText).toMatch(/^Morgen, /);
+  });
+
+  it('Tagesübersicht: unbesetzt und Konflikte', () => {
+    const rows = todayRows([
+      t({}),
+      t({ people: [{ id: 'p1', name: 'Anna' }], conflicts: [{ userId: 'p1', kind: 'absence', text: 'Anna ist abwesend.' }] }),
+    ], '2026-11-04', 'me');
+    expect(rows[0].staffText).toBe('niemand eingeteilt');
+    expect(rows[0].staffState).toBe('Error');
+    expect(rows[1].staffText).toBe('1 Person');
+    expect(rows[1].staffState).toBe('Warning');
+    expect(rows[1].conflictText).toBe('Anna ist abwesend.');
+    expect(overviewSubtitle({ assignments: [t({}), t({}), t({})], unstaffed: 1, withConflicts: 2, absent: [], free: [] }))
+      .toBe('3 Einsätze, 1 ohne Besetzung, 2 mit Konflikten');
+    expect(overviewSubtitle({ assignments: [], unstaffed: 0, withConflicts: 0, absent: [], free: [] })).toBe('Nichts eingeplant');
   });
 });
 

@@ -25,9 +25,11 @@ public enum PlanOperationKind
 /// <param name="ChangeCrew">Move: Kolonne auf <paramref name="CrewId"/> setzen (leer = ohne Kolonne).</param>
 /// <param name="SetTime">Move: Uhrzeit auf <paramref name="StartTime"/>/<paramref name="EndTime"/> setzen (sonst unverändert).</param>
 /// <param name="Sequence">Move: Position in der Fahrtreihenfolge (0 = nach Uhrzeit).</param>
+/// <param name="StaffUserIds">Move: Tagesbesetzung des Einsatzes ersetzen (Personen per Ziehen oder Auswahl einteilen; leer = unverändert).</param>
 public sealed record PlanOperation(
     PlanOperationKind Op, Guid Id, SaveAssignmentRequest? Assignment = null, DateOnly? Day = null, bool ChangeCrew = false, Guid? CrewId = null,
-    bool SetTime = false, TimeOnly? StartTime = null, TimeOnly? EndTime = null, int? Sequence = null);
+    bool SetTime = false, TimeOnly? StartTime = null, TimeOnly? EndTime = null, int? Sequence = null,
+    [property: MaxLength(50)] IReadOnlyList<Guid>? StaffUserIds = null);
 
 /// <param name="DryRun">Nur prüfen (Konfliktvorschau beim Ziehen): nichts wird gespeichert.</param>
 public sealed record PlanBatchRequest([property: Required, MaxLength(200)] IReadOnlyList<PlanOperation> Operations, bool DryRun = false);
@@ -50,6 +52,10 @@ public sealed record SwapRosterRequest(Guid? FromUserId = null, Guid? ToUserId =
 public sealed record OrderStopsRequest([property: Required, MaxLength(50)] IReadOnlyList<Guid> AssignmentIds, IReadOnlyList<TimeOnly?>? StartTimes = null);
 
 public sealed record SwapCrewsRequest(Guid CrewA, Guid CrewB);
+
+/// <summary>Tagesbesetzung übernehmen: Vortag (Days = 1) oder Vorwoche (SourceFrom = TargetFrom − 7, Days = 5 oder 7).</summary>
+/// <param name="Overwrite">Auch bereits besetzte Einsätze und Vorbesetzungen ersetzen.</param>
+public sealed record StaffingCopyRequest(DateOnly SourceFrom, DateOnly TargetFrom, int Days = 1, bool Overwrite = false);
 
 public sealed record ReleasePlanRequest(DateOnly From, DateOnly To, [property: MaxLength(500)] string? Note);
 
@@ -81,11 +87,11 @@ internal static class CockpitEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.PlanningManage);
         planning.MapPut("/crews/{crewId:guid}/days/{day}/roster", SaveRosterAsync).WithName("SaveCrewRoster")
-            .WithSummary("Tagesbesetzung einer Kolonne setzen (Mitglieder, Fahrzeuge/Geräte, Notiz)")
+            .WithSummary("Tagesbesetzung einer Kolonne setzen (Personen, Fahrzeuge/Geräte, Notiz); gilt für alle Einsätze der Kolonne an dem Tag")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.PlanningManage);
         planning.MapDelete("/crews/{crewId:guid}/days/{day}/roster", ResetRosterAsync).WithName("ResetCrewRoster")
-            .WithSummary("Tagesbesetzung zurücksetzen (wieder Stammbesetzung)")
+            .WithSummary("Vorbesetzung des Tages verwerfen (Einsätze behalten ihre Besetzung)")
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningManage);
         planning.MapPost("/crews/{crewId:guid}/days/{day}/swap", SwapRosterAsync).WithName("SwapCrewRoster")
             .WithSummary("Mitarbeiter oder Fahrzeug der Kolonne für den Tag tauschen; Antwort ist der Tagesplan")
@@ -98,6 +104,12 @@ internal static class CockpitEndpoints
         planning.MapPost("/days/{day}/swap-crews", SwapCrewsAsync).WithName("SwapCrews")
             .WithSummary("Alle Einsätze zweier Kolonnen an einem Tag tauschen; Antwort ist der Tagesplan")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.PlanningManage);
+        planning.MapPost("/staffing/copy", CopyStaffingAsync).WithName("CopyStaffing")
+            .WithSummary("Tagesbesetzung vom Vortag oder aus der Vorwoche übernehmen (Kolonnen und Einsätze ohne Kolonne)")
+            .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningManage);
+        planning.MapGet("/today", TodayAsync).WithName("GetToday")
+            .WithSummary("Heute: eigene Einsätze aus der Tagesbesetzung, nächste Einsätze und für die Planung die Tagesübersicht aller Einsätze mit Besetzung")
+            .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
         planning.MapPost("/releases", ReleaseAsync).WithName("ReleasePlan")
             .WithSummary("Plan für Tage freigeben (Mitarbeiter sehen ihn als verbindlich, spätere Änderungen werden markiert)")
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningManage);
@@ -146,7 +158,7 @@ internal static class CockpitEndpoints
             return Validation("Die Bauakte ist storniert und kann nicht eingeplant werden.");
         }
 
-        var users = (request.UserIds ?? []).Distinct().ToList();
+        var users = (request.UserIds ?? []).Concat(request.StaffUserIds ?? []).Distinct().ToList();
         var resources = (request.ResourceIds ?? []).Distinct().ToList();
         if (await db.Set<User>().CountAsync(u => users.Contains(u.Id) && !u.IsPortalUser, ct) != users.Count
             || await db.Set<Resource>().CountAsync(r => resources.Contains(r.Id), ct) != resources.Count
@@ -158,8 +170,8 @@ internal static class CockpitEndpoints
         return null;
     }
 
-    private static async Task<ProblemHttpResult?> ApplyAsync(PlanOperation op, EstrichOneDbContext db, IBauakteAccess access, HashSet<DateOnly> days,
-        List<Guid> deleted, CancellationToken ct)
+    private static async Task<ProblemHttpResult?> ApplyAsync(PlanOperation op, EstrichOneDbContext db, IBauakteAccess access, StaffingService staffing,
+        HashSet<DateOnly> days, List<Guid> deleted, CancellationToken ct)
     {
         var assignment = await db.Set<Assignment>().SingleOrDefaultAsync(a => a.Id == op.Id, ct);
         if (assignment is not null)
@@ -193,6 +205,7 @@ internal static class CockpitEndpoints
                     return problem;
                 }
 
+                var staff = await staffing.ResolveAsync(assignment, request.CrewId, request.Day, request.StaffUserIds, request.UserIds, request.ExcludedUserIds, ct);
                 if (assignment is null)
                 {
                     assignment = Assignment.Create(op.Id, request.BauakteId);
@@ -200,8 +213,8 @@ internal static class CockpitEndpoints
                 }
 
                 assignment.MoveTo(request.BauakteId);
-                assignment.Update(request.Day, request.StartTime, request.Activity, request.CrewId, (request.UserIds ?? []).Distinct().ToList(),
-                    (request.ResourceIds ?? []).Distinct().ToList(), request.Notes, request.Kind ?? AssignmentKind.Screed, request.EndTime, request.ExcludedUserIds);
+                assignment.Update(request.Day, request.StartTime, request.Activity, request.CrewId, staff,
+                    (request.ResourceIds ?? []).Distinct().ToList(), request.Notes, request.Kind ?? AssignmentKind.Screed, request.EndTime);
                 if (op.Sequence is { } sequence)
                 {
                     assignment.SetSequence(sequence);
@@ -222,9 +235,20 @@ internal static class CockpitEndpoints
                         return Validation("Unbekannte Kolonne.");
                     }
 
-                    // Ausnahmen gelten nur für die bisherige Kolonne.
+                    // Die Tagesbesetzung bleibt beim Einsatz.
                     assignment.Update(assignment.Day, assignment.StartTime, assignment.Activity, op.CrewId, assignment.UserIds, assignment.ResourceIds,
                         assignment.Notes, assignment.Kind, assignment.EndTime);
+                }
+
+                if (op.StaffUserIds is { } staffIds)
+                {
+                    var ids = staffIds.Distinct().ToList();
+                    if (await db.Set<User>().CountAsync(u => ids.Contains(u.Id) && !u.IsPortalUser, ct) != ids.Count)
+                    {
+                        return Validation("Unbekannte Mitarbeiter.");
+                    }
+
+                    assignment.SetStaff(ids);
                 }
 
                 assignment.Reschedule(op.Day ?? assignment.Day, op.SetTime ? op.StartTime : assignment.StartTime, op.SetTime ? op.EndTime : assignment.EndTime);
@@ -240,7 +264,7 @@ internal static class CockpitEndpoints
 
     private static async Task<Results<Ok<PlanBatchResult>, ProblemHttpResult>> BatchAsync(
         PlanBatchRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, IBauakteAutoStatus autoStatus,
-        ISystemSettings systemSettings, CancellationToken cancellationToken)
+        StaffingService staffing, ISystemSettings systemSettings, CancellationToken cancellationToken)
     {
         if (request.Operations is not { Count: > 0 and <= 200 })
         {
@@ -263,7 +287,7 @@ internal static class CockpitEndpoints
         {
             foreach (var op in request.Operations)
             {
-                if (await ApplyAsync(op, db, access, days, deleted, cancellationToken) is { } problem)
+                if (await ApplyAsync(op, db, access, staffing, days, deleted, cancellationToken) is { } problem)
                 {
                     await transaction.RollbackAsync(cancellationToken);
                     return problem;
@@ -316,10 +340,10 @@ internal static class CockpitEndpoints
 
     private static async Task<Results<Ok<PlanCheckResult>, ProblemHttpResult>> CheckAsync(
         SaveAssignmentRequest request, EstrichOneDbContext db, IBauakteAccess access, PlanningService planning, IBauakteAutoStatus autoStatus,
-        ISystemSettings systemSettings, CancellationToken cancellationToken, [FromQuery] Guid? id = null)
+        StaffingService staffing, ISystemSettings systemSettings, CancellationToken cancellationToken, [FromQuery] Guid? id = null)
     {
         var result = await BatchAsync(new PlanBatchRequest([new PlanOperation(PlanOperationKind.Upsert, id ?? Guid.CreateVersion7(), request)], true),
-            db, access, planning, autoStatus, systemSettings, cancellationToken);
+            db, access, planning, autoStatus, staffing, systemSettings, cancellationToken);
         return result.Result is Ok<PlanBatchResult> ok ? TypedResults.Ok(new PlanCheckResult(ok.Value!.Warnings)) : (ProblemHttpResult)result.Result;
     }
 
@@ -355,7 +379,8 @@ internal static class CockpitEndpoints
             : null;
 
     private static async Task<Results<Ok<CockpitCell>, ProblemHttpResult>> SaveRosterAsync(
-        Guid crewId, string day, SaveRosterRequest request, EstrichOneDbContext db, CockpitService cockpit, TimeProvider clock, CancellationToken cancellationToken)
+        Guid crewId, string day, SaveRosterRequest request, EstrichOneDbContext db, CockpitService cockpit, StaffingService staffing, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         if (!DispatchEndpoints.TryDay(day, clock, out var date))
         {
@@ -377,8 +402,7 @@ internal static class CockpitEndpoints
 
         try
         {
-            var roster = await cockpit.RosterAsync(crew, date, cancellationToken);
-            roster.Update(users, resources, request.Note);
+            await staffing.ApplyRosterAsync(crew, date, users, resources, request.Note, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (ArgumentException exception)
@@ -403,7 +427,8 @@ internal static class CockpitEndpoints
     }
 
     private static async Task<Results<Ok<DayPlan>, ProblemHttpResult>> SwapRosterAsync(
-        Guid crewId, string day, SwapRosterRequest request, EstrichOneDbContext db, CockpitService cockpit, TimeProvider clock, CancellationToken cancellationToken)
+        Guid crewId, string day, SwapRosterRequest request, EstrichOneDbContext db, CockpitService cockpit, StaffingService staffing, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         if (!DispatchEndpoints.TryDay(day, clock, out var date))
         {
@@ -428,46 +453,79 @@ internal static class CockpitEndpoints
             return problem;
         }
 
-        var roster = await cockpit.RosterAsync(crew, date, cancellationToken);
+        var roster = await staffing.RosterAsync(crew, date, cancellationToken);
         var members = roster.MemberUserIds.ToList();
         var vehicles = roster.ResourceIds.ToList();
+        var dayJobs = await db.Set<Assignment>().Where(a => a.Day == date).ToListAsync(cancellationToken);
 
-        // Woher kommt der Neue? Bei einer anderen Kolonne (Tagesbesetzung oder Stamm) wird er dort herausgenommen.
-        async Task SwapAcrossAsync(Guid? incoming, Guid? outgoing, bool person)
+        // Woher kommt der Neue? Ist er an dem Tag woanders eingeteilt (andere Kolonne oder Einsatz ohne Kolonne), wechselt er von dort;
+        // mit Exchange geht der Bisherige im Gegenzug dorthin.
+        if (request.ToUserId is { } incoming)
         {
-            if (incoming is not { } add)
+            foreach (var job in dayJobs.Where(a => a.CrewId != crewId && a.UserIds.Contains(incoming)))
             {
-                return;
+                var list = job.UserIds.Where(x => x != incoming).ToList();
+                if (request.Exchange && request.FromUserId is { } back)
+                {
+                    list.Add(back);
+                }
+
+                if (job.CrewId is not null || list.Count > 0)
+                {
+                    job.SetStaff(list);
+                }
             }
 
             foreach (var other in crews.Where(c => c.Id != crewId))
             {
                 var otherRoster = await db.Set<CrewDay>().SingleOrDefaultAsync(d => d.CrewId == other.Id && d.Day == date, cancellationToken);
+                if (otherRoster is null || !otherRoster.MemberUserIds.Contains(incoming))
+                {
+                    continue;
+                }
+
+                var list = otherRoster.MemberUserIds.Where(x => x != incoming).ToList();
+                if (request.Exchange && request.FromUserId is { } back)
+                {
+                    list.Add(back);
+                }
+
+                otherRoster.Update(list, otherRoster.ResourceIds, otherRoster.Note);
+            }
+        }
+
+        if (request.ToResourceId is { } add)
+        {
+            foreach (var other in crews.Where(c => c.Id != crewId))
+            {
+                var otherRoster = await db.Set<CrewDay>().SingleOrDefaultAsync(d => d.CrewId == other.Id && d.Day == date, cancellationToken);
                 var holds = otherRoster is not null
-                    ? (person ? otherRoster.MemberUserIds : otherRoster.ResourceIds).Contains(add)
-                    : person ? other.MemberUserIds.Contains(add)
-                        : await db.Set<Resource>().AnyAsync(r => r.Id == add && r.CrewId == other.Id && r.IsActive, cancellationToken);
+                    ? otherRoster.ResourceIds.Contains(add)
+                    : await db.Set<Resource>().AnyAsync(r => r.Id == add && r.CrewId == other.Id && r.IsActive, cancellationToken);
                 if (!holds)
                 {
                     continue;
                 }
 
-                otherRoster ??= await cockpit.RosterAsync(other, date, cancellationToken);
-                var list = (person ? otherRoster.MemberUserIds : otherRoster.ResourceIds).Where(x => x != add).ToList();
-                if (request.Exchange && outgoing is { } back)
+                otherRoster ??= await staffing.RosterAsync(other, date, cancellationToken);
+                var list = otherRoster.ResourceIds.Where(x => x != add).ToList();
+                if (request.Exchange && request.FromResourceId is { } back)
                 {
                     list.Add(back);
                 }
 
-                otherRoster.Update(person ? list : otherRoster.MemberUserIds, person ? otherRoster.ResourceIds : list, otherRoster.Note);
+                otherRoster.Update(otherRoster.MemberUserIds, list, otherRoster.Note);
             }
         }
 
-        await SwapAcrossAsync(request.ToUserId, request.FromUserId, true);
-        await SwapAcrossAsync(request.ToResourceId, request.FromResourceId, false);
         members = members.Where(m => m != request.FromUserId).Concat(request.ToUserId is { } u ? [u] : []).Distinct().ToList();
         vehicles = vehicles.Where(v => v != request.FromResourceId).Concat(request.ToResourceId is { } r ? [r] : []).Distinct().ToList();
         roster.Update(members, vehicles, roster.Note);
+        foreach (var job in dayJobs.Where(a => a.CrewId == crewId))
+        {
+            job.SetStaff(members);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(await cockpit.DayAsync(date, cancellationToken));
     }
@@ -535,6 +593,28 @@ internal static class CockpitEndpoints
 
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(await cockpit.DayAsync(date, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<StaffingCopyResult>, ProblemHttpResult>> CopyStaffingAsync(
+        StaffingCopyRequest request, StaffingService staffing, CancellationToken cancellationToken)
+    {
+        if (request.Days is < 1 or > 14 || request.SourceFrom == request.TargetFrom)
+        {
+            return Problem(StatusCodes.Status400BadRequest, "Ungültiger Zeitraum", "Zwischen 1 und 14 Tagen, Quelle und Ziel verschieden.", "INVALID_RANGE");
+        }
+
+        return TypedResults.Ok(await staffing.CopyAsync(request.SourceFrom, request.TargetFrom, request.Days, request.Overwrite, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<TodayPlan>, ProblemHttpResult>> TodayAsync(
+        CockpitService cockpit, TimeProvider clock, CancellationToken cancellationToken, [FromQuery] string? day = null)
+    {
+        if (!DispatchEndpoints.TryDay(string.IsNullOrEmpty(day) ? "heute" : day, clock, out var date))
+        {
+            return InvalidDay();
+        }
+
+        return TypedResults.Ok(await cockpit.TodayAsync(date, cancellationToken));
     }
 
     private static async Task<Results<Ok<IReadOnlyList<PlanReleaseInfo>>, ProblemHttpResult>> ReleaseAsync(

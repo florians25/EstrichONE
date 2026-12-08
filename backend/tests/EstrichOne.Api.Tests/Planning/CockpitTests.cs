@@ -107,12 +107,13 @@ public sealed class CockpitTests(PostgresFixture postgres) : IAsyncLifetime
         stops[0].EndTime.ShouldBe(new TimeOnly(9, 30));
         stops[0].NavigationUrl.ShouldNotBeNull().ShouldContain("openstreetmap.org");
 
-        // Tagesbesetzung: Anna (Urlaub) gegen Max tauschen – Anna wandert im Gegenzug zur Kolonne Süd.
+        // Tagesbesetzung: Anna (Urlaub) gegen Max tauschen. Max ist an dem Tag nirgends eingeteilt (die Stammbesetzung von Süd zählt nicht),
+        // also wird Anna frei und landet bei keiner anderen Kolonne.
         plan = await SendAsync<DayPlan>(office, HttpMethod.Post, $"/api/v1/planning/crews/{nord}/days/{Day}/swap", new { fromUserId = anna.Id, toUserId = max.Id });
         var nordDay = plan.Crews.Single(c => c.Id == nord);
         nordDay.RosterChanged.ShouldBeTrue();
         nordDay.Members.Select(m => m.Name).ShouldBe(["Lukas Berger", "Max Huber"]);
-        plan.Crews.Single(c => c.Id == sued).Members.Select(m => m.Name).ShouldBe(["Anna Kraus"]);
+        plan.Crews.Single(c => c.Id == sued).Members.ShouldBeEmpty();
         nordDay.Stops.SelectMany(s => s.People).Select(p => p.Name).Distinct().ShouldBe(["Lukas Berger", "Max Huber"], ignoreOrder: true);
         nordDay.Warnings.ShouldNotContain("Anna Kraus: Urlaub.");
 

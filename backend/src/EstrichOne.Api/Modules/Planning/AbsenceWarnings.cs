@@ -455,19 +455,16 @@ public sealed class AbsenceWarningService(EstrichOneDbContext db, HrService hr)
         var planned = new List<PlannedAbsence>();
         if (settings.WarningsEnabled && settings.WarnPlanningImpact)
         {
-            // Wie in der Planung: Tagesbesetzung (CrewDay) ersetzt an dem Tag die Stammbesetzung, Ausnahmen und Zusatzpersonen am Einsatz.
+            // Wie in der Planung: maßgeblich ist die Tagesbesetzung des Einsatzes.
             var raw = await db.Set<Assignment>().AsNoTracking().Where(a => a.Day >= today && a.Day <= horizon).ToListAsync(cancellationToken);
             var crews = await db.Set<Crew>().AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
-            var rosters = (await db.Set<CrewDay>().AsNoTracking().Where(d => d.Day >= today && d.Day <= horizon).ToListAsync(cancellationToken))
-                .ToDictionary(d => (d.CrewId, d.Day));
             var bauakteIds = raw.Select(a => a.BauakteId).Distinct().ToList();
             var titles = await db.Set<Bauakte>().AsNoTracking().Where(b => bauakteIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Title, cancellationToken);
             assignments = raw.Select(a =>
             {
                 var crew = a.CrewId is { } c ? crews.GetValueOrDefault(c) : null;
-                var members = crew is null ? [] : rosters.TryGetValue((crew.Id, a.Day), out var roster) ? roster.MemberUserIds : crew.MemberUserIds;
                 return new PlannedAssignment(a.Id, a.Day, a.BauakteId, titles.GetValueOrDefault(a.BauakteId) ?? "Bauakte gelöscht", a.Activity, a.CrewId, crew?.Name,
-                    crew?.MinimumStaff, a.PeopleWith(members));
+                    crew?.MinimumStaff, a.People);
             }).ToList();
             planned = (await db.Set<Absence>().AsNoTracking().Where(a => a.From <= horizon && a.To >= today).ToListAsync(cancellationToken))
                 .Select(a => new PlannedAbsence(a.Id, a.UserId, a.From, a.To, PlanningLabel(a.Kind), a.HalfDayStart, a.HalfDayEnd)).ToList();

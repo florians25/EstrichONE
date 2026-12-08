@@ -3,10 +3,12 @@ import EstrichCore
 import SwiftUI
 
 /// „Heute“, der Arbeitsplatz für den Tag, als Liste im Stil der Systemapps: oben Datum und Begrüßung als großer Titel mit dem
-/// Abgleich, darunter Mitteilungen und Störungen als je eine Zeile (für Planer die Disposition des Tages). Dann die Einsätze
-/// des Tages in zeitlicher Reihenfolge; der laufende bzw. nächste Einsatz zeigt darunter Route, Anrufen, Chat, Ankunft und
-/// Abschluss sowie Kolonne, Ansprechpartner und Hinweise. Danach „Hinweise“ (offene Mängel und Aufgaben, Freigaben,
-/// Stundenzettel, Material, Benachrichtigungen), morgen, Planung und zuletzt geöffnet. Weitere Aktionen stehen im
+/// Abgleich, darunter Mitteilungen und Störungen als je eine Zeile (für Planer die Disposition des Tages). Dann „Meine Einsätze
+/// heute“ aus der Tagesbesetzung (Personen sind nicht fest einer Kolonne zugeordnet) in zeitlicher Reihenfolge mit den
+/// Mitarbeitenden im Einsatz; der laufende bzw. nächste Einsatz zeigt darunter Route, Anrufen, Chat, Ankunft und Abschluss
+/// sowie Besetzung, Kolonne als Nebeninfo, Ansprechpartner und Hinweise. Danach „Nächste Einsätze“, für Planung und
+/// Bauleitung alle Einsätze des Tages mit Besetzung, „Hinweise“ (offene Mängel und Aufgaben, Freigaben, Stundenzettel,
+/// Material, Benachrichtigungen), Planung und zuletzt geöffnet. Weitere Aktionen stehen im
 /// Kontextmenü, beim Wischen und oben rechts. Auf dem iPad zweispaltig: links die Liste, rechts die gewählte Seite.
 /// Lokale Daten erscheinen sofort, frische Planung kommt im Hintergrund dazu.
 struct HomeView: View {
@@ -71,7 +73,8 @@ struct HomeView: View {
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
 
     private var jobs: [TodayJob] {
-        TodayJob.make(assignments: planning?.assignments(on: CalendarDay.string(.now)) ?? [], board: dispatch?.board, bauakten: bauakten)
+        TodayJob.make(assignments: planning?.assignments(on: CalendarDay.string(.now)) ?? [], board: dispatch?.board, bauakten: bauakten,
+                      me: model.active?.user.id)
     }
 
     /// „Ihr Tag“ aus den Einsätzen, der Disposition und den Flächen der Baustellen.
@@ -106,9 +109,9 @@ struct HomeView: View {
                                                                      toLatitude: latitude, longitude: longitude))
     }
 
-    private var tomorrow: [Assignment] {
-        let day = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
-        return planning?.assignments(on: CalendarDay.string(day)) ?? []
+    /// Nächste eigene Einsätze nach heute (aus der Tagesbesetzung, geladen sind die nächsten Tage).
+    private var upcoming: [Assignment] {
+        TodayStaffing.upcoming(planning?.range.assignments ?? [], after: CalendarDay.string(.now))
     }
 
     private var weekCount: Int {
@@ -231,9 +234,12 @@ struct HomeView: View {
     @ViewBuilder
     private var listContent: some View {
         headerSection
-        if modules.isOn(AppModules.planning) { jobsSection }
+        if modules.isOn(AppModules.planning) {
+            jobsSection
+            upcomingSection
+            if canPlan { staffingSection }
+        }
         hintsSection
-        if modules.isOn(AppModules.planning) { tomorrowSection }
         planningSection
         recentSection
         Color.clear.frame(height: 1)
@@ -464,21 +470,17 @@ struct HomeView: View {
     @ViewBuilder
     private var jobsSection: some View {
         if !loaded {
-            Section("Einsätze") {
+            Section("Meine Einsätze heute") {
                 ForEach(0..<2, id: \.self) { _ in
                     TodayJobRow.placeholder
                 }
             }
         } else if jobs.isEmpty {
-            Section("Einsätze") {
+            Section("Meine Einsätze heute") {
                 ContentUnavailableView {
-                    Label("Keine Einsätze heute", systemImage: "calendar")
+                    Label("Heute nicht eingeteilt", systemImage: "calendar")
                 } description: {
-                    if let next = tomorrow.first {
-                        Text("Morgen \([next.startText, next.bauakteTitle].compactMap { $0 }.joined(separator: ", "))")
-                    } else {
-                        Text("Für heute ist nichts für Sie eingeplant.")
-                    }
+                    Text("Sie sind heute für keinen Einsatz eingeteilt. Einsätze erscheinen hier, sobald die Planung Sie einteilt.")
                 } actions: {
                     Button("Meine Woche") { show(.week) }
                         .buttonStyle(.bordered)
@@ -500,7 +502,7 @@ struct HomeView: View {
                     }
                 }
             } header: {
-                Text(list.count == 1 ? "Einsatz" : "Einsätze (\(list.count))")
+                Text(list.count == 1 ? "Meine Einsätze heute" : "Meine Einsätze heute (\(list.count))")
             }
             .accessibilityIdentifier("todayAssignments")
         }
@@ -664,36 +666,80 @@ struct HomeView: View {
         }
     }
 
-    // MARK: Morgen, zuletzt geöffnet
+    // MARK: Nächste Einsätze, Tagesübersicht, zuletzt geöffnet
 
+    /// Nächste eigene Einsätze nach heute: Tag und Uhrzeit, Baustelle, Adresse und wer mit eingeteilt ist.
     @ViewBuilder
-    private var tomorrowSection: some View {
-        let list = tomorrow
-        if loaded, !list.isEmpty, !jobs.isEmpty || list.count > 1 {
-            Section("Morgen") {
-                ForEach(list.prefix(3)) { item in
+    private var upcomingSection: some View {
+        let list = upcoming
+        if loaded, !list.isEmpty {
+            let today = CalendarDay.string(.now)
+            let me = model.active?.user.id
+            Section("Nächste Einsätze") {
+                ForEach(list) { item in
                     NavigationLink(value: HomeRoute.bauakte(item.bauakteId)) {
                         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                            Text(item.startText ?? "ganztägig")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .frame(minWidth: 52, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(TodayStaffing.dayLabel(item.day, today: today))
+                                    .font(.subheadline.weight(.semibold))
+                                Text(item.startText ?? "ganztägig")
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(minWidth: 92, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.bauakteTitle)
-                                Text([item.activity, item.crewName].compactMap { $0 }.joined(separator: ", "))
-                                    .font(.subheadline).foregroundStyle(.secondary)
                                 if let address = item.bauakteAddress {
                                     Text(address)
                                         .font(.subheadline).foregroundStyle(.secondary)
                                         .lineLimit(1)
                                 }
+                                Text(TodayStaffing.colleaguesText(item.people, me: me))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                                if let crew = item.crewName {
+                                    Text(crew)
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
                         }
                         .padding(.vertical, Space.xxs)
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
-            .accessibilityIdentifier("tomorrowPreview")
+            .accessibilityIdentifier("upcomingAssignments")
+        }
+    }
+
+    /// Planung und Bauleitung: alle Einsätze des Tages mit Tagesbesetzung; unbesetzte und Hinweise fallen auf.
+    @ViewBuilder
+    private var staffingSection: some View {
+        if let plan = todayPlan {
+            let rows = TodayStaffing.overview(plan)
+            Section {
+                if rows.isEmpty {
+                    ContentUnavailableView("Nichts eingeplant", systemImage: "calendar.badge.exclamationmark",
+                                           description: Text("Für heute ist noch kein Einsatz geplant."))
+                } else {
+                    ForEach(rows) { row in
+                        NavigationLink(value: HomeRoute.bauakte(row.bauakteId)) {
+                            StaffingRow(row: row)
+                        }
+                    }
+                }
+                if !plan.free.isEmpty {
+                    LabeledContent("Ohne Einsatz") {
+                        Text(plan.free.map(\.name).joined(separator: ", "))
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .font(.subheadline)
+                }
+            } header: {
+                Text("Alle Einsätze heute")
+            } footer: {
+                Text(TodayStaffing.summary(rows))
+            }
+            .accessibilityIdentifier("staffingOverview")
         }
     }
 
