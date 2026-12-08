@@ -75,9 +75,11 @@
 						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 					</Button>
-					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
+					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}">
+						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+					</Button>
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">
-						<!-- Aktionen bleiben immer sichtbar (auch bei langem Status wie „In Ausführung“); vorher wandern Chat, Material und Lexware ins Überlaufmenü. -->
+						<!-- Bearbeiten und Aktionen bleiben immer sichtbar (auch bei langem Status wie „In Ausführung“); vorher wandern Chat und Material ins Überlaufmenü. -->
 						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 						<menu>
 							<Menu>
