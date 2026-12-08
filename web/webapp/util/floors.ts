@@ -3,7 +3,7 @@
  * „Geschosse“, z. B. „KG, EG, OG“ oder „EG bis 3. OG“, und die Geschosse der Räume), dahinter die übliche Liste. Sortiert
  * in der Reihenfolge des Baus. Getippt wird ein Geschoss nur im Ausnahmefall („Weitere …“); freie Werte bleiben erhalten.
  */
-export const standardFloors = ["KG", "EG", "OG", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Außenbereich"];
+export const standardFloors = ["KG", "EG", "OG", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Garage", "Außenbereich"];
 
 const aliases: Record<string, string> = {
 	KELLER: "KG", KELLERGESCHOSS: "KG", ERDGESCHOSS: "EG", OBERGESCHOSS: "OG", DACHGESCHOSS: "DG", UNTERGESCHOSS: "UG",
@@ -39,6 +39,8 @@ export function floorRank(floor: string | null | undefined): number {
 		case "TIEFGARAGE": return -10;
 		case "KG": case "UG": return 0;
 		case "EG": return 10;
+		// Garage (ebenerdig, oft Anbau): nach dem Erdgeschoss, vor den Obergeschossen.
+		case "GARAGE": return 15;
 		case "OG": return 20;
 		case "DG": return 80;
 		case "SPITZBODEN": return 90;

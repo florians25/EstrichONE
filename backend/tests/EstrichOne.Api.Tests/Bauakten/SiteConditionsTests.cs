@@ -1,0 +1,253 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using EstrichOne.Api.Infrastructure.Persistence;
+using EstrichOne.Api.Modules.Access;
+using EstrichOne.Api.Modules.Bauakten;
+using EstrichOne.Api.Modules.Organization;
+using EstrichOne.Api.Tests.Support;
+using EstrichOne.Api.Tests.Sync;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NetVips;
+
+namespace EstrichOne.Api.Tests.Bauakten;
+
+/// <summary>
+/// Wunschtermin und Baustellenbedingungen der Bauakte: Zugang zum Gebäude, Mischplatz mit Fotos, Anlieferung mit Sattelzug, Wasser und
+/// Strom mit Ort, Restsand. Eingebaute Felder des Formulars „bauakte“, Werte in <c>project</c>, Übernahme in gespeicherte Formulare
+/// (Migration) und Ausgabe im Bauakte-PDF.
+/// </summary>
+public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifetime
+{
+    private ApiFactory _factory = null!;
+    private HttpClient _admin = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        _factory = await ApiFactory.CreateMigratedAsync(postgres);
+        _admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _admin.Dispose();
+        await _factory.DisposeAsync();
+    }
+
+    private static object Conditions(object? photoIds = null, bool water = true) => new
+    {
+        floors = "KG, EG, Garage", desiredDate = "2027-03-15", buildingAccess = "Schlüssel beim Nachbarn", mixingSite = "Hofeinfahrt links",
+        mixingSitePhotoIds = photoIds, semiTrailerAccess = false, semiTrailerNote = "Zufahrt nur bis 7,5 t", waterOnSite = water,
+        waterOnSiteLocation = "Außenhahn Garage", powerOnSite = true, powerOnSiteLocation = "Baustromverteiler Einfahrt", residualSand = "bigPack",
+    };
+
+    private async Task<BauakteDetail> CreateAsync(object project, string title = "EFH Beispiel, Neubau")
+    {
+        using var response = await _admin.PostAsJsonAsync("/api/v1/bauakten", new { id = Guid.CreateVersion7(), title, project }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await response.Content.ReadFromJsonAsync<BauakteDetail>(TestJson.Options, Ct))!;
+    }
+
+    [Fact]
+    public async Task NewFields_AreStored_AndReturned_WithoutExecutionPeriod()
+    {
+        var created = await CreateAsync(Conditions());
+        var p = created.Project.ShouldNotBeNull();
+        p.DesiredDate.ShouldBe(new DateOnly(2027, 3, 15));
+        p.BuildingAccess.ShouldBe("Schlüssel beim Nachbarn");
+        p.MixingSite.ShouldBe("Hofeinfahrt links");
+        p.SemiTrailerAccess.ShouldBe(false);
+        p.SemiTrailerNote.ShouldBe("Zufahrt nur bis 7,5 t");
+        p.WaterOnSiteLocation.ShouldBe("Außenhahn Garage");
+        p.PowerOnSiteLocation.ShouldBe("Baustromverteiler Einfahrt");
+        p.ResidualSand.ShouldBe("bigPack");
+        p.Floors.ShouldBe("KG, EG, Garage");
+        created.PlannedStart.ShouldBeNull();
+        created.PlannedEnd.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task LocationIsDropped_WhenWaterOrPowerIsNo_AndUnknownResidualSandIsRejected()
+    {
+        var created = await CreateAsync(Conditions(water: false));
+        created.Project!.WaterOnSiteLocation.ShouldBeNull();
+        created.Project.PowerOnSiteLocation.ShouldBe("Baustromverteiler Einfahrt");
+
+        using var unknown = await _admin.PostAsJsonAsync("/api/v1/bauakten",
+            new { id = Guid.CreateVersion7(), title = "Restsand unbekannt", project = new { residualSand = "silo" } }, Ct);
+        unknown.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+
+        using var many = await _admin.PostAsJsonAsync("/api/v1/bauakten", new
+        {
+            id = Guid.CreateVersion7(), title = "Zu viele Fotos",
+            project = new { mixingSitePhotoIds = Enumerable.Range(0, 21).Select(_ => Guid.CreateVersion7()).ToArray() },
+        }, Ct);
+        many.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task FormSchema_OffersTheNewFields_InTheirGroups_AndAsKeyFields()
+    {
+        var schema = (await _admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bauakte", TestJson.Options, Ct))!;
+        var site = schema.Groups.Single(g => g.Key == "baustelle").Fields.Select(f => f.Key).ToList();
+        site.ShouldBe(["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite", "waterOnSiteLocation", "powerOnSite",
+            "powerOnSiteLocation", "residualSand"]);
+        var project = schema.Groups.Single(g => g.Key == "bauvorhaben").Fields.Select(f => f.Key).ToList();
+        project.IndexOf("desiredDate").ShouldBe(project.IndexOf("plannedStart") - 1);
+        var fields = schema.Groups.SelectMany(g => g.Fields).ToDictionary(f => f.Key);
+        fields["mixingSite"].Photos.ShouldBeTrue();
+        fields["waterOnSiteLocation"].ShowIf.ShouldBe("waterOnSite");
+        fields["powerOnSiteLocation"].ShowIf.ShouldBe("powerOnSite");
+        schema.Lists!["residualSand"].Select(o => o.Label).ShouldBe(["Container", "BigPack", "Bleibt vor Ort"]);
+
+        // Alle neuen Felder sind als Wichtigste Angaben wählbar.
+        string[] chosen = ["desiredDate", "mixingSite", "semiTrailerAccess", "waterOnSiteLocation", "residualSand"];
+        using var saved = await _admin.PutAsJsonAsync("/api/v1/forms/bauakte/key-fields", new { keyFields = chosen }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        (await saved.Content.ReadFromJsonAsync<BauakteKeyFieldsResponse>(TestJson.Options, Ct))!.KeyFields.ShouldBe(chosen);
+    }
+
+    [Fact]
+    public async Task FormDesigner_KeepsPhotosAndShowIf_OfBuiltinFields()
+    {
+        var schema = (await _admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bauakte", TestJson.Options, Ct))!;
+        // Der Designer schickt die Felder ohne Fotos und Bedingung zurück (ältere Web-Oberfläche): Der Server behält sie.
+        var groups = schema.Groups.Select(g => new
+        {
+            g.Key, g.Label,
+            fields = g.Fields.Select(f => new { f.Key, f.Label, f.Type, f.Required, f.Help, f.Badge, photos = false, showIf = (string?)null }),
+        });
+        using var response = await _admin.PutAsJsonAsync("/api/v1/forms/bauakte", new { groups }, Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var saved = (await response.Content.ReadFromJsonAsync<FormSchemaResponse>(TestJson.Options, Ct))!.Groups.SelectMany(g => g.Fields).ToDictionary(f => f.Key);
+        saved["mixingSite"].Photos.ShouldBeTrue();
+        saved["waterOnSiteLocation"].ShowIf.ShouldBe("waterOnSite");
+    }
+
+    [Fact]
+    public void UpgradeFields_MatchTheBuiltinDefinitions()
+    {
+        foreach (var (key, json) in BauakteFormUpgrade.Fields)
+        {
+            var expected = JsonSerializer.SerializeToNode(BauakteFormFields.Builtin[key], FormSchemaEndpoints.Json);
+            JsonNode.DeepEquals(JsonNode.Parse(json), expected).ShouldBeTrue($"{key}: {json} statt {expected!.ToJsonString()}");
+        }
+
+        BauakteFormUpgrade.Fields.Keys.Order().ShouldBe(BauakteFormFields.Builtin.Keys
+            .Except(["objectType", "floors", "totalArea", "priority", "plannedStart", "plannedEnd", "screedType", "construction", "nominalThicknessMm",
+                "strengthClass", "underfloorHeating", "heatingType", "insulation", "insulationThicknessMm", "waterOnSite", "powerOnSite"]).Order());
+    }
+
+    /// <summary>Wie in der Migration (ohne Platzhalter): Die Feld-Definitionen enthalten geschweifte Klammern.</summary>
+    private static readonly string Upgrade = BauakteFormUpgrade.Sql.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
+
+    [Fact]
+    public async Task Upgrade_AddsTheFieldsNextToTheirNeighbours_KeepsCustomOrder_AndIsRepeatable()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+        // Gespeichertes Formular wie vor der Umstellung: eigene Reihenfolge, Strom vor Wasser, eigenes Feld dazwischen.
+        const string Old = """
+            [{"key":"bauvorhaben","label":"Bauvorhaben","fields":[
+              {"key":"objectType","label":"Objektart","type":"select","path":"project.objectType","list":"objectType","builtin":true},
+              {"key":"plannedStart","label":"Ausführung von","type":"date","path":"plannedStart","builtin":true},
+              {"key":"plannedEnd","label":"Ausführung bis","type":"date","path":"plannedEnd","builtin":true}]},
+             {"key":"vorort","label":"Vor Ort","fields":[
+              {"key":"powerOnSite","label":"Strom","type":"boolean","path":"project.powerOnSite","builtin":true},
+              {"key":"kran","label":"Kran","type":"boolean","path":"project.custom.kran"},
+              {"key":"waterOnSite","label":"Wasser","type":"boolean","path":"project.waterOnSite","builtin":true}]}]
+            """;
+        await db.Database.ExecuteSqlRawAsync("UPDATE form_schemas SET definition = {0}::jsonb, version = 1 WHERE key = 'bauakte'", [Old], Ct);
+
+        await db.Database.ExecuteSqlRawAsync(Upgrade, Ct);
+        var (keys, version) = await ReadAsync();
+        keys.ShouldBe(
+        [
+            "bauvorhaben:objectType", "bauvorhaben:desiredDate", "bauvorhaben:plannedStart", "bauvorhaben:plannedEnd",
+            "vorort:powerOnSite", "vorort:powerOnSiteLocation", "vorort:residualSand", "vorort:kran", "vorort:buildingAccess", "vorort:mixingSite",
+            "vorort:semiTrailerAccess", "vorort:semiTrailerNote", "vorort:waterOnSite", "vorort:waterOnSiteLocation",
+        ]);
+        version.ShouldBe(2);
+
+        // Zweiter Lauf: nichts mehr zu tun.
+        await db.Database.ExecuteSqlRawAsync(Upgrade, Ct);
+        var again = await ReadAsync();
+        again.Keys.ShouldBe(keys);
+        again.Version.ShouldBe(2);
+
+        // Ohne Nachbarn und Gruppen: neue Gruppe „Baustelle“.
+        await db.Database.ExecuteSqlRawAsync("UPDATE form_schemas SET definition = {0}::jsonb WHERE key = 'bauakte'", ["""[{"key":"x","label":"X","fields":[]}]"""], Ct);
+        await db.Database.ExecuteSqlRawAsync(Upgrade, Ct);
+        (await ReadAsync()).Keys.ShouldBe(
+        [
+            "bauvorhaben:desiredDate", "baustelle:buildingAccess", "baustelle:mixingSite", "baustelle:semiTrailerAccess", "baustelle:semiTrailerNote",
+            "baustelle:waterOnSiteLocation", "baustelle:powerOnSiteLocation", "baustelle:residualSand",
+        ]);
+
+        async Task<(List<string> Keys, long Version)> ReadAsync()
+        {
+            var schema = await db.Set<FormSchema>().AsNoTracking().SingleAsync(s => s.Key == "bauakte", Ct);
+            return ([.. FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields.Select(f => $"{g.Key}:{f.Key}"))], schema.Version);
+        }
+    }
+
+    [Fact]
+    public async Task Report_ShowsConditionsUnderSite_WithMixingSitePhotos()
+    {
+        var created = await CreateAsync(Conditions(), "EFH Bedingungen");
+        var photo = await UploadAsync(created.Id);
+        using (var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/bauakten/{created.Id}")
+               {
+                   Content = JsonContent.Create(new { title = created.Title, status = created.Status.ToString(), project = Conditions(new[] { photo }) }),
+               })
+        {
+            request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{created.Version}\""));
+            using var put = await _admin.SendAsync(request, Ct);
+            put.StatusCode.ShouldBe(HttpStatusCode.OK, await put.Content.ReadAsStringAsync(Ct));
+        }
+
+        using var response = await _admin.GetAsync(new Uri($"/api/v1/bauakten/{created.Id}/report.pdf?parts=uebersicht", UriKind.Relative), Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        var text = System.Text.RegularExpressions.Regex.Replace(string.Join(' ', document.GetPages().Select(p =>
+            UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(p))).Replace("­", string.Empty, StringComparison.Ordinal), @"\s+", " ");
+        foreach (var value in new[]
+                 {
+                     "Baustelle", "Zugang zum Gebäude Schlüssel beim Nachbarn", "Mischplatz Hofeinfahrt links", "Anlieferung mit Sattelzug möglich nein",
+                     "Hinweise zur Anlieferung Zufahrt nur bis 7,5 t", "Ort Wasseranschluss Außenhahn Garage", "Restsand BigPack", "Wunschtermin 15.03.2027",
+                     "Geschosse KG, EG, Garage", "Fotos zum Mischplatz", "Mischplatz, Foto 1",
+                 })
+        {
+            text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
+        }
+
+        document.GetPage(1).GetImages().Count().ShouldBeGreaterThan(0);
+    }
+
+    private async Task<Guid> UploadAsync(Guid bauakte)
+    {
+        using var image = (Image.Black(800, 600, bands: 3) + new[] { 120.0, 110.0, 90.0 }).Cast(Enums.BandFormat.Uchar);
+        var jpeg = image.JpegsaveBuffer(q: 80);
+        var id = Guid.CreateVersion7();
+        using (var announce = await _admin.PostAsJsonAsync("/api/v1/files", new
+               {
+                   id, bauakteId = bauakte, kind = "photo", originalName = "mischplatz.jpg", contentType = "image/jpeg", sizeBytes = (long)jpeg.Length,
+                   sha256 = Convert.ToHexStringLower(SHA256.HashData(jpeg)), capturedAt = DateTimeOffset.UtcNow, caption = "Mischplatz",
+               }, Ct))
+        {
+            announce.StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+
+        using var body = new ByteArrayContent(jpeg);
+        body.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        (await _admin.PutAsync(new Uri($"/api/v1/files/{id}/content", UriKind.Relative), body, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        return id;
+    }
+}

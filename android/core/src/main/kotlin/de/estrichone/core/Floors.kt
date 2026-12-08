@@ -3,12 +3,12 @@ package de.estrichone.core
 /**
  * Geschosse zur Auswahl mit einem Tipp (wie EstrichCore `FloorChoice` auf iOS): zuerst die Geschosse der Bauakte (Formularfeld
  * „Geschosse“, z. B. „KG, EG, OG“ oder „EG bis 3. OG“, und die Geschosse der Räume), dahinter die übliche Liste. Sortiert wird
- * in der Reihenfolge des Baus: Tiefgarage, Keller, Erdgeschoss, Obergeschosse, Dach, Außenbereich. Getippt wird ein Geschoss
+ * in der Reihenfolge des Baus: Tiefgarage, Keller, Erdgeschoss, Garage, Obergeschosse, Dach, Außenbereich. Getippt wird ein Geschoss
  * nur im Ausnahmefall („Weitere …“); vorhandene freie Werte bleiben erhalten und erscheinen in der Liste.
  */
 object Floors {
     /** Übliche Geschosse, immer vollständig angeboten. */
-    val standard = listOf("KG", "EG", "OG", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Außenbereich")
+    val standard = listOf("KG", "EG", "OG", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Garage", "Außenbereich")
 
     private val aliases = mapOf(
         "KELLER" to "KG", "KELLERGESCHOSS" to "KG", "ERDGESCHOSS" to "EG", "OBERGESCHOSS" to "OG", "DACHGESCHOSS" to "DG",
@@ -38,6 +38,8 @@ object Floors {
             k == "TIEFGARAGE" -> -10
             k == "KG" || k == "UG" -> 0
             k == "EG" -> 10
+            // Garage (ebenerdig, oft Anbau): nach dem Erdgeschoss, vor den Obergeschossen.
+            k == "GARAGE" -> 15
             k == "OG" -> 20
             numberedUpper.matches(k) -> 11 + 10 * (numberedUpper.find(k)!!.groupValues[1].toInt().coerceAtMost(6))
             k == "DG" -> 80

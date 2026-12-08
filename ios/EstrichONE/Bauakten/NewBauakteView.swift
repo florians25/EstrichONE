@@ -2,10 +2,11 @@ import CoreLocation
 import EstrichCore
 import SwiftUI
 
-/// Schnellanlage auf der Baustelle (09), offline möglich. Standard ist ein geführter Assistent in drei Schritten
-/// (Kunde → Bauvorhaben und Baustelle → Art und Übersicht); wer es eilig hat, schaltet auf das einseitige Formular
-/// um (die Wahl bleibt gespeichert). Pflicht sind Bezeichnung und Kunde – vorhanden oder neu erfasst; ein neuer
-/// Kunde wird mit der Bauakte übertragen und verknüpft.
+/// Schnellanlage auf der Baustelle (09), offline möglich. Standard ist ein geführter Assistent in sechs Schritten
+/// (Kunde, Baustelle, Objekt und Estrich, Baustellenbedingungen mit Mischplatz-Fotos, Termine mit Wunschtermin,
+/// Abschluss mit allen Freitexten); wer es eilig hat, schaltet auf das einseitige Formular um (die Wahl bleibt
+/// gespeichert). Pflicht sind Bezeichnung und Kunde, vorhanden oder neu erfasst; ein neuer Kunde wird mit der Bauakte
+/// übertragen und verknüpft. Das Blatt lässt sich nicht wegwischen: Abbrechen fragt nach, wenn schon etwas erfasst ist.
 struct NewBauakteView: View {
     /// Was nach der Anlage geschieht.
     enum Next {
@@ -36,14 +37,18 @@ struct NewBauakteView: View {
         case customer
         case site
         case project
+        case conditions
+        case schedule
         case details
 
         var title: String {
             switch self {
             case .customer: "Kunde"
             case .site: "Baustelle"
-            case .project: "Bauvorhaben"
-            case .details: "Übersicht"
+            case .project: "Objekt"
+            case .conditions: "Bedingungen"
+            case .schedule: "Termine"
+            case .details: "Abschluss"
             }
         }
 
@@ -52,6 +57,8 @@ struct NewBauakteView: View {
             case .customer: "Für wen bauen wir?"
             case .site: "Wo ist die Baustelle?"
             case .project: "Was wird gebaut?"
+            case .conditions: "Wie sieht es vor Ort aus?"
+            case .schedule: "Wann wünscht der Kunde?"
             case .details: "Alles richtig?"
             }
         }
@@ -60,8 +67,10 @@ struct NewBauakteView: View {
             switch self {
             case .customer: "Vorhandenen Kunden suchen oder neu erfassen, auch ohne Verbindung."
             case .site: "Bezeichnung und Adresse. Den Standort übernimmt die App auf Knopfdruck."
-            case .project: "Fläche, Estrich und Aufbau. Alle Angaben sind optional und später ergänzbar."
-            case .details: "Angaben prüfen und Bauakte anlegen. Die Übertragung erfolgt, sobald eine Verbindung besteht."
+            case .project: "Objekt, Fläche, Geschosse und Estrich. Alle Angaben sind optional und später ergänzbar."
+            case .conditions: "Zugang, Mischplatz mit Fotos, Anlieferung, Wasser und Strom, Restsand."
+            case .schedule: "Wunschtermin und Priorität. Die Ausführung ergibt sich aus der Einsatzplanung."
+            case .details: "Hinweise und Beschreibung ergänzen, Angaben prüfen und anlegen. Die Übertragung erfolgt, sobald eine Verbindung besteht."
             }
         }
     }
@@ -75,7 +84,6 @@ struct NewBauakteView: View {
     @State private var customer: Contact?
     @State private var newCustomer: NewCustomer?
     @State private var lexware = LexwareCheckState()
-    @State private var showsDescription = false
     @State private var locating = false
     @State private var locationHint: String?
     @State private var similar: [Bauakte] = []
@@ -89,6 +97,10 @@ struct NewBauakteView: View {
     /// Formular-Schema des Büros (offline: zuletzt geladener Stand); ohne Schema die festen Felder.
     @State private var schema: FormSchema?
     @State private var lists = ValueLists([])
+    /// Fotos zu Feldern mit Fotos (Mischplatz), nach Schlüssel in `project` (z. B. „mixingSitePhotoIds“); nach dem Anlegen gespeichert.
+    @State private var fieldPhotos: [String: [Data]] = [:]
+    /// Rückfrage beim Abbrechen, wenn schon etwas erfasst ist.
+    @State private var confirmsCancel = false
     @FocusState private var titleFocused: Bool
 
     var body: some View {
@@ -120,7 +132,12 @@ struct NewBauakteView: View {
                         siteSection
                     case .project:
                         projectFields
+                    case .conditions:
+                        conditionFields
+                    case .schedule:
+                        scheduleFields
                     case .details:
+                        freeTextFields
                         summarySection
                         kindSection
                     }
@@ -129,6 +146,9 @@ struct NewBauakteView: View {
                     customerSection
                     siteSection
                     projectFields
+                    conditionFields
+                    scheduleFields
+                    freeTextFields
                     kindSection
                     afterCreationSection
                 }
@@ -145,7 +165,10 @@ struct NewBauakteView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen") {
+                        if hasInput { confirmsCancel = true } else { dismiss() }
+                    }
+                    .accessibilityIdentifier("newBauakteCancel")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -158,6 +181,12 @@ struct NewBauakteView: View {
                     }
                     .accessibilityIdentifier("newBauakteModePicker")
                 }
+            }
+            .confirmationDialog("Anlage abbrechen?", isPresented: $confirmsCancel, titleVisibility: .visible) {
+                Button("Eingaben verwerfen", role: .destructive) { dismiss() }
+                Button("Weiter bearbeiten", role: .cancel) {}
+            } message: {
+                Text("Die bisherigen Angaben gehen verloren.")
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
             .task { await applyShotScene() }
@@ -182,6 +211,15 @@ struct NewBauakteView: View {
             }
         }
         .presentationDetents([.large])
+        // Nicht versehentlich wegwischen: Schließen nur über „Abbrechen“ (mit Rückfrage) oder „Anlegen“.
+        .interactiveDismissDisabled()
+    }
+
+    /// Schon etwas erfasst? Dann fragt „Abbrechen“ nach.
+    private var hasInput: Bool {
+        !input.title.isEmpty || newCustomer != nil || (customer != nil && customer?.id != initialCustomer?.id) || input.street != nil
+            || input.city != nil || !(input.projectData ?? [:]).isEmpty || !input.project.isEmpty || input.siteNotes != nil
+            || input.description != nil || !fieldPhotos.values.allSatisfy(\.isEmpty)
     }
 
     // MARK: Abschnitte
@@ -250,15 +288,64 @@ struct NewBauakteView: View {
         }
     }
 
-    /// Fläche, Estrich, Aufbau, vor Ort, Zeitraum – alles optional.
+    private var projectValues: Binding<[String: JSONValue]> {
+        Binding { input.projectData ?? [:] } set: { input.projectData = $0 }
+    }
+
+    /// Objekt, Fläche, Estrich: Felder des Schemas außer Baustellenbedingungen, Terminen und Freitexten. Alles optional.
+    /// Ausführung von/bis wird nicht gefragt: sie ergibt sich aus der Einsatzplanung.
     @ViewBuilder
     private var projectFields: some View {
-        SiteNotesSection(text: Binding { input.siteNotes ?? "" } set: { input.siteNotes = $0.isEmpty ? nil : $0 })
         if let schema {
-            SchemaProjectFields(schema: schema, lists: lists, values: Binding { input.projectData ?? [:] } set: { input.projectData = $0 })
-            PlannedPeriodSection(plannedStart: $input.plannedStart, plannedEnd: $input.plannedEnd)
+            SchemaProjectFields(schema: schema, lists: lists, values: projectValues, groups: schema.creationParts.object)
         } else {
-            ProjectFields(project: $input.project, plannedStart: $input.plannedStart, plannedEnd: $input.plannedEnd)
+            ProjectFields(project: $input.project)
+        }
+    }
+
+    /// Zugang, Mischplatz mit Fotos, Anlieferung mit Sattelzug, Wasser und Strom (Ort nur bei „ja“), Restsand.
+    @ViewBuilder
+    private var conditionFields: some View {
+        if let schema {
+            let fields = schema.creationParts.conditions
+            if !fields.isEmpty {
+                SchemaProjectFields(schema: schema, lists: lists, values: projectValues,
+                                    groups: [FormSchema.Group(key: "baustelle", label: "Baustellenbedingungen", fields: fields)],
+                                    triState: true) { field in
+                    AnyView(FieldPhotoDrafts(title: field.label, photos: Binding {
+                        fieldPhotos[field.photoKey ?? field.key] ?? []
+                    } set: { fieldPhotos[field.photoKey ?? field.key] = $0 }))
+                }
+            }
+        }
+    }
+
+    /// Wunschtermin und Priorität.
+    @ViewBuilder
+    private var scheduleFields: some View {
+        if let schema {
+            let fields = schema.creationParts.schedule
+            if !fields.isEmpty {
+                SchemaProjectFields(schema: schema, lists: lists, values: projectValues,
+                                    groups: [FormSchema.Group(key: "termine", label: "Termine", fields: fields)])
+            }
+        }
+    }
+
+    /// Freitexte erst zum Schluss: Hinweise und Zugang, Beschreibung und mehrzeilige Felder des Schemas.
+    @ViewBuilder
+    private var freeTextFields: some View {
+        SiteNotesSection(text: Binding { input.siteNotes ?? "" } set: { input.siteNotes = $0.isEmpty ? nil : $0 })
+        Section {
+            FreeTextEditor(title: "Beschreibung", prompt: "Bauvorhaben, Besonderheiten, Absprachen", text: binding(\.description),
+                           identifier: "newDescriptionField")
+        }
+        if let schema {
+            let texts = schema.creationParts.texts
+            if !texts.isEmpty {
+                SchemaProjectFields(schema: schema, lists: lists, values: projectValues,
+                                    groups: [FormSchema.Group(key: "freitexte", label: "Weitere Angaben", fields: texts)])
+            }
         }
     }
 
@@ -275,11 +362,6 @@ struct NewBauakteView: View {
                 }
             }
             .pickerStyle(.segmented)
-            DisclosureGroup("Beschreibung hinzufügen", isExpanded: $showsDescription) {
-                TextField("Bauvorhaben, Besonderheiten, Absprachen", text: binding(\.description), axis: .vertical)
-                    .lineLimit(4...12)
-                    .accessibilityLabel("Beschreibung")
-            }
         } header: {
             Text("Art")
         }
@@ -293,6 +375,18 @@ struct NewBauakteView: View {
             LabeledContent("Baustelle", value: addressLine ?? "noch ohne Adresse")
             if !projectBadges.isEmpty {
                 LabeledContent("Kenndaten", value: projectBadges.joined(separator: ", "))
+            }
+            if let schema {
+                ForEach(schema.creationParts.conditions + schema.creationParts.schedule) { field in
+                    if schema.isShown(field, in: input.projectData ?? [:]),
+                       let value = FormSchema.display(field, FormSchema.value(field, in: input.projectData ?? [:]), lists: lists) {
+                        LabeledContent(field.label, value: value)
+                    }
+                }
+                let photoCount = fieldPhotos.values.map(\.count).reduce(0, +)
+                if photoCount > 0 {
+                    LabeledContent("Fotos", value: photoCount == 1 ? "1 Foto" : "\(photoCount) Fotos")
+                }
             }
         } header: {
             Text("Übersicht")
@@ -385,7 +479,7 @@ struct NewBauakteView: View {
         .background(.bar)
     }
 
-    /// Screenshot-Modus: Schritt „neu-2“ … „neu-4“ mit Beispieleingaben zeigen.
+    /// Screenshot-Modus: Schritt „neu-2“ … „neu-6“ mit Beispieleingaben zeigen.
     private func applyShotScene() async {
         guard let scene = shotScene, scene.hasPrefix("neu-"), let number = Int(scene.dropFirst(4)), number > 1,
               let service = model.active?.service else { return }
@@ -400,8 +494,29 @@ struct NewBauakteView: View {
         if number >= 3 {
             input.project.objectType = .efh
             input.project.totalArea = 168
-            input.projectData = ["objectType": .string("efh"), "totalArea": .number(168), "screedType": .string("ct"),
+            input.projectData = ["objectType": .string("efh"), "totalArea": .number(168), "screedType": .string("ct"), "floors": .string("EG, OG, Garage"),
                                  "nominalThicknessMm": .number(65), "underfloorHeating": .bool(true)]
+        }
+        if number >= 4 {
+            input.projectData?["buildingAccess"] = .string("Über die Garage, Schlüssel beim Nachbarn")
+            input.projectData?["mixingSite"] = .string("Hofeinfahrt links, befestigt")
+            input.projectData?["semiTrailerAccess"] = .bool(false)
+            input.projectData?["semiTrailerNote"] = .string("Enge Zufahrt, nur Solofahrzeug")
+            input.projectData?["waterOnSite"] = .bool(true)
+            input.projectData?["waterOnSiteLocation"] = .string("Außenhahn an der Garage")
+            input.projectData?["powerOnSite"] = .bool(false)
+            input.projectData?["residualSand"] = .string("bigPack")
+            if let photo = DemoContent.make().photos.first(where: { $0.caption == "Pumpe am Straßenrand" })?.jpeg {
+                fieldPhotos["mixingSitePhotoIds"] = [photo]
+            }
+        }
+        if number >= 5 {
+            let wish = Calendar.current.date(byAdding: .day, value: 21, to: .now) ?? .now
+            input.projectData?["desiredDate"] = .string(CalendarDay.string(wish))
+            input.projectData?["priority"] = .string("normal")
+        }
+        if number >= 6 {
+            input.siteNotes = "Pumpe am Straßenrand aufstellen, Nachbarn vorher informieren."
         }
         step = Step(rawValue: min(number - 1, Step.details.rawValue)) ?? .site
     }
@@ -438,8 +553,15 @@ struct NewBauakteView: View {
             return BauakteError.titleRequired.message
         }
         if step.rawValue >= Step.project.rawValue, let schema {
-            let missing = schema.missingRequired(in: input.projectData ?? [:])
-            if !missing.isEmpty { return "Bitte noch angeben: \(missing.joined(separator: ", "))." }
+            // Pflichtfelder je Schritt: Objekt, Bedingungen, Termine; Freitexte im Abschluss.
+            let parts = schema.creationParts
+            let checked: [FormSchema.Field] = (step.rawValue >= Step.project.rawValue ? parts.object.flatMap(\.fields) : [])
+                + (step.rawValue >= Step.conditions.rawValue ? parts.conditions : [])
+                + (step.rawValue >= Step.schedule.rawValue ? parts.schedule : [])
+                + (step.rawValue >= Step.details.rawValue ? parts.texts : [])
+            let values = input.projectData ?? [:]
+            let missing = checked.filter { $0.required && schema.isShown($0, in: values) && FormSchema.isEmpty(FormSchema.value($0, in: values)) }
+            if !missing.isEmpty { return "Bitte noch angeben: \(missing.map(\.label).joined(separator: ", "))." }
         }
         return nil
     }
@@ -527,12 +649,32 @@ struct NewBauakteView: View {
         defer { saving = false }
         var data = input
         data.customerId = customer?.id
+        if let schema, let values = data.projectData { data.projectData = schema.clearingHidden(values) }
         do throws(BauakteError) {
             let id = try await service.create(data, newCustomer: newCustomer)
+            await storeFieldPhotos(of: id, project: data.projectData, service: service)
             model.active?.sync?.localChangeMade()
             onCreated(id, next)
         } catch {
             errorMessage = error.message
         }
+    }
+
+    /// Fotos zu Feldern (Mischplatz) mit der neuen Bauakte speichern und im Projekt vermerken (offline möglich).
+    private func storeFieldPhotos(of id: UUID, project: [String: JSONValue]?, service: BauakteService) async {
+        var values = project ?? [:]
+        var changed = false
+        for (key, photos) in fieldPhotos where !photos.isEmpty {
+            let caption = schema?.fields.first { $0.photoKey == key }?.label
+            var ids: [UUID] = []
+            for photo in photos {
+                if let fileId = try? await service.addPhoto(photo, to: id, capturedAt: .now, caption: caption) { ids.append(fileId) }
+            }
+            if !ids.isEmpty {
+                values = FieldPhotos.setting(ids, key: key, in: values)
+                changed = true
+            }
+        }
+        if changed { try? await service.updateProject(json: values, of: id) }
     }
 }

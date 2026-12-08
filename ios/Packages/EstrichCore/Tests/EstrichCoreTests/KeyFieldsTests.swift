@@ -16,7 +16,8 @@ struct KeyFieldsTests {
              {"key":"bauvorhaben","label":"Bauvorhaben","fields":[
               {"key":"objectType","label":"Objektart","type":"select","list":"objectType","path":"project.objectType","builtin":true},
               {"key":"totalArea","label":"Gesamtfläche","type":"number","unit":"m²","path":"project.totalArea","builtin":true},
-              {"key":"plannedStart","label":"Ausführung von","type":"date","path":"plannedStart","builtin":true}]},
+              {"key":"plannedStart","label":"Ausführung von","type":"date","path":"plannedStart","builtin":true},
+              {"key":"desiredDate","label":"Wunschtermin","type":"date","path":"project.desiredDate","builtin":true}]},
              {"key":"estrich","label":"Estrich","fields":[
               {"key":"screedType","label":"Estrichart","type":"select","list":"screedType","path":"project.screedType","builtin":true},
               {"key":"nominalThicknessMm","label":"Nenndicke","type":"integer","unit":"mm","path":"project.nominalThicknessMm","builtin":true},
@@ -37,7 +38,7 @@ struct KeyFieldsTests {
         let schema = try Self.schema(keyFields: nil)
         #expect(schema.configuredKeyFields == nil)
         #expect(FormSchema.defaultKeyFields.count == FormSchema.maxKeyFields)
-        #expect(schema.keyFields.map(\.key) == ["screedType", "nominalThicknessMm", "totalArea", "plannedStart"])
+        #expect(schema.keyFields.map(\.key) == ["screedType", "nominalThicknessMm", "totalArea", "desiredDate"])
         let many = try Self.schema(keyFields: #"["objectType","totalArea","plannedStart","screedType","nominalThicknessMm"]"#)
         #expect(many.keyFields.count == 5)
     }

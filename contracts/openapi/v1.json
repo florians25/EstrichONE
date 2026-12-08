@@ -38442,6 +38442,71 @@
               "null",
               "object"
             ]
+          },
+          "desiredDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "buildingAccess": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mixingSite": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mixingSitePhotoIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "semiTrailerAccess": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "semiTrailerNote": {
+            "maxLength": 1000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "waterOnSiteLocation": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "powerOnSiteLocation": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "residualSand": {
+            "maxLength": 20,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -46465,6 +46530,13 @@
           },
           "target": {
             "maxLength": 80,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "showIf": {
+            "maxLength": 40,
             "type": [
               "null",
               "string"
