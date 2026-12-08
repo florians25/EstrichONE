@@ -39,6 +39,9 @@ fi
 
 rm -f "$HOLD"
 begin=$SECONDS
+# Ohne Simulator-Fenster (kopflos) dreht sich die Oberfläche nicht mit der Geräteausrichtung.
+open -a Simulator --args -CurrentDeviceUDID "$UDID" || true
+sleep 8
 TEST_RUNNER_ESTRICH_ORIENTATION=$ORIENTATION TEST_RUNNER_ESTRICH_HOLD_FILE=$HOLD xcodebuild test-without-building \
   -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
   -only-testing:EstrichONEUITests/DeviceOrientationUITests/testSetOrientation > "$LOG" 2>&1 &
@@ -61,4 +64,5 @@ while ! grep -q "ESTRICH-ORIENTATION-SET" "$LOG"; do
 done
 # Die Oberfläche braucht nach der Drehung einen Moment.
 sleep 2
+grep -o "ESTRICH-ORIENTATION-[A-Z]* .*" "$LOG" | head -2
 echo "Simulator gedreht ($ORIENTATION) nach $(( SECONDS - begin )) s, Test hält die Drehung"
