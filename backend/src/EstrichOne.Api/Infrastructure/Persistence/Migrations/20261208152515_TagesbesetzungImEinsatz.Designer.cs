@@ -2445,6 +2445,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
+                    b.PrimitiveCollection<List<Guid>>("VideoFileIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("video_file_ids");
+
                     b.Property<string>("Weather")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -2607,6 +2612,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("detected_content_type");
+
+                    b.Property<int?>("DurationSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_seconds");
 
                     b.Property<string>("Folder")
                         .HasMaxLength(200)
