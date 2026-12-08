@@ -1,5 +1,5 @@
 import SectionBase from "./SectionBase";
-import { get } from "../../../util/api";
+import { get, problemMessage } from "../../../util/api";
 import { fileIcon } from "../../../util/documents";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type Event from "sap/ui/base/Event";
@@ -20,6 +20,9 @@ import { openForm } from "../../../util/forms";
 import { openMapDialog } from "../../../util/mapDialog";
 import { bauakteSchema, formFields, initialValues, writeValues } from "../../../util/formSchema";
 import { SITE_NOTES_PLACEHOLDER, type FreeTextBlock } from "../../../util/freeText";
+import { MAX_FIELD_PHOTOS, pickImages } from "../../../util/sitePhotos";
+import { uploadFile } from "../../../util/upload";
+import MessageBox from "sap/m/MessageBox";
 
 /** Übersicht: Objektbilder, Standort (im Büro per Klick setzen), Kennzahlen, Notizen, Aufgaben, Stammdaten, Aktivitäten. @namespace estrichone.controller.bauakte.sections */
 export default class Overview extends SectionBase {
@@ -267,6 +270,63 @@ export default class Overview extends SectionBase {
 		const place = [b.street, [b.postalCode, b.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Baustelle";
 		openMapDialog(place, this.ov().getProperty("/markers") as unknown[],
 			b.latitude !== null && b.longitude !== null ? `https://www.openstreetmap.org/directions?to=${b.latitude}%2C${b.longitude}` : null);
+	}
+
+	/** Feld mit Fotos (z. B. Mischplatz) aus dem Bindungskontext: Schlüssel in project und Bezeichnung. */
+	private fieldPhotoBlock(event: Event, depth: number): { key: string; field: string } | null {
+		const ctx = (event.getSource() as Control).getBindingContext("akte");
+		if (!ctx) return null;
+		// Kontext des Feldes: …/fieldPhotos/n (Schaltfläche am Feld) oder …/fieldPhotos/n/photos/m (Foto).
+		const path = ctx.getPath().split("/").slice(0, depth === 0 ? undefined : -2).join("/");
+		return (ctx.getModel() as JSONModel).getProperty(path) as { key: string; field: string } | null;
+	}
+
+	private async saveFieldPhotos(key: string, change: (ids: string[]) => string[]): Promise<void> {
+		const current = this.bauakte();
+		const ids = ((current.project as Record<string, unknown> | null)?.[key] as string[] | null | undefined) ?? [];
+		await saveBauakte(current, { project: { ...(current.project ?? {}), [key]: change([...ids]) } });
+	}
+
+	/** Fotos zum Feld hochladen (Beschriftung = Feld) und im Projekt vermerken. */
+	onAddFieldPhotos(event: Event): void {
+		const block = this.fieldPhotoBlock(event, 0);
+		if (!block) return;
+		pickImages(async (files) => {
+			const view = this.v();
+			view.setBusy(true);
+			try {
+				const added: string[] = [];
+				for (const file of files) added.push((await uploadFile(file, { bauakteId: this.bauakteId, caption: block.field })).id);
+				await this.saveFieldPhotos(block.key, (ids) => [...ids, ...added].slice(0, MAX_FIELD_PHOTOS));
+				this.toast(added.length === 1 ? "Foto gespeichert" : `${added.length} Fotos gespeichert`);
+			} catch (error) {
+				MessageBox.error(problemMessage(error));
+			} finally {
+				view.setBusy(false);
+			}
+		});
+	}
+
+	/** Foto vom Feld lösen; die Datei bleibt unter „Fotos“ der Bauakte. */
+	async onRemoveFieldPhoto(event: Event): Promise<void> {
+		const block = this.fieldPhotoBlock(event, 2);
+		const id = (event.getSource() as Control).getBindingContext("akte")?.getProperty("id") as string | undefined;
+		if (!block || !id) return;
+		try {
+			await this.saveFieldPhotos(block.key, (ids) => ids.filter((x) => x !== id));
+			this.toast("Foto entfernt");
+		} catch (error) {
+			MessageBox.error(problemMessage(error));
+		}
+	}
+
+	onOpenFieldPhoto(event: Event): void {
+		const block = this.fieldPhotoBlock(event, 2);
+		const id = (event.getSource() as Control).getBindingContext("akte")?.getProperty("id") as string | undefined;
+		if (!block || !id) return;
+		const ids = ((this.bauakte()?.project as Record<string, unknown> | null)?.[block.key] as string[] | null | undefined) ?? [];
+		const list = ids.map((x) => this.photos.find((p) => p.id === x)).filter((p): p is FileResponse => !!p);
+		if (list.length) openLightbox(list, Math.max(0, list.findIndex((p) => p.id === id)));
 	}
 
 	onOpenPhoto(event: Event): void {

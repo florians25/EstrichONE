@@ -8,6 +8,13 @@ import { addDays, isoDay } from "../../../util/days";
 import { area, date, dateTime, timeRange, weatherLine, weatherNames } from "../../../util/format";
 import { openInitialInspectionWizard } from "../../../util/inspectionWizard";
 import { openForm, type Option } from "../../../util/forms";
+import { DIARY_MAX_PHOTOS, DIARY_MAX_VIDEOS, diaryMediaOptions, diaryMediaProblem, splitDiaryMedia } from "../../../util/diaryMedia";
+import { guessType, kindOf, uploadFile, videoDuration } from "../../../util/upload";
+import Button from "sap/m/Button";
+import MessageStrip from "sap/m/MessageStrip";
+import MultiComboBox from "sap/m/MultiComboBox";
+import ListItem from "sap/ui/core/ListItem";
+import type Dialog from "sap/m/Dialog";
 import { uuidv7 } from "../../../util/ids";
 import { binderNames, checkTitles, inspectionResult } from "../../../util/labels";
 import { openLightbox } from "../../../util/lightbox";
@@ -70,6 +77,8 @@ interface PhotoRef {
 export default class Documentation extends SectionBase {
 	protected watches = ["diary", "inspections", "files", "rooms", "planning"];
 	private photos: FileResponse[] = [];
+	/** Videos der Bauakte (Bautagebuch). */
+	private videos: FileResponse[] = [];
 	private rooms: RoomOverview | null = null;
 	private crews: CrewResponse[] = [];
 	private appointment: InitialAppointment | null = null;
@@ -97,10 +106,10 @@ export default class Documentation extends SectionBase {
 		return this.v().getModel("dc") as JSONModel;
 	}
 
-	private photoRefs(ids: string[] | null | undefined): PhotoRef[] {
-		return (ids ?? []).map((id) => this.photos.find((p) => p.id === id)).filter((p): p is FileResponse => !!p && p.state === "stored").map((p) => ({
+	private photoRefs(ids: string[] | null | undefined, source: FileResponse[] = this.photos): PhotoRef[] {
+		return (ids ?? []).map((id) => source.find((p) => p.id === id)).filter((p): p is FileResponse => !!p && p.state === "stored").map((p) => ({
 			id: p.id, thumb: fileMedia(p).thumb, kind: fileMedia(p).kind,
-			alt: p.caption ?? `Foto vom ${dateTime(p.capturedAt ?? p.createdAt)}`,
+			alt: p.caption ?? `${p.kind === "video" ? "Video" : "Foto"} vom ${dateTime(p.capturedAt ?? p.createdAt)}`,
 		}));
 	}
 
@@ -176,6 +185,7 @@ export default class Documentation extends SectionBase {
 			this.crews = await get<CrewResponse[]>("planning/crews").catch(() => []);
 		}
 		this.photos = files.filter((f) => f.kind === "photo");
+		this.videos = files.filter((f) => f.kind === "video");
 		this.rooms = rooms;
 		const m = this.dc();
 		const own = session.userId;
@@ -183,7 +193,7 @@ export default class Documentation extends SectionBase {
 			...e,
 			weatherText: weatherLine(e),
 			timeText: timeRange(e.startTime, e.endTime),
-			photos: this.photoRefs(e.photoFileIds),
+			photos: [...this.photoRefs(e.photoFileIds), ...this.photoRefs(e.videoFileIds, this.videos)],
 			own: e.authorUserId === own && session.has("diary.write") && this.writable(),
 			meta: `${session.name(e.authorUserId)}, ${dateTime(e.createdAt)}${e.editedAt ? ", bearbeitet" : ""}`,
 		}));
@@ -225,17 +235,67 @@ export default class Documentation extends SectionBase {
 		m.setProperty("/diaryShown", all.filter((e) => !q || [e.text, e.crew, e.meta, date(e.day)].some((v) => v?.toLowerCase().includes(q))));
 	}
 
-	private photoOptions(): Option[] {
-		return [...this.photos].filter((p) => p.state === "stored").sort((a, b) => (b.capturedAt ?? b.createdAt).localeCompare(a.capturedAt ?? a.createdAt))
-			.map((p) => ({ key: p.id, text: p.caption || p.originalName, additionalText: dateTime(p.capturedAt ?? p.createdAt) }));
+	private mediaOptions(): Option[] {
+		return diaryMediaOptions([...this.photos, ...this.videos]);
+	}
+
+	/**
+	 * „Foto oder Video hinzufügen“ im Tagesbericht: Dateien wählen (am Tablet auch Kamera), hochladen und im Feld „Fotos und
+	 * Videos“ gleich auswählen. Videos über der Größengrenze werden abgelehnt (die Apps verkleinern Videos vor dem Upload).
+	 */
+	private diaryUpload(dialog: Dialog): Control[] {
+		const strip = new MessageStrip({ type: "Error", showIcon: true, visible: false }).addStyleClass("sapUiTinyMarginTop");
+		const input = document.createElement("input");
+		input.type = "file";
+		input.accept = "image/*,video/mp4,video/quicktime";
+		input.multiple = true;
+		input.addEventListener("change", async () => {
+			const files = [...(input.files ?? [])];
+			input.value = "";
+			if (!files.length) return;
+			const field = dialog.findAggregatedObjects(true, (c) => c instanceof MultiComboBox)[0] as MultiComboBox | undefined;
+			strip.setVisible(false);
+			dialog.setBusy(true);
+			const problems: string[] = [];
+			try {
+				for (const file of files) {
+					const problem = diaryMediaProblem(file);
+					if (problem) {
+						problems.push(problem);
+						continue;
+					}
+					const durationSeconds = kindOf(file.type || guessType(file.name)) === "video" ? await videoDuration(file) : null;
+					const uploaded = await uploadFile(file, { bauakteId: this.bauakteId, caption: "Bautagebuch", durationSeconds });
+					(uploaded.kind === "video" ? this.videos : this.photos).push(uploaded);
+					if (field) {
+						const [option] = diaryMediaOptions([uploaded]);
+						field.addItem(new ListItem({ key: option.key, text: option.text, additionalText: option.additionalText }));
+						field.setSelectedKeys([...field.getSelectedKeys(), uploaded.id]);
+					}
+				}
+			} catch (error) {
+				problems.push(error instanceof Error ? error.message : String(error));
+			} finally {
+				dialog.setBusy(false);
+				akte.invalidate(this.bauakteId, "files");
+			}
+			if (problems.length) {
+				strip.setText(problems.join(" "));
+				strip.setVisible(true);
+			}
+		});
+		return [
+			new Button({ text: "Foto oder Video hinzufügen", icon: "sap-icon://add-photo", press: () => input.click() }).addStyleClass("sapUiSmallMarginBegin sapUiTinyMarginTop"),
+			strip,
+		];
 	}
 
 	private async diaryForm(entry: DiaryEntry | null): Promise<void> {
 		const crews = this.crews.filter((c) => c.isActive).map((c) => ({ key: c.name, text: c.name }));
 		const saved = await openForm({
 			title: entry ? "Tagesbericht bearbeiten" : "Tagesbericht erfassen", width: "42rem",
-			initial: entry ? { ...entry, photoFileIds: entry.photoFileIds ?? [] }
-				: { day: isoDay(new Date()), startTime: "07:00:00", photoFileIds: [] },
+			initial: entry ? { ...entry, mediaFileIds: [...(entry.photoFileIds ?? []), ...(entry.videoFileIds ?? [])] }
+				: { day: isoDay(new Date()), startTime: "07:00:00", mediaFileIds: [] },
 			fields: [
 				{ key: "day", label: "Tag", type: "date", required: true },
 				{ key: "weather", label: "Wetter", type: "select", options: Object.entries(weatherNames).map(([key, text]) => ({ key, text })) },
@@ -247,12 +307,21 @@ export default class Documentation extends SectionBase {
 				{ key: "workersPresent", label: "Anwesende", type: "integer", unit: "Pers.", min: 0, max: 500 },
 				{ key: "text", label: "Was wurde gemacht?", type: "textarea", rows: 6, required: true, maxLength: 10000,
 					placeholder: "Arbeiten, Lieferungen, Besonderheiten, Behinderungen …" },
-				{ key: "photoFileIds", label: "Fotos des Tages", type: "multi", options: this.photoOptions(), placeholder: "Fotos der Bauakte verknüpfen" },
+				{ key: "mediaFileIds", label: "Fotos und Videos", type: "multi", options: this.mediaOptions(),
+					placeholder: "Fotos und Videos der Bauakte verknüpfen", help: "Neue Aufnahmen über „Foto oder Video hinzufügen“ hochladen.",
+					validate: (v) => {
+						const media = splitDiaryMedia((v as string[] | undefined) ?? [], [...this.photos, ...this.videos]);
+						return media.photoFileIds.length > DIARY_MAX_PHOTOS ? `Höchstens ${DIARY_MAX_PHOTOS} Fotos je Tagesbericht.`
+							: media.videoFileIds.length > DIARY_MAX_VIDEOS ? `Höchstens ${DIARY_MAX_VIDEOS} Videos je Tagesbericht.` : null;
+					} },
 			],
+			extra: (dialog) => this.diaryUpload(dialog),
 			submit: async (v) => {
+				const media = splitDiaryMedia((v.mediaFileIds as string[] | undefined) ?? [], [...this.photos, ...this.videos]);
 				const values = {
 					text: v.text, weather: v.weather || null, temperatureCelsius: v.temperatureCelsius ?? null, workersPresent: v.workersPresent ?? null,
-					startTime: v.startTime || null, endTime: v.endTime || null, crew: v.crew || null, photoFileIds: v.photoFileIds ?? [],
+					startTime: v.startTime || null, endTime: v.endTime || null, crew: v.crew || null,
+					photoFileIds: media.photoFileIds, videoFileIds: media.videoFileIds,
 				};
 				if (entry) {
 					await syncPush("diary.update", entry.id, { changes: values, base: {} }, uuidv7());

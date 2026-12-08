@@ -59,15 +59,19 @@ auch einzelne Status abschalten ([Kapitel
 
 ## Neue Bauakte anlegen {#bauakte-anlegen}
 
-Eine Bauakte entsteht immer mit **Kunde**, ohne Kunde keine Bauakte. Der Assistent führt in fünf Schritten durch die
-Anlage (Kunde, Bauvorhaben, Beteiligte, Weitere Angaben, Prüfen) und verhindert doppelte Kunden. Rechts zeigt eine
-**Zusammenfassung** laufend, was bisher erfasst ist. Ab dem Schritt Bauvorhaben können Sie jederzeit **Anlegen**, die
-Schritte Beteiligte und Weitere Angaben sind optional.
+Eine Bauakte entsteht immer mit **Kunde**, ohne Kunde keine Bauakte. Der Assistent führt in sieben Schritten durch die
+Anlage (Kunde, Baustelle, Objekt und Estrich, Baustellenbedingungen, Termine, Beteiligte, Abschluss) und verhindert
+doppelte Kunden. Rechts zeigt eine **Zusammenfassung** laufend, was bisher erfasst ist. Jeder Schritt prüft seine
+Pflichtfelder selbst; erst wenn sie ausgefüllt sind, geht es mit **Weiter** zum nächsten Schritt. Alle Freitexte
+stehen gesammelt im letzten Schritt, damit Sie die Eckdaten zügig der Reihe nach erfassen.
 
 1. Klicken Sie oben auf **Neue Bauakte** (oder in der Bauaktenliste auf **Neue Bauakte** bzw. **Neue Anfrage**).
 2. **Kunde:** Geben Sie den Namen ein. Schon beim Tippen schlägt EstrichONE vorhandene Kunden vor; ein Klick übernimmt
    den Kunden mit allen Angaben. Für einen neuen Kunden wählen Sie **Person** oder **Firma** und ergänzen Anschrift,
-   Telefon und E-Mail.
+   Telefon und E-Mail. Ist Lexware Office verbunden und haben Sie die Rechte, Belege zuzuordnen und Kunden zu
+   bearbeiten, übernimmt **Aus Lexware Office übernehmen …** einen Kontakt direkt aus Lexware Office (mit
+   Dublettenprüfung; schon verknüpfte Kontakte werden einfach verwendet). Ohne Verbindung oder Recht ist die
+   Schaltfläche ausgeblendet.
 3. Klicken Sie auf **Weiter**. Der Server prüft jetzt auf **Dubletten**, nach Name, Telefon, E-Mail und Anschrift.
 
 ![Assistent Schritt Kunde](bilder/bauakte-neu-kunde.png "Neue Bauakte, Schritt 1: Kunde mit Anschrift und Telefon")
@@ -78,22 +82,32 @@ Häkchen **Trotzdem als neuen Kunden anlegen**.
 
 ![Dublettenprüfung](bilder/bauakte-neu-dublette.png "Dublettenprüfung: Telefonnummer und Anschrift passen zu „Familie Oberländer“")
 
-4. **Bauvorhaben:** Geben Sie eine aussagekräftige Bezeichnung ein, z. B. „EFH Müller, Neubau“. Unter **Anlegen als**
+4. **Baustelle:** Geben Sie eine aussagekräftige Bezeichnung ein, z. B. „EFH Müller, Neubau“. Unter **Anlegen als**
    wählen Sie **Bauakte (Auftrag)** oder **Anfrage**. Eine **Vorlage** legt Ordner, Räume und Kennwerte gleich mit an.
    **Adresse des Kunden übernehmen** füllt die Baustellenanschrift, wenn sie mit der Kundenanschrift übereinstimmt.
-5. Ergänzen Sie unter **Eckdaten** und **Ausführung** die wichtigsten Kennwerte (Objektart, Geschosse, Fläche,
-   Estrichart, Dicke, Fußbodenheizung, gewünschter Ausführungszeitraum, Priorität) und unter **Zuständig** die
-   Bauleitung im Betrieb.
-6. **Beteiligte (optional):** Ansprechpartner vor Ort (oder **Kunde ist Ansprechpartner vor Ort**), Bauleitung des
+   Unter **Zuständig** wählen Sie die Bauleitung im Betrieb.
+5. **Objekt und Estrich:** Objektart, Geschosse, Fläche, Estrichart, Dicke, Fußbodenheizung und die eigenen Felder
+   Ihres Formulars.
+6. **Baustellenbedingungen:** **Zugang zum Gebäude** (z. B. Schlüssel beim Nachbarn), **Mischplatz** mit
+   Beschreibung und einem oder mehreren Fotos, **Anlieferung mit Sattelzug möglich** (Ja oder Nein) mit **Hinweisen
+   zur Anlieferung**, **Wasser vor Ort** und **Strom vor Ort** (bei **Ja** erscheint jeweils ein Feld, wo sich der
+   Anschluss befindet) sowie **Restsand** (Container, BigPack oder Bleibt vor Ort). Ja/Nein-Fragen haben hier drei
+   Möglichkeiten: **Keine Angabe**, **Ja** und **Nein**. Die Fotos zum Mischplatz speichert EstrichONE nach dem Anlegen
+   in der Bauakte.
+7. **Termine:** **Wunschtermin** des Kunden, **Priorität** und das Vorgehen zur **Erstbegehung**: später planen, gleich
+   einen **Termin** in den Kalender eintragen, direkt im Anschluss durchführen oder als **nicht erforderlich**
+   vermerken (mit Begründung). Den Ausführungszeitraum erfassen Sie bei der Anlage nicht mehr: er ergibt sich aus der
+   Einsatzplanung. Bei vorhandenen Bauakten bleiben eingetragene Werte für **Ausführung von** und **Ausführung bis**
+   erhalten und lassen sich in den Basisdaten weiter bearbeiten.
+8. **Beteiligte (optional):** Ansprechpartner vor Ort (oder **Kunde ist Ansprechpartner vor Ort**), Bauleitung des
    Auftraggebers sowie Architekt oder Planer. Sie erscheinen später unter **Kontakte** der Bauakte.
-7. **Weitere Angaben (optional):** übrige Kennwerte, eine interne **Notiz** und das Vorgehen zur **Erstbegehung**:
-   später planen, gleich einen **Termin** in den Kalender eintragen, direkt im Anschluss durchführen oder als **nicht
-   erforderlich** vermerken (mit Begründung).
-8. **Prüfen:** Kontrollieren Sie die Zusammenfassung und klicken Sie auf **Anlegen**.
+9. **Abschluss:** alle Freitexte, also **Beschreibung**, **Hinweise und Zugang**, die interne **Notiz** und eigene
+   mehrzeilige Felder. Kontrollieren Sie die Zusammenfassung und klicken Sie auf **Anlegen**. Ist ein früherer Schritt
+   noch unvollständig, springt der Assistent dorthin.
 
-![Assistent Schritt Bauvorhaben](bilder/bauakte-neu-bauvorhaben.png "Schritt 2: Bauvorhaben, Art der Anlage, Vorlage und Baustelle")
+![Assistent Schritt Baustelle](bilder/bauakte-neu-bauvorhaben.png "Schritt 2: Baustelle, Art der Anlage, Vorlage und Anschrift")
 
-> **Hinweis:** Sind Sie gerade beim Kunden vor Ort? Wählen Sie unter **Weitere Angaben** → **Erstbegehung** die Option
+> **Hinweis:** Sind Sie gerade beim Kunden vor Ort? Wählen Sie unter **Termine** → **Erstbegehung** die Option
 > **Direkt im Anschluss durchführen**. Dann öffnet sich nach dem Anlegen sofort das Erstbegehungsprotokoll.
 
 Die **Aktennummer** (z. B. 2026-001) vergibt EstrichONE automatisch nach dem eingestellten Nummernkreis; von Hand
@@ -243,11 +257,14 @@ der Mitte klappen Sie den Kopf ein, damit mehr Platz für den Inhalt bleibt.
 Einsätze, neueste Dokumente, Freigaben, angeheftete Notizen, den Standort auf der Karte und die neuesten Bilder
 zusammen. Ganz oben stehen die **Wichtigsten Angaben**: bis zu fünf Felder der Basisdaten, die Ihr Betrieb unter
 **Verwaltung** → **Stammdaten** → **Wichtigste Angaben** festlegt (ab Werk Estrichart, Nenndicke, Gesamtfläche,
-Fußbodenheizung und Ausführung von). Darunter folgen die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und
+Fußbodenheizung und Wunschtermin). Darunter folgen die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und
 Zugang** (farbig markiert, ein Feld für Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis
 3000 Zeichen), **Bemerkungen** (immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen)
 und eigene mehrzeilige Felder aus dem Formular. Alle übrigen Felder der Basisdaten stehen darunter unter **Alle
-Basisdaten**. Das frühere zweite Feld
+Basisdaten**. Die **Fotos zum Mischplatz** stehen dort als Vorschaubilder unter den Basisdaten: ein Klick öffnet das
+Foto groß, mit Bearbeitungsrecht fügen Sie weitere Fotos hinzu oder lösen eines vom Mischplatz (das Foto bleibt unter
+**Fotos** der Bauakte). Die Orte von Wasser- und Stromanschluss erscheinen nur, wenn **Wasser vor Ort** bzw. **Strom vor
+Ort** mit **Ja** beantwortet ist. Das frühere zweite Feld
 **Zugang / Besonderheiten** ist in **Hinweise und Zugang** aufgegangen; vorhandene Texte wurden dorthin übernommen.
 Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,
@@ -356,7 +373,7 @@ Fotos und Videos der Baustelle kommen meist aus der App, mit Aufnahmezeit und St
 ## Bautagebuch
 
 Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle: je Tag Wetter, Temperatur,
-Arbeitszeit, Kolonne, Zahl der Anwesenden, was gemacht wurde, und die Fotos des Tages. Die Kolonnen erfassen ihre
+Arbeitszeit, Kolonne, Zahl der Anwesenden, was gemacht wurde, und die Fotos und Videos des Tages. Die Kolonnen erfassen ihre
 Tagesberichte meist in der App; im Web ergänzen oder korrigieren Sie sie.
 
 ![Bautagebuch](bilder/bauakte-dokumentation.png "Die Tageschronik im Bautagebuch")
@@ -364,10 +381,15 @@ Tagesberichte meist in der App; im Web ergänzen oder korrigieren Sie sie.
 1. Klicken Sie auf **Tagesbericht erfassen**.
 2. Füllen Sie **Tag** und **Was wurde gemacht?** aus (Pflicht). Ergänzen Sie Wetter, Temperatur, Arbeitsbeginn und
    -ende, Kolonne und Anwesende.
-3. Unter **Fotos des Tages** verknüpfen Sie Fotos der Bauakte.
+3. Unter **Fotos und Videos** verknüpfen Sie Fotos und Videos der Bauakte. Mit **Foto oder Video hinzufügen** laden
+   Sie Dateien vom Rechner hoch (Fotos sowie Videos als MP4 oder MOV bis 200 MB); sie werden in der Bauakte mit der
+   Beschriftung „Bautagebuch“ abgelegt und gleich ausgewählt. Je Bericht sind bis zu 50 Fotos und 10 Videos möglich.
 4. **Speichern** (oder <kbd>Strg</kbd> + <kbd>Enter</kbd>).
 
 ![Tagesbericht erfassen](bilder/bautagebuch-dialog.png "Dialog Tagesbericht erfassen")
+
+In der Chronik stehen die Fotos als Miniaturen und die Videos mit Länge. Im Bauakte-PDF erscheinen bis zu acht
+Fotos je Bericht als Miniaturen, Videos als Hinweis mit Dateiname und Länge.
 
 Mit dem Stift bearbeiten, mit dem Papierkorb löschen Sie einen Bericht. Die Suche über der Chronik findet Texte,
 Kolonnen und Daten.
@@ -469,7 +491,7 @@ Ihre eigenen offenen Aufgaben aus allen Bauakten sehen Sie in der Card **Meine A
 
 **Raum hinzufügen** legt einen Raum an; mit **Bereiche** gliedern Sie größere Objekte (z. B. Haus A, Haus B). Die Räume
 sind Grundlage für den **Materialbedarf** und die Abnahme. Das **Geschoss** wählen Sie aus einer Liste: zuerst die Geschosse der Bauakte (Kennwert
-**Geschosse** und bereits erfasste Räume), dann die üblichen (KG, EG, OG, 1. bis 3. OG, DG, Spitzboden, Tiefgarage,
+**Geschosse** und bereits erfasste Räume), dann die üblichen (KG, EG, OG, 1. bis 3. OG, DG, Spitzboden, Tiefgarage, Garage,
 Außenbereich). Fehlt ein Geschoss, nehmen Sie **Weitere …** am Ende der Liste. Der Browser merkt sich das zuletzt
 gewählte Geschoss je Bauakte für den nächsten Raum. Auch den Kennwert **Geschosse** wählen Sie unter **Kennwerte
 bearbeiten** als Mehrfachauswahl aus; gespeichert wird er wie bisher als „KG, EG, OG“.

@@ -100,8 +100,11 @@ public struct DiaryDraft: FieldDraft {
     public var weather: String?
     public var temperature: Int?
     public var workers: Int
+    /// Bereits gesicherte Fotos und Videos (Datei-IDs), optional für ältere Entwürfe.
+    public var media: [UUID]?
 
-    public init(day: String, text: String, weather: String? = nil, temperature: Int? = nil, workers: Int = 0) {
+    public init(day: String, text: String, weather: String? = nil, temperature: Int? = nil, workers: Int = 0, media: [UUID]? = nil) {
+        self.media = media
         self.day = day
         self.text = text
         self.weather = weather

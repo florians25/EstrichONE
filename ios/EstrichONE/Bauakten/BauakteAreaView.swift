@@ -322,7 +322,11 @@ struct BauakteAreaView: View {
         }
         ForEach(content.diary) { entry in
             Section {
-                DiaryRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] })
+                let linked = Set(entry.photoFileIds + entry.videoFileIds)
+                DiaryRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] },
+                         media: content.photos.filter { linked.contains($0.id) }) { file in
+                    if file.isVideo { playing = file } else { viewing = file }
+                }
             } header: {
                 Text(DiaryRow.dayTitle(entry.day))
             }
@@ -541,7 +545,9 @@ struct BauakteAreaView: View {
             Section { FreeTextBlock(title: "Beschreibung", text: description, symbol: "doc.text") }
         }
         // Der geplante Zeitraum steht als erste Zeile in den Basisdaten.
-        ProjectSection(bauakte: bauakte, schema: schema, lists: lists) { action = .project }
+        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 }) {
+            action = .project
+        }
     }
 
     // MARK: Kontakte

@@ -158,6 +158,47 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         acceptanceImages.ShouldContain(i => i.Height > i.Width);
     }
 
+    /// <summary>
+    /// Bautagebuch mit Medien: Fotos des Tages als Miniatur im Eintrag, Videos als Zeile mit Dateiname und Länge, noch nicht
+    /// übertragene Videos mit Hinweis. Die Videolänge meldet der Client beim Ankündigen (REST und Sync).
+    /// </summary>
+    [Fact]
+    public async Task Report_Diary_ShowsPhotoThumbnails_AndVideosWithNameAndLength()
+    {
+        using var created = await _worker.PostAsJsonAsync("/api/v1/bauakten", new { id = Guid.CreateVersion7(), title = "EFH Tagebuch, Zementestrich" }, Ct);
+        var bauakte = (await created.Content.ReadFromJsonAsync<BauakteDetail>(TestJson.Options, Ct))!;
+        var photo = await UploadAsync(_worker, bauakte.Id, Photo(1600, 1200, orientation: 1), "image/jpeg", "IMG_tag.jpg", "Einbau EG");
+        byte[] movie = [0, 0, 0, 24, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'i', (byte)'s', (byte)'o', (byte)'m', 0, 0, 2, 0,
+            (byte)'i', (byte)'s', (byte)'o', (byte)'m', (byte)'m', (byte)'p', (byte)'4', (byte)'1', 0, 0, 0, 8, (byte)'f', (byte)'r', (byte)'e', (byte)'e'];
+        var video = await UploadAsync(_worker, bauakte.Id, movie, "video/mp4", "Einbau_EG.mp4", "Einbau", kind: "video", durationSeconds: 95.4);
+        var waiting = Guid.CreateVersion7();
+        (await _worker.PushAsync(SyncClient.Op("file.announce", waiting, new
+        {
+            bauakteId = bauakte.Id, kind = "video", originalName = "Video_0815.mp4", contentType = "video/mp4", sizeBytes = 4096,
+            sha256 = new string('c', 64), durationSeconds = 12,
+        }))).Results.Single().Status.ShouldBe(SyncOperationStatus.Applied);
+        (await _worker.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new
+        {
+            bauakteId = bauakte.Id, day = "2026-11-03", text = "Estrich im EG eingebracht", photoFileIds = new[] { photo },
+            videoFileIds = new[] { video, waiting },
+        }))).Results.Single().Status.ShouldBe(SyncOperationStatus.Applied);
+
+        var file = await _worker.GetFromJsonAsync<FileResponse>($"/api/v1/files/{video}", TestJson.Options, Ct);
+        file!.DurationSeconds.ShouldBe(95);
+
+        using var response = await _worker.GetAsync(new Uri($"/api/v1/bauakten/{bauakte.Id}/report.pdf?parts=tagebuch", UriKind.Relative), Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
+        await SampleAsync("bauakte-tagebuch-medien.pdf", pdf);
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        var text = System.Text.RegularExpressions.Regex.Replace(string.Join(" ", document.GetPages().Select(page =>
+            UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(page))).Replace("\u00AD", string.Empty, StringComparison.Ordinal), @"\s+", " ");
+        text.ShouldContain("Estrich im EG eingebracht");
+        text.ShouldContain("Video: Einbau_EG.mp4 (Länge 1:35)");
+        text.ShouldContain("Video: Video_0815.mp4 (Länge 0:12, noch nicht übertragen)");
+        PdfImagesTests.PdfImageObjects(pdf).Count.ShouldBe(1, "Miniatur des Fotos im Eintrag");
+    }
+
     private static async Task<byte[]> ReportAsync(HttpClient client, Guid bauakte)
     {
         using var response = await client.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/report.pdf", UriKind.Relative), Ct);
@@ -175,13 +216,13 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
     }
 
     private static async Task<Guid> UploadAsync(HttpClient client, Guid bauakte, byte[] content, string contentType, string name, string caption,
-        string kind = "photo")
+        string kind = "photo", double? durationSeconds = null)
     {
         var id = Guid.CreateVersion7();
         using (var announce = await client.PostAsJsonAsync("/api/v1/files", new
                {
                    id, bauakteId = bauakte, kind, originalName = name, contentType, sizeBytes = (long)content.Length,
-                   sha256 = Convert.ToHexStringLower(SHA256.HashData(content)), capturedAt = DateTimeOffset.UtcNow, caption,
+                   sha256 = Convert.ToHexStringLower(SHA256.HashData(content)), capturedAt = DateTimeOffset.UtcNow, caption, durationSeconds,
                }, Ct))
         {
             announce.StatusCode.ShouldBe(HttpStatusCode.Created);

@@ -47,6 +47,8 @@ data class BauakteLexware(
     val contact: LexwareBauakteContact? = null, val summary: String? = null,
     /** Recht „Belege zuordnen“: Belege zuordnen und Zuordnungen lösen (serverseitig geprüft). */
     val canAssign: Boolean = false,
+    /** Recht „Beleg-PDF öffnen“ (`lexware.open`); fehlt bei älteren Servern, dann entscheidet der Server beim Öffnen. */
+    val canOpen: Boolean? = null,
 )
 
 /** Beleg zum Zuordnen (`GET bauakten/{id}/lexware/candidates`): vom Server gerankt, Vorschläge mit kurzem Grund. */
@@ -129,8 +131,16 @@ object Lexware {
     const val DRAFT_HINT = "Für Entwürfe stellt Lexware Office kein PDF bereit."
     const val OFFLINE_HINT = "Das PDF ist nur mit Verbindung zum Server verfügbar."
 
-    /** Block und Belege nur mit eingeschaltetem Modul und dem Recht, Rechnungen und Angebote zu sehen. */
+    /**
+     * Block und Belege nur mit eingeschaltetem Modul und dem Recht „Belege und Beträge sehen“ (`invoices.read`). Ohne
+     * dieses Recht blendet die App Lexware Office vollständig aus, auch am Kunden (Mitarbeiter auf der Baustelle).
+     */
     fun visible(modules: AppModules, permissions: Set<String>): Boolean = modules.lexwareOn && "invoices.read" in permissions
+
+    /** Beleg als PDF öffnen (`lexware.open`): Angabe des Servers; ältere Server ohne Angabe prüfen erst beim Öffnen. */
+    fun canOpen(data: BauakteLexware): Boolean = data.canOpen ?: true
+
+    const val NO_PDF_PERMISSION = "Zum Öffnen des PDF fehlt Ihnen das Recht „Beleg-PDF öffnen“."
 
     /** Zeile „Lexware Office“ in der Bauakte: Zahl der zugeordneten Belege. */
     fun voucherCountText(count: Int): String = when (count) {

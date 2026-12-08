@@ -31,7 +31,8 @@ public sealed record AnnounceFileRequest(
     [property: MaxLength(500)] string? Caption = null,
     [property: MaxLength(30)] string? Category = null,
     [property: MaxLength(FileRecord.MaxFolderLength)] string? Folder = null,
-    Guid? PreviousVersionId = null);
+    Guid? PreviousVersionId = null,
+    [property: Range(0, FileRecord.MaxDurationSeconds)] double? DurationSeconds = null);
 
 /// <summary>
 /// Alle Angaben einer Datei im Büro ändern: Name, Beschriftung, Ablage (Dokumentart und Unterordner) und Bezug
@@ -56,7 +57,7 @@ public sealed record FileResponse(
     Guid Id, Guid? BauakteId, FileKind Kind, FileState State, VariantState Variants, string OriginalName, string ContentType,
     long SizeBytes, string Sha256, string? Caption, DateTimeOffset? CapturedAt, double? Latitude, double? Longitude,
     Guid UploadedByUserId, DateTimeOffset CreatedAt, long Version, string? Category = null, string? Folder = null,
-    Guid? RoomId = null, Guid? WorkItemId = null, Guid? PreviousVersionId = null, bool Archived = false);
+    Guid? RoomId = null, Guid? WorkItemId = null, Guid? PreviousVersionId = null, bool Archived = false, int? DurationSeconds = null);
 
 public sealed record UploadStatus(Guid Id, long ReceivedBytes, long SizeBytes, FileState State);
 
@@ -150,6 +151,12 @@ internal static class FileEndpoints
         if (failure is not null)
         {
             return ProblemFor(failure.Value);
+        }
+
+        if (created && request.DurationSeconds is not null)
+        {
+            file!.SetDuration(request.DurationSeconds);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         if (created && (request.Category is not null || request.Folder is not null || previous is not null))
@@ -557,7 +564,7 @@ internal static class FileEndpoints
 
     internal static FileResponse ToResponse(FileRecord f) => new(f.Id, f.BauakteId, f.Kind, f.State, f.Variants, f.OriginalName,
         f.ContentType, f.SizeBytes, f.Sha256, f.Caption, f.CapturedAt, f.Latitude, f.Longitude, f.UploadedByUserId, f.CreatedAt, f.Version,
-        f.Category, f.Folder, f.RoomId, f.WorkItemId, f.PreviousVersionId, f.ContentArchivedAt is not null);
+        f.Category, f.Folder, f.RoomId, f.WorkItemId, f.PreviousVersionId, f.ContentArchivedAt is not null, f.DurationSeconds);
 
     private static ProblemHttpResult ProblemFor(FileFailure failure) => failure switch
     {

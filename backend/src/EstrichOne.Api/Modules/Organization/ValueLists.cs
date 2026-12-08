@@ -103,6 +103,7 @@ internal sealed class ValueListSeed(EstrichOneDbContext db) : IDataInitializer
         [ValueLists.DocumentCategory] = [("offer", "Angebote", null), ("order", "Aufträge", null), ("plan", "Pläne", null), ("protocol", "Protokolle", null),
             ("acceptance", "Abnahmen", null), ("invoice", "Rechnungen", null), ("delivery", "Lieferscheine", null), ("customer", "Kundendokumente", null),
             ("office", "Büro", null), ("other", "Sonstiges", null)],
+        [ValueLists.ResidualSand] = [("container", "Container", null), ("bigPack", "BigPack", null), ("staysOnSite", "Bleibt vor Ort", null)],
     };
 
     public async Task InitializeAsync(CancellationToken cancellationToken)

@@ -40,6 +40,9 @@ public struct DiaryEntry: Identifiable, Equatable, Sendable {
     public let temperatureCelsius: Int?
     public let workersPresent: Int?
     public let createdAt: Date?
+    /// Verknüpfte Fotos und Videos der Bauakte (Server: `photoFileIds`, `videoFileIds`).
+    public let photoFileIds: [UUID]
+    public let videoFileIds: [UUID]
     public let syncState: SyncState
 
     public init(_ entity: LocalEntity) {
@@ -47,6 +50,8 @@ public struct DiaryEntry: Identifiable, Equatable, Sendable {
         id = entity.id
         bauakteId = data["bauakteId"]?.string.flatMap(UUID.init(uuidString:))
         authorUserId = data["authorUserId"]?.string.flatMap(UUID.init(uuidString:))
+        photoFileIds = (data["photoFileIds"]?.array ?? []).compactMap { $0.string.flatMap(UUID.init(uuidString:)) }
+        videoFileIds = (data["videoFileIds"]?.array ?? []).compactMap { $0.string.flatMap(UUID.init(uuidString:)) }
         day = data["day"]?.string ?? ""
         text = data["text"]?.string ?? ""
         weather = data["weather"]?.string.flatMap(DiaryWeather.init(rawValue:))
@@ -63,13 +68,23 @@ public struct NewDiaryEntry: Sendable {
     public var weather: DiaryWeather?
     public var temperatureCelsius: Int?
     public var workersPresent: Int?
+    /// Fotos und Videos des Tages (schon auf dem Gerät gespeicherte Dateien der Bauakte).
+    public var photoFileIds: [UUID]
+    public var videoFileIds: [UUID]
 
-    public init(day: String, text: String, weather: DiaryWeather? = nil, temperatureCelsius: Int? = nil, workersPresent: Int? = nil) {
+    /// Höchstzahlen je Eintrag (wie der Server).
+    public static let maxPhotos = 50
+    public static let maxVideos = 10
+
+    public init(day: String, text: String, weather: DiaryWeather? = nil, temperatureCelsius: Int? = nil, workersPresent: Int? = nil,
+                photoFileIds: [UUID] = [], videoFileIds: [UUID] = []) {
         self.day = day
         self.text = text
         self.weather = weather
         self.temperatureCelsius = temperatureCelsius
         self.workersPresent = workersPresent
+        self.photoFileIds = photoFileIds
+        self.videoFileIds = videoFileIds
     }
 }
 
@@ -231,6 +246,8 @@ public enum SiteRecordError: Error, Equatable, Sendable {
     case checksRequired
     case invalidMeasurement
     case fieldRequired(String)
+    /// Mehr Fotos oder Videos, als ein Tagebucheintrag fassen kann.
+    case tooManyMedia
     case storage
     /// „Nur Ansicht“: Server länger nicht erreichbar, Ändern gesperrt.
     case readOnly
@@ -253,6 +270,7 @@ public enum SiteRecordError: Error, Equatable, Sendable {
         case .checksRequired: "Bitte mindestens einen Prüfpunkt bewerten."
         case .invalidMeasurement: "Der Messwert muss zwischen 0 und 20 CM-% liegen."
         case let .fieldRequired(label): "Bitte noch angeben: \(label)."
+        case .tooManyMedia: "Höchstens \(NewDiaryEntry.maxPhotos) Fotos und \(NewDiaryEntry.maxVideos) Videos je Eintrag."
         case .storage: "Die Daten konnten auf diesem Gerät nicht gespeichert werden."
         }
     }

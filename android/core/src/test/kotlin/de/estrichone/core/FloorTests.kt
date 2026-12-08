@@ -24,10 +24,10 @@ class FloorTests {
     }
 
     @Test
-    @DisplayName("Reihenfolge des Baus: Tiefgarage, KG, EG, OG, 1. OG, 2. OG, DG, Spitzboden, Außenbereich, Unbekanntes, ohne Angabe")
+    @DisplayName("Reihenfolge des Baus: Tiefgarage, KG, EG, Garage, OG, 1. OG, 2. OG, DG, Spitzboden, Außenbereich, Unbekanntes, ohne Angabe")
     fun rank() {
-        val sorted = listOf("DG", null, "Haus B", "Außenbereich", "2. OG", "EG", "OG", "1. OG", "Spitzboden", "KG", "Tiefgarage").sortedBy(Floors::rank)
-        assertEquals(listOf("Tiefgarage", "KG", "EG", "OG", "1. OG", "2. OG", "DG", "Spitzboden", "Außenbereich", "Haus B", null), sorted)
+        val sorted = listOf("DG", null, "Haus B", "Außenbereich", "2. OG", "EG", "OG", "1. OG", "Spitzboden", "KG", "Tiefgarage", "Garage").sortedBy(Floors::rank)
+        assertEquals(listOf("Tiefgarage", "KG", "EG", "Garage", "OG", "1. OG", "2. OG", "DG", "Spitzboden", "Außenbereich", "Haus B", null), sorted)
         assertTrue(Floors.rank("3. OG") < Floors.rank("DG"))
     }
 
@@ -45,7 +45,7 @@ class FloorTests {
     @DisplayName("Auswahl: Geschosse der Bauakte zuerst (sortiert), dann die übliche Liste, freie Werte bleiben")
     fun choices() {
         val choices = Floors.choices("EG, OG", listOf<String?>("KG", "og", null), current = "Haus B")
-        assertEquals(listOf("KG", "EG", "OG", "Haus B", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Außenbereich"), choices)
+        assertEquals(listOf("KG", "EG", "OG", "Haus B", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Garage", "Außenbereich"), choices)
         assertEquals(Floors.standard, Floors.choices(null as String?, emptyList<String?>()))
         val bauakte = Bauakte(LocalEntity(EntityTypes.BAUAKTE, "b", JsonObject(mapOf("project" to JsonObject(mapOf("floors" to JsonPrimitive("DG, EG"))))), SyncState.Synced))
         assertEquals(listOf("EG", "DG"), Floors.choices(bauakte, emptyList()).take(2))
@@ -76,7 +76,8 @@ class FloorTests {
         val choices = Floors.choices(null as String?, emptyList<String?>())
         assertEquals("1. OG" to "Bad", Floors.split("Bad 1. OG", choices))
         assertEquals("EG" to null, Floors.split("eg", choices))
-        assertEquals(null to "Garage", Floors.split("Garage", choices))
+        assertEquals(null to "Abstellraum", Floors.split("Abstellraum", choices))
+        assertEquals("Garage" to null, Floors.split("Garage", choices))
     }
 
     @Test

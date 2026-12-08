@@ -397,12 +397,15 @@ public struct FileItem: Identifiable, Equatable, Sendable {
     /// Die Akte ist ausgelagert: Das Original liegt auf dem Archivserver, Vorschaubilder bleiben auf dem Server.
     /// Beim Öffnen holt der Server das Original aus dem Archiv (dauert etwas länger, braucht den Archivserver).
     public let isArchived: Bool
+    /// Länge eines Videos in Sekunden (falls bekannt).
+    public let durationSeconds: Int?
     public let syncState: SyncState
 
     public init(_ entity: LocalEntity) {
         let data = entity.data
         id = entity.id
         bauakteId = data["bauakteId"]?.string.flatMap(UUID.init(uuidString:))
+        durationSeconds = data["durationSeconds"]?.number.map { Int($0.rounded()) }
         kind = data["kind"]?.string ?? "photo"
         originalName = data["originalName"]?.string ?? ""
         contentType = data["contentType"]?.string ?? "application/octet-stream"

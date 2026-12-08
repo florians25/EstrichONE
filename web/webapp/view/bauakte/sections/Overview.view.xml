@@ -54,6 +54,25 @@
 			</form:FormContainer>
 		</form:Form>
 
+		<!-- Fotos zu Feldern der Basisdaten (Mischplatz); Datei-IDs in project.<feld>PhotoIds -->
+		<VBox id="fieldPhotos" items="{path: 'akte>/fieldPhotos', templateShareable: false}" renderType="Bare" class="eoFieldPhotoBlocks">
+			<VBox renderType="Bare" class="sapUiSmallMarginBottom">
+				<HBox alignItems="Center" renderType="Bare">
+					<Title text="{akte>label}" level="H3" titleStyle="H6"/>
+					<Button text="Fotos hinzufügen …" icon="sap-icon://add-photo" type="Transparent" press=".onAddFieldPhotos"
+						visible="{= ${akte>/canEdit} === true &amp;&amp; ${akte>photos}.length &lt; 20 }" class="sapUiSmallMarginBegin"/>
+				</HBox>
+				<Text text="Noch keine Fotos." class="eoMuted" visible="{= ${akte>photos}.length === 0 }"/>
+				<HBox items="{path: 'akte>photos', templateShareable: false}" wrap="Wrap" renderType="Bare" class="eoFieldPhotos">
+					<VBox renderType="Bare" class="eoFieldPhotoItem">
+						<Image src="{akte>url}" alt="{akte>alt}" width="7.5rem" height="5.5rem" densityAware="false" press=".onOpenFieldPhoto" class="eoFieldPhoto"/>
+						<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto aus dem Feld entfernen (bleibt unter Fotos)" press=".onRemoveFieldPhoto"
+							visible="{= ${akte>/canEdit} === true }"/>
+					</VBox>
+				</HBox>
+			</VBox>
+		</VBox>
+
 		<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsXL="4" columnsL="3" columnsM="2" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="12" emptySpanXL="0" emptySpanL="0" emptySpanM="0" adjustLabelSpan="false" singleContainerFullSize="false" breakpointXL="1400"
 			class="eoDenseForm">
 			<core:Title text="{i18n>overview.base}"/>

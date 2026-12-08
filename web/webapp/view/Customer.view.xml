@@ -64,8 +64,8 @@
 							<Label text="Rechnung an"/><Text text="{view>/billing}"/>
 							<Label text="Lieferung an"/><Text text="{view>/delivery}"/>
 							<core:Title text="Steuer"/>
-							<Label text="Lexware Office" visible="{= ${session>/modules/lexware} === true }"/>
-							<Text id="customerSyncLine" text="{= ${view>/c/lexwareSync} ? 'wird abgeglichen' : 'bleibt nur in EstrichONE' }" visible="{= ${session>/modules/lexware} === true }"/>
+							<Label text="Lexware Office" visible="{= ${session>/modules/lexware} === true &amp;&amp; ${session>/permissions/invoices.read} === true }"/>
+							<Text id="customerSyncLine" text="{= ${view>/c/lexwareSync} ? 'wird abgeglichen' : 'bleibt nur in EstrichONE' }" visible="{= ${session>/modules/lexware} === true &amp;&amp; ${session>/permissions/invoices.read} === true }"/>
 							<Label text="USt-IdNr."/><Text text="{= ${view>/c/vatId} || '–' }"/>
 							<Label text="Steuernummer"/><Text text="{= ${view>/c/taxNumber} || '–' }"/>
 						</form:SimpleForm>

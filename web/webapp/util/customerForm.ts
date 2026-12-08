@@ -25,7 +25,7 @@ export async function openCustomerForm(contact: ContactResponse | null, readOnly
 		return a.name || a.street || a.postalCode || a.city ? a : null;
 	};
 	// „Mit Lexware Office abgleichen“ nur mit eingeschaltetem Modul; sonst bleibt der Wert auf dem Server unverändert.
-	const withSync = syncFieldVisible(session.data.modules ?? {});
+	const withSync = syncFieldVisible(session.data.modules ?? {}, session.data.permissions ?? {});
 	const syncFields: Field[] = withSync
 		? [{ key: "sLexware", label: "Lexware Office", type: "section" }, { key: "lexwareSync", label: SYNC_LABEL, type: "switch", help: SYNC_HELP }] : [];
 	const saved = await openForm({

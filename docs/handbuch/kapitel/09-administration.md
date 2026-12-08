@@ -90,15 +90,29 @@ mit **Aktivieren** wieder eingeschaltet. Der Filter **Deaktiviert** zeigt diese 
 
 ## Rollen und Rechte
 
-**Verwaltung** → **Rollen und Rechte** zeigt die **Rechtematrix**: Zeilen sind die Rechte (gruppiert nach Bauakten,
-Kontakte, Dokumentation, Planung, Personal, Material, Verwaltung …), Spalten die Rollen.
+**Verwaltung** → **Rollen und Rechte** zeigt die **Rechtematrix**: Zeilen sind die Rechte, Spalten die Rollen. Die
+Rechte sind nach **Bereichen** gruppiert (Bauakten, Kontakte, Dokumentation, Aufgaben, Planung, Personal,
+Stundenzettel, Material, Tankbelege, Lexware Office, Verkauf, Eingangsbelege, Chat, Subunternehmerportal, Verwaltung,
+IT Center, System). Jeder Bereich hat eine Überschrift mit der Zahl seiner Rechte; jedes Recht zeigt einen kurzen Namen,
+darunter die Beschreibung und das Kürzel.
 
 ![Rollen und Rechte](bilder/rollen.png "Die Rechtematrix mit den vier Standardrollen")
 
 - Setzen oder entfernen Sie Häkchen und übernehmen Sie die Änderungen mit **Änderungen speichern**, oder **Verwerfen**.
-- **Rolle anlegen** erstellt eine eigene Rolle, z. B. „Disposition“ oder „Buchhaltung“. Der Stift über einer Spalte
-  ändert Name und Beschreibung.
-- **Recht suchen** findet ein Recht nach Name oder Kürzel (z. B. `documents.approve`).
+- Die Zeile **Ganzer Bereich** unter jeder Überschrift vergibt oder entzieht einer Rolle alle Rechte des Bereichs mit
+  einem Klick. Ist nur ein Teil vergeben, zeigt das Kästchen einen Strich.
+- **Rolle anlegen** erstellt eine eigene Rolle, z. B. „Disposition“ oder „Buchhaltung“. Als **Ausgangspunkt** wählen
+  Sie eine Vorlage oder eine vorhandene Rolle; die Rechte passen Sie danach in der Matrix an. Der Stift über einer
+  Spalte ändert Name und Beschreibung.
+- **Recht suchen** findet ein Recht nach Name, Beschreibung oder Kürzel (z. B. `documents.approve`), die Auswahl
+  daneben zeigt nur einen Bereich.
+
+| Vorlage | Gedacht für |
+|---|---|
+| Bauleitung | Bauakten planen und führen, Dokumentation und Freigaben, Belege und Beträge aus Lexware Office sehen |
+| Büro | Kunden, Bauakten, Planung, Personal und Lexware Office mit Zuordnen und Übernehmen |
+| Kolonnenführer | Baustellenrechte, dazu Bauakten anlegen, Kollegen zuordnen, Erstbegehung und Akkordspalten, ohne Lexware Office |
+| Mitarbeiter Baustelle | Zugeteilte Bauakten dokumentieren, eigene Stunden, Tankbelege und Materialanforderungen, ohne Lexware Office |
 - Die Rolle **Administrator** hat immer alle Rechte.
 
 Wichtige Rechte im Überblick:
@@ -118,6 +132,7 @@ Wichtige Rechte im Überblick:
 | Einstellungen verwalten, Backups verwalten, Protokoll lesen | System |
 | Chat nutzen / Chat verwalten | Chat |
 | Eigene Tankbelege erfassen / alle prüfen / exportieren | Tankbelege (Kapitel 10) |
+| Belege und Beträge sehen, Beleg-PDF öffnen, Belege zuordnen, Kunden aus Lexware übernehmen, Lexware Office einrichten | Lexware Office (Kapitel 11) |
 
 ## Stammdaten
 
@@ -160,7 +175,7 @@ löschen lässt sich nur ein inaktiver Eintrag.
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
   Basisdaten, Pfeile und Ziehen ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die
   Auswahl für alle. Alle übrigen Felder stehen in der Bauakte unter **Alle Basisdaten**. Ab Werk gilt die Vorgabe
-  Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung und Ausführung von; **Vorgabe wiederherstellen** kehrt dorthin
+  Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin
   zurück. Die **Bemerkungen** sind kein wählbares Feld: Sie stehen in jeder Bauakte immer sichtbar, auch wenn noch
   nichts eingetragen ist.
 - **Textbausteine**: wiederkehrende Texte für Notizen, Helpdesk-Antworten und Schreiben.
@@ -502,7 +517,7 @@ Teams“** sehen alle einmal einen Hinweis auf der Startseite und in den Apps, m
 
 ## Lexware Office {#lexware}
 
-**Verwaltung** → **Integrationen** → **Lexware Office** (Recht „Integrationen einrichten“): API-Schlüssel, Verbindungstest,
+**Verwaltung** → **Integrationen** → **Lexware Office** (Recht „Lexware Office einrichten“): API-Schlüssel, Verbindungstest,
 Vorgabe für neue Kunden und der Kundenabgleich mit Dublettenprüfung. Rechnungen und Angebote zeigt EstrichONE nur an. Einrichtung und Arbeitsweise beschreibt das Kapitel
 „Lexware Office“.
 

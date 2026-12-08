@@ -2,7 +2,7 @@ namespace EstrichOne.Api.Modules.Access.Exports;
 
 /// <summary>
 /// Rechtekatalog. Rechte sind feste Codes im Programm; Rollen bündeln sie frei konfigurierbar.
-/// Neue Rechte hier eintragen – die Administratorrolle erhält sie beim nächsten <c>migrate</c> automatisch.
+/// Neue Rechte hier eintragen; die Administratorrolle erhält sie beim nächsten <c>migrate</c> automatisch.
 /// </summary>
 public static class Permissions
 {
@@ -45,6 +45,15 @@ public static class Permissions
     public const string TimesheetsRelease = "timesheets.release";
     public const string InvoicesRead = "invoices.read";
     public const string InvoicesAssign = "invoices.assign";
+
+    /// <summary>Lexware Office: Belege als PDF öffnen und herunterladen (zusätzlich zu <see cref="InvoicesRead"/>).</summary>
+    public const string LexwareOpen = "lexware.open";
+
+    /// <summary>Lexware Office: Kunden aus Lexware Office übernehmen (einzeln und gesammelt; zusätzlich <see cref="ContactsEdit"/>).</summary>
+    public const string LexwareContacts = "lexware.contacts";
+
+    /// <summary>Lexware Office einrichten: API-Schlüssel, Abgleich, Kundenabgleich (früher Teil von <see cref="SettingsIntegrations"/>).</summary>
+    public const string LexwareSettings = "lexware.settings";
     public const string QuotationsPrepare = "quotations.prepare";
     public const string QuotationsRead = "quotations.read";
     public const string QuotationsFinalize = "quotations.finalize";
@@ -79,78 +88,116 @@ public static class Permissions
     public const string ChatAdmin = "chat.admin";
     public const string SubcontractorsManage = "subcontractors.manage";
 
+    /// <summary>
+    /// Bereiche der Rechtevergabe in der Reihenfolge der Verwaltung, je mit einer kurzen Erklärung.
+    /// </summary>
+    public static IReadOnlyList<PermissionGroupInfo> Groups { get; } =
+    [
+        new("Bauakten", "Welche Bauakten jemand sieht, anlegt und bearbeitet."),
+        new("Kontakte", "Kunden und Projektbeteiligte."),
+        new("Dokumentation", "Fotos, Dokumente, Notizen, Bautagebuch und Prüfungen auf der Baustelle."),
+        new("Aufgaben", "Aufgaben und Mängel."),
+        new("Planung", "Einsatzplanung und Disposition."),
+        new("Personal", "Personalstamm, Urlaub und Abwesenheiten."),
+        new("Stundenzettel", "Erfassung, Akkord und Abschluss der Stundenzettel."),
+        new("Material", "Material, Anforderungen und Bestellungen."),
+        new("Tankbelege", "Tankbelege erfassen, prüfen und ausgeben."),
+        new("Lexware Office", "Belege, Beträge und Kunden aus Lexware Office. Für Mitarbeiter auf der Baustelle in der Regel nicht vergeben."),
+        new("Verkauf", "Angebote, Auftragsbestätigungen, Rechnungen und Gutschriften in EstrichONE erfassen (Beträge)."),
+        new("Eingangsbelege", "Eingangsbelege und Kosten der Bauakte (Beträge)."),
+        new("Chat", "Unterhaltungen mit Kollegen und Büro."),
+        new("Subunternehmerportal", "Zugänge und Freigaben für Subunternehmer."),
+        new("Verwaltung", "Benutzer, Rollen und Nachrichten."),
+        new("IT Center", "Geräte, Support und Rückmeldungen."),
+        new("System", "Firmendaten, Integrationen, Sicherungen und Protokoll."),
+    ];
+
     public static IReadOnlyList<PermissionInfo> All { get; } =
     [
-        new(BauaktenRead, "Bauakten", "Alle Bauakten sehen und sich selbst als Beteiligter eintragen (Handy und Tablet speichern nur zugeteilte offline)"),
-        new(BauaktenReadAll, "Bauakten", "Alle Bauakten auf Handy und Tablet offline speichern (nicht nur zugeteilte)"),
-        new(BauaktenCreate, "Bauakten", "Bauakten anlegen"),
-        new(BauaktenEdit, "Bauakten", "Bauakten bearbeiten, denen man zugeteilt ist (zuständig, Beteiligter oder eingeplant)"),
-        new(BauaktenEditAll, "Bauakten", "Alle Bauakten bearbeiten, auch ohne Zuteilung (Büro, Disposition)"),
-        new(BauaktenDelete, "Bauakten", "Bauakten löschen und wiederherstellen"),
-        new(BauaktenAssign, "Bauakten", "Kollegen einer Bauakte zuordnen"),
-        new(ContactsRead, "Kontakte", "Kunden und Projektbeteiligte sehen"),
-        new(ContactsEdit, "Kontakte", "Kunden und Projektbeteiligte bearbeiten, archivieren und reaktivieren"),
-        new(ContactsDelete, "Kontakte", "Kunden ohne Bauakten, Anrufe und andere Bezüge endgültig löschen"),
-        new(ContactsAnonymize, "Kontakte", "Kunden mit Altdaten anonymisieren (DSGVO: Name und Kontaktdaten werden unwiderruflich ersetzt)"),
-        new(FilesUpload, "Dokumentation", "Fotos, Videos und Dokumente hochladen"),
-        new(FilesDelete, "Dokumentation", "Fotos, Videos und Dokumente löschen"),
-        new(DocumentsApprove, "Dokumentation", "Über alle Dokumentfreigaben entscheiden (auch fremde)"),
-        new(NotesWrite, "Dokumentation", "Notizen schreiben"),
-        new(DiaryWrite, "Dokumentation", "Bautagebuch führen"),
-        new(InspectionsWrite, "Dokumentation", "Prüfungen erfassen (Erstbegehung, CM-Messung)"),
-        new(WorkRead, "Aufgaben", "Aufgaben und Mängel sehen"),
-        new(WorkEdit, "Aufgaben", "Aufgaben und Mängel anlegen und bearbeiten"),
-        new(PlanningRead, "Planung", "Einsatzplanung sehen"),
-        new(PlanningManage, "Planung", "Einsätze planen"),
-        new(HrRead, "Personal", "Personalstamm, Urlaubsplan und Fristen sehen (ohne Stundensätze und Personalakte)"),
-        new(HrManage, "Personal", "Personalstamm pflegen, Stundensätze, Mitarbeiterakte und Krankmeldungen (Datenschutz: nur Personalverwaltung)"),
-        new(AbsenceRequest, "Personal", "Eigenen Urlaub beantragen"),
-        new(AbsenceApprove, "Personal", "Urlaubsanträge genehmigen oder ablehnen und für andere beantragen"),
-        new(MaterialsRead, "Material", "Material, Lieferanten und Bestellungen sehen"),
-        new(MaterialsManage, "Material", "Materialstamm pflegen, Materialanforderungen disponieren und Material bestellen"),
-        new(MaterialsRequest, "Material", "Material für Bauakten anfordern (Materialanforderung in Web und Apps; disponieren und bestellen nur mit „Material bestellen“)"),
-        new(FuelRecord, "Tankbelege", "Eigene Tankbelege erfassen und sehen (Apps und Web; für das Belegfoto zusätzlich „Fotos, Videos und Dokumente hochladen“)"),
-        new(FuelManage, "Tankbelege", "Alle Tankbelege sehen, prüfen, freigeben, ablehnen, als erstattet bzw. gebucht markieren; Summen je Mitarbeiter und Monat, Auswertung je Fahrzeug, Excel-Tankliste übernehmen"),
-        new(FuelExport, "Tankbelege", "Tankbelege ausgeben: Tankliste als Excel, CSV und PDF sowie CSV für die Buchhaltung"),
-        new(TimesheetsOwn, "Stundenzettel", "Eigene Stundenzettel ansehen und als PDF laden (Web und Apps)"),
-        new(TimesheetsEdit, "Stundenzettel", "Stundenzettel erfassen und pflegen (Zeiten, Baustellen, Abwesenheiten, Lohnarten, Stundenlöhne) und an die Akkordpflege übergeben"),
-        new(TimesheetsPiecework, "Stundenzettel", "Akkord pflegen: in übergebenen Stundenzetteln nur die Spalten Akkord, Anzahl Arbeiter und m² bearbeiten und zurück ans Büro geben"),
-        new(TimesheetsRelease, "Stundenzettel", "Stundenzettel abschließen und wieder öffnen, PDF und Excel für den Steuerberater, Versand an den Steuerberater"),
-        new(InvoicesRead, "Rechnungen", "Rechnungen und Angebote aus Lexware Office an Kunden und Bauakten sehen (wenn das Modul aktiv ist)"),
-        new(InvoicesAssign, "Rechnungen", "Rechnungen und Angebote aus Lexware Office Bauakten zuordnen und Kunden mit Lexware Office verknüpfen"),
-        new(QuotationsRead, "Verkauf", "Angebote im Verkauf ansehen (Module „Verkauf“ und „Verkauf: Angebote“)"),
-        new(QuotationsPrepare, "Verkauf", "Angebote erfassen und als Entwurf an Lexware Office senden"),
-        new(QuotationsFinalize, "Verkauf", "Angebote beim Senden in Lexware Office festschreiben (zusätzlich Modul „Verkauf: Festschreiben aus EstrichONE“)"),
-        new(OrderConfirmationsRead, "Verkauf", "Auftragsbestätigungen im Verkauf ansehen"),
-        new(OrderConfirmationsEdit, "Verkauf", "Auftragsbestätigungen erfassen und als Entwurf an Lexware Office senden"),
-        new(OrderConfirmationsFinalize, "Verkauf", "Auftragsbestätigungen beim Senden festschreiben"),
-        new(SalesInvoicesRead, "Verkauf", "Rechnungen im Verkauf und den Rechnungsplan der Bauakte ansehen"),
-        new(SalesInvoicesEdit, "Verkauf", "Rechnungen, Abschlags- und Schlussrechnungen erfassen und als Entwurf an Lexware Office senden"),
-        new(SalesInvoicesFinalize, "Verkauf", "Rechnungen beim Senden festschreiben"),
-        new(CreditNotesRead, "Verkauf", "Gutschriften im Verkauf ansehen"),
-        new(CreditNotesEdit, "Verkauf", "Gutschriften erfassen und als Entwurf an Lexware Office senden"),
-        new(CreditNotesFinalize, "Verkauf", "Gutschriften beim Senden festschreiben"),
-        new(PurchasesRead, "Eingangsbelege", "Eingangsbelege aus Lexware Office und die Kosten der Bauakte ansehen (Modul „Eingangsbelege“)"),
-        new(PurchasesEdit, "Eingangsbelege", "Eingangsbelege hochladen, an Lexware Office weitergeben und Bauakten zuordnen; Lieferanten verknüpfen"),
-        new(UsersManage, "Verwaltung", "Benutzer verwalten"),
-        new(RolesManage, "Verwaltung", "Rollen und Rechte verwalten"),
-        new(DevicesRead, "IT Center", "Geräte sehen"),
-        new(DevicesManage, "IT Center", "Geräte freigeben, sperren, entfernen"),
-        new(DevicesWipe, "IT Center", "EstrichONE-Daten auf Geräten löschen"),
-        new(DevicesSelfEnroll, "IT Center", "Eigenes persönliches Gerät ohne Freigabe einrichten"),
-        new(HelpdeskAgent, "IT Center", "Supporttickets bearbeiten"),
-        new(HelpdeskManage, "IT Center", "Helpdesk einrichten: Reaktions- und Lösungsziele, Geschäftszeiten, Gruppen, Unterkategorien, Zuweisungsregeln"),
-        new(FeedbackManage, "IT Center", "Fehlermeldungen und Funktionswünsche verwalten (Status, Priorität, Antworten, interne Notizen)"),
-        new(NotificationsSend, "Verwaltung", "Nachrichten und Pushnachrichten an Benutzer, Rollen und Kolonnen senden"),
-        new(ChatUse, "Chat", "Chat nutzen: Einzel- und Gruppenunterhaltungen mit Kollegen und Büro (wenn das Modul aktiv ist)"),
-        new(ChatAdmin, "Chat", "Chat verwalten: Gruppen anlegen, Einstellungen, Export und Löschung für Betroffenenrechte"),
-        new(SubcontractorsManage, "Subunternehmerportal", "Subunternehmer, ihre Zugänge und die Freigaben je Bauakte verwalten, Rückmeldungen lesen und beantworten (wenn das Modul aktiv ist)"),
-        new(BackupManage, "System", "Backups verwalten"),
-        new(SettingsManage, "System", "Firmendaten und Einstellungen ändern"),
-        new(SettingsIntegrations, "System", "Integrationen einrichten: Microsoft Teams (App-Registrierung, Kontenzuordnung, Chat-Modus) und Lexware Office (API-Schlüssel, Kundenabgleich)"),
-        new(TeamsDelete, "System", "Microsoft Teams: Kanäle und Gruppenchats von Bauakten in Teams archivieren und löschen"),
-        new(AuditRead, "System", "Audit-Log einsehen"),
-        new(ArchiveUnlock, "System", "Archivierte Bauakten zum Bearbeiten entsperren (mit Passwort)"),
+        new(BauaktenRead, "Bauakten", "Alle Bauakten sehen und sich selbst als Beteiligter eintragen (Handy und Tablet speichern nur zugeteilte offline)", "Bauakten sehen"),
+        new(BauaktenReadAll, "Bauakten", "Alle Bauakten auf Handy und Tablet offline speichern (nicht nur zugeteilte)", "Alle Bauakten offline"),
+        new(BauaktenCreate, "Bauakten", "Bauakten anlegen", "Bauakten anlegen"),
+        new(BauaktenEdit, "Bauakten", "Bauakten bearbeiten, denen man zugeteilt ist (zuständig, Beteiligter oder eingeplant)", "Zugeteilte Bauakten bearbeiten"),
+        new(BauaktenEditAll, "Bauakten", "Alle Bauakten bearbeiten, auch ohne Zuteilung (Büro, Disposition)", "Alle Bauakten bearbeiten"),
+        new(BauaktenDelete, "Bauakten", "Bauakten löschen und wiederherstellen", "Bauakten löschen"),
+        new(BauaktenAssign, "Bauakten", "Kollegen einer Bauakte zuordnen", "Kollegen zuordnen"),
+        new(ContactsRead, "Kontakte", "Kunden und Projektbeteiligte sehen", "Kontakte sehen"),
+        new(ContactsEdit, "Kontakte", "Kunden und Projektbeteiligte bearbeiten, archivieren und reaktivieren", "Kontakte bearbeiten"),
+        new(ContactsDelete, "Kontakte", "Kunden ohne Bauakten, Anrufe und andere Bezüge endgültig löschen", "Kontakte löschen"),
+        new(ContactsAnonymize, "Kontakte", "Kunden mit Altdaten anonymisieren (DSGVO: Name und Kontaktdaten werden unwiderruflich ersetzt)", "Kontakte anonymisieren"),
+        new(FilesUpload, "Dokumentation", "Fotos, Videos und Dokumente hochladen", "Dateien hochladen"),
+        new(FilesDelete, "Dokumentation", "Fotos, Videos und Dokumente löschen", "Dateien löschen"),
+        new(DocumentsApprove, "Dokumentation", "Über alle Dokumentfreigaben entscheiden (auch fremde)", "Dokumente freigeben"),
+        new(NotesWrite, "Dokumentation", "Notizen schreiben", "Notizen schreiben"),
+        new(DiaryWrite, "Dokumentation", "Bautagebuch führen", "Bautagebuch führen"),
+        new(InspectionsWrite, "Dokumentation", "Prüfungen erfassen (Erstbegehung, CM-Messung)", "Prüfungen erfassen"),
+        new(WorkRead, "Aufgaben", "Aufgaben und Mängel sehen", "Aufgaben sehen"),
+        new(WorkEdit, "Aufgaben", "Aufgaben und Mängel anlegen und bearbeiten", "Aufgaben bearbeiten"),
+        new(PlanningRead, "Planung", "Einsatzplanung sehen", "Planung sehen"),
+        new(PlanningManage, "Planung", "Einsätze planen", "Einsätze planen"),
+        new(HrRead, "Personal", "Personalstamm, Urlaubsplan und Fristen sehen (ohne Stundensätze und Personalakte)", "Personal sehen"),
+        new(HrManage, "Personal", "Personalstamm pflegen, Stundensätze, Mitarbeiterakte und Krankmeldungen (Datenschutz: nur Personalverwaltung)", "Personal verwalten"),
+        new(AbsenceRequest, "Personal", "Eigenen Urlaub beantragen", "Urlaub beantragen"),
+        new(AbsenceApprove, "Personal", "Urlaubsanträge genehmigen oder ablehnen und für andere beantragen", "Urlaub genehmigen"),
+        new(TimesheetsOwn, "Stundenzettel", "Eigene Stundenzettel ansehen und als PDF laden (Web und Apps)", "Eigene Stundenzettel"),
+        new(TimesheetsEdit, "Stundenzettel", "Stundenzettel erfassen und pflegen (Zeiten, Baustellen, Abwesenheiten, Lohnarten, Stundenlöhne) und an die Akkordpflege übergeben", "Stundenzettel pflegen"),
+        new(TimesheetsPiecework, "Stundenzettel", "Akkord pflegen: in übergebenen Stundenzetteln nur die Spalten Akkord, Anzahl Arbeiter und m² bearbeiten und zurück ans Büro geben", "Akkord pflegen"),
+        new(TimesheetsRelease, "Stundenzettel", "Stundenzettel abschließen und wieder öffnen, PDF und Excel für den Steuerberater, Versand an den Steuerberater", "Stundenzettel abschließen"),
+        new(MaterialsRead, "Material", "Material, Lieferanten und Bestellungen sehen", "Material sehen"),
+        new(MaterialsManage, "Material", "Materialstamm pflegen, Materialanforderungen disponieren und Material bestellen", "Material bestellen"),
+        new(MaterialsRequest, "Material", "Material für Bauakten anfordern (Materialanforderung in Web und Apps; disponieren und bestellen nur mit „Material bestellen“)", "Material anfordern"),
+        new(FuelRecord, "Tankbelege", "Eigene Tankbelege erfassen und sehen (Apps und Web; für das Belegfoto zusätzlich „Dateien hochladen“)", "Eigene Tankbelege"),
+        new(FuelManage, "Tankbelege", "Alle Tankbelege sehen, prüfen, freigeben, ablehnen, als erstattet bzw. gebucht markieren; Summen je Mitarbeiter und Monat, Auswertung je Fahrzeug, Excel-Tankliste übernehmen", "Tankbelege prüfen"),
+        new(FuelExport, "Tankbelege", "Tankbelege ausgeben: Tankliste als Excel, CSV und PDF sowie CSV für die Buchhaltung", "Tankbelege ausgeben"),
+        new(InvoicesRead, "Lexware Office", "Belege aus Lexware Office an Kunden und Bauakten mit Nummer, Status und Beträgen sehen, Rechnungsplan als Übersicht, Abschnitt Lexware Office im PDF der Bauakte (wenn das Modul aktiv ist). Ohne dieses Recht blenden Web und Apps Lexware Office vollständig aus", "Belege und Beträge sehen"),
+        new(LexwareOpen, "Lexware Office", "Belege aus Lexware Office als PDF öffnen und herunterladen (zusätzlich „Belege und Beträge sehen“)", "Beleg-PDF öffnen"),
+        new(InvoicesAssign, "Lexware Office", "Belege aus Lexware Office Bauakten zuordnen und Zuordnungen lösen, Kunden mit Lexware Office verknüpfen und Abweichungen entscheiden", "Belege zuordnen und Kunden verknüpfen"),
+        new(LexwareContacts, "Lexware Office", "Kunden aus Lexware Office in EstrichONE übernehmen, einzeln oder gesammelt (zusätzlich „Kontakte bearbeiten“)", "Kunden aus Lexware übernehmen"),
+        new(LexwareSettings, "Lexware Office", "Lexware Office einrichten: API-Schlüssel, Verbindungstest, Abgleich und Kundenabgleich", "Lexware Office einrichten"),
+        new(QuotationsRead, "Verkauf", "Angebote im Verkauf ansehen (Module „Verkauf“ und „Verkauf: Angebote“)", "Angebote sehen"),
+        new(QuotationsPrepare, "Verkauf", "Angebote erfassen und als Entwurf an Lexware Office senden", "Angebote erfassen"),
+        new(QuotationsFinalize, "Verkauf", "Angebote beim Senden in Lexware Office festschreiben (zusätzlich Modul „Verkauf: Festschreiben aus EstrichONE“)", "Angebote festschreiben"),
+        new(OrderConfirmationsRead, "Verkauf", "Auftragsbestätigungen im Verkauf ansehen", "Auftragsbestätigungen sehen"),
+        new(OrderConfirmationsEdit, "Verkauf", "Auftragsbestätigungen erfassen und als Entwurf an Lexware Office senden", "Auftragsbestätigungen erfassen"),
+        new(OrderConfirmationsFinalize, "Verkauf", "Auftragsbestätigungen beim Senden festschreiben", "Auftragsbestätigungen festschreiben"),
+        new(SalesInvoicesRead, "Verkauf", "Rechnungen im Verkauf und den Rechnungsplan der Bauakte ansehen", "Rechnungen und Rechnungsplan sehen"),
+        new(SalesInvoicesEdit, "Verkauf", "Rechnungen, Abschlags- und Schlussrechnungen erfassen und als Entwurf an Lexware Office senden", "Rechnungen erfassen"),
+        new(SalesInvoicesFinalize, "Verkauf", "Rechnungen beim Senden festschreiben", "Rechnungen festschreiben"),
+        new(CreditNotesRead, "Verkauf", "Gutschriften im Verkauf ansehen", "Gutschriften sehen"),
+        new(CreditNotesEdit, "Verkauf", "Gutschriften erfassen und als Entwurf an Lexware Office senden", "Gutschriften erfassen"),
+        new(CreditNotesFinalize, "Verkauf", "Gutschriften beim Senden festschreiben", "Gutschriften festschreiben"),
+        new(PurchasesRead, "Eingangsbelege", "Eingangsbelege aus Lexware Office und die Kosten der Bauakte ansehen (Modul „Eingangsbelege“)", "Eingangsbelege und Kosten sehen"),
+        new(PurchasesEdit, "Eingangsbelege", "Eingangsbelege hochladen, an Lexware Office weitergeben und Bauakten zuordnen; Lieferanten verknüpfen", "Eingangsbelege bearbeiten"),
+        new(ChatUse, "Chat", "Chat nutzen: Einzel- und Gruppenunterhaltungen mit Kollegen und Büro (wenn das Modul aktiv ist)", "Chat nutzen"),
+        new(ChatAdmin, "Chat", "Chat verwalten: Gruppen anlegen, Einstellungen, Export und Löschung für Betroffenenrechte", "Chat verwalten"),
+        new(SubcontractorsManage, "Subunternehmerportal", "Subunternehmer, ihre Zugänge und die Freigaben je Bauakte verwalten, Rückmeldungen lesen und beantworten (wenn das Modul aktiv ist)", "Subunternehmer verwalten"),
+        new(UsersManage, "Verwaltung", "Benutzer anlegen, sperren und ihnen Rollen zuordnen", "Benutzer verwalten"),
+        new(RolesManage, "Verwaltung", "Rollen anlegen und Rechte vergeben", "Rollen und Rechte verwalten"),
+        new(NotificationsSend, "Verwaltung", "Nachrichten und Pushnachrichten an Benutzer, Rollen und Kolonnen senden", "Nachrichten senden"),
+        new(DevicesRead, "IT Center", "Geräte sehen", "Geräte sehen"),
+        new(DevicesManage, "IT Center", "Geräte freigeben, sperren, entfernen", "Geräte verwalten"),
+        new(DevicesWipe, "IT Center", "EstrichONE-Daten auf Geräten löschen", "Gerätedaten löschen"),
+        new(DevicesSelfEnroll, "IT Center", "Eigenes persönliches Gerät ohne Freigabe einrichten", "Eigenes Gerät einrichten"),
+        new(HelpdeskAgent, "IT Center", "Supporttickets bearbeiten", "Supporttickets bearbeiten"),
+        new(HelpdeskManage, "IT Center", "Helpdesk einrichten: Reaktions- und Lösungsziele, Geschäftszeiten, Gruppen, Unterkategorien, Zuweisungsregeln", "Helpdesk einrichten"),
+        new(FeedbackManage, "IT Center", "Fehlermeldungen und Funktionswünsche verwalten (Status, Priorität, Antworten, interne Notizen)", "Rückmeldungen verwalten"),
+        new(BackupManage, "System", "Backups verwalten", "Sicherungen verwalten"),
+        new(SettingsManage, "System", "Firmendaten und Einstellungen ändern", "Einstellungen ändern"),
+        new(SettingsIntegrations, "System", "Microsoft Teams einrichten: App-Registrierung, Kontenzuordnung, Chat-Modus (Lexware Office über „Lexware Office einrichten“)", "Microsoft Teams einrichten"),
+        new(TeamsDelete, "System", "Microsoft Teams: Kanäle und Gruppenchats von Bauakten in Teams archivieren und löschen", "Teams-Kanäle löschen"),
+        new(AuditRead, "System", "Audit-Log einsehen", "Protokoll einsehen"),
+        new(ArchiveUnlock, "System", "Archivierte Bauakten zum Bearbeiten entsperren (mit Passwort)", "Archiv entsperren"),
+    ];
+
+    /// <summary>
+    /// Rechte, die Beträge und Belege aus Lexware Office zeigen. Reine Baustellenrollen erhalten sie nicht
+    /// (Migration <c>LexwareRechteFein</c>, Vorlagen in <see cref="RoleTemplates"/>).
+    /// </summary>
+    public static IReadOnlyList<string> LexwareData { get; } =
+    [
+        InvoicesRead, InvoicesAssign, LexwareOpen, LexwareContacts, LexwareSettings, QuotationsRead, QuotationsPrepare, QuotationsFinalize,
+        OrderConfirmationsRead, OrderConfirmationsEdit, OrderConfirmationsFinalize, SalesInvoicesRead, SalesInvoicesEdit, SalesInvoicesFinalize,
+        CreditNotesRead, CreditNotesEdit, CreditNotesFinalize, PurchasesRead, PurchasesEdit,
     ];
 
     public static bool Exists(string code) => All.Any(permission => permission.Code == code);
@@ -162,11 +209,17 @@ public static class Permissions
     /// </summary>
     public static IReadOnlySet<string> Privileged { get; } = new HashSet<string>(StringComparer.Ordinal)
     {
-        UsersManage, RolesManage, SettingsManage, SettingsIntegrations, TeamsDelete, BackupManage, DevicesManage, DevicesWipe, AuditRead, ArchiveUnlock,
+        UsersManage, RolesManage, SettingsManage, SettingsIntegrations, LexwareSettings, TeamsDelete, BackupManage, DevicesManage, DevicesWipe, AuditRead, ArchiveUnlock,
     };
 }
 
-public sealed record PermissionInfo(string Code, string Group, string Description);
+/// <param name="Group">Bereich (siehe <see cref="Permissions.Groups"/>).</param>
+/// <param name="Description">Erklärung, was das Recht erlaubt.</param>
+/// <param name="Label">Kurzer Name für die Rechtevergabe.</param>
+public sealed record PermissionInfo(string Code, string Group, string Description, string Label = "");
+
+/// <summary>Bereich der Rechtevergabe mit kurzer Erklärung.</summary>
+public sealed record PermissionGroupInfo(string Name, string Description);
 
 /// <summary>Rechte des angemeldeten Benutzers (je Anfrage einmal geladen).</summary>
 public interface IUserPermissions

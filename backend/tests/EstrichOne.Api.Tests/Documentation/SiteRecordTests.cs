@@ -94,6 +94,50 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
         item.PhotoFileIds.ShouldNotBeNull().ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// Videos stehen in einer eigenen Liste: Ältere Apps, die beim Bearbeiten nur <c>photoFileIds</c> senden, lassen die Videos
+    /// unberührt; neue Apps ändern sie über <c>videoFileIds</c>. Höchstens zehn Videos je Eintrag.
+    /// </summary>
+    [Fact]
+    public async Task Diary_KeepsVideosSeparately_OlderClientsDoNotDropThem()
+    {
+        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var bauakte = await CreateBauakteAsync(site);
+        var entry = Guid.CreateVersion7();
+        var photo = Guid.CreateVersion7();
+        var video = Guid.CreateVersion7();
+
+        var created = Single(await site.PushAsync(SyncClient.Op("diary.create", entry, new
+        {
+            bauakteId = bauakte, day = "2026-10-22", text = "Estrich OG", photoFileIds = new[] { photo }, videoFileIds = new[] { video, video },
+        })));
+        created.Status.ShouldBe(SyncOperationStatus.Applied);
+
+        // Ältere App: kennt nur Fotos und ändert sie.
+        Single(await site.PushAsync(SyncClient.Op("diary.update", entry, new
+        {
+            changes = new { text = "Estrich OG, 65 mm", photoFileIds = Array.Empty<Guid>() }, @base = new { },
+        }))).Status.ShouldBe(SyncOperationStatus.Applied);
+        var item = (await site.GetFromJsonAsync<List<DiaryEntryDto>>($"/api/v1/bauakten/{bauakte}/diary", TestJson.Options,
+            TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
+        item.PhotoFileIds.ShouldNotBeNull().ShouldBeEmpty();
+        item.VideoFileIds.ShouldNotBeNull().ShouldBe([video]);
+
+        var tooMany = Single(await site.PushAsync(SyncClient.Op("diary.update", entry, new
+        {
+            changes = new { videoFileIds = Enumerable.Range(0, DiaryEntry.MaxVideos + 1).Select(_ => Guid.CreateVersion7()).ToArray() }, @base = new { },
+        })));
+        tooMany.Status.ShouldBe(SyncOperationStatus.Rejected);
+
+        Single(await site.PushAsync(SyncClient.Op("diary.update", entry, new
+        {
+            changes = new { videoFileIds = Array.Empty<Guid>() }, @base = new { },
+        }))).Status.ShouldBe(SyncOperationStatus.Applied);
+        item = (await site.GetFromJsonAsync<List<DiaryEntryDto>>($"/api/v1/bauakten/{bauakte}/diary", TestJson.Options,
+            TestContext.Current.CancellationToken)).ShouldHaveSingleItem();
+        item.VideoFileIds.ShouldNotBeNull().ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("cement", false, 1.9, 2.0, true)]
     [InlineData("cement", true, 1.9, 1.8, false)]

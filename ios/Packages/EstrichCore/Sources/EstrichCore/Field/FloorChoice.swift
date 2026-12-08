@@ -2,11 +2,11 @@ import Foundation
 
 /// Geschosse zur Auswahl mit einem Tipp (wie `Floors` im Android-Kern): zuerst die Geschosse der Bauakte (Formularfeld
 /// „Geschosse“, z. B. „KG, EG, OG“ oder „EG bis 3. OG“, und die Geschosse der Räume), dahinter die übliche Liste. Sortiert
-/// wird in der Reihenfolge des Baus: Tiefgarage, Keller, Erdgeschoss, Obergeschosse, Dach, Außenbereich. Getippt wird ein
+/// wird in der Reihenfolge des Baus: Tiefgarage, Keller, Erdgeschoss, Garage, Obergeschosse, Dach, Außenbereich. Getippt wird ein
 /// Geschoss nur im Ausnahmefall („Weitere …“); vorhandene freie Werte bleiben erhalten und erscheinen in der Liste.
 public enum FloorChoice {
     /// Übliche Geschosse, immer vollständig angeboten.
-    public static let standard = ["KG", "EG", "OG", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Außenbereich"]
+    public static let standard = ["KG", "EG", "OG", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Garage", "Außenbereich"]
 
     private static let aliases: [String: String] = [
         "KELLER": "KG", "KELLERGESCHOSS": "KG", "ERDGESCHOSS": "EG", "OBERGESCHOSS": "OG", "DACHGESCHOSS": "DG",
@@ -47,6 +47,8 @@ public enum FloorChoice {
         case "TIEFGARAGE": return -10
         case "KG", "UG": return 0
         case "EG": return 10
+        // Garage (ebenerdig, oft Anbau): nach dem Erdgeschoss, vor den Obergeschossen.
+        case "GARAGE": return 15
         case "OG": return 20
         case "DG": return 80
         case "SPITZBODEN": return 90

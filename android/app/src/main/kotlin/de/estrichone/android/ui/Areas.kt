@@ -106,6 +106,7 @@ import de.estrichone.core.display
 import de.estrichone.core.formatNumber
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.testTag
@@ -478,11 +479,35 @@ private fun DiaryArea(id: String) {
                         listOfNotNull(Dates.clock(entry.startTime), Dates.clock(entry.endTime)).joinToString("–").ifEmpty { null }, entry.crew)
                     if (facts.isNotEmpty()) Secondary(facts.joinToString(", "), Modifier.padding(top = 2.dp, bottom = 6.dp))
                     Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+                    DiaryEntryMedia(entry)
                 }
             }
         }
     }
     if (adding) DiarySheet(id) { adding = false }
+}
+
+/** Fotos und Videos eines Tagebucheintrags als Vorschaubilder (Videos mit Länge); Antippen öffnet die Ansicht. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DiaryEntryMedia(entry: de.estrichone.core.DiaryEntry) {
+    val session = LocalSession.current
+    val nav = LocalNav.current
+    val files = (entry.photoFileIds + entry.videoFileIds).mapNotNull { session.service.file(it) }
+    if (files.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 10.dp)) {
+        files.forEach { file ->
+            Box {
+                Thumbnail(file, session, 72.dp) { nav.push(Route.Photo(file.id)) }
+                de.estrichone.core.videoLength(file.durationSeconds)?.let { length ->
+                    Text(length, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(5.dp)
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -755,8 +780,9 @@ private fun ProjectArea(id: String) {
     val viewOnly = LocalViewOnly.current
     ScreenScaffold("Basisdaten", actions = {
         if (!viewOnly) androidx.compose.material3.TextButton(onClick = {
-            val project = bauakte.project.toMutableMap()
-            schema?.groups?.flatMap { it.fields }?.forEach { field ->
+            // Aktueller Stand (Fotos zum Mischplatz werden sofort gespeichert), Ausführung von/bis gehört nicht zu `project`.
+            val project = (session.service.bauakte(id)?.project ?: bauakte.project).toMutableMap()
+            schema?.groups?.flatMap { it.fields }?.filter { it.path.startsWith("project.") }?.forEach { field ->
                 val k = key(field)
                 when (field.type) {
                     "boolean" -> bools[k]?.let { project[k] = JsonPrimitive(it) }
@@ -776,7 +802,11 @@ private fun ProjectArea(id: String) {
                 // Älterer Server: Der noch getrennt gespeicherte Zugang steht jetzt in den Hinweisen, nichts doppelt.
                 if (bauakte.legacySiteAccess != null) project["siteAccess"] = kotlinx.serialization.json.JsonNull
             }
-            if (kotlinx.serialization.json.JsonObject(project) != bauakte.project) changes["project"] = kotlinx.serialization.json.JsonObject(project)
+            // Angaben „nur bei Ja“ entfallen, wenn das Ja/Nein-Feld auf „nein“ steht.
+            val cleaned = schema?.clearingHidden(project) ?: project
+            if (kotlinx.serialization.json.JsonObject(cleaned) != (session.service.bauakte(id)?.project ?: bauakte.project)) {
+                changes["project"] = kotlinx.serialization.json.JsonObject(cleaned)
+            }
             if (changes.isNotEmpty()) {
                 session.service.updateBauakte(id, changes)
                 model.message("Gespeichert.")
@@ -797,9 +827,16 @@ private fun ProjectArea(id: String) {
             DictationField(description, { description = it.take(de.estrichone.core.FreeText.REMARKS_MAX) }, de.estrichone.core.FreeText.REMARKS_LABEL, minLines = 4)
             schema?.groups?.forEach { group ->
                 Text(group.label, style = SectionTitle, modifier = Modifier.padding(top = 12.dp))
-                group.fields.forEach { field ->
+                group.fields.filter { field ->
+                    // Ausführung von/bis ergibt sich aus der Einsatzplanung; Angaben „nur bei Ja“ erst bei „ja“.
+                    field.path.startsWith("project.") && (field.showIf?.let { owner ->
+                        val ownerField = schema?.fields?.firstOrNull { it.key == owner } ?: return@let true
+                        bools[key(ownerField)] ?: (current(ownerField)?.content == "true")
+                    } ?: true)
+                }.forEach { field ->
                     val k = key(field)
                     when (field.type) {
+                        "date" -> DateField(field.label, values[k] ?: current(field)?.contentOrNull, field.help) { values[k] = it ?: "" }
                         "boolean" -> Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(field.label, modifier = Modifier.weight(1f))
                             Switch(bools[k] ?: (current(field)?.content == "true"), { bools[k] = it })
@@ -810,6 +847,14 @@ private fun ProjectArea(id: String) {
                         else OutlinedTextField(values[k] ?: (field.display(current(field), lists)?.removeSuffix(" ${field.unit}") ?: ""), { values[k] = it },
                             label = { Text(field.label) }, supportingText = field.help?.let { { Text(it) } }, suffix = field.unit?.let { { Text(it) } },
                             minLines = if (field.type == "textarea") 4 else 1, singleLine = field.type != "textarea", modifier = Modifier.fillMaxWidth())
+                    }
+                    field.photoKey?.let { photoKey ->
+                        var refresh by remember { mutableStateOf(0) }
+                        val ids = remember(refresh) {
+                            ((session.service.bauakte(id)?.project ?: bauakte.project)[photoKey] as? kotlinx.serialization.json.JsonArray)
+                                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+                        }
+                        FieldPhotosRow(session, id, field, ids, editable = !viewOnly) { refresh++ }
                     }
                 }
             }

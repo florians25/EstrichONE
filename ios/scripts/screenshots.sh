@@ -59,9 +59,11 @@ launch() {
 
 IFS=',' read -r -a LIST <<< "$SCENES"
 
-# „…-quer“ (iPad): Simulator-Fenster öffnen und per Tastenkürzel (⌘→ / ⌘←) drehen; simctl kann nicht drehen.
-ROTATED=0
-if [[ ",$SCENES," == *-quer,* ]]; then
+# „…-quer“ (iPad): Vorher mit ios/scripts/rotate-simulator.sh gedreht (PRE_ROTATED=1), sonst ersatzweise
+# Simulator-Fenster öffnen und per Tastenkürzel (⌘→ / ⌘←) drehen; simctl kann nicht drehen.
+PRE_ROTATED=${PRE_ROTATED:-0}
+ROTATED=$PRE_ROTATED
+if [ "$PRE_ROTATED" = 0 ] && [[ ",$SCENES," == *-quer,* ]]; then
   open -a Simulator --args -CurrentDeviceUDID "$UDID" || true
   sleep 6
 fi
@@ -104,11 +106,13 @@ while [ $index -lt ${#LIST[@]} ]; do
         continue
       fi
       # „…-quer“: ins Querformat drehen (bleibt für folgende „-quer“-Bildschirme), sonst zurück ins Hochformat.
-      if [[ "$name" == *-quer ]] && [ $ROTATED = 0 ]; then rotate 124; ROTATED=1; fi
-      if [[ "$name" != *-quer ]] && [ $ROTATED = 1 ]; then rotate 123; ROTATED=0; fi
+      if [ "$PRE_ROTATED" = 0 ]; then
+        if [[ "$name" == *-quer ]] && [ $ROTATED = 0 ]; then rotate 124; ROTATED=1; fi
+        if [[ "$name" != *-quer ]] && [ $ROTATED = 1 ]; then rotate 123; ROTATED=0; fi
+      fi
       # Steht der Simulator trotzdem hochkant (Tastendruck nicht angekommen), noch einmal drehen.
       for attempt in 1 2 3; do
-        if [[ "$name" != *-quer ]] || [[ "$(orientation)" != portrait* ]]; then break; fi
+        if [ "$PRE_ROTATED" = 1 ] || [[ "$name" != *-quer ]] || [[ "$(orientation)" != portrait* ]]; then break; fi
         if [ "$attempt" = 2 ]; then rotate_menu "Rotate Right"; else rotate 124; fi
       done
       # „…-gross“: mit sehr großer Schrift (Bedienungshilfen) aufnehmen.

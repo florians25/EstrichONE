@@ -3,6 +3,8 @@ package de.estrichone.core
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
@@ -101,6 +103,7 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
     fun createBauakte(
         title: String, street: String?, postalCode: String?, city: String?, template: BauakteTemplate = BauakteTemplate.Standard,
         customerId: String? = null, newCustomer: NewCustomer? = null, description: String? = null,
+        project: Map<String, JsonElement>? = null, siteNotes: String? = null,
     ): String {
         require(title.isNotBlank()) { "Bitte das Bauvorhaben angeben." }
         val customer = newCustomer?.let { createContact(it) } ?: customerId?.lowercase()
@@ -108,6 +111,8 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
         val payload = json(
             "title" to title.trim(), "street" to street.clean(), "postalCode" to postalCode.clean(), "city" to city.clean(),
             "description" to description.clean(), "customerId" to customer, "templateKey" to template.key,
+            "project" to project?.takeIf { p -> p.values.any { it !is JsonNull } }?.let(::JsonObject),
+            "siteNotes" to siteNotes.clean()?.take(FreeText.SITE_NOTES_MAX),
         )
         store.create(
             EntityTypes.BAUAKTE, id,
@@ -115,6 +120,21 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
             payload,
         )
         return id
+    }
+
+    /**
+     * Fotos zu einem Feld der Basisdaten (z. B. Mischplatz): auf dem Gerät speichern, hochladen lassen und die Datei-IDs unter
+     * `project.<feld>PhotoIds` vermerken (offline möglich). Liefert die neuen Datei-IDs.
+     */
+    fun addFieldPhotos(bauakteId: String, field: FormField, photos: List<ByteArray>): List<String> {
+        val key = field.photoKey ?: return emptyList()
+        val added = photos.map { addFile(bauakteId, "photo", it, "Foto.jpg", "image/jpeg", caption = field.label) }.filter { it.isNotEmpty() }
+        if (added.isEmpty()) return added
+        val project = (bauakte(bauakteId)?.project ?: JsonObject(emptyMap())).toMutableMap()
+        val ids = (project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+        project[key] = toJson((ids + added).distinct().take(FormSchema.MAX_FIELD_PHOTOS))
+        store.update(EntityTypes.BAUAKTE, bauakteId, mapOf("project" to JsonObject(project)))
+        return added
     }
 
     fun updateBauakte(id: String, changes: Map<String, Any?>) {
@@ -184,14 +204,23 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
     fun addDiary(
         bauakteId: String, day: LocalDate, text: String, weather: DiaryWeather?, temperature: Int?, workers: Int?,
         startTime: String? = null, endTime: String? = null, crew: String? = null, photoFileIds: List<String> = emptyList(),
+        videoFileIds: List<String> = emptyList(),
     ): String {
         require(text.isNotBlank()) { "Bitte beschreiben, was heute gemacht wurde." }
+        val photos = photoFileIds.map { it.lowercase() }.distinct()
+        val videos = videoFileIds.map { it.lowercase() }.distinct()
+        require(photos.size <= DiaryEntry.MAX_PHOTOS && videos.size <= DiaryEntry.MAX_VIDEOS) {
+            "Höchstens ${DiaryEntry.MAX_PHOTOS} Fotos und ${DiaryEntry.MAX_VIDEOS} Videos je Eintrag."
+        }
         val id = Ids.v7()
-        val payload = json(
+        val fields = mutableListOf<Pair<String, Any?>>(
             "bauakteId" to bauakteId.lowercase(), "day" to day.toString(), "text" to text.trim(), "weather" to weather?.raw,
             "temperatureCelsius" to temperature, "workersPresent" to workers, "startTime" to startTime.clean(), "endTime" to endTime.clean(),
-            "crew" to crew.clean(), "photoFileIds" to photoFileIds,
+            "crew" to crew.clean(), "photoFileIds" to photos,
         )
+        // Nur mit Videos mitsenden: ältere Server kennen das Feld nicht.
+        if (videos.isNotEmpty()) fields += "videoFileIds" to videos
+        val payload = json(*fields.toTypedArray())
         store.create(EntityTypes.DIARY, id, payload.merged(mapOf("authorUserId" to toJson(userId()), "createdAt" to toJson(ApiDate.format(Instant.now())))), payload)
         return id
     }
@@ -301,6 +330,7 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
     fun addFile(
         bauakteId: String?, kind: String, bytes: ByteArray, originalName: String, contentType: String, caption: String? = null,
         category: DocumentCategory? = null, capturedAt: Instant = Instant.now(), latitude: Double? = null, longitude: Double? = null,
+        durationSeconds: Int? = null,
     ): String {
         // Nicht zugeteilte Bauakte: nur ansehen – gar nicht erst speichern (Aufrufer werten "" als „nicht gespeichert“).
         if (bauakteId != null && store.isViewOnly(bauakteId)) return ""
@@ -311,7 +341,7 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
             "bauakteId" to bauakteId?.lowercase(), "kind" to kind, "originalName" to originalName, "contentType" to contentType, "sizeBytes" to bytes.size,
             "sha256" to sha, "capturedAt" to ApiDate.format(capturedAt), "latitude" to latitude, "longitude" to longitude, "caption" to caption.clean(),
             "category" to category?.raw,
-        )
+        ).let { base -> if (kind == "video" && durationSeconds != null && durationSeconds > 0) base.merged(mapOf("durationSeconds" to toJson(durationSeconds))) else base }
         store.announceFile(data.merged(mapOf("createdAt" to toJson(ApiDate.format(Instant.now())))), PendingUpload(id, bytes.size.toLong(), sha, contentType))
         return id
     }

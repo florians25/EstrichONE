@@ -105,7 +105,7 @@ export function openNewCustomerDialog(options: NewCustomerOptions = {}): Promise
 		email: new Input("ncPersonEmail", { width: "100%", maxLength: 320, type: "Email" }),
 	};
 	// „Mit Lexware Office abgleichen“ nur mit eingeschaltetem Modul, vorbelegt mit der Vorgabe aus den Einstellungen.
-	const withSync = syncFieldVisible(session.data.modules ?? {});
+	const withSync = syncFieldVisible(session.data.modules ?? {}, session.data.permissions ?? {});
 	const lexwareSync = new Switch("ncLexwareSync", { state: syncInitial(null, session.data.lexware), customTextOn: " ", customTextOff: " " });
 	const notes = new TextArea("ncNotes", { width: "100%", rows: 3, maxLength: 4000, growing: true,
 		placeholder: "z. B. Zahlungsziel, Rechnung nur per E-Mail, Schlüssel bei Nachbarn" });

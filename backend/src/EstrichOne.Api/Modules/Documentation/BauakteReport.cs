@@ -115,6 +115,12 @@ internal sealed class BauakteReportBuilder(
                     && (onlyPhotos == null || onlyPhotos.Contains(f.Id)))
                 .OrderBy(f => f.CapturedAt ?? f.CreatedAt).ThenBy(f => f.Id).Take(maxPhotos).ToListAsync(cancellationToken)
             : [];
+        // Fotos und Videos der Tagesberichte (Miniaturen bzw. Hinweis mit Dateiname und Länge).
+        var diaryMediaIds = diary.SelectMany(d => d.PhotoFileIds.Concat(d.VideoFileIds)).Distinct().ToList();
+        var diaryMedia = diaryMediaIds.Count == 0
+            ? []
+            : await db.Set<FileRecord>().AsNoTracking().Where(f => diaryMediaIds.Contains(f.Id) && f.BauakteId == bauakteId)
+                .ToDictionaryAsync(f => f.Id, cancellationToken);
         var userIds = diary.Select(d => d.AuthorUserId).Concat(inspections.Select(i => i.PerformedByUserId)).Concat(photos.Select(p => p.UploadedByUserId))
             .Distinct().ToList();
         var names = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
@@ -199,7 +205,8 @@ internal sealed class BauakteReportBuilder(
                         entry.WorkersPresent is { } n ? $"{n} anwesend" : null,
                         entry.Crew, names.GetValueOrDefault(entry.AuthorUserId),
                     }.Where(v => !string.IsNullOrWhiteSpace(v)));
-                    AddPosition(table, entry.Day.ToString("ddd dd.MM.yyyy", German), details, entry.Text);
+                    var row = AddPosition(table, entry.Day.ToString("ddd dd.MM.yyyy", German), details, entry.Text);
+                    await AddDiaryMediaAsync(row.Cells[2], table.Columns[2].Width.Centimeter - 0.2, entry, diaryMedia, cancellationToken);
                 }
 
                 Close(section, table);
@@ -360,6 +367,84 @@ internal sealed class BauakteReportBuilder(
         return (pdf, $"{name} ({clock.GetUtcNow():yyyy-MM-dd}).pdf");
     }
 
+    /// <summary>Höchstens so viele Fotos je Tagesbericht als Miniatur; die übrigen stehen als Hinweis darunter.</summary>
+    internal const int DiaryThumbnails = 8;
+
+    /// <summary>
+    /// Fotos eines Tagesberichts als Miniaturen in der Zelle „Eintrag“ (nur vollständig hochgeladene), Videos als Zeile mit
+    /// Dateiname und Länge. Noch nicht übertragene Dateien erscheinen als Hinweis, damit der Bericht vollständig bleibt.
+    /// </summary>
+    private async Task AddDiaryMediaAsync(MigraDoc.DocumentObjectModel.Tables.Cell cell, double width, DiaryEntry entry,
+        IReadOnlyDictionary<Guid, FileRecord> media, CancellationToken cancellationToken)
+    {
+        var photos = entry.PhotoFileIds.Select(id => media.GetValueOrDefault(id)).OfType<FileRecord>().Where(f => f.Kind == FileKind.Photo).ToList();
+        var stored = photos.Where(f => f.State == FileState.Stored).ToList();
+        var shown = 0;
+        if (stored.Count > 0)
+        {
+            const double size = 2.3;
+            var holder = cell.AddParagraph();
+            holder.Format.SpaceBefore = Unit.FromPoint(4);
+            holder.Format.LineSpacingRule = MigraDoc.DocumentObjectModel.LineSpacingRule.Single;
+            var perLine = Math.Max(1, (int)Math.Floor(width / (size + 0.2)));
+            foreach (var photo in stored.Take(DiaryThumbnails))
+            {
+                if ((await photoSource.LoadThumbnailAsync(photo, cancellationToken)).Image is not { } image)
+                {
+                    continue;
+                }
+
+                if (shown > 0)
+                {
+                    if (shown % perLine == 0)
+                    {
+                        holder.AddLineBreak();
+                    }
+                    else
+                    {
+                        holder.AddSpace(2);
+                    }
+                }
+
+                PdfImages.Add(holder, image, size, size);
+                shown++;
+            }
+        }
+
+        var lines = new List<string>();
+        var rest = photos.Count - shown;
+        if (rest > 0)
+        {
+            lines.Add(shown == 0
+                ? $"{(rest == 1 ? "1 Foto" : $"{rest} Fotos")} (noch nicht übertragen oder nicht lesbar)"
+                : $"{(rest == 1 ? "1 weiteres Foto" : $"{rest} weitere Fotos")} in der Bauakte");
+        }
+
+        foreach (var video in entry.VideoFileIds.Select(id => media.GetValueOrDefault(id)).OfType<FileRecord>().Where(f => f.Kind == FileKind.Video))
+        {
+            var facts = new[] { ReportPhotos.Duration(video.DurationSeconds) is { } length ? $"Länge {length}" : null,
+                video.State == FileState.Stored ? null : "noch nicht übertragen" }.Where(v => v is not null);
+            var suffix = string.Join(", ", facts);
+            lines.Add($"Video: {video.OriginalName}{(suffix.Length > 0 ? $" ({suffix})" : string.Empty)}");
+        }
+
+        if (lines.Count > 0)
+        {
+            var note = cell.AddParagraph();
+            note.Format.SpaceBefore = Unit.FromPoint(shown > 0 ? 2 : 4);
+            note.Format.Font.Size = Small;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (i > 0)
+                {
+                    note.AddLineBreak();
+                }
+
+                note.AddText(lines[i]);
+            }
+        }
+    }
+
     /// <summary>
     /// Basisdaten auf Seite 1 des Bauakte-Berichts im Stil eines ERP-Lieferscheins: oben der Steckbrief als zweispaltiges Feldraster
     /// (Nummer, Status, Baustelle, Kunde, Ansprechpartner vor Ort, Zuständig, Ausführung, nächster Einsatz, Fläche, Estrich, Heizestrich,
@@ -411,7 +496,9 @@ internal sealed class BauakteReportBuilder(
             new("Ansprechpartner vor Ort", info.SiteContactName is null && info.SiteContactPhone is null
                 ? Missing : Join("\n", info.SiteContactName, info.SiteContactPhone is null ? null : $"Tel. {info.SiteContactPhone}")),
             new("Zuständig", info.ResponsibleName ?? "nicht zugewiesen"),
-            new("Ausführung", info.PlannedStart is null && info.PlannedEnd is null ? null
+            // Ausführung: erfasster Zeitraum, sonst aus der Einsatzplanung (erster bis letzter Einsatz).
+            new("Ausführung", info.PlannedStart is null && info.PlannedEnd is null
+                ? planned is { Count: > 0 } ? $"{Period(planned.Min(a => a.Day), planned.Max(a => a.Day))}\nlaut Einsatzplanung" : null
                 : info.PlannedEnd is null ? $"ab {Date(info.PlannedStart)}" : info.PlannedStart is null ? $"bis {Date(info.PlannedEnd)}"
                 : $"{Date(info.PlannedStart)} bis {Date(info.PlannedEnd)}"),
             new("Nächster Einsatz", planned is null ? null : next is null
@@ -500,6 +587,12 @@ internal sealed class BauakteReportBuilder(
                         continue;
                     }
 
+                    // „Wo“ bei Wasser und Strom entfällt bei „nein“ (der Server leert es dann ohnehin).
+                    if ((f.Key == "waterOnSiteLocation" && data.Project.WaterOnSite == false) || (f.Key == "powerOnSiteLocation" && data.Project.PowerOnSite == false))
+                    {
+                        continue;
+                    }
+
                     // Mehrzeilige Felder sind Bemerkungen.
                     (f.Type == "textarea" ? remarks : items).Add(new(f.Label, Format(f, v, lists)));
                 }
@@ -527,6 +620,22 @@ internal sealed class BauakteReportBuilder(
                 figures.Add(("Weitere Angaben", [.. orphans.Select(c => new Field(c.Key, Format(new FormFieldInfo(c.Key, c.Key, "text", null, null), c.Value, lists)))]));
             }
         }
+
+        // Fotos zum Mischplatz (Basisdaten, Baustellenbedingungen): kleine Bildreihe unter „Baustelle“.
+        var mixingPhotos = new List<ReportPhoto>();
+        if (data?.Project.MixingSitePhotoIds is { Count: > 0 } mixingIds)
+        {
+            var files = await db.Set<FileRecord>().AsNoTracking()
+                .Where(f => mixingIds.Contains(f.Id) && f.BauakteId == info.Id && f.Kind == FileKind.Photo && f.State == FileState.Stored)
+                .ToListAsync(cancellationToken);
+            foreach (var file in files.OrderBy(f => mixingIds.ToList().IndexOf(f.Id)))
+            {
+                mixingPhotos.Add(new ReportPhoto(await photoSource.LoadAsync(file, cancellationToken),
+                    $"Mischplatz, Foto {mixingPhotos.Count + 1}", [PdfReport.DateTime(file.CapturedAt ?? file.CreatedAt), file.Caption]));
+            }
+        }
+
+        var photosPerRow = (await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow;
 
         // Kunde (Name steht im Steckbrief)
         var customer = new List<Field>();
@@ -605,6 +714,16 @@ internal sealed class BauakteReportBuilder(
 
             Block("Bauvorhaben", project);
             Block("Baustelle", site);
+            if (mixingPhotos.Count > 0)
+            {
+                if (Filled(site).Count == 0)
+                {
+                    SectionHead(section, "Baustelle");
+                }
+
+                SubHead(section, "Fotos zum Mischplatz");
+                ReportPhotos.AddGrid(section, width, Math.Max(photosPerRow, 3), mixingPhotos);
+            }
             if (customer.Count > 0 || persons.Count > 0)
             {
                 SectionHead(section, "Kunde");
@@ -779,7 +898,8 @@ internal sealed class BauakteReportBuilder(
     }
 
     private static string? Period(DateOnly? from, DateOnly? to) =>
-        from is null && to is null ? null : from is null ? $"bis {Date(to)}" : to is null ? $"ab {Date(from)}" : $"{Date(from)} bis {Date(to)}";
+        from is null && to is null ? null : from is null ? $"bis {Date(to)}" : to is null ? $"ab {Date(from)}"
+        : from == to ? Date(from) : $"{Date(from)} bis {Date(to)}";
 
     private static string SafeName(string value)
     {
