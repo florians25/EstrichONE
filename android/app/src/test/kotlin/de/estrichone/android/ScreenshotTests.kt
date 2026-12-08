@@ -454,6 +454,44 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         de.estrichone.android.ui.FloorChips(de.estrichone.core.Floors.choices(floors, emptyList<String?>()), floor, { floor = it })
     }
 
+    /** Neue Bauakte als geführter Ablauf (Vollbild), Schritte mit erfundenen Beispielangaben. */
+    private fun newBauakte(name: String, step: de.estrichone.android.ui.NewBauakteStep) {
+        de.estrichone.android.ui.NewBauaktePreset.step = step
+        try {
+            val model = demo()
+            val session = model.session.value!!
+            shot(name) {
+                val nav = remember { Nav(Tab.Bauakten) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
+                    de.estrichone.android.ui.LocalModel provides model,
+                ) { de.estrichone.android.ui.NewBauakteSheet(onDismiss = {}, inDialog = false) {} }
+            }
+        } finally {
+            de.estrichone.android.ui.NewBauaktePreset.step = null
+        }
+    }
+
+    @Test
+    fun neueBauakteKunde() = newBauakte("neue-bauakte-1-kunde", de.estrichone.android.ui.NewBauakteStep.Customer)
+
+    @Test
+    fun neueBauakteObjekt() = newBauakte("neue-bauakte-3-objekt", de.estrichone.android.ui.NewBauakteStep.Project)
+
+    @Test
+    fun neueBauakteBedingungen() = newBauakte("neue-bauakte-4-bedingungen", de.estrichone.android.ui.NewBauakteStep.Conditions)
+
+    @Test
+    fun neueBauakteTermine() = newBauakte("neue-bauakte-5-termine", de.estrichone.android.ui.NewBauakteStep.Schedule)
+
+    @Test
+    fun neueBauakteAbschluss() = newBauakte("neue-bauakte-6-abschluss", de.estrichone.android.ui.NewBauakteStep.Details)
+
+    /** Basisdaten bearbeiten: Baustellenbedingungen mit Ort nur bei „ja“ und Fotos zum Mischplatz. */
+    @Test
+    fun basisdatenBedingungen() = main("basisdaten-bedingungen", Tab.Bauakten,
+        listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, de.estrichone.android.ui.AreaKind.Project)))
+
     private fun acceptance(name: String, step: Int) {
         de.estrichone.android.ui.FieldPreset.acceptanceStep = step
         try {

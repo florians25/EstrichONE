@@ -49,7 +49,7 @@ import { akteContextOf } from "../../util/akteHeader";
 import { catalog, textBlocks, type BauakteTemplate, type TextBlock } from "../../util/catalog";
 import { priorities, projectView } from "../../util/project";
 import { REMARKS_LABEL, REMARKS_MAX, SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "../../util/freeText";
-import { bauakteSchema, keyFacts, keyFieldKeys, viewGroups, type FormSchema } from "../../util/formSchema";
+import { bauakteSchema, fieldsOf, keyFacts, keyFieldKeys, photoKey, viewGroups, type FormSchema } from "../../util/formSchema";
 import { freeTextBlocks, type FreeTextBlock } from "../../util/freeText";
 import { openMapDialog } from "../../util/mapDialog";
 import { dossierStrip } from "../../util/dossier";
@@ -302,6 +302,14 @@ export default class ObjectController extends BaseController {
 			// Wichtigste Angaben oben (Verwaltung › Stammdaten), alle übrigen unter „Alle Basisdaten“.
 			m.setProperty("/keyFacts", keyFacts(schema, b));
 			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true, skipKeys: keyFieldKeys(schema) }));
+			// Fotos zu Feldern der Basisdaten (Mischplatz): Vorschaubilder unter „Alle Basisdaten“.
+			m.setProperty("/fieldPhotos", fieldsOf(schema).flatMap((f) => {
+				const key = photoKey(f);
+				if (!key) return [];
+				const ids = ((b.project as Record<string, unknown> | null)?.[key] as string[] | null | undefined) ?? [];
+				return [{ key, label: f.key === "mixingSite" ? "Fotos zum Mischplatz" : `Fotos: ${f.label}`, field: f.label,
+					photos: ids.map((id, i) => ({ id, url: `/api/v1/files/${id}/content?variant=thumb`, alt: `${f.label}, Foto ${i + 1}` })) }];
+			}));
 			this.applyFreeTexts(b, schema);
 		});
 		m.setProperty("/subtitle", "");

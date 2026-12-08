@@ -181,34 +181,42 @@ interface CustomerRow extends LexwareCustomerCandidate { matchText: string; matc
  * bei Treffern verknüpfen oder bewusst neu anlegen. Liefert true, wenn etwas verknüpft oder angelegt wurde.
  */
 export async function importLexwareContact(contact: LexwareContactSummary): Promise<boolean> {
+	return (await importLexwareContactAsCustomer(contact)) !== null;
+}
+
+/**
+ * Wie {@link importLexwareContact}, liefert aber den Kunden in EstrichONE (neu angelegt oder verknüpft), z. B. für den
+ * Assistenten „Neue Bauakte“; `null`, wenn abgebrochen oder nichts übernommen wurde.
+ */
+export async function importLexwareContactAsCustomer(contact: LexwareContactSummary): Promise<string | null> {
 	let candidates: LexwareCustomerCandidate[];
 	try {
 		candidates = await get<LexwareCustomerCandidate[]>(`lexware/contacts/${encodeURIComponent(contact.id)}/candidates`);
 	} catch (error) {
 		fail(error);
-		return false;
+		return null;
 	}
-	const doImport = async (createAnyway: boolean): Promise<boolean> => {
+	const doImport = async (createAnyway: boolean): Promise<string | null> => {
 		try {
 			const result = await post<ImportLexwareContactResponse>(`lexware/contacts/${encodeURIComponent(contact.id)}/import`, { createAnyway });
 			if (!result.imported) {
 				MessageBox.warning("Inzwischen gibt es einen ähnlichen Kunden in EstrichONE. Bitte öffnen Sie die Übernahme erneut.", { title: TITLE });
-				return false;
+				return null;
 			}
 			showToast(`${contact.name} als Kunde ${result.customerNumber ?? ""} übernommen`.replace("  ", " "));
-			return true;
+			return result.contactId;
 		} catch (error) {
 			fail(error);
-			return false;
+			return null;
 		}
 	};
 	if (candidates.length === 0) {
 		return await ask(`„${contact.name}“ als neuen Kunden in EstrichONE anlegen? Die Prüfung hat keinen ähnlichen Kunden gefunden. `
-			+ "Die Kundennummer wird automatisch vergeben.", "Kunde anlegen") && doImport(false);
+			+ "Die Kundennummer wird automatisch vergeben.", "Kunde anlegen") ? doImport(false) : null;
 	}
 
 	return new Promise((resolve) => {
-		let done = false;
+		let done: string | null = null;
 		const rows: CustomerRow[] = candidates.map((c) => {
 			const label = matchLabel(c);
 			return { ...c, matchText: label.text, matchState: label.state, place: placeText(c.customer), taken: !!c.customer.linkedLexwareContactId };
@@ -231,7 +239,7 @@ export async function importLexwareContact(contact: LexwareContactSummary): Prom
 			},
 		});
 		table.setModel(model);
-		const finish = (ok: boolean): void => { done = ok; dialog.close(); };
+		const finish = (customerId: string): void => { done = customerId; dialog.close(); };
 		const dialog = new Dialog({
 			title: `${contact.name} nach EstrichONE übernehmen`, ...largeDialogSize(Math.min(window.innerWidth, 1000)), resizable: true, draggable: true,
 			content: [new VBox({ items: [
@@ -249,7 +257,7 @@ export async function importLexwareContact(contact: LexwareContactSummary): Prom
 					try {
 						await post<CustomerLexware>(`lexware/customers/${row.customer.id}/link`, { lexwareContactId: contact.id });
 						showToast(`${contact.name} mit ${row.customer.name} verknüpft`);
-						finish(true);
+						finish(row.customer.id);
 					} catch (error) {
 						fail(error);
 					} finally {
@@ -259,9 +267,9 @@ export async function importLexwareContact(contact: LexwareContactSummary): Prom
 				new Button({ text: "Trotzdem neu anlegen", icon: "sap-icon://add", press: () => void (async () => {
 					if (!await ask(createAnywayQuestion(contact.name, candidates.length, "estrichOne"), "Trotzdem neu anlegen")) return;
 					dialog.setBusy(true);
-					const ok = await doImport(true);
+					const created = await doImport(true);
 					dialog.setBusy(false);
-					if (ok) finish(true);
+					if (created) finish(created);
 				})() }),
 				new Button({ text: "Abbrechen", press: () => dialog.close() }),
 			],

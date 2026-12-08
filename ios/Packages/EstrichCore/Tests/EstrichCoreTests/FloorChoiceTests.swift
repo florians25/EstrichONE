@@ -22,11 +22,11 @@ struct FloorChoiceTests {
         #expect(FloorChoice.normalize("   ") == nil)
     }
 
-    @Test("Reihenfolge des Baus: Tiefgarage, KG, EG, OG, 1. OG, 2. OG, DG, Spitzboden, Außenbereich, Unbekanntes, ohne Angabe")
+    @Test("Reihenfolge des Baus: Tiefgarage, KG, EG, Garage, OG, 1. OG, 2. OG, DG, Spitzboden, Außenbereich, Unbekanntes, ohne Angabe")
     func rank() {
-        let input: [String?] = ["DG", nil, "Haus B", "Außenbereich", "2. OG", "EG", "OG", "1. OG", "Spitzboden", "KG", "Tiefgarage"]
+        let input: [String?] = ["DG", nil, "Haus B", "Außenbereich", "2. OG", "EG", "OG", "1. OG", "Spitzboden", "KG", "Tiefgarage", "Garage"]
         let sorted = input.sorted { FloorChoice.rank($0) < FloorChoice.rank($1) }
-        #expect(sorted == ["Tiefgarage", "KG", "EG", "OG", "1. OG", "2. OG", "DG", "Spitzboden", "Außenbereich", "Haus B", nil])
+        #expect(sorted == ["Tiefgarage", "KG", "EG", "Garage", "OG", "1. OG", "2. OG", "DG", "Spitzboden", "Außenbereich", "Haus B", nil])
         #expect(RoomFloor.rank("3. OG") < RoomFloor.rank("DG"))
     }
 
@@ -42,7 +42,7 @@ struct FloorChoiceTests {
     @Test("Auswahl: Geschosse der Bauakte zuerst (sortiert), dann die übliche Liste, freie Werte bleiben")
     func choices() {
         let choices = FloorChoice.choices(planned: "EG, OG", roomFloors: ["KG", "og", nil], current: "Haus B")
-        #expect(choices == ["KG", "EG", "OG", "Haus B", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Außenbereich"])
+        #expect(choices == ["KG", "EG", "OG", "Haus B", "1. OG", "2. OG", "3. OG", "DG", "Spitzboden", "Tiefgarage", "Garage", "Außenbereich"])
         #expect(FloorChoice.choices(planned: nil, roomFloors: []) == FloorChoice.standard)
         var project = BauakteProject()
         project.floors = "DG, EG"
@@ -76,9 +76,12 @@ struct FloorChoiceTests {
         let ground = FloorChoice.split("eg", choices: choices)
         #expect(ground.floor == "EG")
         #expect(ground.room == nil)
-        let other = FloorChoice.split("Garage", choices: choices)
+        let other = FloorChoice.split("Abstellraum", choices: choices)
         #expect(other.floor == nil)
-        #expect(other.room == "Garage")
+        #expect(other.room == "Abstellraum")
+        let garage = FloorChoice.split("Garage", choices: choices)
+        #expect(garage.floor == "Garage")
+        #expect(garage.room == nil)
     }
 
     @Test("Letzte Auswahl je Bauakte wird gemerkt, auch nach einem Neustart, und kann gelöscht werden")

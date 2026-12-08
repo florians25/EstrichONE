@@ -140,7 +140,10 @@ object DemoData {
         bauakte(EFH, "2026-041", "EFH Schneider, Neubau", "inProgress", "Ahornweg 3", "84028", "Landshut", SCHNEIDER,
             mapOf("objectType" to "efh", "floors" to "EG, OG", "totalArea" to 142.5, "priority" to "normal", "screedType" to "ct", "construction" to "heated",
                 "nominalThicknessMm" to 65, "strengthClass" to "C25-F4", "underfloorHeating" to true, "heatingType" to "water", "insulation" to "EPS 035 DEO",
-                "insulationThicknessMm" to 40, "waterOnSite" to true, "powerOnSite" to true),
+                "insulationThicknessMm" to 40, "waterOnSite" to true, "powerOnSite" to true,
+                "desiredDate" to day(2), "buildingAccess" to "Haustür, Schlüssel bei Familie Huber", "mixingSite" to "Hofeinfahrt links neben der Garage",
+                "mixingSitePhotoIds" to listOf("0193a1b2-de00-7000-8000-00000000a005"), "semiTrailerAccess" to false, "semiTrailerNote" to "Wendehammer zu eng, Anlieferung mit Dreiachser",
+                "waterOnSiteLocation" to "Außenhahn an der Garage", "powerOnSiteLocation" to "Baustromverteiler an der Einfahrt", "residualSand" to "bigPack"),
             -2, 3, mapOf("latitude" to 48.5372, "longitude" to 12.1521, "description" to "Heizestrich CT-C25-F4, 65 mm, EG und OG",
                 "siteNotes" to "Zufahrt über die Hofeinfahrt, Schlüssel bei Familie Huber (Tel. 0871 4433221).\nHund im Garten, Tor bitte immer schließen.\n\nPumpe am Straßenrand, Schlauch über die Terrasse.",
                 "siteContactName" to "Herr Schneider", "siteContactPhone" to "0171 2345678", "updatedAt" to time(-1800)))
@@ -255,23 +258,33 @@ object DemoData {
     }
 
     private fun field(key: String, label: String, type: String, list: String? = null, unit: String? = null, help: String? = null, badge: Boolean = false,
-        photos: Boolean = false, path: String? = null, target: String? = null) = mapOf(
+        photos: Boolean = false, path: String? = null, target: String? = null, showIf: String? = null) = mapOf(
         "key" to key, "label" to label, "type" to type, "path" to (path ?: "project.$key"), "list" to list, "unit" to unit, "required" to false,
-        "help" to help, "badge" to badge, "builtin" to true, "photos" to photos, "target" to target,
+        "help" to help, "badge" to badge, "builtin" to true, "photos" to photos, "target" to target, "showIf" to showIf,
     )
 
     private fun schemas(): List<JsonObject> {
         val bauakte = listOf(
             mapOf("key" to "bauvorhaben", "label" to "Bauvorhaben", "fields" to listOf(
                 field("objectType", "Objektart", "select", list = "objectType", badge = true), field("floors", "Geschosse", "text", help = "z. B. KG, EG, OG"),
-                field("totalArea", "Gesamtfläche", "number", unit = "m²", badge = true), field("priority", "Priorität", "select", list = "priority"))),
+                field("totalArea", "Gesamtfläche", "number", unit = "m²", badge = true), field("priority", "Priorität", "select", list = "priority"),
+                field("desiredDate", "Wunschtermin", "date", help = "Wunsch des Kunden; die Ausführung ergibt sich aus der Planung"),
+                field("plannedStart", "Ausführung von", "date", path = "plannedStart"), field("plannedEnd", "Ausführung bis", "date", path = "plannedEnd"))),
             mapOf("key" to "estrich", "label" to "Estrich", "fields" to listOf(
                 field("screedType", "Estrichart", "select", list = "screedType", badge = true), field("construction", "Konstruktion", "select", list = "construction"),
                 field("nominalThicknessMm", "Nenndicke", "integer", unit = "mm", badge = true), field("strengthClass", "Festigkeitsklasse", "select", list = "strengthClass"),
                 field("underfloorHeating", "Fußbodenheizung", "boolean", badge = true), field("heatingType", "Art der Heizung", "select", list = "heatingType"),
                 field("insulation", "Dämmung", "text", help = "z. B. EPS 035 DEO"), field("insulationThicknessMm", "Dämmdicke", "integer", unit = "mm"))),
             mapOf("key" to "baustelle", "label" to "Baustelle", "fields" to listOf(
-                field("waterOnSite", "Wasser vor Ort", "boolean"), field("powerOnSite", "Strom vor Ort", "boolean"))),
+                field("buildingAccess", "Zugang zum Gebäude", "text", help = "z. B. Schlüssel beim Nachbarn, Zugang über Garage"),
+                field("mixingSite", "Mischplatz", "text", help = "Lage und Beschreibung, Fotos möglich", photos = true),
+                field("semiTrailerAccess", "Anlieferung mit Sattelzug möglich", "boolean"),
+                field("semiTrailerNote", "Hinweise zur Anlieferung", "text", help = "z. B. Zufahrt nur bis 7,5 t, Wendemöglichkeit"),
+                field("waterOnSite", "Wasser vor Ort", "boolean"),
+                field("waterOnSiteLocation", "Ort Wasseranschluss", "text", help = "Wo? z. B. Außenhahn an der Garage", showIf = "waterOnSite"),
+                field("powerOnSite", "Strom vor Ort", "boolean"),
+                field("powerOnSiteLocation", "Ort Stromanschluss", "text", help = "Wo? z. B. Baustromverteiler an der Einfahrt", showIf = "powerOnSite"),
+                field("residualSand", "Restsand", "select", list = "residualSand"))),
         )
         val inspection = listOf(
             mapOf("key" to "pruefpunkte", "label" to "Prüfpunkte", "fields" to listOf(
@@ -307,6 +320,7 @@ object DemoData {
             "priority" to listOf(Triple("low", "Niedrig", null), Triple("normal", "Normal", null), Triple("high", "Hoch", null), Triple("urgent", "Dringend", null)),
             "heatingType" to listOf(Triple("water", "Warmwasser-Fußbodenheizung", null), Triple("electric", "Elektrische Fußbodenheizung", null),
                 Triple("cooling", "Fußbodenkühlung", null)),
+            "residualSand" to listOf(Triple("container", "Container", null), Triple("bigPack", "BigPack", null), Triple("staysOnSite", "Bleibt vor Ort", null)),
         )
         var counter = 0
         return lists.flatMap { (list, items) ->

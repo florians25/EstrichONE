@@ -541,7 +541,9 @@ struct BauakteAreaView: View {
             Section { FreeTextBlock(title: "Beschreibung", text: description, symbol: "doc.text") }
         }
         // Der geplante Zeitraum steht als erste Zeile in den Basisdaten.
-        ProjectSection(bauakte: bauakte, schema: schema, lists: lists) { action = .project }
+        ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 }) {
+            action = .project
+        }
     }
 
     // MARK: Kontakte

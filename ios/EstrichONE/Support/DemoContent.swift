@@ -250,7 +250,12 @@ struct DemoContent: Sendable {
                     project: ["objectType": "efh", "floors": "EG, OG", "totalArea": 142.5, "priority": "normal", "screedType": "ct",
                               "construction": "heated", "nominalThicknessMm": 65, "strengthClass": "C25-F4", "underfloorHeating": true,
                               "heatingType": "water", "insulation": "EPS 035 DEO", "insulationThicknessMm": 40,
-                              "waterOnSite": true, "powerOnSite": true],
+                              "waterOnSite": true, "powerOnSite": true, "desiredDate": CalendarDay.string(.now),
+                              "buildingAccess": "Über die Garage, Schlüssel beim Nachbarn (Hausnr. 5)",
+                              "mixingSite": "Hofeinfahrt links, befestigt", "mixingSitePhotoIds": ["0193a1b2-de00-7000-8000-00000000a005"],
+                              "semiTrailerAccess": false, "semiTrailerNote": "Enge Zufahrt, nur Solofahrzeug",
+                              "waterOnSiteLocation": "Außenhahn an der Garage", "powerOnSiteLocation": "Baustromverteiler am Gerüst",
+                              "residualSand": "bigPack"],
                     start: -2, end: 3,
                     extra: ["latitude": 48.5372, "longitude": 12.1521, "description": "Heizestrich CT-C25-F4, 65 mm, EG und OG",
                             "siteContactName": "Herr Schneider", "siteContactPhone": "0171 2345678", "updatedAt": time(-1800),
@@ -371,15 +376,17 @@ struct DemoContent: Sendable {
     /// Formular-Schemata wie die Grundbelegung des Servers (Basisdaten und Erstbegehung).
     private static var schemas: [[String: Any]] {
         func field(_ key: String, _ label: String, _ type: String, list: String? = nil, unit: String? = nil, help: String? = nil,
-                   badge: Bool = false, photos: Bool = false, path: String? = nil, target: String? = nil) -> [String: Any] {
+                   badge: Bool = false, photos: Bool = false, path: String? = nil, target: String? = nil, showIf: String? = nil) -> [String: Any] {
             ["key": key, "label": label, "type": type, "path": path ?? "project.\(key)", "list": list ?? NSNull(), "unit": unit ?? NSNull(),
-             "required": false, "help": help ?? NSNull(), "badge": badge, "builtin": true, "photos": photos, "target": target ?? NSNull()]
+             "required": false, "help": help ?? NSNull(), "badge": badge, "builtin": true, "photos": photos, "target": target ?? NSNull(),
+             "showIf": showIf ?? NSNull()]
         }
         let bauakte: [[String: Any]] = [
             ["key": "bauvorhaben", "label": "Bauvorhaben", "fields": [
                 field("objectType", "Objektart", "select", list: "objectType", badge: true),
                 field("floors", "Geschosse", "text", help: "z. B. KG, EG, OG"),
                 field("totalArea", "Gesamtfläche", "number", unit: "m²", badge: true),
+                field("desiredDate", "Wunschtermin", "date", help: "Wunsch des Kunden; die Ausführung ergibt sich aus der Planung"),
                 field("priority", "Priorität", "select", list: "priority"),
             ]],
             ["key": "estrich", "label": "Estrich", "fields": [
@@ -393,8 +400,15 @@ struct DemoContent: Sendable {
                 field("insulationThicknessMm", "Dämmdicke", "integer", unit: "mm"),
             ]],
             ["key": "baustelle", "label": "Baustelle", "fields": [
+                field("buildingAccess", "Zugang zum Gebäude", "text"),
+                field("mixingSite", "Mischplatz", "text", photos: true),
+                field("semiTrailerAccess", "Anlieferung mit Sattelzug möglich", "boolean"),
+                field("semiTrailerNote", "Hinweise zur Anlieferung", "text"),
                 field("waterOnSite", "Wasser vor Ort", "boolean"),
+                field("waterOnSiteLocation", "Ort Wasseranschluss", "text", help: "Wo? z. B. Außenhahn an der Garage", showIf: "waterOnSite"),
                 field("powerOnSite", "Strom vor Ort", "boolean"),
+                field("powerOnSiteLocation", "Ort Stromanschluss", "text", help: "Wo? z. B. Baustromverteiler an der Einfahrt", showIf: "powerOnSite"),
+                field("residualSand", "Restsand", "select", list: "residualSand"),
             ]],
         ]
         let inspection: [[String: Any]] = [
@@ -435,6 +449,7 @@ struct DemoContent: Sendable {
             ("priority", [("low", "Niedrig", nil), ("normal", "Normal", nil), ("high", "Hoch", nil), ("urgent", "Dringend", nil)]),
             ("heatingType", [("water", "Warmwasser-Fußbodenheizung", nil), ("electric", "Elektrische Fußbodenheizung", nil),
                              ("cooling", "Fußbodenkühlung", nil)]),
+            ("residualSand", [("container", "Container", nil), ("bigPack", "BigPack", nil), ("staysOnSite", "Bleibt vor Ort", nil)]),
         ]
         var result: [[String: Any]] = []
         var counter = 0

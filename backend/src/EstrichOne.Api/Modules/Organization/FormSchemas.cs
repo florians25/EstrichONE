@@ -59,6 +59,11 @@ internal sealed class FormSchemaConfiguration : IEntityTypeConfiguration<FormSch
     }
 }
 
+/// <param name="Photos">
+/// Erstbegehung: Fotos je Punkt. Bauakte (nur eingebaute Felder, z. B. Mischplatz): Fotos zum Feld; ihre Datei-IDs stehen unter
+/// <c>&lt;Pfad&gt;PhotoIds</c> (z. B. <c>project.mixingSitePhotoIds</c>).
+/// </param>
+/// <param name="ShowIf">Feld nur anzeigen, wenn das Ja/Nein-Feld mit diesem Schlüssel auf „ja“ steht (z. B. „Wo“ bei Wasser vor Ort).</param>
 public sealed record FormSchemaField(
     [property: Required, MaxLength(40)] string Key,
     [property: Required, MaxLength(100)] string Label,
@@ -71,7 +76,8 @@ public sealed record FormSchemaField(
     bool Badge = false,
     bool Builtin = false,
     bool Photos = false,
-    [property: MaxLength(80)] string? Target = null);
+    [property: MaxLength(80)] string? Target = null,
+    [property: MaxLength(40)] string? ShowIf = null);
 
 public sealed record FormSchemaGroup(
     [property: Required, MaxLength(40)] string Key,
@@ -110,7 +116,7 @@ public static class BauakteKeyFields
     public const int Max = 5;
 
     /// <summary>Vorgabe: was die Kolonne zuerst braucht.</summary>
-    public static readonly IReadOnlyList<string> Default = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "plannedStart"];
+    public static readonly IReadOnlyList<string> Default = ["screedType", "nominalThicknessMm", "totalArea", "underfloorHeating", "desiredDate"];
 
     /// <summary>Wählbar sind alle Felder außer mehrzeiligen Texten (die stehen als Textblöcke).</summary>
     public static bool Selectable(FormSchemaField field) => field.Type != "textarea";
@@ -139,6 +145,8 @@ internal static class BauakteFormFields
         new FormSchemaField("floors", "Geschosse", "text", "project.floors", Help: "z. B. KG, EG, OG", Builtin: true),
         new FormSchemaField("totalArea", "Gesamtfläche", "number", "project.totalArea", Unit: "m²", Builtin: true),
         new FormSchemaField("priority", "Priorität", "select", "project.priority", ValueLists.Priority, Badge: true, Builtin: true),
+        new FormSchemaField("desiredDate", "Wunschtermin", "date", "project.desiredDate", Help: "Wunsch des Kunden; die Ausführung ergibt sich aus der Planung",
+            Builtin: true),
         new FormSchemaField("plannedStart", "Ausführung von", "date", "plannedStart", Builtin: true),
         new FormSchemaField("plannedEnd", "Ausführung bis", "date", "plannedEnd", Builtin: true),
         new FormSchemaField("screedType", "Estrichart", "select", "project.screedType", ValueLists.ScreedType, Badge: true, Builtin: true),
@@ -149,14 +157,26 @@ internal static class BauakteFormFields
         new FormSchemaField("heatingType", "Art der Heizung", "select", "project.heatingType", ValueLists.HeatingType, Builtin: true),
         new FormSchemaField("insulation", "Dämmung", "text", "project.insulation", ValueLists.Insulation, Help: "z. B. EPS 035 DEO", Builtin: true),
         new FormSchemaField("insulationThicknessMm", "Dämmdicke", "integer", "project.insulationThicknessMm", Unit: "mm", Builtin: true),
+        new FormSchemaField("buildingAccess", "Zugang zum Gebäude", "text", "project.buildingAccess", Help: "z. B. Schlüssel beim Nachbarn, Zugang über Garage",
+            Builtin: true),
+        new FormSchemaField("mixingSite", "Mischplatz", "text", "project.mixingSite", Help: "Lage und Beschreibung, Fotos möglich", Builtin: true, Photos: true),
+        new FormSchemaField("semiTrailerAccess", "Anlieferung mit Sattelzug möglich", "boolean", "project.semiTrailerAccess", Builtin: true),
+        new FormSchemaField("semiTrailerNote", "Hinweise zur Anlieferung", "text", "project.semiTrailerNote", Help: "z. B. Zufahrt nur bis 7,5 t, Wendemöglichkeit",
+            Builtin: true),
         new FormSchemaField("waterOnSite", "Wasser vor Ort", "boolean", "project.waterOnSite", Builtin: true),
+        new FormSchemaField("waterOnSiteLocation", "Ort Wasseranschluss", "text", "project.waterOnSiteLocation", Help: "Wo? z. B. Außenhahn an der Garage", Builtin: true,
+            ShowIf: "waterOnSite"),
         new FormSchemaField("powerOnSite", "Strom vor Ort", "boolean", "project.powerOnSite", Builtin: true),
+        new FormSchemaField("powerOnSiteLocation", "Ort Stromanschluss", "text", "project.powerOnSiteLocation", Help: "Wo? z. B. Baustromverteiler an der Einfahrt",
+            Builtin: true, ShowIf: "powerOnSite"),
+        new FormSchemaField("residualSand", "Restsand", "select", "project.residualSand", ValueLists.ResidualSand, Builtin: true),
     }.ToDictionary(f => f.Key);
 
-    private static readonly string[] ProjectKeys = ["objectType", "floors", "totalArea", "plannedStart", "plannedEnd", "priority"];
+    private static readonly string[] ProjectKeys = ["objectType", "floors", "totalArea", "desiredDate", "plannedStart", "plannedEnd", "priority"];
     private static readonly string[] ScreedKeys = ["screedType", "construction", "nominalThicknessMm", "strengthClass", "underfloorHeating", "heatingType",
         "insulation", "insulationThicknessMm"];
-    private static readonly string[] SiteKeys = ["waterOnSite", "powerOnSite"];
+    internal static readonly string[] SiteKeys = ["buildingAccess", "mixingSite", "semiTrailerAccess", "semiTrailerNote", "waterOnSite", "waterOnSiteLocation",
+        "powerOnSite", "powerOnSiteLocation", "residualSand"];
 
     /// <summary>
     /// Früheres eingebautes Feld „Zugang / Besonderheiten“: aufgegangen in „Hinweise und Zugang“ (siteNotes der Bauakte).
@@ -316,7 +336,9 @@ internal static partial class FormSchemaEndpoints
                 if (builtins.TryGetValue(f.Key, out var builtin))
                 {
                     // Eingebaut: Typ, Ablage und Liste bleiben fest.
-                    fields.Add(builtin with { Label = f.Label.Trim(), Required = f.Required, Help = f.Help, Badge = !inspection && f.Badge, Photos = f.Photos });
+                    // Fotos und Bedingung „nur bei Ja“ der Bauakte sind wie Typ und Ablage fest.
+                    fields.Add(builtin with { Label = f.Label.Trim(), Required = f.Required, Help = f.Help, Badge = !inspection && f.Badge,
+                        Photos = inspection ? f.Photos : builtin.Photos });
                     continue;
                 }
 

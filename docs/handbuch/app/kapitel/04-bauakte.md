@@ -28,12 +28,13 @@ Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne H
 ## Neue Bauakte anlegen
 
 Eine neue Baustelle legen Sie in wenigen Schritten an, auch ohne Verbindung. Tippen Sie in **Baustellen** auf **„+“**
-(bzw. in der Kundenkarte auf **Neue Bauakte für …**). Der Assistent führt in vier Schritten:
+(bzw. in der Kundenkarte auf **Neue Bauakte für …**). Der Assistent führt in sechs Schritten, in derselben
+Reihenfolge wie im Browser. Pflichtangaben prüft jeder Schritt selbst, alle Freitexte stehen im letzten Schritt:
 
 ![Schritt 1](bilder/iphone-neu-1.jpg "Schritt 1: Für wen bauen wir?")
 ![Schritt 2](bilder/iphone-neu-2.jpg "Schritt 2: Wo ist die Baustelle?")
 ![Schritt 3](bilder/iphone-neu-3.jpg "Schritt 3: Was wird gebaut?")
-![Schritt 4](bilder/iphone-neu-4.jpg "Schritt 4: Alles richtig? Anlegen")
+![Schritt 4](bilder/iphone-neu-4.jpg "Schritt 4: Wie sieht es vor Ort aus?")
 
 1. **Für wen bauen wir?**: vorhandenen Kunden suchen (Name, Nummer, Ort) oder **Neuen Kunden anlegen** (Firma oder
    Privatperson). Gesucht wird auf dem Gerät und (mit Verbindung) auf dem Server. Die Kundennummer vergibt später das
@@ -41,10 +42,21 @@ Eine neue Baustelle legen Sie in wenigen Schritten an, auch ohne Verbindung. Tip
 2. **Wo ist die Baustelle?**: **Bauvorhaben** (Pflicht, z. B. „EFH Brunner, Neubau“) und Adresse. Mit **Aktuellen
    Standort übernehmen** trägt die App die Adresse vom Standort ein (bitte kurz prüfen); **Adresse des Kunden
    übernehmen** übernimmt die Kundenanschrift. Die Adresse ist empfohlen, aber keine Pflicht.
-3. **Was wird gebaut?**: Objektart, Geschosse, Gesamtfläche, Priorität, Estrichart, Konstruktion, Nenndicke, alles
-   optional und später ergänzbar.
-4. **Alles richtig?**: Übersicht. Unter **Gleich danach** wählen Sie, was als Nächstes kommt: **Akte öffnen**,
-   **Fotografieren** oder **Erstbegehung**. Tippen Sie auf **Anlegen**.
+3. **Was wird gebaut?**: Objektart, Geschosse, Gesamtfläche, Estrichart, Konstruktion, Nenndicke, alles optional und
+   später ergänzbar.
+4. **Wie sieht es vor Ort aus?**: **Zugang zum Gebäude**, **Mischplatz** mit Beschreibung und Fotos (aus der
+   Mediathek), **Anlieferung mit Sattelzug möglich** mit Hinweisen, **Wasser vor Ort** und **Strom vor Ort** (bei
+   **Ja** fragt die App, wo sich der Anschluss befindet) und **Restsand** (Container, BigPack oder Bleibt vor Ort).
+   Ja/Nein-Fragen lassen sich auch auf **Keine Angabe** stehen lassen.
+5. **Wann wünscht der Kunde?**: **Wunschtermin** und **Priorität**. Die Ausführung ergibt sich später aus der
+   Einsatzplanung.
+6. **Alles richtig?**: **Hinweise vor Ort**, **Beschreibung** und weitere Freitexte, dazu die Übersicht. Unter
+   **Gleich danach** wählen Sie, was als Nächstes kommt: **Akte öffnen**, **Fotografieren** oder **Erstbegehung**.
+   Tippen Sie auf **Anlegen**. Die Fotos zum Mischplatz speichert die App mit der Bauakte, auch offline.
+
+Damit keine Eingaben verloren gehen, schließt sich die Anlage nicht durch Wischen nach unten (iPhone) oder die
+Zurück-Geste (Android). Auf Android führt **Zurück** einen Schritt zurück, im ersten Schritt fragt die App nach.
+**Abbrechen** fragt ebenfalls nach, sobald etwas eingegeben ist („Anlage abbrechen?“).
 
 Oben rechts schalten Sie unter **Darstellung** zwischen **Schritt für Schritt** und **Alles auf einer Seite** um. Gibt
 es an derselben Adresse schon eine Bauakte, weist die App darauf hin und bietet **Öffnen statt neu anlegen** an.
@@ -68,8 +80,9 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
    Abschnitt „Materialbedarf“) und, wenn verknüpft, **Teams**.
 2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**,
-   **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Ausführung von**), auch ohne Eintrag („Keine Angabe“).
-   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern. **Bearbeiten** ändert sie.
+   **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“).
+   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern, darin die **Fotos zum
+   Mischplatz** (antippen zum Vergrößern). **Bearbeiten** ändert sie; dort fügen Sie auch Fotos zum Mischplatz hinzu.
 4. **Bemerkungen**: immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“. **Hinzufügen** bzw.
    **Bearbeiten** öffnet die Basisdaten mit dem Feld **Bemerkungen**. Danach folgen die **Hinweise**: gut lesbare
    Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für
@@ -232,7 +245,7 @@ CM-Messung, Mangel und Aufgabe, Basisdaten), stehen alle Geschosse als Auswahlfe
 - zuerst die Geschosse der Bauakte, also die aus den Basisdaten (**Geschosse**, z. B. „KG, EG, OG“ oder „EG bis 3. OG“)
   und die der erfassten Räume, in der Reihenfolge des Baus (Tiefgarage, KG, EG, OG, DG),
 - dahinter die übrigen üblichen Geschosse: **KG**, **EG**, **OG**, **1. OG**, **2. OG**, **3. OG**, **DG**,
-  **Spitzboden**, **Tiefgarage** und **Außenbereich**.
+  **Spitzboden**, **Tiefgarage**, **Garage** und **Außenbereich**.
 
 Ein Tipp wählt ein Geschoss, ein erneuter Tipp hebt die Wahl auf. Gibt es in diesem Geschoss Räume, erscheinen sie
 darunter ebenfalls zur Auswahl; aus Geschoss und Raum wird der Ort, z. B. „Bad OG“. Nur wenn ein Geschoss in der Liste

@@ -176,16 +176,13 @@ test('Formular-Überschriften in allen Fenstern', async ({ page }) => {
   await wizard.getByLabel('Name des Kunden').fill('Durchsicht Kunde');
   await wizard.getByRole('button', { name: 'Weiter' }).click();
   await page.waitForTimeout(1200);
-  await check(page, wizard, 'Neue Bauakte › Bauvorhaben');
-  for (let i = 0; i < 4; i++) {
-    await wizard.locator('.sapUiFormTitle').nth(i + 1).scrollIntoViewIfNeeded().catch(() => undefined);
-    await page.waitForTimeout(300);
-    await check(page, wizard, `Neue Bauakte › Bauvorhaben (gescrollt ${i + 1})`);
-  }
+  await check(page, wizard, 'Neue Bauakte › Baustelle');
   await wizard.getByRole('textbox', { name: 'Bauvorhaben' }).fill('Durchsicht');
-  await wizard.getByRole('button', { name: 'Weiter' }).click();
-  await page.waitForTimeout(1000);
-  await check(page, wizard, 'Neue Bauakte › Prüfen');
+  for (const step of ['Objekt und Estrich', 'Baustellenbedingungen', 'Termine', 'Beteiligte', 'Abschluss']) {
+    await wizard.getByRole('button', { name: 'Weiter' }).click();
+    await page.waitForTimeout(1000);
+    await check(page, wizard, `Neue Bauakte › ${step}`);
+  }
   await closeDialogs(page);
 
   // Einstellungen (Benutzermenü) mit allen Reitern.
