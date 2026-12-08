@@ -818,6 +818,9 @@ struct TimesheetGridTotals: View {
         }
         .font(.subheadline.weight(.semibold))
         .monospacedDigit()
+        // Große Summen (z. B. 158:00 oder 1.067,00) verkleinert in einer Zeile statt umbrochen.
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Summe: \(totals.durationText) Stunden, Akkord \(TimesheetMath.money(totals.piece)), \(TimesheetMath.number(totals.area)) m², Lohn \(TimesheetMath.money(totals.wage)), \(totals.away) Tage auswärts")
         .accessibilityIdentifier("timesheetGridTotals")

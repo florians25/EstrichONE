@@ -101,7 +101,8 @@ test('Material anfordern, disponieren, bestellen mit Vorschau und E-Mail, Warene
   expect(src).toContain(`bauakteId=${bauakteId}`);
   const text = await fetchPdfText(page, src);
   for (const expected of ['Zementestrich CT-C25-F4', 'ZE-2540', '60', 'Sack', 'Randdämmstreifen 10 mm', 'RD-10', 'Rolle', 'Kantenschutz', 'Stk',
-    'Aus Lager bereitgestellt', 'Angefordert', 'Ecken im Treppenhaus', 'Benötigt bis', 'Bemerkung', 'Artikelnummer']) {
+    'Aus Lager bereitgestellt', 'Ecken im Treppenhaus', 'MATERIALLISTE', 'BEZEICHNUNG', 'ART.-NR.', 'BESTELLT', 'GELIEFERT', 'LIEFERTERMIN',
+    'HINWEISE', 'Blatt 1 von 1']) {
     expect(text).toContain(expected);
   }
   expect(text).not.toContain('Keine Positionen');
