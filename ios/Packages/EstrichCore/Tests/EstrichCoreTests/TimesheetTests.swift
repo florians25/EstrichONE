@@ -223,6 +223,34 @@ struct TimesheetTests {
         #expect(TimesheetEditing.sameAsPrevious(rows, date: "2026-11-02") == nil)
     }
 
+    @Test("Tagesblatt: vorheriger und nächster Tag, am Monatsanfang und -ende keiner, Titel und Position")
+    func dayNavigation() {
+        let rows = TimesheetEditing.rows(sheet())
+        let first = TimesheetDayPosition(rows: rows, date: "2026-11-02")
+        #expect(first?.previous == nil)
+        #expect(first?.next == "2026-11-03")
+        #expect(first?.text == "Tag 1 von 9")
+        let middle = TimesheetDayPosition(rows: rows, date: "2026-11-06")
+        #expect(middle?.previous == "2026-11-05")
+        #expect(middle?.next == "2026-11-07")
+        #expect(middle?.neighbor(-1) == "2026-11-05")
+        #expect(middle?.neighbor(1) == "2026-11-07")
+        #expect(middle?.number == 5)
+        let last = TimesheetDayPosition(rows: rows, date: "2026-11-10")
+        #expect(last?.next == nil)
+        #expect(last?.neighbor(1) == nil)
+        #expect(last?.text == "Tag 9 von 9")
+        #expect(TimesheetDayPosition(rows: rows, date: "2026-12-01") == nil)
+
+        let december = (1...31).map { String(format: "2026-12-%02d", $0) }
+        #expect(TimesheetDayPosition(dates: december, date: "2026-12-08")?.text == "Tag 8 von 31")
+        #expect(TimesheetDayPosition(dates: december, date: "2026-12-31")?.next == nil)
+        #expect(TimesheetEditing.longDayTitle("2026-12-08") == "Dienstag, 8. Dezember")
+        #expect(TimesheetEditing.longDayTitle("2026-11-01") == "Sonntag, 1. November")
+        #expect(TimesheetEditing.longDayTitle("2026-03-02") == "Montag, 2. März")
+        #expect(TimesheetEditing.longDayTitle("kein Datum") == "kein Datum")
+    }
+
     @Test("Rechte: Modul und Recht, Akkordpflege bearbeitet nur Akkordspalten, Ablaufschritte vom Server")
     func rights() {
         let on = AppModules(states: ["timesheets": true])

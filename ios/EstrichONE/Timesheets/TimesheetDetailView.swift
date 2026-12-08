@@ -11,6 +11,9 @@ struct TimesheetCell: Hashable {
 /// Ein Stundenzettel: auf dem iPad die Tage als Tabelle mit Spalten wie im Web (Tag, Anfang, Ende, Pause, Dauer, Art, Akkord,
 /// Arbeiter, m², Baustelle, Ausw.), direkt in den Zellen bearbeitbar; auf dem iPhone als Liste, ein Tag je Blatt. Feiertage rot,
 /// Krankheit orange. Was bearbeitet werden darf, sagt der Server (Büro alles, Akkordpflege nur die Akkordspalten).
+/// Ein Tag öffnet sich auf dem iPhone als Blatt, auf dem iPad als Popover neben der Zeile; in beiden lässt sich zum vorherigen
+/// bzw. nächsten Tag blättern. Tastatur am iPad: Enter bzw. Pfeil nach unten zum gleichen Feld am nächsten Tag, Pfeil nach oben
+/// zum Vortag, Befehlstaste S speichert.
 struct TimesheetDetailView: View {
     let id: UUID
 
@@ -26,6 +29,8 @@ struct TimesheetDetailView: View {
     @State private var busy = false
     @State private var toast: BannerMessage?
     @State private var editing: TimesheetRow?
+    /// iPad (Tabelle): Tag, dessen Popover offen ist.
+    @State private var popoverDate: String?
     @State private var copying: TimesheetRow?
     @State private var pdfURL: URL?
     @State private var pieceworkUsers: [TimesheetPieceworkUser] = []
@@ -68,18 +73,7 @@ struct TimesheetDetailView: View {
             // Feld verlassen: Eingabe vereinheitlichen wie Excel nach Enter („7“ → 07:00).
             if let old { normalize(old.date) }
         }
-        .sheet(item: $editing) { row in
-            TimesheetDayEditor(row: row, mode: mode, pieceRate: pieceRate) { changed, copyAfterwards in
-                if let index = rows.firstIndex(where: { $0.id == changed.id }) { rows[index] = changed }
-                if copyAfterwards {
-                    Task {
-                        // Erst wenn das Blatt geschlossen ist, das nächste öffnen.
-                        try? await Task.sleep(for: .milliseconds(450))
-                        copying = changed
-                    }
-                }
-            }
-        }
+        .sheet(item: $editing) { row in dayEditor(row) }
         .sheet(item: $copying) { row in
             TimesheetCopySheet(row: row, last: rows.last?.date ?? row.date) { until, options in copy(from: row, until: until, options: options) }
         }
@@ -130,6 +124,19 @@ struct TimesheetDetailView: View {
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .refreshable { if !dirty { await load() } }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // iPad: Summenzeile immer sichtbar unter der Tabelle (wie die feste Fußzeile im Web).
+            if grid {
+                VStack(spacing: 0) {
+                    Divider()
+                    TimesheetGridTotals(totals: TimesheetEditing.totals(rows, rate: sheet.hourlyRateEffective, supplement: sheet.supplementEffective),
+                                        metrics: metrics)
+                        .padding(.horizontal, TimesheetGridMetrics.listInset)
+                        .padding(.vertical, 10)
+                }
+                .background(.bar)
+            }
+        }
     }
 
     private func overviewSection(_ sheet: Timesheet) -> some View {
@@ -188,17 +195,21 @@ struct TimesheetDetailView: View {
         Section {
             TimesheetGridHeader(metrics: metrics)
             ForEach($rows) { $row in
-                TimesheetGridRow(row: $row, mode: mode, metrics: metrics, focus: $focus, pieceRate: pieceRate) { cell in advance(from: cell) }
+                TimesheetGridRow(row: $row, mode: mode, metrics: metrics, focus: $focus, pieceRate: pieceRate,
+                                 openDay: { popoverDate = row.date }, move: { cell, step in move(from: cell, by: step) })
                     .listRowBackground(TimesheetRowBackground(tone: row.tone))
-                    .contextMenu { rowMenu(row) }
+                    .contextMenu { rowMenu(row, grid: true) }
+                    .popover(isPresented: Binding(get: { popoverDate == row.date }, set: { if !$0 { popoverDate = nil } }),
+                             arrowEdge: .leading) {
+                        dayEditor(row)
+                            .frame(minWidth: 400, idealWidth: 440, minHeight: 560, idealHeight: 680)
+                    }
             }
-            TimesheetGridTotals(totals: TimesheetEditing.totals(rows, rate: sheet.hourlyRateEffective, supplement: sheet.supplementEffective),
-                                metrics: metrics)
         } header: {
             Text("Tage")
         } footer: {
             if mode.isEditable {
-                Text("Lange drücken auf einen Tag für weitere Aktionen.")
+                Text("Tippen Sie auf den Tag, um ihn in einem Fenster zu bearbeiten. Lange drücken zeigt weitere Aktionen.")
             }
         }
         .accessibilityIdentifier("timesheetGrid")
@@ -229,7 +240,7 @@ struct TimesheetDetailView: View {
                             .tint(.indigo)
                     }
                 }
-                .contextMenu { rowMenu(row) }
+                .contextMenu { rowMenu(row, grid: false) }
                 .accessibilityIdentifier("timesheetDay-\(row.date)")
             }
         }
@@ -270,9 +281,11 @@ struct TimesheetDetailView: View {
     }
 
     @ViewBuilder
-    private func rowMenu(_ row: TimesheetRow) -> some View {
+    private func rowMenu(_ row: TimesheetRow, grid: Bool) -> some View {
         if mode.isEditable {
-            Button("Tag bearbeiten", systemImage: "pencil") { editing = row }
+            Button("Tag bearbeiten", systemImage: "pencil") {
+                if grid { popoverDate = row.date } else { editing = row }
+            }
         }
         if mode == .all {
             Button("Auf folgende Tage übernehmen", systemImage: "arrow.down.to.line") { copying = row }
@@ -285,6 +298,28 @@ struct TimesheetDetailView: View {
                 if let index = rows.firstIndex(where: { $0.id == row.id }) { rows[index].pieceText = TimesheetMath.number(suggestion) }
             }
         }
+    }
+
+    /// Ein Tag zum Bearbeiten (Blatt bzw. Popover). Beim Blättern zum Nachbartag wird der Tag übernommen (gespeichert wird
+    /// wie gewohnt mit „Speichern“).
+    private func dayEditor(_ row: TimesheetRow) -> some View {
+        TimesheetDayEditor(row: row, rows: rows, mode: mode, pieceRate: pieceRate, commit: { changed in
+            if let index = rows.firstIndex(where: { $0.id == changed.id }) { rows[index] = changed }
+        }) { changed, copyAfterwards in
+            if let index = rows.firstIndex(where: { $0.id == changed.id }) { rows[index] = changed }
+            if copyAfterwards {
+                Task {
+                    // Erst wenn das Blatt geschlossen ist, das nächste öffnen.
+                    try? await Task.sleep(for: .milliseconds(450))
+                    copying = rows.first { $0.id == changed.id } ?? changed
+                }
+            }
+        }
+    }
+
+    /// Tag der Zelle mit dem Tastaturfokus (iPad).
+    private var focusedRow: TimesheetRow? {
+        focus.flatMap { cell in rows.first { $0.date == cell.date } }
     }
 
     // MARK: Werkzeugleiste
@@ -301,12 +336,31 @@ struct TimesheetDetailView: View {
             if mode.isEditable {
                 Button("Speichern") { Task { await save() } }
                     .fontWeight(.semibold)
+                    .keyboardShortcut("s", modifiers: .command)
                     .disabled(!dirty || busy)
                     .accessibilityIdentifier("timesheetSave")
             }
             actionsMenu
         }
         ToolbarItemGroup(placement: .keyboard) {
+            // iPad (Tabelle): gleiches Feld am Vortag bzw. Folgetag, Wie Vortag und Übernehmen für den Tag mit dem Fokus.
+            if let cell = focus, let row = focusedRow {
+                Button { move(from: cell, by: -1) } label: { Label("Vorheriger Tag", systemImage: "chevron.up") }
+                    .disabled(TimesheetDayPosition(rows: rows, date: cell.date)?.previous == nil)
+                    .accessibilityIdentifier("timesheetCellPrevious")
+                Button { move(from: cell, by: 1) } label: { Label("Nächster Tag", systemImage: "chevron.down") }
+                    .disabled(TimesheetDayPosition(rows: rows, date: cell.date)?.next == nil)
+                    .accessibilityIdentifier("timesheetCellNext")
+                if mode == .all {
+                    Button("Wie Vortag") { sameAsPrevious(row.date) }
+                        .disabled(TimesheetEditing.sameAsPrevious(rows, date: row.date) == nil)
+                    Button("Übernehmen") {
+                        focus = nil
+                        copying = row
+                    }
+                    .accessibilityIdentifier("timesheetCellCopy")
+                }
+            }
             Spacer()
             Button("Fertig") { focus = nil }
         }
@@ -349,10 +403,18 @@ struct TimesheetDetailView: View {
             if sheet == nil { failure = error } else { toast = .error(error.message) }
             return
         }
-        // Screenshot-Modus: einen Arbeitstag im Blatt zeigen.
-        if shotScene == "stundenzettel-tag", editing == nil {
+        // Screenshot-Modus: einen Arbeitstag im Blatt (iPad: Popover) zeigen bzw. in der Tabelle bearbeiten.
+        if let scene = shotScene, scene.hasPrefix("stundenzettel-tag") || scene == "stundenzettel-bearbeiten", editing == nil, popoverDate == nil {
             try? await Task.sleep(for: .milliseconds(500))
-            editing = rows.first { $0.dayType == .workday && $0.hasEntry }
+            guard let day = rows.first(where: { $0.dayType == .workday && $0.hasEntry }) else { return }
+            let grid = sizeClass == .regular && !typeSize.isAccessibilitySize
+            if scene == "stundenzettel-bearbeiten" {
+                focus = TimesheetCell(date: day.date, field: .end)
+            } else if grid {
+                popoverDate = day.date
+            } else {
+                editing = day
+            }
         }
     }
 
@@ -442,13 +504,14 @@ struct TimesheetDetailView: View {
         if let index = rows.firstIndex(where: { $0.date == date }) { rows[index].normalize() }
     }
 
-    /// Enter: gleiches Feld am nächsten Tag (wie in Excel).
-    private func advance(from cell: TimesheetCell) {
-        guard let index = rows.firstIndex(where: { $0.date == cell.date }), index + 1 < rows.count else {
-            focus = nil
+    /// Enter bzw. Pfeiltasten: gleiches Feld am nächsten (`step` 1) bzw. vorherigen Tag (`step` −1), wie in Excel. Nach dem
+    /// letzten Tag endet die Eingabe.
+    private func move(from cell: TimesheetCell, by step: Int) {
+        guard let date = TimesheetDayPosition(rows: rows, date: cell.date)?.neighbor(step) else {
+            if step > 0 { focus = nil }
             return
         }
-        focus = TimesheetCell(date: rows[index + 1].date, field: cell.field)
+        focus = TimesheetCell(date: date, field: cell.field)
     }
 
     private func sameAsPrevious(_ date: String) {
@@ -496,6 +559,10 @@ struct TimesheetGridMetrics {
         away = 40
         spacing = wide ? 10 : 6
     }
+
+    /// Abstand vom Rand bis zum Zeileninhalt in der gruppierten Liste (Rand der Liste und Einzug der Zeile), damit die feste
+    /// Summenzeile unter den Spalten steht.
+    static let listInset: CGFloat = 40
 }
 
 /// Hintergrund einer Zeile: Feiertag rot, Krankheit orange, Wochenende grau getönt.
@@ -560,11 +627,14 @@ struct TimesheetGridRow: View {
     let metrics: TimesheetGridMetrics
     var focus: FocusState<TimesheetCell?>.Binding
     let pieceRate: Double?
-    let submit: (TimesheetCell) -> Void
+    /// Tag im Popover öffnen.
+    let openDay: () -> Void
+    /// Fokus zum gleichen Feld am Nachbartag (−1 Vortag, +1 Folgetag).
+    let move: (TimesheetCell, Int) -> Void
 
     var body: some View {
         HStack(spacing: metrics.spacing) {
-            dayCell.frame(width: metrics.day, alignment: .leading)
+            dayButton.frame(width: metrics.day, alignment: .leading)
             cell(.start, text: $row.startText, width: metrics.time)
             cell(.end, text: $row.endText, width: metrics.time)
             cell(.pause, text: $row.pauseText, width: metrics.pause)
@@ -582,6 +652,18 @@ struct TimesheetGridRow: View {
         .font(.subheadline)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timesheetDay-\(row.date)")
+    }
+
+    @ViewBuilder
+    private var dayButton: some View {
+        if mode.isEditable {
+            Button(action: openDay) { dayCell }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(row.dayText) bearbeiten")
+                .accessibilityIdentifier("timesheetOpenDay-\(row.date)")
+        } else {
+            dayCell
+        }
     }
 
     private var dayCell: some View {
@@ -612,7 +694,11 @@ struct TimesheetGridRow: View {
                 .monospacedDigit()
                 .focused(focus, equals: TimesheetCell(date: row.date, field: field))
                 .submitLabel(.next)
-                .onSubmit { submit(TimesheetCell(date: row.date, field: field)) }
+                .onSubmit { move(TimesheetCell(date: row.date, field: field), 1) }
+                .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                    move(TimesheetCell(date: row.date, field: field), press.key == .upArrow ? -1 : 1)
+                    return .handled
+                }
                 .padding(.horizontal, 4)
                 .padding(.vertical, 5)
                 .background(invalid ? Color.red.opacity(0.18) : Color(uiColor: .tertiarySystemFill),
@@ -681,7 +767,11 @@ struct TimesheetGridRow: View {
             .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .focused(focus, equals: TimesheetCell(date: row.date, field: .site))
             .submitLabel(.next)
-            .onSubmit { submit(TimesheetCell(date: row.date, field: .site)) }
+            .onSubmit { move(TimesheetCell(date: row.date, field: .site), 1) }
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                move(TimesheetCell(date: row.date, field: .site), press.key == .upArrow ? -1 : 1)
+                return .handled
+            }
             .accessibilityLabel("Baustelle, \(row.dayText)")
         } else {
             Text(row.site)
@@ -789,93 +879,194 @@ struct TimesheetCompactRow: View {
 
 // MARK: - Blätter
 
-/// Ein Tag zum Bearbeiten (iPhone, und auf dem iPad über „Tag bearbeiten“): Zeit, Art, Akkord, Baustelle.
+/// Ein Tag zum Bearbeiten (iPhone als Blatt, iPad als Popover): Zeit, Art, Akkord, Baustelle. Oben der Tag („Dienstag,
+/// 8. Dezember“) und seine Lage („Tag 8 von 31“); unten wie in Mail Pfeile zum vorherigen bzw. nächsten Tag (auch per Wischen
+/// nach links oder rechts und mit Befehlstaste und Pfeil). Beim Blättern wird der gezeigte Tag übernommen, am Monatsanfang
+/// bzw. -ende ist der Pfeil gesperrt, bei ungültiger Eingabe ebenso. „Abbrechen“ verwirft nur die Änderungen am gezeigten Tag.
 struct TimesheetDayEditor: View {
     @State private var row: TimesheetRow
+    /// Stand des gezeigten Tages beim Öffnen bzw. Blättern (Änderungen erkennen).
+    @State private var original: TimesheetRow
+    /// Alle Tage des Stundenzettels (Stand der Tabelle) zum Blättern.
+    let rows: [TimesheetRow]
     let mode: TimesheetEditMode
     let pieceRate: Double?
+    /// Gezeigten Tag übernehmen, ohne das Blatt zu schließen (beim Blättern).
+    let commit: (TimesheetRow) -> Void
     /// Geänderte Zeile und ob danach auf folgende Tage übernommen werden soll.
     let done: (TimesheetRow, Bool) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.shotScene) private var shotScene
+    @FocusState private var focused: TimesheetField?
 
-    init(row: TimesheetRow, mode: TimesheetEditMode, pieceRate: Double?, done: @escaping (TimesheetRow, Bool) -> Void) {
+    init(row: TimesheetRow, rows: [TimesheetRow], mode: TimesheetEditMode, pieceRate: Double?,
+         commit: @escaping (TimesheetRow) -> Void, done: @escaping (TimesheetRow, Bool) -> Void) {
         _row = State(initialValue: row)
+        _original = State(initialValue: row)
+        self.rows = rows
         self.mode = mode
         self.pieceRate = pieceRate
+        self.commit = commit
         self.done = done
+    }
+
+    private var position: TimesheetDayPosition? { TimesheetDayPosition(rows: rows, date: row.date) }
+
+    /// Blättern nur mit gültigen Eingaben (sonst ginge die Eingabe verloren).
+    private func canGo(_ step: Int) -> Bool { row.invalid.isEmpty && position?.neighbor(step) != nil }
+
+    /// „Wie Vortag“ mit dem aktuellen Stand dieses Tages.
+    private var sameAsPrevious: TimesheetRow? {
+        guard mode == .all else { return nil }
+        let current = rows.map { $0.date == row.date ? row : $0 }
+        return TimesheetEditing.sameAsPrevious(current, date: row.date)
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                if let holiday = row.holidayName {
-                    Section {
-                        Label(holiday, systemImage: "flag")
-                            .foregroundStyle(.red)
-                    }
-                }
-                Section("Arbeitszeit") {
-                    entry("Anfang", text: $row.startText, field: .start, prompt: "z. B. 7 oder 0730", keyboard: .numbersAndPunctuation)
-                    entry("Ende", text: $row.endText, field: .end, prompt: "z. B. 1630", keyboard: .numbersAndPunctuation)
-                    entry("Pause", text: $row.pauseText, field: .pause, prompt: "z. B. 30 oder 0:30", keyboard: .numbersAndPunctuation)
-                    LabeledContent("Dauer", value: row.durationText.isEmpty ? "0:00" : row.durationText)
-                        .monospacedDigit()
-                }
+            form
+                .navigationTitle(TimesheetEditing.longDayTitle(row.date))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { toolbarContent }
+                .simultaneousGesture(swipe)
+        }
+        .interactiveDismissDisabled(row != original)
+        .task {
+            // Screenshot-Modus: einmal zum nächsten Tag blättern.
+            guard shotScene == "stundenzettel-tag-weiter" else { return }
+            try? await Task.sleep(for: .milliseconds(900))
+            go(1)
+        }
+        .accessibilityIdentifier("timesheetDayEditor")
+    }
+
+    private var form: some View {
+        Form {
+            if let holiday = row.holidayName {
                 Section {
-                    Picker("Art", selection: $row.kind) {
-                        ForEach(TimesheetKindChoice.allCases) { choice in
-                            Text(choice.pickerTitle).tag(choice)
-                        }
+                    Label(holiday, systemImage: "flag")
+                        .foregroundStyle(.red)
+                }
+            }
+            Section("Arbeitszeit") {
+                entry("Anfang", text: $row.startText, field: .start, prompt: "z. B. 7 oder 0730", keyboard: .numbersAndPunctuation)
+                entry("Ende", text: $row.endText, field: .end, prompt: "z. B. 1630", keyboard: .numbersAndPunctuation)
+                entry("Pause", text: $row.pauseText, field: .pause, prompt: "z. B. 30 oder 0:30", keyboard: .numbersAndPunctuation)
+                LabeledContent("Dauer", value: row.durationText.isEmpty ? "0:00" : row.durationText)
+                    .monospacedDigit()
+                if let filled = sameAsPrevious {
+                    Button("Wie Vortag (\(filled.timesSummary))", systemImage: "arrow.uturn.down") { row = filled }
+                        .accessibilityIdentifier("timesheetDaySameAsPrevious")
+                }
+            }
+            Section {
+                Picker("Art", selection: $row.kind) {
+                    ForEach(TimesheetKindChoice.allCases) { choice in
+                        Text(choice.pickerTitle).tag(choice)
                     }
-                    .disabled(!mode.allows(.kind))
-                    .accessibilityIdentifier("timesheetDayKind")
-                } footer: {
-                    if let hint = row.kindHint { Text(hint) }
                 }
-                Section("Akkord") {
-                    entry("Akkord in €", text: $row.pieceText, field: .piece, prompt: "0,00", keyboard: .decimalPad)
-                    entry("Anzahl Arbeiter", text: $row.workersText, field: .workers, prompt: "1", keyboard: .numberPad)
-                    entry("m²", text: $row.areaText, field: .area, prompt: "0,00", keyboard: .decimalPad)
-                    if mode.allows(.piece), let suggestion = row.suggestion(pieceRate: pieceRate),
-                       TimesheetMath.parseAmount(row.pieceText).value != suggestion {
-                        Button("Vorschlag übernehmen: \(TimesheetMath.money(suggestion))") {
-                            row.pieceText = TimesheetMath.number(suggestion)
-                        }
-                    }
-                }
-                Section("Baustelle") {
-                    TextField("Baustelle", text: Binding(get: { row.site }, set: { value in
-                        row.site = value
-                        row.bauakteId = nil
-                    }))
-                    .disabled(!mode.allows(.site))
-                    Toggle("Auswärts (mehr als 8 Stunden)", isOn: $row.away)
-                        .disabled(!mode.allows(.away))
-                    TextField("Notiz", text: $row.note, axis: .vertical)
-                        .lineLimit(1...4)
-                        .disabled(!mode.allows(.note))
-                }
-                if mode == .all {
-                    Section {
-                        Button("Auf folgende Tage übernehmen", systemImage: "arrow.down.to.line") { finish(copy: true) }
-                            .disabled(!row.invalid.isEmpty)
+                .disabled(!mode.allows(.kind))
+                .accessibilityIdentifier("timesheetDayKind")
+            } footer: {
+                if let hint = row.kindHint { Text(hint) }
+            }
+            Section("Akkord") {
+                entry("Akkord in €", text: $row.pieceText, field: .piece, prompt: "0,00", keyboard: .decimalPad)
+                entry("Anzahl Arbeiter", text: $row.workersText, field: .workers, prompt: "1", keyboard: .numberPad)
+                entry("m²", text: $row.areaText, field: .area, prompt: "0,00", keyboard: .decimalPad)
+                if mode.allows(.piece), let suggestion = row.suggestion(pieceRate: pieceRate),
+                   TimesheetMath.parseAmount(row.pieceText).value != suggestion {
+                    Button("Vorschlag übernehmen: \(TimesheetMath.money(suggestion))") {
+                        row.pieceText = TimesheetMath.number(suggestion)
                     }
                 }
             }
-            .navigationTitle(row.dayText)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { finish(copy: false) }
+            Section("Baustelle") {
+                TextField("Baustelle", text: Binding(get: { row.site }, set: { value in
+                    row.site = value
+                    row.bauakteId = nil
+                }))
+                .focused($focused, equals: .site)
+                .disabled(!mode.allows(.site))
+                Toggle("Auswärts (mehr als 8 Stunden)", isOn: $row.away)
+                    .disabled(!mode.allows(.away))
+                TextField("Notiz", text: $row.note, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($focused, equals: .note)
+                    .disabled(!mode.allows(.note))
+            }
+            if mode == .all {
+                Section {
+                    Button("Auf folgende Tage übernehmen", systemImage: "arrow.down.to.line") { finish(copy: true) }
                         .disabled(!row.invalid.isEmpty)
-                        .accessibilityIdentifier("timesheetDayDone")
                 }
             }
         }
-        .accessibilityIdentifier("timesheetDayEditor")
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Abbrechen") { dismiss() }
+        }
+        ToolbarItem(placement: .principal) {
+            VStack(spacing: 0) {
+                Text(TimesheetEditing.longDayTitle(row.date))
+                    .font(.headline)
+                    .foregroundStyle(row.tone == .weekend ? Color.primary : row.tone.color)
+                if let position {
+                    Text(position.text)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("timesheetDayPosition")
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityElement(children: .combine)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Fertig") { finish(copy: false) }
+                .disabled(!row.invalid.isEmpty)
+                .accessibilityIdentifier("timesheetDayDone")
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            stepButtons(shortcuts: true)
+            Spacer()
+            if !row.invalid.isEmpty {
+                Text("Bitte Eingabe prüfen")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+        ToolbarItemGroup(placement: .keyboard) {
+            stepButtons(shortcuts: false)
+            Spacer()
+            Button("Fertig") { focused = nil }
+        }
+    }
+
+    /// Vorheriger und nächster Tag; die Tastenkürzel nur einmal (unten), nicht zusätzlich über der Tastatur.
+    @ViewBuilder
+    private func stepButtons(shortcuts: Bool) -> some View {
+        Button { go(-1) } label: { Label("Vorheriger Tag", systemImage: "chevron.up") }
+            .disabled(!canGo(-1))
+            .keyboardShortcut(shortcuts ? KeyboardShortcut(.upArrow, modifiers: .command) : nil)
+            .accessibilityIdentifier(shortcuts ? "timesheetDayPrevious" : "timesheetDayPreviousKeyboard")
+        Button { go(1) } label: { Label("Nächster Tag", systemImage: "chevron.down") }
+            .disabled(!canGo(1))
+            .keyboardShortcut(shortcuts ? KeyboardShortcut(.downArrow, modifiers: .command) : nil)
+            .accessibilityIdentifier(shortcuts ? "timesheetDayNext" : "timesheetDayNextKeyboard")
+    }
+
+    /// Waagerecht wischen wie im Kalender: nach links zum nächsten, nach rechts zum vorherigen Tag.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 40)
+            .onEnded { value in
+                let width = value.translation.width
+                guard abs(width) > 90, abs(value.translation.height) < abs(width) / 2 else { return }
+                go(width < 0 ? 1 : -1)
+            }
     }
 
     private func entry(_ title: String, text: Binding<String>, field: TimesheetField, prompt: String, keyboard: UIKeyboardType) -> some View {
@@ -886,7 +1077,20 @@ struct TimesheetDayEditor: View {
                 .autocorrectionDisabled()
                 .monospacedDigit()
                 .foregroundStyle(row.invalid.contains(field) ? Color.red : Color.primary)
+                .focused($focused, equals: field)
                 .disabled(!mode.allows(field))
+        }
+    }
+
+    /// Zum Nachbartag blättern; der gezeigte Tag wird vorher übernommen.
+    private func go(_ step: Int) {
+        guard canGo(step), let date = position?.neighbor(step), let target = rows.first(where: { $0.date == date }) else { return }
+        var result = row
+        result.normalize()
+        if result != original { commit(result) }
+        withAnimation(.snappy) {
+            row = target
+            original = target
         }
     }
 

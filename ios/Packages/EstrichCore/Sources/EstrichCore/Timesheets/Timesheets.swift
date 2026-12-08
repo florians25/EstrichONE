@@ -663,6 +663,34 @@ public enum TimesheetDayTone: Equatable, Sendable {
     case normal, weekend, holiday, sick
 }
 
+/// Lage eines Tages im Stundenzettel zum Blättern im Tagesblatt (wie in Mail und Kalender): vorheriger und nächster Tag,
+/// am Monatsanfang bzw. -ende keiner, dazu „Tag 8 von 31“.
+public struct TimesheetDayPosition: Equatable, Sendable {
+    /// Laufende Nummer ab 1.
+    public let number: Int
+    public let count: Int
+    public let previous: String?
+    public let next: String?
+
+    public init?(dates: [String], date: String) {
+        guard let index = dates.firstIndex(of: date) else { return nil }
+        number = index + 1
+        count = dates.count
+        previous = index > 0 ? dates[index - 1] : nil
+        next = index + 1 < dates.count ? dates[index + 1] : nil
+    }
+
+    public init?(rows: [TimesheetRow], date: String) {
+        self.init(dates: rows.map(\.date), date: date)
+    }
+
+    /// „Tag 8 von 31“
+    public var text: String { "Tag \(number) von \(count)" }
+
+    /// Nachbartag in Richtung `step` (−1 vorheriger, +1 nächster).
+    public func neighbor(_ step: Int) -> String? { step < 0 ? previous : next }
+}
+
 /// Bearbeitbare Zeile der Tagestabelle (Texte wie getippt, Rechenwerte sofort).
 public struct TimesheetRow: Identifiable, Equatable, Sendable {
     public enum DayType: Equatable, Sendable { case workday, weekend, holiday }
@@ -933,6 +961,16 @@ public enum TimesheetEditing {
     public static func shortDate(_ date: String) -> String {
         let parts = date.split(separator: "-")
         return parts.count == 3 ? "\(parts[2]).\(parts[1])." : date
+    }
+
+    /// „Dienstag, 8. Dezember“ aus „2026-12-08“ (Titel des Tagesblatts, unabhängig von der Spracheinstellung des Geräts).
+    public static func longDayTitle(_ date: String) -> String {
+        guard let day = CalendarDay.date(date, calendar: utc) else { return date }
+        let weekdays = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"]
+        let months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+        let parts = utc.dateComponents([.weekday, .day, .month], from: day)
+        guard let weekday = parts.weekday, let number = parts.day, let month = parts.month else { return date }
+        return "\(weekdays[weekday - 1]), \(number). \(months[month - 1])"
     }
 
     /// Nächster Freitag nach dem Tag (am Freitag und am Wochenende der Freitag der Folgewoche), höchstens bis `last`.
