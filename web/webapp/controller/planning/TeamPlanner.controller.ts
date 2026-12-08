@@ -185,9 +185,10 @@ export default class TeamPlanner extends BaseController {
 		let rows: Row[];
 		if (byPeople) {
 			rows = this.people.map((p) => {
-				const crew = this.crews.find((c) => c.memberUserIds.includes(p.id));
+				// Kolonne nur als Nebeninfo aus der Tagesbesetzung im Zeitraum (keine feste Zuordnung).
+				const crews = [...new Set(assignments.filter((a) => a.people.some((x) => x.id === p.id)).map((a) => a.crewName).filter((x): x is string => !!x))];
 				return {
-					key: p.id, title: p.displayName, text: crew?.name ?? "ohne Kolonne", icon: "sap-icon://employee",
+					key: p.id, title: p.displayName, text: crews.slice(0, 2).join(", ") || "nicht eingeteilt", icon: "sap-icon://employee",
 					appointments: [...assignments.filter((a) => a.people.some((x) => x.id === p.id)).map((a) => this.assignmentAppt(a)),
 						...events.filter((o) => o.people.some((x) => x.id === p.id)).map((o) => this.eventAppt(o))],
 					headers: absences.filter((a) => a.userId === p.id).map((a) => this.absenceAppt(a, false)),
@@ -195,12 +196,14 @@ export default class TeamPlanner extends BaseController {
 			});
 		} else {
 			rows = this.crews.map((c) => {
-				const members = [...new Set([c.leaderUserId, ...c.memberUserIds].filter((x): x is string => !!x))];
+				// Abwesenheiten nur an Tagen, an denen die Person bei der Kolonne eingeteilt ist (Tagesbesetzung).
+				const jobs = assignments.filter((a) => a.crewId === c.id);
+				const staffed = (userId: string, from: string, to: string) => jobs.some((a) => a.day >= from && a.day <= to && a.people.some((p) => p.id === userId));
 				return {
-					key: c.id, title: c.name, text: members.map(name).join(", ") || "keine Mitglieder", icon: "sap-icon://group",
-					appointments: [...assignments.filter((a) => a.crewId === c.id).map((a) => this.assignmentAppt(a)),
+					key: c.id, title: c.name, text: c.memberUserIds.length ? `Stamm: ${c.memberUserIds.map(name).join(", ")}` : "ohne feste Besetzung", icon: "sap-icon://group",
+					appointments: [...jobs.map((a) => this.assignmentAppt(a)),
 						...events.filter((o) => o.crews.some((x) => x.id === c.id)).map((o) => this.eventAppt(o))],
-					headers: absences.filter((a) => members.includes(a.userId)).map((a) => this.absenceAppt(a, true)),
+					headers: absences.filter((a) => staffed(a.userId, a.from, a.to)).map((a) => this.absenceAppt(a, true)),
 				};
 			});
 			rows.push({

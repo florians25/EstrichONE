@@ -193,6 +193,7 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
 /* Vorrat */
 .eoCkPool { display: flex; flex-direction: column; flex: 0 0 18rem; min-height: 0; gap: 0.5rem; padding: 0.625rem 0.625rem 0; box-sizing: border-box;
 	background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: var(--sapElement_BorderCornerRadius); }
+.eoCkPeopleBox, .eoCkSitesBox { display: flex; flex-direction: column; gap: 0.5rem; flex: 1 1 auto; min-height: 0; }
 .eoCkPoolHead { display: flex; justify-content: space-between; align-items: center; gap: 0.25rem; min-width: 0; }
 .eoCkPoolHead .sapMTitle { overflow: hidden; text-overflow: ellipsis; }
 .eoCkPoolCount { flex: 0 0 auto; margin-left: 0.375rem; padding: 0 0.4375rem; min-width: 1.25rem; box-sizing: border-box; text-align: center; border-radius: 0.625rem;
@@ -285,6 +286,28 @@ body.is-dragging, body.is-dragging * { -webkit-user-select: none !important; use
 .eoCkAbsent .eoCkIcon { color: var(--sapCriticalElementColor); font-size: 0.6875rem; }
 .eoCkAbsentText { overflow-wrap: anywhere; min-width: 0; }
 .eoCkAbsentMini { padding: 0.0625rem 0.1875rem; }
+/* Tagesbesetzung in der Zelle (Kolonnen ohne feste Personen) */
+.eoCkStaff { display: inline-flex; align-items: center; gap: 0.25rem; font-size: var(--sapFontSmallSize); line-height: 1.125rem; color: var(--sapTextColor);
+	min-width: 0; max-width: 100%; }
+.eoCkStaff .eoCkIcon { color: var(--sapContent_IconColor); font-size: 0.6875rem; }
+.eoCkStaffEmpty { color: var(--sapCriticalTextColor); }
+.eoCkStaffEmpty .eoCkIcon { color: var(--sapCriticalElementColor); }
+/* Personen zum Einteilen (Seitenleiste im Cockpit) */
+.eoCkPeople { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.eoCkPerson { display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: center; padding: 0.4375rem 0.75rem; cursor: default;
+	border-bottom: 1px solid var(--sapList_BorderColor); }
+.eoCkPerson.eoCkMovable { cursor: grab; touch-action: none; }
+.eoCkPerson:hover { background: var(--sapList_Hover_Background); }
+.eoCkPerson:focus-visible { box-shadow: inset 0 0 0 2px var(--sapContent_FocusColor); outline: none; }
+.eoCkPersonDot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--sapPositiveElementColor); grid-row: 1 / span 2; }
+.eoCkPerson-busy .eoCkPersonDot { background: var(--sapInformativeElementColor); }
+.eoCkPerson-absent .eoCkPersonDot { background: var(--sapCriticalElementColor); }
+.eoCkPersonName { font-weight: bold; color: var(--sapTextColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eoCkPersonText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eoCkPerson-absent .eoCkPersonText { color: var(--sapCriticalTextColor); }
+.eoCkPerson.eoCkGhost { width: 15rem; border: 1px solid var(--sapContent_FocusColor); border-radius: 0.375rem; background: var(--sapTile_Background); }
+.eoCkPerson.eoCkGhost .eoCkGhostHint { grid-column: 1 / -1; margin: 0.375rem -0.75rem -0.4375rem; }
+.eoCkPeopleHint { padding: 0 0.75rem 0.5rem; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
 .eoCkRoster { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--sapInformativeElementColor); font-size: 0.75rem; }
 .eoCkWarnBtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.1875rem; flex: 0 0 auto; margin-left: auto; font-size: 0.6875rem; font-weight: bold; line-height: 1.125rem;
 	color: var(--sapNegativeTextColor); background: var(--sapErrorBackground); padding: 0 0.375rem; border-radius: 0.5625rem; white-space: nowrap; }

@@ -68,7 +68,7 @@ test('Planung: Kolonne und Pumpe anlegen, Einsatz planen, Doppelbelegung wird an
   await page.getByRole('button', { name: 'Kolonne anlegen' }).click();
   const crew = page.getByRole('dialog', { name: 'Kolonne anlegen' });
   await crew.getByLabel('Name der Kolonne').fill('Kolonne Admin');
-  await choose(page, crew.getByLabel('Kolonnenführer'), 'Anna Admin');
+  await choose(page, crew.getByLabel('Verantwortlich'), 'Anna Admin');
   await crew.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('row', { name: /Kolonne Admin/ })).toContainText('Anna Admin');
 
@@ -94,7 +94,7 @@ test('Planung: Kolonne und Pumpe anlegen, Einsatz planen, Doppelbelegung wird an
   const second = page.getByRole('dialog', { name: 'Einsatz planen' });
   await choose(page, second.getByLabel('Bauakte', { exact: true }), /Kraus/, 'Kraus');
   await second.getByLabel('Tätigkeit').fill('Randdämmung stellen');
-  await choose(page, second.getByLabel('Weitere Mitarbeiter'), 'Anna Admin');
+  await choose(page, second.getByLabel('Eingeteilte Personen'), 'Anna Admin');
   await second.getByRole('heading', { name: 'Einsatz planen' }).click();
   await choose(page, second.getByLabel('Fahrzeuge und Geräte'), 'Mixokret 2');
   await second.getByRole('heading', { name: 'Einsatz planen' }).click();

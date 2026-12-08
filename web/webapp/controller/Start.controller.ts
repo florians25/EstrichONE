@@ -18,7 +18,8 @@ function teamsNoticeVisible(text: string | null | undefined): boolean {
 		return true;
 	}
 }
-import type { BackupStatusResponse, BauaktePage, PlanningRange, TicketSummary, WorkItemDto } from "../util/models";
+import type { BackupStatusResponse, BauaktePage, TicketSummary, WorkItemDto } from "../util/models";
+import type { TodayPlan } from "../util/today";
 import { CATEGORY_ICONS, inbox, relativeTime } from "../util/notifications";
 import { notices } from "../util/notices";
 import { type AbsenceWarningList, warningKpi } from "../util/absenceWarnings";
@@ -141,7 +142,7 @@ export default class Start extends BaseController {
 
 		const cards: StartCard[] = [];
 		if (this.has("work.read")) cards.push(this.card("work", "Meine Aufgaben", "offen", "sap-icon://task", "/tagesuebersicht", "Keine offenen Aufgaben."));
-		if (this.has("planning.read")) cards.push(this.card("assignments", "Einsätze heute", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" }), "sap-icon://appointment-2", "/planung/cockpit?ansicht=day", "Heute ist nichts eingeplant."));
+		if (this.has("planning.read")) cards.push(this.card("assignments", this.has("planning.manage") ? "Einsätze heute" : "Meine Einsätze heute", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" }), "sap-icon://appointment-2", "/tagesuebersicht", this.has("planning.manage") ? "Heute ist nichts eingeplant." : "Heute sind Sie für keinen Einsatz eingeteilt."));
 		if (this.has("bauakten.read") && session.moduleOn("approvals")) cards.push(this.card("approvals", "Warten auf Genehmigung", "Freigaben für mich", "sap-icon://approvals", "/dokumente?reiter=freigaben", "Keine Freigaben offen."));
 		// Helpdesk-Bearbeitung sieht offene Tickets, alle anderen an dieser Stelle ihr Postfach (sechs Karten = volle Raster-Zeilen).
 		if (this.has("helpdesk.agent")) cards.push(this.card("tickets", "Offene Tickets", "Helpdesk", "sap-icon://headset", "/it-center/helpdesk", "Keine offenen Tickets."));
@@ -183,16 +184,18 @@ export default class Start extends BaseController {
 					})),
 				});
 			}).catch(failed("work")),
-			this.has("planning.read") ? get<PlanningRange>("planning/range", { from: today, to: today }).then((r) => {
-				const list = [...r.assignments].sort((a, b) => (a.startTime ?? "99").localeCompare(b.startTime ?? "99"));
-				const crews = new Set(list.map((a) => a.crewName).filter(Boolean)).size;
-				const warnings = list.filter((a) => a.warnings.length).length;
+			// Planung: alle Einsätze des Tages mit Besetzung; alle anderen: eigene Einsätze aus der Tagesbesetzung.
+			this.has("planning.read") ? get<TodayPlan>("planning/today", { day: today }).then((plan) => {
+				const list = plan.overview?.assignments ?? plan.mine;
+				const unstaffed = plan.overview?.unstaffed ?? 0;
+				const conflicts = plan.overview?.withConflicts ?? list.filter((a) => a.conflicts.length).length;
 				set("assignments", {
-					value: String(list.length), state: warnings ? "Critical" : "Neutral",
-					details: warnings ? `${warnings} mit Hinweisen` : crews ? `${crews} ${crews === 1 ? "Kolonne" : "Kolonnen"} unterwegs` : "",
+					value: String(list.length), state: unstaffed ? "Error" : conflicts ? "Critical" : "Neutral",
+					details: [unstaffed ? `${unstaffed} ohne Besetzung` : "", conflicts ? `${conflicts} mit Konflikten` : ""].filter(Boolean).join(", "),
 					rows: list.slice(0, CARD_ROWS).map((a) => ({
-						text: `${a.startTime ? a.startTime.slice(0, 5) + ", " : ""}${a.bauakteTitle}`, icon: "sap-icon://shipping-status",
-						side: a.crewName ?? "", sideState: "None", to: `/bauakten/${a.bauakteId}`,
+						text: `${a.startTime ? a.startTime.slice(0, 5) + ", " : ""}${a.title}`, icon: "sap-icon://appointment-2",
+						side: a.people.length ? `${a.people.length} ${a.people.length === 1 ? "Person" : "Personen"}` : "niemand eingeteilt",
+						sideState: a.people.length ? "None" : "Error", to: `/bauakten/${a.bauakteId}`,
 					})),
 				});
 			}).catch(failed("assignments")) : Promise.resolve(),

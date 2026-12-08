@@ -32,10 +32,11 @@ export interface CockpitRender {
 
 export interface MenuItem { text: string; icon?: string; action?: () => void; danger?: boolean; disabled?: boolean; children?: MenuItem[] }
 
-/** Nutzlast beim Ziehen: Einsätze (Auswahl) oder ein Bauvorhaben aus dem Vorrat. */
+/** Nutzlast beim Ziehen: Einsätze (Auswahl), ein Bauvorhaben aus dem Vorrat oder eine Person (Tagesbesetzung). */
 export type CockpitPayload =
 	| { kind: "assignment"; id: string; grabOffset: number }
-	| { kind: "bauakte"; id: string; label: string };
+	| { kind: "bauakte"; id: string; label: string }
+	| { kind: "person"; id: string; label: string };
 
 const NO_CREW = "-";
 const SNAP = 15;
@@ -87,7 +88,7 @@ export function startCockpitDrag(event: PointerEvent, source: HTMLElement, paylo
 			ghost.classList.remove("eoCkCompact", "eoCkSelected", "eoCkDim");
 			for (const g of ghost.querySelectorAll(".eoCkGrip, .eoCkBlPlan")) g.remove();
 			if (count > 1) ghost.append(el("span", "eoCkGhostCount", String(count)));
-			ghost.append(el("div", "eoCkGhostHint", "Auf Kolonne und Tag ziehen"));
+			ghost.append(el("div", "eoCkGhostHint", payload.kind === "person" ? "Auf Kolonne und Tag ziehen, um einzuteilen" : "Auf Kolonne und Tag ziehen"));
 			document.body.classList.add("eoCkDragActive");
 		},
 		onOver: (target, e, ghost) => {
@@ -103,8 +104,8 @@ export function startCockpitDrag(event: PointerEvent, source: HTMLElement, paylo
 				hint.textContent = "Loslassen bricht ab";
 				return;
 			}
-			const time = control.preview(payload, target, e);
-			const verb = payload.kind === "bauakte" ? "Einplanen" : copy ? "Kopieren" : "Verschieben";
+			const time = payload.kind === "person" ? "" : control.preview(payload, target, e);
+			const verb = payload.kind === "bauakte" ? "Einplanen" : payload.kind === "person" ? "Einteilen" : copy ? "Kopieren" : "Verschieben";
 			hint.textContent = `${verb}: ${target.dataset.dropLabel ?? ""}${time ? `, ${time}` : ""}`;
 		},
 		onEnd: () => {
@@ -309,11 +310,11 @@ export default class Cockpit extends Control {
 		name.title = crew?.name ?? "Einsätze einzelner Mitarbeiter";
 		text.append(name);
 		if (crew) {
-			const others = crew.members.filter((m) => m.id !== crew.leaderUserId).map((m) => firstName(m.name));
-			const people = [crew.leaderName ? `${firstName(crew.leaderName)} (Ltg.)` : "", ...others].filter(Boolean).join(", ");
+			// Stammbesetzung ist nur ein Vorschlag; eingeteilt wird je Tag (siehe Zellen).
+			const stamm = crew.members.map((m) => firstName(m.name)).join(", ");
 			const sub = el("small", "eoCkLaneSub eoCkLanePeople");
-			sub.append(document.createTextNode(people || "keine Mitglieder"));
-			sub.title = crew.members.map((m) => m.name).join(", ") || "keine Mitglieder";
+			sub.append(document.createTextNode(stamm ? `Stamm: ${stamm}` : "ohne feste Besetzung"));
+			sub.title = stamm ? `Stammbesetzung (Vorschlag beim Einplanen): ${crew.members.map((m) => m.name).join(", ")}` : "Personen werden je Tag eingeteilt.";
 			text.append(sub);
 			if (crew.vehicles.length && data.mode !== "month") {
 				const v = el("small", "eoCkLaneSub");
@@ -399,7 +400,8 @@ export default class Cockpit extends Control {
 			const nobody = info.members.length > 0 && info.availableMembers === 0;
 			const tip = info.capacityMinutes
 				? `${hours(planned)} von ${hours(info.capacityMinutes)} h verplant (${percent} %), ${info.availableMembers} von ${info.members.length} Mitarbeitern verfügbar`
-				: nobody ? `Niemand aus der Kolonne verfügbar, ${hours(planned)} h verplant` : `Kein Arbeitstag, ${hours(planned)} h verplant`;
+				: nobody ? `Niemand aus der Tagesbesetzung verfügbar, ${hours(planned)} h verplant` : info.members.length === 0 ? `Noch niemand eingeteilt, ${hours(planned)} h verplant`
+					: `Kein Arbeitstag, ${hours(planned)} h verplant`;
 			// Auslastung als schmaler Balken oben in der Zelle (nur wenn etwas geplant ist).
 			if (planned > 0) {
 				const meter = el("div", `eoCkCap ${this.loadState(percent)}`);
@@ -412,6 +414,16 @@ export default class Cockpit extends Control {
 				cell.append(meter);
 			}
 			const facts = el("div", "eoCkFacts");
+			// Tagesbesetzung der Kolonne an dem Tag (Personen ihrer Einsätze bzw. Vorbesetzung).
+			if (info.members.length || jobs.length) {
+				const staff = el("span", `eoCkStaff${info.members.length ? "" : " eoCkStaffEmpty"}`);
+				staff.append(icon("sap-icon://group"));
+				if (!month) staff.append(el("span", "eoCkAbsentText", info.members.length ? info.members.map((m) => firstName(m.name)).join(", ") : "niemand eingeteilt"));
+				else staff.append(el("span", "eoCkAbsentText", String(info.members.length)));
+				staff.title = info.members.length ? `Eingeteilt: ${info.members.map((m) => m.name).join(", ")}` : "Noch niemand eingeteilt";
+				staff.setAttribute("aria-label", staff.title);
+				facts.append(staff);
+			}
 			if (!month && planned > 0) {
 				const cap = el("span", `eoCkCapText ${this.loadState(percent)}`, info.capacityMinutes ? `${hours(planned)}/${hours(info.capacityMinutes)} h` : `${hours(planned)} h`);
 				cap.title = tip;
@@ -637,9 +649,15 @@ export default class Cockpit extends Control {
 			const info = crew?.cells[0];
 			const jobs = this.inCell(data, crew?.id ?? null, day.day);
 			const absent = info?.members.filter((m) => m.absenceNote) ?? [];
-			if (absent.length || (info?.warnings.length && jobs.length) || info?.rosterChanged) {
+			if (info?.members.length || absent.length || (info?.warnings.length && jobs.length) || info?.rosterChanged) {
 				// Hinweise des Tages im (stehenden) Kolonnenkopf, damit sie beim waagrechten Scrollen sichtbar bleiben.
 				const facts = el("div", "eoCkTFacts");
+				if (info?.members.length) {
+					const staff = el("span", "eoCkStaff");
+					staff.append(icon("sap-icon://group"), el("span", "eoCkAbsentText", info.members.map((m) => m.name).join(", ")));
+					staff.title = "Eingeteilt an diesem Tag";
+					facts.append(staff);
+				}
 				for (const m of absent) {
 					const chip = el("span", "eoCkAbsent");
 					chip.append(icon("sap-icon://employee-rejections"), el("span", "eoCkAbsentText", `${m.name}: ${m.absenceNote}`));
@@ -759,7 +777,7 @@ export default class Cockpit extends Control {
 	handleDrop(payload: CockpitPayload, target: HTMLElement, event: PointerEvent): void {
 		this.clearPreview();
 		const crew = target.dataset.crew ?? NO_CREW;
-		const start = target.classList.contains("eoCkTrack") ? toTime(this.dropStart(payload, target, event.clientX)) : "";
+		const start = payload.kind !== "person" && target.classList.contains("eoCkTrack") ? toTime(this.dropStart(payload, target, event.clientX)) : "";
 		this.fireEvent("drop", { payload, crewId: crew === NO_CREW ? "" : crew, day: target.dataset.day ?? "", copy: event.ctrlKey || event.metaKey || event.altKey, start });
 	}
 

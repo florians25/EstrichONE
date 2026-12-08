@@ -43,6 +43,19 @@
 						<customData><core:CustomData key="conflicts" value="{= ${view>/kpi/conflicts} > 0 ? 'ja' : 'nein' }" writeToDom="true"/></customData>
 						<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
 					</Button>
+					<MenuButton text="Besetzung übernehmen" icon="sap-icon://copy" type="Transparent" visible="{view>/canPlan}" tooltip="Tagesbesetzung vom Vortag oder aus der Vorwoche übernehmen">
+						<menu>
+							<Menu>
+								<MenuItem text="Vom vorherigen Arbeitstag auf den gewählten Tag" icon="sap-icon://past" press=".onCopyStaffing">
+									<customData><core:CustomData key="scope" value="day"/></customData>
+								</MenuItem>
+								<MenuItem text="Aus der Vorwoche auf diese Woche" icon="sap-icon://calendar" press=".onCopyStaffing">
+									<customData><core:CustomData key="scope" value="week"/></customData>
+								</MenuItem>
+							</Menu>
+						</menu>
+						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+					</MenuButton>
 					<Button text="Karte" icon="sap-icon://map-2" type="Transparent" press=".onMap" tooltip="Einsätze des Tages auf der Karte, Fahrtreihenfolge je Kolonne">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 					</Button>
@@ -113,11 +126,31 @@
 				<VBox class="eoCkPool" renderType="Bare" visible="{view>/poolOpen}">
 					<HBox class="eoCkPoolHead" renderType="Bare">
 						<HBox class="eoCkPoolTitle" renderType="Bare" alignItems="Center">
-							<Title text="Vorrat" level="H2" wrapping="false" tooltip="Ungeplante Bauvorhaben"/>
-							<Text text="{view>/poolCount}" class="eoCkPoolCount" tooltip="Bauvorhaben ohne kommenden Einsatz"/>
+							<Title text="{= ${view>/poolTab} === 'people' ? 'Personen' : 'Vorrat' }" level="H2" wrapping="false"
+								tooltip="{= ${view>/poolTab} === 'people' ? 'Personen je Tag einteilen' : 'Ungeplante Bauvorhaben' }"/>
+							<Text text="{view>/poolCount}" class="eoCkPoolCount" tooltip="Bauvorhaben ohne kommenden Einsatz" visible="{= ${view>/poolTab} !== 'people' }"/>
 						</HBox>
-						<Button icon="sap-icon://close-command-field" type="Transparent" tooltip="Vorrat ausblenden" press=".onTogglePool"/>
+						<Button icon="sap-icon://close-command-field" type="Transparent" tooltip="Seitenleiste ausblenden" press=".onTogglePool"/>
 					</HBox>
+					<SegmentedButton id="ckPoolTab" selectedKey="{view>/poolTab}" selectionChange=".onPoolTab" width="100%" class="eoSegFill">
+						<items>
+							<SegmentedButtonItem key="sites" text="Bauvorhaben"/>
+							<SegmentedButtonItem key="people" text="Personen" tooltip="Personen per Ziehen auf Kolonne und Tag einteilen"/>
+						</items>
+					</SegmentedButton>
+					<!-- Personen: Status am gewählten Tag, Ziehen teilt ein -->
+					<VBox renderType="Bare" visible="{= ${view>/poolTab} === 'people' }" class="eoCkPeopleBox" height="100%">
+						<SegmentedButton selectedKey="{view>/peopleFilter/mode}" selectionChange=".onPeopleFilter" width="100%" class="eoSegFill">
+							<items>
+								<SegmentedButtonItem key="free" text="Frei"/>
+								<SegmentedButtonItem key="all" text="Alle"/>
+							</items>
+						</SegmentedButton>
+						<SearchField value="{view>/peopleFilter/search}" liveChange=".onPeopleFilter" placeholder="Name" width="100%"/>
+						<Text text="{view>/peopleHint}" class="eoCkPeopleHint"/>
+						<eo:CockpitPeople id="ckPeople" items="{view>/peopleItems}" canPlan="{view>/canPlan}" choose=".onPersonChoose"/>
+					</VBox>
+					<VBox renderType="Bare" visible="{= ${view>/poolTab} !== 'people' }" class="eoCkSitesBox" height="100%">
 					<SegmentedButton selectedKey="{view>/pool/mode}" selectionChange=".onPoolFilter" width="100%" class="eoSegFill">
 						<items>
 							<SegmentedButtonItem key="free" text="Ungeplant"/>
@@ -137,6 +170,7 @@
 					</HBox>
 					<eo:CockpitBacklog items="{view>/poolItems}" counts="{view>/poolCounts}" urgency="{view>/pool/urgency}" grouped="{= ${view>/pool/sort} === 'urgency' }"
 						canPlan="{view>/canPlan}" plan=".onPoolPlan" open=".onPoolOpen" urgencyChange=".onPoolUrgency"/>
+					</VBox>
 				</VBox>
 				<VBox class="eoCkPoolRail" renderType="Bare" visible="{= !${view>/poolOpen} }" alignItems="Center">
 					<Button icon="sap-icon://open-command-field" type="Transparent" tooltip="Vorrat einblenden" press=".onTogglePool" class="eoCkPoolOpen"/>

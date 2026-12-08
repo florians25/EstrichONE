@@ -16,8 +16,10 @@ export interface Lane {
 	name: string;
 	color: string | null;
 	sub: string;
-	/** Mitarbeiter, deren Abwesenheit die Zeile betrifft (Kolonnenmitglieder bzw. die Person selbst). */
+	/** Mitarbeiter, deren Abwesenheit die Zeile betrifft (Tagesbesetzung der Kolonne bzw. die Person selbst). */
 	userIds: string[];
+	/** Kolonnen: eingeteilte Personen je Tag (Tagesbesetzung); ohne Eintrag gilt `userIds`. */
+	dayUserIds?: Record<string, string[]>;
 	/** Auslastung im sichtbaren Zeitraum (Kolonnen). */
 	load?: { percent: number; state: string; text: string } | null;
 }
@@ -282,7 +284,7 @@ export default class PlanBoard extends Control {
 			for (const d of data.days) {
 				const cell = el("div", `eoPlanCell eoPlanSlot${d === data.today ? " eoPlanToday" : ""}`);
 				cell.setAttribute("role", "cell");
-				const absent = lane.id ? this.absentOn(data, d, lane.userIds) : [];
+				const absent = lane.id ? this.absentOn(data, d, lane.dayUserIds?.[d] ?? lane.userIds) : [];
 				if (data.rows === "people" && absent.length) {
 					cell.classList.add("eoPlanAbsent");
 					cell.append(el("span", `eoPlanAbsence eoAbs-${absent[0].kind}`, absenceKinds[absent[0].kind] ?? absent[0].kind));

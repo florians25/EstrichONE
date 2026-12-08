@@ -22,8 +22,8 @@
 						<Table contextualWidth="Auto" items="{view>/crews}" busy="{view>/busy}" noDataText="Noch keine Kolonnen." popinLayout="GridSmall">
 							<columns>
 								<Column><Text text="Kolonne"/></Column>
-								<Column width="10rem" minScreenWidth="52rem" demandPopin="true"><Text text="Kolonnenführer"/></Column>
-								<Column minScreenWidth="48rem" demandPopin="true"><Text text="Mitglieder"/></Column>
+								<Column width="10rem" minScreenWidth="52rem" demandPopin="true"><Text text="Verantwortlich"/></Column>
+								<Column minScreenWidth="48rem" demandPopin="true"><Text text="Stammbesetzung (Vorschlag)"/></Column>
 								<Column width="10rem" minScreenWidth="36rem" demandPopin="true"><Text text="Auslastung (Woche)"/></Column>
 								<Column width="7rem"><Text text="Status"/></Column>
 								<Column width="{= ${view>/teamsCrews/available} ? '20rem' : '13rem' }" hAlign="End" visible="{= ${session>/permissions/planning.manage} === true }"><Text text="Aktionen"/></Column>

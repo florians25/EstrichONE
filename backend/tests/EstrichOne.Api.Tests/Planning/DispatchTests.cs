@@ -97,9 +97,10 @@ public sealed class DispatchTests(PostgresFixture postgres) : IAsyncLifetime
         board.Sites.Single(s => s.BauakteId == efh).Vehicles.ShouldHaveSingleItem();
         board.Sites.Single(s => s.BauakteId == halle).Vehicles.ShouldBeEmpty();
 
-        // Die Kolonnenplanung sieht Anna nicht mehr auf der Halle (Ausnahme), aber auf dem EFH.
+        // Die Kolonnenplanung sieht Anna nicht mehr in der Tagesbesetzung der Halle, aber auf dem EFH.
         var range = await office.GetFromJsonAsync<PlanningRange>("/api/v1/planning/range?from=2026-11-04&to=2026-11-04", TestJson.Options, Ct);
-        range!.Assignments.Single(a => a.BauakteId == halle).ExcludedUserIds.ShouldBe([anna.Id]);
+        range!.Assignments.Single(a => a.BauakteId == halle).People.Select(p => p.Id).ShouldBe([lukas.Id]);
+        range.Assignments.Single(a => a.BauakteId == halle).ExcludedUserIds.ShouldNotBeNull().ShouldBeEmpty();
         range.Assignments.SelectMany(a => a.Warnings).ShouldBeEmpty();
 
         // Zurück auf die Halle: wieder Teil der Kolonne.

@@ -97,7 +97,11 @@ public sealed class Resource : IVersionedEntity
     public void SetInventoryNumber(string? number) => InventoryNumber = string.IsNullOrWhiteSpace(number) ? InventoryNumber : number.Trim();
 }
 
-/// <summary>Kolonne: feste Gruppe von Mitarbeitern mit Kolonnenführer.</summary>
+/// <summary>
+/// Kolonne: Planungszeile bzw. Fahrzeug- oder Geräteteam. Personen sind nicht fest zugeordnet, sondern werden je Tag und Einsatz
+/// eingeteilt (Tagesbesetzung im Einsatz). <see cref="MemberUserIds"/> ist die optionale Stammbesetzung, die beim Einplanen
+/// nur vorgeschlagen wird.
+/// </summary>
 public sealed class Crew : IVersionedEntity
 {
     public Guid Id { get; private set; }
@@ -105,7 +109,10 @@ public sealed class Crew : IVersionedEntity
 
     /// <summary>Kolonnennummer aus dem Nummernkreis „Kolonnen“ (Standard K{NN}).</summary>
     public string? Number { get; private set; }
+    /// <summary>Verantwortliche Person (optional, z. B. Fahrer oder Vorarbeiter); gehört zur Stammbesetzung.</summary>
     public Guid? LeaderUserId { get; private set; }
+
+    /// <summary>Stammbesetzung (optional): Vorschlag beim Einplanen, keine feste Zuordnung.</summary>
     public List<Guid> MemberUserIds { get; private set; } = [];
 
     /// <summary>Farbe im Wochenplan (#RRGGBB), immer zusammen mit dem Namen angezeigt.</summary>
@@ -259,10 +266,6 @@ public sealed class Absence
     public bool HasCertificate => CertificateFileId is not null || CertificateRetrievedOn is not null;
 }
 
-/// <summary>
-/// Einsatz: an einem Tag auf einer Baustelle, mit Kolonne und/oder einzelnen Mitarbeitern und Geräten.
-/// Mehrtägige Arbeiten sind mehrere Einsätze (jeder Tag einzeln verschiebbar).
-/// </summary>
 /// <summary>Art des Termins wie in Estrich Web (Tageseinteilung, Kalender).</summary>
 public enum AssignmentKind
 {
@@ -281,6 +284,10 @@ public enum AssignmentKind
     Other,
 }
 
+/// <summary>
+/// Einsatz: an einem Tag auf einer Baustelle mit Tagesbesetzung (Personen), optional Kolonne (Planungszeile, Fahrzeugteam) und Geräten.
+/// Mehrtägige Arbeiten sind mehrere Einsätze (jeder Tag einzeln verschiebbar).
+/// </summary>
 public sealed class Assignment : IVersionedEntity
 {
     public Guid Id { get; private set; }
@@ -294,10 +301,16 @@ public sealed class Assignment : IVersionedEntity
     public TimeOnly? EndTime { get; private set; }
     public AssignmentKind Kind { get; private set; } = AssignmentKind.Screed;
     public string Activity { get; private set; } = string.Empty;
+    /// <summary>Kolonne als Planungszeile bzw. Fahrzeug- und Geräteteam (optional, ohne feste Personen).</summary>
     public Guid? CrewId { get; private set; }
+
+    /// <summary>Tagesbesetzung: alle Personen, die an diesem Tag bei diesem Einsatz eingeteilt sind.</summary>
     public List<Guid> UserIds { get; private set; } = [];
 
-    /// <summary>Kolonnenmitglieder, die bei diesem Einsatz nicht dabei sind (z. B. heute auf einer anderen Baustelle).</summary>
+    /// <summary>
+    /// Veraltet (bis Version 1.0.61: Kolonnenmitglieder, die nicht dabei waren). Seit der Tagesbesetzung steht in <see cref="UserIds"/>
+    /// die vollständige Besetzung; die Spalte bleibt für ältere Clients leer bestehen.
+    /// </summary>
     public List<Guid> ExcludedUserIds { get; private set; } = [];
     public List<Guid> ResourceIds { get; private set; } = [];
     public string? Notes { get; private set; }
@@ -315,9 +328,9 @@ public sealed class Assignment : IVersionedEntity
 
     public static Assignment Create(Guid id, Guid bauakteId) => new() { Id = id, BauakteId = bauakteId };
 
+    /// <param name="userIds">Tagesbesetzung: alle Personen, die bei diesem Einsatz dabei sind (vollständig, nicht nur Ergänzungen zur Kolonne).</param>
     public void Update(DateOnly day, TimeOnly? startTime, string activity, Guid? crewId, IReadOnlyCollection<Guid> userIds,
-        IReadOnlyCollection<Guid> resourceIds, string? notes, AssignmentKind kind = AssignmentKind.Screed, TimeOnly? endTime = null,
-        IReadOnlyCollection<Guid>? excludedUserIds = null)
+        IReadOnlyCollection<Guid> resourceIds, string? notes, AssignmentKind kind = AssignmentKind.Screed, TimeOnly? endTime = null)
     {
         if (crewId is null && userIds.Count == 0)
         {
@@ -329,6 +342,11 @@ public sealed class Assignment : IVersionedEntity
             throw new ArgumentException("Das Ende muss nach dem Beginn liegen.", nameof(endTime));
         }
 
+        if (userIds.Distinct().Count() > 50)
+        {
+            throw new ArgumentException("Höchstens 50 Personen je Einsatz.", nameof(userIds));
+        }
+
         Day = day;
         StartTime = startTime;
         EndTime = endTime;
@@ -336,34 +354,32 @@ public sealed class Assignment : IVersionedEntity
         Activity = PlanningText.Required(activity, 200, "Bitte angeben, was zu tun ist (z. B. „Estrich einbringen EG“).");
         CrewId = crewId;
         UserIds = userIds.Distinct().ToList();
-        ExcludedUserIds = crewId is null ? [] : (excludedUserIds ?? []).Except(UserIds).Distinct().ToList();
+        ExcludedUserIds = [];
         ResourceIds = resourceIds.Distinct().ToList();
         Notes = PlanningText.Optional(notes, 2000);
     }
 
-    /// <summary>Wer tatsächlich dabei ist: Kolonne ohne Ausnahmen plus einzeln eingeplante Mitarbeiter.</summary>
-    public IReadOnlyList<Guid> PeopleWith(IReadOnlyCollection<Guid> crewMembers) =>
-        crewMembers.Except(ExcludedUserIds).Concat(UserIds).Distinct().ToList();
+    /// <summary>Tagesbesetzung: wer bei diesem Einsatz dabei ist. Die Kolonne ist nur Planungszeile bzw. Fahrzeugteam.</summary>
+    public IReadOnlyList<Guid> People => UserIds;
 
-    /// <summary>Schnelleinsatzplanung: Person kommt dazu oder fällt weg (Kolonnenmitglied wird ausgenommen).</summary>
-    public void SetPerson(Guid userId, bool present, IReadOnlyCollection<Guid> crewMembers)
+    /// <summary>Tagesbesetzung ersetzen (Übernahme vom Vortag, Tagesbesetzung der Kolonne).</summary>
+    public void SetStaff(IEnumerable<Guid> userIds)
     {
-        if (present)
+        var list = userIds.Distinct().Take(50).ToList();
+        if (CrewId is null && list.Count == 0)
         {
-            ExcludedUserIds = ExcludedUserIds.Where(id => id != userId).ToList();
-            if (!crewMembers.Contains(userId) && !UserIds.Contains(userId))
-            {
-                UserIds = [.. UserIds, userId];
-            }
-
-            return;
+            throw new ArgumentException("Ein Einsatz ohne Kolonne braucht mindestens eine Person.", nameof(userIds));
         }
 
-        UserIds = UserIds.Where(id => id != userId).ToList();
-        if (crewMembers.Contains(userId) && !ExcludedUserIds.Contains(userId))
-        {
-            ExcludedUserIds = [.. ExcludedUserIds, userId];
-        }
+        UserIds = list;
+        ExcludedUserIds = [];
+    }
+
+    /// <summary>Person einteilen oder herausnehmen.</summary>
+    public void SetPerson(Guid userId, bool present)
+    {
+        UserIds = present ? UserIds.Append(userId).Distinct().ToList() : UserIds.Where(id => id != userId).ToList();
+        ExcludedUserIds = [];
     }
 
     public void SetResource(Guid resourceId, bool present) =>
@@ -371,18 +387,6 @@ public sealed class Assignment : IVersionedEntity
 
     /// <summary>Wer fährt wohin: Einsatz (mit Kolonne, Fahrzeugen, Tätigkeit) auf eine andere Baustelle verlegen.</summary>
     public void Relocate(Guid bauakteId) => BauakteId = bauakteId;
-
-    /// <summary>Kolonne aus dem Einsatz nehmen; einzeln eingeplante Mitarbeiter bleiben (nur aufrufen, wenn welche da sind).</summary>
-    public void DetachCrew()
-    {
-        if (UserIds.Count == 0)
-        {
-            throw new InvalidOperationException("Ohne Kolonne bliebe niemand im Einsatz.");
-        }
-
-        CrewId = null;
-        ExcludedUserIds = [];
-    }
 
     /// <summary>Uhrzeit ändern (Teamplaner: Ziehen, Dauer ziehen).</summary>
     public void Reschedule(DateOnly day, TimeOnly? startTime, TimeOnly? endTime)

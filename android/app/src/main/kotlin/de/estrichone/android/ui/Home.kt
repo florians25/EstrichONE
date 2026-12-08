@@ -104,6 +104,7 @@ import de.estrichone.core.NoticePresentation
 import de.estrichone.core.PlannedJob
 import de.estrichone.core.SiteGlance
 import de.estrichone.core.TodayGlance
+import de.estrichone.core.TodayStaffing
 import de.estrichone.core.WorkItemKind
 import de.estrichone.core.DispatchDesk
 import de.estrichone.core.dueText
@@ -126,8 +127,10 @@ suspend fun Session.weekPlan(today: LocalDate = LocalDate.now(Dates.zone)): MyPl
 
 /**
  * Heute (gleiches Konzept wie iOS): Arbeit zuerst. Oben die Mitteilungen der Verwaltung als eine Zeile (aufklappbar,
- * Störungen rot), für Planer darunter „Disposition heute“, dann der laufende bzw. nächste Einsatz als Hauptkarte mit
- * Schnellaktionen, weitere Einsätze kompakt, offene Aufgaben und Freigaben, Morgen.
+ * Störungen rot), für Planer darunter „Disposition heute“. Dann „Meine Einsätze heute“ aus der Tagesbesetzung (Personen
+ * sind nicht fest einer Kolonne zugeordnet): der laufende bzw. nächste Einsatz als Hauptkarte mit Schnellaktionen und den
+ * Mitarbeitenden im Einsatz, weitere Einsätze kompakt. Danach „Nächste Einsätze“, für Planung und Bauleitung alle
+ * Einsätze des Tages mit Besetzung, offene Aufgaben und Freigaben.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -174,21 +177,21 @@ fun HomeScreen() {
                 when {
                     plan == null -> item(key = "loading") { SkeletonRows(3) }
                     day.focus == null -> item(key = "free") {
-                        SectionHeader("Einsätze")
-                        SectionCard { RowItem("Heute ist nichts für Sie eingeplant.", icon = Icons.Filled.EventBusy, iconTint = tones.textSecondary,
-                            subtitle = "Ihre nächsten Einsätze stehen unter Morgen bzw. Meine Woche.") }
+                        SectionHeader("Meine Einsätze heute")
+                        SectionCard { RowItem("Heute sind Sie für keinen Einsatz eingeteilt.", icon = Icons.Filled.EventBusy, iconTint = tones.textSecondary,
+                            subtitle = "Einsätze erscheinen hier, sobald die Planung Sie einteilt.") }
                     }
                     else -> {
                         val focus = day.focus!!
-                        item(key = "focus-label") { SectionHeader(day.focusTitle) }
-                        item(key = "focus-${focus.id}") { TodayJobCard(focus, session, day.focusPhase) }
+                        item(key = "focus-label") { SectionHeader("Meine Einsätze heute: ${day.focusTitle}") }
+                        item(key = "focus-${focus.id}") { TodayJobCard(focus, session, day.focusPhase, me = session.user.id) }
                         if (day.others.isNotEmpty()) {
                             item(key = "others-label") { SectionHeader("Weitere Einsätze heute (${day.others.size})") }
                             item(key = "others") {
                                 SectionCard {
                                     day.others.forEachIndexed { index, job ->
                                         if (index > 0) RowDivider(16.dp)
-                                        CompactJobRow(job, session, TodayGlance.phase(job.startTime, job.endTime, clock))
+                                        CompactJobRow(job, session, TodayGlance.phase(job.startTime, job.endTime, clock), me = session.user.id)
                                     }
                                 }
                             }
@@ -220,19 +223,17 @@ fun HomeScreen() {
                 }
             }
             if (planning) {
-                val tomorrow = today.plusDays(1).toString()
-                val upcoming = plan?.assignments?.filter { it.day > today.toString() }.orEmpty().sortedBy { it.day + (it.startTime ?: "99") }
-                val next = upcoming.filter { it.day == tomorrow }.ifEmpty { upcoming.take(3) }
+                val next = TodayStaffing.upcoming(plan?.assignments.orEmpty(), today.toString())
                 item(key = "next-label") {
-                    SectionHeader(if (next.isNotEmpty() && next.first().day == tomorrow) "Morgen" else "Demnächst", action = "Meine Woche",
-                        onAction = { nav.push(Route.Week) })
+                    SectionHeader("Nächste Einsätze", action = "Meine Woche", onAction = { nav.push(Route.Week) })
                 }
                 item(key = "next") {
                     SectionCard {
-                        if (next.isEmpty()) RowItem("Keine weiteren Einsätze in den nächsten 7 Tagen", icon = Icons.Filled.CalendarMonth, iconTint = tones.textSecondary)
+                        if (next.isEmpty()) RowItem("In den nächsten Tagen sind Sie für keinen Einsatz eingeteilt.", icon = Icons.Filled.CalendarMonth,
+                            iconTint = tones.textSecondary)
                         next.forEachIndexed { index, job ->
                             if (index > 0) RowDivider(16.dp)
-                            WeekRow(job, today) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
+                            WeekRow(job, today, me = session.user.id) { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
                         }
                         // Planer erreichen die Disposition oben; alle anderen sehen hier „Wer fährt wohin“.
                         if (!planner) {
@@ -241,6 +242,8 @@ fun HomeScreen() {
                         }
                     }
                 }
+                // Planung und Bauleitung: alle Einsätze des Tages mit Tagesbesetzung.
+                if (planner) item(key = "staffing") { StaffingToday(status.outcome) }
             }
             // Zuletzt geöffnet (wie iOS), ohne die Baustellen von heute; im Demomodus mit Beispielen.
             val shownToday = todays.map { it.bauakteId }.toSet()
@@ -300,7 +303,7 @@ private fun HomeOverflow() {
 /** Einsatz-Zeile der Woche: Tag, Zeit, Bauvorhaben, Tätigkeit. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun WeekRow(job: PlannedJob, today: LocalDate, onClick: () -> Unit) {
+fun WeekRow(job: PlannedJob, today: LocalDate, me: String? = null, onClick: () -> Unit) {
     val day = de.estrichone.core.ApiDate.day(job.day)
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(onClick = onClick, onLongClickLabel = "Aktionen", onLongClick = { menu = true })
@@ -314,7 +317,14 @@ fun WeekRow(job: PlannedJob, today: LocalDate, onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f)) {
             Text(job.bauakteTitle, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Secondary(listOfNotNull(job.activity, job.crewName).joinToString(", "), maxLines = 1)
+            if (me != null) {
+                // Heute: wer mit eingeteilt ist, Kolonne als Nebeninfo.
+                job.bauakteAddress?.let { Secondary(it, maxLines = 1) }
+                Secondary(TodayStaffing.colleaguesText(job.people, me), maxLines = 2)
+                job.crewName?.let { Secondary(it, maxLines = 1) }
+            } else {
+                Secondary(listOfNotNull(job.activity, job.crewName).joinToString(", "), maxLines = 1)
+            }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary)
     }
@@ -323,7 +333,7 @@ fun WeekRow(job: PlannedJob, today: LocalDate, onClick: () -> Unit) {
 /** Weiterer Einsatz des Tages als kompakte Zeile: Uhrzeit, Baustelle, Leistung und Adresse, rechts Route. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun CompactJobRow(job: PlannedJob, session: Session, phase: TodayGlance.Phase) {
+fun CompactJobRow(job: PlannedJob, session: Session, phase: TodayGlance.Phase, me: String? = null) {
     val nav = LocalNav.current
     val context = LocalContext.current
     val bauakte by session.local(job.bauakteId) { session.service.bauakte(job.bauakteId) }
@@ -340,6 +350,7 @@ fun CompactJobRow(job: PlannedJob, session: Session, phase: TodayGlance.Phase) {
         Column(Modifier.weight(1f)) {
             Text(job.bauakteTitle, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Secondary(listOfNotNull(job.activity, job.bauakteAddress).joinToString(", "), maxLines = 1)
+            if (me != null) Secondary(TodayStaffing.colleaguesText(job.people, me), maxLines = 1)
         }
         job.bauakteAddress?.let { address ->
             CircleAction(Icons.Filled.Directions, "Route zu ${job.bauakteTitle}", { Links.route(context, address, bauakte?.latitude, bauakte?.longitude) })
@@ -355,9 +366,12 @@ fun CompactJobRow(job: PlannedJob, session: Session, phase: TodayGlance.Phase) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TodayJobCard(job: PlannedJob, session: Session, phase: TodayGlance.Phase = TodayGlance.Phase.Unknown, expanded: Boolean = true, onExpand: () -> Unit = {}) {
+fun TodayJobCard(
+    job: PlannedJob, session: Session, phase: TodayGlance.Phase = TodayGlance.Phase.Unknown, expanded: Boolean = true, onExpand: () -> Unit = {},
+    me: String? = null,
+) {
     if (!expanded) {
-        SectionCard { CompactJobRow(job, session, phase) }
+        SectionCard { CompactJobRow(job, session, phase, me) }
         return
     }
     val nav = LocalNav.current
@@ -421,9 +435,12 @@ fun TodayJobCard(job: PlannedJob, session: Session, phase: TodayGlance.Phase = T
         }
         HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 4.dp, end = 8.dp), color = tones.separator)
         JobLine(Icons.Filled.Handyman, job.activity, bold = true, detail = facts.joinToString(", ") { it.second }.ifEmpty { null })
-        job.crewName?.let { crew ->
-            JobLine(Icons.Filled.Groups, crew, dot = parseColor(job.crewColor) ?: tones.warning,
-                detail = job.people.joinToString(", ") { it.name }.ifEmpty { null })
+        // Tagesbesetzung: wer heute mit im Einsatz ist; Kolonne bzw. Fahrzeugteam als Nebeninfo.
+        if (me != null || job.people.isNotEmpty()) {
+            JobLine(Icons.Filled.Groups, if (me != null) TodayStaffing.colleaguesText(job.people, me) else job.people.joinToString(", ") { it.name },
+                detailLabel = "Im Einsatz", detail = job.crewName)
+        } else {
+            job.crewName?.let { crew -> JobLine(Icons.Filled.Groups, crew, dot = parseColor(job.crewColor) ?: tones.warning) }
         }
         if (job.resources.isNotEmpty()) JobLine(Icons.Filled.LocalShipping, job.resources.joinToString(", ") { it.name })
         val contact = bauakte?.siteContactName
