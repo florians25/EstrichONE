@@ -419,7 +419,7 @@ nur lesend; Abschläge und Schlussrechnung erstellt das Büro.
 
 ## Materialbedarf
 
-![Materialbedarf](bilder/iphone-bauakte-anforderung.jpg "Material anfordern: Eingabe oben, darunter die Zeilen mit Stand"){rechts}
+![Materialbedarf](bilder/iphone-bauakte-anforderung.jpg "Materialbedarf: Suche oben, offene Positionen, darunter der Stand"){rechts}
 
 Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellungen“, Recht **Material anfordern**). Der
 **Materialbedarf** ist eine fortlaufende Liste je Baustelle und öffnet sich im Vollbild. So kommen Sie hin:
@@ -430,28 +430,46 @@ Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellu
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
   **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
-Der Materialbedarf ist wie eine Einkaufsliste aufgebaut. Oben steht eine kompakte Eingabe. Öffnen Sie ihn über
-**Material anfordern**, ist das Feld sofort bereit; über **Alle anzeigen** bleibt die Tastatur zu, damit Sie die ganze
-Liste sehen. Die Tastatur schließen Sie jederzeit durch Wischen in der Liste.
+Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche **Material suchen oder eingeben**. Öffnen
+Sie den Materialbedarf über **Material anfordern**, ist die Suche sofort bereit; über **Alle anzeigen** bleibt die Tastatur
+zu, damit Sie die ganze Liste sehen.
 
-1. Material eintippen oder mit der **Lupe** einen Artikel suchen (Bezeichnung, Artikelnummer oder Lieferant). Ein
-   Artikel übernimmt Bezeichnung und Einheit.
-2. **Menge** mit **Minus** und **Plus** einstellen oder eintippen (auch mit Komma, z. B. 2,5).
-3. **Einheit** antippen und aus der Liste wählen (Stk, Sack, Eimer, Rolle, Palette, kg, t, l, m, m², m³).
-4. **Hinzufügen** tippen (oder die Eingabetaste). Die Zeile erscheint sofort unter **Offen**, die Eingabe ist wieder frei.
+![Material suchen](bilder/iphone-bauakte-anforderung-suche.jpg "Vorschläge: zuletzt verwendet oben, darunter die Artikel"){rechts}
 
-![Materialbedarf ohne Tastatur](bilder/iphone-bauakte-materialliste.jpg "Alle anzeigen: Zeilen nach Stand gruppiert"){rechts}
+1. Optional zuerst das **Geschoss** wählen (z. B. EG oder OG). Es gilt für alle Positionen, die Sie danach hinzufügen.
+2. Die Suche antippen. Ohne Eingabe stehen oben **Zuletzt verwendet** und darunter die Artikel aus dem Materialstamm bzw.
+   aus Lexware Office. Mit Eingabe sucht die App in Bezeichnung, Artikelnummer und Lieferant; was Sie tippen, lässt sich
+   auch als freie Position übernehmen (in Anführungszeichen).
+3. Einen Vorschlag antippen. Die Position steht sofort unter **Offen**, die Suche bleibt offen für die nächste Position.
+   Derselbe Vorschlag noch einmal erhöht die Menge um 1; der Vorschlag zeigt dann die Menge mit grünem Haken. Die
+   Eingabetaste übernimmt den passenden Artikel oder den getippten Text.
+4. Mengen und Einheiten direkt in der Zeile anpassen: **Minus** und **Plus**, daneben die **Einheit** als Menü (Stk, Sack,
+   Eimer, Rolle, Palette, kg, t, l, m, m², m³).
+5. **Anfordern** tippen (iPhone und iPad oben rechts, Android unten rechts). Alle offenen Positionen gehen ans Büro, auch
+   ohne Verbindung („wird übertragen“). Eine kurze Vibration bestätigt das.
 
-Darunter stehen die Zeilen, gruppiert nach Stand: **Offen**, **Bestellt**, **Erledigt** (auf Lager, erhalten oder
-erledigt) und **Abgelehnt**. Jede Zeile zeigt das Material fett, darunter Menge und Einheit und, falls vorhanden, dezent
-Artikelnummer, Bestellung und Bemerkung.
+Offene Positionen liegen nur auf diesem Gerät, bis Sie **Anfordern** tippen. Schließen Sie den Materialbedarf mit offenen
+Positionen, fragt die App auf iPhone und iPad, ob Sie sie jetzt anfordern oder später. In der Bauakte zeigt der Abschnitt
+**Materialbedarf** die Anzahl (z. B. „3 offen, 1 angefordert“). Auch die Materialliste (PDF) enthält erst angeforderte
+Positionen.
 
-- **Abhaken**: den Kreis links antippen oder die Zeile nach rechts wischen. Die Zeile gilt dann als **Erhalten** und
-  wandert nach **Erledigt**. Nochmals antippen öffnet sie wieder.
+![Position bearbeiten](bilder/iphone-bauakte-anforderung-zeile.jpg "Position bearbeiten: Menge, Einheit, Geschoss, Notiz"){rechts}
+
+Darunter stehen die Positionen, gruppiert nach Stand: **Offen** (noch nicht angefordert), **Angefordert**, **Bestellt**,
+**Geliefert** (auch aus dem Lager oder erledigt) und **Abgelehnt**. Jede Zeile zeigt das Material, darunter dezent
+Geschoss, Artikelnummer, Bestellung und Notiz, rechts die Menge.
+
+- **Bearbeiten**: die Zeile antippen. Ein kompaktes Blatt zeigt Material, Menge (eintippen, auch mit Komma, oder mit Plus
+  und Minus), Einheit, Geschoss, auf iPhone und iPad zusätzlich **Benötigt bis**, und eine optionale Notiz.
+- **Abhaken**: bei angeforderten Positionen den Kreis links antippen oder die Zeile nach rechts wischen. Die Position gilt
+  dann als **Erhalten** und wandert nach **Geliefert**. Nochmals antippen öffnet sie wieder.
 - **Anderer Stand**: die Zeile lange drücken und **Angefordert**, **Auf Lager**, **Bestellt**, **Erhalten** oder
   **Erledigt** wählen.
-- **Bearbeiten**: die Zeile antippen (Bezeichnung, Menge, Einheit, benötigt bis, Bemerkung).
-- **Entfernen**: die Zeile nach links wischen oder lange drücken und **Entfernen** wählen.
+- **Entfernen**: die Zeile nach links wischen, lange drücken und **Entfernen** wählen oder im Blatt **Position entfernen**.
+
+Das Geschoss steht in der Bemerkung der Position vorn (z. B. „OG: 4 m breit“). So sehen es auch das Büro und die
+Materialliste. Auf dem iPad steht die Liste mittig in lesbarer Breite, auf Android-Tablets zweispaltig (links Erfassen und
+Offen, rechts der Stand).
 
 Lieferant und Lager müssen Sie nicht kennen; das entscheidet das Büro. Zeilen, die das Büro bestellt hat, sind mit einem
 Schloss markiert und lassen sich nur noch im Büro ändern. Alles funktioniert ohne Verbindung („wird übertragen“).
