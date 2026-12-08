@@ -45,22 +45,35 @@ begin=$SECONDS
 # Ohne Simulator-Fenster (kopflos) dreht sich die Oberfläche nicht mit der Geräteausrichtung.
 open -a Simulator --args -CurrentDeviceUDID "$UDID" || true
 sleep 8
-rm -f "$LAUNCH"
-TEST_RUNNER_ESTRICH_ORIENTATION=$ORIENTATION TEST_RUNNER_ESTRICH_HOLD_FILE=$HOLD TEST_RUNNER_ESTRICH_LAUNCH_FILE=$LAUNCH xcodebuild test-without-building \
-  -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
-  -only-testing:EstrichONEUITests/DeviceOrientationUITests/testSetOrientation > "$LOG" 2>&1 &
-echo $! > "$PIDFILE"
+start_test() {
+  rm -f "$LAUNCH"
+  TEST_RUNNER_ESTRICH_ORIENTATION=$ORIENTATION TEST_RUNNER_ESTRICH_HOLD_FILE=$HOLD TEST_RUNNER_ESTRICH_LAUNCH_FILE=$LAUNCH \
+    xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
+    -only-testing:EstrichONEUITests/DeviceOrientationUITests/testSetOrientation > "$LOG" 2>&1 &
+  echo $! > "$PIDFILE"
+}
+start_test
+attempt=1
 
 # Warten, bis der Test die Drehung meldet (Start des Testlaufs dauert auf dem Runner bis zu einigen Minuten).
 while ! grep -q "ESTRICH-ORIENTATION-SET" "$LOG"; do
   if ! kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    # Installation des Test-Runners scheitert gelegentlich vorübergehend: einmal neu versuchen.
+    if [ $attempt = 1 ]; then
+      echo "Drehtest beim ersten Versuch beendet, neuer Versuch."
+      grep -E "error|failed" "$LOG" | head -5
+      attempt=2
+      sleep 10
+      start_test
+      continue
+    fi
     echo "::warning::Drehen ($ORIENTATION) über XCUIDevice fehlgeschlagen."
     grep -E "error|failed|skipped" "$LOG" | head -20
     rm -f "$PIDFILE"
     exit 1
   fi
-  if [ $(( SECONDS - begin )) -gt 300 ]; then
-    echo "::warning::Drehen ($ORIENTATION): keine Rückmeldung nach 300 s."
+  if [ $(( SECONDS - begin )) -gt 420 ]; then
+    echo "::warning::Drehen ($ORIENTATION): keine Rückmeldung nach 420 s."
     "$0" release >/dev/null
     exit 1
   fi
