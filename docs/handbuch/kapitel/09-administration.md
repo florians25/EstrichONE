@@ -95,7 +95,7 @@ Stundenzettel, Material, Tankbelege, Lexware Office, Verkauf, Eingangsbelege, Ch
 IT Center, System). Jeder Bereich hat eine Überschrift mit der Zahl seiner Rechte; jedes Recht zeigt einen kurzen Namen,
 darunter die Beschreibung und das Kürzel.
 
-![Rollen und Rechte](bilder/rollen.png "Die Rechtematrix mit den vier Standardrollen")
+![Rollen und Rechte](bilder/rollen.png "Die Rechtematrix mit dem Bereich Lexware Office und der Zeile Ganzer Bereich")
 
 - Setzen oder entfernen Sie Häkchen und übernehmen Sie die Änderungen mit **Änderungen speichern**, oder **Verwerfen**.
 - Die Zeile **Ganzer Bereich** unter jeder Überschrift vergibt oder entzieht einer Rolle alle Rechte des Bereichs mit

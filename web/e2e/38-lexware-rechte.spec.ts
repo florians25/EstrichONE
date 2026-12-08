@@ -76,20 +76,21 @@ test('Einrichten: Lexware Office an, Kunde verknüpft, Belege in der Bauakte', a
 });
 
 test('Rollen und Rechte: Bereiche mit Beschreibung, Vorlage als Ausgangspunkt, ganzer Bereich auf einmal', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await signIn(page, 'admin', adminPassword);
   await adminNav(page, 'Rollen und Rechte');
   await expect(pageTitle(page)).toHaveText('Rollen und Rechte');
 
-  // Lexware Office ist ein eigener Bereich mit fünf Rechten; die Baustelle hat keines davon, das Büro alle bis auf die Einrichtung.
+  // Lexware Office ist ein eigener Bereich mit fünf Rechten; die Baustelle hat keines davon, Büro und Bauleitung alle bis auf die Einrichtung.
   await choose(page, page.locator('[id$="roleGroupFilter"]'), 'Lexware Office');
-  await expect(page.getByText('Lexware Office', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('.sapMGHLI').filter({ hasText: 'Lexware Office' })).toBeVisible();
   for (const label of ['Belege und Beträge sehen', 'Beleg-PDF öffnen', 'Belege zuordnen und Kunden verknüpfen', 'Kunden aus Lexware übernehmen', 'Lexware Office einrichten']) {
-    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+    await expect(page.locator('.sapMListTbl').getByText(label, { exact: true }).first()).toBeVisible();
     await expect(box(page, `Baustelle: ${label}`).locator('input')).not.toBeChecked();
   }
-  await expect(box(page, 'Büro: Belege und Beträge sehen').locator('input')).toBeChecked();
-  await expect(box(page, 'Büro: Kunden aus Lexware übernehmen').locator('input')).toBeChecked();
-  await expect(page.getByText('Tankbelege', { exact: true })).toHaveCount(0);
+  await expect(box(page, 'Büro und Bauleitung: Belege und Beträge sehen').locator('input')).toBeChecked();
+  await expect(box(page, 'Büro und Bauleitung: Kunden aus Lexware übernehmen').locator('input')).toBeChecked();
+  await expect(page.locator('.sapMGHLI').filter({ hasText: 'Tankbelege' })).toHaveCount(0);
 
   // Neue Rolle aus der Vorlage „Kolonnenführer“: Baustellenrechte, aber kein Lexware Office.
   await page.getByRole('button', { name: 'Rolle anlegen' }).click();
@@ -111,6 +112,7 @@ test('Rollen und Rechte: Bereiche mit Beschreibung, Vorlage als Ausgangspunkt, g
   await area.click();
   await expect(box(page, `${role}: Beleg-PDF öffnen`).locator('input')).toBeChecked();
   await expect(box(page, `${role}: Lexware Office einrichten`).locator('input')).toBeChecked();
+  await page.locator('.eoScrollX').first().evaluate((e) => { e.scrollLeft = 0; e.parentElement?.scrollTo?.({ left: 0 }); });
   await shot(page, 'web-rollen-lexware-hell');
   await area.click();
   await expect(box(page, `${role}: Beleg-PDF öffnen`).locator('input')).not.toBeChecked();
@@ -147,7 +149,7 @@ test('Baustelle ohne Lexware Office: nichts zu sehen, der Server lehnt ab', asyn
   await expect(pageTitle(page)).toContainText(worker.name);
 
   await page.goto(`/bauakten/${bauakte}`);
-  await expect(pageTitle(page)).toContainText('Mehrfamilienhaus Mühlweg');
+  await expect(page.getByRole('heading', { name: 'Mehrfamilienhaus Mühlweg, Heizestrich', level: 1 })).toBeVisible();
   await expect(page.locator('[id$="lexwareButton"]').filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole('tab', { name: 'Lexware Office', exact: true })).toHaveCount(0);
 
@@ -155,7 +157,7 @@ test('Baustelle ohne Lexware Office: nichts zu sehen, der Server lehnt ab', asyn
   await expect(page.locator('[id$="lexwareImport"]').filter({ visible: true })).toHaveCount(0);
   if (customer) {
     await page.goto(`/kunden/${customer}`);
-    await expect(pageTitle(page)).toContainText('Sonnleitner');
+    await expect(page.getByRole('heading', { name: 'Sonnleitner Wohnbau GmbH' }).first()).toBeVisible();
     await expect(page.locator('[id$="customerSyncLine"]').filter({ visible: true })).toHaveCount(0);
     await expect(page.getByText('Lexware Office', { exact: true }).filter({ visible: true })).toHaveCount(0);
   }
@@ -179,13 +181,13 @@ test('Kunden aus Lexware übernehmen: Vorschau, Auswahl, Fortschritt, beim zweit
   await shot(page, 'web-lexware-uebernahme-1366-hell');
 
   // Mögliche Dublette: Treffer mit Grund, nicht vorausgewählt.
-  await dialog.getByRole('button', { name: /Mögliche Dubletten/ }).click();
+  await dialog.getByRole('option', { name: /Mögliche Dubletten/ }).click();
   const duplicate = dialog.getByRole('row').filter({ hasText: 'Fliesen Ostermaier GmbH' });
   await expect(duplicate).toContainText('Mögliche Dublette');
   await expect(duplicate).toContainText('gleiche');
-  await dialog.getByRole('button', { name: /Bereits verknüpft/ }).click();
+  await dialog.getByRole('option', { name: /Bereits verknüpft/ }).click();
   await expect(dialog.getByRole('row').filter({ hasText: 'Sonnleitner Wohnbau GmbH' })).toContainText('Bereits verknüpft');
-  await dialog.getByRole('button', { name: /Zu übernehmen/ }).click();
+  await dialog.getByRole('option', { name: /Zu übernehmen/ }).click();
 
   await dialog.getByRole('button', { name: '6 Kunden übernehmen' }).click();
   await expect(dialog).toContainText('Übernahme abgeschlossen', { timeout: 30_000 });
@@ -210,7 +212,7 @@ test('Kunden aus Lexware übernehmen: Vorschau, Auswahl, Fortschritt, beim zweit
   await page.reload();
   await page.locator('[id$="lexwareImport"]').click();
   await expect(dialog).toContainText('0 neu, 7 bereits verknüpft');
-  await dialog.getByRole('button', { name: /Bereits verknüpft/ }).click();
+  await dialog.getByRole('option', { name: /Bereits verknüpft/ }).click();
   await shot(page, 'web-lexware-uebernahme-1366-dunkel');
   await page.emulateMedia({ colorScheme: 'light' });
 });
