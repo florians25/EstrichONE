@@ -598,7 +598,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 	const canPlan = session.has("planning.read");
 	const canWaive = session.has("bauakten.edit");
 	const canNote = session.has("notes.write");
-	// Einstellungen › Module: ohne „Erstbegehung und Protokolle“ entfällt der Abschnitt (Auswahl bleibt „Später planen“).
+	// Einstellungen › Module: ohne „Erstbegehung“ entfällt der Abschnitt (Auswahl bleibt „Später planen“).
 	const inspectionsOn = session.moduleOn("inspections");
 	const inspection = new RadioButtonGroup("newInspection", {
 		columns: 1, selectedIndex: 0,

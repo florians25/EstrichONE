@@ -30,6 +30,20 @@ struct AppModulesTests {
         #expect(AppModules.allOn.isOn(AppModules.helpdesk))
     }
 
+    @Test("Erstbegehung ausgeschaltet: Modul aus, neues Modul Trocknung und Belegreife wird gelesen")
+    func inspectionsAndDrying() throws {
+        let json = """
+        {"version":4,"modules":[
+          {"key":"inspections","area":"site","title":"Erstbegehung","description":"","enabled":false,"core":false,"requires":[],"requiredBy":[]},
+          {"key":"dryingPhases","area":"site","title":"Trocknung und Belegreife","description":"","enabled":true,"core":false,"requires":[],"requiredBy":[]}
+        ]}
+        """
+        let modules = try AppModules.decode(Data(json.utf8))
+        #expect(!modules.isOn(AppModules.inspections))
+        #expect(modules.isOn("dryingPhases"))
+        #expect(AppModules.allOn.isOn(AppModules.inspections), "älterer Server: Erstbegehung an")
+    }
+
     @Test("Lexware Office: nur an, wenn der Server es meldet; Vorgabe für neue Kunden")
     func lexware() throws {
         #expect(!AppModules.allOn.lexwareOn, "älterer Server ohne das Modul: aus")

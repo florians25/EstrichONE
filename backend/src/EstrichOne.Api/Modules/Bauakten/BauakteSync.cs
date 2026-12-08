@@ -179,7 +179,7 @@ internal sealed class BauakteSync(
                         throw new SyncValidationException("Stornieren ist nur im Büro mit Begründung möglich.");
                     }
 
-                    bauakte.ChangeStatus(phases.Legacy(status));
+                    bauakte.ChangeStatus(await phases.LegacyAsync(status, cancellationToken));
                     break;
                 case "phase":
                     var phase = SyncPayload.Value<BauaktePhase>(value, field);
@@ -188,7 +188,7 @@ internal sealed class BauakteSync(
                         throw new SyncValidationException("Stornieren ist nur im Büro mit Begründung möglich.");
                     }
 
-                    if (phase != bauakte.Phase && phases.IsUnavailable(phase))
+                    if (phase != bauakte.Phase && await phases.IsUnavailableAsync(phase, cancellationToken))
                     {
                         throw new SyncValidationException(BauaktePhaseAvailability.Message(phase));
                     }
@@ -353,7 +353,7 @@ internal sealed class BauakteSync(
         BauakteStatus? baseStatus;
         try
         {
-            status = phases.Legacy(SyncPayload.Read<BauakteStatus?>(op.Payload, "status") ?? throw new SyncValidationException("Der neue Status fehlt."));
+            status = await phases.LegacyAsync(SyncPayload.Read<BauakteStatus?>(op.Payload, "status") ?? throw new SyncValidationException("Der neue Status fehlt."), cancellationToken);
             baseStatus = SyncPayload.Read<BauakteStatus?>(op.Payload, "baseStatus");
         }
         catch (JsonException)
@@ -426,7 +426,7 @@ internal sealed class BauakteSync(
                 $"Der Status wurde inzwischen auf „{BauaktePhases.Name(bauakte.Phase)}“ geändert. Bitte prüfen und erneut wählen.") with { Entity = entity };
         }
 
-        if (phases.IsUnavailable(phase))
+        if (await phases.IsUnavailableAsync(phase, cancellationToken))
         {
             return SyncOperationResult.Rejected(op.OpId, BauaktePhaseAvailability.Code, BauaktePhaseAvailability.Message(phase)) with { Entity = entity };
         }

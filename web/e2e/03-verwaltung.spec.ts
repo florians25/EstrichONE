@@ -173,6 +173,7 @@ test('Stammdaten: Textbaustein, Ordnervorlage und Bauakten-Vorlage', async ({ pa
   await signIn(page, 'admin', adminPassword);
   await adminNav(page, 'Stammdaten');
   await expect(pageTitle(page)).toHaveText('Stammdaten');
+  await page.locator('.eoMdList').getByText('Textbausteine', { exact: true }).click();
   await page.getByRole('button', { name: 'Textbaustein anlegen' }).click();
   let dialog = page.getByRole('dialog', { name: 'Textbaustein anlegen' });
   await dialog.getByLabel('Name', { exact: true }).fill('Untergrund');
@@ -180,7 +181,7 @@ test('Stammdaten: Textbaustein, Ordnervorlage und Bauakten-Vorlage', async ({ pa
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('row', { name: /Untergrund besenrein/ })).toBeVisible();
 
-  await page.locator('.eoMdNavList').getByText('Bauakten-Vorlagen', { exact: true }).click();
+  await page.locator('.eoMdList').getByText('Bauakten-Vorlagen', { exact: true }).click();
   await page.getByRole('button', { name: 'Vorlage anlegen' }).click();
   dialog = page.getByRole('dialog', { name: 'Vorlage anlegen' });
   await dialog.getByLabel('Name', { exact: true }).fill('EFH Heizestrich');

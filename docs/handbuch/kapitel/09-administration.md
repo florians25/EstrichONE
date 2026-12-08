@@ -9,7 +9,8 @@ Die Übersichtsseite **Verwaltung** ordnet die Bereiche nach Themen:
 
 | Gruppe | Seiten |
 |---|---|
-| **Organisation** | Systemeinstellungen, Stammdaten, Module |
+| **Organisation** | Systemeinstellungen |
+| **Stammdaten und Module** | Stammdaten, Module, Status und Statuswechsel |
 | **Benutzer & Geräte** | Benutzer, Rollen und Rechte, Geräte, App-Updates |
 | **IT-Service/Helpdesk** | Helpdesk, Helpdesk-Einstellungen, Wissensdatenbank, Fehler & Wünsche (auch unten in der Seitennavigation) |
 | **Datensicherung & Archiv** | Sicherung (Backup Center), Backup-Ziele, Archiv, Aktenarchiv |
@@ -95,7 +96,7 @@ Stundenzettel, Material, Tankbelege, Lexware Office, Verkauf, Eingangsbelege, Ch
 IT Center, System). Jeder Bereich hat eine Überschrift mit der Zahl seiner Rechte; jedes Recht zeigt einen kurzen Namen,
 darunter die Beschreibung und das Kürzel.
 
-![Rollen und Rechte](bilder/rollen.png "Die Rechtematrix mit den vier Standardrollen")
+![Rollen und Rechte](bilder/rollen.png "Die Rechtematrix mit dem Bereich Lexware Office und der Zeile Ganzer Bereich")
 
 - Setzen oder entfernen Sie Häkchen und übernehmen Sie die Änderungen mit **Änderungen speichern**, oder **Verwerfen**.
 - Die Zeile **Ganzer Bereich** unter jeder Überschrift vergibt oder entzieht einer Rolle alle Rechte des Bereichs mit
@@ -135,19 +136,48 @@ Wichtige Rechte im Überblick:
 
 ## Stammdaten
 
-**Verwaltung** → **Stammdaten** pflegt die Grundlagen, auf denen Formulare und Listen aufbauen:
+**Verwaltung** → **Stammdaten** pflegt die Grundlagen, auf denen Formulare und Listen aufbauen. Die Seite ist zweigeteilt:
+links die Übersicht aller Stammdaten, rechts die gewählte Liste zum Bearbeiten.
 
-- **Wertelisten**: Auswahllisten wie Objektart, Estrichart, Festigkeitsklasse, Aufbau, Dämmung, Heizungsart, Priorität
-  und Dokumentart, jeweils mit Bezeichnung, Kurzform, Schlüssel, Reihenfolge und Aktiv-Schalter.
+**Übersicht und Suche.** Die Übersicht ordnet die Stammdaten in Gruppen, jeweils mit kurzer Beschreibung und Anzahl der
+Einträge:
+
+| Gruppe | Inhalt |
+|---|---|
+| **Auswahllisten** | Estricharten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
+| **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben und, wenn das Modul eingeschaltet ist, Erstbegehung |
+| **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
+| **Stammdaten in anderen Bereichen** | Verweise auf Materialstamm, Lieferanten, Artikel, Kolonnen, Geräte, Status der Bauakte und Module |
+
+Das Suchfeld durchsucht alle Stammdaten, auch die Einträge der Listen: „Zement“ findet die Liste **Estricharten**, in der
+die Treffer dann gleich hervorgehoben sind. Ein Klick öffnet die Liste rechts daneben; mit der Vollbild-Schaltfläche
+nutzen Sie die ganze Breite, das Kreuz schließt sie wieder. Die Adresse merkt sich die gewählte Liste (z. B.
+`/verwaltung/stammdaten?bereich=liste-screedType`), Lesezeichen und Links führen direkt dorthin.
+
+**Bearbeiten direkt in der Tabelle.** Bezeichnung und Kurzform ändern Sie direkt in der Zeile, **Eintrag hinzufügen**
+hängt eine neue Zeile an. Die Reihenfolge ändern Sie mit den Pfeilen oder indem Sie eine Zeile an die neue Stelle
+ziehen. Sobald etwas geändert ist, erscheint unten die Leiste **Ungespeicherte Änderungen** mit **Speichern** und
+**Verwerfen**. Wechseln Sie mit ungespeicherten Änderungen zu einer anderen Liste oder verlassen die Seite, fragt
+EstrichONE vorher nach.
+
+**Aktiv statt Löschen.** Einträge von Wertelisten werden nicht gelöscht, sondern mit dem Schalter **Aktiv**
+ausgeschaltet. Inaktive Einträge stehen nicht mehr zur Auswahl, Bauakten, die sie bereits verwenden, zeigen sie weiter
+an. Textbausteine, Ordnervorlagen und Bauakten-Vorlagen haben ebenfalls einen Schalter **Aktiv**, der sofort gilt;
+löschen lässt sich nur ein inaktiver Eintrag.
+
+- **Auswahllisten** (Wertelisten): mit Bezeichnung, Kurzform, Schlüssel, Reihenfolge und Aktiv-Schalter. Den Schlüssel
+  vergibt EstrichONE beim ersten Speichern aus der Bezeichnung; er bleibt danach fest. **Neue Werteliste** legt eine
+  eigene Liste an.
 - **Formulare**: die Felder der **Basisdaten** (Kennwerte der Bauakte) und der **Erstbegehung** (Prüfpunkte,
-  Messwerte). Mit **Feld hinzufügen** und **Gruppe anlegen** passen Sie die Formulare an Ihren Betrieb an.
+  Messwerte). Beschriftungen ändern Sie direkt in der Tabelle, **Feld hinzufügen** und **Gruppe anlegen** ergänzen das
+  Formular, Pfeile und Ziehen ändern die Reihenfolge.
 - **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die jede Bauakte ganz oben zeigt, im Web wie in der
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
-  Basisdaten, die Pfeile ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die Auswahl für
-  alle. Alle übrigen Felder stehen in der Bauakte unter **Alle Basisdaten**. Ab Werk gilt die Vorgabe Estrichart,
-  Nenndicke, Gesamtfläche, Fußbodenheizung und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin zurück.
-  Die **Bemerkungen** sind kein wählbares Feld: Sie stehen in jeder Bauakte immer sichtbar, auch wenn noch nichts
-  eingetragen ist.
+  Basisdaten, Pfeile und Ziehen ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die
+  Auswahl für alle. Alle übrigen Felder stehen in der Bauakte unter **Alle Basisdaten**. Ab Werk gilt die Vorgabe
+  Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung und Wunschtermin; **Vorgabe wiederherstellen** kehrt dorthin
+  zurück. Die **Bemerkungen** sind kein wählbares Feld: Sie stehen in jeder Bauakte immer sichtbar, auch wenn noch
+  nichts eingetragen ist.
 - **Textbausteine**: wiederkehrende Texte für Notizen, Helpdesk-Antworten und Schreiben.
 - **Ordnervorlagen**: Unterordner, die in jeder neuen Bauakte angelegt werden.
 - **Bauakten-Vorlagen**: Vorlagen mit Ordnern, Räumen und Kennwerten für typische Objekte (z. B. „Einfamilienhaus mit
@@ -257,8 +287,9 @@ den Apps. **Beauftragt**, **In Ausführung**, **Abgeschlossen** und **Storniert*
 abschalten: Sie sind Ziel von „Übernehmen“ und „Reaktivieren“, der grobe Status vieler Phasen für ältere Apps, Abschluss
 und Archiv bzw. das Stornieren mit Grund. Bauakten, die bereits in einem deaktivierten Status stehen, behalten ihn und
 zeigen ihn weiter an. Ist **Anfrage** deaktiviert, legt der Assistent nur Bauakten als Auftrag an. **Trocknung** und
-**Belegreif** sind auf dem Server vorerst deaktiviert und erscheinen hier weder als Schalter noch als Regel; ihre Auswahl
-bleibt gespeichert und gilt wieder, sobald der Server sie freischaltet (Serverschalter `EstrichOne:Bauakten:DryingPhases`).
+**Belegreif** gibt es nur mit dem Modul **Trocknung und Belegreife** (Abschnitt Module). Ist es ausgeschaltet,
+erscheinen sie hier weder als Schalter noch als Regel; ihre Auswahl bleibt gespeichert und gilt wieder, sobald das Modul
+eingeschaltet wird.
 
 **Automatische Statuswechsel:** Die Liste enthält alle Regeln der automatischen Statuswechsel mit Schalter und kurzer Erklärung. Vorgabe: an für
 alle eindeutigen Regeln; **Geplant auch aus Anfrage** und **In Ausführung bei Fotos und Erstbegehung** sind zunächst aus,
@@ -341,6 +372,16 @@ Dokumentation, Kommunikation und Service). Die Schalter wirken **sofort** für a
   *Personal*, *Bestellungen* braucht *Material und Lieferanten*, *Maschinen und Fahrzeuge* braucht *Disposition und
   Kolonnenplanung*, *Tankbelege* braucht *Maschinen und Fahrzeuge*. Abhängige Module gehen beim Ausschalten mit aus; beim Einschalten kommen fehlende Voraussetzungen
   nach Rückfrage mit.
+- **Erstbegehung** (Baustelle und Dokumentation): Ausgeschaltet entfallen der Hinweis „Erstbegehung: Offen“ im Kopf der
+  Bauakte, der Reiter **Erstbegehung** mit Erfassen, Planen und „Nicht erforderlich“, das Erstbegehungsprotokoll als PDF
+  und die Terminart **Erstbegehung** in Planung, Disposition und Teamplaner, im Web wie in den Apps. Bereits geplante
+  Erstbegehungstermine werden ausgeblendet, neue lassen sich nicht anlegen. Erfasste Erstbegehungen, Vermerke und
+  Termine bleiben gespeichert und sind nach dem Einschalten wieder da.
+- **Trocknung und Belegreife** (Baustelle und Dokumentation, ab Werk aus): schaltet die Status **Trocknung** und
+  **Belegreif** samt Belegreifheizen und den zugehörigen automatischen Statuswechseln frei. Ausgeschaltet stehen
+  Bauakten in diesen Status wieder auf **In Ausführung**; nach dem Einschalten sind die Status wieder wählbar. Der
+  frühere Serverschalter `EstrichOne:Bauakten:DryingPhases` gilt nur noch als Vorgabe, solange der Schalter hier nie
+  betätigt wurde.
 - **Immer aktiv** sind Bauakten, Kunden und Kontakte, Benutzer und Rechte, Einstellungen und Sicherung.
 - **Lexware Office** ist nach der Installation ausgeschaltet und wird erst mit hinterlegtem API-Schlüssel eingeschaltet
   (Kapitel „Lexware Office“).

@@ -15,7 +15,7 @@ internal sealed class DocumentationHints(EstrichOneDbContext db, Organization.Ex
         var hints = new List<BauakteHint>();
         if (!(await settings.GetAsync(cancellationToken)).Modules.Inspections)
         {
-            return hints; // Modul Erstbegehung und Protokolle abgeschaltet
+            return hints; // Modul Erstbegehung abgeschaltet
         }
 
         var inspections = await db.Set<Inspection>().AsNoTracking().Where(i => i.BauakteId == bauakte.Id)

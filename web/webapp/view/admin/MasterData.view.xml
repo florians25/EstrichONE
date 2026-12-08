@@ -1,126 +1,171 @@
-<mvc:View controllerName="estrichone.controller.admin.MasterData" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" height="100%">
-	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" class="eoAdmin">
-		<f:title>
-			<f:DynamicPageTitle>
-				<f:heading><Title text="{i18n>nav.masterData}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="Auswahllisten, Formulare für Basisdaten und Erstbegehung, Textbausteine und Vorlagen"/></f:expandedContent>
-				<f:actions>
-					<Button text="{view>/addText}" icon="sap-icon://add" type="Emphasized" press=".onAdd" visible="{= ${view>/canManage} &amp;&amp; !!${view>/addText} }"/>
-				</f:actions>
-			</f:DynamicPageTitle>
-		</f:title>
-		<f:content>
-			<VBox>
-				<MessageStrip id="adminStatus" text="{view>/status/text}" type="{view>/status/type}" customIcon="{view>/status/icon}" showIcon="true"
-					visible="{= !!${view>/status} }" class="eoAdminStatus"/>
-				<FlexBox class="eoMasterData" alignItems="Start">
-					<VBox class="eoMdNav" width="16rem">
-						<List mode="SingleSelectMaster" selectionChange=".onNav" class="eoMdNavList" showSeparators="None">
-							<GroupHeaderListItem title="Auswahllisten"/>
-							<StandardListItem title="Wertelisten" icon="sap-icon://list" selected="{= ${view>/tab} === 'valueList' }" info="{= String(${view>/listCount} || '') }"><customData><core:CustomData key="tab" value="valueList"/></customData></StandardListItem>
-							<GroupHeaderListItem title="Formulare"/>
-							<StandardListItem title="Basisdaten" icon="sap-icon://form" selected="{= ${view>/tab} === 'form' }"><customData><core:CustomData key="tab" value="form"/></customData></StandardListItem>
-							<StandardListItem id="keyFieldsNav" title="Wichtigste Angaben" icon="sap-icon://favorite-list" selected="{= ${view>/tab} === 'keyFields' }" info="{= ${view>/keyFields}.length + '/' + ${view>/keyFieldsMax} }"><customData><core:CustomData key="tab" value="keyFields"/></customData></StandardListItem>
-							<StandardListItem title="Erstbegehung" icon="sap-icon://inspection" selected="{= ${view>/tab} === 'inspectionForm' }"><customData><core:CustomData key="tab" value="inspectionForm"/></customData></StandardListItem>
-							<GroupHeaderListItem title="Vorlagen und Texte"/>
-							<StandardListItem title="Textbausteine" icon="sap-icon://text" selected="{= ${view>/tab} === 'textBlock' }" info="{= String(${view>/textBlock}.length) }"><customData><core:CustomData key="tab" value="textBlock"/></customData></StandardListItem>
-							<StandardListItem title="Ordnervorlagen" icon="sap-icon://folder" selected="{= ${view>/tab} === 'folderTemplate' }" info="{= String(${view>/folderTemplate}.length) }"><customData><core:CustomData key="tab" value="folderTemplate"/></customData></StandardListItem>
-							<StandardListItem title="Bauakten-Vorlagen" icon="sap-icon://copy" selected="{= ${view>/tab} === 'bauakteTemplate' }" info="{= String(${view>/bauakteTemplate}.length) }"><customData><core:CustomData key="tab" value="bauakteTemplate"/></customData></StandardListItem>
-						</List>
+<mvc:View controllerName="estrichone.controller.admin.MasterData" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+	xmlns:dnd="sap.ui.core.dnd" height="100%">
+	<!-- Stammdaten als List Report mit Detailseite: links alle Stammdaten in Gruppen mit Suche, rechts das gewählte Stammdatum. -->
+	<f:FlexibleColumnLayout id="fcl" layout="{view>/layout}" backgroundDesign="Solid" class="eoAdmin eoMasterData">
+		<f:beginColumnPages>
+			<f:DynamicPage id="listPage" toggleHeaderOnTitleClick="false" class="eoMdListPage">
+				<f:title>
+					<f:DynamicPageTitle>
+						<f:heading><Title text="{i18n>nav.masterData}" level="H1"/></f:heading>
+						<f:expandedContent><Text text="Auswahllisten, Formulare und Vorlagen für alle Benutzer in Web und Apps."/></f:expandedContent>
+						<f:actions>
+							<Button id="newListButton" text="Neue Werteliste" icon="sap-icon://add" press=".onNewList" visible="{view>/canManage}"/>
+						</f:actions>
+					</f:DynamicPageTitle>
+				</f:title>
+				<f:header>
+					<f:DynamicPageHeader pinnable="false">
+						<SearchField id="mdSearch" value="{view>/query}" liveChange=".onSearch" search=".onSearchSubmit" width="100%"
+							placeholder="Stammdaten durchsuchen, z. B. CAF, Nenndicke, Bad" ariaLabelledBy="mdSearchLabel"/>
+					</f:DynamicPageHeader>
+				</f:header>
+				<f:content>
+					<VBox renderType="Bare">
+						<List id="mdList" mode="SingleSelectMaster" selectionChange=".onSelect" showSeparators="Inner" class="eoMdList"
+							noDataText="Keine Stammdaten passen zu Ihrer Suche."/>
 					</VBox>
-					<VBox class="eoMdContent">
-						<layoutData><FlexItemData growFactor="1" minWidth="0"/></layoutData>
-						<Title text="{view>/tabTitle}" level="H2" class="sapUiSmallMarginBottom"/>
-					<VBox visible="{= ${view>/tab} === 'valueList' }" class="eoMdPane">
-							<OverflowToolbar style="Clear">
-								<Label text="Liste" labelFor="listSelect"/>
-								<Select id="listSelect" selectedKey="{view>/list}" items="{view>/lists}" change=".onListChange" width="16rem">
-									<core:Item key="{view>key}" text="{view>text}"/>
-								</Select>
-								<ToolbarSpacer/>
-								<Button text="Neue Liste" icon="sap-icon://add-folder" press=".onNewList" visible="{view>/canManage}"/>
-							</OverflowToolbar>
-							<Table items="{view>/listItems}" noDataText="Diese Liste ist leer." popinLayout="GridSmall" class="eoDenseTable">
+				</f:content>
+			</f:DynamicPage>
+		</f:beginColumnPages>
+		<f:midColumnPages>
+			<f:DynamicPage id="detailPage" toggleHeaderOnTitleClick="false" showFooter="{view>/dirty}" class="eoMdDetailPage">
+				<f:title>
+					<f:DynamicPageTitle>
+						<f:heading><Title id="detailTitle" text="{view>/entry/title}" level="H2"/></f:heading>
+						<f:expandedContent><Text text="{view>/entry/description}"/></f:expandedContent>
+						<f:snappedContent><Text text="{view>/entry/description}"/></f:snappedContent>
+						<f:actions>
+							<Button id="detailAdd" text="{view>/addText}" icon="sap-icon://add" type="Emphasized" press=".onAdd"
+								visible="{= ${view>/canManage} &amp;&amp; !!${view>/addText} }"/>
+						</f:actions>
+						<f:navigationActions>
+							<Button id="detailFull" icon="{= ${view>/layout} === 'MidColumnFullScreen' ? 'sap-icon://exit-full-screen' : 'sap-icon://full-screen' }" type="Transparent"
+								press=".onFullScreen" tooltip="{= ${view>/layout} === 'MidColumnFullScreen' ? 'Vollbild beenden' : 'Vollbild' }"/>
+							<Button id="detailClose" icon="sap-icon://decline" type="Transparent" press=".onClose" tooltip="Schließen"/>
+						</f:navigationActions>
+					</f:DynamicPageTitle>
+				</f:title>
+				<f:content>
+					<VBox renderType="Bare" class="eoMdDetail">
+						<!-- Werteliste: Einträge direkt in der Tabelle bearbeiten, ziehen oder mit Pfeilen sortieren, aktivieren statt löschen. -->
+						<VBox id="valueListPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'valueList' }">
+							<MessageStrip text="Deaktivierte Einträge stehen für neue Eingaben nicht mehr zur Wahl; bereits erfasste Werte bleiben erhalten."
+								type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
+							<Table id="valueTable" items="{path: 'view>/rows', templateShareable: false}" noDataText="Diese Liste ist leer." popinLayout="GridSmall"
+								class="eoDenseTable eoMdTable" sticky="ColumnHeaders,HeaderToolbar">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<SearchField id="valueFilter" value="{view>/filter}" liveChange=".onFilter" width="16rem" placeholder="In der Liste suchen"/>
+										<ToolbarSpacer/>
+										<Text text="{view>/rowsInfo}" class="eoMuted"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<dragDropConfig>
+									<dnd:DragDropInfo sourceAggregation="items" targetAggregation="items" dropPosition="Between" drop=".onDropValue"
+										enabled="{= ${view>/canManage} &amp;&amp; !${view>/filter} }"/>
+								</dragDropConfig>
 								<columns>
+									<Column width="2.5rem" hAlign="Center"><Text text="Nr."/></Column>
 									<Column><Text text="Bezeichnung"/></Column>
-									<Column width="8rem"><Text text="Kurzform"/></Column>
+									<Column width="9rem"><Text text="Kurzform"/></Column>
 									<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Schlüssel"/></Column>
-									<Column width="6rem"><Text text="Aktiv"/></Column>
-									<Column width="10rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
+									<Column width="5rem" hAlign="Center"><Text text="Aktiv"/></Column>
+									<Column width="6rem" hAlign="End" visible="{view>/canManage}"><Text text="Reihenfolge"/></Column>
 								</columns>
 								<items>
-									<ColumnListItem>
-										<Text text="{view>label}"/>
-										<Text text="{= ${view>shortLabel} || '–' }"/>
-										<Text text="{view>key}" class="eoMuted eoTabular"/>
-										<Switch state="{view>isActive}" change=".onToggleItem" enabled="{view>/canManage}" customTextOn=" " customTextOff=" "/>
-										<HBox justifyContent="End">
-											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="Nach oben" press=".onMoveItem">
+									<ColumnListItem highlight="{= ${view>isNew} ? 'Information' : 'None' }">
+										<Text text="{view>position}" class="eoMuted eoTabular"/>
+										<Input value="{view>label}" valueLiveUpdate="true" liveChange=".onValueEdit" editable="{view>/canManage}" maxLength="200" required="true"
+											valueState="{= ${view>label}.trim() || ${view>isNew} ? 'None' : 'Error' }" valueStateText="Bitte eine Bezeichnung angeben." ariaLabelledBy="valueLabelHeader"/>
+										<Input value="{view>shortLabel}" valueLiveUpdate="true" liveChange=".onValueEdit" editable="{view>/canManage}" maxLength="30" placeholder="z. B. CT"
+											ariaLabelledBy="valueShortHeader"/>
+										<Text text="{= ${view>isNew} ? 'wird beim Speichern vergeben' : ${view>key} }" class="eoMuted eoTabular"/>
+										<Switch state="{view>isActive}" change=".onValueEdit" enabled="{view>/canManage}" customTextOn=" " customTextOff=" "
+											tooltip="{= ${view>isActive} ? 'Aktiv: zum Deaktivieren tippen' : 'Inaktiv: zum Aktivieren tippen' }"/>
+										<HBox justifyContent="End" renderType="Bare">
+											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>label} nach oben" press=".onMoveValue"
+												enabled="{= !${view>/filter} &amp;&amp; ${view>position} > 1 }">
 												<customData><core:CustomData key="dir" value="-1"/></customData>
 											</Button>
-											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="Nach unten" press=".onMoveItem">
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>label} nach unten" press=".onMoveValue"
+												enabled="{= !${view>/filter} &amp;&amp; ${view>position} &lt; ${view>/rows}.length }">
 												<customData><core:CustomData key="dir" value="1"/></customData>
 											</Button>
-											<Button icon="sap-icon://edit" type="Transparent" tooltip="Umbenennen" press=".onEditItem"/>
 										</HBox>
 									</ColumnListItem>
 								</items>
 							</Table>
-											</VBox>
-					<VBox visible="{= ${view>/tab} === 'form' || ${view>/tab} === 'inspectionForm' }" class="eoMdPane">
-							<MessageStrip text="{view>/formHint}"
-								type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
-							<OverflowToolbar style="Clear">
-								<Button text="Feld hinzufügen" icon="sap-icon://add" press=".onAddField" visible="{view>/canManage}"/>
-								<Button text="Gruppe anlegen" icon="sap-icon://add-folder" press=".onAddGroup" visible="{view>/canManage}"/>
-								<ToolbarSpacer/>
-								<Button text="Formular speichern" type="Emphasized" icon="sap-icon://save" press=".onSaveForm" enabled="{view>/formDirty}" visible="{view>/canManage}"/>
-							</OverflowToolbar>
-							<Table items="{view>/formRows}" popinLayout="GridSmall" contextualWidth="Auto" class="eoDenseTable">
+						</VBox>
+
+						<!-- Formulare (Basisdaten, Erstbegehung): Felder in Gruppen, Beschriftung direkt ändern, ziehen oder mit Pfeilen sortieren. -->
+						<VBox id="formPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'form' }">
+							<MessageStrip text="{view>/formHint}" type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
+							<Table id="formTable" items="{path: 'view>/formRows', templateShareable: false}" popinLayout="GridSmall" contextualWidth="Auto"
+								class="eoDenseTable eoMdTable" sticky="ColumnHeaders,HeaderToolbar">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<SearchField id="formFilter" value="{view>/filter}" liveChange=".onFilter" width="16rem" placeholder="Feld suchen"/>
+										<ToolbarSpacer/>
+										<Button text="Gruppe anlegen" icon="sap-icon://add-folder" press=".onAddGroup" visible="{view>/canManage}"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<dragDropConfig>
+									<dnd:DragDropInfo sourceAggregation="items" targetAggregation="items" dropPosition="Between" drop=".onDropForm"
+										enabled="{= ${view>/canManage} &amp;&amp; !${view>/filter} }"/>
+								</dragDropConfig>
 								<columns>
 									<Column><Text text="Feld"/></Column>
-									<Column width="7rem"><Text text="Typ"/></Column>
-									<Column width="4rem" hAlign="Center"><Text text="Pflicht"/></Column>
-									<Column width="4rem" hAlign="Center"><Text text="{= ${view>/tab} === 'inspectionForm' ? 'Fotos' : 'Badge' }"/></Column>
-									<Column width="9.5rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
+									<Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Typ"/></Column>
+									<Column width="4.5rem" hAlign="Center"><Text text="Pflicht"/></Column>
+									<Column width="4.5rem" hAlign="Center"><Text text="{= ${view>/entry/form} === 'erstbegehung' ? 'Fotos' : 'Badge' }"/></Column>
+									<Column width="10rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
 								</columns>
 								<items>
-									<ColumnListItem highlight="{= ${view>group} ? 'Information' : 'None' }">
-										<VBox>
-											<Title text="{view>label}" level="H4" visible="{view>group}"/>
-											<Text text="{view>label}" visible="{= !${view>group} }"/>
-											<Text text="{= (${view>builtin} ? 'eingebaut' : 'eigenes Feld') + (${view>listText} ? ', ' + ${view>listText} : '') }" class="eoMuted" visible="{= !${view>group} }"/>
+									<ColumnListItem highlight="{= ${view>group} ? 'Information' : 'None' }" class="{= ${view>group} ? 'eoMdGroupRow' : '' }">
+										<VBox renderType="Bare">
+											<Input value="{view>label}" valueLiveUpdate="true" liveChange=".onFormLabel" editable="{view>/canManage}" maxLength="100"
+												valueState="{= ${view>label}.trim() ? 'None' : 'Error' }" valueStateText="Bitte eine Beschriftung angeben." class="{= ${view>group} ? 'eoMdGroupInput' : '' }"/>
+											<Text text="{view>infoText}" class="eoMuted" visible="{= !!${view>infoText} }"/>
 										</VBox>
 										<Text text="{view>typeText}"/>
 										<CheckBox selected="{view>required}" visible="{= !${view>group} }" select=".onFormFlag" enabled="{view>/canManage}"/>
 										<CheckBox selected="{view>badge}" visible="{= !${view>group} }" select=".onFormFlag" enabled="{view>/canManage}"/>
-										<HBox justifyContent="End">
-											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="Nach oben" press=".onMoveRow">
+										<HBox justifyContent="End" renderType="Bare">
+											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>label} nach oben" press=".onMoveRow" enabled="{= !${view>/filter} }">
 												<customData><core:CustomData key="dir" value="-1"/></customData>
 											</Button>
-											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="Nach unten" press=".onMoveRow">
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>label} nach unten" press=".onMoveRow" enabled="{= !${view>/filter} }">
 												<customData><core:CustomData key="dir" value="1"/></customData>
 											</Button>
-											<Button icon="sap-icon://edit" type="Transparent" tooltip="Bearbeiten" press=".onEditRow"/>
-											<Button icon="sap-icon://delete" type="Transparent" tooltip="Entfernen" press=".onRemoveRow"/>
+											<Button icon="sap-icon://edit" type="Transparent" tooltip="{view>label} bearbeiten" press=".onEditRow"/>
+											<Button icon="sap-icon://delete" type="Transparent" tooltip="{view>label} entfernen" press=".onRemoveRow"/>
 										</HBox>
 									</ColumnListItem>
 								</items>
 							</Table>
-											</VBox>
-					<VBox id="keyFieldsPane" visible="{= ${view>/tab} === 'keyFields' }" class="eoMdPane">
-							<MessageStrip text="Diese Angaben stehen in jeder Bauakte ganz oben unter „Wichtigste Angaben“, im Web wie in der iPhone- und Android-App, in dieser Reihenfolge. Wählen Sie bis zu fünf Felder. Alle übrigen Felder stehen darunter unter „Alle Basisdaten“. Die Bemerkungen sind immer sichtbar und deshalb nicht wählbar."
+						</VBox>
+
+						<!-- Wichtigste Angaben: bis zu fünf Felder in fester Reihenfolge. -->
+						<VBox id="keyFieldsPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'keyFields' }">
+							<MessageStrip text="Diese Felder stehen in jeder Bauakte ganz oben, im Web und in den Apps, in dieser Reihenfolge. Alle übrigen stehen unter „Alle Basisdaten“."
 								type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
-							<OverflowToolbar style="Clear">
-								<Button id="keyFieldAdd" text="Feld hinzufügen" icon="sap-icon://add" press=".onAddKeyField" visible="{view>/canManage}"
-									enabled="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} &amp;&amp; ${view>/keyFieldChoices}.length > 0 }"
-									tooltip="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} ? 'Feld zu den Wichtigsten Angaben hinzufügen' : 'Es sind bereits ' + ${view>/keyFieldsMax} + ' Felder gewählt.' }"/>
-								<Button text="Vorgabe wiederherstellen" icon="sap-icon://reset" press=".onResetKeyFields" visible="{view>/canManage}" enabled="{= !${view>/keyFieldsDefault} || ${view>/keyFieldsDirty} }"/>
-								<ToolbarSpacer/>
-								<ObjectStatus text="Vorgabe" state="Information" visible="{= ${view>/keyFieldsDefault} &amp;&amp; !${view>/keyFieldsDirty} }"/>
-								<Button id="keyFieldSave" text="Speichern" type="Emphasized" icon="sap-icon://save" press=".onSaveKeyFields" enabled="{view>/keyFieldsDirty}" visible="{view>/canManage}"/>
-							</OverflowToolbar>
-							<Table id="keyFieldTable" items="{view>/keyFields}" noDataText="Keine Wichtigsten Angaben gewählt. Alle Felder stehen unter „Alle Basisdaten“." popinLayout="GridSmall" class="eoDenseTable">
+							<Table id="keyFieldTable" items="{path: 'view>/keyFields', templateShareable: false}" noDataText="Keine Wichtigsten Angaben gewählt. Alle Felder stehen unter „Alle Basisdaten“."
+								popinLayout="GridSmall" class="eoDenseTable eoMdTable">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<ObjectStatus text="Vorgabe" state="Information" visible="{= ${view>/keyFieldsDefault} &amp;&amp; !${view>/dirty} }"/>
+										<Text text="{= ${view>/keyFields}.length + ' von ' + ${view>/keyFieldsMax} + ' Feldern' }" class="eoMuted"/>
+										<ToolbarSpacer/>
+										<Button text="Vorgabe wiederherstellen" icon="sap-icon://reset" press=".onResetKeyFields" visible="{view>/canManage}"
+											enabled="{= !${view>/keyFieldsDefault} || ${view>/dirty} }"/>
+										<Button id="keyFieldAdd" text="Feld hinzufügen" icon="sap-icon://add" press=".onAddKeyField" visible="{view>/canManage}"
+											enabled="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} &amp;&amp; ${view>/keyFieldChoices}.length > 0 }"
+											tooltip="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} ? 'Feld zu den Wichtigsten Angaben hinzufügen' : 'Es sind bereits ' + ${view>/keyFieldsMax} + ' Felder gewählt.' }"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<dragDropConfig>
+									<dnd:DragDropInfo sourceAggregation="items" targetAggregation="items" dropPosition="Between" drop=".onDropKeyField" enabled="{view>/canManage}"/>
+								</dragDropConfig>
 								<columns>
 									<Column width="3rem"><Text text="Platz"/></Column>
 									<Column><Text text="Feld"/></Column>
@@ -129,14 +174,15 @@
 								</columns>
 								<items>
 									<ColumnListItem>
-										<Text text="{view>position}"/>
+										<Text text="{view>position}" class="eoTabular"/>
 										<Text text="{view>label}"/>
 										<Text text="{view>group}" class="eoMuted"/>
-										<HBox justifyContent="End">
+										<HBox justifyContent="End" renderType="Bare">
 											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>label} nach oben" press=".onMoveKeyField" enabled="{= ${view>position} > 1 }">
 												<customData><core:CustomData key="dir" value="-1"/></customData>
 											</Button>
-											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>label} nach unten" press=".onMoveKeyField" enabled="{= ${view>position} &lt; ${view>/keyFields}.length }">
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>label} nach unten" press=".onMoveKeyField"
+												enabled="{= ${view>position} &lt; ${view>/keyFields}.length }">
 												<customData><core:CustomData key="dir" value="1"/></customData>
 											</Button>
 											<Button icon="sap-icon://decline" type="Transparent" tooltip="{view>label} entfernen" press=".onRemoveKeyField"/>
@@ -144,73 +190,65 @@
 									</ColumnListItem>
 								</items>
 							</Table>
-											</VBox>
-					<VBox visible="{= ${view>/tab} === 'textBlock' }" class="eoMdPane">
-							<Table items="{view>/textBlock}" noDataText="Noch keine Textbausteine." popinLayout="GridSmall">
+						</VBox>
+
+						<!-- Textbausteine und Vorlagen: Inhalt im Dialog, Aktiv und Reihenfolge direkt in der Tabelle; Löschen erst nach Deaktivieren. -->
+						<VBox id="catalogPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'catalog' }">
+							<Table id="catalogTable" items="{path: 'view>/catalogRows', templateShareable: false}" noDataText="{view>/catalogEmpty}" popinLayout="GridSmall"
+								class="eoDenseTable eoMdTable" sticky="ColumnHeaders,HeaderToolbar">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<SearchField id="catalogFilter" value="{view>/filter}" liveChange=".onFilter" width="16rem" placeholder="Suchen"/>
+										<ToolbarSpacer/>
+										<Text text="{view>/rowsInfo}" class="eoMuted"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<dragDropConfig>
+									<dnd:DragDropInfo sourceAggregation="items" targetAggregation="items" dropPosition="Between" drop=".onDropCatalog"
+										enabled="{= ${view>/canManage} &amp;&amp; !${view>/filter} }"/>
+								</dragDropConfig>
 								<columns>
 									<Column width="30%"><Text text="Name"/></Column>
-									<Column><Text text="Text"/></Column>
-									<Column width="7rem" minScreenWidth="36rem" demandPopin="true"><Text text="Status"/></Column>
-									<Column width="9rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
+									<Column><Text text="Inhalt"/></Column>
+									<Column width="5rem" hAlign="Center"><Text text="Aktiv"/></Column>
+									<Column width="11rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
 								</columns>
 								<items>
-									<ColumnListItem>
+									<ColumnListItem type="{= ${view>/canManage} ? 'Active' : 'Inactive' }" press=".onEdit">
 										<Text text="{view>name}"/>
-										<Text text="{view>content/text}" maxLines="3"/>
-										<ObjectStatus text="{= ${view>isActive} ? 'Aktiv' : 'Inaktiv' }" state="{= ${view>isActive} ? 'Success' : 'None' }"/>
-										<HBox justifyContent="End">
-											<Button icon="sap-icon://edit" type="Transparent" tooltip="Bearbeiten" press=".onEdit"/>
-											<Button icon="sap-icon://delete" type="Transparent" tooltip="Löschen" press=".onDelete"/>
+										<Text text="{view>preview}" maxLines="2" class="eoMuted"/>
+										<Switch state="{path: 'view>isActive', mode: 'OneWay'}" change=".onToggleCatalog" enabled="{view>/canManage}" customTextOn=" " customTextOff=" "
+											tooltip="{= ${view>isActive} ? 'Aktiv: zum Deaktivieren tippen' : 'Inaktiv: zum Aktivieren tippen' }"/>
+										<HBox justifyContent="End" renderType="Bare">
+											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>name} nach oben" press=".onMoveCatalog"
+												enabled="{= !${view>/filter} &amp;&amp; ${view>position} > 1 }">
+												<customData><core:CustomData key="dir" value="-1"/></customData>
+											</Button>
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>name} nach unten" press=".onMoveCatalog"
+												enabled="{= !${view>/filter} &amp;&amp; ${view>position} &lt; ${view>/catalogRows}.length }">
+												<customData><core:CustomData key="dir" value="1"/></customData>
+											</Button>
+											<Button icon="sap-icon://edit" type="Transparent" tooltip="{view>name} bearbeiten" press=".onEdit"/>
+											<Button icon="sap-icon://delete" type="Transparent" tooltip="{view>name} löschen" press=".onDelete" visible="{= !${view>isActive} }"/>
 										</HBox>
 									</ColumnListItem>
 								</items>
 							</Table>
-											</VBox>
-					<VBox visible="{= ${view>/tab} === 'folderTemplate' }" class="eoMdPane">
-							<Table items="{view>/folderTemplate}" noDataText="Noch keine Ordnervorlagen. Angelegte Unterordner werden in jeder Bauakte angeboten." popinLayout="GridSmall">
-								<columns>
-									<Column width="30%"><Text text="Name"/></Column>
-									<Column width="12rem" minScreenWidth="40rem" demandPopin="true"><Text text="Dokumentart"/></Column>
-									<Column><Text text="Unterordner"/></Column>
-									<Column width="9rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
-								</columns>
-								<items>
-									<ColumnListItem>
-										<Text text="{view>name}"/>
-										<Text text="{view>categoryText}"/>
-										<Text text="{view>foldersText}"/>
-										<HBox justifyContent="End">
-											<Button icon="sap-icon://edit" type="Transparent" tooltip="Bearbeiten" press=".onEdit"/>
-											<Button icon="sap-icon://delete" type="Transparent" tooltip="Löschen" press=".onDelete"/>
-										</HBox>
-									</ColumnListItem>
-								</items>
-							</Table>
-											</VBox>
-					<VBox visible="{= ${view>/tab} === 'bauakteTemplate' }" class="eoMdPane">
-							<Table items="{view>/bauakteTemplate}" noDataText="Noch keine Vorlagen. Vorlagen sind bei der Anlage einer Bauakte wählbar (Beschreibung und Räume)." popinLayout="GridSmall">
-								<columns>
-									<Column width="30%"><Text text="Name"/></Column>
-									<Column><Text text="Beschreibung"/></Column>
-									<Column minScreenWidth="40rem" demandPopin="true"><Text text="Räume"/></Column>
-									<Column width="9rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
-								</columns>
-								<items>
-									<ColumnListItem>
-										<Text text="{view>name}"/>
-										<Text text="{view>content/description}" maxLines="2"/>
-										<Text text="{view>roomsText}"/>
-										<HBox justifyContent="End">
-											<Button icon="sap-icon://edit" type="Transparent" tooltip="Bearbeiten" press=".onEdit"/>
-											<Button icon="sap-icon://delete" type="Transparent" tooltip="Löschen" press=".onDelete"/>
-										</HBox>
-									</ColumnListItem>
-								</items>
-							</Table>
-											</VBox>
+						</VBox>
 					</VBox>
-				</FlexBox>
-			</VBox>
-		</f:content>
-	</f:DynamicPage>
+				</f:content>
+				<f:footer>
+					<OverflowToolbar id="mdFooter">
+						<ObjectStatus id="dirtyStatus" text="Ungespeicherte Änderungen" state="Warning" icon="sap-icon://edit"/>
+						<ToolbarSpacer/>
+						<Button id="mdSave" text="Speichern" type="Emphasized" press=".onSave"/>
+						<Button id="mdDiscard" text="Verwerfen" press=".onDiscard"/>
+					</OverflowToolbar>
+				</f:footer>
+			</f:DynamicPage>
+		</f:midColumnPages>
+	</f:FlexibleColumnLayout>
+	<core:InvisibleText id="mdSearchLabel" text="Stammdaten durchsuchen"/>
+	<core:InvisibleText id="valueLabelHeader" text="Bezeichnung"/>
+	<core:InvisibleText id="valueShortHeader" text="Kurzform"/>
 </mvc:View>

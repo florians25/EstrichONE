@@ -49,9 +49,10 @@ internal static class ModuleEndpoints
             .RequirePermission(Permissions.SettingsManage);
     }
 
-    internal static ModulesResponse Overview(ModuleSettings stored, long version, ModuleAvailabilityOptions availability, bool lexwareSyncPreference = false)
+    internal static ModulesResponse Overview(ModuleSettings stored, long version, ModuleAvailabilityOptions availability, bool lexwareSyncPreference = false,
+        PhaseAvailabilityOptions? phases = null)
     {
-        var settings = stored.Effective(availability.Unavailable);
+        var settings = (phases ?? new()).Apply(stored).Effective(availability.Unavailable);
         return new(
             AppModules.All.Select(m => new ModuleStateResponse(m.Key, m.Area, m.Title, m.Description, m.Core || settings.IsEnabled(m.Key), m.Core,
                 m.Requires, AppModules.Dependents(m.Key).Where(d => availability.IsAvailable(d.Key)).Select(d => d.Key).ToList(),
@@ -60,16 +61,16 @@ internal static class ModuleEndpoints
     }
 
     private static async Task<Ok<ModulesResponse>> GetAsync(EstrichOneDbContext db, Contacts.Exports.ICustomerSyncDefault syncDefault,
-        IOptions<ModuleAvailabilityOptions> availability, CancellationToken cancellationToken)
+        IOptions<ModuleAvailabilityOptions> availability, IOptions<PhaseAvailabilityOptions> phases, CancellationToken cancellationToken)
     {
         var row = await db.Set<SystemSettingsRow>().AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         return TypedResults.Ok(Overview(SystemSettingsStore.Parse(row?.Data).Modules, row?.Version ?? 0, availability.Value,
-            await syncDefault.PreferenceAsync(cancellationToken)));
+            await syncDefault.PreferenceAsync(cancellationToken), phases.Value));
     }
 
     private static async Task<Results<Ok<ModulesResponse>, ProblemHttpResult>> SaveAsync(
         SaveModulesRequest request, EstrichOneDbContext db, IAuditLog audit, ICurrentUser currentUser, Contacts.Exports.ICustomerSyncDefault syncDefault,
-        IOptions<ModuleAvailabilityOptions> availability, CancellationToken cancellationToken)
+        IOptions<ModuleAvailabilityOptions> availability, IOptions<PhaseAvailabilityOptions> phases, CancellationToken cancellationToken)
     {
         var row = await db.Set<SystemSettingsRow>().SingleOrDefaultAsync(cancellationToken);
         if (row is not null && request.Version is { } version && version != row.Version)
@@ -80,7 +81,8 @@ internal static class ModuleEndpoints
         }
 
         var settings = SystemSettingsStore.Parse(row?.Data);
-        var modules = settings.Modules;
+        // „Trocknung und Belegreife“ ohne gespeicherten Schalter: Vorgabe des Serverschalters.
+        var modules = phases.Value.Apply(settings.Modules);
         foreach (var (key, on) in request.Modules)
         {
             // Früheres Modul „Status der Bauakte automatisch“: heute Einstellungen › Bauakten › Automatische Statuswechsel.
@@ -133,10 +135,10 @@ internal static class ModuleEndpoints
         }
 
         var saved = settings with { Modules = modules };
-        RecordChanges(audit, currentUser.UserId, settings.Modules, modules);
+        RecordChanges(audit, currentUser.UserId, phases.Value.Apply(settings.Modules), modules);
         row.Update(JsonSerializer.Serialize(saved, SystemSettingsStore.Json));
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(Overview(modules, row.Version, availability.Value, await syncDefault.PreferenceAsync(cancellationToken)));
+        return TypedResults.Ok(Overview(modules, row.Version, availability.Value, await syncDefault.PreferenceAsync(cancellationToken), phases.Value));
     }
 
     /// <summary>Erste verletzte Abhängigkeit als verständlicher Satz, sonst <c>null</c>.</summary>
