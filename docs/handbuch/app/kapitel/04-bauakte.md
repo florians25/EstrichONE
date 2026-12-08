@@ -279,7 +279,7 @@ Der eigene Bereich **Erstbegehung** der Bauakte zeigt den **Status** (**Offen**,
 **Nicht erforderlich**), den **Termin** aus der Planung des Büros (Einsatz mit der Terminart Erstbegehung, mit Kolonne
 und Uhrzeit), alle **Protokolle** sowie die **Fotos und Dokumente** der Erstbegehung (auch das vom Server abgelegte
 Protokoll-PDF). Von dort führen Sie die Erstbegehung durch oder vermerken **Erstbegehung nicht erforderlich**. Ist das
-Modul „Erstbegehung und Protokolle“ ausgeschaltet, entfällt der Bereich.
+Modul „Erstbegehung“ ausgeschaltet, entfallen der Bereich und der Hinweis „Erstbegehung fehlt“ in der Übersicht.
 
 1. Öffnen Sie **Erstbegehung** (in der Bauakte unter **Erfassen** oder im Bereich **Erstbegehung**).
 2. Setzen Sie bei jedem Prüfpunkt **In Ordnung**, **Mangel** oder **Entfällt**. Mit **Foto zu diesem Punkt**
@@ -487,8 +487,8 @@ dass noch nicht übertragene Zeilen fehlen.
 - **Status ändern** (Antippen des Status im Kopf): alle Status in Gruppen, **Vor dem Auftrag** (Anfrage, Angebot erstellt,
   Beauftragt), **Ausführung** (Geplant, In Ausführung), **Abschluss** (Abgenommen, Abgerechnet, Zur
   Abschlussprüfung, Abgeschlossen) und **Sonderstatus** (Angebot abgelehnt, Pausiert). Die App zeigt nur die Status, die
-  der Server anbietet: **Trocknung** und **Belegreif** sind vorerst deaktiviert, auf **In Ausführung** folgt
-  **Abgenommen**. CM-Messungen und der Stand der Räume werden weiter erfasst, ändern den Status aber nicht. Viele Wechsel
+  der Server anbietet: **Trocknung** und **Belegreif** gibt es nur mit dem Modul „Trocknung und Belegreife“, sonst folgt
+  auf **In Ausführung** direkt **Abgenommen**. CM-Messungen und der Stand der Räume werden weiter erfasst, ändern den Status aber nicht. Viele Wechsel
   macht EstrichONE automatisch, z. B. **In Ausführung** mit dem Bautagebuch und **Abgenommen** mit der unterschriebenen
   Abnahme. Mit einem älteren Server zeigt die App die bisherigen Status.
 - **Stornieren …** verlangt einen **Grund**. Die Bauakte bleibt mit Verlauf erhalten; Löschen ist nur im Büro möglich.

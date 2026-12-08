@@ -70,7 +70,8 @@
 							<Label text="Akten- und Kundennummer"/>
 							<Link id="setNumberRangesLink" text="Bauakte {view>/numbering/bauakte}, Kunde {view>/numbering/customer}. In „Nummernkreise“ ändern" press=".onNumberRanges"/>
 							<core:Title text="Vorgaben für neue Bauakten"/>
-							<Label text="Hinweis „Erstbegehung fehlt“"/><Switch state="{view>/s/bauakte/warnMissingInspection}" customTextOn=" " customTextOff=" "/>
+							<Label text="Hinweis „Erstbegehung fehlt“" visible="{= ${session>/modules/inspections} !== false }"/><Switch state="{view>/s/bauakte/warnMissingInspection}" customTextOn=" " customTextOff=" "
+								visible="{= ${session>/modules/inspections} !== false }"/>
 							<Label text="Vorgeschlagene Vorlage" labelFor="setTemplate"/>
 							<Select id="setTemplate" selectedKey="{view>/s/bauakte/defaultTemplateId}" items="{view>/templates}" forceSelection="false">
 								<core:Item key="{view>key}" text="{view>text}"/>

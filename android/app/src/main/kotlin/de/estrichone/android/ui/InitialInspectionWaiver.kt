@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
+import de.estrichone.core.AppModules
 import de.estrichone.core.Bauakte
 import de.estrichone.core.InitialInspection
 
@@ -75,7 +76,9 @@ fun WaiveInitialInspectionDialog(session: Session, bauakteId: String, onDismiss:
 fun InitialInspectionHint(session: Session, bauakte: Bauakte) {
     val inspections by session.local(bauakte.id) { session.service.inspections(bauakte.id) }
     var waiving by remember { mutableStateOf(false) }
-    val enabled = session.warnMissingInspection.collectAsState().value
+    // Hinweis nur mit Modul „Erstbegehung“ (Einstellungen › Module) und eingeschalteter Vorgabe des Büros.
+    val moduleOn = session.modules.collectAsState().value.isOn(AppModules.INSPECTIONS)
+    val enabled = session.warnMissingInspection.collectAsState().value && moduleOn
     if (!InitialInspection.showsMissingHint(bauakte, inspections, enabled)) return
     val canWaive = canWaiveInitialInspection(session)
     // Text oben, Aktion darunter (wie die Hinweiskarte auf iOS): beide Texte sind lang und sollen nicht mitten im Wort umbrechen.

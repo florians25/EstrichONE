@@ -266,6 +266,18 @@ export const assignmentKinds: Record<AssignmentKind, { text: string; color: stri
 	other: { text: "Sonstiges", color: "#94A3B8", icon: "sap-icon://overflow", activity: "" },
 };
 
+/** Module, ohne die eine Terminart nicht angeboten wird (Einstellungen › Module). */
+const assignmentKindModules: Partial<Record<AssignmentKind, string>> = { initialInspection: "inspections" };
+
+/**
+ * Terminarten zur Auswahl (Dialog, Filter, Legende): ohne die Arten abgeschalteter Module, z. B. „Erstbegehung“ ohne das Modul
+ * Erstbegehung. <paramref name="keep"/>: die Art eines vorhandenen Termins bleibt wählbar.
+ */
+export function offeredAssignmentKinds(moduleOn: (key: string) => boolean, keep?: string | null): [AssignmentKind, (typeof assignmentKinds)[AssignmentKind]][] {
+	return (Object.entries(assignmentKinds) as [AssignmentKind, (typeof assignmentKinds)[AssignmentKind]][])
+		.filter(([key]) => key === keep || !assignmentKindModules[key] || moduleOn(assignmentKindModules[key]!));
+}
+
 export const absenceKinds: Record<string, string> = {
 	vacation: "Urlaub", sick: "Krank", training: "Schulung", other: "Sonstiges", specialLeave: "Sonderurlaub", school: "Berufsschule",
 };

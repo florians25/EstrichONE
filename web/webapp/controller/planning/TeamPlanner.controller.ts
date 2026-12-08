@@ -13,7 +13,7 @@ import { showToast } from "../../util/toast";
 import type { RouteMatch } from "../../util/router";
 import { get, post } from "../../util/api";
 import { addDays, isoDay, mondayOf, parseDay } from "../../util/days";
-import { absenceKinds, assignmentKinds } from "../../util/labels";
+import { absenceKinds, assignmentKinds, offeredAssignmentKinds } from "../../util/labels";
 import { draftOf, newDraft, openAssignment, planningChanged, planningLookups } from "../../util/assignmentDialog";
 import { askScope, openEventDialog } from "../../util/calendarDialog";
 import { session } from "../../util/session";
@@ -55,7 +55,7 @@ export default class TeamPlanner extends BaseController {
 		this.local({
 			startDate: new Date(), viewKey: "tag", rowsMode: "kolonnen", canPlan: false, busy: false, error: "", rows: [], conflicts: [], conflictText: "",
 			subtitle: "", search: "", showEvents: true, showAbsences: true,
-			legend: [...Object.values(assignmentKinds).map((k) => ({ color: k.color, text: k.text })), { color: calendarEventKinds.appointment.color, text: "Termin (Kalender)" }],
+			legend: [...offeredAssignmentKinds((k) => session.moduleOn(k)).map(([, k]) => ({ color: k.color, text: k.text })), { color: calendarEventKinds.appointment.color, text: "Termin (Kalender)" }],
 		});
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
 	}

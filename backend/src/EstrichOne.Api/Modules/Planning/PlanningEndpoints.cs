@@ -87,7 +87,7 @@ internal static class PlanningEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
         planning.MapPut("/assignments/{id:guid}", SaveAssignmentAsync).WithName("SaveAssignment")
             .WithSummary("Einsatz anlegen oder ändern; Antwort enthält Konflikthinweise")
-            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.PlanningManage);
         planning.MapPost("/assignments/{id:guid}/move", MoveAssignmentAsync).WithName("MoveAssignment")
             .WithSummary("Teamplaner: Tag/Uhrzeit ändern (Ziehen, Dauer ziehen), Kolonne wechseln oder Person tauschen; Antwort mit Konflikthinweisen")
@@ -259,11 +259,19 @@ internal static class PlanningEndpoints
 
     private static async Task<Results<Ok<AssignmentView>, ProblemHttpResult>> SaveAssignmentAsync(
         Guid id, SaveAssignmentRequest request, PlanningService planning, IBauakteAccess access, EstrichOneDbContext db,
-        IBauakteAutoStatus autoStatus, CancellationToken cancellationToken)
+        IBauakteAutoStatus autoStatus, ISystemSettings systemSettings, CancellationToken cancellationToken)
     {
         if (!await access.CanReadAsync(request.BauakteId, cancellationToken))
         {
             return NotFound("Bauakte nicht gefunden", "BAUAKTE_NOT_FOUND");
+        }
+
+        // Modul „Erstbegehung“ aus: keine Termine dieser Art (vorhandene bleiben gespeichert).
+        if (request.Kind == AssignmentKind.InitialInspection && !(await systemSettings.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Inspections))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Modul ausgeschaltet",
+                detail: "Das Modul „Erstbegehung“ ist ausgeschaltet. Termine der Art „Erstbegehung“ sind derzeit nicht möglich.",
+                extensions: new Dictionary<string, object?> { ["code"] = AppModules.DisabledCode });
         }
 
         // Einplanen nur für vorhandene, laufende Bauvorhaben; Termine ohne Bauvorhaben gehören in den Kalender.
@@ -307,7 +315,7 @@ internal static class PlanningEndpoints
             return Validation(exception.Message);
         }
 
-        var range = await planning.RangeAsync(request.Day, request.Day, null, cancellationToken);
+        var range = await planning.RangeAsync(request.Day, request.Day, null, cancellationToken, includeHidden: true);
         return TypedResults.Ok(range.Assignments.Single(a => a.Id == id));
     }
 
@@ -359,7 +367,7 @@ internal static class PlanningEndpoints
             return Validation(exception.Message);
         }
 
-        var range = await planning.RangeAsync(assignment.Day, assignment.Day, null, cancellationToken);
+        var range = await planning.RangeAsync(assignment.Day, assignment.Day, null, cancellationToken, includeHidden: true);
         return TypedResults.Ok(range.Assignments.Single(a => a.Id == id));
     }
 

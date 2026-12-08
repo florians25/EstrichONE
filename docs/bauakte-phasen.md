@@ -85,11 +85,14 @@ alle aktiviert) und berechnet `settings.bauakte.enabledPhases` (aktivierte Statu
 - **Schreiben:** Der Server lehnt in der Statuskonfiguration deaktivierte Status beim Schreiben nicht ab, damit ältere Apps mit
   dem groben Status weiterarbeiten.
 
-### Vom Server deaktiviert: Trocknung und Belegreif
+### Modul „Trocknung und Belegreife“ (`dryingPhases`)
 
-Serverschalter `EstrichOne:Bauakten:DryingPhases` (`PhaseAvailabilityOptions`, Vorgabe `false`): Die Status `drying` und
-`readyForCovering` sind vorerst deaktiviert. Enum-Werte, Spalten und Messdaten bleiben unverändert; mit `true` gilt wieder das
-bisherige Verhalten.
+Seit dem Modul `dryingPhases` (Einstellungen › Module, Bereich Baustelle, ab Werk aus) schaltet der Mandant die Status
+`drying` und `readyForCovering` selbst frei. `settings.modules.dryingPhases` ist nullbar: Solange der Schalter nie
+gespeichert wurde, gilt der Serverschalter `EstrichOne:Bauakten:DryingPhases` (`PhaseAvailabilityOptions`, Vorgabe
+`false`) als Vorgabe. Speichert ein älterer Client die Einstellungen ohne das Feld, bleibt der gespeicherte Wert erhalten.
+Ausgeschaltet sind beide Status deaktiviert; Enum-Werte, Spalten und Messdaten bleiben unverändert. Eingeschaltet gilt das
+bisherige Verhalten. Die folgenden Punkte beschreiben den ausgeschalteten Zustand.
 
 - **Einstellungen:** `GET settings` liefert `settings.bauakte.unavailablePhases` (`["drying", "readyForCovering"]`, nur lesend,
   nie gespeichert); `enabledPhases` enthält beide nicht. Die eigene Auswahl in `disabledPhases` bleibt unberührt. Web,

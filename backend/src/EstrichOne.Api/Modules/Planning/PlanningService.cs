@@ -2,6 +2,7 @@ using System.Globalization;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
+using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Planning;
@@ -41,7 +42,7 @@ public sealed record PlanningRange(
     IReadOnlyList<CalendarOccurrence>? Appointments = null, IReadOnlyList<Holiday>? Holidays = null);
 
 /// <summary>Einsätze lesen und auf Konflikte prüfen (Doppelbelegung von Personen und Geräten, Abwesenheiten).</summary>
-public sealed class PlanningService(EstrichOneDbContext db, CalendarService calendar, HrService hr)
+public sealed class PlanningService(EstrichOneDbContext db, CalendarService calendar, HrService hr, ISystemSettings systemSettings)
 {
     private static readonly Dictionary<AbsenceKind, string> AbsenceNames = new()
     {
@@ -49,8 +50,14 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         [AbsenceKind.Other] = "abwesend", [AbsenceKind.SpecialLeave] = "im Sonderurlaub", [AbsenceKind.School] = "in der Berufsschule",
     };
 
-    public async Task<PlanningRange> RangeAsync(DateOnly from, DateOnly to, Guid? onlyForUser, CancellationToken cancellationToken)
+    /// <summary>
+    /// Einsätze, Abwesenheiten und Termine eines Zeitraums. Termine der Art „Erstbegehung“ entfallen, solange das Modul
+    /// „Erstbegehung“ aus ist (sie bleiben gespeichert und erscheinen nach dem Einschalten wieder); Konflikte berücksichtigen sie
+    /// weiterhin. <paramref name="includeHidden"/>: auch diese (Antwort auf eine Änderung genau dieses Einsatzes).
+    /// </summary>
+    public async Task<PlanningRange> RangeAsync(DateOnly from, DateOnly to, Guid? onlyForUser, CancellationToken cancellationToken, bool includeHidden = false)
     {
+        var hideInitialInspections = !includeHidden && !(await systemSettings.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Inspections);
         var assignments = await db.Set<Assignment>().AsNoTracking().Where(a => a.Day >= from && a.Day <= to).ToListAsync(cancellationToken);
         var crews = await db.Set<Crew>().AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
         var absences = await db.Set<Absence>().AsNoTracking().Where(a => a.From <= to && a.To >= from).ToListAsync(cancellationToken);
@@ -105,7 +112,8 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
 
         string Name(Guid id) => users.GetValueOrDefault(id) ?? "Unbekannt";
 
-        var views = assignments.OrderBy(a => a.Day).ThenBy(a => a.Sequence == 0 ? int.MaxValue : a.Sequence).ThenBy(a => a.StartTime).ThenBy(a => a.Activity).Select(a =>
+        var views = assignments.Where(a => !hideInitialInspections || a.Kind != AssignmentKind.InitialInspection)
+            .OrderBy(a => a.Day).ThenBy(a => a.Sequence == 0 ? int.MaxValue : a.Sequence).ThenBy(a => a.StartTime).ThenBy(a => a.Activity).Select(a =>
         {
             var warnings = new List<string>();
             var people = PeopleOf(a);

@@ -32,6 +32,21 @@ class AppModulesTests {
     }
 
     @Test
+    @DisplayName("Erstbegehung ausgeschaltet: Modul aus, neues Modul Trocknung und Belegreife wird gelesen")
+    fun inspectionsAndDrying() {
+        val json = """
+            {"version":4,"modules":[
+              {"key":"inspections","area":"site","title":"Erstbegehung","description":"","enabled":false,"core":false,"requires":[],"requiredBy":[]},
+              {"key":"dryingPhases","area":"site","title":"Trocknung und Belegreife","description":"","enabled":true,"core":false,"requires":[],"requiredBy":[]}
+            ]}
+        """.trimIndent()
+        val modules = AppModules.parse(EstrichOneApi.json.decodeFromString(JsonElement.serializer(), json))
+        assertFalse(modules.isOn(AppModules.INSPECTIONS))
+        assertTrue(modules.isOn("dryingPhases"))
+        assertTrue(AppModules.parse(null).isOn(AppModules.INSPECTIONS), "älterer Server: Erstbegehung an")
+    }
+
+    @Test
     @DisplayName("Lexware Office: nur an, wenn der Server es meldet; Vorgabe für neue Kunden übersteht den Zwischenspeicher")
     fun lexware() {
         fun parse(enabled: Boolean, extra: String) = AppModules.parse(EstrichOneApi.json.decodeFromString(JsonElement.serializer(),

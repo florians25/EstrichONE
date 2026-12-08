@@ -31,7 +31,7 @@ import type { RouteMatch } from "../../util/router";
 import { del, get, post, put } from "../../util/api";
 import { addDays, isoDay, isoWeek, mondayOf, parseDay } from "../../util/days";
 import { area } from "../../util/format";
-import { assignmentKinds, bauaktePhase, phaseOf, visiblePhases } from "../../util/labels";
+import { assignmentKinds, bauaktePhase, offeredAssignmentKinds, phaseOf, visiblePhases } from "../../util/labels";
 import { uuidv7 } from "../../util/ids";
 import { draftOf, newDraft, openAssignment, planningLookups } from "../../util/assignmentDialog";
 import { session } from "../../util/session";
@@ -772,7 +772,7 @@ export default class CockpitController extends BaseController {
 		}
 		const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 		const sw = (style: string, text: string, cls = "eoCkLegendSw") => `<div class="eoCkLegendItem"><span class="${cls}" style="${style}"></span><span>${esc(text)}</span></div>`;
-		const kinds = Object.values(assignmentKinds).map((k) => sw(`background:${k.color}`, k.text)).join("");
+		const kinds = offeredAssignmentKinds((k) => session.moduleOn(k)).map(([, k]) => sw(`background:${k.color}`, k.text)).join("");
 		const html = `<div class="eoCkLegend">
 			<div class="eoCkLegendTitle">Terminarten (Farbleiste der Karte)</div><div class="eoCkLegendGrid">${kinds}</div>
 			<div class="eoCkLegendTitle">Auslastung (Balken je Zelle und Kolonne)</div><div class="eoCkLegendGrid">

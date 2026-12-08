@@ -7,7 +7,7 @@ import Link from "sap/m/Link";
 import EventBus from "sap/ui/core/EventBus";
 import { del, get, problemMessage, put } from "./api";
 import { KEEP_OPEN, openForm } from "./forms";
-import { assignmentKinds } from "./labels";
+import { assignmentKinds, offeredAssignmentKinds } from "./labels";
 import type { AssignmentKind, AssignmentView, CrewResponse, ResourceResponse } from "./models";
 import { navTo } from "./navigation";
 import { session } from "./session";
@@ -76,7 +76,7 @@ export async function openAssignment(draft: AssignmentDraft): Promise<void> {
 		initial: { ...draft },
 		fields: [
 			{ key: "bauakteId", label: "Bauakte", type: "bauakte", required: true, displayText: draft.bauakteLabel ?? undefined },
-			{ key: "kind", label: "Terminart", type: "select", required: true, options: Object.entries(assignmentKinds).map(([key, v]) => ({ key, text: v.text })),
+			{ key: "kind", label: "Terminart", type: "select", required: true, options: offeredAssignmentKinds((k) => session.moduleOn(k), draft.kind).map(([key, v]) => ({ key, text: v.text })),
 				onChange: (value, form) => {
 					const activity = String(form.get("activity") ?? "");
 					if (!activity || Object.values(assignmentKinds).some((k) => k.activity === activity)) {

@@ -656,8 +656,9 @@ struct BauakteDetailView: View {
     private func highlights(_ content: BauakteContent) -> some View {
         let bauakte = content.bauakte
         let warnings = Array(Set(content.todayAssignments.flatMap(\.warnings))).sorted()
+        // Hinweis nur mit Modul „Erstbegehung“ (Einstellungen › Module) und eingeschalteter Vorgabe des Büros.
         let inspectionMissing = InitialInspectionState.showsMissingHint(bauakte: bauakte, inspections: content.inspections,
-                                                                        enabled: content.warnMissingInspection)
+                                                                        enabled: content.warnMissingInspection && modules.isOn(AppModules.inspections))
         if content.viewOnly || bauakte.status == .cancelled || bauakte.phase == .review || statusError != nil || !warnings.isEmpty || inspectionMissing {
             Section {
                 Group {

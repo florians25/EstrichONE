@@ -396,11 +396,10 @@ li[data-dot] { display: flex; align-items: center; }
 
 
 /* Stammdaten: Kategorien links, Inhalt rechts */
-.eoMasterData { gap: 1.5rem; }
-.eoMdNav { flex: none; position: sticky; top: 0; border-right: 1px solid var(--sapGroup_ContentBorderColor); padding-right: 0.5rem; }
-.eoMdNavList .sapMLIB { min-height: 2.5rem; }
-.eoMdContent { min-width: 0; }
-@media (max-width: 900px) { .eoMasterData.sapMFlexBox { flex-direction: column; } .eoMdNav { width: 100% !important; border-right: none; position: static; } }
+/* Verwaltung › Stammdaten: List Report mit Detailseite (FlexibleColumnLayout). */
+.eoMdList .sapMSLIDescription { color: var(--sapContent_LabelColor); }
+.eoMdTable .sapMInputBase { width: 100%; }
+.eoMdGroupRow .eoMdGroupInput .sapMInputBaseInner { font-weight: bold; }
 
 
 
