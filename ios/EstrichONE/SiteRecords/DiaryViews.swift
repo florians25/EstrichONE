@@ -32,52 +32,60 @@ struct NewDiaryEntryView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if let restoredAt {
-                    DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
-                }
-                DatePicker("Tag", selection: $day, in: ...Date.now, displayedComponents: .date)
-                Section("Was ist passiert?") {
-                    TextField("z. B. Estrich im EG eingebracht, 65 mm", text: $text, axis: .vertical)
-                        .lineLimit(4...12)
-                        .focused($focused)
-                        .accessibilityIdentifier("diaryTextField")
-                    DictationRow(text: $text)
-                    // Alle Textbausteine auf einen Blick (umbrechend statt seitlich zu wischen), groß genug für Handschuhe.
-                    ChipFlow(spacing: Space.s) {
-                        ForEach(Self.phrases, id: \.self) { phrase in
-                            Button { append(phrase) } label: {
-                                SelectableChipLabel(title: phrase, symbol: "plus", isSelected: false)
+            ScrollViewReader { proxy in
+                Form {
+                    if let restoredAt {
+                        DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
+                    }
+                    DatePicker("Tag", selection: $day, in: ...Date.now, displayedComponents: .date)
+                    Section("Was ist passiert?") {
+                        TextField("z. B. Estrich im EG eingebracht, 65 mm", text: $text, axis: .vertical)
+                            .lineLimit(4...12)
+                            .focused($focused)
+                            .accessibilityIdentifier("diaryTextField")
+                        DictationRow(text: $text)
+                        // Alle Textbausteine auf einen Blick (umbrechend statt seitlich zu wischen), groß genug für Handschuhe.
+                        ChipFlow(spacing: Space.s) {
+                            ForEach(Self.phrases, id: \.self) { phrase in
+                                Button { append(phrase) } label: {
+                                    SelectableChipLabel(title: phrase, symbol: "plus", isSelected: false)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
+                        .padding(.vertical, Space.xs)
+                        .accessibilityIdentifier("diaryPhrases")
                     }
-                    .padding(.vertical, Space.xs)
-                    .accessibilityIdentifier("diaryPhrases")
-                }
-                Section("Wetter und Anwesende (optional)") {
-                    ChipFlow(spacing: Space.s) {
-                        ForEach(DiaryWeather.allCases) { option in
-                            Button {
-                                weather = weather == option ? nil : option
-                            } label: {
-                                SelectableChipLabel(title: option.title, symbol: option.symbol, isSelected: weather == option)
+                    Section("Wetter und Anwesende (optional)") {
+                        ChipFlow(spacing: Space.s) {
+                            ForEach(DiaryWeather.allCases) { option in
+                                Button {
+                                    weather = weather == option ? nil : option
+                                } label: {
+                                    SelectableChipLabel(title: option.title, symbol: option.symbol, isSelected: weather == option)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(weather == option ? .isSelected : [])
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(weather == option ? .isSelected : [])
                         }
+                        .padding(.vertical, Space.xs)
+                        .sensoryFeedback(.selection, trigger: weather)
+                        Toggle("Temperatur erfassen", isOn: $recordsTemperature.animation())
+                        if recordsTemperature {
+                            Stepper("\(temperature) °C", value: $temperature, in: -20...45)
+                        }
+                        Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
                     }
-                    .padding(.vertical, Space.xs)
-                    .sensoryFeedback(.selection, trigger: weather)
-                    Toggle("Temperatur erfassen", isOn: $recordsTemperature.animation())
-                    if recordsTemperature {
-                        Stepper("\(temperature) °C", value: $temperature, in: -20...45)
-                    }
-                    Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
+                    DiaryMediaSection(bauakteId: bauakteId, attached: $media, error: $error)
+                        .id("diaryMedia")
                 }
-                DiaryMediaSection(bauakteId: bauakteId, attached: $media, error: $error)
+                .task(id: media.count) {
+                    // Screenshot „tagebuch-medien“: bis zu den Fotos und Videos scrollen.
+                    guard shotScene == "tagebuch-medien", !media.isEmpty else { return }
+                    try? await Task.sleep(for: .milliseconds(600))
+                    withAnimation { proxy.scrollTo("diaryMedia", anchor: .bottom) }
+                }
             }
-            .defaultScrollAnchor(shotScene == "tagebuch-medien" ? .bottom : nil)
             .errorBanner($error)
             .navigationTitle("Bautagebuch")
             .navigationBarTitleDisplayMode(.inline)
