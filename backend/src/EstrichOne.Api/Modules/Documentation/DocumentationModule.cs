@@ -16,6 +16,7 @@ public sealed class DocumentationModule : IModule
         services.AddSingleton<LocalFileStorage>();
         services.AddSingleton(Channel.CreateUnbounded<Guid>(new UnboundedChannelOptions { SingleReader = true }));
         services.AddScoped<FileService>();
+        services.AddScoped<Organization.Exports.IValueListUsage, FileValueListUsage>();
         services.AddSingleton<MediaOptimizer>();
         services.AddSingleton<StorageOptimizationJob>();
         services.AddHostedService(sp => sp.GetRequiredService<StorageOptimizationJob>());

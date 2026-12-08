@@ -316,7 +316,7 @@ export const auditTexts: Record<string, string> = {
 	"auth.two_factor.recovery_code_used": "Wiederherstellungscode verwendet",
 	"documents.approval_requested": "Freigabe angefordert", "documents.approved": "Dokument freigegeben", "documents.rejected": "Freigabe abgelehnt",
 	"documents.approval_cancelled": "Freigabeanfrage zurückgezogen", "catalog.saved": "Stammdaten gespeichert", "catalog.deleted": "Stammdaten gelöscht",
-	"valueList.saved": "Werteliste gespeichert", "formSchema.saved": "Formular gespeichert",
+	"valueList.saved": "Werteliste gespeichert", "valueList.deleted": "Werteliste: Eintrag gelöscht", "formSchema.saved": "Formular gespeichert",
 	"access.role.saved": "Rolle gespeichert", "access.role.deleted": "Rolle gelöscht", "bauakte.report_printed": "Bauakte als PDF erstellt",
 	"users.created": "Benutzer angelegt", "users.updated": "Benutzer geändert", "users.password_reset": "Passwort zurückgesetzt",
 	"users.activated": "Benutzer aktiviert", "users.deactivated": "Benutzer deaktiviert", "users.unlocked": "Sperre nach Fehlversuchen aufgehoben", "users.letter_printed": "Zugangsbrief gedruckt",
