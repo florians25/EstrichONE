@@ -67,8 +67,8 @@ stehen gesammelt im letzten Schritt, damit Sie die Eckdaten zügig der Reihe nac
 1. Klicken Sie oben auf **Neue Bauakte** (oder in der Bauaktenliste auf **Neue Bauakte** bzw. **Neue Anfrage**).
 2. **Kunde:** Geben Sie den Namen ein. Schon beim Tippen schlägt EstrichONE vorhandene Kunden vor; ein Klick übernimmt
    den Kunden mit allen Angaben. Für einen neuen Kunden wählen Sie **Person** oder **Firma** und ergänzen Anschrift,
-   Telefon und E-Mail. Ist Lexware Office verbunden und haben Sie die Rechte, Belege zuzuordnen und Kunden zu
-   bearbeiten, übernimmt **Aus Lexware Office übernehmen …** einen Kontakt direkt aus Lexware Office (mit
+   Telefon und E-Mail. Ist Lexware Office verbunden und haben Sie die Rechte **Kunden aus Lexware übernehmen**
+   und **Kontakte bearbeiten**, übernimmt **Aus Lexware Office übernehmen …** einen Kontakt direkt aus Lexware Office (mit
    Dublettenprüfung; schon verknüpfte Kontakte werden einfach verwendet). Ohne Verbindung oder Recht ist die
    Schaltfläche ausgeblendet.
 3. Klicken Sie auf **Weiter**. Der Server prüft jetzt auf **Dubletten**, nach Name, Telefon, E-Mail und Anschrift.
