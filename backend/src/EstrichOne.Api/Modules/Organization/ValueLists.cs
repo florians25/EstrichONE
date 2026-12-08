@@ -142,6 +142,10 @@ internal static partial class ValueListEndpoints
             .WithSummary("Eintrag anlegen oder ändern (Bezeichnung, Kurzform, Reihenfolge, aktiv); der Schlüssel ist nach dem Anlegen fest.")
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.SettingsManage);
+        group.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteValueListItem")
+            .WithSummary("Eintrag löschen. Wird er noch verwendet (Kennwerte einer Bauakte, Dokumentart einer Datei), lehnt der Server mit 409 IN_USE ab; dann bitte deaktivieren.")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .RequirePermission(Permissions.SettingsManage);
     }
 
     internal static ValueListItemResponse ToResponse(ValueListItem i) => new(i.Id, i.List, i.Key, i.Label, i.ShortLabel, i.SortOrder, i.IsActive, i.Version);
@@ -187,6 +191,43 @@ internal static partial class ValueListEndpoints
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(ToResponse(item));
     }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
+        Guid id, EstrichOneDbContext db, IEnumerable<IValueListUsage> usages, IAuditLog audit, ICurrentUser currentUser, CancellationToken cancellationToken)
+    {
+        var item = await db.Set<ValueListItem>().SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+        if (item is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Nicht gefunden", detail: "Diesen Eintrag gibt es nicht mehr.");
+        }
+
+        var used = new List<string>();
+        foreach (var usage in usages)
+        {
+            if (await usage.DescribeAsync(item.List, item.Key, cancellationToken) is { } text)
+            {
+                used.Add(text);
+            }
+        }
+
+        if (used.Count > 0)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Wird noch verwendet",
+                detail: $"„{item.Label}“ wird noch in {string.Join(" und ", used)} verwendet und lässt sich deshalb nicht löschen. Schalten Sie den Eintrag stattdessen auf inaktiv: Er steht dann nicht mehr zur Auswahl, vorhandene Angaben bleiben erhalten.",
+                extensions: new Dictionary<string, object?> { ["code"] = InUseCode, ["usage"] = used });
+        }
+
+        db.Remove(item);
+        audit.Record("valueList.deleted", currentUser.UserId, "valueListItem", item.Id.ToString(), new Dictionary<string, string?>
+        {
+            ["list"] = item.List, ["key"] = item.Key, ["label"] = item.Label,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>Fehlercode beim Löschen eines noch verwendeten Eintrags.</summary>
+    public const string InUseCode = "IN_USE";
 
     private static ProblemHttpResult Problem(string code, string detail) =>
         TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Ungültige Angaben", detail: detail,
