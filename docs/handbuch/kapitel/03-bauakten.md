@@ -224,8 +224,9 @@ dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, Erstbegehung und
 erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Bericht vom Server.
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
-abgelegt. Alle PDFs (Bestellung, Materialliste, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung:
-Firmenlogo im Kopf, Tabellen mit Linien, Fußzeile mit Firmendaten und Seitenzahl.
+abgelegt. Alle PDFs (Bestellung, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung:
+Firmenlogo im Kopf, Tabellen mit Linien, Fußzeile mit Firmendaten und Seitenzahl. Die Materialliste ist als Formular zum
+Ausfüllen gestaltet (Kapitel 7).
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als
 Beteiligter ein, um zu bearbeiten.“ mit dem Link **Mich als Beteiligten eintragen**. Alle Inhalte (Fotos, Dokumente,

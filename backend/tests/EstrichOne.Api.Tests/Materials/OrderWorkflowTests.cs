@@ -549,10 +549,12 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
             var text = PdfText.Of(await response.Content.ReadAsByteArrayAsync(Ct), client == worker ? "materialliste" : null);
             foreach (var expected in new[]
             {
-                "Randdämmstreifen 8 mm", "12", "Rolle", "Bestellt", "09.12.2026", "für das Erdgeschoss", "RD-8",
-                "PE-Folie 0,2 mm", "2,5", "Aus Lager bereitgestellt",
-                "Estrichzusatz Fließmittel", "Eimer", "EZ-30", "Angefordert",
-                "Positionen", "Benötigt bis", "Bemerkung", "Artikelnummer",
+                "Randdämmstreifen 8 mm", "12", "Rolle", "09.12.2026", "für das Erdgeschoss", "RD-8", "Baustoffe Nord GmbH", "Bestellung",
+                "PE-Folie 0,2 mm", "2,5", "Aus Lager bereitgestellt", "Lager",
+                "Estrichzusatz Fließmittel", "Eimer", "EZ-30",
+                "MATERIALLISTE", "BETRIEB", "BAUVORHABEN", "MFH Lindenstraße", "Lindenstraße 5", "LISTEN-NR.", "GEWERK / ABSCHNITT", "DATUM",
+                "ERSTELLT VON", "NR.", "BEZEICHNUNG", "ART.-NR.", "MENGE", "EINHEIT", "LIEFERANT", "BESTELLT", "GELIEFERT", "LIEFERTERMIN",
+                "LIEFERADRESSE / ABLADESTELLE", "ANSPRECHPARTNER VOR ORT", "HINWEISE", "Erstellt durch", "Geprüft / bestellt durch", "Blatt 1 von 1",
                 "Dübel Größe 1", "Dübel Größe 8", "Pck", "nachbestellt",
             })
             {
@@ -564,7 +566,65 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
             }
 
             text.ShouldNotContain("Keine Positionen");
+            // Bestellt: nur die Zeile in der Bestellung ist angekreuzt.
+            text.Split(' ', '\n').Count(w => w == MaterialListForm.Mark).ShouldBe(1);
         }
+    }
+
+    [Fact]
+    public async Task MaterialList_Pdf_FillsTheFormFromMaterialMasterAndBauakte_AndPrintsAnEmptyForm()
+    {
+        var supplier = await SupplierAsync();
+        var material = await MaterialAsync(supplier);
+        var bauakte = await BauakteAsync("MFH Lindenstraße", "Lindenstraße 5");
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+            var akte = await db.Set<EstrichOne.Api.Modules.Bauakten.Exports.Bauakte>().SingleAsync(b => b.Id == bauakte, Ct);
+            akte.ChangeSiteContact("Herr Muster", "0123 456789", null);
+            akte.ChangeSiteNotes("Zufahrt über den Hof, Kran nicht möglich.");
+            await db.SaveChangesAsync(Ct);
+        }
+
+        // Ohne Zeilen: leeres Formular mit den Angaben der Bauakte zum Ausfüllen.
+        using (var empty = await _admin.GetAsync($"/api/v1/material-requests/list.pdf?bauakteId={bauakte}", Ct))
+        {
+            empty.StatusCode.ShouldBe(HttpStatusCode.OK);
+            var text = PdfText.Of(await empty.Content.ReadAsByteArrayAsync(Ct), "materialliste-leer");
+            foreach (var expected in new[] { "MATERIALLISTE", "BEZEICHNUNG", "GELIEFERT", "MFH Lindenstraße", "Herr Muster", "0123 456789", "Zufahrt über den Hof",
+                "Erstellt durch", "Blatt 1 von 1" })
+            {
+                text.ShouldContain(expected);
+            }
+
+            text.ShouldNotContain("Keine Positionen");
+        }
+
+        // Materialstamm: Artikelnummer und Lieferant, auch bevor bestellt ist; Notiz der Anforderung unter Hinweise.
+        var id = Guid.CreateVersion7();
+        await SendAsync<MaterialRequestResponse>(_admin, HttpMethod.Put, $"/api/v1/material-requests/{id}", new
+        {
+            id, bauakteId = bauakte, notes = "Lagerplatz vor der Garage", neededBy = "2026-12-14",
+            lines = new[] { new { id = Guid.CreateVersion7(), materialId = material, description = "Randdämmstreifen 8 mm", quantity = 12, unit = "Rolle" } },
+        });
+        var delivered = Guid.CreateVersion7();
+        await SendAsync<MaterialRequestLineResponse>(_admin, HttpMethod.Put, $"/api/v1/material-requests/lines/{delivered}",
+            new { bauakteId = bauakte, description = "Estrichzusatz Fließmittel", quantity = 3, unit = "Eimer", status = "delivered" });
+        using var response = await _admin.GetAsync($"/api/v1/material-requests/list.pdf?bauakteId={bauakte}", Ct);
+        var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
+        var filled = PdfText.Of(pdf, "materialliste-stamm");
+        foreach (var expected in new[] { "RD-8", "Baustoffe Nord GmbH", "Lagerplatz vor der Garage", "Zufahrt über den Hof", "14.12.2026", "Eimer" })
+        {
+            foreach (var word in expected.Split(' '))
+            {
+                filled.ShouldContain(word, customMessage: expected);
+            }
+        }
+
+        // Geliefert: in beiden Spalten angekreuzt; durchgehend Courier Prime.
+        filled.Split(' ', '\n').Count(w => w == MaterialListForm.Mark).ShouldBe(2);
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? "").Contains("Courier Prime", StringComparison.Ordinal));
     }
 
     private async Task<int> FilesAsync(Guid bauakteId)
