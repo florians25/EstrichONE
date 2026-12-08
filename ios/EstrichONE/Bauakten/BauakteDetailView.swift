@@ -1251,7 +1251,7 @@ struct BauakteDetailView: View {
             case "basisdaten-neu": action = .project
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
-            case "bauakte-anforderung": action = .material
+            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
             case "foto-vorschau", "foto-kunde":

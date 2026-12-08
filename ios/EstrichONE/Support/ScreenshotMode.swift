@@ -208,6 +208,8 @@ final class ScreenshotDirector {
             if scene.hasSuffix("tag-weiter") { return 6600 }
             return scene.hasSuffix("tag") || scene.hasSuffix("bearbeiten") ? 5200 : 4400
         }
+        // Materialbedarf: Artikel, Stand und Beispielzeilen laden nach dem Öffnen (auch im Querformat).
+        if scene.hasPrefix("bauakte-anforderung") { return 4200 }
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }
@@ -217,7 +219,7 @@ final class ScreenshotDirector {
         // Blatt „Einplanen“: Kolonnen und Auslastung des Tages laden nach dem Öffnen.
         if scene == "bauakte-einplanen" { return 4200 }
         // Materialanforderung: Artikel und Stand laden nach dem Öffnen.
-        if scene == "bauakte-anforderung" || scene == "bauakte-materialliste" || scene == "bauakte-material" { return 4200 }
+        if scene.hasPrefix("bauakte-anforderung") || scene == "bauakte-materialliste" || scene == "bauakte-material" { return 4200 }
         // Rechnungsplan: Bauakte, dann Lexware Office und Plan online, dann die Seite.
         if scene.hasPrefix("rechnungsplan") { return 4400 }
         // Beleg zuordnen: Bauakte, Lexware Office, Blatt und Vorschläge laden nacheinander.
