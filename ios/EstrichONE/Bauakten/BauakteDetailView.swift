@@ -14,6 +14,7 @@ struct BauakteDetailView: View {
     var initialArea: BauakteArea?
 
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
     @Environment(\.shotScene) private var shotScene
@@ -118,13 +119,20 @@ struct BauakteDetailView: View {
                 .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
                 .toolbar {
                     // Stand auf dem Gerät als Symbol; „+“ öffnet „Erfassen“ (alles an einer Stelle), „…“ enthält PDF,
-                    // Bearbeiten, Verlauf und Teams.
+                    // Bearbeiten, Verlauf und Teams. Auf dem iPad steht links in der Liste schon „+“ für „Neue Bauakte“:
+                    // dort heißt die Schaltfläche hier deshalb „Erfassen“ (Text), damit es oben nur ein „+“ gibt.
                     if let availability {
                         ToolbarItem(placement: .primaryAction) { OfflineAvailabilityButton(availability: availability, showsDetail: $showsAvailability) }
                     }
                     if !content.viewOnly {
                         ToolbarItem(placement: .primaryAction) {
-                            Button { capturing = true } label: { Label("Erfassen", systemImage: "plus") }
+                            Button { capturing = true } label: {
+                                if sizeClass == .regular {
+                                    Text("Erfassen")
+                                } else {
+                                    Label("Erfassen", systemImage: "plus")
+                                }
+                            }
                                 .accessibilityHint("Foto, Video, Dokument, Bautagebuch, Mangel, Aufgabe, Notiz und Prüfungen")
                                 .accessibilityIdentifier("captureMenuButton")
                         }
@@ -1243,7 +1251,7 @@ struct BauakteDetailView: View {
             case "basisdaten-neu": action = .project
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
-            case "bauakte-anforderung": action = .material
+            case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
             case "foto-vorschau", "foto-kunde":

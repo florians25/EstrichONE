@@ -2,6 +2,7 @@ package de.estrichone.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
@@ -101,7 +102,8 @@ data class OrderCatalog(val source: String = "materials", val allowFreeLines: Bo
         }
 }
 
-/** Zeile der Einkaufsliste, wie die App sie zeigt: vom Server oder noch nicht übertragen. */
+/** Zeile der Einkaufsliste, wie die App sie zeigt: vom Server, noch nicht übertragen oder noch nicht angefordert ([draft]). */
+@Serializable
 data class ShoppingLine(
     val id: String = Ids.v7(),
     val catalogItemId: String? = null,
@@ -118,6 +120,8 @@ data class ShoppingLine(
     val locked: Boolean = false,
     /** Noch nicht übertragen. */
     val pending: Boolean = false,
+    /** Noch nicht angefordert (Gruppe „Offen“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt. */
+    val draft: Boolean = false,
 ) {
     val statusText: String
         get() = when (status) {
@@ -133,35 +137,50 @@ data class ShoppingLine(
     val isChecked: Boolean get() = status == MaterialRequestStatus.FromStock || status == MaterialRequestStatus.Delivered || status == MaterialRequestStatus.Done
 
     /** Reihenfolge nach Stand: offene oben, abgehakte unten. */
-    val sortRank: Int get() = listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.FromStock,
+    val sortRank: Int get() = if (draft) -1 else listOf(MaterialRequestStatus.Requested, MaterialRequestStatus.Ordered, MaterialRequestStatus.FromStock,
         MaterialRequestStatus.Delivered, MaterialRequestStatus.Done, MaterialRequestStatus.Rejected).indexOf(status)
 
     /** Gruppe in der Liste (Abschnitte nach Stand). */
     val group: ShoppingGroup
-        get() = when (status) {
-            MaterialRequestStatus.Requested -> ShoppingGroup.Open
+        get() = if (draft) ShoppingGroup.Open else when (status) {
+            MaterialRequestStatus.Requested -> ShoppingGroup.Requested
             MaterialRequestStatus.Ordered -> ShoppingGroup.Ordered
-            MaterialRequestStatus.FromStock, MaterialRequestStatus.Delivered, MaterialRequestStatus.Done -> ShoppingGroup.Done
+            MaterialRequestStatus.FromStock, MaterialRequestStatus.Delivered, MaterialRequestStatus.Done -> ShoppingGroup.Delivered
             MaterialRequestStatus.Rejected -> ShoppingGroup.Rejected
         }
 
     /** Menge mit Einheit („4 Stk“, „2,5 m²“). */
     val quantityText: String get() = "${text(quantity)} $unit"
 
-    /** Dezente Zusatzzeile: Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `null`, wenn nichts davon vorliegt. */
+    /** Geschoss aus der Bemerkung („OG: Breite 4 m“ → OG). */
+    val floor: String? get() = ShoppingNote.split(notes).first
+
+    /** Bemerkung ohne Geschoss. */
+    val noteText: String get() = ShoppingNote.split(notes).second
+
+    /** Geschoss und Bemerkung setzen (beides landet in der Bemerkung der Position und damit auch in der Materialliste). */
+    fun withNote(floor: String?, note: String) = copy(notes = ShoppingNote.compose(floor, note))
+
+    /** Dezente Zusatzzeile: Geschoss, Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `null`, wenn nichts davon vorliegt. */
     val metaText: String?
-        get() = listOfNotNull(articleNumber?.let { "Art.-Nr. $it" }, orderNumber?.let { "Bestellung $it" }, notes.trim().ifEmpty { null },
-            if (pending) "wird übertragen" else null).joinToString(", ").ifEmpty { null }
+        get() {
+            val (floor, note) = ShoppingNote.split(notes)
+            return listOfNotNull(floor, articleNumber?.let { "Art.-Nr. $it" }, orderNumber?.let { "Bestellung $it" }, note.ifEmpty { null },
+                if (pending && !draft) "wird übertragen" else null).joinToString(", ").ifEmpty { null }
+        }
 
     /**
      * Kreis antippen bzw. wischen: offene Zeile abhaken (erhalten), abgehakte wieder öffnen (bestellt, wenn sie in einer Bestellung steht,
-     * sonst angefordert). Eine abgelehnte Zeile wird erneut angefordert.
+     * sonst angefordert). Eine abgelehnte Zeile wird erneut angefordert. Noch nicht angeforderte Zeilen bleiben, wie sie sind.
      */
-    fun toggled(): ShoppingLine = copy(status = when {
+    fun toggled(): ShoppingLine = if (draft) this else copy(status = when {
         isChecked -> if (orderNumber != null) MaterialRequestStatus.Ordered else MaterialRequestStatus.Requested
         status == MaterialRequestStatus.Rejected -> MaterialRequestStatus.Requested
         else -> MaterialRequestStatus.Delivered
     })
+
+    /** Für „Anfordern“: Stand angefordert, nicht mehr offen. */
+    fun requested(): ShoppingLine = copy(draft = false, status = MaterialRequestStatus.Requested, pending = true)
 
     /** Menge mit Plus und Minus: ganze Schritte, nie unter 1. */
     fun step(delta: Double): ShoppingLine = copy(quantity = maxOf(1.0, Math.round((quantity + delta) * 1000) / 1000.0))
@@ -227,8 +246,40 @@ class ShoppingListRecorder(private val store: LocalStore) {
                 if (index >= 0) result[index] = local.copy(orderNumber = result[index].orderNumber, locked = result[index].locked) else result += local
             }
         val deleted = store.backend.outbox().filter { it.type == "materialRequestLine.delete" }.map { it.entityId.lowercase() }.toSet()
-        return result.filter { it.id.lowercase() !in deleted }
+        return result.filter { it.id.lowercase() !in deleted } + basket(bauakteId).lines
     }
+
+    private fun basketKey(bauakteId: String) = "shopping_basket_${bauakteId.lowercase()}"
+
+    /** Noch nicht angeforderte Positionen dieser Bauakte (nur auf diesem Gerät, verschlüsselt). */
+    fun basket(bauakteId: String): ShoppingBasket = store.backend.meta(basketKey(bauakteId))
+        ?.let { runCatching { EstrichOneApi.json.decodeFromString(ShoppingBasket.serializer(), it) }.getOrNull() } ?: ShoppingBasket()
+
+    fun setBasket(basket: ShoppingBasket, bauakteId: String) =
+        store.backend.setMeta(basketKey(bauakteId), EstrichOneApi.json.encodeToString(ShoppingBasket.serializer(), basket))
+
+    /**
+     * „Anfordern“: alle offenen Positionen in die Outbox (auch ohne Verbindung), danach aus dem Korb. Ergebnis: Anzahl der Positionen.
+     * Schlägt eine Position fehl, bleiben sie und die folgenden offen.
+     */
+    fun request(bauakteId: String, source: String = "android"): Int {
+        var basket = basket(bauakteId)
+        var sent = 0
+        for (line in basket.lines) {
+            save(line.requested(), bauakteId, source)
+            basket = basket.removed(line.id)
+            setBasket(basket, bauakteId)
+            sent++
+        }
+        return sent
+    }
+
+    /** Zuletzt verwendetes Material (über alle Bauakten), neueste zuerst. */
+    fun recents(): List<ShoppingSuggestion> = store.backend.meta(RECENT_KEY)
+        ?.let { runCatching { EstrichOneApi.json.decodeFromString(ListSerializer(ShoppingSuggestion.serializer()), it) }.getOrNull() } ?: emptyList()
+
+    fun rememberRecent(suggestion: ShoppingSuggestion) = store.backend.setMeta(RECENT_KEY,
+        EstrichOneApi.json.encodeToString(ListSerializer(ShoppingSuggestion.serializer()), ShoppingSuggestions.remember(suggestion, recents())))
 
     fun cachedCatalog(): OrderCatalog? =
         store.backend.meta(CATALOG_KEY)?.let { runCatching { EstrichOneApi.json.decodeFromString(OrderCatalog.serializer(), it) }.getOrNull() }
@@ -237,6 +288,7 @@ class ShoppingListRecorder(private val store: LocalStore) {
 
     companion object {
         const val CATALOG_KEY = "order_catalog"
+        const val RECENT_KEY = "shopping_recent"
     }
 }
 
@@ -271,73 +323,205 @@ data class MaterialAccess(val canSee: Boolean, val canRequest: Boolean, val canM
     }
 }
 
+/** Übliche Einheiten auf der Baustelle zur Auswahl (Einheit eines Artikels bleibt wählbar, auch wenn sie fehlt). */
+object ShoppingUnits {
+    const val DEFAULT = "Stk"
+    val all = listOf("Stk", "Sack", "Eimer", "Rolle", "Palette", "kg", "t", "l", "m", "m²", "m³")
+
+    /** Auswahl mit der aktuellen Einheit (vorne, wenn sie nicht zur üblichen Liste gehört). */
+    fun choices(current: String): List<String> = current.trim().let { if (it.isEmpty() || it in all) all else listOf(it) + all }
+}
+
 /**
- * Eingabezeile „Material anfordern“: Material (frei oder aus der Artikelsuche), Menge mit Plus und Minus, Einheit. [line] ergibt die
- * neue Zeile, danach beginnt die Eingabe mit [cleared] von vorn.
+ * Geschoss und Bemerkung einer Position (wie iOS). Der Server kennt kein eigenes Feld: Das Geschoss steht vorn in der Bemerkung
+ * („OG: Breite 4 m“, nur „OG“), damit es auch ältere Apps, das Büro und die Materialliste sehen.
  */
-data class ShoppingDraft(val text: String = "", val quantity: Double = 1.0, val unit: String = DEFAULT_UNIT, val article: OrderArticle? = null) {
-    val canAdd: Boolean get() = text.isNotBlank() && quantity > 0
+object ShoppingNote {
+    private val numberedUpper = Regex("^\\d{1,2}\\. OG$")
 
-    /** Freitext ändern; weicht er vom gewählten Artikel ab, gilt die Zeile wieder als frei. */
-    fun typed(value: String) = copy(text = value.take(300), article = article?.takeIf { it.name == value })
+    fun compose(floor: String?, note: String): String {
+        val text = note.trim()
+        val f = Floors.normalize(floor) ?: return text
+        return if (text.isEmpty()) f else "$f: $text"
+    }
 
-    /** Artikel aus der Suche übernehmen: Bezeichnung und Einheit des Artikels. */
-    fun picked(value: OrderArticle) = copy(text = value.name, unit = value.unit.ifBlank { DEFAULT_UNIT }, article = value)
+    /** Bemerkung zerlegen in Geschoss und Text; als Geschoss gilt nur ein bekanntes (übliche Liste, „UG“, „n. OG“ oder aus [choices]). */
+    fun split(notes: String, choices: List<String> = emptyList()): Pair<String?, String> {
+        val text = notes.trim()
+        if (text.isEmpty()) return null to ""
+        val colon = text.indexOf(':')
+        val head = if (colon >= 0) text.substring(0, colon) else text
+        val rest = if (colon >= 0) text.substring(colon + 1).trim() else ""
+        if (!isFloor(head, choices)) return null to text
+        return Floors.normalize(head) to rest
+    }
 
-    /** Menge mit Plus und Minus: ganze Schritte, nie unter 1. */
-    fun step(delta: Double) = copy(quantity = maxOf(1.0, Math.round((quantity + delta) * 1000) / 1000.0))
-
-    fun withQuantity(value: String) = FuelReceiptDraft.number(value)?.takeIf { it > 0 }?.let { copy(quantity = it) } ?: this
-
-    fun withUnit(value: String) = copy(unit = value.take(20))
-
-    /** Neue Zeile oder `null`, solange kein Material eingetragen ist. */
-    fun line(): ShoppingLine? = if (!canAdd) null
-        else ShoppingLine.of(article, text, quantity).copy(unit = unit.trim().ifEmpty { article?.unit ?: DEFAULT_UNIT })
-
-    /** Nach dem Hinzufügen: leeres Feld, Menge 1; die Einheit bleibt für die nächste Zeile stehen. */
-    fun cleared() = ShoppingDraft(unit = if (article != null) DEFAULT_UNIT else unit)
-
-    companion object {
-        const val DEFAULT_UNIT = "Stk"
-
-        /** Übliche Einheiten auf der Baustelle zur Auswahl (frei änderbar). */
-        val UNITS = listOf("Stk", "Sack", "Eimer", "Rolle", "Palette", "kg", "t", "l", "m", "m²", "m³")
+    private fun isFloor(text: String, choices: List<String>): Boolean {
+        val value = text.trim()
+        if (value.isEmpty() || value.length > 20) return false
+        if ((Floors.standard + "UG" + choices).any { Floors.same(it, value) }) return true
+        return Floors.normalize(value)?.let { numberedUpper.matches(it) } == true
     }
 }
 
-/** Abschnitte der Einkaufsliste nach Stand, in dieser Reihenfolge. */
-enum class ShoppingGroup(val title: String) {
-    Open("Offen"),
-    Ordered("Bestellt"),
-    Done("Erledigt"),
-    Rejected("Abgelehnt"),
+/** Vorschlag bei der Suche nach Material: Artikel aus dem Materialstamm bzw. Lexware Office, zuletzt verwendet oder frei getippt. */
+@Serializable
+data class ShoppingSuggestion(
+    val name: String,
+    val unit: String = ShoppingUnits.DEFAULT,
+    val articleNumber: String? = null,
+    val catalogItemId: String? = null,
+    val materialId: String? = null,
+    val supplierName: String? = null,
+    /** Zuletzt verwendet (oben in den Vorschlägen). */
+    val recent: Boolean = false,
+) {
+    /** Ohne Artikel (frei getippt). */
+    val isFree: Boolean get() = catalogItemId == null && materialId == null
+
+    val id: String get() = (catalogItemId ?: materialId)?.lowercase() ?: "frei:${name.lowercase(Locale.GERMANY)}"
+
+    /** Zweite Zeile im Vorschlag: „Art.-Nr. ZE-2540, je Sack, Baustoffhandel“ bzw. „Freie Position, je Stk“. */
+    val detail: String
+        get() = if (isFree) "Freie Position, je $unit"
+            else listOfNotNull(articleNumber?.let { "Art.-Nr. $it" }, "je $unit", supplierName).joinToString(", ")
+
+    /** Gleiches Material (Artikel bzw. Bezeichnung) wie die Zeile. */
+    fun matches(line: ShoppingLine): Boolean {
+        val id = catalogItemId ?: materialId
+        if (id != null) return line.catalogItemId.equals(id, ignoreCase = true) || line.materialId.equals(id, ignoreCase = true)
+        return line.catalogItemId == null && line.materialId == null && line.description.equals(name, ignoreCase = true)
+    }
+
+    /** Neue offene Position (Menge 1, Einheit des Artikels). */
+    fun line(floor: String?): ShoppingLine = ShoppingLine(catalogItemId = catalogItemId, materialId = materialId, articleNumber = articleNumber,
+        description = name, quantity = 1.0, unit = unit, notes = ShoppingNote.compose(floor, ""), draft = true)
+
+    internal fun found(words: List<String>): Boolean {
+        val haystack = listOf(name, articleNumber ?: "", supplierName ?: "").joinToString(" ").lowercase(Locale.GERMANY)
+        return words.all { it in haystack }
+    }
+
+    companion object {
+        fun of(name: String, unit: String = ShoppingUnits.DEFAULT) = ShoppingSuggestion(name.trim(), unit.trim().ifEmpty { ShoppingUnits.DEFAULT })
+
+        fun of(article: OrderArticle) = ShoppingSuggestion(article.name.trim(), article.unit.trim().ifEmpty { ShoppingUnits.DEFAULT }, article.articleNumber,
+            catalogItemId = article.id.takeIf { article.isLexware }, materialId = article.id.takeIf { !article.isLexware }, supplierName = article.supplierName)
+    }
 }
 
-/** Abschnitt der Einkaufsliste: Gruppe und ihre Zeilen (alphabetisch). */
+/** Vorschläge für die Suche „Material hinzufügen“ (wie iOS). */
+object ShoppingSuggestions {
+    const val RECENT_LIMIT = 8
+
+    /**
+     * Ohne Suchtext: zuletzt verwendet, danach Artikel alphabetisch. Mit Suchtext: passende zuletzt verwendete, dann Artikel (Anfang der
+     * Bezeichnung zuerst) und der Suchtext als freie Position (vorn, wenn keine Bezeichnung so beginnt, sonst hinten; entfällt bei
+     * gleichnamigem Artikel).
+     */
+    fun list(query: String, catalog: OrderCatalog?, recents: List<ShoppingSuggestion>, limit: Int = 30): List<ShoppingSuggestion> {
+        val text = query.trim()
+        val lower = text.lowercase(Locale.GERMANY)
+        val words = lower.split(" ").filter { it.isNotBlank() }
+        val seen = mutableSetOf<String>()
+        val result = mutableListOf<ShoppingSuggestion>()
+        fun add(s: ShoppingSuggestion) {
+            if (result.size < limit && seen.add(s.id)) result += s
+        }
+        recents.filter { words.isEmpty() || it.found(words) }.forEach { add(it.copy(recent = true)) }
+        (catalog?.articles ?: emptyList()).map { ShoppingSuggestion.of(it) }.filter { words.isEmpty() || it.found(words) }
+            .sortedWith(compareBy<ShoppingSuggestion>({ if (it.name.lowercase(Locale.GERMANY).startsWith(lower)) 0 else 1 })
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .forEach { add(it) }
+        if (text.isEmpty() || result.any { it.name.equals(text, ignoreCase = true) }) return result
+        val free = ShoppingSuggestion.of(text.take(300))
+        if (result.any { it.name.lowercase(Locale.GERMANY).startsWith(lower) }) {
+            if (result.size >= limit) result.removeAt(result.lastIndex)
+            result += free
+        } else {
+            result.add(0, free)
+            if (result.size > limit) result.removeAt(result.lastIndex)
+        }
+        return result
+    }
+
+    /** Eingabetaste: gleichnamiger Vorschlag, sonst der einzige passende Artikel, sonst der Suchtext als freie Position. */
+    fun best(query: String, catalog: OrderCatalog?, recents: List<ShoppingSuggestion>): ShoppingSuggestion? {
+        val text = query.trim()
+        if (text.isEmpty()) return null
+        val found = list(text, catalog, recents)
+        found.firstOrNull { !it.isFree && it.name.equals(text, ignoreCase = true) }?.let { return it }
+        val known = found.filter { !it.isFree }
+        if (known.size == 1) return known[0]
+        return found.firstOrNull { it.isFree } ?: found.firstOrNull()
+    }
+
+    /** Zuletzt verwendet: vorn einfügen, ohne Doppelte, höchstens [RECENT_LIMIT]. */
+    fun remember(suggestion: ShoppingSuggestion, list: List<ShoppingSuggestion>): List<ShoppingSuggestion> {
+        val item = suggestion.copy(recent = false)
+        return (listOf(item) + list.filter { it.id != item.id }).take(RECENT_LIMIT)
+    }
+}
+
+/**
+ * Offene Positionen einer Bauakte, die noch nicht angefordert sind (Gruppe „Offen“). Schnelles Erfassen: Derselbe Vorschlag im selben
+ * Geschoss erhöht die Menge, statt eine zweite Zeile anzulegen.
+ */
+@Serializable
+data class ShoppingBasket(val lines: List<ShoppingLine> = emptyList()) {
+    val isEmpty: Boolean get() = lines.isEmpty()
+    val count: Int get() = lines.size
+
+    /** Vorschlag übernehmen: neue Zeile bzw. Menge plus 1. */
+    fun added(suggestion: ShoppingSuggestion, floor: String?): ShoppingBasket {
+        val wanted = Floors.normalize(floor)
+        val index = lines.indexOfFirst { suggestion.matches(it) && it.unit == suggestion.unit && it.floor == wanted }
+        return if (index >= 0) copy(lines = lines.mapIndexed { i, line -> if (i == index) line.step(1.0) else line })
+            else copy(lines = lines + suggestion.line(floor))
+    }
+
+    /** Zeile ändern (Menge, Einheit, Geschoss, Bemerkung); unbekannte Zeilen ändern nichts. */
+    fun updated(line: ShoppingLine): ShoppingBasket = copy(lines = lines.map { if (it.id == line.id) line.copy(draft = true) else it })
+
+    fun removed(id: String): ShoppingBasket = copy(lines = lines.filter { it.id != id })
+}
+
+/** Abschnitte der Liste nach Stand, in dieser Reihenfolge. */
+enum class ShoppingGroup(val title: String, val hint: String?) {
+    Open("Offen", "Noch nicht angefordert. Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."),
+    Requested("Angefordert", "Lager oder Bestellung entscheidet das Büro."),
+    Ordered("Bestellt", null),
+    Delivered("Geliefert", null),
+    Rejected("Abgelehnt", null),
+}
+
+/** Abschnitt der Liste: Gruppe und ihre Zeilen (offene in der Reihenfolge der Erfassung, sonst alphabetisch). */
 data class ShoppingSection(val group: ShoppingGroup, val lines: List<ShoppingLine>) {
     /** Abschnittskopf mit Anzahl („Offen (3)“). */
     val title: String get() = "${group.title} (${lines.size})"
 }
 
-/** Kurzfassung für die Bauakte: offene Zeilen (angefordert, bestellt) und eine Zeile zum Stand. */
+/** Kurzfassung für die Bauakte und Abschnitte der Liste. */
 object ShoppingOverview {
+    /** Noch nicht erledigt: offen, angefordert, bestellt. */
     fun open(lines: List<ShoppingLine>): List<ShoppingLine> =
-        lines.filter { it.status == MaterialRequestStatus.Requested || it.status == MaterialRequestStatus.Ordered }
+        lines.filter { it.draft || it.status == MaterialRequestStatus.Requested || it.status == MaterialRequestStatus.Ordered }
             .sortedWith(compareBy({ it.sortRank }, { it.description }))
 
-    /** „2 offen, 1 erledigt“ bzw. „Noch nichts angefordert“. */
+    /** „2 offen, 3 angefordert, 1 geliefert“ bzw. „Noch nichts angefordert“. */
     fun summary(lines: List<ShoppingLine>): String {
         if (lines.isEmpty()) return "Noch nichts angefordert"
-        val open = open(lines).size
-        val done = lines.count { it.isChecked }
-        return listOfNotNull("$open offen", if (done > 0) "$done erledigt" else null).joinToString(", ")
+        return sections(lines).joinToString(", ") { "${it.lines.size} ${it.group.title.lowercase(Locale.GERMANY)}" }
     }
 
-    /** Zeilen nach Stand gruppiert (offen, bestellt, erledigt, abgelehnt); leere Gruppen entfallen. */
+    /** Anzahl der noch nicht angeforderten Positionen. */
+    fun draftCount(lines: List<ShoppingLine>): Int = lines.count { it.draft }
+
+    /** Zeilen nach Stand gruppiert (offen, angefordert, bestellt, geliefert, abgelehnt); leere Gruppen entfallen. */
     fun sections(lines: List<ShoppingLine>): List<ShoppingSection> =
         ShoppingGroup.entries.mapNotNull { group ->
-            lines.filter { it.group == group }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.description })
+            lines.filter { it.group == group }
+                .let { if (group == ShoppingGroup.Open) it else it.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { line -> line.description }) }
                 .takeIf { it.isNotEmpty() }?.let { ShoppingSection(group, it) }
         }
 }

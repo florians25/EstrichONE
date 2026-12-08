@@ -66,6 +66,24 @@ class MaterialRequestTests {
         assertTrue(store.backend.outbox().all { it.type == "materialRequestLine.save" || it.type == "materialRequestLine.delete" })
         assertEquals("android", store.backend.outbox().first().payload.str("source"))
         assertTrue(ShoppingLine.of(server[0].lines[0]).locked)
+
+        // Offene Positionen liegen nur auf dem Gerät, „Anfordern“ legt sie in die Outbox.
+        assertTrue(recorder.basket("b1").isEmpty)
+        recorder.setBasket(ShoppingBasket().added(ShoppingSuggestion.of("Estrichzusatz", "Eimer"), "EG"), "b1")
+        val screed = recorder.basket("b1").lines.single()
+        assertTrue(recorder.lines("b1").first { it.id == screed.id }.draft)
+        val before = store.backend.outbox().size
+        assertEquals(1, recorder.request("b1"))
+        assertEquals(before + 1, store.backend.outbox().size)
+        assertTrue(recorder.basket("b1").isEmpty)
+        val requested = recorder.lines("b1").first { it.id == screed.id }
+        assertTrue(!requested.draft && requested.status == MaterialRequestStatus.Requested && requested.pending)
+        assertEquals("EG", requested.floor)
+        assertEquals("EG", store.backend.outbox().last().payload.str("notes"))
+
+        recorder.rememberRecent(ShoppingSuggestion.of("Estrichzusatz", "Eimer"))
+        recorder.rememberRecent(ShoppingSuggestion.of("Kantenschutz"))
+        assertEquals(listOf("Kantenschutz", "Estrichzusatz"), recorder.recents().map { it.name })
     }
 
     @Test
@@ -108,33 +126,72 @@ class MaterialRequestTests {
     }
 
     @Test
-    fun `Eingabezeile mit Menge, Einheit und Artikelsuche`() {
-        var draft = ShoppingDraft()
-        assertFalse(draft.canAdd)
-        assertNull(draft.line())
-        draft = draft.typed("Randdämmstreifen").step(1.0).step(1.0).withUnit("Rolle")
-        assertEquals(3.0, draft.quantity)
-        assertEquals(1.0, draft.step(-9.0).quantity)
-        val line = draft.line()!!
-        assertEquals("Randdämmstreifen", line.description)
-        assertEquals(3.0, line.quantity)
-        assertEquals("Rolle", line.unit)
-        assertNull(line.catalogItemId)
-        assertEquals("Rolle", draft.cleared().unit)
-        assertEquals("", draft.cleared().text)
-        assertEquals(1.0, draft.cleared().quantity)
-        assertEquals(2.5, draft.withQuantity("2,5").quantity)
-        assertEquals(3.0, draft.withQuantity("0").quantity)
+    fun `Vorschläge zuletzt verwendet oben, Artikel nach Anfang der Bezeichnung, Suchtext als freie Position`() {
+        val recent = ShoppingSuggestion.of("Kantenschutz")
+        val empty = ShoppingSuggestions.list("", catalog, listOf(recent))
+        assertEquals(listOf("Kantenschutz", "EPS 035 DEO 40 mm", "Zementestrich CT-C25-F4"), empty.map { it.name })
+        assertTrue(empty[0].recent && !empty[1].recent)
+        assertEquals("Art.-Nr. EPS-40, je m², Dämmstoffe Süd GmbH", empty[1].detail)
+        assertEquals("Freie Position, je Stk", empty[0].detail)
 
-        val picked = ShoppingDraft().picked(catalog.articles[0]).step(1.0)
-        assertEquals("Sack", picked.unit)
-        val fromArticle = picked.line()!!
-        assertEquals(catalog.articles[0].id, fromArticle.catalogItemId)
-        assertEquals("ZE-2540", fromArticle.articleNumber)
-        assertEquals(2.0, fromArticle.quantity)
-        assertEquals("Stk", picked.cleared().unit)
-        // Freitext weicht ab: wieder freie Zeile ohne Artikel.
-        assertNull(picked.typed("Zementestrich lose").line()!!.catalogItemId)
+        val zement = ShoppingSuggestions.list("zem", catalog, listOf(recent))
+        assertEquals(listOf("Zementestrich CT-C25-F4", "zem"), zement.map { it.name })
+        assertTrue(zement[1].isFree)
+        assertEquals(listOf("PE-Folie"), ShoppingSuggestions.list("PE-Folie", catalog, listOf(recent)).map { it.name })
+        val byNumber = ShoppingSuggestions.list("eps-40", catalog, emptyList())
+        assertEquals("eps-40", byNumber.first().name)
+        assertTrue(byNumber.any { it.articleNumber == "EPS-40" })
+        assertFalse(ShoppingSuggestions.list("zementestrich ct-c25-f4", catalog, emptyList()).any { it.isFree })
+
+        assertEquals(catalog.articles[0].id, ShoppingSuggestions.best("zementestrich ct-c25-f4", catalog, emptyList())?.catalogItemId)
+        assertEquals("ZE-2540", ShoppingSuggestions.best("Isartal", catalog, emptyList())?.articleNumber)
+        assertEquals(true, ShoppingSuggestions.best("Kies", catalog, emptyList())?.isFree)
+        assertNull(ShoppingSuggestions.best("  ", catalog, emptyList()))
+        assertEquals(catalog.articles[1].id, ShoppingSuggestion.of(catalog.articles[1]).materialId)
+
+        var list = emptyList<ShoppingSuggestion>()
+        repeat(10) { list = ShoppingSuggestions.remember(ShoppingSuggestion.of("Material $it"), list) }
+        list = ShoppingSuggestions.remember(ShoppingSuggestion.of("material 5"), list)
+        assertEquals(ShoppingSuggestions.RECENT_LIMIT, list.size)
+        assertEquals("material 5", list.first().name)
+        assertEquals(1, list.count { it.id == "frei:material 5" })
+    }
+
+    @Test
+    fun `Offene Positionen gleicher Vorschlag erhöht die Menge, Geschoss steht in der Bemerkung`() {
+        val zement = ShoppingSuggestion.of(catalog.articles[0])
+        var basket = ShoppingBasket().added(zement, "og").added(zement, "OG")
+        assertEquals(1, basket.count)
+        val again = basket.lines[0]
+        assertEquals(2.0, again.quantity)
+        assertEquals("Sack", again.unit)
+        assertEquals(catalog.articles[0].id, again.catalogItemId)
+        assertEquals("OG", again.floor)
+        assertTrue(again.draft && again.group == ShoppingGroup.Open)
+        basket = basket.added(zement, "EG").added(ShoppingSuggestion.of("Kantenschutz"), null)
+        assertEquals(3, basket.count)
+
+        val line = basket.lines[2].withNote("1.og", " Breite 4 m ").copy(quantity = 4.0)
+        basket = basket.updated(line)
+        assertEquals("1. OG: Breite 4 m", basket.lines[2].notes)
+        assertEquals("1. OG, Breite 4 m", basket.lines[2].metaText)
+        assertEquals(basket.lines[2], basket.lines[2].toggled())
+        basket = basket.removed(line.id)
+        assertEquals(2, basket.count)
+
+        val requested = basket.lines[0].requested()
+        assertTrue(!requested.draft && requested.status == MaterialRequestStatus.Requested && requested.group == ShoppingGroup.Requested)
+        assertEquals("OG", requested.payload("b1").str("notes"))
+
+        assertEquals("OG" to "Breite 4 m", ShoppingNote.split("OG: Breite 4 m"))
+        assertEquals("KG" to "", ShoppingNote.split("Keller"))
+        assertEquals("2. OG" to "", ShoppingNote.split("2. OG"))
+        assertEquals(null to "Achtung: dünn", ShoppingNote.split("Achtung: dünn"))
+        assertEquals("Haus B" to "Folie", ShoppingNote.split("Haus B: Folie", listOf("Haus B")))
+        assertEquals("x", ShoppingNote.compose(null, " x "))
+        assertEquals("DG", ShoppingNote.compose("dg", ""))
+        assertEquals("Bund", ShoppingUnits.choices("Bund").first())
+        assertEquals(ShoppingUnits.all, ShoppingUnits.choices("Sack"))
     }
 
     @Test
@@ -147,8 +204,12 @@ class MaterialRequestTests {
             ShoppingLine(description = "Abgelehnt", status = MaterialRequestStatus.Rejected),
         )
         assertEquals(listOf("Estrichzusatz", "Kantenschutz"), ShoppingOverview.open(lines).map { it.description })
-        assertEquals("2 offen, 1 erledigt", ShoppingOverview.summary(lines))
-        assertEquals("1 offen", ShoppingOverview.summary(lines.take(1)))
+        assertEquals("1 angefordert, 1 bestellt, 1 geliefert, 1 abgelehnt", ShoppingOverview.summary(lines))
+        assertEquals("1 bestellt", ShoppingOverview.summary(lines.take(1)))
+        val draft = ShoppingLine(description = "Folie", draft = true)
+        assertEquals("1 offen, 1 angefordert, 1 bestellt", ShoppingOverview.summary(listOf(draft) + lines.take(2)))
+        assertTrue(ShoppingOverview.open(listOf(draft) + lines).first().draft)
+        assertEquals(1, ShoppingOverview.draftCount(listOf(draft) + lines))
     }
 
     @Test
@@ -163,11 +224,16 @@ class MaterialRequestTests {
             ShoppingLine(description = "Gold", status = MaterialRequestStatus.Rejected),
         )
         val sections = ShoppingOverview.sections(lines)
-        assertEquals(listOf(ShoppingGroup.Open, ShoppingGroup.Ordered, ShoppingGroup.Done, ShoppingGroup.Rejected), sections.map { it.group })
+        assertEquals(listOf(ShoppingGroup.Requested, ShoppingGroup.Ordered, ShoppingGroup.Delivered, ShoppingGroup.Rejected), sections.map { it.group })
         assertEquals(listOf("Estrichzusatz", "kantenschutz"), sections[0].lines.map { it.description })
         assertEquals(listOf("Dübel", "PE-Folie"), sections[2].lines.map { it.description })
-        assertEquals("Offen (2)", sections[0].title)
-        assertEquals(listOf(ShoppingGroup.Open), ShoppingOverview.sections(lines.take(2)).map { it.group })
+        assertEquals("Angefordert (2)", sections[0].title)
+        assertEquals(listOf(ShoppingGroup.Requested), ShoppingOverview.sections(lines.take(2)).map { it.group })
+        val drafts = listOf(ShoppingLine(description = "Zement", draft = true), ShoppingLine(description = "Abdeckband", draft = true))
+        val withDrafts = ShoppingOverview.sections(drafts + lines)
+        assertEquals("Offen (2)", withDrafts.first().title)
+        assertEquals(listOf("Zement", "Abdeckband"), withDrafts.first().lines.map { it.description })
+        assertEquals(listOf("Offen", "Angefordert", "Bestellt", "Geliefert", "Abgelehnt"), ShoppingGroup.entries.map { it.title })
         assertTrue(ShoppingOverview.sections(emptyList()).isEmpty())
 
         assertEquals("2,5 Eimer", lines[1].quantityText)
