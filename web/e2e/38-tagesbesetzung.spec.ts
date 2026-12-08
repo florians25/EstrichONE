@@ -101,7 +101,10 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
 
   // Besetzung vom Vortag: „Nur leere“ lässt den besetzten Einsatz, „Alle ersetzen“ übernimmt Rita und Paul.
   const copy = async (action: string) => {
-    await page.getByRole('button', { name: 'Besetzung übernehmen' }).click();
+    // Bei schmaler Werkzeugleiste steht die Aktion im Überlauf.
+    const button = page.getByRole('button', { name: 'Besetzung übernehmen' });
+    if (!(await button.isVisible())) await page.locator('.eoCkActions [id$="-overflowButton"]').click();
+    await button.click();
     await page.getByRole('menuitem', { name: /Vom vorherigen Arbeitstag/ }).click();
     await page.locator('.sapMMessageBox').getByRole('button', { name: action }).click();
   };
