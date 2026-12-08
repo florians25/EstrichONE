@@ -122,7 +122,7 @@ Vorlagen). Das PDF hängt immer an, mit sprechendem Dateinamen wie „Bestellung
 Bestellung wählen Sie **Nur als bestellt markieren**. **Weitere** → **Erneut per E-Mail senden** schickt eine bestellte
 Bestellung noch einmal.
 
-Das Bestell-PDF ist ein Geschäftsformular nach DIN 5008: Ihr Logo rechts oben, Anschrift des Lieferanten im Fenster,
+Das Bestell-PDF ist ein Geschäftsformular nach DIN 5008: Ihr Logo oben auf Seite 1, Anschrift des Lieferanten im Fenster,
 rechts Bestell-Nr. und Datum, Ihr Zeichen, Kundennummer, Ansprechpartner, Durchwahl und Versand, darunter Lieferadresse
 und Liefertermin, die Positionen mit Artikelnummer, Menge und Einheit sowie ein Hinweiskasten.
 

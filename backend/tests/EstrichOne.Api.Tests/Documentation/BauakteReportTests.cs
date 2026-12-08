@@ -111,7 +111,7 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         plainImages.ShouldContain(i => i.Height > i.Width); // Hochformat aufrecht
         plainImages.ShouldContain(i => i.Width > i.Height);
 
-        // Mit Firmenlogo (transparentes PNG 3:1): im Kopf jeder Seite und auf dem Deckblatt, unverzerrt.
+        // Mit Firmenlogo (transparentes PNG 3:1): im Kopf von Seite 1, unverzerrt (Folgeseiten ohne Logo).
         using var logoImage = LogoPng();
         using (var content = new ByteArrayContent(logoImage.PngsaveBuffer()))
         {
