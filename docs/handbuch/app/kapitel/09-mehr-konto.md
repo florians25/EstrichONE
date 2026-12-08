@@ -49,6 +49,14 @@ Arbeiter**, **m²**, **Baustelle**, **Auswärts** und eine **Notiz**. Uhrzeiten 
 07:00, „1630“ wird 16:30, die Pause „30“ wird 0:30. Ungültige Eingaben sind rot, **Fertig** übernimmt den Tag. Sind m²
 und Akkordsatz bekannt, bietet die App **Vorschlag übernehmen** mit dem berechneten Akkord an.
 
+**Von Tag zu Tag blättern.** Oben im Blatt stehen der Tag, z. B. „Dienstag, 8. Dezember“, und darunter seine Lage im
+Monat, z. B. „Tag 8 von 31“. Mit den Pfeilen unten links (nach oben: vorheriger Tag, nach unten: nächster Tag) oder durch
+Wischen nach links bzw. rechts wechseln Sie zum Nachbartag, ohne das Blatt zu schließen. Die Eingaben des gezeigten Tages
+werden dabei übernommen; am Monatsanfang bzw. -ende und bei ungültigen Eingaben ist der Pfeil gesperrt. **Abbrechen**
+verwirft nur die Änderungen am gerade gezeigten Tag. Gespeichert wird wie immer mit **Speichern** im Stundenzettel. Ist
+der Tag leer, übernimmt **Wie Vortag** im Blatt die Zeiten und die Baustelle des letzten Arbeitstags. Das Blättern steht auch in der
+Akkordpflege für die Akkordangaben.
+
 * **Auf folgende Tage übernehmen** (im Blatt, beim Wischen nach links oder mit langem Drücken): Zeiten, Baustelle,
   Akkord und Auswärts bis Ende der Woche oder bis Monatsende kopieren. Übersprungen werden Wochenenden, Feiertage und
   Tage mit Urlaub oder Krankheit; Tage mit eigenen Einträgen nur, wenn **Vorhandene Einträge überschreiben** an ist.

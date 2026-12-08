@@ -202,7 +202,12 @@ final class ScreenshotDirector {
         if scene.hasPrefix("portal") { return 3600 }
         let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-neu", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
         // Stundenzettel laden online: Liste, dann der Stundenzettel, für „-tag“ zusätzlich das Blatt eines Tages.
-        if scene.hasPrefix("stundenzettel") { return scene == "stundenzettel" ? 3200 : (scene.hasSuffix("tag") ? 5200 : 4400) }
+        // „-tag-weiter“ blättert im Blatt noch einen Tag weiter, „-bearbeiten“ setzt den Fokus in eine Zelle der Tabelle.
+        if scene.hasPrefix("stundenzettel") {
+            if scene == "stundenzettel" { return 3200 }
+            if scene.hasSuffix("tag-weiter") { return 6600 }
+            return scene.hasSuffix("tag") || scene.hasSuffix("bearbeiten") ? 5200 : 4400
+        }
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }
