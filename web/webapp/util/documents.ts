@@ -125,3 +125,43 @@ export function fileIcon(contentType: string, name: string): string {
 	if (/zip|compressed/.test(contentType)) return "sap-icon://attachment-zip-file";
 	return "sap-icon://document";
 }
+
+/** Kurze Typangabe für die Spalte „Typ“ (PDF, Word, Excel, Bild …), sonst die Dateiendung. */
+export function fileTypeLabel(contentType: string, name: string): string {
+	const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toUpperCase() : "";
+	if (contentType === "application/pdf" || ext === "PDF") return "PDF";
+	if (contentType.startsWith("image/")) return ext ? `Bild (${ext})` : "Bild";
+	if (contentType.startsWith("video/")) return ext ? `Video (${ext})` : "Video";
+	if (/spreadsheet|excel/.test(contentType) || /^XLSX?$/.test(ext)) return "Excel";
+	if (contentType === "text/csv" || ext === "CSV") return "CSV";
+	if (/wordprocessing|msword/.test(contentType) || /^DOCX?$/.test(ext)) return "Word";
+	if (/zip|compressed/.test(contentType) || ext === "ZIP") return "ZIP";
+	if (contentType.startsWith("text/")) return "Text";
+	return ext || "Datei";
+}
+
+export interface FolderOption {
+	key: string;
+	/** Name mit Einrückung je Ebene (für die Ordnerauswahl bei wenig Platz). */
+	text: string;
+	count: number;
+	level: number;
+	category: DocumentCategory | null;
+	folder: string | null;
+}
+
+/** Ordnerbaum als flache Liste in Baumreihenfolge, z. B. für eine Auswahlliste statt des Baums auf schmalen Bildschirmen. */
+export function flattenFolders(nodes: FolderNode[], level = 0): FolderOption[] {
+	return nodes.flatMap((n) => [
+		{ key: n.key, text: `${"   ".repeat(level)}${n.text}`, count: n.count, level, category: n.category, folder: n.folder },
+		...flattenFolders(n.nodes, level + 1),
+	]);
+}
+
+/**
+ * Adresse für die eingebettete PDF-Anzeige: ganze Seitenbreite, ohne geöffnete Seitenleiste (Miniaturen, Dokumentstruktur),
+ * damit das Dokument nicht halb verdeckt ist. Chrome und Edge werten „navpanes“, Firefox und Acrobat „pagemode“ aus.
+ */
+export function pdfViewUrl(url: string): string {
+	return `${url}#view=FitH&navpanes=0&pagemode=none`;
+}

@@ -1,6 +1,7 @@
 import SectionBase from "./SectionBase";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import EventBus from "sap/ui/core/EventBus";
+import ResizeHandler from "sap/ui/core/ResizeHandler";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type Table from "sap/m/Table";
@@ -17,7 +18,9 @@ import { del, get, problemMessage, put } from "../../../util/api";
 import { approvalStatus, requestApproval, type ApprovalStatus } from "../../../util/approvals";
 import { catalog, type FolderTemplate } from "../../../util/catalog";
 import { akte } from "../../../util/akteStore";
-import { documentRows, fileIcon, folderTree, inFolder, sortRows, type DocumentRow, type DocumentSort } from "../../../util/documents";
+import {
+	documentRows, fileIcon, fileTypeLabel, flattenFolders, folderTree, inFolder, sortRows, type DocumentRow, type DocumentSort, type FolderOption,
+} from "../../../util/documents";
 import { openForm, prompt } from "../../../util/forms";
 import { documentCategories, options } from "../../../util/labels";
 import type { DocumentCategory, FileResponse } from "../../../util/models";
@@ -41,10 +44,11 @@ export default class Documents extends SectionBase {
 	/** Unterordner aus den Ordnervorlagen (Stammdaten), in jeder Bauakte angeboten. */
 	private templateFolders: string[] = [];
 	private dropReady = false;
+	private resizeId: string | null = null;
 
 	protected init(): void {
-		const model = new JSONModel({ tree: [], rows: [], selected: "", category: null, folder: null, query: "", sort: "newest", allVersions: false,
-			selectedCount: 0, title: "", noData: "" });
+		const model = new JSONModel({ tree: [], folders: [], rows: [], selected: "", category: null, folder: null, query: "", sort: "newest", allVersions: false,
+			selectedCount: 0, title: "", noData: "", compact: false, shown: true });
 		model.setSizeLimit(5000);
 		this.v().setModel(model, "doc");
 		EventBus.getInstance().subscribe("bauakte", "side", (_c: string, _e: string, data: object) => {
@@ -52,8 +56,36 @@ export default class Documents extends SectionBase {
 		});
 	}
 
+	/**
+	 * Ablage neben der Liste nur, wenn beide genug Platz haben (Ablage 17rem, Liste mindestens 30rem). Sonst steht die Ablage
+	 * als Auswahl über der Liste. Gemessen wird der Abschnitt selbst, nicht der Bildschirm: Mit eingeblendeter Bauaktenliste
+	 * ist die Spalte auch auf großen Bildschirmen schmal.
+	 */
+	private watchWidth(): void {
+		const layout = this.v().byId("docLayout") as Control | undefined;
+		if (!layout || this.resizeId) return;
+		const measure = () => {
+			const width = layout.getDomRef()?.getBoundingClientRect().width ?? 0;
+			// Ausgeblendete Spalte (Vorschau ganzseitig): Werkzeugleisten erst beim Einblenden neu aufbauen lassen, sonst merken sie sich
+			// die Breiten aus dem unsichtbaren Zustand und schieben „Hochladen“ über den Rand statt ins Überlaufmenü.
+			if ((width > 0) !== this.doc().getProperty("/shown")) this.doc().setProperty("/shown", width > 0);
+			if (!width) return;
+			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+			const compact = width < 48 * rem;
+			if (compact !== this.doc().getProperty("/compact")) this.doc().setProperty("/compact", compact);
+		};
+		this.resizeId = ResizeHandler.register(layout, measure);
+		measure();
+	}
+
+	onExit(): void {
+		if (this.resizeId) ResizeHandler.deregister(this.resizeId);
+		this.resizeId = null;
+	}
+
 	/** Dateien direkt auf die Liste ziehen: öffnet den Hochladen-Dialog mit dem gewählten Ordner. */
 	onAfterRendering(): void {
+		this.watchWidth();
 		const dom = this.v().byId("docTable")?.getDomRef() as HTMLElement | null;
 		if (!dom || this.dropReady) return;
 		this.dropReady = true;
@@ -113,7 +145,7 @@ export default class Documents extends SectionBase {
 		this.rows = documentRows(files).map((r) => {
 			const a = byId.get(r.id);
 			return {
-				...r, icon: fileIcon(r.contentType, r.originalName), approvalStatus: a?.approvalStatus ?? null,
+				...r, icon: fileIcon(r.contentType, r.originalName), typeText: fileTypeLabel(r.contentType, r.originalName), approvalStatus: a?.approvalStatus ?? null,
 				approvalText: a?.approvalStatus ? `${approvalStatus[a.approvalStatus].text}${a.approvalStatus === "pending" && a.approvalAssignee ? ` (${a.approvalAssignee})` : ""}` : "",
 				approvalState: a?.approvalStatus ? approvalStatus[a.approvalStatus].state : "None",
 				...archiveInfo(archiveById.get(r.id), ruleOf.get(r.kind === "document" ? r.category ?? "other" : r.kind), rules.length > 0, r.archived),
@@ -130,6 +162,7 @@ export default class Documents extends SectionBase {
 		if (data?.bauakte) tree.text = `Bauakte ${data.bauakte.number ?? "(neu)"}`;
 		const root = { key: "__customer", text: data?.customer?.name ?? "Ohne Kunde", icon: "sap-icon://customer", count: tree.count, category: null, folder: null, nodes: [tree] };
 		this.doc().setProperty("/tree", [root]);
+		this.doc().setProperty("/folders", flattenFolders([root]));
 		setTimeout(() => (this.v().byId("folderTree") as Tree).expandToLevel(3), 0);
 	}
 
@@ -155,6 +188,17 @@ export default class Documents extends SectionBase {
 		const node = item.getBindingContext("doc")?.getObject() as { key: string; category: DocumentCategory | null; folder: string | null };
 		const m = this.doc();
 		m.setProperty("/selected", node.key);
+		m.setProperty("/category", node.category);
+		m.setProperty("/folder", node.folder);
+		this.refreshRows();
+	}
+
+	/** Ordnerauswahl bei wenig Platz (statt des Baums). */
+	onFolderSelect(): void {
+		const m = this.doc();
+		const key = m.getProperty("/selected") as string;
+		const node = (m.getProperty("/folders") as FolderOption[]).find((f) => f.key === key);
+		if (!node) return;
 		m.setProperty("/category", node.category);
 		m.setProperty("/folder", node.folder);
 		this.refreshRows();

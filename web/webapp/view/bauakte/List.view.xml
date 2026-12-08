@@ -66,7 +66,11 @@
 		</f:header>
 		<f:content>
 			<VBox>
-				<Table id="bauaktenTable" items="{view>/items}" busy="{view>/busy}" sticky="ColumnHeaders,HeaderToolbar" popinLayout="GridSmall"
+				<!-- Geöffnete Bauakte nicht in der Auswahl (z. B. abgeschlossen, über Suche oder Link geöffnet): erklären statt nur „0 Bauakten“. -->
+				<MessageStrip id="openHint" type="Information" showIcon="true" visible="{= !!${view>/openHint} }" text="{view>/openHint}" class="sapUiSmallMarginBottom">
+					<link><Link text="{view>/openHintAction}" press=".onOpenHint"/></link>
+				</MessageStrip>
+				<Table id="bauaktenTable" items="{view>/items}" busy="{view>/busy}" sticky="ColumnHeaders,HeaderToolbar" popinLayout="GridSmall" contextualWidth="Auto"
 					noDataText="{i18n>bauakten.noData}" mode="None" alternateRowColors="true">
 					<headerToolbar>
 						<OverflowToolbar>
@@ -77,14 +81,14 @@
 					</headerToolbar>
 					<columns>
 						<Column width="6rem"><Text text="{i18n>bauakten.number}"/></Column>
-						<Column><Text text="{i18n>bauakten.title}"/></Column>
+						<Column><Text text="{i18n>bauakten.title}" wrapping="false"/></Column>
 						<Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>bauakten.site}"/></Column>
 						<Column minScreenWidth="Desktop" demandPopin="true" width="9rem"><Text text="{i18n>bauakten.responsible}"/></Column>
-						<Column width="9.5rem" minScreenWidth="Phone" demandPopin="true"><Text text="{i18n>bauakten.status}"/></Column>
+						<Column width="9.5rem" minScreenWidth="30rem" demandPopin="true"><Text text="{i18n>bauakten.status}"/></Column>
 						<Column minScreenWidth="Desktop" demandPopin="true" width="9rem" hAlign="End"><Text text="{i18n>bauakten.updated}"/></Column>
 					</columns>
 					<items>
-						<ColumnListItem type="Navigation" press=".onOpen" highlight="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseState'}">
+						<ColumnListItem type="Navigation" press=".onOpen" navigated="{= ${view>id} === ${view>/openId} }" highlight="{parts: ['view>phase', 'view>status'], formatter: 'fmt.phaseState'}">
 							<Text text="{= ${view>number} || 'neu' }" class="eoTabular"/>
 							<HBox alignItems="Center" renderType="Bare">
 								<Link text="{view>title}" href="/bauakten/{view>id}" wrapping="true" emphasized="true"/>

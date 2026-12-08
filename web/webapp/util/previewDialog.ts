@@ -16,6 +16,7 @@ import MessageStrip from "sap/m/MessageStrip";
 import { akteHeader, type AkteContext } from "./akteHeader";
 import { dateTime, fileSize } from "./format";
 import { documentCategories } from "./labels";
+import { pdfViewUrl } from "./documents";
 import { ARCHIVE_LOADING, archiveHint, storageHint } from "./offload";
 import { session } from "./session";
 import type { FileResponse } from "./models";
@@ -66,7 +67,7 @@ export function openPreview(options: PreviewOptions): Dialog {
 			: file.kind === "photo" ? "Foto" : "Video";
 		meta.setText([place, fileSize(file.sizeBytes), `${dateTime(file.capturedAt ?? file.createdAt)}, ${session.name(file.uploadedByUserId)}`, file.caption].filter(Boolean).join(", "));
 		const label = escape(file.originalName);
-		body.setContent(kind === "pdf" ? `<iframe class="eoPreviewLarge" title="Vorschau ${label}" src="${url(file)}"></iframe>`
+		body.setContent(kind === "pdf" ? `<iframe class="eoPreviewLarge" title="Vorschau ${label}" src="${pdfViewUrl(url(file))}"></iframe>`
 			: kind === "image" ? `<div class="eoPreviewLarge eoPreviewCenter"><img class="eoPreviewMedia" alt="${label}" src="${url(file)}?variant=${file.variants === "ready" ? "display" : "original"}"></div>`
 				: kind === "video" ? `<div class="eoPreviewLarge eoPreviewCenter"><video class="eoPreviewMedia" controls preload="metadata" src="${url(file)}"></video></div>`
 					: "<div></div>");

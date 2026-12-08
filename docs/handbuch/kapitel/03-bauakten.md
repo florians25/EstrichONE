@@ -119,7 +119,8 @@ Weitere Möglichkeiten in der Kopfzeile der Liste:
 - **Neue Anfrage** / **Neue Bauakte**, startet den Assistenten.
 
 Ein Klick auf eine Zeile öffnet die Bauakte rechts daneben. Über die Symbole oben rechts in der Akte schalten Sie auf
-Vollbild oder schließen die Akte wieder.
+Vollbild oder schließen die Akte wieder. Passt die geöffnete Bauakte nicht zur gewählten Auswahl, etwa eine abgeschlossene
+Akte unter **Laufend**, nennt ein Hinweis über der Liste den Grund; **Altakten anzeigen** stellt die Liste passend um.
 
 ## Die Bauakte im Überblick
 
@@ -277,7 +278,12 @@ griffbereit für Büro und Baustelle.
 
 Der Abschnitt **Dokumente** ist die Ablage der Bauakte. Links steht der Ordnerbaum **Kunde → Bauakte → Dokumentart**
 (Angebote, Aufträge, Pläne, Protokolle, Abnahmen, Rechnungen, Lieferscheine, Kundenschreiben, Büro, Sonstiges), rechts die
-Dateien des gewählten Ordners.
+Dateien des gewählten Ordners mit Name, Typ, Ablage, Größe, Datum und wer hochgeladen hat. Die Zahl rechts neben einem
+Ordner nennt die Dokumente darin; leere Ordner erscheinen grau und ohne Zahl.
+
+Ist zu wenig Platz für Ordnerbaum und Liste nebeneinander (etwa mit eingeblendeter Bauaktenliste oder auf dem Tablet),
+wählen Sie den Ordner über das Auswahlfeld **Ablage** oberhalb der Liste; die Liste nutzt dann die volle Breite. Spalten,
+für die die Breite nicht reicht, blendet EstrichONE aus; alle Angaben stehen in der Dateivorschau.
 
 ![Dokumente der Bauakte](bilder/bauakte-dokumente.png "Ordnerbaum und Dokumentliste mit Fassungen und Freigabestand")
 
@@ -297,6 +303,10 @@ Frühere Fassungen bleiben unverändert erhalten.
 ### Weitere Aktionen
 
 - **Vorschau**: zeigt PDFs und Bilder direkt im Browser, mit den Pfeiltasten blättern Sie zur nächsten Datei.
+  **Details** öffnet die Datei ganzseitig: links die Datei (PDFs in voller Breite, ohne Seitenleiste), rechts Angaben,
+  Freigaben und Fassungen. Oben stehen **Freigabe anfordern**, **Datei herunterladen** und **In neuem Tab**, weitere
+  Aktionen wie **Archivnachweis …** im Menü **…**. Die Pfeile oben rechts blättern zur vorherigen oder nächsten Datei der
+  Bauakte, **Schließen** führt zurück zu den Dokumenten.
 - **Auswahl herunterladen**: mehrere markierte Dateien als ZIP.
 - **Verschieben**: in einen anderen Ordner oder eine andere Dokumentart.
 - **Umbenennen …**, **Löschen** (nur mit Recht „Fotos, Videos und Dokumente löschen“).
