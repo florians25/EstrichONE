@@ -10,7 +10,7 @@ internal readonly record struct FormColumn(string Title, double Width, Paragraph
 
 /// <summary>
 /// Bausteine der Materialformulare (Materialliste, Kommissionierliste): A4 hoch, durchgehend Courier Prime, Bezeichnungen fett in Großbuchstaben,
-/// alle Rahmen geschlossen in einheitlich 0,5 pt, Titel links mit Firmenlogo rechts, Fußlinie mit „Blatt x von y“.
+/// alle Rahmen geschlossen in einheitlich 0,5 pt, Titel links mit Firmenlogo rechts (nur Seite 1), Fußzeile im Briefbogenstil mit „Blatt x von y“.
 /// </summary>
 internal static class MaterialForm
 {
@@ -53,21 +53,25 @@ internal static class MaterialForm
         setup.RightMargin = Unit.FromCentimeter(Right);
         setup.TopMargin = Unit.FromCentimeter(2.0);
         setup.HeaderDistance = Unit.FromCentimeter(1.0);
-        setup.BottomMargin = Unit.FromCentimeter(2.0);
-        setup.FooterDistance = Unit.FromCentimeter(1.0);
+        // Platz für die Fußzeile im Briefbogenstil (Linie, Überschriften, bis zu vier Zeilen).
+        setup.BottomMargin = Unit.FromCentimeter(2.5);
+        setup.FooterDistance = Unit.FromCentimeter(0.6);
         setup.DifferentFirstPageHeaderFooter = true;
         FollowHeader(section.Headers.Primary, title.ToUpperInvariant(), followRight);
-        Footer(section.Footers.Primary, company);
-        Footer(section.Footers.FirstPage, company);
+        PdfReport.Letterhead(section.Footers.Primary, company, Width, "Blatt", Font);
+        PdfReport.Letterhead(section.Footers.FirstPage, company, Width, "Blatt", Font);
         return (document, section);
     }
 
     /// <summary>Seitenzahl nach dem Umbruch (für das Auffüllen mit leeren Zeilen).</summary>
     public static int Pages(Document document)
     {
-        var renderer = new DocumentRenderer(document);
-        renderer.PrepareDocument();
-        return renderer.FormattedDocument!.PageCount;
+        lock (PdfReport.MeasureLock)
+        {
+            var renderer = new DocumentRenderer(document);
+            renderer.PrepareDocument();
+            return renderer.FormattedDocument!.PageCount;
+        }
     }
 
     /// <summary>Kopf: Titel groß und fett links mit Untertitel, rechts das Firmenlogo (ohne Logo der Firmenname), darunter eine kräftige Linie.</summary>
@@ -376,30 +380,6 @@ internal static class MaterialForm
         var text = row.Cells[1].AddParagraph(FirstLine(right));
         text.Format.Alignment = ParagraphAlignment.Right;
         text.Format.Font.Size = 8;
-    }
-
-    private static void Footer(HeaderFooter footer, PdfCompany company)
-    {
-        var table = footer.AddTable();
-        table.Borders.Visible = false;
-        table.LeftPadding = 0;
-        table.RightPadding = 0;
-        table.AddColumn(Unit.FromCentimeter(Width - 4.0));
-        table.AddColumn(Unit.FromCentimeter(4.0));
-        var row = table.AddRow();
-        row.TopPadding = Unit.FromPoint(4);
-        row.Borders.Top.Width = 1.25;
-        row.Borders.Top.Color = Ink;
-        row.Format.Font.Size = 7;
-        row.Format.Font.Color = PdfReport.Muted;
-        row.Cells[0].AddParagraph(string.Join(", ", new[] { company.Name, company.AddressLine, company.Phone is null ? null : $"Tel. {company.Phone}" }
-            .Where(v => !string.IsNullOrWhiteSpace(v))));
-        var pages = row.Cells[1].AddParagraph();
-        pages.Format.Alignment = ParagraphAlignment.Right;
-        pages.AddText("Blatt ");
-        pages.AddPageField();
-        pages.AddText(" von ");
-        pages.AddNumPagesField();
     }
 
     public static void Heading(Paragraph paragraph, double size)

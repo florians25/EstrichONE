@@ -87,7 +87,7 @@ export function numberExample(pattern: string, year = new Date().getFullYear(), 
 const tabInfo: Record<string, { title: string; text: string }> = {
 	firma: { title: "Firma", text: "Briefkopf und Logo für Weboberfläche und alle PDF-Dokumente." },
 	darstellung: { title: "Darstellung und Karte", text: "Farbschema und Dichte als Vorgabe für neue Benutzer, Kartenkacheln für Baustellenkarte und Bauakten." },
-	pdf: { title: "PDF-Layout", text: "Logo, Akzentfarbe, Fußzeile und Fotos je Zeile in Ausdrucken (Bauakte, Abnahme, Planung, Benutzerbrief)." },
+	pdf: { title: "PDF-Layout", text: "Logo, Akzentfarbe, Briefbogen mit Fußzeile (Kontakt, Steuerdaten, Bankverbindung) und Fotos je Zeile in Ausdrucken." },
 	bauakte: { title: "Bauakten", text: "Vorgaben für neue Bauakten." },
 	statuswechsel: { title: "Status und Statuswechsel", text: "Welche Status Bauakten haben können und welche Ereignisse den Status automatisch weiterschalten." },
 	nummernkreise: { title: "Nummernkreise", text: "Nummern aller Datensätze: Kunden, Lieferanten, Personal, Maschinen, Material, Bauakten, Bestellungen, Anfragen, Aufgaben, Mängel." },
@@ -490,7 +490,10 @@ export default class Company extends BaseController {
 			...s,
 			bauakte: { ...s.bauakte, defaultTemplateId: s.bauakte.defaultTemplateId || null },
 			approvals: { ...s.approvals, defaultRoleId: s.approvals.defaultRoleId || null },
-			pdf: { ...s.pdf, footerText: s.pdf.footerText || null },
+			pdf: {
+				...s.pdf, footerText: s.pdf.footerText || null, fax: s.pdf.fax || null, vatId: s.pdf.vatId || null, taxNumber: s.pdf.taxNumber || null,
+				bankName: s.pdf.bankName || null, iban: s.pdf.iban || null, bic: s.pdf.bic || null,
+			},
 		};
 		m.setProperty("/busy", true);
 		try {
@@ -515,6 +518,11 @@ export default class Company extends BaseController {
 		} finally {
 			m.setProperty("/busy", false);
 		}
+	}
+
+	/** Absenderzeile ein oder aus (Standard: ein, auch bei älteren Einstellungen ohne Wert). */
+	onSenderLine(event: Event<{ state: boolean }>): void {
+		this.model().setProperty("/s/pdf/showSenderLine", event.getParameter("state"));
 	}
 
 	/** Ungespeicherte Änderungen verwerfen: alles neu vom Server laden, Bereich bleibt. */

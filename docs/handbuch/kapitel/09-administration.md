@@ -278,10 +278,18 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
 | **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer, Kachelserver und Quellenangabe der Karte |
-| **PDF-Layout** | Firmenlogo im Kopf, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (Bankverbindung, Registergericht, USt-IdNr.), Fotos je Zeile |
+| **PDF-Layout** | Firmenlogo im Kopf von Seite 1, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Logo rechts oben, Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN und BIC |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
+
+**Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Bestellung, Schreiben, Material- und Kommissionierliste) tragen das
+Firmenlogo nur auf Seite 1. Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Die Fußzeile jeder
+Seite beginnt mit einer feinen Linie und einem kleinen Quadrat in der Akzentfarbe; darunter stehen bis zu vier Spalten mit
+Überschrift in der Akzentfarbe: **Anschrift** und **Kontakt** (Telefon, Telefax, E-Mail, Website) aus den Firmendaten,
+**Steuerdaten** und **Bankverbindung** aus dem PDF-Layout. Spalten ohne Angaben entfallen, die übrigen rücken nach links.
+Mit **Logo rechts oben** steht das Logo wie auf einem Briefbogen rechts; im Kopf der Bauakte rückt der Informationsblock
+dann nach links.
 
 ### Status und Statuswechsel
 
