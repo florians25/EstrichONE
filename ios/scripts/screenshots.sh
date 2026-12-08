@@ -52,9 +52,21 @@ launch() {
   rm -f "$STATE" "$NEXT" "$DATA/Documents/shot-orientation"
   fresh=1
   # APPSTORE=1: Aufnahmen für den App Store ohne Demo-Kennzeichnung.
+  local store
+  store=$( [ "${APPSTORE:-0}" = "1" ] && echo YES || echo NO )
+  # LAUNCH_FILE (Querformat): Start übernimmt der laufende Drehtest (ios/scripts/rotate-simulator.sh).
+  if [ -n "${LAUNCH_FILE:-}" ]; then
+    printf '%s\n%s\n' "$1" "$store" > "$LAUNCH_FILE.tmp" && mv "$LAUNCH_FILE.tmp" "$LAUNCH_FILE"
+    # Warten, bis der Test den Auftrag abgeholt und die App gestartet hat (sonst gälte sie als abgestürzt).
+    local waited=0
+    while { [ -f "$LAUNCH_FILE" ] || ! running; } && [ $waited -lt 90 ]; do sleep 1; waited=$((waited + 1)); done
+    if [ ! -f "$LAUNCH_FILE" ]; then return; fi
+    echo "::warning::$PREFIX: Drehtest hat den Start nicht übernommen, Start über simctl (Hochformat)."
+    rm -f "$LAUNCH_FILE"
+    LAUNCH_FILE=""
+  fi
   xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" \
-    -EstrichShots "$1" -EstrichAppStore "$( [ "${APPSTORE:-0}" = "1" ] && echo YES || echo NO )" \
-    -AppleLanguages "(de)" -AppleLocale de_DE >/dev/null
+    -EstrichShots "$1" -EstrichAppStore "$store" -AppleLanguages "(de)" -AppleLocale de_DE >/dev/null
 }
 
 IFS=',' read -r -a LIST <<< "$SCENES"

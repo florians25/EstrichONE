@@ -12,6 +12,8 @@ set -uo pipefail
 
 WORK=${RUNNER_TEMP:-/tmp}
 HOLD="$WORK/estrich-rotation-hold"
+# Startaufträge für die App (ios/scripts/screenshots.sh mit LAUNCH_FILE), ausgeführt vom Drehtest.
+LAUNCH="$WORK/estrich-launch"
 LOG="$WORK/rotate.log"
 PIDFILE="$WORK/rotate.pid"
 
@@ -23,6 +25,7 @@ if [ "${1:-}" = release ]; then
     kill "$pid" 2>/dev/null || true
     rm -f "$PIDFILE"
   fi
+  grep -o "ESTRICH-ORIENTATION-[A-Z]* .*" "$LOG" | sort | uniq -c | head -5
   echo "Drehung freigegeben"
   exit 0
 fi
@@ -42,7 +45,8 @@ begin=$SECONDS
 # Ohne Simulator-Fenster (kopflos) dreht sich die Oberfläche nicht mit der Geräteausrichtung.
 open -a Simulator --args -CurrentDeviceUDID "$UDID" || true
 sleep 8
-TEST_RUNNER_ESTRICH_ORIENTATION=$ORIENTATION TEST_RUNNER_ESTRICH_HOLD_FILE=$HOLD xcodebuild test-without-building \
+rm -f "$LAUNCH"
+TEST_RUNNER_ESTRICH_ORIENTATION=$ORIENTATION TEST_RUNNER_ESTRICH_HOLD_FILE=$HOLD TEST_RUNNER_ESTRICH_LAUNCH_FILE=$LAUNCH xcodebuild test-without-building \
   -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
   -only-testing:EstrichONEUITests/DeviceOrientationUITests/testSetOrientation > "$LOG" 2>&1 &
 echo $! > "$PIDFILE"

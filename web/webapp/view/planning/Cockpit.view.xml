@@ -54,7 +54,7 @@
 								</MenuItem>
 							</Menu>
 						</menu>
-						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+						<layoutData><OverflowToolbarLayoutData priority="High"/></layoutData>
 					</MenuButton>
 					<Button text="Karte" icon="sap-icon://map-2" type="Transparent" press=".onMap" tooltip="Einsätze des Tages auf der Karte, Fahrtreihenfolge je Kolonne">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>

@@ -27,10 +27,27 @@ final class DeviceOrientationUITests: XCTestCase {
         // Diagnose im CI-Protokoll: Breite und Höhe der Oberfläche nach der Drehung.
         print("ESTRICH-ORIENTATION-SET \(wanted ?? "") \(springboard.frame.size)")
         guard let hold = environment["ESTRICH_HOLD_FILE"], !hold.isEmpty else { return }
+        // Startaufträge von ios/scripts/screenshots.sh (LAUNCH_FILE): Die App wird hier über XCUIApplication gestartet,
+        // weil die Drehung nur bei einer vom Test gestarteten App im Vordergrund an der Oberfläche ankommt.
+        let launchFile = environment["ESTRICH_LAUNCH_FILE"] ?? ""
+        let app = XCUIApplication(bundleIdentifier: "de.estrichone.EstrichONE")
         let end = Date().addingTimeInterval(30 * 60)
         while !FileManager.default.fileExists(atPath: hold), Date() < end {
+            if !launchFile.isEmpty, let request = try? String(contentsOfFile: launchFile, encoding: .utf8) {
+                try? FileManager.default.removeItem(atPath: launchFile)
+                let lines = request.split(separator: "\n").map(String.init)
+                app.launchArguments = ["-EstrichShots", lines.first ?? "", "-EstrichAppStore", lines.count > 1 ? lines[1] : "NO",
+                                       "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+                app.launch()
+                // Erneut drehen, damit die eben gestartete App die Ausrichtung übernimmt.
+                XCUIDevice.shared.orientation = target == .portrait ? .landscapeLeft : .portrait
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+                XCUIDevice.shared.orientation = target
+                RunLoop.current.run(until: Date().addingTimeInterval(1))
+                print("ESTRICH-ORIENTATION-LAUNCHED \(app.frame.size)")
+            }
             if XCUIDevice.shared.orientation != target { XCUIDevice.shared.orientation = target }
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
         print("ESTRICH-ORIENTATION-RELEASED")
     }
