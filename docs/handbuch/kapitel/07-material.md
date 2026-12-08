@@ -49,8 +49,16 @@ Jeder mit dem Recht **Material anfordern** ergänzt die Liste; Lieferant und Lag
 Büro eine Zeile in eine Bestellung übernommen hat, ist sie gesperrt (Hinweis „In Bestellung …, Änderungen nur durch das
 Büro“); ihr Stand folgt dann dem Wareneingang.
 
-**Materialliste (PDF)** erstellt den Materialbedarf mit allen Zeilen: Material, Artikelnummer, Menge, Einheit, Stand (mit
-Quelle Lager oder Bestellung und Liefertermin), Benötigt bis und Bemerkung, im Briefstil Ihrer Firma wie die Bestellung. Die
+**Materialliste (PDF)** erstellt den Materialbedarf als Formular zum Ausdrucken (A4 hoch, Schrift Courier Prime wie in allen
+Ausdrucken): oben **MATERIALLISTE** mit Ihrem Firmenlogo (ohne Logo der Firmenname), darunter die Felder Betrieb, Bauvorhaben,
+Listen-Nr., Gewerk / Abschnitt, Datum und Erstellt von. Die Tabelle **Material** zeigt je Zeile Nr., Bezeichnung (darunter klein
+Bemerkung, Bestellung oder Lager), Art.-Nr. und Lieferant (aus der Zeile, der Bestellung oder dem Materialstamm), Menge und Einheit
+sowie ein Kreuz in **Bestellt** bzw. **Geliefert** je nach Stand. Leere Zeilen füllen die Seite zum handschriftlichen Ergänzen.
+Darunter stehen Liefertermin (frühester Termin der offenen Zeilen), Lieferadresse (Anschrift der Baustelle), Ansprechpartner vor
+Ort, das Feld **Hinweise** (Notizen der Anforderungen sowie Hinweise und Zugang der Baustelle) und die Unterschriftslinien
+„Erstellt durch“ und „Geprüft / bestellt durch“. Felder ohne Angabe bleiben zum Ausfüllen frei. Bei vielen Zeilen folgen weitere
+Blätter mit dem Tabellenkopf; Hinweise und Unterschriften stehen auf dem letzten Blatt, unten rechts „Blatt x von y“. Hat die
+Bauakte noch keinen Materialbedarf, erhalten Sie ein leeres Formular mit den Angaben der Bauakte. Die
 Vorschau öffnet sich in einem Dialog mit **Herunterladen** und **In neuem Tab öffnen**. Eine eben geänderte Zeile wird vorher
 gespeichert, damit sie im PDF steht.
 
