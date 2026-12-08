@@ -41,14 +41,16 @@ internal static class MaterialListForm
     private const double Right = 1.8;
     private const double Width = 21.0 - Left - Right;
     private const double RowHeight = 0.66;
-    private const double Gap = 0.6;
-    private const double FieldWidth = (Width - (2 * Gap)) / 3;
+    private const double FieldWidth = Width / 3;
+
+    /// <summary>Einheitliche Linienstärke aller Rahmen und Tabellenlinien in Punkt.</summary>
+    private const double Stroke = 0.5;
 
     /// <summary>Spalten der Materialtabelle (Breite in cm, Ausrichtung).</summary>
     private static readonly (string Title, double Width, ParagraphAlignment Align)[] Columns =
     [
-        ("NR.", 0.8, ParagraphAlignment.Center), ("BEZEICHNUNG", 6.0, ParagraphAlignment.Left), ("ART.-NR.", 2.2, ParagraphAlignment.Left),
-        ("MENGE", 1.7, ParagraphAlignment.Right), ("EINHEIT", 1.4, ParagraphAlignment.Left), ("LIEFERANT", 2.3, ParagraphAlignment.Left),
+        ("NR.", 0.8, ParagraphAlignment.Center), ("BEZEICHNUNG", 5.8, ParagraphAlignment.Left), ("ART.-NR.", 2.2, ParagraphAlignment.Left),
+        ("MENGE", 1.7, ParagraphAlignment.Right), ("EINHEIT", 1.4, ParagraphAlignment.Left), ("LIEFERANT", 2.5, ParagraphAlignment.Left),
         ("BESTELLT", 1.5, ParagraphAlignment.Center), ("GELIEFERT", 1.5, ParagraphAlignment.Center),
     ];
 
@@ -162,40 +164,46 @@ internal static class MaterialListForm
     /// <summary>Kopffelder: drei Spalten, je Feld kleine fette Bezeichnung über dem Wert, darunter eine durchgehende Schreiblinie.</summary>
     private static void Fields(Section section, IReadOnlyList<(string Label, string? Value)> fields)
     {
-        var table = FieldTable(section);
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.Rows.LeftIndent = 0;
+        table.LeftPadding = Unit.FromPoint(4);
+        table.RightPadding = Unit.FromPoint(4);
+        for (var i = 0; i < 3; i++)
+        {
+            table.AddColumn(Unit.FromCentimeter(FieldWidth));
+        }
+
         for (var start = 0; start < fields.Count; start += 3)
         {
-            var row = table.AddRow();
-            row.Height = Unit.FromCentimeter(1.15);
-            row.HeightRule = RowHeightRule.AtLeast;
-            row.TopPadding = Unit.FromPoint(4);
-            row.BottomPadding = Unit.FromPoint(3);
-            row.Borders.Bottom.Width = 0.5;
-            row.Borders.Bottom.Color = Ink;
+            var row = FieldRow(table);
             for (var i = 0; i < 3 && start + i < fields.Count; i++)
             {
-                Field(row.Cells[i * 2], fields[start + i].Label, fields[start + i].Value, FieldWidth);
+                Field(row.Cells[i], fields[start + i].Label, fields[start + i].Value, FieldWidth - 0.3);
             }
         }
     }
 
-    private static Table FieldTable(Section section)
+    /// <summary>Zeile mit Feldern: jede Zelle rundum gerahmt, damit der Block links und rechts geschlossen ist.</summary>
+    private static Row FieldRow(Table table)
     {
-        var table = section.AddTable();
-        table.Borders.Visible = false;
-        table.LeftPadding = 0;
-        table.RightPadding = 0;
-        for (var i = 0; i < 3; i++)
+        var row = table.AddRow();
+        row.Height = Unit.FromCentimeter(1.15);
+        row.HeightRule = RowHeightRule.AtLeast;
+        row.TopPadding = Unit.FromPoint(4);
+        row.BottomPadding = Unit.FromPoint(3);
+        Frame(row.Borders);
+        return row;
+    }
+
+    /// <summary>Rahmen rundum in einheitlicher Stärke.</summary>
+    private static void Frame(Borders borders)
+    {
+        foreach (var border in new[] { borders.Top, borders.Bottom, borders.Left, borders.Right })
         {
-            if (i > 0)
-            {
-                table.AddColumn(Unit.FromCentimeter(Gap));
-            }
-
-            table.AddColumn(Unit.FromCentimeter(FieldWidth));
+            border.Width = Stroke;
+            border.Color = Ink;
         }
-
-        return table;
     }
 
     private static void Field(Cell cell, string label, string? value, double width)
@@ -230,8 +238,11 @@ internal static class MaterialListForm
         head.VerticalAlignment = VerticalAlignment.Bottom;
         head.Format.Font.Size = 7;
         head.Format.Font.Bold = true;
+        head.TopPadding = Unit.FromPoint(4);
         head.BottomPadding = Unit.FromPoint(3);
-        head.Borders.Bottom.Width = 1.25;
+        Grid(head);
+        head.Borders.Top.Width = Stroke;
+        head.Borders.Top.Color = Ink;
         head.Borders.Bottom.Color = Ink;
         for (var i = 0; i < Columns.Length; i++)
         {
@@ -253,18 +264,12 @@ internal static class MaterialListForm
                 detail.Format.Font.Color = PdfReport.Muted;
             }
 
-            if (!string.IsNullOrWhiteSpace(item.ArticleNumber))
-            {
-                row.Cells[2].AddParagraph(PdfReport.Breakable(item.ArticleNumber, Columns[2].Width));
-            }
+            Words(row.Cells[2], item.ArticleNumber, 2);
 
             // Zahlen und Einheiten nie umbrechen: zu lange Werte werden kleiner gesetzt.
             Fit(row.Cells[3], item.Quantity, 3);
             Fit(row.Cells[4], item.Unit, 4);
-            if (!string.IsNullOrWhiteSpace(item.Supplier))
-            {
-                row.Cells[5].AddParagraph(PdfReport.Breakable(item.Supplier, Columns[5].Width));
-            }
+            Words(row.Cells[5], item.Supplier, 5);
 
             Check(row.Cells[6], item.Ordered);
             Check(row.Cells[7], item.Delivered);
@@ -275,9 +280,7 @@ internal static class MaterialListForm
             Row(table, RowHeightRule.Exactly);
         }
 
-        var last = table.Rows[table.Rows.Count - 1];
-        last.Borders.Bottom.Width = 0.75;
-        last.Borders.Bottom.Color = Ink;
+        table.Rows[table.Rows.Count - 1].Borders.Bottom.Color = Ink;
     }
 
     private static Row Row(Table table, RowHeightRule rule)
@@ -286,15 +289,43 @@ internal static class MaterialListForm
         row.Height = Unit.FromCentimeter(RowHeight);
         row.HeightRule = rule;
         row.VerticalAlignment = VerticalAlignment.Center;
-        row.Borders.Bottom.Width = 0.4;
+        Grid(row);
+        return row;
+    }
+
+    /// <summary>Tabellenzeile im Raster: feine graue Linien zwischen den Spalten und unten, außen links und rechts schwarz (geschlossener Rahmen).</summary>
+    private static void Grid(Row row)
+    {
+        row.Borders.Bottom.Width = Stroke;
         row.Borders.Bottom.Color = Rule;
-        for (var i = 1; i < table.Columns.Count; i++)
+        var cells = Columns.Length;
+        for (var i = 0; i < cells; i++)
         {
-            row.Cells[i].Borders.Left.Width = 0.4;
-            row.Cells[i].Borders.Left.Color = Rule;
+            var left = row.Cells[i].Borders.Left;
+            left.Width = Stroke;
+            left.Color = i == 0 ? Ink : Rule;
         }
 
-        return row;
+        row.Cells[cells - 1].Borders.Right.Width = Stroke;
+        row.Cells[cells - 1].Borders.Right.Color = Ink;
+    }
+
+    /// <summary>
+    /// Text mit Wortumbruch (Art.-Nr., Lieferant): Die Schrift wird so weit verkleinert (bis 6,5 pt), dass das längste Wort in die Spalte passt;
+    /// umbrochen wird nur an Wortgrenzen. Erst wenn ein Wort auch bei 6,5 pt zu breit ist, wird es getrennt.
+    /// </summary>
+    private static void Words(Cell cell, string? value, int column)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        var available = Unit.FromCentimeter(Columns[column].Width).Point - 5.5;
+        var longest = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Max(w => w.Length);
+        var size = Math.Floor(Math.Min(8.5, available / (longest * 0.6)) * 10) / 10;
+        var paragraph = cell.AddParagraph(size < 6.5 ? PdfReport.Breakable(value, Columns[column].Width) : value);
+        paragraph.Format.Font.Size = Math.Max(6.5, size);
     }
 
     private static void Check(Cell cell, bool marked)
@@ -324,58 +355,51 @@ internal static class MaterialListForm
     /// <summary>Liefertermin, Lieferadresse und Ansprechpartner, Hinweisfeld und Unterschriftslinien; immer zusammen auf der letzten Seite.</summary>
     private static void Closing(Section section, MaterialListSheet sheet)
     {
-        // Raster: drei Felder (je FieldWidth mit Abstand) und zwei Unterschriften (je halbe Breite mit Abstand) in einer Tabelle.
+        // Raster aus den Kanten der drei Felder (je ein Drittel) und der zwei Unterschriften (je halbe Breite mit Abstand in der Mitte).
         const double signatureGap = 1.2;
         var signature = (Width - signatureGap) / 2;
-        var middleLeft = signature - FieldWidth - Gap;
-        var middleRight = FieldWidth - middleLeft - signatureGap;
-        double[] widths = [FieldWidth, Gap, middleLeft, signatureGap, middleRight, Gap, FieldWidth];
+        double[] widths = [FieldWidth, signature - FieldWidth, signatureGap, signature - FieldWidth, FieldWidth];
         var table = section.AddTable();
         table.Borders.Visible = false;
-        table.LeftPadding = 0;
-        table.RightPadding = 0;
+        table.Rows.LeftIndent = 0;
+        table.LeftPadding = Unit.FromPoint(4);
+        table.RightPadding = Unit.FromPoint(4);
         foreach (var width in widths)
         {
             table.AddColumn(Unit.FromCentimeter(width));
         }
 
-        var fields = table.AddRow();
-        fields.Height = Unit.FromCentimeter(1.15);
-        fields.HeightRule = RowHeightRule.AtLeast;
-        fields.TopPadding = Unit.FromPoint(2);
-        fields.BottomPadding = Unit.FromPoint(3);
-        fields.Borders.Bottom.Width = 0.5;
-        fields.Borders.Bottom.Color = Ink;
-        Field(fields.Cells[0], "LIEFERTERMIN", sheet.DeliveryDate, FieldWidth);
-        fields.Cells[2].MergeRight = 2;
-        Field(fields.Cells[2], "LIEFERADRESSE / ABLADESTELLE", sheet.DeliveryAddress, FieldWidth);
-        Field(fields.Cells[6], "ANSPRECHPARTNER VOR ORT", sheet.SiteContact, FieldWidth);
+        var fields = FieldRow(table);
+        Field(fields.Cells[0], "LIEFERTERMIN", sheet.DeliveryDate, FieldWidth - 0.3);
+        fields.Cells[1].MergeRight = 2;
+        Field(fields.Cells[1], "LIEFERADRESSE / ABLADESTELLE", sheet.DeliveryAddress, FieldWidth - 0.3);
+        Field(fields.Cells[4], "ANSPRECHPARTNER VOR ORT", sheet.SiteContact, FieldWidth - 0.3);
 
         var label = table.AddRow();
         label.TopPadding = Unit.FromPoint(12);
         label.BottomPadding = Unit.FromPoint(3);
         label.Cells[0].MergeRight = widths.Length - 1;
+        label.Cells[0].Format.LeftIndent = Unit.FromPoint(-4);
         Heading(label.Cells[0].AddParagraph("HINWEISE (Z. B. ZUFAHRT, KRAN, LAGERPLATZ)"), 7);
 
+        // Hinweisfeld: Rahmen an der Zeile, damit auch die rechte Kante der verbundenen Zelle gezeichnet wird.
         var box = table.AddRow();
         box.Height = Unit.FromCentimeter(5.0);
         box.HeightRule = RowHeightRule.AtLeast;
         box.TopPadding = Unit.FromPoint(5);
         box.BottomPadding = Unit.FromPoint(5);
+        Frame(box.Borders);
         var notes = box.Cells[0];
         notes.MergeRight = widths.Length - 1;
         notes.VerticalAlignment = VerticalAlignment.Top;
-        foreach (var border in new[] { notes.Borders.Top, notes.Borders.Bottom, notes.Borders.Left, notes.Borders.Right })
-        {
-            border.Width = 0.75;
-            border.Color = Ink;
-        }
+        Frame(notes.Borders);
+        Frame(box.Cells[widths.Length - 1].Borders);
 
         if (!string.IsNullOrWhiteSpace(sheet.Notes))
         {
             var text = notes.AddParagraph();
-            text.Format.LeftIndent = Unit.FromPoint(5);
-            text.Format.RightIndent = Unit.FromPoint(5);
+            text.Format.LeftIndent = Unit.FromPoint(1);
+            text.Format.RightIndent = Unit.FromPoint(1);
             Lines(text, sheet.Notes, Width - 0.5);
         }
 
@@ -385,9 +409,9 @@ internal static class MaterialListForm
         var lines = table.AddRow();
         lines.TopPadding = Unit.FromPoint(3);
         Signature(lines.Cells[0], "Erstellt durch");
-        lines.Cells[0].MergeRight = 2;
-        Signature(lines.Cells[4], "Geprüft / bestellt durch");
-        lines.Cells[4].MergeRight = 2;
+        lines.Cells[0].MergeRight = 1;
+        Signature(lines.Cells[3], "Geprüft / bestellt durch");
+        lines.Cells[3].MergeRight = 1;
         for (var i = 0; i < table.Rows.Count - 1; i++)
         {
             table.Rows[i].KeepWith = table.Rows.Count - 1 - i;
@@ -396,7 +420,7 @@ internal static class MaterialListForm
 
     private static void Signature(Cell cell, string title)
     {
-        cell.Borders.Top.Width = 0.75;
+        cell.Borders.Top.Width = Stroke;
         cell.Borders.Top.Color = Ink;
         var paragraph = cell.AddParagraph();
         paragraph.AddFormattedText(title, new Font { Size = 8, Bold = true });
