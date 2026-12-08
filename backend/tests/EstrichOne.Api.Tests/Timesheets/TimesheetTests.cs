@@ -114,6 +114,34 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Create_PrefillsSiteFromDailyStaffing_NotFromCrewMembership()
+    {
+        var (admin, office, anna, employeeId, bauakte) = await ArrangeAsync();
+        using var _a = admin;
+        using var _o = office;
+
+        // Kolonne ohne feste Personen; Anna ist nur am Di 04.05. im Einsatz eingeteilt, am Mi 05.05. ist sie nicht dabei.
+        var crew = Guid.CreateVersion7();
+        await SendAsync<CrewResponse>(office, HttpMethod.Put, $"/api/v1/planning/crews/{crew}", new { name = "Sprinter Tagwerk" });
+        await SendAsync<JsonNode>(office, HttpMethod.Put, $"/api/v1/planning/assignments/{Guid.CreateVersion7()}", new
+        {
+            bauakteId = bauakte, day = $"{Year}-05-04", startTime = "07:00:00", endTime = "12:00:00", activity = "Estrich einbringen", crewId = crew,
+            staffUserIds = new[] { anna },
+        });
+        await SendAsync<JsonNode>(office, HttpMethod.Put, $"/api/v1/planning/assignments/{Guid.CreateVersion7()}", new
+        {
+            bauakteId = bauakte, day = $"{Year}-05-05", startTime = "07:00:00", endTime = "12:00:00", activity = "Estrich einbringen", crewId = crew,
+            staffUserIds = Array.Empty<Guid>(),
+        });
+
+        var sheet = await SendAsync<TimesheetResponse>(office, HttpMethod.Post, "/api/v1/timesheets", new { employeeId, year = Year, month = Month });
+        DayOf(sheet, 4).BauakteId.ShouldBe(bauakte);
+        DayOf(sheet, 4).Start.ShouldBe(new TimeOnly(7, 0));
+        DayOf(sheet, 5).BauakteId.ShouldBeNull();
+        DayOf(sheet, 5).Start.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task Create_PrefillsHolidaysAbsencesAndPlanning_AndCalculatesLikeTheTemplate()
     {
         var (admin, office, _, employeeId, bauakte) = await ArrangeAsync();

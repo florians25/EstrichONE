@@ -35,29 +35,88 @@
 					<Title text="{= 'Tagesübersicht ' + ${view>/dayText} }" level="H2"/>
 					<Text text="{= (${session>/server/serverName} || '') + ', gedruckt ' + ${view>/printedAt} }" class="eoMuted"/>
 				</VBox>
-				<!-- Kennzahlen: kompakte, anklickbare Kacheln in einer Zeile -->
-				<List id="todayKpis" items="{view>/kpis}" showSeparators="None" class="eoDayKpis" ariaLabelledBy="kpiLabel" showNoData="false">
-					<CustomListItem type="Active" press=".onKpi" class="eoDayKpiItem" tooltip="{view>title}: {view>value} {view>hint}">
-						<VBox class="eoDayKpi" renderType="Bare">
-							<HBox alignItems="Center" class="eoDayKpiHead" renderType="Bare">
-								<core:Icon src="{view>icon}" class="eoDayKpiIcon"/>
-								<Text text="{view>title}" class="eoDayKpiTitle" maxLines="1"/>
-							</HBox>
-							<ObjectNumber number="{view>value}" state="{view>state}" class="eoDayKpiValue"/>
-							<Text text="{view>hint}" class="eoDayKpiHint" maxLines="1"/>
-						</VBox>
-					</CustomListItem>
-				</List>
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
 			<VBox renderType="Bare" class="eoDayBody">
 				<FlexBox class="eoDayGrid" renderType="Bare">
-					<!-- Links: Einsätze des Tages je Kolonne als Zeitleiste -->
+					<!-- Links: meine Einsätze aus der Tagesbesetzung, nächste Einsätze, für die Planung alle Einsätze des Tages -->
 					<VBox renderType="Bare" class="eoDayMain">
-						<f:Card id="assignmentsCard" class="eoDayCard" visible="{= ${session>/permissions/planning.read} === true }">
+						<MessageStrip text="{view>/myAbsence}" type="Warning" showIcon="true" visible="{= !!${view>/myAbsence} }" class="eoDayAllClear"/>
+						<MessageStrip text="{view>/holiday}" type="Information" showIcon="true" visible="{= !!${view>/holiday} }" class="eoDayAllClear"/>
+						<f:Card id="mineCard" class="eoDayCard" visible="{= ${session>/permissions/planning.read} === true }">
 							<f:header>
-								<card:Header title="{view>/assignTitle}" subtitle="{view>/assignSubtitle}">
+								<card:Header title="{view>/mineTitle}" subtitle="{view>/mineSubtitle}"/>
+							</f:header>
+							<f:content>
+								<VBox renderType="Bare" width="100%">
+									<List id="mineList" items="{view>/mine}" showSeparators="Inner" class="eoDayList eoTodayMine" visible="{= ${view>/mine}.length > 0 }">
+										<CustomListItem type="Navigation" press=".onAssignment">
+											<HBox class="eoAssign" renderType="Bare">
+												<VBox class="eoAssignTime" renderType="Bare">
+													<Text text="{view>timeText}" class="eoTabular eoStrong"/>
+												</VBox>
+												<eo:Swatch color="{view>kindColor}" shape="bar"/>
+												<VBox class="eoAssignMain" renderType="Bare">
+													<Title text="{view>siteText}" level="H3" titleStyle="H5" wrapping="true" class="eoAssignSite"/>
+													<ObjectStatus text="{view>kindText}" icon="{view>kindIcon}" class="eoAssignKind"/>
+													<HBox alignItems="Center" wrap="Wrap" class="eoAssignMeta" renderType="Bare" visible="{= !!${view>address} }">
+														<HBox alignItems="Center" renderType="Bare" class="eoAssignFact">
+															<core:Icon src="sap-icon://map-2" class="eoAssignIcon" tooltip="Adresse"/><Text text="{view>address}"/>
+														</HBox>
+														<Link text="Route" href="{view>navigationUrl}" target="_blank" visible="{= !!${view>navigationUrl} }" class="eoTodayRoute"/>
+													</HBox>
+													<HBox alignItems="Center" renderType="Bare" class="eoAssignFact">
+														<core:Icon src="sap-icon://group" class="eoAssignIcon" tooltip="Mitarbeitende im Einsatz"/><Text text="{view>peopleText}"/>
+													</HBox>
+													<HBox alignItems="Center" renderType="Bare" visible="{= !!${view>siteContactName} || !!${view>siteContactPhone} }" class="eoAssignFact">
+														<core:Icon src="sap-icon://customer" class="eoAssignIcon" tooltip="Ansprechpartner auf der Baustelle"/>
+														<Text text="{view>siteContactName}" visible="{= !!${view>siteContactName} }"/>
+														<Link text="{view>siteContactPhone}" href="{= 'tel:' + ${view>siteContactPhone} }" visible="{= !!${view>siteContactPhone} }"/>
+													</HBox>
+													<HBox alignItems="Center" renderType="Bare" visible="{= !!${view>notes} }" class="eoAssignFact">
+														<core:Icon src="sap-icon://notes" class="eoAssignIcon" tooltip="Notiz"/><Text text="{view>notes}" maxLines="3"/>
+													</HBox>
+													<Text text="{view>sideText}" class="eoMuted" visible="{= !!${view>sideText} }" tooltip="Kolonne, Fahrzeuge und Geräte"/>
+													<ObjectStatus text="{view>conflictText}" state="Warning" icon="sap-icon://alert" visible="{= !!${view>conflictText} }"/>
+												</VBox>
+											</HBox>
+										</CustomListItem>
+									</List>
+									<IllustratedMessage illustrationType="sapIllus-NoActivities" illustrationSize="Spot" enableDefaultTitleAndDescription="false"
+										title="{view>/emptyMineTitle}" description="Einsätze erscheinen hier, sobald die Planung Sie einteilt."
+										visible="{= !${view>/busy} &amp;&amp; ${view>/mine}.length === 0 }" class="eoDayEmpty"/>
+								</VBox>
+							</f:content>
+						</f:Card>
+						<f:Card id="upcomingCard" class="eoDayCard" visible="{= ${session>/permissions/planning.read} === true }">
+							<f:header>
+								<card:Header title="Nächste Einsätze" subtitle="Ihre Einsätze der nächsten 14 Tage"/>
+							</f:header>
+							<f:content>
+								<List id="upcomingList" items="{view>/upcoming}" showSeparators="Inner" class="eoDayList"
+									noDataText="In den nächsten 14 Tagen sind Sie für keinen Einsatz eingeteilt.">
+									<CustomListItem type="Navigation" press=".onAssignment">
+										<HBox class="eoAssign" renderType="Bare">
+											<VBox class="eoAssignTime eoTodayWhen" renderType="Bare">
+												<Text text="{view>dayText}" class="eoStrong"/>
+												<Text text="{view>timeText}" class="eoTabular eoMuted"/>
+											</VBox>
+											<eo:Swatch color="{view>kindColor}" shape="bar"/>
+											<VBox class="eoAssignMain" renderType="Bare">
+												<Text text="{view>siteText}" class="eoStrong eoAssignSite"/>
+												<Text text="{view>address}" class="eoMuted" visible="{= !!${view>address} }"/>
+												<Text text="{view>peopleText}" class="eoMuted"/>
+											</VBox>
+										</HBox>
+									</CustomListItem>
+								</List>
+							</f:content>
+						</f:Card>
+						<!-- Planung und Bauleitung: alle Einsätze des Tages mit Tagesbesetzung -->
+						<f:Card id="overviewCard" class="eoDayCard" visible="{view>/canPlan}">
+							<f:header>
+								<card:Header title="{view>/overviewTitle}" subtitle="{view>/overviewSubtitle}">
 									<card:toolbar>
 										<HBox alignItems="Center" class="eoCardTools" renderType="Bare">
 											<Link text="Cockpit" href="{= '/planung/cockpit?ansicht=day&amp;datum=' + ${view>/day} }"/>
@@ -68,52 +127,38 @@
 							</f:header>
 							<f:content>
 								<VBox renderType="Bare" width="100%">
-									<VBox items="{path: 'view>/crews', templateShareable: false}" renderType="Bare" class="eoCrews">
-										<VBox renderType="Bare" class="eoCrew">
-											<HBox alignItems="Center" class="eoCrewHead" renderType="Bare">
-												<eo:Swatch color="{view>color}"/>
-												<Title text="{view>name}" level="H3" titleStyle="H6" class="eoCrewName"/>
-												<Text text="{view>countText}" class="eoMuted eoCrewCount"/>
-												<ObjectStatus text="{view>warningText}" state="Warning" icon="sap-icon://alert" visible="{= !!${view>warningText} }" class="eoCrewWarn"/>
-											</HBox>
-											<List items="{path: 'view>items', templateShareable: false}" showSeparators="Inner" class="eoDayList">
-												<CustomListItem type="Navigation" press=".onAssignment">
-													<HBox class="eoAssign" renderType="Bare">
-														<VBox class="eoAssignTime" renderType="Bare">
-															<Text text="{view>startText}" class="eoTabular eoStrong"/>
-															<Text text="{view>endText}" class="eoTabular eoMuted" visible="{= !!${view>endText} }"/>
-														</VBox>
-														<eo:Swatch color="{view>kindColor}" shape="bar"/>
-														<VBox class="eoAssignMain" renderType="Bare">
-															<Text text="{view>siteText}" class="eoStrong eoAssignSite"/>
-															<ObjectStatus text="{view>kindText}" icon="{view>kindIcon}" class="eoAssignKind"/>
-															<Text text="{view>bauakteAddress}" class="eoMuted" visible="{= !!${view>bauakteAddress} }"/>
-															<HBox alignItems="Center" wrap="Wrap" class="eoAssignMeta" renderType="Bare">
-																<HBox alignItems="Center" renderType="Bare" visible="{= !!${view>peopleText} }" class="eoAssignFact">
-																	<core:Icon src="sap-icon://group" class="eoAssignIcon" tooltip="Team"/><Text text="{view>peopleText}"/>
-																</HBox>
-																<HBox alignItems="Center" renderType="Bare" visible="{= !!${view>resourceText} }" class="eoAssignFact">
-																	<core:Icon src="sap-icon://shipping-status" class="eoAssignIcon" tooltip="Geräte und Fahrzeuge"/><Text text="{view>resourceText}"/>
-																</HBox>
-																<HBox alignItems="Center" renderType="Bare" visible="{= !!${view>notes} }" class="eoAssignFact">
-																	<core:Icon src="sap-icon://notes" class="eoAssignIcon" tooltip="Notiz"/><Text text="{view>notes}" maxLines="2"/>
-																</HBox>
-															</HBox>
-															<ObjectStatus text="{view>warningText}" tooltip="{view>warningTooltip}" state="Warning" icon="sap-icon://alert"
-																visible="{= !!${view>warningText} }"/>
-														</VBox>
+									<List id="overviewList" items="{view>/overview}" showSeparators="Inner" class="eoDayList" visible="{= ${view>/overview}.length > 0 }">
+										<CustomListItem type="Navigation" press=".onAssignment">
+											<HBox class="eoAssign" renderType="Bare">
+												<VBox class="eoAssignTime" renderType="Bare">
+													<Text text="{view>timeText}" class="eoTabular eoStrong"/>
+												</VBox>
+												<eo:Swatch color="{view>kindColor}" shape="bar"/>
+												<VBox class="eoAssignMain" renderType="Bare">
+													<Text text="{view>siteText}" class="eoStrong eoAssignSite"/>
+													<ObjectStatus text="{view>kindText}" icon="{view>kindIcon}" class="eoAssignKind"/>
+													<HBox alignItems="Center" renderType="Bare" class="eoAssignFact" visible="{= ${view>people}.length > 0 }">
+														<core:Icon src="sap-icon://group" class="eoAssignIcon" tooltip="Tagesbesetzung"/><Text text="{view>peopleText}"/>
 													</HBox>
-												</CustomListItem>
-											</List>
-										</VBox>
-									</VBox>
+													<ObjectStatus text="Niemand eingeteilt" state="Error" icon="sap-icon://employee-rejections" visible="{= ${view>people}.length === 0 }"/>
+													<Text text="{view>sideText}" class="eoMuted" visible="{= !!${view>sideText} }" tooltip="Kolonne, Fahrzeuge und Geräte"/>
+													<ObjectStatus text="{view>conflictText}" state="Warning" icon="sap-icon://alert" visible="{= !!${view>conflictText} }"/>
+												</VBox>
+												<ObjectStatus text="{view>staffText}" state="{view>staffState}" class="eoNoShrink"/>
+											</HBox>
+										</CustomListItem>
+									</List>
 									<IllustratedMessage illustrationType="sapIllus-NoActivities" illustrationSize="Spot" enableDefaultTitleAndDescription="false"
-										title="{view>/emptyAssignTitle}" description="Für diesen Tag ist kein Einsatz eingeplant." visible="{= !${view>/busy} &amp;&amp; ${view>/crews}.length === 0 }"
-										class="eoDayEmpty">
+										title="{view>/emptyAssignTitle}" description="Für diesen Tag ist kein Einsatz eingeplant."
+										visible="{= !${view>/busy} &amp;&amp; ${view>/overview}.length === 0 }" class="eoDayEmpty">
 										<additionalContent>
-											<Button text="Einsatz planen" icon="sap-icon://add" press=".onPlan" visible="{= ${session>/permissions/planning.manage} === true }"/>
+											<Button text="Einsatz planen" icon="sap-icon://add" press=".onPlan"/>
 										</additionalContent>
 									</IllustratedMessage>
+									<VBox renderType="Bare" class="eoTodayFree" visible="{= !!${view>/freeText} }">
+										<Label text="Ohne Einsatz und nicht abwesend" labelFor="todayFree"/>
+										<Text id="todayFree" text="{view>/freeText}"/>
+									</VBox>
 								</VBox>
 							</f:content>
 						</f:Card>
@@ -274,6 +319,5 @@
 			</VBox>
 		</f:content>
 	</f:DynamicPage>
-	<core:InvisibleText id="kpiLabel" text="Kennzahlen des Tages"/>
 	<core:InvisibleText id="dayPickerLabel" text="Tag auswählen"/>
 </mvc:View>

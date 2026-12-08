@@ -317,12 +317,12 @@ final class BauakteUITests: XCTestCase {
         XCTAssertTrue(app.element("demoBanner").waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(app.element("todayDate").waitForExistence(timeout: 20))
 
-        // Startseite: heutiger Einsatz als Karte mit Anruf und Route, Vorschau auf morgen.
+        // Startseite: heutiger Einsatz als Karte mit Anruf und Route, danach die nächsten Einsätze.
         let job = app.element("todayJob-EFH Schneider, Neubau")
         XCTAssertTrue(job.waitForExistence(timeout: 20) || app.reveal(job), app.debugDescription)
         XCTAssertTrue(app.element("todayJobCall").exists, app.debugDescription)
         XCTAssertTrue(app.element("todayJobRoute").exists, app.debugDescription)
-        XCTAssertTrue(app.reveal(app.element("tomorrowPreview")), app.debugDescription)
+        XCTAssertTrue(app.reveal(app.element("upcomingAssignments")), app.debugDescription)
 
         // „Wer fährt wohin“ nach Kolonnen: Kolonnen mit Farbe, Stärke und Abwesenden.
         app.tapElement(app.reveal("dispatchTile"), "dispatchTile")

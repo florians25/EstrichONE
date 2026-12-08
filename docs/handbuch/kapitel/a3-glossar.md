@@ -13,19 +13,21 @@
 <dt>Card</dt><dd>Kachel auf der Startseite mit Kennzahl und den wichtigsten Einträgen.</dd>
 <dt>CM-Messung</dt><dd>Messung der Restfeuchte des Estrichs mit dem Calciumcarbid-Verfahren.</dd>
 <dt>Dublette</dt><dd>Doppelt erfasster Kunde. EstrichONE prüft beim Anlegen auf ähnliche Namen, Telefonnummern, E-Mail-Adressen und Anschriften.</dd>
-<dt>Einsatz</dt><dd>Geplanter Arbeitstag einer Kolonne oder einzelner Mitarbeiter auf einer Baustelle, mit Tätigkeit, Zeit und Geräten.</dd>
+<dt>Einsatz</dt><dd>Geplanter Arbeitstag auf einer Baustelle, mit Tätigkeit, Zeit, Geräten und Tagesbesetzung, optional in der Zeile einer Kolonne.</dd>
 <dt>Einmalpasswort</dt><dd>Erstes Passwort aus dem Zugangsbrief; muss bei der ersten Anmeldung geändert werden.</dd>
 <dt>Entwurf</dt><dd>Noch nicht freigegebener Planungstag. Mitarbeiter sehen erst freigegebene Tage als verbindlich.</dd>
 <dt>Erstbegehung</dt><dd>Prüfung der Baustelle vor Beginn der Estricharbeiten, mit Prüfpunkten, Messwerten und Fotos.</dd>
 <dt>Fassung</dt><dd>Version eines Dokuments. Neue Fassungen ersetzen die alte nicht, sondern werden dazu abgelegt.</dd>
 <dt>Freigabe</dt><dd>Genehmigung eines Dokuments durch eine Person oder Rolle; auch die Freigabe des Plans für die Mitarbeiter.</dd>
 <dt>GoBD</dt><dd>Grundsätze zur ordnungsmäßigen Führung und Aufbewahrung von Büchern und Unterlagen in elektronischer Form.</dd>
-<dt>Kolonne</dt><dd>Arbeitsgruppe mit Kolonnenführer und Mitgliedern, oft mit eigenem Fahrzeug.</dd>
+<dt>Kolonne</dt><dd>Planungszeile, z. B. ein Fahrzeug- oder Geräteteam; optional mit verantwortlicher Person und Stammbesetzung als Vorschlag. Personen sind nicht fest zugeordnet.</dd>
 <dt>Notfallblatt</dt><dd>PDF mit Wiederherstellungsschlüssel und Anleitung für die Neuinstallation nach einem Totalausfall.</dd>
 <dt>Planungs-Cockpit</dt><dd>Plantafel der Disposition mit Vorrat, Konflikten und Freigabe des Plans (früher „Disponenten-Cockpit“).</dd>
 <dt>Poolgerät</dt><dd>Gerät, das mehrere Personen nacheinander nutzen (z. B. das iPad einer Kolonne); entsperrt mit Pool-PIN.</dd>
 <dt>Rolle</dt><dd>Bündel von Rechten, das Benutzern zugewiesen wird (z. B. Büro und Bauleitung).</dd>
 <dt>Sicherheitsupdate</dt><dd>Update, das eine Sicherheitslücke schließt; wird rot angezeigt und sollte zeitnah eingespielt werden.</dd>
+<dt>Stammbesetzung</dt><dd>Personen, die EstrichONE für neue Einsätze einer Kolonne vorschlägt; verbindlich ist die Tagesbesetzung.</dd>
+<dt>Tagesbesetzung</dt><dd>Personen, die an einem Tag für einen Einsatz eingeteilt sind. Daraus ergeben sich „Meine Einsätze“ und die Vorbelegung der Stundenzettel.</dd>
 <dt>Vorrat</dt><dd>Bauvorhaben, die noch auf Kolonnen und Tage eingeplant werden müssen.</dd>
 <dt>Web Push</dt><dd>Pushnachrichten im Browser, auch wenn EstrichONE nicht geöffnet ist.</dd>
 <dt>Wiederherstellungscode</dt><dd>Einmal gültiger Ersatz für den Code der Authenticator-App, falls das Handy fehlt.</dd>

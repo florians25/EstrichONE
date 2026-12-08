@@ -12908,7 +12908,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Eigene Einsätze („Mein Einsatz heute“) – über die Kolonne oder direkt eingeplant",
+        "summary": "Eigene Einsätze („Meine Einsätze“) aus der Tagesbesetzung der Einsätze",
         "operationId": "GetMyPlanning",
         "parameters": [
           {
@@ -14212,7 +14212,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Tagesbesetzung einer Kolonne setzen (Mitglieder, Fahrzeuge/Geräte, Notiz)",
+        "summary": "Tagesbesetzung einer Kolonne setzen (Personen, Fahrzeuge/Geräte, Notiz); gilt für alle Einsätze der Kolonne an dem Tag",
         "operationId": "SaveCrewRoster",
         "parameters": [
           {
@@ -14298,7 +14298,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Tagesbesetzung zurücksetzen (wieder Stammbesetzung)",
+        "summary": "Vorbesetzung des Tages verwerfen (Einsätze behalten ihre Besetzung)",
         "operationId": "ResetCrewRoster",
         "parameters": [
           {
@@ -14570,6 +14570,103 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/staffing/copy": {
+      "post": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Tagesbesetzung vom Vortag oder aus der Vorwoche übernehmen (Kolonnen und Einsätze ohne Kolonne)",
+        "operationId": "CopyStaffing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffingCopyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffingCopyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/today": {
+      "get": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Heute: eigene Einsätze aus der Tagesbesetzung, nächste Einsätze und für die Planung die Tagesübersicht aller Einsätze mit Besetzung",
+        "operationId": "GetToday",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -36241,6 +36338,15 @@
                 "$ref": "#/components/schemas/BauaktePhase"
               }
             ]
+          },
+          "conflicts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StaffingConflict"
+            }
           }
         }
       },
@@ -54175,6 +54281,17 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "staffUserIds": {
+            "maxItems": 50,
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -58088,6 +58205,17 @@
             "format": "time"
           },
           "excludedUserIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "staffUserIds": {
+            "maxItems": 50,
             "type": [
               "null",
               "array"
@@ -62178,6 +62306,81 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "StaffingConflict": {
+        "required": [
+          "userId",
+          "kind",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "otherAssignmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "StaffingCopyRequest": {
+        "required": [
+          "sourceFrom",
+          "targetFrom"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "targetFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32",
+            "default": 1
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "StaffingCopyResult": {
+        "required": [
+          "assignments",
+          "rosters",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "assignments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rosters": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -66467,6 +66670,282 @@
             "type": "number",
             "format": "double",
             "default": 0
+          }
+        }
+      },
+      "TodayAssignment": {
+        "required": [
+          "assignmentId",
+          "day",
+          "order",
+          "startTime",
+          "endTime",
+          "kind",
+          "activity",
+          "bauakteId",
+          "number",
+          "title",
+          "address",
+          "latitude",
+          "longitude",
+          "navigationUrl",
+          "siteContactName",
+          "siteContactPhone",
+          "notes",
+          "people",
+          "resources",
+          "crewId",
+          "crewName",
+          "crewColor",
+          "warnings",
+          "conflicts",
+          "change",
+          "isMine",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssignmentKind"
+          },
+          "activity": {
+            "type": "string"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "longitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "navigationUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteContactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteContactPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceRef"
+            }
+          },
+          "crewId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "crewName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "crewColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffingConflict"
+            }
+          },
+          "change": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isMine": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TodayOverview": {
+        "required": [
+          "assignments",
+          "unstaffed",
+          "withConflicts",
+          "absent",
+          "free"
+        ],
+        "type": "object",
+        "properties": {
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayAssignment"
+            }
+          },
+          "unstaffed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withConflicts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "absent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CockpitMember"
+            }
+          },
+          "free": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            }
+          }
+        }
+      },
+      "TodayPlan": {
+        "required": [
+          "day",
+          "holiday",
+          "released",
+          "myAbsence",
+          "mine",
+          "upcoming",
+          "overview",
+          "canPlan"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "holiday": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "released": {
+            "type": "boolean"
+          },
+          "myAbsence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mine": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayAssignment"
+            }
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayAssignment"
+            }
+          },
+          "overview": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TodayOverview"
+              }
+            ]
+          },
+          "canPlan": {
+            "type": "boolean"
           }
         }
       },

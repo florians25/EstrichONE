@@ -1,7 +1,7 @@
 import EstrichCore
 import SwiftUI
 
-/// Ein Einsatz von heute, zusammengeführt aus meiner Planung, „Wer fährt wohin“ und der lokalen Akte.
+/// Ein Einsatz von heute, zusammengeführt aus meiner Planung (Tagesbesetzung), „Wer fährt wohin“ und der lokalen Akte.
 struct TodayJob: Identifiable {
     let id: UUID
     let bauakteId: UUID
@@ -13,7 +13,7 @@ struct TodayJob: Identifiable {
     let address: String?
     let crewName: String?
     let crewColor: Color?
-    /// Personen des Einsatzes.
+    /// Personen des Einsatzes (Tagesbesetzung).
     let people: [String]
     /// Fahrzeuge und Geräte.
     let resources: [String]
@@ -29,6 +29,8 @@ struct TodayJob: Identifiable {
     /// Koordinaten der Baustelle (für die Entfernung), falls bekannt.
     var latitude: Double?
     var longitude: Double?
+    /// Mitarbeitende im Einsatz ohne mich („mit Ben Beispiel“, „allein eingeteilt“).
+    var colleagues: String?
 
     var timeText: String {
         switch (startText, endText) {
@@ -38,7 +40,7 @@ struct TodayJob: Identifiable {
         }
     }
 
-    static func make(assignments: [Assignment], board: DispatchBoard?, bauakten: [UUID: Bauakte]) -> [TodayJob] {
+    static func make(assignments: [Assignment], board: DispatchBoard?, bauakten: [UUID: Bauakte], me: UUID? = nil) -> [TodayJob] {
         let sites = Dictionary((board?.sites ?? []).map { ($0.bauakteId, $0) }, uniquingKeysWith: { first, _ in first })
         let named = (board?.crews ?? []).map { ($0.name, $0.color) } + (board?.sites ?? []).flatMap(\.crews).map { ($0.name, $0.color) }
         let crewColors = Dictionary(named.compactMap { name, color in Color(hexString: color).map { (name, $0) } },
@@ -72,10 +74,11 @@ struct TodayJob: Identifiable {
                     people: assignment.people.map(\.name), resources: assignment.resources.map(\.name),
                     warnings: assignment.warnings + (site?.warnings ?? []).filter { !assignment.warnings.contains($0) },
                     notes: assignment.notes ?? job?.notes, contactName: name, phone: phone, phoneText: phoneText, route: route,
-                    phase: bauakte?.phase, latitude: bauakte?.latitude, longitude: bauakte?.longitude)
+                    phase: bauakte?.phase, latitude: bauakte?.latitude, longitude: bauakte?.longitude,
+                    colleagues: TodayStaffing.colleaguesText(assignment.people, me: me))
             }
         }
-        // Ohne eigene Einsätze: Baustellen, auf denen ich (z. B. über meine Kolonne) heute eingeplant bin.
+        // Ohne eigene Einsätze (älterer Stand): Baustellen, auf denen ich laut „Wer fährt wohin“ heute eingeteilt bin.
         let mine = (board?.sortedSites ?? []).filter { board?.mySiteIds.contains($0.bauakteId) == true }
         return mine.flatMap { site -> [TodayJob] in
             let bauakte = bauakten[site.bauakteId]
@@ -197,6 +200,13 @@ struct TodayJobRow: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(expanded ? 2 : 1)
+                }
+                if let colleagues = job.colleagues {
+                    Label(colleagues, systemImage: "person.2")
+                        .labelStyle(TightLabelStyle())
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -362,15 +372,17 @@ struct TodayJobDetails: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 26)
                 .accessibilityHidden(true)
+            // Tagesbesetzung zuerst (wer heute mit im Einsatz ist), Kolonne bzw. Fahrzeugteam als Nebeninfo.
             VStack(alignment: .leading, spacing: 2) {
+                Text("Im Einsatz").font(.subheadline.weight(.semibold))
+                Text(job.people.isEmpty ? "Niemand eingeteilt" : job.people.joined(separator: ", "))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let crew = job.crewName {
-                    Text(crew).font(.subheadline.weight(.semibold))
-                }
-                if !job.people.isEmpty {
-                    Text(job.people.joined(separator: ", "))
+                    Text(crew)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if !job.resources.isEmpty {
                     Label(job.resources.joined(separator: ", "), systemImage: "truck.box")

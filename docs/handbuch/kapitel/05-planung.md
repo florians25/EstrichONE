@@ -1,8 +1,12 @@
 # Planung
 
 Die Planung beantwortet die Frage „Wer fährt wann wohin, mit welchem Gerät?“. Geplant wird je **Einsatz**: ein
-Arbeitstag einer Kolonne (oder einzelner Mitarbeiter) auf einer Baustelle, mit Tätigkeit, Uhrzeit und Geräten.
-EstrichONE bietet dafür mehrere Ansichten auf dieselben Daten:
+Arbeitstag auf einer Baustelle, mit Tätigkeit, Uhrzeit, Geräten und der **Tagesbesetzung**, also den Personen, die an
+diesem Tag dort eingeteilt sind. Personen gehören nicht fest zu einer Kolonne: Eine Kolonne ist eine Planungszeile,
+z. B. ein Fahrzeug- oder Geräteteam. Wer an welchem Tag mitfährt, legen Sie je Tag bzw. Einsatz fest. Die
+**Stammbesetzung** einer Kolonne ist nur ein Vorschlag für neue Einsätze. „Meine Einsätze“ in der Tagesübersicht, in
+den Apps und im Arbeitsplan ergibt sich allein aus der Tagesbesetzung, ebenso die Vorbelegung der Stundenzettel.
+EstrichONE bietet mehrere Ansichten auf dieselben Daten:
 
 | Ansicht | Wofür |
 |---|---|
@@ -28,8 +32,26 @@ EstrichONE bietet dafür mehrere Ansichten auf dieselben Daten:
    und den Pfeilen wechseln Sie den Zeitraum.
 
 Oben stehen die Kennzahlen **Ungeplant**, **Einsätze** und **Auslastung** (geplante gegen verfügbare Stunden). Jede
-Kolonne zeigt ihre Leitung, die Mitglieder, das zugeordnete Fahrzeug und ihre Auslastung im Zeitraum. In den Tageszellen
-stehen Arbeitsstunden und Hinweise, z. B. ein rotes Dreieck bei Konflikten oder „Peter: abwesend“.
+Kolonne zeigt die verantwortliche Person, die Stammbesetzung (als Vorschlag, „ohne feste Besetzung“, wenn keine
+hinterlegt ist), das zugeordnete Fahrzeug und ihre Auslastung im Zeitraum. In den Tageszellen stehen die
+Tagesbesetzung, Arbeitsstunden und Hinweise, z. B. „niemand eingeteilt“, ein rotes Dreieck bei Konflikten oder „Peter:
+abwesend“.
+
+### Personen einteilen
+
+Im Vorrat schaltet **Personen** auf die Liste der Mitarbeiter um. Für den gewählten Tag zeigt sie, wer **frei**, schon
+**eingeteilt** (mit Baustelle) oder **abwesend** (Urlaub, Schulung, abwesend) ist; die Suche grenzt die Liste ein.
+
+- Ziehen Sie eine Person auf einen Einsatz oder eine Tageszelle einer Kolonne, um sie dort einzuteilen. Auf einer Zelle
+  gilt die Einteilung für alle Einsätze der Kolonne an dem Tag; ohne Einsatz merkt EstrichONE sie als Vorbesetzung für
+  den Tag.
+- Ein Klick auf eine Person teilt sie im markierten Einsatz ein.
+- Im Dialog **Einsatz** steht die Tagesbesetzung im Feld **Eingeteilte Personen**, mit dem Status des Tages neben jedem
+  Namen. Wählen Sie eine Kolonne, schlägt EstrichONE die Besetzung des Tages bzw. die Stammbesetzung vor.
+- **Besetzung übernehmen** übernimmt die Tagesbesetzung **vom Vortag** bzw. **aus der Vorwoche** in den angezeigten
+  Zeitraum. **Nur leere** füllt nur Einsätze ohne Besetzung, **Alle ersetzen** überschreibt auch bestehende.
+- Doppelt eingeteilte Personen (zwei Kolonnen zur gleichen Zeit) und Abwesenheiten erscheinen als Konflikt, Einsätze ohne
+  Besetzung mit dem Hinweis „Noch niemand eingeteilt“.
 
 ### Planen mit der Maus
 
@@ -42,6 +64,7 @@ stehen Arbeitsstunden und Hinweise, z. B. ein rotes Dreieck bei Konflikten oder 
 | Kante ziehen | Woche: auf weitere Tage ausdehnen, Zeitachse: Dauer ändern |
 | <kbd>Strg</kbd> + Klick | Mehrfachauswahl (gemeinsam ziehen, verschieben, löschen) |
 | Rechtsklick | Schnellaktionen für Einsatz bzw. Zelle (Tagesbesetzung, Kolonne tauschen …) |
+| Person ziehen | Person aus der Liste **Personen** auf Einsatz bzw. Tag einteilen |
 | Vorrat ziehen | Bauvorhaben auf Kolonne und Tag einplanen |
 
 Jede Änderung meldet EstrichONE kurz unten am Bildschirm, mit Hinweisen, falls ein Konflikt entsteht. Mit
@@ -103,7 +126,8 @@ Baustelle, Tätigkeit, Gerät und Hinweisen (z. B. „Jonas Schmid ist im Urlaub
 - **Einplanung** legt einen Einsatz an: Baustelle, Tag, Uhrzeit, Tätigkeit, Art (Estrich/Ausführung, Erstbegehung,
   Zweitbegehung, CM-Messung, Abnahme, Aufmaß, Kontrolle, Kundentermin, Lieferung, Sonstiges), Kolonne oder Mitarbeiter,
   Geräte und Notiz.
-- Einsätze lassen sich wie im Cockpit per Ziehen verschieben.
+- Einsätze lassen sich wie im Cockpit per Ziehen verschieben; die Tagesbesetzung wandert mit dem Einsatz. In der Ansicht
+  nach **Mitarbeitern** steht jede Person in der Zeile der Einsätze, für die sie an dem Tag eingeteilt ist.
 - Die Filter oben grenzen nach Bauakte, Kolonne, Status und Terminart ein.
 - **Wochen-PDF** druckt die Woche, **Baustellen-Vorrat** zeigt noch nicht eingeplante Bauvorhaben, **Cockpit** wechselt
   in das Planungs-Cockpit.
@@ -118,7 +142,8 @@ Abwesenheiten werden mit angezeigt; die Legende unten erklärt die Farben der Te
 
 Ansichten: **Tag (Stunden)**, **Woche**, **2 Wochen**, **Monat**. **Einplanung** legt einen Einsatz an, **Tages-PDF**
 druckt den Tag. Ein Hinweis oben fasst Konflikte zusammen (**Anzeigen** listet sie auf). Einsätze ohne Kolonne stehen in
-der Zeile **Einzelne Mitarbeiter**.
+der Zeile **Einzelne Mitarbeiter**. In der Ansicht je Mitarbeiter zeigt jede Zeile die Kolonnen, bei denen die Person an
+dem Tag eingeteilt ist; Abwesenheiten erscheinen bei einer Kolonne nur an Tagen, an denen die Person dort eingeteilt ist.
 
 ## Terminkalender
 
@@ -146,9 +171,15 @@ aus.
 
 ## Kolonnen
 
-**Planung** → **Kolonnen** listet die Kolonnen mit Kolonnenführer, Mitgliedern, **Auslastung (Woche)** und
-Status. **Kolonne anlegen** bzw. **Bearbeiten**: Name, Farbe (erscheint in allen Plantafeln), Kolonnenführer, Mitglieder
-und Reihenfolge. **Deaktivieren** blendet eine Kolonne aus der Planung aus, ohne ihre Einsätze zu löschen.
+**Planung** → **Kolonnen** listet die Kolonnen mit verantwortlicher Person, **Stammbesetzung (Vorschlag)**,
+**Auslastung (Woche)** und Status. **Kolonne anlegen** bzw. **Bearbeiten**: Name, Farbe (erscheint in allen Plantafeln),
+optional **Verantwortlich** und **Stammbesetzung** sowie die Reihenfolge. Beides ist freiwillig: Eine Kolonne kann
+auch nur eine Planungszeile oder ein Fahrzeugteam ohne feste Personen sein. Die Stammbesetzung schlägt EstrichONE beim
+Planen vor; wer tatsächlich eingeteilt ist, steht in der Tagesbesetzung der Einsätze. **Deaktivieren** blendet eine
+Kolonne aus der Planung aus, ohne ihre Einsätze zu löschen.
+
+Bestehende feste Zuordnungen aus früheren Versionen hat EstrichONE beim Update in die Tagesbesetzung aller vorhandenen
+Einsätze übernommen und als Stammbesetzung behalten; es geht keine Zuordnung verloren.
 
 **Teams-Chat** (nur wenn Microsoft Teams eingerichtet ist): öffnet den Teams-Chat der Kolonne bzw. legt ihn an, mit
 allen Mitgliedern der Kolonne, die ein Microsoft-Konto haben, und Ihnen. Ändert sich die Kolonne, passt EstrichONE die

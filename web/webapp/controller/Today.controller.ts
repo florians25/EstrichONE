@@ -4,12 +4,11 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { get, post } from "../util/api";
 import { addDays, isoDay } from "../util/days";
-import { date, longDay, quantity, weekdayDate } from "../util/format";
-import { absenceKinds } from "../util/labels";
-import { groupByCrew, relativeDay } from "../util/today";
+import { longDay, quantity, weekdayDate } from "../util/format";
+import { overviewSubtitle, relativeDay, todayRows, type TodayPlan } from "../util/today";
 import type { RouteMatch } from "../util/router";
 import type DatePicker from "sap/m/DatePicker";
-import type { BackupStatusResponse, BauaktePage, CallResponse, OrderResponse, PlanningRange, TicketSummary, WorkItemDto } from "../util/models";
+import type { BackupStatusResponse, BauaktePage, CallResponse, OrderResponse, TicketSummary, WorkItemDto } from "../util/models";
 import type { ApprovalResponse } from "../util/approvals";
 import type { ArchiveOverview, MailSettingsDto } from "../util/infraModels";
 import { dateTime } from "../util/format";
@@ -18,8 +17,9 @@ import { openOrder } from "../util/orderDialogs";
 const who = (c: CallResponse) => [c.callerName, c.company ?? c.customerName].filter(Boolean).join(", ") || c.callerPhone || "–";
 
 /**
- * Tagesübersicht: Tagesnavigation (Vortag, Datum, Folgetag), oben Kennzahlen, links die Einsätze des Tages je Kolonne
- * als Zeitleiste und Abwesende, rechts die offenen Punkte (Stand jetzt: Wiedervorlagen, Freigaben, Aufgaben, Tickets,
+ * Heute (Tagesübersicht): Tagesnavigation (Vortag, Datum, Folgetag). Links „Meine Einsätze“ der angemeldeten Person aus der
+ * Tagesbesetzung (Baustelle, Adresse mit Route, Uhrzeit, Mitarbeitende, Kolonne und Fahrzeug als Nebeninfo), danach die
+ * nächsten eigenen Einsätze; mit Planungsrecht alle Einsätze des Tages mit Besetzung, Abwesende und Freie. Rechts die offenen Punkte (Stand jetzt: Wiedervorlagen, Freigaben, Aufgaben, Tickets,
  * Anfragen), Lieferungen des Tages, zuletzt geänderte Bauakten und der Systemstatus. Druckbar.
  * @namespace estrichone.controller
  */
@@ -28,8 +28,10 @@ export default class Today extends BaseController {
 	private keys = (e: KeyboardEvent) => this.onKey(e);
 
 	onInit(): void {
-		this.local({ day: isoDay(new Date()), dayText: "", relText: "", isToday: true, busy: false, kpis: [], crews: [], absences: [], deliveries: [], due: [],
-			inquiries: [], work: [], recent: [], approvals: [], tickets: [], system: [], assignTitle: "Einsätze", assignSubtitle: "", emptyAssignTitle: "",
+		this.local({ day: isoDay(new Date()), dayText: "", relText: "", isToday: true, busy: false, mine: [], upcoming: [], overview: [], canPlan: false,
+			mineTitle: "", mineSubtitle: "", myAbsence: "", holiday: "", released: false, emptyMineTitle: "", overviewTitle: "", overviewSubtitle: "", freeText: "",
+			absences: [], deliveries: [], due: [],
+			inquiries: [], work: [], recent: [], approvals: [], tickets: [], system: [], emptyAssignTitle: "",
 			absenceSubtitle: "", deliverySubtitle: "", systemSubtitle: "", emptyText: "", printedAt: "" });
 	}
 
@@ -87,29 +89,14 @@ export default class Today extends BaseController {
 		const now = isoDay(new Date());
 		const day = m.getProperty("/day") as string;
 		const isToday = day === now;
-		const short = date(day).slice(0, 6);
 		m.setProperty("/isToday", isToday);
 		m.setProperty("/dayText", longDay(day));
 		m.setProperty("/relText", relativeDay(day, now));
 		m.setProperty("/busy", true);
-		// Einstellungen › Module: abgeschaltete Module erscheinen nicht (keine Kachel, keine Abfrage).
+		// Einstellungen › Module: abgeschaltete Module erscheinen nicht (keine Karte, keine Abfrage).
 		const calls = this.has("contacts.read") && session.moduleOn("calls");
-		const kpis = [
-			this.has("planning.read") && { key: "assignments", title: isToday ? "Einsätze heute" : `Einsätze ${short}`, icon: "sap-icon://appointment-2", to: `/planung/cockpit?ansicht=day&datum=${day}` },
-			this.has("work.read") && { key: "work", title: "Aufgaben / Mängel", icon: "sap-icon://task", to: "/bauakten" },
-			this.has("bauakten.read") && session.moduleOn("approvals") && { key: "approvals", title: "Freigaben", icon: "sap-icon://approvals", to: "/dokumente?reiter=freigaben" },
-			calls && { key: "due", title: "Wiedervorlagen", icon: "sap-icon://call", to: "/anrufe" },
-			calls && { key: "inquiries", title: "Anfragen", icon: "sap-icon://inbox", to: "/anfragen" },
-			this.has("helpdesk.agent") && { key: "tickets", title: "Tickets", icon: "sap-icon://headset", to: "/it-center/helpdesk" },
-		].filter(Boolean).map((k) => ({ ...(k as object), value: "…", state: "None", hint: "\u00a0" })) as { key: string; value: string; state: string; hint: string }[];
-		m.setProperty("/kpis", kpis);
-		const set = (key: string, count: number, critical = false, hint = "") => {
-			const i = kpis.findIndex((k) => k.key === key);
-			if (i >= 0) m.setProperty(`/kpis/${i}`, { ...kpis[i], value: String(count), state: critical && count > 0 ? "Warning" : "None",
-				hint: hint || (count ? "\u00a0" : "nichts offen") });
-		};
 		const [planning, due, inquiries, work, deliveries, recent, approvals, tickets, backup, archive, mail] = await Promise.allSettled([
-			this.has("planning.read") ? get<PlanningRange>("planning/range", { from: day, to: day }) : Promise.resolve(null),
+			this.has("planning.read") ? get<TodayPlan>("planning/today", { day }) : Promise.resolve(null),
 			calls ? get<CallResponse[]>("calls", { due: true }) : Promise.resolve([]),
 			calls ? get<CallResponse[]>("calls", { kind: "inquiry", open: true, limit: 8 }) : Promise.resolve([]),
 			this.has("work.read") ? get<WorkItemDto[]>("work-items/mine") : Promise.resolve([]),
@@ -123,19 +110,27 @@ export default class Today extends BaseController {
 		]);
 		if (id !== this.loadId) return;
 		const value = <T>(r: PromiseSettledResult<T>, fallback: T) => (r.status === "fulfilled" ? r.value : fallback);
-		const range = value(planning, null);
-		const assignments = range?.assignments ?? [];
-		const crews = groupByCrew(assignments);
-		m.setProperty("/crews", crews);
-		const warnings = assignments.filter((a) => a.warnings.length).length;
-		m.setProperty("/assignTitle", isToday ? "Einsätze heute" : `Einsätze am ${weekdayDate(day)}`);
-		m.setProperty("/assignSubtitle", assignments.length
-			? `${assignments.length} ${assignments.length === 1 ? "Einsatz" : "Einsätze"}, ${crews.length} ${crews.length === 1 ? "Kolonne" : "Kolonnen"}`
-			: "Nichts eingeplant");
+		// Heute: eigene Einsätze aus der Tagesbesetzung, danach die nächsten, für die Planung die Übersicht aller Einsätze.
+		const plan = value(planning, null);
+		const me = session.userId;
+		const mine = todayRows(plan?.mine ?? [], now, me);
+		m.setProperty("/mine", mine);
+		m.setProperty("/mineTitle", isToday ? "Meine Einsätze heute" : `Meine Einsätze am ${weekdayDate(day)}`);
+		m.setProperty("/mineSubtitle", mine.length ? (mine.length === 1 ? "1 Einsatz" : `${mine.length} Einsätze`) : "");
+		m.setProperty("/myAbsence", plan?.myAbsence ? `Sie sind ${isToday ? "heute" : "an diesem Tag"} abwesend: ${plan.myAbsence}.` : "");
+		m.setProperty("/holiday", plan?.holiday ? `Feiertag: ${plan.holiday}` : "");
+		m.setProperty("/released", plan?.released ?? false);
+		m.setProperty("/emptyMineTitle", isToday ? "Heute sind Sie für keinen Einsatz eingeteilt." : `Am ${weekdayDate(day)} sind Sie für keinen Einsatz eingeteilt.`);
+		m.setProperty("/upcoming", todayRows(plan?.upcoming ?? [], now, me));
+		const overview = plan?.overview ?? null;
+		m.setProperty("/canPlan", !!overview);
+		m.setProperty("/overview", overview ? todayRows(overview.assignments, now, me) : []);
+		m.setProperty("/overviewTitle", isToday ? "Alle Einsätze heute" : `Alle Einsätze am ${weekdayDate(day)}`);
+		m.setProperty("/overviewSubtitle", overview ? overviewSubtitle(overview) : "");
 		m.setProperty("/emptyAssignTitle", isToday ? "Heute ist nichts eingeplant." : `Am ${weekdayDate(day)} ist nichts eingeplant.`);
-		const absences = (range?.absences ?? []).map((a) => ({ ...a, kindText: absenceKinds[a.kind] ?? a.kind, state: a.kind === "sick" ? "Error" : "Warning" }))
-			.sort((a, b) => a.userName.localeCompare(b.userName, "de"));
-		m.setProperty("/absences", absences);
+		m.setProperty("/freeText", overview?.free.length ? overview.free.map((p) => p.name).join(", ") : "");
+		m.setProperty("/absences", (overview?.absent ?? []).map((a) => ({ userName: a.name, kindText: a.absenceNote ?? "abwesend",
+			state: a.absenceNote?.startsWith("Termin") ? "Information" : "Warning" })));
 		m.setProperty("/absenceSubtitle", isToday ? "Heute nicht verfügbar" : `Am ${weekdayDate(day)} nicht verfügbar`);
 		m.setProperty("/due", value(due, []).map((c) => ({ ...c, who: who(c) })));
 		m.setProperty("/inquiries", value(inquiries, []).map((c) => ({ ...c, who: who(c) })));
@@ -158,14 +153,6 @@ export default class Today extends BaseController {
 			calls && !(m.getProperty("/inquiries") as unknown[]).length && "Anfragen",
 		].filter(Boolean);
 		m.setProperty("/emptyText", empty.length ? `Nichts offen: ${empty.join(", ")}.` : "");
-		set("assignments", assignments.length, false, warnings ? `${warnings} mit Hinweisen` : assignments.length ? `${crews.length} ${crews.length === 1 ? "Kolonne" : "Kolonnen"}` : "nichts eingeplant");
-		const overdue = (m.getProperty("/work") as WorkItemDto[]).filter((w) => w.dueDate && w.dueDate < now).length;
-		set("work", m.getProperty("/work").length, true, overdue ? `${overdue} überfällig` : m.getProperty("/work").length ? "offen" : "");
-		set("approvals", myApprovals.length, true, myApprovals.length ? "warten auf Sie" : "");
-		set("due", value(due, []).length, true, value(due, []).length ? "fällig" : "");
-		set("inquiries", value(inquiries, []).length, false, value(inquiries, []).length ? "offen" : "");
-		const blocked = newTickets.filter((t) => t.reporterBlocked).length;
-		set("tickets", newTickets.length, true, blocked ? `${blocked} kann nicht arbeiten` : newTickets.length ? "neu" : "");
 
 		// System-Status (eigene Karte rechts unten).
 		const system: { label: string; text: string; state: string; icon: string; detail: string; to: string }[] = [];
@@ -190,10 +177,6 @@ export default class Today extends BaseController {
 
 	private obj<T>(event: Event): T {
 		return (event.getSource() as Control).getBindingContext("view")?.getObject() as T;
-	}
-
-	onKpi(event: Event): void {
-		this.nav(this.obj<{ to: string }>(event).to);
 	}
 
 	onAssignment(event: Event): void {
