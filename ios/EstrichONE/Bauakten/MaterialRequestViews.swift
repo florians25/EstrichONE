@@ -899,7 +899,7 @@ struct ShoppingLineEditor: View {
                     }
                 }
             }
-            .navigationTitle(line.draft ? "Offene Position" : "Position")
+            .navigationTitle("Position")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
