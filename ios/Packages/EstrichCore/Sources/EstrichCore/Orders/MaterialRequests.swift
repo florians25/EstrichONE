@@ -164,7 +164,7 @@ public struct OrderCatalog: Codable, Equatable, Sendable {
 }
 
 /// Zeile der Einkaufsliste einer Bauakte, wie die App sie zeigt: vom Server oder noch nicht übertragen.
-public struct ShoppingLine: Equatable, Identifiable, Sendable {
+public struct ShoppingLine: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
     public var catalogItemId: UUID?
     public var materialId: UUID?
@@ -182,10 +182,13 @@ public struct ShoppingLine: Equatable, Identifiable, Sendable {
     public var locked: Bool
     /// Noch nicht übertragen.
     public var pending: Bool
+    /// Noch nicht angefordert (Gruppe „Offen“): liegt nur auf diesem Gerät, bis „Anfordern“ sie in die Outbox legt.
+    public var draft: Bool
 
     public init(id: UUID = UUID.v7(), catalogItemId: UUID? = nil, materialId: UUID? = nil, articleNumber: String? = nil, description: String,
                 quantity: Double = 1, unit: String = "Stk", notes: String = "", neededBy: String? = nil, status: MaterialRequestStatus = .requested,
-                orderNumber: String? = nil, deliveryDate: String? = nil, decisionNote: String? = nil, locked: Bool = false, pending: Bool = false) {
+                orderNumber: String? = nil, deliveryDate: String? = nil, decisionNote: String? = nil, locked: Bool = false, pending: Bool = false,
+                draft: Bool = false) {
         self.id = id
         self.catalogItemId = catalogItemId
         self.materialId = materialId
@@ -201,6 +204,7 @@ public struct ShoppingLine: Equatable, Identifiable, Sendable {
         self.decisionNote = decisionNote
         self.locked = locked
         self.pending = pending
+        self.draft = draft
     }
 
     /// Neue Zeile aus einem Artikel bzw. Freitext.
@@ -233,29 +237,42 @@ public struct ShoppingLine: Equatable, Identifiable, Sendable {
 
     /// Gruppe in der Liste (Abschnitte nach Stand).
     public var group: ShoppingGroup {
+        if draft { return .open }
         switch status {
-        case .requested: .open
-        case .ordered: .ordered
-        case .fromStock, .delivered, .done: .done
-        case .rejected: .rejected
+        case .requested: return .requested
+        case .ordered: return .ordered
+        case .fromStock, .delivered, .done: return .delivered
+        case .rejected: return .rejected
         }
     }
 
     /// Menge mit Einheit („4 Stk“, „2,5 m²“).
     public var quantityText: String { "\(ShoppingQuantity.text(quantity)) \(unit)" }
 
-    /// Dezente Zusatzzeile: Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `nil`, wenn nichts davon vorliegt.
+    /// Geschoss aus der Bemerkung („OG: Breite 4 m“ → OG).
+    public var floor: String? { ShoppingNote.split(notes).floor }
+
+    /// Bemerkung ohne Geschoss.
+    public var noteText: String { ShoppingNote.split(notes).note }
+
+    /// Geschoss und Bemerkung setzen (beides landet in der Bemerkung der Position und damit auch in der Materialliste).
+    public mutating func setNote(floor: String?, note: String) {
+        notes = ShoppingNote.compose(floor: floor, note: note)
+    }
+
+    /// Dezente Zusatzzeile: Geschoss, Artikelnummer, Bestellung, Bemerkung, noch nicht übertragen; `nil`, wenn nichts davon vorliegt.
     public var metaText: String? {
-        let note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        let parts = [articleNumber.map { "Art.-Nr. \($0)" }, orderNumber.map { "Bestellung \($0)" }, note.isEmpty ? nil : note,
-                     pending ? "wird übertragen" : nil].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        let parts = ShoppingNote.split(notes)
+        let items = [parts.floor, articleNumber.map { "Art.-Nr. \($0)" }, orderNumber.map { "Bestellung \($0)" }, parts.note.isEmpty ? nil : parts.note,
+                     pending && !draft ? "wird übertragen" : nil].compactMap { $0 }
+        return items.isEmpty ? nil : items.joined(separator: ", ")
     }
 
     /// Kreis antippen bzw. wischen: offene Zeile abhaken (erhalten), abgehakte wieder öffnen (bestellt, wenn sie in einer Bestellung steht,
-    /// sonst angefordert). Eine abgelehnte Zeile wird erneut angefordert.
+    /// sonst angefordert). Eine abgelehnte Zeile wird erneut angefordert. Noch nicht angeforderte Zeilen bleiben, wie sie sind.
     public func toggled() -> ShoppingLine {
         var line = self
+        if draft { return line }
         if isChecked {
             line.status = orderNumber != nil ? .ordered : .requested
         } else if status == .rejected {
@@ -273,6 +290,7 @@ public struct ShoppingLine: Equatable, Identifiable, Sendable {
 
     /// Reihenfolge nach Stand: offene oben, abgehakte unten.
     public var sortRank: Int {
+        if draft { return -1 }
         switch status {
         case .requested: 0
         case .ordered: 1
@@ -351,7 +369,54 @@ public struct ShoppingListService: Sendable {
             }
         }
         let deleted = Set(((try? await store.operations()) ?? []).filter { $0.type == "materialRequestLine.delete" }.map(\.entityId))
-        return result.filter { !deleted.contains($0.id) }
+        return result.filter { !deleted.contains($0.id) } + (await basket(bauakteId: bauakteId)).lines
+    }
+
+    // MARK: Offene Positionen (noch nicht angefordert)
+
+    private func basketKey(_ bauakteId: UUID) -> String { "shopping_basket_\(bauakteId.uuidString.lowercased())" }
+
+    /// Noch nicht angeforderte Positionen dieser Bauakte (nur auf diesem Gerät, verschlüsselt).
+    public func basket(bauakteId: UUID) async -> ShoppingBasket {
+        guard let text = (try? await store.meta(basketKey(bauakteId))) ?? nil, let data = text.data(using: .utf8),
+              let basket = try? JSONCoding.decoder.decode(ShoppingBasket.self, from: data) else { return ShoppingBasket() }
+        return basket
+    }
+
+    public func setBasket(_ basket: ShoppingBasket, bauakteId: UUID) async throws {
+        let data = try JSONCoding.encoder.encode(basket)
+        try await store.setMeta(basketKey(bauakteId), String(decoding: data, as: UTF8.self))
+    }
+
+    /// „Anfordern“: alle offenen Positionen in die Outbox (auch ohne Verbindung), danach aus dem Korb. Ergebnis: Anzahl der Positionen.
+    /// Schlägt eine Position fehl, bleiben sie und die folgenden offen.
+    @discardableResult
+    public func request(bauakteId: UUID, source: String = "ios") async throws -> Int {
+        var basket = await basket(bauakteId: bauakteId)
+        var sent = 0
+        for line in basket.lines {
+            try await save(line.requested(), bauakteId: bauakteId, source: source)
+            basket.remove(line.id)
+            try await setBasket(basket, bauakteId: bauakteId)
+            sent += 1
+        }
+        return sent
+    }
+
+    // MARK: Zuletzt verwendet
+
+    static let recentKey = "shopping_recent"
+
+    /// Zuletzt verwendetes Material (über alle Bauakten), neueste zuerst.
+    public func recents() async -> [ShoppingSuggestion] {
+        guard let text = (try? await store.meta(Self.recentKey)) ?? nil, let data = text.data(using: .utf8),
+              let list = try? JSONCoding.decoder.decode([ShoppingSuggestion].self, from: data) else { return [] }
+        return list
+    }
+
+    public func rememberRecent(_ suggestion: ShoppingSuggestion) async {
+        let list = ShoppingSuggestions.remember(suggestion, in: await recents())
+        if let data = try? JSONCoding.encoder.encode(list) { try? await store.setMeta(Self.recentKey, String(decoding: data, as: UTF8.self)) }
     }
 }
 
@@ -442,80 +507,246 @@ public struct MaterialAccess: Equatable, Sendable {
     public var offersRequest: Bool { canRequest }
 }
 
-/// Eingabezeile „Material anfordern“: Material (frei oder aus der Artikelsuche), Menge mit Plus und Minus, Einheit.
-/// `line` ergibt die neue Zeile, danach beginnt die Eingabe mit `cleared()` von vorn.
-public struct ShoppingDraft: Equatable, Sendable {
+/// Übliche Einheiten auf der Baustelle zur Auswahl (Einheit eines Artikels bleibt wählbar, auch wenn sie fehlt).
+public enum ShoppingUnits {
     public static let defaultUnit = "Stk"
-    /// Übliche Einheiten auf der Baustelle zur Auswahl (frei änderbar).
-    public static let units = ["Stk", "Sack", "Eimer", "Rolle", "Palette", "kg", "t", "l", "m", "m²", "m³"]
+    public static let all = ["Stk", "Sack", "Eimer", "Rolle", "Palette", "kg", "t", "l", "m", "m²", "m³"]
 
-    public private(set) var text: String
-    public private(set) var quantity: Double
-    public var unit: String
-    public private(set) var article: OrderArticle?
-
-    public init(text: String = "", quantity: Double = 1, unit: String = ShoppingDraft.defaultUnit, article: OrderArticle? = nil) {
-        self.text = text
-        self.quantity = quantity
-        self.unit = unit
-        self.article = article
-    }
-
-    public var canAdd: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && quantity > 0 }
-
-    /// Freitext ändern; weicht er vom gewählten Artikel ab, gilt die Zeile wieder als frei.
-    public mutating func setText(_ value: String) {
-        text = String(value.prefix(300))
-        if article?.name != text { article = nil }
-    }
-
-    /// Artikel aus der Suche übernehmen: Bezeichnung und Einheit des Artikels.
-    public mutating func pick(_ value: OrderArticle) {
-        text = value.name
-        unit = value.unit.isEmpty ? Self.defaultUnit : value.unit
-        article = value
-    }
-
-    /// Menge mit Plus und Minus: ganze Schritte, nie unter 1.
-    public mutating func step(_ delta: Double) {
-        quantity = max(1, ((quantity + delta) * 1000).rounded() / 1000)
-    }
-
-    /// Menge als Text („2,5“); ungültige Eingaben ändern nichts.
-    public mutating func setQuantity(_ value: String) {
-        if let number = ShoppingQuantity.parse(value), number > 0 { quantity = number }
-    }
-
-    /// Neue Zeile oder `nil`, solange kein Material eingetragen ist.
-    public var line: ShoppingLine? {
-        guard canAdd else { return nil }
-        var line = ShoppingLine(article: article, text: text, quantity: quantity)
-        let trimmed = unit.trimmingCharacters(in: .whitespaces)
-        line.unit = trimmed.isEmpty ? (article?.unit ?? Self.defaultUnit) : trimmed
-        return line
-    }
-
-    /// Nach dem Hinzufügen: leeres Feld, Menge 1; die Einheit bleibt für die nächste freie Zeile stehen.
-    public func cleared() -> ShoppingDraft {
-        ShoppingDraft(unit: article == nil ? unit : Self.defaultUnit)
+    /// Auswahl mit der aktuellen Einheit (vorne, wenn sie nicht zur üblichen Liste gehört).
+    public static func choices(including current: String) -> [String] {
+        let unit = current.trimmingCharacters(in: .whitespaces)
+        return unit.isEmpty || all.contains(unit) ? all : [unit] + all
     }
 }
 
-/// Abschnitte der Einkaufsliste nach Stand, in dieser Reihenfolge.
+/// Geschoss und Bemerkung einer Position. Der Server kennt kein eigenes Feld: Das Geschoss steht vorn in der Bemerkung („OG: Breite 4 m“,
+/// nur „OG“), damit es auch ältere Apps, das Büro und die Materialliste sehen.
+public enum ShoppingNote {
+    public static func compose(floor: String?, note: String) -> String {
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let floor = FloorChoice.normalize(floor) else { return text }
+        return text.isEmpty ? floor : "\(floor): \(text)"
+    }
+
+    /// Bemerkung zerlegen; als Geschoss gilt nur ein bekanntes (übliche Liste, „UG“, „n. OG“ oder eines aus `choices`).
+    public static func split(_ notes: String, choices: [String] = []) -> (floor: String?, note: String) {
+        let text = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return (nil, "") }
+        let head: String
+        let rest: String
+        if let colon = text.firstIndex(of: ":") {
+            head = String(text[..<colon])
+            rest = String(text[text.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+        } else {
+            head = text
+            rest = ""
+        }
+        guard isFloor(head, choices: choices), let floor = FloorChoice.normalize(head) else { return (nil, text) }
+        return (floor, rest)
+    }
+
+    static func isFloor(_ text: String, choices: [String]) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespaces)
+        guard !value.isEmpty, value.count <= 20 else { return false }
+        if (FloorChoice.standard + ["UG"] + choices).contains(where: { FloorChoice.same($0, value) }) { return true }
+        return FloorChoice.normalize(value)?.range(of: #"^\d{1,2}\. OG$"#, options: .regularExpression) != nil
+    }
+}
+
+/// Vorschlag bei der Suche nach Material: Artikel aus dem Materialstamm bzw. Lexware Office, zuletzt verwendet oder frei getippt.
+public struct ShoppingSuggestion: Codable, Equatable, Identifiable, Sendable {
+    public var name: String
+    public var unit: String
+    public var articleNumber: String?
+    public var catalogItemId: UUID?
+    public var materialId: UUID?
+    public var supplierName: String?
+    /// Zuletzt verwendet (oben in den Vorschlägen).
+    public var recent: Bool
+
+    public init(name: String, unit: String = ShoppingUnits.defaultUnit, articleNumber: String? = nil, catalogItemId: UUID? = nil, materialId: UUID? = nil,
+                supplierName: String? = nil, recent: Bool = false) {
+        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = unit.trimmingCharacters(in: .whitespaces)
+        self.unit = trimmed.isEmpty ? ShoppingUnits.defaultUnit : trimmed
+        self.articleNumber = articleNumber
+        self.catalogItemId = catalogItemId
+        self.materialId = materialId
+        self.supplierName = supplierName
+        self.recent = recent
+    }
+
+    public init(article: OrderArticle) {
+        self.init(name: article.name, unit: article.unit, articleNumber: article.articleNumber, catalogItemId: article.isLexware ? article.id : nil,
+                  materialId: article.isLexware ? nil : article.id, supplierName: article.supplierName)
+    }
+
+    /// Ohne Artikel (frei getippt).
+    public var isFree: Bool { catalogItemId == nil && materialId == nil }
+
+    public var id: String {
+        if let id = catalogItemId ?? materialId { return id.uuidString.lowercased() }
+        return "frei:\(name.lowercased())"
+    }
+
+    /// Zweite Zeile im Vorschlag: „Art.-Nr. ZE-2540, je Sack, Baustoffhandel“ bzw. „Freie Position“.
+    public var detail: String {
+        if isFree { return "Freie Position, je \(unit)" }
+        return [articleNumber.map { "Art.-Nr. \($0)" }, "je \(unit)", supplierName].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// Gleiches Material (Artikel bzw. Bezeichnung) wie die Zeile.
+    public func matches(_ line: ShoppingLine) -> Bool {
+        if let id = catalogItemId ?? materialId { return line.catalogItemId == id || line.materialId == id }
+        return line.catalogItemId == nil && line.materialId == nil && line.description.caseInsensitiveCompare(name) == .orderedSame
+    }
+
+    /// Neue offene Position (Menge 1, Einheit des Artikels).
+    public func line(floor: String?) -> ShoppingLine {
+        ShoppingLine(catalogItemId: catalogItemId, materialId: materialId, articleNumber: articleNumber, description: name, quantity: 1, unit: unit,
+                     notes: ShoppingNote.compose(floor: floor, note: ""), draft: true)
+    }
+
+    fileprivate func found(by words: [String]) -> Bool {
+        let haystack = [name, articleNumber ?? "", supplierName ?? ""].joined(separator: " ").lowercased()
+        return words.allSatisfy { haystack.contains($0) }
+    }
+}
+
+/// Vorschläge für die Suche „Material hinzufügen“.
+public enum ShoppingSuggestions {
+    public static let recentLimit = 8
+
+    /// Ohne Suchtext: zuletzt verwendet, danach Artikel alphabetisch. Mit Suchtext: passende zuletzt verwendete, dann Artikel (Anfang der
+    /// Bezeichnung zuerst) und der Suchtext als freie Position (vorn, wenn keine Bezeichnung so beginnt, sonst hinten; entfällt bei
+    /// gleichnamigem Artikel).
+    public static func list(query: String, catalog: OrderCatalog?, recents: [ShoppingSuggestion], limit: Int = 30) -> [ShoppingSuggestion] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = text.lowercased().split(separator: " ").map(String.init)
+        var seen = Set<String>()
+        var result: [ShoppingSuggestion] = []
+        func add(_ suggestion: ShoppingSuggestion) {
+            if result.count < limit, seen.insert(suggestion.id).inserted { result.append(suggestion) }
+        }
+        for recent in recents where words.isEmpty || recent.found(by: words) {
+            var item = recent
+            item.recent = true
+            add(item)
+        }
+        let articles = (catalog?.articles ?? []).map(ShoppingSuggestion.init(article:)).filter { words.isEmpty || $0.found(by: words) }
+        let lower = text.lowercased()
+        let ranked = articles.sorted { left, right in
+            let l = left.name.lowercased().hasPrefix(lower) ? 0 : 1
+            let r = right.name.lowercased().hasPrefix(lower) ? 0 : 1
+            if l != r { return l < r }
+            return left.name.localizedCaseInsensitiveCompare(right.name) == .orderedAscending
+        }
+        ranked.forEach(add)
+        guard !text.isEmpty, !result.contains(where: { $0.name.caseInsensitiveCompare(text) == .orderedSame }) else { return result }
+        let free = ShoppingSuggestion(name: String(text.prefix(300)))
+        if result.contains(where: { $0.name.lowercased().hasPrefix(lower) }) {
+            if result.count >= limit { result.removeLast() }
+            result.append(free)
+        } else {
+            result.insert(free, at: 0)
+            if result.count > limit { result.removeLast() }
+        }
+        return result
+    }
+
+    /// Eingabetaste: gleichnamiger Vorschlag, sonst der einzige passende Artikel, sonst der Suchtext als freie Position.
+    public static func best(query: String, catalog: OrderCatalog?, recents: [ShoppingSuggestion]) -> ShoppingSuggestion? {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let found = list(query: text, catalog: catalog, recents: recents)
+        if let exact = found.first(where: { !$0.isFree && $0.name.caseInsensitiveCompare(text) == .orderedSame }) { return exact }
+        let known = found.filter { !$0.isFree }
+        if known.count == 1 { return known[0] }
+        return found.first(where: \.isFree) ?? found.first
+    }
+
+    /// Zuletzt verwendet: vorn einfügen, ohne Doppelte, höchstens `recentLimit`.
+    public static func remember(_ suggestion: ShoppingSuggestion, in list: [ShoppingSuggestion]) -> [ShoppingSuggestion] {
+        var item = suggestion
+        item.recent = false
+        return Array(([item] + list.filter { $0.id != item.id }).prefix(recentLimit))
+    }
+}
+
+/// Offene Positionen einer Bauakte, die noch nicht angefordert sind (Gruppe „Offen“). Schnelles Erfassen: Derselbe Vorschlag im selben
+/// Geschoss erhöht die Menge, statt eine zweite Zeile anzulegen.
+public struct ShoppingBasket: Codable, Equatable, Sendable {
+    public private(set) var lines: [ShoppingLine]
+
+    public init(lines: [ShoppingLine] = []) {
+        self.lines = lines.map { var line = $0; line.draft = true; return line }
+    }
+
+    public var isEmpty: Bool { lines.isEmpty }
+    public var count: Int { lines.count }
+
+    /// Vorschlag übernehmen; Ergebnis ist die neue bzw. erhöhte Zeile.
+    @discardableResult
+    public mutating func add(_ suggestion: ShoppingSuggestion, floor: String?) -> ShoppingLine {
+        let wanted = FloorChoice.normalize(floor)
+        if let index = lines.firstIndex(where: { suggestion.matches($0) && $0.unit == suggestion.unit && $0.floor == wanted }) {
+            lines[index].step(1)
+            return lines[index]
+        }
+        let line = suggestion.line(floor: floor)
+        lines.append(line)
+        return line
+    }
+
+    /// Zeile ändern (Menge, Einheit, Geschoss, Bemerkung); unbekannte Zeilen ändern nichts.
+    public mutating func update(_ line: ShoppingLine) {
+        guard let index = lines.firstIndex(where: { $0.id == line.id }) else { return }
+        var changed = line
+        changed.draft = true
+        lines[index] = changed
+    }
+
+    public mutating func remove(_ id: UUID) {
+        lines.removeAll { $0.id == id }
+    }
+}
+
+extension ShoppingLine {
+    /// Für „Anfordern“: Stand angefordert, nicht mehr offen.
+    public func requested() -> ShoppingLine {
+        var line = self
+        line.draft = false
+        line.status = .requested
+        line.pending = true
+        return line
+    }
+}
+
+/// Abschnitte der Liste nach Stand, in dieser Reihenfolge.
 public enum ShoppingGroup: String, CaseIterable, Sendable {
-    case open, ordered, done, rejected
+    case open, requested, ordered, delivered, rejected
 
     public var title: String {
         switch self {
         case .open: "Offen"
+        case .requested: "Angefordert"
         case .ordered: "Bestellt"
-        case .done: "Erledigt"
+        case .delivered: "Geliefert"
         case .rejected: "Abgelehnt"
+        }
+    }
+
+    /// Kurzer Hinweis unter dem Abschnitt.
+    public var hint: String? {
+        switch self {
+        case .open: "Noch nicht angefordert. Mit „Anfordern“ geht die Liste ans Büro, auch ohne Verbindung."
+        case .requested: "Lager oder Bestellung entscheidet das Büro."
+        default: nil
         }
     }
 }
 
-/// Abschnitt der Einkaufsliste: Gruppe und ihre Zeilen (alphabetisch).
+/// Abschnitt der Liste: Gruppe und ihre Zeilen (offene in der Reihenfolge der Erfassung, sonst alphabetisch).
 public struct ShoppingSection: Equatable, Identifiable, Sendable {
     public let group: ShoppingGroup
     public let lines: [ShoppingLine]
@@ -526,24 +757,30 @@ public struct ShoppingSection: Equatable, Identifiable, Sendable {
     public var title: String { "\(group.title) (\(lines.count))" }
 }
 
-/// Kurzfassung für die Bauakte: offene Zeilen (angefordert, bestellt) und eine Zeile zum Stand.
+/// Kurzfassung für die Bauakte und Abschnitte der Liste.
 public enum ShoppingOverview {
+    /// Noch nicht erledigt: offen, angefordert, bestellt.
     public static func open(_ lines: [ShoppingLine]) -> [ShoppingLine] {
-        lines.filter { $0.status == .requested || $0.status == .ordered }.sorted { ($0.sortRank, $0.description) < ($1.sortRank, $1.description) }
+        lines.filter { $0.draft || $0.status == .requested || $0.status == .ordered }
+            .sorted { ($0.sortRank, $0.description) < ($1.sortRank, $1.description) }
     }
 
-    /// „2 offen, 1 erledigt“ bzw. „Noch nichts angefordert“.
+    /// „2 offen, 3 angefordert, 1 geliefert“ bzw. „Noch nichts angefordert“.
     public static func summary(_ lines: [ShoppingLine]) -> String {
         guard !lines.isEmpty else { return "Noch nichts angefordert" }
-        let done = lines.filter(\.isChecked).count
-        return ["\(open(lines).count) offen", done > 0 ? "\(done) erledigt" : nil].compactMap { $0 }.joined(separator: ", ")
+        return sections(lines).map { "\($0.lines.count) \($0.group.title.lowercased())" }.joined(separator: ", ")
     }
 
-    /// Zeilen nach Stand gruppiert (offen, bestellt, erledigt, abgelehnt); leere Gruppen entfallen.
+    /// Anzahl der noch nicht angeforderten Positionen.
+    public static func draftCount(_ lines: [ShoppingLine]) -> Int { lines.filter(\.draft).count }
+
+    /// Zeilen nach Stand gruppiert (offen, angefordert, bestellt, geliefert, abgelehnt); leere Gruppen entfallen.
     public static func sections(_ lines: [ShoppingLine]) -> [ShoppingSection] {
         ShoppingGroup.allCases.compactMap { group in
-            let members = lines.filter { $0.group == group }
-                .sorted { $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending }
+            var members = lines.filter { $0.group == group }
+            if group != .open {
+                members.sort { $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending }
+            }
             return members.isEmpty ? nil : ShoppingSection(group: group, lines: members)
         }
     }

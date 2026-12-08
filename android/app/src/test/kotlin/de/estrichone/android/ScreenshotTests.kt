@@ -656,6 +656,32 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
+    /** Material anfordern: Suchleiste offen mit zuletzt verwendetem Material und Artikeln. */
+    @Test
+    fun materialSuche() {
+        de.estrichone.android.ui.ShoppingPreset.filled = true
+        de.estrichone.android.ui.ShoppingPreset.scene = "suche"
+        try {
+            main("material-suche", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH)))
+        } finally {
+            de.estrichone.android.ui.ShoppingPreset.filled = false
+            de.estrichone.android.ui.ShoppingPreset.scene = null
+        }
+    }
+
+    /** Offene Position bearbeiten: Blatt von unten mit Menge, Einheit, Geschoss und Notiz. */
+    @Test
+    fun materialBearbeiten() {
+        de.estrichone.android.ui.ShoppingPreset.filled = true
+        de.estrichone.android.ui.ShoppingPreset.scene = "zeile"
+        try {
+            main("material-bearbeiten", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Material(DemoData.EFH, focus = false)))
+        } finally {
+            de.estrichone.android.ui.ShoppingPreset.filled = false
+            de.estrichone.android.ui.ShoppingPreset.scene = null
+        }
+    }
+
     /** Materialbedarf über „Alle anzeigen“: ohne Tastatur, Zeilen nach Stand gruppiert. */
     @Test
     fun materialListe() {
