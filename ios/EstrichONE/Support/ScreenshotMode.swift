@@ -209,6 +209,7 @@ final class ScreenshotDirector {
             return scene.hasSuffix("tag") || scene.hasSuffix("bearbeiten") ? 5200 : 4400
         }
         // Materialbedarf: Artikel, Stand und Beispielzeilen laden nach dem Öffnen (auch im Querformat).
+        if scene == "bauakte-anforderung-zeile" { return 5600 }
         if scene.hasPrefix("bauakte-anforderung") { return 4200 }
         if scene.hasSuffix("-quer") { return 3200 }
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
