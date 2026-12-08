@@ -17,7 +17,11 @@ namespace EstrichOne.Api.Tests.Documentation;
 public sealed class PdfFollowPageTests
 {
     private static readonly PdfCompany Company = new("Estrichbau Beispiel GmbH", "Industriestraße 4", "84028", "Landshut", "0871 12345",
-        "buero@estrichbau-beispiel.example", "www.estrichbau-beispiel.example") { Logo = Logo() };
+        "buero@estrichbau-beispiel.example", "www.estrichbau-beispiel.example")
+    {
+        Logo = Logo(), AccentColor = "#2B4C8C", Fax = "0871 12346", VatId = "DE000000000", TaxNumber = "000/000/00000", BankName = "Beispielbank Landshut",
+        Iban = "DE00 0000 0000 0000 0000 00", Bic = "BEISDEXXXXX",
+    };
 
     /// <summary>Breites Firmenlogo 900 × 300 (dunkelblaues Feld links, zwei Balken rechts).</summary>
     private static PdfImage Logo()
@@ -154,5 +158,82 @@ public sealed class PdfFollowPageTests
             [.. Enumerable.Range(1, 12).Select(i => new PickingItem($"K{i}", $"Material {i}, Bauvorhaben {b}", null, $"ART-{i:00}", i * 2, "Sack"))])).ToList();
         var picking = PickingListForm.Render(new PickingSheet(Company, "08.12.2026", "Max Beispiel", "Angefordert", blocks));
         AssertFollowPages(picking, "r114-kommissionierliste-lang", "KOMMISSIONIERLISTE", "Blatt");
+    }
+
+    /// <summary>Fußzeile im Briefbogenstil: vier Spalten mit Überschrift auf jeder Seite, Spalten ohne Angaben entfallen.</summary>
+    [Fact]
+    public void Letterhead_ShowsFourColumns_AndHidesEmptyOnes()
+    {
+        var columns = PdfReport.FooterColumns(Company).Select(c => c.Caption).ToList();
+        columns.ShouldBe(["ANSCHRIFT", "KONTAKT", "STEUERDATEN", "BANKVERBINDUNG"]);
+        var plain = Company with { VatId = null, TaxNumber = null, BankName = null, Iban = null, Bic = null, Fax = null };
+        PdfReport.FooterColumns(plain).Select(c => c.Caption).ShouldBe(["ANSCHRIFT", "KONTAKT"]);
+
+        foreach (var (company, name) in new[] { (Company, "r114-brief-voll"), (plain with { ShowSenderLine = false }, "r114-brief-ohne-bank") })
+        {
+            var (letter, section) = PdfFormLetter.Create("Bestellung B-2026-0043", "Bestellung", company,
+                ["Baustoffhandel Beispiel KG", "Hauptstraße 1", "84028 Landshut"], null, [("Bestell-Nr.", "B-2026-0043"), ("Datum", "08.12.2026")],
+                "Bestellung B-2026-0043");
+            var table = PdfFormLetter.AddPositions(section, ("Pos.", 15, ParagraphAlignment.Left), ("Bezeichnung", 150, ParagraphAlignment.Left));
+            for (var i = 1; i <= 45; i++)
+            {
+                PdfReport.AddRow(table, PdfReport.Position(i), $"Randdämmstreifen 8 mm, Lieferung {i}");
+            }
+
+            var pdf = PdfReport.Render(letter);
+            PdfText.Of(pdf, name);
+            using var document = PdfDocument.Open(pdf);
+            foreach (var page in document.GetPages())
+            {
+                var text = Text(page);
+                text.ShouldContain("ANSCHRIFT");
+                text.ShouldContain("KONTAKT");
+                text.ShouldContain("Telefon 0871 12345");
+                if (company.VatId is null)
+                {
+                    text.ShouldNotContain("STEUERDATEN");
+                    text.ShouldNotContain("BANKVERBINDUNG");
+                    text.ShouldNotContain("IBAN");
+                }
+                else
+                {
+                    text.ShouldContain("STEUERDATEN");
+                    text.ShouldContain("BANKVERBINDUNG");
+                    text.ShouldContain("USt-IdNr. DE000000000");
+                    text.ShouldContain("IBAN DE00 0000 0000 0000 0000 00");
+                    text.ShouldContain("Telefax 0871 12346");
+                }
+            }
+
+            // Absenderzeile über der Anschrift nur, wenn eingeschaltet.
+            var first = Text(document.GetPage(1));
+            first.Contains("Estrichbau Beispiel GmbH, Industriestraße 4, 84028 Landshut", StringComparison.Ordinal).ShouldBe(company.ShowSenderLine);
+        }
+    }
+
+    /// <summary>Logo rechts (Briefbogen): Bauakte mit Informationsblock links, Logo rechts oben auf Seite 1; Folgeseiten ohne Logo.</summary>
+    [Fact]
+    public void LogoRight_PutsLogoTopRight_OnFirstPageOnly()
+    {
+        var company = Company with { LogoRight = true };
+        var (document, section) = PdfReport.Create("Bauakte 2026-014", "Bauakte", company);
+        PdfReport.DecorateSheet(section, company, "Bauakte", [("Bauvorhaben-Nr.", "2026-014"), ("Datum", "08.12.2026")]);
+        var rooms = PdfForm.AddPositions(section, new PdfForm.Column("Pos.", 1.5), new PdfForm.Column("Raum", 15.0));
+        for (var i = 1; i <= 90; i++)
+        {
+            PdfForm.AddPosition(rooms, PdfReport.Position(i), $"Raum {i}");
+        }
+
+        var pdf = PdfReport.Render(document);
+        AssertFollowPages(pdf, "r114-bauakte-logo-rechts", "Bauakte", "Seite");
+        using var read = PdfDocument.Open(pdf);
+        var page = read.GetPage(1);
+        page.GetImages().Single().BoundingBox.Left.ShouldBeGreaterThan(page.Width / 2);
+        page.GetWords().First(w => w.Text == "Bauvorhaben-Nr.").BoundingBox.Left.ShouldBeLessThan(page.Width / 2);
+
+        var (report, reportSection) = PdfReport.Create("Abnahmeprotokoll", "Abnahme", company);
+        reportSection.AddParagraph("Inhalt");
+        using var single = PdfDocument.Open(PdfReport.Render(report));
+        single.GetPage(1).GetImages().Single().BoundingBox.Left.ShouldBeGreaterThan(single.GetPage(1).Width / 2);
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using EstrichOne.Api.Modules.Access;
@@ -41,5 +42,34 @@ public sealed class SystemSettingsTests(PostgresFixture postgres) : IAsyncLifeti
 
         using var stale = await admin.PutAsJsonAsync("/api/v1/settings", new { settings = changed, version = defaults.Version }, Ct);
         stale.StatusCode.ShouldBe(HttpStatusCode.PreconditionFailed);
+    }
+
+    /// <summary>Briefbogen: Steuerdaten, Bankverbindung, Telefax, Logo rechts und Absenderzeile werden gespeichert und gehen in den PDF-Kopf.</summary>
+    [Fact]
+    public async Task Letterhead_IsStored_AndReachesThePdfBranding()
+    {
+        using var admin = await _factory.CreateClientAsAsync("admin.brief", StandardRoles.AdministratorId);
+        var current = await admin.GetFromJsonAsync<SystemSettingsResponse>("/api/v1/settings", TestJson.Options, Ct);
+        current!.Settings.Pdf.ShowSenderLine.ShouldBeTrue();
+        current.Settings.Pdf.LogoRight.ShouldBeFalse();
+        current.Settings.Pdf.Iban.ShouldBeNull();
+        var changed = current.Settings with
+        {
+            Pdf = current.Settings.Pdf with
+            {
+                LogoRight = true, ShowSenderLine = false, Fax = " 0123 4568 ", VatId = "DE000000000", TaxNumber = "000/000/00000",
+                BankName = "Beispielbank", Iban = "DE00 0000 0000 0000 0000 00", Bic = "BEISDEXXXXX",
+            },
+        };
+        using var saved = await admin.PutAsJsonAsync("/api/v1/settings", new { settings = changed, version = current.Version }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var company = await scope.ServiceProvider.GetRequiredService<EstrichOne.Api.Modules.Organization.Exports.IPdfBranding>().GetAsync(Ct);
+        company.LogoRight.ShouldBeTrue();
+        company.ShowSenderLine.ShouldBeFalse();
+        company.Fax.ShouldBe("0123 4568");
+        company.Iban.ShouldBe("DE00 0000 0000 0000 0000 00");
+        EstrichOne.Api.Infrastructure.Pdf.PdfReport.FooterColumns(company).Select(c => c.Caption).ShouldContain("BANKVERBINDUNG");
     }
 }

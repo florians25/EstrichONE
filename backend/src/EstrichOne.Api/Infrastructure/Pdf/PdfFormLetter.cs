@@ -27,7 +27,7 @@ public static class PdfFormLetter
         var setup = section.PageSetup;
         setup.LeftMargin = Unit.FromMillimeter(Left);
         setup.RightMargin = Unit.FromMillimeter(Right);
-        setup.BottomMargin = Unit.FromMillimeter(28);
+        setup.BottomMargin = Unit.FromMillimeter(29);
         var usable = (PageWidth - Left - Right) / 10.0;
 
         // Kopf (Logo links oben, Linie, Folgeseiten mit Belegtitel), Falz- und Lochmarken sowie Fußzeile wie bei allen Ausdrucken.
@@ -41,14 +41,21 @@ public static class PdfFormLetter
 
         // Anschriftfeld: Rücksendeangabe klein mit Linie darunter, Anschrift in Schreibmaschinenschrift.
         var address = Frame(section, Left, 45, 80, 45);
-        var sender = address.AddParagraph(string.Join(", ", new[] { company.Name, company.AddressLine }.Where(v => !string.IsNullOrWhiteSpace(v))));
+        // Absenderzeile (abschaltbar, Einstellungen, PDF-Layout); ohne sie beginnt die Anschrift an derselben Stelle.
+        var sender = address.AddParagraph(company.ShowSenderLine
+            ? string.Join(", ", new[] { company.Name, company.AddressLine }.Where(v => !string.IsNullOrWhiteSpace(v)))
+            : string.Empty);
         sender.Format.Font.Name = PdfReport.Font;
         sender.Format.Font.Size = 6.5;
         sender.Format.Font.Color = PdfReport.Muted;
         sender.Format.LineSpacingRule = LineSpacingRule.Single;
-        sender.Format.Borders.Bottom.Width = 0.5;
-        sender.Format.Borders.Bottom.Color = PdfReport.Muted;
-        sender.Format.Borders.DistanceFromBottom = Unit.FromPoint(2);
+        if (company.ShowSenderLine)
+        {
+            sender.Format.Borders.Bottom.Width = 0.5;
+            sender.Format.Borders.Bottom.Color = PdfReport.Muted;
+            sender.Format.Borders.DistanceFromBottom = Unit.FromPoint(2);
+        }
+
         sender.Format.SpaceAfter = Unit.FromMillimeter(4);
         foreach (var line in recipient.Where(l => !string.IsNullOrWhiteSpace(l)).Take(6))
         {

@@ -284,9 +284,20 @@
 								<eo:Swatch color="{view>/s/pdf/accentColor}" class="sapUiSmallMarginBegin"/>
 							</HBox>
 							<Label text="Zusätzliche Fußzeile" labelFor="setFooter"/>
-							<Input id="setFooter" value="{view>/s/pdf/footerText}" maxLength="200" placeholder="z. B. Bankverbindung, Registergericht, USt-IdNr."/>
+							<Input id="setFooter" value="{view>/s/pdf/footerText}" maxLength="200" placeholder="z. B. Registergericht, Geschäftsführung"/>
 							<Label text="Fotos je Zeile" labelFor="setPhotos"/>
 							<StepInput id="setPhotos" value="{view>/s/pdf/photosPerRow}" min="1" max="3" width="8rem"/>
+							<core:Title text="Briefbogen"/>
+							<Label text=""/>
+							<Text text="Seite 1 trägt das Logo, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und Seitenzahl. Die Fußzeile zeigt auf jeder Seite Anschrift und Kontakt aus den Firmendaten sowie Steuerdaten und Bankverbindung von hier; Spalten ohne Angaben entfallen. Überschriften und das kleine Quadrat an der Linie erscheinen in der Akzentfarbe." class="eoMuted"/>
+							<Label text="Logo rechts oben"/><Switch id="setLogoRight" state="{view>/s/pdf/logoRight}" customTextOn=" " customTextOff=" "/>
+							<Label text="Absenderzeile über der Anschrift"/><Switch id="setSenderLine" state="{= ${view>/s/pdf/showSenderLine} !== false }" change=".onSenderLine" customTextOn=" " customTextOff=" "/>
+							<Label text="Telefax" labelFor="setFax"/><Input id="setFax" value="{view>/s/pdf/fax}" maxLength="50"/>
+							<Label text="USt-IdNr." labelFor="setVatId"/><Input id="setVatId" value="{view>/s/pdf/vatId}" maxLength="30"/>
+							<Label text="Steuernummer" labelFor="setTaxNumber"/><Input id="setTaxNumber" value="{view>/s/pdf/taxNumber}" maxLength="30"/>
+							<Label text="Bank" labelFor="setBank"/><Input id="setBank" value="{view>/s/pdf/bankName}" maxLength="100"/>
+							<Label text="IBAN" labelFor="setIban"/><Input id="setIban" value="{view>/s/pdf/iban}" maxLength="42"/>
+							<Label text="BIC" labelFor="setBic"/><Input id="setBic" value="{view>/s/pdf/bic}" maxLength="11"/>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="speicher" text="Speicher">

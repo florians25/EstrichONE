@@ -54501,6 +54501,48 @@
           "photosPerRow": {
             "type": "integer",
             "format": "int32"
+          },
+          "logoRight": {
+            "type": "boolean"
+          },
+          "showSenderLine": {
+            "type": "boolean"
+          },
+          "fax": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vatId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "taxNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bankName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iban": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bic": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

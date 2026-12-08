@@ -61,6 +61,14 @@ internal sealed class PdfBranding(EstrichOneDbContext db, ICompanyProfiles compa
             ShowEstrichOneLogo = pdf.ShowEstrichOneLogo,
             AccentColor = pdf.AccentColor,
             FooterText = pdf.FooterText,
+            LogoRight = pdf.LogoRight,
+            ShowSenderLine = pdf.ShowSenderLine,
+            Fax = pdf.Fax,
+            VatId = pdf.VatId,
+            TaxNumber = pdf.TaxNumber,
+            BankName = pdf.BankName,
+            Iban = pdf.Iban,
+            Bic = pdf.Bic,
         };
     }
 }
