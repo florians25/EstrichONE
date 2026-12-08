@@ -174,8 +174,9 @@ test('Übersicht Verkauf: Reiter, Status, Filter, Summenzeile', async ({ page })
     title: `Nachtrag Bauakte ${number}` });
   await page.goto(`/bauakten/${bauakte}?abschnitt=rechnungen`);
   await page.locator('[id$="invoiceRefresh"]').click();
-  await expect(page.locator('[id$="invoiceTable"]').getByRole('row').filter({ hasText: 'RE-2026-0950' }))
-    .toContainText('automatisch zugeordnet: Bauaktennummer im Beleg');
+  // Kompakte Zeile: der Grund steht als Symbol mit Hinweistext neben dem Status.
+  await expect(page.locator('[id$="invoiceTable"]').getByRole('row').filter({ hasText: 'RE-2026-0950' })
+    .locator('[title="automatisch zugeordnet: Bauaktennummer im Beleg"]')).toBeVisible();
   await expect(page.locator('[id$="invoiceTable"]')).not.toContainText('RE-2026-0900');
 
   // Nie geändert oder gelöscht: nur POST auf Belege, keine PUT/DELETE auf Belege.
