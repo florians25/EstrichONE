@@ -26,7 +26,39 @@ Ein Tipp auf einen Kunden öffnet die **Kundenkarte**. Oben stehen vier Schaltfl
 | **Route** | startet Apple Karten mit der Anschrift als Ziel |
 
 Darunter folgen **Telefon** (die bevorzugte Nummer ist mit einem Stern markiert), **E-Mail**, **Anschrift**,
-**Weitere Angaben** und die **Bauakten** des Kunden. Ein Tipp auf eine Bauakte öffnet sie.
+**Lexware Office** (siehe unten), **Weitere Angaben** und die **Bauakten** des Kunden. Ein Tipp auf eine Bauakte öffnet sie.
+
+### Lexware Office auf der Kundenkarte
+
+Nutzt Ihr Betrieb Lexware Office, ist die Anbindung eingerichtet und hat Ihre Rolle das Recht **Belege und Beträge
+sehen**, zeigt die Kundenkarte unter **Lexware Office** dieselben Angaben wie die Kundenseite im Web. Ohne dieses Recht
+oder ohne eingerichtete Anbindung erscheint der Abschnitt nicht.
+
+![Lexware Office auf der Kundenkarte](bilder/iphone-kundenkarte-lexware.jpg "Verknüpfung, Abgleich mit offener Abweichung und Belege aus Lexware Office")
+
+- **Verknüpfung**: verknüpft oder nicht verknüpft, dazu der **Kontakt in Lexware**, die **Kundennummer in Lexware**,
+  die **Herkunft** (mit vorhandenem Kontakt verknüpft, aus EstrichONE angelegt oder aus Lexware Office übernommen) und
+  **Verknüpft seit**.
+- **Abgleich**: Stand des Schalters **Mit Lexware Office abgleichen** (umschalten unter **Bearbeiten**).
+- **Änderungsabgleich**: abgeglichen, Abweichungen offen, Abgleich steht aus oder fehlgeschlagen, jeweils mit dem Tag des
+  letzten Abgleichs und einem Hinweis.
+- **Anlage**: ob der Kunde noch in Lexware Office angelegt wird oder wegen eines ähnlichen Kontakts nicht automatisch
+  angelegt wurde.
+- **Abweichungen zu Lexware Office**: je Feld der Wert in EstrichONE und in Lexware Office. Welche Angabe gilt,
+  entscheiden Sie im Büro in der Weboberfläche.
+- **Belege aus Lexware Office**: Rechnungen, Angebote und weitere Belege des Kontakts mit Datum, Betrag, Fälligkeit,
+  zugeordneter Bauakte und Stand, darunter die Summen (offen, davon überfällig, bezahlt). Ein Tipp öffnet den Beleg als
+  PDF, sofern Ihre Rolle das Recht **Beleg-PDF öffnen** hat; für Entwürfe stellt Lexware Office kein PDF bereit.
+  **In Lexware öffnen** (iPhone/iPad: Wischen nach rechts oder langes Drücken, Android: Symbol in der Zeile) öffnet den
+  Beleg in Lexware Office.
+
+Mit dem Recht **Belege zuordnen** stehen wie im Web zusätzlich **Jetzt abgleichen**, **Erneut versuchen** (nach einer
+fehlgeschlagenen Anlage) und **Verknüpfung lösen** zur Verfügung; Kontakt und Rechnungen bleiben dabei in Lexware Office
+erhalten. Verknüpft wird im Büro in der Weboberfläche. Nach unten ziehen (iPhone/iPad) bzw. **Aktualisieren** (Android)
+lädt die Belege frisch aus Lexware Office.
+
+Ohne Verbindung zeigt die App den zuletzt geladenen Stand mit dem Hinweis **Ohne Verbindung zum Server** und dem
+Zeitpunkt; Aktionen und PDF gehen dann nicht.
 
 Mit **In Kontakte übernehmen** sichern Sie den Kunden in der Kontakte-App des iPhones, praktisch, damit der Name bei
 einem Anruf erscheint. Die App fragt dafür einmalig nach dem Zugriff auf Ihre Kontakte.
@@ -40,7 +72,7 @@ einem Anruf erscheint. Die App fragt dafür einmalig nach dem Zugriff auf Ihre K
 
 Nutzt Ihr Betrieb Lexware Office und hat Ihre Rolle das Recht **Belege und Beträge sehen**, zeigt das Formular zusätzlich den Schalter **Mit Lexware Office abgleichen**. Er ist
 mit der Vorgabe Ihres Betriebs vorbelegt. Schalten Sie ihn aus, bleibt der Kunde nur in EstrichONE und wird nicht nach
-Lexware Office übertragen. Die Kundenansicht nennt den Stand unter **Lexware Office**. Verknüpft wird
+Lexware Office übertragen. Die Kundenkarte nennt den Stand unter **Lexware Office** (siehe oben). Verknüpft wird
 im Büro in der Weboberfläche.
 
 Der Kunde wird beim nächsten Abgleich übertragen; die **Kundennummer wird automatisch aus dem Nummernkreis vergeben**. Neue Kunden lassen sich auch

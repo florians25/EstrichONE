@@ -1,6 +1,7 @@
 import Contacts
 import ContactsUI
 import EstrichCore
+import QuickLook
 import SwiftUI
 
 /// Kundenkartei: Suche (Name, Ort, Telefon), Filter Firma/Privat, alphabetische Abschnitte mit Index, Wischaktionen
@@ -226,7 +227,7 @@ struct CustomerDirectoryView: View {
         running = counts
         loaded = true
         // Screenshot-Modus: Kundenkarte des Privatkunden öffnen (iPad: auch bei „kunden“ rechts eine Karte zeigen).
-        if shotScene == "kundenkarte" || ((shotScene == "kunden" || shotScene == "kunden-liste") && sizeClass == .regular), path.isEmpty, selection == nil,
+        if shotScene == "kundenkarte" || shotScene == "kundenkarte-lexware" || ((shotScene == "kunden" || shotScene == "kunden-liste") && sizeClass == .regular), path.isEmpty, selection == nil,
            let first = contacts.first(where: { !$0.isCompany }) ?? contacts.first {
             if sizeClass == .regular { selection = first.id } else { path.append(first.id) }
         }
@@ -327,6 +328,13 @@ struct CustomerCardView: View {
     @State private var canDelete = false
     /// Lexware Office nur mit Recht „Belege und Beträge sehen“ (Mitarbeiter auf der Baustelle sehen den Abschnitt nicht).
     @State private var lexwareShown = false
+    /// Lexware-Angaben des Kunden (online geladen, offline der zuletzt geladene Stand).
+    @State private var lexware = CustomerLexwareLoader()
+    /// Recht „Beleg-PDF öffnen“.
+    @State private var canOpenPdf = false
+    /// Beleg-PDF aus Lexware Office; die Vorschau hängt an der Liste, nicht an einem Abschnitt.
+    @State private var pdfURL: URL?
+    @Environment(\.shotScene) private var shotScene
     @Environment(\.dismiss) private var dismiss
 
     /// Breite Darstellung (iPad): Kontaktdaten links, Bauakten rechts.
@@ -340,25 +348,39 @@ struct CustomerCardView: View {
                 HStack(alignment: .top, spacing: 0) {
                     List { contactSections(contact) }
                         .listStyle(.insetGrouped)
+                        .quickLookPreview($pdfURL)
+                        .refreshable { await refreshLexware() }
                     List { bauaktenSection(contact) }
                         .listStyle(.insetGrouped)
                         .frame(width: max(320, width * 0.42))
                 }
                 .background(Color(uiColor: .systemGroupedBackground))
             } else {
-                List {
-                    if let contact {
-                        contactSections(contact)
-                        bauaktenSection(contact)
-                    } else if loaded {
-                        ContentUnavailableView("Kunde nicht auf diesem Gerät", systemImage: "person.crop.circle.badge.questionmark")
-                            .listRowBackground(Color.clear)
-                    } else {
-                        Section { SkeletonCard(lines: 3) }
-                            .listRowBackground(Color.clear)
+                ScrollViewReader { proxy in
+                    List {
+                        if let contact {
+                            contactSections(contact)
+                            bauaktenSection(contact)
+                        } else if loaded {
+                            ContentUnavailableView("Kunde nicht auf diesem Gerät", systemImage: "person.crop.circle.badge.questionmark")
+                                .listRowBackground(Color.clear)
+                        } else {
+                            Section { SkeletonCard(lines: 3) }
+                                .listRowBackground(Color.clear)
+                        }
+                    }
+                    .listStyle(.insetGrouped)
+                    .quickLookPreview($pdfURL)
+                    .refreshable { await refreshLexware() }
+                    // Screenshot-Modus „kundenkarte-lexware“: zum Abschnitt Lexware Office blättern, sobald er geladen ist.
+                    .onChange(of: lexware.state != nil, initial: true) { _, ready in
+                        guard ready, shotScene == "kundenkarte-lexware" else { return }
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(300))
+                            proxy.scrollTo("customerLexware", anchor: .top)
+                        }
                     }
                 }
-                .listStyle(.insetGrouped)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -436,7 +458,17 @@ struct CustomerCardView: View {
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
             lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
+            canOpenPdf = CustomerLexwarePresentation.canOpenPdf(granted)
         }
+        .task(id: lexwareShown) {
+            if lexwareShown { await lexware.load(model.active, contactId: contactId) }
+        }
+    }
+
+    /// Nach unten ziehen: Kunde und Lexware-Angaben neu laden (Belege frisch aus Lexware Office).
+    private func refreshLexware() async {
+        await reload()
+        if lexwareShown { await lexware.load(model.active, contactId: contactId, refresh: true) }
     }
 
 
@@ -478,10 +510,7 @@ struct CustomerCardView: View {
             if let delivery = contact.deliveryAddress?.line { addressRow("Lieferung", delivery) }
         }
         if lexwareShown {
-            Section("Lexware Office") {
-                LabeledContent("Abgleich", value: contact.lexwareSync ? "wird abgeglichen" : "bleibt nur in EstrichONE")
-                    .accessibilityIdentifier("customerLexwareSync")
-            }
+            CustomerLexwareSections(contactId: contact.id, loader: lexware, canOpenPdf: canOpenPdf, pdfURL: $pdfURL)
         }
         if contact.website != nil || contact.notes != nil {
             Section("Weitere Angaben") {
@@ -617,6 +646,7 @@ struct CustomerCardView: View {
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
             lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
+            canOpenPdf = CustomerLexwarePresentation.canOpenPdf(granted)
         }
         contact = try? await service.contact(contactId)
         bauakten = ((try? await service.bauakten(ofCustomer: contactId)) ?? [])

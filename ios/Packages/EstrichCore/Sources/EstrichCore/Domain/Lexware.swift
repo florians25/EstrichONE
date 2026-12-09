@@ -3,14 +3,14 @@ import Foundation
 /// Lexware Office in der App (nur lesend): Daten des verknüpften Lexware-Kontakts und zugeordnete Belege in der Bauakte,
 /// Beleg als PDF und die Prüfung beim Anlegen eines Kunden. Rechnungen und Angebote entstehen ausschließlich in Lexware
 /// Office; die App ordnet nichts zu und bearbeitet nichts.
-public struct LexwareDeviationField: Decodable, Equatable, Sendable {
+public struct LexwareDeviationField: Codable, Equatable, Sendable {
     public let field: String
     public let label: String?
     public let estrichOne: String?
     public let lexware: String?
 }
 
-public struct LexwareSyncState: Decodable, Equatable, Sendable {
+public struct LexwareSyncState: Codable, Equatable, Sendable {
     public let state: String
     public let syncedAt: String?
     public let deviations: [LexwareDeviationField]?

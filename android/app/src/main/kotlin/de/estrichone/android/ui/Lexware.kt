@@ -76,7 +76,7 @@ import de.estrichone.core.unassignLexwareVoucher
 import kotlinx.coroutines.launch
 
 @Composable
-private fun LexwareTone.color(): Color = when (this) {
+internal fun LexwareTone.color(): Color = when (this) {
     LexwareTone.Success -> tones.success
     LexwareTone.Warning -> tones.warning
     LexwareTone.Danger -> tones.danger

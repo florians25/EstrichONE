@@ -18,6 +18,8 @@ import de.estrichone.android.ui.InboxPreset
 import de.estrichone.android.ui.MainScreen
 import de.estrichone.android.ui.PortalScreen
 import de.estrichone.android.ui.Nav
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import de.estrichone.android.ui.Root
 import de.estrichone.android.ui.Route
 import de.estrichone.android.ui.Tab
@@ -374,6 +376,24 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         androidx.compose.material3.Text("Neuer Kunde: Huber Wohnbau", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
         de.estrichone.android.ui.LexwareCustomerCheck(session, remember { de.estrichone.android.ui.LexwareCheckState() }, "Huber Wohnbau", true, "",
             "83022", "Rosenheim", "", onImported = { _, _ -> })
+    }
+
+    /** Kundenkarte mit Lexware Office (Familie Schneider): Verknüpfung, Abgleich mit offener Abweichung, Belege des Kontakts. */
+    @Test
+    fun kundeLexware() {
+        val (model, session) = lexwareDemo()
+        shot("kunde-lexware") {
+            val nav = remember { Nav(Tab.Customers).also { it.set(Tab.Customers, listOf(Route.Customer(LEXWARE_CUSTOMER))) } }
+            MainScreen(model, session, nav)
+        }
+    }
+
+    /** Lexware Office am Kunden als Block: alle Angaben in einem Bild (Verknüpfung, Abweichungen, Belege mit Summen). */
+    @Test
+    fun kundeLexwareBlock() = lexwareShot("kunde-lexware-block") { _, session ->
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
+            de.estrichone.android.ui.CustomerLexwareBlock(session, LEXWARE_CUSTOMER)
+        }
     }
 
     /** Bauakte für Planer: „Einplanen“ öffnet das kompakte Blatt mit Tag, Kolonne (mit Auslastung), Tätigkeit und Uhrzeit. */
@@ -856,6 +876,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     }
 }
 
+/** Demokunde mit Verknüpfung zu Lexware Office (Familie Schneider). */
+private const val LEXWARE_CUSTOMER = "0193a1b2-de00-7000-8000-0000000c0001"
+
 @Config(application = TestApp::class, sdk = [35], qualifiers = "w411dp-h891dp-port-notnight-xxhdpi")
 class PhoneLightScreenshots : ScreenshotBase("telefon", Appearance.Light)
 
@@ -884,7 +907,7 @@ class PhoneTallScreenshots {
         de.estrichone.android.ui.Live.fixedTime = java.time.LocalTime.of(9, 41)
     }
 
-    private fun scene(name: String, tab: Tab, routes: List<Route>) {
+    private fun scene(name: String, tab: Tab, routes: List<Route>, lexware: Boolean = false) {
         val model = AppModel(ApplicationProvider.getApplicationContext())
         model.startDemo()
         val deadline = System.currentTimeMillis() + 60_000
@@ -894,6 +917,14 @@ class PhoneTallScreenshots {
             check(System.currentTimeMillis() < deadline) { "Demomodus nicht bereit" }
         }
         val session = model.session.value!!
+        if (lexware) {
+            // Module und Rechte laden (Lexware Office ist im Demomodus eingeschaltet, Recht „Belege und Beträge sehen“).
+            session.refreshSettings()
+            while (!(session.modules.value.lexwareOn && "invoices.read" in session.permissions.value) && System.currentTimeMillis() < deadline) {
+                ShadowLooper.idleMainLooper()
+                Thread.sleep(50)
+            }
+        }
         compose.setContent {
             EstrichTheme(Appearance.Light) {
                 val nav = remember { Nav(tab).also { it.set(tab, routes) } }
@@ -912,6 +943,10 @@ class PhoneTallScreenshots {
 
     @Test
     fun heute() = scene("heute", Tab.Today, emptyList())
+
+    /** Kundenkarte mit Lexware Office vollständig (Verknüpfung, Abgleich, Abweichungen, Belege). */
+    @Test
+    fun kundeLexware() = scene("kunde-lexware", Tab.Customers, listOf(Route.Customer(LEXWARE_CUSTOMER)), lexware = true)
 
     @Test
     fun bauakte() = scene("bauakte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH)))
