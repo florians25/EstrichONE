@@ -1230,8 +1230,10 @@ struct BauakteDetailView: View {
         let fresh = await BauakteContent.load(bauakteId, model: model)
         // Ein vorübergehender Lesefehler (etwa während die Synchronisation schreibt) blendet die geöffnete Bauakte nicht
         // aus: Sonst verschwänden mit ihr die darüber geöffnete Kamera und alle Formulare, die Kamera schlösse sofort.
-        if fresh != nil || content == nil || !(await stillExists()) {
+        if fresh != nil || content == nil {
             content = fresh
+        } else if !(await stillExists()) {
+            content = nil
         }
         loaded = true
         guard let service = model.active?.service else { return }
