@@ -249,39 +249,47 @@ struct BasicsGuideView: View {
     }
 
     private func stepForm(showsProgress: Bool) -> some View {
-        Form {
-            if let restoredAt {
-                DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
-            }
-            Section {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    if showsProgress { progress }
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(step.question)
-                            .font(Typo.title)
-                            .foregroundStyle(Theme.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(step.hint)
-                            .font(Typo.subhead)
-                            .foregroundStyle(Theme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let open = guide.state(step, values: values).openText {
-                        Label(open, systemImage: "exclamationmark.circle.fill")
-                            .font(Typo.subheadStrong)
-                            .foregroundStyle(Theme.warning)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("basicsOpen")
-                    }
+        ScrollViewReader { proxy in
+            Form {
+                if let restoredAt {
+                    DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                 }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
+                Section {
+                    VStack(alignment: .leading, spacing: Space.m) {
+                        if showsProgress { progress }
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            Text(step.question)
+                                .font(Typo.title)
+                                .foregroundStyle(Theme.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(step.hint)
+                                .font(Typo.subhead)
+                                .foregroundStyle(Theme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let open = guide.state(step, values: values).openText {
+                            Label(open, systemImage: "exclamationmark.circle.fill")
+                                .font(Typo.subheadStrong)
+                                .foregroundStyle(Theme.warning)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("basicsOpen")
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.xs, bottom: Space.s, trailing: Space.xs))
+                }
+                content(of: step)
             }
-            content(of: step)
+            // iPad: lesbare Breite statt über die ganze Fläche gezogener Felder.
+            .frame(maxWidth: isWide ? 760 : .infinity)
+            .frame(maxWidth: .infinity)
+            .task(id: shotScene) {
+                // Screenshot-Modus: „basisdaten-heizung“ zeigt die Auswahl mit langen Werten (Art der Heizung).
+                guard shotScene?.hasPrefix("basisdaten-heizung") == true else { return }
+                try? await Task.sleep(for: .milliseconds(700))
+                proxy.scrollTo("heatingType", anchor: .center)
+            }
         }
-        // iPad: lesbare Breite statt über die ganze Fläche gezogener Felder.
-        .frame(maxWidth: isWide ? 760 : .infinity)
-        .frame(maxWidth: .infinity)
     }
 
     /// „Alles auf einer Seite“: alle Schritte untereinander (wie das bisherige Formular, mit denselben Eingaben).
@@ -335,6 +343,7 @@ struct BasicsGuideView: View {
         BasicsFieldInput(field: field, schema: schema, lists: lists, values: $values,
                          important: guide.importantKeys.contains(field.key), dictation: guide.offersDictation(field),
                          bauakteId: bauakte.id, onCamera: field.photoKey == nil ? nil : { capture(field) })
+            .id(field.key)
     }
 
     @ViewBuilder
@@ -493,6 +502,11 @@ struct BasicsGuideView: View {
             step = .conditions
         }
         if shotScene.hasPrefix("basisdaten-beteiligte") { step = .parties }
+        if shotScene.hasPrefix("basisdaten-heizung") {
+            values["underfloorHeating"] = .bool(true)
+            values["heatingType"] = .string("thinLayer")
+            step = .object
+        }
     }
 
     private func loadParties() async {
@@ -563,6 +577,8 @@ struct BasicsFieldInput: View {
     var bauakteId: UUID?
     var onCamera: (() -> Void)?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var current: JSONValue { FormSchema.value(field, in: values) }
     private var isEmpty: Bool { FormSchema.isEmpty(current) }
 
@@ -621,11 +637,18 @@ struct BasicsFieldInput: View {
         values = schema.clearingHidden(FormSchema.setting(value, for: field, in: values))
     }
 
+    /// Kurze Werte als Kacheln nebeneinander; lange Werte (z. B. Produktnamen) und große Schrift als Zeilen untereinander
+    /// (auf dem iPad zwei Spalten), damit keine Bezeichnung abgeschnitten wird.
     private var tiles: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: Space.s)], spacing: Space.s) {
-            ForEach(lists.options(field.list ?? "", keeping: current.string)) { item in
+        let options = lists.options(field.list ?? "", keeping: current.string)
+        let rows = dynamicTypeSize.isAccessibilitySize || BasicsGuide.tilesAsRows(options.map(\.label))
+        let columns = rows ? [GridItem(.adaptive(minimum: 300), spacing: Space.s, alignment: .top)]
+                           : [GridItem(.adaptive(minimum: 132), spacing: Space.s, alignment: .top)]
+        return LazyVGrid(columns: columns, spacing: Space.s) {
+            ForEach(options) { item in
                 let selected = current.string == item.key
-                ChoiceButton(title: item.label, symbol: selected ? "checkmark.circle.fill" : "circle", isSelected: selected) {
+                ChoiceButton(title: item.label, symbol: selected ? "checkmark.circle.fill" : "circle", isSelected: selected,
+                             layout: rows ? .row : .tile) {
                     set(selected ? .null : .string(item.key))
                 }
                 .accessibilityIdentifier("basicsOption-\(field.key)-\(item.key)")

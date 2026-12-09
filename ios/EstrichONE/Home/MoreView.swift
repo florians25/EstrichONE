@@ -266,7 +266,7 @@ struct MoreView: View {
         case "woche": route = .week
         case "abwesenheit", "abwesenheit-antrag", "abwesenheit-genehmigung", "abwesenheit-aenderung": route = .absences
         case "meldung", "meldung-detail", "meldung-bearbeitung", "meldung-bewertung", "meldung-it", "meldung-aufnehmen", "meldung-anleitung", "meldung-support": route = .tickets
-        case "dispo-zuweisen", "dispo-verschieben", "dispo-tauschen", "dispo-fahrzeug", "dispo-kolonnen", "dispo-freigabe": route = .dispatch
+        case "dispo-zuweisen", "dispo-verschieben", "dispo-tauschen", "dispo-fahrzeug", "dispo-kolonnen", "dispo-freigabe", "dispo-meldung": route = .dispatch
         default: break
         }
     }

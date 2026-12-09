@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -64,6 +65,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @get:Rule
     val compose = createComposeRule()
 
+    /** Modell der laufenden Szene (für [scene] mit `act`, das danach eine Meldung zeigt). */
+    private var lastModel: AppModel? = null
+
     private val suffix get() = if (appearance == Appearance.Dark) "dunkel" else "hell"
 
     init {
@@ -116,6 +120,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Hauptansicht mit vorbereitetem Modell (z. B. Zustand des App-Updates), [act] bedient sie vor der Aufnahme. */
     private fun scene(name: String, tab: Tab, prepare: (AppModel) -> Unit, act: (() -> Unit)? = null, routes: (Session) -> List<Route>) {
         val model = demo()
+        lastModel = model
         prepare(model)
         val session = model.session.value!!
         val stack = routes(session)
@@ -161,6 +166,17 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun meldungOben() = scene("meldung-oben", Tab.Bauakten, { it.error("Nicht gespeichert: keine Verbindung zum Server.") {} }) {
         listOf(Route.Bauakte(DemoData.EFH))
+    }
+
+    /** Kurzmeldung nach dem Freigeben als Kapsel über der Disposition (blendet sonst nach wenigen Sekunden aus). */
+    @Test
+    fun meldungErfolg() {
+        de.estrichone.android.ui.Live.holdsMessages = true
+        try {
+            scene("meldung-erfolg", Tab.More, {}, act = { lastModel?.message("Plan freigegeben") }) { listOf(Route.Dispatch()) }
+        } finally {
+            de.estrichone.android.ui.Live.holdsMessages = false
+        }
     }
 
     @Test
@@ -532,6 +548,12 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Basisdaten erfassen, Schritt Objekt und Estrich: Fortschritt, Kacheln für die Estrichart, Plus und Minus für Zahlen. */
     @Test
     fun basisdatenObjekt() = main("basisdaten-objekt", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")))
+
+    /** Basisdaten erfassen, Art der Heizung: lange Werte als Zeilen untereinander, nichts abgeschnitten. */
+    @Test
+    fun basisdatenHeizung() = scene("basisdaten-heizung", Tab.Bauakten, {}, act = {
+        compose.onNodeWithTag("basicsOption-thinLayer").performScrollTo().performClick()
+    }) { listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")) }
 
     /** Basisdaten erfassen, Schritt Beteiligte. */
     @Test

@@ -187,34 +187,66 @@ struct TileButtonStyle: ButtonStyle {
 /// Große Auswahl (z. B. „In Ordnung / Mangel / Entfällt“, Ergebnis der Abnahme): gut mit Handschuhen, die gewählte
 /// Option deutlich getönt und umrandet – Farbe, Symbol und Text gemeinsam.
 struct ChoiceButton: View {
+    /// Kachel: Symbol über dem Text, zentriert. Zeile: Symbol links, Text linksbündig über die ganze Breite (lange Werte).
+    enum Layout {
+        case tile
+        case row
+    }
+
     let title: String
     let symbol: String
     let isSelected: Bool
     var tone: Chip.Tone = .accent
+    var layout: Layout = .tile
     let action: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
         Button(action: action) {
+            label
+                .foregroundStyle(isSelected ? foreground : Theme.textSecondary)
+                .background(isSelected ? background : Theme.fill, in: shape)
+                .overlay(shape.strokeBorder(isSelected ? foreground.opacity(0.55) : .clear, lineWidth: 1.5))
+                .contentShape(shape)
+        }
+        .buttonStyle(TileButtonStyle())
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .sensoryFeedback(.selection, trigger: isSelected)
+    }
+
+    /// Text bricht um statt abgeschnitten zu werden (lange Werte, große Schrift).
+    @ViewBuilder
+    private var label: some View {
+        switch layout {
+        case .tile:
             VStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.body.weight(SymbolWeight.control))
                     .accessibilityHidden(true)
                 Text(title)
                     .font(Typo.metaStrong)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .foregroundStyle(isSelected ? foreground : Theme.textSecondary)
-            .background(isSelected ? background : Theme.fill, in: shape)
-            .overlay(shape.strokeBorder(isSelected ? foreground.opacity(0.55) : .clear, lineWidth: 1.5))
-            .contentShape(shape)
+        case .row:
+            HStack(spacing: Space.m) {
+                Image(systemName: symbol)
+                    .font(.body.weight(SymbolWeight.control))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(isSelected ? foreground : Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         }
-        .buttonStyle(TileButtonStyle())
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .sensoryFeedback(.selection, trigger: isSelected)
     }
 
     private var foreground: Color {
