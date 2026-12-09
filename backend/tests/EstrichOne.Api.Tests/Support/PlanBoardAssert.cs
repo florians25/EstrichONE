@@ -33,6 +33,12 @@ public static partial class PlanBoardAssert
                 .Select(caption => (Caption: caption, Days: words.Where(w => Weekday().IsMatch(w.Text) && Math.Abs(w.BoundingBox.Bottom - caption.BoundingBox.Bottom) < 1.5)
                     .OrderBy(w => w.BoundingBox.Left).ToList()))
                 .Where(h => h.Days.Count > 0).OrderByDescending(h => h.Caption.BoundingBox.Bottom).ToList();
+            // Nur die letzte Seite darf ohne Raster sein, wenn dort allein die Legende steht.
+            if (heads.Count == 0 && page.Number == document.NumberOfPages && words.Any(w => w.Text == "Legende"))
+            {
+                continue;
+            }
+
             heads.ShouldNotBeEmpty($"{at}: Rasterkopf fehlt");
             var text = string.Join(' ', words.Select(w => w.Text));
             foreach (var expected in header)

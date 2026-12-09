@@ -91,6 +91,8 @@ sealed interface Route {
     data object FuelReceiptNew : Route
     /** Disposition bzw. „Wer fährt wohin“; [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
     data class Dispatch(val day: String? = null, val scene: String? = null) : Route
+    /** Tagesbesetzung planen (Recht `planning.manage`); [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
+    data class Staffing(val day: String? = null, val scene: String? = null) : Route
     data object Helpdesk : Route
     data object ReportProblem : Route
     /** IT: Meldung im Namen eines Melders aufnehmen (Anruf, E-Mail, vor Ort). */
@@ -367,6 +369,7 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         Route.FuelReceipts -> FuelReceiptsScreen()
         Route.FuelReceiptNew -> FuelReceiptNewScreen()
         is Route.Dispatch -> DispatchScreen(route.day, route.scene)
+        is Route.Staffing -> StaffingScreen(route.day, route.scene)
         Route.Helpdesk -> HelpdeskScreen()
         Route.ReportProblem -> ReportProblemScreen()
         Route.RecordTicket -> RecordTicketScreen()

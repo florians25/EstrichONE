@@ -311,33 +311,30 @@ Kunden ab; sonst liest EstrichONE die abgeglichene Kopie der Kontaktliste (siehe
 
 ## Lexware Office in der Bauakte
 
-Die Bauakte zeigt Lexware Office nicht in der Akte selbst, sondern in einem eigenen Fenster. Mit eingeschaltetem Modul
-und dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, steht im Kopf der Bauakte die Schaltfläche
-**Lexware**. In Klammern steht die Zahl der zugeordneten Belege, zum Beispiel **Lexware (3)**. Ist Lexware Office noch
-nicht eingerichtet, ist die Schaltfläche gesperrt; der Hinweis daran nennt, wo der API-Schlüssel hinterlegt wird.
+Mit eingeschaltetem Modul und dem Recht **Belege und Beträge sehen** hat die Bauakte den Reiter **Lexware Office**. Er
+steht hinter **Notizen & Verlauf** und vor **Subunternehmer**, das immer der letzte Reiter bleibt. Auf schmalen Bildschirmen
+liegt er im Überlauf der Reiterleiste (**+3** oder ähnlich). Die Adresse der Bauakte mit `?abschnitt=rechnungen` öffnet den
+Reiter direkt, zum Beispiel nach dem Senden eines Belegs aus dem Belegeditor; ältere Links auf das frühere Fenster führen
+ebenfalls dorthin. Ist Lexware Office noch nicht eingerichtet, nennt ein Hinweis oben im Reiter, wo der API-Schlüssel
+hinterlegt wird.
 
-Die Schaltfläche öffnet das Fenster **Lexware Office zu** mit der Bauaktennummer. Es ist breit genug für alle Spalten
-der Belegliste (höchstens 90 Prozent des Bildschirms), lässt sich verschieben und in der Größe ändern, auf dem
-Smartphone füllt es den Bildschirm. Die Zeilen sind kompakt: Lange Betreffzeilen werden gekürzt (der volle Text steht
-im Hinweis), Hinweise wie „automatisch zugeordnet“ erscheinen als Symbol neben dem Status, und die Aktionen (PDF
-anzeigen, herunterladen, in Lexware öffnen, Zuordnung lösen) sind Symbole mit Hinweistext. **Schließen** führt zurück zur Akte. Die Adresse der Bauakte
-mit `?abschnitt=rechnungen` öffnet das Fenster direkt, zum Beispiel nach dem Senden eines Belegs aus dem Belegeditor.
-Das Fenster enthält alles, was früher im Abschnitt **Lexware Office** und im Block der Übersicht stand:
+Der Reiter ist von oben nach unten gegliedert:
 
 - **Kontakt in Lexware Office**: Name und Kundennummer des Kontakts, Rechnungsanschrift und E-Mail-Adresse aus Lexware
-  Office, den Stand des Abgleichs und eine Zeile mit den Summen der zugeordneten Belege, zum Beispiel „4 Rechnungen:
+  Office, der Stand des Abgleichs und eine Zeile mit den Summen der zugeordneten Belege, zum Beispiel „4 Rechnungen:
   offen 15.767,50 €, davon überfällig 5.176,50 €“. Weicht eine Angabe von EstrichONE ab, steht das dezent darunter.
-  Links führen zum Kontakt in Lexware Office und zum Kunden. Ohne Verknüpfung entfällt dieser Teil; wer Kunden
-  verknüpfen darf, sieht stattdessen einen Hinweis mit Link zum Kunden.
-- **Rechnungsplan**, **Belege aus Lexware Office**, **Belege in Vorbereitung** und **Eingangsbelege und Kosten** mit
-  allen Aktionen (PDF anzeigen, herunterladen, in Lexware öffnen, zuordnen, Zuordnung lösen, Aktualisieren, Belege
-  erstellen und hochladen).
+  Rechts in der Titelzeile führen **In Lexware öffnen** zum Kontakt in Lexware Office und **Zum Kunden** zum Kunden in
+  EstrichONE. Ohne Verknüpfung entfällt dieser Teil; wer Kunden verknüpfen darf, sieht stattdessen einen Hinweis mit Link
+  zum Kunden.
+- **Rechnungsplan** (siehe unten).
+- **Belege**: die zugeordneten Belege mit **Aktualisieren** und **Beleg zuordnen** in der Titelzeile der Tabelle.
+- **Belege in Vorbereitung** (nur mit Modul Verkauf) und **Eingangsbelege und Kosten** (nur mit Modul Eingangsbelege).
 
-![Schaltfläche Lexware im Kopf der Bauakte](bilder/lexware-bauakte-block.png "Kopf der Bauakte mit der Schaltfläche Lexware und der Zahl der zugeordneten Belege")
+![Reiter Lexware Office der Bauakte](bilder/lexware-bauakte-block.png "Reiter Lexware Office mit Kontakt, Abgleichstand und Rechnungsplan")
 
 ## Belege der Bauakte
 
-Die Tabelle **Belege aus Lexware Office** im Fenster zeigt die Belege, die Sie dieser Bauakte zugeordnet haben. Die
+Die Tabelle **Belege** im Reiter **Lexware Office** zeigt die Belege, die Sie dieser Bauakte zugeordnet haben. Die
 Zuordnung liegt nur in EstrichONE; in Lexware Office ändert sich dadurch nichts.
 
 **Beleg zuordnen** öffnet die Belege des Kunden der Bauakte. Ist der Kunde nicht mit Lexware Office verknüpft, sucht
@@ -352,7 +349,8 @@ EstrichONE unter den neuesten Belegen aus Lexware Office.
 - Darunter folgen die übrigen Belege des Kunden. Belege, die bereits einer Bauakte zugeordnet sind, schlägt EstrichONE
   nicht vor.
 - Über das Suchfeld finden Sie einen Beleg mit seiner Belegnummer, auch wenn er zu einem anderen Kontakt gehört.
-- Ein Beleg gehört zu genau einer Bauakte. Das Symbol am Zeilenende löst die Zuordnung wieder.
+- Ein Beleg gehört zu genau einer Bauakte. **Weitere Aktionen** am Zeilenende → **Zuordnung zur Bauakte lösen** löst die
+  Zuordnung wieder.
 
 **In den Apps** (iPhone, iPad, Android) ordnen Benutzer mit dem Recht **Belege zuordnen und Kunden verknüpfen** Belege
 ebenfalls zu: Zeile **Lexware Office** der Bauakte antippen, dann **Beleg zuordnen**. Die Vorschläge stehen oben mit
@@ -368,9 +366,19 @@ mehrere Bauakten in Frage, ordnet EstrichONE nie selbst zu, sondern zeigt den Be
 zugeordnete Belege tragen in der Tabelle den Grund. Heben Sie eine solche Zuordnung auf, merkt sich EstrichONE das und
 ordnet den Beleg nicht erneut zu. Die zuletzt automatisch zugeordneten Belege sehen Sie in den Einstellungen.
 
-![Fenster Lexware Office der Bauakte](bilder/lexware-rechnungen.png "Fenster Lexware Office mit Kontakt, Rechnungsplan und Belegen")
+![Belege im Reiter Lexware Office](bilder/lexware-rechnungen.png "Tabelle Belege mit Status und Aktionen")
 
-Die Tabelle zeigt je Beleg Art, Nummer, Datum, Fälligkeit bzw. Gültigkeit, Netto- und Bruttobetrag und den Status:
+Die Tabelle zeigt je Beleg Art, Nummer, Betreff, Datum, Fälligkeit bzw. Gültigkeit, Netto- und Bruttobetrag und den
+Status, jeweils in einer Zeile. Lange Angaben werden gekürzt, der volle Text steht im Hinweis. Ist wenig Platz, entfällt
+zuerst der Betreff (er steht dann im Hinweis an der Nummer), bei sehr schmaler Ansicht rücken Netto, Frist und Datum in
+eine zweite Zeile. Hinweise wie „automatisch zugeordnet“ oder ein Fehler beim Abgleich erscheinen als Symbol neben dem
+Status. Die Aktionen stehen immer vollständig sichtbar in der letzten Spalte:
+
+- Das PDF-Symbol oder ein Klick auf die Zeile zeigt den Beleg als PDF (nicht bei Entwürfen).
+- **Weitere Aktionen** (Symbol mit drei Punkten) bietet **PDF herunterladen**, **In Lexware Office öffnen** und, mit dem
+  Recht **Belege zuordnen und Kunden verknüpfen**, **Zuordnung zur Bauakte lösen**.
+
+Die Status bedeuten:
 
 | Status | Bedeutung |
 |---|---|
@@ -388,16 +396,16 @@ erscheinen als eigene Belegart **Lieferschein** (nur Anzeige).
 
 Unter der Tabelle fasst eine Zeile die Summen zusammen, zum Beispiel offene und bezahlte Rechnungen.
 
-EstrichONE gleicht den Status beim Öffnen des Fensters mit Lexware Office ab, frühestens wieder nach einigen Minuten.
+EstrichONE gleicht den Status beim Öffnen des Reiters mit Lexware Office ab, frühestens wieder nach einigen Minuten.
 **Aktualisieren** gleicht sofort ab. Ist Lexware Office nicht erreichbar, sehen Sie den zuletzt gespeicherten Stand mit
-einem Hinweis. **In Lexware öffnen** führt zum Beleg; dort bearbeiten, versenden und buchen Sie ihn.
+einem Hinweis. **In Lexware Office öffnen** führt zum Beleg; dort bearbeiten, versenden und buchen Sie ihn.
 
 ## Beleg als PDF
 
 Am Kunden, in der Bauakte, bei den Eingangsbelegen und im Belegeditor des Verkaufs (**Vorschau**) zeigt **PDF anzeigen** den
 Beleg direkt in EstrichONE, so wie Lexware Office ihn erzeugt hat. In der Vorschau stehen wie bei der Materialliste
-**Herunterladen**, **In neuem Tab öffnen**, **In Lexware öffnen** und **Schließen**. Das Symbol neben **PDF anzeigen**
-lädt die Datei ohne Vorschau herunter. In den Apps öffnet ein Tipp auf den Beleg im Abschnitt Lexware Office der Bauakte das PDF.
+**Herunterladen**, **In neuem Tab öffnen**, **In Lexware öffnen** und **Schließen**. Am Kunden lädt das Symbol neben
+**PDF anzeigen** die Datei ohne Vorschau herunter, in der Bauakte **Weitere Aktionen** → **PDF herunterladen**. In den Apps öffnet ein Tipp auf den Beleg im Abschnitt Lexware Office der Bauakte das PDF.
 
 ![Beleg als PDF](bilder/lexware-beleg-pdf.png "Rechnung aus Lexware Office als PDF in der Vorschau")
 
@@ -505,7 +513,7 @@ Sie den Beleg dort (**In Lexware öffnen**). Mehrfaches Senden legt keinen zweit
 
 ### Rechnungsplan in der Bauakte
 
-In der Bauakte zeigt das Fenster **Lexware** (Schaltfläche im Kopf der Bauakte) oben den **Rechnungsplan**: Auftragssumme (aus der
+In der Bauakte zeigt der Reiter **Lexware Office** unter dem Kontakt den **Rechnungsplan**: Auftragssumme (aus der
 Auftragsbestätigung bzw. dem angenommenen Angebot), Abschläge, bezahlt, offen und noch nicht berechnet als Textzeile und
 als schlichter Balken. Daneben:
 
@@ -557,7 +565,7 @@ nach Lieferant und Bauakte; mit **ohne Bauakte** finden Sie alle Belege, die noc
 Tabelle steht die Summe der Auswahl. Tippen Sie auf einen Beleg, wählen Sie die Bauakte und speichern Sie. Heißt der
 Lieferant im Materialstamm genauso wie in Lexware Office, ist er automatisch verknüpft; sonst wählen Sie ihn im selben Dialog.
 
-In der Bauakte finden Sie im Fenster **Lexware** (Schaltfläche im Kopf der Bauakte) die Tabelle **Eingangsbelege und Kosten** mit einer Zeile wie
+In der Bauakte finden Sie im Reiter **Lexware Office** unten die Tabelle **Eingangsbelege und Kosten** mit einer Zeile wie
 „Erlöse 35.700,00 €, Kosten 11.900,00 €, Differenz 23.800,00 €“. Erlöse sind die zugeordneten Rechnungen abzüglich
 Gutschriften, Kosten die zugeordneten Eingangsbelege. Alle Beträge sind brutto, so wie Lexware Office sie liefert.
 
@@ -622,7 +630,7 @@ Leistungen** sind dann der Katalog. Unter **Module** lässt er sich wieder einbl
 |---|---|
 | Der Verbindungstest meldet einen abgelehnten Schlüssel. | Erzeugen Sie in Lexware Office einen neuen Schlüssel und hinterlegen Sie ihn. |
 | Der Verbindungstest meldet fehlenden Zugriff. | Die Public API ist im gebuchten Tarif nicht enthalten. |
-| Der Abschnitt am Kunden oder die Schaltfläche **Lexware** in der Bauakte fehlt. | Das Modul ist ausgeschaltet oder Ihrer Rolle fehlt das Recht **Belege und Beträge sehen** im Bereich Lexware Office. |
+| Der Abschnitt am Kunden oder der Reiter **Lexware Office** in der Bauakte fehlt. | Das Modul ist ausgeschaltet oder Ihrer Rolle fehlt das Recht **Belege und Beträge sehen** im Bereich Lexware Office. |
 | Kann ich in EstrichONE eine Rechnung oder ein Angebot schreiben? | Ja, mit dem Modul „Verkauf“. EstrichONE sendet die Belege an Lexware Office; Nummer, Buchhaltung und Archiv bleiben dort. |
 | Ein Beleg zeigt „In Lexware Office nicht mehr vorhanden“. | Er wurde dort gelöscht. Lösen Sie die Zuordnung in der Bauakte. |
 | Ein Kunde soll nie nach Lexware Office. | Schalten Sie beim Kunden **Mit Lexware Office abgleichen** aus. |

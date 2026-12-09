@@ -11,10 +11,11 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <param name="StaffNames">Tagesbesetzung ausgeschrieben (Tagesansicht).</param>
 /// <param name="Crew">Kolonne (Mitarbeiteransicht).</param>
 /// <param name="Hints">Hinweise wie Doppelbelegung oder Abwesenheit; in der Karte als „!“, in der Tagesansicht ausgeschrieben.</param>
+/// <param name="Conditions">Baustellenbedingungen der Bauakte; in der Tagesansicht ausgeschrieben, im Wochenraster kurz (Sattelzug, Wasser, Strom).</param>
 internal sealed record PlanBoardCard(
     DateOnly Day, TimeOnly? Start, TimeOnly? End, string? Number, string Site, string? Place, AssignmentKind Kind, string? Activity,
     IReadOnlyList<string> Staff, IReadOnlyList<string> StaffNames, IReadOnlyList<string> Resources, string? Crew, IReadOnlyList<string> Hints,
-    string? Notes = null, string? Address = null, bool Roster = false);
+    string? Notes = null, string? Address = null, bool Roster = false, IReadOnlyList<Bauakten.Exports.SiteCondition>? Conditions = null);
 
 /// <summary>Zeile der Plantafel: Kolonne oder Mitarbeiter mit Karten und (Mitarbeiteransicht) Abwesenheiten je Tag.</summary>
 internal sealed record PlanBoardLane(string Name, IReadOnlyList<PlanBoardCard> Cards, IReadOnlyDictionary<DateOnly, string> Absences);
@@ -328,7 +329,44 @@ internal static class PlanBoardPdf
             lines.Add((Ellipsis(string.Join(", ", card.Resources), width), false, true, true));
         }
 
+        if (ShortConditions(card) is { Length: > 0 } site)
+        {
+            lines.Add((Ellipsis(site, width), false, true, true));
+        }
+
         return lines;
+    }
+
+    /// <summary>
+    /// Baustellenbedingungen kurz für das Wochenraster: Anlieferung (Sattelzug), Wasser und Strom mit „ja“ oder „nein“; nicht erfasste Angaben
+    /// entfallen, ausgeschrieben stehen sie in der Tageseinteilung.
+    /// </summary>
+    internal static string ShortConditions(PlanBoardCard card)
+    {
+        if (card.Conditions is not { Count: > 0 } conditions)
+        {
+            return string.Empty;
+        }
+
+        static string First(string value) => value.Split(',', 2)[0].Trim();
+        var parts = new List<string>();
+        foreach (var c in conditions)
+        {
+            switch (c.Key)
+            {
+                case "delivery" when c.Value.Contains("Sattelzug", StringComparison.Ordinal):
+                    parts.Add(First(c.Value));
+                    break;
+                case "water" when c.Value != Bauakten.Exports.SiteConditions.NotRecorded:
+                    parts.Add($"Wasser {First(c.Value)}");
+                    break;
+                case "power" when c.Value != Bauakten.Exports.SiteConditions.NotRecorded:
+                    parts.Add($"Strom {First(c.Value)}");
+                    break;
+            }
+        }
+
+        return string.Join(", ", parts);
     }
 
     /// <summary>Kürzel nebeneinander, bis die Zeile voll ist; der Rest als „+n“.</summary>
@@ -422,6 +460,11 @@ internal static class PlanBoardPdf
         if (card.Resources.Count > 0)
         {
             notes.Add(("Geräte", string.Join(", ", card.Resources), false));
+        }
+
+        foreach (var condition in card.Conditions ?? [])
+        {
+            notes.Add((condition.Label, condition.Value, false));
         }
 
         if (!string.IsNullOrWhiteSpace(card.Notes))
@@ -587,13 +630,13 @@ internal static class PlanBoardPdf
         }
 
         var items = kinds.Select(k => (Code: k.Value.Code, Name: k.Value.Name, Color: k.Value.Color)).Append((Code: "VB", Name: "Vorbesetzung", Color: RosterColor)).ToList();
+        // Legende als eine Tabelle, die zusammenbleibt (Arten, Zeichen und Kürzel nie auf zwei Seiten verteilt).
         Row? row = null;
         for (var i = 0; i < items.Count; i++)
         {
             if (i % perRow == 0)
             {
                 row = table.AddRow();
-                row.KeepWith = Math.Max(0, ((items.Count - 1) / perRow) - (i / perRow));
             }
 
             var p = row!.Cells[i % perRow].AddParagraph();
@@ -606,24 +649,34 @@ internal static class PlanBoardPdf
             p.AddText(" " + Ellipsis(items[i].Name, room));
         }
 
-        var signs = section.AddParagraph();
-        signs.Style = "Muted";
-        signs.Format.Font.Size = CardSize;
-        signs.Format.SpaceBefore = Unit.FromPoint(4);
+        Paragraph Wide()
+        {
+            var line = table.AddRow();
+            line.TopPadding = Unit.FromPoint(3);
+            line.Cells[0].MergeRight = perRow - 1;
+            var paragraph = line.Cells[0].AddParagraph();
+            paragraph.Format.Font.Color = PdfReport.Muted;
+            return paragraph;
+        }
+
+        var signs = Wide();
         signs.AddFormattedText("Zeichen: ", TextFormat.Bold);
         signs.AddText("! Hinweis (Doppelbelegung, Abwesenheit, Termin oder noch niemand eingeteilt), +n weitere Einsätze bzw. Personen, "
-            + "… gekürzt (vollständig in der Tageseinteilung), grau hinterlegt: Feiertag bzw. abwesend. ");
+            + "… gekürzt (vollständig in der Tageseinteilung), grau hinterlegt: Feiertag bzw. abwesend, letzte Zeile kursiv: Sattelzug, Wasser und Strom "
+            + "der Baustelle (alle Baustellenbedingungen in der Tageseinteilung). ");
         signs.AddFormattedText("Abwesenheiten: ", TextFormat.Bold);
         signs.AddText(string.Join(", ", AbsenceCodes.Values.DistinctBy(a => a.Code).Select(a => $"{a.Code} {a.Name}")) + ", ½ halber Tag.");
 
         if (codes && board.People.Count > 0)
         {
-            var people = section.AddParagraph();
-            people.Style = "Muted";
-            people.Format.Font.Size = CardSize;
-            people.Format.SpaceBefore = Unit.FromPoint(3);
+            var people = Wide();
             people.AddFormattedText("Personen: ", TextFormat.Bold);
             people.AddText(string.Join(", ", board.People.Select(p => $"{p.Code} {p.Name}")));
+        }
+
+        for (var r = 0; r < table.Rows.Count; r++)
+        {
+            table.Rows[r].KeepWith = table.Rows.Count - 1 - r;
         }
     }
 

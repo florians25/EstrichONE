@@ -208,6 +208,18 @@ sealed class PlanChange {
     @SerialName("swapCrews")
     data class SwapCrews(val day: String, val crewA: String, val crewB: String, val text: String = "") : PlanChange()
 
+    /**
+     * Tagesbesetzung von Einsätzen vollständig setzen (Person einteilen, herausnehmen, umsetzen), alles in einem Schritt
+     * (`POST /planning/batch`, `move` mit `staffUserIds`).
+     */
+    @Serializable
+    @SerialName("staff")
+    data class Staff(val day: String, val assignments: List<StaffAssignment>, val text: String = "") : PlanChange()
+
+    /** Vollständige Tagesbesetzung eines Einsatzes. */
+    @Serializable
+    data class StaffAssignment(val id: String, val userIds: List<String>)
+
     /** Kurzer Satz für die Liste der vorgemerkten Änderungen. */
     val summary: String
         get() = when (this) {
@@ -218,6 +230,7 @@ sealed class PlanChange {
             is Swap -> text
             is NextFreeDay -> "$title auf den nächsten freien Tag legen"
             is SwapCrews -> text
+            is Staff -> text
         }
 
     /** Tag dieser Änderung; bei Verschieben der Zieltag. */
@@ -230,6 +243,7 @@ sealed class PlanChange {
             is Swap -> day
             is NextFreeDay -> null
             is SwapCrews -> day
+            is Staff -> day
         }
 
     /** Bestätigung nach dem Senden. */
@@ -242,6 +256,7 @@ sealed class PlanChange {
             is Swap -> "Besetzung geändert"
             is NextFreeDay -> "Auf den nächsten freien Tag gelegt"
             is SwapCrews -> "Kolonnen getauscht"
+            is Staff -> "Besetzung geändert"
         }
 
     /** Operationen für `POST /planning/batch` (Upsert, Move, Delete); andere Änderungen haben eigene Endpunkte. */
@@ -268,6 +283,7 @@ sealed class PlanChange {
                 listOf(JsonObject(op))
             }
             is Remove -> listOf(json("op" to "delete", "id" to id))
+            is Staff -> assignments.map { json("op" to "move", "id" to it.id, "staffUserIds" to it.userIds) }
             else -> null
         }
 
@@ -508,7 +524,7 @@ suspend fun EstrichOneApi.applyPlanChange(change: PlanChange): PlanChangeResult 
     is PlanChange.NextFreeDay -> PlanChangeResult(movedTo = send<MovedAssignment>("POST", "planning/assignments/${change.id}/next-free-day", JsonObject(emptyMap())).day)
     is PlanChange.SwapCrews -> PlanChangeResult(plan = send<DayPlan>("POST", "planning/days/${change.day}/swap-crews",
         json("crewA" to change.crewA, "crewB" to change.crewB)).normalized())
-    is PlanChange.Assign, is PlanChange.Move, is PlanChange.Remove ->
+    is PlanChange.Assign, is PlanChange.Move, is PlanChange.Remove, is PlanChange.Staff ->
         PlanChangeResult(warnings = send<PlanBatchResult>("POST", "planning/batch", json("operations" to JsonArray(change.batchOperations.orEmpty()))).warnings)
 }
 

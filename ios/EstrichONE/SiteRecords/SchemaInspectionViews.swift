@@ -23,11 +23,14 @@ struct InspectionEntryView: View {
             }
         }
         .task {
+            // Nur beim ersten Erscheinen: Nach der Kamera (Vollbild) erscheint die Ansicht erneut.
+            guard !loaded else { return }
             schema = await model.active?.service?.formSchema(key: "erstbegehung", using: nil)
             loaded = true
-            // Im Hintergrund aktualisieren; ein neues Schema gilt ab der nächsten Erstbegehung.
+            // Im Hintergrund aktualisieren; ein neues Schema gilt ab der nächsten Erstbegehung. Nicht in die laufende
+            // Erfassung übernehmen: Der Wechsel des Formulars schlösse die Kamera und verwürfe die Eingaben.
             if let service = model.active?.service, schema == nil {
-                schema = await service.formSchema(key: "erstbegehung", using: model.active?.client)
+                _ = await service.formSchema(key: "erstbegehung", using: model.active?.client)
             }
         }
     }
@@ -58,6 +61,7 @@ struct SchemaInspectionView: View {
     @State private var error: String?
     @State private var saving = false
     @State private var prefilled = false
+    @State private var started = false
     @State private var keeper = DraftKeeper<InspectionDraft>(kind: DraftKind.inspection)
     @State private var restoredAt: Date?
 
@@ -152,6 +156,10 @@ struct SchemaInspectionView: View {
                 }
             }
             .task {
+                // Nur beim ersten Erscheinen: Nach der Kamera (Vollbild) erscheint das Formular erneut, der Entwurf
+                // überschriebe dann die eben aufgenommenen Fotos.
+                guard !started else { return }
+                started = true
                 lists = await model.active?.service?.valueLists() ?? ValueLists([])
                 prefill()
                 await restoreDraft()

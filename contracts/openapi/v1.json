@@ -44698,6 +44698,15 @@
             "items": {
               "$ref": "#/components/schemas/DispatchSiteCrew"
             }
+          },
+          "conditions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SiteCondition"
+            }
           }
         }
       },
@@ -63124,6 +63133,25 @@
               "string"
             ],
             "format": "date"
+          }
+        }
+      },
+      "SiteCondition": {
+        "required": [
+          "key",
+          "label",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
           }
         }
       },

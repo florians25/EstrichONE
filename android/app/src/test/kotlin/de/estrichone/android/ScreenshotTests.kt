@@ -774,6 +774,24 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun dispositionFreigabe() = main("dispo-freigabe", Tab.More, listOf(Route.Dispatch(scene = "freigabe")))
 
+    // Tagesbesetzung (Planer im Demomodus): Einsätze nach Kolonne mit Besetzung, Auswahl einer Person, Besetzung übernehmen;
+    // Tablet zweispaltig (Einsätze | Personen), dazu eine Person beim Ziehen auf einen Einsatz.
+
+    @Test
+    fun besetzung() = main("besetzung", Tab.More, listOf(Route.Staffing()))
+
+    @Test
+    fun besetzungAuswahl() = main("besetzung-auswahl", Tab.More, listOf(Route.Staffing(scene = "auswahl")))
+
+    @Test
+    fun besetzungUebernehmen() = main("besetzung-uebernehmen", Tab.More, listOf(Route.Staffing(scene = "uebernehmen")))
+
+    @Test
+    fun besetzungZiehen() {
+        org.junit.Assume.assumeTrue("Ziehen und Ablegen nur auf dem Tablet", device == "tablet")
+        main("besetzung-ziehen", Tab.More, listOf(Route.Staffing(scene = "ziehen")))
+    }
+
     // App-Updates (docs/app-updates.md)
 
     private val notes = listOf(

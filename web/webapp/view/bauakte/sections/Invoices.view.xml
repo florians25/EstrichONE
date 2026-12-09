@@ -4,40 +4,44 @@
 			text="Lexware Office ist noch nicht eingerichtet. Der API-Schlüssel wird unter Verwaltung › Integrationen › Lexware Office hinterlegt."/>
 		<MessageStrip id="invoicesSyncError" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" visible="{= !!${inv>/syncError} }"
 			text="{= 'Der Status konnte nicht mit Lexware Office abgeglichen werden. Angezeigt wird der zuletzt gespeicherte Stand. ' + ${inv>/syncError} }"/>
-		<!-- Kontakt des Kunden in Lexware Office: Anschrift, Abgleichstand und Summenzeile der zugeordneten Belege. -->
-		<VBox id="lexwareContact" renderType="Bare" class="sapUiSmallMarginBottom" visible="{= ${inv>/lx/linked} === true }">
-			<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsXL="2" columnsL="2" columnsM="1" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12"
-				emptySpanXL="0" emptySpanL="0" emptySpanM="0" adjustLabelSpan="false" singleContainerFullSize="false" class="eoDenseForm">
-				<core:Title text="Kontakt in Lexware Office"/>
-				<Label text="Kontakt in Lexware"/>
-				<VBox>
-					<Text id="lexwareContactName" text="{inv>/lx/name}"/>
+		<!-- Kopf des Reiters: Kontakt des Kunden in Lexware Office, Abgleichstand, Summe der zugeordneten Belege und Links, als ruhige Feldgruppe. -->
+		<VBox id="lexwareContact" renderType="Bare" class="eoLexwareHead sapUiSmallMarginBottom" visible="{= ${inv>/lx/linked} === true }">
+			<OverflowToolbar style="Clear" class="eoLexwareHeadBar">
+				<Title text="Kontakt in Lexware Office" level="H3"/>
+				<ToolbarSpacer/>
+				<Link id="lexwareContactOpen" text="In Lexware öffnen" href="{inv>/lx/url}" target="_blank" enabled="{= !!${inv>/lx/url} }"/>
+				<Link id="lexwareContactCustomer" text="Zum Kunden" press=".onToLexwareCustomer"/>
+			</OverflowToolbar>
+			<FlexBox class="eoLexwareFields" renderType="Bare">
+				<VBox class="eoPlanField">
+					<Label text="Kontakt" labelFor="lexwareContactName"/>
+					<Text id="lexwareContactName" text="{inv>/lx/name}" wrapping="true" maxLines="2" tooltip="{inv>/lx/name}"/>
 					<Text text="weicht von EstrichONE ab" class="eoMuted" visible="{inv>/lx/nameDiffers}"/>
 				</VBox>
-				<Label text="Kundennummer in Lexware"/><Text text="{= ${inv>/lx/number} || 'ohne Kundennummer' }"/>
-				<Label text="Rechnungsanschrift"/>
-				<VBox>
-					<Text text="{= ${inv>/lx/address} || 'noch nicht abgeglichen' }"/>
+				<VBox class="eoPlanField">
+					<Label text="Kundennummer" labelFor="lexwareContactNumber"/>
+					<Text id="lexwareContactNumber" text="{= ${inv>/lx/number} || 'ohne Kundennummer' }" class="eoTabular"/>
+				</VBox>
+				<VBox class="eoPlanField">
+					<Label text="Rechnungsanschrift" labelFor="lexwareContactAddress"/>
+					<Text id="lexwareContactAddress" text="{= ${inv>/lx/address} || 'noch nicht abgeglichen' }" wrapping="true" maxLines="2" tooltip="{inv>/lx/address}"/>
 					<Text text="weicht von EstrichONE ab" class="eoMuted" visible="{inv>/lx/addressDiffers}"/>
 				</VBox>
-				<Label text="E-Mail"/>
-				<VBox>
-					<Text text="{= ${inv>/lx/email} || 'keine Angabe' }"/>
+				<VBox class="eoPlanField">
+					<Label text="E-Mail" labelFor="lexwareContactMail"/>
+					<Text id="lexwareContactMail" text="{= ${inv>/lx/email} || 'keine Angabe' }" wrapping="false" tooltip="{inv>/lx/email}"/>
 					<Text text="weicht von EstrichONE ab" class="eoMuted" visible="{inv>/lx/emailDiffers}"/>
 				</VBox>
-				<core:Title text="Abgleich und Belege"/>
-				<Label text="Abgleich"/>
-				<VBox>
+				<VBox class="eoPlanField">
+					<Label text="Abgleich" labelFor="lexwareContactState"/>
 					<ObjectStatus id="lexwareContactState" text="{inv>/lx/stateText}" state="{inv>/lx/stateState}" visible="{= !!${inv>/lx/stateText} }"/>
-					<Text text="{inv>/lx/stateHint}" class="eoMuted" visible="{= !!${inv>/lx/stateHint} }"/>
+					<Text text="{inv>/lx/stateHint}" class="eoMuted" visible="{= !!${inv>/lx/stateHint} }" wrapping="true" maxLines="2" tooltip="{inv>/lx/stateHint}"/>
 				</VBox>
-				<Label text="Belege"/><Text id="lexwareContactSummary" text="{inv>/lx/summary}"/>
-				<Label text=""/>
-				<HBox renderType="Bare" wrap="Wrap">
-					<Link text="In Lexware öffnen" href="{inv>/lx/url}" target="_blank" class="sapUiSmallMarginEnd"/>
-					<Link text="Zum Kunden" press=".onToLexwareCustomer"/>
-				</HBox>
-			</form:SimpleForm>
+				<VBox class="eoPlanField eoFieldWide">
+					<Label text="Belege" labelFor="lexwareContactSummary"/>
+					<Text id="lexwareContactSummary" text="{inv>/lx/summary}"/>
+				</VBox>
+			</FlexBox>
 		</VBox>
 		<HBox id="lexwareContactHint" renderType="Bare" wrap="Wrap" class="sapUiSmallMarginBottom" visible="{= ${inv>/lx/unlinkedHint} === true }">
 			<Text text="Der Kunde ist nicht mit Lexware Office verknüpft." class="eoMuted sapUiTinyMarginEnd"/>
@@ -95,8 +99,8 @@
 					<columns>
 						<Column width="12rem"><Text text="Beleg"/></Column>
 						<Column width="10rem"><Text text="Nummer"/></Column>
-						<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Datum"/></Column>
-						<Column hAlign="End" width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Netto"/></Column>
+						<Column width="7rem" minScreenWidth="44rem" demandPopin="true"><Text text="Datum" wrapping="false"/></Column>
+						<Column hAlign="End" width="8rem" minScreenWidth="56rem" demandPopin="true"><Text text="Netto" wrapping="false"/></Column>
 						<Column hAlign="End" width="8rem"><Text text="Brutto"/></Column>
 						<Column width="8rem"><Text text="Status"/></Column>
 						<Column hAlign="End" width="3rem"/>
@@ -119,11 +123,13 @@
 				</VBox>
 			</VBox>
 		</Panel>
-		<Table id="invoiceTable" items="{inv>/vouchers}" popinLayout="GridSmall" contextualWidth="Auto"
+		<!-- Belege: eine Zeile je Beleg ohne Umbruch. Spalten weichen bei wenig Breite (Breite der Tabelle, nicht des Fensters) in die Zeile darunter aus.
+		     Aktionen in einer festen Spalte: PDF und ein Menü „Weitere Aktionen“; ein Klick auf die Zeile zeigt das PDF. -->
+		<Table id="invoiceTable" items="{inv>/vouchers}" popinLayout="GridSmall" contextualWidth="Auto" class="eoLexwareVouchers"
 			noDataText="Dieser Bauakte ist noch kein Beleg aus Lexware Office zugeordnet.">
 			<headerToolbar>
 				<OverflowToolbar>
-					<Title text="Belege aus Lexware Office" level="H3"/>
+					<Title id="invoiceTitle" text="{= 'Belege (' + ${inv>/vouchers}.length + ')' }" level="H3"/>
 					<ToolbarSpacer/>
 					<Button id="invoiceRefresh" text="Aktualisieren" icon="sap-icon://refresh" press=".onRefresh" enabled="{= ${inv>/configured} === true }"
 						tooltip="Status aller Belege jetzt mit Lexware Office abgleichen"/>
@@ -135,23 +141,21 @@
 					</Button>
 				</OverflowToolbar>
 			</headerToolbar>
-			<!-- Kompakte Zeilen: je Angabe eine Spalte in einer Zeile, Nebeninfos (Betreff, automatisch zugeordnet, Abgleichfehler) dezent
-			     bzw. als Symbol mit Hinweis; Aktionen als Symbolschaltflächen, damit nichts umbricht oder abgeschnitten wird. -->
 			<columns>
-				<Column width="10rem"><Text text="Art"/></Column>
-				<Column width="9rem"><Text text="Nummer"/></Column>
-				<Column minScreenWidth="60rem" demandPopin="false"><Text text="Betreff"/></Column>
-				<Column width="6.5rem"><Text text="Datum"/></Column>
-				<Column width="6.5rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Frist" tooltip="Fällig (Rechnung) bzw. gültig bis (Angebot)"/></Column>
-				<Column hAlign="End" width="7.5rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Netto"/></Column>
-				<Column hAlign="End" width="7.5rem"><Text text="Brutto"/></Column>
-				<Column width="10rem"><Text text="Status"/></Column>
-				<Column hAlign="End" width="10.5rem"><Text text="Aktionen" class="eoMuted"/></Column>
+				<Column width="8.5rem"><Text text="Art" wrapping="false"/></Column>
+				<Column width="9rem"><Text text="Nummer" wrapping="false"/></Column>
+				<Column minScreenWidth="75rem" demandPopin="false"><Text text="Betreff" wrapping="false"/></Column>
+				<Column width="6.5rem" minScreenWidth="40rem" demandPopin="true"><Text text="Datum" wrapping="false"/></Column>
+				<Column width="6.5rem" minScreenWidth="54rem" demandPopin="true"><Text text="Frist" tooltip="Fällig (Rechnung) bzw. gültig bis (Angebot)" wrapping="false"/></Column>
+				<Column hAlign="End" width="7.5rem" minScreenWidth="61rem" demandPopin="true"><Text text="Netto" wrapping="false"/></Column>
+				<Column hAlign="End" width="7.5rem"><Text text="Brutto" wrapping="false"/></Column>
+				<Column width="9.5rem" minScreenWidth="34rem" demandPopin="true"><Text text="Status" wrapping="false"/></Column>
+				<Column hAlign="End" width="5.5rem"><Text text="Aktionen" wrapping="false"/></Column>
 			</columns>
 			<items>
-				<ColumnListItem>
-					<Text text="{inv>typeText}" class="eoStrong" wrapping="false"/>
-					<Text text="{inv>numberText}" class="eoTabular" wrapping="false" tooltip="{inv>titleText}"/>
+				<ColumnListItem type="{= ${inv>pdf} &amp;&amp; ${inv>/canOpen} === true ? 'Active' : 'Inactive' }" press=".onPdf">
+					<Text text="{inv>typeText}" class="eoStrong" wrapping="false" tooltip="{inv>typeText}"/>
+					<Text text="{inv>numberText}" class="eoTabular" wrapping="false" tooltip="{= ${inv>titleText} ? ${inv>numberText} + ': ' + ${inv>titleText} : ${inv>numberText} }"/>
 					<Text text="{inv>titleText}" class="eoMuted" wrapping="false" tooltip="{inv>titleText}"/>
 					<Text text="{inv>dateText}" class="eoTabular" wrapping="false"/>
 					<Text text="{inv>dueText}" class="eoTabular" wrapping="false"/>
@@ -164,14 +168,10 @@
 						<core:Icon src="sap-icon://process" visible="{= !!${inv>autoAssigned} }" tooltip="{inv>autoAssigned}" class="sapUiTinyMarginBegin eoMuted"
 							decorative="false" alt="{inv>autoAssigned}"/>
 					</HBox>
-					<HBox justifyContent="End" alignItems="Center" renderType="Bare" class="eoNoWrap">
+					<HBox justifyContent="End" alignItems="Center" renderType="Bare" class="eoNoWrap eoRowActions">
 						<Button icon="sap-icon://pdf-attachment" type="Transparent" press=".onPdf" enabled="{inv>pdf}" tooltip="{inv>pdfHint}"
 							visible="{= ${inv>/canOpen} === true }"/>
-						<Button icon="sap-icon://download" type="Transparent" press=".onDownload" enabled="{inv>pdf}" tooltip="{= ${inv>pdf} ? 'PDF herunterladen' : ${inv>pdfHint} }"
-							visible="{= ${inv>/canOpen} === true }"/>
-						<Button icon="sap-icon://action" type="Transparent" press=".onOpen" tooltip="In Lexware Office öffnen (neues Fenster)"/>
-						<Button icon="sap-icon://broken-link" type="Transparent" tooltip="Zuordnung zur Bauakte lösen (der Beleg bleibt in Lexware Office unverändert)" press=".onUnassign"
-							visible="{= ${inv>/canAssign} === true }"/>
+						<Button icon="sap-icon://overflow" type="Transparent" press=".onRowMenu" tooltip="Weitere Aktionen"/>
 					</HBox>
 				</ColumnListItem>
 			</items>
@@ -221,7 +221,7 @@
 				<Column width="11.5rem"><Text text="Art"/></Column>
 				<Column><Text text="Lieferant"/></Column>
 				<Column width="9rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Nummer"/></Column>
-				<Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Datum"/></Column>
+				<Column width="7rem" minScreenWidth="44rem" demandPopin="true"><Text text="Datum" wrapping="false"/></Column>
 				<Column hAlign="End" width="8rem"><Text text="Brutto"/></Column>
 				<Column width="12rem"><Text text="Stand"/></Column>
 			</columns>

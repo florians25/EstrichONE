@@ -1,4 +1,5 @@
 using EstrichOne.Api.Infrastructure.Pdf;
+using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Planning;
 using EstrichOne.Api.Tests.Support;
 using UglyToad.PdfPig;
@@ -25,7 +26,14 @@ public sealed class PlanBoardPdfTests
     private static PlanBoardCard Card(DateOnly day, int i, string? site = null, AssignmentKind kind = AssignmentKind.Screed) => new(
         day, new TimeOnly(7 + (i % 8), 0), null, $"2026-{100 + i:000}", site ?? $"Bauvorhaben Beispiel {i}", "Musterstadt", kind, "Zementestrich EG einbringen",
         Codes[..(2 + (i % 7))], ["Anton Ahorn", "Bruno Birke"], i % 2 == 0 ? ["Mischpumpe 1"] : [],
-        null, i % 5 == 0 ? ["Anton Ahorn ist an diesem Tag mehrfach eingeplant."] : [], "Zufahrt über den Hof.", "Musterweg 1, 12345 Musterstadt");
+        null, i % 5 == 0 ? ["Anton Ahorn ist an diesem Tag mehrfach eingeplant."] : [], "Zufahrt über den Hof.", "Musterweg 1, 12345 Musterstadt",
+        Conditions: i % 2 == 0 ? Conditions : null);
+
+    private static readonly SiteCondition[] Conditions =
+    [
+        new("buildingAccess", "Zugang zum Gebäude", "Schlüssel beim Nachbarn"), new("delivery", "Anlieferung", "kein Sattelzug, Zufahrt nur bis 7,5 t"),
+        new("water", "Wasser vor Ort", "ja, Außenhahn Garage"), new("power", "Strom vor Ort", SiteConditions.NotRecorded),
+    ];
 
     private static PlanBoard Board(IReadOnlyList<PlanBoardLane> lanes, bool a3 = false, int days = 5) => new(
         "Plantafel KW 52", "21.12. bis 25.12.2026", "Kolonne", [.. Enumerable.Range(0, days).Select(Monday.AddDays)], lanes,
@@ -73,9 +81,26 @@ public sealed class PlanBoardPdfTests
         text.ShouldContain("weitere");
         text.ShouldContain("…");
         text.ShouldContain("Heiligabend");
+        text.ShouldContain("kein Sattelzug, Wasser ja");
         text.ShouldContain("Legende");
         text.ShouldContain("Stand");
         PlanBoardAssert.Grid(pdf, "r117-plantafel-volle-zelle", "Kolonne", ["Mo", "21.12."]);
+    }
+
+    /// <summary>Tageseinteilung (eine breite Spalte): Baustellenbedingungen ausgeschrieben, nicht erfasster Strom bleibt sichtbar.</summary>
+    [Fact]
+    public void DayBoard_ShowsSiteConditionsInFull()
+    {
+        var lanes = new List<PlanBoardLane> { new("Kolonne 1", [Card(Monday, 0), Card(Monday, 1)], new Dictionary<DateOnly, string>()) };
+        var pdf = PlanBoardPdf.Render(Board(lanes, days: 1) with { AllDays = true }, Company);
+        var text = PdfText.Of(pdf, "r117-tageseinteilung-bedingungen");
+        foreach (var expected in new[] { "Zugang zum Gebäude: Schlüssel beim Nachbarn", "Anlieferung: kein Sattelzug, Zufahrt nur bis 7,5 t",
+            "Wasser vor Ort: ja, Außenhahn Garage", "Strom vor Ort: nicht erfasst", "Anton Ahorn, Bruno Birke" })
+        {
+            text.ShouldContain(expected);
+        }
+
+        PlanBoardAssert.Grid(pdf, "r117-tageseinteilung-bedingungen", "Kolonne", ["Mo", "21.12."]);
     }
 
     /// <summary>Viele Kolonnen über mehrere Seiten (A4 und A3): Rasterkopf und laufende Kopfzeile mit Stand auf jeder Seite, Logo nur auf Seite 1.</summary>

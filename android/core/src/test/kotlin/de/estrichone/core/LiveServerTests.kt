@@ -204,6 +204,42 @@ class LiveServerTests {
     }
 
     @Test
+    @DisplayName("Echter Server: Tagesbesetzung laden, Person herausnehmen und wieder einteilen, Besetzung übernehmen")
+    fun liveDailyStaffing() = runBlocking {
+        assumeTrue(server != null, "ESTRICHONE_LIVE_SERVER nicht gesetzt")
+        val api = EstrichOneApi(server!!, MemorySessionStore(), SoftwareDeviceKeys())
+        val tokens = api.signIn(login, password, "Testtelefon")
+        api.bindDevice(DeviceKind.Personal, null, phone)
+        val me = tokens.user.id
+        val crewId = Ids.v7()
+        api.send<kotlinx.serialization.json.JsonObject>("PUT", "planning/crews/$crewId", json("name" to "Kolonne Besetzung ${System.nanoTime() % 100000}",
+            "leaderUserId" to me, "memberUserIds" to listOf(me), "color" to "#3A9D6B"))
+        val site = api.createBauakte(CreateBauakteRequest(EstrichOneApi.newId(), "Besetzung ${System.nanoTime()}", city = "Landshut"))
+        val day = java.time.LocalDate.now(Dates.zone).plusDays(23).toString()
+        val desk = StaffingDesk(api, MemoryStorage())
+        val assign = PlanChange.Assign(Ids.v7(), site.id, site.title, crewId, day, "Estrich einbringen", "07:00:00", "12:00:00")
+        assertTrue(desk.dispatch.perform(assign) is PlanOutcome.Applied)
+
+        val loaded = desk.load(day)
+        assertTrue(loaded.isCurrent, loaded.message ?: "")
+        val job = loaded.day!!.job(assign.id)!!
+        assertEquals(crewId, job.crewId)
+        assertTrue(job.contains(me), "Stammbesetzung als Vorschlag")
+        assertTrue(DailyStaffing.groups(loaded.day!!).any { it.crewId == crewId })
+
+        assertTrue(desk.perform(day, DailyStaffing.removing(me, assign.id, loaded.day!!), "herausnehmen") is PlanOutcome.Applied)
+        val empty = desk.load(day).day!!
+        assertTrue(empty.job(assign.id)!!.isUnstaffed)
+        assertTrue(desk.perform(day, DailyStaffing.adding(me, assign.id, empty), "einteilen") is PlanOutcome.Applied)
+        assertTrue(desk.load(day).day!!.job(assign.id)!!.contains(me))
+
+        val next = java.time.LocalDate.parse(day).plusDays(1).toString()
+        val copied = desk.copy(StaffingCopy.Request(day, next, 1, overwrite = false))
+        assertTrue(copied is PlanOutcome.Applied, copied.toString())
+        assertTrue(desk.dispatch.perform(PlanChange.Remove(assign.id, site.title)) is PlanOutcome.Applied)
+    }
+
+    @Test
     @DisplayName("Echter Server: falsches Passwort und Problem melden")
     fun liveWrongPasswordAndReportProblem() = runBlocking {
         assumeTrue(server != null, "ESTRICHONE_LIVE_SERVER nicht gesetzt")

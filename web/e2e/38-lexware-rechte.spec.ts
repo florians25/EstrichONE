@@ -3,8 +3,8 @@ import { adminNav, adminPassword, apiCall, choose, dialogFitIssues, pageTitle, s
 import { LexwareStub, STUB_KEY } from './lexwareStub';
 
 // Lexware Office mit feinen Rechten: Rechtevergabe nach Bereichen mit Vorlagen, Baustellenrollen ohne Lexware (Web blendet alles
-// aus, der Server lehnt ab), „Kunden aus Lexware übernehmen“ mit Vorschau, Auswahl und Hintergrundauftrag sowie das breitere
-// Fenster „Lexware Office“ der Bauakte bei 1366 und 1920 px. Alle Daten sind erfunden.
+// aus, der Server lehnt ab), „Kunden aus Lexware übernehmen“ mit Vorschau, Auswahl und Hintergrundauftrag sowie der Reiter
+// „Lexware Office“ der Bauakte bei 1366 und 1920 px (hell und dunkel). Alle Daten sind erfunden.
 test.describe.configure({ mode: 'serial' });
 
 const stub = new LexwareStub();
@@ -218,33 +218,79 @@ test('Kunden aus Lexware übernehmen: Vorschau, Auswahl, Fortschritt, beim zweit
 });
 
 for (const [width, height] of [[1366, 768], [1920, 1080]] as const) {
-  test(`Fenster „Lexware Office“ der Bauakte bei ${width} px: breit, nichts abgeschnitten, kompakte Zeilen`, async ({ page }) => {
+  test(`Reiter „Lexware Office“ der Bauakte bei ${width} px: vor Subunternehmer, kein Querscrollen, Aktionen nie abgeschnitten`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await signIn(page, 'admin', adminPassword);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(`/bauakten/${bauakte}`);
-      await page.locator('[id$="lexwareButton"]').click();
-      const dialog = page.getByRole('dialog', { name: /^Lexware Office zu / });
-      await expect(dialog).toBeVisible();
-      const table = dialog.locator('[id$="invoiceTable"]');
+      // Ältere Adresse ?abschnitt=lexware führt auf den Reiter; die Adresse nennt danach ?abschnitt=rechnungen.
+      await page.goto(`/bauakten/${bauakte}?abschnitt=lexware`);
+      // Kein eigenes Fenster und keine Schaltfläche im Kopf mehr: Lexware Office ist ein Reiter, Subunternehmer bleibt ganz rechts.
+      await expect(page.locator('[id$="lexwareContact"]')).toBeVisible();
+      await expect(page).toHaveURL(/abschnitt=rechnungen/);
+      await expect(page.locator('[id$="lexwareButton"]')).toHaveCount(0);
+      // Reihenfolge der Reiter (bei 1366 px liegen die letzten im Überlauf „+n“, daher aus allen Reitern der Leiste).
+      const tabs = await page.locator('.sapUxAPObjectPageLayout .sapMITBFilter').evaluateAll((all) => all.map((t) => (t.textContent ?? '').trim()).filter(Boolean));
+      const lexwareAt = tabs.indexOf('Lexware Office');
+      expect(lexwareAt).toBeGreaterThan(0);
+      expect(tabs.slice(lexwareAt + 1).filter((t) => t !== 'Subunternehmer' && t !== 'Mehr')).toEqual([]);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      // Kopf: Kontakt, Abgleich und Links; darunter die Belege mit Aktualisieren und Beleg zuordnen an der Tabelle.
+      const head = page.locator('[id$="lexwareContact"]');
+      await expect(head.locator('span[id$="lexwareContactName"]')).toHaveText('Sonnleitner Wohnbau GmbH');
+      await expect(head.getByRole('link', { name: 'In Lexware öffnen' })).toBeVisible();
+      await expect(head.getByRole('link', { name: 'Zum Kunden' })).toBeVisible();
+      const table = page.locator('[id$="invoiceTable"]');
       await expect(table.getByRole('row').filter({ hasText: 'RE2671' })).toBeVisible();
       await expect(table.getByRole('row').filter({ hasText: 'AG2611' })).toBeVisible();
+      await expect(table.getByRole('button', { name: 'Aktualisieren' })).toBeVisible();
+      await expect(table.getByRole('button', { name: 'Beleg zuordnen' })).toBeVisible();
+      await page.waitForTimeout(400);
 
-      // Breite: 72rem, höchstens 90 % des Fensters.
-      const box = (await dialog.boundingBox())!;
-      expect(box.width).toBeGreaterThan(Math.min(1100, width * 0.9 - 20));
-      expect(box.width).toBeLessThanOrEqual(width * 0.9 + 1);
-      expect(await dialogFitIssues(page)).toEqual([]);
-
-      // Kompakte Zeilen: Texte brechen nicht um, Aktionen und Status liegen in der Zeile.
+      // Normale Kopfzeile und einzeilige Zeilen.
+      const headerHeight = await table.locator('thead tr').first().evaluate((r) => r.getBoundingClientRect().height);
+      expect(headerHeight).toBeLessThan(52);
       const heights = await table.locator('tbody tr.sapMListTblRow').evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
       expect(heights.length).toBeGreaterThanOrEqual(4);
       for (const h of heights) expect(h).toBeLessThan(56);
-      const clipped = await dialog.locator('.sapMBtn:visible').evaluateAll((buttons) => buttons.filter((b) => b.scrollWidth > b.clientWidth + 1).length);
-      expect(clipped).toBe(0);
-      await shot(page, `web-lexware-fenster-${width}-${scheme === 'light' ? 'hell' : 'dunkel'}`);
-      await dialog.getByRole('button', { name: 'Schließen' }).click();
+      // Bei 1366 und 1920 px passen alle wichtigen Spalten in die Zeile (keine Unterzeilen).
+      await expect(table.locator('tbody tr.sapMListTblSubRow')).toHaveCount(0);
+      await expect(table.locator('thead').getByText('Netto', { exact: true })).toBeVisible();
+
+      // Kein Querscrollen: weder die Seite noch der Inhalt der Objektseite noch die Tabelle.
+      const overflow = await table.evaluate((t) => {
+        const wrapper = t.closest('.sapUxAPObjectPageWrapper') as HTMLElement | null;
+        const doc = document.scrollingElement as HTMLElement;
+        const inner = t.querySelector('table') as HTMLElement;
+        return { doc: doc.scrollWidth - doc.clientWidth, wrapper: wrapper ? wrapper.scrollWidth - wrapper.clientWidth : 0,
+          table: inner.getBoundingClientRect().right - t.getBoundingClientRect().right };
+      });
+      expect(overflow.doc).toBeLessThanOrEqual(0);
+      expect(overflow.wrapper).toBeLessThanOrEqual(0);
+      expect(overflow.table).toBeLessThanOrEqual(0.5);
+
+      // Jede Aktionsschaltfläche liegt ganz in der Tabelle, im Fenster und links der senkrechten Bildlaufleiste.
+      const issues = await table.evaluate((t) => {
+        const area = t.getBoundingClientRect();
+        const wrapper = t.closest('.sapUxAPObjectPageWrapper') as HTMLElement | null;
+        const right = Math.min(area.right, window.innerWidth, wrapper ? wrapper.getBoundingClientRect().left + wrapper.clientWidth : Infinity);
+        return [...t.querySelectorAll('tbody .sapMBtn')].filter((b) => (b as HTMLElement).offsetParent !== null).map((b) => {
+          const r = b.getBoundingClientRect();
+          const label = b.getAttribute('title') ?? b.textContent ?? '';
+          if (r.width === 0) return `${label}: unsichtbar`;
+          if (r.left < area.left - 0.5 || r.right > right + 0.5) return `${label}: ${Math.round(r.left)} bis ${Math.round(r.right)}, sichtbar bis ${Math.round(right)}`;
+          if ((b as HTMLElement).scrollWidth > (b as HTMLElement).clientWidth + 1) return `${label}: Inhalt abgeschnitten`;
+          return '';
+        }).filter(Boolean);
+      });
+      expect(issues).toEqual([]);
+      const buttons = await table.locator('tbody .sapMBtn:visible').count();
+      expect(buttons).toBeGreaterThanOrEqual(8);
+      const name = `${width}-${scheme === 'light' ? 'hell' : 'dunkel'}`;
+      await shot(page, `web-lexware-reiter-${name}`);
+      await table.evaluate((t) => t.scrollIntoView({ block: 'start' }));
+      await shot(page, `web-lexware-belege-${name}`);
     }
     await page.emulateMedia({ colorScheme: 'light' });
   });

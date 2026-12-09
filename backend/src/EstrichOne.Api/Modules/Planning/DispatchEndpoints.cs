@@ -41,10 +41,11 @@ public sealed record DispatchVehicle(Guid Id, string Name, ResourceKind Kind, st
 
 /// <param name="StartTime">Frühester Beginn vor Ort.</param>
 /// <param name="NavigationUrl">Routenplanung (OpenStreetMap) zur Baustelle.</param>
+/// <param name="Conditions">Baustellenbedingungen (Zugang, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als lesbare Zeilen; leer, wenn nichts erfasst ist.</param>
 public sealed record DispatchSite(
     Guid BauakteId, string? Number, string Title, string? Address, double? Latitude, double? Longitude, string? SiteContactName,
     string? SiteContactPhone, TimeOnly? StartTime, IReadOnlyList<DispatchJob> Jobs, IReadOnlyList<PersonRef> People, IReadOnlyList<ResourceRef> Vehicles,
-    IReadOnlyList<string> Warnings, string? NavigationUrl, IReadOnlyList<DispatchSiteCrew> Crews);
+    IReadOnlyList<string> Warnings, string? NavigationUrl, IReadOnlyList<DispatchSiteCrew> Crews, IReadOnlyList<SiteCondition>? Conditions = null);
 
 /// <summary>Termin ohne Bauvorhaben, der Mitarbeiter an dem Tag bindet (z. B. Schulung, Kundentermin).</summary>
 public sealed record DispatchAppointment(Guid EventId, string Title, string? Location, DateTime Start, DateTime End, bool AllDay, IReadOnlyList<PersonRef> People);
@@ -180,7 +181,8 @@ internal static class DispatchEndpoints
 }
 
 public sealed class DispatchService(
-    EstrichOneDbContext db, PlanningService planning, IBauakteAccess access, ICurrentUser currentUser, IUserPermissions permissions, StaffingService staffing)
+    EstrichOneDbContext db, PlanningService planning, IBauakteAccess access, ICurrentUser currentUser, IUserPermissions permissions, StaffingService staffing,
+    IValueLists valueLists)
 {
     public async Task<DispatchBoard> BoardAsync(DateOnly day, CancellationToken cancellationToken)
     {
@@ -191,6 +193,7 @@ public sealed class DispatchService(
         var crews = await db.Set<Crew>().AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(cancellationToken);
         var users = await db.Set<User>().AsNoTracking().Where(u => u.IsActive && !u.IsPortalUser).OrderBy(u => u.DisplayName).ToListAsync(cancellationToken);
         var vehicles = await db.Set<Resource>().AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Kind).ThenBy(r => r.Name).ToListAsync(cancellationToken);
+        var lists = visible.Count == 0 ? null : await valueLists.GetAllAsync(cancellationToken);
 
         var sites = range.Assignments.Where(a => visible.ContainsKey(a.BauakteId)).GroupBy(a => a.BauakteId).Select(g =>
         {
@@ -214,7 +217,8 @@ public sealed class DispatchService(
                 jobs.Select(a => new DispatchJob(a.Id, a.Kind, a.Activity, a.StartTime, a.EndTime, a.CrewId, a.CrewName, a.CrewColor, a.Notes)).ToList(),
                 people, jobs.SelectMany(a => a.Resources).DistinctBy(r => r.Id).ToList(), warnings, navigation,
                 jobs.Where(a => a.CrewId is not null).DistinctBy(a => a.CrewId)
-                    .Select(a => new DispatchSiteCrew(a.CrewId!.Value, a.CrewName ?? string.Empty, a.CrewColor, a.Id, a.Activity, a.StartTime, a.EndTime)).ToList());
+                    .Select(a => new DispatchSiteCrew(a.CrewId!.Value, a.CrewName ?? string.Empty, a.CrewColor, a.Id, a.Activity, a.StartTime, a.EndTime)).ToList(),
+                SiteConditions.Of(b.Project, lists));
         }).OrderBy(s => s.StartTime ?? TimeOnly.MaxValue).ThenBy(s => s.Title, StringComparer.CurrentCulture).ToList();
 
         var appointments = (range.Appointments ?? []).Select(o => new DispatchAppointment(o.EventId, o.Title, o.Location, o.Start, o.End, o.AllDay, o.People)).ToList();

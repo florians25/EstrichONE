@@ -31,7 +31,11 @@ struct DocumentCameraView: UIViewControllerRepresentable {
         nonisolated func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
             var pages: [Data] = []
             for index in 0..<scan.pageCount {
-                if let data = scan.imageOfPage(at: index).jpegData(compressionQuality: 0.9) { pages.append(data) }
+                // Je Seite verkleinern und den Zwischenspeicher sofort freigeben: Bei vielen Seiten in voller Größe
+                // beendete das System die App wegen Speichermangels.
+                if let data = autoreleasepool(invoking: { PhotoCompressor.jpeg(from: scan.imageOfPage(at: index)) }) {
+                    pages.append(data)
+                }
             }
             let result = pages
             MainActor.assumeIsolated { self.onFinish(result) }
@@ -276,7 +280,7 @@ private struct ScanPageThumbnail: View {
             .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.separator))
             .task(id: page.id) {
                 let data = page.jpeg
-                image = await Task.detached { UIImage(data: data)?.preparingThumbnail(of: CGSize(width: 96, height: 128)) }.value
+                image = await Task.detached { PhotoCompressor.thumbnail(data, maxPixelSize: 256) }.value
             }
             .accessibilityHidden(true)
     }

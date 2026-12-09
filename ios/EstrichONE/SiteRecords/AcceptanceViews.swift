@@ -28,6 +28,7 @@ struct NewAcceptanceView: View {
     @State private var error: String?
     @State private var saving = false
     @State private var prefilled = false
+    @State private var started = false
     @State private var reviewing = false
     @State private var keeper = DraftKeeper<AcceptanceDraft>(kind: DraftKind.acceptance)
     @State private var restoredAt: Date?
@@ -181,7 +182,13 @@ struct NewAcceptanceView: View {
                 }
             }
             .onAppear(perform: prefill)
-            .task { await restoreDraft() }
+            .task {
+                // Nur beim ersten Erscheinen: Nach der Kamera oder der Zusammenfassung (Vollbild) erscheint das Formular
+                // erneut, der Entwurf überschriebe dann die eben aufgenommenen Fotos.
+                guard !started else { return }
+                started = true
+                await restoreDraft()
+            }
             .autosavesDraft(keeper, value: draft)
             .keepsScreenAwake()
         }

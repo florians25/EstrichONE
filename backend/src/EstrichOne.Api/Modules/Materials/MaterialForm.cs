@@ -130,6 +130,23 @@ internal static class MaterialForm
         }
     }
 
+    /// <summary>Ein Feld über die volle Breite unter den Kopffeldern (z. B. Anlieferung und Baustelle); ohne Wert entfällt es.</summary>
+    public static void WideField(Section section, string label, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        var table = section.AddTable();
+        table.Borders.Visible = false;
+        table.Rows.LeftIndent = 0;
+        table.LeftPadding = Unit.FromPoint(4);
+        table.RightPadding = Unit.FromPoint(4);
+        table.AddColumn(Unit.FromCentimeter(Width));
+        Field(FieldRow(table).Cells[0], label, value, Width - 0.3);
+    }
+
     /// <summary>Zeile mit Feldern: jede Zelle rundum gerahmt, damit der Block links und rechts geschlossen ist.</summary>
     public static Row FieldRow(Table table)
     {

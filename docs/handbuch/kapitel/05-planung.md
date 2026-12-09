@@ -126,13 +126,15 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan) haben
   Feiertage sind grau hinterlegt und tragen ihren Namen im Kopf. Mehrere Wochen (Arbeitsplan) stehen untereinander, je
   Woche mit Überschrift „KW“.
 - Jede **Karte** zeigt Uhrzeit und Bauvorhaben-Nummer, den Namen der Baustelle, den Ort, die Art mit Kürzel und die
-  Tätigkeit sowie die **Tagesbesetzung** als Personenkürzel (z. B. „AA BB CE“), darunter die Geräte. Der farbige Balken
+  Tätigkeit sowie die **Tagesbesetzung** als Personenkürzel (z. B. „AA BB CE“), darunter die Geräte und kursiv kurz die
+  Baustellenbedingungen (z. B. „kein Sattelzug, Wasser ja, Strom nein“). Der farbige Balken
   links zeigt die Art (z. B. EST Estrich, CM CM-Messung, ABN Abnahme). Eine Kolonne ohne Einsatz, aber mit eingeteilten
   Personen, zeigt eine graue Karte **VB Vorbesetzung**.
 - Ein rotes **!** weist auf einen Konflikt hin (Doppelbelegung, Abwesenheit, Termin oder noch niemand eingeteilt). Lange
   Angaben werden mit „…“ gekürzt, nie abgeschnitten; passen nicht alle Karten in eine Zeile, steht dort **+n weitere**.
-  Die **Tageseinteilung** zeigt dieselben Einsätze ausführlich mit Adresse, Besetzung mit vollen Namen, Geräten,
-  Hinweisen und Konflikttexten.
+  Die **Tageseinteilung** zeigt dieselben Einsätze ausführlich mit Adresse, allen Baustellenbedingungen (Zugang zum
+  Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand), Besetzung mit vollen Namen, Geräten, Hinweisen und
+  Konflikttexten.
 - **Abwesenheiten** stehen nach Kolonnen in der Fußzeile **Abwesend** je Tag (z. B. „C. Eiche U“), nach Mitarbeitern
   direkt in der Zeile der Person (grau hinterlegt, z. B. „Urlaub“). Krankheit erscheint in der Planung nur als „abwesend“.
 - Der Kopf jeder Seite wiederholt die Tagesspalten; die laufende Kopfzeile ab Seite 2 nennt Titel, Zeitraum und
