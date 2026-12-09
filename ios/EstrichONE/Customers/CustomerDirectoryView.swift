@@ -580,8 +580,8 @@ struct CustomerCardView: View {
         }
         if shotScene == "kundenkarte-lexware" {
             Section("DIAG") {
-                Text("perm \(permissions.count) inv \(permissions.contains("invoices.read")) mod \((model.active?.sync?.modules ?? .allOn).lexwareOn) sync \(model.active?.sync != nil)")
-                Text("cfg \(String(describing: lexware.configured)) state \(lexware.state != nil) load \(lexware.loading) off \(lexware.offline) msg \(lexware.message ?? "-")")
+                Text(verbatim: "perm \(permissions.count) inv \(permissions.contains("invoices.read")) mod \((model.active?.sync?.modules ?? .allOn).lexwareOn) sync \(model.active?.sync != nil)")
+                Text(verbatim: "cfg \(String(describing: lexware.configured)) state \(lexware.state != nil) load \(lexware.loading) off \(lexware.offline) msg \(lexware.message ?? "-")")
             }
         }
         if lexwareShown {
