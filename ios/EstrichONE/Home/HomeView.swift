@@ -23,6 +23,8 @@ struct HomeView: View {
     /// iPad: in der rechten Spalte gezeigte Seite.
     @State private var selection: HomeRoute?
     @State private var columns = NavigationSplitViewVisibility.all
+    /// iPad: gemessene Breite der Split-Ansicht (`SplitColumns`): zu schmal für beide Spalten zeigt nach der Auswahl nur den Inhalt.
+    @State private var splitWidth: CGFloat = 0
     @State private var planning: MyPlanning.Snapshot?
     @State private var dispatch: DispatchData.Day?
     /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Disposition heute“ oben statt „Wer fährt wohin“ unten.
@@ -128,7 +130,7 @@ struct HomeView: View {
             if isSplit {
                 NavigationSplitView(columnVisibility: $columns) {
                     sidebar
-                        .navigationSplitViewColumnWidth(min: 340, ideal: 400, max: 460)
+                        .navigationSplitViewColumnWidth(min: 340, ideal: SplitColumns.listWidth, max: 460)
                 } detail: {
                     NavigationStack(path: $path) {
                         detailRoot
@@ -137,6 +139,7 @@ struct HomeView: View {
                     .id(selection)
                 }
                 .navigationSplitViewStyle(.balanced)
+                .splitColumns($columns, width: $splitWidth, selection: selection)
                 .onChange(of: selection) { path = [] }
             } else {
                 NavigationStack(path: $path) {
