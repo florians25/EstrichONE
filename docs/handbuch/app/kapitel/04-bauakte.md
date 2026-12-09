@@ -511,9 +511,9 @@ Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellu
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
   **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
-Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche **Material suchen oder eingeben**. Öffnen
-Sie den Materialbedarf über **Material anfordern**, ist die Suche sofort bereit; über **Alle anzeigen** bleibt die Tastatur
-zu, damit Sie die ganze Liste sehen.
+Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche **Material suchen oder eingeben**. Beim
+Öffnen sehen Sie zuerst die ganze Liste; die Suche mit Vorschlägen öffnet sich erst, wenn Sie in das Suchfeld oder auf
+**Material hinzufügen** tippen.
 
 ![Material suchen](bilder/iphone-bauakte-anforderung-suche.jpg "Vorschläge: zuletzt verwendet oben, darunter die Artikel"){rechts}
 

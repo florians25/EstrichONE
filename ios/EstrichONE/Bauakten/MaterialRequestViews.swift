@@ -435,8 +435,9 @@ struct MaterialRequestScreen: View {
         if !loaded {
             loaded = true
             floors = await FloorContext.load(model, bauakteId: bauakte.id).choices
-            // Suche mit Tastatur nur beim Öffnen über „Material anfordern“; „Alle anzeigen“ zeigt die Liste frei.
-            if access.canRequest, focusEntry, shotScene == nil || shotScene == "bauakte-anforderung-suche" {
+            // Die Suche öffnet nicht mehr von selbst; sie erscheint erst beim Tippen auf das Suchfeld oder „Material hinzufügen“.
+            // Nur die Screenshot-Szene zeigt sie geöffnet.
+            if access.canRequest, focusEntry, shotScene == "bauakte-anforderung-suche" {
                 try? await Task.sleep(for: .milliseconds(350))
                 searching = true
             }
