@@ -84,7 +84,7 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
         }
 
         var plan = Text(await office.GetByteArrayAsync(new Uri("/api/v1/planning/work-plan.pdf?from=2026-11-02&days=5", UriKind.Relative), Ct), "arbeitsplan");
-        foreach (var expected in new[] { "Arbeitsplan", "Mittwoch, 04.11.2026", "07:00", "Estrich einbringen EG", "Kolonne Nord", "MFH Lindenstraße" })
+        foreach (var expected in new[] { "Arbeitsplan", "Mi 04.11.", "07:00", "Estrich einbringen EG", "Kolonne Nord", "MFH Lindenstraße" })
         {
             plan.ShouldContain(expected);
         }

@@ -12589,7 +12589,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Kolonnenplan als PDF: mode=week|day, from (Tag bzw. Montag), rows=crews|people, weekend=true|false",
+        "summary": "Plantafel als PDF: mode=week|day, from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)",
         "operationId": "PlanningPdf",
         "parameters": [
           {
@@ -12621,6 +12621,13 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12643,7 +12650,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Arbeitsplan als PDF: from (Standard heute), days (1–31, Standard 7), crewId, mine=true (nur eigene Einsätze)",
+        "summary": "Arbeitsplan als Plantafel: from (Standard heute), days (1 bis 31, Standard 7), crewId, mine=true (nur eigene Einsätze), format=a4|a3",
         "operationId": "WorkPlanPdf",
         "parameters": [
           {
@@ -12676,6 +12683,13 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],

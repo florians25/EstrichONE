@@ -1394,8 +1394,21 @@ export default class CockpitController extends BaseController {
 		return days.includes(today) ? today : days[0];
 	}
 
+	/** Plantafel der Woche (Kolonnen bzw. Mitarbeiter als Zeilen, A4 oder A3 quer); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist. */
+	private pdfWeek(rows: "crews" | "people", format: "a4" | "a3"): void {
+		download(`/api/v1/planning/print.pdf?mode=week&from=${mondayOf(this.days()[0])}&rows=${rows}&format=${format}&weekend=${this.showWeekend()}`).catch((error: unknown) => this.showError(error));
+	}
+
 	onPdfWeek(): void {
-		download(`/api/v1/planning/print.pdf?mode=week&from=${mondayOf(this.days()[0])}&rows=crews&weekend=${this.showWeekend()}`).catch((error: unknown) => this.showError(error));
+		this.pdfWeek("crews", "a4");
+	}
+
+	onPdfWeekA3(): void {
+		this.pdfWeek("crews", "a3");
+	}
+
+	onPdfPeople(): void {
+		this.pdfWeek("people", "a4");
 	}
 
 	onPdfDay(): void {

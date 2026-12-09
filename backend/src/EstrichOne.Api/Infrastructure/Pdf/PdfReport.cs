@@ -104,8 +104,8 @@ public static class PdfReport
             ? Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)
             : Brand;
 
-    /// <summary>Neues Dokument mit Stilen und einem Abschnitt (A4 hoch oder quer) inkl. Kopf-/Fußzeile.</summary>
-    public static (Document Document, Section Section) Create(string title, string subject, PdfCompany company, bool landscape = false)
+    /// <summary>Neues Dokument mit Stilen und einem Abschnitt (A4 hoch oder quer, Plantafel auch A3 quer) inkl. Kopf-/Fußzeile.</summary>
+    public static (Document Document, Section Section) Create(string title, string subject, PdfCompany company, bool landscape = false, bool a3 = false)
     {
         var document = new Document();
         document.Info.Title = title;
@@ -156,7 +156,7 @@ public static class PdfReport
 
         var section = document.AddSection();
         var setup = section.PageSetup;
-        setup.PageFormat = PageFormat.A4;
+        setup.PageFormat = a3 ? PageFormat.A3 : PageFormat.A4;
         setup.Orientation = landscape ? Orientation.Landscape : Orientation.Portrait;
         // Querformat (Planungslisten, Stundenzettel): flacherer Kopf und Fuß, damit Tabellen auf eine Seite passen.
         setup.TopMargin = Unit.FromCentimeter(HeaderDistance + (landscape ? LandscapeHeaderHeight + 0.4 : HeaderHeight + 0.5));
@@ -170,9 +170,16 @@ public static class PdfReport
         return (document, section);
     }
 
-    /// <summary>Nutzbare Breite des Abschnitts in cm (A4 hoch oder quer abzüglich der Ränder).</summary>
+    /// <summary>Nutzbare Breite des Abschnitts in cm (A4 oder A3, hoch oder quer, abzüglich der Ränder).</summary>
     public static double Usable(Section section) =>
-        (section.PageSetup.Orientation == Orientation.Landscape ? 29.7 : 21.0) - section.PageSetup.LeftMargin.Centimeter - section.PageSetup.RightMargin.Centimeter;
+        PageSize(section).Width - section.PageSetup.LeftMargin.Centimeter - section.PageSetup.RightMargin.Centimeter;
+
+    /// <summary>Seitengröße in cm nach Format (A4, A3) und Ausrichtung.</summary>
+    public static (double Width, double Height) PageSize(Section section)
+    {
+        var (shorter, longer) = section.PageSetup.PageFormat == PageFormat.A3 ? (29.7, 42.0) : (21.0, 29.7);
+        return section.PageSetup.Orientation == Orientation.Landscape ? (longer, shorter) : (shorter, longer);
+    }
 
     /// <summary>
     /// Kopf- und Fußzeilen aller Ausdrucke: auf Seite 1 das Firmenlogo links oben (ohne Logo der Firmenname als Text) mit durchgehender Linie
@@ -575,22 +582,56 @@ public static class PdfReport
     private static readonly Dictionary<string, PdfSharp.Drawing.XFont> MeasureFonts = [];
 
     /// <summary>Breite eines Textes in Punkt in der eingebetteten Schrift.</summary>
-    private static double Measure(string text, string font, double size)
+    public static double Measure(string text, string font, double size, bool bold = false)
     {
         lock (MeasureLock)
         {
             EnsureFonts();
             measure ??= PdfSharp.Drawing.XGraphics.CreateMeasureContext(new PdfSharp.Drawing.XSize(2000, 2000), PdfSharp.Drawing.XGraphicsUnit.Point,
                 PdfSharp.Drawing.XPageDirection.Downwards);
-            var key = $"{font}/{size}";
+            var key = $"{font}/{size}/{bold}";
             if (!MeasureFonts.TryGetValue(key, out var xfont))
             {
-                xfont = new PdfSharp.Drawing.XFont(font, size, PdfSharp.Drawing.XFontStyleEx.Regular);
+                xfont = new PdfSharp.Drawing.XFont(font, size, bold ? PdfSharp.Drawing.XFontStyleEx.Bold : PdfSharp.Drawing.XFontStyleEx.Regular);
                 MeasureFonts[key] = xfont;
             }
 
             return measure.MeasureString(text, xfont).Width;
         }
+    }
+
+    /// <summary>
+    /// Kürzungsregel für einzeilige Angaben in engen Rasterzellen (Plantafel): Passt der Text nicht in <paramref name="widthPt"/>, wird er am
+    /// letzten Wortende davor (sonst mitten im Wort) gekürzt und erhält ein Auslassungszeichen. Gemessen in der eingebetteten Schrift.
+    /// </summary>
+    public static string Ellipsis(string? text, double widthPt, string font = Mono, double size = 7, bool bold = false)
+    {
+        var value = (text ?? string.Empty).ReplaceLineEndings(" ").Trim();
+        if (value.Length == 0 || Measure(value, font, size, bold) <= widthPt)
+        {
+            return value;
+        }
+
+        const string dots = "…";
+        var cut = value.Length;
+        while (cut > 0 && Measure(value[..cut].TrimEnd() + dots, font, size, bold) > widthPt)
+        {
+            cut--;
+        }
+
+        if (cut == 0)
+        {
+            return string.Empty;
+        }
+
+        // Am Wortende kürzen, wenn dabei nicht mehr als ein Drittel verloren geht.
+        var space = value.LastIndexOf(' ', cut - 1);
+        if (space > cut * 2 / 3)
+        {
+            cut = space;
+        }
+
+        return value[..cut].TrimEnd(' ', ',', '-') + dots;
     }
 
     /// <summary>Spalten der Fußzeile mit Angaben; Spalten ohne Angaben entfallen.</summary>
