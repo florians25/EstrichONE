@@ -38,8 +38,11 @@ enum BauakteAction: String, Identifiable {
     var isFullScreen: Bool {
         self == .photo || self == .scan || self == .material || self == .materialList
             // iPad: „Basisdaten erfassen“ bildschirmfüllend, damit Schrittliste und Schritt nebeneinander Platz haben.
-            || (isBasics && UIDevice.current.userInterfaceIdiom == .pad)
+            || (isBasics && Self.isPad)
     }
+
+    /// Nur aus der Oberfläche (Hauptthread) gelesen.
+    private static var isPad: Bool { MainActor.assumeIsolated { UIDevice.current.userInterfaceIdiom == .pad } }
 
     /// Geführte Erfassung der Basisdaten (gesamt oder ab einem Schritt).
     var isBasics: Bool { self == .project || basicsStep != nil }
