@@ -53,7 +53,8 @@ Büro“); ihr Stand folgt dann dem Wareneingang.
 Ausdrucken): oben **MATERIALLISTE** mit Ihrem Firmenlogo (ohne Logo der Firmenname), darunter die Felder Betrieb, Bauvorhaben,
 Listen-Nr., Gewerk / Abschnitt, Datum und Erstellt von. Die Tabelle **Material** zeigt je Zeile Nr., Bezeichnung (darunter klein
 Bemerkung, Bestellung oder Lager), Art.-Nr. und Lieferant (aus der Zeile, der Bestellung oder dem Materialstamm), Menge und Einheit
-sowie ein Kreuz in **Bestellt** bzw. **Geliefert** je nach Stand. Leere Zeilen füllen die Seite zum handschriftlichen Ergänzen.
+sowie ein Kreuz in **Bestellt** bzw. **Geliefert** je nach Stand. Unter den Kopffeldern steht **Anlieferung und Baustelle**
+mit Zugang zum Gebäude, Sattelzug, Mischplatz und Restsand, soweit in der Bauakte erfasst. Leere Zeilen füllen die Seite zum handschriftlichen Ergänzen.
 Darunter stehen Liefertermin (frühester Termin der offenen Zeilen), Lieferadresse (Anschrift der Baustelle), Ansprechpartner vor
 Ort, das Feld **Hinweise** (Notizen der Anforderungen sowie Hinweise und Zugang der Baustelle) und die Unterschriftslinien
 „Erstellt durch“ und „Geprüft / bestellt durch“. Felder ohne Angabe bleiben zum Ausfüllen frei. Bei vielen Zeilen folgen weitere
@@ -83,7 +84,8 @@ Bauakte). Positionen mit überschrittenem Termin sind rot markiert.
 - **Kommissionierliste (PDF)**: die gefilterten Positionen als Formular fürs Lager, gestaltet wie die Materialliste. Oben stehen
   Betrieb, Ladetag / Datum, Erstellt von und die Auswahl (Stand, Suche, Zahl der Bauakten und Positionen); Fahrzeug / Kolonne und
   Listen-Nr. bleiben zum Ausfüllen frei. Je Bauakte folgt ein gerahmter Block mit Bauvorhaben, Liefertermin (frühester Termin der
-  Zeilen), Lieferadresse, Ansprechpartner vor Ort und Hinweisen (Notizen der Anforderungen, Hinweise und Zugang der Baustelle),
+  Zeilen), Lieferadresse, Ansprechpartner vor Ort, Hinweisen (Notizen der Anforderungen, Hinweise und Zugang der Baustelle) und
+  **Anlieferung und Baustelle** (Zugang zum Gebäude, Sattelzug, Mischplatz, Restsand, soweit erfasst),
   darunter die Positionen mit Nr., Bezeichnung (klein darunter Stand, Lagerhinweis der Disposition, Bemerkung), Art.-Nr., Menge,
   Einheit und der Ankreuzspalte **Gepackt**. Geht ein Block über das Blattende, stehen seine Angaben und der Tabellenkopf auch oben
   auf dem nächsten Blatt. Am Ende fasst die **Zusammenstellung** gleiches Material über alle Bauakten zusammen (Gesamtmenge je

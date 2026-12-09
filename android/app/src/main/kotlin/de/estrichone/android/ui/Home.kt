@@ -47,6 +47,10 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.MeetingRoom
+import androidx.compose.material.icons.filled.ElectricBolt
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Folder
@@ -388,6 +392,11 @@ fun TodayJobCard(
     val chat by session.chat.collectAsState()
     val phone = bauakte?.siteContactPhone?.takeIf { it.isNotBlank() }
     val facts = remember(bauakte) { bauakte?.let { session.keyFacts(it) }.orEmpty() }
+    // Baustellenbedingungen für die Kolonne: Zugang zum Gebäude, Wasser und Strom mit Ort, Restsand.
+    val conditions = remember(bauakte) {
+        bauakte?.let { b -> de.estrichone.core.SiteConditionLines.lines(b.project, session.service.valueLists())
+            .filter { it.key in de.estrichone.core.SiteConditionLines.CREW_KEYS } }.orEmpty()
+    }
     val open: () -> Unit = { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
     val running = phase == TodayGlance.Phase.Running
     // Ankunft und Abschluss dieses Einsatzes (Uhrzeiten auf dem Gerät, Vorschlag für das Bautagebuch).
@@ -446,6 +455,15 @@ fun TodayJobCard(
         val contact = bauakte?.siteContactName
         if (contact != null || phone != null) JobLine(Icons.Outlined.AccountCircle, listOfNotNull(contact?.let { "Vor Ort: $it" } ?: "Ansprechpartner vor Ort", phone).joinToString(", "))
         bauakte?.siteNotesAndAccess?.let { JobLine(Icons.Filled.Warning, it, detailLabel = "Hinweise und Zugang", maxLines = 3) }
+        conditions.forEach { condition ->
+            val icon = when (condition.key) {
+                "water" -> Icons.Filled.WaterDrop
+                "power" -> Icons.Filled.ElectricBolt
+                "residualSand" -> Icons.Filled.Inventory2
+                else -> Icons.Filled.MeetingRoom
+            }
+            JobLine(icon, "${condition.label}: ${condition.value}", detailLabel = condition.label, maxLines = 3)
+        }
         job.notes?.let { JobLine(Icons.Filled.Info, it, detailLabel = "Hinweis der Disposition") }
         job.warnings.forEach { JobLine(Icons.Filled.Warning, it, color = tones.warning) }
         if (!glance.isEmpty) GlanceChips(glance, Modifier.padding(top = 8.dp, end = 8.dp))

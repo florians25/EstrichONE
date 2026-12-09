@@ -60,6 +60,7 @@ Unter dem laufenden bzw. nächsten Einsatz stehen in eigenen Zeilen alle Angaben
 | **Vor Ort**: Ansprechpartner mit Telefonnummer | Antippen ruft an. |
 | **Kennzahlen** als kleine Kapseln | offene **Mängel** (rot) und **Aufgaben**, **Belegreife**, **Wetter** laut heutigem Bautagebuch |
 | **Hinweise und Zugang**, **Hinweis der Disposition**, **angeheftete Notiz** | jeweils höchstens drei Zeilen |
+| **Baustellenbedingungen** für die Kolonne | **Zugang zum Gebäude**, **Wasser vor Ort** und **Strom vor Ort** mit Ort, **Restsand**; nur erfasste Angaben |
 | **Chat der Baustelle** mit der letzten Nachricht | Antippen öffnet die Unterhaltung im Tab **Chat**. |
 
 Direkt unter dem Einsatz liegen vier gleich breite Schaltflächen, gut mit Handschuhen und mit einer Hand:

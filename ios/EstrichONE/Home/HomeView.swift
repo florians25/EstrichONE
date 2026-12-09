@@ -881,11 +881,14 @@ struct HomeView: View {
 
         // Leistung, Hinweise und Zugang sowie angeheftete Notizen der heutigen Baustellen; Chat aus der zuletzt geladenen Liste.
         var siteExtras: [UUID: TodaySiteExtras] = [:]
+        let valueLists = await service.valueLists()
         for id in Set(jobs.map(\.bauakteId)) {
             guard let bauakte = bauakten[id] else { continue }
             let pinned = ((try? await service.notes(of: id)) ?? []).filter(\.isPinned).compactMap { FreeText.clean($0.text) }
             siteExtras[id] = TodaySiteExtras(facts: bauakte.project.keyFactsText, access: bauakte.siteNotesAndAccess,
-                                         pinned: pinned, chat: extras[id]?.chat)
+                                         pinned: pinned, chat: extras[id]?.chat,
+                                         conditions: SiteConditions.lines(bauakte.project, lists: valueLists)
+                                             .filter { SiteConditions.crewKeys.contains($0.key) })
         }
         extras = siteExtras
 

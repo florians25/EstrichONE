@@ -277,16 +277,13 @@ struct CustomerChooser: View {
     @Binding var lexware: LexwareCheckState
     var siteAddress: (street: String?, postalCode: String?, city: String?)?
 
-    @Environment(AppModel.self) private var model
-    @State private var search = ""
-    @State private var results: [Contact] = []
-    @State private var recent: [Contact] = []
-    @State private var similar: [Contact] = []
+    /// Suche, Treffer und Dublettenhinweise; die Abfragen laufen einmal am Formular (`customerChooserTasks`), nicht je Zeile.
+    @Bindable var state: CustomerSearch
 
     var body: some View {
         // Dublettenhinweis oberhalb der Eingabefelder, damit er nicht unter der Tastatur verschwindet.
         if newCustomer != nil {
-            SimilarCustomersSection(similar: similar) { contact in
+            SimilarCustomersSection(similar: state.similar) { contact in
                 withAnimation {
                     newCustomer = nil
                     customer = contact
@@ -323,12 +320,12 @@ struct CustomerChooser: View {
             } else {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
-                    TextField("Kunde suchen: Name, Nummer, Ort", text: $search)
+                    TextField("Kunde suchen: Name, Nummer, Ort", text: $state.search)
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("customerSearchField")
                 }
-                ForEach(results) { contact in
+                ForEach(state.results) { contact in
                     Button {
                         withAnimation { customer = contact }
                     } label: {
@@ -336,10 +333,10 @@ struct CustomerChooser: View {
                     }
                     .accessibilityIdentifier("customerResult")
                 }
-                if search.isEmpty, !recent.isEmpty {
+                if state.search.isEmpty, !state.recent.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            ForEach(recent) { contact in
+                            ForEach(state.recent) { contact in
                                 Button {
                                     withAnimation { customer = contact }
                                 } label: {
@@ -351,11 +348,11 @@ struct CustomerChooser: View {
                     }
                 }
                 Button {
-                    withAnimation { newCustomer = NewCustomer(name: search.trimmingCharacters(in: .whitespaces)) }
+                    withAnimation { newCustomer = NewCustomer(name: state.search.trimmingCharacters(in: .whitespaces)) }
                 } label: {
-                    Label(search.trimmingCharacters(in: .whitespaces).isEmpty
+                    Label(state.search.trimmingCharacters(in: .whitespaces).isEmpty
                           ? "Neuen Kunden anlegen"
-                          : "„\(search.trimmingCharacters(in: .whitespaces))“ als neuen Kunden anlegen",
+                          : "„\(state.search.trimmingCharacters(in: .whitespaces))“ als neuen Kunden anlegen",
                           systemImage: "person.crop.circle.badge.plus")
                 }
                 .accessibilityIdentifier("newCustomerButton")
@@ -369,17 +366,30 @@ struct CustomerChooser: View {
                 Text("Pflichtangabe.")
             }
         }
-        .task { recent = (try? await model.active?.service?.recentCustomers()) ?? [] }
-        .task(id: search) { await find() }
-        .task(id: "\(newCustomer?.name ?? "")|\(newCustomer?.phone ?? "")|\(newCustomer?.email ?? "")") { await checkDuplicates() }
-        .task(id: LexwareCustomerCheck.key(newCustomer)) {
-            let result = await LexwareCustomerCheck.run(model, newCustomer)
-            if !Task.isCancelled { lexware = LexwareCheckState(check: result) }
-        }
-
     }
 
-    private func find() async {
+    /// Lokale Treffer zuerst, Servertreffer ohne Doppelte dahinter.
+    static func merged(_ local: [Contact], _ remote: [Contact]) -> [Contact] {
+        let known = Set(local.map(\.id))
+        return local + remote.filter { !known.contains($0.id) }
+    }
+}
+
+/// Suche nach Kunden und Dublettenhinweise der Kundenauswahl. Die Abfragen hängen an einer festen Stelle (dem Formular, siehe
+/// `customerChooserTasks`): Am Abschnitt liefen sie je Zeile und damit mehrfach.
+@Observable
+@MainActor
+final class CustomerSearch {
+    var search = ""
+    var results: [Contact] = []
+    var recent: [Contact] = []
+    var similar: [Contact] = []
+
+    func loadRecent(_ model: AppModel) async {
+        recent = (try? await model.active?.service?.recentCustomers()) ?? []
+    }
+
+    func find(_ model: AppModel) async {
         let text = search.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else {
             results = []
@@ -390,10 +400,10 @@ struct CustomerChooser: View {
         let local = Array(((try? await active.service?.activeContacts(search: text)) ?? []).prefix(8))
         results = local
         guard text.count >= 2, let remote = try? await active.client.searchContacts(text, limit: 8), !Task.isCancelled else { return }
-        results = Self.merged(local, remote)
+        results = CustomerChooser.merged(local, remote)
     }
 
-    private func checkDuplicates() async {
+    func checkDuplicates(_ newCustomer: NewCustomer?, _ model: AppModel) async {
         guard let newCustomer else {
             similar = []
             return
@@ -406,12 +416,21 @@ struct CustomerChooser: View {
         guard name.count >= 3 || (newCustomer.phone ?? "").count >= 6 || (newCustomer.email ?? "").contains("@") else { return }
         // Online: Dublettenprüfung des Servers (Name, Telefon, E-Mail, Adresse) über alle Kunden.
         guard let remote = try? await active.client.contactDuplicates(of: newCustomer), !Task.isCancelled else { return }
-        similar = Self.merged(local, remote)
+        similar = CustomerChooser.merged(local, remote)
     }
+}
 
-    /// Lokale Treffer zuerst, Servertreffer ohne Doppelte dahinter.
-    static func merged(_ local: [Contact], _ remote: [Contact]) -> [Contact] {
-        let known = Set(local.map(\.id))
-        return local + remote.filter { !known.contains($0.id) }
+extension View {
+    /// Abfragen der Kundenauswahl einmal am Formular: letzte Kunden, Suche, Dublettenprüfung und Prüfung gegen Lexware Office.
+    func customerChooserTasks(_ state: CustomerSearch, model: AppModel, newCustomer: NewCustomer?, lexware: Binding<LexwareCheckState>) -> some View {
+        task { await state.loadRecent(model) }
+            .task(id: state.search) { await state.find(model) }
+            .task(id: "\(newCustomer?.name ?? "")|\(newCustomer?.phone ?? "")|\(newCustomer?.email ?? "")") {
+                await state.checkDuplicates(newCustomer, model)
+            }
+            .task(id: LexwareCustomerCheck.key(newCustomer)) {
+                let result = await LexwareCustomerCheck.run(model, newCustomer)
+                if !Task.isCancelled { lexware.wrappedValue = LexwareCheckState(check: result) }
+            }
     }
 }

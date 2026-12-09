@@ -279,6 +279,11 @@ struct TodayJobDetails: View {
         if let access = extras?.access {
             detailRow(symbol: "key", title: "Hinweise und Zugang", text: access, limit: 3)
         }
+        // Baustellenbedingungen für die Kolonne: Zugang zum Gebäude, Wasser und Strom mit Ort, Restsand.
+        ForEach(extras?.conditions ?? []) { condition in
+            detailRow(symbol: condition.symbol, title: condition.label, text: condition.value, limit: 3)
+                .accessibilityIdentifier("todayJobCondition-\(condition.key.rawValue)")
+        }
         if let notes = job.notes?.compactText {
             detailRow(symbol: "text.bubble", title: "Hinweis der Disposition", text: notes, limit: 2)
         }

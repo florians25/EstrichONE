@@ -165,7 +165,8 @@ Lieferungen, Schulungen, Urlaub oder Privates.
 Der **Arbeitsplan** ist die Liste „wer ist wann wo“ für die nächsten **7 Tage** oder **14 Tage**, je Tag die
 Abwesenheiten und alle Einsätze mit Zeit, Baustelle, Tätigkeit, Kolonne, Team und Geräten. **Navigation starten**
 öffnet die Route zur Baustelle, **Nur meine Einsätze** zeigt nur Ihre eigenen. **PDF** und **Drucken** geben die Liste
-aus.
+aus. Im Ausdruck von Arbeitsplan, Tageseinteilung und „Wer fährt wohin“ stehen unter jeder Baustelle die erfassten
+**Baustellenbedingungen** (Zugang zum Gebäude, Sattelzug, Mischplatz, Wasser und Strom mit Ort, Restsand).
 
 ![Arbeitsplan](bilder/arbeitsplan.png "Der Arbeitsplan der nächsten 7 Tage")
 

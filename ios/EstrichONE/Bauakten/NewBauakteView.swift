@@ -84,6 +84,8 @@ struct NewBauakteView: View {
     @State private var customer: Contact?
     @State private var newCustomer: NewCustomer?
     @State private var lexware = LexwareCheckState()
+    /// Kundensuche der Kundenauswahl; ihre Abfragen laufen einmal am Formular.
+    @State private var customerSearch = CustomerSearch()
     @State private var locating = false
     @State private var locationHint: String?
     @State private var similar: [Bauakte] = []
@@ -203,6 +205,7 @@ struct NewBauakteView: View {
                 if step == .site, input.title.isEmpty { titleFocused = true }
             }
             .task(id: "\(input.title)|\(input.street ?? "")|\(input.city ?? "")|\(input.latitude ?? 0)") { await findSimilar() }
+            .customerChooserTasks(customerSearch, model: model, newCustomer: newCustomer, lexware: $lexware)
             .sensoryFeedback(.selection, trigger: step)
             .task {
                 guard let service = model.active?.service else { return }
@@ -242,7 +245,7 @@ struct NewBauakteView: View {
 
     private var customerSection: some View {
         CustomerChooser(customer: $customer, newCustomer: $newCustomer, lexware: $lexware,
-                        siteAddress: (street: input.street, postalCode: input.postalCode, city: input.city))
+                        siteAddress: (street: input.street, postalCode: input.postalCode, city: input.city), state: customerSearch)
     }
 
     private var siteSection: some View {

@@ -106,14 +106,25 @@ test('Neue Bauakte: Schritte, Baustellenbedingungen, Mischplatz-Fotos, Wunschter
   await expect(heading.or(lexwareQuestion)).toBeVisible({ timeout: 60_000 });
   if (await lexwareQuestion.isVisible()) await lexwareQuestion.click();
   await expect(heading).toBeVisible({ timeout: 30_000 });
+  // Übersicht: eigener Block „Baustellenbedingungen“ ohne Bearbeiten, Mischplatz-Fotos als Vorschaubilder darin; nicht noch einmal
+  // unter „Alle Basisdaten“. Wunschtermin im Kopf und bei den Terminen.
+  const conditions = page.locator('[id$="siteConditions"]');
+  await expect(conditions.getByRole('heading', { name: 'Baustellenbedingungen' })).toBeVisible();
+  for (const [label, value] of [
+    ['Zugang zum Gebäude', 'Über die Garage, Schlüssel beim Nachbarn'], ['Anlieferung', 'kein Sattelzug, Nur Solofahrzeug, enge Zufahrt'],
+    ['Mischplatz', 'Hofeinfahrt links, befestigt'], ['Wasser vor Ort', 'ja, Außenhahn an der Garage'], ['Strom vor Ort', 'nein'], ['Restsand', 'BigPack'],
+  ]) {
+    const item = conditions.locator('.eoSiteCondition').filter({ hasText: label }).first();
+    await expect(item).toContainText(value);
+  }
   const base = page.locator('[id$="allBaseData"]');
-  await expect(base).toContainText('Außenhahn an der Garage');
-  await expect(base).toContainText('BigPack');
-  await expect(base).toContainText('Über die Garage');
-  await expect(base).not.toContainText('Ort Stromanschluss');
-  const photos = page.locator('[id$="fieldPhotos"]');
+  await expect(base).not.toContainText('Außenhahn an der Garage');
+  await expect(base).not.toContainText('Wunschtermin');
+  await expect(page.locator('[id$="desiredDateHead"]')).toHaveText('15.03.2027');
+  await expect(page.locator('[id$="desiredDateText"]')).toHaveText('15.03.2027');
+  const photos = conditions.locator('[id$="fieldPhotos"]');
   await expect(photos).toContainText('Fotos zum Mischplatz');
   await expect(photos.locator('img')).toHaveCount(1);
   await photos.scrollIntoViewIfNeeded();
-  await shot(page, '8-basisdaten');
+  await shot(page, '8-baustellenbedingungen');
 });

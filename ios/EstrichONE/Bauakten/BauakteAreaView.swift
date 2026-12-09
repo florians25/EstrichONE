@@ -548,6 +548,8 @@ struct BauakteAreaView: View {
         ProjectSection(bauakte: bauakte, schema: schema, lists: lists, photos: content.photos.filter(\.isPhoto), onPhoto: { viewing = $0 }) {
             action = .project
         }
+        SiteConditionsSection(bauakte: bauakte, lists: lists, photos: content.photos.filter(\.isPhoto), canEdit: content.canEditBauakte,
+                              onPhoto: { viewing = $0 }) { action = .project }
     }
 
     // MARK: Kontakte

@@ -40,6 +40,44 @@
 			</VBox>
 		</grid:CSSGrid>
 
+		<!-- Baustellenbedingungen (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand; util/siteConditions.ts): ohne Bearbeiten
+		     sichtbar, leere Angaben entfallen -->
+		<VBox id="siteConditions" renderType="Bare" class="eoSiteConditions"
+			visible="{= ${akte>/siteConditionsFilled} === true || ${akte>/canEdit} === true }">
+			<HBox alignItems="Center" justifyContent="SpaceBetween" renderType="Bare" class="eoFreeTextHead">
+				<Title id="siteConditionsTitle" text="Baustellenbedingungen" level="H3" titleStyle="H5" class="eoKeyFactsTitle"/>
+				<Button icon="sap-icon://edit" type="Transparent" tooltip="Baustellenbedingungen bearbeiten" press=".onEditProject"
+					visible="{= ${akte>/canEdit} === true }"/>
+			</HBox>
+			<Text id="siteConditionsEmpty" text="Noch nichts erfasst." class="eoMuted" visible="{= (${akte>/siteConditions} || []).length === 0 }"/>
+			<grid:CSSGrid id="siteConditionGrid" items="{path: 'akte>/siteConditions', templateShareable: false}"
+				gridTemplateColumns="repeat(auto-fill, minmax(14rem, 1fr))" gridGap="0.5rem 1.5rem" visible="{= (${akte>/siteConditions} || []).length > 0 }">
+				<VBox renderType="Bare" class="eoSiteCondition">
+					<customData><core:CustomData key="condition" value="{akte>key}" writeToDom="true"/></customData>
+					<Label text="{akte>label}" wrapping="true"/>
+					<Text text="{akte>value}" class="eoSiteConditionValue"/>
+				</VBox>
+			</grid:CSSGrid>
+			<!-- Fotos zu Feldern der Basisdaten (Mischplatz) als Vorschaubilder; Datei-IDs in project.<feld>PhotoIds -->
+			<VBox id="fieldPhotos" items="{path: 'akte>/fieldPhotos', templateShareable: false}" renderType="Bare" class="eoFieldPhotoBlocks">
+				<VBox renderType="Bare" class="sapUiSmallMarginTop" visible="{= ${akte>photos}.length > 0 || ${akte>/canEdit} === true }">
+					<HBox alignItems="Center" renderType="Bare">
+						<Title text="{akte>label}" level="H4" titleStyle="H6"/>
+						<Button text="Fotos hinzufügen …" icon="sap-icon://add-photo" type="Transparent" press=".onAddFieldPhotos"
+							visible="{= ${akte>/canEdit} === true &amp;&amp; ${akte>photos}.length &lt; 20 }" class="sapUiSmallMarginBegin"/>
+					</HBox>
+					<Text text="Noch keine Fotos." class="eoMuted" visible="{= ${akte>photos}.length === 0 }"/>
+					<HBox items="{path: 'akte>photos', templateShareable: false}" wrap="Wrap" renderType="Bare" class="eoFieldPhotos">
+						<VBox renderType="Bare" class="eoFieldPhotoItem">
+							<Image src="{akte>url}" alt="{akte>alt}" width="7.5rem" height="5.5rem" densityAware="false" press=".onOpenFieldPhoto" class="eoFieldPhoto"/>
+							<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto aus dem Feld entfernen (bleibt unter Fotos)" press=".onRemoveFieldPhoto"
+								visible="{= ${akte>/canEdit} === true }"/>
+						</VBox>
+					</HBox>
+				</VBox>
+			</VBox>
+		</VBox>
+
 		<!-- Alle Basisdaten: übrige Kennwerte des Bauvorhabens aus dem Formular-Schema (Formular-Designer der Stammdaten) -->
 		<Title id="allBaseDataTitle" text="Alle Basisdaten" level="H3" titleStyle="H5" class="eoAllBaseDataTitle" visible="{= (${akte>/projectGroups} || []).length > 0 }"/>
 		<form:Form id="allBaseData" formContainers="{akte>/projectGroups}" editable="false" class="eoDenseForm">
@@ -53,25 +91,6 @@
 				</form:FormElement>
 			</form:FormContainer>
 		</form:Form>
-
-		<!-- Fotos zu Feldern der Basisdaten (Mischplatz); Datei-IDs in project.<feld>PhotoIds -->
-		<VBox id="fieldPhotos" items="{path: 'akte>/fieldPhotos', templateShareable: false}" renderType="Bare" class="eoFieldPhotoBlocks">
-			<VBox renderType="Bare" class="sapUiSmallMarginBottom">
-				<HBox alignItems="Center" renderType="Bare">
-					<Title text="{akte>label}" level="H3" titleStyle="H6"/>
-					<Button text="Fotos hinzufügen …" icon="sap-icon://add-photo" type="Transparent" press=".onAddFieldPhotos"
-						visible="{= ${akte>/canEdit} === true &amp;&amp; ${akte>photos}.length &lt; 20 }" class="sapUiSmallMarginBegin"/>
-				</HBox>
-				<Text text="Noch keine Fotos." class="eoMuted" visible="{= ${akte>photos}.length === 0 }"/>
-				<HBox items="{path: 'akte>photos', templateShareable: false}" wrap="Wrap" renderType="Bare" class="eoFieldPhotos">
-					<VBox renderType="Bare" class="eoFieldPhotoItem">
-						<Image src="{akte>url}" alt="{akte>alt}" width="7.5rem" height="5.5rem" densityAware="false" press=".onOpenFieldPhoto" class="eoFieldPhoto"/>
-						<Button icon="sap-icon://decline" type="Transparent" tooltip="Foto aus dem Feld entfernen (bleibt unter Fotos)" press=".onRemoveFieldPhoto"
-							visible="{= ${akte>/canEdit} === true }"/>
-					</VBox>
-				</HBox>
-			</VBox>
-		</VBox>
 
 		<form:SimpleForm editable="false" layout="ResponsiveGridLayout" columnsXL="4" columnsL="3" columnsM="2" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="12" emptySpanXL="0" emptySpanL="0" emptySpanM="0" adjustLabelSpan="false" singleContainerFullSize="false" breakpointXL="1400"
 			class="eoDenseForm">
@@ -90,6 +109,7 @@
 			<core:Title text="Termine"/>
 			<Label text="Beginn"/><Text text="{path: 'akte>/bauakte/plannedStart', formatter: 'fmt.date'}"/>
 			<Label text="Ende"/><Text text="{path: 'akte>/bauakte/plannedEnd', formatter: 'fmt.date'}"/>
+			<Label text="Wunschtermin" visible="{= !!${akte>/head/desiredDate} }"/><Text id="desiredDateText" text="{akte>/head/desiredDate}" visible="{= !!${akte>/head/desiredDate} }"/>
 			<Label text="Nächster"/><Text text="{= ${ov>/nextValue} === '–' || !${ov>/nextValue} ? 'nicht eingeplant' : ${ov>/nextValue} + ' ' + ${ov>/nextFooter} }"/>
 			<core:Title text="Dokumentation"/>
 			<Label text="Offen"/>

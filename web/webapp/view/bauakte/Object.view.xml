@@ -164,6 +164,11 @@
 						<Label text="{i18n>akte.next}"/>
 						<Text text="{akte>/kpi/nextText}" wrapping="true" maxLines="2" tooltip="{akte>/kpi/nextText}"/>
 					</VBox>
+					<!-- Wunsch des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung) -->
+					<VBox id="desiredDateField" class="eoHeadField" visible="{= !!${akte>/head/desiredDate} }">
+						<Label text="Wunschtermin"/>
+						<Text id="desiredDateHead" text="{akte>/head/desiredDate}" wrapping="false"/>
+					</VBox>
 					<VBox class="eoHeadField">
 						<Label text="Angelegt"/>
 						<Text text="{akte>/createdDate}" tooltip="{akte>/createdText}" wrapping="false"/>

@@ -224,6 +224,9 @@ struct BauakteDetailView: View {
                 highlights(content)
                 keyData(content, wide: wide)
                 remarks(content)
+                // Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand).
+                SiteConditionsSection(bauakte: content.bauakte, lists: lists, photos: content.photos.filter(\.isPhoto),
+                                      canEdit: !content.viewOnly, onPhoto: { viewing = $0 }) { action = .project }
                 siteNotes(content)
                 media(content, wide: wide)
                 // Lexware Office nur als Zeile; die Angaben stehen in einem eigenen Blatt.
@@ -297,9 +300,15 @@ struct BauakteDetailView: View {
             .accessibilityIdentifier("bauakteAddress")
             let today = !content.todayAssignments.isEmpty
             let priority = bauakte.project.priority.flatMap { $0 == .high || $0 == .urgent ? $0 : nil }
-            if today || priority != nil {
+            // Wunschtermin des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
+            let desired = SiteConditions.desiredDateText(bauakte.project)
+            if today || priority != nil || desired != nil {
                 ChipFlow(spacing: 6) {
                     if today { headerChip("Heute im Einsatz", symbol: "sun.max.fill", tint: Theme.accent, background: Theme.accentSoft) }
+                    if let desired {
+                        headerChip("Wunschtermin \(desired)", symbol: "calendar.badge.clock", tint: Theme.accent, background: Theme.accentSoft)
+                            .accessibilityIdentifier("desiredDateChip")
+                    }
                     if let priority {
                         headerChip("Priorität \(priority.title.lowercased())", symbol: "flag.fill", tint: Theme.warning, background: Theme.warningSoft)
                     }
