@@ -1311,7 +1311,7 @@ struct BauakteDetailView: View {
             case "kamera-serie", "kamera-geschoss": action = .photo
             case "messung-neu": action = .measurement
             case "mangel-neu": action = .defect
-            case "basisdaten-neu": action = .project
+            case "basisdaten-neu", "basisdaten-heizung": action = .project
             case "basisdaten-bedingungen": action = .projectConditions
             case "basisdaten-beteiligte": action = .projectParties
             case "basisdaten-schnell": if quickField == nil { quickField = schema?.keyFields.first }

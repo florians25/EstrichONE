@@ -502,6 +502,8 @@ struct DispatchView: View {
             case "dispo-fahrzeug": sheet = .swap(crew: crew, vehicle: true)
             case "dispo-kolonnen": sheet = .swapCrews(crew: crew)
             case "dispo-freigabe": sheet = .release
+            // Kurzmeldung nach dem Freigeben (Darstellung der Meldung über dem Tagesstreifen).
+            case "dispo-meldung": toast = "Plan freigegeben"
             default: break
             }
         }

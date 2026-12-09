@@ -320,7 +320,7 @@ object DemoData {
             "strengthClass" to listOf("C20-F3", "C25-F4", "C30-F5", "C35-F5", "CA-C25-F4", "CA-C30-F5").map { Triple(it, it, null) },
             "priority" to listOf(Triple("low", "Niedrig", null), Triple("normal", "Normal", null), Triple("high", "Hoch", null), Triple("urgent", "Dringend", null)),
             "heatingType" to listOf(Triple("water", "Warmwasser-Fußbodenheizung", null), Triple("electric", "Elektrische Fußbodenheizung", null),
-                Triple("cooling", "Fußbodenkühlung", null)),
+                Triple("cooling", "Fußbodenkühlung", null), Triple("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", null)),
             "residualSand" to listOf(Triple("container", "Container", null), Triple("bigPack", "BigPack", null), Triple("staysOnSite", "Bleibt vor Ort", null)),
         )
         var counter = 0

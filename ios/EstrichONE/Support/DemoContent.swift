@@ -449,7 +449,8 @@ struct DemoContent: Sendable {
                                ("CA-C25-F4", "CA-C25-F4", nil), ("CA-C30-F5", "CA-C30-F5", nil)]),
             ("priority", [("low", "Niedrig", nil), ("normal", "Normal", nil), ("high", "Hoch", nil), ("urgent", "Dringend", nil)]),
             ("heatingType", [("water", "Warmwasser-Fußbodenheizung", nil), ("electric", "Elektrische Fußbodenheizung", nil),
-                             ("cooling", "Fußbodenkühlung", nil)]),
+                             ("cooling", "Fußbodenkühlung", nil),
+                             ("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", nil)]),
             ("residualSand", [("container", "Container", nil), ("bigPack", "BigPack", nil), ("staysOnSite", "Bleibt vor Ort", nil)]),
         ]
         var result: [[String: Any]] = []
