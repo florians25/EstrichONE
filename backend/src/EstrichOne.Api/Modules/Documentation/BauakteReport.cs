@@ -447,9 +447,10 @@ internal sealed class BauakteReportBuilder(
 
     /// <summary>
     /// Basisdaten auf Seite 1 des Bauakte-Berichts im Stil eines ERP-Lieferscheins: oben der Steckbrief als zweispaltiges Feldraster
-    /// (Nummer, Status, Baustelle, Kunde, Ansprechpartner vor Ort, Zuständig, Ausführung, nächster Einsatz, Fläche, Estrich, Heizestrich,
-    /// offene Punkte, Belegreife), danach immer der Block „Bemerkungen“ (auch leer), dann alle übrigen Stammdaten in Abschnitten mit Kopf und
-    /// Linie: Bauvorhaben, Baustelle, Kunde, Beteiligte, Flächen nach Geschoss, Termine und Prüfungen, Kennwerte, Lexware Office, Erfassung.
+    /// (Nummer, Status, Baustelle, Kunde, Ansprechpartner vor Ort, Zuständig, Ausführung, Wunschtermin, nächster Einsatz, Fläche, Estrich,
+    /// Heizestrich, offene Punkte, Belegreife), danach immer der Block „Bemerkungen“ (auch leer), dann „Baustellenbedingungen“ (Zugang, Anlieferung,
+    /// Mischplatz mit kleinen Fotos, Wasser, Strom, Restsand; <see cref="SiteConditions"/>), dann alle übrigen Stammdaten in Abschnitten mit Kopf
+    /// und Linie: Bauvorhaben, Baustelle, Kunde, Beteiligte, Flächen nach Geschoss, Termine und Prüfungen, Kennwerte, Lexware Office, Erfassung.
     /// Jede Angabe steht nur einmal; leere Angaben entfallen, „nicht erfasst“ nur dort, wo das Fehlen auf der Baustelle zählt.
     /// Einsatzplanung, Aufgaben und Mängel und Lexware Office nur mit eingeschaltetem Modul und Leserecht, Erstbegehung und Belegreife nur
     /// mit Modul. Preise und Beträge enthält die Seite nicht.
@@ -544,6 +545,18 @@ internal sealed class BauakteReportBuilder(
 
         profile.InsertRange(0, key);
 
+        // Wunschtermin des Kunden gleich bei der Ausführung (sofern nicht schon unter den Wichtigsten Angaben).
+        if (data?.Project.DesiredDate is { } desired && !keyKeys.Contains("desiredDate"))
+        {
+            var at = profile.FindIndex(f => f.Label == period.Label);
+            profile.Insert(at < 0 ? key.Count : at + 1, new("Wunschtermin", Date(desired)));
+        }
+
+        // Baustellenbedingungen als eigener Block; was schon unter den Wichtigsten Angaben steht, entfällt hier.
+        var conditions = SiteConditions.Of(data?.Project, keyLists)
+            .Where(l => !SiteConditions.Fields[l.Key].All(keyKeys.Contains)).Select(l => new Field(l.Label, l.Value)).ToList();
+        var conditionFields = SiteConditions.Fields.Values.SelectMany(k => k).Append("desiredDate").ToHashSet(StringComparer.Ordinal);
+
         // Bemerkungen (immer als eigener Block): Storno- und Prüfgrund, Hinweise und Zugang, Beschreibung, mehrzeilige Felder des Formulars.
         var remarks = new List<Field>();
         if (info.Phase == BauaktePhase.Cancelled)
@@ -580,15 +593,10 @@ internal sealed class BauakteReportBuilder(
             foreach (var group in fields.Where(f => f.Path is { } path && path.StartsWith("project.", StringComparison.Ordinal)).GroupBy(f => f.Group ?? "Weitere Angaben"))
             {
                 var items = new List<Field>();
-                foreach (var f in group.Where(f => !keyKeys.Contains(f.Key)))
+                // Wunschtermin und Baustellenbedingungen stehen im Steckbrief bzw. im eigenen Block.
+                foreach (var f in group.Where(f => !keyKeys.Contains(f.Key) && !(conditionFields.Contains(f.Key) && f.Path == $"project.{f.Key}")))
                 {
                     if (Read(json, f.Path!["project.".Length..]) is not { } v)
-                    {
-                        continue;
-                    }
-
-                    // „Wo“ bei Wasser und Strom entfällt bei „nein“ (der Server leert es dann ohnehin).
-                    if ((f.Key == "waterOnSiteLocation" && data.Project.WaterOnSite == false) || (f.Key == "powerOnSiteLocation" && data.Project.PowerOnSite == false))
                     {
                         continue;
                     }
@@ -621,8 +629,8 @@ internal sealed class BauakteReportBuilder(
             }
         }
 
-        // Fotos zum Mischplatz (Basisdaten, Baustellenbedingungen): kleine Bildreihe unter „Baustelle“.
-        var mixingPhotos = new List<ReportPhoto>();
+        // Fotos zum Mischplatz: kleine Vorschaubilder im Block „Baustellenbedingungen“.
+        var mixingPhotos = new List<PdfImage>();
         if (data?.Project.MixingSitePhotoIds is { Count: > 0 } mixingIds)
         {
             var files = await db.Set<FileRecord>().AsNoTracking()
@@ -630,12 +638,13 @@ internal sealed class BauakteReportBuilder(
                 .ToListAsync(cancellationToken);
             foreach (var file in files.OrderBy(f => mixingIds.ToList().IndexOf(f.Id)))
             {
-                mixingPhotos.Add(new ReportPhoto(await photoSource.LoadAsync(file, cancellationToken),
-                    $"Mischplatz, Foto {mixingPhotos.Count + 1}", [PdfReport.DateTime(file.CapturedAt ?? file.CreatedAt), file.Caption]));
+                if ((await photoSource.LoadThumbnailAsync(file, cancellationToken)).Image is { } image)
+                {
+                    mixingPhotos.Add(image);
+                }
             }
         }
 
-        var photosPerRow = (await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow;
 
         // Kunde (Name steht im Steckbrief)
         var customer = new List<Field>();
@@ -712,18 +721,40 @@ internal sealed class BauakteReportBuilder(
                 AddFields(section, width, remarks, columns: 1);
             }
 
+            if (conditions.Count > 0 || mixingPhotos.Count > 0)
+            {
+                SectionHead(section, "Baustellenbedingungen");
+                AddFields(section, width, conditions);
+                if (mixingPhotos.Count > 0)
+                {
+                    // Kleine Vorschaubilder in einer Reihe (wie im Bautagebuch); die großen Fotos stehen unter „Fotos“.
+                    SubHead(section, "Fotos zum Mischplatz");
+                    const double size = 2.6;
+                    var holder = section.AddParagraph();
+                    holder.Format.SpaceBefore = Unit.FromPoint(3);
+                    holder.Format.LineSpacingRule = LineSpacingRule.Single;
+                    var perLine = Math.Max(1, (int)Math.Floor(width / (size + 0.2)));
+                    for (var i = 0; i < mixingPhotos.Count; i++)
+                    {
+                        if (i > 0)
+                        {
+                            if (i % perLine == 0)
+                            {
+                                holder.AddLineBreak();
+                            }
+                            else
+                            {
+                                holder.AddSpace(2);
+                            }
+                        }
+
+                        PdfImages.Add(holder, mixingPhotos[i], size, size);
+                    }
+                }
+            }
+
             Block("Bauvorhaben", project);
             Block("Baustelle", site);
-            if (mixingPhotos.Count > 0)
-            {
-                if (Filled(site).Count == 0)
-                {
-                    SectionHead(section, "Baustelle");
-                }
-
-                SubHead(section, "Fotos zum Mischplatz");
-                ReportPhotos.AddGrid(section, width, Math.Max(photosPerRow, 3), mixingPhotos);
-            }
             if (customer.Count > 0 || persons.Count > 0)
             {
                 SectionHead(section, "Kunde");

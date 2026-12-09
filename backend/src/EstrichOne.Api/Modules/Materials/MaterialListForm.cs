@@ -17,12 +17,14 @@ internal sealed record MaterialListItem(string Description, string? Detail, stri
 /// <param name="Project">Bauvorhaben (Nummer und Bezeichnung, Anschrift in der zweiten Zeile).</param>
 /// <param name="Section">Gewerk oder Abschnitt.</param>
 /// <param name="Notes">Hinweise (Zufahrt, Kran, Lagerplatz), mehrzeilig.</param>
+/// <param name="Conditions">Baustellenbedingungen für die Anlieferung (Sattelzug, Zugang, Mischplatz, Restsand), eine Zeile je Angabe.</param>
 internal sealed record MaterialListSheet(
     PdfCompany Company, string? Project, string? ListNumber, string? Section, string? Date, string? CreatedBy, IReadOnlyList<MaterialListItem> Items,
-    string? DeliveryDate, string? DeliveryAddress, string? SiteContact, string? Notes);
+    string? DeliveryDate, string? DeliveryAddress, string? SiteContact, string? Notes, string? Conditions = null);
 
 /// <summary>
-/// Materialliste als Formular (A4 hoch, durchgehend Courier Prime): Kopf mit Titel und Firmenlogo, Kopffelder mit Schreiblinien, Materialtabelle
+/// Materialliste als Formular (A4 hoch, durchgehend Courier Prime): Kopf mit Titel und Firmenlogo, Kopffelder mit Schreiblinien, darunter
+/// „Anlieferung und Baustelle“ (Sattelzug, Zugang, Mischplatz, Restsand; nur wenn erfasst), Materialtabelle
 /// mit Ankreuzspalten „Bestellt“ und „Geliefert“, aufgefüllt mit leeren Zeilen bis die Seite voll ist, darunter Liefertermin, Lieferadresse,
 /// Ansprechpartner, Hinweise und zwei Unterschriftslinien. Bei vielen Positionen folgen Seiten mit wiederholtem Tabellenkopf; Hinweise und
 /// Unterschriften stehen nur auf der letzten Seite. Fußlinie mit „Blatt x von y“.
@@ -72,6 +74,7 @@ internal static class MaterialListForm
             ("BETRIEB", sheet.Company.Name), ("BAUVORHABEN", sheet.Project), ("LISTEN-NR.", sheet.ListNumber),
             ("GEWERK / ABSCHNITT", sheet.Section), ("DATUM", sheet.Date), ("ERSTELLT VON", sheet.CreatedBy),
         ]);
+        MaterialForm.WideField(section, "ANLIEFERUNG UND BAUSTELLE", sheet.Conditions);
         MaterialForm.Space(section, 10);
         MaterialForm.Heading(section.AddParagraph("MATERIAL"), 8);
         MaterialForm.Space(section, 2);

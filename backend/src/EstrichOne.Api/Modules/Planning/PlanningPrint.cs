@@ -1,6 +1,7 @@
 using EstrichOne.Api.Infrastructure.Pdf;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
+using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using MigraDoc.DocumentObjectModel;
@@ -13,7 +14,7 @@ namespace EstrichOne.Api.Modules.Planning;
 
 /// <summary>
 /// Kolonnenplan als PDF zum Aushang oder für die Kolonnen: Woche (Querformat, Zeilen Kolonnen oder Mitarbeiter,
-/// Spalten Tage) oder Tag (je Kolonne die Einsätze mit Adresse, Team, Geräten und Hinweisen). Abwesenheiten und
+/// Spalten Tage) oder Tag (je Kolonne die Einsätze mit Adresse, Baustellenbedingungen, Team, Geräten und Hinweisen). Abwesenheiten und
 /// Konflikte (Doppelbelegung) sind markiert.
 /// </summary>
 internal static class PlanningPrint
@@ -44,10 +45,10 @@ internal static class PlanningPrint
             .RequirePermission(Permissions.PlanningRead);
     }
 
-    /// <summary>Arbeitsplan: je Tag die Einsätze mit Uhrzeit, Baustelle, Tätigkeit, Kolonne/Team und Geräten; Abwesende (ohne Gründe).</summary>
+    /// <summary>Arbeitsplan: je Tag die Einsätze mit Uhrzeit, Baustelle mit Baustellenbedingungen, Tätigkeit, Kolonne/Team und Geräten; Abwesende (ohne Gründe).</summary>
     private static async Task<FileContentHttpResult> WorkPlanAsync(
-        PlanningService service, IPdfBranding branding, ICurrentUser currentUser, TimeProvider clock, CancellationToken cancellationToken,
-        [FromQuery] DateOnly? from = null, [FromQuery] int? days = null, [FromQuery] Guid? crewId = null, [FromQuery] bool mine = false)
+        PlanningService service, IPdfBranding branding, ICurrentUser currentUser, IBauakteSiteConditions siteConditions, TimeProvider clock,
+        CancellationToken cancellationToken, [FromQuery] DateOnly? from = null, [FromQuery] int? days = null, [FromQuery] Guid? crewId = null, [FromQuery] bool mine = false)
     {
         var start = from ?? DateOnly.FromDateTime(clock.GetLocalNow().Date);
         var count = Math.Clamp(days ?? 7, 1, 31);
@@ -57,6 +58,7 @@ internal static class PlanningPrint
         var title = $"Arbeitsplan {start:dd.MM.} bis {end:dd.MM.yyyy}";
         var (document, section) = Create(title, "Planung", company, landscape: true);
         var assignments = range.Assignments.Where(a => crewId is null || a.CrewId == crewId).ToList();
+        var conditions = await siteConditions.GetAsync([.. assignments.Select(a => a.BauakteId)], cancellationToken);
         Head(section, title,
         [
             ("Kolonne", crewId is null ? null : assignments.Select(a => a.CrewName).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))),
@@ -84,12 +86,13 @@ internal static class PlanningPrint
                     ("Tätigkeit", 6.0, ParagraphAlignment.Left), ("Kolonne / Team", 6.0, ParagraphAlignment.Left), ("Geräte", 4.0, ParagraphAlignment.Left));
                 foreach (var a in jobs)
                 {
-                    AddRow(table,
+                    var row = AddRow(table,
                         a.StartTime is { } s ? $"{s:HH\\:mm}{(a.EndTime is { } e ? $" bis {e:HH\\:mm}" : string.Empty)}" : "ganztags",
                         string.Join("\n", new[] { $"{a.BauakteNumber} {a.BauakteTitle}".Trim(), a.BauakteAddress }.Where(v => !string.IsNullOrWhiteSpace(v))),
                         a.Activity,
                         string.Join("\n", new[] { a.CrewName, string.Join(", ", a.People.Select(p => p.Name)) }.Where(v => !string.IsNullOrWhiteSpace(v))),
                         a.Resources.Count > 0 ? string.Join(", ", a.Resources.Select(r => r.Name)) : "–");
+                    DispatchPrint.AddConditions(row.Cells[1], conditions.GetValueOrDefault(a.BauakteId)?.Lines);
                 }
             }
 
@@ -105,8 +108,8 @@ internal static class PlanningPrint
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CreateAsync(
-        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, TimeProvider clock, CancellationToken cancellationToken,
-        [FromQuery] DateOnly? from = null, [FromQuery] string? mode = null, [FromQuery] string? rows = null, [FromQuery] bool weekend = false)
+        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, IBauakteSiteConditions siteConditions, TimeProvider clock,
+        CancellationToken cancellationToken, [FromQuery] DateOnly? from = null, [FromQuery] string? mode = null, [FromQuery] string? rows = null, [FromQuery] bool weekend = false)
     {
         var today = DateOnly.FromDateTime(clock.GetLocalNow().Date);
         var day = mode?.ToLowerInvariant() == "day";
@@ -153,6 +156,7 @@ internal static class PlanningPrint
 
         if (day)
         {
+            var conditions = await siteConditions.GetAsync([.. range.Assignments.Select(a => a.BauakteId)], cancellationToken);
             foreach (var (name, match, people) in lanes)
             {
                 var items = range.Assignments.Where(match).OrderBy(a => a.StartTime).ToList();
@@ -181,6 +185,7 @@ internal static class PlanningPrint
                     var row = AddRow(table, Time(a), $"{a.BauakteNumber} {a.BauakteTitle}\n{a.BauakteAddress}".Trim(),
                         $"{KindText.GetValueOrDefault(a.Kind)}: {a.Activity}{(string.IsNullOrWhiteSpace(a.Notes) ? string.Empty : $"\n{a.Notes}")}",
                         string.Join("\n", new[] { string.Join(", ", a.People.Select(p => p.Name)), string.Join(", ", a.Resources.Select(r => r.Name)) }.Where(v => v.Length > 0)));
+                    DispatchPrint.AddConditions(row.Cells[1], conditions.GetValueOrDefault(a.BauakteId)?.Lines);
                     Warn(row.Cells[1], a);
                 }
             }

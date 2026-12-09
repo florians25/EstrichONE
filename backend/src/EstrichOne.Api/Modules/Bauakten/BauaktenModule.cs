@@ -21,6 +21,7 @@ public sealed class BauaktenModule : IModule
         services.AddScoped<BauakteCommands>();
         services.AddScoped<IBauakteHintSource, BauakteOwnHints>();
         services.AddScoped<IBauakteSummaries, BauakteSummaries>();
+        services.AddScoped<IBauakteSiteConditions, BauakteSiteConditionsSource>();
         services.AddScoped<IBauakteFactory, BauakteFactory>();
         services.AddScoped<BauakteAutoStatus>();
         services.AddScoped<IBauakteAutoStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());

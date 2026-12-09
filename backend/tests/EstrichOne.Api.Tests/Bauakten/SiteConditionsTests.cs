@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Bauakten;
+using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Organization;
 using EstrichOne.Api.Tests.Support;
 using EstrichOne.Api.Tests.Sync;
@@ -198,7 +199,7 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Report_ShowsConditionsUnderSite_WithMixingSitePhotos()
+    public async Task Report_ShowsConditionsBlock_WithMixingSitePhotos_AndDesiredDateWithTheDates()
     {
         var created = await CreateAsync(Conditions(), "EFH Bedingungen");
         var photo = await UploadAsync(created.Id);
@@ -215,20 +216,112 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
         using var response = await _admin.GetAsync(new Uri($"/api/v1/bauakten/{created.Id}/report.pdf?parts=uebersicht", UriKind.Relative), Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
+        PdfText.Of(pdf, "bedingungen-bauakte");
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
         var text = System.Text.RegularExpressions.Regex.Replace(string.Join(' ', document.GetPages().Select(p =>
             UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(p))).Replace("­", string.Empty, StringComparison.Ordinal), @"\s+", " ");
         foreach (var value in new[]
                  {
-                     "Baustelle", "Zugang zum Gebäude Schlüssel beim Nachbarn", "Mischplatz Hofeinfahrt links", "Anlieferung mit Sattelzug möglich nein",
-                     "Hinweise zur Anlieferung Zufahrt nur bis 7,5 t", "Ort Wasseranschluss Außenhahn Garage", "Restsand BigPack", "Wunschtermin 15.03.2027",
-                     "Geschosse KG, EG, Garage", "Fotos zum Mischplatz", "Mischplatz, Foto 1",
+                     "Baustellenbedingungen", "Zugang zum Gebäude Schlüssel beim Nachbarn", "Mischplatz Hofeinfahrt links",
+                     "Anlieferung kein Sattelzug, Zufahrt nur bis 7,5 t", "Wasser vor Ort ja, Außenhahn Garage", "Strom vor Ort ja, Baustromverteiler Einfahrt",
+                     "Restsand BigPack", "Wunschtermin 15.03.2027", "Geschosse KG, EG, Garage", "Fotos zum Mischplatz",
                  })
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Bauakte-PDF");
         }
 
+        // Jede Angabe nur einmal: nicht zusätzlich unter „Baustelle“ als einzelne Formularfelder.
+        foreach (var label in new[] { "Hinweise zur Anlieferung", "Ort Wasseranschluss", "Anlieferung mit Sattelzug möglich" })
+        {
+            text.ShouldNotContain(label);
+        }
+
         document.GetPage(1).GetImages().Count().ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public void Lines_AreReadable_InFixedOrder_AndMarkMissingWaterAndPowerOnlyWhenSomethingIsRecorded()
+    {
+        var lines = SiteConditions.Of(new BauakteProject(BuildingAccess: " Schlüssel beim Nachbarn ", SemiTrailerAccess: true, SemiTrailerNote: "Wendeplatz am Hof",
+            MixingSitePhotoIds: [Guid.CreateVersion7(), Guid.CreateVersion7()], WaterOnSite: true, WaterOnSiteLocation: "Außenhahn Garage", ResidualSand: "container"),
+            key => key == "container" ? "Container" : key);
+        lines.Select(l => $"{l.Label}: {l.Value}").ShouldBe(
+        [
+            "Zugang zum Gebäude: Schlüssel beim Nachbarn", "Anlieferung: Sattelzug möglich, Wendeplatz am Hof", "Mischplatz: 2 Fotos",
+            "Wasser vor Ort: ja, Außenhahn Garage", "Strom vor Ort: nicht erfasst", "Restsand: Container",
+        ]);
+
+        SiteConditions.Of(new BauakteProject(PowerOnSite: false), k => k).Select(l => $"{l.Label}: {l.Value}")
+            .ShouldBe(["Wasser vor Ort: nicht erfasst", "Strom vor Ort: nein"]);
+        SiteConditions.Of(new BauakteProject(ScreedType: "ct"), k => k).ShouldBeEmpty();
+        SiteConditions.Of(null, k => k).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task CrewAndDeliveryPrintouts_ShowTheConditions_AndTheDispatchBoardCarriesThem()
+    {
+        var created = await CreateAsync(Conditions(), "EFH Sonnenhang");
+        var crewId = Guid.CreateVersion7();
+        using (var crew = await _admin.PutAsJsonAsync($"/api/v1/planning/crews/{crewId}", new { name = "Kolonne Süd", memberUserIds = Array.Empty<Guid>() }, Ct))
+        {
+            crew.StatusCode.ShouldBe(HttpStatusCode.OK, await crew.Content.ReadAsStringAsync(Ct));
+        }
+
+        using (var assignment = await _admin.PutAsJsonAsync($"/api/v1/planning/assignments/{Guid.CreateVersion7()}",
+                   new { bauakteId = created.Id, day = "2027-03-16", startTime = "07:00:00", activity = "Estrich einbringen EG", crewId }, Ct))
+        {
+            assignment.StatusCode.ShouldBe(HttpStatusCode.OK, await assignment.Content.ReadAsStringAsync(Ct));
+        }
+
+        var board = (await _admin.GetFromJsonAsync<EstrichOne.Api.Modules.Planning.DispatchBoard>("/api/v1/planning/dispatch/2027-03-16", TestJson.Options, Ct))!;
+        board.Sites.ShouldHaveSingleItem().Conditions.ShouldNotBeNull().Select(c => c.Key)
+            .ShouldBe(["buildingAccess", "delivery", "mixingSite", "water", "power", "residualSand"]);
+
+        string[] crewFacts = ["Zugang zum Gebäude: Schlüssel beim Nachbarn", "Wasser vor Ort: ja, Außenhahn Garage", "Strom vor Ort: ja, Baustromverteiler Einfahrt",
+            "Restsand: BigPack", "Anlieferung: kein Sattelzug, Zufahrt nur bis 7,5 t"];
+        foreach (var (url, sample) in new[]
+                 {
+                     ("/api/v1/planning/dispatch/2027-03-16/print.pdf", "bedingungen-wer-faehrt-wohin"),
+                     ("/api/v1/planning/print.pdf?mode=day&from=2027-03-16", "bedingungen-tageseinteilung"),
+                     ("/api/v1/planning/work-plan.pdf?from=2027-03-16&days=1", "bedingungen-arbeitsplan"),
+                 })
+        {
+            var text = Flat(PdfText.Of(await _admin.GetByteArrayAsync(new Uri(url, UriKind.Relative), Ct), sample));
+            foreach (var fact in crewFacts)
+            {
+                text.ShouldContain(fact, customMessage: $"„{fact}“ fehlt in {sample}");
+            }
+        }
+
+        // Material- und Kommissionierliste: was für die Anlieferung zählt, ohne Wasser und Strom.
+        using (var modules = await _admin.PutAsJsonAsync("/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["orders"] = true } }, Ct))
+        {
+            modules.StatusCode.ShouldBe(HttpStatusCode.OK, await modules.Content.ReadAsStringAsync(Ct));
+        }
+
+        using (var line = await _admin.PutAsJsonAsync($"/api/v1/material-requests/lines/{Guid.CreateVersion7()}",
+                   new { bauakteId = created.Id, description = "Randdämmstreifen 8 mm", quantity = 10, unit = "Rolle" }, Ct))
+        {
+            line.StatusCode.ShouldBe(HttpStatusCode.OK, await line.Content.ReadAsStringAsync(Ct));
+        }
+
+        foreach (var (url, sample) in new[]
+                 {
+                     ($"/api/v1/material-requests/list.pdf?bauakteId={created.Id}", "bedingungen-materialliste"),
+                     ("/api/v1/material-requests/list.pdf", "bedingungen-kommissionierliste"),
+                 })
+        {
+            var text = Flat(PdfText.Of(await _admin.GetByteArrayAsync(new Uri(url, UriKind.Relative), Ct), sample));
+            foreach (var fact in new[] { "ANLIEFERUNG UND BAUSTELLE", "Anlieferung: kein Sattelzug, Zufahrt nur bis 7,5 t", "Zugang zum Gebäude: Schlüssel beim",
+                         "Mischplatz: Hofeinfahrt links", "Restsand: BigPack" })
+            {
+                text.ShouldContain(fact, customMessage: $"„{fact}“ fehlt in {sample}");
+            }
+
+            text.ShouldNotContain("Wasser vor Ort");
+        }
+
+        static string Flat(string text) => System.Text.RegularExpressions.Regex.Replace(text.Replace("\u00AD", string.Empty, StringComparison.Ordinal), @"\s+", " ");
     }
 
     private async Task<Guid> UploadAsync(Guid bauakte)

@@ -11,7 +11,9 @@ internal sealed record PickingItem(string Key, string Description, string? Detai
 
 /// <summary>Block einer Bauakte: Kopfangaben und Positionen. Angaben ohne Wert bleiben leer.</summary>
 /// <param name="Project">Bauakte-Nummer und Bauvorhaben.</param>
-internal sealed record PickingBlock(string Project, string? Address, string? DeliveryDate, string? Contact, string? Notes, IReadOnlyList<PickingItem> Items);
+/// <param name="Conditions">Baustellenbedingungen für die Anlieferung (Sattelzug, Zugang, Mischplatz, Restsand), eine Zeile je Angabe.</param>
+internal sealed record PickingBlock(string Project, string? Address, string? DeliveryDate, string? Contact, string? Notes, IReadOnlyList<PickingItem> Items,
+    string? Conditions = null);
 
 /// <summary>Inhalt der Kommissionierliste.</summary>
 /// <param name="Selection">Auswahl der Disposition (Stand, Filter), z. B. „Angefordert“.</param>
@@ -19,7 +21,7 @@ internal sealed record PickingSheet(PdfCompany Company, string? Date, string? Cr
 
 /// <summary>
 /// Kommissionierliste der Disposition als Formular im Stil der Materialliste (A4 hoch, Courier Prime, geschlossene Rahmen): Kopffelder,
-/// je Bauakte ein gerahmter Block mit Bauvorhaben, Lieferadresse, Liefertermin und Ansprechpartner über der Tabelle (Block und Spaltenkopf werden
+/// je Bauakte ein gerahmter Block mit Bauvorhaben, Lieferadresse, Liefertermin, Ansprechpartner sowie Anlieferung und Baustelle über der Tabelle (Block und Spaltenkopf werden
 /// auf Folgeseiten wiederholt) mit Ankreuzspalte „Gepackt“, am Ende die Zusammenstellung je Material über alle Bauakten mit Ankreuzspalte
 /// „Bereit“, Hinweisfeld und die Unterschriften „Kommissioniert durch“ und „Geprüft / verladen durch“.
 /// </summary>
@@ -100,6 +102,13 @@ internal static class PickingListForm
         MaterialForm.Field(second.Cells[0], "LIEFERADRESSE", block.Address, left);
         second.Cells[2].MergeRight = Columns.Length - 3;
         MaterialForm.Field(second.Cells[2], "ANSPRECHPARTNER VOR ORT", block.Contact, right);
+        if (!string.IsNullOrWhiteSpace(block.Conditions))
+        {
+            var conditions = InfoRow(table);
+            conditions.Cells[0].MergeRight = Columns.Length - 1;
+            MaterialForm.Field(conditions.Cells[0], "ANLIEFERUNG UND BAUSTELLE", block.Conditions, MaterialForm.Width - 0.3);
+        }
+
         if (!string.IsNullOrWhiteSpace(block.Notes))
         {
             var notes = InfoRow(table);
