@@ -865,6 +865,22 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("description");
 
+                    b.Property<int>("GeocodeAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("geocode_attempts");
+
+                    b.Property<DateTimeOffset?>("GeocodeRetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("geocode_retry_at");
+
+                    b.Property<string>("GeocodeState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("None")
+                        .HasColumnName("geocode_state");
+
                     b.Property<bool>("InitialInspectionWaived")
                         .HasColumnType("boolean")
                         .HasColumnName("initial_inspection_waived");
@@ -890,6 +906,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision")
                         .HasColumnName("latitude");
+
+                    b.Property<string>("LocationSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("None")
+                        .HasColumnName("location_source");
 
                     b.Property<double?>("Longitude")
                         .HasColumnType("double precision")
@@ -1022,6 +1046,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.HasIndex("UpdatedAt")
                         .HasDatabaseName("ix_bauakten_updated_at");
 
+                    b.HasIndex("GeocodeState", "GeocodeRetryAt")
+                        .HasDatabaseName("ix_bauakten_geocode_state_geocode_retry_at")
+                        .HasFilter("geocode_state IN ('Pending', 'Failed', 'Disabled')");
+
                     b.ToTable("bauakten", (string)null);
                 });
 
@@ -1077,6 +1105,38 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_bauakte_sections_bauakte_id");
 
                     b.ToTable("bauakte_sections", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Bauakten.GeocodeCacheEntry", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(700)
+                        .HasColumnType("character varying(700)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Found")
+                        .HasColumnType("boolean")
+                        .HasColumnName("found");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.HasKey("Key")
+                        .HasName("pk_geocode_cache");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_geocode_cache_created_at");
+
+                    b.ToTable("geocode_cache", (string)null);
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Bauakten.Note", b =>

@@ -4,7 +4,7 @@ import {
   syncInitial, syncStateText, uniquePairs, voucherNumber, voucherStatus, voucherSummary, voucherTypeText, type LexwareReconciliation,
   customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus,
   changeSyncHelp, changeSyncOptions, changeSyncStand, changeSyncState, deviationSummary, deviationValue, pdfAvailable, PDF_DRAFT_HINT, resolveRequest,
-  voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, bauakteLexwareButton, LEXWARE_NOT_CONFIGURED_HINT, splitCandidates, candidatesInfo, type BauakteLexware,
+  voucherPdfPath, voucherTitle, type LexwareSyncState, bauakteLexwareBlock, splitCandidates, candidatesInfo, type BauakteLexware,
   creationProblem, creationStateText, enableSyncQuestion, existsQuestion, LEXWARE_CHECK_RUNNING, UNCHECKED_QUESTION, lexwareCandidateAction, lexwareCandidateLine, lexwareCheckActive, lexwareCheckRequest, lexwareCheckText, LEXWARE_EXISTS_WARNING,
 } from '../webapp/util/lexware';
 import { adminAreas, matchesArea } from '../webapp/util/adminCatalog';
@@ -313,24 +313,29 @@ describe('Lexware Office: Vorschläge beim Zuordnen', () => {
   });
 });
 
-describe('Lexware Office: Schaltfläche im Kopf der Bauakte', () => {
-  const voucher = { id: 'v1' } as unknown as BauakteLexware['vouchers'][number];
-
-  it('ohne geladene Daten bedienbar und ohne Zähler', () => {
-    expect(bauakteLexwareButton(null)).toMatchObject({ text: 'Lexware', configured: true, count: 0 });
+describe('Lexware Office: Reiter der Bauakte statt eigenem Fenster', () => {
+  it('Reiter vor Subunternehmer, nur mit Modul und Recht, keine Schaltfläche und kein Fenster im Kopf', async () => {
+    const { readFileSync } = await import('node:fs');
+    const view = readFileSync(`${process.cwd()}/webapp/view/bauakte/Object.view.xml`, 'utf8');
+    const sections = [...view.matchAll(/<uxap:ObjectPageSection id="([^"]+)"/g)].map((m) => m[1]);
+    expect(sections.slice(-2)).toEqual(['rechnungen', 'subunternehmer']);
+    const tab = view.slice(view.indexOf('<uxap:ObjectPageSection id="rechnungen"'), view.indexOf('<uxap:ObjectPageSection id="subunternehmer"'));
+    expect(tab).toContain('${session>/modules/lexware} === true');
+    expect(tab).toContain('${session>/permissions/invoices.read} === true');
+    expect(tab).toContain('estrichone.view.bauakte.sections.Invoices');
+    expect(view).not.toMatch(/lexwareButton|lexwareDialog|onLexware/);
   });
 
-  it('zählt die zugeordneten Belege', () => {
-    expect(bauakteLexwareButton({ configured: true, vouchers: [] })).toMatchObject({ text: 'Lexware', count: 0 });
-    const one = bauakteLexwareButton({ configured: true, vouchers: [voucher] });
-    expect(one).toMatchObject({ text: 'Lexware (1)', count: 1 });
-    expect(one.tooltip).toContain('den zugeordneten Beleg');
-    expect(bauakteLexwareButton({ configured: true, vouchers: [voucher, voucher, voucher] }).tooltip).toContain('die 3 zugeordneten Belege');
-  });
-
-  it('ohne Einrichtung gesperrt mit Hinweis, wo der Schlüssel hinterlegt wird', () => {
-    expect(bauakteLexwareButton({ configured: false, vouchers: [] })).toEqual({ text: 'Lexware', configured: false, count: 0, tooltip: LEXWARE_NOT_CONFIGURED_HINT });
-    expect(LEXWARE_NOT_CONFIGURED_HINT).not.toMatch(/[–—·]/);
+  it('Belege: Aktionen in einer festen Spalte, Kopfzeile ohne Umbruch', async () => {
+    const { readFileSync } = await import('node:fs');
+    const view = readFileSync(`${process.cwd()}/webapp/view/bauakte/sections/Invoices.view.xml`, 'utf8');
+    const table = view.slice(view.indexOf('<Table id="invoiceTable"'), view.indexOf('</Table>', view.indexOf('<Table id="invoiceTable"')));
+    const columns = [...table.matchAll(/<Column\b([^>]*)>(.*?)<\/Column>/g)];
+    expect(columns.map((c) => /text="([^"]+)"/.exec(c[2])![1])).toEqual(['Art', 'Nummer', 'Betreff', 'Datum', 'Frist', 'Netto', 'Brutto', 'Status', 'Aktionen']);
+    for (const c of columns) expect(c[2]).toContain('wrapping="false"');
+    expect(columns.at(-1)![1]).toMatch(/width="\d+(\.\d+)?rem"/);
+    expect(columns.at(-1)![1]).not.toContain('minScreenWidth');
+    expect(table).toContain('contextualWidth="Auto"');
   });
 });
 

@@ -277,11 +277,24 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Dokumente und Freigaben** | Vorgeschlagene Frist und Rolle für Freigaben, Kommentar beim Freigeben verlangen, Verweis auf Ordner- und Bauakten-Vorlagen und Aufbewahrungsfristen |
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
-| **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer, Kachelserver und Quellenangabe der Karte |
+| **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer, Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
 | **PDF-Layout** | Firmenlogo im Kopf von Seite 1, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Logo rechts oben, Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN und BIC |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
+
+**Standort aus der Baustellenadresse.** Unter **Darstellung und Karte** legen Sie fest, ob der Server den Kartenstandort
+neuer und geänderter Baustellenadressen automatisch ermittelt (ab Werk eingeschaltet). Dafür übermittelt der Server
+Straße, PLZ und Ort an einen Dienst mit Nominatim-Schnittstelle; ab Werk ist das der öffentliche Dienst von
+OpenStreetMap (`https://nominatim.openstreetmap.org`), passend zu den Kartenkacheln. Dieser Dienst ist für geringe
+Nutzung gedacht: EstrichONE stellt höchstens eine Anfrage je Sekunde, nacheinander, kennzeichnet sich als
+„EstrichONE-Server“ und merkt sich die Ergebnisse (gefundene Adressen 180 Tage, unbekannte 7 Tage), sodass gleiche
+Adressen nicht erneut angefragt werden. Wer EstrichONE selbst betreibt und viele Bauakten anlegt oder keine Adressen an
+Dritte übermitteln möchte, trägt unter **Dienst (Nominatim)** einen eigenen Nominatim-Server ein (HTTPS, im eigenen Netz
+auch HTTP). **Länder** begrenzt die Suche (Kürzel, kommagetrennt, ab Werk `de,at,ch`; leer bedeutet weltweit). Ist die
+Ermittlung ausgeschaltet, bleiben vorhandene Standorte erhalten und neue setzen Sie von Hand. Für Betreiber gibt es
+zusätzlich die Servereinstellungen `EstrichOne:Geocoding:MinIntervalMs` (Mindestabstand der Anfragen in Millisekunden,
+ab Werk 1100; nur für eigene Dienste verringern) und `EstrichOne:Geocoding:BatchSize` (Bauakten je Durchlauf, ab Werk 25).
 
 **Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Bestellung, Schreiben, Material- und Kommissionierliste) tragen das
 Firmenlogo nur auf Seite 1. Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Die Fußzeile jeder

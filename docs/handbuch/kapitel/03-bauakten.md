@@ -272,8 +272,30 @@ Ort** mit **Ja** beantwortet ist. Das frühere zweite Feld
 Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,
 mehrzeiligen Editor, der mit dem Text mitwächst. **Kennwerte bearbeiten** ändert Objektart, Estrichart, Fläche, Dicke, Dämmung, Heizung usw. im großen,
-zweispaltigen Fenster. Fehlt der
-Standort, klicken Sie in die Karte und speichern ihn.
+zweispaltigen Fenster.
+
+**Standort.** EstrichONE ermittelt den Kartenstandort automatisch aus der **Baustellenadresse**, sobald eine Bauakte
+angelegt oder ihre Adresse geändert wird, ob im Web, in den Apps, über den Abgleich oder aus Lexware Office. Das
+geschieht im Hintergrund und dauert meist nur wenige Sekunden; solange steht unter dem Standort **Standort wird aus der
+Adresse ermittelt.** Danach erscheint die Baustelle auf der Baustellenkarte, in der Übersicht der Bauakte und in den
+Apps, und **Route** bzw. die Navigation führen zu den Koordinaten (ohne Standort weiter zur Adresse). Voraussetzung ist
+eine Adresse mit Straße und PLZ oder Ort. Ändern Sie später die Adresse, wird der Standort neu ermittelt.
+
+Liegt die Baustelle anders, als die Adresse vermuten lässt (Neubaugebiet, Zufahrt über eine Nebenstraße), klicken Sie
+auf **Standort festlegen** bzw. **Standort ändern**, klicken in die Karte und speichern. Ein so von Hand gesetzter
+Standort (ebenso ein Standort, den die App beim Anlegen vor Ort übernommen hat) bleibt auch bei Adressänderungen
+erhalten; die Übersicht zeigt dann **Von Hand festgelegt** und bietet **Standort aus Adresse übernehmen** an.
+
+Hinweise in der Übersicht:
+
+| Hinweis | Bedeutung und Abhilfe |
+|---|---|
+| **Der Kartendienst hat die Baustellenadresse nicht gefunden** | Adresse prüfen (Schreibweise, PLZ) oder den Standort in der Karte festlegen |
+| **Der Standort konnte nicht aus der Adresse ermittelt werden** | Der Kartendienst war nicht erreichbar. EstrichONE versucht es automatisch erneut (nach 5 Minuten, dann mit wachsendem Abstand, höchstens einmal täglich); **Erneut versuchen** fragt sofort |
+| **Die automatische Standortermittlung ist ausgeschaltet** | Ihr Administrator hat sie unter **Einstellungen**, **Darstellung und Karte** ausgeschaltet; nach dem Einschalten holt EstrichONE die Standorte nach |
+
+Bauakten aus der Zeit vor dieser Funktion, die eine Adresse, aber keinen Standort haben, ermittelt EstrichONE nach dem
+Update einmalig im Hintergrund nach (etwa eine Bauakte je Sekunde).
 
 ## Kontakte und Beteiligte
 
@@ -518,6 +540,15 @@ Unter **Einsätze** sehen Sie alle geplanten Einsätze der Baustelle mit Tag, Ze
 - **Neue Notiz**: Text schreiben, optional **Textbaustein einfügen**, einfärben (Gelb, Rot, Grün, Blau) und
   **Anheften**, angeheftete Notizen erscheinen auch in der Übersicht. <kbd>Strg</kbd> + <kbd>Enter</kbd> speichert.
 - **Mit Systemänderungen** zeigt den vollständigen Verlauf, **Nur Notizen** blendet die Systemeinträge aus.
+
+## Lexware Office in der Bauakte
+
+Arbeitet Ihr Betrieb mit Lexware Office und haben Sie das Recht **Belege und Beträge sehen**, steht hinter **Notizen &
+Verlauf** der Reiter **Lexware Office** (vor **Subunternehmer**, das immer der letzte Reiter ist). Er zeigt oben den
+Kontakt des Kunden in Lexware Office mit Abgleichstand und den Links **In Lexware öffnen** und **Zum Kunden**, darunter den
+**Rechnungsplan**, die zugeordneten **Belege** mit **Aktualisieren** und **Beleg zuordnen** sowie **Eingangsbelege und
+Kosten**. Ein Klick auf einen Beleg zeigt ihn als PDF; **Weitere Aktionen** am Zeilenende bietet Herunterladen, In Lexware
+Office öffnen und Zuordnung lösen. Einzelheiten stehen in Kapitel 11 „Lexware Office“.
 
 ## Tagesübersicht und Baustellenkarte
 

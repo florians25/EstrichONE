@@ -60,6 +60,10 @@ data class Bauakte(val entity: LocalEntity) {
     val city: String? = d.str("city")
     val latitude: Double? = d.num("latitude")
     val longitude: Double? = d.num("longitude")
+    /** Herkunft des Standorts („manual“, „address“); ältere Server liefern das Feld nicht. */
+    val locationSource: String? = d.str("locationSource")
+    /** Stand der automatischen Standortermittlung aus der Baustellenadresse („pending“, „failed“, „notFound“, „disabled“). */
+    val geocodeState: String = d.str("geocodeState") ?: "none"
     val description: String? = d.str("description")
     val customerId: String? = d.str("customerId")?.lowercase()
     val templateKey: String? = d.str("templateKey")

@@ -21,6 +21,7 @@ public sealed class BauaktenModule : IModule
         services.AddScoped<BauakteCommands>();
         services.AddScoped<IBauakteHintSource, BauakteOwnHints>();
         services.AddScoped<IBauakteSummaries, BauakteSummaries>();
+        services.AddScoped<IBauakteSiteConditions, BauakteSiteConditionsSource>();
         services.AddScoped<IBauakteFactory, BauakteFactory>();
         services.AddScoped<BauakteAutoStatus>();
         services.AddScoped<IBauakteAutoStatus>(sp => sp.GetRequiredService<BauakteAutoStatus>());
@@ -29,6 +30,17 @@ public sealed class BauaktenModule : IModule
         services.AddSingleton<BauakteAutoStartJob>();
         services.AddHostedService(sp => sp.GetRequiredService<BauakteAutoStartJob>());
         services.AddScoped<IBauakteRooms, BauakteRooms>();
+        // Standort aus der Baustellenadresse (Nominatim-kompatibler Dienst aus den Einstellungen, Karte).
+        services.Configure<GeocodingOptions>(configuration.GetSection(GeocodingOptions.Section));
+        services.AddHttpClient(NominatimGeocoder.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("EstrichONE-Server/1.0");
+        });
+        services.AddSingleton<IGeocoder, NominatimGeocoder>();
+        services.AddSingleton<BauakteGeocoder>();
+        services.AddSingleton<BauakteGeocodingJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<BauakteGeocodingJob>());
         services.AddScoped<IBauakteReportSource, BauakteReportSource>();
         services.AddScoped<ISyncOperationHandler, BauakteSync>();
         services.AddScoped<ISyncEntitySource, BauakteSource>();

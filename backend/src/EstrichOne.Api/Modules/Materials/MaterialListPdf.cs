@@ -13,8 +13,13 @@ namespace EstrichOne.Api.Modules.Materials;
 /// die Kommissionierliste der Disposition im selben Formularstil (<see cref="PickingListForm"/>: Block je Bauakte, Zusammenstellung je Material).
 /// </summary>
 internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding branding, IBauakteReportSource bauakten, ICurrentUser currentUser,
-    TimeProvider clock)
+    TimeProvider clock, IBauakteSiteConditions siteConditions)
 {
+    /// <summary>Was für Anlieferung und Kommissionierung zählt (Sattelzug, Zugang, Mischplatz, Restsand), eine Zeile je Angabe.</summary>
+    private static string? Delivery(BauakteSiteConditions? conditions) =>
+        conditions?.Lines.Where(l => SiteConditions.DeliveryKeys.Contains(l.Key)).ToList() is { Count: > 0 } lines
+            ? string.Join("\n", SiteConditions.Inline(lines)) : null;
+
     public async Task<(byte[] Pdf, string FileName)> RenderAsync(Guid? bauakteId, IReadOnlyList<MaterialRequestLineView> lines, string? status,
         CancellationToken cancellationToken, string? search = null, DateOnly? neededTo = null)
     {
@@ -45,6 +50,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
         var sites = await db.Set<Bauakte>().AsNoTracking().Where(b => ids.Contains(b.Id))
             .Select(b => new { b.Id, b.Number, b.Title, b.Street, b.PostalCode, b.City, b.SiteContactName, b.SiteContactPhone, b.SiteNotes })
             .ToDictionaryAsync(b => b.Id, cancellationToken);
+        var conditions = await siteConditions.GetAsync(ids, cancellationToken);
         var blocks = lines.GroupBy(v => v.BauakteId).Select(group =>
         {
             var site = sites.GetValueOrDefault(group.Key);
@@ -95,7 +101,7 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
                 .Append(site?.SiteNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Cast<string>().ToList();
             return new PickingBlock($"{number} {title}".Trim(), string.IsNullOrEmpty(address) ? null : address,
                 delivery is { } day ? PdfReport.Date(day) : null, string.IsNullOrEmpty(contact) ? null : contact,
-                notes.Count == 0 ? null : string.Join("\n", notes), items);
+                notes.Count == 0 ? null : string.Join("\n", notes), items, Delivery(conditions.GetValueOrDefault(group.Key)));
         }).ToList();
 
         var selection = new List<string> { Selection(status) };
@@ -178,8 +184,10 @@ internal sealed class MaterialListPdf(EstrichOneDbContext db, IPdfBranding brand
         var contact = string.Join("\n", new[] { akte.SiteContactName, akte.SiteContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim()));
         var notes = lines.Select(v => v.RequestNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Distinct()
             .Append(akte.SiteNotes?.Trim()).Where(n => !string.IsNullOrEmpty(n)).Cast<string>().ToList();
+        var conditions = await siteConditions.GetAsync([akte.Id], cancellationToken);
         return new MaterialListSheet(company, project, null, null, today, createdBy, items, delivery is { } day ? PdfReport.Date(day) : null,
-            address.Length == 0 ? null : address, contact.Length == 0 ? null : contact, notes.Count == 0 ? null : string.Join("\n", notes));
+            address.Length == 0 ? null : address, contact.Length == 0 ? null : contact, notes.Count == 0 ? null : string.Join("\n", notes),
+            Delivery(conditions.GetValueOrDefault(akte.Id)));
     }
 
     /// <summary>Stand der Auswahl wie in der Disposition: ohne Angabe die offenen (angeforderten) Positionen.</summary>

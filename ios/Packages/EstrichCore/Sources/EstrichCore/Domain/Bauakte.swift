@@ -127,6 +127,10 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     public let city: String?
     public let latitude: Double?
     public let longitude: Double?
+    /// Herkunft des Standorts (von Hand oder aus der Adresse); ältere Server liefern das Feld nicht.
+    public let locationSource: SiteLocationSource?
+    /// Stand der automatischen Standortermittlung aus der Baustellenadresse (Server).
+    public let geocodeState: GeocodeState
     public let description: String?
     public let customerId: UUID?
     public let templateKey: String?
@@ -169,6 +173,8 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
         city = data["city"]?.string
         latitude = data["latitude"]?.number
         longitude = data["longitude"]?.number
+        locationSource = data["locationSource"]?.string.flatMap(SiteLocationSource.init(rawValue:))
+        geocodeState = data["geocodeState"]?.string.flatMap(GeocodeState.init(rawValue:)) ?? GeocodeState.none
         description = data["description"]?.string
         customerId = data["customerId"]?.string.flatMap(UUID.init(uuidString:))
         templateKey = data["templateKey"]?.string

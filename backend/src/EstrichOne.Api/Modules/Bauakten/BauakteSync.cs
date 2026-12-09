@@ -214,7 +214,10 @@ internal sealed class BauakteSync(
                     bauakte.ChangeAddress(bauakte.Street, bauakte.PostalCode, SyncPayload.Value<string>(value, field), bauakte.Latitude, bauakte.Longitude);
                     break;
                 case "latitude":
-                    bauakte.ChangeAddress(bauakte.Street, bauakte.PostalCode, bauakte.City, SyncPayload.Value<double?>(value, field), bauakte.Longitude);
+                    // Breite und Länge gehören zusammen: Kommt die Länge im selben Vorgang, beide auf einmal setzen
+                    // (sonst gälte ein halber Standort als entfernt).
+                    bauakte.ChangeAddress(bauakte.Street, bauakte.PostalCode, bauakte.City, SyncPayload.Value<double?>(value, field),
+                        accepted.Contains("longitude") ? SyncPayload.Value<double?>(changes["longitude"], "longitude") : bauakte.Longitude);
                     break;
                 case "longitude":
                     bauakte.ChangeAddress(bauakte.Street, bauakte.PostalCode, bauakte.City, bauakte.Latitude, SyncPayload.Value<double?>(value, field));
