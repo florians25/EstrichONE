@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, signIn, toast } from './helpers';
 import { LexwareStub, STUB_KEY } from './lexwareStub';
 
@@ -9,6 +9,14 @@ import { LexwareStub, STUB_KEY } from './lexwareStub';
 test.describe.configure({ mode: 'serial' });
 
 const stub = new LexwareStub();
+
+/** Reiter der Bauakte wählen; bei wenig Breite liegt er im Überlauf „+n“ der Reiterleiste. */
+async function openTab(page: Page, name: string) {
+  const tab = page.getByRole('tab', { name, exact: true }).first();
+  if (await tab.isVisible()) { await tab.click(); return; }
+  await page.getByRole('button', { name: /^\+\d+$/ }).first().click();
+  await page.getByRole('dialog', { name: 'Überlaufelemente' }).getByRole('menuitem', { name, exact: true }).click();
+}
 let lexwareHuber = '';
 let huberCustomer = '';
 let huberBauakte = '';
@@ -451,8 +459,7 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   await expect(page.locator('[id$="lexwareButton"]')).toHaveCount(0);
   await expect(page.getByText('Kontakt in Lexware Office', { exact: true }).filter({ visible: true })).toHaveCount(0);
   // Bei 1440 px liegt der Reiter im Überlauf der Reiterleiste: über „+n“ wählen.
-  await page.getByRole('button', { name: /^\+\d+$/ }).click();
-  await page.getByRole('dialog', { name: 'Überlaufelemente' }).getByRole('menuitem', { name: 'Lexware Office' }).click();
+  await openTab(page, 'Lexware Office');
   // Der Reiter zeigt Kontakt, Abgleichstand, Summenzeile und die Belege; die Adresse nennt ihn.
   await expect(page).toHaveURL(/abschnitt=rechnungen/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -466,7 +473,7 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   await expect(block.getByRole('link', { name: 'In Lexware öffnen' })).toHaveAttribute('href', new RegExp(`/permalink/contacts/view/${lexwareHuber}$`));
   await expect(page.locator('[id$="invoiceTable"]')).toBeVisible();
   // Anderer Reiter und zurück: die Adresse folgt dem Reiter.
-  await page.getByRole('tab', { name: 'Übersicht', exact: true }).first().click();
+  await openTab(page, 'Übersicht');
   await expect(page).not.toHaveURL(/abschnitt=rechnungen/);
   // Deep-Link (z. B. aus dem Belegeditor zurück): öffnet den Reiter direkt.
   await page.goto(`/bauakten/${huberBauakte}?abschnitt=rechnungen`);

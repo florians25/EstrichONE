@@ -233,7 +233,8 @@ for (const [width, height] of [[1366, 768], [1920, 1080]] as const) {
       const tabs = await page.locator('.sapUxAPObjectPageLayout .sapMITBFilter').evaluateAll((all) => all.map((t) => (t.textContent ?? '').trim()).filter(Boolean));
       const lexwareAt = tabs.indexOf('Lexware Office');
       expect(lexwareAt).toBeGreaterThan(0);
-      expect(tabs.slice(lexwareAt + 1).filter((t) => t !== 'Subunternehmer' && t !== 'Mehr')).toEqual([]);
+      // Der Überlauf-Schalter („Mehr“ bzw. „+n“) zählt nicht als Reiter.
+      expect(tabs.slice(lexwareAt + 1).filter((t) => t !== 'Subunternehmer' && t !== 'Mehr' && !/^\+\d+$/.test(t)), tabs.join(' | ')).toEqual([]);
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
       // Kopf: Kontakt, Abgleich und Links; darunter die Belege mit Aktualisieren und Beleg zuordnen an der Tabelle.
