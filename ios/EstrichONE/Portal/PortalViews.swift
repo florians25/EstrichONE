@@ -409,7 +409,8 @@ struct PortalSiteView: View {
             Task { await uploadPicked(items) }
         }
         .onChange(of: query) { _, value in if !value.isEmpty, tab != .documents, tabs.contains(.documents) { tab = .documents } }
-        .sheet(isPresented: $showCamera) {
+        // Kamera im Vollbild wie überall in der App (auf dem iPad nicht als Blatt).
+        .fullScreenCover(isPresented: $showCamera) {
             PortalCamera { image in
                 showCamera = false
                 guard let image else { return }
