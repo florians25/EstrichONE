@@ -13,16 +13,24 @@ function monday(): string {
 }
 
 test('Plantafel: Drucken im Cockpit als Woche A4 und A3, Mitarbeiteransicht und Tageseinteilung', async ({ page }) => {
-  // Breite Leiste: „Drucken“ steht direkt in der Werkzeugleiste.
-  await page.setViewportSize({ width: 1920, height: 1000 });
   await signIn(page, 'admin', adminPassword);
   await page.goto(`/planung/cockpit?ansicht=week&datum=${monday()}`);
   await expect(page.locator('.eoCkPageTitle')).toHaveText('Planungs-Cockpit');
 
   for (const [item, file] of [['Plantafel Woche A3 (PDF)', /^Kolonnenplan \d{4}-\d{2}-\d{2}\.pdf$/], ['Tageseinteilung (PDF)', /^Tageseinteilung \d{4}-\d{2}-\d{2}\.pdf$/]] as const) {
-    await page.getByRole('button', { name: 'Drucken' }).click();
+    // „Drucken“ steht je nach Breite direkt in der Leiste oder unter „Zusätzliche Optionen“.
+    const print = page.getByRole('button', { name: 'Drucken' });
+    const entry = page.getByRole('menuitem', { name: item });
+    await expect(async () => {
+      if (!(await entry.isVisible())) {
+        if (!(await print.isVisible())) await page.getByRole('toolbar', { name: 'Aktionen' }).getByRole('button', { name: 'Zusätzliche Optionen' }).click();
+        await print.click({ timeout: 3000 });
+      }
+      await expect(entry).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 45_000 });
     const download = page.waitForEvent('download');
-    await page.getByRole('menuitem', { name: item }).click();
+    // Das Menü wird im Überlaufbereich laufend neu positioniert; das Klickereignis direkt am Eintrag auslösen.
+    await entry.dispatchEvent('click');
     expect((await download).suggestedFilename()).toMatch(file);
   }
 

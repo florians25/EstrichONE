@@ -40,8 +40,13 @@ struct StaffingPlanView: View {
 
     private var dayText: String { CalendarDay.string(date) }
 
-    /// iPad in voller Breite: Einsätze links, Personen rechts (bei sehr großer Schrift eine Spalte).
-    private var isSplit: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
+    /// Gemessene Breite der Seite.
+    @State private var width: CGFloat = 0
+
+    /// iPad ab etwa 780 pt (auch hochkant): Einsätze links, Personen rechts; schmale Fenster und sehr große Schrift: eine Spalte.
+    private var isSplit: Bool {
+        sizeClass == .regular && !typeSize.isAccessibilitySize && (width <= 0 || width >= 780)
+    }
 
     private var outbox: PlanningOutbox? { model.active?.sync.map { PlanningOutbox(store: $0.store) } }
 
@@ -65,6 +70,7 @@ struct StaffingPlanView: View {
                 jobList
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .top, spacing: 0) { dayBar }
         .overlay { if loading && day == nil { ListSkeleton() } }
         .navigationTitle("Tagesbesetzung")
