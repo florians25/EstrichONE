@@ -23,7 +23,7 @@ import List from "sap/m/List";
 import CustomListItem from "sap/m/CustomListItem";
 import HBox from "sap/m/HBox";
 import VBox from "sap/m/VBox";
-import { keepEarlyInputFocus } from "./dialogFocus";
+import { keepEarlyFocus } from "./dialogFocus";
 import ObjectStatus from "sap/m/ObjectStatus";
 import FlexItemData from "sap/m/FlexItemData";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
@@ -442,7 +442,7 @@ export function openNewCustomerDialog(options: NewCustomerOptions = {}): Promise
 			},
 		});
 		dialog.addStyleClass("sapUiContentPadding");
-		keepEarlyInputFocus(dialog);
+		keepEarlyFocus(dialog);
 		dialog.attachBrowserEvent("keydown", (event: KeyboardEvent) => {
 			if (event.ctrlKey && event.key === "Enter") {
 				event.preventDefault();

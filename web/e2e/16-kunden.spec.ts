@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, apiCall, choose, openSection, pageTitle, signIn } from './helpers';
+import { adminPassword, apiCall, choose, openSection, pageTitle, signIn, dialogReady } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -8,6 +8,7 @@ test('Kundenanlage: Dublettenhinweis beim Tippen, vorhandenen Kunden verwenden, 
   await page.goto('/kunden');
   await page.getByRole('button', { name: 'Neuer Kunde' }).click();
   const dialog = page.getByRole('dialog', { name: 'Neuer Kunde' });
+  await dialogReady(dialog);
   // Kundennummer nur aus dem Nummernkreis: schreibgeschützt, „wird automatisch vergeben“, ohne weitere Hinweise.
   await expect(dialog.getByLabel('Kundennummer')).toHaveValue('wird automatisch vergeben');
   await expect(dialog.getByText(/Nummernkreis/)).toHaveCount(0);
@@ -29,6 +30,7 @@ test('Kundenanlage: Dublettenhinweis beim Tippen, vorhandenen Kunden verwenden, 
   // Gewerbekunde mit Ansprechpartner und automatischer Kundennummer.
   await page.goto('/kunden');
   await page.getByRole('button', { name: 'Neuer Kunde' }).click();
+  await dialogReady(dialog);
   await dialog.getByRole('option', { name: 'Gewerbekunde' }).click();
   await dialog.getByLabel('Firma', { exact: true }).fill('Wohnbau Süd GmbH');
   await dialog.getByLabel('Straße und Hausnummer').fill('Industriestraße 12');
@@ -51,9 +53,11 @@ test('Bauaktenanlage mit neuem Kunden: Kunde ausführlich erfassen, Adresse wie 
   await page.goto('/bauakten');
   await page.getByRole('button', { name: 'Neue Bauakte' }).first().click();
   const wizard = page.getByRole('dialog', { name: 'Neue Bauakte' });
+  await dialogReady(wizard);
   await wizard.getByLabel('Name des Kunden').fill('Lena Vogt');
   await wizard.getByRole('button', { name: 'Neuen Kunden ausführlich erfassen …' }).click();
   const customer = page.getByRole('dialog', { name: 'Neuer Kunde' });
+  await dialogReady(customer);
   await expect(customer.getByLabel('Name', { exact: true })).toHaveValue('Lena Vogt');
   await choose(page, customer.getByLabel('Anrede'), 'Frau', 'Frau');
   await customer.getByLabel('Straße und Hausnummer').fill('Lindenweg 7');
@@ -84,6 +88,7 @@ test('Bauaktenanlage mit neuem Kunden: Kunde ausführlich erfassen, Adresse wie 
   // Zweite Bauakte an derselben Adresse: Hinweis auf die vorhandene Akte.
   await page.locator('[id$="newBauakteButton"]').click();
   const second = page.getByRole('dialog', { name: 'Neue Bauakte' });
+  await dialogReady(second);
   await second.getByLabel('Name des Kunden').fill('Lena Vogt');
   await page.getByRole('option', { name: /Lena Vogt/ }).first().click();
   await expect(second).toContainText('Vorhandener Kunde: Lena Vogt');
@@ -284,6 +289,7 @@ test('Kunde mit Bauakte: Löschen verweigert mit Bezügen, archivieren, Filter �
   await page.goto('/kunden');
   await page.getByRole('button', { name: 'Neuer Kunde' }).click();
   const create = page.getByRole('dialog', { name: 'Neuer Kunde' });
+  await dialogReady(create);
   await create.getByRole('option', { name: 'Gewerbekunde' }).click();
   await create.getByLabel('Firma', { exact: true }).fill(`Archivbau ${run} GmbH`);
   await expect(create).toContainText('archiviert');

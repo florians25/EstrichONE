@@ -14,7 +14,7 @@
  * gültig sind; nicht erfasste Angaben lassen sich später in der Bauakte ergänzen.
  */
 import { createCustomerChecked } from "./lexwareCreate";
-import { keepEarlyInputFocus } from "./dialogFocus";
+import { keepEarlyFocus } from "./dialogFocus";
 import { schemaWizardControls } from "./project";
 import { canPickFromLexware, pickLexwareCustomer } from "./lexwarePick";
 import { pendingPhotos } from "./sitePhotos";
@@ -1033,7 +1033,7 @@ export function openBauakteWizard(options: WizardOptions): Promise<(BauakteDetai
 		});
 		kind.attachSelectionChange(() => dialog.setTitle(titleOf(kind.getSelectedKey())));
 		dialog.addStyleClass("eoWizardDialog eoNewAkteDialog");
-		keepEarlyInputFocus(dialog);
+		keepEarlyFocus(dialog);
 		dialog.attachAfterOpen(() => updateButtons());
 		validate();
 		if (options.customer) useExisting(options.customer);

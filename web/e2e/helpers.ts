@@ -391,3 +391,11 @@ export async function onWeekday(page: Page) {
   target.setHours(10, 0, 0, 0);
   await page.clock.setFixedTime(target);
 }
+
+/**
+ * Warten, bis ein Dialog fertig geöffnet ist: sap.m.Dialog setzt den Fokus erst nach der Öffnungsanimation auf sein Startfeld.
+ * Wer vorher tippt, kann mitten in der Eingabe ins Startfeld zurückspringen (auf langsamen Runnern beobachtet).
+ */
+export async function dialogReady(dialog: Locator) {
+  await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement)), { timeout: 15_000 }).toBe(true);
+}

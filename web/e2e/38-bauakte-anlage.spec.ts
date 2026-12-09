@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, choose, signIn } from './helpers';
+import { adminPassword, choose, signIn, dialogReady } from './helpers';
 
 // Geführte Anlage: sieben Schritte, Freitexte erst im letzten Schritt, Baustellenbedingungen mit Mischplatz-Fotos,
 // Wunschtermin statt Ausführung von/bis. Mit SHOT_DIR entstehen Bildschirmfotos jedes Schritts (hell und dunkel).
@@ -39,6 +39,7 @@ test('Neue Bauakte: Schritte, Baustellenbedingungen, Mischplatz-Fotos, Wunschter
   await page.goto('/bauakten');
   await page.getByRole('button', { name: 'Neue Bauakte' }).first().click();
   const wizard = page.getByRole('dialog', { name: 'Neue Bauakte' });
+  await dialogReady(wizard);
   // „Aus Lexware Office übernehmen …“ nur mit Verbindung und Recht; je nach vorher gelaufenen Specs vorhanden oder nicht.
   await wizard.getByLabel('Straße (Kunde)').fill('Birkenweg 12');
   await wizard.getByLabel('PLZ (Kunde)').fill('84034');
