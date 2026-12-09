@@ -177,8 +177,11 @@
 					<Title text="{i18n>overview.location}" level="H3"/>
 					<Text text="{= (${akte>/bauakte/street} || '') + ' ' + (${akte>/bauakte/postalCode} || '') + ' ' + (${akte>/bauakte/city} || '') }" visible="{ov>/hasLocation}"/>
 					<Text text="{i18n>overview.noLocation}" visible="{= !${ov>/hasLocation} }" class="eoMuted"/>
+					<Text id="locationInfo" text="{ov>/locationInfo/text}" visible="{= !!${ov>/locationInfo/text} }" class="eoMuted"/>
 				</VBox>
 				<Button text="Karte" icon="sap-icon://map" press=".onShowMap" visible="{ov>/hasLocation}"/>
+				<Button id="locationFromAddress" text="{ov>/locationInfo/fromAddress}" icon="sap-icon://addresses" press=".onLocationFromAddress"
+					visible="{= !!${ov>/locationInfo/fromAddress} &amp;&amp; ${akte>/canEdit} === true &amp;&amp; !${ov>/picking} }" type="Transparent"/>
 				<Button text="{= ${ov>/hasLocation} ? ${i18n>overview.changeLocation} : ${i18n>overview.setLocation} }" icon="sap-icon://locate-me"
 					press=".onPick" visible="{= ${akte>/canEdit} === true &amp;&amp; !${ov>/picking} }" type="Transparent"/>
 			</HBox>
@@ -192,6 +195,8 @@
 				</HBox>
 			</HBox>
 		</FlexBox>
+		<MessageStrip id="locationStrip" text="{ov>/locationInfo/strip/text}" type="{= ${ov>/locationInfo/strip/type} || 'Information' }" showIcon="true"
+			visible="{= !!${ov>/locationInfo/strip} }" class="sapUiTinyMarginTop"/>
 		<VBox visible="{ov>/picking}" class="sapUiSmallMarginTop">
 			<OverflowToolbar style="Clear">
 				<MessageStrip text="{i18n>overview.pickHint}" type="Information" showIcon="true"/>

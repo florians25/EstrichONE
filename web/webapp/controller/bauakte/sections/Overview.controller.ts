@@ -1,5 +1,7 @@
 import SectionBase from "./SectionBase";
-import { get, problemMessage } from "../../../util/api";
+import { get, post, problemMessage } from "../../../util/api";
+import EventBus from "sap/ui/core/EventBus";
+import { siteLocationInfo } from "../../../util/siteLocation";
 import { fileIcon } from "../../../util/documents";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type Event from "sap/ui/base/Event";
@@ -28,9 +30,11 @@ import MessageBox from "sap/m/MessageBox";
 export default class Overview extends SectionBase {
 	protected watches = ["files", "work", "notes", "inspections", "planning", "diary", "history", "rooms"];
 	private photos: FileResponse[] = [];
+	private locationTimer: ReturnType<typeof setTimeout> | undefined;
+	private locationPolls = 0;
 
 	protected init(): void {
-		const model = new JSONModel({ hero: [], upcoming: [], markers: [], picking: false, picked: null, hasLocation: false, pinned: [], work: [], activity: [], approvals: [], latestDocs: [] });
+		const model = new JSONModel({ hero: [], upcoming: [], markers: [], picking: false, picked: null, hasLocation: false, locationInfo: null, pinned: [], work: [], activity: [], approvals: [], latestDocs: [] });
 		model.setSizeLimit(1000);
 		this.v().setModel(model, "ov");
 	}
@@ -52,6 +56,47 @@ export default class Overview extends SectionBase {
 		m.setProperty("/markers", position ? [{ id: b.id, latitude: position[0], longitude: position[1], color: bauaktePhase[phaseOf(b)].color, label: b.title }] : []);
 		m.setProperty("/coordinates", position
 			? `${position[0].toLocaleString("de-DE", { maximumFractionDigits: 5 })}, ${position[1].toLocaleString("de-DE", { maximumFractionDigits: 5 })}` : "");
+		const info = siteLocationInfo(b, this.writable());
+		m.setProperty("/locationInfo", info);
+		this.watchGeocoding(b.id, info.pending);
+	}
+
+	/** Ermittlung im Hintergrund: die Bauakte einige Male nachladen, bis der Standort da ist (ohne die Bearbeitung zu stören). */
+	private watchGeocoding(id: string, pending: boolean): void {
+		clearTimeout(this.locationTimer);
+		if (!pending) {
+			this.locationPolls = 0;
+			return;
+		}
+		if (this.locationPolls >= 6) return;
+		this.locationPolls++;
+		this.locationTimer = setTimeout(() => {
+			if (id !== this.bauakteId) return;
+			void get<BauakteDetail>(`bauakten/${id}`).then((fresh) => {
+				const current = this.bauakte();
+				if (id !== this.bauakteId || !current || fresh.version <= current.version) {
+					this.watchGeocoding(id, true);
+					return;
+				}
+				EventBus.getInstance().publish("bauakte", "updated", { bauakte: fresh });
+			}).catch(() => undefined);
+		}, 3000 * this.locationPolls);
+	}
+
+	/** „Standort aus Adresse übernehmen“ bzw. nach einem Fehler „Erneut versuchen“. */
+	async onLocationFromAddress(): Promise<void> {
+		const b = this.bauakte();
+		if (!b) return;
+		this.v().setBusy(true);
+		try {
+			const updated = await post<BauakteDetail>(`bauakten/${b.id}/location/from-address`);
+			EventBus.getInstance().publish("bauakte", "updated", { bauakte: updated });
+			this.toast(this.t("overview.locationFromAddressDone"));
+		} catch (error) {
+			MessageBox.warning(problemMessage(error));
+		} finally {
+			this.v().setBusy(false);
+		}
 	}
 
 	protected async load(): Promise<void> {

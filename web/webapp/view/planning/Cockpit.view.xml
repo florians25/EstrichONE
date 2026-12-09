@@ -62,8 +62,10 @@
 					<MenuButton text="Drucken" icon="sap-icon://print" type="Transparent">
 						<menu>
 							<Menu>
-								<MenuItem text="Wochenplan (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfWeek"/>
-								<MenuItem text="Tagesplan (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfDay"/>
+								<MenuItem text="Plantafel Woche (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfWeek" tooltip="Kolonnen als Zeilen, Tage als Spalten, A4 quer"/>
+								<MenuItem text="Plantafel Woche A3 (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfWeekA3" tooltip="Wie die Plantafel Woche, im Format A3 quer zum Aushang"/>
+								<MenuItem text="Plantafel Mitarbeiter (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfPeople" tooltip="Mitarbeiter als Zeilen mit Urlaub und Abwesenheiten"/>
+								<MenuItem text="Tageseinteilung (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfDay" tooltip="Ein Tag mit Adresse, Besetzung, Geräten und Hinweisen"/>
 							</Menu>
 						</menu>
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>

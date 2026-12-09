@@ -43,6 +43,11 @@ internal sealed class BauakteConfiguration : IEntityTypeConfiguration<Bauakte>
             project => JsonSerializer.Serialize(project, ProjectJson),
             json => JsonSerializer.Deserialize<BauakteProject>(json, ProjectJson) ?? BauakteProject.Empty);
         builder.HasIndex(bauakte => bauakte.PlannedStart);
+        builder.Property(bauakte => bauakte.LocationSource).HasConversion<string>().HasMaxLength(20).HasDefaultValue(BauakteLocationSource.None);
+        builder.Property(bauakte => bauakte.GeocodeState).HasConversion<string>().HasMaxLength(20).HasDefaultValue(BauakteGeocodeState.None);
+        // Warteschlange der Standortermittlung: nur offene Einträge im Index.
+        builder.HasIndex(bauakte => new { bauakte.GeocodeState, bauakte.GeocodeRetryAt })
+            .HasFilter("geocode_state IN ('Pending', 'Failed', 'Disabled')");
 
         builder.HasIndex(bauakte => bauakte.Number).IsUnique().HasFilter("number IS NOT NULL");
         builder.HasIndex(bauakte => bauakte.Status);

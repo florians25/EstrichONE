@@ -222,6 +222,7 @@ struct BauakteDetailView: View {
                         .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.m, trailing: Space.l))
                 }
                 highlights(content)
+                BauakteLocationSection(bauakte: content.bauakte, canEdit: !content.viewOnly) { await locationFromAddress() }
                 keyData(content, wide: wide)
                 remarks(content)
                 // Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand).
@@ -1329,6 +1330,19 @@ struct BauakteDetailView: View {
             await reload()
         } catch {
             toast = .error(error == .offline ? "Ohne Verbindung nicht möglich. Bitte später erneut versuchen." : error.message)
+        }
+    }
+
+    /// „Standort aus Adresse übernehmen“ (online): Der Server ermittelt den Standort, danach wird die Bauakte abgeglichen.
+    private func locationFromAddress() async -> String? {
+        guard let active = model.active, let sync = active.sync else { return nil }
+        do throws(APIError) {
+            try await active.client.locationFromAddress(bauakteId)
+            _ = await sync.load(bauakte: bauakteId)
+            await reload()
+            return "Standort aus der Adresse übernommen."
+        } catch {
+            return SiteLocationStatus.message(for: error)
         }
     }
 

@@ -5930,6 +5930,96 @@
         ]
       }
     },
+    "/api/v1/bauakten/{id}/location/from-address": {
+      "post": {
+        "tags": [
+          "Bauakten"
+        ],
+        "summary": "„Standort aus Adresse übernehmen“: Standort sofort aus der Baustellenadresse ermitteln (auch über einen von Hand gesetzten hinweg); 422 ADDRESS_INCOMPLETE/ADDRESS_NOT_FOUND, 409 GEOCODING_DISABLED, 503 GEOCODER_UNAVAILABLE",
+        "operationId": "SetBauakteLocationFromAddress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BauakteDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bauakten/{id}/review/dismiss": {
       "post": {
         "tags": [
@@ -12589,7 +12679,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Kolonnenplan als PDF: mode=week|day, from (Tag bzw. Montag), rows=crews|people, weekend=true|false",
+        "summary": "Plantafel als PDF: mode=week|day, from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)",
         "operationId": "PlanningPdf",
         "parameters": [
           {
@@ -12621,6 +12711,13 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12643,7 +12740,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Arbeitsplan als PDF: from (Standard heute), days (1–31, Standard 7), crewId, mine=true (nur eigene Einsätze)",
+        "summary": "Arbeitsplan als Plantafel: from (Standard heute), days (1 bis 31, Standard 7), crewId, mine=true (nur eigene Einsätze), format=a4|a3",
         "operationId": "WorkPlanPdf",
         "parameters": [
           {
@@ -12676,6 +12773,13 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -37958,6 +38062,12 @@
           },
           "phase": {
             "$ref": "#/components/schemas/BauaktePhase"
+          },
+          "locationSource": {
+            "$ref": "#/components/schemas/BauakteLocationSource"
+          },
+          "geocodeState": {
+            "$ref": "#/components/schemas/BauakteGeocodeState"
           }
         }
       },
@@ -37989,6 +38099,16 @@
             ]
           }
         }
+      },
+      "BauakteGeocodeState": {
+        "enum": [
+          "none",
+          "pending",
+          "failed",
+          "notFound",
+          "disabled"
+        ],
+        "default": "none"
       },
       "BauakteHint": {
         "required": [
@@ -38298,6 +38418,14 @@
             "$ref": "#/components/schemas/BauaktePhase"
           }
         }
+      },
+      "BauakteLocationSource": {
+        "enum": [
+          "none",
+          "manual",
+          "address"
+        ],
+        "default": "none"
       },
       "BauakteMapPoint": {
         "required": [
@@ -51664,6 +51792,18 @@
           "maxZoom": {
             "type": "integer",
             "format": "int32"
+          },
+          "geocodingEnabled": {
+            "type": "boolean"
+          },
+          "geocoderUrl": {
+            "type": "string"
+          },
+          "geocoderCountries": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

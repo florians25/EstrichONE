@@ -35,7 +35,8 @@ public sealed record BauakteDetail(
     bool InitialInspectionWaived = false, string? InitialInspectionWaivedReason = null, Guid? InitialInspectionWaivedByUserId = null,
     string? InitialInspectionWaivedByName = null, DateTimeOffset? InitialInspectionWaivedAt = null,
     bool? IsAssigned = null, bool? CanEdit = null, DateTimeOffset? ReviewRequestedAt = null, string? ReviewReason = null,
-    BauaktePhase Phase = BauaktePhase.Ordered);
+    BauaktePhase Phase = BauaktePhase.Ordered, BauakteLocationSource LocationSource = BauakteLocationSource.None,
+    BauakteGeocodeState GeocodeState = BauakteGeocodeState.None);
 
 /// <summary>„Erstbegehung nicht erforderlich“ setzen (<see cref="Waived"/> = true, Begründung optional) oder aufheben.</summary>
 public sealed record InitialInspectionWaiverRequest(bool Waived, [property: MaxLength(Bauakte.MaxWaiverReasonLength)] string? Reason = null);
@@ -131,6 +132,16 @@ internal static class BauakteEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .RequirePermission(Permissions.BauaktenEdit).RequireModule(AppModules.Inspections);
+
+        group.MapPost("/{id:guid}/location/from-address", LocationFromAddressAsync).WithName("SetBauakteLocationFromAddress")
+            .WithSummary("„Standort aus Adresse übernehmen“: Standort sofort aus der Baustellenadresse ermitteln (auch über einen von Hand gesetzten hinweg); "
+                + "422 ADDRESS_INCOMPLETE/ADDRESS_NOT_FOUND, 409 GEOCODING_DISABLED, 503 GEOCODER_UNAVAILABLE")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequirePermission(Permissions.BauaktenEdit);
 
         group.MapPost("/{id:guid}/review/dismiss", DismissReviewAsync).WithName("DismissBauakteReview")
             .WithSummary("„Prüfung zurückstellen“: Phase „Zur Abschlussprüfung“ zurück auf „Abgerechnet“ (wird bei geändertem Zahlstatus erneut gesetzt)")
@@ -507,6 +518,65 @@ internal static class BauakteEndpoints
         return TypedResults.Ok(await WithAccessAsync(ToDetail(bauakte), access, db, cancellationToken));
     }
 
+    private static async Task<Results<Ok<BauakteDetail>, ProblemHttpResult>> LocationFromAddressAsync(
+        Guid id, EstrichOneDbContext db, IBauakteAccess access, IBauakteHistory history, ISystemSettings systemSettings, BauakteGeocoder geocoder,
+        HttpContext http, CancellationToken cancellationToken)
+    {
+        if (BauakteWriteProblems.For(await access.CheckWriteAsync(id, cancellationToken)) is { } denied)
+        {
+            return denied;
+        }
+
+        var bauakte = await (await access.VisibleAsync(db.Set<Bauakte>(), cancellationToken)).SingleOrDefaultAsync(b => b.Id == id, cancellationToken);
+        if (bauakte is null)
+        {
+            return NotFound();
+        }
+
+        if (!BauakteAddress.IsGeocodable(bauakte.Street, bauakte.PostalCode, bauakte.City))
+        {
+            return Validation("Für den Standort braucht die Baustellenadresse Straße und PLZ oder Ort.", "ADDRESS_INCOMPLETE");
+        }
+
+        var settings = (await systemSettings.GetAsync(cancellationToken)).Map;
+        if (!settings.GeocodingEnabled)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Standortermittlung ausgeschaltet",
+                detail: "Die automatische Standortermittlung ist in den Einstellungen (Darstellung und Karte) ausgeschaltet.",
+                extensions: new Dictionary<string, object?> { ["code"] = "GEOCODING_DISABLED" });
+        }
+
+        var result = await geocoder.LookupAsync(settings, bauakte.Street, bauakte.PostalCode, bauakte.City, cancellationToken);
+        if (result.Outcome == GeocodeOutcome.NotFound)
+        {
+            return Validation("Der Kartendienst hat die Adresse nicht gefunden. Bitte die Adresse prüfen oder den Standort in der Karte festlegen.",
+                "ADDRESS_NOT_FOUND");
+        }
+
+        if (result.Outcome == GeocodeOutcome.Failed)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Kartendienst nicht erreichbar",
+                detail: "Der Standort konnte gerade nicht ermittelt werden. Bitte später erneut versuchen.",
+                extensions: new Dictionary<string, object?> { ["code"] = "GEOCODER_UNAVAILABLE" });
+        }
+
+        var before = ToDetail(bauakte);
+        bauakte.ApplyGeocodedLocation(result.Latitude!.Value, result.Longitude!.Value);
+        RecordChanges(history, before, ToDetail(bauakte));
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            var current = await db.Set<Bauakte>().AsNoTracking().SingleAsync(b => b.Id == id, cancellationToken);
+            return VersionConflict(current);
+        }
+
+        SetETag(http, bauakte.Version);
+        return TypedResults.Ok(await WithAccessAsync(ToDetail(bauakte), access, db, cancellationToken));
+    }
+
     private static async Task<Results<Ok<BauakteDetail>, ProblemHttpResult>> DismissReviewAsync(
         Guid id, EstrichOneDbContext db, IBauakteAccess access, IBauakteHistory history, HttpContext http, CancellationToken cancellationToken)
     {
@@ -618,7 +688,7 @@ internal static class BauakteEndpoints
         b.CustomerId, b.TemplateKey, b.ResponsibleUserId, b.CreatedByUserId, b.CreatedAt, b.UpdatedAt, b.Version,
         b.PlannedStart, b.PlannedEnd, b.SiteContactName, b.SiteContactPhone, b.SiteContactEmail, b.SiteNotes, b.CancellationReason, b.Project,
         b.InitialInspectionWaived, b.InitialInspectionWaivedReason, b.InitialInspectionWaivedByUserId, b.InitialInspectionWaivedByName,
-        b.InitialInspectionWaivedAt, null, null, b.ReviewRequestedAt, b.ReviewReason, b.Phase);
+        b.InitialInspectionWaivedAt, null, null, b.ReviewRequestedAt, b.ReviewReason, b.Phase, b.LocationSource, b.GeocodeState);
 
     /// <summary>Nicht sichtbare und nicht vorhandene Bauakten sind von außen nicht unterscheidbar.</summary>
     private static ProblemHttpResult NotFound() =>

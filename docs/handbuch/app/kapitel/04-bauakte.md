@@ -77,7 +77,14 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
    Bauvorhaben und **Adresse**, bei Bedarf **Heute im Einsatz** und eine hohe Priorität. Darunter die
    **Aktionsleiste**: **Route**, **Anrufen** (bei mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort,
    Bauleiter und weitere), **Chat** (Chat der Baustelle im Tab **Chat**), **Foto**, **Material** (Material anfordern,
-   Abschnitt „Materialbedarf“) und, wenn verknüpft, **Teams**.
+   Abschnitt „Materialbedarf“) und, wenn verknüpft, **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne
+   Standort zur Adresse.
+   Darunter **Standort**: eine kleine Karte mit der Baustelle (antippen startet die Route). Den Standort ermittelt der
+   Server automatisch aus der Baustellenadresse; solange steht dort **Standort wird aus der Adresse ermittelt.** Ein von
+   Hand gesetzter Standort (z. B. beim Anlegen vor Ort mit **Aktuellen Standort übernehmen**) bleibt bei
+   Adressänderungen erhalten; dann bietet die App **Standort aus Adresse übernehmen** an (nur mit Verbindung).
+   Hinweise erscheinen, wenn der Kartendienst die Adresse nicht findet oder gerade nicht erreichbar ist (der Server
+   versucht es dann später erneut, **Erneut versuchen** fragt sofort).
 2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**,
    **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“).

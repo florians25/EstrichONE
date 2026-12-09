@@ -117,6 +117,10 @@ export interface BauakteDetail extends BauakteListItem {
   initialInspectionWaivedByUserId?: string | null;
   initialInspectionWaivedByName?: string | null;
   initialInspectionWaivedAt?: string | null;
+  /** Herkunft des Standorts (von Hand oder aus der Adresse); ältere Server liefern das Feld nicht. */
+  locationSource?: "none" | "manual" | "address";
+  /** Stand der automatischen Standortermittlung aus der Baustellenadresse. */
+  geocodeState?: "none" | "pending" | "failed" | "notFound" | "disabled";
 }
 
 export type BauakteHintSeverity = "info" | "success" | "warning" | "danger";

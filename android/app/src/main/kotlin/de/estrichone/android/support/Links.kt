@@ -47,6 +47,11 @@ object Links {
         start(context, Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${de.estrichone.core.TeamsChatLinks.TEAMS_PACKAGE}")))
             || web(context, de.estrichone.core.TeamsChatLinks.PLAY_STORE_URL)
 
+    /** Standort in der Karten-App zeigen (Markierung mit Bezeichnung), ohne Navigation zu starten. */
+    fun showOnMap(context: Context, latitude: Double, longitude: Double, label: String): Boolean =
+        start(context, Intent(Intent.ACTION_VIEW, Uri.parse("geo:$latitude,$longitude?q=$latitude,$longitude(${Uri.encode(label)})")))
+            || web(context, "https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude#map=17/$latitude/$longitude")
+
     /** Navigation zur Baustelle (Koordinaten, sonst Adresse). */
     fun route(context: Context, address: String?, latitude: Double? = null, longitude: Double? = null): Boolean {
         val target = if (latitude != null && longitude != null) "$latitude,$longitude" else Uri.encode(address ?: return false)

@@ -154,6 +154,18 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
     public string? City { get; private set; }
     public double? Latitude { get; private set; }
     public double? Longitude { get; private set; }
+
+    /// <summary>Herkunft des Standorts: von Hand oder aus der Adresse ermittelt.</summary>
+    public BauakteLocationSource LocationSource { get; private set; }
+
+    /// <summary>Automatische Standortermittlung aus der Baustellenadresse (Hintergrundauftrag).</summary>
+    public BauakteGeocodeState GeocodeState { get; private set; }
+
+    /// <summary>Fehlgeschlagene Versuche seit der letzten Adressänderung (für die Wartezeit bis zum nächsten Versuch).</summary>
+    public int GeocodeAttempts { get; private set; }
+
+    /// <summary>Frühester nächster Versuch nach einem Fehler des Kartendienstes.</summary>
+    public DateTimeOffset? GeocodeRetryAt { get; private set; }
     public string? Description { get; private set; }
     public Guid? CustomerId { get; private set; }
     public string? TemplateKey { get; private set; }
@@ -240,14 +252,84 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
         Number = number;
     }
 
+    /// <summary>
+    /// Adresse und Standort setzen, wie sie Clients senden (alle Felder, bei der Synchronisation je Feld mit den übrigen
+    /// aktuellen Werten). Weichen die Koordinaten vom gespeicherten Stand ab, hat sie jemand von Hand gesetzt: Sie gelten
+    /// und werden nie automatisch überschrieben. Ändert sich nur die Adresse, folgt ein aus der Adresse ermittelter Standort
+    /// (er wird verworfen und im Hintergrund neu ermittelt); ein von Hand gesetzter bleibt. Entfernte Koordinaten schalten
+    /// zurück auf die Ermittlung aus der Adresse.
+    /// </summary>
     public void ChangeAddress(string? street, string? postalCode, string? city, double? latitude, double? longitude)
     {
+        var addressChanged = BauakteAddress.Key(Street, PostalCode, City) != BauakteAddress.Key(street, postalCode, city);
+        var coordinatesChanged = latitude != Latitude || longitude != Longitude;
         Street = street;
         PostalCode = postalCode;
         City = city;
+        if (coordinatesChanged && latitude is not null && longitude is not null)
+        {
+            SetManualLocation(latitude.Value, longitude.Value);
+        }
+        else if (coordinatesChanged)
+        {
+            // Standort entfernt (oder nur eine Koordinate): wieder aus der Adresse ermitteln.
+            QueueGeocoding();
+        }
+        else if (addressChanged && LocationSource != BauakteLocationSource.Manual)
+        {
+            QueueGeocoding();
+        }
+    }
+
+    private void SetManualLocation(double latitude, double longitude)
+    {
         Latitude = latitude;
         Longitude = longitude;
+        LocationSource = BauakteLocationSource.Manual;
+        GeocodeState = BauakteGeocodeState.None;
+        GeocodeAttempts = 0;
+        GeocodeRetryAt = null;
     }
+
+    /// <summary>Standort aus der Adresse ermitteln lassen; ein bisheriger Standort aus der Adresse wird verworfen.</summary>
+    public void QueueGeocoding()
+    {
+        Latitude = null;
+        Longitude = null;
+        LocationSource = BauakteLocationSource.None;
+        GeocodeAttempts = 0;
+        GeocodeRetryAt = null;
+        GeocodeState = BauakteAddress.IsGeocodable(Street, PostalCode, City) ? BauakteGeocodeState.Pending : BauakteGeocodeState.None;
+    }
+
+    /// <summary>Ergebnis der Ermittlung übernehmen (auch auf Wunsch über einen von Hand gesetzten Standort hinweg).</summary>
+    public void ApplyGeocodedLocation(double latitude, double longitude)
+    {
+        Latitude = latitude;
+        Longitude = longitude;
+        LocationSource = BauakteLocationSource.Address;
+        GeocodeState = BauakteGeocodeState.None;
+        GeocodeAttempts = 0;
+        GeocodeRetryAt = null;
+    }
+
+    /// <summary>Kartendienst nicht erreichbar: später erneut versuchen.</summary>
+    public void GeocodingFailed(DateTimeOffset retryAt)
+    {
+        GeocodeState = BauakteGeocodeState.Failed;
+        GeocodeAttempts++;
+        GeocodeRetryAt = retryAt;
+    }
+
+    /// <summary>Adresse unbekannt: kein weiterer automatischer Versuch bis zur nächsten Adressänderung.</summary>
+    public void GeocodingNotFound()
+    {
+        GeocodeState = BauakteGeocodeState.NotFound;
+        GeocodeRetryAt = null;
+    }
+
+    /// <summary>Ermittlung ausgeschaltet: vormerken, damit sie beim Einschalten nachgeholt wird.</summary>
+    public void GeocodingDisabled() => GeocodeState = BauakteGeocodeState.Disabled;
 
     /// <summary>
     /// Status setzen, wie ihn ältere Clients schreiben: Bleibt der grobe Status gleich, bleibt auch die Phase (z. B. „Belegreif“
