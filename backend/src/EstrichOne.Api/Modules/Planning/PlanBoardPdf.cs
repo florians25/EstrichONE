@@ -259,7 +259,7 @@ internal static class PlanBoardPdf
                     var p = row.Cells[i + 1].AddParagraph();
                     p.Format.SpaceAfter = 0;
                     var code = $" {away[k].Code}";
-                    p.AddText(Ellipsis(away[k].Name, Inner(dayWidth) - Measure(code, PdfReport.Mono, CardSize, bold: true)));
+                    p.AddText(Ellipsis(away[k].Name, Inner(dayWidth) - Measure(code, PdfReport.Font, CardSize, bold: true)));
                     p.AddFormattedText(code, TextFormat.Bold);
                 }
             }
@@ -308,7 +308,7 @@ internal static class PlanBoardPdf
 
         var mark = card.Hints.Count > 0 ? " !" : string.Empty;
         var heading = Heading(card);
-        lines.Add((Ellipsis(heading.Length == 0 ? "ganztags" : heading, width - Measure(mark, PdfReport.Mono, CardSize, true), bold: true), true, false, false));
+        lines.Add((Ellipsis(heading.Length == 0 ? "ganztags" : heading, width - Measure(mark, PdfReport.Font, CardSize, true), bold: true), true, false, false));
         lines.Add((Ellipsis(card.Site, width), false, false, false));
         if (!string.IsNullOrWhiteSpace(card.Place))
         {
@@ -375,7 +375,7 @@ internal static class PlanBoardPdf
         for (var shown = codes.Count; shown > 0; shown--)
         {
             var text = string.Join(' ', codes.Take(shown)) + (shown < codes.Count ? $" +{codes.Count - shown}" : string.Empty);
-            if (Measure(text, PdfReport.Mono, CardSize, bold: true) <= width)
+            if (Measure(text, PdfReport.Font, CardSize, bold: true) <= width)
             {
                 return text;
             }
@@ -484,8 +484,8 @@ internal static class PlanBoardPdf
     {
         var columns = WideColumns(widthCm);
         var staff = string.Join(", ", card.StaffNames);
-        var staffLines = Math.Max(1, (int)Math.Ceiling(Measure(staff, PdfReport.Mono, CardSize) / Math.Max(20, columns[4] - 4) * 1.15));
-        var noteLines = WideNotes(card).Sum(n => Math.Max(1, (int)Math.Ceiling(Measure($"{n.Label}: {n.Text}", PdfReport.Mono, CardSize) / columns.Sum() * 1.15)));
+        var staffLines = Math.Max(1, (int)Math.Ceiling(Measure(staff, PdfReport.Font, CardSize) / Math.Max(20, columns[4] - 4) * 1.15));
+        var noteLines = WideNotes(card).Sum(n => Math.Max(1, (int)Math.Ceiling(Measure($"{n.Label}: {n.Text}", PdfReport.Font, CardSize) / columns.Sum() * 1.15)));
         return 9 + 4 + ((Math.Max(2, staffLines) + noteLines) * LineHeight);
     }
 
@@ -528,7 +528,7 @@ internal static class PlanBoardPdf
         foreach (var name in card.StaffNames.Count > 0 ? card.StaffNames : card.Staff)
         {
             var next = current.Length == 0 ? name : $"{current}, {name}";
-            if (current.Length > 0 && Measure(next + ",", PdfReport.Mono, CardSize) > staffWidth)
+            if (current.Length > 0 && Measure(next + ",", PdfReport.Font, CardSize) > staffWidth)
             {
                 lines.Add(current + ",");
                 current = name;
@@ -645,7 +645,7 @@ internal static class PlanBoardPdf
             p.Format.Borders.DistanceFromLeft = Unit.FromPoint(BarGap);
             p.Format.LeftIndent = Unit.FromPoint(BarWidth + BarGap);
             p.AddFormattedText(items[i].Code, TextFormat.Bold);
-            var room = Unit.FromCentimeter(width).Point - 4 - BarWidth - BarGap - Measure(items[i].Code + " ", PdfReport.Mono, CardSize, bold: true);
+            var room = Unit.FromCentimeter(width).Point - 4 - BarWidth - BarGap - Measure(items[i].Code + " ", PdfReport.Font, CardSize, bold: true);
             p.AddText(" " + Ellipsis(items[i].Name, room));
         }
 

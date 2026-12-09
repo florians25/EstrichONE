@@ -29,8 +29,8 @@ internal static class TimesheetPdf
         ("Baustelle", 10.0, ParagraphAlignment.Left),
     ];
 
-    /// <summary>Zeichen der Spalte Baustelle in einer Zeile (7 pt Schreibmaschinenschrift), damit jeder Tag genau eine Zeile hoch bleibt.</summary>
-    private const int SiteChars = 64;
+    /// <summary>Platz der Spalte Baustelle in Punkt (10 cm abzüglich Abstand links 6 pt und rechts 1,5 pt), damit jeder Tag genau eine Zeile hoch bleibt.</summary>
+    private const double SiteWidth = 10.0 / 2.54 * 72 - 6 - 1.5 - 1;
 
     /// <summary>Kästen der Jahresübersicht auf Seite 2 (Breiten in cm): Urlaub, Krankentage, Verpflegungsaufwand.</summary>
     private static readonly double[] VacationWidths = [3.4, 2.9, 2.5];
@@ -223,7 +223,7 @@ internal static class TimesheetPdf
         row.Cells[10].AddParagraph(worked && d.Supplement != 0 ? Money(d.Supplement) : "");
         row.Cells[11].AddParagraph(worked ? Money(d.Total) : "");
         var site = string.Join(", ", new[] { KindText(d), d.Site, d.Note }.Where(t => !string.IsNullOrWhiteSpace(t)));
-        var siteText = row.Cells[12].AddParagraph(Shorten(site, SiteChars));
+        var siteText = row.Cells[12].AddParagraph(PdfReport.Ellipsis(site, SiteWidth, PdfReport.Font, 7));
         if (holiday || sick) siteText.Format.Font.Color = holiday ? HolidayText : SickText;
     }
 
@@ -378,8 +378,6 @@ internal static class TimesheetPdf
     }
 
     private static string MonthName(int month) => new DateOnly(2000, month, 1).ToString("MMMM", German);
-
-    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 
     public static string Money(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("N2", German) + " €";
 

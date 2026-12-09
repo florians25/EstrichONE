@@ -166,11 +166,16 @@ struct TodayJobRow: View {
                     .font(.headline)
                     .foregroundStyle(phase == .finished ? Color.secondary : Color.primary)
                     .lineLimit(large ? 3 : 1)
-                if let address = job.address {
+                if large, let place = placeText {
+                    Text(place)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                } else if let address = job.address {
                     // Entfernung bleibt stehen, die Adresse kürzt sich.
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         Text(address)
-                            .lineLimit(large ? 2 : 1)
+                            .lineLimit(1)
                         if let distance {
                             Text(", \(distance)")
                                 .monospacedDigit()

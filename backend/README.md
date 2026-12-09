@@ -52,10 +52,12 @@ Die Druckseiten der Weboberfläche zeigen dieselben PDFs.
   Version ist in `Directory.Packages.props` deshalb fest auf 6.2.4 gesetzt und darf nur nach Lizenzprüfung angehoben
   werden. Das transitiv eingebundene `System.Security.Cryptography.Pkcs` ist auf die gepflegte .NET-10-Fassung gehoben.
 - Schriften (eingebettet, der Server braucht keine Systemschriften):
-  - **Liberation Sans** für Titel und Beschriftungen (SIL Open Font License 1.1, Lizenztext in
-    `Infrastructure/Pdf/Assets/LiberationSans-OFL.txt`),
-  - **Courier Prime** als Schreibmaschinenschrift für Werte, Anschrift und Tabellen (SIL Open Font License 1.1,
-    Lizenztext in `Infrastructure/Pdf/Assets/CourierPrime-OFL.txt`).
+  - **IBM Plex Sans** als Hausschrift aller Ausdrucke für Titel, Text, Werte und Tabellen (Regular, Italic, SemiBold
+    als „fett“, SemiBold Italic; Ziffern gleich breit, Zahlenspalten stehen sauber untereinander). Zentral festgelegt in
+    `PdfReport.Font`, eingebunden über `EmbeddedFontResolver`.
+  - **IBM Plex Mono** aus derselben Familie (`PdfReport.Mono`) nur dort, wo gleich breite Zeichen gebraucht werden:
+    Materialformulare in Schreibmaschinenoptik und Zugangsdaten im Zugangsschreiben.
+  - Beide unter der SIL Open Font License 1.1, Lizenztext in `Infrastructure/Pdf/Assets/IBMPlex-OFL.txt`.
 - Logo: ausschließlich das Firmenlogo aus den Firmendaten (`company_logo`, bei jedem Ausdruck frisch gelesen). Ohne
   Firmenlogo steht der Firmenname als Text im Kopf; ein Produktlogo ist bewusst nicht eingebettet.
 - Fotos (`Infrastructure/Pdf/PdfImages.cs`): Vorschau-Variante, sonst das Original (auch vom Storage), nach EXIF

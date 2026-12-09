@@ -220,7 +220,8 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
             document.NumberOfPages.ShouldBeGreaterThan(1);
         }
 
-        PdfText.Of(twoWeeks).ShouldContain("KW 51");
+        // MigraDoc setzt Wörter einzeln; der schmale Wortabstand im kräftigen Schnitt lässt PdfPig Wörter zusammenziehen.
+        System.Text.RegularExpressions.Regex.Replace(PdfText.Of(twoWeeks), @"\s+", string.Empty).ShouldContain("KW51:");
         PlanBoardAssert.Grid(twoWeeks, "r117-arbeitsplan-zwei-wochen", "Kolonne", []);
 
         var day = await PdfAsync(office, "/api/v1/planning/print.pdf?mode=day&from=2026-12-09&rows=crews", "r117-tageseinteilung");

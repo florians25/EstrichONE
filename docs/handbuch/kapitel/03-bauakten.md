@@ -209,8 +209,8 @@ Seite 1 nennt groß das Bauvorhaben und darunter den **Steckbrief** als zweispal
 Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit,
 Tätigkeit und Kolonne, Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt danach
 folgt immer der Block **Bemerkungen** mit Hinweisen und Zugang, Beschreibung und den mehrzeiligen Feldern des Formulars;
-ist nichts erfasst, steht dort „Keine Bemerkungen“. Alle übrigen Stammdaten stehen in Abschnitten mit fetter Überschrift
-und Linie, jede Angabe nur einmal:
+ist nichts erfasst, steht dort „Keine Bemerkungen“. Alle übrigen Stammdaten stehen in Abschnitten mit kräftiger Überschrift
+und feiner Linie, jede Angabe nur einmal:
 
 - **Bauvorhaben**: Team, Bauabschnitte und die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Objektart, Geschosse,
   Gesamtfläche, Priorität). Storno- oder Prüfgrund steht unter Bemerkungen.
@@ -231,8 +231,10 @@ und Linie, jede Angabe nur einmal:
 
 Die Dokumentation (Räume und Flächen, Bautagebuch, Prüfungen, Aufgaben und Mängel, Fotodokumentation) beginnt auf einer
 neuen Seite unter **Dokumentation der Bauakte**. Alle Tabellen haben eine Kopfzeile, die auf jeder Folgeseite wiederholt
-wird; Zahlen mit Einheit stehen rechtsbündig, Räume und Aufgaben enden mit einer Summenzeile. Eine Abschnittsüberschrift
-steht nie allein am Seitenende.
+wird; Zeilen sind durch feine Haarlinien getrennt, Zahlen mit Einheit stehen rechtsbündig, Räume und Aufgaben enden mit
+einer Summenzeile. Eine Abschnittsüberschrift steht nie allein am Seitenende. In der **Fotodokumentation** stehen die Fotos
+je Reihe unten bündig nebeneinander (Anzahl unter **PDF-Layout**, „Fotos je Zeile“), die Bildunterschriften beginnen darunter auf
+gleicher Höhe: fett Nummer und Aufnahmezeit, darunter grau Raum, Aufgabe oder Mangel, Fotograf und Beschreibung.
 
 Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf der Baustelle zählt (Baustelle, Kunde,
 Ansprechpartner vor Ort). Der Bericht zeigt nur, was Sie sehen dürfen: Einsatzplanung nur mit eingeschaltetem Modul
@@ -244,7 +246,8 @@ erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Beric
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
 abgelegt. Alle PDFs (Bestellung, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung:
 Firmenlogo im Kopf von Seite 1, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und „Seite x von y“, Tabellen mit Linien,
-Fußzeile mit Firmendaten. Die Materialliste ist als Formular zum Ausfüllen gestaltet (Kapitel 7), das Logo steht auch dort
+Fußzeile mit Firmendaten, durchgehend in der Schrift **IBM Plex Sans** (frei lizenziert, im PDF eingebettet, auch Umlaute,
+ß und € werden überall gleich dargestellt). Die Materialliste ist als Formular zum Ausfüllen gestaltet (Kapitel 7), das Logo steht auch dort
 nur auf Seite 1.
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als

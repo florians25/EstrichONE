@@ -23,7 +23,7 @@ internal sealed record MaterialListSheet(
     string? DeliveryDate, string? DeliveryAddress, string? SiteContact, string? Notes, string? Conditions = null);
 
 /// <summary>
-/// Materialliste als Formular (A4 hoch, durchgehend Courier Prime): Kopf mit Titel und Firmenlogo, Kopffelder mit Schreiblinien, darunter
+/// Materialliste als Formular (A4 hoch, durchgehend IBM Plex Mono): Kopf mit Titel und Firmenlogo, Kopffelder mit Schreiblinien, darunter
 /// „Anlieferung und Baustelle“ (Sattelzug, Zugang, Mischplatz, Restsand; nur wenn erfasst), Materialtabelle
 /// mit Ankreuzspalten „Bestellt“ und „Geliefert“, aufgefüllt mit leeren Zeilen bis die Seite voll ist, darunter Liefertermin, Lieferadresse,
 /// Ansprechpartner, Hinweise und zwei Unterschriftslinien. Bei vielen Positionen folgen Seiten mit wiederholtem Tabellenkopf; Hinweise und
@@ -34,7 +34,7 @@ internal static class MaterialListForm
     public const string Title = "MATERIALLISTE";
     public const string Subtitle = "Materialbedarf und Bestellung je Bauvorhaben";
 
-    /// <summary>Zeichen für „bestellt“ bzw. „geliefert“ (Courier Prime enthält kein Hakenzeichen; angekreuzt wie auf Papier).</summary>
+    /// <summary>Zeichen für „bestellt“ bzw. „geliefert“ (angekreuzt wie auf Papier).</summary>
     public const string Mark = MaterialForm.Mark;
 
     /// <summary>Spalten der Materialtabelle (Breite in cm, Ausrichtung).</summary>

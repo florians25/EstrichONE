@@ -8,7 +8,7 @@ namespace EstrichOne.Api.Tests.Materials;
 
 /// <summary>
 /// Kommissionierliste als Formular: Kopffelder, je Bauakte ein gerahmter Block mit Spaltenkopf (auf Folgeseiten wiederholt, nie allein am
-/// Seitenende), Zusammenstellung je Material über alle Bauakten, Hinweisfeld und Unterschriften, geschlossene Rahmen, nur Courier Prime.
+/// Seitenende), Zusammenstellung je Material über alle Bauakten, Hinweisfeld und Unterschriften, geschlossene Rahmen, nur IBM Plex Mono.
 /// </summary>
 public sealed class PickingListFormTests
 {
@@ -70,7 +70,7 @@ public sealed class PickingListFormTests
 
         foreach (var each in document.GetPages())
         {
-            each.Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Courier Prime", StringComparison.Ordinal));
+            each.Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("IBM Plex Mono", StringComparison.Ordinal));
             MaterialListFormTests.AssertClosedFrames(each, each.Number == 1 ? 20 : 2);
         }
     }
@@ -92,7 +92,7 @@ public sealed class PickingListFormTests
             text.ShouldContain($"Blatt {i + 1} von {pages.Count}");
             var last = i == pages.Count - 1;
             text.Contains("Kommissioniert durch", StringComparison.Ordinal).ShouldBe(last);
-            pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Courier Prime", StringComparison.Ordinal));
+            pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("IBM Plex Mono", StringComparison.Ordinal));
             MaterialListFormTests.AssertClosedFrames(pages[i]);
 
             // Jeder Spaltenkopf hat auf derselben Seite direkt darunter eine Position.

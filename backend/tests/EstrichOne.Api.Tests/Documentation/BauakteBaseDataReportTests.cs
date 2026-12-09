@@ -115,9 +115,10 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             PageText(document.GetPage(n)).ShouldContain($"Seite {n} von {document.NumberOfPages}");
         }
 
-        // Drei Schriftgrößen im Inhalt (Titel, Werte und Text, Bezeichnungen und Tabellenköpfe)
+        // Vier Schriftgrößen im Inhalt (Titel, Abschnittsköpfe, Werte und Text, Bezeichnungen und Tabellenköpfe), eine Schrift (IBM Plex Sans)
         var sizes = document.GetPages().SelectMany(p => p.Letters).Select(l => Math.Round(l.PointSize, 1)).Distinct().Order().ToList();
-        sizes.Count.ShouldBeLessThanOrEqualTo(3, string.Join(", ", sizes));
+        sizes.Count.ShouldBeLessThanOrEqualTo(4, string.Join(", ", sizes));
+        document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("IBM Plex Sans", StringComparison.Ordinal));
         // Keine Gedankenstriche als Platzhalter
         text.ShouldNotContain("\u2013");
 
@@ -238,17 +239,18 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         // Summenzeile am Ende der Raumtabelle
         string.Join(' ', pages).ShouldContain("Summe");
 
-        // Kein Abschnittskopf allein am Seitenende: unter jedem Abschnittskopf (fett, serifenlos, 8,5 pt) folgt auf derselben Seite Inhalt
-        // in Schreibmaschinenschrift.
+        // Kein Abschnittskopf allein am Seitenende: unter jedem Abschnittskopf (kräftig, 10,5 pt) folgt auf derselben Seite Inhalt
+        // im normalen Schnitt.
         var heads = 0;
         foreach (var page in document.GetPages())
         {
-            var headLines = page.Letters.Where(l => (l.FontName ?? string.Empty).Contains("Liberation Sans,Bold", StringComparison.Ordinal) && Math.Abs(l.PointSize - 8.5) < 0.2)
+            var headLines = page.Letters.Where(l => (l.FontName ?? string.Empty).Contains("IBM Plex Sans SmBld", StringComparison.Ordinal) && Math.Abs(l.PointSize - 10.5) < 0.2)
                 .Select(l => Math.Round(l.StartBaseLine.Y)).Distinct().ToList();
             foreach (var y in headLines)
             {
                 heads++;
-                page.Letters.ShouldContain(l => (l.FontName ?? string.Empty).Contains("Courier Prime", StringComparison.Ordinal) && l.StartBaseLine.Y < y - 4,
+                page.Letters.ShouldContain(l => (l.FontName ?? string.Empty).Contains("IBM Plex Sans", StringComparison.Ordinal)
+                        && !(l.FontName ?? string.Empty).Contains("SmBld", StringComparison.Ordinal) && Math.Abs(l.PointSize - 8.5) < 0.2 && l.StartBaseLine.Y < y - 4,
                     $"Abschnittskopf allein am Ende von Seite {page.Number}");
             }
         }
