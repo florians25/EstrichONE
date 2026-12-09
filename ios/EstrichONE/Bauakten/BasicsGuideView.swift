@@ -118,6 +118,8 @@ struct BasicsGuideView: View {
             .sensoryFeedback(.selection, trigger: step)
             .keepsScreenAwake()
             .task { await begin() }
+            .onChange(of: shotScene) { resetForShot() }
+            .onChange(of: bauakte.projectData) { resetForShot() }
         }
         // Nicht versehentlich wegwischen: Schließen über „Abbrechen“ (mit Rückfrage) oder „Sichern“.
         .interactiveDismissDisabled()
@@ -456,9 +458,20 @@ struct BasicsGuideView: View {
             restoredAt = stored.savedAt
         } else if shotScene != nil {
             // Screenshot-Modus: Beispielangaben, kein Entwurf (der Keeper bleibt ohne Speicher).
-            applyShotScene()
+            resetForShot()
         }
         await loadParties()
+    }
+
+    /// Screenshot-Modus: Szenen folgen direkt aufeinander, das Blatt kann aus der vorigen Szene stehen bleiben und die
+    /// Bauakte wird nachgeladen. Deshalb bei jedem Wechsel von Szene oder Daten neu aufsetzen.
+    private func resetForShot() {
+        guard shotScene != nil else { return }
+        values = bauakte.projectData
+        siteNotes = bauakte.siteNotesAndAccess ?? ""
+        remarks = bauakte.description ?? ""
+        step = start ?? guide.firstOpenStep(values: values)
+        applyShotScene()
     }
 
     /// Screenshot-Modus: „basisdaten-bedingungen“ mit Beispielangaben, „basisdaten-neu“ mit einer Lücke im Estrich.
@@ -629,8 +642,9 @@ struct BasicsFieldInput: View {
                 Text(item.isActive ? item.label : "\(item.label) (nicht mehr verwendet)").tag(item.key)
             }
         } label: {
-            Text(current.string.flatMap { lists.label(field.list ?? "", $0) } ?? "Auswählen")
-                .foregroundStyle(isEmpty ? Theme.textSecondary : Theme.textPrimary)
+            // Der gewählte Wert steht rechts (Picker), links nur die Aufforderung: nichts doppelt.
+            Text("Auswahl")
+                .foregroundStyle(Theme.textSecondary)
         }
         .pickerStyle(.navigationLink)
         .frame(minHeight: Size.minTap)
