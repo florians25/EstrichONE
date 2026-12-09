@@ -497,7 +497,7 @@ struct LiveServerTests {
         let bauakte = try await service.create(NewBauakte(title: "Tanken Integrationstest", city: "Landshut"))
         #expect(await device.engine.synchronize() == .completed)
         let plan = try JSONSerialization.data(withJSONObject: [
-            "bauakteId": bauakte.key, "day": CalendarDay.string(Date()), "activity": "Estrich einbringen", "userIds": [device.userId.key],
+            "bauakteId": bauakte.key, "day": Portal.today(), "activity": "Estrich einbringen", "userIds": [device.userId.key],
             "resourceIds": [vehicleId.key],
         ])
         let _: Saved = try await device.client.send(APIRequest(method: "PUT", path: "planning/assignments/\(UUID.v7().key)", body: plan,
@@ -592,7 +592,7 @@ struct LiveServerTests {
         #expect(await device.engine.synchronize() == .completed)
 
         // Das Büro plant (hier derselbe Administrator) für heute.
-        let today = CalendarDay.string(Date())
+        let today = Portal.today() // Servertag (Europe/Berlin), auch kurz nach Mitternacht
         let body = try JSONSerialization.data(withJSONObject: [
             "bauakteId": bauakte.key, "day": today, "startTime": "07:00:00", "activity": "Estrich einbringen EG", "userIds": [device.userId.key],
         ])

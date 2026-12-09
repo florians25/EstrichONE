@@ -82,8 +82,8 @@ struct CustomerDirectoryView: View {
             // Screenshot-Modus „kunden-filter“: Filtermenü geöffnet; „kunden-gefiltert“: Firmen samt archivierten.
             if shotScene == "kunden-gefiltert" { filter = .companies; showArchived = true }
             guard shotScene == "kunden-filter" else { return }
-            try? await Task.sleep(for: .milliseconds(1400))
-            ShotMenuOpener.open(identifier: "customerFilterMenu", label: "Filter")
+            try? await Task.sleep(for: .milliseconds(1000))
+            await ShotMenuOpener.open(identifier: "customerFilterMenu", label: "Filter")
         }
         #endif
     }
