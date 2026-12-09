@@ -246,7 +246,8 @@ struct LexwareBauakteSections: View {
     @Binding var pdfURL: URL?
 
     @Environment(AppModel.self) private var model
-    @State private var message: String?
+    /// Meldung zu einem Beleg; sie erscheint an dessen Zeile.
+    @State private var message: (voucher: String, text: String)?
     @State private var loading: String?
     @State private var releasing: LexwareVoucher?
 
@@ -305,34 +306,36 @@ struct LexwareBauakteSections: View {
                                 Button("Lösen", systemImage: "link.badge.minus", role: .destructive) { releasing = voucher }
                             }
                         }
+                        // Meldung und Rückfrage hängen an der Zeile ihres Belegs: an der Gruppe würden sie in der Liste
+                        // je Zeile wiederholt, mehrfach angezeigt und sofort wieder geschlossen.
+                        .alert("Beleg", isPresented: Binding(get: { message?.voucher == voucher.id }, set: { if !$0 { message = nil } })) {
+                            Button("OK", role: .cancel) {}
+                        } message: {
+                            Text(message?.text ?? "")
+                        }
+                        .confirmationDialog("Zuordnung lösen?", isPresented: Binding(get: { releasing?.id == voucher.id }, set: { if !$0 { releasing = nil } }),
+                                            titleVisibility: .visible, presenting: releasing) { voucher in
+                            Button("Zuordnung lösen", role: .destructive) { Task { await release(voucher) } }
+                            Button("Abbrechen", role: .cancel) {}
+                        } message: { voucher in
+                            Text("\(Lexware.title(voucher)) wird von dieser Bauakte gelöst. Der Beleg bleibt in Lexware Office unverändert.")
+                        }
                     }
                 }
             }
-        }
-        .alert("Beleg", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(message ?? "")
-        }
-        .confirmationDialog("Zuordnung lösen?", isPresented: Binding(get: { releasing != nil }, set: { if !$0 { releasing = nil } }), titleVisibility: .visible,
-                            presenting: releasing) { voucher in
-            Button("Zuordnung lösen", role: .destructive) { Task { await release(voucher) } }
-            Button("Abbrechen", role: .cancel) {}
-        } message: { voucher in
-            Text("\(Lexware.title(voucher)) wird von dieser Bauakte gelöst. Der Beleg bleibt in Lexware Office unverändert.")
         }
     }
 
     private func release(_ voucher: LexwareVoucher) async {
         guard let client = model.active?.client else {
-            message = Lexware.offlineHint
+            message = (voucher.id, Lexware.offlineHint)
             return
         }
         do throws(APIError) {
             try await client.unassignLexwareVoucher(bauakteId, linkId: voucher.id)
             await reload()
         } catch {
-            message = error.message
+            message = (voucher.id, error.message)
         }
     }
 
@@ -369,15 +372,15 @@ struct LexwareBauakteSections: View {
     /// Beleg-PDF vom Server (aus Lexware Office durchgereicht), angezeigt mit QuickLook. Für Entwürfe gibt es kein PDF.
     private func open(_ voucher: LexwareVoucher) async {
         guard Lexware.canOpen(data) else {
-            message = Lexware.noPdfPermission
+            message = (voucher.id, Lexware.noPdfPermission)
             return
         }
         guard Lexware.pdfAvailable(voucher) else {
-            message = Lexware.draftHint
+            message = (voucher.id, Lexware.draftHint)
             return
         }
         guard let client = model.active?.client else {
-            message = Lexware.offlineHint
+            message = (voucher.id, Lexware.offlineHint)
             return
         }
         loading = voucher.id
@@ -391,10 +394,10 @@ struct LexwareBauakteSections: View {
                 try data.write(to: url, options: [.atomic, .completeFileProtection])
                 pdfURL = url
             } catch {
-                message = "Das PDF konnte nicht gespeichert werden."
+                message = (voucher.id, "Das PDF konnte nicht gespeichert werden.")
             }
         } catch {
-            message = error == .offline ? Lexware.offlineHint : error.message
+            message = (voucher.id, error == .offline ? Lexware.offlineHint : error.message)
         }
     }
 }

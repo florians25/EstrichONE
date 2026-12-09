@@ -1,6 +1,7 @@
 import EstrichCore
 import Foundation
 import ImageIO
+import UIKit
 import UniformTypeIdentifiers
 
 /// Fotos speicherschonend, aber scharf ablegen (`MediaLimits`, docs/speicher.md): lange Kante höchstens 3000 px,
@@ -49,5 +50,43 @@ enum PhotoCompressor {
         guard CGImageDestinationFinalize(destination) else { return data }
         let result = output as Data
         return isJPEG && longEdge <= maxPixelLength && result.count >= data.count ? data : result
+    }
+
+    /// Zielgröße beim Verkleinern: Seitenverhältnis bleibt, die lange Kante höchstens `maxEdge`, nie vergrößert.
+    static func targetSize(width: CGFloat, height: CGFloat, maxEdge: CGFloat) -> CGSize {
+        guard width > 0, height > 0, maxEdge > 0 else { return .zero }
+        let scale = min(1, maxEdge / max(width, height))
+        return CGSize(width: max(1, (width * scale).rounded()), height: max(1, (height * scale).rounded()))
+    }
+
+    /// Bild der Systemkamera oder des Dokumentenscanners früh verkleinert als JPEG (Ausrichtung in den Pixeln). Ein
+    /// 48-MP-Foto würde sonst in voller Größe dekodiert und kodiert (rund 200 MB Arbeitsspeicher je Bild); bei mehreren
+    /// Bildern beendet das System die App. Läuft auch abseits des Hauptthreads.
+    static func jpeg(from image: UIImage, maxPixelLength: Int = MediaLimits.photoMaxEdge, quality: Double = 0.9) -> Data? {
+        autoreleasepool {
+            let size = targetSize(width: image.size.width * image.scale, height: image.size.height * image.scale,
+                                  maxEdge: CGFloat(maxPixelLength))
+            guard size.width >= 1, size.height >= 1 else { return nil }
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let rendered = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            return rendered.jpegData(compressionQuality: quality)
+        }
+    }
+
+    /// Kleines Vorschaubild direkt aus den Bilddaten, ohne das Bild in voller Größe zu dekodieren.
+    static func thumbnail(_ data: Data, maxPixelSize: Int) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, maxPixelSize),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
     }
 }
