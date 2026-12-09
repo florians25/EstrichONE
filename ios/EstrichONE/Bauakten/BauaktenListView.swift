@@ -164,8 +164,8 @@ struct BauaktenListView: View {
         .task(id: shotScene) {
             // Screenshot-Modus „baustellen-filter“: Filtermenü geöffnet.
             guard shotScene == "baustellen-filter" else { return }
-            try? await Task.sleep(for: .milliseconds(1400))
-            ShotMenuOpener.open(identifier: "bauakteFilterMenu", label: "Filter")
+            try? await Task.sleep(for: .milliseconds(1000))
+            await ShotMenuOpener.open(identifier: "bauakteFilterMenu", label: "Filter")
         }
         #endif
     }
