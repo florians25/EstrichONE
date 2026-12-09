@@ -552,7 +552,8 @@ struct ChatMemberPicker: View {
 /// Gruppenbild: quadratisch zugeschnitten, verkleinert.
 enum ChatImages {
     static func square(_ data: Data, side: CGFloat) -> Data? {
-        guard let image = UIImage(data: data) else { return nil }
+        // Erst klein dekodieren (Gruppenbild 512 px): ein 48-MP-Foto in voller Größe kostet rund 200 MB Arbeitsspeicher.
+        guard let image = PhotoCompressor.thumbnail(data, maxPixelSize: Int(side) * 4) ?? UIImage(data: data) else { return nil }
         let length = min(image.size.width, image.size.height)
         let origin = CGPoint(x: (image.size.width - length) / 2, y: (image.size.height - length) / 2)
         let format = UIGraphicsImageRendererFormat()

@@ -241,7 +241,7 @@ struct BauakteDetailView: View {
                     MaterialSummarySection(bauakte: content.bauakte, access: material, request: { action = .material }, showAll: { action = .materialList })
                 }
                 history(content, wide: wide)
-                if modules.purchasesUploadOn {
+                if modules.purchasesUploadOn, permissions.contains("purchases.edit") {
                     PurchaseUploadSection(bauakteId: bauakteId)
                 }
             }
@@ -1229,12 +1229,28 @@ struct BauakteDetailView: View {
     private func reload() async {
         if let store = model.active?.sync?.store { permissions = await MyPermissions(store: store).cached() }
         let fresh = await BauakteContent.load(bauakteId, model: model)
-        content = fresh
+        // Ein vorübergehender Lesefehler (etwa während die Synchronisation schreibt) blendet die geöffnete Bauakte nicht
+        // aus: Sonst verschwänden mit ihr die darüber geöffnete Kamera und alle Formulare, die Kamera schlösse sofort.
+        if fresh != nil || content == nil {
+            content = fresh
+        } else if !(await stillExists()) {
+            content = nil
+        }
         loaded = true
         guard let service = model.active?.service else { return }
         if schema == nil { schema = await service.formSchema(using: model.active?.client) }
         lists = await service.valueLists()
         applyShotScene()
+    }
+
+    /// `false` nur, wenn die Bauakte sicher nicht mehr auf dem Gerät ist (gelöscht); bei einem Lesefehler `true`.
+    private func stillExists() async -> Bool {
+        guard let service = model.active?.service else { return true }
+        do {
+            return try await service.bauakte(bauakteId) != nil
+        } catch {
+            return true
+        }
     }
 
     /// Screenshot-Modus: Bereich öffnen, nach unten scrollen oder ein Formular zeigen.

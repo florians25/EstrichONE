@@ -94,16 +94,6 @@ struct StaffingPlanView: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showsPending) { PendingPlanChangesView(entries: $pending, outbox: outbox) }
-        .confirmationDialog(copyQuestion, isPresented: Binding { copyScope != nil } set: { if !$0 { copyScope = nil } },
-                            titleVisibility: .visible, presenting: copyScope) { scope in
-            Button("Nur leere") { Task { await copy(scope, overwrite: false) } }
-                .accessibilityIdentifier("copyOnlyEmpty")
-            Button("Alle ersetzen", role: .destructive) { Task { await copy(scope, overwrite: true) } }
-                .accessibilityIdentifier("copyOverwrite")
-            Button("Abbrechen", role: .cancel) {}
-        } message: { _ in
-            Text(StaffingCopy.explanation)
-        }
         .confirmationDialog(proposal.map { "\($0.person.name) ist schon eingeteilt" } ?? "",
                             isPresented: Binding { proposal != nil } set: { if !$0 { proposal = nil } },
                             titleVisibility: .visible, presenting: proposal) { proposal in
@@ -496,6 +486,17 @@ struct StaffingPlanView: View {
         }
         .disabled(day == nil)
         .accessibilityIdentifier("staffingCopyMenu")
+        // Rückfrage am Menü (eigener Anker; mehrere Rückfragen an derselben Ansicht verdrängen sich).
+        .confirmationDialog(copyQuestion, isPresented: Binding { copyScope != nil } set: { if !$0 { copyScope = nil } },
+                            titleVisibility: .visible, presenting: copyScope) { scope in
+            Button("Nur leere") { Task { await copy(scope, overwrite: false) } }
+                .accessibilityIdentifier("copyOnlyEmpty")
+            Button("Alle ersetzen", role: .destructive) { Task { await copy(scope, overwrite: true) } }
+                .accessibilityIdentifier("copyOverwrite")
+            Button("Abbrechen", role: .cancel) {}
+        } message: { _ in
+            Text(StaffingCopy.explanation)
+        }
     }
 
     private var copyQuestion: String {
