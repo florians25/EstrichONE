@@ -88,8 +88,11 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
 2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**,
    **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“).
-   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern, darin die **Fotos zum
-   Mischplatz** (antippen zum Vergrößern). **Bearbeiten** ändert sie; dort fügen Sie auch Fotos zum Mischplatz hinzu.
+   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern. **Bearbeiten** ändert
+   sie. Ist ein **Wunschtermin** gesetzt, steht er zusätzlich im Kopf.
+   Der Block **Baustellenbedingungen** zeigt ohne Bearbeiten: **Zugang zum Gebäude**, **Anlieferung** (Sattelzug),
+   **Mischplatz** mit den Fotos als Vorschaubilder (antippen zum Vergrößern), **Wasser vor Ort** und **Strom vor Ort**
+   mit Ort sowie **Restsand**. Leere Angaben entfallen.
 4. **Bemerkungen**: immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“. **Hinzufügen** bzw.
    **Bearbeiten** öffnet die Basisdaten mit dem Feld **Bemerkungen**. Danach folgen die **Hinweise**: gut lesbare
    Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für

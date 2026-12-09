@@ -264,10 +264,14 @@ Fußbodenheizung und Wunschtermin). Darunter folgen die **Freitexte** als eigene
 Zugang** (farbig markiert, ein Feld für Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis
 3000 Zeichen), **Bemerkungen** (immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen)
 und eigene mehrzeilige Felder aus dem Formular. Alle übrigen Felder der Basisdaten stehen darunter unter **Alle
-Basisdaten**. Die **Fotos zum Mischplatz** stehen dort als Vorschaubilder unter den Basisdaten: ein Klick öffnet das
-Foto groß, mit Bearbeitungsrecht fügen Sie weitere Fotos hinzu oder lösen eines vom Mischplatz (das Foto bleibt unter
-**Fotos** der Bauakte). Die Orte von Wasser- und Stromanschluss erscheinen nur, wenn **Wasser vor Ort** bzw. **Strom vor
-Ort** mit **Ja** beantwortet ist. Das frühere zweite Feld
+Basisdaten**. Davor steht der Block **Baustellenbedingungen**, ohne Bearbeiten lesbar und immer in derselben
+Reihenfolge: **Zugang zum Gebäude**, **Anlieferung** („Sattelzug möglich“ oder „kein Sattelzug“ mit Hinweis),
+**Mischplatz**, **Wasser vor Ort** und **Strom vor Ort** („ja“ mit Ort oder „nein“) sowie **Restsand**. Leere Angaben
+entfallen; nur bei Wasser und Strom steht „nicht erfasst“, sobald etwas anderes erfasst ist. Ist noch nichts erfasst,
+sehen nur Bearbeiter den Block mit dem Hinweis „Noch nichts erfasst.“ und dem Stift zum Erfassen. Die **Fotos zum
+Mischplatz** stehen im Block als Vorschaubilder: ein Klick öffnet das Foto groß, mit Bearbeitungsrecht fügen Sie weitere
+Fotos hinzu oder lösen eines vom Mischplatz (das Foto bleibt unter **Fotos** der Bauakte). Der **Wunschtermin** steht
+unter **Termine** bei den übrigen Terminen und, wenn gesetzt, auch im Kopf der Bauakte. Das frühere zweite Feld
 **Zugang / Besonderheiten** ist in **Hinweise und Zugang** aufgegangen; vorhandene Texte wurden dorthin übernommen.
 Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,

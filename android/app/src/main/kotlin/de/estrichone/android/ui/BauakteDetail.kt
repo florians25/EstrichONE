@@ -311,6 +311,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             }
             // 3. Wichtigste Angaben (Verwaltung › Stammdaten), darunter aufklappbar „Alle Basisdaten“
             item(key = "keyData") { KeyData(session, b) }
+            // 3a. Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
+            item(key = "conditions") { SiteConditionsCard(session, b) }
             // 4. Bemerkungen: immer sichtbar, auch leer
             item(key = "remarks") { Remarks(b, viewOnly) }
             // 5. Hinweise und Zugang, angeheftete Notiz, fehlende Erstbegehung
@@ -372,6 +374,10 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false) {
             }
         }
         b.addressLine?.let { Secondary(it, Modifier.padding(top = 8.dp)) }
+        // Wunsch des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
+        de.estrichone.core.SiteConditionLines.desiredDateText(b.project)?.let {
+            Secondary("Wunschtermin $it", Modifier.padding(top = 4.dp).testTag("desiredDate"))
+        }
         if (b.status == BauakteStatus.Cancelled && b.cancellationReason != null) Secondary("Storniert: ${b.cancellationReason}", Modifier.padding(top = 4.dp))
         if (b.phase == BauaktePhase.Review) {
             Secondary(b.reviewReason ?: "Bitte prüfen und abschließen.", Modifier.padding(top = 4.dp))
@@ -678,7 +684,9 @@ private fun KeyData(session: Session, b: Bauakte) {
         .mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
     val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to value(it) }
         else keyDataFirst(all.map { it.second to it.third }).take(de.estrichone.core.FormSchema.MAX_KEY_FIELDS)
-    val rest = all.filter { it.first !in keyKeys }.map { it.second to it.third }
+    // Wunschtermin steht im Kopf, Baustellenbedingungen im eigenen Abschnitt.
+    val rest = all.filter { it.first !in keyKeys && it.first !in de.estrichone.core.FormSchema.SITE_CONDITION_KEYS && it.first != "desiredDate" }
+        .map { it.second to it.third }
     val roomsText = if (rooms.isEmpty()) null else {
         val area = rooms.mapNotNull { it.area }.sum()
         listOfNotNull(if (rooms.size == 1) "1 Raum" else "${rooms.size} Räume",
@@ -715,12 +723,42 @@ private fun KeyData(session: Session, b: Bauakte) {
             }
         }
     }
-    // Fotos zu Feldern der Basisdaten (Mischplatz).
-    schema?.fields.orEmpty().forEach { field ->
+    // Fotos zu weiteren Feldern der Basisdaten (die Fotos zum Mischplatz stehen bei den Baustellenbedingungen).
+    schema?.fields.orEmpty().filter { it.key != "mixingSite" }.forEach { field ->
         val key = field.photoKey ?: return@forEach
         val ids = (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
         if (ids.isNotEmpty()) SectionCard(Modifier.padding(top = 8.dp), padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
             FieldPhotosRow(session, b.id, field, ids, editable = false) {}
+        }
+    }
+}
+
+/**
+ * Baustellenbedingungen (core: SiteConditionLines) als eigener Abschnitt, ohne Bearbeiten sichtbar; Fotos zum Mischplatz als Vorschaubilder.
+ * Ohne Angaben nur für Bearbeiter ein Eintrag zum Erfassen.
+ */
+@Composable
+private fun SiteConditionsCard(session: Session, b: Bauakte) {
+    val nav = LocalNav.current
+    val schema = remember(b.id) { session.service.schema("bauakte") }
+    val lists = remember(b.id) { session.service.valueLists() }
+    val lines = de.estrichone.core.SiteConditionLines.lines(b.project, lists)
+    val mixing = schema?.fields.orEmpty().firstOrNull { it.key == "mixingSite" && it.photoKey != null }
+    val ids = mixing?.photoKey?.let { key -> (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.orEmpty()
+    val viewOnly = LocalViewOnly.current
+    if (lines.isEmpty() && ids.isEmpty() && viewOnly) return
+    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = { nav.push(Route.Area(b.id, AreaKind.Project)) })
+    SectionCard(Modifier.testTag("siteConditions")) {
+        if (lines.isEmpty() && ids.isEmpty()) {
+            RowItem("Baustellenbedingungen erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Area(b.id, AreaKind.Project)) })
+        }
+        lines.forEachIndexed { index, line ->
+            if (index > 0) RowDivider(16.dp)
+            KeyValueRow(line.label, line.value)
+        }
+        if (mixing != null && ids.isNotEmpty()) {
+            if (lines.isNotEmpty()) RowDivider(16.dp)
+            Box(Modifier.padding(16.dp)) { FieldPhotosRow(session, b.id, mixing, ids, editable = false) {} }
         }
     }
 }

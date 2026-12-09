@@ -1,0 +1,64 @@
+package de.estrichone.core
+
+import kotlinx.serialization.json.JsonObject
+
+/** Eine Baustellenbedingung zum Lesen, z. B. „Wasser vor Ort“: „ja, Außenhahn an der Garage“. */
+data class SiteCondition(val key: String, val label: String, val value: String)
+
+/**
+ * Baustellenbedingungen der Bauakte (`project`) als lesbare Zeilen, überall gleich wie auf dem Server (SiteConditions.cs), im Web und
+ * in iOS: Zugang zum Gebäude, Anlieferung (Sattelzug), Mischplatz, Wasser, Strom, Restsand. Leere Angaben entfallen; „nicht erfasst“
+ * nur bei Wasser und Strom und nur, wenn sonst etwas erfasst ist.
+ */
+object SiteConditionLines {
+    const val NOT_RECORDED = "nicht erfasst"
+
+    /** Für die Kolonne auf „Heute“: Zugang, Wasser, Strom, Restsand. */
+    val CREW_KEYS = setOf("buildingAccess", "water", "power", "residualSand")
+
+    private val residualSandDefaults = mapOf("container" to "Container", "bigPack" to "BigPack", "staysOnSite" to "Bleibt vor Ort")
+
+    fun lines(project: JsonObject, lists: ValueLists? = null): List<SiteCondition> {
+        fun text(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }
+        fun join(first: String?, second: String?): String? = listOfNotNull(text(first), text(second)).joinToString(", ").takeIf { it.isNotEmpty() }
+        fun supply(onSite: Boolean?, location: String?): String? = when (onSite) {
+            true -> join("ja", location)
+            false -> "nein"
+            null -> null
+        }
+
+        val result = mutableListOf<SiteCondition>()
+        fun add(key: String, label: String, value: String?) {
+            text(value)?.let { result += SiteCondition(key, label, it) }
+        }
+        add("buildingAccess", "Zugang zum Gebäude", project.str("buildingAccess"))
+        val trailer = when (project.bool("semiTrailerAccess")) {
+            true -> "Sattelzug möglich"
+            false -> "kein Sattelzug"
+            null -> null
+        }
+        add("delivery", "Anlieferung", join(trailer, project.str("semiTrailerNote")))
+        val photos = project.strings("mixingSitePhotoIds").size
+        add("mixingSite", "Mischplatz", text(project.str("mixingSite")) ?: when (photos) {
+            0 -> null
+            1 -> "1 Foto"
+            else -> "$photos Fotos"
+        })
+        val water = supply(project.bool("waterOnSite"), project.str("waterOnSiteLocation"))
+        val power = supply(project.bool("powerOnSite"), project.str("powerOnSiteLocation"))
+        val sand = text(project.str("residualSand"))?.let { key ->
+            lists?.label("residualSand", key)?.takeIf { it != key } ?: residualSandDefaults[key] ?: key
+        }
+        val any = result.isNotEmpty() || water != null || power != null || sand != null
+        add("water", "Wasser vor Ort", water ?: if (any) NOT_RECORDED else null)
+        add("power", "Strom vor Ort", power ?: if (any) NOT_RECORDED else null)
+        add("residualSand", "Restsand", sand)
+        return result
+    }
+
+    /** Wunschtermin lesbar („15.03.2027“), sonst `null`. */
+    fun desiredDateText(project: JsonObject): String? {
+        val parts = project.str("desiredDate")?.take(10)?.split("-") ?: return null
+        return if (parts.size == 3 && parts.all { it.isNotEmpty() }) "${parts[2]}.${parts[1]}.${parts[0]}" else null
+    }
+}

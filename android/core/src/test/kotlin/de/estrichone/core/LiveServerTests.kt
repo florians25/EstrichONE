@@ -201,6 +201,8 @@ class LiveServerTests {
         assertTrue(next.message.startsWith("Verschoben auf "), next.message)
         api.planningBacklog()
         api.planningResources()
+        // Rückgabe Unit: JUnit führt Testmethoden mit Rückgabewert sonst stillschweigend nicht aus.
+        Unit
     }
 
     @Test

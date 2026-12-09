@@ -175,15 +175,6 @@ struct ProjectSection: View {
                 ForEach(texts) { item in
                     FreeTextBlock(title: item.title, text: item.text, symbol: item.symbol)
                 }
-                ForEach(Self.fieldPhotos(bauakte, schema: schema, photos: photos), id: \.title) { group in
-                    VStack(alignment: .leading, spacing: Space.s) {
-                        Label(group.title, systemImage: "photo.on.rectangle")
-                            .font(Typo.subhead.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
-                        PhotoGrid(photos: group.files, minimum: 80, onSelect: onPhoto)
-                    }
-                    .accessibilityIdentifier("fieldPhotos")
-                }
             }
         }
         .accessibilityIdentifier("projectSection")
@@ -220,8 +211,13 @@ struct ProjectSection: View {
     /// Werte nach dem Schema des Büros (eigene Felder eingeschlossen), Zeitraum zuerst.
     static func items(_ bauakte: Bauakte, schema: FormSchema, lists: ValueLists) -> [(title: String, value: String, symbol: String)] {
         let period: [(title: String, value: String, symbol: String)] = BauakteDetailView.period(bauakte).map { [(title: "Geplant", value: $0, symbol: "calendar")] } ?? []
-        // Mehrzeilige Freitexte erscheinen als eigene Textblöcke (`freeTexts`).
-        return period + schema.fields.filter { $0.type != .textarea && schema.isShown($0, in: bauakte.projectData) }.compactMap { field in
+        let desired: [(title: String, value: String, symbol: String)] = SiteConditions.desiredDateText(bauakte.project)
+            .map { [(title: "Wunschtermin", value: $0, symbol: "calendar.badge.clock")] } ?? []
+        // Mehrzeilige Freitexte erscheinen als eigene Textblöcke (`freeTexts`), Baustellenbedingungen im eigenen Abschnitt.
+        let skipped = SiteConditions.fieldKeys.union(["desiredDate"])
+        return period + desired + schema.fields.filter {
+            $0.type != .textarea && !skipped.contains($0.key) && schema.isShown($0, in: bauakte.projectData)
+        }.compactMap { field in
             FormSchema.display(field, FormSchema.value(field, in: bauakte.projectData), lists: lists)
                 .map { (title: field.label, value: $0, symbol: field.builtinSymbol) }
         }
@@ -229,9 +225,9 @@ struct ProjectSection: View {
 
     static func items(_ bauakte: Bauakte) -> [(title: String, value: String, symbol: String)] {
         let project = bauakte.project
-        func yesNo(_ value: Bool?) -> String? { value.map { $0 ? "ja" : "nein" } }
         let rows: [(String, String?, String)] = [
             ("Geplant", BauakteDetailView.period(bauakte), "calendar"),
+            ("Wunschtermin", SiteConditions.desiredDateText(project), "calendar.badge.clock"),
             ("Objektart", project.objectType?.title, "house"),
             ("Fläche", project.totalArea.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) m²" }, "square.dashed"),
             ("Geschosse", project.floors, "building.2"),
@@ -241,13 +237,6 @@ struct ProjectSection: View {
             ("Festigkeit", project.strengthClass, "scalemass"),
             ("Fußbodenheizung", project.underfloorHeating.map { $0 ? ["ja", project.heatingType].compactMap { $0 }.joined(separator: ", ") : "nein" }, "flame"),
             ("Dämmung", [project.insulation, project.insulationThicknessMm.map { "\($0) mm" }].compactMap { $0 }.joined(separator: ", "), "square.split.1x2"),
-            ("Zugang zum Gebäude", project.buildingAccess, "door.left.hand.open"),
-            ("Mischplatz", project.mixingSite, "shippingbox"),
-            ("Sattelzug", yesNo(project.semiTrailerAccess).map { [$0, project.semiTrailerNote].compactMap { $0 }.joined(separator: ", ") }, "truck.box"),
-            ("Wasser", yesNo(project.waterOnSite).map { project.waterOnSite == true ? [$0, project.waterOnSiteLocation].compactMap { $0 }.joined(separator: ", ") : $0 }, "drop"),
-            ("Strom", yesNo(project.powerOnSite).map { project.powerOnSite == true ? [$0, project.powerOnSiteLocation].compactMap { $0 }.joined(separator: ", ") : $0 }, "bolt"),
-            ("Restsand", project.residualSand.map { ["container": "Container", "bigPack": "BigPack", "staysOnSite": "Bleibt vor Ort"][$0] ?? $0 }, "trash"),
-            ("Wunschtermin", project.desiredDate.flatMap { CalendarDay.date($0) }?.formatted(date: .abbreviated, time: .omitted), "calendar.badge.clock"),
             ("Priorität", project.priority?.title, "flag"),
         ]
         return rows.compactMap { title, value, symbol in
@@ -511,6 +500,69 @@ extension FormSchema.Field {
         case "semiTrailerAccess", "semiTrailerNote": "truck.box"
         case "residualSand": "trash"
         default: "list.bullet"
+        }
+    }
+}
+
+/// Baustellenbedingungen der Bauakte als eigener Abschnitt (Übersicht und Basisdaten): Zugang zum Gebäude, Anlieferung (Sattelzug),
+/// Mischplatz mit Vorschaubildern, Wasser und Strom mit Ort, Restsand (`SiteConditions`). Leere Angaben entfallen; ohne Angaben nur für
+/// Bearbeiter ein Hinweis zum Erfassen.
+struct SiteConditionsSection: View {
+    let bauakte: Bauakte
+    var lists = ValueLists([])
+    /// Fotos der Bauakte (Fotos zum Mischplatz daraus).
+    var photos: [FileItem] = []
+    var canEdit = true
+    var onPhoto: (FileItem) -> Void = { _ in }
+    let edit: () -> Void
+
+    var body: some View {
+        let lines = SiteConditions.lines(bauakte.project, lists: lists)
+        let mixing = bauakte.project.mixingSitePhotoIds.compactMap { id in photos.first { $0.id == id } }
+        if !lines.isEmpty || !mixing.isEmpty || canEdit {
+            Section {
+                if lines.isEmpty && mixing.isEmpty {
+                    Button("Baustellenbedingungen erfassen", systemImage: "pencil", action: edit)
+                        .frame(minHeight: Size.minTap)
+                }
+                ForEach(lines) { line in
+                    LabeledContent {
+                        Text(line.value)
+                            .font(Typo.body)
+                            .foregroundStyle(line.value == SiteConditions.notRecorded ? Theme.textTertiary : Theme.textPrimary)
+                            .multilineTextAlignment(.trailing)
+                    } label: {
+                        Label {
+                            Text(line.label).foregroundStyle(Theme.textSecondary)
+                        } icon: {
+                            Image(systemName: line.symbol).foregroundStyle(Theme.accent)
+                        }
+                    }
+                    .font(Typo.body)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("siteCondition-\(line.key.rawValue)")
+                }
+                if !mixing.isEmpty {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Label("Fotos zum Mischplatz", systemImage: "photo.on.rectangle")
+                            .font(Typo.subhead.weight(.semibold))
+                            .foregroundStyle(Theme.textSecondary)
+                        PhotoGrid(photos: mixing, minimum: 72, onSelect: onPhoto)
+                    }
+                    .accessibilityIdentifier("fieldPhotos")
+                }
+            } header: {
+                HStack {
+                    Text("Baustellenbedingungen")
+                    Spacer()
+                    if canEdit {
+                        Button("Bearbeiten", action: edit)
+                            .font(Typo.subhead)
+                            .textCase(nil)
+                    }
+                }
+            }
+            .accessibilityIdentifier("siteConditionsSection")
         }
     }
 }

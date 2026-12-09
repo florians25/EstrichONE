@@ -429,7 +429,7 @@ export default class Planning extends BaseController {
 
 	// ---- PDF ------------------------------------------------------------------------------------------------------
 
-	/** Kolonnenplan als PDF vom Server (Woche quer bzw. Tag hoch, Zeilen wie in der Ansicht). */
+	/** Plantafel als PDF vom Server (Woche bzw. Tag im Querformat, Zeilen wie in der Ansicht). */
 	onPdf(): void {
 		const days = this.days();
 		const day = this.mode() === "tag";

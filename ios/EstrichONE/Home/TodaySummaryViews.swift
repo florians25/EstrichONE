@@ -12,8 +12,10 @@ struct TodaySiteExtras: Equatable {
     var pinned: [String] = []
     /// Unterhaltung der Baustelle im Chat (mit letzter Nachricht).
     var chat: ChatConversation?
+    /// Baustellenbedingungen für die Kolonne: Zugang zum Gebäude, Wasser und Strom mit Ort, Restsand.
+    var conditions: [SiteCondition] = []
 
-    var isEmpty: Bool { facts == nil && access == nil && pinned.isEmpty && chat == nil }
+    var isEmpty: Bool { facts == nil && access == nil && pinned.isEmpty && chat == nil && conditions.isEmpty }
 }
 
 /// Ein Einsatz in „Alle Einsätze heute“ (Planung und Bauleitung): Uhrzeit, Baustelle, Tagesbesetzung, Kolonne und Fahrzeuge

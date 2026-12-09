@@ -50,6 +50,7 @@ import { catalog, textBlocks, type BauakteTemplate, type TextBlock } from "../..
 import { priorities, projectView } from "../../util/project";
 import { REMARKS_LABEL, REMARKS_MAX, SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "../../util/freeText";
 import { bauakteSchema, fieldsOf, keyFacts, keyFieldKeys, photoKey, viewGroups, type FormSchema } from "../../util/formSchema";
+import { SITE_CONDITION_FIELDS, siteConditions } from "../../util/siteConditions";
 import { freeTextBlocks, type FreeTextBlock } from "../../util/freeText";
 import { openMapDialog } from "../../util/mapDialog";
 import { dossierStrip } from "../../util/dossier";
@@ -233,12 +234,18 @@ export default class ObjectController extends BaseController {
 		// Priorität nur, wenn hoch oder dringend; Merkmale wie Estrichart oder Dicke stehen in den Basisdaten.
 		const priority = b.project?.priority;
 		m.setProperty("/head/priority", priority === "high" || priority === "urgent" ? priorities[priority].text : "");
+		// Wunschtermin des Kunden im Kopf und bei den Terminen; Baustellenbedingungen als eigener Block in der Übersicht.
+		m.setProperty("/head/desiredDate", b.project?.desiredDate ? date(b.project.desiredDate) : "");
+		m.setProperty("/siteConditions", siteConditions(b.project));
+		m.setProperty("/siteConditionsFilled", siteConditions(b.project).length > 0);
 		this.applyFreeTexts(b, null);
 		void bauakteSchema().then((schema) => {
 			if (!schema || this.cur()?.id !== b.id) return;
 			// Wichtigste Angaben oben (Verwaltung › Stammdaten), alle übrigen unter „Alle Basisdaten“.
 			m.setProperty("/keyFacts", keyFacts(schema, b));
-			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true, skipKeys: keyFieldKeys(schema) }));
+			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true,
+				skipKeys: [...keyFieldKeys(schema), ...SITE_CONDITION_FIELDS, "desiredDate"] }));
+			m.setProperty("/siteConditions", siteConditions(b.project, (key) => schema.lists.residualSand?.find((o) => o.key === key)?.label));
 			// Fotos zu Feldern der Basisdaten (Mischplatz): Vorschaubilder unter „Alle Basisdaten“.
 			m.setProperty("/fieldPhotos", fieldsOf(schema).flatMap((f) => {
 				const key = photoKey(f);
