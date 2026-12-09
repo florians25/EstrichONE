@@ -409,11 +409,16 @@ struct PortalSiteView: View {
             Task { await uploadPicked(items) }
         }
         .onChange(of: query) { _, value in if !value.isEmpty, tab != .documents, tabs.contains(.documents) { tab = .documents } }
-        .sheet(isPresented: $showCamera) {
+        // Kamera im Vollbild wie überall in der App (auf dem iPad nicht als Blatt).
+        .fullScreenCover(isPresented: $showCamera) {
             PortalCamera { image in
                 showCamera = false
-                if let image, let data = image.jpegData(compressionQuality: 0.85) {
-                    Task { await upload([(data, "Foto.jpg", "image/jpeg", "photo")]) }
+                guard let image else { return }
+                Task {
+                    // Verkleinert und abseits des Hauptthreads (ein 48-MP-Foto in voller Größe kostet Hunderte MB).
+                    if let data = await Task.detached(priority: .userInitiated, operation: { PhotoCompressor.jpeg(from: image, quality: 0.85) }).value {
+                        await upload([(data, "Foto.jpg", "image/jpeg", "photo")])
+                    }
                 }
             }
             .ignoresSafeArea()
@@ -735,8 +740,9 @@ struct PortalSiteView: View {
     private func uploadPicked(_ items: [PhotosPickerItem]) async {
         var files: [(Data, String, String, String)] = []
         for (index, item) in items.enumerated() {
-            guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data),
-                  let jpeg = image.jpegData(compressionQuality: 0.85) else { continue }
+            guard let data = try? await item.loadTransferable(type: Data.self), UIImage(data: data) != nil else { continue }
+            // Bis zu 20 Fotos: einzeln verkleinern (3000 px, JPEG) statt in voller Größe zu dekodieren und zu kodieren.
+            let jpeg = await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value
             files.append((jpeg, "Foto \(index + 1).jpg", "image/jpeg", "photo"))
         }
         pickerItems = []

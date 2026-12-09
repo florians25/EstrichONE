@@ -48,6 +48,8 @@ struct MaterialSummarySection: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("materialRequestOpen")
+                // Laden nur an dieser Zeile: am Abschnitt liefe es für jede Zeile erneut.
+                .task(id: model.active?.sync?.revision ?? 0) { await load() }
                 ForEach(ShoppingOverview.open(lines).prefix(3)) { line in
                     Button(action: showAll) {
                         HStack(spacing: Space.m) {
@@ -75,7 +77,6 @@ struct MaterialSummarySection: View {
                 }
             }
             .id("materialSection")
-            .task(id: model.active?.sync?.revision ?? 0) { await load() }
         }
     }
 
