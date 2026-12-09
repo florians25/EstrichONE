@@ -48,6 +48,9 @@ struct BauaktenListView: View {
     @State private var loaded = false
     @State private var path: [UUID] = []
     @State private var selection: UUID?
+    /// iPad: sichtbare Spalten und gemessene Breite der Split-Ansicht (`SplitColumns`).
+    @State private var columns: NavigationSplitViewVisibility = .all
+    @State private var splitWidth: CGFloat = 0
     @State private var creating = false
     @State private var captureFor: Bauakte?
     @State private var inspectFor: Bauakte?
@@ -64,10 +67,11 @@ struct BauaktenListView: View {
     var body: some View {
         Group {
             if sizeClass == .regular {
-                // iPad: Liste links, Bauakte rechts (Querformat zweispaltig, Hochformat einblendbar).
-                NavigationSplitView {
+                // iPad: Liste links, Bauakte rechts. Die Liste verkleinert den Inhalt (`.balanced`) statt über ihm zu
+                // liegen; ist das Fenster für beide zu schmal, zeigt die App nach der Auswahl nur die Bauakte.
+                NavigationSplitView(columnVisibility: $columns) {
                     list
-                        .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 460)
+                        .navigationSplitViewColumnWidth(min: 320, ideal: SplitColumns.listWidth, max: 460)
                 } detail: {
                     NavigationStack {
                         if let selection {
@@ -79,6 +83,7 @@ struct BauaktenListView: View {
                     }
                 }
                 .navigationSplitViewStyle(.balanced)
+                .splitColumns($columns, width: $splitWidth, selection: selection, keepsList: shotScene == "bauakte-liste")
             } else {
                 NavigationStack(path: $path) {
                     list

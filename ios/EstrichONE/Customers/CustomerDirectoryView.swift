@@ -32,14 +32,17 @@ struct CustomerDirectoryView: View {
     @State private var selection: UUID?
     @State private var path: [UUID] = []
     @State private var creating = false
+    /// iPad: sichtbare Spalten und gemessene Breite der Split-Ansicht (`SplitColumns`).
+    @State private var columns: NavigationSplitViewVisibility = .all
+    @State private var splitWidth: CGFloat = 0
     /// Archivierte Kunden einblenden (standardmäßig aus, wie im Büro).
     @State private var showArchived = false
 
     var body: some View {
         Group {
             if sizeClass == .regular {
-                NavigationSplitView {
-                    list.navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 460)
+                NavigationSplitView(columnVisibility: $columns) {
+                    list.navigationSplitViewColumnWidth(min: 320, ideal: SplitColumns.listWidth, max: 460)
                 } detail: {
                     NavigationStack {
                         if let selection {
@@ -51,6 +54,7 @@ struct CustomerDirectoryView: View {
                     }
                 }
                 .navigationSplitViewStyle(.balanced)
+                .splitColumns($columns, width: $splitWidth, selection: selection, keepsList: shotScene == "kunden-liste")
             } else {
                 NavigationStack(path: $path) {
                     list.navigationDestination(for: UUID.self) { CustomerCardView(contactId: $0) }
@@ -222,7 +226,7 @@ struct CustomerDirectoryView: View {
         running = counts
         loaded = true
         // Screenshot-Modus: Kundenkarte des Privatkunden öffnen (iPad: auch bei „kunden“ rechts eine Karte zeigen).
-        if shotScene == "kundenkarte" || (shotScene == "kunden" && sizeClass == .regular), path.isEmpty, selection == nil,
+        if shotScene == "kundenkarte" || ((shotScene == "kunden" || shotScene == "kunden-liste") && sizeClass == .regular), path.isEmpty, selection == nil,
            let first = contacts.first(where: { !$0.isCompany }) ?? contacts.first {
             if sizeClass == .regular { selection = first.id } else { path.append(first.id) }
         }
