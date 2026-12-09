@@ -53,6 +53,15 @@ struct DispatchView: View {
         .navigationTitle(plan?.canPlan == true ? "Disposition" : "Wer fährt wohin")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if plan?.canPlan == true {
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink(value: HomeRoute.staffing(dayText)) {
+                        Label("Tagesbesetzung", systemImage: "person.2.badge.gearshape")
+                    }
+                    .accessibilityLabel("Tagesbesetzung planen")
+                    .accessibilityIdentifier("dispatchStaffingButton")
+                }
+            }
             if plan?.canPlan == true, plan?.crews.contains(where: { $0.stops.count > 1 }) == true {
                 ToolbarItem(placement: .primaryAction) {
                     Button(editMode.isEditing ? "Fertig" : "Reihenfolge") {
@@ -534,6 +543,7 @@ struct DispatchView: View {
         case .swap: "Besetzung geändert"
         case .nextFreeDay: "Auf den nächsten freien Tag gelegt"
         case .swapCrews: "Kolonnen getauscht"
+        case .staff: "Besetzung geändert"
         }
     }
 

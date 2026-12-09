@@ -247,6 +247,20 @@ public enum PlanChange: Codable, Equatable, Sendable {
     case nextFreeDay(id: UUID, title: String)
     /// Zwei Kolonnen tauschen am Tag ihre Baustellen (`POST /days/{day}/swap-crews`).
     case swapCrews(day: String, crewA: UUID, crewB: UUID, text: String)
+    /// Tagesbesetzung von Einsätzen vollständig setzen (Person einteilen, herausnehmen, umsetzen), alles in einem Schritt
+    /// (`POST /planning/batch`, `move` mit `staffUserIds`).
+    case staff(day: String, assignments: [StaffAssignment], text: String)
+
+    /// Vollständige Tagesbesetzung eines Einsatzes.
+    public struct StaffAssignment: Codable, Equatable, Hashable, Sendable {
+        public let id: UUID
+        public let userIds: [UUID]
+
+        public init(id: UUID, userIds: [UUID]) {
+            self.id = id
+            self.userIds = userIds
+        }
+    }
 
     /// Kurzer Satz für die Liste der vorgemerkten Änderungen.
     public var summary: String {
@@ -260,6 +274,7 @@ public enum PlanChange: Codable, Equatable, Sendable {
         case let .swap(_, _, _, _, _, _, text): text
         case let .nextFreeDay(_, title): "\(title) auf den nächsten freien Tag legen"
         case let .swapCrews(_, _, _, text): text
+        case let .staff(_, _, text): text
         }
     }
 
@@ -273,6 +288,7 @@ public enum PlanChange: Codable, Equatable, Sendable {
         case let .swap(_, day, _, _, _, _, _): day
         case .nextFreeDay: nil
         case let .swapCrews(day, _, _, _): day
+        case let .staff(day, _, _): day
         }
     }
 
@@ -417,7 +433,7 @@ extension AuthorizedClient {
             let plan: DayPlan = try await post("planning/days/\(day)/swap-crews",
                                                body: JSONBody(value: ["crewA": JSONValue(crewA), "crewB": JSONValue(crewB)]))
             return PlanChangeResult(warnings: [], plan: plan)
-        case .assign, .move, .remove:
+        case .assign, .move, .remove, .staff:
             let result: PlanBatchResult = try await post("planning/batch",
                                                          body: JSONBody(value: ["operations": .array(change.batchOperations ?? [])]))
             return PlanChangeResult(warnings: result.warnings, plan: nil)
@@ -457,6 +473,10 @@ extension PlanChange {
             return [.object(op)]
         case let .remove(id, _):
             return [["op": "delete", "id": JSONValue(id)]]
+        case let .staff(_, assignments, _):
+            return assignments.map { entry -> JSONValue in
+                ["op": "move", "id": JSONValue(entry.id), "staffUserIds": .array(entry.userIds.map { JSONValue($0) })]
+            }
         case .order, .swap, .nextFreeDay, .swapCrews:
             return nil
         }

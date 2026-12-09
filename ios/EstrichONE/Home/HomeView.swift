@@ -271,6 +271,7 @@ struct HomeView: View {
         case .chat: ChatListView()
         case .approvals: AbsenceOverviewView(opensApprovals: true)
         case .timesheets: TimesheetListView()
+        case let .staffing(day): StaffingPlanView(initialDay: day)
         }
     }
 
@@ -654,6 +655,10 @@ struct HomeView: View {
                     overviewRow("Meine Woche", symbol: "calendar", value: planning == nil ? "" : "\(weekCount)")
                 }
                 .accessibilityIdentifier("myWeekTile")
+                // Planer: Tagesbesetzung steht sonst bei „Alle Einsätze heute“ (die erst mit geladenem Tagesplan erscheint).
+                if canPlan, todayPlan == nil {
+                    staffingLink
+                }
             }
         }
     }
@@ -717,6 +722,7 @@ struct HomeView: View {
         if let plan = todayPlan {
             let rows = TodayStaffing.overview(plan)
             Section {
+                staffingLink
                 if rows.isEmpty {
                     ContentUnavailableView("Nichts eingeplant", systemImage: "calendar.badge.exclamationmark",
                                            description: Text("Für heute ist noch kein Einsatz geplant."))
@@ -741,6 +747,15 @@ struct HomeView: View {
             }
             .accessibilityIdentifier("staffingOverview")
         }
+    }
+
+    /// Personen je Tag den Einsätzen zuteilen (Tagesbesetzung).
+    private var staffingLink: some View {
+        NavigationLink(value: HomeRoute.staffing(CalendarDay.string(.now))) {
+            Label("Besetzung planen", systemImage: "person.2.badge.gearshape")
+        }
+        .accessibilityHint("Personen den Einsätzen eines Tages zuteilen")
+        .accessibilityIdentifier("staffingPlanTile")
     }
 
     @ViewBuilder

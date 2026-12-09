@@ -37,6 +37,8 @@ final class DemoPlanning {
         var notes: String?
         var sequence: Int
         var version: Int
+        /// Tagesbesetzung des Einsatzes; `nil` = Besetzung der Kolonne an dem Tag (Vorbesetzung bzw. Stammbesetzung).
+        var staff: [String]? = nil
     }
 
     private static func id(_ number: Int) -> String { String(format: "0193a1b2-de00-7000-8000-00000000%04d", number) }
@@ -97,6 +99,9 @@ final class DemoPlanning {
         add(3009, 1, 6003, DemoContent.isarpark, "07:00:00", nil, "Estrich einbringen Haus B", sequence: 1)
         add(3006, 2, 6001, DemoContent.isarpark, "07:00:00", "09:00:00", "Erstbegehung", sequence: 1)
         add(3007, 3, 6002, DemoContent.halle, "06:30:00", nil, "Estrich einbringen", sequence: 1)
+        // Ohne Kolonne und noch ohne Besetzung (Tagesbesetzung planen).
+        add(3011, 0, nil, DemoContent.weber, "15:00:00", "16:00:00", "Aufmaß und Beratung", sequence: 1)
+        assignments[Self.id(3011)]?.staff = []
         for (key, value) in assignments where value.day == today && key != Self.id(3008) { released[key] = value.version }
         // Freigegeben, danach im Büro entfernt (erscheint als „Entfallen“).
         released[Self.id(3010)] = 1
@@ -134,7 +139,7 @@ final class DemoPlanning {
         if releases[a.day] != nil {
             if released[id] == nil { change = "new" } else if released[id] != a.version { change = "changed" }
         }
-        let members: [String] = crew.map { self.roster($0, a.day).members } ?? []
+        let members = staff(of: a)
         let cars: [String] = crew.map { self.roster($0, a.day).vehicles } ?? []
         return [
             "assignmentId": id, "order": order, "sequence": a.sequence, "startTime": a.start ?? NSNull(), "endTime": a.end ?? NSNull(),
@@ -162,8 +167,10 @@ final class DemoPlanning {
                 "warnings": warnings(crew: crew, day: day),
             ]
         }
-        let rostered = Set(crews.flatMap { roster($0, day).members })
-        let free = people.keys.filter { !rostered.contains($0) && absence($0, on: day) == nil }.sorted { people[$0]! < people[$1]! }
+        let busy = Set(assignments.values.filter { $0.day == day }.flatMap { staff(of: $0) })
+        let free = people.keys.filter { !busy.contains($0) && absence($0, on: day) == nil }.sorted { people[$0]! < people[$1]! }
+        let single = assignments.filter { $0.value.crewId == nil && $0.value.day == day }
+            .sorted { ($0.value.start ?? "99", $0.value.sequence) < ($1.value.start ?? "99", $1.value.sequence) }
         let absent = people.keys.filter { absence($0, on: day) != nil }
         let changed = assignments.filter { $0.value.day == day && released[$0.key] != $0.value.version }.count
         let removed: [[String: Any]] = day == today && releases[day] != nil
@@ -178,7 +185,7 @@ final class DemoPlanning {
         return [
             "day": day, "holiday": NSNull(), "release": release, "canPlan": true,
             "myCrewIds": crews.filter { roster($0, day).members.contains(DemoContent.userId) }.map(\.id),
-            "crews": crewJSON, "withoutCrew": [[String: Any]](),
+            "crews": crewJSON, "withoutCrew": single.enumerated().map { index, entry in stop(entry.key, entry.value, order: index + 1, crew: nil) },
             "absent": absent.map { ["id": $0, "name": people[$0] ?? "", "absenceNote": absence($0, on: day) ?? ""] as [String: Any] },
             "free": free.map { ["id": $0, "name": people[$0] ?? ""] as [String: Any] },
         ]
@@ -233,6 +240,13 @@ final class DemoPlanning {
                     a.start = operation["startTime"] as? String
                     a.end = operation["endTime"] as? String
                 }
+                if let staff = operation["staffUserIds"] as? [String] {
+                    a.staff = staff.map { $0.lowercased() }
+                    a.version += 1
+                    assignments[id] = a
+                    touched.append((a.crewId, a.day))
+                    continue
+                }
                 a.sequence = 99
                 a.version += 1
                 assignments[id] = a
@@ -244,6 +258,11 @@ final class DemoPlanning {
             }
         }
         var found: [String] = []
+        for operation in operations where operation["staffUserIds"] != nil {
+            if let id = (operation["id"] as? String)?.lowercased(), let a = assignments[id] {
+                found += conflicts(id, a).compactMap { $0["text"] as? String }
+            }
+        }
         for (crewId, day) in touched {
             if let crew = crews.first(where: { $0.id == crewId }) { found += warnings(crew: crew, day: day) }
         }
@@ -303,6 +322,98 @@ final class DemoPlanning {
         }
         rosters["\(crewId)|\(day)"] = (current.members, current.vehicles)
         return dayPlan(day)
+    }
+
+    // MARK: Tagesbesetzung
+
+    /// Wer im Einsatz eingeteilt ist: eigene Besetzung, sonst die Besetzung der Kolonne an dem Tag.
+    private func staff(of a: Assignment) -> [String] {
+        if let staff = a.staff { return staff }
+        guard let crew = crews.first(where: { $0.id == a.crewId }) else { return [] }
+        return roster(crew, a.day).members
+    }
+
+    /// Konflikte eines Einsatzes wie auf dem Server: abwesend, doppelt (andere Kolonne am selben Tag).
+    private func conflicts(_ id: String, _ a: Assignment) -> [[String: Any]] {
+        staff(of: a).flatMap { person -> [[String: Any]] in
+            let name = people[person] ?? ""
+            var list: [[String: Any]] = []
+            if let note = absence(person, on: a.day) {
+                list.append(["userId": person, "kind": "absence", "text": "\(name) ist im \(note).", "otherAssignmentId": NSNull()])
+            }
+            for (otherId, other) in assignments where otherId != id && other.day == a.day && staff(of: other).contains(person) {
+                if let crew = other.crewId, crew == a.crewId { continue }
+                list.append(["userId": person, "kind": "double", "text": "\(name) ist an diesem Tag mehrfach eingeplant.", "otherAssignmentId": otherId])
+            }
+            return list
+        }
+    }
+
+    /// `GET /planning/today?day=`: Tagesübersicht mit Besetzung, Abwesenden und Personen ohne Einsatz (Planungsrecht).
+    func today(_ day: String) -> [String: Any] {
+        let jobs = assignments.filter { $0.value.day == day }
+            .sorted { ($0.value.start ?? "99", $0.value.sequence) < ($1.value.start ?? "99", $1.value.sequence) }
+        let items: [[String: Any]] = jobs.enumerated().map { index, entry in
+            let (id, a) = entry
+            let site = sites[a.bauakteId]
+            let crew = crews.first { $0.id == a.crewId }
+            let team = staff(of: a)
+            let found = conflicts(id, a)
+            var warnings = found.compactMap { $0["text"] as? String }
+            if team.isEmpty { warnings.append("Noch niemand eingeteilt.") }
+            return [
+                "assignmentId": id, "day": day, "order": index + 1, "startTime": a.start ?? NSNull(), "endTime": a.end ?? NSNull(), "kind": "screed",
+                "activity": a.activity, "bauakteId": a.bauakteId, "number": site?.number ?? NSNull(), "title": site?.title ?? "",
+                "address": site?.address ?? NSNull(), "latitude": site?.latitude ?? NSNull(), "longitude": site?.longitude ?? NSNull(),
+                "navigationUrl": NSNull(), "siteContactName": site?.contactName ?? NSNull(), "siteContactPhone": site?.contactPhone ?? NSNull(),
+                "notes": a.notes ?? NSNull(), "people": team.map { ["id": $0, "name": people[$0] ?? ""] as [String: Any] },
+                "resources": [[String: Any]](), "crewId": crew?.id ?? NSNull(), "crewName": crew?.name ?? NSNull(), "crewColor": crew?.color ?? NSNull(),
+                "warnings": warnings, "conflicts": found, "change": NSNull(), "isMine": team.contains(DemoContent.userId), "version": a.version,
+            ]
+        }
+        let busy = Set(jobs.flatMap { staff(of: $0.value) })
+        let absent = people.keys.filter { absence($0, on: day) != nil }.sorted { people[$0]! < people[$1]! }
+        let free = people.keys.filter { !busy.contains($0) && absence($0, on: day) == nil }.sorted { people[$0]! < people[$1]! }
+        let overview: [String: Any] = [
+            "assignments": items, "unstaffed": items.filter { ($0["people"] as? [Any])?.isEmpty == true }.count,
+            "withConflicts": items.filter { ($0["conflicts"] as? [Any])?.isEmpty == false }.count,
+            "absent": absent.map { ["id": $0, "name": people[$0] ?? "", "absenceNote": absence($0, on: day) ?? ""] as [String: Any] },
+            "free": free.map { ["id": $0, "name": people[$0] ?? ""] as [String: Any] },
+        ]
+        return ["day": day, "holiday": NSNull(), "released": releases[day] != nil, "myAbsence": NSNull(), "mine": [Any](), "upcoming": [Any](),
+                "overview": overview, "canPlan": true]
+    }
+
+    /// `POST /planning/staffing/copy`: Besetzung der Kolonnen vom Quelltag auf ihre Einsätze am Zieltag übernehmen.
+    func copyStaffing(_ body: [String: Any]) -> (Int, [String: Any]) {
+        guard let sourceFrom = (body["sourceFrom"] as? String).flatMap({ CalendarDay.date($0) }),
+              let targetFrom = (body["targetFrom"] as? String).flatMap({ CalendarDay.date($0) }) else {
+            return (400, ["status": 400, "title": "Ungültiger Zeitraum", "detail": "Zeitraum prüfen.", "code": "INVALID_RANGE"])
+        }
+        let days = body["days"] as? Int ?? 1
+        let overwrite = body["overwrite"] as? Bool ?? false
+        let calendar = Calendar.current
+        var (changed, skipped) = (0, 0)
+        for offset in 0..<max(1, min(days, 14)) {
+            let from = CalendarDay.string(calendar.date(byAdding: .day, value: offset, to: sourceFrom) ?? sourceFrom)
+            let to = CalendarDay.string(calendar.date(byAdding: .day, value: offset, to: targetFrom) ?? targetFrom)
+            for crew in crews {
+                var seen = Set<String>()
+                let source = assignments.values.filter { $0.crewId == crew.id && $0.day == from }.flatMap { staff(of: $0) }.filter { seen.insert($0).inserted }
+                guard !source.isEmpty else { continue }
+                for (id, var job) in assignments where job.crewId == crew.id && job.day == to {
+                    if !staff(of: job).isEmpty && !overwrite {
+                        skipped += 1
+                        continue
+                    }
+                    job.staff = source
+                    job.version += 1
+                    assignments[id] = job
+                    changed += 1
+                }
+            }
+        }
+        return (200, ["assignments": changed, "rosters": 0, "skipped": skipped])
     }
 
     // MARK: Freigabe, nächster freier Tag, Kolonnen tauschen

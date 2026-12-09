@@ -109,6 +109,13 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
             return ((try? JSONSerialization.data(withJSONObject: list)) ?? Data("[]".utf8), response)
         }
+        if demo != nil, path == "/api/v1/planning/today" {
+            // Tagesbesetzung (Planung): Tag aus der Abfrage, sonst heute.
+            let day = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "day" }?.value
+            let object = lock.withLock { planning.today(day.flatMap { CalendarDay.date($0) == nil ? nil : $0 } ?? CalendarDay.string(.now)) }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+            return ((try? JSONSerialization.data(withJSONObject: object)) ?? Data("{}".utf8), response)
+        }
         let cursor = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
             .queryItems?.first { $0.name == "cursor" }?.value
         let (status, json) = lock.withLock {
@@ -311,6 +318,9 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             return (200, json ?? #"{"changes":[],"cursor":"demo:1","hasMore":false,"visibleBauakteIds":null}"#)
         case let dayPath where demo != nil && dayPath.hasPrefix("/api/v1/planning/day/"):
             return json(200, planning.dayPlan(String(dayPath.dropFirst("/api/v1/planning/day/".count))))
+        case "/api/v1/planning/staffing/copy" where demo != nil:
+            let (status, result) = planning.copyStaffing(body)
+            return json(status, result)
         case "/api/v1/planning/batch" where demo != nil:
             let (status, result) = planning.batch(body)
             return json(status, result)
