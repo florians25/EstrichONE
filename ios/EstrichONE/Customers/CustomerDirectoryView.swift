@@ -393,7 +393,11 @@ struct CustomerCardView: View {
     /// Lexware Office nur mit Recht „Belege und Beträge sehen“ (Mitarbeiter auf der Baustelle sehen den Abschnitt nicht).
     @State private var permissions: Set<String> = []
     /// Folgt dem Modulzustand: Nach dem Start meldet erst die Synchronisation, dass Lexware Office eingeschaltet ist.
-    private var lexwareShown: Bool { Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions) }
+    /// Wie im Web: Modul und Recht „Belege und Beträge sehen“. Solange der Modulzustand noch nicht vom Server kam, entscheidet
+    /// die Abfrage des Lexware-Status (Modul an und Anbindung eingerichtet), ob der Abschnitt erscheint.
+    private var lexwareShown: Bool {
+        (model.active?.sync?.modules ?? .allOn).isOn(AppModules.lexware) && permissions.contains("invoices.read")
+    }
     /// Lexware-Angaben des Kunden (online geladen, offline der zuletzt geladene Stand).
     @State private var lexware = CustomerLexwareLoader()
     /// Recht „Beleg-PDF öffnen“.
@@ -545,7 +549,7 @@ struct CustomerCardView: View {
     private func contactSections(_ contact: Contact) -> some View {
         if contact.name == "Familie Schneider" {
             Section("DIAG \(shotScene ?? "ohne")") {
-                Text(verbatim: "perm \(permissions.count) inv \(permissions.contains("invoices.read")) mod \((model.active?.sync?.modules ?? .allOn).lexwareOn) sync \(model.active?.sync != nil)")
+                Text(verbatim: "perm \(permissions.count) inv \(permissions.contains("invoices.read")) mod \((model.active?.sync?.modules ?? .allOn).lexwareOn) on \((model.active?.sync?.modules ?? .allOn).isOn(AppModules.lexware)) n \((model.active?.sync?.modules ?? .allOn).states.count) sync \(model.active?.sync != nil)")
                 Text(verbatim: "cfg \(String(describing: lexware.configured)) state \(lexware.state != nil) load \(lexware.loading) off \(lexware.offline) msg \(lexware.message ?? "-")")
             }
         }

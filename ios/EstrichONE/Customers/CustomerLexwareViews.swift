@@ -36,15 +36,19 @@ final class CustomerLexwareLoader {
         defer { loading = false }
         do throws(APIError) {
             let status = try await account.client.lexwareStatus()
-            configured = status.configured
-            await cache?.setConfigured(status.configured)
-            guard status.configured else { return }
+            // Modul aus oder Anbindung nicht eingerichtet: nichts anzeigen (wie im Web).
+            let usable = status.enabled && status.configured
+            configured = usable
+            await cache?.setConfigured(usable)
+            guard usable else { return }
         } catch {
             if error == .offline {
                 offline = true
-                return
+            } else {
+                // Älterer Server ohne Lexware Office: Abschnitt bleibt aus.
+                configured = false
             }
-            // Ältere Server ohne Status: weiter mit den Angaben des Kunden.
+            return
         }
         let state: CustomerLexware
         do throws(APIError) {
