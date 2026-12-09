@@ -29,8 +29,8 @@
 				<columns>
 					<Column width="6rem"><Text text="Nr."/></Column>
 					<Column><Text text="Bezeichnung"/></Column>
-					<Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Art.-Nr."/></Column>
-					<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Kategorie"/></Column>
+					<Column width="8rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Art.-Nr."/></Column>
+					<Column width="10rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Kategorie"/></Column>
 					<Column width="5rem"><Text text="Einheit"/></Column>
 					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Lieferant"/></Column>
 					<Column width="9rem" hAlign="End"><Text text="Preis je Einheit"/></Column>
