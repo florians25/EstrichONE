@@ -195,7 +195,7 @@ struct NewBauakteView: View {
                 Text("Die bisherigen Angaben gehen verloren.")
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .task { await applyShotScene() }
+            .task(id: shotScene) { await applyShotScene() }
             .onAppear {
                 if customer == nil, newCustomer == nil, let initialCustomer {
                     customer = initialCustomer
@@ -218,6 +218,8 @@ struct NewBauakteView: View {
             }
         }
         .presentationDetents([.large])
+        // iPad: großes Blatt statt des schmalen Formularblatts, damit Kacheln und Kalender Platz haben.
+        .modifier(PageSizedSheet())
         // Nicht versehentlich wegwischen: Schließen nur über „Abbrechen“ (mit Rückfrage) oder „Anlegen“.
         .interactiveDismissDisabled()
     }
@@ -740,5 +742,22 @@ struct NewBauakteView: View {
             }
         }
         if changed { try? await service.updateProject(json: values, of: id) }
+    }
+}
+
+/// iPad (ab iOS 18): Blatt in Seitengröße statt des schmalen Formularblatts; auf dem iPhone ohne Wirkung.
+struct PageSizedSheet: ViewModifier {
+    var enabled = true
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            if enabled {
+                content.presentationSizing(.page)
+            } else {
+                content
+            }
+        } else {
+            content
+        }
     }
 }

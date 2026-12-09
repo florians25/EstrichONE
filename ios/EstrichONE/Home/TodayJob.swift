@@ -166,11 +166,20 @@ struct TodayJobRow: View {
                     .font(.headline)
                     .foregroundStyle(phase == .finished ? Color.secondary : Color.primary)
                     .lineLimit(large ? 3 : 1)
-                if let place = placeText {
-                    Text(place)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(large ? 2 : 1)
+                if let address = job.address {
+                    // Entfernung bleibt stehen, die Adresse kürzt sich.
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(address)
+                            .lineLimit(large ? 2 : 1)
+                        if let distance {
+                            Text(", \(distance)")
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
                 statusLine
             }
@@ -246,7 +255,8 @@ struct TodayJobRow: View {
                     .frame(width: 7, height: 7)
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
             }
-            Text(activityText)
+            // Kolonne nur als Farbpunkt (Name im Bedienungshilfen-Text und in der Bauakte).
+            Text(job.activity)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .layoutPriority(-1)

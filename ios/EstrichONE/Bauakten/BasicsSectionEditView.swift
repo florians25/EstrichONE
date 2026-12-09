@@ -130,6 +130,7 @@ struct BasicsSectionEditView: View {
         }
         .presentationDetents(section.isText ? Set<PresentationDetent>([.medium, .large]) : Set<PresentationDetent>([.large]))
         .interactiveDismissDisabled(hasChanges)
+        .modifier(PageSizedSheet(enabled: !section.isText))
     }
 
     @ViewBuilder

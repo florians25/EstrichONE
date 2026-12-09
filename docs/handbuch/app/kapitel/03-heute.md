@@ -23,8 +23,8 @@ danach alles Weitere. Von oben nach unten:
    (z. B. „3 Kolonnen, freigegeben“); ein Tipp öffnet die Disposition (Kapitel 6).
 3. **Meine Einsätze heute**: alle Einsätze, für die Sie heute eingeteilt sind, in zeitlicher Reihenfolge als kurze
    Zeilen wie im Kalender: links Beginn und Ende (beim laufenden Einsatz **Jetzt**, sonst z. B. **in 25 Min.**), rechts
-   das Bauvorhaben, darunter Adresse mit Entfernung und eine Zeile mit Tätigkeit und Kolonne bzw. Fahrzeugteam
-   (Farbpunkt). Rechts in dieser Zeile stehen kleine Symbole, wenn sie etwas zu sagen haben (siehe unten). Zu lange
+   das Bauvorhaben, darunter Adresse mit Entfernung und eine Zeile mit der Tätigkeit und dem Farbpunkt der Kolonne
+   bzw. des Fahrzeugteams. Rechts in dieser Zeile stehen kleine Symbole, wenn sie etwas zu sagen haben (siehe unten). Zu lange
    Angaben werden gekürzt; vollständig stehen sie in der Bauakte. Maßgeblich ist die Tagesbesetzung des Einsatzes,
    nicht eine feste Kolonne: Wer Sie heute wo einteilt, legt die Planung je Tag fest. Unter dem laufenden, sonst dem
    nächsten Einsatz stehen die Schnellaktionen (siehe unten). Ein Tipp auf einen Einsatz öffnet die Bauakte.
