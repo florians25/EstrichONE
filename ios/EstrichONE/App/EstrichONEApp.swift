@@ -18,6 +18,7 @@ struct EstrichONEApp: App {
                         .environment(session.model)
                         .environment(\.shotScene, session.shotScene)
                         .id(session.generation)
+                        .modifier(ShotWidthFrame(width: session.shotWidth))
                 }
             }
             .onOpenURL { session.model.handle(url: $0) }
@@ -76,6 +77,15 @@ final class AppSession {
     var shotScene: String? {
         #if DEBUG
         director?.current
+        #else
+        nil
+        #endif
+    }
+
+    /// Screenshot-Modus „…-schmal“: Breite eines geteilten Bildschirms (sonst `nil`).
+    var shotWidth: CGFloat? {
+        #if DEBUG
+        director?.width
         #else
         nil
         #endif

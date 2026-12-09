@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Hauptnavigation: Heute, Baustellen, Chat, Kunden, Mehr. Erfasst wird ausschließlich in der Bauakte (Knopf „+“ oben
 /// rechts in der Akte); „Heute“ bietet für den Einsatz Foto und Bautagebuch im Menü und beim Wischen an. Der Chat ist ein eigener Reiter mit
-/// Zähler der ungelesenen Nachrichten. Ab iOS 26 erscheint die Leiste in Liquid Glass; auf dem iPad als einblendbare Seitenleiste.
+/// Zähler der ungelesenen Nachrichten. Ab iOS 26 erscheint die Leiste in Liquid Glass; auf dem iPad oben als Reiterleiste.
 struct MainTabView: View {
     enum Tab: Hashable {
         case today
@@ -68,7 +68,7 @@ struct MainTabView: View {
                 .tag(Tab.more)
                 .badge(unreadTickets)
         }
-        .modifier(SidebarAdaptable())
+        .modifier(TabBarOnly())
         }
         // Update-Ablauf: Wartungsbildschirm über allem, solange das Update läuft (ohne Fehlermeldungen oder Abmelde-Schleifen).
         .overlay { if let sync = model.active?.sync { UpdateMaintenanceScreen(sync: sync) } }
@@ -270,14 +270,14 @@ enum ShotRoute {
     }
 }
 
-/// iPad ab iOS 18: Reiter als einblendbare Seitenleiste.
-private struct SidebarAdaptable: ViewModifier {
+/// iPad ab iOS 18: Reiter nur als Leiste oben, ohne einblendbare Seitenleiste (`.sidebarAdaptable`). Die Seitenleiste
+/// der Reiter lag hochkant und in schmalen Fenstern über dem Inhalt und neben der Liste der Reiter Heute, Baustellen und
+/// Kunden (selbst eine Seitenleiste) als zweite Seitenleiste. Die Reiterleiste verdeckt nichts: Die Ansichten darunter
+/// rücken ihren Inhalt nach dem sicheren Bereich ein.
+private struct TabBarOnly: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 18, *) {
-            // Standard ist die Reiterleiste oben (volle Breite für Listen und Details, auch quer); die Seitenleiste
-            // lässt sich über die Schaltfläche links in der Leiste einblenden.
-            content.tabViewStyle(.sidebarAdaptable)
-                .defaultAdaptableTabBarPlacement(.tabBar)
+            content.tabViewStyle(.tabBarOnly)
         } else {
             content
         }
