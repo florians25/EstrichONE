@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.People
@@ -284,7 +285,10 @@ fun DispatchScreen(initialDay: String? = null, scene: String? = null) {
         }
     }
 
-    ScreenScaffold(if (canPlan) "Disposition" else "Wer fährt wohin", subtitle = Dates.long(day)) { padding ->
+    ScreenScaffold(if (canPlan) "Disposition" else "Wer fährt wohin", subtitle = Dates.long(day), actions = {
+        // Planer: Personen den Einsätzen des gewählten Tages zuteilen.
+        if (canPlan) IconButton(onClick = { nav.push(Route.Staffing(day.toString())) }) { Icon(Icons.Filled.ManageAccounts, "Tagesbesetzung planen") }
+    }) { padding ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = {
             scope.launch {
                 refreshing = true
@@ -680,7 +684,7 @@ private fun PeopleCard(plan: DayPlan) {
 /** Gerüst der Blätter: oben „Abbrechen“, Titel und Bestätigen (wie die iOS-Blätter), darunter der Inhalt. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlanSheet(
+internal fun PlanSheet(
     title: String, confirm: String?, canConfirm: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = tones.canvas) {
@@ -749,7 +753,7 @@ private fun ChoiceRow(title: String, detail: String?, selected: Boolean, leading
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlanDatePicker(initial: LocalDate, min: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+internal fun PlanDatePicker(initial: LocalDate, min: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
         selectableDates = object : SelectableDates {
@@ -1329,7 +1333,7 @@ private fun ChangeLine(kind: String, title: String, detail: String, removed: Boo
 
 /** Vorgemerkte Änderungen ansehen; abgelehnte verwerfen. */
 @Composable
-private fun PendingSheet(entries: List<PlanningOutbox.Entry>, today: LocalDate, onDiscard: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun PendingSheet(entries: List<PlanningOutbox.Entry>, today: LocalDate, onDiscard: (String) -> Unit, onDismiss: () -> Unit) {
     PlanSheet("Vorgemerkt", "Fertig", true, onDismiss = onDismiss, onConfirm = onDismiss) {
         if (entries.isEmpty()) {
             EmptyState(Icons.Filled.CheckCircle, "Nichts vorgemerkt")
@@ -1415,6 +1419,9 @@ fun StaffingToday(refreshKey: Any?, modifier: Modifier = Modifier) {
                 RowDivider(16.dp)
                 RowItem("Ohne Einsatz", subtitle = current.free.joinToString(", ") { it.name }, icon = Icons.Filled.People, iconTint = tones.textSecondary)
             }
+            RowDivider(16.dp)
+            RowItem("Besetzung planen", icon = Icons.Filled.ManageAccounts, subtitle = "Personen den Einsätzen eines Tages zuteilen", showChevron = true,
+                onClick = { nav.push(Route.Staffing()) })
         }
         Text(TodayStaffing.summary(rows), style = MaterialTheme.typography.bodySmall, color = tones.textSecondary,
             modifier = Modifier.padding(start = 4.dp, top = Space.s))

@@ -46,28 +46,31 @@ struct DiaryMediaSection: View {
             if DiaryCameraView.isAvailable {
                 Button { capturing = true } label: { Label("Foto oder Video aufnehmen", systemImage: "camera") }
                     .accessibilityIdentifier("diaryCameraButton")
+                    // Die Kamera hängt an genau einer Zeile: Modifier am Section würden je Zeile wiederholt, mehrere
+                    // Kameras gleichzeitig öffnen und sofort wieder schließen.
+                    .fullScreenCover(isPresented: $capturing) {
+                        DiaryCameraView { result in
+                            capturing = false
+                            guard let result else { return }
+                            Task { await store(result) }
+                        }
+                        .ignoresSafeArea()
+                    }
             }
             PhotosPicker(selection: $pickerItems, maxSelectionCount: 10, matching: .any(of: [.images, .videos])) {
                 Label("Aus der Mediathek wählen", systemImage: "photo.on.rectangle")
             }
             .accessibilityIdentifier("diaryPickerButton")
+            // Laden und Übernahme aus der Mediathek ebenfalls nur an einer Zeile (sonst mehrfach ausgeführt).
+            .task(id: attached) { await loadFiles() }
+            .onChange(of: pickerItems) { _, items in
+                guard !items.isEmpty else { return }
+                Task { await importPicked(items) }
+            }
         } header: {
             Text("Fotos und Videos")
         } footer: {
             Text("Videos höchstens 2 Minuten, sie werden vor dem Sichern verkleinert. Die Übertragung läuft im Hintergrund, auch ohne Verbindung.")
-        }
-        .task(id: attached) { await loadFiles() }
-        .onChange(of: pickerItems) { _, items in
-            guard !items.isEmpty else { return }
-            Task { await importPicked(items) }
-        }
-        .fullScreenCover(isPresented: $capturing) {
-            DiaryCameraView { result in
-                capturing = false
-                guard let result else { return }
-                Task { await store(result) }
-            }
-            .ignoresSafeArea()
         }
     }
 
@@ -243,7 +246,8 @@ struct DiaryCameraView: UIViewControllerRepresentable {
                 // Die Systemdatei wird nach der Rückgabe gelöscht, daher in den eigenen temporären Ordner verschieben.
                 let copy = FileManager.default.temporaryDirectory.appending(path: "Aufnahme-\(UUID().uuidString).\(recorded.pathExtension)")
                 if (try? FileManager.default.moveItem(at: recorded, to: copy)) != nil { result = .movie(copy) }
-            } else if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) {
+            } else if let image = info[.originalImage] as? UIImage, let data = PhotoCompressor.jpeg(from: image) {
+                // Sofort auf höchstens 3000 px: ein 48-MP-Foto in voller Größe zu kodieren kostet Hunderte MB.
                 result = .photo(data)
             }
             let captured = result

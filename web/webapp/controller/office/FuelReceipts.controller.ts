@@ -9,7 +9,9 @@ import Title from "sap/m/Title";
 import OverflowToolbar from "sap/m/OverflowToolbar";
 import type VBox from "sap/m/VBox";
 import type MenuItem from "sap/m/MenuItem";
-import { apiUrl, get } from "../../util/api";
+import { get } from "../../util/api";
+import { downloadBlob } from "../../util/timesheetDialogs";
+import MessageBox from "sap/m/MessageBox";
 import { isoDay } from "../../util/days";
 import { date, money } from "../../util/format";
 import { fileUrl } from "../../util/looseUpload";
@@ -207,11 +209,21 @@ export default class FuelReceipts extends BaseController {
 	}
 
 	/** Ausgabe der Belege des Filters: Tankliste als Excel, CSV oder PDF bzw. CSV für die Buchhaltung. */
-	onExport(e: Event): void {
+	async onExport(e: Event): Promise<void> {
 		const item = (e.getParameters() as { item?: MenuItem }).item;
 		const format = (item?.data("format") as string | undefined) ?? "xlsx";
 		const path = format === "datev" ? "fuel-receipts/export.csv" : `fuel-receipts/list.${format}`;
-		window.open(apiUrl(path, fuelQuery({ ...this.filter(), warningsOnly: false })), "_blank", "noopener");
+		const filter = this.filter();
+		const range = [filter.from, filter.to].filter(Boolean).join(" bis ");
+		const base = format === "datev" ? "Tankbelege Buchhaltung" : "Tankliste";
+		const name = `${base}${range ? ` ${range}` : ""}.${format === "datev" ? "csv" : format}`;
+		// Laden über die Sitzung der Seite statt neuem Tab: Ein neuer Tab sendet nur das Cookie, mit abgelaufenem
+		// Zugriffstoken kam dort eine Fehlerseite statt der Datei. Fehler erscheinen als Meldung.
+		try {
+			await downloadBlob(path, fuelQuery({ ...filter, warningsOnly: false }), name);
+		} catch (error) {
+			MessageBox.error(error instanceof Error ? error.message : "Die Tankliste konnte nicht erstellt werden.");
+		}
 	}
 
 	async onImport(): Promise<void> {

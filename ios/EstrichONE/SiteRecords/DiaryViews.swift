@@ -19,6 +19,7 @@ struct NewDiaryEntryView: View {
     @Environment(\.shotScene) private var shotScene
     @State private var keeper = DraftKeeper<DiaryDraft>(kind: DraftKind.diary)
     @State private var restoredAt: Date?
+    @State private var started = false
     @State private var day = Date.now
     @State private var text = ""
     @State private var weather: DiaryWeather?
@@ -98,6 +99,10 @@ struct NewDiaryEntryView: View {
                 }
             }
             .task {
+                // Nur beim ersten Erscheinen: Nach der Kamera (Vollbild) erscheint das Formular erneut, der Entwurf
+                // überschriebe dann die eben aufgenommenen Fotos und Videos.
+                guard !started else { return }
+                started = true
                 await restoreDraft()
                 // Mit wiederhergestelltem Entwurf bleibt die Tastatur zu, damit der Hinweis zu sehen ist.
                 focused = restoredAt == nil && shotScene != "tagebuch-diktat" && shotScene != "tagebuch-medien"

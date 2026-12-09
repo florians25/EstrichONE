@@ -45,22 +45,37 @@ final class CameraSession: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
 
     func capture() {
         queue.async { [self] in
-            guard session.isRunning else {
+            // Ohne aktive Videoverbindung (Kamera von einer anderen App belegt, iPad in Split View, Eingang nicht
+            // hinzugefügt, Sitzung unterbrochen) wirft `capturePhoto` eine Objective-C-Ausnahme und beendet die App.
+            guard session.isRunning, !session.isInterrupted, let connection = output.connection(with: .video),
+                  connection.isEnabled, connection.isActive else {
                 continuation.yield(nil)
                 return
             }
-            let settings = AVCapturePhotoSettings(format: [
+            output.capturePhoto(with: makeSettings(), delegate: self)
+        }
+    }
+
+    /// JPEG mit Qualität 0,85, wenn das Gerät es anbietet; sonst das Standardformat (der PhotoCompressor macht daraus
+    /// JPEG). Ein nicht angebotenes Format oder ein nicht unterstützter Blitzmodus führte zu einer Ausnahme.
+    private func makeSettings() -> AVCapturePhotoSettings {
+        let settings = output.availablePhotoCodecTypes.contains(.jpeg)
+            ? AVCapturePhotoSettings(format: [
                 AVVideoCodecKey: AVVideoCodecType.jpeg,
                 AVVideoCompressionPropertiesKey: [AVVideoQualityKey: 0.85],
             ])
-            settings.flashMode = output.supportedFlashModes.contains(.auto) ? .auto : .off
-            output.capturePhoto(with: settings, delegate: self)
+            : AVCapturePhotoSettings()
+        let flash: AVCaptureDevice.FlashMode = output.supportedFlashModes.contains(.auto) ? .auto : .off
+        if output.supportedFlashModes.contains(flash) { settings.flashMode = flash }
+        if settings.photoQualityPrioritization.rawValue > output.maxPhotoQualityPrioritization.rawValue {
+            settings.photoQualityPrioritization = output.maxPhotoQualityPrioritization
         }
+        return settings
     }
 
     private func configure() {
         session.beginConfiguration()
-        session.sessionPreset = .photo
+        if session.canSetSessionPreset(.photo) { session.sessionPreset = .photo }
         if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
            let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) {
             session.addInput(input)
@@ -74,6 +89,7 @@ final class CameraSession: NSObject, @unchecked Sendable, AVCapturePhotoCaptureD
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        // Läuft auf einer Warteschlange von AVFoundation: nur die threadsichere Fortsetzung des Streams verwenden.
         guard error == nil, let data = photo.fileDataRepresentation() else {
             continuation.yield(nil)
             return
