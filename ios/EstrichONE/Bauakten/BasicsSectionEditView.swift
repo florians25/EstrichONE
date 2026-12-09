@@ -128,7 +128,7 @@ struct BasicsSectionEditView: View {
                 applyShotScene()
             }
         }
-        .presentationDetents(section.isText ? [.medium, .large] : [.large])
+        .presentationDetents(section.isText ? Set<PresentationDetent>([.medium, .large]) : Set<PresentationDetent>([.large]))
         .interactiveDismissDisabled(hasChanges)
     }
 
