@@ -46,28 +46,31 @@ struct DiaryMediaSection: View {
             if DiaryCameraView.isAvailable {
                 Button { capturing = true } label: { Label("Foto oder Video aufnehmen", systemImage: "camera") }
                     .accessibilityIdentifier("diaryCameraButton")
+                    // Die Kamera hängt an genau einer Zeile: Modifier am Section würden je Zeile wiederholt, mehrere
+                    // Kameras gleichzeitig öffnen und sofort wieder schließen.
+                    .fullScreenCover(isPresented: $capturing) {
+                        DiaryCameraView { result in
+                            capturing = false
+                            guard let result else { return }
+                            Task { await store(result) }
+                        }
+                        .ignoresSafeArea()
+                    }
             }
             PhotosPicker(selection: $pickerItems, maxSelectionCount: 10, matching: .any(of: [.images, .videos])) {
                 Label("Aus der Mediathek wählen", systemImage: "photo.on.rectangle")
             }
             .accessibilityIdentifier("diaryPickerButton")
+            // Laden und Übernahme aus der Mediathek ebenfalls nur an einer Zeile (sonst mehrfach ausgeführt).
+            .task(id: attached) { await loadFiles() }
+            .onChange(of: pickerItems) { _, items in
+                guard !items.isEmpty else { return }
+                Task { await importPicked(items) }
+            }
         } header: {
             Text("Fotos und Videos")
         } footer: {
             Text("Videos höchstens 2 Minuten, sie werden vor dem Sichern verkleinert. Die Übertragung läuft im Hintergrund, auch ohne Verbindung.")
-        }
-        .task(id: attached) { await loadFiles() }
-        .onChange(of: pickerItems) { _, items in
-            guard !items.isEmpty else { return }
-            Task { await importPicked(items) }
-        }
-        .fullScreenCover(isPresented: $capturing) {
-            DiaryCameraView { result in
-                capturing = false
-                guard let result else { return }
-                Task { await store(result) }
-            }
-            .ignoresSafeArea()
         }
     }
 
