@@ -8,9 +8,11 @@ Sie können sie ohne Netz öffnen und ergänzen. Was Sie erfassen, wird übertra
 
 ![Baustellen](bilder/iphone-baustellen.jpg "Tab Baustellen: Filter, heute im Einsatz, laufende Bauakten nach Stand"){rechts}
 
-Der Tab **Baustellen** zeigt unter der Suche einen **Filter**: **Heute** (wo Sie heute eingeplant sind), **Laufend**
-(Standard), **Archiv** (abgeschlossen, storniert und abgelehnt) und **Alle**; im Menü oben rechts filtert **Status** nach
-einem einzelnen Status (iPhone und iPad), auf Android stehen die Status als eigene Filter. Unter **Laufend** stehen oben
+Der Tab **Baustellen** hat oben die Suche und rechts das Trichtersymbol für den **Filter**: **Heute im Einsatz** (wo
+Sie heute eingeplant sind), **Laufende** (Standard), **Archiv** (abgeschlossen, storniert und abgelehnt), **Alle auf
+diesem Gerät** und **Alle im Betrieb (online)**; **Nach Status** filtert nach einem einzelnen Status (iPhone und iPad).
+Weicht der Filter vom Standard ab, ist das Symbol gefüllt und der Abschnittskopf nennt den Filter mit **Aufheben**.
+Auf Android stehen die Filter als Leiste über der Liste. Unter **Laufend** stehen oben
 **Heute im Einsatz** und darunter die laufenden Bauakten, gruppiert nach Status (z. B. „In Ausführung“, „Geplant“,
 „Beauftragt“),
 innerhalb einer Gruppe nach dem nächsten Termin. Jede Zeile nennt Bauvorhaben, den **Stand als farbige Kennzeichnung**,
@@ -18,8 +20,7 @@ Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne H
 
 - **Suchen**: Feld **Nummer, Bauvorhaben, Kunde, Ort**. Gesucht wird auf dem Gerät, mit Verbindung zusätzlich auf
   dem Server: Unter **Weitere Bauakten (online)** stehen Bauakten, denen Sie nicht zugeteilt sind (Augen-Symbol).
-- **Weitere Aktionen** (**…**) → **Alle im Betrieb (online)** listet alle laufenden Bauakten des Betriebs, auch nicht
-  zugeteilte.
+- **Filter** → **Alle im Betrieb (online)** listet alle laufenden Bauakten des Betriebs, auch nicht zugeteilte.
 - **Wischen nach rechts** nimmt ein **Foto** auf, **Wischen nach links** startet die **Route**. **Langes Drücken** bietet
   **Foto aufnehmen**, **Route starten** und **Ansprechpartner anrufen**.
 - **„+“** legt eine neue Bauakte an (Abschnitt 4.2).
@@ -29,21 +30,26 @@ Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne H
 
 Eine neue Baustelle legen Sie in wenigen Schritten an, auch ohne Verbindung. Tippen Sie in **Baustellen** auf **„+“**
 (bzw. in der Kundenkarte auf **Neue Bauakte für …**). Der Assistent führt in sechs Schritten, in derselben
-Reihenfolge wie im Browser. Pflichtangaben prüft jeder Schritt selbst, alle Freitexte stehen im letzten Schritt:
+Reihenfolge wie im Browser. Pflichtangaben prüft jeder Schritt selbst, alle Freitexte stehen im letzten Schritt. Die
+Eingaben sind dieselben wie bei **Basisdaten erfassen**: große Kacheln für Wertelisten und Ja/Nein, Plus und Minus für
+Zahlen, ein Kalender für Termine und gut lesbare Textfelder mit der Bezeichnung darüber. Auf dem iPad steht der Inhalt
+in lesbarer Breite, auf Android-Tablets stehen die Schritte links und der Schritt rechts:
 
 ![Schritt 1](bilder/iphone-neu-1.jpg "Schritt 1: Für wen bauen wir?")
 ![Schritt 2](bilder/iphone-neu-2.jpg "Schritt 2: Wo ist die Baustelle?")
 ![Schritt 3](bilder/iphone-neu-3.jpg "Schritt 3: Was wird gebaut?")
 ![Schritt 4](bilder/iphone-neu-4.jpg "Schritt 4: Wie sieht es vor Ort aus?")
 
-1. **Für wen bauen wir?**: vorhandenen Kunden suchen (Name, Nummer, Ort) oder **Neuen Kunden anlegen** (Firma oder
-   Privatperson). Gesucht wird auf dem Gerät und (mit Verbindung) auf dem Server. Die Kundennummer vergibt später das
+1. **Für wen bauen wir?**: oben wählen Sie per Kachel **Kunde suchen** oder **Neuer Kunde**. Gesucht wird nach Name,
+   Nummer und Ort; ein neuer Kunde wird als **Privatperson** oder **Firma** (Kacheln) mit Name und Telefon erfasst. Gesucht wird auf dem Gerät und (mit Verbindung) auf dem Server. Die Kundennummer vergibt später das
    Büro.
-2. **Wo ist die Baustelle?**: **Bauvorhaben** (Pflicht, z. B. „EFH Brunner, Neubau“) und Adresse. Mit **Aktuellen
+2. **Wo ist die Baustelle?**: **Bezeichnung** des Bauvorhabens (Pflicht, z. B. „EFH Brunner, Neubau“), die **Art**
+   (**Standard**, **Neubau**, **Sanierung** oder **Gewerbe** als Kacheln) und die Adresse. Mit **Aktuellen
    Standort übernehmen** trägt die App die Adresse vom Standort ein (bitte kurz prüfen); **Adresse des Kunden
    übernehmen** übernimmt die Kundenanschrift. Die Adresse ist empfohlen, aber keine Pflicht.
-3. **Was wird gebaut?**: Objektart, Geschosse, Gesamtfläche, Estrichart, Konstruktion, Nenndicke, alles optional und
-   später ergänzbar.
+3. **Was wird gebaut?**: Objektart und Estrichart per Kachel, Geschosse per Tipp, Gesamtfläche und Nenndicke mit Plus
+   und Minus oder über den Ziffernblock, alles optional und später ergänzbar. Felder, die Ihr Büro als wichtig
+   festgelegt hat, sind bis zur Eingabe mit **Wichtig** markiert.
 4. **Wie sieht es vor Ort aus?**: **Zugang zum Gebäude**, **Mischplatz** mit Beschreibung und Fotos (aus der
    Mediathek), **Anlieferung mit Sattelzug möglich** mit Hinweisen, **Wasser vor Ort** und **Strom vor Ort** (bei
    **Ja** fragt die App, wo sich der Anschluss befindet) und **Restsand** (Container, BigPack oder Bleibt vor Ort).
@@ -89,14 +95,14 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**,
    **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“).
    Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern. Ein Tipp auf eine Zeile
-   ändert genau diese Angabe (siehe **Basisdaten**), **Bearbeiten** öffnet **Basisdaten erfassen** im Schritt
-   **Objekt und Estrich**. Ist ein **Wunschtermin** gesetzt, steht er zusätzlich im Kopf.
+   ändert genau diese Angabe (siehe **Basisdaten**), **Bearbeiten** öffnet ein Blatt nur mit den Wichtigsten Angaben.
+   Ist ein **Wunschtermin** gesetzt, steht er zusätzlich im Kopf.
    Der Block **Baustellenbedingungen** zeigt ohne Bearbeiten: **Zugang zum Gebäude**, **Anlieferung** (Sattelzug),
    **Mischplatz** mit den Fotos als Vorschaubilder (antippen zum Vergrößern), **Wasser vor Ort** und **Strom vor Ort**
-   mit Ort sowie **Restsand**. Leere Angaben entfallen. **Bearbeiten** öffnet **Basisdaten erfassen** im Schritt
-   **Baustellenbedingungen**.
+   mit Ort sowie **Restsand**. Leere Angaben entfallen. **Bearbeiten** öffnet ein Blatt nur mit den
+   Baustellenbedingungen (siehe **Einen Abschnitt bearbeiten**).
 4. **Bemerkungen**: immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“. **Hinzufügen** bzw.
-   **Bearbeiten** öffnet **Basisdaten erfassen** im Schritt **Freitexte**. Danach folgen die **Hinweise**: gut lesbare
+   **Bearbeiten** öffnet ein Blatt nur mit dem Feld **Bemerkungen**. Danach folgen die **Hinweise**: gut lesbare
    Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für
    Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen), weitere mehrzeilige Felder Ihres Betriebs,
    angeheftete Notizen und der Hinweis der Disposition für heute. Zeilenumbrüche bleiben erhalten, Telefonnummern,
@@ -439,8 +445,16 @@ Wechsel der App oder einem Neustart sind sie beim nächsten Öffnen wieder da (*
 **Verwerfen**). **Abbrechen** fragt nach, wenn etwas geändert wurde: **Änderungen verwerfen**, **Als Entwurf behalten**
 oder **Weiter bearbeiten**. Über das Menü oben rechts wechseln Sie zu **Alles auf einer Seite**.
 
-Aus der Bauakte führt jeder Block in seinen Schritt: **Bearbeiten** bei den Wichtigsten Angaben in **Objekt und
-Estrich**, bei den Baustellenbedingungen in **Baustellenbedingungen**, bei Bemerkungen und Hinweisen in **Freitexte**.
+### Einen Abschnitt bearbeiten
+
+![Abschnitt bearbeiten](bilder/iphone-abschnitt-bemerkungen.jpg "Nur die Bemerkungen bearbeiten")
+
+**Bearbeiten** an einem Abschnitt der Bauakte öffnet ein Blatt nur mit diesem Abschnitt, nicht die gesamten
+Basisdaten: **Wichtigste Angaben**, **Baustellenbedingungen** (mit Fotos zum Mischplatz), **Hinweise und Zugang** oder
+**Bemerkungen**. Die Eingaben sind dieselben wie in **Basisdaten erfassen**, Freitexte lassen sich diktieren.
+**Sichern** übernimmt nur die Angaben dieses Abschnitts und überträgt sie, sobald eine Verbindung besteht;
+**Abbrechen** fragt nach, wenn etwas geändert wurde. Alle Basisdaten Schritt für Schritt erreichen Sie weiter über
+**Alle Basisdaten** und **Bearbeiten** im Bereich Basisdaten.
 
 ![Einzelne Angabe ändern](bilder/iphone-basisdaten-schnell.jpg "Einzelne Angabe schnell ändern")
 ![Beteiligte](bilder/iphone-basisdaten-beteiligte.jpg "Schritt Beteiligte")
@@ -511,9 +525,9 @@ Was auf der Baustelle fehlt, fordern Sie direkt in der App an (Modul „Bestellu
 - auf der Heute-Seite im Menü der Einsatzkarte (**…** bzw. **⋮**) oder oben rechts unter **Weitere Aktionen** →
   **Material anfordern**; dort wählen Sie zuerst die Baustelle (heutige Einsätze stehen oben).
 
-Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche **Material suchen oder eingeben**. Öffnen
-Sie den Materialbedarf über **Material anfordern**, ist die Suche sofort bereit; über **Alle anzeigen** bleibt die Tastatur
-zu, damit Sie die ganze Liste sehen.
+Der Materialbedarf ist aufgebaut wie die App Erinnerungen. Oben steht die Suche **Material suchen oder eingeben**. Beim
+Öffnen sehen Sie zuerst die ganze Liste; die Suche mit Vorschlägen öffnet sich erst, wenn Sie in das Suchfeld oder auf
+**Material hinzufügen** tippen.
 
 ![Material suchen](bilder/iphone-bauakte-anforderung-suche.jpg "Vorschläge: zuletzt verwendet oben, darunter die Artikel"){rechts}
 

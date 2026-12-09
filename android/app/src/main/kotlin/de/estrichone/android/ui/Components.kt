@@ -84,6 +84,10 @@ object Live {
     @Volatile
     var fixedTime: java.time.LocalTime? = null
 
+    /** Screenshots: Kurzmeldungen stehen lassen, bis die Aufnahme fertig ist. */
+    @Volatile
+    var holdsMessages = false
+
     /** Uhrzeit für „Jetzt“/„in 2 Std.“ auf Heute. */
     fun clock(): java.time.LocalTime = fixedTime ?: java.time.LocalTime.now(de.estrichone.core.Dates.zone)
 }

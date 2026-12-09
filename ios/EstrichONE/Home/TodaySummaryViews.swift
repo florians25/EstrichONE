@@ -1,70 +1,95 @@
 import EstrichCore
 import SwiftUI
 
-/// Zusätzliches zur Baustelle eines Einsatzes (lokal bzw. zuletzt geladen): Leistung laut Basisdaten, Hinweise und Zugang,
-/// angeheftete Notizen, letzte Nachricht im Chat der Baustelle.
+/// Zusätzliches zur Baustelle eines Einsatzes (lokal bzw. zuletzt geladen): Baustellenbedingungen für die Kolonne und die
+/// Unterhaltung der Baustelle im Chat (neue Nachrichten).
 struct TodaySiteExtras: Equatable {
-    /// „120 m², Zementestrich CT, 65 mm“
-    var facts: String?
-    /// „Hinweise und Zugang“ der Bauakte (ein Text; ältere Server: Hinweise und Zugang zusammengeführt).
-    var access: String?
-    /// Angeheftete Notizen (Schlüssel, Absprachen).
-    var pinned: [String] = []
     /// Unterhaltung der Baustelle im Chat (mit letzter Nachricht).
     var chat: ChatConversation?
     /// Baustellenbedingungen für die Kolonne: Zugang zum Gebäude, Wasser und Strom mit Ort, Restsand.
     var conditions: [SiteCondition] = []
-
-    var isEmpty: Bool { facts == nil && access == nil && pinned.isEmpty && chat == nil && conditions.isEmpty }
 }
 
-/// Ein Einsatz in „Alle Einsätze heute“ (Planung und Bauleitung): Uhrzeit, Baustelle, Tagesbesetzung, Kolonne und Fahrzeuge
-/// als Nebeninfo; ohne Besetzung rot, Hinweise (doppelt eingeteilt, abwesend) orange.
+/// Ein Einsatz in „Alle Einsätze heute“ (Planung und Bauleitung), kompakt wie „Meine Einsätze heute“: links Beginn und Ende,
+/// rechts Baustelle, Tagesbesetzung (ohne Besetzung rot) und Kolonne mit Fahrzeugen; Hinweise (doppelt eingeteilt, abwesend)
+/// als orange Zeile. Jede Zeile höchstens einzeilig, vollständig im Bedienungshilfen-Text.
 struct StaffingRow: View {
     let row: TodayStaffing.Row
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var large: Bool { typeSize.isAccessibilitySize }
+
+    /// „07:00 bis 13:00“ geteilt in Beginn und Ende; „ganztägig“ bleibt eine Angabe.
+    private var times: (start: String, end: String?) {
+        let parts = row.timeText.components(separatedBy: " bis ")
+        return parts.count == 2 ? (parts[0], parts[1]) : (row.timeText, nil)
+    }
+
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         layout {
-            Text(row.timeText)
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 56, alignment: .leading)
+            if large {
+                Text(row.timeText)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(times.start)
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                    if let end = times.end {
+                        Text(end).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+                .frame(minWidth: 52, alignment: .leading)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.headline)
+                    .lineLimit(large ? 3 : 1)
                 Label(row.peopleText, systemImage: row.isUnstaffed ? "person.crop.circle.badge.exclamationmark" : "person.2")
                     .labelStyle(TightLabelStyle())
                     .font(.subheadline)
                     .foregroundStyle(row.isUnstaffed ? Color.red : Color.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(large ? 2 : 1)
                 if let side = row.sideText {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if row.crewName != nil {
                             Circle()
                                 .fill(Color(hexString: row.crewColor) ?? Color.accentColor)
-                                .frame(width: 8, height: 8)
-                                .accessibilityHidden(true)
+                                .frame(width: 7, height: 7)
                         }
                         Text(side)
-                            .font(.footnote)
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
+                    .font(.footnote)
                 }
-                ForEach(row.warnings, id: \.self) { warning in
-                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                if let warning = row.warnings.first {
+                    Label(row.warnings.count > 1 ? "\(warning) (+\(row.warnings.count - 1))" : warning,
+                          systemImage: "exclamationmark.triangle.fill")
                         .labelStyle(TightLabelStyle())
                         .font(.footnote)
                         .foregroundStyle(Color.orange)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenText)
         .accessibilityHint("Öffnet die Bauakte")
+    }
+
+    private var spokenText: String {
+        var parts = [row.timeText, row.title]
+        if let number = row.number { parts.append(number) }
+        parts.append(row.isUnstaffed ? "Niemand eingeteilt" : "Im Einsatz: \(row.peopleText)")
+        if let side = row.sideText { parts.append(side) }
+        if let address = row.address { parts.append(address) }
+        parts += row.warnings.map { "Hinweis: \($0)" }
+        return parts.joined(separator: ". ")
     }
 }

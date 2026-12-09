@@ -7,6 +7,8 @@ import SwiftUI
 /// Abschluss mit allen Freitexten); wer es eilig hat, schaltet auf das einseitige Formular um (die Wahl bleibt
 /// gespeichert). Pflicht sind Bezeichnung und Kunde, vorhanden oder neu erfasst; ein neuer Kunde wird mit der Bauakte
 /// übertragen und verknüpft. Das Blatt lässt sich nicht wegwischen: Abbrechen fragt nach, wenn schon etwas erfasst ist.
+/// Eingaben wie bei „Basisdaten erfassen“: große Kacheln für Wertelisten und Ja/Nein, Plus und Minus für Zahlen, Kalender für
+/// Termine, hinterlegte Textfelder (`BasicsFieldInput`). iPad: Inhalt in lesbarer Breite.
 struct NewBauakteView: View {
     /// Was nach der Anlage geschieht.
     enum Next {
@@ -66,7 +68,7 @@ struct NewBauakteView: View {
         var hint: String {
             switch self {
             case .customer: "Vorhandenen Kunden suchen oder neu erfassen, auch ohne Verbindung."
-            case .site: "Bezeichnung und Adresse. Den Standort übernimmt die App auf Knopfdruck."
+            case .site: "Bezeichnung, Art und Adresse. Den Standort übernimmt die App auf Knopfdruck."
             case .project: "Objekt, Fläche, Geschosse und Estrich. Alle Angaben sind optional und später ergänzbar."
             case .conditions: "Zugang, Mischplatz mit Fotos, Anlieferung, Wasser und Strom, Restsand."
             case .schedule: "Wunschtermin und Priorität. Die Ausführung ergibt sich aus der Einsatzplanung."
@@ -78,6 +80,7 @@ struct NewBauakteView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.shotScene) private var shotScene
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @SwiftUI.AppStorage("newBauakteMode") private var mode: Mode = .wizard
     @State private var step: Step = .customer
     @State private var input = NewBauakte(title: "")
@@ -141,7 +144,6 @@ struct NewBauakteView: View {
                     case .details:
                         freeTextFields
                         summarySection
-                        kindSection
                     }
                 } else {
                     titleSection
@@ -151,11 +153,13 @@ struct NewBauakteView: View {
                     conditionFields
                     scheduleFields
                     freeTextFields
-                    kindSection
                     afterCreationSection
                 }
                 similarSection
             }
+            // iPad: lesbare Breite statt über die ganze Fläche gezogener Felder.
+            .frame(maxWidth: sizeClass == .regular ? 760 : .infinity)
+            .frame(maxWidth: .infinity)
             .errorBanner($errorMessage, identifier: "newBauakteError")
             .navigationTitle("Neue Bauakte")
             .navigationBarTitleDisplayMode(.inline)
@@ -191,7 +195,7 @@ struct NewBauakteView: View {
                 Text("Die bisherigen Angaben gehen verloren.")
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .task { await applyShotScene() }
+            .task(id: shotScene) { await applyShotScene() }
             .onAppear {
                 if customer == nil, newCustomer == nil, let initialCustomer {
                     customer = initialCustomer
@@ -214,6 +218,8 @@ struct NewBauakteView: View {
             }
         }
         .presentationDetents([.large])
+        // iPad: großes Blatt statt des schmalen Formularblatts, damit Kacheln und Kalender Platz haben.
+        .modifier(PageSizedSheet())
         // Nicht versehentlich wegwischen: Schließen nur über „Abbrechen“ (mit Rückfrage) oder „Anlegen“.
         .interactiveDismissDisabled()
     }
@@ -229,63 +235,117 @@ struct NewBauakteView: View {
 
     private var titleSection: some View {
         Section {
-            TextField("z. B. EFH Müller, Neubau", text: $input.title)
-                .focused($titleFocused)
-                .submitLabel(.done)
-                .font(.body.weight(.medium))
-                .accessibilityIdentifier("newTitleField")
-            if input.title.isEmpty, let suggestion {
-                Button("Vorschlag: \(suggestion)") { input.title = suggestion }
-                    .font(.callout)
+            VStack(alignment: .leading, spacing: Space.s) {
+                BasicsInputLabel(title: "Bezeichnung", required: true)
+                TextField("z. B. EFH Müller, Neubau", text: $input.title)
+                    .focused($titleFocused)
+                    .submitLabel(.done)
+                    .textInputAutocapitalization(.sentences)
+                    .basicsTextInput()
+                    .accessibilityIdentifier("newTitleField")
+                if input.title.isEmpty, let suggestion {
+                    Button {
+                        input.title = suggestion
+                    } label: {
+                        Label("Vorschlag übernehmen: \(suggestion)", systemImage: "text.badge.plus")
+                            .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
+                    }
+                    .buttonStyle(.borderless)
+                }
             }
+            .padding(.vertical, Space.xs)
+            VStack(alignment: .leading, spacing: Space.s) {
+                BasicsInputLabel(title: "Art")
+                kindTiles
+            }
+            .padding(.vertical, Space.xs)
         } header: {
-            Text("Bauvorhaben *")
+            Text("Bauvorhaben")
         }
     }
 
+    @ViewBuilder
     private var customerSection: some View {
+        if customer == nil {
+            // Vorhandener oder neuer Kunde als zwei große Kacheln; die Suche bzw. die Felder folgen darunter.
+            Section {
+                HStack(spacing: Space.s) {
+                    ChoiceButton(title: "Kunde suchen", symbol: "magnifyingglass", isSelected: newCustomer == nil) {
+                        withAnimation { newCustomer = nil }
+                    }
+                    .accessibilityIdentifier("customerModeSearch")
+                    ChoiceButton(title: "Neuer Kunde", symbol: "person.crop.circle.badge.plus", isSelected: newCustomer != nil) {
+                        if newCustomer == nil {
+                            withAnimation { newCustomer = NewCustomer(name: customerSearch.search.trimmingCharacters(in: .whitespaces)) }
+                        }
+                    }
+                    .accessibilityIdentifier("customerModeNew")
+                }
+                .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+            }
+        }
         CustomerChooser(customer: $customer, newCustomer: $newCustomer, lexware: $lexware,
                         siteAddress: (street: input.street, postalCode: input.postalCode, city: input.city), state: customerSearch)
     }
 
     private var siteSection: some View {
         Section {
-            Button {
-                Task { await useCurrentLocation() }
-            } label: {
-                HStack {
-                    Label("Aktuellen Standort übernehmen", systemImage: "location.fill")
-                    if locating {
-                        Spacer()
-                        ProgressView()
+            VStack(alignment: .leading, spacing: Space.s) {
+                Button {
+                    Task { await useCurrentLocation() }
+                } label: {
+                    ActionLabel("Aktuellen Standort übernehmen", systemImage: "location.fill", isBusy: locating)
+                }
+                .estrichButton(.secondary, size: .regular, fullWidth: true)
+                .disabled(locating)
+                .accessibilityIdentifier("newUseLocation")
+                if let address = customerAddress, input.street == nil, input.city == nil {
+                    Button {
+                        input.street = address.street
+                        input.postalCode = address.postalCode
+                        input.city = address.city
+                    } label: {
+                        Label("Adresse des Kunden übernehmen", systemImage: "arrow.down.doc")
+                    }
+                    .estrichButton(.secondary, size: .regular, fullWidth: true)
+                    .accessibilityIdentifier("newUseCustomerAddress")
+                }
+                if let locationHint {
+                    Text(locationHint)
+                        .font(Typo.meta)
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.vertical, Space.xs)
+            VStack(alignment: .leading, spacing: Space.s) {
+                BasicsInputLabel(title: "Straße und Hausnummer")
+                TextField("z. B. Birkenweg 14", text: binding(\.street))
+                    .textContentType(.fullStreetAddress)
+                    .basicsTextInput()
+                    .accessibilityIdentifier("newStreetField")
+                HStack(alignment: .top, spacing: Space.s) {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        BasicsInputLabel(title: "PLZ")
+                        TextField("PLZ", text: binding(\.postalCode))
+                            .keyboardType(.numberPad)
+                            .textContentType(.postalCode)
+                            .basicsTextInput()
+                            .accessibilityIdentifier("newPostalCodeField")
+                    }
+                    .frame(maxWidth: 120)
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        BasicsInputLabel(title: "Ort")
+                        TextField("Ort", text: binding(\.city))
+                            .textContentType(.addressCity)
+                            .basicsTextInput()
+                            .accessibilityIdentifier("newCityField")
                     }
                 }
             }
-            .disabled(locating)
-            if let locationHint {
-                Text(locationHint).font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-            TextField("Straße, Nr.", text: binding(\.street))
-                .textContentType(.fullStreetAddress)
-            HStack {
-                TextField("PLZ", text: binding(\.postalCode))
-                    .keyboardType(.numberPad)
-                    .textContentType(.postalCode)
-                    .frame(maxWidth: 90)
-                TextField("Ort", text: binding(\.city))
-                    .textContentType(.addressCity)
-            }
-            if let address = customerAddress, input.street == nil, input.city == nil {
-                Button {
-                    input.street = address.street
-                    input.postalCode = address.postalCode
-                    input.city = address.city
-                } label: {
-                    Label("Adresse des Kunden übernehmen", systemImage: "arrow.down.doc")
-                }
-            }
+            .padding(.vertical, Space.xs)
         } header: {
-            Text("Baustelle")
+            Text("Adresse der Baustelle")
         } footer: {
             Text("Kann später ergänzt werden.")
         }
@@ -295,12 +355,36 @@ struct NewBauakteView: View {
         Binding { input.projectData ?? [:] } set: { input.projectData = $0 }
     }
 
+    /// Felder des Schemas in derselben großen Eingabe wie „Basisdaten erfassen“; Angaben „nur bei Ja“ erst bei „ja“, Fotos zum
+    /// Feld (Mischplatz) werden vorgemerkt und nach dem Anlegen gespeichert.
+    private func schemaSections(_ schema: FormSchema, step: BasicsStep) -> some View {
+        let guide = BasicsGuide(schema: schema)
+        let values = input.projectData ?? [:]
+        return ForEach(guide.groups(step)) { group in
+            Section {
+                ForEach(group.fields.filter { schema.isShown($0, in: values) }) { field in
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        BasicsFieldInput(field: field, schema: schema, lists: lists, values: projectValues,
+                                         important: guide.importantKeys.contains(field.key), dictation: guide.offersDictation(field))
+                        if field.photoKey != nil {
+                            FieldPhotoDrafts(title: field.label, photos: Binding {
+                                fieldPhotos[field.photoKey ?? field.key] ?? []
+                            } set: { fieldPhotos[field.photoKey ?? field.key] = $0 })
+                        }
+                    }
+                }
+            } header: {
+                Text(group.label)
+            }
+        }
+    }
+
     /// Objekt, Fläche, Estrich: Felder des Schemas außer Baustellenbedingungen, Terminen und Freitexten. Alles optional.
     /// Ausführung von/bis wird nicht gefragt: sie ergibt sich aus der Einsatzplanung.
     @ViewBuilder
     private var projectFields: some View {
         if let schema {
-            SchemaProjectFields(schema: schema, lists: lists, values: projectValues, groups: schema.creationParts.object)
+            schemaSections(schema, step: .object)
         } else {
             ProjectFields(project: $input.project)
         }
@@ -309,30 +393,13 @@ struct NewBauakteView: View {
     /// Zugang, Mischplatz mit Fotos, Anlieferung mit Sattelzug, Wasser und Strom (Ort nur bei „ja“), Restsand.
     @ViewBuilder
     private var conditionFields: some View {
-        if let schema {
-            let fields = schema.creationParts.conditions
-            if !fields.isEmpty {
-                SchemaProjectFields(schema: schema, lists: lists, values: projectValues,
-                                    groups: [FormSchema.Group(key: "baustelle", label: "Baustellenbedingungen", fields: fields)],
-                                    triState: true) { field in
-                    AnyView(FieldPhotoDrafts(title: field.label, photos: Binding {
-                        fieldPhotos[field.photoKey ?? field.key] ?? []
-                    } set: { fieldPhotos[field.photoKey ?? field.key] = $0 }))
-                }
-            }
-        }
+        if let schema { schemaSections(schema, step: .conditions) }
     }
 
     /// Wunschtermin und Priorität.
     @ViewBuilder
     private var scheduleFields: some View {
-        if let schema {
-            let fields = schema.creationParts.schedule
-            if !fields.isEmpty {
-                SchemaProjectFields(schema: schema, lists: lists, values: projectValues,
-                                    groups: [FormSchema.Group(key: "termine", label: "Termine", fields: fields)])
-            }
-        }
+        if let schema { schemaSections(schema, step: .schedule) }
     }
 
     /// Freitexte erst zum Schluss: Hinweise und Zugang, Beschreibung und mehrzeilige Felder des Schemas.
@@ -342,14 +409,9 @@ struct NewBauakteView: View {
         Section {
             FreeTextEditor(title: "Beschreibung", prompt: "Bauvorhaben, Besonderheiten, Absprachen", text: binding(\.description),
                            identifier: "newDescriptionField")
+            DictationRow(text: binding(\.description), identifier: "dictateDescription")
         }
-        if let schema {
-            let texts = schema.creationParts.texts
-            if !texts.isEmpty {
-                SchemaProjectFields(schema: schema, lists: lists, values: projectValues,
-                                    groups: [FormSchema.Group(key: "freitexte", label: "Weitere Angaben", fields: texts)])
-            }
-        }
+        if let schema { schemaSections(schema, step: .texts) }
     }
 
     private var projectBadges: [String] {
@@ -357,16 +419,16 @@ struct NewBauakteView: View {
         return input.project.badges
     }
 
-    private var kindSection: some View {
-        Section {
-            Picker("Art", selection: $input.template) {
-                ForEach(BauakteTemplate.allCases, id: \.self) { template in
-                    Text(template.title).tag(template)
+    /// Art der Bauakte als Kacheln (wie Wertelisten der Basisdaten).
+    private var kindTiles: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: Space.s)], spacing: Space.s) {
+            ForEach(BauakteTemplate.allCases, id: \.self) { template in
+                let selected = input.template == template
+                ChoiceButton(title: template.title, symbol: selected ? "checkmark.circle.fill" : "circle", isSelected: selected) {
+                    input.template = template
                 }
+                .accessibilityIdentifier("newKind-\(template.rawValue)")
             }
-            .pickerStyle(.segmented)
-        } header: {
-            Text("Art")
         }
     }
 
@@ -376,6 +438,7 @@ struct NewBauakteView: View {
             LabeledContent("Bauvorhaben", value: input.title.isEmpty ? "nicht angegeben" : input.title)
             LabeledContent("Kunde", value: customer?.name ?? newCustomer.map { "\($0.name) (neu)" } ?? "nicht gewählt")
             LabeledContent("Baustelle", value: addressLine ?? "noch ohne Adresse")
+            LabeledContent("Art", value: input.template.title)
             if !projectBadges.isEmpty {
                 LabeledContent("Kenndaten", value: projectBadges.joined(separator: ", "))
             }
@@ -679,5 +742,22 @@ struct NewBauakteView: View {
             }
         }
         if changed { try? await service.updateProject(json: values, of: id) }
+    }
+}
+
+/// iPad (ab iOS 18): Blatt in Seitengröße statt des schmalen Formularblatts; auf dem iPhone ohne Wirkung.
+struct PageSizedSheet: ViewModifier {
+    var enabled = true
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            if enabled {
+                content.presentationSizing(.page)
+            } else {
+                content
+            }
+        } else {
+            content
+        }
     }
 }

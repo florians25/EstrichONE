@@ -1,10 +1,11 @@
 import Contacts
 import ContactsUI
 import EstrichCore
+import QuickLook
 import SwiftUI
 
-/// Kundenkartei: Suche (Name, Ort, Telefon), Filter Firma/Privat, alphabetische Abschnitte mit Index, Wischaktionen
-/// (Anrufen, Nachricht, E-Mail, Route). Offline lesbar aus der verschlüsselten Ablage; Anlage und Änderung über die
+/// Kundenkartei: Suche in der Navigationsleiste (Name, Kundennummer, Ort, Telefon), Filter Firmen/Privat und archivierte
+/// Kunden im Filtermenü der Symbolleiste, alphabetische Abschnitte mit Index, Wischaktionen (Anrufen, Nachricht, E-Mail, Route). Offline lesbar aus der verschlüsselten Ablage; Anlage und Änderung über die
 /// Synchronisation. iPad: Liste links, Kundenkarte rechts.
 struct CustomerDirectoryView: View {
     enum Filter: String, CaseIterable, Identifiable {
@@ -15,6 +16,13 @@ struct CustomerDirectoryView: View {
             case .all: "Alle"
             case .companies: "Firmen"
             case .people: "Privat"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .all: "person.2"
+            case .companies: "building.2"
+            case .people: "person"
             }
         }
     }
@@ -69,6 +77,60 @@ struct CustomerDirectoryView: View {
             }
         }
         .task(id: "\(search)|\(model.active?.sync?.revision ?? 0)") { await reload() }
+        #if DEBUG
+        .task(id: shotScene) {
+            // Screenshot-Modus „kunden-filter“: Filtermenü geöffnet; „kunden-gefiltert“: Firmen samt archivierten.
+            if shotScene == "kunden-gefiltert" { filter = .companies; showArchived = true }
+            guard shotScene == "kunden-filter" else { return }
+            try? await Task.sleep(for: .milliseconds(1400))
+            ShotMenuOpener.open(identifier: "customerFilterMenu", label: "Filter")
+        }
+        #endif
+    }
+
+    /// Zahl der archivierten Kunden (im Filtermenü).
+    private var archivedCount: Int { contacts.filter(\.isArchived).count }
+
+    private var filterActive: Bool { filter != .all || showArchived }
+
+    /// Beschreibung des aktiven Filters („Firmen, inkl. archivierte“), sonst `nil`.
+    private var filterSummary: String? {
+        switch (filter, showArchived) {
+        case (.all, false): nil
+        case (.all, true): "Alle Kunden, inkl. archivierte"
+        case (let kind, false): kind.title
+        case (let kind, true): "\(kind.title), inkl. archivierte"
+        }
+    }
+
+    private func resetFilter() {
+        withAnimation(.snappy) {
+            filter = .all
+            showArchived = false
+        }
+    }
+
+    private var filterMenu: some View {
+        ListFilterMenu(isActive: filterActive, summary: filterSummary ?? "Alle Kunden", identifier: "customerFilterMenu") {
+            Picker("Kundenart", selection: $filter.animation(.snappy)) {
+                ForEach(Filter.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .accessibilityIdentifier("customerFilter")
+            Section {
+                Toggle(isOn: $showArchived.animation(.snappy)) {
+                    Label(archivedCount == 1 ? "Archivierte anzeigen (1 Kunde)" : "Archivierte anzeigen (\(archivedCount) Kunden)",
+                          systemImage: "archivebox")
+                }
+                .disabled(archivedCount == 0 && !showArchived)
+                .accessibilityIdentifier("customerShowArchived")
+            }
+            if filterActive {
+                Section {
+                    Button("Filter zurücksetzen", systemImage: "arrow.counterclockwise") { resetFilter() }
+                }
+            }
+        }
     }
 
     private var filtered: [Contact] {
@@ -118,6 +180,7 @@ struct CustomerDirectoryView: View {
         .navigationTitle("Kunden")
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kundennummer, Ort oder Telefon")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {
                 Button { creating = true } label: { Label("Neuer Kunde", systemImage: "plus") }
                     .accessibilityIdentifier("newCustomerToolbarButton")
@@ -129,20 +192,6 @@ struct CustomerDirectoryView: View {
 
     @ViewBuilder
     private var rows: some View {
-        Section {
-            Picker("Filter", selection: $filter) {
-                ForEach(Filter.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .accessibilityIdentifier("customerFilter")
-            let archived = contacts.filter(\.isArchived).count
-            if archived > 0 {
-                Toggle("Archivierte anzeigen (\(archived))", isOn: $showArchived)
-                    .accessibilityIdentifier("customerShowArchived")
-            }
-        }
         if !loaded {
             Section {
                 ForEach(0..<6, id: \.self) { _ in
@@ -158,7 +207,17 @@ struct CustomerDirectoryView: View {
             }
             .pulsing()
         } else if filtered.isEmpty {
-            if search.isEmpty {
+            if search.isEmpty, !contacts.isEmpty, let summary = filterSummary {
+                ContentUnavailableView {
+                    Label("Keine passenden Kunden", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text("Für den Filter „\(summary)“ gibt es keine Kunden.")
+                } actions: {
+                    Button("Filter zurücksetzen") { resetFilter() }
+                        .estrichButton(.secondary, size: .regular)
+                }
+                .listRowBackground(Color.clear)
+            } else if search.isEmpty {
                 ContentUnavailableView {
                     Label("Noch keine Kunden", systemImage: "person.2")
                 } description: {
@@ -208,7 +267,13 @@ struct CustomerDirectoryView: View {
                     }
                 }
             } header: {
-                Text(group.letter.isEmpty ? (group.contacts.count == 1 ? "1 Kunde" : "\(group.contacts.count) Kunden") : group.letter)
+                VStack(alignment: .leading, spacing: Space.s) {
+                    // Aktiver Filter dezent im Kopf des ersten Abschnitts, ohne eigene Zeile.
+                    if group.letter == groups.first?.letter, let summary = filterSummary {
+                        ListFilterCaption(text: summary) { resetFilter() }
+                    }
+                    Text(group.letter.isEmpty ? (group.contacts.count == 1 ? "1 Kunde" : "\(group.contacts.count) Kunden") : group.letter)
+                }
             }
             .id("section-\(group.letter)")
         }
@@ -226,7 +291,7 @@ struct CustomerDirectoryView: View {
         running = counts
         loaded = true
         // Screenshot-Modus: Kundenkarte des Privatkunden öffnen (iPad: auch bei „kunden“ rechts eine Karte zeigen).
-        if shotScene == "kundenkarte" || ((shotScene == "kunden" || shotScene == "kunden-liste") && sizeClass == .regular), path.isEmpty, selection == nil,
+        if shotScene == "kundenkarte" || shotScene == "kundenkarte-lexware" || ((shotScene == "kunden" || shotScene == "kunden-liste") && sizeClass == .regular), path.isEmpty, selection == nil,
            let first = contacts.first(where: { !$0.isCompany }) ?? contacts.first {
             if sizeClass == .regular { selection = first.id } else { path.append(first.id) }
         }
@@ -326,7 +391,16 @@ struct CustomerCardView: View {
     @State private var canEdit = false
     @State private var canDelete = false
     /// Lexware Office nur mit Recht „Belege und Beträge sehen“ (Mitarbeiter auf der Baustelle sehen den Abschnitt nicht).
-    @State private var lexwareShown = false
+    @State private var permissions: Set<String> = []
+    /// Folgt dem Modulzustand: Nach dem Start meldet erst die Synchronisation, dass Lexware Office eingeschaltet ist.
+    private var lexwareShown: Bool { Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions) }
+    /// Lexware-Angaben des Kunden (online geladen, offline der zuletzt geladene Stand).
+    @State private var lexware = CustomerLexwareLoader()
+    /// Recht „Beleg-PDF öffnen“.
+    @State private var canOpenPdf = false
+    /// Beleg-PDF aus Lexware Office; die Vorschau hängt an der Liste, nicht an einem Abschnitt.
+    @State private var pdfURL: URL?
+    @Environment(\.shotScene) private var shotScene
     @Environment(\.dismiss) private var dismiss
 
     /// Breite Darstellung (iPad): Kontaktdaten links, Bauakten rechts.
@@ -340,25 +414,42 @@ struct CustomerCardView: View {
                 HStack(alignment: .top, spacing: 0) {
                     List { contactSections(contact) }
                         .listStyle(.insetGrouped)
+                        .quickLookPreview($pdfURL)
+                        .refreshable { await refreshLexware() }
                     List { bauaktenSection(contact) }
                         .listStyle(.insetGrouped)
                         .frame(width: max(320, width * 0.42))
                 }
                 .background(Color(uiColor: .systemGroupedBackground))
             } else {
-                List {
-                    if let contact {
-                        contactSections(contact)
-                        bauaktenSection(contact)
-                    } else if loaded {
-                        ContentUnavailableView("Kunde nicht auf diesem Gerät", systemImage: "person.crop.circle.badge.questionmark")
-                            .listRowBackground(Color.clear)
-                    } else {
-                        Section { SkeletonCard(lines: 3) }
-                            .listRowBackground(Color.clear)
+                ScrollViewReader { proxy in
+                    List {
+                        if let contact {
+                            contactSections(contact)
+                            bauaktenSection(contact)
+                        } else if loaded {
+                            ContentUnavailableView("Kunde nicht auf diesem Gerät", systemImage: "person.crop.circle.badge.questionmark")
+                                .listRowBackground(Color.clear)
+                        } else {
+                            Section { SkeletonCard(lines: 3) }
+                                .listRowBackground(Color.clear)
+                        }
+                    }
+                    .listStyle(.insetGrouped)
+                    .quickLookPreview($pdfURL)
+                    .refreshable { await refreshLexware() }
+                    // Screenshot-Modus „kundenkarte-lexware“: zum Abschnitt Lexware Office blättern, sobald er geladen ist.
+                    .onChange(of: lexware.state != nil, initial: true) { _, ready in
+                        guard ready, shotScene == "kundenkarte-lexware" else { return }
+                        Task {
+                            // Zweimal: Beim ersten Versuch stehen die Zeilen darunter teils noch nicht.
+                            for delay in [300, 900] {
+                                try? await Task.sleep(for: .milliseconds(delay))
+                                withAnimation { proxy.scrollTo("customerLexware", anchor: .top) }
+                            }
+                        }
                     }
                 }
-                .listStyle(.insetGrouped)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -435,8 +526,18 @@ struct CustomerCardView: View {
             let granted = await MyPermissions(store: store).load(using: model.active?.client)
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
-            lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
+            permissions = granted
+            canOpenPdf = CustomerLexwarePresentation.canOpenPdf(granted)
         }
+        .task(id: lexwareShown) {
+            if lexwareShown { await lexware.load(model.active, contactId: contactId) }
+        }
+    }
+
+    /// Nach unten ziehen: Kunde und Lexware-Angaben neu laden (Belege frisch aus Lexware Office).
+    private func refreshLexware() async {
+        await reload()
+        if lexwareShown { await lexware.load(model.active, contactId: contactId, refresh: true) }
     }
 
 
@@ -478,10 +579,7 @@ struct CustomerCardView: View {
             if let delivery = contact.deliveryAddress?.line { addressRow("Lieferung", delivery) }
         }
         if lexwareShown {
-            Section("Lexware Office") {
-                LabeledContent("Abgleich", value: contact.lexwareSync ? "wird abgeglichen" : "bleibt nur in EstrichONE")
-                    .accessibilityIdentifier("customerLexwareSync")
-            }
+            CustomerLexwareSections(contactId: contact.id, loader: lexware, canOpenPdf: canOpenPdf, pdfURL: $pdfURL)
         }
         if contact.website != nil || contact.notes != nil {
             Section("Weitere Angaben") {
@@ -616,7 +714,8 @@ struct CustomerCardView: View {
             let granted = await MyPermissions(store: store).cached()
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
-            lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
+            permissions = granted
+            canOpenPdf = CustomerLexwarePresentation.canOpenPdf(granted)
         }
         contact = try? await service.contact(contactId)
         bauakten = ((try? await service.bauakten(ofCustomer: contactId)) ?? [])

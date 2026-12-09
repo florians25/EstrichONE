@@ -140,81 +140,183 @@ struct TodayJobMenu: View {
     }
 }
 
-/// Einsatz des Tages als Listenzeile wie in Kalender und Erinnerungen: links die Uhrzeit (mit „Jetzt“), rechts Bauvorhaben,
-/// Tätigkeit mit Kolonne (Farbpunkt) und Adresse mit Entfernung. Der ausgeklappte Einsatz zeigt Nummer und Phase der Akte.
+/// Einsatz des Tages als kompakte Listenzeile wie in Kalender und Erinnerungen: links Beginn und Ende (bzw. „Jetzt“,
+/// „in 25 Min.“), rechts das Bauvorhaben, darunter Adresse mit Entfernung und eine Zeile mit Tätigkeit (Farbpunkt der
+/// Kolonne) und kleinen Symbolen für das Wichtigste (Hinweise, Strom, Wasser, neue Nachrichten). Jede Zeile höchstens
+/// einzeilig; alle Angaben stehen vollständig in der Bauakte und im Bedienungshilfen-Text.
 struct TodayJobRow: View {
     let job: TodayJob
     var phase: TodayGlance.Phase = .unknown
     var distance: String?
-    /// Laufender bzw. nächster Einsatz: etwas mehr Angaben.
-    var expanded = false
+    /// Baustellenbedingungen für die Kolonne (Strom und Wasser erscheinen als Symbol).
+    var conditions: [SiteCondition] = []
+    /// Neue Nachrichten im Chat der Baustelle.
+    var unread = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var large: Bool { typeSize.isAccessibilitySize }
+
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
-                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         layout {
+            timeColumn
             VStack(alignment: .leading, spacing: 2) {
-                Text(job.startText ?? "ganztägig")
-                    .font(.headline.monospacedDigit())
-                    .foregroundStyle(phase == .finished ? Color.secondary : Color.primary)
-                if let end = job.endText {
-                    Text(end)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(minWidth: 56, alignment: .leading)
-            VStack(alignment: .leading, spacing: 3) {
-                if let text = phase.text {
-                    Text(phase == .running ? "Läuft jetzt" : text)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(phase == .running ? Color.accentColor : Color.secondary)
-                }
                 Text(job.title)
                     .font(.headline)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if expanded, job.number != nil || job.phase != nil {
-                    HStack(spacing: Space.s) {
-                        if let number = job.number {
-                            Text(number).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                        if let phase = job.phase { BauaktePhaseBadge(phase: phase) }
-                    }
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if job.crewName != nil {
-                        Circle()
-                            .fill(job.crewColor ?? Color.accentColor)
-                            .frame(width: 8, height: 8)
-                            .accessibilityHidden(true)
-                    }
-                    Text([job.activity, job.crewName].compactMap { $0 }.joined(separator: ", "))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                    .foregroundStyle(phase == .finished ? Color.secondary : Color.primary)
+                    .lineLimit(large ? 3 : 1)
                 if let address = job.address {
-                    Text([address, distance].compactMap { $0 }.joined(separator: ", "))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(expanded ? 2 : 1)
+                    // Entfernung bleibt stehen, die Adresse kürzt sich.
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        Text(address)
+                            .lineLimit(large ? 2 : 1)
+                        if let distance {
+                            Text(", \(distance)")
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize()
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
-                if let colleagues = job.colleagues {
-                    Label(colleagues, systemImage: "person.2")
-                        .labelStyle(TightLabelStyle())
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                statusLine
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 2)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenText)
         .accessibilityHint("Öffnet die Bauakte")
+    }
+
+    /// Beginn groß, darunter „Jetzt“ bzw. „in 25 Min.“ oder das Ende; bei sehr großer Schrift in einer Zeile.
+    @ViewBuilder
+    private var timeColumn: some View {
+        let note = phaseNote
+        if large {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(job.timeText)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                if let note {
+                    Text(note.text).font(.subheadline.weight(.semibold)).foregroundStyle(note.tint)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(job.startText ?? "ganztägig")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(phase == .running ? Color.accentColor : (phase == .finished ? Color.secondary : Color.primary))
+                if let note {
+                    Text(note.text).font(.caption.weight(.semibold)).foregroundStyle(note.tint)
+                } else if let end = job.endText {
+                    Text(end).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            .frame(minWidth: 52, alignment: .leading)
+        }
+    }
+
+    /// Kennzeichnung unter der Uhrzeit: „Jetzt“ in der Akzentfarbe, „in 25 Min.“ grau; vorbei bzw. ohne Uhrzeit nichts.
+    private var phaseNote: (text: String, tint: Color)? {
+        switch phase {
+        case .running:
+            return (text: "Jetzt", tint: Color.accentColor)
+        case .upcoming:
+            guard let text = phase.text else { return nil }
+            return (text: text, tint: Color.secondary)
+        case .finished, .unknown:
+            return nil
+        }
+    }
+
+    /// Adresse mit Entfernung („Ahornweg 3, 84028 Landshut, 1,7 km“).
+    private var placeText: String? {
+        job.address.map { [$0, distance].compactMap { $0 }.joined(separator: ", ") }
+    }
+
+    private var activityText: String {
+        [job.activity, job.crewName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    private var power: SiteSupply? { SiteSupply(conditions.first { $0.key == .power }) }
+    private var water: SiteSupply? { SiteSupply(conditions.first { $0.key == .water }) }
+
+    /// Tätigkeit mit Farbpunkt der Kolonne (kürzt sich), dahinter feste kleine Symbole.
+    private var statusLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if job.crewName != nil {
+                Circle()
+                    .fill(job.crewColor ?? Color.accentColor)
+                    .frame(width: 7, height: 7)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+            }
+            // Kolonne nur als Farbpunkt (Name im Bedienungshilfen-Text und in der Bauakte).
+            Text(job.activity)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .layoutPriority(-1)
+            Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                if !job.warnings.isEmpty {
+                    badge("exclamationmark.triangle.fill", count: job.warnings.count > 1 ? job.warnings.count : nil, tint: .orange)
+                }
+                if let supply = power { supplyBadge("bolt.fill", supply: supply) }
+                if let supply = water { supplyBadge("drop.fill", supply: supply) }
+                if job.people.count > 1 {
+                    badge("person.2.fill", count: job.people.count, tint: .secondary)
+                }
+                if unread > 0 {
+                    badge("bubble.left.fill", count: unread, tint: .accentColor)
+                }
+            }
+            .fixedSize()
+        }
+        .font(.footnote)
+    }
+
+    private func badge(_ symbol: String, count: Int? = nil, tint: Color) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: symbol).imageScale(.small)
+            if let count { Text("\(count)").monospacedDigit() }
+        }
+        .foregroundStyle(tint)
+    }
+
+    /// Vorhanden: graues Symbol; nicht vorhanden: orange, durchgestrichen.
+    private func supplyBadge(_ symbol: String, supply: SiteSupply) -> some View {
+        Image(systemName: symbol)
+            .imageScale(.small)
+            .foregroundStyle(supply == .available ? Color.secondary : Color.orange)
+            .overlay {
+                if supply == .missing {
+                    Image(systemName: "line.diagonal")
+                        .imageScale(.medium)
+                        .fontWeight(.bold)
+                        .foregroundStyle(Color.orange)
+                }
+            }
+    }
+
+    /// Alles zum Vorlesen, auch was die Zeile kürzt oder nur als Symbol zeigt.
+    private var spokenText: String {
+        var parts: [String] = []
+        if phase == .running { parts.append("Läuft jetzt") } else if let text = phase.text, phase != .finished { parts.append("Beginnt \(text)") }
+        parts.append(job.timeText)
+        parts.append(job.title)
+        if let number = job.number { parts.append(number) }
+        if let bauaktePhase = job.phase { parts.append(bauaktePhase.title) }
+        if !activityText.isEmpty { parts.append(activityText) }
+        if let placeText { parts.append(placeText) }
+        if let colleagues = job.colleagues { parts.append(colleagues) }
+        parts += job.warnings.map { "Hinweis: \($0)" }
+        parts += conditions.filter { $0.key == .power || $0.key == .water }.map { "\($0.label): \($0.value)" }
+        if unread > 0 { parts.append(unread == 1 ? "1 neue Nachricht im Chat" : "\(unread) neue Nachrichten im Chat") }
+        return parts.joined(separator: ". ")
     }
 
     /// Platzhalter beim ersten Laden.
@@ -233,13 +335,21 @@ struct TodayJobRow: View {
     }
 }
 
-/// Zeilen unter dem laufenden bzw. nächsten Einsatz: Schnellaktionen (Route, Anrufen, Chat, Mehr), Ankunft und Abschluss,
-/// Hinweise der Disposition, Kolonne, Ansprechpartner, Kennzahlen der Baustelle, Zugang, angeheftete Notiz und Chat.
+/// Strom bzw. Wasser vor Ort laut Baustellenbedingungen; „nicht erfasst“ bleibt ohne Symbol.
+private enum SiteSupply {
+    case available, missing
+
+    init?(_ condition: SiteCondition?) {
+        guard let value = condition?.value.lowercased() else { return nil }
+        if value == "nein" { self = .missing } else if value.hasPrefix("ja") { self = .available } else { return nil }
+    }
+}
+
+/// Zeilen unter dem laufenden bzw. nächsten Einsatz, bewusst knapp: Schnellaktionen (Route, Anrufen, Chat, Mehr), Ankunft und
+/// Abschluss sowie Hinweise der Disposition. Besetzung, Leistung, Ansprechpartner, Zugang und Baustellenbedingungen stehen in
+/// der Bauakte (ein Tipp auf den Einsatz).
 struct TodayJobDetails: View {
     let job: TodayJob
-    var glance: SiteGlance?
-    var extras: TodaySiteExtras?
-    var distance: String?
     /// Bauakte liegt auf dem Gerät (sonst nur Öffnen, das lädt sie nach).
     var canCapture = true
     var chatAvailable = true
@@ -256,42 +366,17 @@ struct TodayJobDetails: View {
             Label(warning, systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline)
                 .foregroundStyle(Color.orange)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        if job.crewName != nil || !job.people.isEmpty || !job.resources.isEmpty {
-            crewRow
-        }
-        if let facts = extras?.facts {
-            detailRow(symbol: "hammer", title: "Leistung", text: facts)
-        }
-        if let contact = job.contactName ?? (job.phoneText == nil ? nil : "Ansprechpartner vor Ort") {
-            Button { perform(.call) } label: {
-                detailRow(symbol: "person.crop.circle", title: "Vor Ort", text: contact, detail: job.phoneText)
-            }
-            .buttonStyle(.plain)
-            .disabled(job.phone == nil)
-            .accessibilityHint("Ruft an")
-        }
-        if let glance, !glance.isEmpty {
-            GlanceChips(glance: glance)
-                .accessibilityIdentifier("todayJobGlance")
-        }
-        if let access = extras?.access {
-            detailRow(symbol: "key", title: "Hinweise und Zugang", text: access, limit: 3)
-        }
-        // Baustellenbedingungen für die Kolonne: Zugang zum Gebäude, Wasser und Strom mit Ort, Restsand.
-        ForEach(extras?.conditions ?? []) { condition in
-            detailRow(symbol: condition.symbol, title: condition.label, text: condition.value, limit: 3)
-                .accessibilityIdentifier("todayJobCondition-\(condition.key.rawValue)")
+                .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
         }
         if let notes = job.notes?.compactText {
-            detailRow(symbol: "text.bubble", title: "Hinweis der Disposition", text: notes, limit: 2)
-        }
-        if let note = extras?.pinned.first {
-            detailRow(symbol: "pin", title: "Angeheftete Notiz", text: note, limit: 2)
-        }
-        if let chat = extras?.chat {
-            chatRow(chat)
+            Label {
+                Text(notes).foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: "text.bubble").foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+            .accessibilityLabel("Hinweis der Disposition: \(notes)")
         }
     }
 
@@ -370,96 +455,6 @@ struct TodayJobDetails: View {
         .font(.subheadline.weight(.medium))
         .padding(.vertical, 2)
     }
-
-    private var crewRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            Image(systemName: "person.3")
-                .foregroundStyle(.secondary)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-            // Tagesbesetzung zuerst (wer heute mit im Einsatz ist), Kolonne bzw. Fahrzeugteam als Nebeninfo.
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Im Einsatz").font(.subheadline.weight(.semibold))
-                Text(job.people.isEmpty ? "Niemand eingeteilt" : job.people.joined(separator: ", "))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let crew = job.crewName {
-                    Text(crew)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                if !job.resources.isEmpty {
-                    Label(job.resources.joined(separator: ", "), systemImage: "truck.box")
-                        .labelStyle(TightLabelStyle())
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// Letzte Nachricht im Chat der Baustelle; Tipp öffnet die Unterhaltung im Reiter „Chat“.
-    private func chatRow(_ chat: ChatConversation) -> some View {
-        Button { perform(.chat) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                Image(systemName: chat.unreadCount > 0 ? "bubble.left.fill" : "bubble.left")
-                    .foregroundStyle(chat.unreadCount > 0 ? Color.accentColor : Color.secondary)
-                    .frame(width: 26)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: Space.xs) {
-                        Text(chat.unreadCount > 0 ? "Chat, \(chat.unreadCount) neu" : "Chat der Baustelle")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(chat.unreadCount > 0 ? Color.accentColor : Color.secondary)
-                        if let at = chat.lastMessageAt {
-                            Text(at.shortStamp).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Text([chat.lastMessageSender.map { "\($0):" }, chat.lastMessageText].compactMap { $0 }.joined(separator: " "))
-                        .font(.subheadline)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Chevron()
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Öffnet den Chat der Baustelle")
-        .accessibilityIdentifier("todayJobLastMessage")
-    }
-
-    private func detailRow(symbol: String, title: String, text: String, detail: String? = nil, limit: Int? = nil) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            Image(systemName: symbol)
-                .foregroundStyle(.secondary)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Text(text)
-                    .font(.subheadline)
-                    .lineLimit(limit)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let detail {
-                    Text(detail)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
 }
 
 /// Zeile im Abschnitt „Hinweise“: Symbol in der Farbe der Dringlichkeit, Titel mit Erläuterung, rechts die Zahl.
@@ -492,50 +487,5 @@ struct TodayHintRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Kennzahlen der Baustelle als kleine Kapseln: offene Mängel (rot), Aufgaben, Belegreife, Wetter laut Tagebuch.
-private struct GlanceChips: View {
-    let glance: SiteGlance
-
-    var body: some View {
-        ChipFlow(spacing: 6) {
-            if let defects = glance.defectsText {
-                chip(defects, symbol: "exclamationmark.triangle.fill", foreground: .red)
-            }
-            if let tasks = glance.tasksText {
-                chip(tasks, symbol: "checklist", foreground: .secondary)
-            }
-            if let readiness = glance.readiness {
-                switch readiness {
-                case .ready:
-                    chip(readiness.text, symbol: "checkmark.seal.fill", foreground: .green)
-                case .notReady:
-                    chip(readiness.text, symbol: "hourglass", foreground: .orange)
-                case .rooms, .laid:
-                    chip(readiness.text, symbol: readiness.isReady ? "checkmark.seal" : "square.split.2x2",
-                         foreground: readiness.isReady ? .green : .secondary)
-                }
-            }
-            if let weather = glance.weatherText {
-                chip(weather, symbol: glance.weather?.symbol ?? "thermometer.medium", foreground: .secondary)
-            }
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func chip(_ text: String, symbol: String, foreground: Color) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
-            Text(text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.footnote.weight(.medium))
-        .foregroundStyle(foreground)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 3)
-        .frame(minHeight: 26)
-        .background(foreground.opacity(0.12), in: Capsule())
     }
 }

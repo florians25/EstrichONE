@@ -158,7 +158,7 @@ Funktioniert etwas nicht (die App, das Gerät, der Zugang), melden Sie es direkt
 5. Tippen Sie auf **Senden**. Ohne Verbindung wird die Meldung gespeichert und gesendet, sobald eine Verbindung besteht.
 
 Unter **Mehr** → **Helpdesk** → **Meine Meldungen** sehen Sie den Stand Ihrer Meldungen (offen, Rückfrage an Sie,
-erledigt) mit dem ganzen Verlauf. Stellt die IT eine **Rückfrage**, antworten Sie unten im Feld **Antwort an die IT**.
+erledigt) mit dem ganzen Verlauf; das Trichtersymbol oben rechts wählt **Offen**, **Rückfrage**, **Erledigt** oder **Alle**. Stellt die IT eine **Rückfrage**, antworten Sie unten im Feld **Antwort an die IT**.
 Ist das Problem gelöst, aber besteht weiter, öffnen Sie die Meldung mit **Problem besteht weiter, wieder öffnen** erneut.
 Nach der Lösung bewerten Sie mit **1 bis 5 Sternen** und einem freiwilligen Kommentar, wie zufrieden Sie waren. Ohne
 Verbindung wird die Meldung samt Fotos auf dem Gerät gespeichert und automatisch gesendet; bis dahin steht sie unter
@@ -172,7 +172,7 @@ Unter **Mehr** steht alles in der Gruppe **IT-Service/Helpdesk**.
 
 **Für die IT:** Wer im Betrieb Meldungen bearbeitet, sieht im Helpdesk zusätzlich die **Ansichten** der Bearbeitung,
 **Meine**, **Nicht zugewiesen**, **Überfällig**, **Warten auf Support**, **Warten auf Anwenderinfo**, **Alle offenen**
-(iOS: Reiter **Bearbeitung**, darunter die Auswahl **Ansicht**; Android: Leiste über der Liste). In einer Meldung:
+(iOS: Trichtersymbol oben rechts, dort **Bearbeitung** und die Ansicht wählen; Android: Leiste über der Liste). In einer Meldung:
 
 - **Zuständig**: sich selbst (**Mir zuweisen**), eine Kollegin oder einen Kollegen oder niemand; dazu die **Gruppe**.
 - **Status**, **Priorität**, **Kategorie** und **Unterkategorie** ändern (iOS: Menü **Bearbeiten** oben rechts; Android:

@@ -52,6 +52,50 @@ object DemoData {
                 "url" to "https://app.lexware.de/permalink/contacts/view/lx-kontakt-7"),
             "score" to 80, "reasons" to listOf("gleicher Name und PLZ"), "strong" to false)))
 
+    /**
+     * Lexware Office am Kunden im Demomodus: Familie Schneider ist verknüpft (eine offene Abweichung bei der E-Mail-Adresse),
+     * Huber Bau ist verknüpft und abgeglichen, die Praxis Dr. Maier wurde wegen eines ähnlichen Kontakts nicht automatisch
+     * angelegt; alle anderen Kunden bleiben nur in EstrichONE.
+     */
+    fun customerLexware(contactId: String): JsonObject {
+        val now = Instant.now()
+        fun link(id: String, name: String, number: String, origin: String, days: Long) = mapOf("lexwareContactId" to id, "name" to name, "number" to number,
+            "url" to "https://app.lexware.de/permalink/contacts/view/$id", "origin" to origin, "linkedAt" to ApiDate.format(now.minusSeconds(86_400 * days)))
+        return when (contactId.lowercase()) {
+            SCHNEIDER -> json("contactId" to contactId, "canEdit" to true, "syncEnabled" to true,
+                "link" to link("lx-kontakt-1", "Familie Schneider", "10088", "createdInLexware", 96),
+                "sync" to mapOf("state" to "deviations", "syncedAt" to ApiDate.format(now.minusSeconds(5400)),
+                    "deviations" to listOf(mapOf("field" to "email", "label" to "E-Mail-Adresse", "estrichOne" to "schneider@example.com",
+                        "lexware" to "rechnung@schneider-landshut.example"))))
+            HUBER_BAU -> json("contactId" to contactId, "canEdit" to true, "syncEnabled" to true,
+                "link" to link("lx-kontakt-2", "Huber Bau GmbH", "10042", "linked", 240),
+                "sync" to mapOf("state" to "synced", "syncedAt" to ApiDate.format(now.minusSeconds(3600)), "deviations" to emptyList<String>()))
+            MAIER -> json("contactId" to contactId, "canEdit" to true, "syncEnabled" to true,
+                "creation" to mapOf("state" to "duplicates", "at" to ApiDate.format(now.minusSeconds(86_400))))
+            else -> json("contactId" to contactId, "canEdit" to true, "syncEnabled" to false)
+        }
+    }
+
+    /** Belege des verknüpften Lexware-Kontakts im Demomodus (nur Familie Schneider und Huber Bau). */
+    fun customerLexwareVouchers(contactId: String): JsonObject {
+        fun voucher(id: String, type: String, number: String?, date: String, due: String?, gross: Double, status: String, bauakte: String?) = mapOf(
+            "lexwareId" to id, "type" to type, "number" to number, "voucherDate" to date, "dueDate" to due, "grossAmount" to gross, "currency" to "EUR",
+            "status" to status, "contactName" to null, "url" to "https://app.lexware.de/permalink/invoices/view/$id",
+            "assignedBauakteId" to bauakte?.let { EFH }, "assignedBauakte" to bauakte)
+        val vouchers = when (contactId.lowercase()) {
+            SCHNEIDER -> listOf(
+                voucher("lx-k1-entwurf", "invoice", null, "2026-11-26", null, 14415.48, "draft", "2026-041"),
+                voucher("lx-k1-0903", "invoice", "RE2026-0903", "2026-10-06", "2026-10-20", 5176.5, "overdue", "2026-041"),
+                voucher("lx-k1-0871", "invoice", "RE2026-0871", "2026-09-18", "2026-10-02", 7378.0, "paid", "2026-041"),
+                voucher("lx-k1-0311", "quotation", "AG2026-0311", "2026-08-04", "2026-09-03", 25585.0, "accepted", "2026-041"))
+            HUBER_BAU -> listOf(
+                voucher("lx-k2-0915", "invoice", "RE2026-0915", "2026-10-14", "2026-11-13", 18240.0, "open", null),
+                voucher("lx-k2-0402", "quotation", "AG2026-0402", "2026-11-20", "2026-12-20", 9870.0, "open", null))
+            else -> return json("linked" to false, "vouchers" to emptyList<String>(), "loadedAt" to null)
+        }
+        return json("linked" to true, "vouchers" to vouchers, "loadedAt" to ApiDate.format(Instant.now()))
+    }
+
     const val USER_ID = "0193a1b2-0000-7000-8000-00000000aaaa"
     const val USER_NAME = "Max Huber"
     const val EFH = "0193a1b2-de00-7000-8000-0000000b0001"
@@ -320,7 +364,7 @@ object DemoData {
             "strengthClass" to listOf("C20-F3", "C25-F4", "C30-F5", "C35-F5", "CA-C25-F4", "CA-C30-F5").map { Triple(it, it, null) },
             "priority" to listOf(Triple("low", "Niedrig", null), Triple("normal", "Normal", null), Triple("high", "Hoch", null), Triple("urgent", "Dringend", null)),
             "heatingType" to listOf(Triple("water", "Warmwasser-Fußbodenheizung", null), Triple("electric", "Elektrische Fußbodenheizung", null),
-                Triple("cooling", "Fußbodenkühlung", null)),
+                Triple("cooling", "Fußbodenkühlung", null), Triple("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", null)),
             "residualSand" to listOf(Triple("container", "Container", null), Triple("bigPack", "BigPack", null), Triple("staysOnSite", "Bleibt vor Ort", null)),
         )
         var counter = 0

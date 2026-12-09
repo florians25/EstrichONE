@@ -3,7 +3,7 @@
 Die Heute-Seite ist der Startpunkt für jeden Arbeitstag. Sie zeigt, wo Sie heute eingeteilt sind, was zu tun ist und
 wer wohin fährt, und bietet die wichtigsten Handgriffe für die Baustelle mit einem Tipp.
 
-![Heute](bilder/iphone-heute.jpg "Oben: Datum und Begrüßung, darunter die Einsätze des Tages, der nächste ausgeklappt")
+![Heute](bilder/iphone-heute.jpg "Oben: Datum und Begrüßung, darunter die Einsätze des Tages als kurze Zeilen")
 ![Heute weiter unten](bilder/iphone-heute-unten.jpg "Weiter unten: Nächste Einsätze, Hinweise, Planung und Zuletzt geöffnet")
 
 ## Aufbau der Seite
@@ -21,16 +21,19 @@ danach alles Weitere. Von oben nach unten:
    **Wartung des Servers** und **Übertragung prüfen**, nur wenn es sie gibt. Fehlt heute jemand, der mit Ihnen eingeteilt
    ist, steht das als eine Zeile darunter. Wer das Recht zur Planung hat, sieht **Disposition heute** mit dem Stand des Tages
    (z. B. „3 Kolonnen, freigegeben“); ein Tipp öffnet die Disposition (Kapitel 6).
-3. **Meine Einsätze heute**: alle Einsätze, für die Sie heute eingeteilt sind, in zeitlicher Reihenfolge mit Uhrzeit,
-   Bauvorhaben, Adresse, den **Mitarbeitenden im Einsatz** („mit Ben Beispiel“) und Tätigkeit mit Kolonne bzw.
-   Fahrzeugteam als Nebeninfo. Maßgeblich ist die Tagesbesetzung des Einsatzes, nicht eine feste Kolonne: Wer Sie
-   heute wo einteilt, legt die Planung je Tag fest. Der laufende, sonst der nächste Einsatz ist ausgeklappt (siehe
-   unten). Ein Tipp auf einen Einsatz öffnet die Bauakte.
+3. **Meine Einsätze heute**: alle Einsätze, für die Sie heute eingeteilt sind, in zeitlicher Reihenfolge als kurze
+   Zeilen wie im Kalender: links Beginn und Ende (beim laufenden Einsatz **Jetzt**, sonst z. B. **in 25 Min.**), rechts
+   das Bauvorhaben, darunter Adresse mit Entfernung und eine Zeile mit der Tätigkeit und dem Farbpunkt der Kolonne
+   bzw. des Fahrzeugteams. Rechts in dieser Zeile stehen kleine Symbole, wenn sie etwas zu sagen haben (siehe unten). Zu lange
+   Angaben werden gekürzt; vollständig stehen sie in der Bauakte. Maßgeblich ist die Tagesbesetzung des Einsatzes,
+   nicht eine feste Kolonne: Wer Sie heute wo einteilt, legt die Planung je Tag fest. Unter dem laufenden, sonst dem
+   nächsten Einsatz stehen die Schnellaktionen (siehe unten). Ein Tipp auf einen Einsatz öffnet die Bauakte.
 4. **Nächste Einsätze**: Ihre folgenden Einsätze mit Tag („Morgen“, „Übermorgen“, Wochentag), Uhrzeit, Adresse und wer
    mit eingeteilt ist.
 5. **Alle Einsätze heute** (nur mit dem Recht zur Planung, z. B. Disposition und Bauleitung): jeder Einsatz des Tages
-   mit Uhrzeit, Baustelle und Tagesbesetzung. **Niemand eingeteilt** steht in Rot, Hinweise wie doppelt eingeteilt oder
-   abwesend in Orange; darunter, wer heute **ohne Einsatz** ist. Unter der Liste fasst eine Zeile zusammen, z. B.
+   in kurzen Zeilen wie bei Ihren Einsätzen: Beginn und Ende, Baustelle, Tagesbesetzung sowie Kolonne mit Fahrzeugen.
+   **Niemand eingeteilt** steht in Rot, Hinweise wie doppelt eingeteilt oder abwesend in Orange (bei mehreren der erste
+   mit der Zahl der weiteren); darunter, wer heute **ohne Einsatz** ist. Unter der Liste fasst eine Zeile zusammen, z. B.
    „6 Einsätze, 1 ohne Besetzung“. **Besetzung planen** öffnet die Tagesbesetzung, in der Sie Personen je Tag den
    Einsätzen zuteilen (Kapitel 6, „Tagesbesetzung planen“).
 6. **Hinweise**: was heute Aufmerksamkeit braucht, Wichtiges zuerst. **Meine Aufgaben** (offen, offene Mängel in Rot),
@@ -47,21 +50,21 @@ Ziehen Sie die Seite nach unten, um sie sofort zu aktualisieren. Sind Sie heute 
 
 ## Der nächste Einsatz auf einen Blick
 
-Unter dem laufenden bzw. nächsten Einsatz stehen in eigenen Zeilen alle Angaben, die Sie auf der Baustelle brauchen:
+Jeder Einsatz bleibt kurz, damit Sie den Tag auf einen Blick sehen. Die kleinen Symbole am Ende der dritten Zeile:
 
-| Angabe | Bedeutung |
+| Symbol | Bedeutung |
 |---|---|
-| **Uhrzeit** mit Kennzeichnung | **Läuft jetzt**, **in 25 Min.** / **in 2 Std.** oder **Vorbei** über dem Bauvorhaben |
-| **Bauvorhaben**, Nummer und farbiger Status | Antippen öffnet die Bauakte. |
-| **Adresse** mit Entfernung | „1,8 km“ (Luftlinie), nur wenn die App Ihren Standort ohnehin verwenden darf |
-| **Hinweise der Disposition** | in Orange, z. B. „Zufahrt nur über die Gartenstraße“ |
-| **Im Einsatz**: Tagesbesetzung, darunter Kolonne, **Fahrzeuge und Geräte** | z. B. Ben Beispiel, Carla Muster; Fahrzeugteam 1, Estrichpumpe 1 |
-| **Leistung** laut Basisdaten | z. B. „142,5 m², Zementestrich CT, 65 mm, Fußbodenheizung“ |
-| **Vor Ort**: Ansprechpartner mit Telefonnummer | Antippen ruft an. |
-| **Kennzahlen** als kleine Kapseln | offene **Mängel** (rot) und **Aufgaben**, **Belegreife**, **Wetter** laut heutigem Bautagebuch |
-| **Hinweise und Zugang**, **Hinweis der Disposition**, **angeheftete Notiz** | jeweils höchstens drei Zeilen |
-| **Baustellenbedingungen** für die Kolonne | **Zugang zum Gebäude**, **Wasser vor Ort** und **Strom vor Ort** mit Ort, **Restsand**; nur erfasste Angaben |
-| **Chat der Baustelle** mit der letzten Nachricht | Antippen öffnet die Unterhaltung im Tab **Chat**. |
+| Warndreieck (orange) | **Hinweise der Disposition**, z. B. „Zufahrt nur über die Gartenstraße“; bei mehreren mit Anzahl |
+| Blitz | **Strom vor Ort** vorhanden; orange und durchgestrichen: kein Strom |
+| Tropfen | **Wasser vor Ort** vorhanden; orange und durchgestrichen: kein Wasser |
+| Zwei Personen mit Zahl | so viele Mitarbeitende sind heute im Einsatz |
+| Sprechblase mit Zahl | neue Nachrichten im Chat der Baustelle |
+
+Ist Strom oder Wasser nicht erfasst, erscheint kein Symbol. Mit VoiceOver liest die App alle Angaben zum Einsatz vor,
+auch die gekürzten. Besetzung, Fahrzeuge, Leistung, Ansprechpartner, Hinweise und Zugang sowie alle
+Baustellenbedingungen stehen in der Bauakte (Kapitel 4); ein Tipp auf den Einsatz öffnet sie. Unter dem laufenden bzw.
+nächsten Einsatz stehen außerdem die Hinweise der Disposition und der Hinweis zum Einsatz in voller Länge (höchstens
+zwei Zeilen).
 
 Direkt unter dem Einsatz liegen vier gleich breite Schaltflächen, gut mit Handschuhen und mit einer Hand:
 

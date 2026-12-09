@@ -3,13 +3,17 @@
 Der Tab **Kunden** enthält den Kundenstamm Ihres Betriebs, soweit er auf dem Gerät liegt, Firmen und
 Privatpersonen mit Telefonnummern, E-Mail, Anschriften und ihren Bauakten. Er funktioniert auch ohne Verbindung.
 
-![Kunden](bilder/iphone-kunden.jpg "Kundenliste mit Filter Alle, Firmen, Privat")
+![Kunden](bilder/iphone-kunden.jpg "Kundenliste mit Suche und Filtersymbol oben rechts")
+![Filter](bilder/iphone-kunden-filter.jpg "Filtermenü: Alle, Firmen, Privat und Archivierte anzeigen")
 ![Kundenkarte](bilder/iphone-kundenkarte.jpg "Kundenkarte: anrufen, Nachricht, E-Mail, Route")
 
 ## Kunden finden
 
-- **Suchen**: Feld **Name, Ort oder Telefon**, gesucht wird auch nach Kundennummer.
-- **Filter**: **Alle**, **Firmen** oder **Privat**.
+- **Suchen**: Feld **Name, Kundennummer, Ort oder Telefon** in der Navigationsleiste.
+- **Filter**: Das Trichtersymbol oben rechts öffnet das Filtermenü mit **Alle**, **Firmen** oder **Privat** und dem
+  Schalter **Archivierte anzeigen** (mit der Zahl archivierter Kunden). Ist ein Filter aktiv, ist das Symbol gefüllt und
+  über der Liste steht klein, was gefiltert ist (z. B. „Firmen, inkl. archivierte“). **Aufheben** daneben oder
+  **Filter zurücksetzen** im Menü zeigt wieder alle aktiven Kunden. Android zeigt die Filter als Leiste über der Liste.
 - Die Liste ist alphabetisch gegliedert; jede Zeile nennt Ort, Kundennummer und die Zahl laufender Baustellen.
 - **Wischen** über eine Zeile bietet **Anrufen**, **Nachricht**, **E-Mail** und **Route**, ohne die Karte zu öffnen.
 - Nach unten ziehen gleicht sofort mit dem Server ab.
@@ -26,7 +30,39 @@ Ein Tipp auf einen Kunden öffnet die **Kundenkarte**. Oben stehen vier Schaltfl
 | **Route** | startet Apple Karten mit der Anschrift als Ziel |
 
 Darunter folgen **Telefon** (die bevorzugte Nummer ist mit einem Stern markiert), **E-Mail**, **Anschrift**,
-**Weitere Angaben** und die **Bauakten** des Kunden. Ein Tipp auf eine Bauakte öffnet sie.
+**Lexware Office** (siehe unten), **Weitere Angaben** und die **Bauakten** des Kunden. Ein Tipp auf eine Bauakte öffnet sie.
+
+### Lexware Office auf der Kundenkarte
+
+Nutzt Ihr Betrieb Lexware Office, ist die Anbindung eingerichtet und hat Ihre Rolle das Recht **Belege und Beträge
+sehen**, zeigt die Kundenkarte unter **Lexware Office** dieselben Angaben wie die Kundenseite im Web. Ohne dieses Recht
+oder ohne eingerichtete Anbindung erscheint der Abschnitt nicht.
+
+![Lexware Office auf der Kundenkarte](bilder/iphone-kundenkarte-lexware.jpg "Verknüpfung, Abgleich mit offener Abweichung und Belege aus Lexware Office")
+
+- **Verknüpfung**: verknüpft oder nicht verknüpft, dazu der **Kontakt in Lexware**, die **Kundennummer in Lexware**,
+  die **Herkunft** (mit vorhandenem Kontakt verknüpft, aus EstrichONE angelegt oder aus Lexware Office übernommen) und
+  **Verknüpft seit**.
+- **Abgleich**: Stand des Schalters **Mit Lexware Office abgleichen** (umschalten unter **Bearbeiten**).
+- **Änderungsabgleich**: abgeglichen, Abweichungen offen, Abgleich steht aus oder fehlgeschlagen, jeweils mit dem Tag des
+  letzten Abgleichs und einem Hinweis.
+- **Anlage**: ob der Kunde noch in Lexware Office angelegt wird oder wegen eines ähnlichen Kontakts nicht automatisch
+  angelegt wurde.
+- **Abweichungen zu Lexware Office**: je Feld der Wert in EstrichONE und in Lexware Office. Welche Angabe gilt,
+  entscheiden Sie im Büro in der Weboberfläche.
+- **Belege aus Lexware Office**: Rechnungen, Angebote und weitere Belege des Kontakts mit Datum, Betrag, Fälligkeit,
+  zugeordneter Bauakte und Stand, darunter die Summen (offen, davon überfällig, bezahlt). Ein Tipp öffnet den Beleg als
+  PDF, sofern Ihre Rolle das Recht **Beleg-PDF öffnen** hat; für Entwürfe stellt Lexware Office kein PDF bereit.
+  **In Lexware öffnen** (iPhone/iPad: Wischen nach rechts oder langes Drücken, Android: Symbol in der Zeile) öffnet den
+  Beleg in Lexware Office.
+
+Mit dem Recht **Belege zuordnen** stehen wie im Web zusätzlich **Jetzt abgleichen**, **Erneut versuchen** (nach einer
+fehlgeschlagenen Anlage) und **Verknüpfung lösen** zur Verfügung; Kontakt und Rechnungen bleiben dabei in Lexware Office
+erhalten. Verknüpft wird im Büro in der Weboberfläche. Nach unten ziehen (iPhone/iPad) bzw. **Aktualisieren** (Android)
+lädt die Belege frisch aus Lexware Office.
+
+Ohne Verbindung zeigt die App den zuletzt geladenen Stand mit dem Hinweis **Ohne Verbindung zum Server** und dem
+Zeitpunkt; Aktionen und PDF gehen dann nicht.
 
 Mit **In Kontakte übernehmen** sichern Sie den Kunden in der Kontakte-App des iPhones, praktisch, damit der Name bei
 einem Anruf erscheint. Die App fragt dafür einmalig nach dem Zugriff auf Ihre Kontakte.
@@ -40,7 +76,7 @@ einem Anruf erscheint. Die App fragt dafür einmalig nach dem Zugriff auf Ihre K
 
 Nutzt Ihr Betrieb Lexware Office und hat Ihre Rolle das Recht **Belege und Beträge sehen**, zeigt das Formular zusätzlich den Schalter **Mit Lexware Office abgleichen**. Er ist
 mit der Vorgabe Ihres Betriebs vorbelegt. Schalten Sie ihn aus, bleibt der Kunde nur in EstrichONE und wird nicht nach
-Lexware Office übertragen. Die Kundenansicht nennt den Stand unter **Lexware Office**. Verknüpft wird
+Lexware Office übertragen. Die Kundenkarte nennt den Stand unter **Lexware Office** (siehe oben). Verknüpft wird
 im Büro in der Weboberfläche.
 
 Der Kunde wird beim nächsten Abgleich übertragen; die **Kundennummer wird automatisch aus dem Nummernkreis vergeben**. Neue Kunden lassen sich auch
@@ -75,6 +111,6 @@ Kunden noch Bauakten, Projektbeteiligungen oder Anrufe hängen:
   verschwindet er von allen Geräten.
 - **Mit verknüpften Daten** nennt die App die Verknüpfungen (z. B. „2 Bauakten“) und bietet **Archivieren** an. Ein
   archivierter Kunde bleibt an seinen Bauakten sichtbar, erscheint aber nicht mehr bei der Kundenauswahl und in der
-  Kundenliste nur mit **Archivierte anzeigen**. **Reaktivieren** im Aktionsmenü macht ihn wieder aktiv.
+  Kundenliste nur mit **Archivierte anzeigen** im Filtermenü. **Reaktivieren** im Aktionsmenü macht ihn wieder aktiv.
 
 Anonymisieren (DSGVO) ist nur im Büro möglich (Handbuch Web, Kapitel Kunden).

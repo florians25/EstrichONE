@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -18,6 +19,8 @@ import de.estrichone.android.ui.InboxPreset
 import de.estrichone.android.ui.MainScreen
 import de.estrichone.android.ui.PortalScreen
 import de.estrichone.android.ui.Nav
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import de.estrichone.android.ui.Root
 import de.estrichone.android.ui.Route
 import de.estrichone.android.ui.Tab
@@ -63,6 +66,9 @@ class TestApp : Application()
 abstract class ScreenshotBase(private val device: String, private val appearance: Appearance) {
     @get:Rule
     val compose = createComposeRule()
+
+    /** Modell der laufenden Szene (für [scene] mit `act`, das danach eine Meldung zeigt). */
+    private var lastModel: AppModel? = null
 
     private val suffix get() = if (appearance == Appearance.Dark) "dunkel" else "hell"
 
@@ -116,6 +122,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Hauptansicht mit vorbereitetem Modell (z. B. Zustand des App-Updates), [act] bedient sie vor der Aufnahme. */
     private fun scene(name: String, tab: Tab, prepare: (AppModel) -> Unit, act: (() -> Unit)? = null, routes: (Session) -> List<Route>) {
         val model = demo()
+        lastModel = model
         prepare(model)
         val session = model.session.value!!
         val stack = routes(session)
@@ -161,6 +168,17 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun meldungOben() = scene("meldung-oben", Tab.Bauakten, { it.error("Nicht gespeichert: keine Verbindung zum Server.") {} }) {
         listOf(Route.Bauakte(DemoData.EFH))
+    }
+
+    /** Kurzmeldung nach dem Freigeben als Kapsel über der Disposition (blendet sonst nach wenigen Sekunden aus). */
+    @Test
+    fun meldungErfolg() {
+        de.estrichone.android.ui.Live.holdsMessages = true
+        try {
+            scene("meldung-erfolg", Tab.More, {}, act = { lastModel?.message("Plan freigegeben") }) { listOf(Route.Dispatch()) }
+        } finally {
+            de.estrichone.android.ui.Live.holdsMessages = false
+        }
     }
 
     @Test
@@ -376,6 +394,24 @@ abstract class ScreenshotBase(private val device: String, private val appearance
             "83022", "Rosenheim", "", onImported = { _, _ -> })
     }
 
+    /** Kundenkarte mit Lexware Office (Familie Schneider): Verknüpfung, Abgleich mit offener Abweichung, Belege des Kontakts. */
+    @Test
+    fun kundeLexware() {
+        val (model, session) = lexwareDemo()
+        shot("kunde-lexware") {
+            val nav = remember { Nav(Tab.Customers).also { it.set(Tab.Customers, listOf(Route.Customer(LEXWARE_CUSTOMER))) } }
+            MainScreen(model, session, nav)
+        }
+    }
+
+    /** Lexware Office am Kunden als Block: alle Angaben in einem Bild (Verknüpfung, Abweichungen, Belege mit Summen). */
+    @Test
+    fun kundeLexwareBlock() = lexwareShot("kunde-lexware-block") { _, session ->
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
+            de.estrichone.android.ui.CustomerLexwareBlock(session, LEXWARE_CUSTOMER)
+        }
+    }
+
     /** Bauakte für Planer: „Einplanen“ öffnet das kompakte Blatt mit Tag, Kolonne (mit Auslastung), Tätigkeit und Uhrzeit. */
     @Test
     fun bauakteEinplanen() {
@@ -476,6 +512,37 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun neueBauakteKunde() = newBauakte("neue-bauakte-1-kunde", de.estrichone.android.ui.NewBauakteStep.Customer)
 
     @Test
+    fun neueBauakteBaustelle() = newBauakte("neue-bauakte-2-baustelle", de.estrichone.android.ui.NewBauakteStep.Site)
+
+    /** Nur einen Abschnitt der Bauakte bearbeiten (Blatt über „Bearbeiten“), Inhalt ohne Blatt aufgenommen. */
+    private fun sectionEditor(name: String, section: de.estrichone.android.ui.BauakteSection) {
+        de.estrichone.android.ui.SectionPreset.demo = true
+        try {
+            val model = demo()
+            val session = model.session.value!!
+            shot(name) {
+                val nav = remember { Nav(Tab.Bauakten) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
+                    de.estrichone.android.ui.LocalModel provides model,
+                ) {
+                    androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = de.estrichone.android.ui.tones.canvas) {
+                        de.estrichone.android.ui.SectionEditor(DemoData.EFH, section, onCancel = {}, onDone = {})
+                    }
+                }
+            }
+        } finally {
+            de.estrichone.android.ui.SectionPreset.demo = false
+        }
+    }
+
+    @Test
+    fun abschnittBemerkungen() = sectionEditor("abschnitt-bemerkungen", de.estrichone.android.ui.BauakteSection.Remarks)
+
+    @Test
+    fun abschnittBedingungen() = sectionEditor("abschnitt-bedingungen", de.estrichone.android.ui.BauakteSection.Conditions)
+
+    @Test
     fun neueBauakteObjekt() = newBauakte("neue-bauakte-3-objekt", de.estrichone.android.ui.NewBauakteStep.Project)
 
     @Test
@@ -501,6 +568,12 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Basisdaten erfassen, Schritt Objekt und Estrich: Fortschritt, Kacheln für die Estrichart, Plus und Minus für Zahlen. */
     @Test
     fun basisdatenObjekt() = main("basisdaten-objekt", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")))
+
+    /** Basisdaten erfassen, Art der Heizung: lange Werte als Zeilen untereinander, nichts abgeschnitten. */
+    @Test
+    fun basisdatenHeizung() = scene("basisdaten-heizung", Tab.Bauakten, {}, act = {
+        compose.onNodeWithTag("basicsOption-thinLayer").performScrollTo().performClick()
+    }) { listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")) }
 
     /** Basisdaten erfassen, Schritt Beteiligte. */
     @Test
@@ -856,6 +929,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     }
 }
 
+/** Demokunde mit Verknüpfung zu Lexware Office (Familie Schneider). */
+private const val LEXWARE_CUSTOMER = "0193a1b2-de00-7000-8000-0000000c0001"
+
 @Config(application = TestApp::class, sdk = [35], qualifiers = "w411dp-h891dp-port-notnight-xxhdpi")
 class PhoneLightScreenshots : ScreenshotBase("telefon", Appearance.Light)
 
@@ -884,7 +960,7 @@ class PhoneTallScreenshots {
         de.estrichone.android.ui.Live.fixedTime = java.time.LocalTime.of(9, 41)
     }
 
-    private fun scene(name: String, tab: Tab, routes: List<Route>) {
+    private fun scene(name: String, tab: Tab, routes: List<Route>, lexware: Boolean = false) {
         val model = AppModel(ApplicationProvider.getApplicationContext())
         model.startDemo()
         val deadline = System.currentTimeMillis() + 60_000
@@ -894,6 +970,14 @@ class PhoneTallScreenshots {
             check(System.currentTimeMillis() < deadline) { "Demomodus nicht bereit" }
         }
         val session = model.session.value!!
+        if (lexware) {
+            // Module und Rechte laden (Lexware Office ist im Demomodus eingeschaltet, Recht „Belege und Beträge sehen“).
+            session.refreshSettings()
+            while (!(session.modules.value.lexwareOn && "invoices.read" in session.permissions.value) && System.currentTimeMillis() < deadline) {
+                ShadowLooper.idleMainLooper()
+                Thread.sleep(50)
+            }
+        }
         compose.setContent {
             EstrichTheme(Appearance.Light) {
                 val nav = remember { Nav(tab).also { it.set(tab, routes) } }
@@ -912,6 +996,10 @@ class PhoneTallScreenshots {
 
     @Test
     fun heute() = scene("heute", Tab.Today, emptyList())
+
+    /** Kundenkarte mit Lexware Office vollständig (Verknüpfung, Abgleich, Abweichungen, Belege). */
+    @Test
+    fun kundeLexware() = scene("kunde-lexware", Tab.Customers, listOf(Route.Customer(LEXWARE_CUSTOMER)), lexware = true)
 
     @Test
     fun bauakte() = scene("bauakte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH)))

@@ -109,6 +109,9 @@ class BasicsGuideTests {
         assertTrue(guide.offersDictation(field("buildingAccess")))
         assertTrue(guide.offersDictation(field("notizen")))
         assertFalse(guide.offersDictation(field("fliesen")))
+        // Lange Werte (z. B. Produktnamen) als Zeilen untereinander statt abgeschnitten in schmalen Kacheln.
+        assertFalse(BasicsGuide.tilesAsRows(listOf("Container", "BigPack", "Bleibt vor Ort")))
+        assertTrue(BasicsGuide.tilesAsRows(listOf("Keine", "Trockenbausystem Dünnschicht 14 mm")))
 
         val thickness = field("nominalThicknessMm")
         assertEquals(5.0, BasicsGuide.stepSize(thickness))
