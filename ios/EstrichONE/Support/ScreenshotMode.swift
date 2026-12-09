@@ -214,13 +214,15 @@ final class ScreenshotDirector {
 
     /// Blätter und Seitenwechsel brauchen etwas länger, bis alles steht.
     private static func settleMilliseconds(_ scene: String) -> Int {
+        // Filtermenü der Listen öffnet sich nach dem Laden (ListFilter.swift, `ShotMenuOpener`).
+        if scene.hasSuffix("-filter") { return 3200 }
         if scene.hasPrefix("postfach") { return scene.hasSuffix("detail") ? 3600 : 3200 }
         // Übertragungszeile erscheint erst nach einem Moment (kurze Übertragungen blenden sie nicht ein).
         if scene == "uebertragung" || scene == "sync-warteschlange" { return 5200 }
         if scene == "abnahme-unterschrift" { return 3800 }
         // Portal lädt online (Baustellen, dann die Baustelle mit Karte).
         if scene.hasPrefix("portal") { return 3600 }
-        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
+        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-", "abschnitt-", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
         // Stundenzettel laden online: Liste, dann der Stundenzettel, für „-tag“ zusätzlich das Blatt eines Tages.
         // „-tag-weiter“ blättert im Blatt noch einen Tag weiter, „-bearbeiten“ setzt den Fokus in eine Zelle der Tabelle.
         if scene.hasPrefix("stundenzettel") {

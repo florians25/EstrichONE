@@ -4,8 +4,8 @@ import EstrichCore
 import QuickLook
 import SwiftUI
 
-/// Kundenkartei: Suche (Name, Ort, Telefon), Filter Firma/Privat, alphabetische Abschnitte mit Index, Wischaktionen
-/// (Anrufen, Nachricht, E-Mail, Route). Offline lesbar aus der verschlüsselten Ablage; Anlage und Änderung über die
+/// Kundenkartei: Suche in der Navigationsleiste (Name, Kundennummer, Ort, Telefon), Filter Firmen/Privat und archivierte
+/// Kunden im Filtermenü der Symbolleiste, alphabetische Abschnitte mit Index, Wischaktionen (Anrufen, Nachricht, E-Mail, Route). Offline lesbar aus der verschlüsselten Ablage; Anlage und Änderung über die
 /// Synchronisation. iPad: Liste links, Kundenkarte rechts.
 struct CustomerDirectoryView: View {
     enum Filter: String, CaseIterable, Identifiable {
@@ -16,6 +16,13 @@ struct CustomerDirectoryView: View {
             case .all: "Alle"
             case .companies: "Firmen"
             case .people: "Privat"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .all: "person.2"
+            case .companies: "building.2"
+            case .people: "person"
             }
         }
     }
@@ -70,6 +77,60 @@ struct CustomerDirectoryView: View {
             }
         }
         .task(id: "\(search)|\(model.active?.sync?.revision ?? 0)") { await reload() }
+        #if DEBUG
+        .task(id: shotScene) {
+            // Screenshot-Modus „kunden-filter“: Filtermenü geöffnet; „kunden-gefiltert“: Firmen samt archivierten.
+            if shotScene == "kunden-gefiltert" { filter = .companies; showArchived = true }
+            guard shotScene == "kunden-filter" else { return }
+            try? await Task.sleep(for: .milliseconds(1400))
+            ShotMenuOpener.open(identifier: "customerFilterMenu", label: "Filter")
+        }
+        #endif
+    }
+
+    /// Zahl der archivierten Kunden (im Filtermenü).
+    private var archivedCount: Int { contacts.filter(\.isArchived).count }
+
+    private var filterActive: Bool { filter != .all || showArchived }
+
+    /// Beschreibung des aktiven Filters („Firmen, inkl. archivierte“), sonst `nil`.
+    private var filterSummary: String? {
+        switch (filter, showArchived) {
+        case (.all, false): nil
+        case (.all, true): "Alle Kunden, inkl. archivierte"
+        case (let kind, false): kind.title
+        case (let kind, true): "\(kind.title), inkl. archivierte"
+        }
+    }
+
+    private func resetFilter() {
+        withAnimation(.snappy) {
+            filter = .all
+            showArchived = false
+        }
+    }
+
+    private var filterMenu: some View {
+        ListFilterMenu(isActive: filterActive, summary: filterSummary ?? "Alle Kunden", identifier: "customerFilterMenu") {
+            Picker("Kundenart", selection: $filter.animation(.snappy)) {
+                ForEach(Filter.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .accessibilityIdentifier("customerFilter")
+            Section {
+                Toggle(isOn: $showArchived.animation(.snappy)) {
+                    Label(archivedCount == 1 ? "Archivierte anzeigen (1 Kunde)" : "Archivierte anzeigen (\(archivedCount) Kunden)",
+                          systemImage: "archivebox")
+                }
+                .disabled(archivedCount == 0 && !showArchived)
+                .accessibilityIdentifier("customerShowArchived")
+            }
+            if filterActive {
+                Section {
+                    Button("Filter zurücksetzen", systemImage: "arrow.counterclockwise") { resetFilter() }
+                }
+            }
+        }
     }
 
     private var filtered: [Contact] {
@@ -119,6 +180,7 @@ struct CustomerDirectoryView: View {
         .navigationTitle("Kunden")
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Kundennummer, Ort oder Telefon")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {
                 Button { creating = true } label: { Label("Neuer Kunde", systemImage: "plus") }
                     .accessibilityIdentifier("newCustomerToolbarButton")
@@ -130,20 +192,6 @@ struct CustomerDirectoryView: View {
 
     @ViewBuilder
     private var rows: some View {
-        Section {
-            Picker("Filter", selection: $filter) {
-                ForEach(Filter.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .accessibilityIdentifier("customerFilter")
-            let archived = contacts.filter(\.isArchived).count
-            if archived > 0 {
-                Toggle("Archivierte anzeigen (\(archived))", isOn: $showArchived)
-                    .accessibilityIdentifier("customerShowArchived")
-            }
-        }
         if !loaded {
             Section {
                 ForEach(0..<6, id: \.self) { _ in
@@ -159,7 +207,17 @@ struct CustomerDirectoryView: View {
             }
             .pulsing()
         } else if filtered.isEmpty {
-            if search.isEmpty {
+            if search.isEmpty, !contacts.isEmpty, let summary = filterSummary {
+                ContentUnavailableView {
+                    Label("Keine passenden Kunden", systemImage: "line.3.horizontal.decrease.circle")
+                } description: {
+                    Text("Für den Filter „\(summary)“ gibt es keine Kunden.")
+                } actions: {
+                    Button("Filter zurücksetzen") { resetFilter() }
+                        .estrichButton(.secondary, size: .regular)
+                }
+                .listRowBackground(Color.clear)
+            } else if search.isEmpty {
                 ContentUnavailableView {
                     Label("Noch keine Kunden", systemImage: "person.2")
                 } description: {
@@ -209,7 +267,13 @@ struct CustomerDirectoryView: View {
                     }
                 }
             } header: {
-                Text(group.letter.isEmpty ? (group.contacts.count == 1 ? "1 Kunde" : "\(group.contacts.count) Kunden") : group.letter)
+                VStack(alignment: .leading, spacing: Space.s) {
+                    // Aktiver Filter dezent im Kopf des ersten Abschnitts, ohne eigene Zeile.
+                    if group.letter == groups.first?.letter, let summary = filterSummary {
+                        ListFilterCaption(text: summary) { resetFilter() }
+                    }
+                    Text(group.letter.isEmpty ? (group.contacts.count == 1 ? "1 Kunde" : "\(group.contacts.count) Kunden") : group.letter)
+                }
             }
             .id("section-\(group.letter)")
         }

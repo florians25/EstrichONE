@@ -3,13 +3,17 @@
 Der Tab **Kunden** enthält den Kundenstamm Ihres Betriebs, soweit er auf dem Gerät liegt, Firmen und
 Privatpersonen mit Telefonnummern, E-Mail, Anschriften und ihren Bauakten. Er funktioniert auch ohne Verbindung.
 
-![Kunden](bilder/iphone-kunden.jpg "Kundenliste mit Filter Alle, Firmen, Privat")
+![Kunden](bilder/iphone-kunden.jpg "Kundenliste mit Suche und Filtersymbol oben rechts")
+![Filter](bilder/iphone-kunden-filter.jpg "Filtermenü: Alle, Firmen, Privat und Archivierte anzeigen")
 ![Kundenkarte](bilder/iphone-kundenkarte.jpg "Kundenkarte: anrufen, Nachricht, E-Mail, Route")
 
 ## Kunden finden
 
-- **Suchen**: Feld **Name, Ort oder Telefon**, gesucht wird auch nach Kundennummer.
-- **Filter**: **Alle**, **Firmen** oder **Privat**.
+- **Suchen**: Feld **Name, Kundennummer, Ort oder Telefon** in der Navigationsleiste.
+- **Filter**: Das Trichtersymbol oben rechts öffnet das Filtermenü mit **Alle**, **Firmen** oder **Privat** und dem
+  Schalter **Archivierte anzeigen** (mit der Zahl archivierter Kunden). Ist ein Filter aktiv, ist das Symbol gefüllt und
+  über der Liste steht klein, was gefiltert ist (z. B. „Firmen, inkl. archivierte“). **Aufheben** daneben oder
+  **Filter zurücksetzen** im Menü zeigt wieder alle aktiven Kunden. Android zeigt die Filter als Leiste über der Liste.
 - Die Liste ist alphabetisch gegliedert; jede Zeile nennt Ort, Kundennummer und die Zahl laufender Baustellen.
 - **Wischen** über eine Zeile bietet **Anrufen**, **Nachricht**, **E-Mail** und **Route**, ohne die Karte zu öffnen.
 - Nach unten ziehen gleicht sofort mit dem Server ab.
@@ -107,6 +111,6 @@ Kunden noch Bauakten, Projektbeteiligungen oder Anrufe hängen:
   verschwindet er von allen Geräten.
 - **Mit verknüpften Daten** nennt die App die Verknüpfungen (z. B. „2 Bauakten“) und bietet **Archivieren** an. Ein
   archivierter Kunde bleibt an seinen Bauakten sichtbar, erscheint aber nicht mehr bei der Kundenauswahl und in der
-  Kundenliste nur mit **Archivierte anzeigen**. **Reaktivieren** im Aktionsmenü macht ihn wieder aktiv.
+  Kundenliste nur mit **Archivierte anzeigen** im Filtermenü. **Reaktivieren** im Aktionsmenü macht ihn wieder aktiv.
 
 Anonymisieren (DSGVO) ist nur im Büro möglich (Handbuch Web, Kapitel Kunden).

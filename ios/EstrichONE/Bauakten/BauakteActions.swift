@@ -6,6 +6,9 @@ enum BauakteAction: String, Identifiable {
     case photo, video, scan, diary, defect, task, note, inspection, acceptance, measurement, material, project
     /// Basisdaten erfassen, gleich im Schritt des angetippten Blocks (Objekt, Bedingungen, Termine, Beteiligte, Freitexte).
     case projectObject, projectConditions, projectSchedule, projectParties, projectTexts
+    /// Nur einen Abschnitt der Bauakte bearbeiten („Bearbeiten“ am Abschnitt): Wichtigste Angaben, Baustellenbedingungen,
+    /// Hinweise und Zugang, Bemerkungen.
+    case sectionKeyFacts, sectionConditions, sectionSiteNotes, sectionRemarks
     /// Materialbedarf ansehen (aus „Alle anzeigen“): wie `material`, aber ohne sofort geöffnete Tastatur.
     case materialList
 
@@ -31,6 +34,17 @@ enum BauakteAction: String, Identifiable {
         case .schedule: .projectSchedule
         case .parties: .projectParties
         case .texts: .projectTexts
+        }
+    }
+
+    /// Abschnitt, der allein bearbeitet wird.
+    var section: BauakteSection? {
+        switch self {
+        case .sectionKeyFacts: .keyFacts
+        case .sectionConditions: .conditions
+        case .sectionSiteNotes: .siteNotes
+        case .sectionRemarks: .remarks
+        default: nil
         }
     }
 
@@ -63,6 +77,7 @@ enum BauakteAction: String, Identifiable {
         case .materialList: "Materialbedarf"
         case .project: "Basisdaten erfassen"
         case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "Basisdaten erfassen"
+        case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: section?.title ?? ""
         }
     }
 
@@ -82,6 +97,7 @@ enum BauakteAction: String, Identifiable {
         case .material, .materialList: "Materialbedarf der Baustelle"
         case .project: "Schritt für Schritt wie die Erstbegehung"
         case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: basicsStep?.title ?? ""
+        case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: "Nur diesen Abschnitt bearbeiten"
         }
     }
 
@@ -111,6 +127,7 @@ enum BauakteAction: String, Identifiable {
         case .measurement: "drop"
         case .material, .materialList: "shippingbox"
         case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "pencil"
+        case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: "pencil"
         }
     }
 }
@@ -170,6 +187,13 @@ struct BauakteActionHost: ViewModifier {
                 BasicsGuideView(bauakte: bauakte, schema: schema, lists: lists, start: current.basicsStep) { saved in
                     finish(saved ? "Basisdaten gespeichert" : nil)
                 }
+            } else {
+                EditProjectView(bauakte: bauakte, schema: schema, lists: lists) { finish(nil) }
+            }
+        case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks:
+            // Nur dieser Abschnitt; Felder ohne Formular-Schema (ältere Server): das bisherige Formular.
+            if let section = current.section, section.isText || schema != nil {
+                BasicsSectionEditView(bauakte: bauakte, section: section, schema: schema, lists: lists) { message in finish(message) }
             } else {
                 EditProjectView(bauakte: bauakte, schema: schema, lists: lists) { finish(nil) }
             }

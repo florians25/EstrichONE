@@ -1,8 +1,9 @@
 import EstrichCore
 import SwiftUI
 
-/// Meldung für das Banner oben (Fehler, Warnung, Erfolg, Hinweis). Fehler und Warnungen bleiben stehen, bis sie
-/// geschlossen werden oder die nächste Aktion sie ersetzt; Erfolg und Hinweise blenden nach wenigen Sekunden aus.
+/// Meldung oben (Fehler, Warnung, Erfolg, Hinweis). Fehler und Warnungen bleiben als Banner stehen, bis sie
+/// geschlossen werden oder die nächste Aktion sie ersetzt; Erfolg und Hinweise erscheinen als schlanke Kapsel über dem
+/// Inhalt und blenden nach wenigen Sekunden aus.
 /// Aus einem Text-Literal entsteht eine Erfolgsmeldung (`toast = "Gespeichert"`).
 struct BannerMessage: Equatable, Identifiable, ExpressibleByStringLiteral, ExpressibleByStringInterpolation {
     typealias Kind = Feedback.Kind
@@ -83,7 +84,63 @@ struct BannerMessage: Equatable, Identifiable, ExpressibleByStringLiteral, Expre
     }
 }
 
-/// Banner oben: Symbol, Text, ggf. „Erneut versuchen“ und Schließen. Deckend (nie auf Glas), große Schrift bricht um.
+extension BannerMessage {
+    /// Kurzmeldung (Erfolg, Hinweis): schlanke Kapsel über dem Inhalt, blendet selbst aus.
+    var isToast: Bool { kind == .success || kind == .info }
+}
+
+/// Erhöhte, deckende Fläche für Meldungen (nie auf Glas): hell weiß, dunkel eine Stufe heller als der Hintergrund.
+private enum MessageSurface {
+    static let fill = Color.dynamic(light: 0xFFFFFF, dark: 0x2C2C2E)
+    static let stroke = Color.dynamic(light: 0xDADDE3, dark: 0x3F3F44)
+}
+
+/// Kurzmeldung als kompakte Kapsel: Symbol in der Farbe der Art, Text, keine Schaltflächen. Antippen oder nach oben
+/// wischen schließt sie; lange Texte und große Schrift brechen um (die Form bleibt dann eine abgerundete Fläche).
+struct MessageToastView: View {
+    let message: BannerMessage
+    var identifier: String = "messageBanner"
+    let onClose: () -> Void
+
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 44
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: message.symbol)
+                .font(.body.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(message.foreground)
+                .accessibilityHidden(true)
+            Text(message.text)
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(message.announcement)
+                .accessibilityIdentifier(identifier)
+        }
+        .padding(.leading, Space.m)
+        .padding(.trailing, Space.l)
+        .padding(.vertical, Space.s + 2)
+        .frame(minHeight: height)
+        .background(MessageSurface.fill, in: RoundedRectangle(cornerRadius: height / 2, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: height / 2, style: .continuous).strokeBorder(MessageSurface.stroke, lineWidth: 0.5)
+        }
+        .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
+        .contentShape(RoundedRectangle(cornerRadius: height / 2, style: .continuous))
+        .onTapGesture(perform: onClose)
+        .gesture(DragGesture(minimumDistance: 12).onEnded { value in
+            if value.translation.height < -12 { onClose() }
+        })
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: "Meldung schließen", onClose)
+        .accessibilityIdentifier("\(identifier)Container")
+    }
+}
+
+/// Meldung, die stehen bleibt (Fehler, Warnung): deckende Karte mit Symbol, Text, ggf. „Erneut versuchen“ und
+/// Schließen. Gleiche Formensprache wie die Kurzmeldung, die Farbe trägt nur das Symbol und eine feine Kante.
 struct MessageBannerView: View {
     let message: BannerMessage
     var identifier: String = "messageBanner"
@@ -92,10 +149,12 @@ struct MessageBannerView: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: message.symbol)
-                .font(.title3)
+                .font(.body.weight(.semibold))
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(message.foreground)
+                .padding(.top, 1)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(message.text)
                     .font(Typo.subheadStrong)
                     .foregroundStyle(Theme.textPrimary)
@@ -111,61 +170,79 @@ struct MessageBannerView: View {
                     .font(Typo.subheadStrong)
                     .tint(Theme.accent)
                     .frame(minHeight: Size.minTap)
+                    .padding(.bottom, -Space.s)
                     .accessibilityIdentifier("\(identifier)Retry")
                 }
             }
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.footnote.weight(.bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 26, height: 26)
+                    .background(Theme.fill, in: Circle())
                     .frame(width: Size.minTap, height: Size.minTap)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.top, -Space.m)
+            .padding(.vertical, -Space.s - 1)
             .padding(.trailing, -Space.s)
             .accessibilityLabel("Meldung schließen")
             .accessibilityIdentifier("\(identifier)Close")
         }
-        .padding(.horizontal, Space.l)
+        .padding(.leading, Space.m + 2)
+        .padding(.trailing, Space.m)
         .padding(.vertical, Space.m)
-        .background(message.background, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .background(MessageSurface.fill, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(message.foreground.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(message.foreground.opacity(0.28), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
+        .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("\(identifier)Container")
     }
 }
 
-/// Zeigt eine Meldung oben unter der Navigationsleiste (innerhalb eines NavigationStack an den Inhalt hängen).
-/// Über `safeAreaInset` rückt der Inhalt nach unten statt verdeckt zu werden; Tastatur und untere Knöpfe verdecken das
-/// Banner nie. VoiceOver kündigt die Meldung an; Haptik je nach Art.
+/// Zeigt Meldungen unter der Navigationsleiste (innerhalb eines NavigationStack an den Inhalt hängen).
+/// Kurzmeldungen (Erfolg, Hinweis) schweben als Kapsel über dem Inhalt: nichts verschiebt sich, sie blenden nach
+/// wenigen Sekunden aus (mit VoiceOver länger). Fehler und Warnungen bleiben stehen und rücken den Inhalt über
+/// `safeAreaInset` nach unten, damit nichts verdeckt wird. VoiceOver kündigt jede Meldung an; Haptik je nach Art.
 struct MessageBannerModifier: ViewModifier {
     @Binding var message: BannerMessage?
     var identifier: String
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.shotScene) private var shotScene
+
+    private var transition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity)
+    }
+
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let message {
+                if let message, !message.isToast {
                     MessageBannerView(message: message, identifier: identifier) { self.message = nil }
                         .padding(.horizontal, Space.l)
                         .padding(.top, Space.s)
                         .padding(.bottom, Space.xs)
                         .frame(maxWidth: 640)
                         .frame(maxWidth: .infinity)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                        .task(id: message.id) {
-                            AccessibilityNotification.Announcement(message.announcement).post()
-                            guard let delay = message.autoDismissAfter else { return }
-                            try? await Task.sleep(for: delay)
-                            if self.message?.id == message.id { self.message = nil }
-                        }
+                        .transition(transition)
+                        .task(id: message.id) { await present(message) }
                 }
             }
-            .animation(.spring(response: 0.35, dampingFraction: 0.85), value: message)
+            .overlay(alignment: .top) {
+                if let message, message.isToast {
+                    MessageToastView(message: message, identifier: identifier) { self.message = nil }
+                        .padding(.horizontal, Space.xl)
+                        .padding(.top, Space.s)
+                        .frame(maxWidth: 560)
+                        .transition(transition)
+                        .task(id: message.id) { await present(message) }
+                }
+            }
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: 0.82), value: message)
             .sensoryFeedback(trigger: message) { (_: BannerMessage?, new: BannerMessage?) -> SensoryFeedback? in
                 guard let kind = new?.kind else { return nil }
                 switch kind {
@@ -176,10 +253,21 @@ struct MessageBannerModifier: ViewModifier {
                 }
             }
     }
+
+    /// Ansage und ggf. Ausblenden; mit VoiceOver bleibt die Kurzmeldung länger stehen, damit die Ansage fertig wird.
+    private func present(_ shown: BannerMessage) async {
+        AccessibilityNotification.Announcement(shown.announcement).post()
+        guard var delay = shown.autoDismissAfter else { return }
+        if voiceOver { delay *= 2 }
+        // Screenshot-Modus: stehen lassen, bis die Aufnahme fertig ist.
+        if shotScene != nil { delay = .seconds(60) }
+        try? await Task.sleep(for: delay)
+        if message?.id == shown.id { message = nil }
+    }
 }
 
 extension View {
-    /// Meldungsbanner oben (gemeinsame Komponente für Fehler, Warnungen und Erfolg).
+    /// Meldungen oben: Kurzmeldung als Kapsel (Erfolg, Hinweis), Banner für Fehler und Warnungen.
     func messageBanner(_ message: Binding<BannerMessage?>, identifier: String = "messageBanner") -> some View {
         modifier(MessageBannerModifier(message: message, identifier: identifier))
     }
@@ -192,6 +280,6 @@ extension View {
         ), identifier: identifier)
     }
 
-    /// Bisherige Kurzmeldung: jetzt dasselbe Banner oben.
+    /// Kurzmeldung (z. B. „Gespeichert“); Fehler über denselben Weg erscheinen als Banner.
     func toast(_ message: Binding<BannerMessage?>) -> some View { messageBanner(message, identifier: "bauakteToast") }
 }

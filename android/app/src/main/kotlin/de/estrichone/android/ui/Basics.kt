@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,7 +71,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -521,25 +527,35 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
     }
 }
 
-/** Werteliste als große Kacheln (zwei bis vier je Zeile, je nach Breite); erneutes Antippen hebt die Auswahl auf. */
+/**
+ * Werteliste als große Kacheln (zwei bis vier je Zeile, je nach Breite); erneutes Antippen hebt die Auswahl auf. Lange
+ * Werte (z. B. Produktnamen) und große Schrift als Zeilen untereinander (auf dem Tablet zwei Spalten), damit keine
+ * Bezeichnung abgeschnitten wird oder mitten im Wort umbricht. Kacheln einer Zeile sind gleich hoch.
+ */
 @Composable
-private fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
+internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
+    val rows = BasicsGuide.tilesAsRows(options.map { it.second }) || LocalDensity.current.fontScale >= 1.5f
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = (maxWidth / 150.dp).toInt().coerceIn(2, 4)
+        val columns = if (rows) (maxWidth / 300.dp).toInt().coerceIn(1, 2) else (maxWidth / 150.dp).toInt().coerceIn(2, 4)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { (key, label) ->
                         val active = key == selected
                         Surface(onClick = { onSelect(key) }, shape = RoundedCornerShape(14.dp),
                             color = if (active) tones.infoSoft else tones.fill,
                             border = if (active) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                            modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("basicsOption-$key")) {
+                            modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).testTag("basicsOption-$key")
+                                .semantics { this.selected = active }) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (active) Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp).padding(end = 2.dp))
-                                Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(start = if (active) 6.dp else 0.dp))
+                                if (rows || active) {
+                                    Icon(if (active) Icons.Filled.CheckCircle else Icons.Outlined.Circle, null,
+                                        tint = if (active) MaterialTheme.colorScheme.primary else tones.textSecondary, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                Text(label, style = MaterialTheme.typography.bodyLarge.copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph),
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
