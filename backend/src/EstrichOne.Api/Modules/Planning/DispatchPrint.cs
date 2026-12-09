@@ -7,7 +7,7 @@ using static EstrichOne.Api.Infrastructure.Pdf.PdfReport;
 
 namespace EstrichOne.Api.Modules.Planning;
 
-/// <summary>„Wer fährt wohin“ als PDF, nach Kolonnen: Kolonne → Baustelle mit Adresse, Beginn, Ansprechpartner, Fahrzeug und Tätigkeit.</summary>
+/// <summary>„Wer fährt wohin“ als PDF, nach Kolonnen: Kolonne → Baustelle mit Adresse und Baustellenbedingungen, Beginn, Ansprechpartner, Fahrzeug und Tätigkeit.</summary>
 internal static class DispatchPrint
 {
     public static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CreateAsync(
@@ -52,6 +52,7 @@ internal static class DispatchPrint
                     var row = AddRow(table, who, job.StartTime is { } start ? $"{start:HH\\:mm}" : "–", SiteText(site), Contact(site),
                         string.Join("\n", vehicles.DefaultIfEmpty("–")), job.Activity);
                     row.Cells[0].Format.Font.Bold = true;
+                    AddConditions(row.Cells[2], site.Conditions);
                     if (crew.SiteIds.Count > 1)
                     {
                         Warn(row, "Kolonne an dem Tag mehrfach eingeplant.");
@@ -65,10 +66,11 @@ internal static class DispatchPrint
                 var jobs = site.Jobs.Where(j => j.CrewId is null).ToList();
                 var crewMembers = board.People.Where(p => p.CrewId is not null && site.Crews.Any(c => c.Id == p.CrewId)).Select(p => p.Id).ToHashSet();
                 var people = site.People.Where(p => !crewMembers.Contains(p.Id)).Select(p => p.Name).ToList();
-                AddRow(table, people.Count > 0 ? "Ohne Kolonne:\n" + string.Join("\n", people) : "Ohne Kolonne",
+                var single = AddRow(table, people.Count > 0 ? "Ohne Kolonne:\n" + string.Join("\n", people) : "Ohne Kolonne",
                     jobs.Min(j => j.StartTime) is { } start ? $"{start:HH\\:mm}" : "–", SiteText(site), Contact(site),
                     site.Crews.Count == 0 && site.Vehicles.Count > 0 ? string.Join("\n", site.Vehicles.Select(v => v.Name)) : "–",
                     string.Join("\n", jobs.Select(j => $"{Time(j)} {j.Activity}".Trim())));
+                AddConditions(single.Cells[2], site.Conditions);
             }
         }
 
@@ -90,6 +92,19 @@ internal static class DispatchPrint
     {
         var contact = string.Join("\n", new[] { site.SiteContactName, site.SiteContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)));
         return contact.Length > 0 ? contact : "–";
+    }
+
+    /// <summary>Baustellenbedingungen klein unter der Baustelle: Zugang und Sattelzug für die Anlieferung, Wasser und Strom für die Kolonne.</summary>
+    internal static void AddConditions(Cell cell, IReadOnlyList<Bauakten.Exports.SiteCondition>? conditions)
+    {
+        if (conditions is not { Count: > 0 })
+        {
+            return;
+        }
+
+        var paragraph = cell.AddParagraph(string.Join("\n", Bauakten.Exports.SiteConditions.Inline(conditions)));
+        paragraph.Format.Font.Size = 7;
+        paragraph.Format.SpaceBefore = Unit.FromPoint(2);
     }
 
     private static void Warn(Row row, string text)
