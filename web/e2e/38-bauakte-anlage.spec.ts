@@ -121,7 +121,7 @@ test('Neue Bauakte: Schritte, Baustellenbedingungen, Mischplatz-Fotos, Wunschter
   await expect(base).not.toContainText('Außenhahn an der Garage');
   await expect(base).not.toContainText('Wunschtermin');
   await expect(page.locator('[id$="desiredDateHead"]')).toHaveText('15.03.2027');
-  await expect(page.locator('[id$="desiredDateText"]')).toHaveText('15.03.2027');
+  await expect(page.locator('.sapMText[id$="desiredDateText"]')).toHaveText('15.03.2027');
   const photos = conditions.locator('[id$="fieldPhotos"]');
   await expect(photos).toContainText('Fotos zum Mischplatz');
   await expect(photos.locator('img')).toHaveCount(1);
