@@ -120,7 +120,10 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
 
     private static void Heading(Section section, string text) => section.AddParagraph(text, StyleNames.Heading2);
 
-    /// <summary>Zugangsdaten: Bezeichnung klein serifenlos, Wert in Schreibmaschinenschrift, Linien oben und unten wie im Beleg.</summary>
+    /// <summary>
+    /// Zugangsdaten: Bezeichnung klein, Wert in der gleich breiten Schrift der Hausschrift (IBM Plex Mono), damit Zeichen wie l, I und 1 oder
+    /// O und 0 im Passwort eindeutig lesbar sind; Linien oben und unten wie im Beleg.
+    /// </summary>
     private static void Table(Section section, IEnumerable<(string Label, string Value, bool Strong)> rows)
     {
         var table = section.AddTable();
@@ -149,6 +152,7 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
             p.Format.SpaceAfter = 0;
             var text = p.AddFormattedText(value, strong ? TextFormat.Bold : TextFormat.NotBold);
             text.Font.Size = strong ? 11 : 9.5;
+            text.Font.Name = PdfReport.Mono;
         }
     }
 

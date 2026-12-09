@@ -20,7 +20,7 @@ internal sealed record PickingBlock(string Project, string? Address, string? Del
 internal sealed record PickingSheet(PdfCompany Company, string? Date, string? CreatedBy, string? Selection, IReadOnlyList<PickingBlock> Blocks);
 
 /// <summary>
-/// Kommissionierliste der Disposition als Formular im Stil der Materialliste (A4 hoch, Courier Prime, geschlossene Rahmen): Kopffelder,
+/// Kommissionierliste der Disposition als Formular im Stil der Materialliste (A4 hoch, IBM Plex Mono, geschlossene Rahmen): Kopffelder,
 /// je Bauakte ein gerahmter Block mit Bauvorhaben, Lieferadresse, Liefertermin, Ansprechpartner sowie Anlieferung und Baustelle über der Tabelle (Block und Spaltenkopf werden
 /// auf Folgeseiten wiederholt) mit Ankreuzspalte „Gepackt“, am Ende die Zusammenstellung je Material über alle Bauakten mit Ankreuzspalte
 /// „Bereit“, Hinweisfeld und die Unterschriften „Kommissioniert durch“ und „Geprüft / verladen durch“.

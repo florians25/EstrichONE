@@ -56,21 +56,22 @@ public sealed record PdfSignature(string Heading, string Caption, bool Stamp = f
 
 /// <summary>
 /// Gemeinsames Layout aller PDF-Ausdrucke (MigraDoc, MIT) im Stil eines ERP-Belegs: Firmenlogo links oben mit durchgehender Linie darunter,
-/// Belegtitel groß und fett rechts mit Informationsblock (Bezeichnung klein serifenlos, Wert in Schreibmaschinenschrift), Positionstabellen mit
+/// Belegtitel groß und kräftig rechts mit Informationsblock (Bezeichnung klein, Wert darunter oder daneben), Positionstabellen mit
 /// Linie über und unter dem Kopf und am Ende, Falz- und Lochmarken im Hochformat, schlichte Fußzeile mit Firmendaten und „Seite x von y“.
-/// Schriften: Liberation Sans für Titel, Bezeichnungen und Tabellenköpfe, Courier Prime für Werte und Text (beide eingebettet, SIL OFL 1.1).
+/// Schrift: zentral <see cref="Font"/> (IBM Plex Sans, eingebettet, SIL OFL 1.1) für alle Ausdrucke; <see cref="Mono"/> (IBM Plex Mono, dieselbe
+/// Familie) nur für Formulare, die ausdrücklich Schreibmaschinenoptik brauchen.
 /// </summary>
 public static class PdfReport
 {
-    /// <summary>Serifenlose Schrift: Belegtitel, Bezeichnungen, Tabellenköpfe, Fußzeile.</summary>
-    public const string Font = "Liberation Sans";
+    /// <summary>Hausschrift aller Ausdrucke (Titel, Text, Werte, Tabellen, Fußzeile); Ziffern gleich breit, Zahlenspalten stehen sauber untereinander.</summary>
+    public const string Font = "IBM Plex Sans";
 
-    /// <summary>Schreibmaschinenschrift: Werte, Anschrift, Text und Positionen.</summary>
-    public const string Mono = "Courier Prime";
+    /// <summary>Gleich breite Schrift derselben Familie, nur für Formulare in Schreibmaschinenoptik (Materialliste, Kommissionierliste).</summary>
+    public const string Mono = "IBM Plex Mono";
 
     public static readonly Color Brand = Color.FromRgb(0x0B, 0x2D, 0x5B);
-    public static readonly Color Muted = Color.FromRgb(0x55, 0x59, 0x5E);
-    public static readonly Color Line = Color.FromRgb(0xC4, 0xC8, 0xCC);
+    public static readonly Color Muted = Color.FromRgb(0x5A, 0x60, 0x68);
+    public static readonly Color Line = Color.FromRgb(0xD3, 0xD7, 0xDC);
     public static readonly Color Shade = Color.FromRgb(0xF1, 0xF2, 0xF3);
 
     /// <summary>Textfarbe aller Ausdrucke (fast schwarz, auch für die Linien des Belegs).</summary>
@@ -112,14 +113,15 @@ public static class PdfReport
         document.Info.Subject = subject;
         document.Info.Author = company.Name;
 
-        // Fließtext und Werte in Schreibmaschinenschrift, Überschriften serifenlos und schwarz, keine Farbflächen.
+        // Eine Schrift für Text, Werte und Überschriften; Hierarchie über Größe, Schnitt und Grauwert, keine Farbflächen.
         var normal = document.Styles[StyleNames.Normal]!;
-        normal.Font.Name = Mono;
+        normal.Font.Name = Font;
         normal.Font.Size = 9;
         normal.Font.Color = Text;
         normal.ParagraphFormat.SpaceAfter = Unit.FromPoint(2);
         normal.ParagraphFormat.LineSpacingRule = LineSpacingRule.Multiple;
-        normal.ParagraphFormat.LineSpacing = 1.12;
+        // IBM Plex hat mit 1,3 Geviert einen großzügigen Zeilenabstand; einfacher Abstand entspricht dem bisherigen Satzbild.
+        normal.ParagraphFormat.LineSpacing = 1.0;
         var h1 = document.Styles[StyleNames.Heading1]!;
         h1.Font.Name = Font;
         h1.Font.Size = 10.5;
@@ -210,15 +212,15 @@ public static class PdfReport
     /// Kopf und Fuß im Stil eines ERP-Lieferscheins (Hochformat, z. B. Bauakte). Seite 1: links Firmenlogo oder Firmenname, rechts der
     /// Dokumenttitel und darunter Nummer, Datum und „Seite x von y“ mit fester Bezeichnungsbreite, darunter eine durchgehende Linie. Folgeseiten
     /// ohne Logo mit ruhiger Kopfzeile: links Dokumenttitel und die erste Angabe (Nummer), rechts die übrigen Angaben und „Seite x von y“ an
-    /// derselben Stelle wie auf Seite 1, darunter eine feine Linie. Fußzeile mit Firmendaten in drei Spalten. Schriftgrößen: Titel 13 pt,
-    /// Werte 8,5 pt, Bezeichnungen 7,5 pt.
+    /// derselben Stelle wie auf Seite 1, darunter eine feine Linie. Fußzeile mit Firmendaten in bis zu vier Spalten. Schriftgrößen: Titel 15 pt,
+    /// Werte 8,5 pt, Bezeichnungen 7,5 pt (grau).
     /// </summary>
     public static void DecorateSheet(Section section, PdfCompany company, string title, IReadOnlyList<(string Label, string Value)> info)
     {
         var usable = Usable(section);
         var setup = section.PageSetup;
         setup.DifferentFirstPageHeaderFooter = true;
-        setup.TopMargin = Unit.FromCentimeter(HeaderDistance + 2.6);
+        setup.TopMargin = Unit.FromCentimeter(HeaderDistance + 2.8);
         section.Headers.FirstPage.Elements.Clear();
         section.Headers.Primary.Elements.Clear();
         section.Footers.FirstPage.Elements.Clear();
@@ -267,7 +269,7 @@ public static class PdfReport
         var caption = row.Cells[at.Label].AddParagraph(label);
         caption.Format.Font.Name = Font;
         caption.Format.Font.Size = 7.5;
-        caption.Format.Font.Bold = true;
+        caption.Format.Font.Color = Muted;
         caption.Format.SpaceAfter = 0;
         caption.Format.LineSpacingRule = LineSpacingRule.Single;
         row.Cells[at.Label].VerticalAlignment = VerticalAlignment.Center;
@@ -314,7 +316,7 @@ public static class PdfReport
         var heading = titleRow.Cells[at.Label].AddParagraph(title);
         titleRow.Cells[at.Label].MergeRight = 1;
         heading.Format.Font.Name = Font;
-        heading.Format.Font.Size = 13;
+        heading.Format.Font.Size = SheetTitle;
         heading.Format.Font.Bold = true;
         heading.Format.SpaceAfter = 0;
         heading.Format.LineSpacingRule = LineSpacingRule.Single;
@@ -339,16 +341,16 @@ public static class PdfReport
         }
         else
         {
-            logo.AddFormattedText(Breakable(company.Name, room), new Font { Name = Font, Size = 13, Bold = true, Color = Accent(company) });
+            logo.AddFormattedText(Breakable(company.Name, room), new Font { Name = Font, Size = SheetTitle, Bold = true, Color = Accent(company) });
         }
 
-        SheetRule(table, 0.75);
-        brand.Borders.Bottom.Width = 0.75;
+        SheetRule(table, 0.6);
+        brand.Borders.Bottom.Width = 0.6;
         brand.Borders.Bottom.Color = Text;
     }
 
     /// <summary>
-    /// Kopf der Folgeseiten ohne Logo: links der Dokumenttitel fett (13 pt wie auf Seite 1), rechts der Informationsblock mit „Seite x von y“ an derselben Stelle wie auf
+    /// Kopf der Folgeseiten ohne Logo: links der Dokumenttitel kräftig (15 pt wie auf Seite 1), rechts der Informationsblock mit „Seite x von y“ an derselben Stelle wie auf
     /// Seite 1, darunter eine feine Linie auf derselben Höhe wie auf Seite 1 (oben eine leere Zeile anstelle des großen Titels).
     /// </summary>
     private static void SheetFollowHeader(HeaderFooter header, bool logoRight, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
@@ -368,16 +370,19 @@ public static class PdfReport
         left.VerticalAlignment = VerticalAlignment.Bottom;
         var heading = left.AddParagraph(Breakable(title, usable - SheetLabelWidth - SheetValueWidth - 0.5));
         heading.Format.Font.Name = Font;
-        heading.Format.Font.Size = 13;
+        heading.Format.Font.Size = SheetTitle;
         heading.Format.Font.Bold = true;
         heading.Format.SpaceAfter = Unit.FromPoint(1);
         heading.Format.Alignment = logoRight ? ParagraphAlignment.Right : ParagraphAlignment.Left;
         heading.Format.LineSpacingRule = LineSpacingRule.Single;
-        SheetRule(table, 0.5);
+        SheetRule(table, 0.6);
     }
 
-    /// <summary>Höhe der Titelzeile im Kopf von Seite 1 in Punkt (13 pt Titel, Abstände), für die Leerzeile der Folgeseiten.</summary>
-    private const double FirstTitleRow = 19;
+    /// <summary>Höhe der Titelzeile im Kopf von Seite 1 in Punkt (15 pt Titel, Abstände), für die Leerzeile der Folgeseiten.</summary>
+    private const double FirstTitleRow = 22.5;
+
+    /// <summary>Schriftgröße des Dokumenttitels im Kopf (wie <see cref="PdfForm.Large"/>).</summary>
+    private const double SheetTitle = PdfForm.Large;
 
     /// <summary>
     /// Kopf einer Seite: Seite 1 mit Firmenlogo (ohne Logo der Firmenname), Folgeseiten (<paramref name="title"/> gesetzt) ohne Logo mit dem
@@ -463,7 +468,7 @@ public static class PdfReport
     /// Steuernummer) und Bankverbindung (Bank, IBAN, BIC). Spalten ohne Angaben entfallen, die übrigen rücken nach links. Rechts optional die
     /// Seitenzahl (<paramref name="pageWord"/> „Seite“ oder „Blatt“), darunter die zusätzliche Fußzeile und der Hinweis „Erstellt mit EstrichONE“.
     /// </summary>
-    /// <param name="size">Schriftgröße der Angaben und Überschriften (Standard: Überschrift 6 pt, Angaben 6,5 pt, Schreibmaschinenschrift 6 pt).</param>
+    /// <param name="size">Schriftgröße der Angaben und Überschriften (Standard: Überschrift 6 pt, Angaben 6,5 pt, gleich breite Schrift 6 pt).</param>
     public static void Letterhead(HeaderFooter footer, PdfCompany company, double usable, string? pageWord, string font = Font, double? size = null)
     {
         const double square = 0.16;
@@ -489,7 +494,7 @@ public static class PdfReport
         rule.Rows[0].Cells[1].Borders.Bottom.Color = Muted;
 
         var columns = FooterColumns(company);
-        // Schreibmaschinenschrift läuft breiter: etwas kleiner, damit vier Spalten und die Seitenzahl nebeneinander passen.
+        // Gleich breite Schrift läuft breiter: etwas kleiner, damit vier Spalten und die Seitenzahl nebeneinander passen.
         var valueSize = size ?? (font == Mono ? 6.0 : 6.5);
         var captionSize = size ?? 6.0;
         var pageWidth = pageWord is null ? 0 : (Measure($"{pageWord} 99 von 99", font, valueSize) / 72 * 2.54) + 0.3;
@@ -604,7 +609,7 @@ public static class PdfReport
     /// Kürzungsregel für einzeilige Angaben in engen Rasterzellen (Plantafel): Passt der Text nicht in <paramref name="widthPt"/>, wird er am
     /// letzten Wortende davor (sonst mitten im Wort) gekürzt und erhält ein Auslassungszeichen. Gemessen in der eingebetteten Schrift.
     /// </summary>
-    public static string Ellipsis(string? text, double widthPt, string font = Mono, double size = 7, bool bold = false)
+    public static string Ellipsis(string? text, double widthPt, string font = Font, double size = 7, bool bold = false)
     {
         var value = (text ?? string.Empty).ReplaceLineEndings(" ").Trim();
         if (value.Length == 0 || Measure(value, font, size, bold) <= widthPt)
@@ -652,7 +657,7 @@ public static class PdfReport
 
     /// <summary>
     /// Belegkopf für Listen und Berichte ohne Anschrift. Hochformat: rechts der Belegtitel groß und fett, darunter der Informationsblock
-    /// (Bezeichnung klein und fett serifenlos, Wert in Schreibmaschinenschrift), danach optional die Betreffzeile fett in Schreibmaschinenschrift.
+    /// (Bezeichnung klein und kräftig, Wert darunter), danach optional die Betreffzeile kräftig.
     /// Querformat (Planungslisten): Titel groß links über die halbe Breite in einer Zeile, Betreff darunter, rechts daneben der Informationsblock
     /// in drei Spalten.
     /// </summary>
@@ -730,7 +735,7 @@ public static class PdfReport
         paragraph.Format.KeepWithNext = true;
     }
 
-    /// <summary>Betreffzeile (fett, Schreibmaschinenschrift).</summary>
+    /// <summary>Betreffzeile (kräftig).</summary>
     public static void Subject(Paragraph paragraph)
     {
         paragraph.Format.Font.Bold = true;
@@ -739,7 +744,7 @@ public static class PdfReport
         paragraph.Format.KeepWithNext = true;
     }
 
-    /// <summary>Angabe des Informationsblocks: Bezeichnung klein und fett serifenlos, Wert darunter in Schreibmaschinenschrift.</summary>
+    /// <summary>Angabe des Informationsblocks: Bezeichnung klein und kräftig, Wert darunter.</summary>
     public static void Info(Cell cell, string label, string value) => Info(cell.AddParagraph(), cell.AddParagraph(), label, value);
 
     public static void Info(Paragraph caption, Paragraph text, string label, string value)
@@ -906,7 +911,7 @@ public static class PdfReport
 
     /// <summary>
     /// Positionstabelle wie im ERP-Beleg: Kopf in kleiner serifenloser Schrift (zweizeilig mit „\n“) mit Linie darüber und darunter, Zeilen in
-    /// Schreibmaschinenschrift mit feiner Trennlinie, Schlusslinie unter der letzten Zeile; Breiten in cm.
+    /// Hausschrift mit feiner Trennlinie, Schlusslinie unter der letzten Zeile; Breiten in cm.
     /// </summary>
     public static Table AddTable(Section section, params (string Title, double Width, ParagraphAlignment Align)[] columns)
     {
@@ -968,7 +973,7 @@ public static class PdfReport
     /// <summary>
     /// Lange Wörter für schmale Tabellenspalten umbrechbar machen: Ein Wort, das breiter als die Spalte ist (z. B. E-Mail-Adresse,
     /// Artikelnummer, Pfad), erhält bedingte Trennstriche, die nur bei einem Umbruch sichtbar werden. Der Text selbst bleibt unverändert.
-    /// Gemessen wird mit der eingebetteten Schreibmaschinenschrift (fett, 9,5 pt, also eher zu breit als zu schmal).
+    /// Gemessen wird mit der eingebetteten Hausschrift (fett, 9,5 pt, also eher zu breit als zu schmal).
     /// </summary>
     public static string Breakable(string text, double widthCm)
     {
@@ -1020,12 +1025,12 @@ public static class PdfReport
             EnsureFonts();
             measure ??= PdfSharp.Drawing.XGraphics.CreateMeasureContext(new PdfSharp.Drawing.XSize(2000, 2000), PdfSharp.Drawing.XGraphicsUnit.Point,
                 PdfSharp.Drawing.XPageDirection.Downwards);
-            measureFont ??= new PdfSharp.Drawing.XFont(Mono, 9.5, PdfSharp.Drawing.XFontStyleEx.Bold);
+            measureFont ??= new PdfSharp.Drawing.XFont(Font, 9.5, PdfSharp.Drawing.XFontStyleEx.Bold);
             return measure.MeasureString(text, measureFont).Width;
         }
     }
 
-    /// <summary>Zweispaltige Angaben (Bezeichnung klein serifenlos, Wert in Schreibmaschinenschrift).</summary>
+    /// <summary>Zweispaltige Angaben (Bezeichnung klein, Wert daneben).</summary>
     public static void AddFacts(Section section, double width, params (string Label, string? Value)[] facts)
     {
         var table = section.AddTable();
@@ -1104,18 +1109,22 @@ public static class PdfReport
     }
 }
 
-/// <summary>Liefert die eingebetteten Schriften (Liberation Sans, Courier Prime) für alle Schriftanfragen (Server ohne Systemschriften).</summary>
+/// <summary>
+/// Liefert die eingebettete Hausschrift IBM Plex (SIL OFL 1.1) für alle Schriftanfragen (Server ohne Systemschriften): IBM Plex Sans für alle
+/// Ausdrucke, IBM Plex Mono für Familien mit „Mono“ oder „Courier“ im Namen (Formulare in Schreibmaschinenoptik). „Fett“ ist der Schnitt
+/// SemiBold: im Druck klar abgesetzt, aber ruhiger als Bold.
+/// </summary>
 internal sealed class EmbeddedFontResolver : IFontResolver
 {
     public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
     {
         var family = familyName.Contains("Courier", StringComparison.OrdinalIgnoreCase) || familyName.Contains("Mono", StringComparison.OrdinalIgnoreCase)
-            ? "CourierPrime"
-            : "LiberationSans";
+            ? "IBMPlexMono"
+            : "IBMPlexSans";
         return new FontResolverInfo((bold, italic) switch
         {
-            (true, true) => $"{family}-BoldItalic",
-            (true, false) => $"{family}-Bold",
+            (true, true) => $"{family}-SemiBoldItalic",
+            (true, false) => $"{family}-SemiBold",
             (false, true) => $"{family}-Italic",
             _ => $"{family}-Regular",
         });

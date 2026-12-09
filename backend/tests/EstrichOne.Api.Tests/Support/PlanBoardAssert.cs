@@ -54,7 +54,8 @@ public static partial class PlanBoardAssert
                 var top = caption.BoundingBox.Bottom - 2;
                 var bottom = h + 1 < heads.Count ? heads[h + 1].Caption.BoundingBox.Top + 4 : footer;
                 // Ende des Rasters: Überschrift der nächsten Woche oder Legende am linken Rand.
-                var end = words.Where(w => (w.Text is "KW" or "Legende") && w.BoundingBox.Top < top && w.BoundingBox.Bottom > bottom)
+                // „KW“ auch zusammen mit der Wochennummer: Im kräftigen Schnitt ist der Wortabstand schmal, PdfPig zieht Wörter dann zusammen.
+                var end = words.Where(w => (w.Text.StartsWith("KW", StringComparison.Ordinal) || w.Text == "Legende") && w.BoundingBox.Top < top && w.BoundingBox.Bottom > bottom)
                     .Select(w => w.BoundingBox.Top).DefaultIfEmpty(bottom).Max();
                 var lines = days.Select(d => d.BoundingBox.Left - Padding).ToList();
                 lines[0].ShouldBeGreaterThan(Margin + 10, at);

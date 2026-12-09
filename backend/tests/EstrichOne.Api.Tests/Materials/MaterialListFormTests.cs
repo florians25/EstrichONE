@@ -8,7 +8,7 @@ namespace EstrichOne.Api.Tests.Materials;
 
 /// <summary>
 /// Materialliste als Formular: Kopf, Kopffelder, Materialtabelle mit Ankreuzspalten, leere Zeilen bis die Seite voll ist, Folgeseiten mit
-/// wiederholtem Tabellenkopf, Hinweise und Unterschriften nur auf der letzten Seite, „Blatt x von y“, durchgehend Courier Prime.
+/// wiederholtem Tabellenkopf, Hinweise und Unterschriften nur auf der letzten Seite, „Blatt x von y“, durchgehend IBM Plex Mono.
 /// </summary>
 public sealed class MaterialListFormTests
 {
@@ -76,11 +76,11 @@ public sealed class MaterialListFormTests
         crosses.Single(c => In(c, delivered)).BoundingBox.Centroid.Y.ShouldBe(screed, 6);
         crosses.Count(c => Math.Abs(c.BoundingBox.Centroid.Y - foil) < 6).ShouldBe(0);
 
-        // Durchgehend Courier Prime (Bezeichnungen fett).
+        // Durchgehend IBM Plex Mono (Bezeichnungen fett).
         var fonts = page.Letters.Select(l => l.FontName ?? string.Empty).Distinct().ToList();
-        fonts.ShouldAllBe(f => f.Contains("Courier Prime", StringComparison.Ordinal), string.Join(", ", fonts));
+        fonts.ShouldAllBe(f => f.Contains("IBM Plex Mono", StringComparison.Ordinal), string.Join(", ", fonts));
         page.Letters.Where(l => "BEZEICHNUNG".Contains(l.Value, StringComparison.Ordinal) && l.PointSize < 8)
-            .ShouldContain(l => (l.FontName ?? string.Empty).Contains("Bold", StringComparison.Ordinal));
+            .ShouldContain(l => (l.FontName ?? string.Empty).Contains("SmBld", StringComparison.Ordinal));
 
         AssertClosedFrames(page);
         // Lange Lieferantennamen: kleiner gesetzt und nur an Wortgrenzen umbrochen, kein Trennstrich.
@@ -184,7 +184,7 @@ public sealed class MaterialListFormTests
             text.Contains("Erstellt durch", StringComparison.Ordinal).ShouldBe(last);
             text.Contains("Geprüft / bestellt durch", StringComparison.Ordinal).ShouldBe(last);
             text.Contains("BETRIEB", StringComparison.Ordinal).ShouldBe(i == 0);
-            pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Courier Prime", StringComparison.Ordinal));
+            pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("IBM Plex Mono", StringComparison.Ordinal));
             AssertClosedFrames(pages[i]);
         }
 

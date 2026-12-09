@@ -626,10 +626,10 @@ public sealed class OrderWorkflowTests(PostgresFixture postgres) : IAsyncLifetim
             }
         }
 
-        // Geliefert: in beiden Spalten angekreuzt; durchgehend Courier Prime.
+        // Geliefert: in beiden Spalten angekreuzt; durchgehend IBM Plex Mono.
         filled.Split(' ', '\n').Count(w => w == MaterialListForm.Mark).ShouldBe(2);
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? "").Contains("Courier Prime", StringComparison.Ordinal));
+        document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? "").Contains("IBM Plex Mono", StringComparison.Ordinal));
     }
 
     private async Task<int> FilesAsync(Guid bauakteId)

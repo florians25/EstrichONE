@@ -13,7 +13,7 @@ namespace EstrichOne.Api.Tests.Documentation;
 
 /// <summary>
 /// Ausdrucke im ERP-Stil: Kundenschreiben, Erstbegehungsprotokoll, Arbeitsplan, Abnahmeprotokoll und Onboarding-Unterlagen mit Belegtitel,
-/// Inhalt, eingebetteter Schreibmaschinenschrift (Courier Prime) und serifenloser Schrift (Liberation Sans).
+/// Inhalt und durchgehend der eingebetteten Hausschrift (IBM Plex Sans; IBM Plex Mono nur für Zugangsdaten).
 /// </summary>
 public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
 {
@@ -39,8 +39,8 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
         var text = PdfText.Of(pdf, sample);
         using var document = PdfDocument.Open(pdf);
         var fonts = document.GetPages().SelectMany(p => p.Letters).Select(l => l.FontName ?? "").Distinct().ToList();
-        fonts.ShouldContain(f => f.Contains("Courier Prime", StringComparison.Ordinal), string.Join(", ", fonts));
-        fonts.ShouldContain(f => f.Contains("Liberation Sans", StringComparison.Ordinal), string.Join(", ", fonts));
+        fonts.ShouldContain(f => f.Contains("IBM Plex Sans", StringComparison.Ordinal), string.Join(", ", fonts));
+        fonts.ShouldAllBe(f => f.Contains("IBM Plex", StringComparison.Ordinal), string.Join(", ", fonts));
         return text;
     }
 

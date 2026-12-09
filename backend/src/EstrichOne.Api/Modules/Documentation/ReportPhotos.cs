@@ -120,15 +120,17 @@ public sealed partial class ReportPhotos
         : $"{seconds / 60}:{seconds % 60:00}";
 
     /// <summary>
-    /// Raster mit 1 bis 3 Spalten. Jede Zelle hält Bild und Bildunterschrift zusammen; eine Tabellenzeile wird von MigraDoc
-    /// nicht über einen Seitenumbruch geteilt, und die Bildhöhe ist so begrenzt, dass zwei Zeilen auf eine Seite passen.
+    /// Raster mit 1 bis 3 Spalten wie ein Kontaktbogen: je Fotozeile eine Bildzeile (Bilder unten bündig auf einer gemeinsamen Linie, links
+    /// in ihrer Spalte) und darunter eine Zeile mit den Bildunterschriften, die so über die ganze Reihe auf gleicher Höhe beginnen. Bild- und
+    /// Unterschriftszeile bleiben zusammen; MigraDoc teilt keine Tabellenzeile über einen Seitenumbruch, und die Bildhöhe ist so begrenzt,
+    /// dass zwei Reihen auf eine Seite passen.
     /// </summary>
     public static void AddGrid(Section section, double width, int columns, IReadOnlyList<ReportPhoto> photos)
     {
         columns = Math.Clamp(columns, 1, 3);
-        const double gap = 0.4;
+        const double gap = 0.5;
         var column = (width - gap * (columns - 1)) / columns;
-        var maxHeight = columns switch { 1 => 12.0, 2 => 8.6, _ => 5.8 };
+        var maxHeight = columns switch { 1 => 12.0, 2 => 8.4, _ => 5.6 };
         var grid = section.AddTable();
         grid.Borders.Visible = false;
         grid.LeftPadding = 0;
@@ -143,39 +145,58 @@ public sealed partial class ReportPhotos
             grid.AddColumn(Unit.FromCentimeter(column));
         }
 
-        Row? row = null;
-        for (var index = 0; index < photos.Count; index++)
+        for (var start = 0; start < photos.Count; start += columns)
         {
-            if (index % columns == 0)
+            var pictures = grid.AddRow();
+            pictures.TopPadding = Unit.FromPoint(start == 0 ? 2 : 14);
+            pictures.BottomPadding = 0;
+            pictures.VerticalAlignment = VerticalAlignment.Bottom;
+            pictures.KeepWith = 1;
+            var captions = grid.AddRow();
+            captions.TopPadding = Unit.FromPoint(5);
+            captions.BottomPadding = 0;
+            captions.VerticalAlignment = VerticalAlignment.Top;
+            for (var index = start; index < Math.Min(start + columns, photos.Count); index++)
             {
-                row = grid.AddRow();
-                row.TopPadding = Unit.FromPoint(4);
-                row.BottomPadding = Unit.FromPoint(10);
-                row.VerticalAlignment = VerticalAlignment.Top;
-            }
+                var at = (index - start) * 2;
+                var photo = photos[index];
+                if (photo.Image.Image is { } image)
+                {
+                    // Einfacher Zeilenabstand: mit dem Faktor des Fließtexts stünde unter jedem Bild ein Leerraum von gut einem Zehntel der Bildhöhe.
+                    var holder = pictures.Cells[at].AddParagraph();
+                    holder.Format.SpaceBefore = 0;
+                    holder.Format.SpaceAfter = 0;
+                    holder.Format.LineSpacingRule = LineSpacingRule.Single;
+                    PdfImages.Add(holder, image, column, maxHeight);
+                }
+                else
+                {
+                    AddPlaceholder(pictures.Cells[at], column, Math.Min(maxHeight, column * 0.75), photo.Image.Hint ?? PdfImages.UnreadableHint);
+                }
 
-            var cell = row!.Cells[index % columns * 2];
-            var photo = photos[index];
-            if (photo.Image.Image is { } image)
-            {
-                var holder = cell.AddParagraph();
-                holder.Format.Alignment = ParagraphAlignment.Center;
-                holder.Format.KeepWithNext = true;
-                PdfImages.Add(holder, image, column, maxHeight);
-            }
-            else
-            {
-                AddPlaceholder(cell, column, Math.Min(maxHeight, column * 0.75), photo.Image.Hint ?? PdfImages.UnreadableHint);
-            }
+                var cell = captions.Cells[at];
+                var title = cell.AddParagraph(photo.Title);
+                title.Format.Font.Size = PdfForm.Body;
+                title.Format.Font.Bold = true;
+                title.Format.SpaceAfter = Unit.FromPoint(1);
+                title.Format.LineSpacingRule = LineSpacingRule.Single;
+                var lines = photo.Lines.OfType<string>().Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+                if (lines.Count > 0)
+                {
+                    var details = cell.AddParagraph();
+                    details.Format.Font.Size = PdfForm.Small;
+                    details.Format.Font.Color = PdfReport.Muted;
+                    details.Format.SpaceAfter = 0;
+                    for (var i = 0; i < lines.Count; i++)
+                    {
+                        if (i > 0)
+                        {
+                            details.AddLineBreak();
+                        }
 
-            var caption = cell.AddParagraph();
-            caption.Format.SpaceBefore = Unit.FromPoint(3);
-            caption.Format.Font.Size = 8;
-            caption.AddFormattedText(photo.Title, TextFormat.Bold);
-            foreach (var line in photo.Lines.OfType<string>().Where(l => !string.IsNullOrWhiteSpace(l)))
-            {
-                caption.AddLineBreak();
-                caption.AddText(line);
+                        details.AddText(PdfReport.Breakable(lines[i], column));
+                    }
+                }
             }
         }
     }
@@ -195,7 +216,7 @@ public sealed partial class ReportPhotos
         frame.WrapFormat.Style = MigraDoc.DocumentObjectModel.Shapes.WrapStyle.TopBottom;
         var text = frame.AddParagraph(hint);
         text.Format.Alignment = ParagraphAlignment.Center;
-        text.Format.Font.Size = 8;
+        text.Format.Font.Size = PdfForm.Small;
         text.Format.Font.Color = PdfReport.Muted;
     }
 

@@ -9,12 +9,12 @@ namespace EstrichOne.Api.Modules.Materials;
 internal readonly record struct FormColumn(string Title, double Width, ParagraphAlignment Align = ParagraphAlignment.Left);
 
 /// <summary>
-/// Bausteine der Materialformulare (Materialliste, Kommissionierliste): A4 hoch, durchgehend Courier Prime, Bezeichnungen fett in Großbuchstaben,
+/// Bausteine der Materialformulare (Materialliste, Kommissionierliste): A4 hoch, durchgehend IBM Plex Mono (gleich breite Schrift der Hausschrift), Bezeichnungen fett in Großbuchstaben,
 /// alle Rahmen geschlossen in einheitlich 0,5 pt, Titel links mit Firmenlogo rechts (nur Seite 1), Fußzeile im Briefbogenstil mit „Blatt x von y“.
 /// </summary>
 internal static class MaterialForm
 {
-    /// <summary>Zeichen für angekreuzte Spalten (Courier Prime enthält kein Hakenzeichen; angekreuzt wie auf Papier).</summary>
+    /// <summary>Zeichen für angekreuzte Spalten (angekreuzt wie auf Papier).</summary>
     public const string Mark = "X";
 
     public const string Font = PdfReport.Mono;
@@ -43,7 +43,9 @@ internal static class MaterialForm
         normal.Font.Size = 9;
         normal.Font.Color = Ink;
         normal.ParagraphFormat.SpaceAfter = 0;
-        normal.ParagraphFormat.LineSpacingRule = LineSpacingRule.Single;
+        // IBM Plex Mono setzt Zeilen mit 1,3 Geviert; eng gesetzt wie ein Schreibmaschinenformular, damit Tabellen und Felder kompakt bleiben.
+        normal.ParagraphFormat.LineSpacingRule = LineSpacingRule.Multiple;
+        normal.ParagraphFormat.LineSpacing = 0.88;
 
         var section = document.AddSection();
         var setup = section.PageSetup;

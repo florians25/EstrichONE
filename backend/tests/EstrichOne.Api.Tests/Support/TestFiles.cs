@@ -16,7 +16,7 @@ public static class TestFiles
         {
             var page = document.AddPage();
             using var graphics = XGraphics.FromPdfPage(page);
-            graphics.DrawString(text, new XFont("Liberation Sans", 14), XBrushes.Black, new XPoint(60, 80));
+            graphics.DrawString(text, new XFont(EstrichOne.Api.Infrastructure.Pdf.PdfReport.Font, 14), XBrushes.Black, new XPoint(60, 80));
         }
 
         using var output = new MemoryStream();

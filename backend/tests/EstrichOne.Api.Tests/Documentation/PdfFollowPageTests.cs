@@ -101,7 +101,7 @@ public sealed class PdfFollowPageTests
 
         // Auf Folgeseiten wird nur der Tabellenkopf wiederholt, nicht die erste Zeile der Tabelle.
         using var read = PdfDocument.Open(pdf);
-        Text(read.GetPage(2)).ShouldContain("2 von 3");
+        Text(read.GetPage(2)).ShouldContain($"2 von {read.NumberOfPages}");
         Text(read.GetPage(2)).ShouldNotContain("Wohnung 1,");
         Text(read.GetPage(2)).ShouldContain("Bemerkung");
     }

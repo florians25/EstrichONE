@@ -4,19 +4,28 @@ using MigraDoc.DocumentObjectModel.Tables;
 namespace EstrichOne.Api.Infrastructure.Pdf;
 
 /// <summary>
-/// Bausteine im Stil eines ERP-Lieferscheins für Berichte wie die Bauakte: Abschnittskopf mit Linie, Feldraster mit fester
-/// Bezeichnungsbreite, Positionstabellen mit Kopf (wiederholt auf jeder Folgeseite) und Summenzeile. Keine Kästen und keine Farbflächen.
-/// Drei Schriftgrößen: <see cref="Large"/> (Titel), <see cref="Body"/> (Werte, Text, Abschnittsköpfe), <see cref="Small"/> (Bezeichnungen,
-/// Tabellenköpfe).
+/// Bausteine für Berichte wie die Bauakte in der Hausschrift (<see cref="PdfReport.Font"/>): Abschnittskopf mit feiner Linie, Feldraster mit
+/// fester Bezeichnungsbreite, Positionstabellen mit Kopf (wiederholt auf jeder Folgeseite), Haarlinien zwischen den Zeilen und Summenzeile.
+/// Keine Kästen und keine Farbflächen. Vier Schriftgrößen mit klarer Rangfolge: <see cref="Large"/> (Titel), <see cref="Heading"/>
+/// (Abschnittsköpfe), <see cref="Body"/> (Werte, Text, Zwischenüberschriften), <see cref="Small"/> (Bezeichnungen, Tabellenköpfe, Fußzeile).
+/// Abstände im Raster von 2 pt (Zeilen) und 4 pt (Blöcke).
 /// </summary>
 public static class PdfForm
 {
-    public const double Large = 13;
+    public const double Large = 15;
+    public const double Heading = 10.5;
     public const double Body = 8.5;
     public const double Small = 7.5;
 
     /// <summary>Breite der Bezeichnungsspalte im Feldraster in cm (für alle Abschnitte gleich, damit die Werte untereinander stehen).</summary>
-    public const double LabelWidth = 3.0;
+    public const double LabelWidth = 3.4;
+
+    /// <summary>Abstand zwischen den beiden Spalten des Feldrasters in cm.</summary>
+    private const double ColumnGap = 0.8;
+
+    /// <summary>Haarlinie zwischen Tabellenzeilen und kräftigere Linie an Kopf, Summe und Schluss (Punkt).</summary>
+    private const double Hairline = 0.25;
+    private const double Rule = 0.6;
 
     /// <summary>Angabe im Feldraster. Leere Werte entfallen.</summary>
     public readonly record struct Field(string Label, string? Value);
@@ -43,6 +52,7 @@ public static class PdfForm
         text.Format.Font.Name = PdfReport.Font;
         text.Format.Font.Size = Large;
         text.Format.Font.Bold = true;
+        text.Format.SpaceBefore = Unit.FromPoint(2);
         text.Format.SpaceAfter = 0;
         text.Format.LineSpacingRule = LineSpacingRule.Single;
         if (right is not null)
@@ -56,53 +66,58 @@ public static class PdfForm
         }
 
         row.KeepWith = 0;
-        Space(section, 4);
+        Space(section, 2);
     }
 
-    /// <summary>Abschnittskopf: fette serifenlose Überschrift mit durchgehender Linie darunter; bleibt mit dem Inhalt danach zusammen.</summary>
+    /// <summary>
+    /// Abschnittskopf: kräftige Überschrift (10,5 pt) mit feiner durchgehender Linie darunter und deutlichem Abstand zum vorigen Abschnitt;
+    /// bleibt mit dem Inhalt danach zusammen (kein Kopf allein am Seitenende).
+    /// </summary>
     public static Paragraph SectionHead(Section section, string title)
     {
         var paragraph = section.AddParagraph(title, StyleNames.Heading2);
         paragraph.Format.Font.Name = PdfReport.Font;
-        paragraph.Format.Font.Size = Body;
+        paragraph.Format.Font.Size = Heading;
         paragraph.Format.Font.Bold = true;
         paragraph.Format.Font.Color = PdfReport.Text;
-        paragraph.Format.SpaceBefore = Unit.FromPoint(12);
-        paragraph.Format.SpaceAfter = Unit.FromPoint(4);
+        paragraph.Format.LineSpacingRule = LineSpacingRule.Single;
+        paragraph.Format.SpaceBefore = Unit.FromPoint(16);
+        paragraph.Format.SpaceAfter = Unit.FromPoint(6);
         paragraph.Format.Borders.Bottom.Visible = true;
-        paragraph.Format.Borders.Bottom.Width = 0.75;
+        paragraph.Format.Borders.Bottom.Width = Rule;
         paragraph.Format.Borders.Bottom.Color = PdfReport.Text;
-        paragraph.Format.Borders.DistanceFromBottom = Unit.FromPoint(2);
+        paragraph.Format.Borders.DistanceFromBottom = Unit.FromPoint(4);
         paragraph.Format.KeepWithNext = true;
         return paragraph;
     }
 
-    /// <summary>Zwischenüberschrift innerhalb eines Abschnitts (fett, ohne Linie), z. B. Gruppe der Kennwerte.</summary>
+    /// <summary>Zwischenüberschrift innerhalb eines Abschnitts (kräftig in Textgröße, ohne Linie), z. B. Gruppe der Kennwerte.</summary>
     public static Paragraph SubHead(Section section, string title)
     {
         var paragraph = section.AddParagraph(title);
         paragraph.Format.Font.Name = PdfReport.Font;
-        paragraph.Format.Font.Size = Small;
+        paragraph.Format.Font.Size = Body;
         paragraph.Format.Font.Bold = true;
-        paragraph.Format.Font.Color = PdfReport.Muted;
-        paragraph.Format.SpaceBefore = Unit.FromPoint(6);
-        paragraph.Format.SpaceAfter = Unit.FromPoint(2);
+        paragraph.Format.Font.Color = PdfReport.Text;
+        paragraph.Format.LineSpacingRule = LineSpacingRule.Single;
+        paragraph.Format.SpaceBefore = Unit.FromPoint(10);
+        paragraph.Format.SpaceAfter = Unit.FromPoint(4);
         paragraph.Format.KeepWithNext = true;
         return paragraph;
     }
 
-    /// <summary>Kurzer Hinweis statt Inhalt (z. B. „Keine Bemerkungen“).</summary>
+    /// <summary>Kurzer Hinweis statt Inhalt (z. B. „Keine Bemerkungen“), grau.</summary>
     public static Paragraph Note(Section section, string text)
     {
         var paragraph = section.AddParagraph(text);
         paragraph.Format.Font.Size = Body;
         paragraph.Format.Font.Color = PdfReport.Muted;
-        paragraph.Format.SpaceAfter = 0;
+        paragraph.Format.SpaceAfter = Unit.FromPoint(2);
         return paragraph;
     }
 
     /// <summary>
-    /// Feldraster: Bezeichnung (klein, fett, serifenlos) mit fester Breite links neben dem Wert (Schreibmaschinenschrift), ein- oder
+    /// Feldraster: Bezeichnung (klein, grau) mit fester Breite links neben dem Wert, ein- oder
     /// zweispaltig. Zweispaltig wird erst die linke, dann die rechte Spalte gefüllt. Mehrzeilige Werte („\n“) bleiben mehrzeilig.
     /// </summary>
     public static void AddFields(Section section, double width, IEnumerable<Field> fields, int columns = 2)
@@ -113,14 +128,14 @@ public static class PdfForm
             return;
         }
 
-        const double gap = 0.3;
+        const double gap = ColumnGap;
         var pairWidth = (width - (gap * (columns - 1))) / columns;
         var table = section.AddTable();
         table.Borders.Visible = false;
         table.LeftPadding = 0;
-        table.RightPadding = Unit.FromPoint(4);
-        table.TopPadding = Unit.FromPoint(1.2);
-        table.BottomPadding = Unit.FromPoint(1.2);
+        table.RightPadding = Unit.FromPoint(6);
+        table.TopPadding = Unit.FromPoint(2);
+        table.BottomPadding = Unit.FromPoint(2);
         for (var c = 0; c < columns; c++)
         {
             if (c > 0)
@@ -160,7 +175,10 @@ public static class PdfForm
         Space(section, 2);
     }
 
-    /// <summary>Positionstabelle: Kopf mit Linie darüber und darunter (auf Folgeseiten wiederholt), Zeilen mit feiner Linie.</summary>
+    /// <summary>
+    /// Positionstabelle: Kopf klein und grau mit Linie darunter (auf Folgeseiten wiederholt), Zeilen mit Haarlinie, kräftigere Schlusslinie.
+    /// Direkt unter einem Abschnittskopf trägt dessen Linie den Tabellenkopf; sonst steht eine Linie darüber.
+    /// </summary>
     public static Table AddPositions(Section section, params Column[] columns)
     {
         // Direkt unter einem Abschnittskopf trägt dessen Linie die Tabelle, keine zweite Linie darüber.
@@ -169,10 +187,10 @@ public static class PdfForm
         table.Tag = "eo-sheet";
         table.Borders.Visible = false;
         table.Rows.LeftIndent = 0;
-        table.TopPadding = Unit.FromPoint(1.8);
-        table.BottomPadding = Unit.FromPoint(1.8);
+        table.TopPadding = Unit.FromPoint(3);
+        table.BottomPadding = Unit.FromPoint(3);
         table.LeftPadding = 0;
-        table.RightPadding = Unit.FromPoint(5);
+        table.RightPadding = Unit.FromPoint(6);
         table.Format.Font.Size = Body;
         table.Format.SpaceAfter = 0;
         table.Format.LineSpacingRule = LineSpacingRule.Single;
@@ -192,20 +210,17 @@ public static class PdfForm
         head.Format.Font.Name = PdfReport.Font;
         head.Format.Font.Size = Small;
         head.Format.Font.Bold = true;
+        head.Format.Font.Color = PdfReport.Muted;
         head.VerticalAlignment = VerticalAlignment.Bottom;
-        head.TopPadding = Unit.FromPoint(3);
-        head.BottomPadding = Unit.FromPoint(3);
-        if (underHead)
+        head.TopPadding = Unit.FromPoint(underHead ? 0 : 4);
+        head.BottomPadding = Unit.FromPoint(4);
+        if (!underHead)
         {
-            head.TopPadding = Unit.FromPoint(1);
-        }
-        else
-        {
-            head.Borders.Top.Width = 0.75;
-            head.Borders.Top.Color = PdfReport.Text;
+            head.Borders.Top.Width = Hairline;
+            head.Borders.Top.Color = PdfReport.Line;
         }
 
-        head.Borders.Bottom.Width = 0.75;
+        head.Borders.Bottom.Width = Rule;
         head.Borders.Bottom.Color = PdfReport.Text;
         for (var i = 0; i < columns.Length; i++)
         {
@@ -222,7 +237,7 @@ public static class PdfForm
     {
         var row = table.AddRow();
         row.VerticalAlignment = VerticalAlignment.Top;
-        row.Borders.Bottom.Width = 0.25;
+        row.Borders.Bottom.Width = Hairline;
         row.Borders.Bottom.Color = PdfReport.Line;
         for (var i = 0; i < values.Length && i < table.Columns.Count; i++)
         {
@@ -236,17 +251,24 @@ public static class PdfForm
         return row;
     }
 
-    /// <summary>Summenzeile: fett mit kräftiger Linie darüber und darunter.</summary>
+    /// <summary>Summenzeile: kräftig mit Linie darüber, bleibt mit der letzten Position zusammen.</summary>
     public static Row AddSum(Table table, params string?[] values)
     {
         var row = AddPosition(table, values);
         row.Format.Font.Bold = true;
-        row.Borders.Top.Width = 0.75;
+        row.TopPadding = Unit.FromPoint(4);
+        row.Borders.Top.Width = Rule;
         row.Borders.Top.Color = PdfReport.Text;
-        row.Borders.Bottom.Width = 0.75;
+        row.Borders.Bottom.Width = Rule;
         row.Borders.Bottom.Color = PdfReport.Text;
-        table.Rows[table.Rows.Count - 2].Borders.Bottom.Width = 0.75;
-        table.Rows[table.Rows.Count - 2].Borders.Bottom.Color = PdfReport.Text;
+        var previous = table.Rows[table.Rows.Count - 2];
+        previous.Borders.Bottom.Width = Rule;
+        previous.Borders.Bottom.Color = PdfReport.Text;
+        if (table.Rows.Count > 2)
+        {
+            previous.KeepWith = 1;
+        }
+
         return row;
     }
 
@@ -256,7 +278,7 @@ public static class PdfForm
         if (table.Rows.Count > 1)
         {
             var last = table.Rows[table.Rows.Count - 1];
-            last.Borders.Bottom.Width = 0.75;
+            last.Borders.Bottom.Width = Rule;
             last.Borders.Bottom.Color = PdfReport.Text;
             // Die letzten beiden Zeilen zusammen, damit keine Zeile allein auf der Folgeseite steht.
             if (table.Rows.Count > 3)
@@ -273,9 +295,9 @@ public static class PdfForm
         var caption = cell.AddParagraph(text);
         caption.Format.Font.Name = PdfReport.Font;
         caption.Format.Font.Size = Small;
-        caption.Format.Font.Bold = true;
         caption.Format.Font.Color = PdfReport.Muted;
-        caption.Format.SpaceBefore = 0;
+        // Grundlinie der kleineren Bezeichnung auf Höhe der ersten Wertzeile.
+        caption.Format.SpaceBefore = Unit.FromPoint(1);
         caption.Format.SpaceAfter = 0;
         caption.Format.LineSpacingRule = LineSpacingRule.Single;
     }
