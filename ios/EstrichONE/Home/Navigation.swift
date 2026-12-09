@@ -14,6 +14,8 @@ enum HomeRoute: Hashable {
     case approvals
     /// Stundenzettel des Monats (Büro und Akkordpflege).
     case timesheets
+    /// Tagesbesetzung planen (Tag `yyyy-MM-dd`).
+    case staffing(String)
 }
 
 extension NewBauakteView.Next {

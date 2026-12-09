@@ -62,6 +62,13 @@ tauschen, freigeben) sind wie auf dem iPhone verfügbar. Zum Ändern der **Reihe
 
 ![Disposition auf dem iPad](bilder/ipad-disposition.jpg "Wer fährt wohin als Tafel mit allen Kolonnen"){ipadhoch}
 
+## Tagesbesetzung
+
+Die **Tagesbesetzung** ist auf dem iPad zweispaltig: links die Einsätze des Tages nach Kolonne mit ihrer Besetzung,
+rechts die Personen (**Ohne Einsatz**, **Eingeteilt**, **Abwesend**). Ziehen Sie eine Person aus der rechten Spalte auf
+einen Einsatz, um sie einzuteilen; eine Person aus einem Einsatz auf einen anderen gezogen wird umgesetzt. Alle
+übrigen Aktionen aus Kapitel 6 („Tagesbesetzung planen“) stehen wie auf dem iPhone zur Verfügung.
+
 ## Kunden und Chat
 
 Der Tab **Kunden** zeigt links die Kundenliste und rechts die Kundenkarte mit den Bauakten des Kunden. Im Chat steht die
