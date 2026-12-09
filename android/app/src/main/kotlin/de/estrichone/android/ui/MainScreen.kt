@@ -312,7 +312,8 @@ fun MainScreen(model: AppModel, session: Session, nav: Nav = remember { Nav(Tab.
 private fun TabContent(nav: Nav) {
     val stack = nav.stack()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val twoPane = maxWidth >= TwoPaneWidth && nav.tab in setOf(Tab.Bauakten, Tab.Customers)
+        // „Basisdaten erfassen“ nutzt die ganze Breite (eigene Schrittliste links), wie auf dem iPad.
+        val twoPane = maxWidth >= TwoPaneWidth && nav.tab in setOf(Tab.Bauakten, Tab.Customers) && stack.lastOrNull() !is Route.Basics
         if (twoPane) {
             // Tablet: Liste links, Auswahl rechts (Liste + Detail wie auf dem iPad).
             Row(Modifier.fillMaxSize()) {

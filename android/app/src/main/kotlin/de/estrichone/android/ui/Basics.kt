@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material3.AlertDialog
@@ -246,6 +248,8 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                 FieldGroups(guide, item, values, lists, bauakteId, onChange = { values = it }, onCamera = ::camera)
             }
             else -> {
+                if (guide.groups(item).isEmpty()) Secondary("Für diesen Schritt sind im Formular Ihres Betriebs keine Felder vorgesehen.")
+                FieldGroups(guide, item, values, lists, bauakteId, onChange = { values = it }, onCamera = ::camera)
                 if (item == BasicsStep.Object) {
                     SectionCard(padding = PaddingValues(16.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,8 +264,6 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                         }
                     }
                 }
-                if (guide.groups(item).isEmpty()) Secondary("Für diesen Schritt sind im Formular Ihres Betriebs keine Felder vorgesehen.")
-                FieldGroups(guide, item, values, lists, bauakteId, onChange = { values = it }, onCamera = ::camera)
             }
         }
     }
@@ -291,8 +293,10 @@ fun BasicsScreen(bauakteId: String, startStep: String?) {
                     },
                     navigationIcon = { IconButton(onClick = { cancel() }, modifier = Modifier.testTag("basicsCancel")) { Icon(Icons.Filled.Close, "Abbrechen") } },
                     actions = {
-                        TextButton(onClick = { onePage = !onePage }, modifier = Modifier.testTag("basicsMode")) {
-                            Text(if (onePage) "Schritt für Schritt" else "Alles auf einer Seite")
+                        // Als Symbol, damit der Titel auf dem Telefon nicht abgeschnitten wird.
+                        IconButton(onClick = { onePage = !onePage }, modifier = Modifier.testTag("basicsMode")) {
+                            Icon(if (onePage) Icons.AutoMirrored.Filled.ListAlt else Icons.Filled.ViewAgenda,
+                                if (onePage) "Schritt für Schritt" else "Alles auf einer Seite")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = tones.canvas),
@@ -475,7 +479,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
         }
         when (BasicsGuide.input(field, lists)) {
             BasicsInput.Tiles -> ChoiceTiles(lists.items(field.list ?: "").map { it.key to it.label }, text) { key -> set(if (key == text) null else JsonPrimitive(key)) }
-            BasicsInput.List -> SelectField(field.label, text, listOf("" to "Keine Angabe") + lists.items(field.list ?: "").map { it.key to it.label }) {
+            BasicsInput.List -> SelectField("Auswählen", text, listOf("" to "Keine Angabe") + lists.items(field.list ?: "").map { it.key to it.label }) {
                 set(if (it.isEmpty()) null else JsonPrimitive(it))
             }
             BasicsInput.YesNo -> {
@@ -491,11 +495,12 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
             BasicsInput.Stepper -> NumberStepper(field, primitive?.takeIf { !it.isString }?.contentOrNull?.toDoubleOrNull()) { number ->
                 set(number?.let { if (field.type == "integer") JsonPrimitive(it.toLong()) else JsonPrimitive(it) })
             }
-            BasicsInput.Date -> DateField(field.label, text, field.help) { set(it?.let { day -> JsonPrimitive(day) }) }
-            BasicsInput.Floors -> FloorMultiChips(field.label, text, field.help) { set(it?.let { floors -> JsonPrimitive(floors) }) }
+            BasicsInput.Date -> DateField("Datum", text, field.help) { set(it?.let { day -> JsonPrimitive(day) }) }
+            BasicsInput.Floors -> FloorMultiChips("Antippen, mehrere möglich", text, field.help) { set(it?.let { floors -> JsonPrimitive(floors) }) }
             BasicsInput.LongText -> DictationField(text ?: "", { set(if (it.isBlank()) null else JsonPrimitive(it.take(2000))) }, field.label, minLines = 3)
-            BasicsInput.Text -> OutlinedTextField(text ?: "", { set(if (it.isEmpty()) null else JsonPrimitive(it)) }, label = { Text(field.label) },
-                supportingText = field.help?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth().testTag("field-${field.key}"),
+            // Die Bezeichnung steht schon über dem Feld; im Feld nur der Hinweis als Platzhalter.
+            BasicsInput.Text -> OutlinedTextField(text ?: "", { set(if (it.isEmpty()) null else JsonPrimitive(it)) },
+                placeholder = field.help?.let { { Text(it) } }, modifier = Modifier.fillMaxWidth().testTag("field-${field.key}"),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 trailingIcon = if (guide.offersDictation(field)) { { DictationButton { spoken -> set(JsonPrimitive(appendDictation(text ?: "", spoken))) } } } else null)
         }
