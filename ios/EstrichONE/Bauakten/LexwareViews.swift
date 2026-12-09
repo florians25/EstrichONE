@@ -77,11 +77,13 @@ private struct LexwareBauakteSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var assigning = false
+    /// Beleg-PDF; die Vorschau hängt an der Liste, nicht an den einzelnen Abschnitten (sonst schließt sie sofort wieder).
+    @State private var pdfURL: URL?
 
     var body: some View {
         NavigationStack {
             List {
-                LexwareBauakteSections(bauakteId: bauakteId, data: data, plan: plan, reload: reload)
+                LexwareBauakteSections(bauakteId: bauakteId, data: data, plan: plan, reload: reload, pdfURL: $pdfURL)
                 if data.canAssign == true {
                     Section {
                         Button {
@@ -96,6 +98,7 @@ private struct LexwareBauakteSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .quickLookPreview($pdfURL)
             .navigationTitle("Lexware Office")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $assigning) {
@@ -239,9 +242,10 @@ struct LexwareBauakteSections: View {
     /// Rechnungsplan (nur lesend); ohne Modul oder Recht leer.
     var plan: SalesPlan?
     var reload: () async -> Void = {}
+    /// Beleg-PDF; die Vorschau zeigt der Aufrufer einmal an der Liste an.
+    @Binding var pdfURL: URL?
 
     @Environment(AppModel.self) private var model
-    @State private var pdfURL: URL?
     @State private var message: String?
     @State private var loading: String?
     @State private var releasing: LexwareVoucher?
@@ -305,7 +309,6 @@ struct LexwareBauakteSections: View {
                 }
             }
         }
-        .quickLookPreview($pdfURL)
         .alert("Beleg", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
