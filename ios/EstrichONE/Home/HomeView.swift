@@ -156,10 +156,11 @@ struct HomeView: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
-        .task(id: "\(loaded)|\(isSplit)|\(model.active?.sync?.lastOutcome == nil)") {
+        .task(id: "\(loaded)|\(isSplit)|\(model.active?.sync?.lastOutcome == nil)|\(SplitColumns.fitsSideBySide(width: splitWidth))") {
             // iPad: rechts gleich die Bauakte des laufenden bzw. nächsten Einsatzes zeigen, erst nach dem ersten Abgleich
             // (sonst lädt die Bauakte bei jedem Zwischenstand des Abgleichs mit).
-            guard loaded, isSplit, selection == nil, model.active?.sync?.lastOutcome != nil,
+            // Nur wenn Liste und Bauakte nebeneinander passen; hochkant bliebe sonst nur die Bauakte und „Heute“ wäre verdeckt.
+            guard loaded, isSplit, selection == nil, model.active?.sync?.lastOutcome != nil, SplitColumns.fitsSideBySide(width: splitWidth),
                   let focus = focusJob(in: jobs) else { return }
             selection = .bauakte(focus.bauakteId)
         }
