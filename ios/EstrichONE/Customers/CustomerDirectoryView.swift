@@ -578,6 +578,12 @@ struct CustomerCardView: View {
             if let billing = contact.billingAddress?.line { addressRow("Rechnung", billing) }
             if let delivery = contact.deliveryAddress?.line { addressRow("Lieferung", delivery) }
         }
+        if shotScene == "kundenkarte-lexware" {
+            Section("DIAG") {
+                Text("perm \(permissions.count) inv \(permissions.contains("invoices.read")) mod \((model.active?.sync?.modules ?? .allOn).lexwareOn) sync \(model.active?.sync != nil)")
+                Text("cfg \(String(describing: lexware.configured)) state \(lexware.state != nil) load \(lexware.loading) off \(lexware.offline) msg \(lexware.message ?? "-")")
+            }
+        }
         if lexwareShown {
             CustomerLexwareSections(contactId: contact.id, loader: lexware, canOpenPdf: canOpenPdf, pdfURL: $pdfURL)
         }
