@@ -533,7 +533,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
  * Bezeichnung abgeschnitten wird oder mitten im Wort umbricht. Kacheln einer Zeile sind gleich hoch.
  */
 @Composable
-private fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
+internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
     val rows = BasicsGuide.tilesAsRows(options.map { it.second }) || LocalDensity.current.fontScale >= 1.5f
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = if (rows) (maxWidth / 300.dp).toInt().coerceIn(1, 2) else (maxWidth / 150.dp).toInt().coerceIn(2, 4)

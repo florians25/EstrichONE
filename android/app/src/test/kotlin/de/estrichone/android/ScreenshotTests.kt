@@ -492,6 +492,37 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun neueBauakteKunde() = newBauakte("neue-bauakte-1-kunde", de.estrichone.android.ui.NewBauakteStep.Customer)
 
     @Test
+    fun neueBauakteBaustelle() = newBauakte("neue-bauakte-2-baustelle", de.estrichone.android.ui.NewBauakteStep.Site)
+
+    /** Nur einen Abschnitt der Bauakte bearbeiten (Blatt über „Bearbeiten“), Inhalt ohne Blatt aufgenommen. */
+    private fun sectionEditor(name: String, section: de.estrichone.android.ui.BauakteSection) {
+        de.estrichone.android.ui.SectionPreset.demo = true
+        try {
+            val model = demo()
+            val session = model.session.value!!
+            shot(name) {
+                val nav = remember { Nav(Tab.Bauakten) }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
+                    de.estrichone.android.ui.LocalModel provides model,
+                ) {
+                    androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = de.estrichone.android.ui.tones.canvas) {
+                        de.estrichone.android.ui.SectionEditor(DemoData.EFH, section, onCancel = {}, onDone = {})
+                    }
+                }
+            }
+        } finally {
+            de.estrichone.android.ui.SectionPreset.demo = false
+        }
+    }
+
+    @Test
+    fun abschnittBemerkungen() = sectionEditor("abschnitt-bemerkungen", de.estrichone.android.ui.BauakteSection.Remarks)
+
+    @Test
+    fun abschnittBedingungen() = sectionEditor("abschnitt-bedingungen", de.estrichone.android.ui.BauakteSection.Conditions)
+
+    @Test
     fun neueBauakteObjekt() = newBauakte("neue-bauakte-3-objekt", de.estrichone.android.ui.NewBauakteStep.Project)
 
     @Test

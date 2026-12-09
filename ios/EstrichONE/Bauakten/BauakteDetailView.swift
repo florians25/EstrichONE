@@ -245,7 +245,7 @@ struct BauakteDetailView: View {
                 remarks(content)
                 // Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand).
                 SiteConditionsSection(bauakte: content.bauakte, lists: lists, photos: content.photos.filter(\.isPhoto),
-                                      canEdit: !content.viewOnly, onPhoto: { viewing = $0 }) { action = .projectConditions }
+                                      canEdit: !content.viewOnly, onPhoto: { viewing = $0 }) { action = .sectionConditions }
                 siteNotes(content)
                 media(content, wide: wide)
                 // Lexware Office nur als Zeile; die Angaben stehen in einem eigenen Blatt.
@@ -669,7 +669,7 @@ struct BauakteDetailView: View {
                     Text("Hinweise")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if !content.viewOnly {
-                        Button("Bearbeiten") { action = .projectTexts }
+                        Button("Bearbeiten") { action = .sectionSiteNotes }
                             .font(Typo.subhead)
                             .textCase(nil)
                             .accessibilityIdentifier("editSiteNotesButton")
@@ -813,7 +813,7 @@ struct BauakteDetailView: View {
                 Text("Wichtigste Angaben")
                 if !typeSize.isAccessibilitySize { Spacer() }
                 if !content.viewOnly {
-                    Button("Bearbeiten") { action = .projectObject }
+                    Button("Bearbeiten") { action = schema?.keyFields.isEmpty == false ? .sectionKeyFacts : .projectObject }
                         .font(Typo.subhead)
                         .textCase(nil)
                         .accessibilityIdentifier("editProjectButton")
@@ -841,7 +841,7 @@ struct BauakteDetailView: View {
                 Text("Bemerkungen")
                 if !typeSize.isAccessibilitySize { Spacer() }
                 if !content.viewOnly {
-                    Button(text == nil ? "Hinzufügen" : "Bearbeiten") { action = .projectTexts }
+                    Button(text == nil ? "Hinzufügen" : "Bearbeiten") { action = .sectionRemarks }
                         .font(Typo.subhead)
                         .textCase(nil)
                         .accessibilityIdentifier("editRemarksButton")
@@ -1314,6 +1314,8 @@ struct BauakteDetailView: View {
             case "basisdaten-neu", "basisdaten-heizung": action = .project
             case "basisdaten-bedingungen": action = .projectConditions
             case "basisdaten-beteiligte": action = .projectParties
+            case "abschnitt-bemerkungen": action = .sectionRemarks
+            case "abschnitt-bedingungen": action = .sectionConditions
             case "basisdaten-schnell": if quickField == nil { quickField = schema?.keyFields.first }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true

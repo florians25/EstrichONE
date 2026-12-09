@@ -720,14 +720,35 @@ struct BasicsFieldInput: View {
         } set: { set($0.isEmpty ? .null : .string($0)) }
         TextField(field.help ?? "Keine Angabe", text: text, axis: .vertical)
             .lineLimit(lines)
-            .font(Typo.body)
-            .padding(Space.m)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+            .basicsTextInput()
             .accessibilityLabel(field.label)
             .accessibilityIdentifier("schemaField-\(field.key)")
         if dictation {
             DictationRow(text: text, identifier: "dictate-\(field.key)")
         }
+    }
+}
+
+extension View {
+    /// Großes, hinterlegtes Textfeld der geführten Erfassung (Basisdaten, Anlage, Abschnitte der Bauakte).
+    func basicsTextInput() -> some View {
+        font(Typo.body)
+            .padding(Space.m)
+            .frame(minHeight: Size.minTap)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+    }
+}
+
+/// Bezeichnung über einer Eingabe der geführten Erfassung (wie bei den Feldern der Basisdaten), Pflicht mit Stern.
+struct BasicsInputLabel: View {
+    let title: String
+    var required = false
+
+    var body: some View {
+        Text(required ? "\(title) *" : title)
+            .font(Typo.bodyStrong)
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
