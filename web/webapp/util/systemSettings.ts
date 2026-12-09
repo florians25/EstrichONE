@@ -7,7 +7,11 @@ import type { AppUpdateSettings } from "./appUpdates";
 
 export interface SystemSettings {
 	session: { idleHours: number; rememberDays: number; deviceIdleDays: number; requireTwoFactorForAdmins?: boolean };
-	map: { tileUrl: string; attribution: string; maxZoom: number };
+	map: {
+		tileUrl: string; attribution: string; maxZoom: number;
+		/** Standort aus der Baustellenadresse (Nominatim-kompatibler Dienst); ältere Server liefern die Felder nicht. */
+		geocodingEnabled?: boolean; geocoderUrl?: string; geocoderCountries?: string | null;
+	};
 	numbering: { bauaktePattern: string; customerPattern: string };
 	bauakte: {
 		assignCreator: boolean; warnMissingInspection: boolean; defaultTemplateId: string | null;
