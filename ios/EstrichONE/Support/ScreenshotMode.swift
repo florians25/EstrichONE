@@ -222,7 +222,7 @@ final class ScreenshotDirector {
         if scene == "abnahme-unterschrift" { return 3800 }
         // Portal lädt online (Baustellen, dann die Baustelle mit Karte).
         if scene.hasPrefix("portal") { return 3600 }
-        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
+        let sheets = ["hinweis-detail", "bauakte-erfassen", "neu-", "erstbegehung", "abnahme", "foto-", "tagebuch-", "kamera", "mangel-neu", "messung-neu", "raum", "basisdaten-", "abschnitt-", "kontakt-neu", "dispo-", "abwesenheit-", "tankbeleg", "bauakte-anforderung", "bauakte-materialliste"]
         // Stundenzettel laden online: Liste, dann der Stundenzettel, für „-tag“ zusätzlich das Blatt eines Tages.
         // „-tag-weiter“ blättert im Blatt noch einen Tag weiter, „-bearbeiten“ setzt den Fokus in eine Zelle der Tabelle.
         if scene.hasPrefix("stundenzettel") {

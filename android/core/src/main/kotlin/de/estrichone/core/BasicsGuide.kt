@@ -87,6 +87,15 @@ class BasicsGuide(val schema: FormSchema) {
         /** Höchstzahl der Werte, die als Kacheln erscheinen. */
         const val MAX_TILES = 6
 
+        /** Ab dieser Länge (Zeichen) passt ein Wert nicht mehr gut in eine schmale Kachel. */
+        const val LONG_TILE_LABEL = 22
+
+        /**
+         * Kacheln als Zeilen untereinander (Text umbrechend), sobald ein Wert lang ist, z. B. Produktnamen: In schmalen
+         * Kacheln würden lange Bezeichnungen sonst mitten im Wort umbrechen oder abgeschnitten.
+         */
+        fun tilesAsRows(labels: List<String>): Boolean = labels.any { it.length > LONG_TILE_LABEL }
+
         fun input(field: FormField, lists: ValueLists): BasicsInput = when (field.type) {
             "select" -> if (lists.items(field.list ?: "").size <= MAX_TILES) BasicsInput.Tiles else BasicsInput.List
             "boolean" -> BasicsInput.YesNo

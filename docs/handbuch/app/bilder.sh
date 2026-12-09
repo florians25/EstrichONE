@@ -21,7 +21,7 @@ iphone=(start start-adresse anmelden anmelden-code warten gesperrt sicherheit si
   zuruecksetzen heute-unten heute-gross heute-chat aufgaben woche disposition dispo-zuweisen dispo-verschieben dispo-tauschen
   dispo-fahrzeug dispo-kolonnen dispo-freigabe baustellen bauakte bauakte-mitte bauakte-unten bereich-fotos bereich-aufgaben
   bereich-protokolle bereich-tagebuch bereich-raeume bereich-basisdaten bereich-kontakte bereich-notizen raum protokoll
-  erstbegehung abnahme tagebuch-neu mangel-neu kontakt-neu basisdaten-neu basisdaten-bedingungen basisdaten-beteiligte basisdaten-schnell bauakte-erfassen bauakte-einplanen bauakte-anforderung bauakte-anforderung-suche bauakte-anforderung-zeile bauakte-materialliste kamera-geschoss messung-neu neu-1 neu-2 neu-3 neu-4 kunden kunden-filter kundenkarte
+  erstbegehung abnahme tagebuch-neu mangel-neu kontakt-neu basisdaten-neu basisdaten-bedingungen basisdaten-beteiligte basisdaten-schnell abschnitt-bemerkungen bauakte-erfassen bauakte-einplanen bauakte-anforderung bauakte-anforderung-suche bauakte-anforderung-zeile bauakte-materialliste kamera-geschoss messung-neu neu-1 neu-2 neu-3 neu-4 kunden kunden-filter kundenkarte
   chat chat-verlauf chat-gruppe chat-anhang chat-diktat meldung meldung-detail meldung-bearbeitung postfach sync stoerung wartung
   stundenzettel stundenzettel-detail stundenzettel-tag rechnungsplan)
 ipad=(heute-quer bauakte-quer basisdaten-bedingungen-quer kunden-quer disposition-quer stundenzettel-detail stundenzettel-tag)

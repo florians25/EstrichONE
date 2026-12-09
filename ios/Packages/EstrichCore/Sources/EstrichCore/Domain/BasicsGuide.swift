@@ -163,6 +163,15 @@ public struct BasicsGuide: Sendable {
     /// Höchstzahl der Werte, die als Kacheln erscheinen.
     public static let maxTiles = 6
 
+    /// Ab dieser Länge (Zeichen) passt ein Wert nicht mehr gut in eine schmale Kachel.
+    public static let longTileLabel = 22
+
+    /// Kacheln als Zeilen untereinander (Symbol links, Text umbrechend), sobald ein Wert lang ist, z. B. Produktnamen:
+    /// In schmalen Kacheln würden lange Bezeichnungen sonst mitten im Wort umbrechen oder abgeschnitten.
+    public static func tilesAsRows(_ labels: [String]) -> Bool {
+        labels.contains { $0.count > longTileLabel }
+    }
+
     public static func input(for field: FormSchema.Field, lists: ValueLists, current: String? = nil) -> Input {
         switch field.type {
         case .select: lists.options(field.list ?? "", keeping: current).count <= maxTiles ? .tiles : .list
