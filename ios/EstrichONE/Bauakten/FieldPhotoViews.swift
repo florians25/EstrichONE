@@ -124,7 +124,7 @@ struct FieldPhotosEditor: View {
             .disabled(saving || ids.count >= FieldPhotos.max)
             .accessibilityIdentifier("fieldPhotosAdd")
         }
-        .task { await load() }
+        .task(id: ids) { await load() }
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             Task { await add(items) }

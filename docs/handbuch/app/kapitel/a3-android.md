@@ -41,9 +41,9 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
    Planer sehen den nächsten Einsatz jeder Kolonne und darunter **Einplanen** und **Verschieben**.
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt, in dieser Reihenfolge
    (ohne Eintrag „Keine Angabe“), dazu die Räume mit Gesamtfläche; **Alle Basisdaten** klappt die übrigen Felder auf,
-   **Bearbeiten** öffnet sie.
-4. **Bemerkungen**: immer sichtbar, ohne Eintrag „Keine Bemerkungen“; **Hinzufügen** bzw. **Bearbeiten** öffnet die
-   Basisdaten mit dem Feld **Bemerkungen**. Darunter die **Hinweise**: **Hinweise und Zugang**, weitere mehrzeilige
+   **Bearbeiten** öffnet **Basisdaten erfassen** (siehe unten), ein Tipp auf eine Zeile ändert genau diese Angabe.
+4. **Bemerkungen**: immer sichtbar, ohne Eintrag „Keine Bemerkungen“; **Hinzufügen** bzw. **Bearbeiten** öffnet
+   **Basisdaten erfassen** im Schritt **Freitexte**. Darunter die **Hinweise**: **Hinweise und Zugang**, weitere mehrzeilige
    Felder und **angeheftete Notizen**, bei Bedarf der Hinweis auf eine fehlende Erstbegehung.
 5. **Offene Aufgaben und Mängel**, Mängel zuerst; der Kreis hakt einen Punkt ab.
 6. **Fotos und Dokumentation**: neueste Fotos, darunter Fotos und Videos, Dokumente, Bautagebuch, Notizen, Protokolle,
@@ -56,7 +56,7 @@ Einen eigenen Abschnitt zum Ablauf gibt es nicht mehr. Erstbegehung, CM-Messung 
 
 Ganz oben rechts steht neben **⋮** ein kleines Symbol zur Verfügbarkeit ohne Netz: grün bedeutet, die Bauakte liegt
 vollständig auf dem Gerät; sonst werden Dokumente noch geladen oder es liegen nur die Daten vor. Antippen zeigt die
-Einzelheiten. Unter **⋮** stehen für Planer Einplanen und Einsatz verschieben, außerdem Basisdaten bearbeiten, Bauakte
+Einzelheiten. Unter **⋮** stehen für Planer Einplanen und Einsatz verschieben, außerdem Basisdaten erfassen, Bauakte
 als PDF, Chat mit dem Team in Teams, Austragen und Stornieren.
 
 **Einplanen vom Handy.** Planer (Recht zur Planung) planen eine Baustelle direkt ein: in der Bauakte über **Einplanen**
@@ -100,7 +100,14 @@ Verbindung.
 **Freitexte in der Bauakte.** **Hinweise und Zugang** (farbig markiert), Beschreibung und eigene mehrzeilige Felder
 Ihres Betriebs stehen als eigene Karten mit Überschrift. Zeilenumbrüche bleiben erhalten, Links,
 E-Mail-Adressen und Telefonnummern lassen sich antippen, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der
-Stift öffnet die Basisdaten mit mehrzeiligen Feldern.
+Stift öffnet **Basisdaten erfassen** im Schritt **Freitexte**.
+
+**Basisdaten erfassen.** Wie auf dem iPhone Schritt für Schritt: **Objekt und Estrich** (mit Bauvorhaben und Adresse),
+**Baustellenbedingungen**, **Termine**, **Beteiligte** (zum Ansehen und Anrufen; Beteiligte pflegt das Büro) und
+**Freitexte**. Fortschritt mit markierten Lücken, große Kacheln, **Ja**, **Nein**, **Keine Angabe**, Minus und Plus für
+Zahlen, Fotos zum Mischplatz mit **Foto aufnehmen** oder aus der Galerie, Diktat bei Texten. Der Entwurf wird laufend
+gesichert, die Zurück-Geste geht einen Schritt zurück, **Schließen** fragt bei Änderungen nach. **Alles auf einer Seite**
+oben rechts zeigt alle Schritte untereinander. Auf Tablets stehen die Schritte links und der Schritt rechts.
 
 **Dateien und Fotos im Chat.** Im EstrichONE-Chat senden Sie Text und Standort. Dateien und Fotos tauschen Sie über
 Microsoft Teams aus; **In Teams öffnen** führt in den Teams-Chat der Baustelle (wenn verknüpft) bzw. nach Teams. Ältere

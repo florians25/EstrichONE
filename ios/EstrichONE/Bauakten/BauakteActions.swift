@@ -4,13 +4,45 @@ import SwiftUI
 /// Was zu einer Bauakte erfasst bzw. bearbeitet wird – von der Übersicht, den Bereichen und dem Kopf aus gleich.
 enum BauakteAction: String, Identifiable {
     case photo, video, scan, diary, defect, task, note, inspection, acceptance, measurement, material, project
+    /// Basisdaten erfassen, gleich im Schritt des angetippten Blocks (Objekt, Bedingungen, Termine, Beteiligte, Freitexte).
+    case projectObject, projectConditions, projectSchedule, projectParties, projectTexts
     /// Materialbedarf ansehen (aus „Alle anzeigen“): wie `material`, aber ohne sofort geöffnete Tastatur.
     case materialList
 
     var id: String { rawValue }
 
+    /// Schritt der geführten Basisdaten; `project` beginnt beim ersten Schritt mit Lücken.
+    var basicsStep: BasicsStep? {
+        switch self {
+        case .projectObject: .object
+        case .projectConditions: .conditions
+        case .projectSchedule: .schedule
+        case .projectParties: .parties
+        case .projectTexts: .texts
+        default: nil
+        }
+    }
+
+    /// Basisdaten erfassen im angegebenen Schritt.
+    static func basics(_ step: BasicsStep) -> BauakteAction {
+        switch step {
+        case .object: .projectObject
+        case .conditions: .projectConditions
+        case .schedule: .projectSchedule
+        case .parties: .projectParties
+        case .texts: .projectTexts
+        }
+    }
+
     /// Kamera, Scanner und Materialbedarf erscheinen bildschirmfüllend, alles andere als Blatt.
-    var isFullScreen: Bool { self == .photo || self == .scan || self == .material || self == .materialList }
+    var isFullScreen: Bool {
+        self == .photo || self == .scan || self == .material || self == .materialList
+            // iPad: „Basisdaten erfassen“ bildschirmfüllend, damit Schrittliste und Schritt nebeneinander Platz haben.
+            || (isBasics && UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    /// Geführte Erfassung der Basisdaten (gesamt oder ab einem Schritt).
+    var isBasics: Bool { self == .project || basicsStep != nil }
 
     var title: String {
         switch self {
@@ -26,7 +58,8 @@ enum BauakteAction: String, Identifiable {
         case .measurement: "CM-Messung"
         case .material: "Material anfordern"
         case .materialList: "Materialbedarf"
-        case .project: "Basisdaten bearbeiten"
+        case .project: "Basisdaten erfassen"
+        case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "Basisdaten erfassen"
         }
     }
 
@@ -44,7 +77,8 @@ enum BauakteAction: String, Identifiable {
         case .acceptance: "Mit Unterschrift"
         case .measurement: "Belegreife prüfen"
         case .material, .materialList: "Materialbedarf der Baustelle"
-        case .project: "Fläche, Estrich, Zugang"
+        case .project: "Schritt für Schritt wie die Erstbegehung"
+        case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: basicsStep?.title ?? ""
         }
     }
 
@@ -73,7 +107,7 @@ enum BauakteAction: String, Identifiable {
         case .acceptance: "signature"
         case .measurement: "drop"
         case .material, .materialList: "shippingbox"
-        case .project: "pencil"
+        case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "pencil"
         }
     }
 }
@@ -96,6 +130,8 @@ struct BauakteActionHost: ViewModifier {
                     MaterialRequestScreen(bauakte: bauakte, focusEntry: true) { finish(nil) }
                 case .materialList:
                     MaterialRequestScreen(bauakte: bauakte, focusEntry: false) { finish(nil) }
+                case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts:
+                    form(current)
                 case .scan:
                     ScanFlowView(bauakte: bauakte) { saved in
                         action = nil
@@ -125,7 +161,15 @@ struct BauakteActionHost: ViewModifier {
         case .acceptance: NewAcceptanceView(bauakte: bauakte, customerName: customerName) { finish(nil) }
         case .measurement: NewCmMeasurementView(bauakteId: bauakte.id) { finish(nil) }
         case .video: VideoCaptureView(bauakte: bauakte) { saved in finish(saved ? "Video gespeichert" : nil) }
-        case .project: EditProjectView(bauakte: bauakte, schema: schema, lists: lists) { finish(nil) }
+        case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts:
+            // Geführt wie die Erstbegehung; ältere Server ohne Formular-Schema: das bisherige Formular.
+            if let schema {
+                BasicsGuideView(bauakte: bauakte, schema: schema, lists: lists, start: current.basicsStep) { saved in
+                    finish(saved ? "Basisdaten gespeichert" : nil)
+                }
+            } else {
+                EditProjectView(bauakte: bauakte, schema: schema, lists: lists) { finish(nil) }
+            }
         case .photo, .scan, .material, .materialList: EmptyView()
         }
     }

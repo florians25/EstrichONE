@@ -73,6 +73,8 @@ sealed interface Route {
     data class Chat(val id: String) : Route
     data class Ticket(val id: String) : Route
     data class Inspection(val bauakteId: String, val id: String?) : Route
+    /** Basisdaten geführt erfassen, ab [step] (BasicsStep.raw) bzw. ab dem ersten Schritt mit Lücken. */
+    data class Basics(val bauakteId: String, val step: String? = null) : Route
     data class Acceptance(val bauakteId: String, val id: String?) : Route
     data class Camera(val bauakteId: String, val scan: Boolean = false) : Route
     /** Materialbedarf der Bauakte im Vollbild; [focus]: Eingabe sofort bereit (Material anfordern), sonst nur die Liste (Alle anzeigen). */
@@ -355,6 +357,7 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         is Route.Chat -> ConversationScreen(route.id)
         is Route.Ticket -> TicketScreen(route.id)
         is Route.Inspection -> InspectionScreen(route.bauakteId, route.id)
+        is Route.Basics -> BasicsScreen(route.bauakteId, route.step)
         is Route.Acceptance -> AcceptanceScreen(route.bauakteId, route.id)
         is Route.Camera -> CameraScreen(route.bauakteId, route.scan)
         is Route.Material -> MaterialScreen(route.bauakteId, route.focus)

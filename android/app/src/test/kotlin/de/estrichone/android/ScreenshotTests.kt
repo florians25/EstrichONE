@@ -487,10 +487,24 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun neueBauakteAbschluss() = newBauakte("neue-bauakte-6-abschluss", de.estrichone.android.ui.NewBauakteStep.Details)
 
-    /** Basisdaten bearbeiten: Baustellenbedingungen mit Ort nur bei „ja“ und Fotos zum Mischplatz. */
+    /** Basisdaten erfassen, Schritt Baustellenbedingungen: Kacheln, Ja/Nein, Ort nur bei „ja“, Fotos zum Mischplatz mit Kamera. */
     @Test
-    fun basisdatenBedingungen() = main("basisdaten-bedingungen", Tab.Bauakten,
-        listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, de.estrichone.android.ui.AreaKind.Project)))
+    fun basisdatenBedingungen() {
+        de.estrichone.android.ui.BasicsPreset.demo = true
+        try {
+            main("basisdaten-bedingungen", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "conditions")))
+        } finally {
+            de.estrichone.android.ui.BasicsPreset.demo = false
+        }
+    }
+
+    /** Basisdaten erfassen, Schritt Objekt und Estrich: Fortschritt, Kacheln für die Estrichart, Plus und Minus für Zahlen. */
+    @Test
+    fun basisdatenObjekt() = main("basisdaten-objekt", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")))
+
+    /** Basisdaten erfassen, Schritt Beteiligte. */
+    @Test
+    fun basisdatenBeteiligte() = main("basisdaten-beteiligte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "parties")))
 
     private fun acceptance(name: String, step: Int) {
         de.estrichone.android.ui.FieldPreset.acceptanceStep = step

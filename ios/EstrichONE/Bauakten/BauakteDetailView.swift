@@ -27,6 +27,8 @@ struct BauakteDetailView: View {
     @State private var schema: FormSchema?
     @State private var lists = ValueLists([])
     @State private var action: BauakteAction?
+    /// Eine der Wichtigsten Angaben schnell ändern (Tippen auf die Zeile).
+    @State private var quickField: FormSchema.Field?
     /// Schmale Darstellung: geöffneter Bereich.
     @State private var area: BauakteArea?
     /// Breite Darstellung: Bereich in der rechten Spalte.
@@ -106,6 +108,22 @@ struct BauakteDetailView: View {
                 .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
                     if let message { toast = .success(message) }
                     Task { await reload() }
+                }
+                .sheet(item: $quickField) { field in
+                    if let schema {
+                        QuickFieldEditView(bauakte: content.bauakte, schema: schema, field: field, lists: lists) { step in
+                            quickField = nil
+                            // Erst das Blatt schließen, dann die geführte Erfassung im passenden Schritt öffnen.
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(450))
+                                action = .basics(step)
+                            }
+                        } onDone: { message in
+                            quickField = nil
+                            if let message { toast = .success(message) }
+                            Task { await reload() }
+                        }
+                    }
                 }
                 .navigationDestination(item: $area) { area in
                     BauakteAreaView(area: area, content: self.content ?? content, schema: schema, lists: lists) { await reload() }
@@ -227,7 +245,7 @@ struct BauakteDetailView: View {
                 remarks(content)
                 // Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand).
                 SiteConditionsSection(bauakte: content.bauakte, lists: lists, photos: content.photos.filter(\.isPhoto),
-                                      canEdit: !content.viewOnly, onPhoto: { viewing = $0 }) { action = .project }
+                                      canEdit: !content.viewOnly, onPhoto: { viewing = $0 }) { action = .projectConditions }
                 siteNotes(content)
                 media(content, wide: wide)
                 // Lexware Office nur als Zeile; die Angaben stehen in einem eigenen Blatt.
@@ -651,7 +669,7 @@ struct BauakteDetailView: View {
                     Text("Hinweise")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if !content.viewOnly {
-                        Button("Bearbeiten") { action = .project }
+                        Button("Bearbeiten") { action = .projectTexts }
                             .font(Typo.subhead)
                             .textCase(nil)
                             .accessibilityIdentifier("editSiteNotesButton")
@@ -756,13 +774,31 @@ struct BauakteDetailView: View {
                     .id("keyData")
             } else {
                 ForEach(Array(facts.enumerated()), id: \.element.id) { index, item in
-                    LabeledContent(item.label) {
-                        if item.value.isEmpty {
-                            Text("Keine Angabe").foregroundStyle(Theme.textTertiary)
-                        } else {
-                            Text(item.value).foregroundStyle(Theme.textPrimary)
+                    let field = content.viewOnly ? nil : schema.flatMap { index < $0.keyFields.count ? $0.keyFields[index] : nil }
+                    Button {
+                        quickField = field
+                    } label: {
+                        LabeledContent(item.label) {
+                            HStack(spacing: Space.s) {
+                                if item.value.isEmpty {
+                                    Text("Keine Angabe").foregroundStyle(Theme.textTertiary)
+                                } else {
+                                    Text(item.value).foregroundStyle(Theme.textPrimary)
+                                }
+                                if field != nil {
+                                    Image(systemName: "pencil")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(Theme.textTertiary)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                         }
+                        .frame(minHeight: Size.minTap)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .disabled(field == nil)
+                    .accessibilityHint(field == nil ? "" : "Antippen zum Ändern")
                     .accessibilityIdentifier("keyFact-\(index)")
                     .id(index == 0 ? "keyData" : item.id)
                 }
@@ -777,7 +813,7 @@ struct BauakteDetailView: View {
                 Text("Wichtigste Angaben")
                 if !typeSize.isAccessibilitySize { Spacer() }
                 if !content.viewOnly {
-                    Button("Bearbeiten") { action = .project }
+                    Button("Bearbeiten") { action = .projectObject }
                         .font(Typo.subhead)
                         .textCase(nil)
                         .accessibilityIdentifier("editProjectButton")
@@ -805,7 +841,7 @@ struct BauakteDetailView: View {
                 Text("Bemerkungen")
                 if !typeSize.isAccessibilitySize { Spacer() }
                 if !content.viewOnly {
-                    Button(text == nil ? "Hinzufügen" : "Bearbeiten") { action = .project }
+                    Button(text == nil ? "Hinzufügen" : "Bearbeiten") { action = .projectTexts }
                         .font(Typo.subhead)
                         .textCase(nil)
                         .accessibilityIdentifier("editRemarksButton")
@@ -1275,7 +1311,9 @@ struct BauakteDetailView: View {
             case "kamera-serie", "kamera-geschoss": action = .photo
             case "messung-neu": action = .measurement
             case "mangel-neu": action = .defect
-            case "basisdaten-neu": action = .project
+            case "basisdaten-neu", "basisdaten-bedingungen": action = .project
+            case "basisdaten-beteiligte": action = .projectParties
+            case "basisdaten-schnell": if quickField == nil { quickField = schema?.keyFields.first }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true
             case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material

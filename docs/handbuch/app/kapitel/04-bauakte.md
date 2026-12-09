@@ -88,13 +88,15 @@ Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. V
 2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**,
    **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“).
-   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern. **Bearbeiten** ändert
-   sie. Ist ein **Wunschtermin** gesetzt, steht er zusätzlich im Kopf.
+   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern. Ein Tipp auf eine Zeile
+   ändert genau diese Angabe (siehe **Basisdaten**), **Bearbeiten** öffnet **Basisdaten erfassen** im Schritt
+   **Objekt und Estrich**. Ist ein **Wunschtermin** gesetzt, steht er zusätzlich im Kopf.
    Der Block **Baustellenbedingungen** zeigt ohne Bearbeiten: **Zugang zum Gebäude**, **Anlieferung** (Sattelzug),
    **Mischplatz** mit den Fotos als Vorschaubilder (antippen zum Vergrößern), **Wasser vor Ort** und **Strom vor Ort**
-   mit Ort sowie **Restsand**. Leere Angaben entfallen.
+   mit Ort sowie **Restsand**. Leere Angaben entfallen. **Bearbeiten** öffnet **Basisdaten erfassen** im Schritt
+   **Baustellenbedingungen**.
 4. **Bemerkungen**: immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“. **Hinzufügen** bzw.
-   **Bearbeiten** öffnet die Basisdaten mit dem Feld **Bemerkungen**. Danach folgen die **Hinweise**: gut lesbare
+   **Bearbeiten** öffnet **Basisdaten erfassen** im Schritt **Freitexte**. Danach folgen die **Hinweise**: gut lesbare
    Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für
    Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen), weitere mehrzeilige Felder Ihres Betriebs,
    angeheftete Notizen und der Hinweis der Disposition für heute. Zeilenumbrüche bleiben erhalten, Telefonnummern,
@@ -135,7 +137,7 @@ die Änderung vor und sendet sie beim nächsten Öffnen der **Disposition**.
 
 Erfasst wird über **„+“** oben rechts: Es öffnet die Auswahl aller Erfassungen (Abschnitt „Erfassen in der Bauakte“).
 **Foto** in der Aktionsleiste öffnet sofort die Kamera, die Aufnahme landet in dieser Bauakte. Unter **Weitere
-Aktionen** (**…** bzw. **⋮**) stehen **Erfassen**, **Bauakte als PDF**, **Route starten**, **Basisdaten bearbeiten**,
+Aktionen** (**…** bzw. **⋮**) stehen **Erfassen**, **Bauakte als PDF**, **Route starten**, **Basisdaten erfassen**,
 **Verlauf** und **In Teams öffnen**. **Stornieren …** steht im Menü des Stands.
 
 Jeder Eintrag zeigt seinen Übertragungsstand: „Auf dem Gerät gespeichert, wird übertragen“ oder „Auf dem Gerät
@@ -400,14 +402,57 @@ ihn aus der Bauakte, auch im Büro.
 ## Basisdaten
 
 ![Basisdaten](bilder/iphone-bereich-basisdaten.jpg "Basisdaten der Bauakte")
-![Basisdaten bearbeiten](bilder/iphone-basisdaten-neu.jpg "Basisdaten bearbeiten")
+![Basisdaten erfassen](bilder/iphone-basisdaten-neu.jpg "Basisdaten erfassen: Schritt Objekt und Estrich mit markierter Lücke")
+![Baustellenbedingungen](bilder/iphone-basisdaten-bedingungen.jpg "Schritt Baustellenbedingungen: Ja/Nein, Restsand, Fotos zum Mischplatz")
 
 Die **Basisdaten** fassen die Kenndaten des Bauvorhabens zusammen, für Kolonne und Büro auf einen Blick:
 Beschreibung, **Hinweise und Zugang** (z. B. „Zufahrt nur bis 7,5 t“, Schlüssel, Pumpenstandort), **geplanter Zeitraum**, **Objektart**, **Geschosse**, **Gesamtfläche**, **Priorität**, **Estrichart**,
 **Konstruktion**, **Nenndicke**, **Festigkeitsklasse**, **Fußbodenheizung** und **Art der Heizung**, **Dämmung** und
 **Dämmdicke** sowie **Vor Ort**: **Strom vorhanden** und **Wasser vorhanden**. Die **Geschosse** wählen Sie mit je
 einem Tipp aus (mehrere möglich); sie stehen danach bei Fotos, Räumen und Messungen zuerst zur Auswahl.
-Mit **Bearbeiten** ändern Sie die Angaben.
+
+### Basisdaten erfassen
+
+**Basisdaten erfassen** führt wie die Erstbegehung Schritt für Schritt durch die Angaben, in derselben Reihenfolge wie
+im Büro und bei der Anlage einer Bauakte:
+
+1. **Objekt und Estrich**: Objektart, Geschosse, Fläche, Estrichart, Nenndicke, Heizung und Dämmung.
+2. **Baustellenbedingungen**: Zugang zum Gebäude, Anlieferung, Mischplatz mit Fotos, Wasser und Strom vor Ort, Restsand.
+3. **Termine**: Wunschtermin und Priorität. Die Ausführung ergibt sich aus der Einsatzplanung.
+4. **Beteiligte**: Kunde, Ansprechpartner vor Ort und weitere Beteiligte.
+5. **Freitexte**: **Hinweise und Zugang**, **Bemerkungen** und weitere mehrzeilige Felder Ihres Betriebs.
+
+Oben zeigt ein Fortschritt, in welchem Schritt Sie sind; ein Tipp auf einen Balken springt dorthin. Fehlt in einem
+Schritt eine Pflichtangabe oder eine der **Wichtigsten Angaben**, ist er mit einem Warnsymbol markiert, und über den
+Feldern steht „Noch offen: …“. Am Feld selbst steht **Pflicht** bzw. **Wichtig**.
+
+Die Eingaben sind für die Baustelle gemacht: Wertelisten mit wenigen Einträgen (z. B. Estrichart, Restsand) als große
+Kacheln, Ja/Nein als **Ja**, **Nein** und **Keine Angabe**, Zahlen mit großen Tasten **Minus** und **Plus** (Millimeter in
+Fünferschritten) oder über den Ziffernblock, Termine im Kalender, Geschosse per Tipp. Texte der Baustellenbedingungen und
+die Freitexte lassen sich **diktieren**. Fotos zum **Mischplatz** nehmen Sie direkt im Schritt mit **Foto aufnehmen** auf
+oder wählen sie aus der Mediathek.
+
+**Zurück** und **Weiter** wechseln den Schritt, **Sichern** speichert aus jedem Schritt. Fehlt eine Pflichtangabe,
+springt die App in den betreffenden Schritt. Gesichert wird auch ohne Verbindung; die Änderung wird übertragen, sobald
+eine Verbindung besteht. Ihre Eingaben werden laufend als **Entwurf** auf dem Gerät gesichert: Nach einem Anruf, einem
+Wechsel der App oder einem Neustart sind sie beim nächsten Öffnen wieder da (**Entwurf wiederhergestellt**, mit
+**Verwerfen**). **Abbrechen** fragt nach, wenn etwas geändert wurde: **Änderungen verwerfen**, **Als Entwurf behalten**
+oder **Weiter bearbeiten**. Über das Menü oben rechts wechseln Sie zu **Alles auf einer Seite**.
+
+Aus der Bauakte führt jeder Block in seinen Schritt: **Bearbeiten** bei den Wichtigsten Angaben in **Objekt und
+Estrich**, bei den Baustellenbedingungen in **Baustellenbedingungen**, bei Bemerkungen und Hinweisen in **Freitexte**.
+
+![Einzelne Angabe ändern](bilder/iphone-basisdaten-schnell.jpg "Einzelne Angabe schnell ändern")
+![Beteiligte](bilder/iphone-basisdaten-beteiligte.jpg "Schritt Beteiligte")
+
+**Einzelne Angabe schnell ändern:** Ein Tipp auf eine Zeile der **Wichtigsten Angaben** öffnet nur dieses Feld mit
+derselben großen Eingabe. **Sichern** speichert sofort; von dort führt **… Schritt für Schritt** in den passenden Schritt
+der geführten Erfassung.
+
+**iPad:** Die Erfassung öffnet bildschirmfüllend, links die Schritte mit Stand („3 von 5 erfasst“ bzw. „Noch offen:
+…“), rechts der Schritt in gut lesbarer Breite.
+
+![iPad: Basisdaten erfassen](bilder/ipad-basisdaten-bedingungen-quer.jpg "iPad quer: Schritte links, Baustellenbedingungen rechts"){ipad}
 
 ## Kontakte der Bauakte
 

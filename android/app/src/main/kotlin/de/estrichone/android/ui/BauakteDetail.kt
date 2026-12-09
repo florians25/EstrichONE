@@ -257,8 +257,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                 DropdownMenuItem(text = { Text(BauakteNotAssignedException.JOIN) }, onClick = { menu = false; join() })
             }
             if (!viewOnly) {
-                DropdownMenuItem(text = { Text("Basisdaten bearbeiten") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
-                    onClick = { menu = false; nav.push(Route.Area(id, AreaKind.Project)) })
+                DropdownMenuItem(text = { Text("Basisdaten erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                    onClick = { menu = false; nav.push(Route.Basics(id)) })
             }
             DropdownMenuItem(text = { Text("Bauakte als PDF") }, leadingIcon = { Icon(Icons.Outlined.Description, null) }, onClick = {
                 menu = false
@@ -573,7 +573,7 @@ private fun textRank(block: de.estrichone.core.FreeText.Block): Int = if (block.
 private fun Remarks(b: Bauakte, viewOnly: Boolean) {
     val nav = LocalNav.current
     val text = b.description?.trim()?.takeIf { it.isNotEmpty() }
-    val edit = if (viewOnly) null else ({ nav.push(Route.Area(b.id, AreaKind.Project)) })
+    val edit = if (viewOnly) null else ({ nav.push(Route.Basics(b.id, "texts")) })
     SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (viewOnly) null else if (text == null) "Hinzufügen" else "Bearbeiten",
         onAction = { edit?.invoke() })
     if (text != null) {
@@ -600,7 +600,7 @@ private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean)
         SectionHeader("Hinweise")
         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
             blocks.forEach { block ->
-                FreeTextCard(block, onEdit = if (viewOnly) null else ({ nav.push(Route.Area(b.id, AreaKind.Project)) }))
+                FreeTextCard(block, onEdit = if (viewOnly) null else ({ nav.push(Route.Basics(b.id, "texts")) }))
             }
             pinned.forEach { note ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tones.infoSoft).clickable { nav.push(Route.Area(b.id, AreaKind.Notes)) }
@@ -674,6 +674,9 @@ private fun KeyData(session: Session, b: Bauakte) {
     val lists = remember(b.id) { session.service.valueLists() }
     val rooms by session.local(b.id) { session.service.rooms(b.id) }
     var expanded by remember(b.id) { mutableStateOf(false) }
+    var quickField by remember(b.id) { mutableStateOf<de.estrichone.core.FormField?>(null) }
+    val viewOnlyFacts = LocalViewOnly.current
+    quickField?.let { field -> QuickFieldDialog(b.id, field) { quickField = null } }
     fun value(field: de.estrichone.core.FormField): String? =
         field.display(if (field.path.startsWith("project.")) de.estrichone.core.FreeText.projectValue(b, field.path) else b.entity.data[field.path], lists)
     val keyFields = schema?.keyFieldList().orEmpty()
@@ -692,14 +695,16 @@ private fun KeyData(session: Session, b: Bauakte) {
         listOfNotNull(if (rooms.size == 1) "1 Raum" else "${rooms.size} Räume",
             area.takeIf { it > 0 }?.let { String.format(java.util.Locale.GERMANY, "%.1f m²", it) }).joinToString(", ")
     }
-    SectionHeader("Wichtigste Angaben", action = if (LocalViewOnly.current) null else "Bearbeiten", onAction = { nav.push(Route.Area(b.id, AreaKind.Project)) })
+    SectionHeader("Wichtigste Angaben", action = if (LocalViewOnly.current) null else "Bearbeiten", onAction = { nav.push(Route.Basics(b.id, "object")) })
     SectionCard(Modifier.testTag("keyFacts")) {
         if (facts.isEmpty() && rest.isEmpty() && roomsText == null) {
-            RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Area(b.id, AreaKind.Project)) })
+            RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id)) })
         }
         facts.forEachIndexed { index, (label, value) ->
             if (index > 0) RowDivider(16.dp)
-            KeyValueRow(label, value)
+            // Antippen ändert genau diese Angabe (wie auf iOS); alles andere über „Bearbeiten“ Schritt für Schritt.
+            val field = if (schema != null && !viewOnlyFacts) keyFields.getOrNull(index) else null
+            KeyValueRow(label, value, onClick = field?.let { { quickField = it } })
         }
         roomsText?.let {
             if (facts.isNotEmpty()) RowDivider(16.dp)
@@ -747,10 +752,10 @@ private fun SiteConditionsCard(session: Session, b: Bauakte) {
     val ids = mixing?.photoKey?.let { key -> (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.orEmpty()
     val viewOnly = LocalViewOnly.current
     if (lines.isEmpty() && ids.isEmpty() && viewOnly) return
-    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = { nav.push(Route.Area(b.id, AreaKind.Project)) })
+    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = { nav.push(Route.Basics(b.id, "conditions")) })
     SectionCard(Modifier.testTag("siteConditions")) {
         if (lines.isEmpty() && ids.isEmpty()) {
-            RowItem("Baustellenbedingungen erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Area(b.id, AreaKind.Project)) })
+            RowItem("Baustellenbedingungen erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id, "conditions")) })
         }
         lines.forEachIndexed { index, line ->
             if (index > 0) RowDivider(16.dp)
@@ -765,11 +770,13 @@ private fun SiteConditionsCard(session: Session, b: Bauakte) {
 
 /** Bezeichnung links (sekundär), Wert rechts (betont): ruhige Tabellenzeile. */
 @Composable
-private fun KeyValueRow(label: String, value: String?) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun KeyValueRow(label: String, value: String?, onClick: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onClick != null) Modifier.clickable(onClickLabel = "$label ändern", onClick = onClick) else Modifier)
+        .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
         Text(value ?: "Keine Angabe", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End,
             color = if (value == null) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1.4f).padding(start = 8.dp))
+        if (onClick != null) Icon(Icons.Filled.Edit, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 8.dp).size(16.dp))
     }
 }
 

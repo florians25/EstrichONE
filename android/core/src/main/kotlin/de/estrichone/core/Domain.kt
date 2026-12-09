@@ -453,6 +453,8 @@ data class Party(val entity: LocalEntity) {
 data class FormField(
     val key: String, val label: String, val type: String, val list: String?, val unit: String?, val help: String?, val badge: Boolean,
     val path: String, val target: String?, val photos: Boolean, val showIf: String? = null,
+    /** Pflichtangabe laut Schema des Büros. */
+    val required: Boolean = false,
 ) {
     /** Schlüssel der Foto-IDs in `project` (z. B. „mixingSitePhotoIds“), nur bei eingebauten Feldern mit Fotos. */
     val photoKey: String?
@@ -547,6 +549,7 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
                         FormField(
                             key, f.str("label") ?: key, f.str("type") ?: "text", f.str("list"), f.str("unit"), f.str("help"), f.bool("badge") ?: false,
                             f.str("path") ?: "project.custom.$key", f.str("target"), f.bool("photos") ?: false, f.str("showIf"),
+                            f.bool("required") ?: false,
                         )
                     } ?: emptyList(),
                 )
