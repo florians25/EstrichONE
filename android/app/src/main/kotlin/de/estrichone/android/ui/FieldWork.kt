@@ -271,7 +271,7 @@ fun SiteQuickMenu(expanded: Boolean, onDismiss: () -> Unit, bauakteId: String, a
             DropdownMenuItem(text = { Text("Einplanen") }, leadingIcon = { Icon(Icons.Filled.EventAvailable, null) },
                 onClick = { onDismiss(); nav.planRequest = site.planRequest() })
         }
-        if (address != null) {
+        if (address != null || (latitude != null && longitude != null)) {
             DropdownMenuItem(text = { Text("Route") }, leadingIcon = { Icon(Icons.Filled.Directions, null) },
                 onClick = { onDismiss(); Links.route(context, address, latitude, longitude) })
         }

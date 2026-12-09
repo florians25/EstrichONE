@@ -34,6 +34,8 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
 1. **Kopf**: Nummer, Bauvorhaben, Status (antippen ändert ihn) und Adresse, darunter die Aktionsleiste **Route**,
    **Anrufen** (bei mehreren Kontakten mit Auswahl: Ansprechpartner vor Ort, Kunde, Bauleiter und weitere Beteiligte),
    **Chat** der Baustelle, für Planer **Einplanen** und **Teams**, wenn die Bauakte mit Microsoft Teams verknüpft ist.
+   Darunter die Karte **Standort**: Herkunft des Standorts (aus der Baustellenadresse ermittelt oder von Hand festgelegt),
+   Antippen zeigt ihn in der Karten-App; Hinweise und **Standort aus Adresse übernehmen** wie unter iOS.
 2. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit, Kolonne mit Besetzung, Fahrzeuge.
    Planer sehen den nächsten Einsatz jeder Kolonne und darunter **Einplanen** und **Verschieben**.
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt, in dieser Reihenfolge

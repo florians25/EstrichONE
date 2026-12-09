@@ -75,20 +75,43 @@ public sealed partial record MapSettings
     public const string DefaultTileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
     public const string DefaultAttribution = "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>-Mitwirkende";
 
+    /// <summary>Standard der Standortermittlung: öffentlicher Nominatim-Dienst von OpenStreetMap (höchstens 1 Anfrage je Sekunde).</summary>
+    public const string DefaultGeocoderUrl = "https://nominatim.openstreetmap.org";
+    public const string DefaultGeocoderCountries = "de,at,ch";
+
     public string TileUrl { get; init; } = DefaultTileUrl;
     public string Attribution { get; init; } = DefaultAttribution;
     public int MaxZoom { get; init; } = 19;
+
+    /// <summary>Standort neuer und geänderter Baustellenadressen automatisch ermitteln (Hintergrundauftrag des Servers).</summary>
+    public bool GeocodingEnabled { get; init; } = true;
+
+    /// <summary>
+    /// Nominatim-kompatibler Dienst, z. B. ein eigener Nominatim-Server (HTTP nur im eigenen Netz sinnvoll).
+    /// Leer oder ungültig: <see cref="DefaultGeocoderUrl"/>.
+    /// </summary>
+    public string GeocoderUrl { get; init; } = DefaultGeocoderUrl;
+
+    /// <summary>Suche auf diese Länder begrenzen (ISO-Kürzel, kommagetrennt); leer: weltweit.</summary>
+    public string? GeocoderCountries { get; init; } = DefaultGeocoderCountries;
 
     public MapSettings Normalize()
     {
         var url = SystemSettings.Text(TileUrl, 300);
         var valid = url is not null && url.StartsWith("https://", StringComparison.Ordinal)
             && url.Contains("{z}", StringComparison.Ordinal) && url.Contains("{x}", StringComparison.Ordinal) && url.Contains("{y}", StringComparison.Ordinal);
+        var geocoder = SystemSettings.Text(GeocoderUrl, 300)?.TrimEnd('/');
+        var geocoderValid = geocoder is not null && Uri.TryCreate(geocoder, UriKind.Absolute, out var parsed) && (parsed.Scheme == Uri.UriSchemeHttps || parsed.Scheme == Uri.UriSchemeHttp)
+            && string.IsNullOrEmpty(parsed.Query) && string.IsNullOrEmpty(parsed.Fragment);
+        var countries = string.Join(',', (GeocoderCountries ?? string.Empty).Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(c => c.ToLowerInvariant()).Where(c => c.Length == 2 && c.All(char.IsAsciiLetterLower)).Distinct().Take(20));
         return this with
         {
             TileUrl = valid ? url! : DefaultTileUrl,
             Attribution = SafeAttribution(SystemSettings.Text(Attribution, 300)) ?? DefaultAttribution,
             MaxZoom = Math.Clamp(MaxZoom, 10, 22),
+            GeocoderUrl = geocoderValid ? geocoder! : DefaultGeocoderUrl,
+            GeocoderCountries = countries.Length > 0 ? countries : null,
         };
     }
 

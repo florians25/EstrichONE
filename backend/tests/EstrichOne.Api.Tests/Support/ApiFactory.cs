@@ -17,6 +17,9 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
     /// <summary>Steuerbare Uhr für Ablaufzeiten; startet bei der echten Zeit.</summary>
     public FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
 
+    /// <summary>Standortermittlung ohne Netz (statt Nominatim).</summary>
+    public FakeGeocoder Geocoder { get; } = new();
+
     /// <summary>Eigene Dateiablage je Testinstanz.</summary>
     public string FilesRoot { get; } = Path.Combine(Path.GetTempPath(), "estrichone-tests", Guid.NewGuid().ToString("N"));
 
@@ -29,6 +32,10 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         // Ebenso laufen die bestehenden Tests mit den Status „Trocknung“ und „Belegreif“; die Tests mit vorerst deaktivierten Status
         // (Vorgabe auf dem Server) setzen den Schalter selbst auf „false“.
         builder.UseSetting("EstrichOne:Bauakten:DryingPhases", "true");
+        // Standortermittlung: kein Hintergrundauftrag (er würde Versionen zwischen Lesen und Schreiben der Tests erhöhen) und kein
+        // Netz; die Tests der Standortermittlung lösen Durchläufe selbst aus und steuern den Platzhalter (FakeGeocoder).
+        builder.UseSetting("EstrichOne:Geocoding:Worker", "false");
+        builder.UseSetting("EstrichOne:Geocoding:MinIntervalMs", "0");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);
@@ -37,6 +44,7 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         builder.ConfigureServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+            services.Replace(ServiceDescriptor.Singleton<EstrichOne.Api.Modules.Bauakten.IGeocoder>(Geocoder));
             RemoveAuthorizationPolicyCache(services);
             configureServices?.Invoke(services);
         });

@@ -130,6 +130,7 @@ import de.estrichone.core.isMemberOf
 import androidx.compose.material.icons.outlined.Visibility
 import de.estrichone.core.dueText
 import kotlinx.coroutines.launch
+import de.estrichone.core.locationFromAddress
 import java.time.LocalDate
 import de.estrichone.core.bauakteTeams
 import de.estrichone.core.bauakteLexware
@@ -302,6 +303,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             item(key = "head") {
                 Header(b, session, viewOnly)
                 ActionBar(b, session, teamsLink, onPlan = if (planner) plan else null)
+                SiteLocationCard(b, session, viewOnly)
             }
             // 2. Heute bzw. nächster Termin
             if (modules.isOn(AppModules.PLANNING)) {
@@ -400,6 +402,52 @@ private fun siteContacts(b: Bauakte, session: Session): List<SiteContact> {
 }
 
 /**
+ * Standort der Baustelle: Herkunft (von Hand oder aus der Baustellenadresse ermittelt), Hinweise zur automatischen Ermittlung
+ * und „Standort aus Adresse übernehmen“ (online, danach Abgleich). Tippen zeigt den Standort in der Karten-App.
+ */
+@Composable
+private fun SiteLocationCard(b: Bauakte, session: Session, viewOnly: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val status = de.estrichone.core.SiteLocationStatus.of(b, canEdit = !viewOnly)
+    var working by remember { mutableStateOf(false) }
+    var message by remember(b.id) { mutableStateOf<String?>(null) }
+    if (!b.hasLocation && status.text == null && status.hint == null) return
+    SectionCard(Modifier.padding(top = Space.s).testTag("siteLocation")) {
+        val lat = b.latitude
+        val lon = b.longitude
+        RowItem("Standort", icon = Icons.Outlined.Place,
+            subtitle = status.text ?: if (lat != null && lon != null) "Auf der Karte zeigen" else null,
+            showChevron = lat != null && lon != null,
+            onClick = if (lat != null && lon != null) ({ Links.showOnMap(context, lat, lon, b.title); Unit }) else null)
+        status.hint?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = if (status.warning) tones.warning else tones.textSecondary,
+                modifier = Modifier.padding(horizontal = Space.l).padding(bottom = Space.s).testTag("siteLocationHint"))
+        }
+        status.action?.let { label ->
+            TextButton(enabled = !working, modifier = Modifier.padding(horizontal = Space.s).testTag("siteLocationFromAddress"), onClick = {
+                working = true
+                scope.launch {
+                    message = try {
+                        withContext(Dispatchers.IO) { session.api.locationFromAddress(b.id) }
+                        session.synchronize()
+                        "Standort aus der Adresse übernommen."
+                    } catch (e: de.estrichone.core.ApiException) {
+                        de.estrichone.core.SiteLocationStatus.message(e)
+                    } finally {
+                        working = false
+                    }
+                }
+            }) { Text(label) }
+        }
+        message?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary,
+                modifier = Modifier.padding(horizontal = Space.l).padding(bottom = Space.s))
+        }
+    }
+}
+
+/**
  * Aktionsleiste unter dem Kopf: Route, Anrufen (mit Auswahl der Kontakte), Chat der Baustelle, für Planer Einplanen
  * ([onPlan]), Material anfordern (Modul „Bestellungen“, mit Recht), Teams (wenn verknüpft).
  */
@@ -417,8 +465,9 @@ private fun ActionBar(b: Bauakte, session: Session, teamsLink: de.estrichone.cor
     val material = !LocalViewOnly.current && MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled).offersRequest
     SectionCard(Modifier.padding(top = Space.l), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
         QuickActionRow {
-            QuickAction(Icons.Filled.Directions, "Route", Modifier.weight(1f), enabled = b.addressLine != null) {
-                b.addressLine?.let { Links.route(context, it, b.latitude, b.longitude) }
+            // Route mit Koordinaten (auch aus der Adresse ermittelt), sonst mit der Adresse.
+            QuickAction(Icons.Filled.Directions, "Route", Modifier.weight(1f), enabled = b.addressLine != null || b.hasLocation) {
+                Links.route(context, b.addressLine, b.latitude, b.longitude)
             }
             Box(Modifier.weight(1f)) {
                 QuickAction(Icons.Filled.Phone, "Anrufen", Modifier.fillMaxWidth(), enabled = callable.isNotEmpty()) {

@@ -270,6 +270,16 @@
 							<Input id="setTiles" value="{view>/s/map/tileUrl}" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxLength="300"/>
 							<Label text="Quellenangabe" labelFor="setAttribution"/><Input id="setAttribution" value="{view>/s/map/attribution}" maxLength="300"/>
 							<Label text=""/><Text text="Der öffentliche OpenStreetMap-Server ist für geringe Nutzung gedacht. Bei vielen Benutzern einen eigenen oder kommerziellen Kachelserver (HTTPS) eintragen." class="eoMuted"/>
+							<core:Title text="Standort aus der Baustellenadresse"/>
+							<Label text="Standort automatisch ermitteln" labelFor="setGeocoding"/>
+							<Switch id="setGeocoding" state="{view>/s/map/geocodingEnabled}" customTextOn=" " customTextOff=" "/>
+							<Label text="Dienst (Nominatim)" labelFor="setGeocoder"/>
+							<Input id="setGeocoder" value="{view>/s/map/geocoderUrl}" placeholder="https://nominatim.openstreetmap.org" maxLength="300"
+								enabled="{view>/s/map/geocodingEnabled}"/>
+							<Label text="Länder" labelFor="setGeocoderCountries"/>
+							<Input id="setGeocoderCountries" value="{view>/s/map/geocoderCountries}" placeholder="de,at,ch" maxLength="60" width="12rem"
+								enabled="{view>/s/map/geocodingEnabled}"/>
+							<Label text=""/><Text text="Der Server ermittelt den Kartenstandort neuer und geänderter Baustellenadressen im Hintergrund, höchstens eine Anfrage je Sekunde, und merkt sich die Ergebnisse. Von Hand gesetzte Standorte bleiben unverändert. Die Adresse wird dazu an den eingetragenen Dienst übermittelt; der öffentliche Dienst von OpenStreetMap ist für geringe Nutzung gedacht. Ein eigener Nominatim-Server kann eingetragen werden. Länder als Kürzel, kommagetrennt; leer bedeutet weltweit." class="eoMuted"/>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="pdf" text="PDF-Layout">
