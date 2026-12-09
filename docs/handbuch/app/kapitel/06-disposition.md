@@ -96,7 +96,8 @@ ihrer Karte an.
 ## Tagesbesetzung planen
 
 Personen gehören nicht fest zu einer Kolonne. Wer an einem Tag bei welchem Einsatz arbeitet, legt die **Tagesbesetzung**
-fest; die Mitglieder einer Kolonne sind nur der Vorschlag (Stammbesetzung). Auf dem iPhone und iPad planen Sie die
+fest; die Mitglieder einer Kolonne sind nur der Vorschlag (Stammbesetzung). Auf dem iPhone und iPad (Android siehe
+Anhang A3) planen Sie die
 Tagesbesetzung auf einer eigenen Seite, mit denselben Daten wie das Planungs-Cockpit im Web.
 
 **Öffnen:** auf der Heute-Seite unter **Alle Einsätze heute** mit **Besetzung planen**, unter **Mehr** → **Planung** →
@@ -123,7 +124,7 @@ Der Server prüft jede Änderung; seine Hinweise erscheinen oben in der Liste, d
 Planung entscheidet). Ohne Verbindung zeigt die Seite den zuletzt geladenen Stand des Tages; Ein- und Umteilungen werden
 vorgemerkt und beim nächsten Laden gesendet. **Besetzung übernehmen** geht nur mit Verbindung.
 
-> **Hinweis:** In der App für Android ist die Tagesbesetzung noch nicht verfügbar; dort planen Sie sie im Web-Cockpit.
+Die App für Android bietet die Tagesbesetzung mit demselben Umfang (Anhang A3, „Tagesbesetzung planen“).
 
 ## Plan freigeben
 

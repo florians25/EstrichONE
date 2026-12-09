@@ -126,7 +126,12 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   const vouchers = page.locator('[id$="invoiceTable"]');
   const row = vouchers.getByRole('row').filter({ hasText: 'Angebot' }).filter({ hasText: 'Entwurf' });
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button', { name: 'In Lexware Office öffnen' })).toBeVisible();
+  // Entwurf: kein PDF, „In Lexware Office öffnen“ unter „Weitere Aktionen“.
+  await expect(row.getByRole('button', { name: /PDF/ })).toBeDisabled();
+  await row.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  await expect(page.getByRole('menuitem', { name: 'In Lexware Office öffnen' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'PDF herunterladen' })).toBeDisabled();
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: 'test-results/angebot-bauakte.png' });
 
   // Angebot gesendet: „Angebot erstellt“; in Lexware Office angenommen: „Beauftragt“.
@@ -139,10 +144,6 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   expect((await apiCall<{ phase: string }>(page, 'GET', `/api/v1/bauakten/${bauakte}`)).json.phase).toBe('ordered');
 
   // Von Hand „In Ausführung“ über die Statusauswahl (Zahlungen zählen erst ab Beginn der Ausführung).
-  // Das Fenster „Lexware Office“ zuerst schließen; die Adresse nennt es danach nicht mehr.
-  const lexwareDialog = page.getByRole('dialog', { name: /^Lexware Office zu / });
-  await lexwareDialog.getByRole('button', { name: 'Schließen', exact: true }).click();
-  await expect(lexwareDialog).toHaveCount(0);
   await page.reload();
   await page.locator('[id$="statusButton"]').click();
   const choice = page.getByRole('dialog', { name: 'Status der Bauakte' });
@@ -157,7 +158,6 @@ test('Gesendetes Angebot in der Bauakte, Status aus Lexware Office', async ({ pa
   await page.goto(`/bauakten/${bauakte}?abschnitt=rechnungen`);
   await page.locator('[id$="invoiceRefresh"]').click();
   await expect(toast(page)).toContainText('Status mit Lexware Office abgeglichen');
-  await lexwareDialog.getByRole('button', { name: 'Schließen', exact: true }).click();
   await page.reload();
   await expect(page.locator('[id$="reviewStrip"]')).toContainText('Rechnungen vollständig bezahlt, bitte prüfen und abschließen');
   await expect(page.getByRole('button', { name: /Status: Zur Abschlussprüfung/ })).toBeVisible();

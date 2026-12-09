@@ -519,6 +519,15 @@ Unter **Einsätze** sehen Sie alle geplanten Einsätze der Baustelle mit Tag, Ze
   **Anheften**, angeheftete Notizen erscheinen auch in der Übersicht. <kbd>Strg</kbd> + <kbd>Enter</kbd> speichert.
 - **Mit Systemänderungen** zeigt den vollständigen Verlauf, **Nur Notizen** blendet die Systemeinträge aus.
 
+## Lexware Office in der Bauakte
+
+Arbeitet Ihr Betrieb mit Lexware Office und haben Sie das Recht **Belege und Beträge sehen**, steht hinter **Notizen &
+Verlauf** der Reiter **Lexware Office** (vor **Subunternehmer**, das immer der letzte Reiter ist). Er zeigt oben den
+Kontakt des Kunden in Lexware Office mit Abgleichstand und den Links **In Lexware öffnen** und **Zum Kunden**, darunter den
+**Rechnungsplan**, die zugeordneten **Belege** mit **Aktualisieren** und **Beleg zuordnen** sowie **Eingangsbelege und
+Kosten**. Ein Klick auf einen Beleg zeigt ihn als PDF; **Weitere Aktionen** am Zeilenende bietet Herunterladen, In Lexware
+Office öffnen und Zuordnung lösen. Einzelheiten stehen in Kapitel 11 „Lexware Office“.
+
 ## Tagesübersicht und Baustellenkarte
 
 **Auftragsbearbeitung** → **Tagesübersicht** zeigt, was an einem Tag ansteht, standardmäßig heute. Mit den Pfeilen

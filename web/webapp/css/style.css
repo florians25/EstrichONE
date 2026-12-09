@@ -1233,10 +1233,16 @@ li[data-dot] { display: flex; align-items: center; }
 /* Rechnungsplan ohne Erstellen: Beträge als Feldgruppe */
 .eoPlanFields { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 1.5rem; }
 .eoPlanField { min-width: 0; }
-/* Fenster Lexware Office der Bauakte: breit, aber nie breiter als der Bildschirm; Zeilen ohne Umbruch in Status und Aktionen */
-.eoLexwareDialog { max-width: 90vw; }
-.eoLexwareDialog .eoNoWrap { flex-wrap: nowrap; white-space: nowrap; }
-.eoLexwareDialog .sapMListTbl .sapMListTblCell { vertical-align: middle; }
+/* Reiter Lexware Office der Bauakte: Kontakt als ruhige Feldgruppe; Belege einzeilig, Status und Aktionen ohne Umbruch, Aktionen nie abgeschnitten */
+.eoLexwareHead { border-bottom: 1px solid var(--sapGroup_TitleBorderColor); padding-bottom: 0.75rem; }
+.eoLexwareHeadBar.sapMTB { padding: 0; height: auto; min-height: 2.5rem; border-bottom: none; }
+.eoLexwareHeadBar .sapMLnk { margin-inline-start: 1rem; }
+.eoLexwareFields { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem 1.5rem; }
+.eoLexwareFields .eoFieldWide { grid-column: 1 / -1; }
+.eoLexwareVouchers .eoNoWrap { flex-wrap: nowrap; white-space: nowrap; }
+.eoLexwareVouchers .sapMListTblCell:not(.sapMListTblHeaderCell) { vertical-align: middle; }
+.eoLexwareVouchers .sapMObjStatus { overflow: hidden; text-overflow: ellipsis; }
+.eoLexwareVouchers .eoRowActions { overflow: visible; }
 .eoAutoPhaseRules .sapMLIB { padding: 0; }
 
 /* Bestellen: links das Bestell-PDF als Vorschau, rechts die E-Mail an den Lieferanten; schmal untereinander. */

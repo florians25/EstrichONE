@@ -160,6 +160,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path.startsWith("bauakten/") && path.endsWith(".pdf") -> content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
             path == "planning/mine" -> 200 to DemoData.myPlanning(LocalDate.parse(query["from"] ?: LocalDate.now(Dates.zone).toString()))
             path.startsWith("planning/dispatch/") -> 200 to DemoData.dispatch(parts.last())
+            path == "planning/today" -> 200 to planning.today(query["day"] ?: LocalDate.now(Dates.zone).toString())
             path.startsWith("planning/") -> planning.handle(method, parts, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path == "system/notices" -> 200 to if (maintenance) json("announcements" to emptyList<String>(), "maintenance" to mapOf("active" to true,
                 "message" to "Update auf Version 1.1. EstrichONE ist in Kürze wieder verfügbar.", "startsAt" to ApiDate.format(now.minusSeconds(120)),
