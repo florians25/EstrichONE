@@ -57,6 +57,13 @@ struct ContractTests {
         }
     }
 
+    @Test("Tagesbesetzung: Übernahme, Konflikte und Anfrage")
+    func staffing() throws {
+        try checkResponse("StaffingCopyResult", sample: StaffingCopyResult(assignments: 1, rosters: 0, skipped: 0))
+        try checkResponse("StaffingConflict", sample: StaffingConflict(userId: UUID(), kind: .double, text: "x", otherAssignmentId: UUID()))
+        try checkRequest("StaffingCopyRequest", sample: try #require(StaffingCopy.request(.previousWeek, day: "2026-12-09", overwrite: false)))
+    }
+
     @Test("Antworttypen")
     func responses() throws {
         let tokens = Samples.tokens()

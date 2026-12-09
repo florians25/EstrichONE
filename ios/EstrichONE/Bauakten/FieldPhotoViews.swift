@@ -16,14 +16,8 @@ struct FieldPhotoDrafts: View {
                     HStack(spacing: Space.s) {
                         ForEach(Array(photos.enumerated()), id: \.offset) { index, data in
                             ZStack(alignment: .topTrailing) {
-                                Group {
-                                    if let image = UIImage(data: data) {
-                                        Image(uiImage: image).resizable().scaledToFill()
-                                    } else {
-                                        Theme.fill
-                                    }
-                                }
-                                .frame(width: 88, height: 66)
+                                DraftPhotoThumbnail(data: data)
+                                    .frame(width: 88, height: 66)
                                 .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
                                 Button {
                                     photos.remove(at: index)
@@ -62,6 +56,27 @@ struct FieldPhotoDrafts: View {
                 }
                 picked = []
             }
+        }
+    }
+}
+
+/// Vorschau eines vorgemerkten Fotos: einmal klein dekodiert statt bei jedem Neuzeichnen in voller Größe (bis zu 20 Fotos
+/// mit 3000 px kosteten sonst mehrere hundert MB Arbeitsspeicher).
+private struct DraftPhotoThumbnail: View {
+    let data: Data
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Theme.fill
+            }
+        }
+        .task(id: data) {
+            let source = data
+            image = await Task.detached(priority: .userInitiated) { PhotoCompressor.thumbnail(source, maxPixelSize: 264) }.value
         }
     }
 }

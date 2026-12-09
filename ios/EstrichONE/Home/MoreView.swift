@@ -5,7 +5,7 @@ import SwiftUI
 /// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
-        case sync, tasks, dispatch, week, absences, tickets, inbox, chat, security, device, fuel, timesheets
+        case sync, tasks, dispatch, staffing, week, absences, tickets, inbox, chat, security, device, fuel, timesheets
         var id: String { rawValue }
     }
 
@@ -86,6 +86,10 @@ struct MoreView: View {
                             row(canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2")
                         }
                         .accessibilityIdentifier("dispatchRow")
+                        if canPlan {
+                            Button { route = .staffing } label: { row("Tagesbesetzung", symbol: "person.2.badge.gearshape") }
+                                .accessibilityIdentifier("staffingRow")
+                        }
                         Button { route = .week } label: { row("Meine Woche", symbol: "calendar") }
                             .accessibilityIdentifier("weekRow")
                     }
@@ -161,6 +165,7 @@ struct MoreView: View {
                 case .sync: if let sync = model.active?.sync { SyncView(sync: sync) }
                 case .tasks: MyTasksView()
                 case .dispatch: DispatchView()
+                case .staffing: StaffingPlanView()
                 case .week: MyWeekView()
                 case .absences: AbsenceOverviewView()
                 case .tickets: MyTicketsView()
@@ -183,6 +188,7 @@ struct MoreView: View {
                 case .chat: ChatListView()
                 case .approvals: AbsenceOverviewView(opensApprovals: true)
                 case .timesheets: TimesheetListView()
+                case let .staffing(day): StaffingPlanView(initialDay: day)
                 }
             }
             .confirmationDialog("Abmelden?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -253,6 +259,7 @@ struct MoreView: View {
         case "mehr-zuruecksetzen", "mehr-speicher": route = .device
         case let scene? where scene.hasPrefix("postfach"): route = .inbox
         case "disposition": route = .dispatch
+        case let scene? where scene.hasPrefix("besetzung"): route = .staffing
         case "tankbelege", "tankbeleg-neu": route = .fuel
         case "aufgaben": route = .tasks
         case let scene? where scene.hasPrefix("stundenzettel"): route = .timesheets

@@ -40,6 +40,19 @@ enum ShotOptions {
 final class ScreenshotDirector {
     let scenes: [String]
     private(set) var current: String?
+    /// „…-schmal“: Breite, auf die der Screenshot-Modus die App begrenzt (sonst `nil`).
+    private(set) var width: CGFloat?
+
+    /// iPad 13 Zoll quer im geteilten Bildschirm zur Hälfte: noch regulär breit, aber zu schmal für Liste und Inhalt
+    /// nebeneinander (`SplitColumns`). Auf dem 11-Zoll-Simulator hochkant (834 pt) passt diese Breite hinein.
+    nonisolated static let narrowWidth: CGFloat = 678
+
+    /// Zerlegt den Namen einer Szene: „…-quer“ im Querformat, „…-schmal“ in der Breite eines geteilten Bildschirms.
+    nonisolated static func parse(_ scene: String) -> (base: String, landscape: Bool, narrow: Bool) {
+        if scene.hasSuffix("-quer") { return (String(scene.dropLast(5)), true, false) }
+        if scene.hasSuffix("-schmal") { return (String(scene.dropLast(7)), false, true) }
+        return (scene, false, false)
+    }
 
     private init(scenes: [String]) {
         self.scenes = scenes
@@ -90,15 +103,17 @@ final class ScreenshotDirector {
         }
         for scene in scenes {
             // „…-quer“: gleicher Bildschirm im Querformat (iPad; gedreht wird der Simulator vom Skript).
-            let base = scene.hasSuffix("-quer") ? String(scene.dropLast(5)) : scene
-            requestOrientation(landscape: scene.hasSuffix("-quer"))
+            // „…-schmal“: gleicher Bildschirm in der Breite eines geteilten Bildschirms (iPad).
+            let (base, landscape, narrow) = Self.parse(scene)
+            requestOrientation(landscape: landscape)
             prepare(base, model: model())
             if base == "uebertragung" || base == "sync-warteschlange" { await queueSamples(model: model()) }
+            width = narrow && UIDevice.current.userInterfaceIdiom == .pad ? Self.narrowWidth : nil
             current = base
             // iPad: Split-Ansicht lädt Liste und Bauakte nebeneinander, Bereiche und Blätter öffnen sich auf dem
             // CI-Simulator deutlich später (sonst standen noch Platzhalter oder die Übergangsanimation im Bild).
             let padExtra = UIDevice.current.userInterfaceIdiom == .pad ? 1800 : 0
-            try? await Task.sleep(for: .milliseconds(Self.settleMilliseconds(scene) + padExtra))
+            try? await Task.sleep(for: .milliseconds(Self.settleMilliseconds(narrow ? base : scene) + padExtra))
             writeOrientation()
             write("ready:\(scene)")
             var polls = 0
@@ -113,6 +128,7 @@ final class ScreenshotDirector {
             }
         }
         current = nil
+        width = nil
         write("done")
     }
 
@@ -275,3 +291,21 @@ final class ScreenshotDirector {
     }
 }
 #endif
+
+/// Screenshot-Modus (nur Debug): App auf die Breite eines geteilten Bildschirms begrenzen, rechts davon eine graue Fläche
+/// wie für die zweite App. Größenklasse und sicherer Bereich bleiben die des iPad.
+struct ShotWidthFrame: ViewModifier {
+    let width: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let width {
+            content
+                .frame(width: width)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(uiColor: .systemGray3).ignoresSafeArea())
+        } else {
+            content
+        }
+    }
+}
+

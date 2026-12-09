@@ -15,7 +15,8 @@ für Android mit demselben Umfang; beide ändern dieselben Einsätze wie das Pla
   „3 Kolonnen, freigegeben“, „2 Kolonnen, noch nicht freigegeben“ oder „3 Kolonnen, 2 Änderungen seit Freigabe“. Ein
   Tipp öffnet die Tagesansicht. Alle anderen finden **Wer fährt wohin** weiter unten auf der Heute-Seite (iPhone und
   iPad: **Planung**, Android: unter **Morgen**).
-- **Mehr**: Im Abschnitt **Planung** stehen **Disposition** (für Planer) bzw. **Wer fährt wohin** und **Meine Woche**.
+- **Mehr**: Im Abschnitt **Planung** stehen **Disposition** (für Planer) bzw. **Wer fährt wohin** und **Meine Woche**,
+  für Planer außerdem **Tagesbesetzung** (siehe unten).
 - Eine Benachrichtigung zur Planung öffnet die Tagesansicht des betroffenen Tages.
 
 ## Die Tagesansicht
@@ -91,6 +92,39 @@ Android wählen Sie bei der Kolonne **Anpassen** → **Reihenfolge ändern**, zi
 
 Alle Tauschaktionen **gelten nur für den gewählten Tag**. Konflikte, die sich daraus ergeben, zeigt die Kolonne danach in
 ihrer Karte an.
+
+## Tagesbesetzung planen
+
+Personen gehören nicht fest zu einer Kolonne. Wer an einem Tag bei welchem Einsatz arbeitet, legt die **Tagesbesetzung**
+fest; die Mitglieder einer Kolonne sind nur der Vorschlag (Stammbesetzung). Auf dem iPhone und iPad (Android siehe
+Anhang A3) planen Sie die
+Tagesbesetzung auf einer eigenen Seite, mit denselben Daten wie das Planungs-Cockpit im Web.
+
+**Öffnen:** auf der Heute-Seite unter **Alle Einsätze heute** mit **Besetzung planen**, unter **Mehr** → **Planung** →
+**Tagesbesetzung** oder in der Disposition über das Personensymbol oben rechts (öffnet den dort gewählten Tag).
+
+- Oben wechseln die Pfeile zum **Vortag** bzw. **Folgetag**; ein Tipp auf das Datum öffnet den Kalender.
+- Die Einsätze des Tages stehen **nach Kolonne** gruppiert (Einsätze ohne Kolonne zuletzt), jeweils mit Uhrzeit,
+  Bauvorhaben, Tätigkeit und den eingeteilten Personen. **Niemand eingeteilt** und Konflikte wie **bereits eingeteilt**,
+  **abwesend** oder **Termin** stehen in Orange direkt bei der Person.
+- **Person einteilen** öffnet eine Auswahl mit Suche. Sie zeigt zuerst, wer **frei** ist, dann wer **bei einem anderen
+  Einsatz** ist und zuletzt, wer **abwesend** ist, jeweils mit Hinweis. Ist die Person schon bei einer anderen Kolonne
+  eingeteilt, fragt die App, ob Sie sie **zusätzlich einteilen** oder **hierher umsetzen** möchten. Einsätze derselben
+  Kolonne am Tag gelten als Tour und nicht als Doppelbelegung.
+- **Herausnehmen**: auf der Person nach links wischen. **Umsetzen**: lange drücken → **Umsetzen nach** und den Einsatz
+  wählen.
+- Unter **Ohne Einsatz** stehen alle verfügbaren Personen ohne Einsatz an dem Tag, darunter die abwesenden. Das Plus
+  neben einer Person teilt sie einem Einsatz zu.
+- **Besetzung übernehmen** (Symbol oben rechts) übernimmt wie im Web die Besetzung **vom vorherigen Arbeitstag** auf den
+  gewählten Tag oder **aus der Vorwoche** auf die ganze Woche. **Nur leere** lässt bereits besetzte Einsätze unverändert,
+  **Alle ersetzen** überschreibt sie. Kolonnen bekommen die Besetzung des Quelltages, Einsätze ohne Kolonne die Besetzung
+  derselben Baustelle.
+
+Der Server prüft jede Änderung; seine Hinweise erscheinen oben in der Liste, die Einteilung bleibt trotzdem bestehen (die
+Planung entscheidet). Ohne Verbindung zeigt die Seite den zuletzt geladenen Stand des Tages; Ein- und Umteilungen werden
+vorgemerkt und beim nächsten Laden gesendet. **Besetzung übernehmen** geht nur mit Verbindung.
+
+Die App für Android bietet die Tagesbesetzung mit demselben Umfang (Anhang A3, „Tagesbesetzung planen“).
 
 ## Plan freigeben
 

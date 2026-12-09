@@ -123,9 +123,9 @@ struct ReportProblemView: View {
                 Task {
                     var images: [Data] = []
                     for item in items {
-                        if let data = try? await item.loadTransferable(type: Data.self),
-                           let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.8) {
-                            images.append(jpeg)
+                        // Verkleinert (3000 px, JPEG) und abseits des Hauptthreads statt in voller Größe neu zu kodieren.
+                        if let data = try? await item.loadTransferable(type: Data.self), UIImage(data: data) != nil {
+                            images.append(await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value)
                         }
                     }
                     attachments = images

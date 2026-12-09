@@ -10,7 +10,8 @@ import java.time.LocalTime
 /**
  * Planung im Demomodus (wie DemoPlanning.swift): Kolonnen, Mitarbeiter, Fahrzeuge und Einsätze im Arbeitsspeicher.
  * Beantwortet dieselben Endpunkte wie der Server (`/planning/day`, `/planning/batch`, Reihenfolge, Tausch, Vorrat,
- * Fahrzeuge, Freigabe), damit sich „Wer fährt wohin“ und die Schnelldisposition ohne Server ausprobieren lassen.
+ * Fahrzeuge, Freigabe, Tagesbesetzung), damit sich „Wer fährt wohin“, die Schnelldisposition und die Tagesbesetzung ohne
+ * Server ausprobieren lassen.
  * Aufruf nur unter der Sperre des DemoServers.
  */
 internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.zone), private val nowTime: () -> Instant = Instant::now) {
@@ -24,6 +25,8 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
     private data class Assignment(
         var day: String, var crewId: String?, val bauakteId: String, var start: String?, var end: String?, var activity: String, var notes: String?,
         var sequence: Int, var version: Int,
+        /** Tagesbesetzung des Einsatzes; `null` = Besetzung der Kolonne an dem Tag (Vorbesetzung bzw. Stammbesetzung). */
+        var staff: List<String>? = null,
     )
 
     private data class Roster(val members: List<String>, val vehicles: List<String>, val changed: Boolean)
@@ -79,6 +82,9 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
         add(3009, 1, 6003, DemoData.ISARPARK, "07:00:00", null, "Estrich einbringen Haus B", sequence = 1)
         add(3006, 2, 6001, DemoData.ISARPARK, "07:00:00", "09:00:00", "Erstbegehung", sequence = 1)
         add(3007, 3, 6002, DemoData.HALLE, "06:30:00", null, "Estrich einbringen", sequence = 1)
+        // Ohne Kolonne und noch ohne Besetzung (Tagesbesetzung planen).
+        add(3011, 0, null, DemoData.HALLE, "15:00:00", "16:00:00", "Aufmaß Nachtrag Büro", sequence = 1)
+        assignments[id(3011)]?.staff = emptyList()
         assignments.filter { it.value.day == day(0) && it.key != id(3008) }.forEach { released[it.key] = it.value.version }
         // Freigegeben, danach im Büro entfernt (erscheint als „Entfallen“).
         released[id(3010)] = 1
@@ -97,6 +103,7 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
             method == "POST" && p.size == 5 && p[0] == "crews" && p[4] == "swap" -> 200 to swap(p[1], p[3], body)
             method == "POST" && p.size == 3 && p[0] == "days" && p[2] == "swap-crews" -> 200 to swapCrews(p[1], body)
             method == "POST" && p == listOf("releases") -> release(body)
+            method == "POST" && p == listOf("staffing", "copy") -> copyStaffing(body)
             method == "DELETE" && p.size == 2 && p[0] == "releases" -> { releases.remove(p[1]); 204 to null }
             method == "POST" && p.size == 3 && p[0] == "assignments" && p[2] == "next-free-day" -> nextFreeDay(p[1].lowercase())
             else -> null
@@ -135,7 +142,7 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
             a.version -> null
             else -> "changed"
         }
-        val members = crew?.let { roster(it, a.day).members }.orEmpty()
+        val members = staff(a)
         val cars = crew?.let { roster(it, a.day).vehicles }.orEmpty()
         return mapOf(
             "assignmentId" to id, "order" to order, "sequence" to a.sequence, "startTime" to a.start, "endTime" to a.end, "kind" to "screed",
@@ -162,8 +169,10 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
                 "warnings" to warnings(crew, day),
             )
         }
-        val rostered = crews.flatMap { roster(it, day).members }.toSet()
-        val free = people.keys.filter { it !in rostered && absence(it, day) == null }.sortedBy { people[it] }
+        val busy = assignments.values.filter { it.day == day }.flatMap { staff(it) }.toSet()
+        val free = people.keys.filter { it !in busy && absence(it, day) == null }.sortedBy { people[it] }
+        val single = assignments.entries.filter { it.value.crewId == null && it.value.day == day }
+            .sortedWith(compareBy({ it.value.start ?: "99" }, { it.value.sequence }))
         val absent = people.keys.filter { absence(it, day) != null }
         val changed = assignments.count { it.value.day == day && released[it.key] != it.value.version }
         val removed = if (day == today.toString() && releases[day] != null) {
@@ -180,7 +189,8 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
         return json(
             "day" to day, "holiday" to null, "release" to release, "canPlan" to true,
             "myCrewIds" to crews.filter { DemoData.USER_ID in roster(it, day).members }.map { it.id },
-            "crews" to crewJson, "withoutCrew" to emptyList<Any>(),
+            "crews" to crewJson,
+            "withoutCrew" to single.mapIndexed { index, entry -> stop(entry.key, entry.value, index + 1, null) },
             "absent" to absent.map { mapOf("id" to it, "name" to people[it], "absenceNote" to absence(it, day)) },
             "free" to free.map { mapOf("id" to it, "name" to people[it]) },
         )
@@ -209,6 +219,7 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
         val dryRun = body.bool("dryRun") ?: false
         val backup = assignments.mapValues { it.value.copy() }
         val touched = mutableListOf<Pair<String?, String>>()
+        val staffed = mutableListOf<String>()
         for (op in operations) {
             val id = op.str("id")?.lowercase() ?: continue
             when (op.str("op")) {
@@ -229,6 +240,12 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
                         a.start = op.str("startTime")
                         a.end = op.str("endTime")
                     }
+                    if (op.containsKey("staffUserIds")) {
+                        a.staff = op.strings("staffUserIds").map { it.lowercase() }
+                        a.version += 1
+                        staffed += id
+                        continue
+                    }
                     a.sequence = 99
                     a.version += 1
                     touched += a.crewId to a.day
@@ -236,7 +253,7 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
                 "delete" -> if (assignments.remove(id) == null) return notFound(if (dryRun) backup else null)
             }
         }
-        val found = touched.flatMap { (crewId, day) -> crews.firstOrNull { it.id == crewId }?.let { warnings(it, day) }.orEmpty() }.distinct().sorted()
+        val found = staffed.flatMap { id -> assignments[id]?.let { a -> conflicts(id, a).map { it["text"] as String } }.orEmpty() } + touched.flatMap { (crewId, day) -> crews.firstOrNull { it.id == crewId }?.let { warnings(it, day) }.orEmpty() }.distinct().sorted()
         if (dryRun) {
             assignments.clear()
             assignments.putAll(backup)
@@ -353,6 +370,92 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
             it.version += 1
         }
         return dayPlan(day)
+    }
+
+    // Tagesbesetzung
+
+    /** Wer im Einsatz eingeteilt ist: eigene Besetzung, sonst die Besetzung der Kolonne an dem Tag. */
+    private fun staff(a: Assignment): List<String> {
+        a.staff?.let { return it }
+        val crew = crews.firstOrNull { it.id == a.crewId } ?: return emptyList()
+        return roster(crew, a.day).members
+    }
+
+    /** Konflikte eines Einsatzes wie auf dem Server: abwesend, doppelt (andere Kolonne am selben Tag). */
+    private fun conflicts(id: String, a: Assignment): List<Map<String, Any?>> = staff(a).flatMap { person ->
+        val name = people[person].orEmpty()
+        val list = mutableListOf<Map<String, Any?>>()
+        absence(person, a.day)?.let { note ->
+            list += mapOf("userId" to person, "kind" to "absence", "text" to "$name ist im $note.", "otherAssignmentId" to null)
+        }
+        assignments.filter { (otherId, other) -> otherId != id && other.day == a.day && person in staff(other) }.forEach { (otherId, other) ->
+            if (other.crewId != null && other.crewId == a.crewId) return@forEach
+            list += mapOf("userId" to person, "kind" to "double", "text" to "$name ist an diesem Tag mehrfach eingeplant.", "otherAssignmentId" to otherId)
+        }
+        list
+    }
+
+    /** `GET /planning/today?day=`: Tagesübersicht mit Besetzung, Abwesenden und Personen ohne Einsatz (Planungsrecht). */
+    fun today(rawDay: String): JsonObject {
+        val day = normalizeDay(rawDay)
+        val jobs = assignments.entries.filter { it.value.day == day }.sortedWith(compareBy({ it.value.start ?: "99" }, { it.value.sequence }))
+        val items = jobs.mapIndexed { index, (id, a) ->
+            val site = sites[a.bauakteId]
+            val crew = crews.firstOrNull { it.id == a.crewId }
+            val team = staff(a)
+            val found = conflicts(id, a)
+            val warnings = found.map { it["text"] as String } + if (team.isEmpty()) listOf("Noch niemand eingeteilt.") else emptyList()
+            mapOf(
+                "assignmentId" to id, "day" to day, "order" to index + 1, "startTime" to a.start, "endTime" to a.end, "kind" to "screed",
+                "activity" to a.activity, "bauakteId" to a.bauakteId, "number" to site?.number, "title" to (site?.title ?: ""), "address" to site?.address,
+                "latitude" to site?.latitude, "longitude" to site?.longitude, "navigationUrl" to null, "siteContactName" to site?.contactName,
+                "siteContactPhone" to site?.contactPhone, "notes" to a.notes, "people" to team.map { mapOf("id" to it, "name" to people[it]) },
+                "resources" to emptyList<Any>(), "crewId" to crew?.id, "crewName" to crew?.name, "crewColor" to crew?.color, "warnings" to warnings,
+                "conflicts" to found, "change" to null, "isMine" to (DemoData.USER_ID in team), "version" to a.version,
+            )
+        }
+        val busy = jobs.flatMap { staff(it.value) }.toSet()
+        val absent = people.keys.filter { absence(it, day) != null }.sortedBy { people[it] }
+        val free = people.keys.filter { it !in busy && absence(it, day) == null }.sortedBy { people[it] }
+        val overview = mapOf(
+            "assignments" to items, "unstaffed" to items.count { (it["people"] as List<*>).isEmpty() },
+            "withConflicts" to items.count { (it["conflicts"] as List<*>).isNotEmpty() },
+            "absent" to absent.map { mapOf("id" to it, "name" to people[it], "absenceNote" to absence(it, day)) },
+            "free" to free.map { mapOf("id" to it, "name" to people[it]) },
+        )
+        return json("day" to day, "holiday" to null, "released" to (releases[day] != null), "myAbsence" to null, "mine" to emptyList<Any>(),
+            "upcoming" to emptyList<Any>(), "overview" to overview, "canPlan" to true)
+    }
+
+    /** `POST /planning/staffing/copy`: Besetzung der Kolonnen vom Quelltag auf ihre Einsätze am Zieltag übernehmen. */
+    private fun copyStaffing(body: JsonObject): Pair<Int, Any?> {
+        val sourceFrom = ApiDate.day(body.str("sourceFrom"))
+        val targetFrom = ApiDate.day(body.str("targetFrom"))
+        if (sourceFrom == null || targetFrom == null) {
+            return 400 to json("status" to 400, "title" to "Ungültiger Zeitraum", "detail" to "Zeitraum prüfen.", "code" to "INVALID_RANGE")
+        }
+        val days = ((body["days"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 1).coerceIn(1, 14)
+        val overwrite = body.bool("overwrite") ?: false
+        var changed = 0
+        var skipped = 0
+        for (offset in 0 until days) {
+            val from = sourceFrom.plusDays(offset.toLong()).toString()
+            val to = targetFrom.plusDays(offset.toLong()).toString()
+            for (crew in crews) {
+                val source = assignments.values.filter { it.crewId == crew.id && it.day == from }.flatMap { staff(it) }.distinct()
+                if (source.isEmpty()) continue
+                assignments.values.filter { it.crewId == crew.id && it.day == to }.forEach { job ->
+                    if (staff(job).isNotEmpty() && !overwrite) {
+                        skipped++
+                    } else {
+                        job.staff = source
+                        job.version += 1
+                        changed++
+                    }
+                }
+            }
+        }
+        return 200 to json("assignments" to changed, "rosters" to 0, "skipped" to skipped)
     }
 
     private fun minutes(time: String?): Int? {

@@ -31,7 +31,8 @@ danach alles Weitere. Von oben nach unten:
 5. **Alle Einsätze heute** (nur mit dem Recht zur Planung, z. B. Disposition und Bauleitung): jeder Einsatz des Tages
    mit Uhrzeit, Baustelle und Tagesbesetzung. **Niemand eingeteilt** steht in Rot, Hinweise wie doppelt eingeteilt oder
    abwesend in Orange; darunter, wer heute **ohne Einsatz** ist. Unter der Liste fasst eine Zeile zusammen, z. B.
-   „6 Einsätze, 1 ohne Besetzung“.
+   „6 Einsätze, 1 ohne Besetzung“. **Besetzung planen** öffnet die Tagesbesetzung, in der Sie Personen je Tag den
+   Einsätzen zuteilen (Kapitel 6, „Tagesbesetzung planen“).
 6. **Hinweise**: was heute Aufmerksamkeit braucht, Wichtiges zuerst. **Meine Aufgaben** (offen, offene Mängel in Rot),
    **Anträge genehmigen** (für Genehmiger, wenn Urlaubsanträge warten), **Stundenzettel**, die auf Sie warten (Büro: mit
    gepflegtem Akkord zurück; Akkordpflege: zur Akkordpflege übergeben), **Material** (offene Positionen der heutigen
