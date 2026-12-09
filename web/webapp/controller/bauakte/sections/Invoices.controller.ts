@@ -4,7 +4,8 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { del, get } from "../../../util/api";
 import { date, dateTime } from "../../../util/format";
-import EventBus from "sap/ui/core/EventBus";
+import Menu from "sap/m/Menu";
+import MenuItem from "sap/m/MenuItem";
 import {
 	bauakteLexwareBlock, euro, pdfAvailable, PDF_DRAFT_HINT, purchasePdfPath, voucherNumber, voucherPdfPath, voucherStatus, voucherSummary, voucherTitle, voucherTypeText, type BauakteLexware,
 	type LexwareVoucher,
@@ -24,9 +25,9 @@ import { date as day, money } from "../../../util/format";
 import { downloadVoucherPdf, openAssignVoucherDialog, openExternal, openVoucherPdf, type VoucherPdf } from "../../../util/lexwareDialogs";
 
 /**
- * Fenster „Lexware Office“ der Bauakte (Schaltfläche „Lexware“ im Kopf): Kontakt des Kunden in Lexware Office, Rechnungsplan,
- * Rechnungen und Angebote der Bauakte aus Lexware Office (nur Anzeige): Art, Nummer, Datum, Betrag und Status, der Beleg
- * als PDF, „In Lexware öffnen“ und die Zuordnung vorhandener Belege. Erstellt und bearbeitet werden Belege ausschließlich in Lexware Office.
+ * Reiter „Lexware Office“ der Bauakte: Kontakt des Kunden in Lexware Office, Rechnungsplan, Belege der Bauakte aus Lexware Office
+ * (Art, Nummer, Datum, Betrag und Status, der Beleg als PDF, „In Lexware öffnen“, Zuordnen und Lösen) sowie Eingangsbelege und Kosten.
+ * Erstellt und bearbeitet werden Belege in Lexware Office (bzw. mit Modul Verkauf im Belegeditor).
  * @namespace estrichone.controller.bauakte.sections
  */
 export default class Invoices extends SectionBase {
@@ -48,14 +49,8 @@ export default class Invoices extends SectionBase {
 		await Promise.all([this.loadPlan(), this.loadCosts()]);
 	}
 
-	/** Ablagefläche der Eingangsbelege; das Fenster kann beim erneuten Öffnen neu zeichnen, dann neu anmelden. */
+	/** Ablagefläche der Eingangsbelege; der Reiter kann neu zeichnen, dann neu anmelden. */
 	private dropTarget: HTMLElement | null = null;
-
-	/** Vor jedem Seitenwechsel aus dem Fenster heraus (Belegeditor, Kunde, Eingangsbelege) das Fenster schließen. */
-	protected nav(path: string, replace = false): void {
-		EventBus.getInstance().publish("bauakte", "lexwareClose", { id: this.bauakteId });
-		super.nav(path, replace);
-	}
 
 	onToLexwareCustomer(): void {
 		const customerId = this.inv().getProperty("/lx/customerId") as string;
@@ -257,25 +252,43 @@ export default class Invoices extends SectionBase {
 		return (e.getSource() as Control).getBindingContext("inv")?.getObject() as LexwareVoucher;
 	}
 
-	onOpen(e: Event): void {
-		openExternal(this.row(e).url);
-	}
-
-	private pdf(e: Event): VoucherPdf {
-		const v = this.row(e);
+	private pdf(v: LexwareVoucher): VoucherPdf {
 		return { path: voucherPdfPath({ bauakteId: this.bauakteId, linkId: v.id }), title: voucherTitle(v), lexwareUrl: v.url };
 	}
 
+	/** PDF-Schaltfläche oder Klick auf die Zeile (nur wenn Lexware Office ein PDF bereitstellt). */
 	onPdf(e: Event): void {
-		void openVoucherPdf(this.pdf(e));
+		void openVoucherPdf(this.pdf(this.row(e)));
 	}
 
-	onDownload(e: Event): void {
-		void downloadVoucherPdf(this.pdf(e));
-	}
-
-	async onUnassign(e: Event): Promise<void> {
+	/** „Weitere Aktionen“ einer Zeile: Herunterladen, In Lexware Office öffnen, Zuordnung lösen (je nach Recht). */
+	onRowMenu(e: Event): void {
+		const source = e.getSource() as Control;
 		const v = this.row(e);
+		const m = this.inv();
+		const pdf = pdfAvailable(v);
+		const menu = new Menu({
+			title: `${voucherTypeText(v.type)} ${voucherNumber(v)}`,
+			items: [
+				...(m.getProperty("/canOpen") === true ? [new MenuItem({ key: "download", text: "PDF herunterladen", icon: "sap-icon://download", enabled: pdf,
+					tooltip: pdf ? "" : PDF_DRAFT_HINT })] : []),
+				new MenuItem({ key: "open", text: "In Lexware Office öffnen", icon: "sap-icon://action", tooltip: "Öffnet den Beleg in Lexware Office (neues Fenster)" }),
+				...(m.getProperty("/canAssign") === true ? [new MenuItem({ key: "unassign", text: "Zuordnung zur Bauakte lösen", icon: "sap-icon://broken-link",
+					startsSection: true, tooltip: "Der Beleg bleibt in Lexware Office unverändert" })] : []),
+			],
+			itemSelected: (selected) => {
+				const key = (selected.getParameter("item") as MenuItem | undefined)?.getKey();
+				if (key === "download") void downloadVoucherPdf(this.pdf(v));
+				else if (key === "open") openExternal(v.url);
+				else if (key === "unassign") void this.unassign(v);
+			},
+			closed: () => setTimeout(() => menu.destroy(), 0),
+		});
+		this.v().addDependent(menu);
+		menu.openBy(source, false);
+	}
+
+	private async unassign(v: LexwareVoucher): Promise<void> {
 		if (!await this.confirm(`Zuordnung von ${voucherTypeText(v.type)} ${voucherNumber(v)} zu dieser Bauakte lösen? Der Beleg bleibt in Lexware Office unverändert bestehen.`,
 			{ action: "Lösen", danger: true })) return;
 		if (await this.run(async () => { await del(`bauakten/${this.bauakteId}/lexware/vouchers/${v.id}`); return true; }, "Zuordnung gelöst")) await this.reload();
