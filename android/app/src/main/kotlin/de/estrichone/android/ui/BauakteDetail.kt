@@ -571,9 +571,11 @@ private fun textRank(block: de.estrichone.core.FreeText.Block): Int = if (block.
 /** Bemerkungen (description der Bauakte): immer sichtbar, auch leer („Keine Bemerkungen“), und direkt bearbeitbar. */
 @Composable
 private fun Remarks(b: Bauakte, viewOnly: Boolean) {
-    val nav = LocalNav.current
     val text = b.description?.trim()?.takeIf { it.isNotEmpty() }
-    val edit = if (viewOnly) null else ({ nav.push(Route.Basics(b.id, "texts")) })
+    // Nur die Bemerkungen bearbeiten (Blatt), nicht die gesamten Basisdaten.
+    var editing by remember(b.id) { mutableStateOf(false) }
+    if (editing) SectionEditSheet(b.id, BauakteSection.Remarks) { editing = false }
+    val edit = if (viewOnly) null else ({ editing = true })
     SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (viewOnly) null else if (text == null) "Hinzufügen" else "Bearbeiten",
         onAction = { edit?.invoke() })
     if (text != null) {
@@ -596,11 +598,19 @@ private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean)
     val schema = remember(b.id) { session.service.schema("bauakte") }
     val blocks = remember(b) { de.estrichone.core.FreeText.blocks(b, schema).sortedBy { textRank(it) } }
     val pinned by session.local(b.id) { session.service.notes(b.id).filter { it.isPinned } }
+    // Hinweise und Zugang als eigenes Blatt, weitere Freitexte des Büros wie ein einzelnes Feld der Wichtigsten Angaben.
+    var editingNotes by remember(b.id) { mutableStateOf(false) }
+    var editingField by remember(b.id) { mutableStateOf<de.estrichone.core.FormField?>(null) }
+    if (editingNotes) SectionEditSheet(b.id, BauakteSection.SiteNotes) { editingNotes = false }
+    editingField?.let { field -> QuickFieldDialog(b.id, field) { editingField = null } }
     if (blocks.isNotEmpty() || pinned.isNotEmpty()) {
         SectionHeader("Hinweise")
         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
             blocks.forEach { block ->
-                FreeTextCard(block, onEdit = if (viewOnly) null else ({ nav.push(Route.Basics(b.id, "texts")) }))
+                val field = schema?.fields?.firstOrNull { it.key == block.key && block.fromSchema }
+                FreeTextCard(block, onEdit = if (viewOnly) null else ({
+                    if (field != null) editingField = field else if (block.key == "siteNotes") editingNotes = true else nav.push(Route.Basics(b.id, "texts"))
+                }))
             }
             pinned.forEach { note ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tones.infoSoft).clickable { nav.push(Route.Area(b.id, AreaKind.Notes)) }
@@ -695,7 +705,11 @@ private fun KeyData(session: Session, b: Bauakte) {
         listOfNotNull(if (rooms.size == 1) "1 Raum" else "${rooms.size} Räume",
             area.takeIf { it > 0 }?.let { String.format(java.util.Locale.GERMANY, "%.1f m²", it) }).joinToString(", ")
     }
-    SectionHeader("Wichtigste Angaben", action = if (LocalViewOnly.current) null else "Bearbeiten", onAction = { nav.push(Route.Basics(b.id, "object")) })
+    // Nur die Wichtigsten Angaben bearbeiten (Blatt); ohne festgelegte Felder die Basisdaten im Schritt Objekt.
+    var editingFacts by remember(b.id) { mutableStateOf(false) }
+    if (editingFacts) SectionEditSheet(b.id, BauakteSection.KeyFacts) { editingFacts = false }
+    SectionHeader("Wichtigste Angaben", action = if (LocalViewOnly.current) null else "Bearbeiten",
+        onAction = { if (keyFields.isNotEmpty()) editingFacts = true else nav.push(Route.Basics(b.id, "object")) })
     SectionCard(Modifier.testTag("keyFacts")) {
         if (facts.isEmpty() && rest.isEmpty() && roomsText == null) {
             RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id)) })
@@ -752,10 +766,15 @@ private fun SiteConditionsCard(session: Session, b: Bauakte) {
     val ids = mixing?.photoKey?.let { key -> (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.orEmpty()
     val viewOnly = LocalViewOnly.current
     if (lines.isEmpty() && ids.isEmpty() && viewOnly) return
-    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = { nav.push(Route.Basics(b.id, "conditions")) })
+    // Nur die Baustellenbedingungen bearbeiten (Blatt); ohne Formular die Basisdaten im Schritt Bedingungen.
+    var editing by remember(b.id) { mutableStateOf(false) }
+    if (editing) SectionEditSheet(b.id, BauakteSection.Conditions) { editing = false }
+    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten",
+        onAction = { if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions")) })
     SectionCard(Modifier.testTag("siteConditions")) {
         if (lines.isEmpty() && ids.isEmpty()) {
-            RowItem("Baustellenbedingungen erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id, "conditions")) })
+            RowItem("Baustellenbedingungen erfassen", titleColor = MaterialTheme.colorScheme.primary,
+                onClick = { if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions")) })
         }
         lines.forEachIndexed { index, line ->
             if (index > 0) RowDivider(16.dp)

@@ -523,7 +523,7 @@ fun BasicsFieldInput(field: FormField, guide: BasicsGuide, lists: ValueLists, va
 
 /** Werteliste als große Kacheln (zwei bis vier je Zeile, je nach Breite); erneutes Antippen hebt die Auswahl auf. */
 @Composable
-private fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
+internal fun ChoiceTiles(options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = (maxWidth / 150.dp).toInt().coerceIn(2, 4)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

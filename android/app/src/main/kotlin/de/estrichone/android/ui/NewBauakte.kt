@@ -42,9 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -79,7 +76,6 @@ import de.estrichone.core.FormField
 import de.estrichone.core.FormSchema
 import de.estrichone.core.FreeText
 import de.estrichone.core.NewCustomer
-import de.estrichone.core.ValueLists
 import de.estrichone.core.display
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,12 +86,25 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.serialization.json.JsonNull
+import de.estrichone.core.BasicsStep
+import de.estrichone.core.BasicsGuide
+import androidx.window.core.layout.WindowWidthSizeClass
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
 
 /** Schritte der Anlage (wie iOS): Kunde, Baustelle, Objekt und Estrich, Baustellenbedingungen, Termine, Abschluss mit Freitexten. */
 enum class NewBauakteStep(val title: String, val question: String, val hint: String) {
     Customer("Kunde", "Für wen bauen wir?", "Vorhandenen Kunden suchen oder neu erfassen, auch ohne Verbindung."),
     Site("Baustelle", "Wo ist die Baustelle?", "Bezeichnung, Art und Adresse."),
-    Project("Objekt", "Was wird gebaut?", "Objekt, Fläche, Geschosse und Estrich. Alles optional und später ergänzbar."),
+    Project("Objekt", "Was wird gebaut?", "Objekt, Fläche, Geschosse und Estrich. Antippen genügt, Zahlen mit Plus und Minus. Alles später ergänzbar."),
     Conditions("Bedingungen", "Wie sieht es vor Ort aus?", "Zugang, Mischplatz mit Fotos, Anlieferung, Wasser und Strom, Restsand."),
     Schedule("Termine", "Wann wünscht der Kunde?", "Wunschtermin und Priorität. Die Ausführung ergibt sich aus der Einsatzplanung."),
     Details("Abschluss", "Alles richtig?", "Hinweise und Beschreibung ergänzen, dann anlegen. Übertragen wird beim nächsten Abgleich."),
@@ -106,9 +115,21 @@ object NewBauaktePreset {
     var step: NewBauakteStep? = null
 }
 
+/** Schritt der Basisdaten mit denselben Feldern wie dieser Schritt der Anlage. */
+private val NewBauakteStep.basicsStep: BasicsStep?
+    get() = when (this) {
+        NewBauakteStep.Project -> BasicsStep.Object
+        NewBauakteStep.Conditions -> BasicsStep.Conditions
+        NewBauakteStep.Schedule -> BasicsStep.Schedule
+        NewBauakteStep.Details -> BasicsStep.Texts
+        else -> null
+    }
+
 /**
  * Neue Bauakte als geführter Ablauf im Vollbild (offline möglich). Nicht wegwischbar: Die Zurück-Geste führt einen Schritt zurück
- * und fragt im ersten Schritt nach, wenn schon etwas erfasst ist; „Abbrechen“ (X oben) fragt ebenso nach.
+ * und fragt im ersten Schritt nach, wenn schon etwas erfasst ist; „Abbrechen“ (X oben) fragt ebenso nach. Eingaben wie bei
+ * „Basisdaten erfassen“ ([BasicsFieldInput]): Kacheln für Wertelisten und Ja/Nein, Plus und Minus für Zahlen, Kalender für Termine.
+ * Tablet (ab 840 dp): Schritte links, der Schritt rechts in lesbarer Breite.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,11 +156,10 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
     var error by remember { mutableStateOf<String?>(null) }
     var confirmCancel by remember { mutableStateOf(false) }
     val schema = remember { session.service.schema("bauakte") }
+    val guide = remember(schema) { schema?.let(::BasicsGuide) }
     val lists = remember { session.service.valueLists() }
-    val parts = remember(schema) { schema?.creationParts() }
-    // Werte des Bauvorhabens nach Feldschlüssel: Texte (auch Zahlen, Auswahl, Datum) und Ja/Nein (null = keine Angabe).
-    val texts = remember { mutableStateMapOf<String, String>().apply { if (preset != null) putAll(NewBauakteDemo.texts(preset)) } }
-    val flags = remember { mutableStateMapOf<String, Boolean?>().apply { if (preset != null) putAll(NewBauakteDemo.flags(preset)) } }
+    // Werte des Bauvorhabens wie in „Basisdaten erfassen“ (eigene Felder unter `custom`).
+    var values by remember { mutableStateOf(if (preset != null) NewBauakteDemo.values(preset) else emptyMap()) }
     // Fotos zu Feldern (Mischplatz), nach dem Anlegen gespeichert.
     val photoDrafts = remember { mutableStateMapOf<String, List<ByteArray>>() }
     var pickingFor by remember { mutableStateOf<String?>(null) }
@@ -159,11 +179,10 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
     val lexwareState = remember { LexwareCheckState() }
     var imported by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    fun shown(field: FormField): Boolean = field.showIf?.let { owner -> schema?.fields?.any { it.key == owner } != true || flags[owner] == true } ?: true
-    fun project(): Map<String, JsonElement> = buildProject(schema, texts, flags, ::shown)
+    fun shown(field: FormField): Boolean = schema?.isShown(field, values) ?: true
+    fun project(): Map<String, JsonElement> = creationProject(schema, values)
     fun hasInput(): Boolean = title.isNotBlank() || customerId != null || newCustomer || street.isNotBlank() || city.isNotBlank() ||
-        texts.values.any { it.isNotBlank() } || flags.values.any { it != null } || siteNotes.isNotBlank() || description.isNotBlank() ||
-        photoDrafts.values.any { it.isNotEmpty() }
+        project().isNotEmpty() || siteNotes.isNotBlank() || description.isNotBlank() || photoDrafts.values.any { it.isNotEmpty() }
     /** Pflichtangaben bis einschließlich [upTo]: Kunde und Bezeichnung (weitere Pflichtfelder prüft der Server). */
     fun problem(upTo: NewBauakteStep): String? {
         if (customerId == null && !(newCustomer && customerName.isNotBlank())) return "Bitte einen Kunden wählen oder neu anlegen."
@@ -214,6 +233,199 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
     fun cancel() {
         if (hasInput()) confirmCancel = true else onDismiss()
     }
+    /** Schrittliste (Tablet): zurück jederzeit, nach vorn nur mit den Pflichtangaben davor. */
+    fun jump(target: NewBauakteStep) {
+        if (target.ordinal > step.ordinal) {
+            val before = NewBauakteStep.entries[target.ordinal - 1]
+            problem(before)?.let { error = it; return }
+        }
+        error = null
+        step = target
+    }
+
+    /** Felder eines Schritts in denselben Karten wie „Basisdaten erfassen“; Fotos zum Feld werden vorgemerkt. */
+    @Composable
+    fun FieldCards(item: BasicsStep) {
+        val g = guide ?: return
+        g.groups(item).forEach { group ->
+            val fields = group.fields.filter(::shown)
+            if (fields.isEmpty()) return@forEach
+            Text(group.label, style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
+            SectionCard(padding = PaddingValues(16.dp)) {
+                fields.forEachIndexed { index, field ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(vertical = 12.dp), color = tones.separator)
+                    BasicsFieldInput(field, g, lists, values, null, onChange = { values = it }, onCamera = null)
+                    if (field.photoKey != null) {
+                        Spacer(Modifier.height(8.dp))
+                        FieldPhotoDrafts(field.label, photoDrafts[field.key].orEmpty(),
+                            onAdd = { pickingFor = field.key; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onRemove = { index -> photoDrafts[field.key] = photoDrafts[field.key].orEmpty().filterIndexed { i, _ -> i != index } })
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun StepContent() {
+        when (step) {
+            NewBauakteStep.Customer -> {
+                ChoiceTiles(listOf("search" to "Kunde suchen", "new" to "Neuer Kunde"), if (newCustomer) "new" else "search") { key ->
+                    if (key == "new" && !newCustomer) { newCustomer = true; customerName = customerSearch.trim() }
+                    if (key == "search") newCustomer = false
+                }
+                if (!newCustomer) {
+                    val chosen = contacts.firstOrNull { it.id == customerId }
+                    val fromLexware = imported?.takeIf { it.first == customerId }
+                    if (chosen == null && fromLexware != null) {
+                        SectionCard {
+                            RowItem(fromLexware.second, icon = Icons.Filled.PersonAdd, subtitle = "Aus Lexware Office übernommen", trailing = {
+                                IconButton(onClick = { customerId = null; imported = null }) { Icon(Icons.Filled.Close, "Kunde entfernen") }
+                            })
+                        }
+                    } else if (chosen != null) {
+                        SectionCard {
+                            RowItem(chosen.name, icon = Icons.Filled.PersonAdd, subtitle = chosen.subtitle, trailing = {
+                                IconButton(onClick = { customerId = null }) { Icon(Icons.Filled.Close, "Kunde entfernen") }
+                            })
+                        }
+                    } else {
+                        SearchField(customerSearch, { customerSearch = it }, "Kunde suchen: Name, Nummer, Ort")
+                        if (customerSearch.isNotBlank()) {
+                            val found = contacts.filter { it.matches(customerSearch) }.take(5)
+                            if (found.isEmpty()) Secondary("Kein Kunde gefunden. Mit „Neuer Kunde“ erfassen.")
+                            else SectionCard {
+                                found.forEachIndexed { i, c ->
+                                    if (i > 0) RowDivider(16.dp)
+                                    RowItem(c.name, subtitle = c.subtitle, onClick = { customerId = c.id; customerSearch = "" })
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    val similar = remember(customerName) { duplicates(contacts, customerName, city) }
+                    if (similar.isNotEmpty()) {
+                        Banner("Ähnliche Kunden vorhanden. Bitte prüfen.", Icons.Filled.PersonAdd, tones.warning, tones.warningSoft)
+                        SectionCard {
+                            similar.forEachIndexed { i, c ->
+                                if (i > 0) RowDivider(16.dp)
+                                RowItem(c.name, subtitle = c.subtitle, value = "Übernehmen", onClick = { customerId = c.id; newCustomer = false })
+                            }
+                        }
+                    }
+                    Text("Neuer Kunde", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
+                    SectionCard(padding = PaddingValues(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            InputLabel("Art")
+                            ChoiceTiles(listOf("person" to "Privatperson", "company" to "Firma"), if (company) "company" else "person") { company = it == "company" }
+                            InputLabel(if (company) "Firmenname *" else "Vor- und Nachname *")
+                            OutlinedTextField(customerName, { customerName = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("newCustomerName"),
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                            InputLabel("Telefon")
+                            OutlinedTextField(phone, { phone = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("optional") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                            Secondary("Die Kundennummer wird automatisch vergeben.")
+                            if (modules.lexwareOn) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 52.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Mit Lexware Office abgleichen")
+                                        Secondary("Aus: Der Kunde bleibt nur in EstrichONE.")
+                                    }
+                                    Switch(lexwareSync, { lexwareSync = it })
+                                }
+                            }
+                        }
+                    }
+                    LexwareCustomerCheck(session, lexwareState, customerName, company, street, postalCode, city, phone,
+                        onImported = { id, name -> imported = id to name; customerId = id; newCustomer = false; error = null },
+                        onUnchecked = { submit(uncheckedConfirmed = true) })
+                }
+            }
+            NewBauakteStep.Site -> {
+                Text("Bauvorhaben", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
+                SectionCard(padding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InputLabel("Bezeichnung *")
+                        OutlinedTextField(title, { title = it }, placeholder = { Text("z. B. EFH Müller, Neubau") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("newTitle"), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                        val suggestion = listOf(street, city).filter { it.isNotBlank() }.joinToString(", ")
+                        if (title.isBlank() && street.isNotBlank()) {
+                            TextButton(onClick = { title = suggestion }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Vorschlag übernehmen: $suggestion") }
+                        }
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = tones.separator)
+                        InputLabel("Art")
+                        ChoiceTiles(BauakteTemplate.entries.map { it.key to it.title }, template.key) { key ->
+                            BauakteTemplate.entries.firstOrNull { it.key == key }?.let { template = it }
+                        }
+                    }
+                }
+                Text("Adresse der Baustelle", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
+                SectionCard(padding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val chosen = contacts.firstOrNull { it.id == customerId }
+                        if (chosen != null && street.isBlank() && city.isBlank() && (chosen.street != null || chosen.city != null)) {
+                            OutlinedButton(onClick = { street = chosen.street ?: ""; postalCode = chosen.postalCode ?: ""; city = chosen.city ?: "" },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("newUseCustomerAddress")) { Text("Adresse des Kunden übernehmen") }
+                        }
+                        InputLabel("Straße und Hausnummer")
+                        OutlinedTextField(street, { street = it }, singleLine = true, placeholder = { Text("z. B. Birkenweg 14") }, modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(0.35f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                InputLabel("PLZ")
+                                OutlinedTextField(postalCode, { postalCode = it.filter(Char::isDigit).take(5) }, singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                            }
+                            Column(Modifier.weight(0.65f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                InputLabel("Ort")
+                                OutlinedTextField(city, { city = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                            }
+                        }
+                    }
+                }
+                Secondary("Die Nummer vergibt der Server beim nächsten Abgleich. Ohne Verbindung wird die Bauakte auf dem Gerät gespeichert.")
+            }
+            NewBauakteStep.Project, NewBauakteStep.Conditions, NewBauakteStep.Schedule -> {
+                val item = step.basicsStep!!
+                if (guide == null) Secondary("Ohne Formular der Stammdaten lassen sich die Basisdaten nach dem Anlegen erfassen.")
+                else if (guide.groups(item).isEmpty()) Secondary("Für diesen Schritt sind im Formular Ihres Betriebs keine Felder vorgesehen.")
+                FieldCards(item)
+            }
+            NewBauakteStep.Details -> {
+                Text("Freitexte", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
+                SectionCard(padding = PaddingValues(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DictationField(siteNotes, { siteNotes = it.take(FreeText.SITE_NOTES_MAX) }, FreeText.SITE_NOTES_LABEL, minLines = 3)
+                        Secondary(FreeText.SITE_NOTES_HELP)
+                        DictationField(description, { description = it.take(FreeText.REMARKS_MAX) }, "Beschreibung", minLines = 3)
+                    }
+                }
+                FieldCards(BasicsStep.Texts)
+                Text("Übersicht", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
+                SectionCard {
+                    val customer = contacts.firstOrNull { it.id == customerId }?.name ?: imported?.second ?: customerName.takeIf { newCustomer }?.let { "$it (neu)" }
+                    val current = project()
+                    val rows = listOfNotNull("Bauvorhaben" to title.ifBlank { "nicht angegeben" }, "Art" to template.title, "Kunde" to (customer ?: "nicht gewählt"),
+                        "Baustelle" to listOf(street, listOf(postalCode, city).filter { it.isNotBlank() }.joinToString(" ")).filter { it.isNotBlank() }
+                            .joinToString(", ").ifBlank { "noch ohne Adresse" }) +
+                        schema?.fields.orEmpty().filter { it.type != "textarea" && shown(it) }.mapNotNull { f ->
+                            f.display(schema?.valueOf(f, current), lists)?.let { f.label to it }
+                        } + listOfNotNull(photoDrafts.values.sumOf { it.size }.takeIf { it > 0 }?.let { "Fotos" to if (it == 1) "1 Foto" else "$it Fotos" })
+                    rows.forEachIndexed { i, (label, value) ->
+                        if (i > 0) RowDivider(16.dp)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
+                            Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1.4f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
 
     val body: @Composable () -> Unit = {
         // Zurück-Geste (auch vorhersagend): einen Schritt zurück bzw. im ersten Schritt mit Rückfrage schließen.
@@ -231,148 +443,45 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                 bottomBar = {
                     Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (step.ordinal > 0) OutlinedButton(onClick = { back() }, modifier = Modifier.weight(1f)) { Text("Zurück") }
+                        if (step.ordinal > 0) OutlinedButton(onClick = { back() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Zurück") }
                         if (step != NewBauakteStep.Details) {
-                            Button(onClick = { next() }, modifier = Modifier.weight(1f).testTag("wizardNext")) { Text("Weiter") }
+                            Button(onClick = { next() }, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("wizardNext")) { Text("Weiter") }
                         } else {
-                            Button(onClick = { submit() }, enabled = !lexwareState.running, modifier = Modifier.weight(1f).testTag("createBauakte")) { Text("Anlegen") }
+                            Button(onClick = { submit() }, enabled = !lexwareState.running, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("createBauakte")) {
+                                Text("Anlegen")
+                            }
                         }
                     }
                 },
             ) { padding ->
-                Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp).readable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Schritt ${step.ordinal + 1} von ${NewBauakteStep.entries.size}: ${step.title}", style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary)
-                    LinearProgressIndicator(progress = { (step.ordinal + 1f) / NewBauakteStep.entries.size }, modifier = Modifier.fillMaxWidth())
+                val header: @Composable (Boolean) -> Unit = { showsProgress ->
+                    if (showsProgress) {
+                        Text("Schritt ${step.ordinal + 1} von ${NewBauakteStep.entries.size}: ${step.title}", style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary)
+                        LinearProgressIndicator(progress = { (step.ordinal + 1f) / NewBauakteStep.entries.size }, modifier = Modifier.fillMaxWidth())
+                    }
                     Text(step.question, style = MaterialTheme.typography.headlineSmall)
                     Secondary(step.hint)
                     error?.let { MessageBanner(de.estrichone.core.Feedback.error(it), onClose = { error = null }) }
-                    when (step) {
-                        NewBauakteStep.Customer -> {
-                            if (!newCustomer) {
-                                val chosen = contacts.firstOrNull { it.id == customerId }
-                                val fromLexware = imported?.takeIf { it.first == customerId }
-                                if (chosen == null && fromLexware != null) {
-                                    SectionCard {
-                                        RowItem(fromLexware.second, icon = Icons.Filled.PersonAdd, subtitle = "Aus Lexware Office übernommen", trailing = {
-                                            IconButton(onClick = { customerId = null; imported = null }) { Icon(Icons.Filled.Close, "Kunde entfernen") }
-                                        })
-                                    }
-                                } else if (chosen != null) {
-                                    SectionCard {
-                                        RowItem(chosen.name, icon = Icons.Filled.PersonAdd, subtitle = chosen.subtitle, trailing = {
-                                            IconButton(onClick = { customerId = null }) { Icon(Icons.Filled.Close, "Kunde entfernen") }
-                                        })
-                                    }
-                                } else {
-                                    SearchField(customerSearch, { customerSearch = it }, "Kunde suchen")
-                                    if (customerSearch.isNotBlank()) {
-                                        SectionCard {
-                                            contacts.filter { it.matches(customerSearch) }.take(5).forEachIndexed { i, c ->
-                                                if (i > 0) RowDivider(16.dp)
-                                                RowItem(c.name, subtitle = c.subtitle, onClick = { customerId = c.id; customerSearch = "" })
-                                            }
-                                        }
-                                    }
-                                    Text("+ Neuen Kunden anlegen", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
-                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { newCustomer = true; customerName = customerSearch }.padding(6.dp))
-                                }
-                            } else {
-                                OutlinedTextField(customerName, { customerName = it }, label = { Text("Name des Kunden") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField("wird automatisch vergeben", {}, label = { Text("Kundennummer") }, readOnly = true, enabled = false, singleLine = true,
-                                    modifier = Modifier.fillMaxWidth())
-                                val similar = remember(customerName) { duplicates(contacts, customerName, city) }
-                                if (similar.isNotEmpty()) {
-                                    Banner("Ähnliche Kunden vorhanden. Bitte prüfen.", Icons.Filled.PersonAdd, tones.warning, tones.warningSoft)
-                                    SectionCard {
-                                        similar.forEachIndexed { i, c ->
-                                            if (i > 0) RowDivider(16.dp)
-                                            RowItem(c.name, subtitle = c.subtitle, value = "Übernehmen", onClick = { customerId = c.id; newCustomer = false })
-                                        }
-                                    }
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Firma", modifier = Modifier.weight(1f))
-                                    Switch(company, { company = it })
-                                }
-                                LexwareCustomerCheck(session, lexwareState, customerName, company, street, postalCode, city, phone,
-                                    onImported = { id, name -> imported = id to name; customerId = id; newCustomer = false; error = null },
-                                    onUnchecked = { submit(uncheckedConfirmed = true) })
-                                if (modules.lexwareOn) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Mit Lexware Office abgleichen")
-                                            Secondary("Aus: Der Kunde bleibt nur in EstrichONE.")
-                                        }
-                                        Switch(lexwareSync, { lexwareSync = it })
-                                    }
-                                }
-                                OutlinedTextField(phone, { phone = it }, label = { Text("Telefon (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                                Text("Vorhandenen Kunden wählen", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { newCustomer = false }.padding(6.dp))
-                            }
-                        }
-                        NewBauakteStep.Site -> {
-                            OutlinedTextField(title, { title = it }, label = { Text("Bauvorhaben") }, placeholder = { Text("z. B. EFH Müller, Neubau") }, singleLine = true,
-                                modifier = Modifier.fillMaxWidth().testTag("newTitle"), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                                BauakteTemplate.entries.forEachIndexed { index, t ->
-                                    SegmentedButton(selected = template == t, onClick = { template = t }, shape = SegmentedButtonDefaults.itemShape(index, BauakteTemplate.entries.size)) {
-                                        Text(t.title, maxLines = 1)
-                                    }
-                                }
-                            }
-                            OutlinedTextField(street, { street = it }, label = { Text("Straße und Hausnummer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedTextField(postalCode, { postalCode = it.filter(Char::isDigit).take(5) }, label = { Text("PLZ") }, singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(0.35f))
-                                OutlinedTextField(city, { city = it }, label = { Text("Ort") }, singleLine = true, modifier = Modifier.weight(0.65f))
-                            }
-                            Secondary("Die Nummer vergibt der Server beim nächsten Abgleich. Ohne Verbindung wird die Bauakte auf dem Gerät gespeichert.")
-                        }
-                        NewBauakteStep.Project -> parts?.objectGroups?.forEach { group ->
-                            Text(group.label, style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
-                            group.fields.filter(::shown).forEach { field -> ProjectFieldInput(field, lists, texts, flags, triState = false) }
-                        } ?: Secondary("Ohne Formular der Stammdaten lassen sich die Basisdaten nach dem Anlegen erfassen.")
-                        NewBauakteStep.Conditions -> {
-                            parts?.conditions?.filter(::shown)?.forEach { field ->
-                                ProjectFieldInput(field, lists, texts, flags, triState = true)
-                                if (field.photoKey != null) {
-                                    FieldPhotoDrafts(field.label, photoDrafts[field.key].orEmpty(),
-                                        onAdd = { pickingFor = field.key; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                                        onRemove = { index -> photoDrafts[field.key] = photoDrafts[field.key].orEmpty().filterIndexed { i, _ -> i != index } })
-                                }
-                            }
-                        }
-                        NewBauakteStep.Schedule -> parts?.schedule?.forEach { field -> ProjectFieldInput(field, lists, texts, flags, triState = false) }
-                        NewBauakteStep.Details -> {
-                            DictationField(siteNotes, { siteNotes = it.take(FreeText.SITE_NOTES_MAX) }, FreeText.SITE_NOTES_LABEL, minLines = 3)
-                            Secondary(FreeText.SITE_NOTES_HELP)
-                            DictationField(description, { description = it.take(FreeText.REMARKS_MAX) }, "Beschreibung", minLines = 3)
-                            parts?.texts?.forEach { field -> ProjectFieldInput(field, lists, texts, flags, triState = false) }
-                            Text("Übersicht", style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
-                            SectionCard {
-                                val customer = contacts.firstOrNull { it.id == customerId }?.name ?: imported?.second ?: customerName.takeIf { newCustomer }?.let { "$it (neu)" }
-                                val values = project()
-                                val rows = listOfNotNull("Bauvorhaben" to title.ifBlank { "nicht angegeben" }, "Kunde" to (customer ?: "nicht gewählt"),
-                                    "Baustelle" to listOf(street, listOf(postalCode, city).filter { it.isNotBlank() }.joinToString(" ")).filter { it.isNotBlank() }
-                                        .joinToString(", ").ifBlank { "noch ohne Adresse" }) +
-                                    schema?.fields.orEmpty().filter { it.type != "textarea" && shown(it) }.mapNotNull { f ->
-                                        f.display(schema?.valueOf(f, values), lists)?.let { f.label to it }
-                                    } + listOfNotNull(photoDrafts.values.sumOf { it.size }.takeIf { it > 0 }?.let { "Fotos" to if (it == 1) "1 Foto" else "$it Fotos" })
-                                rows.forEachIndexed { i, (label, value) ->
-                                    if (i > 0) RowDivider(16.dp)
-                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                                        Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
-                                        Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1.4f))
-                                    }
-                                }
-                            }
+                }
+                if (wide) {
+                    Row(Modifier.padding(padding).fillMaxSize()) {
+                        NewBauakteStepList(step, Modifier.width(320.dp).fillMaxHeight(), ::jump)
+                        Box(Modifier.fillMaxHeight().width(1.dp).background(tones.separator))
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 16.dp)
+                            .widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            header(false)
+                            StepContent()
+                            Spacer(Modifier.height(24.dp))
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                } else {
+                    Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp).readable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        header(true)
+                        StepContent()
+                        Spacer(Modifier.height(24.dp))
+                    }
                 }
             }
         }
@@ -394,54 +503,49 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
     }
 }
 
-/** Werte des Bauvorhabens aus den Eingaben (nur sichtbare Felder; eigene Felder unter `custom`). */
-fun buildProject(schema: FormSchema?, texts: Map<String, String>, flags: Map<String, Boolean?>, shown: (FormField) -> Boolean): Map<String, JsonElement> {
+/** Bezeichnung über einer Eingabe (wie die Felder in „Basisdaten erfassen“). */
+@Composable
+private fun InputLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall)
+}
+
+/** Tablet: alle Schritte der Anlage; erledigte mit Haken, antippen springt dorthin. */
+@Composable
+private fun NewBauakteStepList(step: NewBauakteStep, modifier: Modifier, onSelect: (NewBauakteStep) -> Unit) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Schritt ${step.ordinal + 1} von ${NewBauakteStep.entries.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+        NewBauakteStep.entries.forEach { item ->
+            val selected = item == step
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp))
+                .background(if (selected) tones.infoSoft else androidx.compose.ui.graphics.Color.Transparent)
+                .clickable { onSelect(item) }.padding(horizontal = 12.dp, vertical = 10.dp).testTag("newStep-${item.name}"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("${item.ordinal + 1}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(28.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(item.question, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 2)
+                }
+                if (item.ordinal < step.ordinal) Icon(Icons.Filled.CheckCircle, "Erledigt", tint = tones.success)
+            }
+        }
+    }
+}
+
+/** Werte des Bauvorhabens für die Anlage: nur sichtbare Felder mit Angabe, Texte ohne Leerzeichen am Rand, eigene Felder unter `custom`. */
+fun creationProject(schema: FormSchema?, values: Map<String, JsonElement>): Map<String, JsonElement> {
     val project = mutableMapOf<String, JsonElement>()
     val custom = mutableMapOf<String, JsonElement>()
+    val cleaned = schema?.clearingHidden(values) ?: values
     for (field in schema?.fields.orEmpty()) {
-        if (!field.path.startsWith("project.") || !shown(field)) continue
-        val raw = texts[field.key]?.trim()
-        val value: JsonElement = when (field.type) {
-            "boolean" -> flags[field.key]?.let(::JsonPrimitive)
-            "number" -> raw?.toDecimal()?.let(::JsonPrimitive)
-            "integer" -> raw?.toIntOrNull()?.let(::JsonPrimitive)
-            else -> raw?.ifEmpty { null }?.let(::JsonPrimitive)
-        } ?: continue
+        if (!field.path.startsWith("project.") || !schema!!.isShown(field, cleaned)) continue
+        val raw = schema.valueOf(field, cleaned) as? JsonPrimitive ?: continue
+        if (raw is JsonNull) continue
+        val value: JsonElement = if (raw.isString) raw.content.trim().ifEmpty { null }?.let(::JsonPrimitive) ?: continue else raw
         if (field.projectKey.startsWith("custom.")) custom[field.projectKey.removePrefix("custom.")] = value else project[field.projectKey] = value
     }
     if (custom.isNotEmpty()) project["custom"] = JsonObject(custom)
     return project
-}
-
-/** Eingabe eines Feldes der Basisdaten bei der Anlage. Ja/Nein mit [triState] als „Keine Angabe, Ja, Nein“. */
-@Composable
-fun ProjectFieldInput(field: FormField, lists: ValueLists, texts: MutableMap<String, String>, flags: MutableMap<String, Boolean?>, triState: Boolean) {
-    val text = texts[field.key] ?: ""
-    when (field.type) {
-        "boolean" -> if (triState) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(field.label, style = MaterialTheme.typography.bodyLarge)
-                val options = listOf<Pair<Boolean?, String>>(null to "Keine Angabe", true to "Ja", false to "Nein")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("field-${field.key}")) {
-                    options.forEachIndexed { index, (value, label) ->
-                        SegmentedButton(selected = flags[field.key] == value, onClick = { flags[field.key] = value },
-                            shape = SegmentedButtonDefaults.itemShape(index, options.size)) { Text(label, maxLines = 1) }
-                    }
-                }
-            }
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(field.label, modifier = Modifier.weight(1f))
-            Switch(flags[field.key] == true, { flags[field.key] = it })
-        }
-        "select" -> SelectField(field.label, text.ifEmpty { null }, listOf("" to "Keine Angabe") + lists.items(field.list ?: "").map { it.key to it.label }) { texts[field.key] = it }
-        "date" -> DateField(field.label, text.ifEmpty { null }, field.help) { texts[field.key] = it ?: "" }
-        "textarea" -> DictationField(text, { texts[field.key] = it.take(2000) }, field.label, minLines = 3)
-        else -> if (field.type == "text" && field.key == "floors") FloorMultiChips(field.label, text.ifEmpty { null }) { texts[field.key] = it ?: "" }
-        else OutlinedTextField(text, { texts[field.key] = it }, label = { Text(field.label) }, supportingText = field.help?.let { { Text(it) } },
-            suffix = field.unit?.let { { Text(it) } }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("field-${field.key}"),
-            keyboardOptions = KeyboardOptions(keyboardType = if (field.type == "number" || field.type == "integer") KeyboardType.Decimal else KeyboardType.Text,
-                capitalization = KeyboardCapitalization.Sentences))
-    }
 }
 
 /** Datum (ISO, yyyy-MM-dd) mit Kalender zur Auswahl; „Entfernen“ leert es. */
@@ -503,17 +607,16 @@ fun FieldPhotoDrafts(label: String, photos: List<ByteArray>, onAdd: () -> Unit, 
 
 /** Beispielangaben für Bildschirmfotos der Anlage (erfundene Daten). */
 object NewBauakteDemo {
-    fun texts(step: NewBauakteStep): Map<String, String> = buildMap {
-        if (step >= NewBauakteStep.Project) putAll(mapOf("objectType" to "efh", "floors" to "EG, OG, Garage", "totalArea" to "168", "screedType" to "ct",
-            "nominalThicknessMm" to "65"))
-        if (step >= NewBauakteStep.Conditions) putAll(mapOf("buildingAccess" to "Über die Garage, Schlüssel beim Nachbarn", "mixingSite" to "Hofeinfahrt links, befestigt",
-            "semiTrailerNote" to "Enge Zufahrt, nur Solofahrzeug", "waterOnSiteLocation" to "Außenhahn an der Garage", "residualSand" to "bigPack"))
-        if (step >= NewBauakteStep.Schedule) putAll(mapOf("desiredDate" to LocalDate.now().plusDays(21).toString(), "priority" to "normal"))
-    }
-
-    fun flags(step: NewBauakteStep): Map<String, Boolean?> = buildMap {
-        if (step >= NewBauakteStep.Project) put("underfloorHeating", true)
-        if (step >= NewBauakteStep.Conditions) putAll(mapOf("semiTrailerAccess" to false, "waterOnSite" to true, "powerOnSite" to false))
+    fun values(step: NewBauakteStep): Map<String, JsonElement> = buildMap {
+        if (step >= NewBauakteStep.Project) putAll(mapOf("objectType" to JsonPrimitive("efh"), "floors" to JsonPrimitive("EG, OG, Garage"),
+            "totalArea" to JsonPrimitive(168), "screedType" to JsonPrimitive("ct"), "nominalThicknessMm" to JsonPrimitive(65),
+            "underfloorHeating" to JsonPrimitive(true)))
+        if (step >= NewBauakteStep.Conditions) putAll(mapOf("buildingAccess" to JsonPrimitive("Über die Garage, Schlüssel beim Nachbarn"),
+            "mixingSite" to JsonPrimitive("Hofeinfahrt links, befestigt"), "semiTrailerAccess" to JsonPrimitive(false),
+            "semiTrailerNote" to JsonPrimitive("Enge Zufahrt, nur Solofahrzeug"), "waterOnSite" to JsonPrimitive(true),
+            "waterOnSiteLocation" to JsonPrimitive("Außenhahn an der Garage"), "powerOnSite" to JsonPrimitive(false), "residualSand" to JsonPrimitive("bigPack")))
+        if (step >= NewBauakteStep.Schedule) putAll(mapOf("desiredDate" to JsonPrimitive(LocalDate.now().plusDays(21).toString()),
+            "priority" to JsonPrimitive("normal")))
     }
 }
 
