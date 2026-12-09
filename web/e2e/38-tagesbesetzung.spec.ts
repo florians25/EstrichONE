@@ -1,21 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, onWeekday, pageTitle, signIn, toast } from './helpers';
+import { adminPassword, apiCall, pageTitle, signIn, toast } from './helpers';
 
 // Kolonnen ohne feste Personen: Tagesbesetzung je Einsatz, Einteilen im Cockpit, Übernahme vom Vortag, Heute.
 test.describe.configure({ mode: 'serial' });
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Alle Tage im Kalender von Europe/Berlin wie Browser (timezoneId) und Server, unabhängig von der Zeitzone des Testrechners.
+// Datumswerte als UTC-Mittag, damit Rechnen und Wochentag nicht von der lokalen Zone abhängen.
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const berlinToday = () => new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date())}T12:00:00Z`);
 /** Wie onWeekday: am Wochenende der nächste Werktag. */
 function workday(): Date {
-  const d = new Date();
-  if (d.getDay() === 6) d.setDate(d.getDate() + 2);
-  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  const d = berlinToday();
+  if (d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 2);
+  if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1);
   return d;
 }
 function shift(d: Date, days: number, skipWeekend = false): Date {
   const r = new Date(d);
-  r.setDate(r.getDate() + days);
-  while (skipWeekend && (r.getDay() === 0 || r.getDay() === 6)) r.setDate(r.getDate() + (days < 0 ? -1 : 1));
+  r.setUTCDate(r.getUTCDate() + days);
+  while (skipWeekend && (r.getUTCDay() === 0 || r.getUTCDay() === 6)) r.setUTCDate(r.getUTCDate() + (days < 0 ? -1 : 1));
   return r;
 }
 
@@ -23,6 +26,8 @@ const base = workday();
 const day = iso(base);
 const previous = iso(shift(base, -1, true));
 const next = iso(shift(base, 1, true));
+/** Feste Uhr im Browser: 10 Uhr am Testtag, damit „heute“ auch kurz nach Mitternacht zu den Testdaten passt. */
+const pinClock = (page: Page) => page.clock.setFixedTime(new Date(`${day}T09:00:00Z`));
 const crewName = 'Sprinter Tagesbesetzung';
 const rita = { login: 'r.tagwerk', name: 'Rita Tagwerk', password: 'Estrich-Rita-2026!' };
 const ids = { rita: '', ritaPassword: '', paul: '', udo: '', crew: '', siteA: '', siteB: '', job: '', other: '' };
@@ -40,7 +45,7 @@ async function shot(page: Page, name: string) {
 }
 
 test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit sichtbar, Besetzung vom Vortag, Konflikt doppelt', async ({ page }) => {
-  await onWeekday(page);
+  await pinClock(page);
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
   const site = roles.json.find((r) => r.name === 'Baustelle')!;
@@ -79,7 +84,7 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
   await expect(row).toBeVisible({ timeout: 60_000 });
   await expect(row).toContainText('ohne feste Besetzung');
   const cells = row.locator('.eoCkCell');
-  const cell = cells.nth(base.getDay() - 1);
+  const cell = cells.nth(base.getUTCDay() - 1);
   await expect(cell.locator('.eoCkStaffEmpty')).toContainText('niemand eingeteilt');
 
   // Personen mit Status des Tages: abwesend, eingeteilt, frei.
@@ -154,7 +159,7 @@ test('Planung: Kolonne ohne feste Personen, einteilen per Ziehen, Abwesenheit si
 });
 
 test('Heute für Mitarbeitende: meine Einsätze aus der Tagesbesetzung mit Kolleginnen, Route und nächsten Einsätzen', async ({ page }) => {
-  await onWeekday(page);
+  await pinClock(page);
   await signIn(page, rita.login, ids.ritaPassword);
   await page.getByLabel('Bisheriges Passwort').fill(ids.ritaPassword);
   await page.getByLabel('Neues Passwort', { exact: true }).fill(rita.password);
