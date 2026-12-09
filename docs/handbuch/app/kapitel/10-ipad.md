@@ -8,9 +8,10 @@ Planung zeigt alle Kolonnen auf einmal. Das iPad eignet sich besonders als **Poo
 ## Navigation
 
 Die Tabs **Heute**, **Baustellen**, **Chat**, **Kunden** und **Mehr** stehen auf aktuellen iPadOS-Versionen oben als
-Leiste; über das Seitenleisten-Symbol links daneben lässt sich stattdessen eine **Seitenleiste** einblenden.
+Leiste. Eine einblendbare Seitenleiste für die Tabs gibt es nicht: Sie lag im Hochformat und in schmalen Fenstern über
+dem Inhalt. Listen wie Baustellen und Kunden haben ihre eigene Seitenleiste (siehe unten).
 
-![iPad quer mit Seitenleiste](bilder/ipad-heute-quer.jpg "iPad quer: Heute mit eingeblendeter Seitenleiste"){ipad}
+![iPad quer](bilder/ipad-heute-quer.jpg "iPad quer: Heute mit den Tabs oben"){ipad}
 
 ## Heute
 
@@ -41,9 +42,11 @@ Kapitel 9 („Stundenzettel“).
 
 ## Baustellen und Bauakte
 
-Im Tab **Baustellen** steht links die Liste, rechts die gewählte Bauakte. Im Querformat teilt sich die Bauakte noch
-einmal: links die Übersicht, rechts der gewählte Bereich, z. B. **Fotos, Videos und Dokumente** oder **Kontakte**, ohne die
-Übersicht zu verlassen.
+Im Tab **Baustellen** steht links die Liste, rechts die gewählte Bauakte. Die Liste liegt nie über der Bauakte, sondern
+macht ihr Platz. Im Querformat bleiben beide nebeneinander stehen. Im Hochformat und in schmalen Fenstern zeigt die App
+nach dem Antippen einer Baustelle die Bauakte in voller Breite; das Seitenleisten-Symbol oben links blendet die Liste
+wieder ein. Ist genug Platz, teilt sich die Bauakte noch einmal: links die Übersicht, rechts der gewählte Bereich, z. B.
+**Fotos, Videos und Dokumente** oder **Kontakte**, ohne die Übersicht zu verlassen.
 
 Oben links in der Liste legt **+** eine neue Bauakte an; rechts in der Bauakte öffnet **Erfassen** Foto, Dokument,
 Bautagebuch, Mangel und weitere Einträge. So gibt es oben nur ein **+**.
@@ -64,7 +67,8 @@ tauschen, freigeben) sind wie auf dem iPhone verfügbar. Zum Ändern der **Reihe
 
 ## Kunden und Chat
 
-Der Tab **Kunden** zeigt links die Kundenliste und rechts die Kundenkarte mit den Bauakten des Kunden. Im Chat steht die
+Der Tab **Kunden** zeigt links die Kundenliste und rechts die Kundenkarte mit den Bauakten des Kunden; im Hochformat
+gilt dasselbe wie bei den Baustellen. Im Chat steht die
 Unterhaltung in voller Breite; Fotos und Standorte werden größer angezeigt.
 
 ![Kunden quer](bilder/ipad-kunden-quer.jpg "Kunden: Liste und Kundenkarte nebeneinander"){ipad}
@@ -75,4 +79,5 @@ Unterhaltung in voller Breite; Fotos und Standorte werden größer angezeigt.
 
 Nutzen Sie EstrichONE neben einer anderen App (Split View, Slide Over oder Fenster), passt sich die Darstellung der
 verfügbaren Breite an: Bei wenig Platz zeigt die App die schmale Darstellung wie auf dem iPhone, bei viel Platz die
-Spalten.
+Spalten. Reicht die Breite nicht für Liste und Inhalt nebeneinander, zeigt die App nach der Auswahl nur den Inhalt, die
+Liste kommt über das Seitenleisten-Symbol zurück. Es liegt also keine Seitenleiste über Schaltflächen oder Text.
