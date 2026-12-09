@@ -214,6 +214,8 @@ final class ScreenshotDirector {
 
     /// Blätter und Seitenwechsel brauchen etwas länger, bis alles steht.
     private static func settleMilliseconds(_ scene: String) -> Int {
+        // Filtermenü der Listen öffnet sich nach dem Laden (ListFilter.swift, `ShotMenuOpener`).
+        if scene.hasSuffix("-filter") { return 3200 }
         if scene.hasPrefix("postfach") { return scene.hasSuffix("detail") ? 3600 : 3200 }
         // Übertragungszeile erscheint erst nach einem Moment (kurze Übertragungen blenden sie nicht ein).
         if scene == "uebertragung" || scene == "sync-warteschlange" { return 5200 }
@@ -245,6 +247,8 @@ final class ScreenshotDirector {
         if scene.hasPrefix("rechnungsplan") { return 4400 }
         // Beleg zuordnen: Bauakte, Lexware Office, Blatt und Vorschläge laden nacheinander.
         if scene == "lexware-zuordnen" { return 5200 }
+        // Kundenkarte mit Lexware Office: Karte, dann Stand, Verknüpfung und Belege online, dann Blättern zum Abschnitt.
+        if scene == "kundenkarte-lexware" { return 4400 }
         if scene.hasPrefix("bauakte") { return 3000 }
         // Ausgelagerte Akte: Liste, dann Bereich; beim Fehler zusätzlich Wartezeit des Archivs und Banner.
         if scene == "archiv-fehler" { return 5200 }

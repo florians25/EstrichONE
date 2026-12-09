@@ -4,9 +4,9 @@ import SwiftUI
 
 /// „Heute“, der Arbeitsplatz für den Tag, als Liste im Stil der Systemapps: oben Datum und Begrüßung als großer Titel mit dem
 /// Abgleich, darunter Mitteilungen und Störungen als je eine Zeile (für Planer die Disposition des Tages). Dann „Meine Einsätze
-/// heute“ aus der Tagesbesetzung (Personen sind nicht fest einer Kolonne zugeordnet) in zeitlicher Reihenfolge mit den
-/// Mitarbeitenden im Einsatz; der laufende bzw. nächste Einsatz zeigt darunter Route, Anrufen, Chat, Ankunft und Abschluss
-/// sowie Besetzung, Kolonne als Nebeninfo, Ansprechpartner und Hinweise. Danach „Nächste Einsätze“, für Planung und
+/// heute“ aus der Tagesbesetzung (Personen sind nicht fest einer Kolonne zugeordnet) in zeitlicher Reihenfolge als kompakte
+/// Zeilen (Uhrzeit, Bauvorhaben, Adresse, Tätigkeit mit kleinen Symbolen); der laufende bzw. nächste Einsatz zeigt darunter
+/// Route, Anrufen, Chat, Ankunft und Abschluss sowie Hinweise der Disposition. Alles Weitere steht in der Bauakte. Danach „Nächste Einsätze“, für Planung und
 /// Bauleitung alle Einsätze des Tages mit Besetzung, „Hinweise“ (offene Mängel und Aufgaben, Freigaben, Stundenzettel,
 /// Material, Benachrichtigungen), Planung und zuletzt geöffnet. Weitere Aktionen stehen im
 /// Kontextmenü, beim Wischen und oben rechts. Auf dem iPad zweispaltig: links die Liste, rechts die gewählte Seite.
@@ -56,9 +56,7 @@ struct HomeView: View {
     @State private var visitProposal: VisitProposal?
     @State private var toast: BannerMessage?
     @State private var push = PushCenter.shared
-    /// Kennzahlen der heutigen Baustellen (lokal).
-    @State private var glances: [UUID: SiteGlance] = [:]
-    /// Leistung, Zugang, angeheftete Notizen und Chat der heutigen Baustellen.
+    /// Baustellenbedingungen und Chat der heutigen Baustellen.
     @State private var extras: [UUID: TodaySiteExtras] = [:]
     /// Offene Urlaubsanträge, über die man entscheiden darf (online).
     @State private var pendingApprovals = 0
@@ -497,10 +495,9 @@ struct HomeView: View {
             let focus = focusJob(in: list)
             Section {
                 ForEach(list) { job in
-                    jobRow(job, focused: job.id == focus?.id)
+                    jobRow(job)
                     if job.id == focus?.id {
-                        TodayJobDetails(job: job, glance: glances[job.bauakteId], extras: extras[job.bauakteId], distance: distance(to: job),
-                                        canCapture: bauakten[job.bauakteId] != nil, chatAvailable: chatAvailable, visit: visit(for: job),
+                        TodayJobDetails(job: job, canCapture: bauakten[job.bauakteId] != nil, chatAvailable: chatAvailable, visit: visit(for: job),
                                         requestsMaterial: requestsMaterial) { action in
                             perform(action, for: job)
                         }
@@ -520,10 +517,11 @@ struct HomeView: View {
     }
 
     /// Einsatz als Zeile; Tippen öffnet die Bauakte. Wischen nach rechts: Foto, Mangel; nach links: Route, Anrufen.
-    private func jobRow(_ job: TodayJob, focused: Bool) -> some View {
+    private func jobRow(_ job: TodayJob) -> some View {
         let canCapture = bauakten[job.bauakteId] != nil
         return NavigationLink(value: HomeRoute.bauakte(job.bauakteId)) {
-            TodayJobRow(job: job, phase: phase(of: job), distance: distance(to: job), expanded: focused)
+            TodayJobRow(job: job, phase: phase(of: job), distance: distance(to: job), conditions: extras[job.bauakteId]?.conditions ?? [],
+                        unread: extras[job.bauakteId]?.chat?.unreadCount ?? 0)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if canCapture {
@@ -866,15 +864,7 @@ struct HomeView: View {
         }
         bauakten = found
 
-        // Kennzahlen der heutigen Baustellen: offene Mängel und Aufgaben, Belegreife, Wetter laut Tagebuch.
         let today = CalendarDay.string(.now)
-        var sites: [UUID: SiteGlance] = [:]
-        for id in Set(jobs.map(\.bauakteId)) {
-            sites[id] = SiteGlance(items: (try? await service.workItems(of: id)) ?? [], rooms: (try? await service.rooms(of: id)) ?? [],
-                                   inspections: (try? await service.inspections(of: id)) ?? [], diary: (try? await service.diary(of: id)) ?? [],
-                                   today: today)
-        }
-        glances = sites
         if let store = model.active?.sync?.store {
             var known: [UUID: SiteVisit] = [:]
             for id in Set(jobs.map(\.bauakteId)) {
@@ -883,16 +873,14 @@ struct HomeView: View {
             visits = known
         }
 
-        // Leistung, Hinweise und Zugang sowie angeheftete Notizen der heutigen Baustellen; Chat aus der zuletzt geladenen Liste.
+        // Baustellenbedingungen der heutigen Baustellen (Strom und Wasser als Symbol am Einsatz); Chat aus der zuletzt geladenen Liste.
         var siteExtras: [UUID: TodaySiteExtras] = [:]
         let valueLists = await service.valueLists()
         for id in Set(jobs.map(\.bauakteId)) {
             guard let bauakte = bauakten[id] else { continue }
-            let pinned = ((try? await service.notes(of: id)) ?? []).filter(\.isPinned).compactMap { FreeText.clean($0.text) }
-            siteExtras[id] = TodaySiteExtras(facts: bauakte.project.keyFactsText, access: bauakte.siteNotesAndAccess,
-                                         pinned: pinned, chat: extras[id]?.chat,
-                                         conditions: SiteConditions.lines(bauakte.project, lists: valueLists)
-                                             .filter { SiteConditions.crewKeys.contains($0.key) })
+            siteExtras[id] = TodaySiteExtras(chat: extras[id]?.chat,
+                                             conditions: SiteConditions.lines(bauakte.project, lists: valueLists)
+                                                 .filter { SiteConditions.crewKeys.contains($0.key) })
         }
         extras = siteExtras
 

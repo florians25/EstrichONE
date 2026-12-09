@@ -164,6 +164,9 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if path.hasPrefix("/api/v1/bauakten/"), path.contains("/lexware/vouchers/"), path.hasSuffix("/document"), !path.contains("-entwurf/") {
             return demo.pdf
         }
+        if path.hasPrefix("/api/v1/lexware/customers/"), path.hasSuffix("/document"), !path.contains("-entwurf/") {
+            return demo.pdf
+        }
         // Subunternehmerportal (Screenshots): alle Dateien als Beispiel-PDF.
         if path.hasPrefix("/api/v1/portal/sites/"), path.hasSuffix("/content") { return demo.pdf }
         let parts = path.split(separator: "/")
@@ -382,7 +385,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
-                              "timesheets.edit", "timesheets.release"])
+                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open"])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }
@@ -551,6 +554,14 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             }
             let response: [String: Any] = ["checked": true, "canImport": true, "candidates": candidates]
             return json(200, response)
+        }
+        if path == "/api/v1/lexware/status" {
+            let status: [String: Any] = ["enabled": true, "configured": true, "canRead": true, "canAssign": true, "canManage": false,
+                                         "syncDefault": true, "canOpen": true, "canImport": false]
+            return json(200, status)
+        }
+        if path.hasPrefix("/api/v1/lexware/customers/") {
+            return DemoCustomerLexware.route(path)
         }
         guard path.hasPrefix("/api/v1/bauakten/") else { return nil }
         if path.contains("/lexware/vouchers/"), path.hasSuffix("/document") {

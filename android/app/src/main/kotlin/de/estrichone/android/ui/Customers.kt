@@ -204,10 +204,10 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
                 item { SectionHeader("Anschrift") }
                 item { SectionCard { RowItem(address, icon = Icons.Outlined.Place, onClick = { Links.route(context, address) }) } }
             }
-            // Lexware Office nur mit Recht „Belege und Beträge sehen“; Mitarbeiter auf der Baustelle sehen den Abschnitt nicht.
+            // Lexware Office nur mit Recht „Belege und Beträge sehen“ und eingerichteter Anbindung (wie im Web); Mitarbeiter auf
+            // der Baustelle sehen den Abschnitt nicht.
             if (Lexware.visible(modules, permissions)) {
-                item { SectionHeader("Lexware Office") }
-                item { SectionCard { RowItem("Abgleich", value = if (c.lexwareSync) "wird abgeglichen" else "bleibt nur in EstrichONE") } }
+                item(key = "lexware") { CustomerLexwareBlock(session, c.id) }
             }
             c.notes?.takeIf { it.isNotBlank() }?.let { notes ->
                 item { SectionHeader("Notiz") }

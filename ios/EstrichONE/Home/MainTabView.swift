@@ -262,7 +262,7 @@ enum ShotRoute {
         let prefix = scene.split(separator: "-").first.map(String.init) ?? scene
         switch prefix {
         case "baustellen", "bauakte", "archiv", "bereich", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "abschnitt", "protokoll", "kontakt", "rechnungsplan", "lexware": return .bauakten
-        case "kunden", "kundenkarte": return .customers
+        case "kunden", "kundenkarte", "kundenkarte-lexware": return .customers
         case "chat": return .chat
         case "mehr", "sicherheit", "sync", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "besetzung", "postfach", "tankbelege", "tankbeleg", "stundenzettel": return .more
         default: return .today

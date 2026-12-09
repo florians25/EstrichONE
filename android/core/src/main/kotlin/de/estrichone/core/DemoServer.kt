@@ -124,7 +124,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "auth/two-factor" -> 200 to json("enabled" to false, "recoveryCodesRemaining" to 0, "requiredByPolicy" to false)
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "notes.write", "files.upload", "work.edit",
                 "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage",
-                "invoices.read", "invoices.assign", "materials.request") + (if (itAgent) listOf("helpdesk.agent") else emptyList())
+                "invoices.read", "invoices.assign", "lexware.open", "materials.request") + (if (itAgent) listOf("helpdesk.agent") else emptyList())
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
                 "modules" to listOf(mapOf("key" to "lexware", "enabled" to true, "core" to false)))
@@ -157,6 +157,16 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
                 if (parts[4].endsWith("-entwurf")) problem(409, "LEXWARE_NO_DOCUMENT", Lexware.DRAFT_HINT)
                 else content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
             path == "lexware/contacts/check" -> 200 to DemoData.lexwareCheck(body["name"]?.toString().orEmpty())
+            // Lexware Office am Kunden: Verknüpfung, Abgleich und Belege; Aktionen ändern in der Demo nichts.
+            path == "lexware/status" -> 200 to json("enabled" to true, "configured" to true, "canRead" to true, "canAssign" to true, "canManage" to false,
+                "syncDefault" to true, "canOpen" to true, "canImport" to false)
+            parts.size == 3 && parts[0] == "lexware" && parts[1] == "customers" -> 200 to DemoData.customerLexware(parts[2])
+            parts.size == 4 && parts[0] == "lexware" && parts[1] == "customers" && parts[3] == "vouchers" -> 200 to DemoData.customerLexwareVouchers(parts[2])
+            parts.size == 6 && parts[0] == "lexware" && parts[1] == "customers" && parts[5] == "document" ->
+                if (parts[4].endsWith("-entwurf")) problem(409, "LEXWARE_NO_DOCUMENT", Lexware.DRAFT_HINT)
+                else content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
+            parts.size == 4 && parts[0] == "lexware" && parts[1] == "customers" && parts[3] == "link" && method == "DELETE" -> 204 to null
+            parts.size == 5 && parts[0] == "lexware" && parts[1] == "customers" && method == "POST" -> 200 to DemoData.customerLexware(parts[2])
             path.startsWith("bauakten/") && path.endsWith(".pdf") -> content(DemoData.PDF)?.let { 200 to it } ?: problem(404, "NOT_FOUND", "Nicht gefunden")
             path == "planning/mine" -> 200 to DemoData.myPlanning(LocalDate.parse(query["from"] ?: LocalDate.now(Dates.zone).toString()))
             path.startsWith("planning/dispatch/") -> 200 to DemoData.dispatch(parts.last())

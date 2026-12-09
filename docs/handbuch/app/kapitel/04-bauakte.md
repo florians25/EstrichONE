@@ -8,9 +8,11 @@ Sie können sie ohne Netz öffnen und ergänzen. Was Sie erfassen, wird übertra
 
 ![Baustellen](bilder/iphone-baustellen.jpg "Tab Baustellen: Filter, heute im Einsatz, laufende Bauakten nach Stand"){rechts}
 
-Der Tab **Baustellen** zeigt unter der Suche einen **Filter**: **Heute** (wo Sie heute eingeplant sind), **Laufend**
-(Standard), **Archiv** (abgeschlossen, storniert und abgelehnt) und **Alle**; im Menü oben rechts filtert **Status** nach
-einem einzelnen Status (iPhone und iPad), auf Android stehen die Status als eigene Filter. Unter **Laufend** stehen oben
+Der Tab **Baustellen** hat oben die Suche und rechts das Trichtersymbol für den **Filter**: **Heute im Einsatz** (wo
+Sie heute eingeplant sind), **Laufende** (Standard), **Archiv** (abgeschlossen, storniert und abgelehnt), **Alle auf
+diesem Gerät** und **Alle im Betrieb (online)**; **Nach Status** filtert nach einem einzelnen Status (iPhone und iPad).
+Weicht der Filter vom Standard ab, ist das Symbol gefüllt und der Abschnittskopf nennt den Filter mit **Aufheben**.
+Auf Android stehen die Filter als Leiste über der Liste. Unter **Laufend** stehen oben
 **Heute im Einsatz** und darunter die laufenden Bauakten, gruppiert nach Status (z. B. „In Ausführung“, „Geplant“,
 „Beauftragt“),
 innerhalb einer Gruppe nach dem nächsten Termin. Jede Zeile nennt Bauvorhaben, den **Stand als farbige Kennzeichnung**,
@@ -18,8 +20,7 @@ Nummer, Ort und Kunde sowie den **nächsten Termin** („Heute, 07:00, Kolonne H
 
 - **Suchen**: Feld **Nummer, Bauvorhaben, Kunde, Ort**. Gesucht wird auf dem Gerät, mit Verbindung zusätzlich auf
   dem Server: Unter **Weitere Bauakten (online)** stehen Bauakten, denen Sie nicht zugeteilt sind (Augen-Symbol).
-- **Weitere Aktionen** (**…**) → **Alle im Betrieb (online)** listet alle laufenden Bauakten des Betriebs, auch nicht
-  zugeteilte.
+- **Filter** → **Alle im Betrieb (online)** listet alle laufenden Bauakten des Betriebs, auch nicht zugeteilte.
 - **Wischen nach rechts** nimmt ein **Foto** auf, **Wischen nach links** startet die **Route**. **Langes Drücken** bietet
   **Foto aufnehmen**, **Route starten** und **Ansprechpartner anrufen**.
 - **„+“** legt eine neue Bauakte an (Abschnitt 4.2).
