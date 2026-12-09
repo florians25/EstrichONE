@@ -213,7 +213,7 @@ fun CustomerLexwareBlock(session: Session, contactId: String) {
                 vouchers.forEachIndexed { index, voucher ->
                     if (index > 0) RowDivider(16.dp)
                     CustomerVoucherRow(voucher, CustomerLexwarePresentation.canOpenPdf(permissions), working == voucher.lexwareId, enabled = working == null,
-                        onOpenInLexware = voucher.url.takeIf { it.isNotBlank() }?.let { url -> { Links.web(context, url) } }) { openPdf(voucher) }
+                        onOpenInLexware = if (voucher.url.isNotBlank()) ({ Links.web(context, voucher.url) }) else null) { openPdf(voucher) }
                 }
             }
             CustomerLexwarePresentation.summary(vouchers).takeIf { it.isNotEmpty() }?.let { Note(it, Modifier.testTag("customerLexwareSummary")) }

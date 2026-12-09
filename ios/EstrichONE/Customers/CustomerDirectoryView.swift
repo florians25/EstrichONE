@@ -391,7 +391,9 @@ struct CustomerCardView: View {
     @State private var canEdit = false
     @State private var canDelete = false
     /// Lexware Office nur mit Recht „Belege und Beträge sehen“ (Mitarbeiter auf der Baustelle sehen den Abschnitt nicht).
-    @State private var lexwareShown = false
+    @State private var permissions: Set<String> = []
+    /// Folgt dem Modulzustand: Nach dem Start meldet erst die Synchronisation, dass Lexware Office eingeschaltet ist.
+    private var lexwareShown: Bool { Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: permissions) }
     /// Lexware-Angaben des Kunden (online geladen, offline der zuletzt geladene Stand).
     @State private var lexware = CustomerLexwareLoader()
     /// Recht „Beleg-PDF öffnen“.
@@ -440,8 +442,11 @@ struct CustomerCardView: View {
                     .onChange(of: lexware.state != nil, initial: true) { _, ready in
                         guard ready, shotScene == "kundenkarte-lexware" else { return }
                         Task {
-                            try? await Task.sleep(for: .milliseconds(300))
-                            proxy.scrollTo("customerLexware", anchor: .top)
+                            // Zweimal: Beim ersten Versuch stehen die Zeilen darunter teils noch nicht.
+                            for delay in [300, 900] {
+                                try? await Task.sleep(for: .milliseconds(delay))
+                                withAnimation { proxy.scrollTo("customerLexware", anchor: .top) }
+                            }
                         }
                     }
                 }
@@ -521,7 +526,7 @@ struct CustomerCardView: View {
             let granted = await MyPermissions(store: store).load(using: model.active?.client)
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
-            lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
+            permissions = granted
             canOpenPdf = CustomerLexwarePresentation.canOpenPdf(granted)
         }
         .task(id: lexwareShown) {
@@ -709,7 +714,7 @@ struct CustomerCardView: View {
             let granted = await MyPermissions(store: store).cached()
             canEdit = granted.contains("contacts.edit")
             canDelete = granted.contains("contacts.delete")
-            lexwareShown = Lexware.visible(modules: model.active?.sync?.modules ?? .allOn, permissions: granted)
+            permissions = granted
             canOpenPdf = CustomerLexwarePresentation.canOpenPdf(granted)
         }
         contact = try? await service.contact(contactId)

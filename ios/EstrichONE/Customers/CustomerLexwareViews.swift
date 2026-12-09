@@ -159,6 +159,11 @@ struct CustomerLexwareSections: View {
                 Section(CustomerLexwarePresentation.title) {
                     Text(CustomerLexwarePresentation.unavailable).font(.footnote).foregroundStyle(Color.secondary)
                 }
+            } else if let message = loader.message {
+                // Laden fehlgeschlagen und noch kein Stand auf dem Gerät: Meldung des Servers statt eines leeren Abschnitts.
+                Section(CustomerLexwarePresentation.title) {
+                    Text(message).font(.footnote).foregroundStyle(Color.secondary)
+                }
             }
         }
     }
