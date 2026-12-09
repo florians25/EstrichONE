@@ -420,7 +420,8 @@ struct CameraView: View {
             try await service.addPhoto(prepared, to: bauakte.id, capturedAt: .now, latitude: place?.coordinate.latitude,
                                        longitude: place?.coordinate.longitude, caption: series.caption)
             count += 1
-            lastThumbnail = await Task.detached { UIImage(data: data)?.preparingThumbnail(of: CGSize(width: 120, height: 120)) }.value
+            // Vorschau direkt aus dem JPEG, ohne das Foto in voller Größe zu dekodieren.
+            lastThumbnail = await Task.detached { PhotoCompressor.thumbnail(data, maxPixelSize: 160) }.value
             errorMessage = nil
             model.active?.sync?.localChangeMade()
         } catch is ReadOnlyModeError {
@@ -497,9 +498,13 @@ private struct HardwareShutter: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 18, *) {
             content.onCameraCaptureEvent(isEnabled: isEnabled) { event in
-                let ended = event.phase == .ended
-                MainActor.assumeIsolated {
-                    if ended { action() }
+                guard event.phase == .ended else { return }
+                // Nicht auf den Hauptthread verlassen: `assumeIsolated` beendet die App, falls das System einmal
+                // von einer anderen Warteschlange aufruft.
+                if Thread.isMainThread {
+                    MainActor.assumeIsolated { action() }
+                } else {
+                    Task { @MainActor in action() }
                 }
             }
         } else {

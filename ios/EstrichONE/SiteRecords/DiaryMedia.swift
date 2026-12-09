@@ -246,7 +246,8 @@ struct DiaryCameraView: UIViewControllerRepresentable {
                 // Die Systemdatei wird nach der Rückgabe gelöscht, daher in den eigenen temporären Ordner verschieben.
                 let copy = FileManager.default.temporaryDirectory.appending(path: "Aufnahme-\(UUID().uuidString).\(recorded.pathExtension)")
                 if (try? FileManager.default.moveItem(at: recorded, to: copy)) != nil { result = .movie(copy) }
-            } else if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) {
+            } else if let image = info[.originalImage] as? UIImage, let data = PhotoCompressor.jpeg(from: image) {
+                // Sofort auf höchstens 3000 px: ein 48-MP-Foto in voller Größe zu kodieren kostet Hunderte MB.
                 result = .photo(data)
             }
             let captured = result
