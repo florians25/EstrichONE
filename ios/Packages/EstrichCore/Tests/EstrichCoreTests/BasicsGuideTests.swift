@@ -116,6 +116,9 @@ struct BasicsGuideTests {
         #expect(guide.offersDictation(try field("buildingAccess")))
         #expect(guide.offersDictation(try field("notizen")))
         #expect(!guide.offersDictation(try field("fliesen")))
+        // Lange Werte (z. B. Produktnamen) als Zeilen untereinander statt abgeschnitten in schmalen Kacheln.
+        #expect(!BasicsGuide.tilesAsRows(["Container", "BigPack", "Bleibt vor Ort"]))
+        #expect(BasicsGuide.tilesAsRows(["Keine", "Trockenbausystem Dünnschicht 14 mm"]))
 
         let thickness = try field("nominalThicknessMm")
         #expect(BasicsGuide.stepSize(thickness) == 5)

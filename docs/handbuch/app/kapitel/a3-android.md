@@ -41,9 +41,9 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
    Planer sehen den nächsten Einsatz jeder Kolonne und darunter **Einplanen** und **Verschieben**.
 3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt, in dieser Reihenfolge
    (ohne Eintrag „Keine Angabe“), dazu die Räume mit Gesamtfläche; **Alle Basisdaten** klappt die übrigen Felder auf,
-   **Bearbeiten** öffnet **Basisdaten erfassen** (siehe unten), ein Tipp auf eine Zeile ändert genau diese Angabe.
-4. **Bemerkungen**: immer sichtbar, ohne Eintrag „Keine Bemerkungen“; **Hinzufügen** bzw. **Bearbeiten** öffnet
-   **Basisdaten erfassen** im Schritt **Freitexte**. Darunter die **Hinweise**: **Hinweise und Zugang**, weitere mehrzeilige
+   **Bearbeiten** öffnet ein Blatt nur mit den Wichtigsten Angaben, ein Tipp auf eine Zeile ändert genau diese Angabe.
+4. **Bemerkungen**: immer sichtbar, ohne Eintrag „Keine Bemerkungen“; **Hinzufügen** bzw. **Bearbeiten** öffnet ein
+   Blatt nur mit den Bemerkungen (ebenso **Hinweise und Zugang** und **Baustellenbedingungen**). Darunter die **Hinweise**: **Hinweise und Zugang**, weitere mehrzeilige
    Felder und **angeheftete Notizen**, bei Bedarf der Hinweis auf eine fehlende Erstbegehung.
 5. **Offene Aufgaben und Mängel**, Mängel zuerst; der Kreis hakt einen Punkt ab.
 6. **Fotos und Dokumentation**: neueste Fotos, darunter Fotos und Videos, Dokumente, Bautagebuch, Notizen, Protokolle,

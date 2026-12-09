@@ -1,7 +1,8 @@
 import EstrichCore
 import SwiftUI
 
-/// Reiter „Baustellen“: oben Suche und Filter (Heute, Laufend, Archiv, Alle) als Segment, darunter kompakte Zeilen mit
+/// Reiter „Baustellen“: Suche in der Navigationsleiste, Filter (Heute, Laufend, Archiv, Alle, Status) im Filtermenü der
+/// Symbolleiste, darunter kompakte Zeilen mit
 /// Bezeichnung, farbigem Status, Nummer, Ort und nächstem Termin. Laufende nach Stand gruppiert, heute im Einsatz zuerst,
 /// innerhalb einer Gruppe nach dem nächsten Termin. Alles offline aus der lokalen Ablage; „Alle im Betrieb“ online im Menü.
 /// iPad: Liste links, Bauakte rechts.
@@ -9,14 +10,23 @@ struct BauaktenListView: View {
     enum Scope: String, CaseIterable, Identifiable {
         case today, running, archive, all, company
         var id: String { rawValue }
-        /// Im Segment oben (ohne „Alle im Betrieb“, das steht im Menü).
-        static let segments: [Scope] = [.today, .running, .archive, .all]
-        var segmentTitle: String {
+        /// Bezeichnung im Filtermenü.
+        var menuTitle: String {
             switch self {
-            case .today: "Heute"
-            case .running: "Laufend"
+            case .today: "Heute im Einsatz"
+            case .running: "Laufende"
             case .archive: "Archiv"
-            case .all, .company: "Alle"
+            case .all: "Alle auf diesem Gerät"
+            case .company: "Alle im Betrieb (online)"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .today: "calendar"
+            case .running: "building.2"
+            case .archive: "archivebox"
+            case .all: "tray.full"
+            case .company: "network"
             }
         }
         var title: String {
@@ -141,30 +151,79 @@ struct BauaktenListView: View {
         .navigationTitle("Baustellen")
         .searchable(text: $search, prompt: "Nummer, Bauvorhaben, Kunde, Ort")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {
                 Button { creating = true } label: { Label("Neue Bauakte", systemImage: "plus") }
                     .keyboardShortcut("n", modifiers: .command)
                     .accessibilityIdentifier("newBauakteButton")
             }
-            ToolbarItem(placement: .secondaryAction) {
-                Picker("Anzeigen", selection: $scope) {
-                    ForEach(Scope.allCases) { Text($0.title).tag($0) }
-                }
-                .accessibilityIdentifier("archiveToggle")
+        }
+        .rootToolbar()
+        .refreshable { await model.active?.sync?.run() }
+        #if DEBUG
+        .task(id: shotScene) {
+            // Screenshot-Modus „baustellen-filter“: Filtermenü geöffnet.
+            guard shotScene == "baustellen-filter" else { return }
+            try? await Task.sleep(for: .milliseconds(1400))
+            ShotMenuOpener.open(identifier: "bauakteFilterMenu", label: "Filter")
+        }
+        #endif
+    }
+
+    // MARK: Filter
+
+    /// Standard: laufende Baustellen ohne Filter je Status.
+    private var filterActive: Bool { scope != .running || phaseFilter != nil }
+
+    private var filterSummary: String {
+        phaseFilter.map { "Status \($0.title)" } ?? scope.menuTitle
+    }
+
+    private func resetFilter() {
+        withAnimation(.snappy) {
+            scope = .running
+            phaseFilter = nil
+        }
+    }
+
+    /// Bereich (Heute, Laufend, Archiv, Alle) oder Status; ein Bereich hebt den Status auf und umgekehrt.
+    private var scopeSelection: Binding<Scope?> {
+        Binding(get: { phaseFilter == nil ? scope : nil }, set: { new in
+            guard let new else { return }
+            withAnimation(.snappy) {
+                phaseFilter = nil
+                scope = new
             }
+        })
+    }
+
+    private var filterMenu: some View {
+        ListFilterMenu(isActive: filterActive, summary: filterSummary, identifier: "bauakteFilterMenu") {
+            Picker("Anzeigen", selection: scopeSelection) {
+                ForEach(Scope.allCases) { Label($0.menuTitle, systemImage: $0.symbol).tag(Scope?.some($0)) }
+            }
+            .pickerStyle(.inline)
+            .accessibilityIdentifier("bauakteFilter")
             // Filter je Phase (alle Phasen, auch Altakten).
-            ToolbarItem(placement: .secondaryAction) {
-                Picker("Status", selection: $phaseFilter) {
+            Menu {
+                Picker("Status", selection: $phaseFilter.animation(.snappy)) {
                     Text("Alle Status").tag(BauaktePhase?.none)
                     ForEach(BauaktePhase.allCases.filter { $0.isEnabled(in: enabledPhases) || $0 == phaseFilter }, id: \.self) { phase in
                         Label(phase.title, systemImage: phase.symbol).tag(BauaktePhase?.some(phase))
                     }
                 }
-                .accessibilityIdentifier("phaseFilter")
+                .pickerStyle(.inline)
+            } label: {
+                Label("Nach Status", systemImage: phaseFilter?.symbol ?? "flag")
+                Text(phaseFilter?.title ?? "Alle Status")
+            }
+            .accessibilityIdentifier("phaseFilter")
+            if filterActive {
+                Section {
+                    Button("Filter zurücksetzen", systemImage: "arrow.counterclockwise") { resetFilter() }
+                }
             }
         }
-        .rootToolbar()
-        .refreshable { await model.active?.sync?.run() }
     }
 
     private var visible: [Bauakte] {
@@ -180,38 +239,6 @@ struct BauaktenListView: View {
         }
     }
 
-    /// Filter als Segment über der Liste (nicht bei der Suche); mit Filter je Status stattdessen eine Zeile zum Aufheben.
-    @ViewBuilder
-    private var filterBar: some View {
-        if search.isEmpty, let phaseFilter {
-            Section {
-                HStack(spacing: Space.s) {
-                    Text("Gefiltert nach")
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textSecondary)
-                    BauaktePhaseBadge(phase: phaseFilter)
-                    Spacer(minLength: Space.s)
-                    Button("Aufheben") { self.phaseFilter = nil }
-                        .font(Typo.subheadStrong)
-                        .accessibilityLabel("Filter aufheben")
-                        .accessibilityIdentifier("clearPhaseFilter")
-                }
-                .frame(minHeight: Size.minTap)
-            }
-        } else if search.isEmpty {
-            Section {
-                Picker("Filter", selection: $scope) {
-                    ForEach(Scope.segments) { Text($0.segmentTitle).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("bauakteFilter")
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowSeparator(.hidden)
-        }
-    }
-
     /// Sortierung: heute im Einsatz zuerst, dann nach Stand (laufend vor geplant), dann nach nächstem Termin und Nummer.
     private func sorted(_ list: [Bauakte]) -> [Bauakte] {
         list.sorted { lhs, rhs in
@@ -223,7 +250,6 @@ struct BauaktenListView: View {
 
     @ViewBuilder
     private var content: some View {
-        filterBar
         localContent
         if !others.isEmpty {
             Section {
@@ -285,6 +311,9 @@ struct BauaktenListView: View {
                     if scope != .archive, scope != .today {
                         Button { creating = true } label: { Label("Neue Bauakte", systemImage: "plus") }
                             .estrichButton(.primary, size: .regular)
+                    } else {
+                        Button("Laufende anzeigen") { resetFilter() }
+                            .estrichButton(.secondary, size: .regular)
                     }
                 }
                 .listRowBackground(Color.clear)
@@ -293,8 +322,15 @@ struct BauaktenListView: View {
                     .listRowBackground(Color.clear)
             }
         } else if !search.isEmpty || scope != .running || phaseFilter != nil {
-            Section(!search.isEmpty ? "Treffer (\(shown.count))" : phaseFilter.map { "\($0.title) (\(shown.count))" } ?? "\(scope.title) (\(shown.count))") {
+            Section {
                 rows(sorted(shown))
+            } header: {
+                if search.isEmpty {
+                    // Aktiver Filter dezent im Kopf des Abschnitts, ohne eigene Zeile.
+                    ListFilterCaption(text: "\(phaseFilter.map { "Status \($0.title)" } ?? scope.title) (\(shown.count))") { resetFilter() }
+                } else {
+                    Text("Treffer (\(shown.count))")
+                }
             }
         } else {
             let todays = shown.filter { today[$0.id] != nil }
@@ -420,7 +456,7 @@ struct BauaktenListView: View {
 
     /// Screenshot-Modus: Baustelle oder Anlage öffnen.
     private func applyShotScene() {
-        guard let scene = shotScene, scene != "baustellen", path.isEmpty, selection == nil, !creating else { return }
+        guard let scene = shotScene, scene != "baustellen", scene != "baustellen-filter", path.isEmpty, selection == nil, !creating else { return }
         if scene.hasPrefix("neu-") {
             creating = true
         } else if scene == "erstbegehung-offen", let planned = all.first(where: { $0.status == .planned && !$0.initialInspectionWaived }) {

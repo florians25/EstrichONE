@@ -8,11 +8,15 @@ struct CustomerFields: View {
     var siteAddress: (street: String?, postalCode: String?, city: String?)?
 
     var body: some View {
-        Picker("Art", selection: $customer.isCompany) {
-            Text("Privatperson").tag(false)
-            Text("Firma").tag(true)
+        // Privatperson oder Firma als große Kacheln (wie die Auswahl in „Basisdaten erfassen“).
+        HStack(spacing: Space.s) {
+            ChoiceButton(title: "Privatperson", symbol: "person", isSelected: !customer.isCompany) { customer.isCompany = false }
+                .accessibilityIdentifier("customerKindPerson")
+            ChoiceButton(title: "Firma", symbol: "building.2", isSelected: customer.isCompany) { customer.isCompany = true }
+                .accessibilityIdentifier("customerKindCompany")
         }
-        .pickerStyle(.segmented)
+        .padding(.vertical, Space.xxs)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("customerKindPicker")
         TextField(customer.isCompany ? "Firmenname *" : "Vor- und Nachname *", text: $customer.name)
             .textContentType(customer.isCompany ? .organizationName : .name)

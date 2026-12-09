@@ -2,7 +2,7 @@ import EstrichCore
 import PhotosUI
 import SwiftUI
 
-/// Helpdesk in der App: eigene Meldungen (für IT-Admins zusätzlich die Bearbeitung) mit Status-Segmenten, Suche,
+/// Helpdesk in der App: eigene Meldungen (für IT-Admins zusätzlich die Bearbeitung) mit Filtermenü (Ansicht, Status), Suche,
 /// Markierung neuer Antworten und „Problem melden“. Lokal wartende Meldungen stehen oben.
 struct MyTicketsView: View {
     enum Scope: String, CaseIterable, Identifiable {
@@ -58,32 +58,6 @@ struct MyTicketsView: View {
 
     var body: some View {
         List {
-            Section {
-                if isAgent {
-                    Picker("Ansicht", selection: $scope) {
-                        ForEach(Scope.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                if scope == .agent {
-                    Picker("Ansicht", selection: $agentView) {
-                        ForEach(AgentTicketView.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                    .accessibilityIdentifier("agentViewPicker")
-                } else {
-                    Picker("Status", selection: $segment) {
-                        ForEach(Segment.allCases) { segment in
-                            let count = tickets.filter { segment.matches($0) }.count
-                            Text(segment == .all || count == 0 ? segment.rawValue : "\(segment.rawValue) \(count)").tag(segment)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-            }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
             if !waiting.isEmpty {
                 Section("Wartet auf Übertragung") {
                     ForEach(waiting, id: \.id) { item in
@@ -106,6 +80,13 @@ struct MyTicketsView: View {
                         TicketRow(ticket: ticket, isUnread: unread.contains(ticket.id), showsReporter: scope == .agent)
                     }
                 }
+            } header: {
+                // Aktive Ansicht dezent im Abschnittskopf, ohne eigene Zeile; abweichend vom Standard mit „Aufheben“.
+                if filterActive {
+                    ListFilterCaption(text: filterSummary) { resetFilter() }
+                } else {
+                    Text(filterSummary)
+                }
             }
         }
         .searchable(text: $search, prompt: "Nummer, Titel, Melder")
@@ -117,6 +98,7 @@ struct MyTicketsView: View {
                         .accessibilityIdentifier("recordTicketButton")
                 }
             }
+            ToolbarItem(placement: .primaryAction) { filterMenu }
             ToolbarItem(placement: .primaryAction) {
                 Button { reporting = true } label: { Label("Problem melden", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("newTicketButton")
@@ -136,6 +118,58 @@ struct MyTicketsView: View {
         .task(id: "\(model.active?.sync?.revision ?? 0)|\(scope.rawValue)|\(agentView.rawValue)") { await load() }
         .refreshable { await load() }
         .onDisappear { Task { await TicketReadState.mark(tickets, model: model) } }
+    }
+
+    // MARK: Filter
+
+    /// Standard: eigene Meldungen, offen (Bearbeitung: mir zugewiesene).
+    private var filterActive: Bool {
+        scope == .mine ? segment != .open : agentView != .mine
+    }
+
+    private var filterSummary: String {
+        switch scope {
+        case .mine: isAgent ? "\(Scope.mine.rawValue): \(segment.rawValue)" : segment.rawValue
+        case .agent: "\(Scope.agent.rawValue): \(agentView.title)"
+        }
+    }
+
+    private func resetFilter() {
+        withAnimation(.snappy) {
+            if scope == .mine { segment = .open } else { agentView = .mine }
+        }
+    }
+
+    private var filterMenu: some View {
+        ListFilterMenu(isActive: filterActive, summary: filterSummary, identifier: "ticketFilterMenu") {
+            if isAgent {
+                Picker("Ansicht", selection: $scope) {
+                    ForEach(Scope.allCases) { Label($0.rawValue, systemImage: $0 == .mine ? "person" : "wrench.and.screwdriver").tag($0) }
+                }
+                .pickerStyle(.inline)
+            }
+            if scope == .agent {
+                Picker("Meldungen", selection: $agentView) {
+                    ForEach(AgentTicketView.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .accessibilityIdentifier("agentViewPicker")
+            } else {
+                Picker("Status", selection: $segment.animation(.snappy)) {
+                    ForEach(Segment.allCases) { segment in
+                        let count = tickets.filter { segment.matches($0) }.count
+                        Text(segment == .all || count == 0 ? segment.rawValue : "\(segment.rawValue) (\(count))").tag(segment)
+                    }
+                }
+                .pickerStyle(.inline)
+                .accessibilityIdentifier("ticketStatusPicker")
+            }
+            if filterActive {
+                Section {
+                    Button("Filter zurücksetzen", systemImage: "arrow.counterclockwise") { resetFilter() }
+                }
+            }
+        }
     }
 
     private var emptyTitle: String {
