@@ -30806,6 +30806,541 @@
         ]
       }
     },
+    "/api/v1/settings/integrations/lexware/material-sync": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Stand des Materialabgleichs: Grundeinstellung, letzter Abgleich mit Ergebnis und Fehler, lokale Artikelliste, nächster Lauf",
+        "operationId": "GetLexwareMaterialSync",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialSyncStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings/integrations/lexware/material-sync/run": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Jetzt abgleichen: vollständiger Materialabgleich im Hintergrund (höchstens einer zugleich)",
+        "operationId": "RunLexwareMaterialSync",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialSyncStatus"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/materials/states": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Abgleichstand aller verknüpften Materialien (ohne Aufruf bei Lexware Office)",
+        "operationId": "ListLexwareMaterialStates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LexwareMaterialState"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/materials/import/preview": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Waren aus Lexware Office mit Stand (neu, verknüpft, mögliche Dublette über Artikelnummer oder Bezeichnung)",
+        "operationId": "PreviewLexwareMaterialImport",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialPreview"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/materials/import": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Ausgewählte Waren als Material übernehmen oder mit vorhandenem Material verknüpfen; nie doppelt",
+        "operationId": "ImportLexwareMaterials",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LexwareMaterialImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialImportResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/materials/{id}": {
+      "get": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Abgleichstand eines Materials mit Abweichungen",
+        "operationId": "GetLexwareMaterialState",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/materials/{id}/link": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Material mit einer Ware in Lexware Office verknüpfen; Unterschiede stehen danach als Abweichungen zur Entscheidung",
+        "operationId": "LinkLexwareMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LexwareMaterialLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Verknüpfung lösen (in beiden Systemen bleibt alles erhalten)",
+        "operationId": "UnlinkLexwareMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/materials/{id}/create": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Material als Ware in Lexware Office anlegen und verknüpfen; bei möglichen Treffern nur mit createAnyway",
+        "operationId": "CreateLexwareMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LexwareMaterialCreateRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/lexware/materials/{id}/resolve": {
+      "post": {
+        "tags": [
+          "Lexware Office"
+        ],
+        "summary": "Abweichungen entscheiden: alle Felder oder je Feld EstrichONE oder Lexware übernehmen",
+        "operationId": "ResolveLexwareMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LexwareMaterialResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LexwareMaterialState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/sales/vouchers": {
       "get": {
         "tags": [
@@ -50548,6 +51083,436 @@
           }
         }
       },
+      "LexwareMaterialArticle": {
+        "required": [
+          "id",
+          "title",
+          "description",
+          "articleNumber",
+          "unit",
+          "netPrice",
+          "taxRate",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "articleNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "netPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "taxRate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "LexwareMaterialCreateRequest": {
+        "type": "object",
+        "properties": {
+          "createAnyway": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "LexwareMaterialImportIssue": {
+        "required": [
+          "lexwareArticleId",
+          "name",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareArticleId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "LexwareMaterialImportItem": {
+        "required": [
+          "lexwareArticleId",
+          "action"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareArticleId": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "materialId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "LexwareMaterialImportRequest": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 5000,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareMaterialImportItem"
+            }
+          }
+        }
+      },
+      "LexwareMaterialImportResult": {
+        "required": [
+          "created",
+          "linked",
+          "skipped",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareMaterialImportIssue"
+            }
+          }
+        }
+      },
+      "LexwareMaterialLinkRequest": {
+        "required": [
+          "lexwareArticleId"
+        ],
+        "type": "object",
+        "properties": {
+          "lexwareArticleId": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        }
+      },
+      "LexwareMaterialMatch": {
+        "required": [
+          "materialId",
+          "name",
+          "number",
+          "unit",
+          "linked",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LexwareMaterialPreview": {
+        "required": [
+          "loadedAt",
+          "total",
+          "new",
+          "linked",
+          "duplicates",
+          "services",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "loadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "new": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "services": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareMaterialPreviewItem"
+            }
+          }
+        }
+      },
+      "LexwareMaterialPreviewItem": {
+        "required": [
+          "article",
+          "state",
+          "match"
+        ],
+        "type": "object",
+        "properties": {
+          "article": {
+            "$ref": "#/components/schemas/LexwareMaterialArticle"
+          },
+          "state": {
+            "type": "string"
+          },
+          "match": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareMaterialMatch"
+              }
+            ]
+          }
+        }
+      },
+      "LexwareMaterialResolveRequest": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LexwareMaterialState": {
+        "required": [
+          "materialId",
+          "state",
+          "lexwareArticleId",
+          "url",
+          "syncedAt",
+          "deviations",
+          "error",
+          "origin"
+        ],
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "lexwareArticleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "syncedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "deviations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LexwareDeviationField"
+            }
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LexwareMaterialSync": {
+        "enum": [
+          "off",
+          "interval",
+          "immediate"
+        ],
+        "default": "off"
+      },
+      "LexwareMaterialSyncStatus": {
+        "required": [
+          "mode",
+          "createInLexware",
+          "running",
+          "lastAt",
+          "lastResult",
+          "lastError",
+          "articlesAt",
+          "articlesCount",
+          "linked",
+          "withDeviations",
+          "nextAt"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/LexwareMaterialSync"
+          },
+          "createInLexware": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "lastAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "articlesAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "articlesCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "linked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withDeviations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nextAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "LexwarePaymentCondition": {
         "required": [
           "id",
@@ -50871,6 +51836,23 @@
               },
               {
                 "$ref": "#/components/schemas/LexwareCustomerSyncStatus"
+              }
+            ]
+          },
+          "materialSync": {
+            "$ref": "#/components/schemas/LexwareMaterialSync"
+          },
+          "materialCreateInLexware": {
+            "type": "boolean",
+            "default": false
+          },
+          "materialSyncStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareMaterialSyncStatus"
               }
             ]
           }
@@ -52206,6 +53188,52 @@
               "null",
               "string"
             ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salesPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "taxRate": {
+            "type": "number",
+            "format": "double",
+            "default": 19
+          }
+        }
+      },
+      "MaterialSalesRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "salesPrice": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "taxRate": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "format": "double",
+            "default": 19
           }
         }
       },
@@ -60948,6 +61976,22 @@
               "null",
               "boolean"
             ]
+          },
+          "materialSync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareMaterialSync"
+              }
+            ]
+          },
+          "materialCreateInLexware": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -61014,6 +62058,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "sales": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MaterialSalesRequest"
+              }
             ]
           }
         }

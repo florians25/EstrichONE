@@ -339,6 +339,11 @@ public sealed class LexwareService(
         var connection = Connection(row);
         return Directory.ArticlesAsync(Stamp(row), clock.GetUtcNow(), Options.ContactCacheDuration, refresh, async () =>
         {
+            if (!refresh && ArticleMirrorFresh(row) && await ArticleMirrorAsync(cancellationToken) is { } mirrored)
+            {
+                return mirrored;
+            }
+
             var all = new List<LexwareArticle>();
             for (var page = 0; page < Options.MaxArticlePages; page++)
             {
@@ -350,8 +355,52 @@ public sealed class LexwareService(
                 }
             }
 
+            await SaveArticleMirrorAsync(row, all, clock.GetUtcNow(), cancellationToken);
             return all;
         });
+    }
+
+    /// <summary>
+    /// Die lokale Artikelliste gilt, solange der Materialabgleich eingeschaltet ist, sie zur aktuellen Verbindung gehört und
+    /// jünger als <see cref="LexwareOptions.ContactMirrorMaxAge"/> ist.
+    /// </summary>
+    public bool ArticleMirrorFresh(LexwareSettingsRow row) => row.MaterialSync != LexwareMaterialSync.Off && row.ArticlesMirroredAt is { } at
+        && row.ArticlesMirrorStamp == Stamp(row) && clock.GetUtcNow() - at < Options.ContactMirrorMaxAge;
+
+    private async Task<List<LexwareArticle>?> ArticleMirrorAsync(CancellationToken cancellationToken)
+    {
+        var rows = await db.Set<LexwareArticleMirror>().AsNoTracking().Select(m => m.Data).ToListAsync(cancellationToken);
+        try
+        {
+            return rows.Select(d => System.Text.Json.JsonSerializer.Deserialize<LexwareArticle>(d, MirrorJson)!).Where(a => a is not null).ToList();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Lokale Artikelliste in einem eigenen Kontext schreiben.</summary>
+    private async Task SaveArticleMirrorAsync(LexwareSettingsRow row, List<LexwareArticle> articles, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var stamp = Stamp(row);
+        await using var scope = services.CreateAsyncScope();
+        var writer = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+        await using var transaction = await writer.Database.BeginTransactionAsync(cancellationToken);
+        await writer.Set<LexwareArticleMirror>().ExecuteDeleteAsync(cancellationToken);
+        foreach (var chunk in articles.DistinctBy(a => a.Id, StringComparer.Ordinal).Chunk(500))
+        {
+            writer.Set<LexwareArticleMirror>().AddRange(chunk.Select(a => new LexwareArticleMirror
+            {
+                LexwareArticleId = a.Id, Data = System.Text.Json.JsonSerializer.Serialize(a, MirrorJson), SyncedAt = now,
+            }));
+            await writer.SaveChangesAsync(cancellationToken);
+            writer.ChangeTracker.Clear();
+        }
+
+        await writer.Set<LexwareSettingsRow>().ExecuteUpdateAsync(s => s.SetProperty(r => r.ArticlesMirroredAt, now)
+            .SetProperty(r => r.ArticlesMirrorStamp, stamp), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>Zahlungsbedingungen aus Lexware Office (zwischengespeichert).</summary>
@@ -458,6 +507,9 @@ public sealed class LexwareService(
     /// <summary>Lokale Kopie verwerfen (andere Verbindung, Schlüssel entfernt).</summary>
     public async Task ForgetMirrorAsync(CancellationToken cancellationToken)
     {
+        await db.Set<LexwareArticleMirror>().ExecuteDeleteAsync(cancellationToken);
+        await db.Set<LexwareSettingsRow>().ExecuteUpdateAsync(s => s.SetProperty(r => r.ArticlesMirroredAt, (DateTimeOffset?)null)
+            .SetProperty(r => r.ArticlesMirrorStamp, (string?)null), cancellationToken);
         await db.Set<LexwareContactMirror>().ExecuteDeleteAsync(cancellationToken);
         await db.Set<LexwareSettingsRow>().ExecuteUpdateAsync(s => s.SetProperty(r => r.ContactsMirroredAt, (DateTimeOffset?)null)
             .SetProperty(r => r.ContactsMirrorStamp, (string?)null), cancellationToken);

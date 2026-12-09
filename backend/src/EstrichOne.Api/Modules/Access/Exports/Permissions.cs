@@ -52,6 +52,9 @@ public static class Permissions
     /// <summary>Lexware Office: Kunden aus Lexware Office übernehmen (einzeln und gesammelt; zusätzlich <see cref="ContactsEdit"/>).</summary>
     public const string LexwareContacts = "lexware.contacts";
 
+    /// <summary>Lexware Office: Material mit Artikeln in Lexware Office abgleichen, übernehmen, verknüpfen und Abweichungen entscheiden (zusätzlich <see cref="MaterialsManage"/>).</summary>
+    public const string LexwareArticles = "lexware.articles";
+
     /// <summary>Lexware Office einrichten: API-Schlüssel, Abgleich, Kundenabgleich (früher Teil von <see cref="SettingsIntegrations"/>).</summary>
     public const string LexwareSettings = "lexware.settings";
     public const string QuotationsPrepare = "quotations.prepare";
@@ -153,7 +156,8 @@ public static class Permissions
         new(LexwareOpen, "Lexware Office", "Belege aus Lexware Office als PDF öffnen und herunterladen (zusätzlich „Belege und Beträge sehen“)", "Beleg-PDF öffnen"),
         new(InvoicesAssign, "Lexware Office", "Belege aus Lexware Office Bauakten zuordnen und Zuordnungen lösen, Kunden mit Lexware Office verknüpfen und Abweichungen entscheiden", "Belege zuordnen und Kunden verknüpfen"),
         new(LexwareContacts, "Lexware Office", "Kunden aus Lexware Office in EstrichONE übernehmen, einzeln oder gesammelt (zusätzlich „Kontakte bearbeiten“)", "Kunden aus Lexware übernehmen"),
-        new(LexwareSettings, "Lexware Office", "Lexware Office einrichten: API-Schlüssel, Verbindungstest, Abgleich und Kundenabgleich", "Lexware Office einrichten"),
+        new(LexwareArticles, "Lexware Office", "Material aus Lexware Office übernehmen, mit Artikeln in Lexware Office verknüpfen, dort anlegen und Abweichungen entscheiden (zusätzlich „Material bestellen“)", "Material mit Lexware abgleichen"),
+        new(LexwareSettings, "Lexware Office", "Lexware Office einrichten: API-Schlüssel, Verbindungstest, Abgleich, Kundenabgleich und Materialabgleich", "Lexware Office einrichten"),
         new(QuotationsRead, "Verkauf", "Angebote im Verkauf ansehen (Module „Verkauf“ und „Verkauf: Angebote“)", "Angebote sehen"),
         new(QuotationsPrepare, "Verkauf", "Angebote erfassen und als Entwurf an Lexware Office senden", "Angebote erfassen"),
         new(QuotationsFinalize, "Verkauf", "Angebote beim Senden in Lexware Office festschreiben (zusätzlich Modul „Verkauf: Festschreiben aus EstrichONE“)", "Angebote festschreiben"),
@@ -195,7 +199,7 @@ public static class Permissions
     /// </summary>
     public static IReadOnlyList<string> LexwareData { get; } =
     [
-        InvoicesRead, InvoicesAssign, LexwareOpen, LexwareContacts, LexwareSettings, QuotationsRead, QuotationsPrepare, QuotationsFinalize,
+        InvoicesRead, InvoicesAssign, LexwareOpen, LexwareContacts, LexwareArticles, LexwareSettings, QuotationsRead, QuotationsPrepare, QuotationsFinalize,
         OrderConfirmationsRead, OrderConfirmationsEdit, OrderConfirmationsFinalize, SalesInvoicesRead, SalesInvoicesEdit, SalesInvoicesFinalize,
         CreditNotesRead, CreditNotesEdit, CreditNotesFinalize, PurchasesRead, PurchasesEdit,
     ];

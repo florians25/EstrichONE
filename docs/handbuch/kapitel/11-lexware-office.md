@@ -462,6 +462,96 @@ noch in Lexware Office. Ein Artikel, den es in Lexware Office nicht mehr gibt, b
 
 ![Artikel und Leistungen](bilder/lexware-artikel.png "Material, Artikel und Leistungen mit Abgleichstand")
 
+## Materialstamm abgleichen
+
+Neben **Artikel und Leistungen** lässt sich auch der Materialstamm (**Material** → **Materialstamm**) direkt mit den
+Artikeln der Art **Ware** in Lexware Office abgleichen. Leistungen gehören nicht in den Materialstamm; sie pflegen Sie
+weiter unter **Artikel und Leistungen**. Die Verknüpfung erfolgt über die Kennung des Artikels in Lexware Office.
+
+### Welche Felder abgeglichen werden
+
+| Material in EstrichONE | Artikel in Lexware Office |
+|---|---|
+| Bezeichnung | Bezeichnung |
+| Beschreibung | Beschreibung |
+| Einheit | Einheit |
+| Verkaufspreis je Einheit (netto) | Preis netto |
+| Steuersatz | Steuersatz |
+| Materialnummer | Artikelnummer, nur wenn dort noch keine steht |
+
+Die Art ist immer **Ware**. Einkaufspreis, Lieferant, Kategorie, Artikelnummer des Lieferanten und Hinweise bleiben nur
+in EstrichONE; der Einkaufspreis geht nie nach Lexware Office. Den Verkaufspreis, den Steuersatz und die Beschreibung
+pflegen Sie im Material unter **Verkauf**. Die Materialnummer vergibt EstrichONE immer aus dem Nummernkreis. Sie wird in
+Lexware Office als Artikelnummer eingetragen, wenn der Artikel dort keine hat; eine vorhandene Artikelnummer bleibt, und
+aus Lexware Office übernimmt EstrichONE keine Nummer.
+
+### Materialabgleich als Grundeinstellung
+
+Unter **Verwaltung** → **Integrationen** → **Lexware Office** legen Sie im Abschnitt **Material** bei
+**Materialabgleich** fest, wann EstrichONE abgleicht:
+
+| Einstellung | Wirkung |
+|---|---|
+| Aus (Vorgabe) | kein Abgleich von selbst; **Jetzt abgleichen** startet ihn von Hand |
+| Alle 2 Stunden | ein vollständiger Abgleich alle 2 Stunden im Hintergrund |
+| Sofort bei Änderungen | Geänderte Materialien gehen wenige Sekunden nach dem Speichern nach Lexware Office. Etwa alle 15 Minuten folgt ein vollständiger Abgleich, der auch Änderungen aus Lexware Office holt. |
+
+Es gilt dieselbe Regel wie beim Kundenabgleich: Hat nur eine Seite ein Feld geändert, gilt diese Änderung. Haben beide
+Seiten dasselbe Feld unterschiedlich geändert, gewinnt keine Seite; das Feld erscheint am Material als **Abweichung**,
+und Sie entscheiden. Ist ein Feld auf einer Seite leer (zum Beispiel noch kein Verkaufspreis in EstrichONE), füllt der
+Abgleich es mit dem Wert der anderen Seite. Gelöscht oder archiviert wird nie etwas, weder in EstrichONE noch in Lexware
+Office. Ist ein Artikel in Lexware Office archiviert oder nicht mehr vorhanden, zeigt das Material das an, und es wird
+nichts geschrieben.
+
+Mit **Neue Materialien in Lexware Office anlegen** (zunächst aus) legt der Abgleich Materialien, die nach dem Einschalten
+angelegt werden, in Lexware Office als Ware an und verknüpft sie. Vorhandene Materialien werden nicht nachträglich
+angelegt. Gibt es in Lexware Office schon einen Artikel mit gleicher Artikelnummer oder Bezeichnung, wird nichts
+angelegt; das zählt im Ergebnis als mögliche Dublette, und Sie entscheiden am Material.
+
+Unter der Auswahl stehen **Letzter Abgleich** mit Zeitpunkt und Ergebnis (zum Beispiel „2 Artikel aktualisiert,
+1 Abweichung offen“), die Zahl der verknüpften Materialien, der nächste vollständige Abgleich und der Stand der lokalen
+Artikelliste. **Jetzt abgleichen** speichert die Einstellungen und startet einen vollständigen Abgleich im Hintergrund;
+es läuft höchstens einer zugleich. Ist der Materialabgleich eingeschaltet, hält EstrichONE eine Kopie der Artikelliste aus
+Lexware Office (höchstens drei Stunden alt), damit Übernahme und Prüfungen nicht jedes Mal die ganze Liste laden. Jeder
+Abgleich von Hand und jeder, der etwas geändert hat oder fehlgeschlagen ist, steht im Protokoll.
+
+Dafür benötigen Sie das Recht **Lexware Office einrichten**.
+
+![Materialabgleich in den Einstellungen](bilder/lexware-materialabgleich.png "Materialabgleich alle 2 Stunden mit letztem Abgleich und Jetzt abgleichen")
+
+### Material aus Lexware Office übernehmen
+
+Im Materialstamm öffnet **Aus Lexware übernehmen** eine Vorschau aller Waren aus Lexware Office. EstrichONE vergleicht
+jede Ware mit dem Materialstamm (gleiche Artikelnummer oder Bezeichnung):
+
+- **Neu**: kein passendes Material. Diese Zeilen sind vorausgewählt.
+- **Mögliche Dublette**: Ein Material passt (der Grund steht daneben). Unter **Übernehmen als** wählen Sie **Mit Treffer
+  verknüpfen** oder **Trotzdem neu anlegen**.
+- **Bereits verknüpft**: wird nicht noch einmal übernommen.
+
+Das Häkchen im Tabellenkopf wählt alle angezeigten Zeilen aus oder ab. **Ausgewählte übernehmen** übernimmt die Auswahl.
+**Alle übernehmen** legt mit einem Klick alle neuen Waren als Material an, unabhängig von der Auswahl; mögliche Dubletten
+bleiben dabei stehen. Übernommene Materialien erhalten eine Nummer aus dem Nummernkreis, die Kategorie „Sonstiges“ und
+Bezeichnung, Beschreibung, Einheit, Verkaufspreis und Steuersatz aus Lexware Office. Die Übernahme lässt sich gefahrlos
+wiederholen; nichts wird doppelt angelegt.
+
+### Am Material
+
+Ist Lexware Office eingeschaltet, zeigt der Materialstamm in der Spalte **Lexware Office** den Stand je Material. Ein
+Klick darauf öffnet den Abgleich des Materials: Abweichungen je Feld mit **EstrichONE** oder **Lexware** entscheiden,
+mit einer vorhandenen Ware verknüpfen, **In Lexware Office anlegen** (bei einem ähnlichen Artikel erst nach Rückfrage)
+oder **Verknüpfung lösen**. Beim Verknüpfen überschreibt EstrichONE nichts: Unterschiedliche Werte stehen danach als
+Abweichung zur Entscheidung, leere Felder werden gefüllt.
+
+Übernehmen, verknüpfen, anlegen und Abweichungen entscheiden erfordern die Rechte **Material mit Lexware abgleichen**
+und **Material bestellen**. Bestehende Rollen, die Material verwalten und Kunden aus Lexware übernehmen durften, erhalten
+das neue Recht beim Update automatisch.
+
+Hinweis: Ist zusätzlich das Modul **Lexware Office: Artikel** eingeschaltet, kann derselbe Artikel in Lexware Office mit
+einem Eintrag unter **Artikel und Leistungen** und mit einem Material verknüpft sein. Beide Abgleiche schreiben nur nach
+frischem Lesen mit Versionsprüfung und nach derselben Regel; Änderungen kommen so in beiden an. Gelöscht wird über die
+Schnittstelle nie ein Artikel.
+
 ## Verkauf
 
 Mit dem Modul **Verkauf** (setzt Lexware Office voraus, nach dem Update aus) erfassen Sie Belege in EstrichONE und senden

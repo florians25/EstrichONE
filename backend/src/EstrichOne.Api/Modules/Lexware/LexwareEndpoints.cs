@@ -36,7 +36,8 @@ public sealed record LexwareSettingsResponse(
     LexwareArticleSync ArticleSync = LexwareArticleSync.FromLexware, DateTimeOffset? LastArticleSyncAt = null, string? LastArticleSyncError = null,
     int CatalogItems = 0, int ArticlesWithDeviations = 0, bool StatusOnQuotationAccepted = true, bool StatusOnInvoicesPaid = true,
     LexwareTaxTypesResponse? TaxTypes = null, bool AutoAssign = true, bool AutoAssignSingleOpen = false,
-    LexwareCustomerSync CustomerSync = LexwareCustomerSync.Immediate, bool ImportNewContacts = false, LexwareCustomerSyncStatus? CustomerSyncStatus = null);
+    LexwareCustomerSync CustomerSync = LexwareCustomerSync.Immediate, bool ImportNewContacts = false, LexwareCustomerSyncStatus? CustomerSyncStatus = null,
+    LexwareMaterialSync MaterialSync = LexwareMaterialSync.Off, bool MaterialCreateInLexware = false, LexwareMaterialSyncStatus? MaterialSyncStatus = null);
 
 /// <summary>Erlaubte Steuerarten laut Lexware Office (Einstellungen › Lexware Office).</summary>
 /// <param name="SmallBusiness">Kleinunternehmer nach § 19 UStG laut <c>GET /v1/profile</c> (<c>null</c>: nicht geliefert bzw. noch nicht geprüft).</param>
@@ -56,13 +57,15 @@ public sealed record LexwareTaxTypeRejectionResponse(string VoucherType, string 
 /// <param name="ArticleSync">Richtung des Artikelabgleichs; ohne Angabe unverändert.</param>
 /// <param name="CustomerSync">Kundenabgleich als Grundeinstellung (aus, alle 2 Stunden, sofort bei Änderungen); ohne Angabe unverändert.</param>
 /// <param name="ImportNewContacts">Neue Kontakte aus Lexware Office beim Kundenabgleich als Kunden übernehmen; ohne Angabe unverändert.</param>
+/// <param name="MaterialSync">Materialabgleich (aus, alle 2 Stunden, sofort bei Änderungen); ohne Angabe unverändert.</param>
+/// <param name="MaterialCreateInLexware">Neue Materialien ohne Treffer in Lexware Office anlegen (ab dem Einschalten); ohne Angabe unverändert.</param>
 /// <param name="StatusOnQuotationAccepted">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
 /// <param name="StatusOnInvoicesPaid">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
 public sealed record SaveLexwareSettingsRequest(
     [property: MaxLength(500)] string? ApiKey = null, bool ClearApiKey = false, [property: MaxLength(LexwareSettingsRow.MaxUrl)] string? BaseUrl = null,
     long? Version = null, bool? NewCustomersSync = null, LexwareChangeSync? ChangeSync = null, bool? AutoCreate = null, LexwareArticleSync? ArticleSync = null,
     bool? StatusOnQuotationAccepted = null, bool? StatusOnInvoicesPaid = null, bool? AutoAssign = null, bool? AutoAssignSingleOpen = null,
-    LexwareCustomerSync? CustomerSync = null, bool? ImportNewContacts = null);
+    LexwareCustomerSync? CustomerSync = null, bool? ImportNewContacts = null, LexwareMaterialSync? MaterialSync = null, bool? MaterialCreateInLexware = null);
 
 public sealed record LexwareTestResponse(bool Ok, string? OrganizationName, string? Error, DateTimeOffset At);
 
@@ -500,7 +503,8 @@ internal static class LexwareEndpoints
             row.AutoCreate, row.ArticleSync, row.LastArticleSyncAt, row.LastArticleSyncError, await db.Set<CatalogItem>().CountAsync(cancellationToken),
             await db.Set<CatalogItem>().CountAsync(c => c.DeviationCount > 0, cancellationToken), row.StatusOnQuotationAccepted, row.StatusOnInvoicesPaid,
             TaxTypes(LexwareTaxTypes.State(row)), row.AutoAssign, row.AutoAssignSingleOpen, row.CustomerSync, row.ImportNewContacts,
-            await CustomerSyncStatusAsync(lexware, row, cancellationToken));
+            await CustomerSyncStatusAsync(lexware, row, cancellationToken), row.MaterialSync, row.MaterialCreateInLexware,
+            await LexwareMaterialEndpoints.BuildStatusAsync(lexware, row, cancellationToken));
     }
 
     internal static async Task<LexwareCustomerSyncStatus> CustomerSyncStatusAsync(LexwareService lexware, LexwareSettingsRow row,
@@ -634,6 +638,21 @@ internal static class LexwareEndpoints
 
         row.CustomerSync = customerSync;
         row.ImportNewContacts = request.ImportNewContacts ?? row.ImportNewContacts;
+        var materialSync = request.MaterialSync ?? row.MaterialSync;
+        if (!Enum.IsDefined(materialSync))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: Tag,
+                detail: "Die Einstellung des Materialabgleichs ist unbekannt.", extensions: Code("LEXWARE_INVALID_MATERIAL_SYNC"));
+        }
+
+        row.MaterialSync = materialSync;
+        var createMaterials = request.MaterialCreateInLexware ?? row.MaterialCreateInLexware;
+        if (createMaterials && !row.MaterialCreateInLexware)
+        {
+            row.MaterialCreateSince = lexware.Clock.GetUtcNow();
+        }
+
+        row.MaterialCreateInLexware = createMaterials;
         row.StatusOnQuotationAccepted = request.StatusOnQuotationAccepted ?? row.StatusOnQuotationAccepted;
         row.StatusOnInvoicesPaid = request.StatusOnInvoicesPaid ?? row.StatusOnInvoicesPaid;
         row.AutoAssign = request.AutoAssign ?? row.AutoAssign;
@@ -656,6 +675,7 @@ internal static class LexwareEndpoints
             ["changeSync"] = row.ChangeSync.ToString(), ["autoCreate"] = row.AutoCreate ? "ja" : "nein", ["articleSync"] = row.ArticleSync.ToString(),
             ["statusOnQuotationAccepted"] = row.StatusOnQuotationAccepted ? "ja" : "nein", ["statusOnInvoicesPaid"] = row.StatusOnInvoicesPaid ? "ja" : "nein",
             ["customerSync"] = row.CustomerSync.ToString(), ["importNewContacts"] = row.ImportNewContacts ? "ja" : "nein",
+            ["materialSync"] = row.MaterialSync.ToString(), ["materialCreateInLexware"] = row.MaterialCreateInLexware ? "ja" : "nein",
         });
         if (keepExisting)
         {

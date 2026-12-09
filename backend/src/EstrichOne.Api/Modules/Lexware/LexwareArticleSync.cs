@@ -82,7 +82,8 @@ public static class LexwareArticleRules
     /// sind Entscheidungen des Nutzers; nach Lexware Office gehen sie nur, wenn die Richtung es erlaubt.
     /// </summary>
     public static LexwareMergeResult Merge(IReadOnlyDictionary<string, string?>? baseline, IReadOnlyDictionary<string, string?> local,
-        IReadOnlyDictionary<string, string?> remote, LexwareArticleSync direction, IReadOnlyDictionary<string, string>? choices = null)
+        IReadOnlyDictionary<string, string?> remote, LexwareArticleSync direction, IReadOnlyDictionary<string, string>? choices = null,
+        IReadOnlyList<string>? fields = null)
     {
         var next = new Dictionary<string, string?>(StringComparer.Ordinal);
         var toLexware = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -90,7 +91,7 @@ public static class LexwareArticleRules
         var deviations = new List<LexwareFieldDeviation>();
         var push = direction == LexwareArticleSync.Both;
         var pull = direction is LexwareArticleSync.Both or LexwareArticleSync.FromLexware;
-        foreach (var field in LexwareArticleFields.All)
+        foreach (var field in fields ?? LexwareArticleFields.All)
         {
             var mine = LexwareContactSync.Clean(local.GetValueOrDefault(field));
             var theirs = LexwareContactSync.Clean(remote.GetValueOrDefault(field));

@@ -33,6 +33,10 @@ public sealed class LexwareModule : IModule
         services.AddHostedService(provider => provider.GetRequiredService<LexwareImportJob>());
         services.AddScoped<LexwareCustomerSyncService>();
         services.AddSingleton<LexwareCustomerSyncRunner>();
+        services.AddSingleton<LexwareWake>();
+        services.AddScoped<LexwareMaterialSyncService>();
+        services.AddSingleton<LexwareMaterialSyncRunner>();
+        services.AddSingleton<EstrichOne.Api.Modules.Materials.Exports.IMaterialSavedListener, LexwareMaterialSavedListener>();
         services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor, LexwareCustomerChangeInterceptor>();
         services.AddSingleton<LexwareChangeSyncJob>();
         services.AddHostedService(provider => provider.GetRequiredService<LexwareChangeSyncJob>());
@@ -45,6 +49,7 @@ public sealed class LexwareModule : IModule
     {
         LexwareEndpoints.Map(api);
         LexwareArticleEndpoints.Map(api);
+        LexwareMaterialEndpoints.Map(api);
         SalesEndpoints.Map(api);
         SalesEndpoints.MapOverview(api);
         PurchaseEndpoints.Map(api);

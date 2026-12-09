@@ -34,6 +34,9 @@ public sealed class FakeLexware : HttpMessageHandler
     /// <summary>Hält das Laden der Kontaktliste an, bis die Aufgabe erfüllt ist (für „läuft bereits“).</summary>
     public TaskCompletionSource? HoldContactList { get; set; }
 
+    /// <summary>Hält das Laden der Artikelliste an, bis die Aufgabe erfüllt ist (für „läuft bereits“).</summary>
+    public TaskCompletionSource? HoldArticleList { get; set; }
+
     /// <summary>Pfade mit diesem Anfang antworten mit festem Status und Text.</summary>
     public ConcurrentDictionary<string, (int Status, string Text)> Raw { get; } = new();
 
@@ -226,6 +229,11 @@ public sealed class FakeLexware : HttpMessageHandler
         if (HoldContactList is { } hold && request.Method == HttpMethod.Get && path == "/v1/contacts")
         {
             await hold.Task.WaitAsync(cancellationToken);
+        }
+
+        if (HoldArticleList is { } holdArticles && request.Method == HttpMethod.Get && path == "/v1/articles")
+        {
+            await holdArticles.Task.WaitAsync(cancellationToken);
         }
 
         foreach (var (start, _) in Throttle.Where(t => path.StartsWith(t.Key, StringComparison.Ordinal) && t.Value > 0))

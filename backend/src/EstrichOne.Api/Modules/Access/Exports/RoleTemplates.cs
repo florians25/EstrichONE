@@ -38,7 +38,7 @@ public static class RoleTemplates
             P.ContactsEdit, P.ContactsDelete, P.FilesUpload, P.FilesDelete, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
             P.PlanningRead, P.PlanningManage, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,
             P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.LexwareOpen,
-            P.InvoicesAssign, P.LexwareContacts, P.QuotationsRead, P.QuotationsPrepare, P.OrderConfirmationsRead, P.OrderConfirmationsEdit,
+            P.InvoicesAssign, P.LexwareContacts, P.LexwareArticles, P.QuotationsRead, P.QuotationsPrepare, P.OrderConfirmationsRead, P.OrderConfirmationsEdit,
             P.SalesInvoicesRead, P.SalesInvoicesEdit, P.CreditNotesRead, P.CreditNotesEdit, P.PurchasesRead, P.PurchasesEdit, P.SubcontractorsManage,
             P.ChatUse, P.ChatAdmin, P.DevicesRead, P.DevicesSelfEnroll, P.NotificationsSend,
         ]),

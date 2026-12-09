@@ -4760,6 +4760,28 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("catalog_items", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Lexware.LexwareArticleMirror", b =>
+                {
+                    b.Property<string>("LexwareArticleId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lexware_article_id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("data");
+
+                    b.Property<DateTimeOffset>("SyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("synced_at");
+
+                    b.HasKey("LexwareArticleId")
+                        .HasName("pk_lexware_article_mirror");
+
+                    b.ToTable("lexware_article_mirror", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Lexware.LexwareAutoAssignBlock", b =>
                 {
                     b.Property<string>("LexwareId")
@@ -4940,6 +4962,69 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("lexware_contact_mirror", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Lexware.LexwareMaterialLink", b =>
+                {
+                    b.Property<Guid>("MaterialId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DeviationCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("deviation_count");
+
+                    b.Property<string>("Deviations")
+                        .HasColumnType("text")
+                        .HasColumnName("deviations");
+
+                    b.Property<string>("LexwareArticleId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lexware_article_id");
+
+                    b.Property<int?>("LexwareVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("lexware_version");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origin");
+
+                    b.Property<string>("RemoteState")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("remote_state");
+
+                    b.Property<string>("SyncError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("sync_error");
+
+                    b.Property<DateTimeOffset?>("SyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("synced_at");
+
+                    b.Property<string>("SyncedFields")
+                        .HasColumnType("text")
+                        .HasColumnName("synced_fields");
+
+                    b.HasKey("MaterialId")
+                        .HasName("pk_lexware_material_links");
+
+                    b.HasIndex("LexwareArticleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lexware_material_links_lexware_article_id");
+
+                    b.ToTable("lexware_material_links", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Lexware.LexwareSettingsRow", b =>
                 {
                     b.Property<int>("Id")
@@ -4953,6 +5038,15 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("FromLexware")
                         .HasColumnName("article_sync");
+
+                    b.Property<string>("ArticlesMirrorStamp")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("articles_mirror_stamp");
+
+                    b.Property<DateTimeOffset?>("ArticlesMirroredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("articles_mirrored_at");
 
                     b.Property<bool>("AutoAssign")
                         .ValueGeneratedOnAdd()
@@ -5040,6 +5134,20 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("last_customer_sync_result");
 
+                    b.Property<DateTimeOffset?>("LastMaterialSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_material_sync_at");
+
+                    b.Property<string>("LastMaterialSyncError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_material_sync_error");
+
+                    b.Property<string>("LastMaterialSyncResult")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_material_sync_result");
+
                     b.Property<DateTimeOffset?>("LastTestAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_test_at");
@@ -5052,6 +5160,22 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<bool?>("LastTestOk")
                         .HasColumnType("boolean")
                         .HasColumnName("last_test_ok");
+
+                    b.Property<bool>("MaterialCreateInLexware")
+                        .HasColumnType("boolean")
+                        .HasColumnName("material_create_in_lexware");
+
+                    b.Property<DateTimeOffset?>("MaterialCreateSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("material_create_since");
+
+                    b.Property<string>("MaterialSync")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Off")
+                        .HasColumnName("material_sync");
 
                     b.Property<bool>("NewCustomersSync")
                         .HasColumnType("boolean")
@@ -5969,6 +6093,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -5994,9 +6123,21 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("price");
 
+                    b.Property<decimal?>("SalesPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("sales_price");
+
                     b.Property<Guid?>("SupplierId")
                         .HasColumnType("uuid")
                         .HasColumnName("supplier_id");
+
+                    b.Property<decimal>("TaxRate")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(19m)
+                        .HasColumnName("tax_rate");
 
                     b.Property<string>("Unit")
                         .IsRequired()

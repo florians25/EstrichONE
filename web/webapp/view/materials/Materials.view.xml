@@ -5,7 +5,10 @@
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.materials}" level="H1"/></f:heading>
 				<f:expandedContent><Text text="Artikel mit Einheit, Standardlieferant und Einkaufspreis"/></f:expandedContent>
-				<f:actions><Button text="Artikel anlegen" icon="sap-icon://add-product" type="Emphasized" press=".onNew" visible="{= ${session>/permissions/materials.manage} === true }"/></f:actions>
+				<f:actions>
+					<Button id="lexwareImport" text="Aus Lexware übernehmen" icon="sap-icon://download" press=".onLexwareImport" visible="{view>/canLexware}"/>
+					<Button text="Artikel anlegen" icon="sap-icon://add-product" type="Emphasized" press=".onNew" visible="{= ${session>/permissions/materials.manage} === true }"/>
+				</f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:content>
@@ -32,6 +35,7 @@
 					<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Lieferant"/></Column>
 					<Column width="9rem" hAlign="End"><Text text="Preis je Einheit"/></Column>
 					<Column width="6rem" minScreenWidth="Desktop" demandPopin="true"><Text text="Status"/></Column>
+					<Column width="9rem" minScreenWidth="80rem" demandPopin="true" visible="{view>/lexware}"><Text text="Lexware Office"/></Column>
 					<Column width="4rem" hAlign="End" visible="{= ${session>/permissions/materials.manage} === true }"><Text text=""/></Column>
 				</columns>
 				<items>
@@ -47,6 +51,8 @@
 						<Text text="{= ${view>supplierName} || '–' }"/>
 						<Text text="{path: 'view>price', formatter: 'fmt.money'}" class="eoTabular"/>
 						<ObjectStatus text="{path: 'view>isActive', formatter: 'fmt.activeText'}" state="{path: 'view>isActive', formatter: 'fmt.activeState'}"/>
+						<ObjectStatus text="{= ${view>lexwareState} === 'none' ? 'Nicht verknüpft' : ${view>lexwareState} === 'synced' ? 'Abgeglichen' : ${view>lexwareState} === 'deviations' ? 'Abweichungen' : ${view>lexwareState} === 'archived' ? 'Archiviert' : ${view>lexwareState} === 'missing' ? 'Nicht mehr vorhanden' : 'Fehler' }"
+							state="{view>lexwareStatus}" tooltip="{view>lexwareText}" active="true" press=".onLexware"/>
 						<Button icon="sap-icon://delete" type="Transparent" tooltip="Artikel löschen" press=".onDelete"/>
 					</ColumnListItem>
 				</items>

@@ -15,6 +15,10 @@ Sonstiges), **Einheit**, Standardlieferant und Einkaufspreis je Einheit.
 **Artikel anlegen** erfasst einen neuen Artikel. Nicht mehr benötigte Artikel setzen Sie auf inaktiv statt sie zu
 löschen; **Inaktive anzeigen** blendet sie wieder ein.
 
+Unter **Verkauf** hinterlegen Sie zusätzlich Verkaufspreis je Einheit (netto), Steuersatz und Beschreibung. Mit Lexware
+Office gleicht EstrichONE diese Angaben auf Wunsch mit den Waren dort ab; **Aus Lexware übernehmen** übernimmt Waren aus
+Lexware Office in den Materialstamm (Kapitel 11, Materialstamm abgleichen).
+
 ## Lieferanten
 
 **Material** → **Lieferanten** verwaltet Ihre Lieferanten mit Kundennummer (Ihre Nummer beim Lieferanten),

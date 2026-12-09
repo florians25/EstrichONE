@@ -99,6 +99,27 @@
 									<Text text="Abgeglichen werden Bezeichnung, Beschreibung, Art, Artikelnummer, GTIN, Einheit, Preis netto und Steuersatz. Mögliche Dubletten (gleiche Artikelnummer oder Bezeichnung) werden nicht automatisch übernommen, sondern unter Material › Artikel und Leistungen zur Entscheidung angezeigt."/>
 									<ObjectStatus id="lxArticleSyncStand" text="{view>/articleSyncStand/text}" state="{view>/articleSyncStand/state}" visible="{= !!${view>/articleSyncStand/text} }"/>
 								</VBox>
+								<core:Title text="Material" visible="{= ${session>/modules/materials} === true }"/>
+								<Label text="Materialabgleich" labelFor="lxMaterialSync" visible="{= ${session>/modules/materials} === true }"/>
+								<VBox visible="{= ${session>/modules/materials} === true }">
+									<Select id="lxMaterialSync" selectedKey="{view>/s/materialSync}" items="{view>/customerSyncOptions}" width="24rem">
+										<core:Item key="{view>key}" text="{view>text}"/>
+									</Select>
+									<Text id="lxMaterialSyncHelp" text="{view>/materialSyncHelp}"/>
+									<Text text="Verknüpfte Materialien werden mit den Waren in Lexware Office abgeglichen: Bezeichnung, Beschreibung, Einheit, Verkaufspreis netto und Steuersatz. Die Materialnummer wird in Lexware Office als Artikelnummer eingetragen, wenn dort keine steht. Einkaufspreis, Lieferant, Kategorie und Hinweise bleiben nur in EstrichONE. Ändert nur eine Seite ein Feld, gilt diese Änderung; ändern beide Seiten dasselbe Feld unterschiedlich, entscheiden Sie am Material. Gelöscht oder archiviert wird nie etwas. Waren aus Lexware Office übernehmen Sie unter Material über „Aus Lexware übernehmen“."/>
+									<HBox alignItems="Center" wrap="Wrap" renderType="Bare" class="sapUiTinyMarginTop">
+										<ObjectStatus id="lxMaterialSyncStand" text="{view>/materialSyncStand/text}" state="{view>/materialSyncStand/state}"
+											icon="{= ${view>/materialStatus/running} ? 'sap-icon://synchronize' : '' }" visible="{= !!${view>/materialSyncStand/text} }" class="sapUiSmallMarginEnd"/>
+										<Button id="lxMaterialSyncRun" text="Jetzt abgleichen" icon="sap-icon://synchronize" press=".onMaterialSyncRun"
+											enabled="{= ${view>/s/moduleEnabled} === true &amp;&amp; ${view>/s/hasApiKey} === true &amp;&amp; ${view>/materialStatus/running} !== true }"/>
+									</HBox>
+									<Text id="lxMaterialSyncNext" text="{view>/materialSyncNext}" visible="{= !!${view>/materialSyncNext} }" class="eoMuted"/>
+								</VBox>
+								<Label text="Neue Materialien in Lexware Office anlegen" labelFor="lxMaterialCreate" visible="{= ${session>/modules/materials} === true }"/>
+								<VBox visible="{= ${session>/modules/materials} === true }">
+									<Switch id="lxMaterialCreate" state="{view>/s/materialCreateInLexware}" customTextOn=" " customTextOff=" " enabled="{= ${view>/s/materialSync} !== 'off' }"/>
+									<Text text="Beim Materialabgleich legt EstrichONE Materialien, die nach dem Einschalten neu angelegt werden, in Lexware Office als Ware an und verknüpft sie. Gibt es dort schon einen ähnlichen Artikel (gleiche Artikelnummer oder Bezeichnung), wird nichts angelegt; Sie entscheiden dann am Material. Vorhandene Materialien werden nicht nachträglich angelegt. Zunächst aus."/>
+								</VBox>
 								<core:Title text="Status der Bauakte"/>
 								<Label text="Automatische Statuswechsel"/>
 								<VBox>

@@ -1,6 +1,7 @@
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
+using EstrichOne.Api.Modules.Materials.Exports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -117,6 +118,15 @@ public sealed class Material : IVersionedEntity, ISoftDeletable
     public string? Notes { get; private set; }
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>Beschreibung für Angebote und Rechnungen (abgeglichen mit dem Artikel in Lexware Office), anders als die internen Hinweise.</summary>
+    public string? Description { get; private set; }
+
+    /// <summary>Verkaufspreis je Einheit (netto), abgeglichen mit dem Artikel in Lexware Office. Der Einkaufspreis bleibt in <see cref="Price"/>.</summary>
+    public decimal? SalesPrice { get; private set; }
+
+    /// <summary>Steuersatz in Prozent für den Verkauf.</summary>
+    public decimal TaxRate { get; private set; } = 19m;
+
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -139,6 +149,43 @@ public sealed class Material : IVersionedEntity, ISoftDeletable
         Price = price;
         Notes = Text.Blank(notes);
         IsActive = isActive;
+    }
+
+    /// <summary>Angaben für den Verkauf (Beschreibung, Verkaufspreis, Steuersatz).</summary>
+    public void UpdateSales(string? description, decimal? salesPrice, decimal taxRate)
+    {
+        Description = Text.Blank(description);
+        SalesPrice = salesPrice;
+        TaxRate = taxRate;
+    }
+
+    /// <summary>Werte aus Lexware Office übernehmen (nur die angegebenen; die Bezeichnung und die Einheit werden nie leer).</summary>
+    public void ApplyLexware(MaterialLexwareValues values)
+    {
+        if (!string.IsNullOrWhiteSpace(values.Name))
+        {
+            Name = values.Name.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(values.Unit))
+        {
+            Unit = values.Unit.Trim();
+        }
+
+        if (values.HasDescription)
+        {
+            Description = Text.Blank(values.Description);
+        }
+
+        if (values.HasSalesPrice)
+        {
+            SalesPrice = values.SalesPrice;
+        }
+
+        if (values.TaxRate is { } taxRate)
+        {
+            TaxRate = taxRate;
+        }
     }
 
     public void Delete(DateTimeOffset at) => DeletedAt ??= at;
@@ -487,6 +534,9 @@ internal sealed class MaterialConfiguration : IEntityTypeConfiguration<Material>
         builder.Property(m => m.Unit).HasMaxLength(20);
         builder.Property(m => m.Price).HasPrecision(12, 2);
         builder.Property(m => m.Notes).HasMaxLength(2000);
+        builder.Property(m => m.Description).HasMaxLength(2000);
+        builder.Property(m => m.SalesPrice).HasPrecision(12, 2);
+        builder.Property(m => m.TaxRate).HasPrecision(5, 2).HasDefaultValue(19m);
         builder.HasOne<Supplier>().WithMany().HasForeignKey(m => m.SupplierId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(m => m.Name);
     }

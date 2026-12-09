@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
+using EstrichOne.Api.Modules.Materials.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -28,7 +29,14 @@ public sealed record SaveSupplierRequest(
 
 public sealed record MaterialResponse(
     Guid Id, string Name, string? ArticleNumber, MaterialCategory Category, string Unit, Guid? SupplierId, string? SupplierName, decimal? Price,
-    string? Notes, bool IsActive, long Version, string? Number = null);
+    string? Notes, bool IsActive, long Version, string? Number = null, string? Description = null, decimal? SalesPrice = null, decimal TaxRate = 19m);
+
+/// <summary>Angaben für den Verkauf (abgeglichen mit dem Artikel in Lexware Office).</summary>
+/// <param name="SalesPrice">Verkaufspreis je Einheit netto (nicht der Einkaufspreis).</param>
+public sealed record MaterialSalesRequest(
+    [property: MaxLength(2000)] string? Description = null,
+    [property: Range(0, 1_000_000)] decimal? SalesPrice = null,
+    [property: Range(0, 100)] decimal TaxRate = 19m);
 
 public sealed record SaveMaterialRequest(
     [property: Required] Guid Id,
@@ -40,7 +48,8 @@ public sealed record SaveMaterialRequest(
     [property: Range(0, 1_000_000)] decimal? Price = null,
     [property: MaxLength(2000)] string? Notes = null,
     bool IsActive = true,
-    [property: MaxLength(30)] string? Number = null);
+    [property: MaxLength(30)] string? Number = null,
+    MaterialSalesRequest? Sales = null);
 
 /// <summary>Lieferanten und Materialstamm. Lesen mit „Material sehen“, Pflegen mit „Material bestellen“.</summary>
 internal static class MaterialEndpoints
@@ -169,7 +178,8 @@ internal static class MaterialEndpoints
     }
 
     private static async Task<Results<Ok<MaterialResponse>, ProblemHttpResult>> SaveMaterialAsync(
-        Guid id, SaveMaterialRequest request, EstrichOneDbContext db, INumberRanges numberRanges, CancellationToken cancellationToken)
+        Guid id, SaveMaterialRequest request, EstrichOneDbContext db, INumberRanges numberRanges, IEnumerable<IMaterialSavedListener> listeners,
+        CancellationToken cancellationToken)
     {
         if (request.Id != id)
         {
@@ -203,6 +213,10 @@ internal static class MaterialEndpoints
         {
             material.Update(request.Name, request.ArticleNumber, request.Category, request.Unit, request.SupplierId, request.Price, request.Notes,
                 request.IsActive);
+            if (request.Sales is { } sales)
+            {
+                material.UpdateSales(sales.Description, sales.SalesPrice, sales.TaxRate);
+            }
         }
         catch (ArgumentException exception)
         {
@@ -210,6 +224,11 @@ internal static class MaterialEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        foreach (var listener in listeners)
+        {
+            listener.MaterialSaved(material.Id);
+        }
+
         return TypedResults.Ok((await ToResponsesAsync(db, [material], cancellationToken))[0]);
     }
 
@@ -237,7 +256,8 @@ internal static class MaterialEndpoints
         var names = await db.Set<Supplier>().AsNoTracking().IgnoreQueryFilters([QueryFilters.NotDeleted]).Where(s => ids.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
         return rows.Select(m => new MaterialResponse(m.Id, m.Name, m.ArticleNumber, m.Category, m.Unit, m.SupplierId,
-            m.SupplierId is { } sid ? names.GetValueOrDefault(sid) : null, m.Price, m.Notes, m.IsActive, m.Version, m.Number)).ToList();
+            m.SupplierId is { } sid ? names.GetValueOrDefault(sid) : null, m.Price, m.Notes, m.IsActive, m.Version, m.Number, m.Description, m.SalesPrice,
+            m.TaxRate)).ToList();
     }
 }
 

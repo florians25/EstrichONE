@@ -88,7 +88,7 @@ const PERMISSION_PREFIXES: { modules: string[]; prefixes: string[] }[] = [
 	{ modules: ["fuel"], prefixes: ["fuel."] },
 	{ modules: ["timesheets"], prefixes: ["timesheets."] },
 	// lexware.settings bleibt: Lexware Office wird eingerichtet, bevor das Modul eingeschaltet wird.
-	{ modules: ["lexware"], prefixes: ["invoices.", "lexware.open", "lexware.contacts"] },
+	{ modules: ["lexware"], prefixes: ["invoices.", "lexware.open", "lexware.contacts", "lexware.articles"] },
 	{ modules: ["quotations"], prefixes: ["quotations."] },
 	{ modules: ["salesOrderConfirmations"], prefixes: ["orderconfirmations."] },
 	{ modules: ["salesInvoices"], prefixes: ["salesinvoices."] },

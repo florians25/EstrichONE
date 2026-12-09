@@ -682,6 +682,11 @@ export interface MaterialResponse {
   version: number;
   /** Eigene Materialnummer aus dem Nummernkreis „Material“ (die Artikelnummer ist die des Lieferanten). */
   number?: string | null;
+  /** Beschreibung für den Verkauf (abgeglichen mit Lexware Office). */
+  description?: string | null;
+  /** Verkaufspreis je Einheit netto (nicht der Einkaufspreis). */
+  salesPrice?: number | null;
+  taxRate?: number;
 }
 
 export interface OrderLineResponse {

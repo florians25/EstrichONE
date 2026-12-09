@@ -56,6 +56,11 @@ export interface LexwareSettings {
 	/** Neue Kontakte aus Lexware Office beim Kundenabgleich als Kunden übernehmen. */
 	importNewContacts?: boolean;
 	customerSyncStatus?: LexwareCustomerSyncStatus | null;
+	/** Materialabgleich als Grundeinstellung (aus, alle 2 Stunden, sofort bei Änderungen); zunächst aus. */
+	materialSync?: CustomerSync;
+	/** Neue Materialien in Lexware Office als Ware anlegen (nur nach dem Einschalten angelegte). */
+	materialCreateInLexware?: boolean;
+	materialSyncStatus?: LexwareMaterialSyncStatus | null;
 	/** Richtung des Änderungsabgleichs verknüpfter Kunden. */
 	changeSync: ChangeSync;
 	lastChangeSyncAt: string | null;
@@ -426,6 +431,150 @@ export function customerSyncNext(status: LexwareCustomerSyncStatus | null | unde
 	if (status.nextAt && status.mode !== "off") parts.push(`Nächster vollständiger Abgleich: ${at(status.nextAt)}`);
 	if (status.contactsAt) parts.push(`Lokale Kontaktliste: ${status.contactsCount} ${status.contactsCount === 1 ? "Kontakt" : "Kontakte"}, Stand ${at(status.contactsAt)}`);
 	return parts.join(". ");
+}
+
+// ---------- Materialabgleich (Materialstamm mit Waren in Lexware Office) ----------
+
+/** Stand des Materialabgleichs (GET settings/integrations/lexware/material-sync). */
+export interface LexwareMaterialSyncStatus {
+	mode: CustomerSync;
+	createInLexware: boolean;
+	running: boolean;
+	lastAt: string | null;
+	lastResult: string | null;
+	lastError: string | null;
+	articlesAt: string | null;
+	articlesCount: number;
+	linked: number;
+	withDeviations: number;
+	nextAt: string | null;
+}
+
+/** Erläuterung zur gewählten Grundeinstellung des Materialabgleichs. */
+export function materialSyncHelp(mode: CustomerSync | string | null | undefined): string {
+	switch (mode) {
+		case "interval": return "Alle 2 Stunden gleicht EstrichONE verknüpfte Materialien im Hintergrund mit den Waren in Lexware Office ab.";
+		case "immediate": return "Geänderte Materialien gehen sofort nach Lexware Office. Änderungen aus Lexware Office holt EstrichONE spätestens alle 15 Minuten.";
+		default: return "EstrichONE gleicht Materialien nicht von selbst ab. Mit „Jetzt abgleichen“ starten Sie einen Abgleich von Hand.";
+	}
+}
+
+/** „Letzter Abgleich …“ des Materialabgleichs. */
+export function materialSyncStand(status: LexwareMaterialSyncStatus | null | undefined, at: (iso: string) => string): { text: string; state: State } {
+	if (!status) return { text: "", state: "None" };
+	if (status.running) return { text: "Der Materialabgleich läuft gerade.", state: "Information" };
+	if (!status.lastAt) {
+		return { text: status.mode === "off" ? "Noch kein Materialabgleich." : "Der erste Materialabgleich läuft in Kürze im Hintergrund.", state: "None" };
+	}
+	if (status.lastError) {
+		return { text: `Letzter Abgleich ${at(status.lastAt)} fehlgeschlagen: ${status.lastError} Der nächste Lauf versucht es erneut.`, state: "Error" };
+	}
+	return { text: `Letzter Abgleich ${at(status.lastAt)}${status.lastResult ? `: ${status.lastResult}` : ""}`, state: status.withDeviations > 0 ? "Warning" : "Success" };
+}
+
+/** Verknüpfte Materialien, nächster Lauf und Stand der lokalen Artikelliste. */
+export function materialSyncNext(status: LexwareMaterialSyncStatus | null | undefined, at: (iso: string) => string): string {
+	if (!status) return "";
+	const parts: string[] = [`${status.linked} ${status.linked === 1 ? "Material" : "Materialien"} verknüpft`
+		+ (status.withDeviations > 0 ? `, ${status.withDeviations} mit Abweichungen` : "")];
+	if (status.nextAt && status.mode !== "off") parts.push(`Nächster vollständiger Abgleich: ${at(status.nextAt)}`);
+	if (status.articlesAt) parts.push(`Lokale Artikelliste: ${status.articlesCount} Artikel, Stand ${at(status.articlesAt)}`);
+	return parts.join(". ");
+}
+
+/** Artikel aus Lexware Office in der Vorschau „Material aus Lexware übernehmen“. */
+export interface LexwareMaterialArticle {
+	id: string; title: string; description: string | null; articleNumber: string | null; unit: string | null;
+	netPrice: number | null; taxRate: number | null; url: string;
+}
+
+export interface LexwareMaterialMatch { materialId: string; name: string; number: string | null; unit: string; linked: boolean; reasons: string[] }
+
+export interface LexwareMaterialPreviewItem { article: LexwareMaterialArticle; state: "new" | "duplicate" | "linked"; match: LexwareMaterialMatch | null }
+
+export interface LexwareMaterialPreview {
+	loadedAt: string; total: number; new: number; linked: number; duplicates: number; services: number; items: LexwareMaterialPreviewItem[];
+}
+
+export interface LexwareMaterialImportResult { created: number; linked: number; skipped: number; issues: { lexwareArticleId: string; name: string; reason: string }[] }
+
+/** Abgleichstand eines Materials. */
+export interface LexwareMaterialState {
+	materialId: string; state: "none" | "synced" | "deviations" | "missing" | "archived" | "error"; lexwareArticleId: string | null; url: string | null;
+	syncedAt: string | null; deviations: { field: string; label: string; estrichOne: string | null; lexware: string | null }[]; error: string | null; origin: string | null;
+}
+
+/** Anzeige des Abgleichstands am Material. */
+export function materialStateText(s: LexwareMaterialState | null | undefined): { text: string; state: State } {
+	switch (s?.state) {
+		case "synced": return { text: "Mit Lexware Office abgeglichen", state: "Success" };
+		case "deviations": return { text: `${s.deviations.length === 1 ? "Eine Abweichung" : `${s.deviations.length} Abweichungen`} zu Lexware Office`, state: "Warning" };
+		case "missing": return { text: "Der Artikel ist in Lexware Office nicht mehr vorhanden. In EstrichONE bleibt alles erhalten.", state: "Error" };
+		case "archived": return { text: "Der Artikel ist in Lexware Office archiviert und wird nicht mehr abgeglichen.", state: "Warning" };
+		case "error": return { text: `Abgleich fehlgeschlagen: ${s.error ?? "unbekannter Fehler"} Der nächste Lauf versucht es erneut.`, state: "Error" };
+		default: return { text: "Nicht mit Lexware Office verknüpft", state: "None" };
+	}
+}
+
+/** Wert einer Abweichung am Material: Preis als Betrag, Steuersatz in Prozent, sonst Text. */
+export function materialDeviationValue(field: string, value: string | null | undefined): string {
+	if (!value?.trim()) return "leer";
+	const n = Number(value);
+	if (field === "netPrice" && Number.isFinite(n)) return euro(n);
+	if (field === "taxRate" && Number.isFinite(n)) return `${n.toLocaleString("de-DE")} %`;
+	return value;
+}
+
+/** Zeilen der Übernahme: „Alle übernehmen“ nimmt nur neue Waren; mögliche Dubletten bleiben zur Entscheidung stehen. */
+export function materialImportItems(rows: { state: string; selected?: boolean; article: { id: string }; action?: string; match?: { materialId: string } | null }[],
+	all: boolean): { lexwareArticleId: string; action: string; materialId?: string }[] {
+	return rows.filter((r) => r.state !== "linked" && (all ? r.state === "new" : r.selected === true)).map((r) => {
+		if (r.state === "duplicate" && r.action === "link" && r.match) return { lexwareArticleId: r.article.id, action: "link", materialId: r.match.materialId };
+		return { lexwareArticleId: r.article.id, action: r.state === "duplicate" && r.action === "createAnyway" ? "createAnyway" : "create" };
+	});
+}
+
+/** Zeile der Vorschau im Dialog „Material aus Lexware übernehmen“. */
+export interface MaterialImportRow {
+	id: string; article: LexwareMaterialArticle; state: "new" | "duplicate" | "linked"; selected: boolean; selectable: boolean;
+	action: "create" | "createAnyway" | "link"; match: LexwareMaterialMatch | null; matchText: string; reasons: string; stateText: string; stateState: State;
+	priceText: string; numberText: string;
+}
+
+/** Vorschau in Zeilen: neue Waren vorausgewählt, Dubletten mit Vorschlag „verknüpfen“ (wenn der Treffer frei ist). */
+export function materialPreviewRows(preview: LexwareMaterialPreview): MaterialImportRow[] {
+	return preview.items.map((i) => ({
+		id: i.article.id, article: i.article, state: i.state, selected: i.state === "new", selectable: i.state !== "linked",
+		action: i.state === "duplicate" ? (i.match && !i.match.linked ? "link" : "createAnyway") : "create",
+		match: i.match, matchText: i.match ? [i.match.number, i.match.name].filter(Boolean).join(" ") : "", reasons: i.match?.reasons.join(", ") ?? "",
+		stateText: i.state === "new" ? "Neu" : i.state === "linked" ? "Bereits verknüpft" : "Mögliche Dublette",
+		stateState: i.state === "new" ? "Information" : i.state === "linked" ? "Success" : "Warning",
+		priceText: [i.article.netPrice == null ? "" : euro(i.article.netPrice), i.article.unit ? `je ${i.article.unit}` : ""].filter(Boolean).join(" "),
+		numberText: i.article.articleNumber ? `Artikelnummer ${i.article.articleNumber}` : "",
+	}));
+}
+
+/** Filter der Vorschau. */
+export function filterMaterialRows(rows: MaterialImportRow[], filter: "open" | "new" | "duplicate" | "linked", query: string): MaterialImportRow[] {
+	const q = query.trim().toLowerCase();
+	return rows.filter((r) => (filter === "open" ? r.state !== "linked" : r.state === filter)
+		&& (!q || [r.article.title, r.article.articleNumber, r.article.description, r.matchText].some((v) => v?.toLowerCase().includes(q))));
+}
+
+/** Kurzfassung der Vorschau. */
+export function materialPreviewSummary(p: LexwareMaterialPreview): string {
+	const parts = [`${p.total} ${p.total === 1 ? "Ware" : "Waren"} in Lexware Office`, `${p.new} neu`, `${p.duplicates} ${p.duplicates === 1 ? "mögliche Dublette" : "mögliche Dubletten"}`,
+		`${p.linked} bereits verknüpft`];
+	const text = parts.join(", ") + ".";
+	return p.services > 0 ? `${text} ${p.services} ${p.services === 1 ? "Leistung wird" : "Leistungen werden"} nicht angeboten; Leistungen pflegen Sie unter „Artikel und Leistungen“.` : text;
+}
+
+/** Ergebnis der Übernahme als Satz. */
+export function materialImportText(r: LexwareMaterialImportResult): string {
+	const parts = [`${r.created} ${r.created === 1 ? "Material" : "Materialien"} angelegt`];
+	if (r.linked > 0) parts.push(`${r.linked} verknüpft`);
+	if (r.skipped > 0) parts.push(`${r.skipped} übersprungen`);
+	return parts.join(", ");
 }
 
 export const changeSyncOptions: { key: ChangeSync; text: string }[] = [

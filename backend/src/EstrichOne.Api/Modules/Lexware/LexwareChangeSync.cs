@@ -289,6 +289,7 @@ public sealed class LexwareChangeSyncService(
 /// wartet nie auf Lexware Office; ist es nicht erreichbar, pausiert der Dienst und holt den Abgleich nach.
 /// </summary>
 internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProvider clock, IOptions<LexwareOptions> options, LexwareCustomerSyncRunner runner,
+    LexwareMaterialSyncRunner materialRunner,
     ILogger<LexwareChangeSyncJob> logger)
     : BackgroundService
 {
@@ -296,6 +297,8 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
     private DateTimeOffset _lastArticles = DateTimeOffset.MinValue;
     private DateTimeOffset _lastStatus = DateTimeOffset.MinValue;
     private DateTimeOffset _pausedUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastMaterialFull = DateTimeOffset.MinValue;
+    private DateTimeOffset _materialPausedUntil = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -322,6 +325,43 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
                 await Task.Delay(TimeSpan.FromMilliseconds(500), clock, stoppingToken).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>
+    /// Materialabgleich: vollständig bei „Sofort“ im kurzen Abstand, bei „Alle 2 Stunden“ nach dem letzten Abgleich; bei
+    /// „Sofort“ dazwischen nur die seit dem letzten Abgleich gespeicherten Materialien.
+    /// </summary>
+    internal async Task<LexwareMaterialSyncResult?> MaterialsOnceAsync(LexwareSettingsRow row, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (row.MaterialSync == LexwareMaterialSync.Off || !row.Configured || now < _materialPausedUntil)
+        {
+            return null;
+        }
+
+        var full = row.MaterialSync == LexwareMaterialSync.Immediate
+            ? now - _lastMaterialFull >= options.Value.ChangeSyncInterval
+            : row.LastMaterialSyncAt is not { } last || now - last >= options.Value.CustomerSyncInterval;
+        if (!full && row.MaterialSync != LexwareMaterialSync.Immediate)
+        {
+            return null;
+        }
+
+        var result = await materialRunner.RunAsync(false, full, null, cancellationToken);
+        if (result is null)
+        {
+            return null;
+        }
+
+        if (result.Error is not null)
+        {
+            _materialPausedUntil = now + options.Value.ChangeSyncPause;
+        }
+        else if (full && result.Active)
+        {
+            _lastMaterialFull = now;
+        }
+
+        return result;
     }
 
     internal async Task<LexwareChangeSyncRun?> RunOnceAsync(CancellationToken cancellationToken)
@@ -364,6 +404,8 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
             await status.ServiceProvider.GetRequiredService<LexwareBauakteStatusService>().RunAsync(cancellationToken);
             _lastStatus = now;
         }
+
+        await MaterialsOnceAsync(row, now, cancellationToken);
 
         if (mode == LexwareCustomerSync.Off)
         {

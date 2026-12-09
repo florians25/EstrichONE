@@ -9,7 +9,7 @@ import { dateTime } from "../../util/format";
 import { session } from "../../util/session";
 import type { RouteMatch } from "../../util/router";
 import {
-	changeSyncHelp, changeSyncOptions, changeSyncStand, customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
+	changeSyncHelp, changeSyncOptions, changeSyncStand, customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus, type LexwareMaterialSyncStatus, materialSyncHelp, materialSyncNext, materialSyncStand, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
 	type DeviationSource, type LexwareContactSummary, type LexwareCustomerSummary, type LexwareDeviationItem, type LexwareInternalDuplicate, type LexwareLinkedPair,
 	type LexwareReconciliation, type LexwareSettings, type LexwareSuggestion, type LexwareAutoAssigned, type LexwareTaxTypes, type LexwareTestResponse, voucherTypeText,
 } from "../../util/lexware";
@@ -26,12 +26,14 @@ export default class Lexware extends BaseController {
 			s: null, autoAssigned: [], loaded: false, busy: false, apiKey: "", baseUrl: "", lastTestText: "", tab: "connection",
 			rec: null, recBusy: false, recStand: "", figures: [], list: "suggestions", suggestions: [], internal: [], onlyEstrichOne: [], onlyLexware: [], linked: [], excluded: [], excludedSelected: 0,
 			deviations: [], customerSyncOptions, customerSyncHelp: "", customerSyncStand: { text: "", state: "None" }, customerSyncNext: "", syncStatus: null,
+			materialSyncHelp: "", materialSyncStand: { text: "", state: "None" }, materialSyncNext: "", materialStatus: null,
 			changeSyncOptions, changeSyncHelp: "", changeSyncStand: { text: "", state: "None" },
 			articleSyncOptions, articleSyncHelp: "", articleSyncStand: { text: "", state: "None" }, ruleTexts: statusRuleTexts,
 		});
 		this.model().bindProperty("/s/articleSync").attachChange(() => this.model().setProperty("/articleSyncHelp", articleSyncHelp(this.model().getProperty("/s/articleSync") as string)));
 		// Die Erläuterung folgt der Auswahl, noch vor dem Speichern.
 		this.model().bindProperty("/s/customerSync").attachChange(() => this.model().setProperty("/customerSyncHelp", customerSyncHelp(this.model().getProperty("/s/customerSync") as string)));
+		this.model().bindProperty("/s/materialSync").attachChange(() => this.model().setProperty("/materialSyncHelp", materialSyncHelp(this.model().getProperty("/s/materialSync") as string)));
 		this.model().bindProperty("/s/changeSync").attachChange(() => this.model().setProperty("/changeSyncHelp", changeSyncHelp(this.model().getProperty("/s/changeSync") as string)));
 	}
 
@@ -73,6 +75,8 @@ export default class Lexware extends BaseController {
 		m.setProperty("/changeSyncHelp", changeSyncHelp(s.changeSync));
 		m.setProperty("/customerSyncHelp", customerSyncHelp(s.customerSync));
 		this.applySyncStatus(s.customerSyncStatus ?? null);
+		m.setProperty("/materialSyncHelp", materialSyncHelp(s.materialSync));
+		this.applyMaterialStatus(s.materialSyncStatus ?? null);
 		m.setProperty("/changeSyncStand", changeSyncStand(s, dateTime));
 		m.setProperty("/articleSyncHelp", articleSyncHelp(s.articleSync));
 		m.setProperty("/taxTypesText", taxTypesText(s.taxTypes ?? null, dateTime));
@@ -106,6 +110,7 @@ export default class Lexware extends BaseController {
 			articleSync: s.articleSync, statusOnQuotationAccepted: s.statusOnQuotationAccepted !== false, statusOnInvoicesPaid: s.statusOnInvoicesPaid !== false,
 			autoAssign: s.autoAssign !== false, autoAssignSingleOpen: s.autoAssignSingleOpen === true,
 			customerSync: s.customerSync ?? "immediate", importNewContacts: s.importNewContacts === true,
+			materialSync: s.materialSync ?? "off", materialCreateInLexware: s.materialCreateInLexware === true,
 		}));
 		if (saved) {
 			this.apply(saved);
@@ -149,8 +154,42 @@ export default class Lexware extends BaseController {
 		}, round === 0 ? 500 : 1500);
 	}
 
+	private materialTimer: ReturnType<typeof setTimeout> | null = null;
+
+	private applyMaterialStatus(status: LexwareMaterialSyncStatus | null): void {
+		const m = this.model();
+		m.setProperty("/materialStatus", status);
+		m.setProperty("/materialSyncStand", materialSyncStand(status, dateTime));
+		m.setProperty("/materialSyncNext", materialSyncNext(status, dateTime));
+	}
+
+	/** „Jetzt abgleichen“ für den Materialstamm: speichern, im Hintergrund starten, Stand verfolgen. */
+	async onMaterialSyncRun(): Promise<void> {
+		if (!await this.save()) return;
+		const started = await this.run(() => post<LexwareMaterialSyncStatus>("settings/integrations/lexware/material-sync/run"));
+		if (!started) return;
+		this.applyMaterialStatus(started);
+		this.pollMaterial(0);
+	}
+
+	private pollMaterial(round: number): void {
+		if (this.materialTimer) clearTimeout(this.materialTimer);
+		this.materialTimer = setTimeout(() => {
+			void get<LexwareMaterialSyncStatus>("settings/integrations/lexware/material-sync").then((status) => {
+				this.applyMaterialStatus(status);
+				if (status.running && round < 300) {
+					this.pollMaterial(round + 1);
+					return;
+				}
+				this.materialTimer = null;
+				if (!status.running) this.toast(status.lastError ? "Materialabgleich fehlgeschlagen" : "Materialabgleich abgeschlossen");
+			}).catch(() => { this.materialTimer = null; });
+		}, round === 0 ? 500 : 1500);
+	}
+
 	onExit(): void {
 		if (this.syncTimer) clearTimeout(this.syncTimer);
+		if (this.materialTimer) clearTimeout(this.materialTimer);
 	}
 
 	async onSave(): Promise<void> {

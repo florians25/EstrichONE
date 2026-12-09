@@ -94,7 +94,7 @@ public sealed class LexwarePermissionTests(PostgresFixture postgres) : IAsyncLif
         catalog.ShouldAllBe(p => !string.IsNullOrWhiteSpace(p.Label) && !string.IsNullOrWhiteSpace(p.Description));
         catalog.Select(p => p.Group).Distinct().ShouldBe(groups.Select(g => g.Name), ignoreOrder: true);
         catalog.Where(p => p.Group == "Lexware Office").Select(p => p.Code)
-            .ShouldBe(["invoices.read", "lexware.open", "invoices.assign", "lexware.contacts", "lexware.settings"], ignoreOrder: true);
+            .ShouldBe(["invoices.read", "lexware.open", "invoices.assign", "lexware.contacts", "lexware.articles", "lexware.settings"], ignoreOrder: true);
         foreach (var text in catalog.SelectMany(p => new[] { p.Label, p.Description }).Concat(groups.Select(g => g.Description)))
         {
             text.ShouldNotContain("–");

@@ -46,6 +46,24 @@ public sealed class LexwareSettingsRow : IVersionedEntity
     public DateTimeOffset? ContactsMirroredAt { get; set; }
     public string? ContactsMirrorStamp { get; set; }
 
+    /// <summary>Abgleich des Materialstamms mit den Artikeln in Lexware Office (Vorgabe aus).</summary>
+    public LexwareMaterialSync MaterialSync { get; set; } = LexwareMaterialSync.Off;
+
+    /// <summary>Neue Artikel des Materialstamms ohne möglichen Treffer in Lexware Office anlegen (gilt ab <see cref="MaterialCreateSince"/>).</summary>
+    public bool MaterialCreateInLexware { get; set; }
+
+    /// <summary>Seit wann <see cref="MaterialCreateInLexware"/> eingeschaltet ist: ältere Artikel werden nicht nachträglich angelegt.</summary>
+    public DateTimeOffset? MaterialCreateSince { get; set; }
+
+    /// <summary>Letzter vollständiger Materialabgleich, sein Ergebnis als Satz und sein Fehler (ohne Versionswechsel geschrieben).</summary>
+    public DateTimeOffset? LastMaterialSyncAt { get; set; }
+    public string? LastMaterialSyncResult { get; set; }
+    public string? LastMaterialSyncError { get; set; }
+
+    /// <summary>Stand der lokalen Artikelliste (<see cref="LexwareArticleMirror"/>) und Stempel der Verbindung, zu der sie gehört.</summary>
+    public DateTimeOffset? ArticlesMirroredAt { get; set; }
+    public string? ArticlesMirrorStamp { get; set; }
+
     /// <summary>Richtung des Artikelabgleichs (Modul „Lexware Office: Artikel“); Vorgabe: aus Lexware Office nach EstrichONE.</summary>
     public LexwareArticleSync ArticleSync { get; set; } = LexwareArticleSync.FromLexware;
 
@@ -97,6 +115,81 @@ public enum LexwareCustomerSync
 
     /// <summary>Änderungen in EstrichONE gehen sofort nach Lexware Office; dazu regelmäßig der vollständige Abgleich (Vorgabe).</summary>
     Immediate,
+}
+
+/// <summary>Abgleich des Materialstamms mit Lexware Office.</summary>
+public enum LexwareMaterialSync
+{
+    /// <summary>Kein automatischer Abgleich (Vorgabe); „Jetzt abgleichen“ und die Aktionen am Material bleiben möglich.</summary>
+    Off,
+
+    /// <summary>Alle 2 Stunden ein vollständiger Abgleich im Hintergrund.</summary>
+    Interval,
+
+    /// <summary>Gespeicherte Artikel gehen sofort nach Lexware Office; dazu regelmäßig der vollständige Abgleich.</summary>
+    Immediate,
+}
+
+/// <summary>Lokale Kopie der Artikelliste aus Lexware Office (alle Artikel, auch archivierte), geschrieben bei jedem Laden der Liste.</summary>
+public sealed class LexwareArticleMirror
+{
+    public string LexwareArticleId { get; set; } = "";
+
+    /// <summary>Artikel als JSON (<see cref="LexwareArticle"/>).</summary>
+    public string Data { get; set; } = "";
+
+    public DateTimeOffset SyncedAt { get; set; }
+}
+
+internal sealed class LexwareArticleMirrorConfiguration : IEntityTypeConfiguration<LexwareArticleMirror>
+{
+    public void Configure(EntityTypeBuilder<LexwareArticleMirror> builder)
+    {
+        builder.ToTable("lexware_article_mirror");
+        builder.HasKey(m => m.LexwareArticleId);
+        builder.Property(m => m.LexwareArticleId).HasMaxLength(100);
+    }
+}
+
+/// <summary>
+/// Verknüpfung eines Artikels im Materialstamm mit einem Artikel in Lexware Office (Ware) und Abgleichstand: zuletzt
+/// abgeglichene Werte je Feld (Grundlage des Dreiwege-Abgleichs), offene Abweichungen, Zustand in Lexware Office.
+/// </summary>
+public sealed class LexwareMaterialLink
+{
+    public Guid MaterialId { get; set; }
+    public string LexwareArticleId { get; set; } = "";
+    public int? LexwareVersion { get; set; }
+
+    /// <summary>Zuletzt abgeglichene Werte (JSON, Feld zu Wert).</summary>
+    public string? SyncedFields { get; set; }
+    public DateTimeOffset? SyncedAt { get; set; }
+
+    /// <summary>Offene Abweichungen (JSON-Liste mit Feld und beiden Werten).</summary>
+    public string? Deviations { get; set; }
+    public int DeviationCount { get; set; }
+
+    /// <summary><c>missing</c> (in Lexware Office nicht mehr vorhanden) oder <c>archived</c>.</summary>
+    public string? RemoteState { get; set; }
+    public string? SyncError { get; set; }
+
+    /// <summary><c>linked</c>, <c>imported</c> (aus Lexware Office übernommen) oder <c>created</c> (in Lexware Office angelegt).</summary>
+    public string Origin { get; set; } = "linked";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+internal sealed class LexwareMaterialLinkConfiguration : IEntityTypeConfiguration<LexwareMaterialLink>
+{
+    public void Configure(EntityTypeBuilder<LexwareMaterialLink> builder)
+    {
+        builder.ToTable("lexware_material_links");
+        builder.HasKey(l => l.MaterialId);
+        builder.Property(l => l.LexwareArticleId).HasMaxLength(100);
+        builder.HasIndex(l => l.LexwareArticleId).IsUnique();
+        builder.Property(l => l.RemoteState).HasMaxLength(20);
+        builder.Property(l => l.SyncError).HasMaxLength(2000);
+        builder.Property(l => l.Origin).HasMaxLength(20);
+    }
 }
 
 /// <summary>
@@ -246,6 +339,10 @@ internal sealed class LexwareSettingsRowConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.LastCustomerSyncResult).HasMaxLength(500);
         builder.Property(s => s.LastCustomerSyncError).HasMaxLength(2000);
         builder.Property(s => s.ContactsMirrorStamp).HasMaxLength(32);
+        builder.Property(s => s.MaterialSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareMaterialSync.Off);
+        builder.Property(s => s.LastMaterialSyncResult).HasMaxLength(500);
+        builder.Property(s => s.LastMaterialSyncError).HasMaxLength(2000);
+        builder.Property(s => s.ArticlesMirrorStamp).HasMaxLength(32);
         builder.Property(s => s.ArticleSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareArticleSync.FromLexware);
         builder.Property(s => s.LastArticleSyncError).HasMaxLength(2000);
         builder.Property(s => s.StatusOnQuotationAccepted).HasDefaultValue(true);

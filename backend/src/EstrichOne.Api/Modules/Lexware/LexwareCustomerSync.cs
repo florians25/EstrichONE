@@ -174,11 +174,10 @@ public sealed class LexwareCustomerSyncService(
 /// Steuerung des Kundenabgleichs je Server: höchstens ein vollständiger Abgleich zugleich, „Jetzt abgleichen“ im
 /// Hintergrund und das Signal „Kunde geändert“, das den Hintergrunddienst bei „Sofort bei Änderungen“ sofort weckt.
 /// </summary>
-public sealed class LexwareCustomerSyncRunner(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, ILogger<LexwareCustomerSyncRunner> logger)
-    : IDisposable
+public sealed class LexwareCustomerSyncRunner(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, LexwareWake wake,
+    ILogger<LexwareCustomerSyncRunner> logger) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly SemaphoreSlim _wake = new(0, 1);
 
     public bool Running => _gate.CurrentCount == 0;
 
@@ -224,6 +223,19 @@ public sealed class LexwareCustomerSyncRunner(IServiceScopeFactory scopes, IHost
     }
 
     /// <summary>Ein Kunde wurde in EstrichONE angelegt oder geändert.</summary>
+    public void Signal() => wake.Signal();
+
+    /// <summary>Wartet bis zum nächsten Abstand oder bis ein Kunde oder Material geändert wurde (dann <c>true</c>).</summary>
+    public Task<bool> WaitAsync(TimeSpan interval, CancellationToken cancellationToken) => wake.WaitAsync(interval, cancellationToken);
+
+    public void Dispose() => _gate.Dispose();
+}
+
+/// <summary>Weckt den Hintergrunddienst, sobald ein Kunde oder ein Material gespeichert wurde.</summary>
+public sealed class LexwareWake : IDisposable
+{
+    private readonly SemaphoreSlim _wake = new(0, 1);
+
     public void Signal()
     {
         if (_wake.CurrentCount == 0)
@@ -239,14 +251,9 @@ public sealed class LexwareCustomerSyncRunner(IServiceScopeFactory scopes, IHost
         }
     }
 
-    /// <summary>Wartet bis zum nächsten Abstand oder bis ein Kunde geändert wurde (dann <c>true</c>).</summary>
     public Task<bool> WaitAsync(TimeSpan interval, CancellationToken cancellationToken) => _wake.WaitAsync(interval, cancellationToken);
 
-    public void Dispose()
-    {
-        _gate.Dispose();
-        _wake.Dispose();
-    }
+    public void Dispose() => _wake.Dispose();
 }
 
 /// <summary>Meldet gespeicherte Änderungen an Kunden an den Kundenabgleich (für „Sofort bei Änderungen“).</summary>

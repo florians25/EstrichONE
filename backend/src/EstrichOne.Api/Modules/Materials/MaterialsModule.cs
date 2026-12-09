@@ -19,6 +19,7 @@ public sealed class MaterialsModule : IModule
         services.AddScoped<RequestLinks>();
         services.AddScoped<MaterialListPdf>();
         services.AddScoped<IMaterialDirectory, MaterialDirectory>();
+        services.AddScoped<IMaterialLexware, MaterialLexware>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder api)
