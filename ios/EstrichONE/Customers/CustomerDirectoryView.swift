@@ -416,10 +416,13 @@ struct CustomerCardView: View {
         Group {
             if isWide, let contact {
                 HStack(alignment: .top, spacing: 0) {
-                    List { contactSections(contact) }
-                        .listStyle(.insetGrouped)
-                        .quickLookPreview($pdfURL)
-                        .refreshable { await refreshLexware() }
+                    ScrollViewReader { proxy in
+                        List { contactSections(contact) }
+                            .listStyle(.insetGrouped)
+                            .quickLookPreview($pdfURL)
+                            .refreshable { await refreshLexware() }
+                            .onChange(of: lexware.state != nil, initial: true) { _, ready in shotScroll(proxy, ready: ready) }
+                    }
                     List { bauaktenSection(contact) }
                         .listStyle(.insetGrouped)
                         .frame(width: max(320, width * 0.42))
@@ -443,16 +446,7 @@ struct CustomerCardView: View {
                     .quickLookPreview($pdfURL)
                     .refreshable { await refreshLexware() }
                     // Screenshot-Modus „kundenkarte-lexware“: zum Abschnitt Lexware Office blättern, sobald er geladen ist.
-                    .onChange(of: lexware.state != nil, initial: true) { _, ready in
-                        guard ready, shotScene == "kundenkarte-lexware" else { return }
-                        Task {
-                            // Zweimal: Beim ersten Versuch stehen die Zeilen darunter teils noch nicht.
-                            for delay in [300, 900] {
-                                try? await Task.sleep(for: .milliseconds(delay))
-                                withAnimation { proxy.scrollTo("customerLexware", anchor: UnitPoint(x: 0.5, y: 0.2)) }
-                            }
-                        }
-                    }
+                    .onChange(of: lexware.state != nil, initial: true) { _, ready in shotScroll(proxy, ready: ready) }
                 }
             }
         }
@@ -535,6 +529,18 @@ struct CustomerCardView: View {
         }
         .task(id: lexwareShown) {
             if lexwareShown { await lexware.load(model.active, contactId: contactId) }
+        }
+    }
+
+    /// Screenshot-Modus „kundenkarte-lexware“: zum Abschnitt Lexware Office blättern, sobald er geladen ist. Zweimal, weil beim
+    /// ersten Versuch die Zeilen darunter teils noch nicht stehen.
+    private func shotScroll(_ proxy: ScrollViewProxy, ready: Bool) {
+        guard ready, shotScene == "kundenkarte-lexware" else { return }
+        Task {
+            for delay in [300, 900] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                withAnimation { proxy.scrollTo("customerLexware", anchor: UnitPoint(x: 0.5, y: 0.2)) }
+            }
         }
     }
 
