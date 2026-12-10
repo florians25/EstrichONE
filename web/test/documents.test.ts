@@ -81,11 +81,14 @@ describe('SHA-256 ohne WebCrypto', () => {
 });
 
 describe('Themes und Logos', () => {
-  it('Systemeinstellung folgt hell/dunkel, Kontrast-Themes nutzen einfarbige Logos', () => {
-    expect(resolve('system', true)).toBe('sap_horizon_dark');
-    expect(resolve('system', false)).toBe('sap_horizon');
+  it('Systemeinstellung folgt hell/dunkel mit Quartz (Standard), Kontrast-Themes nutzen einfarbige Logos', () => {
+    expect(resolve('system', true)).toBe('sap_fiori_3_dark');
+    expect(resolve('system', false)).toBe('sap_fiori_3');
+    expect(resolve('system-horizon', true)).toBe('sap_horizon_dark');
+    expect(resolve('system-horizon', false)).toBe('sap_horizon');
+    expect(resolve('sap_horizon')).toBe('sap_horizon');
     expect(resolve('sap_fiori_3_hcb')).toBe('sap_fiori_3_hcb');
-    expect(resolve('sap_belize')).toBe('sap_horizon');
+    expect(resolve('sap_belize')).toBe('sap_fiori_3');
     expect(logos('sap_horizon_hcb').shell).toBe('/logo-mark-white.svg');
     expect(logos('sap_fiori_3_hcw').shell).toBe('/logo-mark-black.svg');
     expect(logos('sap_horizon_dark').horizontal).toBe('/logo-horizontal-white.svg');

@@ -1,6 +1,8 @@
 /**
  * Farbschemata (OpenUI5-Themes) je Benutzer: Auswahl im Einstellungsdialog, sofort wirksam, gespeichert im Browser.
- * „Systemeinstellung folgen“ wählt Horizon hell oder dunkel nach prefers-color-scheme und reagiert auf Wechsel.
+ * Standard ist Quartz (sap_fiori_3): „Systemeinstellung folgen“ (Vorgabe, solange nichts gewählt ist) wählt Quartz hell oder dunkel
+ * nach prefers-color-scheme und reagiert auf Wechsel; „Systemeinstellung folgen (Horizon)“ dasselbe mit Horizon. Ausdrücklich
+ * gewählte Themes bleiben unverändert.
  * Alle Themes liegen im eigenen Build (keine CDN-Quellen, strikte CSP). OpenUI5 1.136 liefert Horizon und Quartz
  * (sap_fiori_3) je hell, dunkel und mit hohem Kontrast; Belize und sap_hcb leitet es selbst auf Horizon um, daher
  * stehen sie nicht zur Auswahl.
@@ -16,15 +18,21 @@ export interface ThemeInfo {
 
 export const SYSTEM = "system";
 
+/** Hell oder dunkel nach dem Betriebssystem, aber mit Horizon statt Quartz. */
+export const SYSTEM_HORIZON = "system-horizon";
+
+/** Standard-Theme (hell) für neue Benutzer, Anmeldeseite und Start. */
+export const DEFAULT_THEME = "sap_fiori_3";
+
 export const themes: ThemeInfo[] = [
-	{ id: "sap_horizon", text: "Morgenhorizont (hell)", family: "Horizon", dark: false },
-	{ id: "sap_horizon_dark", text: "Abendhorizont (dunkel)", family: "Horizon", dark: true },
-	{ id: "sap_horizon_hcb", text: "Horizon Hoher Kontrast Schwarz", family: "Horizon", dark: true, contrast: "black" },
-	{ id: "sap_horizon_hcw", text: "Horizon Hoher Kontrast Weiß", family: "Horizon", dark: false, contrast: "white" },
 	{ id: "sap_fiori_3", text: "Quartz hell", family: "Quartz", dark: false },
 	{ id: "sap_fiori_3_dark", text: "Quartz dunkel", family: "Quartz", dark: true },
 	{ id: "sap_fiori_3_hcb", text: "Quartz Hoher Kontrast Schwarz", family: "Quartz", dark: true, contrast: "black" },
 	{ id: "sap_fiori_3_hcw", text: "Quartz Hoher Kontrast Weiß", family: "Quartz", dark: false, contrast: "white" },
+	{ id: "sap_horizon", text: "Morgenhorizont (hell)", family: "Horizon", dark: false },
+	{ id: "sap_horizon_dark", text: "Abendhorizont (dunkel)", family: "Horizon", dark: true },
+	{ id: "sap_horizon_hcb", text: "Horizon Hoher Kontrast Schwarz", family: "Horizon", dark: true, contrast: "black" },
+	{ id: "sap_horizon_hcw", text: "Horizon Hoher Kontrast Weiß", family: "Horizon", dark: false, contrast: "white" },
 ];
 
 const STORAGE_KEY = "estrichone.theme";
@@ -46,10 +54,10 @@ function write(key: string, value: string): void {
 	}
 }
 
-/** Gespeicherte Auswahl: Theme-ID oder „system“ (Standard). */
+/** Gespeicherte Auswahl: Theme-ID, „system“ (Standard, Quartz hell/dunkel) oder „system-horizon“. */
 export function storedChoice(): string {
 	const value = read(STORAGE_KEY);
-	return value && (value === SYSTEM || themes.some((t) => t.id === value)) ? value : SYSTEM;
+	return value && (value === SYSTEM || value === SYSTEM_HORIZON || themes.some((t) => t.id === value)) ? value : SYSTEM;
 }
 
 export function prefersDark(): boolean {
@@ -58,18 +66,38 @@ export function prefersDark(): boolean {
 
 /** Tatsächlich anzuwendendes Theme zur Auswahl. */
 export function resolve(choice: string, dark = prefersDark()): string {
-	if (choice === SYSTEM) {
+	if (choice === SYSTEM_HORIZON) {
 		return dark ? "sap_horizon_dark" : "sap_horizon";
 	}
-	return themes.some((t) => t.id === choice) ? choice : "sap_horizon";
+	if (choice === SYSTEM) {
+		return dark ? "sap_fiori_3_dark" : DEFAULT_THEME;
+	}
+	return themes.some((t) => t.id === choice) ? choice : DEFAULT_THEME;
 }
 
 export function info(id: string): ThemeInfo {
-	return themes.find((t) => t.id === id) ?? themes[0];
+	return themes.find((t) => t.id === id) ?? themes.find((t) => t.id === DEFAULT_THEME)!;
 }
 
 export function storeChoice(choice: string): void {
 	write(STORAGE_KEY, choice);
+}
+
+/** Vorgabe der Installation (Verwaltung › Firma › Darstellung), gilt, solange auf diesem Gerät nichts Eigenes gewählt ist. */
+let companyDefault = SYSTEM;
+
+export function setCompanyDefault(choice: string | null | undefined): void {
+	companyDefault = choice && (choice === SYSTEM || choice === SYSTEM_HORIZON || themes.some((t) => t.id === choice)) ? choice : SYSTEM;
+}
+
+/** Wirksame Auswahl: eigene Auswahl auf diesem Gerät, sonst die Vorgabe der Installation (ab Werk Quartz nach Systemeinstellung). */
+export function effectiveChoice(): string {
+	return read(STORAGE_KEY) ? storedChoice() : companyDefault;
+}
+
+/** Folgt die Auswahl dem Hell/Dunkel des Betriebssystems? */
+export function followsSystem(choice: string): boolean {
+	return choice === SYSTEM || choice === SYSTEM_HORIZON;
 }
 
 export type Density = "compact" | "cozy";
