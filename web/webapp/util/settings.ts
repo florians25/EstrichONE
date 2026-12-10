@@ -14,7 +14,7 @@ import VBox from "sap/m/VBox";
 import Text from "sap/m/Text";
 import Theming from "sap/ui/core/Theming";
 import Device from "sap/ui/Device";
-import { AUTO_SCALE, info, resolve, resolveScale, scales, storeChoice, storeDensity, storeScale, storedChoice, storedDensity, storedScale, SYSTEM, themes, type Density } from "./theme";
+import { AUTO_SCALE, effectiveChoice, followsSystem, info, resolve, resolveScale, scales, storeChoice, storeDensity, storeScale, storedDensity, storedScale, SYSTEM, SYSTEM_HORIZON, themes, type Density } from "./theme";
 import Select from "sap/m/Select";
 import Item from "sap/ui/core/Item";
 
@@ -59,22 +59,31 @@ export function followScale(): void {
 	});
 }
 
-/** Bei „Systemeinstellung folgen“ auf Hell/Dunkel des Betriebssystems reagieren. */
+/**
+ * Bei „Systemeinstellung folgen“ (eigene Auswahl oder Vorgabe der Installation) auf Hell/Dunkel des Betriebssystems reagieren.
+ * Speichert nichts: Ohne eigene Auswahl gilt weiter die Vorgabe der Installation.
+ */
 export function followSystem(): void {
 	if (typeof window.matchMedia !== "function") return;
 	window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-		if (storedChoice() === SYSTEM) {
-			applyChoice(SYSTEM);
+		const choice = effectiveChoice();
+		if (followsSystem(choice)) {
+			const theme = resolve(choice);
+			if (Theming.getTheme() !== theme) Theming.setTheme(theme);
 		}
 	});
 }
 
 export function openSettings(): void {
 	const list = new List("themeList", { mode: "SingleSelectLeft", includeItemInSelection: true, ariaLabelledBy: [] });
-	const system = new StandardListItem({ title: "Systemeinstellung folgen", description: "Hell oder dunkel wie im Betriebssystem (Horizon)",
+	const system = new StandardListItem({ title: "Systemeinstellung folgen", description: "Quartz hell oder dunkel wie im Betriebssystem (Standard)",
 		icon: "sap-icon://laptop", customData: [] });
 	system.data("theme", SYSTEM);
 	list.addItem(system);
+	const systemHorizon = new StandardListItem({ title: "Horizon nach Betriebssystem", description: "Horizon hell oder dunkel wie im Betriebssystem",
+		icon: "sap-icon://laptop", customData: [] });
+	systemHorizon.data("theme", SYSTEM_HORIZON);
+	list.addItem(systemHorizon);
 	let family = "";
 	for (const t of themes) {
 		if (t.family !== family) {
@@ -90,7 +99,7 @@ export function openSettings(): void {
 			if (item instanceof StandardListItem) item.setSelected(item.data("theme") === choice);
 		}
 	};
-	select(storedChoice());
+	select(effectiveChoice());
 	list.attachSelectionChange((event) => {
 		const item = event.getParameter("listItem") as StandardListItem;
 		applyChoice(String(item.data("theme")));

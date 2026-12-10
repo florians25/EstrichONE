@@ -58,9 +58,17 @@ in lesbarer Breite, auf Android-Tablets stehen die Schritte links und der Schrit
 5. **Wann wünscht der Kunde?**: **Wunschtermin** und **Priorität**. Die Ausführung ergibt sich später aus der
    Einsatzplanung.
 6. **Alles richtig?**: **Hinweise vor Ort**, **Beschreibung** und weitere Freitexte, dazu die Übersicht. Unter
-   **Gleich danach** wählen Sie, was als Nächstes kommt: **Akte öffnen**, **Fotografieren** oder **Erstbegehung**.
-   Tippen Sie auf **Anlegen**. Die Fotos zum Mischplatz speichert die App mit der Bauakte und überträgt sie im
-   Hintergrund, auch wenn gerade keine Verbindung besteht.
+   **Gleich danach** wählen Sie, was als Nächstes kommt: **Akte öffnen**, **Fotografieren** oder, wenn das Modul
+   „Erstbegehung“ eingeschaltet ist (ab Werk aus), **Erstbegehung**. Tippen Sie auf **Anlegen**. Die Fotos zum
+   Mischplatz speichert die App mit der Bauakte und überträgt sie im Hintergrund, auch wenn gerade keine Verbindung
+   besteht.
+
+**Anlageprotokoll:** Kurz nach dem Anlegen legt der Server automatisch ein **Anlageprotokoll** als PDF in der Bauakte ab
+(**Dokumente** → **Protokolle** → **Anlage**). Es hält die erfassten Angaben fest: Aktennummer, Bauvorhaben, Kunde,
+Baustellenadresse, Wichtigste Angaben und Basisdaten, Baustellenbedingungen mit den Fotos zum Mischplatz sowie wer die
+Bauakte wann angelegt hat. Ohne Verbindung angelegt, entsteht das Protokoll nach der Übertragung; kommen die Fotos zum
+Mischplatz erst später an, erzeugt der Server eine neue Fassung mit den Fotos. Das Büro kann das Anlageprotokoll in den
+Systemeinstellungen abschalten.
 
 Damit keine Eingaben verloren gehen, schließt sich die Anlage nicht durch Wischen nach unten (iPhone) oder die
 Zurück-Geste (Android). Auf Android führt **Zurück** einen Schritt zurück, im ersten Schritt fragt die App nach.
@@ -321,7 +329,8 @@ Der eigene Bereich **Erstbegehung** der Bauakte zeigt den **Status** (**Offen**,
 **Nicht erforderlich**), den **Termin** aus der Planung des Büros (Einsatz mit der Terminart Erstbegehung, mit Kolonne
 und Uhrzeit), alle **Protokolle** sowie die **Fotos und Dokumente** der Erstbegehung (auch das vom Server abgelegte
 Protokoll-PDF). Von dort führen Sie die Erstbegehung durch oder vermerken **Erstbegehung nicht erforderlich**. Ist das
-Modul „Erstbegehung“ ausgeschaltet, entfallen der Bereich und der Hinweis „Erstbegehung fehlt“ in der Übersicht.
+Modul „Erstbegehung“ ausgeschaltet (ab Werk), entfallen der Bereich, die Auswahl **Erstbegehung** nach dem Anlegen und
+der Hinweis „Erstbegehung fehlt“ in der Übersicht.
 
 1. Öffnen Sie **Erstbegehung** (in der Bauakte unter **Erfassen** oder im Bereich **Erstbegehung**).
 2. Setzen Sie bei jedem Prüfpunkt **In Ordnung**, **Mangel** oder **Entfällt**. Mit **Foto zu diesem Punkt**

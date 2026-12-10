@@ -110,10 +110,12 @@ den Eintrag. Jede Seite hat eine eigene Adresse: Sie können sie als Lesezeichen
 ![Benutzermenü](bilder/benutzermenue.png "Das Benutzermenü hinter den Initialen oben rechts"){klein}
 
 Unter **Einstellungen** wählen Sie die **Dichte der Oberfläche** (**Kompakt** für Maus und Tastatur, **Komfortabel
-(Touch)** für Tablets) und das **Farbschema**. Zur Wahl stehen die Themes *Horizon* und *Quartz* jeweils hell, dunkel
-und mit hohem Kontrast (Schwarz oder Weiß). **Systemeinstellung folgen** schaltet automatisch zwischen Morgenhorizont
-(hell) und Abendhorizont (dunkel) um, je nach Einstellung Ihres Betriebssystems. Die Auswahl wirkt sofort und gilt für diesen
-Browser. Solange Sie nichts wählen, gilt die Vorgabe der Administration (Abschnitt 9.6, Darstellung und Karte).
+(Touch)** für Tablets) und das **Farbschema**. Standard ist *Quartz*. Zur Wahl stehen die Themes *Quartz* und *Horizon*
+jeweils hell, dunkel und mit hohem Kontrast (Schwarz oder Weiß). **Systemeinstellung folgen** (Standard) schaltet
+automatisch zwischen Quartz hell und Quartz dunkel um, je nach Einstellung Ihres Betriebssystems; **Horizon nach
+Betriebssystem** tut dasselbe mit Morgenhorizont (hell) und Abendhorizont (dunkel). Die Auswahl wirkt sofort und gilt für
+diesen Browser. Solange Sie nichts wählen, gilt die Vorgabe der Administration (Abschnitt 9.6, Darstellung und Karte); ein
+einmal gewähltes Farbschema bleibt erhalten.
 
 ![Einstellungen](bilder/einstellungen-dialog.png "Dichte und Farbschema der Oberfläche")
 

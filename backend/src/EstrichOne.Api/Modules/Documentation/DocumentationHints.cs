@@ -13,7 +13,7 @@ internal sealed class DocumentationHints(EstrichOneDbContext db, Organization.Ex
     public async Task<IReadOnlyList<BauakteHint>> GetHintsAsync(Bauakte bauakte, DateOnly today, CancellationToken cancellationToken)
     {
         var hints = new List<BauakteHint>();
-        if (!(await settings.GetAsync(cancellationToken)).Modules.Inspections)
+        if (!(await settings.GetAsync(cancellationToken)).Modules.IsEnabled(Organization.Exports.AppModules.Inspections))
         {
             return hints; // Modul Erstbegehung abgeschaltet
         }

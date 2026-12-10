@@ -9,7 +9,7 @@ Bei jedem Release hängt `.github/workflows/release.yml` beide PDFs als Assets a
 | Pfad | Inhalt |
 |---|---|
 | `kapitel/*.md` | Kapitel (`01-…` bis `09-…`, Anhänge `a1-…`); eine kleine Markdown-Teilmenge, siehe `scripts/pdf.mjs` |
-| `bilder/` | Bildschirmfotos (1440 × 900, Horizon hell), erzeugt von `scripts/bilder.sh` |
+| `bilder/` | Bildschirmfotos (1440 × 900, Quartz hell, das Standard-Farbschema), erzeugt von `scripts/bilder.sh` |
 | `vorlage/handbuch.css` | Druckvorlage A4 (Titelseite, Inhaltsverzeichnis, Kopf-/Fußzeilen, Markenfarben) |
 | `scripts/` | Demo-Instanz, Demodaten, Bildschirmfotos, PDF-Bau |
 

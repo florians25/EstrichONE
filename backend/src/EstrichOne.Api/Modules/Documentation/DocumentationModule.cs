@@ -27,6 +27,14 @@ public sealed class DocumentationModule : IModule
         services.AddScoped(provider => new ReportPhotos(provider.GetRequiredService<LocalFileStorage>(), provider.GetRequiredService<OriginalFiles>(),
             provider.GetRequiredService<ILogger<ReportPhotos>>()));
         services.AddScoped<BauakteReportBuilder>();
+        // Anlageprotokoll nach dem Anlegen einer Bauakte; EstrichOne:CreationProtocol:Worker=false schaltet den Hintergrunddienst ab
+        // (Tests steuern den Ablauf selbst).
+        services.AddScoped<IBauakteCreated, CreationProtocolScheduler>();
+        services.AddSingleton<CreationProtocolJob>();
+        if (!string.Equals(configuration["EstrichOne:CreationProtocol:Worker"], "false", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHostedService(provider => provider.GetRequiredService<CreationProtocolJob>());
+        }
         services.AddScoped<IBauakteHintSource, DocumentationHints>();
         services.AddHostedService<VariantWorker>();
         services.AddScoped<ISyncOperationHandler, FileSync>();

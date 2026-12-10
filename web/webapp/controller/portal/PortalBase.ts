@@ -41,6 +41,8 @@ export default abstract class PortalBase extends BaseController {
 
 	onAccount(event: Event): void {
 		const dark = Theming.getTheme().includes("dark");
+		// Hell und dunkel in der Familie des aktuellen Themes (Standard Quartz).
+		const quartz = !Theming.getTheme().startsWith("sap_horizon");
 		const profile = this.portalModel().getProperty("/profile") as { subcontractorName?: string } | null;
 		const menu = new Menu({
 			items: [
@@ -48,7 +50,7 @@ export default abstract class PortalBase extends BaseController {
 					icon: "sap-icon://person-placeholder", enabled: false }),
 				new MenuItem({ text: "Passwort ändern", icon: "sap-icon://key", startsSection: true, press: () => this.nav("/portal/passwort") }),
 				new MenuItem({ text: dark ? "Helle Darstellung" : "Dunkle Darstellung", icon: dark ? "sap-icon://light-mode" : "sap-icon://dark-mode",
-					press: () => this.setTheme(dark ? "sap_horizon" : "sap_horizon_dark") }),
+					press: () => this.setTheme(quartz ? (dark ? "sap_fiori_3" : "sap_fiori_3_dark") : (dark ? "sap_horizon" : "sap_horizon_dark")) }),
 				new MenuItem({ text: "Darstellung wie Gerät", icon: "sap-icon://laptop", visible: storedChoice() !== SYSTEM, press: () => this.setTheme(SYSTEM) }),
 				new MenuItem({ text: "Abmelden", icon: "sap-icon://log", startsSection: true, press: () => void this.signOut() }),
 			],

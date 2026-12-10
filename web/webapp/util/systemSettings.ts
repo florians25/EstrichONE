@@ -15,6 +15,8 @@ export interface SystemSettings {
 	numbering: { bauaktePattern: string; customerPattern: string };
 	bauakte: {
 		assignCreator: boolean; warnMissingInspection: boolean; defaultTemplateId: string | null;
+		/** Anlageprotokoll nach dem Anlegen erzeugen (Protokolle / Anlage); ältere Server liefern es nicht (dort kein Anlageprotokoll). */
+		creationProtocol?: boolean;
 		/** Früher „Geplant → In Ausführung“; nur noch Ausgangswert für autoPhase. */
 		autoStart: "manual" | "firstAssignmentDay" | "firstSiteActivity" | "both"; autoCompleteAfterAcceptance: boolean; acceptanceLinkDays: number;
 		/** Automatische Statuswechsel je Regel (Schlüssel wie autoPhaseRules in labels.ts). */

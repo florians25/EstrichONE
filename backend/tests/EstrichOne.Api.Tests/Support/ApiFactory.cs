@@ -32,9 +32,14 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         // Ebenso laufen die bestehenden Tests mit den Status „Trocknung“ und „Belegreif“; die Tests mit vorerst deaktivierten Status
         // (Vorgabe auf dem Server) setzen den Schalter selbst auf „false“.
         builder.UseSetting("EstrichOne:Bauakten:DryingPhases", "true");
+        // Ebenso mit dem Modul „Erstbegehung“ (ab Werk aus); die Tests der Vorgabe setzen den Schalter selbst auf „false“.
+        builder.UseSetting("EstrichOne:Bauakten:InitialInspection", "true");
         // Standortermittlung: kein Hintergrundauftrag (er würde Versionen zwischen Lesen und Schreiben der Tests erhöhen) und kein
         // Netz; die Tests der Standortermittlung lösen Durchläufe selbst aus und steuern den Platzhalter (FakeGeocoder).
         builder.UseSetting("EstrichOne:Geocoding:Worker", "false");
+        // Anlageprotokoll: kein Hintergrunddienst (er legte sonst nach Clock.Advance in fremden Tests Dateien ab); die Tests des
+        // Anlageprotokolls lösen Durchläufe selbst aus (CreationProtocolJob.RunOnceAsync).
+        builder.UseSetting("EstrichOne:CreationProtocol:Worker", "false");
         builder.UseSetting("EstrichOne:Geocoding:MinIntervalMs", "0");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {

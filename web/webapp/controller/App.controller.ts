@@ -27,7 +27,7 @@ import type Control from "sap/ui/core/Control";
 import { get, onPasswordChangeRequired, onSessionEnded } from "../util/api";
 import { relogin } from "../util/relogin";
 import { loadSystemSettings } from "../util/systemSettings";
-import { hasOwnChoice } from "../util/theme";
+import { effectiveChoice, hasOwnChoice, resolve, setCompanyDefault } from "../util/theme";
 import { date, initials } from "../util/format";
 import { currentRoute, setRouter } from "../util/navigation";
 import { PathRouter, type RouteMatch } from "../util/router";
@@ -194,8 +194,11 @@ export default class AppController extends BaseController {
 		// Vorgabe der Installation, solange auf diesem Gerät nichts Eigenes gewählt ist.
 		const own = hasOwnChoice();
 		const appearance = settings?.settings.appearance;
-		if (appearance && !own.theme && appearance.defaultTheme !== "system" && Theming.getTheme() !== appearance.defaultTheme) {
-			Theming.setTheme(appearance.defaultTheme);
+		// „system“ (ab Werk): Quartz hell oder dunkel nach dem Betriebssystem; „system-horizon“ dasselbe mit Horizon.
+		setCompanyDefault(appearance?.defaultTheme);
+		const theme = resolve(effectiveChoice());
+		if (appearance && !own.theme && Theming.getTheme() !== theme) {
+			Theming.setTheme(theme);
 		}
 		if (appearance && !own.density) {
 			document.body.classList.toggle("sapUiSizeCompact", appearance.density === "compact");

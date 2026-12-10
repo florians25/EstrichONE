@@ -271,13 +271,13 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | Bereich | Einstellungen |
 |---|---|
 | **Firma** | Firmendaten (Briefkopf) und Firmenlogo |
-| **Bauakten** | Hinweis „Erstbegehung fehlt“, vorgeschlagene Vorlage, Gültigkeit des Freigabelinks für Kunden |
+| **Bauakten** | **Anlageprotokoll nach dem Anlegen erzeugen** (ab Werk an, Abschnitt 3), Hinweis „Erstbegehung fehlt“ (nur mit Modul „Erstbegehung“), vorgeschlagene Vorlage, Gültigkeit des Freigabelinks für Kunden |
 | **Status und Statuswechsel** | Welche Status Bauakten haben können, dazu die automatischen Statuswechsel, jede Regel einzeln mit Schalter und Erklärung (siehe unten) |
 | **Nummernkreise** | Nummern aller Datensätze in einer Tabelle (Datensatz, Muster, nächste Nummer, Bereich, Vorschau, verbleibend mit Warnung): Bauakten `{JJJJ}-{NNN}`, Kunden `60{NNNN}`, Lieferanten `70{NNNN}`, Personal `10{NNN}`, Maschinen und Fahrzeuge `20{NNN}`, Kolonnen `K{NN}`, Material `50{NNNN}`, Bestellungen `B-{JJJJ}-{NNNN}`, Anfragen `A-{JJJJ}-{NNNN}`, Aufgaben `AU-{JJJJ}-{NNNN}`, Mängel `M-{JJJJ}-{NNNN}`, Helpdesk-Tickets `T-{JJJJ}-{NNNN}`, Fehler und Wünsche `F-{JJJJ}-{NNNN}`, Tankbelege `TB-{JJJJ}-{NNNN}`. Muster mit Jahr zählen jedes Jahr neu. Die Nummer vergibt der Server beim Anlegen (Web, App, Import); vergebene Nummern werden übersprungen, vorhandene nie geändert. Von Hand lassen sich Nummern nicht eingeben oder ändern, auch nicht von Administratoren; Nummernfelder in den Formularen sind schreibgeschützt („wird automatisch vergeben“). Nur der **Kunden-Import** übernimmt vorhandene Kundennummern aus der Datei. Änderungen stehen im Protokoll. |
 | **Dokumente und Freigaben** | Vorgeschlagene Frist und Rolle für Freigaben, Kommentar beim Freigeben verlangen, Verweis auf Ordner- und Bauakten-Vorlagen und Aufbewahrungsfristen |
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
-| **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer, Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
+| **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer (ab Werk **Systemeinstellung folgen** mit Quartz hell oder dunkel; Horizon und alle übrigen Themes wählbar, eigene Auswahl der Benutzer bleibt erhalten), Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
 | **PDF-Layout** | Firmenlogo im Kopf von Seite 1, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Logo rechts oben, Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN und BIC |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
@@ -397,11 +397,14 @@ Dokumentation, Kommunikation und Service). Die Schalter wirken **sofort** für a
   *Personal*, *Bestellungen* braucht *Material und Lieferanten*, *Maschinen und Fahrzeuge* braucht *Disposition und
   Kolonnenplanung*, *Tankbelege* braucht *Maschinen und Fahrzeuge*. Abhängige Module gehen beim Ausschalten mit aus; beim Einschalten kommen fehlende Voraussetzungen
   nach Rückfrage mit.
-- **Erstbegehung** (Baustelle und Dokumentation): Ausgeschaltet entfallen der Hinweis „Erstbegehung: Offen“ im Kopf der
+- **Erstbegehung** (Baustelle und Dokumentation, ab Werk aus): Ausgeschaltet entfallen der Hinweis „Erstbegehung: Offen“ im Kopf der
   Bauakte, der Reiter **Erstbegehung** mit Erfassen, Planen und „Nicht erforderlich“, das Erstbegehungsprotokoll als PDF
   und die Terminart **Erstbegehung** in Planung, Disposition und Teamplaner, im Web wie in den Apps. Bereits geplante
   Erstbegehungstermine werden ausgeblendet, neue lassen sich nicht anlegen. Erfasste Erstbegehungen, Vermerke und
-  Termine bleiben gespeichert und sind nach dem Einschalten wieder da.
+  Termine bleiben gespeichert und sind nach dem Einschalten wieder da. Nach dem Anlegen einer Bauakte entsteht stattdessen
+  das Anlageprotokoll. Bestehende Installationen, in denen der Schalter schon gespeichert war, behalten ihren Stand;
+  wurde er nie gespeichert, ist das Modul nach dem Update aus. Der Serverschalter `EstrichOne:Bauakten:InitialInspection`
+  legt die Vorgabe fest, solange hier nichts gespeichert ist.
 - **Trocknung und Belegreife** (Baustelle und Dokumentation, ab Werk aus): schaltet die Status **Trocknung** und
   **Belegreif** samt Belegreifheizen und den zugehörigen automatischen Statuswechseln frei. Ausgeschaltet stehen
   Bauakten in diesen Status wieder auf **In Ausführung**; nach dem Einschalten sind die Status wieder wählbar. Der
