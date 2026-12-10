@@ -44,6 +44,13 @@ describe('Wichtigste Angaben', () => {
     expect(rest.flatMap((g) => g.rows.map((r) => r.label))).toEqual(['Objektart', 'Gesamtfläche', 'Ausführung von', 'Wunschtermin']);
   });
 
+  it('Übersicht: leere Felder und Gruppen ohne Werte entfallen auf Wunsch', () => {
+    const s = { ...schema, keyFields: ['nominalThicknessMm', 'screedType'] };
+    const rest = viewGroups(s, akte, { skipTextareas: true, skipEmpty: true, skipKeys: [...keyFieldKeys(s), 'plannedStart'] });
+    expect(rest).toEqual([{ label: 'Bauvorhaben', rows: [{ label: 'Gesamtfläche', value: '120,00 m²' }] }]);
+    expect(viewGroups(s, { project: {}, plannedStart: null, plannedEnd: null } as never, { skipEmpty: true })).toEqual([]);
+  });
+
   it('Bemerkungen stehen immer als Textblock, auch leer', () => {
     const blocks = freeTextBlocks(schema, { siteNotes: null, description: null, project: {} } as never);
     const remarks = blocks.find((b) => b.key === 'description')!;

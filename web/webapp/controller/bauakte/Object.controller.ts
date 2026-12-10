@@ -243,8 +243,9 @@ export default class ObjectController extends BaseController {
 			if (!schema || this.cur()?.id !== b.id) return;
 			// Wichtigste Angaben oben (Verwaltung › Stammdaten), alle übrigen unter „Alle Basisdaten“.
 			m.setProperty("/keyFacts", keyFacts(schema, b));
-			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true,
-				skipKeys: [...keyFieldKeys(schema), ...SITE_CONDITION_FIELDS, "desiredDate"] }));
+			// Leere Felder entfallen (keine Spalten voller Striche); Termine stehen in der Übersicht unter „Termine“.
+			m.setProperty("/projectGroups", viewGroups(schema, b, { skipTextareas: true, skipEmpty: true,
+				skipKeys: [...keyFieldKeys(schema), ...SITE_CONDITION_FIELDS, "desiredDate", "plannedStart", "plannedEnd"] }));
 			m.setProperty("/siteConditions", siteConditions(b.project, (key) => schema.lists.residualSand?.find((o) => o.key === key)?.label));
 			// Fotos zu Feldern der Basisdaten (Mischplatz): Vorschaubilder unter „Alle Basisdaten“.
 			m.setProperty("/fieldPhotos", fieldsOf(schema).flatMap((f) => {
@@ -398,7 +399,12 @@ export default class ObjectController extends BaseController {
 		EventBus.getInstance().publish("bauakte", "reload", { id });
 	}
 
-	/** Letzte Aktivitäten im eigenen Fenster (Wer/Wann/Was, alt → neu). */
+	/** Kopf „Offen“: zu Aufgaben & Mängel. */
+	onToWork(): void {
+		this.select("aufgaben");
+		this.setQuery({ abschnitt: "aufgaben" });
+	}
+
 	/** Material anfordern: zur Materialbedarf der Bauakte (Abschnitt Material), Eingabezeile bereit. */
 	onOrderMaterial(): void {
 		this.select("material");
@@ -407,6 +413,7 @@ export default class ObjectController extends BaseController {
 		setTimeout(() => EventBus.getInstance().publish("estrichone", "shoppingListFocus"), 900);
 	}
 
+	/** Letzte Aktivitäten im eigenen Fenster (Wer/Wann/Was, alt → neu). */
 	async onActivities(): Promise<void> {
 		const b = this.cur();
 		try {
@@ -514,6 +521,11 @@ export default class ObjectController extends BaseController {
 			kpi.defects = open.filter((w) => w.kind === "defect").length;
 			kpi.defectsText = `${kpi.defects} ${kpi.defects === 1 ? "Mangel" : "Mängel"}`;
 			kpi.overdue = open.filter((w) => w.dueDate && w.dueDate < today).length;
+			// Kopf: offene Aufgaben und Mängel als Angabe mit Status (keine Kennzahlkachel).
+			kpi.openText = open.length === 0 ? "Nichts offen"
+				: [`${open.length} offen`, kpi.defects ? (kpi.defects as number) === 1 ? "1 Mangel" : `${kpi.defects as number} Mängel` : "",
+					kpi.overdue ? `${kpi.overdue as number} überfällig` : ""].filter(Boolean).join(", ");
+			kpi.openState = (kpi.overdue as number) > 0 ? "Error" : (kpi.defects as number) > 0 ? "Warning" : "None";
 		}
 		if (files.status === "fulfilled") {
 			const photos = files.value.filter((f) => f.kind === "photo").length;

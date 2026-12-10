@@ -46,6 +46,8 @@
 						visible="{= ${akte>/canEdit} &amp;&amp; ['ordered','planned','inProgress','drying','readyForCovering','accepted','invoiced','review','paused'].indexOf(${akte>/phase}) >= 0 }"/>
 					<Button id="assignMeButton" text="{i18n>akte.join}" icon="sap-icon://add-employee" press=".onAssignMe"
 						type="{= ${akte>/readOnly} ? 'Emphasized' : 'Default' }" visible="{= ${akte>/canAssignMe} === true }"/>
+					<!-- Bearbeiten vor Chat, Teams und Material: bei wenig Platz wandern zuerst die Aktionen rechts davon ins Überlaufmenü -->
+					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
 					<Button id="chatGroupButton" text="{= ${akte>/chatGroup/conversationId} ? 'Baustellen-Chat' : 'Baustellen-Chat anlegen' }"
 						icon="sap-icon://discussion" press=".onChatGroup"
 						visible="{= !!${akte>/chatGroup} &amp;&amp; (${akte>/chatGroup/member} || ${akte>/chatGroup/canCreate}) }"
@@ -73,7 +75,6 @@
 						visible="{= ${session>/modules/orders} !== false &amp;&amp; (${session>/permissions/materials.manage} === true || ${session>/permissions/materials.request} === true) &amp;&amp; ${akte>/phase} !== 'cancelled' }">
 						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 					</Button>
-					<Button text="{i18n>common.edit}" icon="sap-icon://edit" press=".onEdit" visible="{akte>/canEdit}"/>
 					<MenuButton id="actionsButton" text="{i18n>common.actions}" icon="sap-icon://overflow">
 						<menu>
 							<Menu>
@@ -142,7 +143,9 @@
 					</HBox>
 				</HBox>
 			</VBox>
-			<FlexBox class="eoHeadRow" alignItems="Start" justifyContent="SpaceBetween" width="100%">
+			<!-- Das Wichtigste auf einen Blick, ausgerichtet in Spalten (SAP Fiori: Kopfangaben statt Kennzahlkacheln). Leere Angaben
+			     entfallen; Merkmale wie Estrichart oder Dicke stehen unter „Wichtigste Angaben“ in der Übersicht. -->
+			<FlexBox class="eoHeadRow" alignItems="Start" width="100%">
 				<FlexBox class="eoHeadFields" wrap="Wrap">
 					<VBox class="eoHeadField">
 						<Label text="{i18n>akte.customer}"/>
@@ -154,6 +157,13 @@
 							<Text text="{akte>/placeText}" wrapping="true" maxLines="2" tooltip="{akte>/placeText}"/>
 							<Button icon="sap-icon://map" type="Transparent" press=".onShowMap" tooltip="Karte"/>
 						</HBox>
+					</VBox>
+					<!-- Ansprechpartner vor Ort (sonst Telefon des Kunden): direkt anrufen -->
+					<VBox id="siteContactField" class="eoHeadField" visible="{= !!${akte>/bauakte/siteContactName} || !!${akte>/phone} }">
+						<Label text="Ansprechpartner"/>
+						<Text id="siteContactHead" text="{akte>/bauakte/siteContactName}" visible="{= !!${akte>/bauakte/siteContactName} }" wrapping="true" maxLines="2"
+							tooltip="{akte>/bauakte/siteContactName}"/>
+						<Link text="{akte>/phone}" href="tel:{akte>/phone}" visible="{= !!${akte>/phone} }" tooltip="{i18n>akte.call}"/>
 					</VBox>
 					<VBox class="eoHeadField">
 						<Label text="Zuständig"/>
@@ -169,12 +179,16 @@
 						<Label text="Wunschtermin"/>
 						<Text id="desiredDateHead" text="{akte>/head/desiredDate}" wrapping="false"/>
 					</VBox>
-					<VBox class="eoHeadField">
-						<Label text="Angelegt"/>
-						<Text text="{akte>/createdDate}" tooltip="{akte>/createdText}" wrapping="false"/>
+					<!-- Offene Aufgaben und Mängel: führt zum Reiter Aufgaben & Mängel -->
+					<VBox id="openWorkField" class="eoHeadField" visible="{= ${session>/permissions/work.read} === true &amp;&amp; !!${akte>/kpi/openText} }">
+						<Label text="Aufgaben und Mängel"/>
+						<ObjectStatus id="openWorkStatus" text="{akte>/kpi/openText}" state="{akte>/kpi/openState}" active="true" press=".onToWork"
+							tooltip="Aufgaben &amp; Mängel öffnen"/>
 					</VBox>
-					<!-- Ruhiger Kopf: Merkmale wie Objektart, Estrichart, Dicke und Fußbodenheizung stehen in den Basisdaten (wichtigste
-					     Angaben), nicht als Chips im Kopf. Hier nur, was gerade zählt, ausgerichtet wie die übrigen Angaben. -->
+					<VBox id="areaField" class="eoHeadField" visible="{= !!${akte>/kpi/area} &amp;&amp; ${akte>/kpi/area} !== '–' }">
+						<Label text="Fläche"/>
+						<Text text="{akte>/kpi/area} m²" wrapping="false"/>
+					</VBox>
 					<VBox id="priorityField" class="eoHeadField" visible="{= !!${akte>/head/priority} }">
 						<Label text="Priorität"/>
 						<ObjectStatus id="priorityStatus" text="{akte>/head/priority}" icon="sap-icon://high-priority" state="None"/>
@@ -186,7 +200,7 @@
 					</VBox>
 					<VBox id="readyField" class="eoHeadField" visible="{= !!${akte>/kpi/readyText} }">
 						<Label text="Belegreife"/>
-						<Text text="{akte>/kpi/readyText}" wrapping="false" tooltip="Letzte CM-Messung"/>
+						<ObjectStatus text="{akte>/kpi/readyText}" state="{= ${akte>/kpi/readyState} || 'None' }" tooltip="Letzte CM-Messung"/>
 					</VBox>
 					<VBox id="approvalsField" class="eoHeadField" visible="{= !!${akte>/approvalsText} }">
 						<Label text="Freigaben"/>
@@ -197,33 +211,15 @@
 						<Link id="hintsLink" text="{akte>/head/hintText}" tooltip="{akte>/head/hintTooltip}" press=".onHints" wrapping="true" class="eoClamp2"/>
 					</VBox>
 				</FlexBox>
-				<HBox class="eoKpis">
-					<VBox class="eoKpi" alignItems="End">
-						<Label text="Offen"/>
-						<ObjectNumber number="{akte>/kpi/openWork}" unit="{= ${akte>/kpi/defects} > 0 ? '(' + ${akte>/kpi/defects} + (${akte>/kpi/defects} === 1 ? ' Mangel)' : ' Mängel)') : '' }"
-							state="{= ${akte>/kpi/overdue} > 0 ? 'Error' : ${akte>/kpi/defects} > 0 ? 'Warning' : 'None' }" class="sapMObjectNumberLarge"/>
-					</VBox>
-					<VBox class="eoKpi" alignItems="End">
-						<Label text="Fläche"/>
-						<ObjectNumber number="{akte>/kpi/area}" unit="m²" class="sapMObjectNumberLarge"/>
-					</VBox>
-					<VBox class="eoKpi" alignItems="End">
-						<Label text="Fotos / Dokumente"/>
-						<ObjectNumber number="{= ${akte>/kpi/photos} === undefined ? '–' : ${akte>/kpi/photos} + ' / ' + ${akte>/kpi/docs} }" class="sapMObjectNumberLarge"/>
-					</VBox>
-				</HBox>
 			</FlexBox>
 			</VBox>
 		</uxap:headerContent>
 		<uxap:sections>
+			<!-- Reiter nach Häufigkeit der Nutzung: Übersicht, Ablage und Baustellendokumentation, offene Arbeit und Termine, dann
+			     Mengen, Beteiligte und Verlauf; Lexware Office und Subunternehmer zuletzt. -->
 			<uxap:ObjectPageSection id="uebersicht" title="{i18n>akte.sec.overview}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secOverview" viewName="estrichone.view.bauakte.sections.Overview" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="kontakte" title="{i18n>akte.sec.contacts}" titleUppercase="false">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secContacts" viewName="estrichone.view.bauakte.sections.Contacts" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="dokumente" title="{i18n>akte.sec.documents}" titleUppercase="false">
@@ -241,14 +237,19 @@
 					<mvc:XMLView id="secDocumentation" viewName="estrichone.view.bauakte.sections.Documentation" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="raeume" title="{i18n>akte.sec.rooms}" titleUppercase="false">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secRooms" viewName="estrichone.view.bauakte.sections.Rooms" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="aufgaben" title="{i18n>akte.sec.work}" titleUppercase="false" visible="{= ${session>/permissions/work.read} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secWork" viewName="estrichone.view.bauakte.sections.Work" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="einsaetze" title="{i18n>akte.sec.assignments}" titleUppercase="false" visible="{= ${session>/permissions/planning.read} === true }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secAssignments" viewName="estrichone.view.bauakte.sections.Assignments" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="raeume" title="{i18n>akte.sec.rooms}" titleUppercase="false">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secRooms" viewName="estrichone.view.bauakte.sections.Rooms" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="material" title="{i18n>akte.sec.material}" titleUppercase="false" visible="{= ${session>/permissions/materials.read} === true || ${session>/permissions/materials.request} === true }">
@@ -256,9 +257,9 @@
 					<mvc:XMLView id="secMaterial" viewName="estrichone.view.bauakte.sections.Material" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="einsaetze" title="{i18n>akte.sec.assignments}" titleUppercase="false" visible="{= ${session>/permissions/planning.read} === true }">
+			<uxap:ObjectPageSection id="kontakte" title="{i18n>akte.sec.contacts}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secAssignments" viewName="estrichone.view.bauakte.sections.Assignments" async="true"/>
+					<mvc:XMLView id="secContacts" viewName="estrichone.view.bauakte.sections.Contacts" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="notizen" title="{i18n>akte.sec.notes}" titleUppercase="false">
