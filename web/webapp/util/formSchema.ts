@@ -204,12 +204,15 @@ export function displayValue(schema: FormSchema, f: SchemaField, v: unknown): st
 
 /** Gruppen mit lesbaren Werten für die Basisdaten-Anzeige. */
 export function viewGroups(schema: FormSchema, b: Pick<BauakteDetail, "project" | "plannedStart" | "plannedEnd"> | null,
-	options: { skipTextareas?: boolean; skipKeys?: Iterable<string> } = {}): { label: string; rows: { label: string; value: string }[] }[] {
+	options: { skipTextareas?: boolean; skipKeys?: Iterable<string>; skipEmpty?: boolean } = {}): { label: string; rows: { label: string; value: string }[] }[] {
 	// Mehrzeilige Freitexte stehen auf Wunsch als eigene Textblöcke (util/freeText.ts) statt in der Spaltenansicht,
-	// die Wichtigsten Angaben auf Wunsch nur oben (skipKeys).
+	// die Wichtigsten Angaben auf Wunsch nur oben (skipKeys). Leere Felder entfallen auf Wunsch (skipEmpty), Gruppen ohne
+	// Werte damit ganz.
 	const skip = new Set(options.skipKeys ?? []);
+	const empty = (v: unknown) => v === null || v === undefined || v === "";
 	return schema.groups
 		.map((g) => ({ label: g.label, rows: g.fields.filter((f) => !(options.skipTextareas && f.type === "textarea") && !skip.has(f.key)
+			&& !(options.skipEmpty && empty(readValue(b, f.path)))
 			&& isShown(schema, f, (key) => readValue(b, fieldsOf(schema).find((x) => x.key === key)?.path ?? "")))
 			.map((f) => ({ label: f.label, value: displayValue(schema, f, readValue(b, f.path)) })) }))
 		.filter((g) => g.rows.length > 0);

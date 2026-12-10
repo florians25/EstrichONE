@@ -139,17 +139,19 @@ Akte unter **Laufend**, nennt ein Hinweis über der Liste den Grund; **Altakten 
 
 ## Die Bauakte im Überblick
 
-![Bauakte, Übersicht](bilder/bauakte-uebersicht.png "Kopf der Bauakte mit Status, Kennwerten, Hinweisen und Kennzahlen")
+![Bauakte, Übersicht](bilder/bauakte-uebersicht.png "Kopf der Bauakte mit Statusfluss und Angaben, darunter die Übersicht")
 
 Der **Kopf** der Bauakte ist bewusst ruhig gehalten und hat drei Ebenen:
 
 1. **Statusfluss**: der übliche Ablauf von der Anfrage bis zum Abschluss, erledigte Schritte gedämpft, der aktuelle
    Status hervorgehoben.
 2. **Nächster Schritt**: die sinnvollen nächsten Status zum direkten Anklicken (z. B. **Geplant**, **Pausieren**).
-3. **Angaben** in einer ausgerichteten Zeile: Kunde, Baustelle, Zuständig, nächster Einsatz und Anlagedatum, rechts offene
-   Punkte, Fläche sowie Fotos und Dokumente. Nur wenn es zutrifft, kommen hinzu: **Priorität** (bei hoher oder dringender
-   Priorität), **Erstbegehung** „Offen“, **Belegreife** (letzte CM-Messung), ausstehende **Freigaben** und **Hinweise**
-   (z. B. Storno mit Grund, fehlende Adresse, Lieferungen; ein Klick zeigt alle).
+3. **Angaben** in gleich breiten Spalten, so viele wie das Fenster Platz bietet: Kunde, Baustelle (mit Karte),
+   **Ansprechpartner** vor Ort mit Telefonnummer zum direkten Anrufen, Zuständig, nächster Einsatz, Wunschtermin,
+   **Aufgaben und Mängel** (z. B. „2 offen, 1 Mangel“; ein Klick öffnet den Reiter **Aufgaben & Mängel**) und Fläche.
+   Nur wenn es zutrifft, kommen hinzu: **Priorität** (bei hoher oder dringender Priorität), **Erstbegehung** „Offen“,
+   **Belegreife** (letzte CM-Messung), ausstehende **Freigaben** und **Hinweise** (z. B. Storno mit Grund, fehlende
+   Adresse, Lieferungen; ein Klick zeigt alle). Leere Angaben entfallen, große Kennzahlen gibt es im Kopf nicht.
 
 Die Kennwerte des Bauvorhabens wie Objektart, Estrichart, Nenndicke und Fußbodenheizung stehen nicht im Kopf, sondern in
 der Übersicht unter **Wichtigste Angaben** und **Alle Basisdaten**. Welche Felder dort oben stehen, legt die Administration
@@ -256,27 +258,45 @@ Bautagebuch, Protokolle, Räume, Kontakte, Notizen, Verlauf) sind sichtbar, Ausd
 Ändern sind ausgeblendet. Auch der Server lehnt Änderungen ab (Meldung „Nur ansehen“). Ausnahme: Eine Aufgabe, die Ihnen
 zugewiesen ist, dürfen Sie erledigen. Chat-Nachrichten richten sich nach der Mitgliedschaft im Baustellen-Chat.
 
-Die Bauakte ist in **Abschnitte** gegliedert, die Sie über die Reiter unter dem Kopf erreichen. Mit dem kleinen Pfeil in
-der Mitte klappen Sie den Kopf ein, damit mehr Platz für den Inhalt bleibt.
+Die Bauakte ist in **Abschnitte** gegliedert, die Sie über die Reiter unter dem Kopf erreichen. Die Reiter stehen in der
+Reihenfolge, in der sie meist gebraucht werden: **Übersicht**, **Dokumente**, **Fotos & Videos**, **Dokumentation**,
+**Aufgaben & Mängel**, **Einsätze**, **Räume & Flächen**, **Material**, **Kontakte**, **Notizen & Verlauf**, danach
+**Lexware Office** und **Subunternehmer**. Reiter ohne Recht oder mit ausgeschaltetem Modul entfallen; passen nicht alle
+in die Zeile, stehen die übrigen hinter **+n** rechts. Mit dem kleinen Pfeil in der Mitte klappen Sie den Kopf ein,
+damit mehr Platz für den Inhalt bleibt.
 
-**Übersicht** fasst Basisdaten, Baustellendaten, Termine, den Stand der Dokumentation, offene Aufgaben, die nächsten
-Einsätze, neueste Dokumente, Freigaben, angeheftete Notizen, den Standort auf der Karte und die neuesten Bilder
-zusammen. Ganz oben stehen die **Wichtigsten Angaben**: bis zu fünf Felder der Basisdaten, die Ihr Betrieb unter
-**Verwaltung** → **Stammdaten** → **Wichtigste Angaben** festlegt (ab Werk Estrichart, Nenndicke, Gesamtfläche,
-Fußbodenheizung und Wunschtermin). Darunter folgen die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und
-Zugang** (farbig markiert, ein Feld für Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis
-3000 Zeichen), **Bemerkungen** (immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen)
-und eigene mehrzeilige Felder aus dem Formular. Alle übrigen Felder der Basisdaten stehen darunter unter **Alle
-Basisdaten**. Davor steht der Block **Baustellenbedingungen**, ohne Bearbeiten lesbar und immer in derselben
-Reihenfolge: **Zugang zum Gebäude**, **Anlieferung** („Sattelzug möglich“ oder „kein Sattelzug“ mit Hinweis),
-**Mischplatz**, **Wasser vor Ort** und **Strom vor Ort** („ja“ mit Ort oder „nein“) sowie **Restsand**. Leere Angaben
-entfallen; nur bei Wasser und Strom steht „nicht erfasst“, sobald etwas anderes erfasst ist. Ist noch nichts erfasst,
-sehen nur Bearbeiter den Block mit dem Hinweis „Noch nichts erfasst.“ und dem Stift zum Erfassen. Die **Fotos zum
-Mischplatz** stehen im Block als Vorschaubilder: ein Klick öffnet das Foto groß, mit Bearbeitungsrecht fügen Sie weitere
-Fotos hinzu oder lösen eines vom Mischplatz (das Foto bleibt unter **Fotos** der Bauakte). Der **Wunschtermin** steht
-unter **Termine** bei den übrigen Terminen und, wenn gesetzt, auch im Kopf der Bauakte. Das frühere zweite Feld
-**Zugang / Besonderheiten** ist in **Hinweise und Zugang** aufgegangen; vorhandene Texte wurden dorthin übernommen.
-Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
+**Übersicht** fasst die Bauakte von oben nach unten zusammen:
+
+1. **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die Ihr Betrieb unter **Verwaltung** → **Stammdaten** →
+   **Wichtigste Angaben** festlegt (ab Werk Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung und Wunschtermin).
+2. Die **Freitexte** als eigene Textblöcke mit Überschrift: **Hinweise und Zugang** (farbig markiert, ein Feld für
+   Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen, bis 3000 Zeichen), **Bemerkungen** (immer
+   sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“, bis 4000 Zeichen) und eigene mehrzeilige Felder aus dem
+   Formular.
+3. Drei gleich aufgebaute Blöcke nebeneinander: **Baustelle und Zugang** (Anschrift, Ansprechpartner, Telefon, E-Mail,
+   Koordinaten), **Termine** (Ausführung, Wunschtermin, nächster Einsatz, angelegt und geändert) und **Dokumentation**
+   (offene Aufgaben und Mängel, Prüfungen, Erstbegehung, Dokumente, Objektbilder, Bautagebuch). Nummer, Status und
+   Zuständigkeit stehen im Kopf und werden hier nicht wiederholt.
+4. **Alle Basisdaten**: zuerst der Block **Baustellenbedingungen**, daneben je Gruppe des Formulars (z. B.
+   **Bauvorhaben**, **Estrich**) ein Block mit den übrigen Feldern der Basisdaten. Felder ohne Wert und Gruppen ohne
+   Werte entfallen; die Ausführungstermine stehen unter **Termine**.
+5. Offene Aufgaben und Mängel, nächste Einsätze, neueste Dokumente, Freigaben und angeheftete Notizen als kompakte
+   Tabellen, darunter Standort und neueste Bilder.
+
+Alle Blöcke zeigen links die Bezeichnung in einheitlicher Breite und rechts den Wert. Sie stehen je nach Fensterbreite
+in drei, zwei oder einer Spalte; die Seite läuft dabei nie waagerecht über.
+
+Die **Baustellenbedingungen** sind ohne Bearbeiten lesbar und stehen immer in derselben Reihenfolge: **Zugang zum
+Gebäude**, **Anlieferung** („Sattelzug möglich“ oder „kein Sattelzug“ mit Hinweis), **Mischplatz**, **Wasser vor Ort**
+und **Strom vor Ort** („ja“ mit Ort oder „nein“) sowie **Restsand**. Leere Angaben entfallen; nur bei Wasser und Strom
+steht „nicht erfasst“, sobald etwas anderes erfasst ist. Ist noch nichts erfasst, sehen nur Bearbeiter den Block mit dem
+Hinweis „Noch nichts erfasst.“ und dem Stift zum Erfassen. Die **Fotos zum Mischplatz** stehen im Block als
+Vorschaubilder: ein Klick öffnet das Foto groß, mit Bearbeitungsrecht fügen Sie weitere Fotos hinzu oder lösen eines vom
+Mischplatz (das Foto bleibt unter **Fotos** der Bauakte). Der **Wunschtermin** steht unter **Termine** und, wenn
+gesetzt, auch im Kopf der Bauakte. Das frühere zweite Feld **Zugang / Besonderheiten** ist in **Hinweise und Zugang**
+aufgegangen; vorhandene Texte wurden dorthin übernommen.
+
+Zu den Freitexten: Zeilenumbrüche bleiben erhalten, Links, E-Mail-Adressen und Telefonnummern
 sind anklickbar, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der Stift am Block öffnet einen großen,
 mehrzeiligen Editor, der mit dem Text mitwächst. **Kennwerte bearbeiten** ändert Objektart, Estrichart, Fläche, Dicke, Dämmung, Heizung usw. im großen,
 zweispaltigen Fenster.
