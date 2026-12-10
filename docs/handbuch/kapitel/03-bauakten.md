@@ -278,8 +278,8 @@ Bautagebuch, Protokolle, Räume, Kontakte, Notizen, Verlauf) sind sichtbar, Ausd
 zugewiesen ist, dürfen Sie erledigen. Chat-Nachrichten richten sich nach der Mitgliedschaft im Baustellen-Chat.
 
 Die Bauakte ist in **Abschnitte** gegliedert, die Sie über die Reiter unter dem Kopf erreichen. Die Reiter stehen in der
-Reihenfolge, in der sie meist gebraucht werden: **Übersicht**, **Dokumente**, **Fotos & Videos**, **Dokumentation**,
-**Aufgaben & Mängel**, **Einsätze**, **Räume & Flächen**, **Material**, **Kontakte**, **Notizen & Verlauf**, danach
+Reihenfolge, in der sie meist gebraucht werden: **Übersicht**, **Kontakte**, **Dokumente**, **Fotos & Videos**,
+**Dokumentation**, **Aufgaben & Mängel**, **Einsätze**, **Räume & Flächen**, **Material**, **Notizen & Verlauf**, danach
 **Lexware Office** und **Subunternehmer**. Reiter ohne Recht oder mit ausgeschaltetem Modul entfallen; passen nicht alle
 in die Zeile, stehen die übrigen hinter **+n** rechts. Mit dem kleinen Pfeil in der Mitte klappen Sie den Kopf ein,
 damit mehr Platz für den Inhalt bleibt.

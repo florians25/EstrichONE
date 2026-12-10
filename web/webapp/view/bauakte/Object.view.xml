@@ -215,11 +215,16 @@
 			</VBox>
 		</uxap:headerContent>
 		<uxap:sections>
-			<!-- Reiter nach Häufigkeit der Nutzung: Übersicht, Ablage und Baustellendokumentation, offene Arbeit und Termine, dann
-			     Mengen, Beteiligte und Verlauf; Lexware Office und Subunternehmer zuletzt. -->
+			<!-- Reiter nach Häufigkeit der Nutzung: Übersicht und Kontakte (fest an zweiter Stelle), Ablage und Baustellendokumentation,
+			     offene Arbeit und Termine, dann Mengen und Verlauf; Lexware Office und Subunternehmer zuletzt. -->
 			<uxap:ObjectPageSection id="uebersicht" title="{i18n>akte.sec.overview}" titleUppercase="false">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secOverview" viewName="estrichone.view.bauakte.sections.Overview" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="kontakte" title="{i18n>akte.sec.contacts}" titleUppercase="false">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secContacts" viewName="estrichone.view.bauakte.sections.Contacts" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="dokumente" title="{i18n>akte.sec.documents}" titleUppercase="false">
@@ -255,11 +260,6 @@
 			<uxap:ObjectPageSection id="material" title="{i18n>akte.sec.material}" titleUppercase="false" visible="{= ${session>/permissions/materials.read} === true || ${session>/permissions/materials.request} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secMaterial" viewName="estrichone.view.bauakte.sections.Material" async="true"/>
-				</uxap:ObjectPageSubSection></uxap:subSections>
-			</uxap:ObjectPageSection>
-			<uxap:ObjectPageSection id="kontakte" title="{i18n>akte.sec.contacts}" titleUppercase="false">
-				<uxap:subSections><uxap:ObjectPageSubSection>
-					<mvc:XMLView id="secContacts" viewName="estrichone.view.bauakte.sections.Contacts" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="notizen" title="{i18n>akte.sec.notes}" titleUppercase="false">
