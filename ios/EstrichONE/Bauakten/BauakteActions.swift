@@ -9,6 +9,8 @@ enum BauakteAction: String, Identifiable {
     /// Nur einen Abschnitt der Bauakte bearbeiten („Bearbeiten“ am Abschnitt): Wichtigste Angaben, Baustellenbedingungen,
     /// Hinweise und Zugang, Bemerkungen.
     case sectionKeyFacts, sectionConditions, sectionSiteNotes, sectionRemarks
+    /// Baustellenadresse (Straße, PLZ, Ort, auf Wunsch der aktuelle Standort) bearbeiten.
+    case siteAddress
     /// Materialbedarf ansehen (aus „Alle anzeigen“): wie `material`, aber ohne sofort geöffnete Tastatur.
     case materialList
 
@@ -78,6 +80,7 @@ enum BauakteAction: String, Identifiable {
         case .project: "Basisdaten erfassen"
         case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "Basisdaten erfassen"
         case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: section?.title ?? ""
+        case .siteAddress: "Baustellenadresse"
         }
     }
 
@@ -98,6 +101,7 @@ enum BauakteAction: String, Identifiable {
         case .project: "Schritt für Schritt wie die Erstbegehung"
         case .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: basicsStep?.title ?? ""
         case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: "Nur diesen Abschnitt bearbeiten"
+        case .siteAddress: "Straße, PLZ und Ort"
         }
     }
 
@@ -128,6 +132,7 @@ enum BauakteAction: String, Identifiable {
         case .material, .materialList: "shippingbox"
         case .project, .projectObject, .projectConditions, .projectSchedule, .projectParties, .projectTexts: "pencil"
         case .sectionKeyFacts, .sectionConditions, .sectionSiteNotes, .sectionRemarks: "pencil"
+        case .siteAddress: "mappin.and.ellipse"
         }
     }
 }
@@ -197,6 +202,8 @@ struct BauakteActionHost: ViewModifier {
             } else {
                 EditProjectView(bauakte: bauakte, schema: schema, lists: lists) { finish(nil) }
             }
+        case .siteAddress:
+            SiteAddressEditView(bauakte: bauakte) { message in finish(message) }
         case .photo, .scan, .material, .materialList: EmptyView()
         }
     }

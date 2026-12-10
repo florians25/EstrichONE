@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
-import de.estrichone.android.support.Images
 import de.estrichone.android.support.Links
 import de.estrichone.android.support.Videos
 import de.estrichone.core.DiaryEntry
@@ -67,7 +66,6 @@ fun DiaryMediaSection(bauakteId: String, attached: List<String>, onChange: (List
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableIntStateOf(0) }
-    var photoTarget by remember { mutableStateOf<Pair<java.io.File, Uri>?>(null) }
     var videoTarget by remember { mutableStateOf<Pair<java.io.File, Uri>?>(null) }
     val files = attached.mapNotNull { session.service.file(it) }
     val videos = files.count { it.isVideo }
@@ -81,14 +79,12 @@ fun DiaryMediaSection(bauakteId: String, attached: List<String>, onChange: (List
         }
     }
 
-    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val target = photoTarget ?: return@rememberLauncherForActivityResult
-        if (!ok || target.first.length() == 0L) return@rememberLauncherForActivityResult
+    // Kamera-App mit Abfrage des Zugriffs (ohne Zugriff verweigert Android den Aufruf, die App stürzte sonst ab).
+    val takePhoto = rememberPhotoCapture("diary") { photo ->
         busy++
         scope.launch {
             val id = withContext(Dispatchers.IO) {
-                val bytes = target.first.readBytes().also { target.first.delete() }
-                session.service.addFile(bauakteId, "photo", Images.preparePhoto(bytes), "Foto.jpg", "image/jpeg", caption = DIARY_CAPTION)
+                session.service.addFile(bauakteId, "photo", photo, "Foto.jpg", "image/jpeg", caption = DIARY_CAPTION)
             }
             add(id)
             busy--
@@ -130,11 +126,7 @@ fun DiaryMediaSection(bauakteId: String, attached: List<String>, onChange: (List
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val target = Links.captureUri(context, "diary-${System.currentTimeMillis()}.jpg")
-                photoTarget = target
-                takePhoto.launch(target.second)
-            }) {
+            OutlinedButton(onClick = takePhoto.launch, enabled = takePhoto.available) {
                 Icon(Icons.Filled.PhotoCamera, null, Modifier.padding(end = 6.dp).size(18.dp))
                 Text("Foto")
             }

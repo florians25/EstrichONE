@@ -50,8 +50,9 @@ in lesbarer Breite, auf Android-Tablets stehen die Schritte links und der Schrit
 3. **Was wird gebaut?**: Objektart und Estrichart per Kachel, Geschosse per Tipp, Gesamtfläche und Nenndicke mit Plus
    und Minus oder über den Ziffernblock, alles optional und später ergänzbar. Felder, die Ihr Büro als wichtig
    festgelegt hat, sind bis zur Eingabe mit **Wichtig** markiert.
-4. **Wie sieht es vor Ort aus?**: **Zugang zum Gebäude**, **Mischplatz** mit Beschreibung und Fotos (aus der
-   Mediathek), **Anlieferung mit Sattelzug möglich** mit Hinweisen, **Wasser vor Ort** und **Strom vor Ort** (bei
+4. **Wie sieht es vor Ort aus?**: **Zugang zum Gebäude**, **Mischplatz** mit Beschreibung und Fotos: **Foto
+   aufnehmen** öffnet direkt die Kamera, **Aus der Mediathek** übernimmt vorhandene Bilder. Die Fotos erscheinen als
+   Vorschaubilder, das Kreuz entfernt eines wieder. **Anlieferung mit Sattelzug möglich** mit Hinweisen, **Wasser vor Ort** und **Strom vor Ort** (bei
    **Ja** fragt die App, wo sich der Anschluss befindet) und **Restsand** (Container, BigPack oder Bleibt vor Ort).
    Ja/Nein-Fragen lassen sich auch auf **Keine Angabe** stehen lassen.
 5. **Wann wünscht der Kunde?**: **Wunschtermin** und **Priorität**. Die Ausführung ergibt sich später aus der
@@ -59,7 +60,8 @@ in lesbarer Breite, auf Android-Tablets stehen die Schritte links und der Schrit
 6. **Alles richtig?**: **Hinweise vor Ort**, **Beschreibung** und weitere Freitexte, dazu die Übersicht. Unter
    **Gleich danach** wählen Sie, was als Nächstes kommt: **Akte öffnen**, **Fotografieren** oder, wenn das Modul
    „Erstbegehung“ eingeschaltet ist (ab Werk aus), **Erstbegehung**. Tippen Sie auf **Anlegen**. Die Fotos zum
-   Mischplatz speichert die App mit der Bauakte, auch offline.
+   Mischplatz speichert die App mit der Bauakte und überträgt sie im Hintergrund, auch wenn gerade keine Verbindung
+   besteht.
 
 **Anlageprotokoll:** Kurz nach dem Anlegen legt der Server automatisch ein **Anlageprotokoll** als PDF in der Bauakte ab
 (**Dokumente** → **Protokolle** → **Anlage**). Es hält die erfassten Angaben fest: Aktennummer, Bauvorhaben, Kunde,
@@ -88,7 +90,7 @@ Die Bauakte zeigt das Wichtigste zuerst. Ganz oben in der Leiste zeigt ein klein
 Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. Von oben nach unten:
 
 1. **Kopf**: Nummer, **Status** als farbige Kennzeichnung mit Symbol (antippen zum Ändern, Abschnitt 4.16),
-   Bauvorhaben und **Adresse**, bei Bedarf **Heute im Einsatz** und eine hohe Priorität. Darunter die
+   Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute im Einsatz** und eine hohe Priorität. Darunter die
    **Aktionsleiste**: **Route**, **Anrufen** (bei mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort,
    Bauleiter und weitere), **Chat** (Chat der Baustelle im Tab **Chat**), **Foto**, **Material** (Material anfordern,
    Abschnitt „Materialbedarf“) und, wenn verknüpft, **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne
@@ -453,6 +455,19 @@ eine Verbindung besteht. Ihre Eingaben werden laufend als **Entwurf** auf dem Ge
 Wechsel der App oder einem Neustart sind sie beim nächsten Öffnen wieder da (**Entwurf wiederhergestellt**, mit
 **Verwerfen**). **Abbrechen** fragt nach, wenn etwas geändert wurde: **Änderungen verwerfen**, **Als Entwurf behalten**
 oder **Weiter bearbeiten**. Über das Menü oben rechts wechseln Sie zu **Alles auf einer Seite**.
+
+### Baustellenadresse bearbeiten
+
+![Baustellenadresse bearbeiten](bilder/iphone-abschnitt-adresse.jpg "Straße, PLZ und Ort der Baustelle ändern")
+
+**Bearbeiten** neben der Adresse im Kopf der Bauakte (oder **Baustellenadresse bearbeiten** im Menü **…**) öffnet ein
+Blatt mit **Straße und Hausnummer**, **PLZ** und **Ort**. Fehlt die Adresse noch, heißt die Schaltfläche **Ergänzen**.
+**Aktuellen Standort übernehmen** trägt die Adresse vom Standort des Geräts ein (bitte kurz prüfen) und speichert den
+Standort als Standort der Baustelle. **Sichern** überträgt die Änderung, sobald eine Verbindung besteht; **Abbrechen**
+fragt nach, wenn etwas geändert wurde. Danach ermittelt der Server den Standort automatisch aus der neuen Adresse. Ein
+von Hand gesetzter Standort bleibt erhalten. Bearbeiten können Sie die Adresse mit dem Recht **Bauakten bearbeiten**,
+wie in der Weboberfläche. Hat jemand im Büro die Adresse zwischenzeitlich geändert, meldet die App den Konflikt wie bei
+den übrigen Angaben.
 
 ### Einen Abschnitt bearbeiten
 

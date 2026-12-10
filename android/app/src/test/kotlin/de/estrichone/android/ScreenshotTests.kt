@@ -92,6 +92,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     }
 
     private fun shot(name: String, act: (() -> Unit)? = null, content: @Composable () -> Unit) {
+        // Wie auf einem Gerät mit Kamera: „Foto aufnehmen“ erscheint (Robolectric meldet sonst keine Kamera).
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>().packageManager)
+            .setSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY, true)
         compose.setContent { EstrichTheme(appearance) { content() } }
         compose.waitForIdle()
         if (act != null) {
@@ -535,6 +538,39 @@ abstract class ScreenshotBase(private val device: String, private val appearance
             de.estrichone.android.ui.SectionPreset.demo = false
         }
     }
+
+    /** Blatt „Baustellenadresse“ bzw. „Anschrift bearbeiten“ (Inhalt ohne Blatt aufgenommen). */
+    private fun addressEditor(name: String, customer: Boolean) {
+        val model = demo()
+        val session = model.session.value!!
+        shot(name) {
+            val nav = remember { Nav(if (customer) Tab.Customers else Tab.Bauakten) }
+            androidx.compose.runtime.CompositionLocalProvider(
+                de.estrichone.android.ui.LocalNav provides nav, de.estrichone.android.ui.LocalSession provides session,
+                de.estrichone.android.ui.LocalModel provides model,
+            ) {
+                androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = de.estrichone.android.ui.tones.canvas) {
+                    if (customer) {
+                        val c = session.service.contact(LEXWARE_CUSTOMER)!!
+                        de.estrichone.android.ui.AddressEditor("Anschrift bearbeiten", "Anschrift",
+                            de.estrichone.android.ui.AddressInput(c.street.orEmpty(), c.postalCode.orEmpty(), c.city.orEmpty()),
+                            de.estrichone.android.ui.CUSTOMER_ADDRESS_FOOTER, "customerAddressEditor", onCancel = {}, onSave = {})
+                    } else {
+                        val b = session.service.bauakte(DemoData.EFH)!!
+                        de.estrichone.android.ui.AddressEditor("Baustellenadresse", "Adresse der Baustelle",
+                            de.estrichone.android.ui.AddressInput(b.street.orEmpty(), b.postalCode.orEmpty(), b.city.orEmpty()),
+                            de.estrichone.android.ui.siteAddressFooter(b.locationSource), "siteAddressEditor", onCancel = {}, onSave = {})
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun abschnittAdresse() = addressEditor("abschnitt-adresse", customer = false)
+
+    @Test
+    fun kundenkarteAdresse() = addressEditor("kundenkarte-adresse", customer = true)
 
     @Test
     fun abschnittBemerkungen() = sectionEditor("abschnitt-bemerkungen", de.estrichone.android.ui.BauakteSection.Remarks)
