@@ -95,8 +95,10 @@ struct FieldPhotoDrafts: View {
             .buttonStyle(.bordered)
             .accessibilityIdentifier("fieldPhotosCamera")
         }
+        // Titel vorher bestimmen: Die Beschriftung des Auswahlfelds ist eine Sendable-Closure.
+        let libraryTitle = photos.isEmpty ? "Aus der Mediathek" : "Weitere aus der Mediathek"
         PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - photos.count), matching: .images) {
-            Label(photos.isEmpty ? "Aus der Mediathek" : "Weitere aus der Mediathek", systemImage: "photo.on.rectangle")
+            Label(libraryTitle, systemImage: "photo.on.rectangle")
         }
         .buttonStyle(.bordered)
         .accessibilityLabel("Fotos zum \(title) aus der Mediathek wählen")
