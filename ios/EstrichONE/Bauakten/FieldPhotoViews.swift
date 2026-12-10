@@ -14,6 +14,8 @@ struct FieldPhotoDrafts: View {
     @State private var cameraDenied = false
     @Environment(\.openURL) private var openURL
     @Environment(\.shotScene) private var shotScene
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -41,11 +43,12 @@ struct FieldPhotoDrafts: View {
                 }
             }
             // Zwei eigene Schaltflächen (umrandet): In einer Listenzeile löst so nur die angetippte aus, nicht beide.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.s) { addButtons }
-                VStack(alignment: .leading, spacing: Space.s) { addButtons }
-            }
-            .disabled(photos.count >= FieldPhotos.max)
+            // Nebeneinander nur in breiter Darstellung. Kein ViewThatFits: Es legt beide Varianten an, zwei Auswahlfelder der
+            // Mediathek am selben Zustand schlossen auf dem iPhone das Anlageblatt.
+            let layout = sizeClass == .regular && !typeSize.isAccessibilitySize
+                ? AnyLayout(HStackLayout(spacing: Space.s)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+            layout { addButtons }
+                .disabled(photos.count >= FieldPhotos.max)
             if !photos.isEmpty {
                 Text(photos.count == 1 ? "1 Foto wird mit der Bauakte gespeichert." : "\(photos.count) Fotos werden mit der Bauakte gespeichert.")
                     .font(.footnote)

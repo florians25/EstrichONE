@@ -487,6 +487,21 @@ struct CustomerCardView: View {
                 }
             }
         }
+        .sheet(isPresented: $editingAddress) {
+            if let contact {
+                CustomerAddressEditView(contact: contact) { saved in
+                    editingAddress = false
+                    if saved { Task { await reload() } }
+                }
+            }
+        }
+        .task(id: canEdit && contact != nil) {
+            // Screenshot-Modus „kundenkarte-adresse“: Blatt öffnen, sobald Kunde und Rechte geladen sind.
+            guard shotScene == "kundenkarte-adresse", canEdit, contact != nil, !shownAddressShot else { return }
+            shownAddressShot = true
+            try? await Task.sleep(for: .milliseconds(500))
+            editingAddress = true
+        }
         .sheet(isPresented: $creatingBauakte) {
             NewBauakteView(initialCustomer: contact) { id, next in
                 creatingBauakte = false
@@ -590,8 +605,8 @@ struct CustomerCardView: View {
             addressRow("Anschrift", contact.addressLine)
             if let billing = contact.billingAddress?.line { addressRow("Rechnung", billing) }
             if let delivery = contact.deliveryAddress?.line { addressRow("Lieferung", delivery) }
-            // Anschrift bearbeiten (Recht „Kunden bearbeiten“ wie im Web). Das Blatt hängt an dieser einen Zeile, nicht am
-            // Abschnitt (sonst öffnete es sich je Zeile und schlösse sofort wieder).
+            // Anschrift bearbeiten (Recht „Kunden bearbeiten“ wie im Web). Das Blatt hängt an der Ansicht, nicht am Abschnitt
+            // (sonst öffnete es sich je Zeile und schlösse sofort wieder).
             if canEdit, contact.anonymizedAt == nil {
                 Button {
                     editingAddress = true
@@ -599,19 +614,6 @@ struct CustomerCardView: View {
                     Label(contact.addressLine == nil ? "Anschrift ergänzen" : "Anschrift bearbeiten", systemImage: "pencil")
                 }
                 .accessibilityIdentifier("customerAddressEdit")
-                .sheet(isPresented: $editingAddress) {
-                    CustomerAddressEditView(contact: contact) { saved in
-                        editingAddress = false
-                        if saved { Task { await reload() } }
-                    }
-                }
-                .task(id: canEdit) {
-                    // Screenshot-Modus „kundenkarte-adresse“: Blatt gleich öffnen.
-                    guard shotScene == "kundenkarte-adresse", !shownAddressShot else { return }
-                    shownAddressShot = true
-                    try? await Task.sleep(for: .milliseconds(500))
-                    editingAddress = true
-                }
             }
         }
         if lexwareShown {

@@ -559,7 +559,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
                         val b = session.service.bauakte(DemoData.EFH)!!
                         de.estrichone.android.ui.AddressEditor("Baustellenadresse", "Adresse der Baustelle",
                             de.estrichone.android.ui.AddressInput(b.street.orEmpty(), b.postalCode.orEmpty(), b.city.orEmpty()),
-                            de.estrichone.android.ui.siteAddressFooter(b.locationSource), "siteAddressEditor", onCancel = {}, onSave = {})
+                            de.estrichone.android.ui.siteAddressFooter(b), "siteAddressEditor", onCancel = {}, onSave = {})
                     }
                 }
             }

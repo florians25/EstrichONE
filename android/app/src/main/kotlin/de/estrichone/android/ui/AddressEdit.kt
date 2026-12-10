@@ -116,9 +116,12 @@ private fun AddressEditSheet(title: String, section: String, initial: AddressInp
     }
 }
 
+/** Von Hand gesetzter Standort (wie die Anzeige „Von Hand festgelegt“, auch ältere Stände ohne Herkunft): bleibt erhalten. */
+fun manualLocation(b: de.estrichone.core.Bauakte): Boolean = b.hasLocation && b.locationSource != "address"
+
 /** Hinweis unter der Baustellenadresse: was nach dem Sichern mit dem Standort geschieht. */
-fun siteAddressFooter(locationSource: String?): String =
-    if (locationSource == "manual") "Der Standort wurde von Hand gesetzt und bleibt erhalten. Übertragen wird, sobald eine Verbindung besteht."
+fun siteAddressFooter(b: de.estrichone.core.Bauakte): String =
+    if (manualLocation(b)) "Der Standort wurde von Hand gesetzt und bleibt erhalten. Übertragen wird, sobald eine Verbindung besteht."
     else "Nach dem Sichern ermittelt der Server den Standort aus der Adresse. Übertragen wird, sobald eine Verbindung besteht."
 
 /**
@@ -132,7 +135,7 @@ fun SiteAddressSheet(bauakteId: String, onDismiss: () -> Unit) {
     val model = LocalModel.current
     val bauakte = remember(bauakteId) { session.service.bauakte(bauakteId) } ?: return
     AddressEditSheet("Baustellenadresse", "Adresse der Baustelle", AddressInput(bauakte.street.orEmpty(), bauakte.postalCode.orEmpty(), bauakte.city.orEmpty()),
-        siteAddressFooter(bauakte.locationSource), "siteAddressEditor", onDismiss) { input ->
+        siteAddressFooter(bauakte), "siteAddressEditor", onDismiss) { input ->
         val latest = session.service.bauakte(bauakteId) ?: bauakte
         val changes = buildMap<String, Any?> {
             if (input.street.trim() != latest.street.orEmpty().trim()) put("street", input.street)
@@ -141,7 +144,7 @@ fun SiteAddressSheet(bauakteId: String, onDismiss: () -> Unit) {
         }
         if (changes.isNotEmpty()) {
             session.service.updateBauakte(bauakteId, changes)
-            model.message(if (latest.locationSource == "manual") "Adresse gespeichert. Übertragen wird, sobald eine Verbindung besteht."
+            model.message(if (manualLocation(latest)) "Adresse gespeichert. Übertragen wird, sobald eine Verbindung besteht."
                 else "Adresse gespeichert. Der Standort wird nach der Übertragung aus der Adresse ermittelt.")
         }
         onDismiss()

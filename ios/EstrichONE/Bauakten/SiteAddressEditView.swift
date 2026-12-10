@@ -70,6 +70,9 @@ struct SiteAddressEditView: View {
     @State private var confirmsCancel = false
     @State private var location = LocationProvider()
 
+    /// Von Hand gesetzter Standort (wie die Anzeige „Von Hand festgelegt“, auch ältere Stände ohne Herkunft): bleibt erhalten.
+    private var hasManualLocation: Bool { bauakte.hasLocation && bauakte.locationSource != .address }
+
     private var hasChanges: Bool {
         AddressInputs.clean(street) != AddressInputs.clean(bauakte.street ?? "")
             || AddressInputs.clean(postalCode) != AddressInputs.clean(bauakte.postalCode ?? "")
@@ -106,7 +109,7 @@ struct SiteAddressEditView: View {
                 }
             }
             .errorBanner($error, identifier: "siteAddressError")
-            .navigationTitle("Baustellenadresse")
+            .navigationTitle("Adresse")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -139,7 +142,7 @@ struct SiteAddressEditView: View {
         if coordinate != nil {
             return "Der aktuelle Standort wird als Standort der Baustelle gespeichert. Übertragen wird, sobald eine Verbindung besteht."
         }
-        if bauakte.locationSource == .manual {
+        if hasManualLocation {
             return "Der Standort wurde von Hand gesetzt und bleibt erhalten. Übertragen wird, sobald eine Verbindung besteht."
         }
         return "Nach dem Sichern ermittelt der Server den Standort aus der Adresse. Übertragen wird, sobald eine Verbindung besteht."
@@ -187,7 +190,7 @@ struct SiteAddressEditView: View {
         do {
             try await service.update(bauakte.id, changes: changes)
             model.active?.sync?.localChangeMade()
-            onDone(coordinate == nil && bauakte.locationSource != .manual
+            onDone(coordinate == nil && !hasManualLocation
                    ? "Adresse gespeichert. Der Standort wird aus der Adresse ermittelt."
                    : "Adresse gespeichert")
         } catch {
