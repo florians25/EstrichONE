@@ -85,7 +85,7 @@ test('Bauakte: Auftragsbestätigung und Lieferschein heißen „Erstellt“, nic
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: bauakte, title: 'Tiefgarage Bergblick', customerId: customer, status: 'planned' })).status).toBe(201);
   const order = stub.addVoucher({ type: 'orderconfirmation', status: 'open', number: 'AB-2026-0007', date: '2026-11-20', net: 9030, gross: 10745.7, contactId: contact });
   const delivery = stub.addVoucher({ type: 'deliverynote', status: 'open', number: 'LS-2026-0003', date: '2026-11-24', net: 0, gross: 0, contactId: contact });
-  const invoice = stub.addVoucher({ type: 'invoice', status: 'open', number: 'RE-2026-0101', date: '2026-11-25', dueDate: '2026-12-09', net: 4000, gross: 4760, contactId: contact });
+  const invoice = stub.addVoucher({ type: 'invoice', status: 'open', number: 'RE-2026-0101', date: '2026-11-25', dueDate: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10), net: 4000, gross: 4760, contactId: contact });
   for (const [lexwareId, type] of [[order, 'orderconfirmation'], [delivery, 'deliverynote'], [invoice, 'invoice']]) {
     expect((await apiCall(page, 'POST', `/api/v1/bauakten/${bauakte}/lexware/vouchers/assign`, { lexwareId, type })).status).toBe(201);
   }
