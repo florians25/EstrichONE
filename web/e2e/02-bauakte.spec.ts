@@ -443,7 +443,7 @@ test('Standort per Karte festlegen und in der Kopfzeile anzeigen', async ({ page
   // Übersicht ohne große Karten: kompakte Tabellen (offene Aufgaben, Einsätze, Dokumente).
   await expect(page.locator('.sapFCard').filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText('Offene Aufgaben und Mängel').first()).toBeVisible();
-  await expect(page.getByText('Baustellendaten')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Baustelle und Zugang' })).toBeVisible();
   await page.getByRole('button', { name: 'Standort festlegen' }).click();
   await page.locator('.eoMap').last().click({ position: { x: 200, y: 100 } });
   await page.getByRole('button', { name: 'Standort speichern' }).click();
