@@ -23,7 +23,7 @@ im Menü **⋮** der Einsatzkarte; sie öffnen die Bauakte und erfassen dort, **
 | **Baustellen** | Suche nach Nummer, Bauvorhaben, Ort und Kunde, Filter **Heute**, **Laufend**, je Status (nur Status mit Bauakten, z. B. **Beauftragt**, **In Ausführung**, **Zur Abschlussprüfung**), **Altakten** und **Alle** mit Anzahl; heute eingeplante Baustellen zuerst, dann nach Status und nächstem Termin; je Zeile Nummer, Status, Bauvorhaben, Ort, Kunde und nächster Termin; **Neue Bauakte** (auch offline) |
 | **Bauakte** | Aufbau nach dem Arbeitsablauf (siehe unten), unten rechts **Erfassen** |
 | **Chat** | Liste wie im Messenger (Bild, Name, letzte Nachricht mit „Sie:“, Häkchen und Symbol, Zeit, runder Zähler), Suche, **Neuer Chat** unten rechts; Verlauf mit Sprechblasen, Datums-Trennern und gruppierten Nachrichten; Text, Diktat über das runde Mikrofon, **Standort teilen** über die Büroklammer (eigener Standort oder Baustellenadresse), Antworten, Reaktionen; Hinweis „Dateien und Fotos tauschen Sie über Microsoft Teams aus.“ mit **In Teams öffnen** |
-| **Kunden** | Kundenliste mit Suche, Kundenakte mit **Anrufen**, **E-Mail**, **Route** und Bauakten |
+| **Kunden** | Kundenliste mit Suche, Kundenakte mit **Anrufen**, **E-Mail**, **Route**, **Anschrift bearbeiten** (mit dem Recht **Kunden bearbeiten**) und Bauakten |
 | **Mehr** | Benachrichtigungen, Microsoft Teams, **Planung** (**Disposition** bzw. **Wer fährt wohin**, für Planer **Tagesbesetzung**, **Meine Woche**), Urlaub, Tankbelege, IT-Service/Helpdesk, Problem melden, Synchronisation, Einstellungen |
 | **Disposition** | Für Planer wie auf dem iPhone: Tagesleiste mit Kalender, Freigabestand, Kolonnen mit Einsätzen in Fahrtreihenfolge, Menü **⋮** je Einsatz, **Anpassen** je Kolonne (Baustelle zuweisen, Reihenfolge ändern, Mitarbeiter, Fahrzeug oder Kolonnen tauschen), **Freigabe**; oben rechts **Tagesbesetzung planen** für den gewählten Tag; ohne Verbindung vorgemerkt (Kapitel 6) |
 | **Tagesbesetzung** | Für Planer: Personen je Tag den Einsätzen zuteilen, mit Vortag und Folgetag, Einsätzen nach Kolonne, Auswahl mit Suche und Status, **Besetzung übernehmen** und **Ohne Einsatz**; auf Tablets zweispaltig mit Ziehen und Ablegen (siehe unten) |
@@ -35,6 +35,8 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
 1. **Kopf**: Nummer, Bauvorhaben, Status (antippen ändert ihn) und Adresse, darunter die Aktionsleiste **Route**,
    **Anrufen** (bei mehreren Kontakten mit Auswahl: Ansprechpartner vor Ort, Kunde, Bauleiter und weitere Beteiligte),
    **Chat** der Baustelle, für Planer **Einplanen** und **Teams**, wenn die Bauakte mit Microsoft Teams verknüpft ist.
+   Neben der Adresse öffnet der Stift **Baustellenadresse** (Straße, PLZ und Ort, mit dem Recht **Bauakten bearbeiten**);
+   nach dem Sichern ermittelt der Server den Standort aus der Adresse, ein von Hand gesetzter bleibt.
    Darunter die Karte **Standort**: Herkunft des Standorts (aus der Baustellenadresse ermittelt oder von Hand festgelegt),
    Antippen zeigt ihn in der Karten-App; Hinweise und **Standort aus Adresse übernehmen** wie unter iOS.
 2. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit, Kolonne mit Besetzung, Fahrzeuge.
@@ -56,8 +58,8 @@ Einen eigenen Abschnitt zum Ablauf gibt es nicht mehr. Erstbegehung, CM-Messung 
 
 Ganz oben rechts steht neben **⋮** ein kleines Symbol zur Verfügbarkeit ohne Netz: grün bedeutet, die Bauakte liegt
 vollständig auf dem Gerät; sonst werden Dokumente noch geladen oder es liegen nur die Daten vor. Antippen zeigt die
-Einzelheiten. Unter **⋮** stehen für Planer Einplanen und Einsatz verschieben, außerdem Basisdaten erfassen, Bauakte
-als PDF, Chat mit dem Team in Teams, Austragen und Stornieren.
+Einzelheiten. Unter **⋮** stehen für Planer Einplanen und Einsatz verschieben, außerdem Basisdaten erfassen,
+Baustellenadresse bearbeiten, Bauakte als PDF, Chat mit dem Team in Teams, Austragen und Stornieren.
 
 **Einplanen vom Handy.** Planer (Recht zur Planung) planen eine Baustelle direkt ein: in der Bauakte über **Einplanen**
 oder in der Liste **Baustellen** durch langes Drücken auf die Zeile. Das Blatt fragt nur das Nötige ab: **Tag** (Heute,
@@ -101,6 +103,11 @@ Verbindung.
 Ihres Betriebs stehen als eigene Karten mit Überschrift. Zeilenumbrüche bleiben erhalten, Links,
 E-Mail-Adressen und Telefonnummern lassen sich antippen, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der
 Stift öffnet **Basisdaten erfassen** im Schritt **Freitexte**.
+
+**Neue Bauakte.** Im Schritt **Wie sieht es vor Ort aus?** nimmt **Foto aufnehmen** die Fotos zum Mischplatz direkt mit
+der Kamera auf, **Aus der Galerie** übernimmt vorhandene Bilder. Beim ersten Mal fragt Android nach dem Zugriff auf die
+Kamera. Die Fotos erscheinen als Vorschaubilder (das Kreuz entfernt eines) und werden nach dem Anlegen mit der Bauakte
+gespeichert und im Hintergrund übertragen, auch ohne Verbindung.
 
 **Basisdaten erfassen.** Wie auf dem iPhone Schritt für Schritt: **Objekt und Estrich** (mit Bauvorhaben und Adresse),
 **Baustellenbedingungen**, **Termine**, **Beteiligte** (zum Ansehen und Anrufen; Beteiligte pflegt das Büro) und

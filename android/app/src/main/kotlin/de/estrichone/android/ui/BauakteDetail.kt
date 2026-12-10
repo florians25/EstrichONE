@@ -192,6 +192,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     }
     var menu by remember { mutableStateOf(false) }
     var cancelling by remember { mutableStateOf(false) }
+    var editingAddress by remember { mutableStateOf(false) }
     // Für „Zuletzt geöffnet“ auf Heute merken.
     LaunchedEffect(id) { model.prefs.markBauakteOpened(session.user.id, id) }
     val scope = rememberCoroutineScope()
@@ -217,6 +218,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     // Schnelldisposition: Planer sehen den nächsten Einsatz jeder Kolonne und planen von hier aus ein bzw. verschieben.
     val permissions by session.permissions.collectAsState()
     val planner = modules.isOn(AppModules.PLANNING) && DispatchDesk.PERMISSION_MANAGE in permissions && b.status != BauakteStatus.Cancelled
+    // Baustellenadresse bearbeiten: Recht „Bauakten bearbeiten“ wie im Web, nicht bei Bauakten nur zum Ansehen.
+    val canEditAddress = !viewOnly && "bauakten.edit" in permissions
     val desk = remember(session) { DispatchDesk(session.api, session.store.backend) }
     val planChanged = nav.planChanged
     val appointment by produceState<SiteAppointment?>(null, id, planner, planChanged) {
@@ -260,6 +263,10 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                 DropdownMenuItem(text = { Text("Basisdaten erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                     onClick = { menu = false; nav.push(Route.Basics(id)) })
             }
+            if (canEditAddress) {
+                DropdownMenuItem(text = { Text("Baustellenadresse bearbeiten") }, leadingIcon = { Icon(Icons.Outlined.Place, null) },
+                    onClick = { menu = false; editingAddress = true }, modifier = Modifier.testTag("editSiteAddressMenuItem"))
+            }
             DropdownMenuItem(text = { Text("Bauakte als PDF") }, leadingIcon = { Icon(Icons.Outlined.Description, null) }, onClick = {
                 menu = false
                 scope.launch {
@@ -301,7 +308,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             }
             // 1. Kopf und Aktionsleiste
             item(key = "head") {
-                Header(b, session, viewOnly)
+                Header(b, session, viewOnly, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
                 ActionBar(b, session, teamsLink, onPlan = if (planner) plan else null)
                 SiteLocationCard(b, session, viewOnly)
             }
@@ -335,11 +342,12 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
         }
     }
     if (cancelling) CancelDialog(onDismiss = { cancelling = false }) { reason -> session.service.setStatus(id, BauakteStatus.Cancelled, reason) }
+    if (editingAddress) SiteAddressSheet(id) { editingAddress = false }
 }
 
 /** Kopf: Nummer, Bauvorhaben, Status (antippen ändert ihn) und Adresse. */
 @Composable
-private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false) {
+private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEditAddress: (() -> Unit)? = null) {
     var statusMenu by remember { mutableStateOf(false) }
     val enabledPhases by session.enabledPhases.collectAsState()
     Column(Modifier.padding(horizontal = 4.dp)) {
@@ -373,7 +381,19 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false) {
                 }
             }
         }
-        b.addressLine?.let { Secondary(it, Modifier.padding(top = 8.dp)) }
+        if (onEditAddress == null) {
+            b.addressLine?.let { Secondary(it, Modifier.padding(top = 8.dp)) }
+        } else {
+            // Adresse mit Stift: öffnet das Blatt „Baustellenadresse“ (ohne Adresse: „Adresse fehlt“ in Warnfarbe).
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.bodyMedium,
+                    color = if (b.addressLine == null) tones.warning else tones.textSecondary, modifier = Modifier.weight(1f).testTag("bauakteAddress"))
+                IconButton(onClick = onEditAddress, modifier = Modifier.testTag("editSiteAddress")) {
+                    Icon(Icons.Filled.Edit, if (b.addressLine == null) "Baustellenadresse ergänzen" else "Baustellenadresse bearbeiten",
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
         // Wunsch des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
         de.estrichone.core.SiteConditionLines.desiredDateText(b.project)?.let {
             Secondary("Wunschtermin $it", Modifier.padding(top = 4.dp).testTag("desiredDate"))

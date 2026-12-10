@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Links
@@ -141,6 +142,7 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
     val bauakten by session.local(id) { session.service.bauaktenOfCustomer(id) }
     val modules by session.modules.collectAsState()
     var editing by remember { mutableStateOf(false) }
+    var editingAddress by remember { mutableStateOf(CustomerAddressPreset.open) }
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     val permissions by session.permissions.collectAsState()
@@ -200,9 +202,21 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
                     }
                 }
             }
-            c.addressLine?.let { address ->
+            // Anschrift mit „Anschrift bearbeiten“ (Recht „Kunden bearbeiten“ wie im Web); ohne Anschrift nur mit diesem Recht.
+            val editAddress = canEdit && c.anonymizedAt == null
+            if (c.addressLine != null || editAddress) {
                 item { SectionHeader("Anschrift") }
-                item { SectionCard { RowItem(address, icon = Icons.Outlined.Place, onClick = { Links.route(context, address) }) } }
+                item {
+                    SectionCard {
+                        c.addressLine?.let { address -> RowItem(address, icon = Icons.Outlined.Place, onClick = { Links.route(context, address) }) }
+                        if (editAddress) {
+                            if (c.addressLine != null) RowDivider()
+                            RowItem(if (c.addressLine == null) "Anschrift ergänzen" else "Anschrift bearbeiten", icon = Icons.Filled.Edit,
+                                titleColor = MaterialTheme.colorScheme.primary,
+                                onClick = { editingAddress = true }, modifier = Modifier.testTag("customerAddressEdit"))
+                        }
+                    }
+                }
             }
             // Lexware Office nur mit Recht „Belege und Beträge sehen“ und eingerichteter Anbindung (wie im Web); Mitarbeiter auf
             // der Baustelle sehen den Abschnitt nicht.
@@ -226,6 +240,7 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
         }
     }
     if (editing) CustomerSheet(c) { editing = false }
+    if (editingAddress) CustomerAddressSheet(c) { editingAddress = false }
     if (removing) CustomerRemovalDialog(c, canDelete, canEdit, onDismiss = { removing = false }) { deleted ->
         removing = false
         scope.launch {
@@ -348,4 +363,9 @@ private fun CustomerSheet(contact: Contact, onDismiss: () -> Unit) {
         }
         Secondary("Steuerdaten und Ansprechpartner pflegt das Büro.", Modifier.padding(PaddingValues(top = 4.dp)))
     }
+}
+
+/** Für Bildschirmfotos: Kundenkarte mit geöffnetem Blatt „Anschrift bearbeiten“. */
+object CustomerAddressPreset {
+    var open: Boolean = false
 }

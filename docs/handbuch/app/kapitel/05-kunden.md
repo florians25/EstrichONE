@@ -32,6 +32,13 @@ Ein Tipp auf einen Kunden öffnet die **Kundenkarte**. Oben stehen vier Schaltfl
 Darunter folgen **Telefon** (die bevorzugte Nummer ist mit einem Stern markiert), **E-Mail**, **Anschrift**,
 **Lexware Office** (siehe unten), **Weitere Angaben** und die **Bauakten** des Kunden. Ein Tipp auf eine Bauakte öffnet sie.
 
+![Anschrift bearbeiten](bilder/iphone-kundenkarte-adresse.jpg "Anschrift des Kunden auf der Kundenkarte ändern")
+
+**Anschrift bearbeiten** unter **Anschrift** öffnet ein Blatt nur mit **Straße und Hausnummer**, **PLZ** und **Ort**
+(ohne Anschrift: **Anschrift ergänzen**). **Sichern** überträgt die Änderung beim nächsten Abgleich, auch ohne
+Verbindung; ist der Kunde mit Lexware Office verknüpft, gleicht der Server die neue Anschrift dort ab. Die Schaltfläche
+erscheint mit dem Recht **Kunden bearbeiten**. Rechnungs- und Lieferanschrift pflegt das Büro.
+
 ### Lexware Office auf der Kundenkarte
 
 Nutzt Ihr Betrieb Lexware Office, ist die Anbindung eingerichtet und hat Ihre Rolle das Recht **Belege und Beträge

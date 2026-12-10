@@ -212,6 +212,8 @@ struct DiaryCameraView: UIViewControllerRepresentable {
         case movie(URL)
     }
 
+    /// Aus: nur Fotos (z. B. Fotos zum Mischplatz bei der Anlage einer Bauakte).
+    var allowsVideo = true
     let onFinish: @MainActor (Captured?) -> Void
 
     static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
@@ -220,7 +222,7 @@ struct DiaryCameraView: UIViewControllerRepresentable {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
         let available = UIImagePickerController.availableMediaTypes(for: .camera) ?? []
-        picker.mediaTypes = [UTType.image.identifier, UTType.movie.identifier].filter(available.contains)
+        picker.mediaTypes = (allowsVideo ? [UTType.image.identifier, UTType.movie.identifier] : [UTType.image.identifier]).filter(available.contains)
         picker.videoMaximumDuration = VideoCompressor.maxDuration
         // Aufnahme in Kameraqualität; gesichert wird die verkleinerte Fassung (VideoCompressor).
         picker.videoQuality = .typeHigh
