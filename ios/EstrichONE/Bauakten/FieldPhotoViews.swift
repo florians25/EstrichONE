@@ -9,10 +9,9 @@ import SwiftUI
 struct FieldPhotoDrafts: View {
     let title: String
     @Binding var photos: [Data]
+    /// „Foto aufnehmen“: Die Kamera öffnet die Liste (``FieldPhotoCamera``), nicht diese Zeile; ohne Kamera `nil`.
+    var onCamera: (() -> Void)?
     @State private var picked: [PhotosPickerItem] = []
-    @State private var capturing = false
-    @State private var cameraDenied = false
-    @Environment(\.openURL) private var openURL
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -66,33 +65,13 @@ struct FieldPhotoDrafts: View {
                 picked = []
             }
         }
-        // Kamera und Hinweis hängen an dieser einen Ansicht (eine Zeile), nicht an einem Abschnitt der Liste.
-        .fullScreenCover(isPresented: $capturing) {
-            DiaryCameraView(allowsVideo: false) { result in
-                capturing = false
-                guard case .photo(let data)? = result else { return }
-                Task {
-                    let prepared = await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value
-                    if photos.count < FieldPhotos.max { photos.append(prepared) }
-                }
-            }
-            .ignoresSafeArea()
-        }
-        .alert("Kein Zugriff auf die Kamera", isPresented: $cameraDenied) {
-            Button("Einstellungen öffnen") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Bitte den Zugriff auf die Kamera in den Einstellungen erlauben. Fotos aus der Mediathek lassen sich weiterhin wählen.")
-        }
     }
 
     @ViewBuilder
     private var addButtons: some View {
         // Simulator ohne Kamera: nur für Bildschirmfotos sichtbar, damit die Aufnahme dort zu sehen ist.
-        if DiaryCameraView.isAvailable || shotScene != nil {
-            Button { openCamera() } label: {
+        if let onCamera, DiaryCameraView.isAvailable || shotScene != nil {
+            Button { onCamera() } label: {
                 Label("Foto aufnehmen", systemImage: "camera")
             }
             .buttonStyle(.bordered)
@@ -108,13 +87,50 @@ struct FieldPhotoDrafts: View {
         .accessibilityIdentifier("fieldPhotosAdd")
     }
 
-    /// Kamera nur, wenn erlaubt oder noch nicht gefragt (dann fragt das System selbst); sonst Hinweis mit Weg zu den Einstellungen.
-    private func openCamera() {
-        guard DiaryCameraView.isAvailable else { return }
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .denied, .restricted: cameraDenied = true
-        default: capturing = true
-        }
+}
+
+/// Kamera für Fotos zu einem Feld (Mischplatz) bei der Anlage. Hängt an der Liste, nicht an einer Zeile: Blätter und
+/// Hinweise in Listenzeilen öffneten bzw. schlossen sich je Zeile oder setzten das Anlageblatt zurück.
+/// Nur, wenn eine Kamera vorhanden ist; ohne Zugriff ein Hinweis mit Weg zu den Einstellungen statt der Kamera.
+struct FieldPhotoCamera: ViewModifier {
+    /// Feld (Schlüssel der Fotos), für das gerade aufgenommen wird.
+    @Binding var target: String?
+    let add: @MainActor (String, Data) -> Void
+    @State private var capturing: String?
+    @State private var denied = false
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: target) { _, key in
+                guard let key else { return }
+                target = nil
+                guard DiaryCameraView.isAvailable else { return }
+                switch AVCaptureDevice.authorizationStatus(for: .video) {
+                case .denied, .restricted: denied = true
+                default: capturing = key
+                }
+            }
+            .fullScreenCover(isPresented: Binding(get: { capturing != nil }, set: { if !$0 { capturing = nil } })) {
+                DiaryCameraView(allowsVideo: false) { result in
+                    let key = capturing
+                    capturing = nil
+                    guard let key, case .photo(let data)? = result else { return }
+                    Task {
+                        let prepared = await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value
+                        add(key, prepared)
+                    }
+                }
+                .ignoresSafeArea()
+            }
+            .alert("Kein Zugriff auf die Kamera", isPresented: $denied) {
+                Button("Einstellungen öffnen") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text("Bitte den Zugriff auf die Kamera in den Einstellungen erlauben. Fotos aus der Mediathek lassen sich weiterhin wählen.")
+            }
     }
 }
 

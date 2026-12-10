@@ -104,6 +104,8 @@ struct NewBauakteView: View {
     @State private var lists = ValueLists([])
     /// Fotos zu Feldern mit Fotos (Mischplatz), nach Schlüssel in `project` (z. B. „mixingSitePhotoIds“); nach dem Anlegen gespeichert.
     @State private var fieldPhotos: [String: [Data]] = [:]
+    /// Feld, für das „Foto aufnehmen“ die Kamera öffnet (``FieldPhotoCamera`` an der Liste).
+    @State private var cameraFor: String?
     /// Rückfrage beim Abbrechen, wenn schon etwas erfasst ist.
     @State private var confirmsCancel = false
     @FocusState private var titleFocused: Bool
@@ -195,6 +197,9 @@ struct NewBauakteView: View {
                 Text("Die bisherigen Angaben gehen verloren.")
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
+            .modifier(FieldPhotoCamera(target: $cameraFor) { key, photo in
+                if (fieldPhotos[key] ?? []).count < FieldPhotos.max { fieldPhotos[key, default: []].append(photo) }
+            })
             .task(id: shotScene) { await applyShotScene() }
             .onAppear {
                 if customer == nil, newCustomer == nil, let initialCustomer {
@@ -369,7 +374,9 @@ struct NewBauakteView: View {
                         if field.photoKey != nil {
                             FieldPhotoDrafts(title: field.label, photos: Binding {
                                 fieldPhotos[field.photoKey ?? field.key] ?? []
-                            } set: { fieldPhotos[field.photoKey ?? field.key] = $0 })
+                            } set: { fieldPhotos[field.photoKey ?? field.key] = $0 }) {
+                                cameraFor = field.photoKey ?? field.key
+                            }
                         }
                     }
                 }
