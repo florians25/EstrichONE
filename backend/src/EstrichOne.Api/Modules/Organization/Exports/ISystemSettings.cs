@@ -253,6 +253,12 @@ public sealed record BauakteDefaults
     /// <summary>Hinweis im Kopf, solange die Erstbegehung fehlt.</summary>
     public bool WarnMissingInspection { get; init; } = true;
 
+    /// <summary>
+    /// Anlageprotokoll nach dem Anlegen erzeugen: Der Server legt kurz nach dem Anlegen einer Bauakte (Web, Apps, auch offline
+    /// angelegt) ein PDF mit den erfassten Angaben unter Protokolle / Anlage ab. Vorgabe: an.
+    /// </summary>
+    public bool CreationProtocol { get; init; } = true;
+
     /// <summary>Vorgeschlagene Bauakten-Vorlage im Anlage-Assistenten (Stammdaten).</summary>
     public Guid? DefaultTemplateId { get; init; }
 
@@ -339,14 +345,25 @@ public sealed class PhaseAvailabilityOptions
     /// <summary>Status „Trocknung“ und „Belegreif“ anbieten.</summary>
     public bool DryingPhases { get; set; }
 
+    /// <summary>
+    /// Vorgabe für das Modul „Erstbegehung“ (Einstellungen › Module), solange dort nichts gespeichert ist. Ab Werk aus: Neue
+    /// Installationen beginnen ohne Erstbegehung; nach dem Anlegen einer Bauakte entsteht stattdessen das Anlageprotokoll.
+    /// Einmal gespeichert gilt der Schalter der Installation.
+    /// </summary>
+    public bool InitialInspection { get; set; }
+
     /// <summary>Auf diesem Server nicht verfügbare Status (Schlüssel wie <c>phase</c>), ohne Modulschalter (nur Serverschalter).</summary>
     public IReadOnlyList<string> Unavailable => DryingPhases ? [] : BauaktePhaseKeys.Drying;
 
     /// <summary>
-    /// Modul „Trocknung und Belegreife“ wirksam: der gespeicherte Schalter, sonst die Vorgabe dieses Serverschalters (ältere
-    /// Installationen behalten so ihren bisherigen Stand).
+    /// Module „Trocknung und Belegreife“ und „Erstbegehung“ wirksam: der gespeicherte Schalter, sonst die Vorgabe dieses Serverschalters.
+    /// Gespeicherte Schalter bleiben unverändert (bestehende Installationen behalten so ihren ausdrücklich gespeicherten Stand).
     /// </summary>
-    public ModuleSettings Apply(ModuleSettings modules) => modules.DryingPhases is null ? modules with { DryingPhases = DryingPhases } : modules;
+    public ModuleSettings Apply(ModuleSettings modules) => modules with
+    {
+        DryingPhases = modules.DryingPhases ?? DryingPhases,
+        Inspections = modules.Inspections ?? InitialInspection,
+    };
 
     /// <summary>Nicht verfügbare Status nach dem Modul „Trocknung und Belegreife“ (Einstellungen › Module).</summary>
     public IReadOnlyList<string> UnavailableFor(ModuleSettings modules) => (modules.DryingPhases ?? DryingPhases) ? [] : BauaktePhaseKeys.Drying;
@@ -520,8 +537,12 @@ public sealed record ModuleSettings
     /// <summary>Urlaub und Abwesenheit (setzt Personal voraus).</summary>
     public bool Absence { get; init; } = true;
 
-    /// <summary>Erstbegehung und Prüfprotokolle.</summary>
-    public bool Inspections { get; init; } = true;
+    /// <summary>
+    /// Erstbegehung und Prüfprotokolle (Modul „Erstbegehung“). Ab Werk aus: Nicht gespeichert (neue Installationen und solche, die den
+    /// Schalter nie gespeichert haben) gilt die Vorgabe des Serverschalters <see cref="PhaseAvailabilityOptions.InitialInspection"/>
+    /// (ab Werk aus); wirksam setzt sie <see cref="PhaseAvailabilityOptions.Apply"/>. Ein gespeicherter Schalter bleibt unverändert.
+    /// </summary>
+    public bool? Inspections { get; init; }
 
     /// <summary>Bautagebuch.</summary>
     public bool Diary { get; init; } = true;
@@ -605,7 +626,7 @@ public sealed record ModuleSettings
         AppModules.Orders => Orders,
         AppModules.Staff => Staff,
         AppModules.Absence => Absence,
-        AppModules.Inspections => Inspections,
+        AppModules.Inspections => Inspections == true,
         AppModules.Diary => Diary,
         AppModules.Acceptance => Acceptance,
         AppModules.Tasks => Tasks,
@@ -777,7 +798,10 @@ public sealed record MonitoringSettings
 
 public sealed record AppearanceSettings
 {
-    /// <summary>„system“ = hell/dunkel nach dem Betriebssystem.</summary>
+    /// <summary>
+    /// Farbschema als Vorgabe für neue Benutzer (Web). „system“ (ab Werk) = Quartz hell oder dunkel nach dem Betriebssystem,
+    /// „system-horizon“ = Horizon hell oder dunkel, sonst eine Theme-ID (z. B. „sap_fiori_3“, „sap_horizon“).
+    /// </summary>
     public string DefaultTheme { get; init; } = "system";
     public string Density { get; init; } = "compact";
     public bool ShowCompanyLogo { get; init; } = true;

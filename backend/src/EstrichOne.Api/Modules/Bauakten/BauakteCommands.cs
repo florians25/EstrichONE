@@ -28,7 +28,7 @@ public sealed record NewBauakte(
 
 /// <summary>Anlage einer Bauakte – gemeinsam für REST-API und Synchronisation.</summary>
 public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser currentUser, BauakteNumberGenerator numbers, IBauakteHistory history,
-    BauaktePhaseAvailability phases)
+    BauaktePhaseAvailability phases, IEnumerable<IBauakteCreated> created, ILogger<BauakteCommands> logger)
 {
     /// <summary>Erwartet eine offene Transaktion des Aufrufers oder legt selbst eine an.</summary>
     public async Task<(Bauakte? Bauakte, CreateBauakteOutcome Outcome)> CreateAsync(NewBauakte request, CancellationToken cancellationToken)
@@ -91,6 +91,19 @@ public sealed class BauakteCommands(EstrichOneDbContext db, ICurrentUser current
             bauakte.AssignNumber(await numbers.NextAsync(cancellationToken));
             db.Add(bauakte);
             history.Record(bauakte.Id, BauakteHistoryActions.Created);
+            foreach (var handler in created)
+            {
+                try
+                {
+                    await handler.OnCreatedAsync(bauakte, cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // Folgeschritte anderer Module (z. B. Anlageprotokoll) dürfen das Anlegen nie verhindern.
+                    logger.LogWarning(exception, "Folgeschritt {Handler} nach dem Anlegen der Bauakte {BauakteId} fehlgeschlagen.", handler.GetType().Name, bauakte.Id);
+                }
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             if (ownTransaction is not null)
             {

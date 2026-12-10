@@ -468,16 +468,24 @@ struct NewBauakteView: View {
                     .accessibilityIdentifier("afterCreateOpen")
                 ChoiceButton(title: "Fotografieren", symbol: "camera", isSelected: afterCreation == .photograph) { afterCreation = .photograph }
                     .accessibilityIdentifier("afterCreatePhotograph")
-                ChoiceButton(title: "Erstbegehung", symbol: "checklist", isSelected: afterCreation == .inspect) { afterCreation = .inspect }
-                    .accessibilityIdentifier("createAndInspectButton")
+                // Nur mit eingeschaltetem Modul „Erstbegehung“ (ab Werk aus).
+                if inspectionsOn {
+                    ChoiceButton(title: "Erstbegehung", symbol: "checklist", isSelected: afterCreation == .inspect) { afterCreation = .inspect }
+                        .accessibilityIdentifier("createAndInspectButton")
+                }
             }
             .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
         } header: {
             Text("Gleich danach")
         } footer: {
-            Text("Die Erstbegehung kann im Anschluss erfasst werden.")
+            if inspectionsOn {
+                Text("Die Erstbegehung kann im Anschluss erfasst werden.")
+            }
         }
     }
+
+    /// Modul „Erstbegehung“ eingeschaltet (ältere Server ohne Modulliste: an).
+    private var inspectionsOn: Bool { (model.active?.sync?.modules ?? .allOn).isOn(AppModules.inspections) }
 
     @ViewBuilder
     private var similarSection: some View {

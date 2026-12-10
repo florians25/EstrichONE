@@ -137,7 +137,7 @@ internal sealed class BauakteReportBuilder(
         PdfForm.Title(section, width, info.Title);
         if (baseData)
         {
-            (await BaseDataAsync(info, cancellationToken))(section, width, content);
+            (await BaseDataAsync(info, cancellationToken)).Render(section, width, content);
         }
         else
         {
@@ -367,6 +367,35 @@ internal sealed class BauakteReportBuilder(
         return (pdf, $"{name} ({clock.GetUtcNow():yyyy-MM-dd}).pdf");
     }
 
+    /// <summary>
+    /// Anlageprotokoll (<see cref="CreationProtocolJob"/>): die bei der Anlage erfassten Angaben im Stil des Bauakte-PDFs, mit Briefkopf und
+    /// Logo auf Seite 1. Unabhängig vom angemeldeten Benutzer, daher auch im Hintergrund nutzbar; ohne Protokolleintrag „Bericht gedruckt“.
+    /// </summary>
+    /// <returns><c>null</c>, wenn die Bauakte nicht (mehr) existiert; sonst PDF, Dateiname und die eingeflossenen Fotos zum Mischplatz.</returns>
+    public async Task<(byte[] Pdf, string FileName, IReadOnlyList<Guid> PhotoIds)?> BuildCreationProtocolAsync(Guid bauakteId, CancellationToken cancellationToken)
+    {
+        var info = await bauakten.GetAsync(bauakteId, cancellationToken);
+        if (info is null)
+        {
+            return null;
+        }
+
+        const string title = "Anlageprotokoll";
+        var created = TimeZoneInfo.ConvertTime(info.CreatedAt, Berlin);
+        var pdfCompany = await branding.GetAsync(cancellationToken);
+        var (document, section) = Create($"{title} {info.Number ?? string.Empty}: {info.Title}", title, pdfCompany);
+        DecorateSheet(section, pdfCompany, title, [("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer"), ("Angelegt am", Date(DateOnly.FromDateTime(created.DateTime)))]);
+        var width = Usable(section);
+        PdfForm.Title(section, width, info.Title);
+        Note(section, $"Angaben bei der Anlage der Bauakte am {created:dd.MM.yyyy} um {created:HH\\:mm} Uhr durch {info.CreatedByName}.");
+        var (render, photoIds) = await BaseDataAsync(info, cancellationToken, creation: true);
+        render(section, width, null);
+        var day = created.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return (Render(document), SafeName($"{title} {info.Number ?? string.Empty} {day}".Replace("  ", " ", StringComparison.Ordinal)) + ".pdf", photoIds);
+    }
+
+    private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+
     /// <summary>Höchstens so viele Fotos je Tagesbericht als Miniatur; die übrigen stehen als Hinweis darunter.</summary>
     internal const int DiaryThumbnails = 8;
 
@@ -455,12 +484,20 @@ internal sealed class BauakteReportBuilder(
     /// Einsatzplanung, Aufgaben und Mängel und Lexware Office nur mit eingeschaltetem Modul und Leserecht, Erstbegehung und Belegreife nur
     /// mit Modul. Preise und Beträge enthält die Seite nicht.
     /// </summary>
-    private async Task<Action<Section, double, string>> BaseDataAsync(BauakteReportInfo info, CancellationToken cancellationToken)
+    /// <param name="creation">
+    /// Anlageprotokoll: nur die bei der Anlage erfassten Angaben, unabhängig von den Rechten eines Benutzers (läuft im Hintergrund).
+    /// Ohne Einsatzplanung, Aufgaben und Mängel, Prüfungen und Lexware Office; „Status“ heißt „Angelegt als“, die Fotos zum Mischplatz
+    /// erscheinen groß mit Beschriftung.
+    /// </param>
+    /// <returns>Ausgabe und die IDs der vollständig hochgeladenen Fotos zum Mischplatz, die eingeflossen sind.</returns>
+    private async Task<(Action<Section, double, string?> Render, IReadOnlyList<Guid> MixingPhotoIds)> BaseDataAsync(BauakteReportInfo info,
+        CancellationToken cancellationToken, bool creation = false)
     {
         const string Missing = "nicht erfasst";
         var data = await bauakten.BaseDataAsync(info.Id, cancellationToken);
-        var granted = await permissions.GetAsync(cancellationToken);
-        var modules = (await settings.GetAsync(cancellationToken)).Modules;
+        var granted = creation ? new HashSet<string>() : await permissions.GetAsync(cancellationToken);
+        var systemSettings = await settings.GetAsync(cancellationToken);
+        var modules = systemSettings.Modules;
         var today = Today(clock);
         static string? Join(string separator, params string?[] values)
         {
@@ -474,7 +511,7 @@ internal sealed class BauakteReportBuilder(
         var next = planned?.Where(a => a.Day >= today).OrderBy(a => a.Day).ThenBy(a => a.StartTime ?? TimeOnly.MinValue).FirstOrDefault();
 
         // Prüfungen
-        List<Inspection>? checks = modules.IsEnabled(AppModules.Inspections)
+        List<Inspection>? checks = !creation && modules.IsEnabled(AppModules.Inspections)
             ? await db.Set<Inspection>().AsNoTracking().Where(i => i.BauakteId == info.Id).OrderBy(i => i.PerformedAt).ToListAsync(cancellationToken) : null;
         var cm = checks?.Where(i => i.Kind == InspectionKind.CmMeasurement).ToList() ?? [];
         var ready = cm.FirstOrDefault(i => i.IsReadyForCovering == true);
@@ -491,7 +528,7 @@ internal sealed class BauakteReportBuilder(
         var screeds = rooms.Where(r => r.ScreedType is not null).Select(r => r.ScreedType!).Distinct().ToList();
         var profile = new List<Field>
         {
-            new("Status", BauaktePhases.Name(info.Phase)),
+            new(creation ? "Angelegt als" : "Status", BauaktePhases.Name(info.Phase)),
             new("Baustelle", Address(info.Street, info.PostalCode, info.City, "\n") ?? Missing),
             new("Kunde", info.Customer?.Name ?? Missing),
             new("Ansprechpartner vor Ort", info.SiteContactName is null && info.SiteContactPhone is null
@@ -629,8 +666,10 @@ internal sealed class BauakteReportBuilder(
             }
         }
 
-        // Fotos zum Mischplatz: kleine Vorschaubilder im Block „Baustellenbedingungen“.
+        // Fotos zum Mischplatz: kleine Vorschaubilder im Block „Baustellenbedingungen“ (Anlageprotokoll: groß mit Beschriftung).
         var mixingPhotos = new List<PdfImage>();
+        var mixingLarge = new List<ReportPhoto>();
+        var mixingStored = new List<Guid>();
         if (data?.Project.MixingSitePhotoIds is { Count: > 0 } mixingIds)
         {
             var files = await db.Set<FileRecord>().AsNoTracking()
@@ -638,7 +677,13 @@ internal sealed class BauakteReportBuilder(
                 .ToListAsync(cancellationToken);
             foreach (var file in files.OrderBy(f => mixingIds.ToList().IndexOf(f.Id)))
             {
-                if ((await photoSource.LoadThumbnailAsync(file, cancellationToken)).Image is { } image)
+                mixingStored.Add(file.Id);
+                if (creation)
+                {
+                    mixingLarge.Add(new ReportPhoto(await photoSource.LoadAsync(file, cancellationToken),
+                        $"Foto {mixingLarge.Count + 1}, {PdfReport.DateTime(file.CapturedAt ?? file.CreatedAt)}", [file.Caption]));
+                }
+                else if ((await photoSource.LoadThumbnailAsync(file, cancellationToken)).Image is { } image)
                 {
                     mixingPhotos.Add(image);
                 }
@@ -688,6 +733,12 @@ internal sealed class BauakteReportBuilder(
                 : cm.Count > 0 ? $"zuletzt {Number(cm[^1].MeasuredCmPercent, 1)} CM-%\n{PdfReport.DateTime(cm[^1].PerformedAt)}" : null));
         }
 
+        // Anlageprotokoll: „Erstbegehung nicht erforderlich“, sofern schon bei der Anlage vermerkt (nur mit Modul „Erstbegehung“).
+        if (creation && modules.IsEnabled(AppModules.Inspections) && info.InitialInspectionWaiver is { } creationWaiver)
+        {
+            dates.Add(new("Erstbegehung", Join("\n", "nicht erforderlich", creationWaiver.Reason is null ? null : $"Begründung: {creationWaiver.Reason}")));
+        }
+
         // Flächen nach Geschoss und Estrich (Tabelle mit Summe) und Kennzahlen der Räume
         var floors = rooms.GroupBy(r => (Floor: r.Floor ?? string.Empty, Screed: r.ScreedType ?? string.Empty))
             .Select(g => (g.Key.Floor, g.Key.Screed, Count: g.Count(), Area: g.Sum(r => r.AreaSquareMeters ?? 0), Heated: g.Where(r => r.UnderfloorHeating).Sum(r => r.AreaSquareMeters ?? 0)))
@@ -701,12 +752,12 @@ internal sealed class BauakteReportBuilder(
 
         // Lexware Office: Kontakt und Belege (nur Nummern und Datum, keine Beträge)
         BauakteLexwareLinkInfo? lexware = null;
-        if (modules.IsEnabled(AppModules.Lexware) && granted.Contains(Permissions.InvoicesRead))
+        if (!creation && modules.IsEnabled(AppModules.Lexware) && granted.Contains(Permissions.InvoicesRead))
         {
             lexware = await lexwareLinks.GetAsync(info.Id, data?.Customer?.Id, cancellationToken);
         }
 
-        return (section, width, content) =>
+        void Render(Section section, double width, string? content)
         {
             SectionHead(section, "Steckbrief");
             AddFields(section, width, profile);
@@ -721,11 +772,16 @@ internal sealed class BauakteReportBuilder(
                 AddFields(section, width, remarks, columns: 1);
             }
 
-            if (conditions.Count > 0 || mixingPhotos.Count > 0)
+            if (conditions.Count > 0 || mixingPhotos.Count > 0 || mixingLarge.Count > 0)
             {
                 SectionHead(section, "Baustellenbedingungen");
                 AddFields(section, width, conditions);
-                if (mixingPhotos.Count > 0)
+                if (mixingLarge.Count > 0)
+                {
+                    SubHead(section, "Fotos zum Mischplatz");
+                    ReportPhotos.AddGrid(section, width, systemSettings.Pdf.PhotosPerRow, mixingLarge);
+                }
+                else if (mixingPhotos.Count > 0)
                 {
                     // Kleine Vorschaubilder in einer Reihe (wie im Bautagebuch); die großen Fotos stehen unter „Fotos“.
                     SubHead(section, "Fotos zum Mischplatz");
@@ -840,12 +896,18 @@ internal sealed class BauakteReportBuilder(
                 }
             }
 
-            Block("Erfassung",
-            [
-                new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
-                new("Zuletzt geändert", data is null ? null : PdfReport.DateTime(data.UpdatedAt)),
-                new("Inhalt", content),
-            ]);
+            Block("Erfassung", creation
+                ?
+                [
+                    new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
+                    new("Protokoll erstellt", PdfReport.DateTime(clock.GetUtcNow())),
+                ]
+                :
+                [
+                    new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
+                    new("Zuletzt geändert", data is null ? null : PdfReport.DateTime(data.UpdatedAt)),
+                    new("Inhalt", content),
+                ]);
 
             void Block(string title, List<Field> fields)
             {
@@ -857,7 +919,9 @@ internal sealed class BauakteReportBuilder(
                 SectionHead(section, title);
                 AddFields(section, width, fields);
             }
-        };
+        }
+
+        return (Render, mixingStored);
     }
 
     private static string RoomCount(int count) => count == 1 ? "1 Raum" : $"{count} Räumen";

@@ -195,6 +195,8 @@ def main():
            "-annotate", "+52+170", "M", "-fill", "#0B2E66", "-pointsize", "84", "-annotate", "+250+130", "Estrichbau", "-fill", "#0062CC",
            "-pointsize", "56", "-annotate", "+254+205", "Muster GmbH", logo)
     call("PUT", "company/logo", raw=open(logo, "rb").read(), headers={"content-type": "image/png"})
+    # Modul „Erstbegehung“ ist ab Werk aus; die Kapitel zur Erstbegehung zeigen es eingeschaltet.
+    call("PUT", "settings/modules", {"modules": {"inspections": True}})
 
     # Benutzer und Kolonnen
     people = [("Martina Keller", "m.keller", "Büro und Bauleitung"), ("Thomas Hofmann", "t.hofmann", "Büro und Bauleitung"),

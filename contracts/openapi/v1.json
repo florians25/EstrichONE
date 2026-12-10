@@ -38318,6 +38318,9 @@
           "warnMissingInspection": {
             "type": "boolean"
           },
+          "creationProtocol": {
+            "type": "boolean"
+          },
           "defaultTemplateId": {
             "type": [
               "null",
@@ -53412,7 +53415,10 @@
             "type": "boolean"
           },
           "inspections": {
-            "type": "boolean"
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "diary": {
             "type": "boolean"
