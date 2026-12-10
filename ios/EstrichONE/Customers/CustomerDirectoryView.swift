@@ -449,7 +449,7 @@ struct CustomerCardView: View {
                             // Zweimal: Beim ersten Versuch stehen die Zeilen darunter teils noch nicht.
                             for delay in [300, 900] {
                                 try? await Task.sleep(for: .milliseconds(delay))
-                                withAnimation { proxy.scrollTo("customerLexware", anchor: .top) }
+                                withAnimation { proxy.scrollTo("customerLexware", anchor: UnitPoint(x: 0.5, y: 0.2)) }
                             }
                         }
                     }
@@ -547,12 +547,6 @@ struct CustomerCardView: View {
 
     @ViewBuilder
     private func contactSections(_ contact: Contact) -> some View {
-        if contact.name == "Familie Schneider" {
-            Section("DIAG \(shotScene ?? "ohne")") {
-                Text(verbatim: "perm \(permissions.count) inv \(permissions.contains("invoices.read")) mod \((model.active?.sync?.modules ?? .allOn).lexwareOn) on \((model.active?.sync?.modules ?? .allOn).isOn(AppModules.lexware)) n \((model.active?.sync?.modules ?? .allOn).states.count) sync \(model.active?.sync != nil)")
-                Text(verbatim: "cfg \(String(describing: lexware.configured)) state \(lexware.state != nil) load \(lexware.loading) off \(lexware.offline) msg \(lexware.message ?? "-")")
-            }
-        }
         Section {
             header(contact)
         }

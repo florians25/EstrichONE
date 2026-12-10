@@ -230,7 +230,7 @@ struct CustomerLexwareSections: View {
                 Button(role: .destructive) {
                     unlinking = true
                 } label: {
-                    Label("Verknüpfung lösen", systemImage: "link.badge.minus")
+                    Label("Verknüpfung lösen", systemImage: "minus.circle")
                 }
                 .disabled(loader.working != nil)
                 .accessibilityIdentifier("customerLexwareUnlink")
