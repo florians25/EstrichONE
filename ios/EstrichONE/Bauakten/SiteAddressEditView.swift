@@ -227,13 +227,13 @@ struct CustomerAddressEditView: View {
                 Section {
                     AddressInputs(street: $street, postalCode: $postalCode, city: $city, identifier: "customerAddress")
                 } header: {
-                    Text("Anschrift")
+                    Text("Anschrift des Kunden")
                 } footer: {
                     Text("Übertragen wird, sobald eine Verbindung besteht. Rechnungs- und Lieferanschrift pflegt das Büro.")
                 }
             }
             .errorBanner($error, identifier: "customerAddressError")
-            .navigationTitle("Anschrift bearbeiten")
+            .navigationTitle("Anschrift")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

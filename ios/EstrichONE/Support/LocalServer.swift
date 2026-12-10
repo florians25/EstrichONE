@@ -383,7 +383,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             return json(200, ["settings": ["bauakte": ["warnMissingInspection": true]], "version": 1])
         case "/api/v1/access/me/permissions" where demo != nil:
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
-            return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "planning.read", "planning.manage",
+            return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
                               "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open"])
         case "/api/v1/files" where demo != nil:
