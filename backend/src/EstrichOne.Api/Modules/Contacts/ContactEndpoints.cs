@@ -143,6 +143,9 @@ internal static class ContactEndpoints
             .RequirePermission(Permissions.ContactsEdit);
     }
 
+    /// <summary>Höchstzahl Kunden je Abruf der Liste.</summary>
+    internal const int MaxListLimit = 10000;
+
     private static async Task<Ok<List<ContactResponse>>> SearchAsync(EstrichOneDbContext db, CancellationToken cancellationToken,
         [FromQuery] string? search = null, [FromQuery] int? limit = null, [FromQuery] ContactKind? kind = null, [FromQuery] string? sort = null,
         [FromQuery] string? status = null)
@@ -190,7 +193,8 @@ internal static class ContactEndpoints
             "recent" => query.OrderByDescending(c => c.UpdatedAt),
             _ => query.OrderBy(c => c.Name),
         };
-        var contacts = await query.Take(Math.Clamp(limit ?? 25, 1, 500)).ToListAsync(cancellationToken);
+        // Die Kundenliste im Web lädt den ganzen Bestand (auch nach einer Übernahme aus Lexware Office deutlich über 500 Kunden).
+        var contacts = await query.Take(Math.Clamp(limit ?? 25, 1, MaxListLimit)).ToListAsync(cancellationToken);
         return TypedResults.Ok(contacts.Select(ToResponse).ToList());
     }
 

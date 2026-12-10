@@ -55,7 +55,7 @@ export default class Customers extends BaseController {
 		m.setProperty("/busy", true);
 		const q = String(m.getProperty("/search") ?? "");
 		try {
-			const items = await get<ContactResponse[]>("contacts", { limit: 500, search: q || undefined, kind: m.getProperty("/kind") || undefined,
+			const items = await get<ContactResponse[]>("contacts", { limit: 10000, search: q || undefined, kind: m.getProperty("/kind") || undefined,
 				sort: m.getProperty("/sort"), status: m.getProperty("/status") });
 			m.setProperty("/items", items.map((c) => {
 				const phones = (c.phones ?? []).map((p) => p.number);
