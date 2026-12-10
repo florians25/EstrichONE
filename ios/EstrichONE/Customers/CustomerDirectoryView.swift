@@ -119,8 +119,9 @@ struct CustomerDirectoryView: View {
             .accessibilityIdentifier("customerFilter")
             Section {
                 Toggle(isOn: $showArchived.animation(.snappy)) {
-                    Label(archivedCount == 1 ? "Archivierte anzeigen (1 Kunde)" : "Archivierte anzeigen (\(archivedCount) Kunden)",
-                          systemImage: "archivebox")
+                    // Zahl als zweite Zeile, damit der Titel im Menü nicht umbricht.
+                    Label("Archivierte anzeigen", systemImage: "archivebox")
+                    Text(archivedCount == 0 ? "Keine archivierten Kunden" : archivedCount == 1 ? "1 archivierter Kunde" : "\(archivedCount) archivierte Kunden")
                 }
                 .disabled(archivedCount == 0 && !showArchived)
                 .accessibilityIdentifier("customerShowArchived")
