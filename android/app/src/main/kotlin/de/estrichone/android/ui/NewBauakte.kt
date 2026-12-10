@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.AlertDialog
@@ -64,6 +65,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -161,8 +164,17 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
     // Werte des Bauvorhabens wie in „Basisdaten erfassen“ (eigene Felder unter `custom`).
     var values by remember { mutableStateOf(if (preset != null) NewBauakteDemo.values(preset) else emptyMap()) }
     // Fotos zu Feldern (Mischplatz), nach dem Anlegen gespeichert.
-    val photoDrafts = remember { mutableStateMapOf<String, List<ByteArray>>() }
+    val photoDrafts = remember {
+        mutableStateMapOf<String, List<ByteArray>>().apply {
+            // Bildschirmfotos: ein Beispielfoto zum Mischplatz (erfundene Daten).
+            if (preset != null && preset >= NewBauakteStep.Conditions) {
+                Images.demoContent(de.estrichone.core.DemoData.photos.first { it.caption == "Pumpe am Straßenrand" }.id)?.let { put("mixingSite", listOf(it)) }
+            }
+        }
+    }
     var pickingFor by remember { mutableStateOf<String?>(null) }
+    // Feld, zu dem die Kamera gerade ein Foto aufnimmt (übersteht das Neuerstellen, solange die Kamera-App offen ist).
+    var capturingFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(FormSchema.MAX_FIELD_PHOTOS)) { uris ->
         val key = pickingFor ?: return@rememberLauncherForActivityResult
@@ -173,6 +185,11 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
             }
             photoDrafts[key] = ((photoDrafts[key] ?: emptyList()) + added).take(FormSchema.MAX_FIELD_PHOTOS)
         }
+    }
+    val camera = rememberPhotoCapture("mischplatz") { photo ->
+        val key = capturingFor ?: return@rememberPhotoCapture
+        capturingFor = null
+        photoDrafts[key] = ((photoDrafts[key] ?: emptyList()) + photo).take(FormSchema.MAX_FIELD_PHOTOS)
     }
     val modules by session.modules.collectAsState()
     var lexwareSync by remember(modules) { mutableStateOf(modules.lexwareSyncDefault) }
@@ -258,6 +275,7 @@ fun NewBauakteSheet(onDismiss: () -> Unit, inDialog: Boolean = true, onCreated: 
                     if (field.photoKey != null) {
                         Spacer(Modifier.height(8.dp))
                         FieldPhotoDrafts(field.label, photoDrafts[field.key].orEmpty(),
+                            onCamera = if (camera.available) ({ capturingFor = field.key; camera.launch() }) else null,
                             onAdd = { pickingFor = field.key; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                             onRemove = { index -> photoDrafts[field.key] = photoDrafts[field.key].orEmpty().filterIndexed { i, _ -> i != index } })
                     }
@@ -576,9 +594,13 @@ fun DateField(label: String, value: String?, help: String? = null, onChange: (St
     }
 }
 
-/** Vorgemerkte Fotos zu einem Feld (Mischplatz) mit Vorschau und Entfernen. */
+/**
+ * Vorgemerkte Fotos zu einem Feld (Mischplatz) mit Vorschau und Entfernen: direkt mit der Kamera aufnehmen ([onCamera], ohne
+ * Kamera `null`) oder aus der Galerie wählen ([onAdd]).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun FieldPhotoDrafts(label: String, photos: List<ByteArray>, onAdd: () -> Unit, onRemove: (Int) -> Unit) {
+fun FieldPhotoDrafts(label: String, photos: List<ByteArray>, onCamera: (() -> Unit)?, onAdd: () -> Unit, onRemove: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (photos.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -597,10 +619,21 @@ fun FieldPhotoDrafts(label: String, photos: List<ByteArray>, onAdd: () -> Unit, 
             }
             Secondary(if (photos.size == 1) "1 Foto wird mit der Bauakte gespeichert." else "${photos.size} Fotos werden mit der Bauakte gespeichert.")
         }
-        OutlinedButton(onClick = onAdd, enabled = photos.size < FormSchema.MAX_FIELD_PHOTOS, modifier = Modifier.testTag("fieldPhotosAdd")) {
-            Icon(Icons.Outlined.AddPhotoAlternate, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Fotos zum $label hinzufügen")
+        val room = photos.size < FormSchema.MAX_FIELD_PHOTOS
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onCamera != null) {
+                OutlinedButton(onClick = onCamera, enabled = room, modifier = Modifier.heightIn(min = 48.dp).testTag("fieldPhotosCamera")) {
+                    Icon(Icons.Filled.PhotoCamera, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Foto aufnehmen")
+                }
+            }
+            OutlinedButton(onClick = onAdd, enabled = room, modifier = Modifier.heightIn(min = 48.dp).testTag("fieldPhotosAdd")
+                .semantics { contentDescription = "Fotos zum $label aus der Galerie wählen" }) {
+                Icon(Icons.Outlined.AddPhotoAlternate, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Aus der Galerie")
+            }
         }
     }
 }

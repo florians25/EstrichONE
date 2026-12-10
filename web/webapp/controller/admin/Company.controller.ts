@@ -105,7 +105,8 @@ export default class Company extends BaseController {
 
 	onInit(): void {
 		this.local({ c: {}, s: null, loaded: false, busy: false, tab: "firma", tabInfo: tabInfo.firma, status: null, dirty: false, logo: { hasLogo: false }, logoUrl: "", templates: [], roles: [],
-			themes: [{ id: "system", text: "Systemeinstellung folgen (hell/dunkel)" }, ...themes], ranges: [], rangesBusy: false, rangeWarning: null,
+			themes: [{ id: "system", text: "Systemeinstellung folgen (Quartz hell/dunkel, Standard)" },
+				{ id: "system-horizon", text: "Systemeinstellung folgen (Horizon hell/dunkel)" }, ...themes], ranges: [], rangesBusy: false, rangeWarning: null,
 			numbering: { bauakte: "", customer: "" } });
 		// Eingaben des Benutzers (Zwei-Wege-Bindung) markieren ungespeicherte Änderungen: Fußleiste mit Speichern/Verwerfen.
 		this.model().attachPropertyChange((event) => {

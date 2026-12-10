@@ -280,11 +280,20 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
         return Applied(op, inspection.Version, InspectionDto.From(inspection));
     }
 
-    /// <summary>Erstbegehungsprotokoll als PDF in der Bauakte ablegen (Protokolle / Erstbegehung). Fehler blockieren den Sync nicht.</summary>
+    /// <summary>
+    /// Erstbegehungsprotokoll als PDF in der Bauakte ablegen (Protokolle / Erstbegehung), nur mit eingeschaltetem Modul „Erstbegehung“.
+    /// Fehler blockieren den Sync nicht.
+    /// </summary>
     private async Task StoreInspectionPdfAsync(Inspection inspection, CancellationToken cancellationToken)
     {
         try
         {
+            // Nur mit eingeschaltetem Modul „Erstbegehung“ (ab Werk aus; nach dem Anlegen entsteht das Anlageprotokoll).
+            if (!(await services.GetRequiredService<ISystemSettings>().GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Inspections))
+            {
+                return;
+            }
+
             var builder = services.GetRequiredService<BauakteReportBuilder>();
             var result = await builder.BuildAsync(inspection.BauakteId, new HashSet<string>(["pruefungen", "fotos"], StringComparer.OrdinalIgnoreCase), 20,
                 cancellationToken, inspection.Id);

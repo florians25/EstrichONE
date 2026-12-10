@@ -37,7 +37,7 @@ export const adminGroups: AdminGroup[] = [
 export const adminAreas: AdminArea[] = [
 	{ key: "company", group: "groupAdminOrg", title: "Systemeinstellungen", path: "/system/firmendaten", icon: "sap-icon://building", permission: "settings.manage",
 		description: "Firmendaten und Logo, Nummernkreis, Vorgaben für Bauakten, Freigaben, Anmeldung, Darstellung und PDF-Layout",
-		keywords: "firma firmendaten logo briefkopf nummernkreis aktennummer bauakte freigaben anmeldung sitzung zwei-faktor 2fa darstellung theme karte pdf layout fußzeile" },
+		keywords: "firma firmendaten logo briefkopf nummernkreis aktennummer bauakte anlageprotokoll protokoll freigaben anmeldung sitzung zwei-faktor 2fa darstellung theme farbschema quartz horizon karte pdf layout fußzeile" },
 	{ key: "masterData", group: "groupAdminMasterData", title: "Stammdaten", path: "/verwaltung/stammdaten", icon: "sap-icon://database", permission: "settings.manage",
 		description: "Wertelisten wie Estricharten und Objektarten, Formulare der Bauakte, Wichtigste Angaben, Textbausteine und Vorlagen",
 		keywords: "wertelisten auswahllisten estricharten objektarten konstruktionen festigkeitsklassen heizungsarten dämmungen prioritäten dokumentarten formulare felder pflichtfeld erstbegehung basisdaten wichtigste angaben textbausteine vorlagen ordnervorlagen bauakten-vorlagen" },

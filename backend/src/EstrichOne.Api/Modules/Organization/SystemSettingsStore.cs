@@ -140,10 +140,17 @@ internal static class SystemSettingsEndpoints
         var normalized = request.Settings.Normalize();
         normalized = normalized with { Modules = normalized.Modules.KeepUnavailable(before.Modules, unavailable).WithSubModuleDefaults(before.Modules) };
         // Ältere Oberflächen kennen „Trocknung und Belegreife“ nicht: ohne Angabe bleibt der gespeicherte Schalter.
-        normalized = normalized with { Modules = normalized.Modules with { DryingPhases = normalized.Modules.DryingPhases ?? before.Modules.DryingPhases } };
+        normalized = normalized with
+        {
+            Modules = normalized.Modules with
+            {
+                DryingPhases = normalized.Modules.DryingPhases ?? before.Modules.DryingPhases,
+                Inspections = normalized.Modules.Inspections ?? before.Modules.Inspections,
+            },
+        };
         row.Update(JsonSerializer.Serialize(normalized, SystemSettingsStore.Json));
         audit.Record("settings.saved", currentUser.UserId, "settings", "system");
-        ModuleEndpoints.RecordChanges(audit, currentUser.UserId, before.Modules, normalized.Modules);
+        ModuleEndpoints.RecordChanges(audit, currentUser.UserId, phases.Value.Apply(before.Modules), phases.Value.Apply(normalized.Modules));
         // Ältere Oberflächen ändern die Muster von Bauakten und Kunden hier; Quelle sind die Nummernkreise.
         foreach (var (key, pattern) in new[] { (NumberRangeKeys.Bauakte, normalized.Numbering.BauaktePattern), (NumberRangeKeys.Customer, normalized.Numbering.CustomerPattern) })
         {

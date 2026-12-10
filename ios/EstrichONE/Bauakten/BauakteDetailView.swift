@@ -307,16 +307,27 @@ struct BauakteDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("bauakteTitle")
-            Label {
-                Text(bauakte.addressLine ?? "Adresse fehlt")
-                    .lineLimit(2)
-            } icon: {
-                Image(systemName: bauakte.addressLine == nil ? "mappin.slash" : "mappin.and.ellipse")
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Label {
+                    Text(bauakte.addressLine ?? "Adresse fehlt")
+                        .lineLimit(2)
+                } icon: {
+                    Image(systemName: bauakte.addressLine == nil ? "mappin.slash" : "mappin.and.ellipse")
+                }
+                .labelStyle(TightLabelStyle())
+                .font(Typo.subhead)
+                .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textSecondary)
+                .accessibilityIdentifier("bauakteAddress")
+                // Baustellenadresse bearbeiten (Recht „Bauakten bearbeiten“); eigene Schaltfläche, damit nur sie auslöst.
+                if content.canEditBauakte {
+                    Spacer(minLength: 0)
+                    Button(bauakte.addressLine == nil ? "Ergänzen" : "Bearbeiten") { action = .siteAddress }
+                        .font(Typo.subhead)
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(bauakte.addressLine == nil ? "Baustellenadresse ergänzen" : "Baustellenadresse bearbeiten")
+                        .accessibilityIdentifier("editSiteAddressButton")
+                }
             }
-            .labelStyle(TightLabelStyle())
-            .font(Typo.subhead)
-            .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textSecondary)
-            .accessibilityIdentifier("bauakteAddress")
             let today = !content.todayAssignments.isEmpty
             let priority = bauakte.project.priority.flatMap { $0 == .high || $0 == .urgent ? $0 : nil }
             // Wunschtermin des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
@@ -1170,6 +1181,10 @@ struct BauakteDetailView: View {
                     Button("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond") { openURL(url) }
                 }
                 Button("Basisdaten bearbeiten", systemImage: "pencil") { action = .project }
+                if content?.canEditBauakte == true {
+                    Button("Baustellenadresse bearbeiten", systemImage: "mappin.and.ellipse") { action = .siteAddress }
+                        .accessibilityIdentifier("editSiteAddressMenuItem")
+                }
                 Button("Verlauf", systemImage: "clock.arrow.circlepath") { show(.notes) }
             }
             }
@@ -1316,6 +1331,7 @@ struct BauakteDetailView: View {
             case "basisdaten-beteiligte": action = .projectParties
             case "abschnitt-bemerkungen": action = .sectionRemarks
             case "abschnitt-bedingungen": action = .sectionConditions
+            case "abschnitt-adresse": action = .siteAddress
             case "basisdaten-schnell": if quickField == nil { quickField = schema?.keyFields.first }
             case "kamera": action = .photo
             case "bauakte-erfassen": capturing = true

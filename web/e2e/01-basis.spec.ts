@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminPassword, nav, pageTitle, setupCode, signIn } from './helpers';
+import { adminPassword, apiCall, nav, pageTitle, setupCode, signIn } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -17,6 +17,19 @@ test('Ersteinrichtung im Browser und Anmeldung als Administrator', async ({ page
 
   await expect(page.getByRole('heading', { name: 'Guten Tag, Anna Admin' })).toBeVisible();
   await expect(page.getByLabel('Benutzermenü Anna Admin')).toBeVisible();
+  // Standard-Farbschema: Quartz hell (Systemeinstellung folgen, Browser hell).
+  await expect(page.locator('link[id="sap-ui-theme-sap.ui.core"]')).toHaveAttribute('href', /sap_fiori_3\//);
+});
+
+test('Ab Werk: Erstbegehung aus, Anlageprotokoll an; die folgenden Tests schalten die Erstbegehung ausdrücklich ein', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  const modules = await apiCall<{ modules: { key: string; enabled: boolean }[] }>(page, 'GET', '/api/v1/settings/modules');
+  expect(modules.json.modules.find((m) => m.key === 'inspections')?.enabled).toBe(false);
+  const settings = await apiCall<{ settings: { bauakte: { creationProtocol: boolean }; appearance: { defaultTheme: string } } }>(page, 'GET', '/api/v1/settings');
+  expect(settings.json.settings.bauakte.creationProtocol).toBe(true);
+  expect(settings.json.settings.appearance.defaultTheme).toBe('system');
+  // Die Tests zu Erstbegehung, Planung und Bauakte (02 bis 38) setzen das Modul voraus.
+  expect((await apiCall(page, 'PUT', '/api/v1/settings/modules', { modules: { inspections: true } })).status).toBe(200);
 });
 
 test('Falsches Passwort wird verständlich abgelehnt', async ({ page }) => {
@@ -68,8 +81,12 @@ test('Farbschema wählen: alle Themes, Live-Umschaltung, bleibt gespeichert', as
   // Zurück zur Systemeinstellung (Standard) für die weiteren Tests.
   await page.getByLabel('Benutzermenü Anna Admin').click();
   await page.getByRole('menuitem', { name: 'Einstellungen' }).click();
-  await page.getByRole('dialog', { name: 'Einstellungen' }).getByText('Systemeinstellung folgen').click();
+  // Horizon bleibt wählbar, auch nach Betriebssystem.
+  await page.getByRole('dialog', { name: 'Einstellungen' }).getByText('Horizon nach Betriebssystem').click();
   await expect(page.locator('link[id="sap-ui-theme-sap.ui.core"]')).toHaveAttribute('href', /sap_horizon\//, { timeout: 15_000 });
+  expect(await page.evaluate(() => localStorage.getItem('estrichone.theme'))).toBe('system-horizon');
+  await page.getByRole('dialog', { name: 'Einstellungen' }).getByText('Systemeinstellung folgen').click();
+  await expect(page.locator('link[id="sap-ui-theme-sap.ui.core"]')).toHaveAttribute('href', /sap_fiori_3\//, { timeout: 15_000 });
   expect(await page.evaluate(() => localStorage.getItem('estrichone.theme'))).toBe('system');
 });
 

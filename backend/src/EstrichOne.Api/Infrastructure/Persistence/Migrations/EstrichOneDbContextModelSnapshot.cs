@@ -2435,6 +2435,63 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("acceptance_protocols", (string)null);
                 });
 
+            modelBuilder.Entity("EstrichOne.Api.Modules.Documentation.CreationProtocolState", b =>
+                {
+                    b.Property<Guid>("BauakteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bauakte_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<int>("Failures")
+                        .HasColumnType("integer")
+                        .HasColumnName("failures");
+
+                    b.Property<Guid?>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<DateTimeOffset?>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("generated_at");
+
+                    b.PrimitiveCollection<List<Guid>>("PhotoIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("photo_ids");
+
+                    b.Property<int>("Runs")
+                        .HasColumnType("integer")
+                        .HasColumnName("runs");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("BauakteId")
+                        .HasName("pk_creation_protocols");
+
+                    b.HasIndex("DueAt")
+                        .HasDatabaseName("ix_creation_protocols_due_at");
+
+                    b.ToTable("creation_protocols", (string)null);
+                });
+
             modelBuilder.Entity("EstrichOne.Api.Modules.Documentation.DiaryEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10595,6 +10652,16 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_acceptance_protocols_user_performed_by_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Documentation.CreationProtocolState", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Bauakten.Exports.Bauakte", null)
+                        .WithMany()
+                        .HasForeignKey("BauakteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_creation_protocols_bauakten_bauakte_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Documentation.DiaryEntry", b =>

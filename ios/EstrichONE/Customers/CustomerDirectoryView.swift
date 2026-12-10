@@ -292,7 +292,7 @@ struct CustomerDirectoryView: View {
         running = counts
         loaded = true
         // Screenshot-Modus: Kundenkarte des Privatkunden öffnen (iPad: auch bei „kunden“ rechts eine Karte zeigen).
-        if shotScene == "kundenkarte" || shotScene == "kundenkarte-lexware" || ((shotScene == "kunden" || shotScene == "kunden-liste") && sizeClass == .regular), path.isEmpty, selection == nil,
+        if shotScene == "kundenkarte" || shotScene == "kundenkarte-lexware" || shotScene == "kundenkarte-adresse" || ((shotScene == "kunden" || shotScene == "kunden-liste") && sizeClass == .regular), path.isEmpty, selection == nil,
            let first = contacts.first(where: { !$0.isCompany }) ?? contacts.first {
             if sizeClass == .regular { selection = first.id } else { path.append(first.id) }
         }
@@ -382,6 +382,8 @@ struct CustomerCardView: View {
     @State private var bauakten: [Bauakte] = []
     @State private var loaded = false
     @State private var editing = false
+    @State private var editingAddress = false
+    @State private var shownAddressShot = false
     @State private var creatingBauakte = false
     @State private var openedBauakte: UUID?
     /// „Gleich danach“ aus der Anlage: Kamera bzw. Erstbegehung für die neue Bauakte.
@@ -484,6 +486,21 @@ struct CustomerCardView: View {
                     Task { await reload() }
                 }
             }
+        }
+        .sheet(isPresented: $editingAddress) {
+            if let contact {
+                CustomerAddressEditView(contact: contact) { saved in
+                    editingAddress = false
+                    if saved { Task { await reload() } }
+                }
+            }
+        }
+        .task(id: canEdit && contact != nil) {
+            // Screenshot-Modus „kundenkarte-adresse“: Blatt öffnen, sobald Kunde und Rechte geladen sind.
+            guard shotScene == "kundenkarte-adresse", canEdit, contact != nil, !shownAddressShot else { return }
+            shownAddressShot = true
+            try? await Task.sleep(for: .milliseconds(500))
+            editingAddress = true
         }
         .sheet(isPresented: $creatingBauakte) {
             NewBauakteView(initialCustomer: contact) { id, next in
@@ -588,6 +605,16 @@ struct CustomerCardView: View {
             addressRow("Anschrift", contact.addressLine)
             if let billing = contact.billingAddress?.line { addressRow("Rechnung", billing) }
             if let delivery = contact.deliveryAddress?.line { addressRow("Lieferung", delivery) }
+            // Anschrift bearbeiten (Recht „Kunden bearbeiten“ wie im Web). Das Blatt hängt an der Ansicht, nicht am Abschnitt
+            // (sonst öffnete es sich je Zeile und schlösse sofort wieder).
+            if canEdit, contact.anonymizedAt == nil {
+                Button {
+                    editingAddress = true
+                } label: {
+                    Label(contact.addressLine == nil ? "Anschrift ergänzen" : "Anschrift bearbeiten", systemImage: "pencil")
+                }
+                .accessibilityIdentifier("customerAddressEdit")
+            }
         }
         if lexwareShown {
             CustomerLexwareSections(contactId: contact.id, loader: lexware, canOpenPdf: canOpenPdf, pdfURL: $pdfURL)

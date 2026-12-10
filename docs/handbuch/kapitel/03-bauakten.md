@@ -108,7 +108,26 @@ Häkchen **Trotzdem als neuen Kunden anlegen**.
 ![Assistent Schritt Baustelle](bilder/bauakte-neu-bauvorhaben.png "Schritt 2: Baustelle, Art der Anlage, Vorlage und Anschrift")
 
 > **Hinweis:** Sind Sie gerade beim Kunden vor Ort? Wählen Sie unter **Termine** → **Erstbegehung** die Option
-> **Direkt im Anschluss durchführen**. Dann öffnet sich nach dem Anlegen sofort das Erstbegehungsprotokoll.
+> **Direkt im Anschluss durchführen**. Dann öffnet sich nach dem Anlegen sofort das Erstbegehungsprotokoll. Den Schritt
+> **Erstbegehung** gibt es nur, wenn das Modul „Erstbegehung“ eingeschaltet ist (ab Werk aus, siehe Abschnitt 9).
+
+### Anlageprotokoll
+
+Kurz nach dem Anlegen legt EstrichONE automatisch ein **Anlageprotokoll** als PDF in der Bauakte ab, unter
+**Dokumente** → **Protokolle** → **Anlage** (Dateiname „Anlageprotokoll *Nummer* *Datum*.pdf“). Das gilt für Bauakten
+aus dem Web, aus den Apps und für unterwegs ohne Verbindung angelegte Bauakten (nach der Übertragung). Das Protokoll hält
+fest, was bei der Anlage erfasst wurde, im Stil des Bauakte-PDFs mit Briefkopf und Logo:
+
+- Aktennummer, Bauvorhaben, Kunde, Baustellenadresse und **Angelegt als** (z. B. Anfrage oder Beauftragt),
+- die **Wichtigsten Angaben** und die übrigen Basisdaten, Bemerkungen und Beteiligte,
+- die **Baustellenbedingungen** mit den **Fotos zum Mischplatz**,
+- wer die Bauakte wann angelegt hat.
+
+EstrichONE wartet nach dem Anlegen einen Moment, damit die Fotos zum Mischplatz schon enthalten sind. Kommen Fotos aus
+der Anlage erst später an (zum Beispiel, weil die Bauakte ohne Verbindung angelegt wurde), entsteht eine neue Fassung
+des Anlageprotokolls mit den Fotos; die frühere Fassung bleibt in der Versionsliste der Datei. Fotos, die Sie erst später
+zum Mischplatz hinzufügen, ändern das Anlageprotokoll nicht. Ausschalten lässt sich das Anlageprotokoll unter
+**Systemeinstellungen** → **Bauakten** → **Anlageprotokoll nach dem Anlegen erzeugen** (Abschnitt 9).
 
 Die **Aktennummer** (z. B. 2026-001) vergibt EstrichONE automatisch nach dem eingestellten Nummernkreis; von Hand
 lässt sie sich weder eingeben noch ändern.
@@ -450,6 +469,11 @@ Kolonnen und Daten.
 
 Bei der **Erstbegehung** prüft die Bauleitung vor Beginn, ob die Baustelle bereit ist. Das Protokoll ist ein Nachweis:
 Es wird nicht überschrieben, sondern bei Bedarf **korrigiert** (eine neue Prüfung mit Verweis auf die alte).
+
+> **Hinweis:** Das Modul „Erstbegehung“ ist ab Werk ausgeschaltet; nach dem Anlegen entsteht stattdessen das
+> Anlageprotokoll (Abschnitt „Anlageprotokoll“). Wer die Erstbegehung nutzen möchte, schaltet sie unter
+> **Einstellungen** → **Module** ein. Erst dann erscheinen der Reiter **Erstbegehung**, der Hinweis „Erstbegehung: Offen“
+> und das automatische Erstbegehungsprotokoll.
 
 Alles zur Erstbegehung steht im eigenen Reiter **Dokumentation** → **Erstbegehung**:
 

@@ -70,6 +70,11 @@
 							<Label text="Akten- und Kundennummer"/>
 							<Link id="setNumberRangesLink" text="Bauakte {view>/numbering/bauakte}, Kunde {view>/numbering/customer}. In „Nummernkreise“ ändern" press=".onNumberRanges"/>
 							<core:Title text="Vorgaben für neue Bauakten"/>
+							<Label text="Anlageprotokoll nach dem Anlegen erzeugen" labelFor="setCreationProtocol"/>
+							<VBox>
+								<Switch id="setCreationProtocol" state="{view>/s/bauakte/creationProtocol}" customTextOn=" " customTextOff=" "/>
+								<Text text="Kurz nach dem Anlegen legt EstrichONE ein PDF mit den erfassten Angaben und den Fotos zum Mischplatz unter Protokolle › Anlage ab." class="eoMuted sapUiTinyMarginTop"/>
+							</VBox>
 							<Label text="Hinweis „Erstbegehung fehlt“" visible="{= ${session>/modules/inspections} !== false }"/><Switch state="{view>/s/bauakte/warnMissingInspection}" customTextOn=" " customTextOff=" "
 								visible="{= ${session>/modules/inspections} !== false }"/>
 							<Label text="Vorgeschlagene Vorlage" labelFor="setTemplate"/>

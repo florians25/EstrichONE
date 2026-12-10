@@ -249,6 +249,8 @@ final class ScreenshotDirector {
         if scene == "lexware-zuordnen" { return 5200 }
         // Kundenkarte mit Lexware Office: Karte, dann Stand, Verknüpfung und Belege online, dann Blättern zum Abschnitt.
         if scene == "kundenkarte-lexware" { return 4400 }
+        // Kundenkarte, dann das Blatt „Anschrift bearbeiten“.
+        if scene == "kundenkarte-adresse" { return 3800 }
         if scene.hasPrefix("bauakte") { return 3000 }
         // Ausgelagerte Akte: Liste, dann Bereich; beim Fehler zusätzlich Wartezeit des Archivs und Banner.
         if scene == "archiv-fehler" { return 5200 }

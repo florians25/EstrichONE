@@ -1,13 +1,21 @@
+@preconcurrency import AVFoundation
 import EstrichCore
 import PhotosUI
 import SwiftUI
 
-/// Fotos zu einem Feld der Basisdaten (z. B. Mischplatz) bei der Anlage: ausgewählt und vorgemerkt, gespeichert werden sie
-/// nach dem Anlegen mit der Bauakte (offline möglich). Vorschau mit Entfernen.
+/// Fotos zu einem Feld der Basisdaten (z. B. Mischplatz) bei der Anlage: direkt mit der Kamera aufgenommen oder aus der
+/// Mediathek gewählt und vorgemerkt, gespeichert werden sie nach dem Anlegen mit der Bauakte (offline möglich, über die
+/// Warteschlange der Fotos). Vorschau mit Entfernen.
 struct FieldPhotoDrafts: View {
     let title: String
     @Binding var photos: [Data]
     @State private var picked: [PhotosPickerItem] = []
+    @State private var capturing = false
+    @State private var cameraDenied = false
+    @Environment(\.openURL) private var openURL
+    @Environment(\.shotScene) private var shotScene
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -34,12 +42,13 @@ struct FieldPhotoDrafts: View {
                     }
                 }
             }
-            let addTitle = photos.isEmpty ? "Fotos zum \(title) hinzufügen" : "Weitere Fotos hinzufügen"
-            PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - photos.count), matching: .images) {
-                Label(addTitle, systemImage: "photo.badge.plus")
-            }
-            .disabled(photos.count >= FieldPhotos.max)
-            .accessibilityIdentifier("fieldPhotosAdd")
+            // Zwei eigene Schaltflächen (umrandet): In einer Listenzeile löst so nur die angetippte aus, nicht beide.
+            // Nebeneinander nur in breiter Darstellung. Kein ViewThatFits: Es legt beide Varianten an, zwei Auswahlfelder der
+            // Mediathek am selben Zustand schlossen auf dem iPhone das Anlageblatt.
+            let layout = sizeClass == .regular && !typeSize.isAccessibilitySize
+                ? AnyLayout(HStackLayout(spacing: Space.s)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+            layout { addButtons }
+                .disabled(photos.count >= FieldPhotos.max)
             if !photos.isEmpty {
                 Text(photos.count == 1 ? "1 Foto wird mit der Bauakte gespeichert." : "\(photos.count) Fotos werden mit der Bauakte gespeichert.")
                     .font(.footnote)
@@ -56,6 +65,55 @@ struct FieldPhotoDrafts: View {
                 }
                 picked = []
             }
+        }
+        // Kamera und Hinweis hängen an dieser einen Ansicht (eine Zeile), nicht an einem Abschnitt der Liste.
+        .fullScreenCover(isPresented: $capturing) {
+            DiaryCameraView(allowsVideo: false) { result in
+                capturing = false
+                guard case .photo(let data)? = result else { return }
+                Task {
+                    let prepared = await Task.detached(priority: .userInitiated) { PhotoCompressor.prepare(data) }.value
+                    if photos.count < FieldPhotos.max { photos.append(prepared) }
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .alert("Kein Zugriff auf die Kamera", isPresented: $cameraDenied) {
+            Button("Einstellungen öffnen") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Bitte den Zugriff auf die Kamera in den Einstellungen erlauben. Fotos aus der Mediathek lassen sich weiterhin wählen.")
+        }
+    }
+
+    @ViewBuilder
+    private var addButtons: some View {
+        // Simulator ohne Kamera: nur für Bildschirmfotos sichtbar, damit die Aufnahme dort zu sehen ist.
+        if DiaryCameraView.isAvailable || shotScene != nil {
+            Button { openCamera() } label: {
+                Label("Foto aufnehmen", systemImage: "camera")
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("fieldPhotosCamera")
+        }
+        // Titel vorher bestimmen: Die Beschriftung des Auswahlfelds ist eine Sendable-Closure.
+        let libraryTitle = photos.isEmpty ? "Aus der Mediathek" : "Weitere aus der Mediathek"
+        PhotosPicker(selection: $picked, maxSelectionCount: max(1, FieldPhotos.max - photos.count), matching: .images) {
+            Label(libraryTitle, systemImage: "photo.on.rectangle")
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel("Fotos zum \(title) aus der Mediathek wählen")
+        .accessibilityIdentifier("fieldPhotosAdd")
+    }
+
+    /// Kamera nur, wenn erlaubt oder noch nicht gefragt (dann fragt das System selbst); sonst Hinweis mit Weg zu den Einstellungen.
+    private func openCamera() {
+        guard DiaryCameraView.isAvailable else { return }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied, .restricted: cameraDenied = true
+        default: capturing = true
         }
     }
 }
