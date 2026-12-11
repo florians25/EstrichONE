@@ -10,7 +10,8 @@ extension BauakteService {
     @discardableResult
     public func addDiaryEntry(_ input: NewDiaryEntry, to bauakteId: UUID) async throws(SiteRecordError) -> UUID {
         let text = input.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { throw .textRequired }
+        // Text oder eine andere Angabe (Personal, Leistung, Behinderung, Baustellenwert …) genügt.
+        guard !text.isEmpty || input.journal.hasContent else { throw .textRequired }
         let photos = input.photoFileIds.uniqued(), videos = input.videoFileIds.uniqued()
         guard photos.count <= NewDiaryEntry.maxPhotos, videos.count <= NewDiaryEntry.maxVideos else { throw .tooManyMedia }
         let id = UUID.v7(now: currentDate())
@@ -22,10 +23,17 @@ extension BauakteService {
         // Nur mitsenden, wenn etwas verknüpft ist: ältere Server kennen die Felder nicht (Fotos kennen sie, Videos nicht).
         if !photos.isEmpty { payload["photoFileIds"] = .array(photos.map { JSONValue($0) }) }
         if !videos.isEmpty { payload["videoFileIds"] = .array(videos.map { JSONValue($0) }) }
+        payload.merge(input.journal.payload) { _, new in new }
+        var signature: [String: JSONValue] = [:]
+        if let png = input.signaturePng, let name = DiaryJournal.clean(input.signerName) {
+            payload["signature"] = .object(["png": .string(png.base64EncodedString()), "name": .string(name),
+                                            "signedAt": .string(APIDate.format(currentDate()))])
+            signature = ["hasSignature": .bool(true), "signedByName": .string(name)]
+        }
         let local = JSONValue.object(payload).merging([
             "id": JSONValue(id), "authorUserId": JSONValue(userId), "createdAt": .string(APIDate.format(currentDate())),
             "editedAt": .null, "version": 0,
-        ])
+        ]).merging(signature).merging(["signature": .null])
         do {
             try await store.create(.diaryEntry, id: id, data: local, payload: payload)
         } catch {

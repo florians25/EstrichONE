@@ -295,10 +295,25 @@ struct DemoContent: Sendable {
                             "authorUserId": user, "isPinned": false, "createdAt": time(-86_400), "version": 1]),
             change("diaryEntry", ["id": "0193a1b2-de00-7000-8000-0000000e0001", "bauakteId": Self.efh, "day": day(-1),
                                   "text": "Randdämmstreifen gesetzt, Folie verlegt.", "weather": "cloudy", "temperatureCelsius": 12,
-                                  "workersPresent": 3, "authorUserId": user, "createdAt": time(-86_400), "version": 1]),
+                                  "temperatureNoonCelsius": 15, "precipitation": "none", "wind": "light",
+                                  "workersPresent": 3, "authorUserId": user, "createdAt": time(-86_400), "version": 1,
+                                  "staff": [["userId": Self.userId, "name": "Max Huber", "hours": 8.5, "role": "Vorarbeiter"],
+                                            ["userId": "0193a1b2-de00-7000-8000-000000004002", "name": "Lukas Brandl", "hours": 8.5, "role": NSNull()],
+                                            ["userId": NSNull(), "name": "Stefan Demo", "hours": 6, "role": "Helfer"]] as [[String: Any]],
+                                  "hindrances": "Fenster im OG noch nicht eingebaut, Estrich im OG erst nach Einbau möglich.", "hindranceNotice": true,
+                                  "values": ["raumluftfeuchte": 68, "fensterEingebaut": false] as [String: Any]]),
             change("diaryEntry", ["id": "0193a1b2-de00-7000-8000-0000000e0002", "bauakteId": Self.efh, "day": day(0),
                                   "text": "Estrich im EG eingebracht, 65 mm.\nPumpe lief ohne Störung.", "weather": "sunny",
-                                  "temperatureCelsius": 15, "workersPresent": 4, "authorUserId": user, "createdAt": time(-3600),
+                                  "temperatureCelsius": 15, "temperatureNoonCelsius": 19, "precipitation": "none", "wind": "calm",
+                                  "startTime": "07:00:00", "endTime": "16:00:00", "crew": "Kolonne Huber",
+                                  "workersPresent": 4, "authorUserId": user, "createdAt": time(-3600),
+                                  "staff": [["userId": Self.userId, "name": "Max Huber", "hours": 8.5, "role": "Vorarbeiter"],
+                                            ["userId": "0193a1b2-de00-7000-8000-000000004002", "name": "Lukas Brandl", "hours": 8.5, "role": NSNull()]] as [[String: Any]],
+                                  "equipment": ["Estrichpumpe 1", "Sprinter LA-EO 12"],
+                                  "work": [["roomId": NSNull(), "room": "Wohnen EG", "areaSquareMeters": 38.5, "screedType": "CT-C25-F4", "thicknessMm": 65, "note": NSNull()],
+                                           ["roomId": NSNull(), "room": "Küche EG", "areaSquareMeters": 14.2, "screedType": "CT-C25-F4", "thicknessMm": 65, "note": NSNull()]] as [[String: Any]],
+                                  "deliveries": [["material": "Estrichsand 0/8", "quantity": 18, "unit": "t", "supplier": "Kieswerk Demo", "deliveryNote": "LS 4711"]] as [[String: Any]],
+                                  "values": ["estrichTemperatur": 14.5, "raumluftfeuchte": 62, "fensterEingebaut": true] as [String: Any],
                                   "photoFileIds": [photos[2].id, photos[3].id], "version": 1]),
             change("diaryEntry", ["id": "0193a1b2-de00-7000-8000-0000000e0003", "bauakteId": Self.praxis, "day": day(-11),
                                   "text": "Fließestrich im Behandlungsbereich eingebracht.", "weather": "rainy", "temperatureCelsius": 9,
@@ -429,9 +444,33 @@ struct DemoContent: Sendable {
                 field("power", "Strom vor Ort", "boolean", path: "custom.power", target: "project.powerOnSite"),
             ]],
         ]
+        // Bautagebuch wie die Vorgabe des Servers: Standardabschnitte und drei eigene Baustellenwerte.
+        func section(_ key: String, _ label: String) -> [String: Any] {
+            ["key": key, "label": label, "type": "section", "path": "", "required": false, "builtin": true]
+        }
+        func value(_ key: String, _ label: String, _ type: String, unit: String? = nil, help: String? = nil) -> [String: Any] {
+            ["key": key, "label": label, "type": type, "path": "", "unit": unit ?? NSNull(), "help": help ?? NSNull(), "required": false]
+        }
+        let diary: [[String: Any]] = [
+            ["key": "tag", "label": "Tag und Wetter", "fields": [section("weather", "Wetter"), section("worktime", "Arbeitszeit und Kolonne")]],
+            ["key": "einsatz", "label": "Personal und Leistung", "fields": [section("staff", "Personal vor Ort"), section("equipment", "Geräte und Fahrzeuge"),
+                                                                           section("work", "Ausgeführte Leistungen"),
+                                                                           section("deliveries", "Materialeingang und Lieferscheine")]],
+            ["key": "baustellenwerte", "label": "Baustellenwerte", "fields": [
+                value("estrichTemperatur", "Estrichtemperatur bei Einbau", "number", unit: "°C", help: "Gemessen im eingebrachten Estrich"),
+                value("raumluftfeuchte", "Raumluftfeuchte", "integer", unit: "%", help: "Relative Luftfeuchte im Gebäude"),
+                value("fensterEingebaut", "Fenster eingebaut", "boolean", help: "Gebäude geschlossen (Zugluft, Frost)"),
+            ]],
+            ["key": "bericht", "label": "Bericht", "fields": [section("text", "Tagesbericht"), section("hindrances", "Behinderungen und Bedenken"),
+                                                             section("incidents", "Besondere Vorkommnisse"),
+                                                             section("instructions", "Anordnungen des Auftraggebers"), section("visitors", "Besucher")]],
+            ["key": "nachweis", "label": "Nachweise", "fields": [section("media", "Fotos, Videos und Sprachnotizen"),
+                                                                section("signature", "Unterschrift Bauleiter")]],
+        ]
         return [
             ["id": "0193a1b2-de00-7000-8000-0000000f0001", "key": "bauakte", "version": 1, "groups": bauakte, "lists": NSNull()],
             ["id": "0193a1b2-de00-7000-8000-0000000f0002", "key": "erstbegehung", "version": 1, "groups": inspection, "lists": NSNull()],
+            ["id": "0193a1b2-de00-7000-8000-0000000f0003", "key": "bautagebuch", "version": 1, "groups": diary, "lists": NSNull()],
         ]
     }
 
@@ -529,7 +568,7 @@ struct DemoContent: Sendable {
         let me = #"[{"id":"\#(Self.userId)","name":"Max Huber"},{"id":"0193a1b2-de00-7000-8000-000000004002","name":"Lukas Brandl"}]"#
         return """
         {"from":"\(day)","to":"\(offset(6))","assignments":[
-          {"id":"0193a1b2-de00-7000-8000-000000003001","day":"\(day)","startTime":"07:00:00",
+          {"id":"0193a1b2-de00-7000-8000-000000003001","day":"\(day)","startTime":"07:00:00","endTime":"16:00:00",
           "activity":"Estrich einbringen OG","bauakteId":"\(Self.efh)","bauakteNumber":"2026-041","bauakteTitle":"EFH Schneider, Neubau",
           "bauakteAddress":"Ahornweg 3, 84028 Landshut","crewName":"Kolonne Huber","people":\(me),
           "resources":[{"id":"0193a1b2-de00-7000-8000-000000005001","name":"Estrichpumpe 1","kind":"machine"}],"notes":"Pumpe vorher prüfen","warnings":[]},

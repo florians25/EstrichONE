@@ -102,9 +102,13 @@ public struct DiaryDraft: FieldDraft {
     public var workers: Int
     /// Bereits gesicherte Fotos und Videos (Datei-IDs), optional für ältere Entwürfe.
     public var media: [UUID]?
+    /// Erweiterte Angaben (Personal, Leistungen, Behinderungen, Baustellenwerte), optional für ältere Entwürfe.
+    public var journal: DiaryJournal?
 
-    public init(day: String, text: String, weather: String? = nil, temperature: Int? = nil, workers: Int = 0, media: [UUID]? = nil) {
+    public init(day: String, text: String, weather: String? = nil, temperature: Int? = nil, workers: Int = 0, media: [UUID]? = nil,
+                journal: DiaryJournal? = nil) {
         self.media = media
+        self.journal = journal
         self.day = day
         self.text = text
         self.weather = weather
@@ -113,7 +117,7 @@ public struct DiaryDraft: FieldDraft {
     }
 
     /// Leere Entwürfe werden nicht aufbewahrt.
-    public var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && journal?.hasEnteredContent != true }
 }
 
 /// Entwurf einer Aufgabe oder eines Mangels.

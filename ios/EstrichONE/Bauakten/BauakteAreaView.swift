@@ -33,6 +33,8 @@ struct BauakteAreaView: View {
     @State private var waivingInspection = false
     /// Datei, die gerade „Offline verfügbar gemacht“ wird.
     @State private var keepingOffline: UUID?
+    /// Bautagebuch-Bericht bzw. Behinderungsprotokoll drucken oder teilen.
+    @State private var printingDiary = false
 
     private var bauakte: Bauakte { content.bauakte }
     private var offlineCenter: OfflineCenter? { model.active?.sync?.offline }
@@ -85,6 +87,9 @@ struct BauakteAreaView: View {
         .fullScreenCover(item: $playing) { file in VideoPreview(file: file) }
         .sheet(item: $editingDocument) { file in
             EditDocumentView(file: file) { editingDocument = nil }
+        }
+        .sheet(isPresented: $printingDiary) {
+            DiaryReportView(bauakte: bauakte) { printingDiary = false }
         }
         .sheet(isPresented: $choosingCustomer) {
             CustomerPickerView(onSelect: { contact in
@@ -146,6 +151,10 @@ struct BauakteAreaView: View {
             if shotScene == "kontakt-neu", area == .contacts, editingParty == nil {
                 try? await Task.sleep(for: .milliseconds(400))
                 editingParty = PartyEditing()
+            }
+            if shotScene == "tagebuch-bericht", area == .diary, !printingDiary {
+                try? await Task.sleep(for: .milliseconds(400))
+                printingDiary = true
             }
             if shotScene == "protokoll", area == .initialInspection, openedInspection == nil, let inspection = content.latestInitialInspection {
                 try? await Task.sleep(for: .milliseconds(400))
@@ -318,6 +327,19 @@ struct BauakteAreaView: View {
                 EmptyStateView(symbol: "book", title: "Noch kein Eintrag",
                                message: "Was ist heute passiert? Mit Textbausteinen in wenigen Sekunden erfasst.",
                                actionTitle: "Ersten Eintrag schreiben", actionSymbol: "square.and.pencil") { action = .diary }
+            }
+        }
+        if !content.diary.isEmpty {
+            Section {
+                Button {
+                    printingDiary = true
+                } label: {
+                    Label("Bericht drucken oder teilen", systemImage: "printer")
+                        .frame(minHeight: Size.minTap)
+                }
+                .accessibilityIdentifier("diaryReportButton")
+            } footer: {
+                Text("Bautagebuch für einen Tag, einen Zeitraum oder die ganze Bauakte, auch nur Personal und Leistungen oder als Behinderungsprotokoll.")
             }
         }
         ForEach(content.diary) { entry in

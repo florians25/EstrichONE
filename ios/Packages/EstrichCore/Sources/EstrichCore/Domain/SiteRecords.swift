@@ -43,7 +43,16 @@ public struct DiaryEntry: Identifiable, Equatable, Sendable {
     /// Verknüpfte Fotos und Videos der Bauakte (Server: `photoFileIds`, `videoFileIds`).
     public let photoFileIds: [UUID]
     public let videoFileIds: [UUID]
+    /// Erweiterte Angaben (Personal, Leistungen, Behinderungen, Baustellenwerte …).
+    public let journal: DiaryJournal
+    public let hasSignature: Bool
+    public let signedByName: String?
     public let syncState: SyncState
+
+    /// Behinderung oder Bedenken vermerkt?
+    public var hasHindrance: Bool {
+        journal.hindranceNotice || DiaryJournal.clean(journal.hindrances) != nil || DiaryJournal.clean(journal.concerns) != nil
+    }
 
     public init(_ entity: LocalEntity) {
         let data = entity.data
@@ -58,6 +67,9 @@ public struct DiaryEntry: Identifiable, Equatable, Sendable {
         temperatureCelsius = data["temperatureCelsius"]?.number.map { Int($0) }
         workersPresent = data["workersPresent"]?.number.map { Int($0) }
         createdAt = data["createdAt"]?.string.flatMap(APIDate.parse)
+        journal = DiaryJournal(data)
+        hasSignature = data["hasSignature"]?.bool ?? false
+        signedByName = data["signedByName"]?.string
         syncState = entity.syncState
     }
 }
@@ -71,6 +83,11 @@ public struct NewDiaryEntry: Sendable {
     /// Fotos und Videos des Tages (schon auf dem Gerät gespeicherte Dateien der Bauakte).
     public var photoFileIds: [UUID]
     public var videoFileIds: [UUID]
+    /// Erweiterte Angaben des Tages (alle optional).
+    public var journal = DiaryJournal()
+    /// Unterschrift des Bauleiters (PNG) mit Namen, optional.
+    public var signaturePng: Data?
+    public var signerName: String?
 
     /// Höchstzahlen je Eintrag (wie der Server).
     public static let maxPhotos = 50

@@ -1316,7 +1316,7 @@ struct BauakteDetailView: View {
             switch scene {
             case "erstbegehung": action = .inspection
             case "abnahme", "abnahme-pruefen", "abnahme-unterschrift": action = .acceptance
-            case "tagebuch-neu", "tagebuch-diktat", "tagebuch-entwurf", "tagebuch-medien": action = .diary
+            case "tagebuch-neu", "tagebuch-diktat", "tagebuch-entwurf", "tagebuch-medien", "tagebuch-erweitert", "tagebuch-werte": action = .diary
             case "kamera-serie", "kamera-geschoss": action = .photo
             case "messung-neu": action = .measurement
             case "mangel-neu": action = .defect
