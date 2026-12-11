@@ -294,7 +294,8 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         var customerNumber = contact!["customerNumber"]!.GetValue<string>();
 
         // Bauakte mit allen Feldern
-        var today = DateOnly.FromDateTime(_factory.Clock.GetUtcNow().UtcDateTime);
+        // Tag nach Serverzeit (Europe/Berlin) wie im PDF-Kopf, damit Läufe kurz nach Mitternacht nicht scheitern.
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_factory.Clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin")).DateTime);
         var id = Guid.CreateVersion7();
         using (var created = await _admin.PostAsJsonAsync("/api/v1/bauakten", new
                {
