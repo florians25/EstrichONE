@@ -110,7 +110,11 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         var current = (await _admin.GetFromJsonAsync<BauakteDetail>($"/api/v1/bauakten/{bauakte}", TestJson.Options, Ct))!;
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/bauakten/{bauakte}")
         {
-            Content = JsonContent.Create(new { title = current.Title, status = current.Status.ToString(), street = current.Street, postalCode = current.PostalCode, city = current.City, project }),
+            Content = JsonContent.Create(new
+            {
+                title = current.Title, status = current.Status.ToString(), street = current.Street, postalCode = current.PostalCode, city = current.City,
+                customerId = current.CustomerId, description = current.Description, siteNotes = current.SiteNotes, project,
+            }),
         };
         request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{current.Version}\""));
         using var put = await _admin.SendAsync(request, Ct);
@@ -153,7 +157,7 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
                  {
                      "Anlageprotokoll", created.Number!, "EFH Beispiel, Neubau mit Garage", "Angelegt als", "Am Anger 7", "84028 Landshut",
                      "Baustellenbedingungen", "Mischplatz Einfahrt rechts neben der Garage", "Zugang zum Gebäude Schlüssel beim Bauherrn",
-                     "Wunschtermin 12.04.2027", "Restsand Container", "Erfassung", "Protokoll erstellt",
+                     "Wunschtermin 12.04.2027", "Restsand Container", "Angelegt", "Protokoll erstellt",
                  })
         {
             text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Anlageprotokoll");
@@ -166,6 +170,96 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         // Ein weiterer Durchlauf erzeugt nichts Neues.
         (await AfterAsync(TimeSpan.FromMinutes(5))).ShouldBe(0);
         (await ProtocolsAsync(created.Id)).Count.ShouldBe(1);
+    }
+
+    /// <summary>
+    /// Reihenfolge, wie ein Estrichleger das Protokoll liest: Steckbrief, Kennwerte, Termine, Baustellenbedingungen, Kunde und Beteiligte,
+    /// übrige Basisdaten, Bemerkungen, zuletzt die Fotos zum Mischplatz. Leere Abschnitte entfallen.
+    /// </summary>
+    [Fact]
+    public async Task Anlageprotokoll_FollowsTheReadingOrder_KennwerteRightUnderTheSteckbrief()
+    {
+        var customerId = Guid.CreateVersion7();
+        using (var customer = await _admin.PostAsJsonAsync("/api/v1/contacts", new
+               {
+                   id = customerId, kind = "company", name = "Musterbau Beispiel GmbH", street = "Hauptstraße 1", postalCode = "84028", city = "Landshut",
+                   phone = "0871 111", email = "info@musterbau.example",
+               }, TestJson.Options, Ct))
+        {
+            customer.StatusCode.ShouldBe(HttpStatusCode.Created, await customer.Content.ReadAsStringAsync(Ct));
+        }
+
+        var id = Guid.CreateVersion7();
+        var project = new
+        {
+            objectType = "efh", floors = "EG, OG", totalArea = 168.5m, desiredDate = "2027-04-12", priority = "high",
+            screedType = "ct", construction = "floating", nominalThicknessMm = 65, strengthClass = "C25-F4", underfloorHeating = true, heatingType = "water",
+            insulation = "eps", insulationThicknessMm = 40,
+            buildingAccess = "Schlüssel beim Bauherrn", mixingSite = "Einfahrt rechts neben der Garage", semiTrailerAccess = true, waterOnSite = true,
+            waterOnSiteLocation = "Außenhahn", powerOnSite = true, powerOnSiteLocation = "Baustromverteiler", residualSand = "container",
+        };
+        using (var created = await _admin.PostAsJsonAsync("/api/v1/bauakten", new
+               {
+                   id, title = "EFH Beispiel, Neubau mit Garage", street = "Am Anger 7", postalCode = "84028", city = "Landshut", customerId,
+                   description = "Einfamilienhaus mit Einliegerwohnung.", siteNotes = "Zufahrt über die Nebenstraße.", project,
+               }, TestJson.Options, Ct))
+        {
+            created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        }
+
+        (await _admin.PutAsJsonAsync($"/api/v1/bauakten/{id}/parties/{Guid.CreateVersion7()}", new
+        {
+            role = "architect", name = "Architekturbüro Beispiel", phone = "0871 555", email = "planung@example.org",
+        }, TestJson.Options, Ct)).EnsureSuccessStatusCode();
+        var jpeg = Jpeg(120);
+        var photo = await AnnouncePhotoAsync(id, jpeg);
+        await UploadAsync(photo, jpeg);
+        await SetProjectAsync(id, new
+        {
+            project.objectType, project.floors, project.totalArea, project.desiredDate, project.priority, project.screedType, project.construction,
+            project.nominalThicknessMm, project.strengthClass, project.underfloorHeating, project.heatingType, project.insulation, project.insulationThicknessMm,
+            project.buildingAccess, project.mixingSite, project.semiTrailerAccess, project.waterOnSite, project.waterOnSiteLocation, project.powerOnSite,
+            project.powerOnSiteLocation, project.residualSand, mixingSitePhotoIds = new[] { photo },
+        });
+
+        (await AfterAsync(CreationProtocolJob.Delay + TimeSpan.FromSeconds(1))).ShouldBe(1);
+        var pdf = await DownloadAsync((await ProtocolsAsync(id)).ShouldHaveSingleItem().Id);
+        PdfText.Of(pdf, "anlageprotokoll-voll");
+        var text = Text(pdf);
+
+        // Reihenfolge der Abschnitte
+        string[] order =
+        [
+            "Steckbrief Angelegt als", "Kennwerte Estrichart Zementestrich (CT)", "Termine Wunschtermin 12.04.2027", "Baustellenbedingungen",
+            "Kunde Kundennummer", "Beteiligte und Kontakte", "Bauvorhaben Team", "Bemerkungen", "Fotos zum Mischplatz",
+        ];
+        var at = order.Select(o => text.IndexOf(o, StringComparison.Ordinal)).ToList();
+        for (var i = 0; i < order.Length; i++)
+        {
+            at[i].ShouldBeGreaterThanOrEqualTo(0, $"„{order[i]}“ fehlt im Anlageprotokoll");
+            if (i > 0)
+            {
+                at[i].ShouldBeGreaterThan(at[i - 1], $"„{order[i]}“ sollte nach „{order[i - 1]}“ stehen");
+            }
+        }
+
+        foreach (var value in new[]
+                 {
+                     "Kunde Musterbau Beispiel GmbH", "Angelegt", "Nenndicke 65 mm", "Gesamtfläche 168,5 m²", "Fußbodenheizung ja",
+                     "Estrich Konstruktion Schwimmend", "Festigkeitsklasse C25-F4",
+                     "Dämmung EPS (Polystyrol)", "Mischplatz Einfahrt rechts neben der Garage", "Hinweise und Zugang Zufahrt über die Nebenstraße.",
+                     "Beschreibung Einfamilienhaus mit Einliegerwohnung.", "Protokoll erstellt",
+                 })
+        {
+            text.ShouldContain(value, customMessage: $"„{value}“ fehlt im Anlageprotokoll");
+        }
+
+        // Kennwerte stehen auf Seite 1 direkt unter dem Steckbrief; die Fotos bilden den Schluss.
+        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
+        string.Join(' ', document.GetPage(1).GetWords().Select(w => w.Text)).ShouldContain("Kennwerte");
+        text.LastIndexOf("Fotos zum Mischplatz", StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf("Bemerkungen", StringComparison.Ordinal));
+        text.ShouldNotContain("Erfassung");
+        Images(pdf).ShouldBeGreaterThan(0);
     }
 
     [Fact]
