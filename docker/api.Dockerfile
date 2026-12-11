@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # EstrichONE API – Build-Kontext ist die Repository-Wurzel.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff AS build
 WORKDIR /src
 COPY global.json ./
 COPY backend/Directory.Build.props backend/Directory.Packages.props backend/
@@ -15,7 +15,7 @@ RUN dotnet publish backend/src/EstrichOne.Api/EstrichOne.Api.csproj \
 
 # „chiseled“: keine Shell, kein Paketmanager, läuft als Benutzer app (UID 1654).
 # „extra“: enthält ICU und Zeitzonendaten (Europe/Berlin).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:9b755ea799ae649141a073e30d8b62d8095a5465af2b7694d17866e8c05131d8
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:34effe1dcde0312696c4d45bcb8782f8b3f8dbc7b05510e4c80b3d7ba23252b6
 WORKDIR /app
 COPY --from=build /app ./
 # App-Updates (docs/app-updates.md): Versionshinweise für „Neu in dieser Version“ und – im Release – das signierte
