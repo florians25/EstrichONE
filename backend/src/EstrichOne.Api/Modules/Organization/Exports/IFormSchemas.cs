@@ -4,11 +4,17 @@ public static class FormSchemaKeys
 {
     public const string Bauakte = "bauakte";
     public const string Erstbegehung = "erstbegehung";
+
+    /// <summary>Bautagebuch (Tagesdoku): Standardabschnitte ein- und ausblenden und sortieren, eigene Felder für Baustellenwerte.</summary>
+    public const string Bautagebuch = "bautagebuch";
 }
 
 /// <param name="Path">Ablage in der Bauakte, z. B. <c>project.totalArea</c> oder <c>project.custom.x</c>.</param>
 /// <param name="Group">Bezeichnung der Gruppe im Formular.</param>
-public sealed record FormFieldInfo(string Key, string Label, string Type, string? Unit, string? List, string? Path = null, string? Group = null);
+/// <param name="Inactive">Feld ausgeblendet (nur Bautagebuch); erfasste Werte bleiben erhalten.</param>
+/// <param name="ObjectTypes">Nur für diese Objektarten der Bauakte (Werteliste „objectType“); leer: für alle.</param>
+public sealed record FormFieldInfo(string Key, string Label, string Type, string? Unit, string? List, string? Path = null, string? Group = null,
+    bool Inactive = false, IReadOnlyList<string>? ObjectTypes = null);
 
 /// <summary>Formular-Schemas der Stammdaten (Basisdaten, Erstbegehung).</summary>
 public interface IFormSchemas

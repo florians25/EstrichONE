@@ -27,6 +27,7 @@ public sealed class DocumentationModule : IModule
         services.AddScoped(provider => new ReportPhotos(provider.GetRequiredService<LocalFileStorage>(), provider.GetRequiredService<OriginalFiles>(),
             provider.GetRequiredService<ILogger<ReportPhotos>>()));
         services.AddScoped<BauakteReportBuilder>();
+        services.AddScoped<DiaryReportBuilder>();
         // Anlageprotokoll nach dem Anlegen einer Bauakte; EstrichOne:CreationProtocol:Worker=false schaltet den Hintergrunddienst ab
         // (Tests steuern den Ablauf selbst).
         services.AddScoped<IBauakteCreated, CreationProtocolScheduler>();
@@ -75,6 +76,7 @@ public sealed class DocumentationModule : IModule
         ApprovalEndpoints.Map(api);
         DocumentEndpoints.Map(api);
         BauakteReportEndpoints.Map(api);
+        DiaryReportEndpoints.Map(api);
         AcceptanceEndpoints.Map(api);
         CustomerLetterEndpoints.Map(api);
     }

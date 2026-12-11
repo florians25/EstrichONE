@@ -1,0 +1,192 @@
+using System.Net;
+using System.Net.Http.Json;
+using EstrichOne.Api.Modules.Access;
+using EstrichOne.Api.Modules.Documentation;
+using EstrichOne.Api.Modules.Organization;
+using EstrichOne.Api.Modules.Sync;
+using EstrichOne.Api.Modules.Sync.Exports;
+using EstrichOne.Api.Tests.Support;
+using EstrichOne.Api.Tests.Sync;
+using NetVips;
+
+namespace EstrichOne.Api.Tests.Documentation;
+
+/// <summary>
+/// Bautagebuch nach VOB/B-Praxis: Wetter, Personal mit Stunden, Geräte, Leistungen, Materialeingang, Behinderungen, eigene Felder aus dem
+/// Formular „Bautagebuch“ (Stammdaten), Unterschrift; Bericht und Behinderungsprotokoll als PDF.
+/// </summary>
+public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
+{
+    private ApiFactory _factory = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => _factory = await ApiFactory.CreateMigratedAsync(postgres);
+
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
+
+    private static SyncOperationResult Single(PushResponse response) => response.Results.ShouldHaveSingleItem();
+
+    private static async Task<Guid> CreateBauakteAsync(HttpClient client)
+    {
+        var id = Guid.CreateVersion7();
+        (await client.PostAsJsonAsync("/api/v1/bauakten", new { id, title = "EFH Sonnenhang, Heizestrich", city = "Landshut", street = "Am Sonnenhang 4", postalCode = "84028" }, Ct))
+            .EnsureSuccessStatusCode();
+        return id;
+    }
+
+    private static readonly double[] Ink = [20.0, 40.0, 120.0];
+    private static readonly string[] Equipment = ["Estrichpumpe P 715", "Sprinter M-EO 220", "Estrichpumpe P 715"];
+    private static readonly string[] ValueKeys = ["estrichTemperatur", "raumluftfeuchte", "fensterEingebaut"];
+
+    private static string SignaturePng()
+    {
+        using var image = (Image.Black(320, 90, bands: 3) + new[] { 255.0, 255.0, 255.0 }).Cast(Enums.BandFormat.Uchar);
+        using var signed = image.Mutate(m =>
+        {
+            for (var x = 20; x < 300; x += 2)
+            {
+                var y = 45 + (int)(18 * Math.Sin(x / 14.0));
+                m.DrawRect(Ink, x, y, 3, 3, fill: true);
+            }
+        });
+        return Convert.ToBase64String(signed.PngsaveBuffer());
+    }
+
+    [Fact]
+    public async Task Diary_KeepsJournal_CustomValuesAndSignature_AndPrintsReport()
+    {
+        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var bauakte = await CreateBauakteAsync(site);
+        var entry = Guid.CreateVersion7();
+        var userId = Guid.CreateVersion7();
+        var created = Single(await site.PushAsync(SyncClient.Op("diary.create", entry, new
+        {
+            bauakteId = bauakte, day = "2026-12-08", text = "Heizestrich im EG eingebracht, Randdämmstreifen im Bad nachgesetzt.",
+            weather = "cloudy", temperatureCelsius = 3, temperatureNoonCelsius = 7, precipitation = "light", wind = "strong",
+            startTime = "07:00:00", endTime = "15:30:00", crew = "Kolonne Nord",
+            staff = new object[]
+            {
+                new { userId, name = "Max Huber", hours = 8, role = "Vorarbeiter" },
+                new { name = "Tobias Brandl", hours = 7.5, role = "Estrichleger" },
+                new { name = "  ", hours = 3 },
+            },
+            equipment = Equipment,
+            work = new object[]
+            {
+                new { room = "Wohnen EG", areaSquareMeters = 42.5, screedType = "CT-C25-F4", thicknessMm = 65 },
+                new { room = "Bad EG", areaSquareMeters = 8.25, screedType = "CT-C25-F4", thicknessMm = 65, note = "Gefälle zum Ablauf" },
+            },
+            deliveries = new object[] { new { material = "Zement CEM II 32,5", quantity = 2.5, unit = "t", supplier = "Baustoff Brandl", deliveryNote = "LS 44817" } },
+            hindrances = "Fenster im OG noch offen, Zugluft im Treppenhaus.", hindranceNotice = true,
+            concerns = "Randdämmstreifen im Bad zu niedrig gesetzt (Vorgewerk).",
+            instructions = "Bauherr ordnet zusätzlichen Gefälleestrich im Bad an.", visitors = "Architektin Frau Lenz, 10:30 Uhr",
+            values = new { estrichTemperatur = 12.5, raumluftfeuchte = 68, fensterEingebaut = false, leer = "" },
+            signature = new { png = SignaturePng(), name = "Max Huber" },
+        })));
+        created.Status.ShouldBe(SyncOperationStatus.Applied, created.Message);
+
+        var item = (await site.GetFromJsonAsync<List<DiaryEntryDto>>($"/api/v1/bauakten/{bauakte}/diary", TestJson.Options, Ct))!.ShouldHaveSingleItem();
+        item.Staff!.Count.ShouldBe(2);
+        item.Staff[1].Hours.ShouldBe(7.5m);
+        item.Equipment!.Count.ShouldBe(2);
+        item.Work!.Sum(w => w.AreaSquareMeters).ShouldBe(50.75m);
+        item.Precipitation.ShouldBe(DiaryPrecipitation.Light);
+        item.HindranceNotice.ShouldBeTrue();
+        item.HasSignature.ShouldBeTrue();
+        item.SignedByName.ShouldBe("Max Huber");
+        item.Values!.Keys.ShouldBe(ValueKeys, ignoreOrder: true);
+
+        // Teiländerung: nur Personal und eigene Werte, der Rest bleibt.
+        Single(await site.PushAsync(SyncClient.Op("diary.update", entry, new
+        {
+            changes = new { staff = new[] { new { name = "Max Huber", hours = 9 } }, values = new { raumluftfeuchte = 65 } }, @base = new { },
+        }))).Status.ShouldBe(SyncOperationStatus.Applied);
+        item = (await site.GetFromJsonAsync<List<DiaryEntryDto>>($"/api/v1/bauakten/{bauakte}/diary", TestJson.Options, Ct))!.Single();
+        item.Staff!.ShouldHaveSingleItem().Hours.ShouldBe(9m);
+        item.Work!.Count.ShouldBe(2);
+        item.Values!.Keys.ShouldBe(["raumluftfeuchte"]);
+        item.HasSignature.ShouldBeTrue();
+
+        using var report = await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/diary/report.pdf?from=2026-12-08&to=2026-12-08&store=true", UriKind.Relative), Ct);
+        report.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var text = PdfText.Of(await report.Content.ReadAsByteArrayAsync(Ct), "bautagebuch-tag");
+        text.ShouldContain("Bautagebuch");
+        text.ShouldContain("Personal vor Ort");
+        text.ShouldContain("Ausgeführte Leistungen");
+        text.ShouldContain("50,75");
+        text.ShouldContain("LS 44817");
+        text.ShouldContain("Raumluftfeuchte");
+        text.ShouldContain("Behinderungsanzeige");
+        text.ShouldContain("Bauleiter");
+        var files = await site.GetStringAsync($"/api/v1/bauakten/{bauakte}/files", Ct);
+        files.ShouldContain("Bautagebuch");
+
+        using var only = await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/diary/report.pdf?parts=staff,work", UriKind.Relative), Ct);
+        var onlyText = PdfText.Of(await only.Content.ReadAsByteArrayAsync(Ct), "bautagebuch-nur-personal-leistungen");
+        onlyText.ShouldContain("Personal vor Ort");
+        onlyText.ShouldNotContain("LS 44817");
+        onlyText.ShouldNotContain("Zugluft");
+
+        using var hindrances = await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/diary/report.pdf?kind=behinderungen", UriKind.Relative), Ct);
+        var hindranceText = PdfText.Of(await hindrances.Content.ReadAsByteArrayAsync(Ct), "behinderungsprotokoll");
+        hindranceText.ShouldContain("Behinderungsprotokoll");
+        hindranceText.ShouldContain("Zugluft");
+        hindranceText.ShouldContain("zur Kenntnis genommen");
+    }
+
+    [Fact]
+    public async Task Diary_WithoutAnyContent_IsRejected_ButStaffAloneIsEnough()
+    {
+        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var bauakte = await CreateBauakteAsync(site);
+        var empty = Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new { bauakteId = bauakte, day = "2026-12-09", text = " " })));
+        empty.Status.ShouldBe(SyncOperationStatus.Rejected);
+        Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new
+        {
+            bauakteId = bauakte, day = "2026-12-09", staff = new[] { new { name = "Max Huber", hours = 8 } },
+        }))).Status.ShouldBe(SyncOperationStatus.Applied);
+        var tooMany = Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new
+        {
+            bauakteId = bauakte, day = "2026-12-09", staff = new[] { new { name = "Max Huber", hours = 30 } },
+        })));
+        tooMany.Status.ShouldBe(SyncOperationStatus.Rejected);
+    }
+
+    [Fact]
+    public async Task DiaryForm_InStammdaten_HidesSections_AndKeepsCustomFieldsWithObjectTypes()
+    {
+        using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
+        var schema = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
+        var fields = schema!.Groups.SelectMany(g => g.Fields).ToList();
+        fields.ShouldContain(f => f.Key == "staff" && f.Type == "section" && f.Builtin);
+        fields.ShouldContain(f => f.Key == "estrichTemperatur" && f.Unit == "°C");
+
+        var groups = schema.Groups.Select(g => g with
+        {
+            Fields = [.. g.Fields.Select(f => f.Key == "visitors" ? f with { Inactive = true, Type = "text", Label = "Gäste" } : f)],
+        }).Append(new FormSchemaGroup("halle", "Halle",
+        [
+            new FormSchemaField("hallentor", "Hallentor geschlossen", "boolean", ObjectTypes: ["halle"]),
+            new FormSchemaField("einbauzeit", "Einbau ab", "time"),
+            new FormSchemaField("nachweis", "Foto Messung", "photo", Required: true),
+        ])).ToList();
+        using var saved = await admin.PutAsJsonAsync("/api/v1/forms/bautagebuch", new { groups }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = (await saved.Content.ReadFromJsonAsync<FormSchemaResponse>(TestJson.Options, Ct))!.Groups.SelectMany(g => g.Fields).ToList();
+        var visitors = body.Single(f => f.Key == "visitors");
+        visitors.Inactive.ShouldBeTrue();
+        visitors.Type.ShouldBe("section"); // Standardabschnitt bleibt Abschnitt
+        visitors.Label.ShouldBe("Gäste");
+        body.Single(f => f.Key == "hallentor").ObjectTypes.ShouldBe(["halle"]);
+        body.Single(f => f.Key == "nachweis").Type.ShouldBe("photo");
+
+        // „photo“ und „time“ gibt es nur im Bautagebuch.
+        var bauakte = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bauakte", TestJson.Options, Ct);
+        using var wrong = await admin.PutAsJsonAsync("/api/v1/forms/bauakte", new
+        {
+            groups = bauakte!.Groups.Append(new FormSchemaGroup("x", "X", [new FormSchemaField("bild", "Bild", "photo")])).ToList(),
+        }, Ct);
+        wrong.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+}

@@ -64,6 +64,8 @@ internal sealed class FormSchemaConfiguration : IEntityTypeConfiguration<FormSch
 /// <c>&lt;Pfad&gt;PhotoIds</c> (z. B. <c>project.mixingSitePhotoIds</c>).
 /// </param>
 /// <param name="ShowIf">Feld nur anzeigen, wenn das Ja/Nein-Feld mit diesem Schlüssel auf „ja“ steht (z. B. „Wo“ bei Wasser vor Ort).</param>
+/// <param name="Inactive">Nur Bautagebuch: Feld bzw. Standardabschnitt ausgeblendet; erfasste Werte bleiben erhalten und erscheinen weiter im Bericht.</param>
+/// <param name="ObjectTypes">Nur Bautagebuch: Feld nur bei Bauakten mit dieser Objektart (Schlüssel der Werteliste „objectType“); leer oder fehlend: bei allen.</param>
 public sealed record FormSchemaField(
     [property: Required, MaxLength(40)] string Key,
     [property: Required, MaxLength(100)] string Label,
@@ -77,7 +79,9 @@ public sealed record FormSchemaField(
     bool Builtin = false,
     bool Photos = false,
     [property: MaxLength(80)] string? Target = null,
-    [property: MaxLength(40)] string? ShowIf = null);
+    [property: MaxLength(40)] string? ShowIf = null,
+    bool Inactive = false,
+    IReadOnlyList<string>? ObjectTypes = null);
 
 public sealed record FormSchemaGroup(
     [property: Required, MaxLength(40)] string Key,
@@ -221,6 +225,45 @@ internal static class InspectionFormFields
     ];
 }
 
+/// <summary>
+/// Bautagebuch (Tagesdoku): eingebaute Standardabschnitte (Typ „section“, fest; Beschriftung, Hinweis, Reihenfolge, aktiv und Objektarten frei)
+/// und eigene Felder für Baustellenwerte (Werte im Tagesbericht unter <c>values</c>). Ab Werk mit drei typischen Baustellenwerten.
+/// </summary>
+internal static class DiaryFormFields
+{
+    public const string Section = "section";
+
+    public static readonly IReadOnlyDictionary<string, FormSchemaField> Builtin = new[]
+    {
+        new FormSchemaField("weather", "Wetter", Section, Help: "Wetterlage, Temperatur morgens und mittags, Niederschlag, Wind", Builtin: true),
+        new FormSchemaField("worktime", "Arbeitszeit und Kolonne", Section, Builtin: true),
+        new FormSchemaField("staff", "Personal vor Ort", Section, Help: "Aus der Tagesbesetzung vorbelegt, Stunden änderbar", Builtin: true),
+        new FormSchemaField("equipment", "Geräte und Fahrzeuge", Section, Builtin: true),
+        new FormSchemaField("work", "Ausgeführte Leistungen", Section, Help: "Räume und Flächen mit m², Estrichart und Dicke", Builtin: true),
+        new FormSchemaField("deliveries", "Materialeingang und Lieferscheine", Section, Builtin: true),
+        new FormSchemaField("text", "Tagesbericht", Section, Help: "Was wurde gemacht? Freier Text, Diktat möglich", Builtin: true),
+        new FormSchemaField("hindrances", "Behinderungen und Bedenken", Section, Help: "Mit Kennzeichen für die Behinderungsanzeige nach § 6 VOB/B", Builtin: true),
+        new FormSchemaField("incidents", "Besondere Vorkommnisse", Section, Builtin: true),
+        new FormSchemaField("instructions", "Anordnungen des Auftraggebers", Section, Builtin: true),
+        new FormSchemaField("visitors", "Besucher", Section, Builtin: true),
+        new FormSchemaField("media", "Fotos, Videos und Sprachnotizen", Section, Builtin: true),
+        new FormSchemaField("signature", "Unterschrift Bauleiter", Section, Builtin: true),
+    }.ToDictionary(f => f.Key);
+
+    public static IReadOnlyList<FormSchemaGroup> Default() =>
+    [
+        new("tag", "Tag und Wetter", [Builtin["weather"], Builtin["worktime"]]),
+        new("einsatz", "Personal und Leistung", [Builtin["staff"], Builtin["equipment"], Builtin["work"], Builtin["deliveries"]]),
+        new("baustellenwerte", "Baustellenwerte", [
+            new FormSchemaField("estrichTemperatur", "Estrichtemperatur bei Einbau", "number", Unit: "°C", Help: "Gemessen im eingebrachten Estrich"),
+            new FormSchemaField("raumluftfeuchte", "Raumluftfeuchte", "integer", Unit: "%", Help: "Relative Luftfeuchte im Gebäude"),
+            new FormSchemaField("fensterEingebaut", "Fenster eingebaut", "boolean", Help: "Gebäude geschlossen (Zugluft, Frost)"),
+        ]),
+        new("bericht", "Bericht", [Builtin["text"], Builtin["hindrances"], Builtin["incidents"], Builtin["instructions"], Builtin["visitors"]]),
+        new("nachweis", "Nachweise", [Builtin["media"], Builtin["signature"]]),
+    ];
+}
+
 internal sealed class FormSchemaSeed(EstrichOneDbContext db) : IDataInitializer
 {
     public int Order => 26;
@@ -238,6 +281,11 @@ internal sealed class FormSchemaSeed(EstrichOneDbContext db) : IDataInitializer
             db.Add(FormSchema.Create(Guid.CreateVersion7(), FormSchemaKeys.Erstbegehung, JsonSerializer.Serialize(InspectionFormFields.Default(), FormSchemaEndpoints.Json)));
         }
 
+        if (!present.Contains(FormSchemaKeys.Bautagebuch))
+        {
+            db.Add(FormSchema.Create(Guid.CreateVersion7(), FormSchemaKeys.Bautagebuch, JsonSerializer.Serialize(DiaryFormFields.Default(), FormSchemaEndpoints.Json)));
+        }
+
         await db.SaveChangesAsync(cancellationToken);
     }
 }
@@ -246,6 +294,9 @@ internal static partial class FormSchemaEndpoints
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly HashSet<string> Types = ["text", "textarea", "number", "integer", "select", "boolean", "date"];
+
+    /// <summary>Zusätzliche Typen eigener Felder im Bautagebuch: Uhrzeit und Foto (Liste von Datei-IDs der Bauakte).</summary>
+    private static readonly HashSet<string> DiaryTypes = ["time", "photo"];
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{0,39}$")]
     private static partial Regex KeyPattern();
@@ -301,13 +352,14 @@ internal static partial class FormSchemaEndpoints
     private static async Task<Results<Ok<FormSchemaResponse>, ProblemHttpResult>> SaveAsync(
         string key, SaveFormSchemaRequest request, EstrichOneDbContext db, IAuditLog audit, ICurrentUser currentUser, CancellationToken cancellationToken)
     {
-        if (key is not (FormSchemaKeys.Bauakte or FormSchemaKeys.Erstbegehung))
+        if (key is not (FormSchemaKeys.Bauakte or FormSchemaKeys.Erstbegehung or FormSchemaKeys.Bautagebuch))
         {
             return Problem("UNKNOWN_FORM", "Unbekanntes Formular.");
         }
 
         var inspection = key == FormSchemaKeys.Erstbegehung;
-        var builtins = inspection ? InspectionFormFields.Builtin : BauakteFormFields.Builtin;
+        var diary = key == FormSchemaKeys.Bautagebuch;
+        var builtins = inspection ? InspectionFormFields.Builtin : diary ? DiaryFormFields.Builtin : BauakteFormFields.Builtin;
 
         var groups = new List<FormSchemaGroup>();
         var seen = new HashSet<string>();
@@ -330,6 +382,26 @@ internal static partial class FormSchemaEndpoints
                 {
                     // Aufgegangen in „Hinweise und Zugang“: kein eigenes Feld mehr (auch nicht als eigenes Feld gleichen Namens).
                     seen.Remove(f.Key);
+                    continue;
+                }
+
+                if (diary)
+                {
+                    var types = f.ObjectTypes?.Select(t => t.Trim()).Where(t => t.Length is > 0 and <= 40).Distinct().ToList();
+                    var objectTypes = types is { Count: > 0 } ? types : null;
+                    if (builtins.TryGetValue(f.Key, out var section))
+                    {
+                        fields.Add(section with { Label = f.Label.Trim(), Required = f.Required, Help = f.Help, Inactive = f.Inactive, ObjectTypes = objectTypes });
+                        continue;
+                    }
+
+                    if (!(Types.Contains(f.Type) || DiaryTypes.Contains(f.Type)) || (f.Type == "select" && string.IsNullOrWhiteSpace(f.List)))
+                    {
+                        return Problem("INVALID_FIELD", $"Feld „{f.Label}“: unbekannter Typ oder Auswahlfeld ohne Werteliste.");
+                    }
+
+                    fields.Add(new FormSchemaField(f.Key, f.Label.Trim(), f.Type, null, f.Type == "select" ? f.List : null, f.Unit, f.Required, f.Help,
+                        Inactive: f.Inactive, ObjectTypes: objectTypes));
                     continue;
                 }
 
@@ -491,7 +563,8 @@ internal sealed class FormSchemaStore(EstrichOneDbContext db) : IFormSchemas
     public async Task<IReadOnlyList<FormFieldInfo>> FieldsAsync(string schemaKey, CancellationToken cancellationToken)
     {
         var schema = await db.Set<FormSchema>().AsNoTracking().SingleOrDefaultAsync(s => s.Key == schemaKey, cancellationToken);
-        return schema is null ? [] : [.. FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields.Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List, f.Path, g.Label)))];
+        return schema is null ? [] : [.. FormSchemaEndpoints.Groups(schema).SelectMany(g => g.Fields.Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List, f.Path, g.Label,
+            f.Inactive, f.ObjectTypes)))];
     }
 
     public async Task<IReadOnlyList<FormFieldInfo>> KeyFieldsAsync(CancellationToken cancellationToken)

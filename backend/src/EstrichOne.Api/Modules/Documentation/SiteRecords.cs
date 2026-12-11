@@ -15,11 +15,79 @@ namespace EstrichOne.Api.Modules.Documentation;
 public sealed record DiaryEntryDto(
     Guid Id, Guid BauakteId, Guid AuthorUserId, DateOnly Day, string Text, DiaryWeather? Weather, int? TemperatureCelsius,
     int? WorkersPresent, DateTimeOffset CreatedAt, DateTimeOffset? EditedAt, long Version, TimeOnly? StartTime = null,
-    TimeOnly? EndTime = null, string? Crew = null, IReadOnlyList<Guid>? PhotoFileIds = null, IReadOnlyList<Guid>? VideoFileIds = null)
+    TimeOnly? EndTime = null, string? Crew = null, IReadOnlyList<Guid>? PhotoFileIds = null, IReadOnlyList<Guid>? VideoFileIds = null,
+    int? TemperatureNoonCelsius = null, DiaryPrecipitation? Precipitation = null, DiaryWind? Wind = null,
+    IReadOnlyList<DiaryStaff>? Staff = null, IReadOnlyList<string>? Equipment = null, IReadOnlyList<DiaryWork>? Work = null,
+    IReadOnlyList<DiaryDelivery>? Deliveries = null, string? Hindrances = null, bool HindranceNotice = false, string? Concerns = null,
+    string? Incidents = null, string? Instructions = null, string? Visitors = null, bool HasSignature = false, string? SignedByName = null,
+    DateTimeOffset? SignedAt = null, IReadOnlyDictionary<string, JsonElement>? Values = null)
 {
     public static DiaryEntryDto From(DiaryEntry entry) => new(entry.Id, entry.BauakteId, entry.AuthorUserId, entry.Day, entry.Text,
         entry.Weather, entry.TemperatureCelsius, entry.WorkersPresent, entry.CreatedAt, entry.EditedAt, entry.Version, entry.StartTime,
-        entry.EndTime, entry.Crew, entry.PhotoFileIds, entry.VideoFileIds);
+        entry.EndTime, entry.Crew, entry.PhotoFileIds, entry.VideoFileIds, entry.TemperatureNoonCelsius, entry.Precipitation, entry.Wind,
+        entry.Staff, entry.Equipment, entry.Work, entry.Deliveries, entry.Hindrances,
+        entry.HindranceNotice, entry.Concerns, entry.Incidents, entry.Instructions, entry.Visitors, entry.SignaturePng is not null,
+        entry.SignedByName, entry.SignedAt, entry.Values);
+}
+
+/// <summary>Angaben des Bautagebuchs nach VOB/B-Praxis aus dem Sync lesen (fehlende Felder behalten den bisherigen Wert).</summary>
+internal static class DiaryPayload
+{
+    public static readonly IReadOnlySet<string> JournalFields = new HashSet<string>(
+    [
+        "temperatureNoonCelsius", "precipitation", "wind", "staff", "equipment", "work", "deliveries",
+        "hindrances", "hindranceNotice", "concerns", "incidents", "instructions", "visitors",
+    ]);
+
+    public static DiaryJournal Read(JsonObject p, DiaryJournal current)
+    {
+        T? Get<T>(string name, T? fallback) => p.ContainsKey(name) ? SyncPayload.Read<T>(p, name) : fallback;
+        return new DiaryJournal
+        {
+            TemperatureNoonCelsius = Get("temperatureNoonCelsius", current.TemperatureNoonCelsius),
+            Precipitation = Get("precipitation", current.Precipitation),
+            Wind = Get("wind", current.Wind),
+            Staff = p.ContainsKey("staff") ? SyncPayload.Read<List<DiaryStaff>>(p, "staff") ?? [] : current.Staff,
+            Equipment = p.ContainsKey("equipment") ? SyncPayload.Read<List<string>>(p, "equipment") ?? [] : current.Equipment,
+            Work = p.ContainsKey("work") ? SyncPayload.Read<List<DiaryWork>>(p, "work") ?? [] : current.Work,
+            Deliveries = p.ContainsKey("deliveries") ? SyncPayload.Read<List<DiaryDelivery>>(p, "deliveries") ?? [] : current.Deliveries,
+            Hindrances = Get("hindrances", current.Hindrances),
+            HindranceNotice = p.ContainsKey("hindranceNotice") ? SyncPayload.Read<bool?>(p, "hindranceNotice") == true : current.HindranceNotice,
+            Concerns = Get("concerns", current.Concerns),
+            Incidents = Get("incidents", current.Incidents),
+            Instructions = Get("instructions", current.Instructions),
+            Visitors = Get("visitors", current.Visitors),
+        };
+    }
+
+    /// <summary>
+    /// Unterschrift aus <c>signature: { png (Base64), name, signedAt }</c>; <c>null</c> entfernt sie. <c>false</c> im ersten Wert: Feld fehlt.
+    /// </summary>
+    public static (bool Present, DiarySignature? Signature) Signature(JsonObject p, DateTimeOffset now)
+    {
+        if (!p.TryGetPropertyValue("signature", out var node))
+        {
+            return (false, null);
+        }
+
+        if (node is not JsonObject value)
+        {
+            return (true, null);
+        }
+
+        byte[] png;
+        try
+        {
+            png = Convert.FromBase64String(SyncPayload.Read<string>(value, "png") ?? string.Empty);
+        }
+        catch (FormatException)
+        {
+            throw new SyncValidationException("Die Unterschrift ist kein gültiges Bild.");
+        }
+
+        var at = SyncPayload.Read<DateTimeOffset?>(value, "signedAt") ?? now;
+        return (true, new DiarySignature(png, SyncPayload.Read<string>(value, "name") ?? string.Empty, at > now.AddMinutes(10) ? now : at));
+    }
 }
 
 /// <param name="LimitCmPercent">Grenzwert für die Belegreife, vom Server aus Bindemittel und Beheizung bestimmt.</param>
@@ -94,6 +162,13 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
         entry.SetWorkDetails(SyncPayload.Read<TimeOnly?>(op.Payload, "startTime"), SyncPayload.Read<TimeOnly?>(op.Payload, "endTime"),
             SyncPayload.Read<string>(op.Payload, "crew"), SyncPayload.Read<List<Guid>>(op.Payload, "photoFileIds") ?? [],
             SyncPayload.Read<List<Guid>>(op.Payload, "videoFileIds") ?? []);
+        entry.SetValues(SyncPayload.Read<Dictionary<string, JsonElement>>(op.Payload, "values"));
+        entry.SetJournal(DiaryPayload.Read(op.Payload, new DiaryJournal()));
+        if (DiaryPayload.Signature(op.Payload, clock.GetUtcNow()) is (true, var signature))
+        {
+            entry.Sign(signature);
+        }
+
         db.Add(entry);
         history.Record(bauakteId, BauakteHistoryActions.DiaryAdded, new Dictionary<string, string?> { ["day"] = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
         await autoStatus.TryStartAsync(bauakteId, BauakteAutoTrigger.Diary, cancellationToken);
@@ -121,7 +196,8 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
         }
 
         var changes = op.Payload["changes"] as JsonObject ?? new JsonObject();
-        var allowed = new HashSet<string> { "text", "weather", "temperatureCelsius", "workersPresent", "startTime", "endTime", "crew", "photoFileIds", "videoFileIds" };
+        var allowed = new HashSet<string> { "text", "weather", "temperatureCelsius", "workersPresent", "startTime", "endTime", "crew", "photoFileIds", "videoFileIds", "signature", "values" };
+        allowed.UnionWith(DiaryPayload.JournalFields);
         if (changes.Select(pair => pair.Key).FirstOrDefault(field => !allowed.Contains(field)) is { } invalid)
         {
             throw new SyncValidationException($"Das Feld „{invalid}“ kann nicht geändert werden.");
@@ -139,6 +215,17 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
             changes.ContainsKey("crew") ? SyncPayload.Read<string>(changes, "crew") : entry.Crew,
             changes.ContainsKey("photoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "photoFileIds") ?? [] : entry.PhotoFileIds,
             changes.ContainsKey("videoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "videoFileIds") ?? [] : null);
+        if (changes.ContainsKey("values"))
+        {
+            entry.SetValues(SyncPayload.Read<Dictionary<string, JsonElement>>(changes, "values"));
+        }
+
+        entry.SetJournal(DiaryPayload.Read(changes, entry.Journal));
+        if (DiaryPayload.Signature(changes, clock.GetUtcNow()) is (true, var signature))
+        {
+            entry.Sign(signature);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return Applied(op, entry.Version, DiaryEntryDto.From(entry));
     }

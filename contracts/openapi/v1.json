@@ -651,6 +651,95 @@
         ]
       }
     },
+    "/api/v1/bauakten/{id}/diary/report.pdf": {
+      "get": {
+        "tags": [
+          "Ausdrucke"
+        ],
+        "summary": "Bautagebuch-Bericht als PDF; from/to (ohne: ganze Bauakte), kind=tagebuch|behinderungen, parts (Standard: alle): weather,worktime,staff,equipment,work,deliveries,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary; pagePerDay, store (in der Bauakte ablegen)",
+        "operationId": "DiaryReportPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parts",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagePerDay",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bauakten/{id}/letters": {
       "post": {
         "tags": [
@@ -44645,6 +44734,49 @@
           }
         }
       },
+      "DiaryDelivery": {
+        "required": [
+          "material"
+        ],
+        "type": "object",
+        "properties": {
+          "material": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "DiaryEntryDto": {
         "required": [
           "id",
@@ -44758,6 +44890,167 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "temperatureNoonCelsius": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "precipitation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiaryPrecipitation"
+              }
+            ]
+          },
+          "wind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiaryWind"
+              }
+            ]
+          },
+          "staff": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiaryStaff"
+            }
+          },
+          "equipment": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "work": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiaryWork"
+            }
+          },
+          "deliveries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiaryDelivery"
+            }
+          },
+          "hindrances": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hindranceNotice": {
+            "type": "boolean",
+            "default": false
+          },
+          "concerns": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incidents": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visitors": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasSignature": {
+            "type": "boolean",
+            "default": false
+          },
+          "signedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "values": {
+            "type": [
+              "null",
+              "object"
+            ]
+          }
+        }
+      },
+      "DiaryPrecipitation": {
+        "enum": [
+          "none",
+          "light",
+          "moderate",
+          "heavy",
+          null
+        ]
+      },
+      "DiaryStaff": {
+        "required": [
+          "userId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -44771,6 +45064,60 @@
           "wind",
           null
         ]
+      },
+      "DiaryWind": {
+        "enum": [
+          "calm",
+          "light",
+          "strong",
+          "storm",
+          null
+        ]
+      },
+      "DiaryWork": {
+        "required": [
+          "roomId",
+          "room"
+        ],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "room": {
+            "type": "string"
+          },
+          "areaSquareMeters": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "screedType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thicknessMm": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "DirectoryUser": {
         "required": [
@@ -47471,6 +47818,19 @@
               "null",
               "string"
             ]
+          },
+          "inactive": {
+            "type": "boolean",
+            "default": false
+          },
+          "objectTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

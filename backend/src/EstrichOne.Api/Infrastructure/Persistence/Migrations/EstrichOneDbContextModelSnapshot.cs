@@ -2506,6 +2506,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("bauakte_id");
 
+                    b.Property<string>("Concerns")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("concerns");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -2523,6 +2528,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<string>("Deliveries")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("deliveries");
+
                     b.Property<DateTimeOffset?>("EditedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("edited_at");
@@ -2531,10 +2541,57 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("end_time");
 
+                    b.PrimitiveCollection<List<string>>("Equipment")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("equipment");
+
+                    b.Property<bool>("HindranceNotice")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hindrance_notice");
+
+                    b.Property<string>("Hindrances")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("hindrances");
+
+                    b.Property<string>("Incidents")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("incidents");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("instructions");
+
                     b.PrimitiveCollection<List<Guid>>("PhotoFileIds")
                         .IsRequired()
                         .HasColumnType("uuid[]")
                         .HasColumnName("photo_file_ids");
+
+                    b.Property<string>("Precipitation")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("precipitation");
+
+                    b.Property<byte[]>("SignaturePng")
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature_png");
+
+                    b.Property<DateTimeOffset?>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<string>("SignedByName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("signed_by_name");
+
+                    b.Property<string>("Staff")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("staff");
 
                     b.Property<TimeOnly?>("StartTime")
                         .HasColumnType("time without time zone")
@@ -2543,6 +2600,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<int?>("TemperatureCelsius")
                         .HasColumnType("integer")
                         .HasColumnName("temperature_celsius");
+
+                    b.Property<int?>("TemperatureNoonCelsius")
+                        .HasColumnType("integer")
+                        .HasColumnName("temperature_noon_celsius");
 
                     b.Property<string>("Text")
                         .IsRequired()
@@ -2554,6 +2615,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -2564,10 +2630,25 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("video_file_ids");
 
+                    b.Property<string>("Visitors")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("visitors");
+
                     b.Property<string>("Weather")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("weather");
+
+                    b.Property<string>("Wind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("wind");
+
+                    b.Property<string>("Work")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("work");
 
                     b.Property<int?>("WorkersPresent")
                         .HasColumnType("integer")
