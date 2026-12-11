@@ -125,7 +125,7 @@ internal sealed class BauakteReportBuilder(
             .Distinct().ToList();
         var names = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
 
-        // Seite 1: Bauvorhaben als Titel, darunter Steckbrief, Bemerkungen und alle übrigen Basisdaten (Bauakte-Bericht mit Übersicht)
+        // Seite 1: Bauvorhaben als Titel, darunter Steckbrief, Kennwerte und alle übrigen Basisdaten (Bauakte-Bericht mit Übersicht)
         // oder nur die Eckdaten (Erstbegehungsprotokoll, Auszüge ohne Übersicht).
         var baseData = inspectionId is null && parts.Contains("uebersicht");
         var videoCount = photos.Count(p => p.Kind == FileKind.Video);
@@ -387,7 +387,7 @@ internal sealed class BauakteReportBuilder(
         DecorateSheet(section, pdfCompany, title, [("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer"), ("Angelegt am", Date(DateOnly.FromDateTime(created.DateTime)))]);
         var width = Usable(section);
         PdfForm.Title(section, width, info.Title);
-        Note(section, $"Angaben bei der Anlage der Bauakte am {created:dd.MM.yyyy} um {created:HH\\:mm} Uhr durch {info.CreatedByName}.");
+        Note(section, $"Angaben, die bei der Anlage der Bauakte erfasst wurden. Protokoll erstellt am {PdfReport.DateTime(clock.GetUtcNow())} Uhr.");
         var (render, photoIds) = await BaseDataAsync(info, cancellationToken, creation: true);
         render(section, width, null);
         var day = created.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
@@ -475,19 +475,20 @@ internal sealed class BauakteReportBuilder(
     }
 
     /// <summary>
-    /// Basisdaten auf Seite 1 des Bauakte-Berichts im Stil eines ERP-Lieferscheins: oben der Steckbrief als zweispaltiges Feldraster
-    /// (Nummer, Status, Baustelle, Kunde, Ansprechpartner vor Ort, Zuständig, Ausführung, Wunschtermin, nächster Einsatz, Fläche, Estrich,
-    /// Heizestrich, offene Punkte, Belegreife), danach immer der Block „Bemerkungen“ (auch leer), dann „Baustellenbedingungen“ (Zugang, Anlieferung,
-    /// Mischplatz mit kleinen Fotos, Wasser, Strom, Restsand; <see cref="SiteConditions"/>), dann alle übrigen Stammdaten in Abschnitten mit Kopf
-    /// und Linie: Bauvorhaben, Baustelle, Kunde, Beteiligte, Flächen nach Geschoss, Termine und Prüfungen, Kennwerte, Lexware Office, Erfassung.
+    /// Basisdaten auf Seite 1 des Bauakte-Berichts im Stil eines ERP-Lieferscheins, in der Reihenfolge, in der ein Estrichleger liest:
+    /// oben der Steckbrief als zweispaltiges Feldraster (Wichtigste Angaben, Status, Baustelle, Kunde, Ansprechpartner vor Ort, Zuständig,
+    /// Ausführung, Wunschtermin, nächster Einsatz, Fläche, Estrich, Heizestrich, offene Punkte, Belegreife), direkt darunter die Kennwerte
+    /// (Gruppen und Reihenfolge des Formulars) und die Flächen nach Geschoss, dann Termine und Prüfungen, Baustellenbedingungen (Zugang,
+    /// Anlieferung, Mischplatz mit kleinen Fotos, Wasser, Strom, Restsand; <see cref="SiteConditions"/>) und Baustelle, Kunde und Beteiligte,
+    /// die übrigen Angaben zum Bauvorhaben, Bemerkungen (im Bericht immer, auch leer), Lexware Office und Erfassung.
     /// Jede Angabe steht nur einmal; leere Angaben entfallen, „nicht erfasst“ nur dort, wo das Fehlen auf der Baustelle zählt.
     /// Einsatzplanung, Aufgaben und Mängel und Lexware Office nur mit eingeschaltetem Modul und Leserecht, Erstbegehung und Belegreife nur
     /// mit Modul. Preise und Beträge enthält die Seite nicht.
     /// </summary>
     /// <param name="creation">
     /// Anlageprotokoll: nur die bei der Anlage erfassten Angaben, unabhängig von den Rechten eines Benutzers (läuft im Hintergrund).
-    /// Ohne Einsatzplanung, Aufgaben und Mängel, Prüfungen und Lexware Office; „Status“ heißt „Angelegt als“, die Fotos zum Mischplatz
-    /// erscheinen groß mit Beschriftung.
+    /// Ohne Einsatzplanung, Aufgaben und Mängel, Prüfungen und Lexware Office; „Status“ heißt „Angelegt als“, Anlage und Erstellung stehen
+    /// im Steckbrief, Bemerkungen nur mit Inhalt, die Fotos zum Mischplatz erscheinen zum Schluss groß mit Beschriftung.
     /// </param>
     /// <returns>Ausgabe und die IDs der vollständig hochgeladenen Fotos zum Mischplatz, die eingeflossen sind.</returns>
     private async Task<(Action<Section, double, string?> Render, IReadOnlyList<Guid> MixingPhotoIds)> BaseDataAsync(BauakteReportInfo info,
@@ -739,6 +740,23 @@ internal sealed class BauakteReportBuilder(
             dates.Add(new("Erstbegehung", Join("\n", "nicht erforderlich", creationWaiver.Reason is null ? null : $"Begründung: {creationWaiver.Reason}")));
         }
 
+        // Anlageprotokoll: Der Steckbrief nennt nur, was und für wen angelegt wurde (Art, Baustelle, Kunde, Ansprechpartner, Zuständig, Anlage).
+        // Die Wichtigsten Angaben stehen vorne in den Kennwerten, Termine (Wunschtermin, Ausführung) im Block „Termine“.
+        var leading = new List<Field>();
+        if (creation)
+        {
+            var dateLabels = keyFields.Where(f => f.Type == "date").Select(f => f.Label).Append(period.Label).Append("Wunschtermin")
+                .ToHashSet(StringComparer.Ordinal);
+            dates.InsertRange(0, profile.Where(f => dateLabels.Contains(f.Label)));
+            leading.AddRange(key.Where(f => !dateLabels.Contains(f.Label)));
+            leading.AddRange(profile.Where(f => f.Label is "Fläche" or "Estrich" or "Heizestrich"));
+            profile =
+            [
+                .. profile.Where(f => f.Label is "Angelegt als" or "Baustelle" or "Kunde" or "Ansprechpartner vor Ort" or "Zuständig"),
+                new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
+            ];
+        }
+
         // Flächen nach Geschoss und Estrich (Tabelle mit Summe) und Kennzahlen der Räume
         var floors = rooms.GroupBy(r => (Floor: r.Floor ?? string.Empty, Screed: r.ScreedType ?? string.Empty))
             .Select(g => (g.Key.Floor, g.Key.Screed, Count: g.Count(), Area: g.Sum(r => r.AreaSquareMeters ?? 0), Heated: g.Where(r => r.UnderfloorHeating).Sum(r => r.AreaSquareMeters ?? 0)))
@@ -757,31 +775,53 @@ internal sealed class BauakteReportBuilder(
             lexware = await lexwareLinks.GetAsync(info.Id, data?.Customer?.Id, cancellationToken);
         }
 
+        // Reihenfolge, wie ein Estrichleger liest: Steckbrief, Kennwerte (Aufbau laut Formular, Flächen), Termine, Baustellenbedingungen,
+        // Kunde und Beteiligte, übrige Basisdaten, Bemerkungen; im Anlageprotokoll zuletzt die Fotos zum Mischplatz.
         void Render(Section section, double width, string? content)
         {
             SectionHead(section, "Steckbrief");
             AddFields(section, width, profile);
 
-            SectionHead(section, "Bemerkungen");
-            if (Filled(remarks).Count == 0)
+            if (Filled(leading).Count > 0 || figures.Any(f => Filled(f.Items).Count > 0))
             {
-                Note(section, "Keine Bemerkungen");
-            }
-            else
-            {
-                AddFields(section, width, remarks, columns: 1);
+                SectionHead(section, "Kennwerte");
+                AddFields(section, width, leading);
+                var first = Filled(leading).Count == 0;
+                foreach (var (group, items) in figures.Where(f => Filled(f.Items).Count > 0))
+                {
+                    var sub = SubHead(section, group);
+                    if (first)
+                    {
+                        sub.Format.SpaceBefore = Unit.FromPoint(2);
+                        first = false;
+                    }
+
+                    AddFields(section, width, items);
+                }
             }
 
-            if (conditions.Count > 0 || mixingPhotos.Count > 0 || mixingLarge.Count > 0)
+            if (floors.Count > 0)
+            {
+                SectionHead(section, "Flächen nach Geschoss");
+                var table = AddPositions(section, new("Geschoss", 2.6), new("Estrich", 4.4), new("Räume", 2.0, true), new("Fläche", 3.5, true),
+                    new("davon Heizestrich", 4.0, true));
+                foreach (var f in floors)
+                {
+                    AddPosition(table, f.Floor, f.Screed, f.Count.ToString(German), $"{Number(f.Area)} m²", f.Heated > 0 ? $"{Number(f.Heated)} m²" : null);
+                }
+
+                AddSum(table, "Summe", null, rooms.Count.ToString(German), $"{Number(floors.Sum(f => f.Area))} m²", $"{Number(floors.Sum(f => f.Heated))} m²");
+                Space(section, 2);
+                AddFields(section, width, roomFacts);
+            }
+
+            Block(creation ? "Termine" : "Termine und Prüfungen", dates);
+
+            if (conditions.Count > 0 || mixingPhotos.Count > 0)
             {
                 SectionHead(section, "Baustellenbedingungen");
                 AddFields(section, width, conditions);
-                if (mixingLarge.Count > 0)
-                {
-                    SubHead(section, "Fotos zum Mischplatz");
-                    ReportPhotos.AddGrid(section, width, systemSettings.Pdf.PhotosPerRow, mixingLarge);
-                }
-                else if (mixingPhotos.Count > 0)
+                if (mixingPhotos.Count > 0)
                 {
                     // Kleine Vorschaubilder in einer Reihe (wie im Bautagebuch); die großen Fotos stehen unter „Fotos“.
                     SubHead(section, "Fotos zum Mischplatz");
@@ -809,7 +849,6 @@ internal sealed class BauakteReportBuilder(
                 }
             }
 
-            Block("Bauvorhaben", project);
             Block("Baustelle", site);
             if (customer.Count > 0 || persons.Count > 0)
             {
@@ -842,36 +881,19 @@ internal sealed class BauakteReportBuilder(
                 Close(section, table);
             }
 
-            if (floors.Count > 0)
+            Block("Bauvorhaben", project);
+
+            // Bemerkungen: im Bauakte-Bericht immer als eigener Block (auch leer), im Anlageprotokoll nur mit Inhalt.
+            if (!creation || Filled(remarks).Count > 0)
             {
-                SectionHead(section, "Flächen nach Geschoss");
-                var table = AddPositions(section, new("Geschoss", 2.6), new("Estrich", 4.4), new("Räume", 2.0, true), new("Fläche", 3.5, true),
-                    new("davon Heizestrich", 4.0, true));
-                foreach (var f in floors)
+                SectionHead(section, "Bemerkungen");
+                if (Filled(remarks).Count == 0)
                 {
-                    AddPosition(table, f.Floor, f.Screed, f.Count.ToString(German), $"{Number(f.Area)} m²", f.Heated > 0 ? $"{Number(f.Heated)} m²" : null);
+                    Note(section, "Keine Bemerkungen");
                 }
-
-                AddSum(table, "Summe", null, rooms.Count.ToString(German), $"{Number(floors.Sum(f => f.Area))} m²", $"{Number(floors.Sum(f => f.Heated))} m²");
-                Space(section, 2);
-                AddFields(section, width, roomFacts);
-            }
-
-            Block("Termine und Prüfungen", dates);
-            if (figures.Any(f => Filled(f.Items).Count > 0))
-            {
-                SectionHead(section, "Kennwerte");
-                var first = true;
-                foreach (var (group, items) in figures.Where(f => Filled(f.Items).Count > 0))
+                else
                 {
-                    var sub = SubHead(section, group);
-                    if (first)
-                    {
-                        sub.Format.SpaceBefore = Unit.FromPoint(2);
-                        first = false;
-                    }
-
-                    AddFields(section, width, items);
+                    AddFields(section, width, remarks, columns: 1);
                 }
             }
 
@@ -896,18 +918,24 @@ internal sealed class BauakteReportBuilder(
                 }
             }
 
-            Block("Erfassung", creation
-                ?
-                [
-                    new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
-                    new("Protokoll erstellt", PdfReport.DateTime(clock.GetUtcNow())),
-                ]
-                :
+            // Anlageprotokoll: Die Anlage steht im Steckbrief, die Fotos zum Mischplatz groß mit Beschriftung zum Schluss.
+            if (creation)
+            {
+                if (mixingLarge.Count > 0)
+                {
+                    SectionHead(section, "Fotos zum Mischplatz");
+                    ReportPhotos.AddGrid(section, width, systemSettings.Pdf.PhotosPerRow, mixingLarge);
+                }
+            }
+            else
+            {
+                Block("Erfassung",
                 [
                     new("Angelegt", $"{PdfReport.DateTime(info.CreatedAt)}\nvon {info.CreatedByName}"),
                     new("Zuletzt geändert", data is null ? null : PdfReport.DateTime(data.UpdatedAt)),
                     new("Inhalt", content),
                 ]);
+            }
 
             void Block(string title, List<Field> fields)
             {
