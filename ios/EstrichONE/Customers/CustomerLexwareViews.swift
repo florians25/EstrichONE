@@ -176,9 +176,7 @@ struct CustomerLexwareSections: View {
     private func statusSection(_ data: CustomerLexware) -> some View {
         let link = data.linkStatus
         Section {
-            LabeledContent("Verknüpfung") {
-                Text(link.text).foregroundStyle(link.tone.color)
-            }
+            ValueRow("Verknüpfung", value: link.text, symbol: "link", valueColor: link.tone.color, copyable: false)
             .id("customerLexware")
             .accessibilityIdentifier("customerLexwareLink")
             // Meldungen hängen an dieser einen Zeile: am Abschnitt würden sie je Zeile wiederholt und sofort geschlossen.
@@ -188,25 +186,25 @@ struct CustomerLexwareSections: View {
                 Text(loader.message ?? "")
             }
             if let contact = data.link {
-                LabeledContent("Kontakt in Lexware", value: contact.name ?? "Lexware-Kontakt")
-                LabeledContent("Kundennummer in Lexware", value: contact.number ?? "ohne Kundennummer")
+                ValueRow("Kontakt in Lexware", value: contact.name ?? "Lexware-Kontakt", symbol: "person.crop.circle")
+                ValueRow("Kundennummer in Lexware", value: contact.number ?? "ohne Kundennummer", symbol: "number")
                     .accessibilityIdentifier("customerLexwareNumber")
-                LabeledContent("Herkunft", value: CustomerLexwarePresentation.originText(contact.origin))
+                ValueRow("Herkunft", value: CustomerLexwarePresentation.originText(contact.origin), symbol: "arrow.down.circle", copyable: false)
                 let since = Lexware.date(contact.linkedAt)
                 if !since.isEmpty {
-                    LabeledContent("Verknüpft seit", value: since)
+                    ValueRow("Verknüpft seit", value: since, symbol: "calendar")
                 }
             }
-            stateRow("Abgleich", CustomerLexwarePresentation.syncSwitch(syncEnabled: data.syncOn, linked: data.link != nil))
+            stateRow("Abgleich", symbol: "arrow.triangle.2.circlepath", CustomerLexwarePresentation.syncSwitch(syncEnabled: data.syncOn, linked: data.link != nil))
                 .accessibilityIdentifier("customerLexwareSync")
             let change = CustomerLexwarePresentation.change(data.link == nil ? nil : data.sync)
             if !change.text.isEmpty {
-                stateRow("Änderungsabgleich", change)
+                stateRow("Änderungsabgleich", symbol: "arrow.left.arrow.right", change)
                     .accessibilityIdentifier("customerLexwareChange")
             }
             let creation = CustomerLexwarePresentation.creation(data)
             if !creation.text.isEmpty {
-                stateRow("Anlage", creation)
+                stateRow("Anlage", symbol: "plus.circle", creation)
                 if creation.retry {
                     actionButton("Erneut versuchen", "arrow.clockwise", .retry)
                 }
@@ -314,20 +312,9 @@ struct CustomerLexwareSections: View {
         }
     }
 
-    private func stateRow(_ label: String, _ state: LexwareStateText) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(label)
-                Spacer(minLength: 8)
-                Text(state.text)
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(state.tone.color)
-            }
-            if !state.hint.isEmpty {
-                Text(state.hint).font(.footnote).foregroundStyle(Color.secondary)
-            }
-        }
-        .accessibilityElement(children: .combine)
+    /// Stand wie alle Angaben der Kundenkarte (`ValueRow`): Bezeichnung oben, Stand darunter, Hinweis als Zusatz.
+    private func stateRow(_ label: String, symbol: String, _ state: LexwareStateText) -> some View {
+        ValueRow(label, value: state.text, symbol: symbol, valueColor: state.tone.color, note: state.hint.isEmpty ? nil : state.hint, copyable: false)
     }
 
     private func valueLine(_ side: String, _ value: String?) -> some View {

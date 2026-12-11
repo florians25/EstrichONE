@@ -255,25 +255,18 @@ struct LexwareBauakteSections: View {
         Group {
             if let contact = data.contact {
                 Section("Lexware Office") {
-                    row("Kontakt in Lexware", contact.name ?? "Lexware-Kontakt", differs: Lexware.differs(contact, "name"))
+                    row("Kontakt in Lexware", contact.name ?? "Lexware-Kontakt", symbol: "person.crop.circle", differs: Lexware.differs(contact, "name"))
                         .accessibilityIdentifier("lexwareContactRow")
-                LabeledContent("Kundennummer in Lexware", value: contact.number ?? "ohne Kundennummer")
+                ValueRow("Kundennummer in Lexware", value: contact.number ?? "ohne Kundennummer", symbol: "number")
                 if !Lexware.address(contact).isEmpty {
-                    row("Rechnungsanschrift", Lexware.address(contact), differs: Lexware.differs(contact, "street", "postalCode", "city"))
+                    row("Rechnungsanschrift", Lexware.address(contact), symbol: "mappin.and.ellipse", differs: Lexware.differs(contact, "street", "postalCode", "city"))
                 }
                 if let email = contact.email, !email.isEmpty {
-                    row("E-Mail", email, differs: Lexware.differs(contact, "email"))
+                    row("E-Mail", email, symbol: "envelope", differs: Lexware.differs(contact, "email"))
                 }
                 if !Lexware.syncText(contact.sync).isEmpty {
-                    LabeledContent("Abgleich") {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(Lexware.syncText(contact.sync))
-                                .foregroundStyle(Lexware.syncTone(contact.sync).color)
-                            if let at = Lexware.syncedAt(contact.sync) {
-                                Text(at).font(.footnote).foregroundStyle(Color.secondary)
-                            }
-                        }
-                    }
+                    ValueRow("Abgleich", value: Lexware.syncText(contact.sync), symbol: "arrow.triangle.2.circlepath",
+                             valueColor: Lexware.syncTone(contact.sync).color, note: Lexware.syncedAt(contact.sync), copyable: false)
                 }
                 }
             }
@@ -339,15 +332,9 @@ struct LexwareBauakteSections: View {
         }
     }
 
-    private func row(_ label: String, _ value: String, differs: Bool) -> some View {
-        LabeledContent(label) {
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(value)
-                if differs {
-                    Text(Lexware.differsText).font(.footnote).foregroundStyle(Color.secondary)
-                }
-            }
-        }
+    /// Angabe aus Lexware Office wie alle Angaben der Bauakte (`ValueRow`), Abweichung als Zusatz darunter.
+    private func row(_ label: String, _ value: String, symbol: String, differs: Bool) -> some View {
+        ValueRow(label, value: value, symbol: symbol, note: differs ? Lexware.differsText : nil)
     }
 
     private func voucherRow(_ voucher: LexwareVoucher) -> some View {

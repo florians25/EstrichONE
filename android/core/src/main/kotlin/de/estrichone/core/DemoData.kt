@@ -185,7 +185,7 @@ object DemoData {
             mapOf("objectType" to "efh", "floors" to "EG, OG", "totalArea" to 142.5, "priority" to "normal", "screedType" to "ct", "construction" to "heated",
                 "nominalThicknessMm" to 65, "strengthClass" to "C25-F4", "underfloorHeating" to true, "heatingType" to "water", "insulation" to "EPS 035 DEO",
                 "insulationThicknessMm" to 40, "waterOnSite" to true, "powerOnSite" to true,
-                "desiredDate" to day(2), "buildingAccess" to "Haustür, Schlüssel bei Familie Huber", "mixingSite" to "Hofeinfahrt links neben der Garage",
+                "desiredDate" to day(2), "buildingAccess" to "Haustür an der Rückseite, Schlüssel bei Familie Huber gegenüber, bitte vorher klingeln", "mixingSite" to "Hofeinfahrt links neben der Garage, genug Platz für Silo und Mischpumpe",
                 "mixingSitePhotoIds" to listOf("0193a1b2-de00-7000-8000-00000000a005"), "semiTrailerAccess" to false, "semiTrailerNote" to "Wendehammer zu eng, Anlieferung mit Dreiachser",
                 "waterOnSiteLocation" to "Außenhahn an der Garage", "powerOnSiteLocation" to "Baustromverteiler an der Einfahrt", "residualSand" to "bigPack"),
             -2, 3, mapOf("latitude" to 48.5372, "longitude" to 12.1521, "description" to "Heizestrich CT-C25-F4, 65 mm, EG und OG",

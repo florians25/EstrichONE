@@ -284,7 +284,7 @@ public struct FormSchema: Equatable, Sendable {
                 : number.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "de_DE")))
             return [text, field.unit].compactMap { $0 }.joined(separator: " ")
         case let .bool(flag):
-            return short ? (flag ? field.label : nil) : (flag ? "ja" : "nein")
+            return short ? (flag ? field.label : nil) : (flag ? "Ja" : "Nein")
         default:
             return nil
         }

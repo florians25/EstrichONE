@@ -271,12 +271,13 @@ struct BauakteDetailView: View {
             .scrolledPastHeader($showsNavigationTitle)
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
             .task(id: loaded) {
-                // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office) bzw. unten (Kontakte, Aufgaben, Verlauf).
+                // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office), Baustellenbedingungen bzw. unten (Kontakte, Aufgaben, Verlauf).
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
-                    : shotScene == "bauakte-material" ? "materialSection" : nil else { return }
+                    : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
-                proxy.scrollTo(target, anchor: .top)
+                // Baustellenbedingungen mit Überschrift im Bild (nicht unter der Navigationsleiste).
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : .top)
             }
         }
     }
@@ -789,23 +790,16 @@ struct BauakteDetailView: View {
                     Button {
                         quickField = field
                     } label: {
-                        LabeledContent(item.label) {
-                            HStack(spacing: Space.s) {
-                                if item.value.isEmpty {
-                                    Text("Keine Angabe").foregroundStyle(Theme.textTertiary)
-                                } else {
-                                    Text(item.value).foregroundStyle(Theme.textPrimary)
-                                }
-                                if field != nil {
-                                    Image(systemName: "pencil")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Theme.textTertiary)
-                                        .accessibilityHidden(true)
-                                }
+                        // Bezeichnung über Wert wie in allen Detailansichten (`ValueRow`), Stift rechts.
+                        ValueRow(item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol ?? "list.bullet",
+                                 valueColor: item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary, copyable: !item.value.isEmpty) {
+                            if field != nil {
+                                Image(systemName: "pencil")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.textTertiary)
+                                    .accessibilityHidden(true)
                             }
                         }
-                        .frame(minHeight: Size.minTap)
-                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(field == nil)
