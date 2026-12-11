@@ -291,6 +291,24 @@ export interface DiaryEntry {
   photoFileIds: string[] | null;
   /** Videos des Tages (ältere Server liefern das Feld nicht). */
   videoFileIds?: string[] | null;
+  temperatureNoonCelsius?: number | null;
+  precipitation?: import("./diary").DiaryPrecipitation | null;
+  wind?: import("./diary").DiaryWind | null;
+  staff?: import("./diary").DiaryStaff[] | null;
+  equipment?: string[] | null;
+  work?: import("./diary").DiaryWork[] | null;
+  deliveries?: import("./diary").DiaryDelivery[] | null;
+  hindrances?: string | null;
+  hindranceNotice?: boolean;
+  concerns?: string | null;
+  incidents?: string | null;
+  instructions?: string | null;
+  visitors?: string | null;
+  hasSignature?: boolean;
+  signedByName?: string | null;
+  signedAt?: string | null;
+  /** Werte der eigenen Felder (Formular „Bautagebuch“ in den Stammdaten). */
+  values?: Record<string, unknown> | null;
 }
 
 export type CheckResult = "ok" | "notOk" | "notApplicable";

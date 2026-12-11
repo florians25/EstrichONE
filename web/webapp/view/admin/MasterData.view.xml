@@ -119,7 +119,7 @@
 									<Column><Text text="Feld"/></Column>
 									<Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Typ"/></Column>
 									<Column width="4.5rem" hAlign="Center"><Text text="Pflicht"/></Column>
-									<Column width="4.5rem" hAlign="Center"><Text text="{= ${view>/entry/form} === 'erstbegehung' ? 'Fotos' : 'Badge' }"/></Column>
+									<Column width="4.5rem" hAlign="Center"><Text text="{= ${view>/entry/form} === 'erstbegehung' ? 'Fotos' : ${view>/entry/form} === 'bautagebuch' ? 'Aktiv' : 'Badge' }"/></Column>
 									<Column width="10rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
 								</columns>
 								<items>

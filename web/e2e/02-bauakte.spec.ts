@@ -319,13 +319,17 @@ test('Baustellendokumentation: Tagesbericht mit Arbeitszeit, Kolonne und Fotos, 
   await openSection(page, 'Dokumentation');
   await page.getByRole('button', { name: 'Tagesbericht erfassen' }).click();
   const diary = page.getByRole('dialog', { name: 'Tagesbericht erfassen' });
-  await choose(page, diary.getByLabel('Wetter'), 'Regen');
-  await diary.getByLabel('Temperatur').fill('9');
-  await diary.getByLabel('Arbeitsende').fill('15:30');
+  await diary.locator('#diaryDlgWeather').getByRole('option', { name: 'Regen', exact: true }).click();
+  await diary.locator('#diaryDlgTempMorning input').fill('9');
+  await diary.locator('#diaryDlgEnd input').fill('15:30');
   await diary.getByRole('combobox', { name: 'Kolonne' }).fill('Kolonne Nord');
-  await diary.getByLabel('Anwesende').fill('3');
-  await diary.getByLabel('Was wurde gemacht?').fill('Heizestrich im EG eingebracht, 65 mm');
-  await choose(page, diary.getByLabel('Fotos und Videos'), 'Randdämmung Bad OG');
+  // Personal vor Ort: drei Personen mit Stunden aus der Arbeitszeit.
+  for (const name of ['Max Demo', 'Erika Beispiel', 'Paul Muster']) {
+    await diary.locator('#diaryDlgStaff').getByRole('button', { name: 'Person' }).click();
+    await diary.locator('#diaryDlgStaff input[placeholder="Name"]').last().fill(name);
+  }
+  await diary.locator('#diaryDlgText textarea').fill('Heizestrich im EG eingebracht, 65 mm');
+  await choose(page, diary.getByLabel('Fotos, Videos und Sprachnotizen'), 'Randdämmung Bad OG');
   // Neues Foto direkt im Tagesbericht hochladen: landet in der Bauakte und ist gleich ausgewählt.
   const chooser = page.waitForEvent('filechooser');
   await diary.getByRole('button', { name: 'Foto oder Video hinzufügen' }).click();
@@ -337,6 +341,7 @@ test('Baustellendokumentation: Tagesbericht mit Arbeitszeit, Kolonne und Fotos, 
   await expect(toast(page)).toContainText('Tagesbericht erfasst');
   const entry = page.locator('#diaryList, [id$=diaryList]').getByRole('listitem').filter({ hasText: 'Heizestrich im EG eingebracht' });
   await expect(entry).toContainText('Regen, 9 °C, 3 anwesend');
+  await expect(entry).toContainText('3 Personen, 24 Std.');
   await expect(entry).toContainText('07:00 bis 15:30');
   await expect(entry).toContainText('Kolonne Nord');
   await expect(entry.getByRole('button', { name: 'Randdämmung Bad OG' })).toBeVisible();

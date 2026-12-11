@@ -9,7 +9,7 @@ import type { Field } from "./forms";
 import type { BauakteDetail } from "./models";
 import type { BauakteProject } from "./project";
 
-export type SchemaFieldType = "text" | "textarea" | "number" | "integer" | "select" | "boolean" | "date" | "check";
+export type SchemaFieldType = "text" | "textarea" | "number" | "integer" | "select" | "boolean" | "date" | "check" | "time" | "photo" | "section";
 
 export interface SchemaField {
 	key: string;
@@ -28,6 +28,10 @@ export interface SchemaField {
 	showIf?: string | null;
 	/** Erstbegehung: Ziel in den Basisdaten (z. B. project.totalArea). */
 	target?: string | null;
+	/** Nur Bautagebuch: ausgeblendet (Werte bleiben erhalten). */
+	inactive?: boolean;
+	/** Nur Bautagebuch: nur für diese Objektarten der Bauakte (leer: alle). */
+	objectTypes?: string[] | null;
 }
 
 export interface SchemaGroup { key: string; label: string; fields: SchemaField[] }
