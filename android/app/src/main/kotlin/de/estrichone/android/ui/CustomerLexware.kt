@@ -282,16 +282,10 @@ private fun StatusCard(data: CustomerLexware, working: String?, onRetry: () -> U
     }
 }
 
+/** Stand wie alle Angaben der Kundenkarte ([ValueRow]): Bezeichnung oben, Stand darunter, Hinweis als Zusatz. */
 @Composable
 private fun StateRow(label: String, state: LexwareStateText, plain: Boolean = false) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
-            Text(state.text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End,
-                color = if (plain) MaterialTheme.colorScheme.onSurface else state.tone.color(), modifier = Modifier.weight(1.4f).padding(start = 8.dp))
-        }
-        if (state.hint.isNotEmpty()) Text(state.hint, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
-    }
+    ValueRow(label, state.text, valueColor = if (plain) androidx.compose.ui.graphics.Color.Unspecified else state.tone.color(), note = state.hint.takeIf { it.isNotEmpty() })
 }
 
 @Composable

@@ -263,6 +263,84 @@ extension DetailRow where Trailing == EmptyView {
     }
 }
 
+/// Eine Angabe in Detailansichten (Bauakte, Basisdaten, Baustellenbedingungen, Kundenkarte, Lexware Office): Symbol links,
+/// Bezeichnung klein und sekundär oben, Wert darunter in Primärschrift. Der Wert steht immer linksbündig unter der Bezeichnung
+/// und bricht vollständig um, ob kurz oder lang; so sehen alle Zeilen gleich aus und haben dieselben Abstände.
+/// VoiceOver liest „Bezeichnung: Wert“, langes Drücken bietet „Kopieren“. Rechts optional ein Zubehör (Stift, Route, Stern).
+struct ValueRow<Accessory: View>: View {
+    let label: String
+    let value: String
+    var symbol: String?
+    var tint: Color = Theme.accent
+    var valueColor: Color = Theme.textPrimary
+    /// Zusatz unter dem Wert (z. B. „weicht von EstrichONE ab“).
+    var note: String?
+    var copyable = true
+    let accessory: Accessory
+
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
+
+    init(_ label: String, value: String, symbol: String? = nil, tint: Color = Theme.accent, valueColor: Color = Theme.textPrimary,
+         note: String? = nil, copyable: Bool = true, @ViewBuilder accessory: () -> Accessory) {
+        self.label = label
+        self.value = value
+        self.symbol = symbol
+        self.tint = tint
+        self.valueColor = valueColor
+        self.note = note
+        self.copyable = copyable
+        self.accessory = accessory()
+    }
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(Typo.body)
+                        .foregroundStyle(tint)
+                        .frame(width: iconWidth)
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                        .font(Typo.subhead)
+                        .foregroundStyle(Theme.textSecondary)
+                    Text(value)
+                        .font(Typo.body)
+                        .foregroundStyle(valueColor)
+                    if let note {
+                        Text(note)
+                            .font(Typo.meta)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text([label + ": " + value, note].compactMap { $0 }.joined(separator: ", ")))
+            .contextMenu {
+                if copyable {
+                    Button("Kopieren", systemImage: "doc.on.doc") { UIPasteboard.general.string = value }
+                }
+            }
+            accessory
+        }
+        .padding(.vertical, Space.xxs)
+        .frame(minHeight: Size.minTap, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+extension ValueRow where Accessory == EmptyView {
+    init(_ label: String, value: String, symbol: String? = nil, tint: Color = Theme.accent, valueColor: Color = Theme.textPrimary,
+         note: String? = nil, copyable: Bool = true) {
+        self.init(label, value: value, symbol: symbol, tint: tint, valueColor: valueColor, note: note, copyable: copyable) { EmptyView() }
+    }
+}
+
 /// Beschriftung über Wert – für Kenndaten in Spalten.
 struct InfoItem: Identifiable, Equatable {
     let label: String

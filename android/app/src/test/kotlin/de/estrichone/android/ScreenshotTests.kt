@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -282,6 +283,12 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     @Test
     fun bauakte() = main("bauakte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH)))
+
+    /** Baustellenbedingungen der Bauakte: Bezeichnung über Wert, lange Hinweise linksbündig umbrochen. */
+    @Test
+    fun bauakteBedingungen() = scene("bauakte-bedingungen", Tab.Bauakten, {}, act = {
+        compose.onNodeWithTag("bauakteDetailList").performScrollToKey("conditions")
+    }) { listOf(Route.Bauakte(DemoData.EFH)) }
 
     @Test
     fun fotos() = main("fotos", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Photos)))

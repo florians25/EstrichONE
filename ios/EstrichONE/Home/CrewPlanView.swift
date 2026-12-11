@@ -395,20 +395,13 @@ struct DispatchView: View {
     private func peopleSection(_ plan: DayPlan) -> some View {
         if !plan.free.isEmpty || !plan.absent.isEmpty {
             Section {
+                // Namen unter der Bezeichnung, linksbündig umbrochen (`ValueRow`).
                 if !plan.free.isEmpty {
-                    LabeledContent {
-                        Text(plan.free.map(\.name).joined(separator: ", ")).multilineTextAlignment(.trailing)
-                    } label: {
-                        Label("Frei", systemImage: "person.badge.clock")
-                    }
+                    ValueRow("Frei", value: plan.free.map(\.name).joined(separator: ", "), symbol: "person.badge.clock")
                 }
                 if !plan.absent.isEmpty {
-                    LabeledContent {
-                        Text(plan.absent.map { "\($0.name) (\($0.absenceNote ?? "abwesend"))" }.joined(separator: ", "))
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        Label("Abwesend", systemImage: "person.fill.xmark")
-                    }
+                    ValueRow("Abwesend", value: plan.absent.map { "\($0.name) (\($0.absenceNote ?? "abwesend"))" }.joined(separator: ", "),
+                             symbol: "person.fill.xmark")
                 }
             } header: {
                 Text("Mitarbeiter")

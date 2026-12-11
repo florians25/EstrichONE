@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
 import de.estrichone.android.support.Links
@@ -84,15 +83,10 @@ internal fun LexwareTone.color(): Color = when (this) {
     LexwareTone.Neutral -> tones.textSecondary
 }
 
+/** Angabe aus Lexware Office wie alle Angaben der Bauakte ([ValueRow]): Bezeichnung oben, Wert darunter, Abweichung als Zusatz. */
 @Composable
 private fun LexwareRow(label: String, value: String, note: String? = null, valueColor: Color = Color.Unspecified) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
-        Column(Modifier.weight(1.4f).padding(start = 8.dp), horizontalAlignment = Alignment.End) {
-            Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, color = valueColor)
-            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, textAlign = TextAlign.End) }
-        }
-    }
+    ValueRow(label, value, valueColor = valueColor, note = note)
 }
 
 /**

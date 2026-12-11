@@ -736,11 +736,7 @@ struct HomeView: View {
                     }
                 }
                 if !plan.free.isEmpty {
-                    LabeledContent("Ohne Einsatz") {
-                        Text(plan.free.map(\.name).joined(separator: ", "))
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .font(.subheadline)
+                    ValueRow("Ohne Einsatz", value: plan.free.map(\.name).joined(separator: ", "), symbol: "person.badge.clock")
                 }
             } header: {
                 Text("Alle Einsätze heute")

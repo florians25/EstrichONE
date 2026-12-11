@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
-import androidx.compose.ui.text.style.TextAlign
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Image
@@ -299,7 +298,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
         }
     }) { padding ->
         androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly) {
-        LazyColumn(state = listState, contentPadding = padding.content(), modifier = Modifier.readable()) {
+        LazyColumn(state = listState, contentPadding = padding.content(), modifier = Modifier.readable().testTag("bauakteDetailList")) {
             if (viewOnly) {
                 item(key = "viewOnly") {
                     Banner(BauakteNotAssignedException.MESSAGE, Icons.Outlined.Visibility, MaterialTheme.colorScheme.primary, tones.infoSoft,
@@ -717,9 +716,10 @@ private fun KeyData(session: Session, b: Bauakte) {
         .mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
     val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to value(it) }
         else keyDataFirst(all.map { it.second to it.third }).take(de.estrichone.core.FormSchema.MAX_KEY_FIELDS)
+    // Schlüssel je Bezeichnung für das Symbol der Zeile.
+    val keyOf = all.associate { it.second to it.first }
     // Wunschtermin steht im Kopf, Baustellenbedingungen im eigenen Abschnitt.
     val rest = all.filter { it.first !in keyKeys && it.first !in de.estrichone.core.FormSchema.SITE_CONDITION_KEYS && it.first != "desiredDate" }
-        .map { it.second to it.third }
     val roomsText = if (rooms.isEmpty()) null else {
         val area = rooms.mapNotNull { it.area }.sum()
         listOfNotNull(if (rooms.size == 1) "1 Raum" else "${rooms.size} Räume",
@@ -735,19 +735,21 @@ private fun KeyData(session: Session, b: Bauakte) {
             RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id)) })
         }
         facts.forEachIndexed { index, (label, value) ->
-            if (index > 0) RowDivider(16.dp)
+            if (index > 0) RowDivider(56.dp)
             // Antippen ändert genau diese Angabe (wie auf iOS); alles andere über „Bearbeiten“ Schritt für Schritt.
             val field = if (schema != null && !viewOnlyFacts) keyFields.getOrNull(index) else null
-            KeyValueRow(label, value, onClick = field?.let { { quickField = it } })
+            val key = if (schema != null) keyFields.getOrNull(index)?.key else keyOf[label]
+            // Bezeichnung über Wert wie in allen Detailansichten (ValueRow); antippbar mit Stift.
+            ValueRow(label, value, icon = valueIcon(key), onClick = field?.let { { quickField = it } }, onClickLabel = "$label ändern",
+                trailing = {
+                    if (field != null) Icon(Icons.Filled.Edit, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 8.dp).size(16.dp))
+                })
         }
         roomsText?.let {
-            if (facts.isNotEmpty()) RowDivider(16.dp)
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { nav.push(Route.Area(b.id, AreaKind.Rooms)) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("Räume", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
-                Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1.4f).padding(start = 8.dp))
+            if (facts.isNotEmpty()) RowDivider(56.dp)
+            ValueRow("Räume", it, icon = valueIcon("rooms"), onClick = { nav.push(Route.Area(b.id, AreaKind.Rooms)) }, trailing = {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp))
-            }
+            })
         }
         if (schema != null && rest.isNotEmpty()) {
             RowDivider(16.dp)
@@ -756,9 +758,9 @@ private fun KeyData(session: Session, b: Bauakte) {
                     Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Zuklappen" else "Aufklappen",
                         tint = MaterialTheme.colorScheme.primary)
                 })
-            if (expanded) rest.forEach { (label, value) ->
-                RowDivider(16.dp)
-                KeyValueRow(label, value)
+            if (expanded) rest.forEach { (key, label, value) ->
+                RowDivider(56.dp)
+                ValueRow(label, value, icon = valueIcon(key))
             }
         }
     }
@@ -796,26 +798,16 @@ private fun SiteConditionsCard(session: Session, b: Bauakte) {
             RowItem("Baustellenbedingungen erfassen", titleColor = MaterialTheme.colorScheme.primary,
                 onClick = { if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions")) })
         }
+        // Bezeichnung über Wert, linksbündig und vollständig umbrochen, auch bei langen Hinweisen (ValueRow).
         lines.forEachIndexed { index, line ->
-            if (index > 0) RowDivider(16.dp)
-            KeyValueRow(line.label, line.value)
+            if (index > 0) RowDivider(56.dp)
+            ValueRow(line.label, line.value, Modifier.testTag("siteCondition-${line.key}"), icon = valueIcon(line.key),
+                valueColor = if (line.value == de.estrichone.core.SiteConditionLines.NOT_RECORDED) tones.textTertiary else androidx.compose.ui.graphics.Color.Unspecified)
         }
         if (mixing != null && ids.isNotEmpty()) {
             if (lines.isNotEmpty()) RowDivider(16.dp)
             Box(Modifier.padding(16.dp)) { FieldPhotosRow(session, b.id, mixing, ids, editable = false) {} }
         }
-    }
-}
-
-/** Bezeichnung links (sekundär), Wert rechts (betont): ruhige Tabellenzeile. */
-@Composable
-private fun KeyValueRow(label: String, value: String?, onClick: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onClick != null) Modifier.clickable(onClickLabel = "$label ändern", onClick = onClick) else Modifier)
-        .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(1f))
-        Text(value ?: "Keine Angabe", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End,
-            color = if (value == null) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1.4f).padding(start = 8.dp))
-        if (onClick != null) Icon(Icons.Filled.Edit, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 8.dp).size(16.dp))
     }
 }
 

@@ -22,8 +22,8 @@ struct SiteConditionsTests {
         project.residualSand = "bigPack"
         project.desiredDate = "2027-03-15"
         #expect(texts(project) == [
-            "Zugang zum Gebäude: Schlüssel beim Nachbarn", "Anlieferung: kein Sattelzug, Zufahrt nur bis 7,5 t", "Mischplatz: Hofeinfahrt links",
-            "Wasser vor Ort: ja, Außenhahn Garage", "Strom vor Ort: ja, Baustromverteiler Einfahrt", "Restsand: BigPack",
+            "Zugang zum Gebäude: Schlüssel beim Nachbarn", "Anlieferung: Kein Sattelzug, Zufahrt nur bis 7,5 t", "Mischplatz: Hofeinfahrt links",
+            "Wasser vor Ort: Ja, Außenhahn Garage", "Strom vor Ort: Ja, Baustromverteiler Einfahrt", "Restsand: BigPack",
         ])
         #expect(SiteConditions.desiredDateText(project) == "15.03.2027")
         #expect(SiteConditions.lines(project).filter { SiteConditions.crewKeys.contains($0.key) }.map(\.label)
@@ -38,12 +38,12 @@ struct SiteConditionsTests {
         project.residualSand = "silo"
         let lists = ValueLists([ValueListItem(list: "residualSand", key: "silo", label: "Silo")])
         #expect(texts(project, lists: lists) == [
-            "Anlieferung: Sattelzug möglich", "Mischplatz: 2 Fotos", "Wasser vor Ort: nicht erfasst", "Strom vor Ort: nicht erfasst", "Restsand: Silo",
+            "Anlieferung: Sattelzug möglich", "Mischplatz: 2 Fotos", "Wasser vor Ort: Nicht erfasst", "Strom vor Ort: Nicht erfasst", "Restsand: Silo",
         ])
 
         var power = BauakteProject()
         power.powerOnSite = false
-        #expect(texts(power) == ["Wasser vor Ort: nicht erfasst", "Strom vor Ort: nein"])
+        #expect(texts(power) == ["Wasser vor Ort: Nicht erfasst", "Strom vor Ort: Nein"])
 
         var empty = BauakteProject()
         empty.screedType = .ct

@@ -155,22 +155,9 @@ struct ProjectSection: View {
                                message: "Fläche, Estrichart, Dicke und Heizung der Baustelle für Kolonne und Büro.",
                                actionTitle: "Basisdaten erfassen", actionSymbol: "square.and.pencil", action: edit)
             } else {
-                // Wie in den Einstellungen: Bezeichnung links, Wert rechts, schnell zu überfliegen, auch mit großer Schrift.
+                // Bezeichnung über Wert, linksbündig: kurze und lange Werte sehen gleich aus (`ValueRow`).
                 ForEach(items, id: \.title) { item in
-                    LabeledContent {
-                        Text(item.value)
-                            .font(Typo.body)
-                            .foregroundStyle(Theme.textPrimary)
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        Label {
-                            Text(item.title).foregroundStyle(Theme.textSecondary)
-                        } icon: {
-                            Image(systemName: item.symbol).foregroundStyle(Theme.accent)
-                        }
-                    }
-                    .font(Typo.body)
-                    .accessibilityElement(children: .combine)
+                    ValueRow(item.title, value: item.value, symbol: item.symbol)
                 }
                 ForEach(texts) { item in
                     FreeTextBlock(title: item.title, text: item.text, symbol: item.symbol)
@@ -235,7 +222,7 @@ struct ProjectSection: View {
             ("Aufbau", project.construction?.title, "square.3.layers.3d"),
             ("Nenndicke", project.nominalThicknessMm.map { "\($0) mm" }, "ruler"),
             ("Festigkeit", project.strengthClass, "scalemass"),
-            ("Fußbodenheizung", project.underfloorHeating.map { $0 ? ["ja", project.heatingType].compactMap { $0 }.joined(separator: ", ") : "nein" }, "flame"),
+            ("Fußbodenheizung", project.underfloorHeating.map { $0 ? ["Ja", project.heatingType].compactMap { $0 }.joined(separator: ", ") : "Nein" }, "flame"),
             ("Dämmung", [project.insulation, project.insulationThicknessMm.map { "\($0) mm" }].compactMap { $0 }.joined(separator: ", "), "square.split.1x2"),
             ("Priorität", project.priority?.title, "flag"),
         ]
@@ -525,22 +512,13 @@ struct SiteConditionsSection: View {
                     Button("Baustellenbedingungen erfassen", systemImage: "pencil", action: edit)
                         .frame(minHeight: Size.minTap)
                 }
+                // Bezeichnung über Wert, linksbündig und vollständig umbrochen, auch bei langen Hinweisen (`ValueRow`).
                 ForEach(lines) { line in
-                    LabeledContent {
-                        Text(line.value)
-                            .font(Typo.body)
-                            .foregroundStyle(line.value == SiteConditions.notRecorded ? Theme.textTertiary : Theme.textPrimary)
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        Label {
-                            Text(line.label).foregroundStyle(Theme.textSecondary)
-                        } icon: {
-                            Image(systemName: line.symbol).foregroundStyle(Theme.accent)
-                        }
-                    }
-                    .font(Typo.body)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("siteCondition-\(line.key.rawValue)")
+                    ValueRow(line.label, value: line.value, symbol: line.symbol,
+                             valueColor: line.value == SiteConditions.notRecorded ? Theme.textTertiary : Theme.textPrimary,
+                             copyable: line.value != SiteConditions.notRecorded)
+                        .accessibilityIdentifier("siteCondition-\(line.key.rawValue)")
+                        .id(line.key == lines.first?.key ? "siteConditions" : line.id)
                 }
                 if !mixing.isEmpty {
                     VStack(alignment: .leading, spacing: Space.s) {
