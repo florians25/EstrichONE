@@ -99,6 +99,12 @@ Ohne Verbindung zeigt die Seite den zuletzt geladenen Stand des Tages; Einteilen
 beim nächsten Laden gesendet (Zeile **… vorgemerkt**, **Anzeigen** listet sie). **Besetzung übernehmen** geht nur mit
 Verbindung.
 
+**Mitarbeiter einplanen** aus der Bauakte: Planer finden im Menü **⋮** der Bauakte **Mitarbeiter einplanen**. Das Blatt
+bietet **Heute**, **Morgen**, **Übermorgen** und den Tag des nächsten Einsatzes, darunter alle Mitarbeiter zum Ankreuzen
+(frei zuerst, mit Stand und Hinweisen). Hat die Baustelle an dem Tag schon einen Einsatz, ergänzt **Einplanen** dort die
+Personen; sonst entsteht ein Einsatz ohne Kolonne ab 7:00 Uhr mit der Tätigkeit nach dem Stand der Bauakte. Mehrere Tage
+und die Auswahl der Baustelle aus Heute oder der Disposition gibt es bisher nur auf iPhone und iPad.
+
 **Freitexte in der Bauakte.** **Hinweise und Zugang** (farbig markiert), Beschreibung und eigene mehrzeilige Felder
 Ihres Betriebs stehen als eigene Karten mit Überschrift. Zeilenumbrüche bleiben erhalten, Links,
 E-Mail-Adressen und Telefonnummern lassen sich antippen, lange Texte zeigen zuerst den Anfang (**Mehr anzeigen**). Der
@@ -153,6 +159,14 @@ auf einen Einsatz oder eine Baustelle in den Listen bietet Route, Foto, Bautageb
 **Angekommen und Fertig.** Am Einsatz von heute merkt **Angekommen** die Uhrzeit, **Fertig** ebenso und öffnet das
 Bautagebuch mit Beginn, Ende und einem Textvorschlag. Die Uhrzeiten bleiben auf dem Gerät, bis Sie den Eintrag speichern.
 
+**Bautagebuch erweitert.** Der Eintrag folgt dem Formular **Bautagebuch** der Stammdaten wie auf dem iPhone: Wetter
+mit Niederschlag und Wind als Auswahlchips, Personal aus der Einsatzplanung mit Stunden (änderbar, **Person** ergänzt),
+Geräte als Chips, Leistungen durch Antippen der Räume, Materialeingang, Behinderungen mit **Behinderungsanzeige
+gestellt**, eigene Baustellenwerte (Zahlen mit Plus und Minus, Ja/Nein, Auswahl als Kacheln) und optional die
+Unterschrift der Bauleitung. **Bericht** oben im Bereich Bautagebuch erstellt das PDF (Bautagebuch oder
+Behinderungsprotokoll, Tag, Zeitraum oder ganze Bauakte, Elemente wählbar) und öffnet es zum Drucken oder gibt es
+mit **Teilen** weiter.
+
 **Fotos und Videos im Bautagebuch.** Im Eintrag nehmen Sie mit **Foto** und **Video** direkt auf oder wählen über
 **Galerie** bis zu zehn Aufnahmen aus (Android-Fotoauswahl, ohne Speicherberechtigung). Videos sind höchstens 2 Minuten
 lang und werden vor dem Speichern verkleinert. Die Aufnahmen liegen sofort in der Bauakte und werden im Hintergrund
@@ -182,7 +196,8 @@ sehen ist.
 - Einrichtung per QR-Code, Fotos je Prüfpunkt der Erstbegehung und der Verlauf der Bauakte fehlen noch.
 - Ankunft und Abschluss eines Einsatzes werden nicht an den Server gemeldet, sondern für das Bautagebuch vorgeschlagen.
 - Listenzeilen bieten ihre Aktionen über langes Drücken, nicht über Wischen.
-- Videos nimmt die Kamera-App des Geräts auf, gescannte Seiten werden nicht automatisch zugeschnitten.
+- Videos nimmt die Kamera-App des Geräts auf, gescannte Seiten werden nicht automatisch zugeschnitten. Abgespielt
+  werden Videos in der App mit Ton (Medienlautstärke); andere Wiedergaben wie Musik pausieren so lange.
 
 ## Installieren und aktualisieren
 

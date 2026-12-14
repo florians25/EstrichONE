@@ -128,9 +128,8 @@ struct BasicsSectionEditView: View {
                 applyShotScene()
             }
         }
-        .presentationDetents(section.isText ? Set<PresentationDetent>([.medium, .large]) : Set<PresentationDetent>([.large]))
+        .fullEditSheet()
         .interactiveDismissDisabled(hasChanges)
-        .modifier(PageSizedSheet(enabled: !section.isText))
     }
 
     @ViewBuilder

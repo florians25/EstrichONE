@@ -47,10 +47,22 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         var pdf = await ReportAsync(_admin, id);
         var text = Text(pdf, "bauakte-basisdaten-voll");
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        // Steckbrief und Bemerkungen auf Seite 1, die Dokumentation beginnt auf einer neuen Seite.
+        // Steckbrief und direkt darunter die Kennwerte auf Seite 1, die Dokumentation beginnt auf einer neuen Seite.
         var first = string.Join(' ', document.GetPage(1).GetWords().Select(w => w.Text));
         first.ShouldContain("Steckbrief");
-        first.ShouldContain("Bemerkungen");
+        first.ShouldContain("Kennwerte");
+
+        // Reihenfolge wie im Anlageprotokoll: Steckbrief, Kennwerte, Flächen, Termine, Baustelle, Kunde und Beteiligte, übrige Angaben, Bemerkungen.
+        string[] order =
+        [
+            "Steckbrief Estrichart", "Kennwerte Estrich", "Flächen nach Geschoss", "Termine und Prüfungen", "Baustellenbedingungen", "Kunde Kundennummer",
+            "Beteiligte und Kontakte", "Bauvorhaben Team", "Bemerkungen Hinweise und Zugang", "Lexware Office", "Erfassung Angelegt", "Dokumentation der Bauakte",
+        ];
+        for (var i = 1; i < order.Length; i++)
+        {
+            text.IndexOf(order[i], StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf(order[i - 1], StringComparison.Ordinal),
+                $"„{order[i]}“ sollte nach „{order[i - 1]}“ stehen");
+        }
         first.ShouldContain("Polier Schmid");
         first.ShouldNotContain("Dokumentation");
         document.GetPage(document.NumberOfPages).GetWords().Select(w => w.Text).ShouldContain("Dokumentation");

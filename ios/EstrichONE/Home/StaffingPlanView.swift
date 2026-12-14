@@ -32,6 +32,8 @@ struct StaffingPlanView: View {
     @State private var showsPending = false
     /// Person ist schon bei einem anderen Einsatz: zusätzlich einteilen oder hierher umsetzen.
     @State private var proposal: Proposal?
+    /// „Einplanen“: Mitarbeiter in wenigen Tipps auf eine Baustelle planen (auch mehrere Tage).
+    @State private var quickPlanning = false
 
     init(initialDay: String? = nil) {
         let start = initialDay.flatMap { CalendarDay.date($0) } ?? .now
@@ -76,7 +78,21 @@ struct StaffingPlanView: View {
         .navigationTitle("Tagesbesetzung")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { quickPlanning = true } label: { Label("Einplanen", systemImage: "person.badge.plus") }
+                    .disabled(day == nil)
+                    .accessibilityHint("Mitarbeiter auf eine Baustelle planen, auch für mehrere Tage")
+                    .accessibilityIdentifier("staffingQuickPlan")
+            }
             ToolbarItem(placement: .primaryAction) { copyMenu }
+        }
+        .sheet(isPresented: $quickPlanning) {
+            StaffingQuickSheet(initialDay: date) { message in
+                quickPlanning = false
+                guard let message else { return }
+                toast = message
+                Task { await load() }
+            }
         }
         .task(id: dayText) { await load() }
         .refreshable { await load() }
@@ -172,7 +188,7 @@ struct StaffingPlanView: View {
                 if groups.isEmpty {
                     Section {
                         ContentUnavailableView("Nichts eingeplant", systemImage: "calendar.badge.exclamationmark",
-                                               description: Text("Für diesen Tag ist noch kein Einsatz geplant. Einsätze legen Sie in der Disposition an."))
+                                               description: Text("Für diesen Tag ist noch kein Einsatz geplant. Mit „Einplanen“ planen Sie Mitarbeiter direkt auf eine Baustelle."))
                     }
                 }
                 ForEach(groups) { group in
@@ -581,6 +597,8 @@ struct StaffingPlanView: View {
             picking = day.jobs.first { $0.isUnstaffed } ?? day.jobs.first
         case "besetzung-uebernehmen":
             copyScope = .previousWorkday
+        case "besetzung-einplanen":
+            quickPlanning = true
         default:
             break
         }

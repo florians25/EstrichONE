@@ -156,8 +156,12 @@ final class BauakteUITests: XCTestCase {
 
         // Bautagebuch mit Textbaustein.
         capture("addDiaryButton", in: app)
-        XCTAssertTrue(app.element("diaryTextField").waitForExistence(timeout: 10))
-        app.tapElement(app.buttons["Estrich eingebracht"].firstMatch, "Textbaustein")
+        // Der Tagesbericht steht im Formular nach Wetter, Personal und Leistungen: bei Bedarf hinscrollen.
+        let diaryText = app.element("diaryTextField")
+        XCTAssertTrue(diaryText.waitForExistence(timeout: 10) || app.reveal(diaryText), app.debugDescription)
+        let phrase = app.buttons["Estrich eingebracht"].firstMatch
+        XCTAssertTrue((phrase.exists && phrase.isHittable) || app.reveal(phrase), app.debugDescription)
+        app.tapElement(phrase, "Textbaustein")
         app.tap("saveDiaryButton")
         let entry = app.staticTexts["Estrich eingebracht"].firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: 10) || app.reveal(entry), app.debugDescription)

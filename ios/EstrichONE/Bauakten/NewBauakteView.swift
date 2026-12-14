@@ -159,9 +159,12 @@ struct NewBauakteView: View {
                 }
                 similarSection
             }
-            // iPad: lesbare Breite statt über die ganze Fläche gezogener Felder.
+            // iPad: lesbare Breite statt über die ganze Fläche gezogener Felder. Der gruppierte Hintergrund reicht über die
+            // ganze Breite des Blatts (hell und dunkel), damit links und rechts keine abweichende Fläche entsteht.
+            .scrollContentBackground(.hidden)
             .frame(maxWidth: sizeClass == .regular ? 760 : .infinity)
             .frame(maxWidth: .infinity)
+            .background(Theme.canvas.ignoresSafeArea())
             .errorBanner($errorMessage, identifier: "newBauakteError")
             .navigationTitle("Neue Bauakte")
             .navigationBarTitleDisplayMode(.inline)
@@ -554,6 +557,9 @@ struct NewBauakteView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .disabled(saving)
+        // iPad: Schaltflächen in der Breite des Formulars, die Leiste selbst über die ganze Breite.
+        .frame(maxWidth: sizeClass == .regular ? 760 - 2 * Space.l : .infinity)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.l)
         .padding(.top, Space.m)
         .padding(.bottom, Space.s)
@@ -774,5 +780,13 @@ struct PageSizedSheet: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+extension View {
+    /// Bearbeitungsfenster in der Bauakte: immer ganz geöffnet (nur volle Höhe, kein halbes Blatt), auf dem iPad als Seitenblatt.
+    func fullEditSheet() -> some View {
+        presentationDetents([.large])
+            .modifier(PageSizedSheet())
     }
 }

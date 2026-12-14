@@ -226,6 +226,7 @@ struct PartyEditView: View {
             .task(id: search) { await loadCandidates() }
             .task(id: "\(edit.name)|\(edit.phone)|\(edit.mobile)|\(edit.email)") { await checkDuplicates() }
         }
+        .fullEditSheet()
     }
 
     private var existingSection: some View {

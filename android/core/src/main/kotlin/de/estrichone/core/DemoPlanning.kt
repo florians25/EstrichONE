@@ -230,6 +230,11 @@ internal class DemoPlanning(private val today: LocalDate = LocalDate.now(Dates.z
                     val sequence = (assignments.values.filter { it.crewId == crew && it.day == day }.maxOfOrNull { it.sequence } ?: 0) + 1
                     assignments[id] = Assignment(day, crew, (a.str("bauakteId") ?: "").lowercase(), a.str("startTime"), a.str("endTime"),
                         a.str("activity") ?: "Estrich einbringen", a.str("notes"), sequence, 1)
+                    // Tagesbesetzung direkt beim Anlegen („Mitarbeiter einplanen“).
+                    if (a.containsKey("staffUserIds") && a["staffUserIds"] !is kotlinx.serialization.json.JsonNull) {
+                        assignments[id]?.staff = a.strings("staffUserIds").map { it.lowercase() }
+                        staffed += id
+                    }
                     touched += crew to day
                 }
                 "move" -> {

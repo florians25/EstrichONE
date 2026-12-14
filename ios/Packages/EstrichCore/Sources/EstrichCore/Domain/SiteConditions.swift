@@ -1,6 +1,6 @@
 import Foundation
 
-/// Eine Baustellenbedingung zum Lesen, z. B. „Wasser vor Ort“: „ja, Außenhahn an der Garage“.
+/// Eine Baustellenbedingung zum Lesen, z. B. „Wasser vor Ort“: „Ja, Außenhahn an der Garage“.
 public struct SiteCondition: Equatable, Sendable, Identifiable {
     public enum Key: String, Sendable, CaseIterable {
         case buildingAccess, delivery, mixingSite, water, power, residualSand
@@ -30,11 +30,12 @@ public struct SiteCondition: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Baustellenbedingungen der Bauakte als lesbare Zeilen, überall gleich wie auf dem Server (SiteConditions.cs), im Web und in Android:
-/// Zugang zum Gebäude, Anlieferung (Sattelzug), Mischplatz, Wasser, Strom, Restsand. Leere Angaben entfallen; „nicht erfasst“ nur bei
-/// Wasser und Strom und nur, wenn sonst etwas erfasst ist.
+/// Baustellenbedingungen der Bauakte als lesbare Zeilen, inhaltlich gleich wie auf dem Server (SiteConditions.cs), im Web und in Android:
+/// Zugang zum Gebäude, Anlieferung (Sattelzug), Mischplatz, Wasser, Strom, Restsand. Leere Angaben entfallen; „Nicht erfasst“ nur bei
+/// Wasser und Strom und nur, wenn sonst etwas erfasst ist. Werte beginnen groß („Ja, Unter dem Carport“, „Nein“), wie jede Angabe
+/// in den Detailansichten.
 public enum SiteConditions {
-    public static let notRecorded = "nicht erfasst"
+    public static let notRecorded = "Nicht erfasst"
 
     /// Für die Kolonne auf „Heute“: Zugang, Wasser, Strom, Restsand.
     public static let crewKeys: Set<SiteCondition.Key> = [.buildingAccess, .water, .power, .residualSand]
@@ -56,8 +57,8 @@ public enum SiteConditions {
         }
         func supply(_ onSite: Bool?, _ location: String?) -> String? {
             switch onSite {
-            case true?: join("ja", location)
-            case false?: "nein"
+            case true?: join("Ja", location)
+            case false?: "Nein"
             case nil: nil
             }
         }
@@ -69,7 +70,7 @@ public enum SiteConditions {
         add(.buildingAccess, "Zugang zum Gebäude", project.buildingAccess)
         let trailer: String? = switch project.semiTrailerAccess {
         case true?: "Sattelzug möglich"
-        case false?: "kein Sattelzug"
+        case false?: "Kein Sattelzug"
         case nil: nil
         }
         add(.delivery, "Anlieferung", join(trailer, project.semiTrailerNote))

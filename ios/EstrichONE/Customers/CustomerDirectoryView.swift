@@ -622,10 +622,10 @@ struct CustomerCardView: View {
         if contact.website != nil || contact.notes != nil {
             Section("Weitere Angaben") {
                 if let website = contact.website, let url = URL(string: website.hasPrefix("http") ? website : "https://\(website)") {
-                    Link(destination: url) { Label(website, systemImage: "globe") }
+                    Link(destination: url) { ValueRow("Website", value: website, symbol: "globe", valueColor: Theme.accent) }
                 }
                 if let notes = contact.notes?.compactText {
-                    Label(notes, systemImage: "text.bubble").font(Typo.subhead)
+                    ValueRow("Notiz", value: notes, symbol: "text.bubble")
                 }
             }
         }
@@ -696,39 +696,19 @@ struct CustomerCardView: View {
         .accessibilityLabel(title)
     }
 
+    /// Nummer bzw. E-Mail-Adresse wie alle Angaben der Kundenkarte (`ValueRow`): Art oben, Wert darunter als Link.
     private func channelRow(title: String, value: String, symbol: String, preferred: Bool) -> some View {
-        HStack(spacing: Space.m) {
-            Image(systemName: symbol)
-                .font(.body.weight(SymbolWeight.content))
-                .foregroundStyle(Theme.textSecondary)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                Text(value).font(Typo.body).foregroundStyle(Theme.accent)
-            }
-            Spacer(minLength: 0)
+        ValueRow(title, value: value, symbol: symbol, valueColor: Theme.accent) {
             if preferred {
                 Image(systemName: "star.fill").foregroundStyle(Theme.warning).accessibilityLabel("Bevorzugt")
             }
         }
-        .contentShape(Rectangle())
     }
 
     @ViewBuilder
     private func addressRow(_ title: String, _ value: String?) -> some View {
-        HStack(spacing: Space.m) {
-            Image(systemName: "mappin.and.ellipse")
-                .font(.body.weight(SymbolWeight.content))
-                .foregroundStyle(Theme.textSecondary)
-                .frame(width: 26)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                Text(value ?? "Keine Anschrift hinterlegt").font(Typo.body)
-                    .foregroundStyle(value == nil ? Theme.textSecondary : Theme.textPrimary)
-            }
-            Spacer(minLength: 0)
+        ValueRow(title, value: value ?? "Keine Anschrift hinterlegt", symbol: "mappin.and.ellipse",
+                 valueColor: value == nil ? Theme.textSecondary : Theme.textPrimary, copyable: value != nil) {
             if let url = MapsLink.url(address: value) {
                 Link(destination: url) { Label("Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
                     .buttonStyle(IconButtonStyle())

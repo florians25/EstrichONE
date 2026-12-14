@@ -62,6 +62,79 @@ struct SiteRecordTests {
         }
     }
 
+    @Test("Bautagebuch erweitert: Personal, Leistungen, Behinderung, Baustellenwerte, Unterschrift; ohne Text erlaubt")
+    func diaryJournal() async throws {
+        let server = SimulatedSyncServer()
+        let (service, engine) = try makeService(server: server)
+        let bauakte = try await service.create(NewBauakte(title: "EFH"))
+        var input = NewDiaryEntry(day: "2026-12-10", text: "")
+        input.journal.staff = [DiaryStaff(name: "Max Demo", hours: 8.5), DiaryStaff(name: "  ")]
+        input.journal.work = [DiaryWork(room: "Wohnen EG", areaSquareMeters: 32.5, screedType: "CT-C25-F4", thicknessMm: 65)]
+        input.journal.hindrances = "Fenster im OG offen"
+        input.journal.hindranceNotice = true
+        input.journal.precipitation = .light
+        input.journal.values = ["estrichTemperatur": .number(12.5), "leer": .string(" ")]
+        input.signaturePng = Data([0x89, 0x50, 0x4E, 0x47])
+        input.signerName = "Max Demo"
+        let id = try await service.addDiaryEntry(input, to: bauakte)
+
+        let payload = try #require(try await service.store.operations().first { $0.entityId == id }?.payload)
+        #expect(payload["staff"]?.array?.count == 1, "Zeilen ohne Namen entfallen")
+        #expect(payload["work"]?.array?.first?["areaSquareMeters"]?.number == 32.5)
+        #expect(payload["hindranceNotice"]?.bool == true && payload["precipitation"]?.string == "light")
+        #expect(payload["values"]?.object?.keys.sorted() == ["estrichTemperatur"])
+        #expect(payload["signature"]?["name"]?.string == "Max Demo" && payload["signature"]?["png"]?.string == "iVBORw==")
+
+        let local = try #require(try await service.diary(of: bauakte).first { $0.id == id })
+        #expect(local.journal.staff.map(\.name) == ["Max Demo"] && local.journal.totalArea == 32.5)
+        #expect(local.hasHindrance && local.hasSignature && local.signedByName == "Max Demo")
+        _ = await engine.synchronize()
+        #expect(server.entity(id)?["hindrances"]?.string == "Fenster im OG offen")
+
+        let empty = NewDiaryEntry(day: "2026-12-10", text: " ")
+        await #expect(throws: SiteRecordError.textRequired) { try await service.addDiaryEntry(empty, to: bauakte) }
+    }
+
+    @Test("Bautagebuch: Formular aus den Stammdaten (aktiv, Objektart), Vorbelegung aus der Planung, Stunden mit Pause")
+    func diaryFormAndPrefill() throws {
+        let schema: JSONValue = .object(["key": "bautagebuch", "groups": .array([
+            .object(["key": "tag", "label": "Tag", "fields": .array([
+                .object(["key": "weather", "label": "Wetter", "type": "section", "required": true]),
+                .object(["key": "visitors", "label": "Besucher", "type": "section", "inactive": true]),
+            ])]),
+            .object(["key": "werte", "label": "Baustellenwerte", "fields": .array([
+                .object(["key": "estrichTemperatur", "label": "Estrichtemperatur", "type": "number", "unit": "°C"]),
+                .object(["key": "fenster", "label": "Fenster eingebaut", "type": "boolean", "objectTypes": .array(["efh"])]),
+                .object(["key": "unbekannt", "label": "Neu", "type": "signaturePad"]),
+            ])]),
+        ])])
+        let form = try #require(DiaryForm(schema, objectType: "mfh"))
+        #expect(form.sections == [.weather])
+        #expect(form.fields.map(\.key) == ["estrichTemperatur"])
+        #expect(try #require(DiaryForm(schema, objectType: "efh")).fields.map(\.key) == ["estrichTemperatur", "fenster"])
+        #expect(form.missingRequired(text: "", weather: nil, journal: DiaryJournal(), hasSignature: false) == ["Wetter"])
+
+        #expect(DiaryJournal.workHours(start: "07:00:00", end: "16:00:00") == 8.5)
+        #expect(DiaryJournal.workHours(start: "06:30", end: "16:00") == 8.75)
+        #expect(DiaryJournal.workHours(start: "07:00", end: "12:00") == 5)
+        #expect(DiaryJournal.workHours(start: "16:00", end: "07:00") == nil)
+
+        let site = UUID(), other = UUID(), max = UUID()
+        let json = """
+        {"from":"2026-12-10","to":"2026-12-10","assignments":[
+          {"id":"\(UUID())","day":"2026-12-10","startTime":"07:00:00","endTime":"16:00:00","activity":"Estrich","bauakteId":"\(site)",
+           "bauakteNumber":null,"bauakteTitle":"EFH","bauakteAddress":null,"crewName":"Kolonne Nord",
+           "people":[{"id":"\(max)","name":"Max Demo"}],"resources":[{"id":"\(UUID())","name":"Estrichpumpe","kind":"machine"}],"notes":null,"warnings":[]},
+          {"id":"\(UUID())","day":"2026-12-10","startTime":"13:00:00","activity":"CM","bauakteId":"\(other)",
+           "bauakteNumber":null,"bauakteTitle":"Halle","bauakteAddress":null,"crewName":null,
+           "people":[{"id":"\(UUID())","name":"Andere Baustelle"}],"resources":[],"notes":null,"warnings":[]}]}
+        """
+        let range = try JSONCoding.decoder.decode(PlanningRange.self, from: Data(json.utf8))
+        let prefill = DiaryJournal.prefill(from: range.assignments, day: "2026-12-10", bauakteId: site)
+        #expect(prefill.staff.map(\.name) == ["Max Demo"] && prefill.staff.first?.hours == 8.5 && prefill.staff.first?.userId == max)
+        #expect(prefill.equipment == ["Estrichpumpe"] && prefill.crew == "Kolonne Nord" && prefill.startTime == "07:00:00")
+    }
+
     @Test("CM-Messung: Belegreife sofort lokal, Grenzwerte wie auf dem Server")
     func cmMeasurement() async throws {
         let (service, _) = try makeService(server: SimulatedSyncServer())

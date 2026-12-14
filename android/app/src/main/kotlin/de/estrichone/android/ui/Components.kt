@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -189,6 +190,47 @@ fun RowItem(
         if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.padding(start = Space.s))
         trailing?.invoke(this)
         if (showChevron) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
+/**
+ * Eine Angabe in Detailansichten (Bauakte, Basisdaten, Baustellenbedingungen, Kundenkarte, Lexware Office), wie ein ListItem von
+ * Material 3 mit Überzeile: Symbol links, Bezeichnung klein und sekundär oben, Wert darunter. Der Wert steht immer linksbündig unter
+ * der Bezeichnung und bricht vollständig um, ob kurz oder lang; alle Zeilen haben dieselben Abstände. TalkBack liest
+ * „Bezeichnung: Wert“. Rechts optional ein Zubehör (Stift, Pfeil, Stern).
+ */
+@Composable
+fun ValueRow(
+    label: String,
+    value: String?,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
+    valueColor: Color = Color.Unspecified,
+    note: String? = null,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val shown = value ?: "Keine Angabe"
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = Space.l, vertical = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            // Oben neben der Bezeichnung, auch wenn der Wert über mehrere Zeilen geht.
+            Icon(icon, null, tint = iconTint, modifier = Modifier.align(Alignment.Top).size(24.dp))
+            Spacer(Modifier.width(Space.l))
+        }
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = listOfNotNull("$label: $shown", note).joinToString(", ") }) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
+            Text(shown, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Start,
+                color = if (value == null) tones.textTertiary else if (valueColor == Color.Unspecified) MaterialTheme.colorScheme.onSurface else valueColor)
+            if (!note.isNullOrBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+        }
+        trailing?.invoke(this)
     }
 }
 

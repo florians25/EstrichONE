@@ -2,16 +2,16 @@ package de.estrichone.core
 
 import kotlinx.serialization.json.JsonObject
 
-/** Eine Baustellenbedingung zum Lesen, z. B. „Wasser vor Ort“: „ja, Außenhahn an der Garage“. */
+/** Eine Baustellenbedingung zum Lesen, z. B. „Wasser vor Ort“: „Ja, Außenhahn an der Garage“. */
 data class SiteCondition(val key: String, val label: String, val value: String)
 
 /**
  * Baustellenbedingungen der Bauakte (`project`) als lesbare Zeilen, überall gleich wie auf dem Server (SiteConditions.cs), im Web und
- * in iOS: Zugang zum Gebäude, Anlieferung (Sattelzug), Mischplatz, Wasser, Strom, Restsand. Leere Angaben entfallen; „nicht erfasst“
- * nur bei Wasser und Strom und nur, wenn sonst etwas erfasst ist.
+ * in iOS: Zugang zum Gebäude, Anlieferung (Sattelzug), Mischplatz, Wasser, Strom, Restsand. Leere Angaben entfallen; „Nicht erfasst“
+ * nur bei Wasser und Strom und nur, wenn sonst etwas erfasst ist. Werte beginnen groß („Ja, Unter dem Carport“, „Nein“).
  */
 object SiteConditionLines {
-    const val NOT_RECORDED = "nicht erfasst"
+    const val NOT_RECORDED = "Nicht erfasst"
 
     /** Für die Kolonne auf „Heute“: Zugang, Wasser, Strom, Restsand. */
     val CREW_KEYS = setOf("buildingAccess", "water", "power", "residualSand")
@@ -22,8 +22,8 @@ object SiteConditionLines {
         fun text(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }
         fun join(first: String?, second: String?): String? = listOfNotNull(text(first), text(second)).joinToString(", ").takeIf { it.isNotEmpty() }
         fun supply(onSite: Boolean?, location: String?): String? = when (onSite) {
-            true -> join("ja", location)
-            false -> "nein"
+            true -> join("Ja", location)
+            false -> "Nein"
             null -> null
         }
 
@@ -34,7 +34,7 @@ object SiteConditionLines {
         add("buildingAccess", "Zugang zum Gebäude", project.str("buildingAccess"))
         val trailer = when (project.bool("semiTrailerAccess")) {
             true -> "Sattelzug möglich"
-            false -> "kein Sattelzug"
+            false -> "Kein Sattelzug"
             null -> null
         }
         add("delivery", "Anlieferung", join(trailer, project.str("semiTrailerNote")))

@@ -22,11 +22,13 @@ public sealed class DocumentationModule : IModule
         services.AddHostedService(sp => sp.GetRequiredService<StorageOptimizationJob>());
         services.AddScoped<Exports.IStoredFiles, StoredFiles>();
         services.AddScoped<Exports.IPortalFiles, PortalFiles>();
+        services.AddScoped<Exports.IDocumentContents, DocumentContents>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<Exports.IArchivableDocuments, ArchivableDocuments>();
         services.AddScoped(provider => new ReportPhotos(provider.GetRequiredService<LocalFileStorage>(), provider.GetRequiredService<OriginalFiles>(),
             provider.GetRequiredService<ILogger<ReportPhotos>>()));
         services.AddScoped<BauakteReportBuilder>();
+        services.AddScoped<DiaryReportBuilder>();
         // Anlageprotokoll nach dem Anlegen einer Bauakte; EstrichOne:CreationProtocol:Worker=false schaltet den Hintergrunddienst ab
         // (Tests steuern den Ablauf selbst).
         services.AddScoped<IBauakteCreated, CreationProtocolScheduler>();
@@ -75,6 +77,7 @@ public sealed class DocumentationModule : IModule
         ApprovalEndpoints.Map(api);
         DocumentEndpoints.Map(api);
         BauakteReportEndpoints.Map(api);
+        DiaryReportEndpoints.Map(api);
         AcceptanceEndpoints.Map(api);
         CustomerLetterEndpoints.Map(api);
     }

@@ -83,7 +83,7 @@ struct BauakteDetailView: View {
     }
 
     private enum PlanningSheet: String, Identifiable {
-        case plan, move
+        case plan, move, staff
         var id: String { rawValue }
     }
 
@@ -271,12 +271,13 @@ struct BauakteDetailView: View {
             .scrolledPastHeader($showsNavigationTitle)
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
             .task(id: loaded) {
-                // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office) bzw. unten (Kontakte, Aufgaben, Verlauf).
+                // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office), Baustellenbedingungen bzw. unten (Kontakte, Aufgaben, Verlauf).
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
-                    : shotScene == "bauakte-material" ? "materialSection" : nil else { return }
+                    : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
-                proxy.scrollTo(target, anchor: .top)
+                // Baustellenbedingungen mit Überschrift im Bild (nicht unter der Navigationsleiste).
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : .top)
             }
         }
     }
@@ -549,6 +550,10 @@ struct BauakteDetailView: View {
             Button("Einplanen") { planning = .plan }
                 .estrichButton(.secondary)
                 .accessibilityIdentifier("planBauakteButton")
+            Button("Mitarbeiter") { planning = .staff }
+                .estrichButton(.secondary)
+                .accessibilityLabel("Mitarbeiter einplanen")
+                .accessibilityIdentifier("staffBauakteButton")
             if moving {
                 Button("Verschieben") { planning = .move }
                     .estrichButton(.secondary)
@@ -567,6 +572,17 @@ struct BauakteDetailView: View {
             QuickPlanSheet(target: QuickPlanSheet.Target(content.bauakte)) { result in
                 planning = nil
                 if let result { Task { await applyPlan(result.change, confirmation: result.confirmation) } }
+            }
+        case .staff:
+            StaffingQuickSheet(target: QuickPlanSheet.Target(content.bauakte),
+                               initialDay: nextPlanned.flatMap { CalendarDay.date($0.day) } ?? .now) { message in
+                planning = nil
+                guard let message else { return }
+                toast = message
+                Task {
+                    await reload()
+                    await loadPlanned()
+                }
             }
         case .move:
             if let nextPlanned, let nextPlan, let date = CalendarDay.date(nextPlanned.day) {
@@ -789,23 +805,16 @@ struct BauakteDetailView: View {
                     Button {
                         quickField = field
                     } label: {
-                        LabeledContent(item.label) {
-                            HStack(spacing: Space.s) {
-                                if item.value.isEmpty {
-                                    Text("Keine Angabe").foregroundStyle(Theme.textTertiary)
-                                } else {
-                                    Text(item.value).foregroundStyle(Theme.textPrimary)
-                                }
-                                if field != nil {
-                                    Image(systemName: "pencil")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Theme.textTertiary)
-                                        .accessibilityHidden(true)
-                                }
+                        // Bezeichnung über Wert wie in allen Detailansichten (`ValueRow`), Stift rechts.
+                        ValueRow(item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol ?? "list.bullet",
+                                 valueColor: item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary, copyable: !item.value.isEmpty) {
+                            if field != nil {
+                                Image(systemName: "pencil")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.textTertiary)
+                                    .accessibilityHidden(true)
                             }
                         }
-                        .frame(minHeight: Size.minTap)
-                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(field == nil)
@@ -1192,6 +1201,8 @@ struct BauakteDetailView: View {
                 Section {
                     Button("Einplanen", systemImage: "calendar.badge.plus") { planning = .plan }
                         .accessibilityIdentifier("planBauakteMenuItem")
+                    Button("Mitarbeiter einplanen", systemImage: "person.badge.plus") { planning = .staff }
+                        .accessibilityIdentifier("staffBauakteMenuItem")
                     if nextPlanned != nil {
                         Button("Nächsten Einsatz verschieben", systemImage: "arrow.right.circle") { planning = .move }
                             .accessibilityIdentifier("moveAssignmentMenuItem")
@@ -1322,7 +1333,7 @@ struct BauakteDetailView: View {
             switch scene {
             case "erstbegehung": action = .inspection
             case "abnahme", "abnahme-pruefen", "abnahme-unterschrift": action = .acceptance
-            case "tagebuch-neu", "tagebuch-diktat", "tagebuch-entwurf", "tagebuch-medien": action = .diary
+            case "tagebuch-neu", "tagebuch-diktat", "tagebuch-entwurf", "tagebuch-medien", "tagebuch-erweitert", "tagebuch-werte": action = .diary
             case "kamera-serie", "kamera-geschoss": action = .photo
             case "messung-neu": action = .measurement
             case "mangel-neu": action = .defect
@@ -1338,6 +1349,7 @@ struct BauakteDetailView: View {
             case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
+            case "bauakte-mitarbeiter": if planning == nil { planning = .staff }
             case "foto-vorschau", "foto-kunde":
                 if viewing == nil, let photo = content?.photos.first(where: \.isPhoto) { viewing = photo }
             default: break

@@ -34,8 +34,9 @@ danach alles Weitere. Von oben nach unten:
    in kurzen Zeilen wie bei Ihren Einsätzen: Beginn und Ende, Baustelle, Tagesbesetzung sowie Kolonne mit Fahrzeugen.
    **Niemand eingeteilt** steht in Rot, Hinweise wie doppelt eingeteilt oder abwesend in Orange (bei mehreren der erste
    mit der Zahl der weiteren); darunter, wer heute **ohne Einsatz** ist. Unter der Liste fasst eine Zeile zusammen, z. B.
-   „6 Einsätze, 1 ohne Besetzung“. **Besetzung planen** öffnet die Tagesbesetzung, in der Sie Personen je Tag den
-   Einsätzen zuteilen (Kapitel 6, „Tagesbesetzung planen“).
+   „6 Einsätze, 1 ohne Besetzung“. **Mitarbeiter einplanen** plant Personen in wenigen Tipps auf eine Baustelle, auch für
+   mehrere Tage (Kapitel 6, „Mitarbeiter einplanen“). **Besetzung planen** öffnet die Tagesbesetzung, in der Sie Personen
+   je Tag den Einsätzen zuteilen (Kapitel 6, „Tagesbesetzung planen“).
 6. **Hinweise**: was heute Aufmerksamkeit braucht, Wichtiges zuerst. **Meine Aufgaben** (offen, offene Mängel in Rot),
    **Anträge genehmigen** (für Genehmiger, wenn Urlaubsanträge warten), **Stundenzettel**, die auf Sie warten (Büro: mit
    gepflegtem Akkord zurück; Akkordpflege: zur Akkordpflege übergeben), **Material** (offene Positionen der heutigen

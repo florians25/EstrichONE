@@ -471,3 +471,55 @@ class StaffingDesk(val api: EstrichOneApi, private val backend: StorageBackend, 
             "Verbindung, dann bleibt er auf dem Gerät."
     }
 }
+
+/**
+ * „Mitarbeiter einplanen“ aus der Bauakte (wie StaffingQuickPlan.swift): je Tag den vorhandenen Einsatz der Baustelle um die
+ * gewählten Personen ergänzen ([PlanChange.Staff]), sonst einen Einsatz ohne Kolonne mit dieser Besetzung anlegen
+ * ([PlanChange.StaffNew]). Dieselben Endpunkte wie die Tagesbesetzung; ohne Verbindung vorgemerkt.
+ */
+object StaffingQuickPlan {
+    /** Vorhandener Einsatz der Baustelle am Tag (der erste in der Reihenfolge des Tages). */
+    fun existingJob(bauakteId: String, day: StaffingDay?): StaffingDay.Job? =
+        day?.jobs?.filter { it.bauakteId.equals(bauakteId, ignoreCase = true) }?.minByOrNull { it.order }
+
+    /** Änderung für einen Tag; `null`, wenn niemand gewählt ist oder alle dort schon eingeteilt sind. */
+    fun change(
+        bauakteId: String, title: String, day: String, staffing: StaffingDay?, people: List<StaffingDay.Person>, activity: String,
+        startTime: String?, endTime: String?, newId: String = Ids.v7(),
+    ): PlanChange? {
+        if (people.isEmpty()) return null
+        val job = existingJob(bauakteId, staffing)
+        if (job != null) {
+            val added = people.filter { !job.contains(it.id) }
+            if (added.isEmpty()) return null
+            return PlanChange.Staff(day, listOf(PlanChange.StaffAssignment(job.assignmentId, job.people.map { it.id } + added.map { it.id })),
+                "${peopleText(added)} bei $title einteilen (${PlanChange.dayText(day)})")
+        }
+        return PlanChange.StaffNew(newId, bauakteId, title, day, activity.trim().ifEmpty { PlanChoices.activities.first() }, startTime, endTime,
+            people.map { it.id }.distinct(), "${peopleText(people)} bei $title einplanen (${PlanChange.dayText(day)})")
+    }
+
+    /** Personen zur Auswahl: frei zuerst, dann eingeteilt, dann abwesend; je Gruppe nach Namen. */
+    fun candidates(day: StaffingDay): List<StaffingDay.Person> =
+        DailyStaffing.people(day).sortedBy { DailyStaffing.status(it.id, day).kind.ordinal }
+
+    /** Hinweise zu den gewählten Personen: abwesend, Termin oder schon bei einer anderen Baustelle. */
+    fun hints(people: List<StaffingDay.Person>, bauakteId: String, day: StaffingDay): List<String> = people.flatMap { person ->
+        val list = mutableListOf<String>()
+        day.absent.firstOrNull { it.id == person.id }?.let { list += DailyStaffing.absenceConflict(person.name, it).text }
+        day.jobs.filter { !it.bauakteId.equals(bauakteId, ignoreCase = true) && it.contains(person.id) }
+            .forEach { list += DailyStaffing.doubleText(person.name, it) }
+        list
+    }
+
+    /** „Max Huber“, „Max Huber und Anna Koller“, „3 Personen“. */
+    fun peopleText(people: List<StaffingDay.Person>): String = when (people.size) {
+        0 -> "Niemand"
+        1 -> people[0].name
+        2 -> "${people[0].name} und ${people[1].name}"
+        else -> "${people.size} Personen"
+    }
+
+    /** „2 Personen eingeplant“. */
+    fun confirmation(people: Int): String = if (people == 1) "1 Person eingeplant" else "$people Personen eingeplant"
+}

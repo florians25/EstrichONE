@@ -1060,7 +1060,8 @@ public static class PdfReport
 
     public static string Number(decimal? value, int decimals = 2) => value?.ToString("N" + decimals, German) ?? "–";
 
-    private static readonly TimeZoneInfo Berlin = FindBerlin();
+    /// <summary>Deutsche Zeit (Europe/Berlin) für Datumsangaben in Ausdrucken und Fristen.</summary>
+    public static readonly TimeZoneInfo Berlin = FindBerlin();
 
     private static TimeZoneInfo FindBerlin()
     {
