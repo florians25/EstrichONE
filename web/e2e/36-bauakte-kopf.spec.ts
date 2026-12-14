@@ -46,7 +46,13 @@ test('Kopf: Statuszeile ohne Trocknung und Belegreif, keine Chip-Zeile, PrioritÃ
   await expect(inspection).toContainText('Offen');
   const fields = page.locator('.eoHeadFields .eoHeadField:visible');
   const tops = await fields.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBeLessThanOrEqual(2);
+  // Eine kompakte Zeile bei Ã¼blicher Breite (1440 px): keine leeren Spalten, kein Umbruch.
+  expect(new Set(tops).size).toBe(1);
+  const gaps = await fields.evaluateAll((els) => {
+    const rects = els.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+    return rects.slice(1).map((r, i) => r.left - rects[i].right);
+  });
+  expect(Math.max(...gaps)).toBeLessThan(64);
   await shot(page, 'web-bauakte-kopf-hell');
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();

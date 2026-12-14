@@ -4,6 +4,7 @@
 		<OverflowToolbar style="Clear">
 			<Title text="{i18n>notes.title}" level="H3"/>
 			<ToolbarSpacer/>
+			<Button id="notesMailButton" text="E-Mail senden" icon="sap-icon://email" press=".onMail" visible="{= ${session>/permissions/mail.send.customer} === true }"/>
 			<SegmentedButton selectedKey="{nt>/filter}" selectionChange=".refresh">
 				<items>
 					<SegmentedButtonItem key="all" text="Mit Systemänderungen"/>
@@ -23,6 +24,29 @@
 				</HBox>
 			</HBox>
 		</VBox>
+		<Panel id="notesMails" headerText="{nt>/mailHeader}" expandable="true" expanded="true" visible="{= ${nt>/mails}.length > 0 }" class="sapUiSmallMarginBottom">
+			<Table items="{nt>/mails}" ariaLabelledBy="notesMailsLabel">
+				<columns>
+					<Column width="10rem"><Text text="Zeit"/></Column>
+					<Column><Text text="Empfänger und Betreff"/></Column>
+					<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Anhänge"/></Column>
+					<Column width="12rem"><Text text="Status"/></Column>
+					<Column width="3rem" hAlign="End"><Text text=""/></Column>
+				</columns>
+				<items>
+					<ColumnListItem>
+						<VBox><Text text="{path: 'nt>createdAt', formatter: 'fmt.dateTime'}" class="eoTabular"/><Text text="{nt>senderName}" class="eoMuted"/></VBox>
+						<ObjectIdentifier title="{nt>subject}" text="{nt>recipients}"/>
+						<Text text="{= ${nt>attachmentNames} || '' }" wrapping="true"/>
+						<VBox>
+							<ObjectStatus text="{nt>statusText}" state="{nt>statusState}"/>
+							<Text text="{nt>error}" visible="{= !!${nt>error} }" wrapping="true" class="eoMuted"/>
+						</VBox>
+						<Button icon="sap-icon://refresh" type="Transparent" tooltip="Erneut senden" visible="{nt>canRetry}" press=".onMailRetry"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</Panel>
 		<VBox items="{nt>/pinned}" visible="{= ${nt>/pinned}.length > 0 }" class="sapUiSmallMarginBottom">
 			<HBox class="eoNote sapUiTinyMarginBottom" alignItems="Start" justifyContent="SpaceBetween">
 				<customData><core:CustomData key="color" value="{= ${nt>color} || 'yellow' }" writeToDom="true"/></customData>
@@ -78,4 +102,5 @@
 		</List>
 	</VBox>
 	<core:InvisibleText id="notesLabel" text="Notizen und Verlauf"/>
+	<core:InvisibleText id="notesMailsLabel" text="E-Mails zur Bauakte"/>
 </mvc:View>

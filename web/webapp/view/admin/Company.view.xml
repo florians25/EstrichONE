@@ -310,6 +310,9 @@
 							<Label text="Telefax" labelFor="setFax"/><Input id="setFax" value="{view>/s/pdf/fax}" maxLength="50"/>
 							<Label text="USt-IdNr." labelFor="setVatId"/><Input id="setVatId" value="{view>/s/pdf/vatId}" maxLength="30"/>
 							<Label text="Steuernummer" labelFor="setTaxNumber"/><Input id="setTaxNumber" value="{view>/s/pdf/taxNumber}" maxLength="30"/>
+							<Label text="Registergericht" labelFor="setRegCourt"/><Input id="setRegCourt" value="{view>/s/pdf/registerCourt}" maxLength="100" placeholder="z. B. Amtsgericht Musterstadt"/>
+							<Label text="Registernummer" labelFor="setRegNumber"/><Input id="setRegNumber" value="{view>/s/pdf/registerNumber}" maxLength="50" placeholder="z. B. HRB 12345"/>
+							<Label text="Geschäftsführung" labelFor="setDirectors"/><Input id="setDirectors" value="{view>/s/pdf/managingDirectors}" maxLength="200" placeholder="Namen, durch Komma getrennt"/>
 							<Label text="Bank" labelFor="setBank"/><Input id="setBank" value="{view>/s/pdf/bankName}" maxLength="100"/>
 							<Label text="IBAN" labelFor="setIban"/><Input id="setIban" value="{view>/s/pdf/iban}" maxLength="42"/>
 							<Label text="BIC" labelFor="setBic"/><Input id="setBic" value="{view>/s/pdf/bic}" maxLength="11"/>

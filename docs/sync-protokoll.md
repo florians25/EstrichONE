@@ -98,6 +98,9 @@ Der Client fasst mehrere ungesendete Änderungen desselben Datensatzes zusammen,
 | `room.create` | `bauakteId`*, `name`* (1–100 Zeichen), `floor`, `areaSquareMeters` (0–100 000), `thicknessMillimeters` (10–300), `insulationMillimeters` (0–500), `underfloorHeating`, `status` (`planned`/`laid`/`ready`), `notes`, `screedTypeId`, `sectionId` | `bauakten.edit` + Bauakte sichtbar | Räume und Flächen der Bauakte (wie im Büro). Gleiche ID derselben Bauakte: bestätigt |
 | `room.update` | `changes`/`base`: Felder wie bei `room.create` außer `bauakteId` | `bauakten.edit` + sichtbar | Abschnitt 3 |
 | `room.delete` | – | `bauakten.edit` + sichtbar | Tombstone |
+| `calendarEvent.save` | wie `PUT /calendar/events/{id}`: `calendarId`*, `title`*, `kind`*, `allDay`, `start`*, `end`* (Ortszeit ohne Zone), `location`, `description`, `color`, `participantUserIds`, `crewIds`, `bauakteId`, `recurrence`, `seriesId`, `occurrenceDate`, `scope` (`series`/`occurrence`/`following`), `externalAttendees`, `reminderMinutes`, `expectedVersion` | `calendar.read` und Zugriff „bearbeiten“ auf den Kalender | Modul Kalender an. Abweichende `expectedVersion`: `VERSION_CONFLICT` (App lädt neu); ohne Zugriff `PERMISSION_DENIED`; `entity` ist das `CalendarEventDetail` |
+| `calendarEvent.delete` | `occurrence` (JJJJ-MM-TT), `scope` (`series`/`occurrence`/`following`) | wie oben | bereits gelöscht gilt als übernommen |
+| `calendarEvent.respond` | `response`* (`accepted`/`tentative`/`declined`), `comment` | eingeladener Teilnehmer | Organisator wird benachrichtigt |
 
 \* Pflichtfeld. Werte im JSON-Format der API: Aufzählungen als camelCase-Text, Zeitpunkte ISO 8601 mit Zeitzone.
 Nicht lesbare Werte (unbekannter Auswahlwert, Zahl als Auswahlwert, Text statt Zahl, kein gültiges Datum, `changes`

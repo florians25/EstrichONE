@@ -215,6 +215,7 @@ final class ScreenshotDirector {
     /// Blätter und Seitenwechsel brauchen etwas länger, bis alles steht.
     private static func settleMilliseconds(_ scene: String) -> Int {
         // Filtermenü der Listen öffnet sich nach dem Laden (ListFilter.swift, `ShotMenuOpener`).
+        if scene.hasPrefix("kalender") { return scene == "kalender" || scene.hasSuffix("woche") || scene.hasSuffix("monat") ? 3600 : 4200 }
         if scene.hasSuffix("-filter") { return 3200 }
         if scene.hasPrefix("postfach") { return scene.hasSuffix("detail") ? 3600 : 3200 }
         // Übertragungszeile erscheint erst nach einem Moment (kurze Übertragungen blenden sie nicht ein).
@@ -253,6 +254,8 @@ final class ScreenshotDirector {
         if scene == "kundenkarte-lexware" { return 4400 }
         // Kundenkarte, dann das Blatt „Anschrift bearbeiten“.
         if scene == "kundenkarte-adresse" { return 3800 }
+        // Per E-Mail senden: Bauakte, Rechte, dann Blatt mit Empfängern und Vorlagen vom Server.
+        if scene == "bauakte-email" { return 4400 }
         if scene.hasPrefix("bauakte") { return 3000 }
         // Ausgelagerte Akte: Liste, dann Bereich; beim Fehler zusätzlich Wartezeit des Archivs und Banner.
         if scene == "archiv-fehler" { return 5200 }

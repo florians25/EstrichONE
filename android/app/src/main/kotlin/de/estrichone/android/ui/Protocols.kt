@@ -488,6 +488,10 @@ private fun AcceptanceProtocol(bauakteId: String, id: String) {
     val pdf by session.local(a.pdfFileId) { a.pdfFileId?.let { session.service.file(it) } }
     var busy by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
+    // Mit dem Recht „E-Mails an Kunden senden“ geht das Protokoll über das Firmenkonto (Signatur, Verlauf der Bauakte).
+    val permissions by session.permissions.collectAsState()
+    val canMail = de.estrichone.core.CustomerMailDraft.PERMISSION in permissions
+    var mailing by remember { mutableStateOf(false) }
     val title = "Abnahmeprotokoll ${bauakte?.numberText ?: ""}".trim()
 
     fun withPdf(action: (ByteArray, String) -> Boolean, failure: String) = scope.launch {
@@ -529,11 +533,15 @@ private fun AcceptanceProtocol(bauakteId: String, id: String) {
                         Text("Teilen", Modifier.padding(start = 8.dp))
                     }
                     OutlinedButton(onClick = {
-                        withPdf({ bytes, name ->
-                            Links.mailFile(context, customer?.emails?.firstOrNull()?.address, title,
-                                "Guten Tag,\n\nanbei erhalten Sie das Abnahmeprotokoll${bauakte?.let { " zum Bauvorhaben ${it.title}" } ?: ""}.\n\nMit freundlichen Grüßen\n${session.user.displayName}",
-                                bytes, name, "application/pdf")
-                        }, "Keine E-Mail-App gefunden.")
+                        if (canMail) {
+                            mailing = true
+                        } else {
+                            withPdf({ bytes, name ->
+                                Links.mailFile(context, customer?.emails?.firstOrNull()?.address, title,
+                                    "Guten Tag,\n\nanbei erhalten Sie das Abnahmeprotokoll${bauakte?.let { " zum Bauvorhaben ${it.title}" } ?: ""}.\n\nMit freundlichen Grüßen\n${session.user.displayName}",
+                                    bytes, name, "application/pdf")
+                            }, "Keine E-Mail-App gefunden.")
+                        }
                     }, enabled = !busy, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Outlined.Email, null, Modifier.size(18.dp))
                         Text("An Kunden", Modifier.padding(start = 8.dp))
@@ -561,6 +569,7 @@ private fun AcceptanceProtocol(bauakteId: String, id: String) {
         }
     }
     if (linking) CustomerLinkDialog(a, customer?.emails?.firstOrNull()?.address ?: "") { linking = false }
+    if (mailing) CustomerMailSheet(bauakteId, a.pdfFileId?.let { "file:${it.lowercase()}" }) { mailing = false }
 }
 
 /** Freigabelink der Abnahme: an die E-Mail-Adresse des Kunden senden (Server) oder ohne Adresse als Link teilen. */

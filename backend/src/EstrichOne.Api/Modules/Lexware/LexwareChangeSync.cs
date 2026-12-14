@@ -11,7 +11,12 @@ namespace EstrichOne.Api.Modules.Lexware;
 /// <param name="Active">Modul eingeschaltet, Schlüssel hinterlegt und Änderungsabgleich nicht aus.</param>
 /// <param name="Checked">Verknüpfungen, die verglichen wurden.</param>
 /// <param name="Error">Lexware Office war nicht erreichbar oder hat den Zugriff abgelehnt; der Lauf wurde abgebrochen.</param>
-public sealed record LexwareChangeSyncRun(bool Active, bool Full, int Checked, int Failed, string? Error);
+/// <param name="FromLexware">Kunden, bei denen Werte aus Lexware Office übernommen wurden.</param>
+/// <param name="ToLexware">Kunden, deren Werte nach Lexware Office übertragen wurden.</param>
+public sealed record LexwareChangeSyncRun(bool Active, bool Full, int Checked, int Failed, string? Error, int FromLexware = 0, int ToLexware = 0);
+
+/// <summary>Was der Abgleich eines Kunden geändert hat.</summary>
+public sealed record LexwareCustomerOutcome(bool FromLexware, bool ToLexware);
 
 /// <summary>
 /// Änderungsabgleich verknüpfter Kunden mit Lexware Office: Dreiwege-Abgleich je Feld gegen den zuletzt abgeglichenen
@@ -36,8 +41,9 @@ public sealed class LexwareChangeSyncService(
     /// in Lexware Office aber immer erst nach frischem Lesen. <paramref name="choices"/> sind Entscheidungen des Nutzers
     /// zu Abweichungen (Feld auf <c>estrichOne</c> oder <c>lexware</c>).
     /// </summary>
-    public async Task SyncAsync(LexwareSettingsRow row, LexwareContactLink link, Contact contact, LexwareContact? known, Guid? actor,
-        IReadOnlyDictionary<string, string>? choices, CancellationToken cancellationToken)
+    /// <param name="reconcile">Nächtlicher Abgleich: Lexware Office hat immer Vorrang (<see cref="LexwareContactSync.Merge"/>).</param>
+    public async Task<LexwareCustomerOutcome> SyncAsync(LexwareSettingsRow row, LexwareContactLink link, Contact contact, LexwareContact? known, Guid? actor,
+        IReadOnlyDictionary<string, string>? choices, CancellationToken cancellationToken, bool reconcile = false)
     {
         var db = lexware.Db;
         var connection = lexware.Connection(row);
@@ -53,7 +59,7 @@ public sealed class LexwareChangeSyncService(
 
             var local = LexwareContactSync.Local(contact, current.IsCompany);
             var theirs = LexwareContactSync.Remote(current, local, baseline);
-            merge = LexwareContactSync.Merge(baseline, local, theirs, row.ChangeSync, choices);
+            merge = LexwareContactSync.Merge(baseline, local, theirs, row.ChangeSync, choices, row.ConflictRule, reconcile);
             return merge.ToLexware.Select(c => new LexwareContactChange(c.Key, c.Value, theirs.GetValueOrDefault(c.Key))).ToList();
         }
 
@@ -75,7 +81,7 @@ public sealed class LexwareChangeSyncService(
             {
                 Settle(link, contact, LexwareContactLink.RemoteMissing);
                 await db.SaveChangesAsync(cancellationToken);
-                return;
+                return new LexwareCustomerOutcome(false, false);
             }
         }
 
@@ -85,7 +91,7 @@ public sealed class LexwareChangeSyncService(
             link.LexwareUpdatedAt = remote.UpdatedAt;
             Settle(link, contact, LexwareContactLink.RemoteArchived);
             await db.SaveChangesAsync(cancellationToken);
-            return;
+            return new LexwareCustomerOutcome(false, false);
         }
 
         LexwareContactSync.ApplyToCustomer(contact, merge.ToEstrichOne);
@@ -115,6 +121,8 @@ public sealed class LexwareChangeSyncService(
             link.LocalVersion = contact.Version;
             await db.SaveChangesAsync(cancellationToken);
         }
+
+        return new LexwareCustomerOutcome(merge.ToEstrichOne.Count > 0, written);
     }
 
     private static void Settle(LexwareContactLink link, Contact contact, string? remoteState)
@@ -142,8 +150,8 @@ public sealed class LexwareChangeSyncService(
     /// Kunde mit seiner Verknüpfung laden und abgleichen (ein Abgleich zur selben Zeit je Server). Liefert <c>false</c>,
     /// wenn es nichts abzugleichen gibt (nicht verknüpft, Abgleich aus, archiviert).
     /// </summary>
-    public async Task<bool> SyncCustomerAsync(Guid contactId, LexwareContact? known, Guid? actor, IReadOnlyDictionary<string, string>? choices,
-        CancellationToken cancellationToken)
+    public async Task<LexwareCustomerOutcome?> SyncCustomerAsync(Guid contactId, LexwareContact? known, Guid? actor, IReadOnlyDictionary<string, string>? choices,
+        CancellationToken cancellationToken, bool reconcile = false)
     {
         var gate = lexware.SyncGate;
         await gate.WaitAsync(cancellationToken);
@@ -151,15 +159,14 @@ public sealed class LexwareChangeSyncService(
         {
             var db = lexware.Db;
             var row = await lexware.SettingsAsync(cancellationToken);
-            if (row.ChangeSync == LexwareChangeSync.Off
+            if ((row.ChangeSync == LexwareChangeSync.Off && !reconcile)
                 || await db.Set<LexwareContactLink>().SingleOrDefaultAsync(l => l.ContactId == contactId, cancellationToken) is not { } link
                 || await db.Set<Contact>().SingleOrDefaultAsync(c => c.Id == contactId, cancellationToken) is not { } contact || !Eligible(contact))
             {
-                return false;
+                return null;
             }
 
-            await SyncAsync(row, link, contact, known, actor, choices, cancellationToken);
-            return true;
+            return await SyncAsync(row, link, contact, known, actor, choices, cancellationToken, reconcile);
         }
         finally
         {
@@ -173,11 +180,17 @@ public sealed class LexwareChangeSyncService(
     /// Lexware Office gelesen und jede Verknüpfung verglichen, deren Kontakt dort eine andere Version hat.
     /// </summary>
     /// <param name="reload">Kontaktliste für den vollständigen Lauf neu aus Lexware Office lesen (sonst gilt der kurze Cache).</param>
-    public async Task<LexwareChangeSyncRun> RunAsync(bool full, CancellationToken cancellationToken, bool reload = false)
+    /// <param name="reconcile">
+    /// Nächtlicher Abgleich: vollständig, jede Verknüpfung (auch mit offenen Abweichungen) wird verglichen, und Lexware Office
+    /// hat immer Vorrang; läuft auch, wenn der Änderungsabgleich aus ist.
+    /// </param>
+    public async Task<LexwareChangeSyncRun> RunAsync(bool full, CancellationToken cancellationToken, bool reload = false, bool reconcile = false)
     {
         var db = lexware.Db;
         var row = await lexware.SettingsAsync(cancellationToken);
-        if (!(await system.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Lexware) || !row.Configured || row.ChangeSync == LexwareChangeSync.Off)
+        full = full || reconcile;
+        if (!(await system.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Lexware) || !row.Configured
+            || (row.ChangeSync == LexwareChangeSync.Off && !reconcile))
         {
             return new LexwareChangeSyncRun(false, full, 0, 0, null);
         }
@@ -198,7 +211,7 @@ public sealed class LexwareChangeSyncService(
             await ForgetAsync(db.Set<LexwareContactLink>().Where(l => resting.Contains(l.ContactId)), cancellationToken);
         }
 
-        var due = links.Where(l => l.Eligible && (l.NextSyncAt is null || l.NextSyncAt <= now)).ToList();
+        var due = links.Where(l => l.Eligible && (reconcile || l.NextSyncAt is null || l.NextSyncAt <= now)).ToList();
         var changed = due.Where(l => l.LocalVersion != l.Version).ToList();
         full = full || changed.Count > SingleLimit;
         var work = new List<(Guid ContactId, LexwareContact? Known)>();
@@ -215,7 +228,7 @@ public sealed class LexwareChangeSyncService(
                 foreach (var l in due)
                 {
                     var known = byId.GetValueOrDefault(l.LexwareContactId);
-                    if (known is null || known.Version is null || known.Version != l.LexwareVersion || l.LocalVersion != l.Version || !l.HasBaseline
+                    if (reconcile || known is null || known.Version is null || known.Version != l.LexwareVersion || l.LocalVersion != l.Version || !l.HasBaseline
                         || l.RemoteState is not null)
                     {
                         work.Add((l.ContactId, known));
@@ -223,14 +236,18 @@ public sealed class LexwareChangeSyncService(
                 }
             }
 
-            var failed = 0;
+            int failed = 0, fromLexware = 0, toLexware = 0;
             foreach (var (contactId, known) in work)
             {
                 using var scope = scopes.CreateScope();
                 var worker = scope.ServiceProvider.GetRequiredService<LexwareChangeSyncService>();
                 try
                 {
-                    await worker.SyncCustomerAsync(contactId, known, null, null, cancellationToken);
+                    if (await worker.SyncCustomerAsync(contactId, known, null, null, cancellationToken, reconcile) is { } outcome)
+                    {
+                        fromLexware += outcome.FromLexware ? 1 : 0;
+                        toLexware += outcome.ToLexware ? 1 : 0;
+                    }
                 }
                 catch (LexwareException exception) when (!Global(exception))
                 {
@@ -249,7 +266,7 @@ public sealed class LexwareChangeSyncService(
                     .SetProperty(r => r.LastChangeSyncError, (string?)null), cancellationToken);
             }
 
-            return new LexwareChangeSyncRun(true, full, work.Count, failed, null);
+            return new LexwareChangeSyncRun(true, full, work.Count, failed, null, fromLexware, toLexware);
         }
         catch (LexwareException exception)
         {
@@ -364,6 +381,21 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
         return result;
     }
 
+    /// <summary>
+    /// Nächtlicher Kundenabgleich mit Vorrang für Lexware Office: einmal je Nacht zur eingestellten Uhrzeit (Vorgabe 02:30,
+    /// Europe/Berlin), unabhängig von der Grundeinstellung des Kundenabgleichs. Läuft gerade „Jetzt abgleichen“, folgt er
+    /// im nächsten Durchgang.
+    /// </summary>
+    internal async Task<LexwareCustomerSyncResult?> NightlyOnceAsync(LexwareSettingsRow row, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!row.Configured || !row.NightlyReconcile || !LexwareNightly.Due(now, row.NightlyAt, row.LastNightlyAt))
+        {
+            return null;
+        }
+
+        return await runner.RunAsync(false, null, cancellationToken, nightly: true);
+    }
+
     internal async Task<LexwareChangeSyncRun?> RunOnceAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
@@ -406,6 +438,7 @@ internal sealed class LexwareChangeSyncJob(IServiceScopeFactory scopes, TimeProv
         }
 
         await MaterialsOnceAsync(row, now, cancellationToken);
+        await NightlyOnceAsync(row, now, cancellationToken);
 
         if (mode == LexwareCustomerSync.Off)
         {

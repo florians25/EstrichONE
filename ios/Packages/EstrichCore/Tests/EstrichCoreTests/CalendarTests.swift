@@ -1,0 +1,234 @@
+import Foundation
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import Testing
+@testable import EstrichCore
+
+@Suite("Kalender", .serialized)
+struct CalendarTests {
+    private let berlin: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        calendar.firstWeekday = 2
+        return calendar
+    }()
+
+    private let company = UUID(uuidString: "0193a1b2-ca00-7000-8000-000000000001")!
+    private let personal = UUID(uuidString: "0193a1b2-ca00-7000-8000-000000000002")!
+
+    private func makeStore() throws -> LocalStore {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "calendar-\(UUID().uuidString)")
+        let key = SymmetricKey(size: .bits256)
+        return LocalStore(database: try EncryptedDatabase(url: directory.appending(path: "data.sealed"), key: key, migrations: LocalStore.schema))
+    }
+
+    private func makeClient(_ transport: RoutingTransport) -> AuthorizedClient {
+        AuthorizedClient(api: APIClient(server: Samples.server, transport: transport), session: StoredSession(Samples.tokens()), keys: nil,
+                         persist: { _ in }, ended: { _ in })
+    }
+
+    private func entry(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEntry {
+        CalendarEntry(id: id, title: id, subtitle: nil, start: LocalDateTime.date(start, calendar: berlin)!, end: LocalDateTime.date(end, calendar: berlin)!,
+                      allDay: allDay, color: "#0A6ED1", source: .overlay(CalendarOverlayItem(layer: "planning", id: UUID(), title: id, day: "2026-11-04",
+                                                                                              start: start, end: end, allDay: allDay, color: "#0A6ED1")))
+    }
+
+    @Test("Fünf gleichzeitige Termine stehen nebeneinander, spätere nutzen frei gewordene Spalten und werden breiter")
+    func overlapLayout() {
+        let day = LocalDateTime.date("2026-11-04T00:00:00", calendar: berlin)!
+        let entries = [
+            entry("a", "2026-11-04T08:00:00", "2026-11-04T10:00:00"),
+            entry("b", "2026-11-04T08:00:00", "2026-11-04T09:00:00"),
+            entry("c", "2026-11-04T08:30:00", "2026-11-04T09:30:00"),
+            entry("d", "2026-11-04T08:30:00", "2026-11-04T12:00:00"),
+            entry("e", "2026-11-04T08:45:00", "2026-11-04T09:15:00"),
+            entry("f", "2026-11-04T09:30:00", "2026-11-04T10:00:00"),
+            entry("g", "2026-11-04T14:00:00", "2026-11-04T14:10:00"),
+            entry("ganz", "2026-11-04T00:00:00", "2026-11-05T00:00:00", allDay: true),
+        ]
+        let placements = Dictionary(uniqueKeysWithValues: CalendarDayLayout.layout(entries, day: day, calendar: berlin).map { ($0.id, $0) })
+        #expect(placements["ganz"] == nil)
+        #expect(placements.count == 7)
+        let first = ["a", "b", "c", "d", "e"].compactMap { placements[$0] }
+        #expect(Set(first.map(\.column)) == [0, 1, 2, 3, 4])
+        #expect(first.allSatisfy { $0.columns == 5 })
+        // „f“ beginnt nach „b“ und „e“: erste frei gewordene Spalte, nach rechts so weit frei.
+        let f = placements["f"]!
+        #expect(f.column == 1)
+        #expect(f.columns == 5)
+        #expect(f.startMinute == 9 * 60 + 30)
+        // Einzelner kurzer Termin: volle Breite, Mindesthöhe 30 Minuten.
+        let g = placements["g"]!
+        #expect(g.columns == 1 && g.span == 1 && g.column == 0)
+        #expect(g.endMinute - g.startMinute == CalendarDayLayout.minimumMinutes)
+        #expect(placements["a"]!.leadingFraction == 0)
+        #expect(placements["e"]!.widthFraction == 0.2)
+    }
+
+    @Test("Monatsansicht: höchstens drei Zeilen, der Rest als „+n weitere“; ganztägige zuerst")
+    func monthCell() {
+        let entries = (0 ..< 6).map { entry("t\($0)", "2026-11-04T0\($0 + 1):00:00", "2026-11-04T0\($0 + 2):00:00") }
+            + [entry("ganz", "2026-11-04T00:00:00", "2026-11-05T00:00:00", allDay: true)]
+        let cell = CalendarDayLayout.monthCell(entries, capacity: 3)
+        #expect(cell.shown.map(\.id) == ["ganz", "t0"])
+        #expect(cell.more == 5)
+        #expect(CalendarDayLayout.monthCell(Array(entries.prefix(3)), capacity: 3).more == 0)
+    }
+
+    @Test("Mehrtägige Termine: an jedem Tag sichtbar, in der Tagesleiste statt im Raster")
+    func multiDay() {
+        let trip = entry("messe", "2026-11-04T09:00:00", "2026-11-06T17:00:00")
+        let thursday = LocalDateTime.date("2026-11-05T00:00:00", calendar: berlin)!
+        let saturday = LocalDateTime.date("2026-11-07T00:00:00", calendar: berlin)!
+        #expect(trip.touches(day: thursday, calendar: berlin))
+        #expect(!trip.touches(day: saturday, calendar: berlin))
+        #expect(trip.isBanner(calendar: berlin))
+        #expect(CalendarDayLayout.layout([trip], day: thursday, calendar: berlin).isEmpty)
+        #expect(LocalDateTime.string(LocalDateTime.date("2026-11-04T08:15:00", calendar: berlin)!, calendar: berlin) == "2026-11-04T08:15:00")
+    }
+
+    @Test("Laden, offline aus dem Speicher, Kalender und Baustellenplanung aus- und einblenden, auch ohne Verbindung")
+    func loadAndToggle() async throws {
+        let store = try makeStore()
+        let transport = RoutingTransport()
+        let mine = UUID()
+        transport.on("GET", "/api/v1/calendar/calendars", reply: .json("""
+            [{"id":"\(company.key)","name":"Firmenkalender","description":null,"color":"#0A6ED1","kind":"shared","ownerUserId":null,"sortOrder":0,
+              "isActive":true,"canEdit":true,"version":1,"access":"edit","hidden":false,"displayColor":null},
+             {"id":"\(personal.key)","name":"Mein Kalender","color":"#107E3E","kind":"personal","sortOrder":0,"isActive":true,"canEdit":true,
+              "version":1,"hidden":false,"displayColor":"#AA0000"}]
+            """))
+        transport.on("GET", "/api/v1/calendar/layers", reply: .json("""
+            [{"key":"planning","name":"Baustellenplanung","color":"#E9730C","hidden":false,"filter":"mine","available":true,"canSeeAll":true,"hint":null},
+             {"key":"absences","name":"Abwesenheiten","color":"#6C32A9","hidden":true,"filter":null,"available":true,"canSeeAll":true,"hint":null}]
+            """))
+        transport.on("GET", "/api/v1/calendar/events") { request in
+            #expect(request.url?.query()?.contains("from=2026-11-01") == true)
+            return .json("""
+                [{"eventId":"\(UUID().key)","occurrenceDate":null,"start":"2026-11-04T08:00:00","end":"2026-11-04T09:00:00","allDay":false,
+                  "title":"Baubesprechung","location":"Büro","description":null,"kind":"meeting","color":null,"calendarId":"\(company.key)",
+                  "calendarName":"Firmenkalender","calendarColor":"#0A6ED1","isRecurring":false,"canEdit":true,"participants":[],"crews":[],
+                  "people":[],"bauakteId":null,"bauakteNumber":null,"bauakteTitle":null,"version":3,"myResponse":"needsAction"},
+                 {"eventId":"\(UUID().key)","start":"2026-11-04T12:00:00","end":"2026-11-04T13:00:00","allDay":false,"title":"Arzt",
+                  "kind":"appointment","calendarId":"\(personal.key)","calendarName":"Mein Kalender","calendarColor":"#107E3E","isRecurring":false,
+                  "canEdit":true,"participants":[],"people":[],"version":1}]
+                """)
+        }
+        transport.on("GET", "/api/v1/calendar/overlay") { request in
+            // Mit „Alle“ geladen (erlaubt), damit „Meine“ auch offline umschaltbar ist.
+            #expect(request.url?.query()?.contains("planning=all") == true)
+            return .json("""
+                {"from":"2026-11-01","to":"2026-11-30","planningFilter":"all","planningAvailable":true,"absencesAvailable":true,
+                 "items":[{"layer":"planning","id":"\(UUID().key)","title":"2026-090 Halle","subtitle":"Kolonne Huber","day":"2026-11-04",
+                   "start":"2026-11-04T07:00:00","end":"2026-11-04T15:00:00","allDay":false,"color":"#E9730C","bauakteId":"\(UUID().key)",
+                   "people":[{"id":"\(mine.key)","name":"Max Huber"}],"resources":[],"mine":true,"warnings":[]},
+                  {"layer":"planning","id":"\(UUID().key)","title":"2026-091 Wohnhaus","day":"2026-11-04","start":"2026-11-04T07:00:00",
+                   "end":"2026-11-04T12:00:00","allDay":false,"color":"#E9730C","people":[],"resources":[],"mine":false,"warnings":[]},
+                  {"layer":"absences","id":"\(UUID().key)","title":"Urlaub Lukas","day":"2026-11-04","start":"2026-11-04T00:00:00",
+                   "end":"2026-11-05T00:00:00","allDay":true,"color":"#6C32A9","people":[],"resources":[],"mine":false,"warnings":[]}],
+                 "holidays":[{"date":"2026-11-01","name":"Allerheiligen"}]}
+                """)
+        }
+        transport.on("PUT", "/api/v1/calendar/preferences/\(personal.key)", reply: .noContent)
+        transport.on("PUT", "/api/v1/calendar/preferences/layer:planning", reply: .noContent)
+        let agenda = CalendarAgenda(store: store)
+        let from = LocalDateTime.date("2026-11-01T00:00:00", calendar: berlin)!
+        let to = LocalDateTime.date("2026-11-30T00:00:00", calendar: berlin)!
+        let day = LocalDateTime.date("2026-11-04T00:00:00", calendar: berlin)!
+
+        let online = try #require(await agenda.load(from: from, to: to, using: makeClient(transport), calendar: berlin))
+        #expect(online.isCurrent)
+        // Eigene Farbe des Kalenders, eigene Einsätze („Meine“), Abwesenheiten ausgeblendet.
+        #expect(online.entries(on: day, calendar: berlin).map(\.title) == ["2026-090 Halle", "Baubesprechung", "Arzt"])
+        #expect(online.entries(calendar: berlin).first { $0.title == "Arzt" }?.color == "#AA0000")
+        #expect(online.holiday(on: from, calendar: berlin) == "Allerheiligen")
+        #expect(online.writableCalendars.first?.id == personal)
+
+        // Ohne Verbindung: gespeicherter Stand; Umschalten wirkt sofort und wird später übertragen.
+        await agenda.setHidden(true, key: personal.key, using: nil)
+        await agenda.setPlanningFilter("all", using: nil)
+        await agenda.setHidden(false, key: "layer:absences", using: nil)
+        let offline = try #require(await agenda.load(from: from, to: to, using: nil, calendar: berlin))
+        #expect(!offline.isCurrent)
+        #expect(offline.entries(on: day, calendar: berlin).map(\.title) == ["Urlaub Lukas", "2026-090 Halle", "2026-091 Wohnhaus", "Baubesprechung"])
+
+        // Wieder online: Einstellungen gehen an den Server.
+        transport.on("PUT", "/api/v1/calendar/preferences/layer:absences", reply: .noContent)
+        _ = await agenda.load(from: from, to: to, using: makeClient(transport), calendar: berlin)
+        #expect(transport.count("PUT", "/api/v1/calendar/preferences/\(personal.key)") == 1)
+        #expect(transport.count("PUT", "/api/v1/calendar/preferences/layer:planning") == 1)
+        #expect(await agenda.localPreferences().isEmpty)
+    }
+
+    @Test("Anlegen, Antworten und Löschen offline über die Outbox, sofort sichtbar; Serienvorkommen einzeln")
+    func outbox() async throws {
+        let store = try makeStore()
+        let agenda = CalendarAgenda(store: store)
+        let base = CalendarAgenda.Snapshot(
+            calendars: [CalendarInfo(id: company, name: "Firmenkalender", color: "#0A6ED1", kind: "shared", canEdit: true)], layers: [],
+            events: [CalendarOccurrence(eventId: personal, occurrenceDate: "2026-11-04", start: "2026-11-04T07:00:00", end: "2026-11-04T07:30:00",
+                                        allDay: false, title: "Frühbesprechung", calendarId: company, calendarName: "Firmenkalender",
+                                        calendarColor: "#0A6ED1", canEdit: true, isRecurring: true),
+                     CalendarOccurrence(eventId: personal, occurrenceDate: "2026-11-05", start: "2026-11-05T07:00:00", end: "2026-11-05T07:30:00",
+                                        allDay: false, title: "Frühbesprechung", calendarId: company, calendarName: "Firmenkalender",
+                                        calendarColor: "#0A6ED1", canEdit: true, isRecurring: true, myResponse: "needsAction")],
+            overlay: nil, from: "2026-11-01", to: "2026-11-30", loadedAt: Date(), isCurrent: false)
+
+        var draft = CalendarEventDraft(calendarId: nil, start: LocalDateTime.date("2026-11-04T10:00:00", calendar: berlin)!,
+                                       end: LocalDateTime.date("2026-11-04T09:00:00", calendar: berlin)!, calendar: berlin)
+        let untitled = draft
+        await #expect(throws: CalendarDraftError.missingTitle) { try await agenda.save(untitled) }
+        draft.title = "Aufmaß Musterstraße"
+        let withoutCalendar = draft
+        await #expect(throws: CalendarDraftError.missingCalendar) { try await agenda.save(withoutCalendar) }
+        draft.calendarId = company
+        #expect(draft.validate() == .endBeforeStart)
+        draft.end = LocalDateTime.date("2026-11-04T11:30:00", calendar: berlin)!
+        draft.location = " Musterstraße 1 "
+        draft.reminderMinutes = [30, 15]
+        let id = try await agenda.save(draft)
+        try await agenda.respond(personal, .accepted)
+        try await agenda.delete(personal, occurrence: "2026-11-04", scope: .occurrence)
+
+        let operations = try await store.operations()
+        #expect(operations.map(\.type) == ["calendarEvent.save", "calendarEvent.respond", "calendarEvent.delete"])
+        let payload = operations[0].payload
+        #expect(payload["start"]?.string == "2026-11-04T10:00:00")
+        #expect(payload["end"]?.string == "2026-11-04T11:30:00")
+        #expect(payload["location"]?.string == "Musterstraße 1")
+        #expect(payload["reminderMinutes"]?.array == [.number(15), .number(30)])
+        #expect(payload["calendarId"]?.string == company.key)
+        #expect(operations[2].payload["scope"]?.string == "occurrence")
+
+        let shown = await agenda.withLocalChanges(base, calendar: berlin)
+        #expect(shown.events.map(\.title).sorted() == ["Aufmaß Musterstraße", "Frühbesprechung"])
+        #expect(shown.events.first { $0.title == "Frühbesprechung" }?.myResponse == "accepted")
+        #expect(await agenda.pendingEventIds() == [id, personal])
+
+        // Ganztägig über zwei Tage: Ende exklusiv am Folgetag.
+        var vacation = CalendarEventDraft(calendarId: company, start: LocalDateTime.date("2026-11-09T00:00:00", calendar: berlin)!,
+                                          end: LocalDateTime.date("2026-11-10T00:00:00", calendar: berlin)!, allDay: true, calendar: berlin)
+        vacation.title = "Messe"
+        #expect(vacation.payload()["end"]?.string == "2026-11-11T00:00:00")
+
+        // Bearbeiten eines Vorkommens: eigener Termin mit Bezug zur Serie, ohne Wiederholung.
+        let detail = CalendarEventDetail(id: personal, calendarId: company, title: "Frühbesprechung", allDay: false, start: "2026-11-02T07:00:00",
+                                         end: "2026-11-02T07:30:00", recurrence: CalendarRecurrence(frequency: "daily"), canEdit: true, version: 4)
+        let single = CalendarEventDraft(editing: detail, occurrence: base.events[1], scope: .occurrence, calendar: berlin)
+        #expect(single.payload()["seriesId"]?.string == personal.key)
+        #expect(single.payload()["occurrenceDate"]?.string == "2026-11-05")
+        #expect(single.payload()["recurrence"] == nil)
+        #expect(single.payload()["start"]?.string == "2026-11-05T07:00:00")
+        let series = CalendarEventDraft(editing: detail, calendar: berlin)
+        #expect(series.payload()["expectedVersion"]?.number == 4)
+        #expect(series.payload()["recurrence"]?["frequency"]?.string == "daily")
+        #expect(CalendarReminderOption.text(1440) == "1 Tag vorher")
+        #expect(CalendarReminderOption.text(120) == "2 Stunden vorher")
+    }
+}

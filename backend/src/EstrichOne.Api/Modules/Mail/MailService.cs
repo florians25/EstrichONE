@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EstrichOne.Api.Infrastructure.Hosting;
 using EstrichOne.Api.Infrastructure.Persistence;
+using EstrichOne.Api.Modules.Audit.Exports;
 using EstrichOne.Api.Modules.Mail.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using MailKit.Net.Smtp;
@@ -19,26 +20,14 @@ public sealed class SmtpSender(IDataProtectionProvider protection)
 
     public string Protect(string password) => protection.CreateProtector(ProtectorPurpose).Protect(password);
 
-    public async Task SendAsync(MailAccount account, string to, string subject, string body, IReadOnlyList<MailAttachment> attachments,
-        CancellationToken cancellationToken)
+    public Task SendAsync(MailAccount account, string to, string subject, string body, IReadOnlyList<MailAttachment> attachments,
+        CancellationToken cancellationToken) =>
+        SendAsync(account, new OutgoingMail(to, null, null, subject, body, null, null,
+            attachments.Select(a => new OutgoingAttachment(a.FileName, a.ContentType, a.Content, null)).ToList()), cancellationToken);
+
+    public async Task SendAsync(MailAccount account, OutgoingMail mail, CancellationToken cancellationToken)
     {
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(account.FromName ?? string.Empty, account.FromAddress));
-        message.To.Add(MailboxAddress.Parse(to));
-        if (account.ReplyTo is not null)
-        {
-            message.ReplyTo.Add(MailboxAddress.Parse(account.ReplyTo));
-        }
-
-        // Betreff aus Vorlagen mit Benutzereingaben: keine Zeilenumbrüche (keine Kopfzeilen-Injektion).
-        message.Subject = subject.ReplaceLineEndings(" ");
-        var builder = new BodyBuilder { TextBody = body };
-        foreach (var attachment in attachments)
-        {
-            builder.Attachments.Add(attachment.FileName, attachment.Content, ContentType.Parse(attachment.ContentType));
-        }
-
-        message.Body = builder.ToMessageBody();
+        var message = mail.ToMime(new MailboxAddress(account.FromName ?? string.Empty, account.FromAddress), account.ReplyTo);
         using var smtp = new SmtpClient { Timeout = 30_000 };
         var security = account.Security switch
         {
@@ -79,12 +68,12 @@ public sealed class SmtpSender(IDataProtectionProvider protection)
     };
 }
 
-internal sealed record StoredAttachment(string FileName, string ContentType, string Base64);
+internal sealed record StoredAttachment(string FileName, string ContentType, string Base64, string? ContentId = null);
 
 /// <summary>Öffentliche Schnittstelle für andere Module und Verwaltung der Warteschlange.</summary>
-internal sealed class MailService(
-    EstrichOneDbContext db, SmtpSender sender, TimeProvider clock, ICompanyProfiles company, IOptions<EstrichOneOptions> options,
-    MailSignal signal, ISystemSettings systemSettings) : IMailService
+internal sealed partial class MailService(
+    EstrichOneDbContext db, MailDispatcher sender, TimeProvider clock, ICompanyProfiles company, IOptions<EstrichOneOptions> options,
+    MailSignal signal, ISystemSettings systemSettings, IAuditLog audit, ILogger<MailService> logger) : IMailService
 {
     public const long MaxAttachmentBytes = 10 * 1024 * 1024;
 
@@ -106,8 +95,36 @@ internal sealed class MailService(
         }
 
         var (subject, body) = await RenderAsync(templateKey, values, cancellationToken);
+        if (AutomaticTypeOf(templateKey) is { } automaticType)
+        {
+            // Automatische Mail an Externe (z. B. Subunternehmerportal): nur mit eingeschalteter Einstellung „Automatische E-Mails“.
+            var account = await AccountAsync(cancellationToken);
+            if (account?.IsUsable == true && !CustomerMailSender.Availability(account).CanSendAutomatic(automaticType))
+            {
+                var skipped = MailLogEntry.Queue(Limit(recipient.Trim(), 254), Limit(subject, 300), string.Empty, templateKey, templateKey, relatedEntity, null,
+                    null, clock.GetUtcNow());
+                skipped.Skip(account.AutomaticCustomerMails
+                    ? "Diese Art automatischer E-Mails ist ausgeschaltet (System › E-Mail › Automatische E-Mails)."
+                    : "Automatische E-Mails an Kunden sind ausgeschaltet (System › E-Mail › Automatische E-Mails).");
+                db.Add(skipped);
+                await db.SaveChangesAsync(cancellationToken);
+                return null;
+            }
+        }
+
         return await QueueCoreAsync(new MailRequest(recipient, subject, body, templateKey, relatedEntity, attachments), templateKey, cancellationToken);
     }
+
+    /// <summary>
+    /// Vorlagen, die ohne ausdrücklichen Klick auf „Senden“ an Externe gehen (Einladung und Benachrichtigungen im Subunternehmerportal).
+    /// „Passwort vergessen“ fordert der Empfänger selbst an und gilt nicht als automatische Mail.
+    /// </summary>
+    internal static string? AutomaticTypeOf(string templateKey) => templateKey switch
+    {
+        MailTemplateKeys.SubcontractorInvitation or MailTemplateKeys.SubcontractorShared or MailTemplateKeys.SubcontractorDocuments
+            or MailTemplateKeys.SubcontractorReply => AutomaticMailTypes.Portal,
+        _ => null,
+    };
 
     /// <summary>Schalter aus Einstellungen → Benachrichtigungen (Bereich <c>notifications</c> der Installationseinstellungen).</summary>
     private async Task<bool> NotificationEnabledAsync(string templateKey, CancellationToken cancellationToken)
@@ -141,6 +158,17 @@ internal sealed class MailService(
     {
         if (!await IsConfiguredAsync(cancellationToken))
         {
+            // Nicht still verwerfen: im Versandprotokoll als „Nicht gesendet“ und im Serverprotokoll vermerken.
+            if (MailboxAddress.TryParse(request.To ?? string.Empty, out _))
+            {
+                var skipped = MailLogEntry.Queue(Limit(request.To!.Trim(), 254), Limit(request.Subject, 300), string.Empty, templateKey, request.Category,
+                    request.RelatedEntity, null, null, clock.GetUtcNow());
+                skipped.Skip("Kein E-Mail-Konto eingerichtet.");
+                db.Add(skipped);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            LogNotConfigured(logger, templateKey ?? request.Category ?? "mail");
             return null;
         }
 
@@ -184,14 +212,22 @@ internal sealed class MailService(
                 var attachments = mail.AttachmentsJson is null
                     ? []
                     : JsonSerializer.Deserialize<List<StoredAttachment>>(mail.AttachmentsJson)!
-                        .Select(a => new MailAttachment(a.FileName, a.ContentType, Convert.FromBase64String(a.Base64))).ToList();
-                await sender.SendAsync(account, mail.To, mail.Subject, mail.Body, attachments, cancellationToken);
+                        .Select(a => new OutgoingAttachment(a.FileName, a.ContentType, Convert.FromBase64String(a.Base64), a.ContentId)).ToList();
+                await sender.SendAsync(account, new OutgoingMail(mail.To, mail.Cc, mail.Bcc, mail.Subject, mail.Body, mail.HtmlBody, mail.ReplyTo, attachments),
+                    cancellationToken);
                 mail.Sent(clock.GetUtcNow());
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                var (message, permanent) = SmtpSender.Describe(exception);
+                var (message, permanent) = MailDispatcher.Describe(exception);
                 mail.Failed(message, clock.GetUtcNow(), permanent);
+                if (mail.Status == MailStatus.Failed && mail.BauakteId is { } bauakte)
+                {
+                    audit.Record("bauakte.mail_failed", null, "bauakte", bauakte.ToString(), new Dictionary<string, string?>
+                    {
+                        ["mailId"] = mail.Id.ToString(), ["to"] = Limit(mail.To, 500), ["subject"] = Limit(mail.Subject, 200), ["error"] = Limit(message, 300),
+                    });
+                }
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -201,6 +237,9 @@ internal sealed class MailService(
     }
 
     private static string Limit(string value, int length) => value.Length > length ? value[..length] : value;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "E-Mail ({What}) nicht gesendet: kein E-Mail-Konto eingerichtet.")]
+    private static partial void LogNotConfigured(ILogger logger, string what);
 }
 
 /// <summary>Weckt den Versanddienst sofort nach dem Einreihen.</summary>

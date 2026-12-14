@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.mail}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="E-Mail-Konto für Benachrichtigungen (Freigaben, Helpdesk), Zugangsbriefe und Fehlermeldungen. Welche Benachrichtigungen verschickt werden, steht unter Einstellungen."/></f:expandedContent>
+				<f:expandedContent><Text text="E-Mail-Konto (SMTP oder Microsoft 365) für Benachrichtigungen, Zugangsbriefe und E-Mails an Kunden aus der Bauakte. Signatur, automatische E-Mails, Vorlagen und Versandprotokoll."/></f:expandedContent>
 				<f:actions><Button id="mailSave" text="{i18n>common.save}" icon="sap-icon://save" type="Emphasized" press=".onSave" enabled="{view>/loaded}"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
@@ -12,29 +12,81 @@
 			<VBox renderType="Bare">
 				<MessageStrip id="adminStatus" text="{view>/status/text}" type="{view>/status/type}" customIcon="{view>/status/icon}" showIcon="true"
 					visible="{= !!${view>/status} }" class="eoAdminStatus"/>
-			<IconTabBar id="mailTabs" expandable="false" stretchContentHeight="false" applyContentPadding="false">
+			<IconTabBar id="mailTabs" expandable="false" stretchContentHeight="false" applyContentPadding="false" select=".onTab">
 				<items>
 					<IconTabFilter key="account" text="Konto">
 						<MessageStrip visible="{= ${view>/s/lastTestAt} !== null }" type="{= ${view>/s/lastTestOk} ? 'Success' : 'Error' }" showIcon="true" class="sapUiSmallMargin"
 							text="{= ${view>/s/lastTestOk} ? 'Letzte Testmail erfolgreich.' : 'Letzte Testmail fehlgeschlagen: ' + ${view>/s/lastTestError} }"/>
-						<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" width="48rem" busy="{view>/busy}">
+						<form:SimpleForm id="mlForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" width="52rem" busy="{view>/busy}">
 							<Label text="E-Mail-Versand" labelFor="mlEnabled"/><Switch id="mlEnabled" state="{view>/s/enabled}" customTextOn=" " customTextOff=" "/>
-							<Label text="SMTP-Server" labelFor="mlHost" required="true"/><Input id="mlHost" value="{view>/s/host}" placeholder="z. B. smtp.ionos.de, smtp.office365.com" maxLength="253"/>
-							<Label text="Port" labelFor="mlPort"/><StepInput id="mlPort" value="{view>/s/port}" min="1" max="65535" width="10rem"/>
-							<Label text="Verschlüsselung" labelFor="mlSec"/>
-							<Select id="mlSec" selectedKey="{view>/s/security}" change=".onSecurity">
+							<Label text="Versandweg" labelFor="mlTransport"/>
+							<SegmentedButton id="mlTransport" selectedKey="{view>/s/transport}" selectionChange=".onTransport">
+								<items>
+									<SegmentedButtonItem key="smtp" text="SMTP-Server"/>
+									<SegmentedButtonItem key="graph" text="Microsoft 365 / Exchange Online"/>
+								</items>
+							</SegmentedButton>
+							<!-- SMTP -->
+							<Label text="SMTP-Server" labelFor="mlHost" required="true" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<VBox visible="{= ${view>/s/transport} === 'smtp' }">
+								<Input id="mlHost" value="{view>/s/host}" liveChange=".onHost" placeholder="z. B. smtp.ionos.de, smtp.office365.com" maxLength="253"/>
+								<Text text="Exchange Online über SMTP (smtp.office365.com, Port 587) funktioniert nur, wenn SMTP AUTH für das Postfach freigeschaltet ist. Microsoft schaltet die Anmeldung mit Benutzername und Passwort schrittweise ab; empfohlen ist der Versandweg „Microsoft 365 / Exchange Online“."
+									visible="{view>/exchangeSmtp}" class="eoMuted sapUiTinyMarginTop"/>
+							</VBox>
+							<Label text="Port" labelFor="mlPort" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<StepInput id="mlPort" value="{view>/s/port}" min="1" max="65535" width="10rem" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Label text="Verschlüsselung" labelFor="mlSec" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Select id="mlSec" selectedKey="{view>/s/security}" change=".onSecurity" visible="{= ${view>/s/transport} === 'smtp' }">
 								<core:Item key="startTls" text="STARTTLS (Port 587, üblich)"/>
 								<core:Item key="sslOnConnect" text="SSL/TLS (Port 465)"/>
 								<core:Item key="none" text="Keine (nur internes Relay)"/>
 							</Select>
-							<Label text="Benutzername" labelFor="mlUser"/><Input id="mlUser" value="{view>/s/userName}" placeholder="meist die E-Mail-Adresse" maxLength="254"/>
-							<Label text="Passwort" labelFor="mlPass"/>
-							<VBox>
+							<Label text="Benutzername" labelFor="mlUser" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Input id="mlUser" value="{view>/s/userName}" placeholder="meist die E-Mail-Adresse" maxLength="254" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Label text="Passwort" labelFor="mlPass" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<VBox visible="{= ${view>/s/transport} === 'smtp' }">
 								<Input id="mlPass" value="{view>/password}" type="Password" placeholder="{= ${view>/s/hasPassword} ? 'gespeichert (leer lassen, um es beizubehalten)' : 'Passwort' }"/>
 								<Text text="Wird verschlüsselt gespeichert und nie wieder angezeigt." class="sapUiTinyMarginTop"/>
 							</VBox>
-							<Label text="Absenderadresse" labelFor="mlFrom" required="true"/><Input id="mlFrom" value="{view>/s/fromAddress}" type="Email" placeholder="buero@firma.de" maxLength="254"/>
-							<Label text="Absendername" labelFor="mlFromName"/><Input id="mlFromName" value="{view>/s/fromName}" placeholder="Estrichbau Muster GmbH" maxLength="200"/>
+							<Label text="Absenderadresse" labelFor="mlFrom" required="true" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Input id="mlFrom" value="{view>/s/fromAddress}" type="Email" placeholder="buero@firma.de" maxLength="254" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Label text="Absendername" labelFor="mlFromName" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<Input id="mlFromName" value="{view>/s/fromName}" placeholder="Estrichbau Muster GmbH" maxLength="200" visible="{= ${view>/s/transport} === 'smtp' }"/>
+							<!-- Microsoft 365 -->
+							<Label text="" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Text text="Versand über Microsoft Graph aus einem Sammelpostfach mit einer App-Registrierung in Entra ID (Anwendungsberechtigung Mail.Send mit Administratorzustimmung). Beschränken Sie die App mit einer Zugriffsrichtlinie auf dieses Postfach. Die Schritte stehen im Handbuch unter Administration, E-Mail, „Microsoft 365 / Exchange Online einrichten“."
+								visible="{= ${view>/s/transport} === 'graph' }" class="eoMuted"/>
+							<Label text="Verzeichnis-ID (Mandant)" labelFor="mlTenant" required="true" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Input id="mlTenant" value="{view>/s/graphTenantId}" placeholder="00000000-0000-0000-0000-000000000000" maxLength="100" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Label text="Anwendungs-ID (Client)" labelFor="mlClient" required="true" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Input id="mlClient" value="{view>/s/graphClientId}" placeholder="00000000-0000-0000-0000-000000000000" maxLength="100" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Label text="Anmeldung" labelFor="mlAuth" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<SegmentedButton id="mlAuth" selectedKey="{view>/s/graphAuth}" visible="{= ${view>/s/transport} === 'graph' }">
+								<items>
+									<SegmentedButtonItem key="secret" text="Geheimer Clientschlüssel"/>
+									<SegmentedButtonItem key="certificate" text="Zertifikat"/>
+								</items>
+							</SegmentedButton>
+							<Label text="Clientschlüssel (Wert)" labelFor="mlSecret" visible="{= ${view>/s/transport} === 'graph' &amp;&amp; ${view>/s/graphAuth} === 'secret' }"/>
+							<VBox visible="{= ${view>/s/transport} === 'graph' &amp;&amp; ${view>/s/graphAuth} === 'secret' }">
+								<Input id="mlSecret" value="{view>/graphSecret}" type="Password" placeholder="{= ${view>/s/hasGraphSecret} ? 'gespeichert (leer lassen, um ihn beizubehalten)' : 'Wert des geheimen Clientschlüssels' }"/>
+								<Text text="Wird verschlüsselt gespeichert und nie wieder angezeigt. Ablaufdatum des Schlüssels in Entra ID beachten." class="sapUiTinyMarginTop"/>
+							</VBox>
+							<Label text="Zertifikat (PEM)" labelFor="mlCert" visible="{= ${view>/s/transport} === 'graph' &amp;&amp; ${view>/s/graphAuth} === 'certificate' }"/>
+							<VBox visible="{= ${view>/s/transport} === 'graph' &amp;&amp; ${view>/s/graphAuth} === 'certificate' }">
+								<TextArea id="mlCert" value="{view>/graphCertificate}" rows="4" width="100%"
+									placeholder="{= ${view>/s/hasGraphCertificate} ? 'gespeichert (leer lassen, um es beizubehalten)' : 'Zertifikat und privater Schlüssel im PEM-Format' }"/>
+								<Text text="Zertifikat mit privatem Schlüssel; in Entra ID wird nur der öffentliche Teil hochgeladen." class="sapUiTinyMarginTop"/>
+							</VBox>
+							<Label text="Postfach (Absender)" labelFor="mlMailbox" required="true" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Input id="mlMailbox" value="{view>/s/graphMailbox}" type="Email" placeholder="info@firma.de (Sammelpostfach)" maxLength="254" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Label text="In „Gesendete Elemente“ ablegen" labelFor="mlSentItems" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Switch id="mlSentItems" state="{view>/s/graphSaveToSentItems}" customTextOn=" " customTextOff=" " visible="{= ${view>/s/transport} === 'graph' }"/>
+							<Label text="" visible="{= ${view>/s/transport} === 'graph' }"/>
+							<HBox wrap="Wrap" class="eoEntryRow" visible="{= ${view>/s/transport} === 'graph' }">
+								<Button id="mlConnTest" text="Verbindung testen" icon="sap-icon://connected" press=".onTestConnection"/>
+							</HBox>
+							<core:Title text="Antworten"/>
 							<Label text="Antworten an" labelFor="mlReply"/><Input id="mlReply" value="{view>/s/replyTo}" type="Email" placeholder="optional" maxLength="254"/>
 							<core:Title text="Testmail"/>
 							<Label text="Empfänger" labelFor="mlTestTo"/>
@@ -43,6 +95,53 @@
 								<Button id="mlTest" text="Testmail senden" icon="sap-icon://email" press=".onTest"/>
 							</HBox>
 						</form:SimpleForm>
+					</IconTabFilter>
+					<IconTabFilter key="automatic" text="Automatische E-Mails">
+						<VBox class="sapUiSmallMargin" width="52rem">
+							<MessageStrip text="Ohne eingerichtetes E-Mail-Konto werden keine E-Mails versendet. Automatische E-Mails an Kunden und andere Externe gehen nur hinaus, wenn sie hier eingeschaltet sind. Nicht gesendete E-Mails stehen im Versandprotokoll als „Nicht gesendet“."
+								type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
+							<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4">
+								<Label text="Automatische E-Mails an Kunden" labelFor="mlAuto"/>
+								<Switch id="mlAuto" state="{view>/s/automaticCustomerMails}" customTextOn=" " customTextOff=" "/>
+							</form:SimpleForm>
+							<List id="mlAutoTypes" items="{view>/s/automaticTypes}" headerText="Arten" visible="{view>/s/automaticCustomerMails}">
+								<CustomListItem>
+									<HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+										<VBox><Text text="{view>name}" class="sapUiTinyMarginBottom"/><Text text="{view>description}" class="eoMuted"/></VBox>
+										<Switch state="{view>enabled}" customTextOn=" " customTextOff=" " tooltip="{view>name}"/>
+									</HBox>
+								</CustomListItem>
+							</List>
+							<Text text="E-Mails, die ein Benutzer ausdrücklich sendet (Bauakte, Kundenseite, Bestellungen), brauchen nur ein eingerichtetes Konto. Interne Benachrichtigungen (Freigaben, Helpdesk, Zugangsdaten) steuern Sie unter Einstellungen › Benachrichtigungen."
+								class="eoMuted sapUiSmallMarginTop"/>
+							<HBox class="sapUiSmallMarginTop"><Button id="mlAutoSave" text="Speichern" icon="sap-icon://save" type="Emphasized" press=".onSaveAutomatic"/></HBox>
+						</VBox>
+					</IconTabFilter>
+					<IconTabFilter key="signature" text="Signatur">
+						<HBox class="sapUiSmallMargin" wrap="Wrap">
+							<VBox width="34rem" class="sapUiSmallMarginEnd">
+								<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="5" labelSpanM="5">
+									<Label text="Signatur anhängen" labelFor="mlSigOn"/><Switch id="mlSigOn" state="{view>/sig/enabled}" customTextOn=" " customTextOff=" "/>
+									<Label text="Firmenlogo zeigen" labelFor="mlSigLogo"/><Switch id="mlSigLogo" state="{view>/sig/logo}" change=".onSigPreview" customTextOn=" " customTextOff=" "/>
+									<Label text="Eigene Signaturen erlauben" labelFor="mlSigUser"/><Switch id="mlSigUser" state="{view>/sig/allowUserSignatures}" customTextOn=" " customTextOff=" "/>
+								</form:SimpleForm>
+								<Label text="Signatur (HTML)" labelFor="mlSigHtml"/>
+								<TextArea id="mlSigHtml" value="{view>/sig/html}" rows="12" width="100%" liveChange=".onSigChanged"/>
+								<Label text="Signatur (Text)" labelFor="mlSigText" class="sapUiSmallMarginTop"/>
+								<TextArea id="mlSigText" value="{view>/sig/text}" rows="9" width="100%" liveChange=".onSigChanged"/>
+								<Text text="Platzhalter: {view>/sig/placeholderText}. Zeilen, deren Platzhalter alle leer sind, entfallen. Firmendaten pflegen Sie unter Firmendaten und Briefbogen, Funktion und Mobilnummer im Personalstamm." class="eoMuted sapUiTinyMarginTop"/>
+								<HBox class="sapUiSmallMarginTop">
+									<Button id="mlSigSave" text="Signatur speichern" icon="sap-icon://save" type="Emphasized" press=".onSaveSignature"/>
+									<Button text="Vorgabe wiederherstellen" type="Transparent" press=".onResetSignature" class="sapUiTinyMarginBegin"/>
+								</HBox>
+							</VBox>
+							<VBox width="34rem">
+								<Title text="Vorschau (mit Ihren Daten)" level="H3" class="sapUiTinyMarginBottom"/>
+								<core:HTML id="mlSigPreview" content="{view>/sigPreviewFrame}" sanitizeContent="false"/>
+								<Title text="Textfassung" level="H4" class="sapUiSmallMarginTop sapUiTinyMarginBottom"/>
+								<Text id="mlSigPreviewText" text="{view>/sigPreview/text}" class="eoPre"/>
+							</VBox>
+						</HBox>
 					</IconTabFilter>
 					<IconTabFilter key="templates" text="Vorlagen">
 						<HBox class="sapUiSmallMargin" wrap="Wrap">

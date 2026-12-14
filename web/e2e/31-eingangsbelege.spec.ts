@@ -66,6 +66,14 @@ test('Eingangsbelege: Liste, Zuordnung zur Bauakte, Kosten der Bauakte', async (
   // Zuordnen: Dialog mit Bauakte und Lieferant.
   await table.getByRole('row').filter({ hasText: 'ER-2026-31' }).click();
   const dialog = page.getByRole('dialog', { name: /Eingangsrechnung ER-2026-31/ });
+  // Fiori-Dialog: Kopf mit Lieferant und Status, Angaben als Formular, „Schließen“ immer sichtbar (nie im Überlauf „…“).
+  await expect(dialog.locator('[id$="voucherSupplierName"]')).toHaveText('Transportbeton Süd GmbH');
+  await expect(dialog.locator('[id$="voucherStatus"]')).toContainText('Überfällig');
+  await expect(dialog.locator('[id$="voucherGross"]')).toContainText('1.190,00');
+  for (const name of ['Speichern', 'PDF anzeigen', 'In Lexware Office öffnen', 'Schließen']) {
+    await expect(dialog.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await page.screenshot({ path: `${process.env['SCREENSHOT_DIR'] ?? 'test-results'}/web-eingangsbeleg-dialog.png` });
   // Beleg als PDF: Das Foto aus Lexware Office erscheint als PDF in der Vorschau (inline, mit Belegnummer im Dateinamen).
   const [shown] = await Promise.all([
     page.waitForResponse((r) => /\/api\/v1\/purchases\/vouchers\/[0-9a-f-]+\/document$/.test(r.url())),

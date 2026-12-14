@@ -180,10 +180,15 @@ mit dem Mikrofon.
 **Abnahme mit dem Kunden.** Die Abnahme führt in drei Schritten: Leistung, Ergebnis, Vorbehalte und Fotos, dann die
 Unterschriften, zuletzt die Zusammenfassung mit dem, was noch fehlt. **Kunde unterschreibt** öffnet die Kundenansicht:
 Der Kunde sieht nur das Protokoll, trägt seinen Namen ein und unterschreibt mit dem Finger. Nach dem Abschluss erstellt
-der Server das Protokoll als PDF. In der Abnahme stehen dann **Protokoll ansehen**, **Teilen** und **An Kunden** (E-Mail
-mit dem PDF im Anhang). Fehlt die Unterschrift des Kunden, schickt **Freigabelink an den Kunden senden** ihm einen
+der Server das Protokoll als PDF. In der Abnahme stehen dann **Protokoll ansehen**, **Teilen** und **An Kunden**. Mit dem
+Recht **E-Mails an Kunden senden** öffnet **An Kunden** das Blatt **Per E-Mail senden** (Firmenkonto, Signatur, Verlauf
+der Bauakte, wie auf dem iPhone), sonst die E-Mail-App des Geräts mit dem PDF im Anhang. Fehlt die Unterschrift des Kunden, schickt **Freigabelink an den Kunden senden** ihm einen
 befristeten Link. Die Erstbegehung zeigt vor dem Abschluss ebenfalls eine Zusammenfassung und verlangt, dass jeder
 Prüfpunkt bewertet ist, das Protokoll gibt es danach als PDF zum Ansehen und Teilen.
+
+**Per E-Mail senden.** Im Menü **⋮** der Bauakte steht **Per E-Mail senden**, in den Dokumenten hat jede übertragene
+Datei rechts ein Briefsymbol. Das Blatt zeigt Empfänger, Vorlage, Betreff, Text und Anhänge wie auf dem iPhone und
+funktioniert nur mit Verbindung.
 
 **Kundenansicht für Fotos.** In den Fotos der Bauakte öffnet das Symbol **Kundenansicht** die Bilder im Vollbild zum
 Durchblättern, ohne Navigation, Beschriftungen und Aktionen. So zeigen Sie dem Kunden das Gerät, ohne dass Internes zu

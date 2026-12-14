@@ -12,8 +12,9 @@
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:content>
-			<Table contextualWidth="Auto" items="{view>/shown}" busy="{view>/busy}" noDataText="Noch keine Artikel. Legen Sie die Materialien an, die Sie regelmäßig bestellen." sticky="HeaderToolbar,ColumnHeaders"
-				growing="true" growingThreshold="100" popinLayout="GridSmall">
+			<Table id="materialTable" contextualWidth="Auto" items="{view>/shown}" busy="{view>/busy}" noDataText="Noch keine Artikel. Legen Sie die Materialien an, die Sie regelmäßig bestellen." sticky="HeaderToolbar,ColumnHeaders"
+				growing="true" growingThreshold="100" popinLayout="GridSmall" mode="{= ${session>/permissions/materials.manage} === true ? 'MultiSelect' : 'None' }"
+				selectionChange=".onSelection">
 				<headerToolbar>
 					<OverflowToolbar>
 						<Title text="{= ${view>/shown}.length } Artikel" level="H2"/>
@@ -24,6 +25,13 @@
 						</Select>
 						<Label text="Inaktive anzeigen" labelFor="inactive"/>
 						<Switch customTextOn=" " customTextOff=" " id="inactive" state="{view>/inactive}" change=".onInactive"/>
+						<ToolbarSeparator visible="{= ${session>/permissions/materials.manage} === true }"/>
+						<Button id="materialSelectAll" text="{= ${view>/selected} > 0 &amp;&amp; ${view>/selected} === ${view>/shown}.length ? 'Auswahl aufheben' : 'Alle auswählen' }"
+							icon="sap-icon://multiselect-all" press=".onSelectAll" enabled="{= ${view>/shown}.length > 0 }"
+							visible="{= ${session>/permissions/materials.manage} === true }" tooltip="Alle Artikel der gefilterten Liste auswählen, auch die noch nicht angezeigten"/>
+						<Button id="materialBulkDelete" text="{= ${view>/selected} > 0 ? 'Löschen (' + ${view>/selected} + ')' : 'Löschen' }" icon="sap-icon://delete" type="Reject"
+							press=".onBulkDelete" enabled="{= ${view>/selected} > 0 }" visible="{= ${session>/permissions/materials.manage} === true }"
+							tooltip="Ausgewählte Artikel löschen. Verwendete Artikel werden inaktiv gesetzt."/>
 					</OverflowToolbar>
 				</headerToolbar>
 				<columns>
@@ -39,11 +47,12 @@
 					<Column width="4rem" hAlign="End" visible="{= ${session>/permissions/materials.manage} === true }"><Text text=""/></Column>
 				</columns>
 				<items>
-					<ColumnListItem>
+					<ColumnListItem selected="{view>selected}">
 						<Text text="{= ${view>number} || '–' }"/>
 						<VBox>
 							<Link text="{view>name}" wrapping="true" press=".onEdit" enabled="{= ${session>/permissions/materials.manage} === true }"/>
 							<Text text="{view>notes}" visible="{= !!${view>notes} }" class="eoMuted"/>
+							<Text text="{view>description}" visible="{= !!${view>description} }" class="eoMuted" maxLines="3" tooltip="{view>description}"/>
 						</VBox>
 						<Text text="{= ${view>articleNumber} || '–' }"/>
 						<Text text="{path: 'view>category', formatter: 'fmt.materialCategoryText'}"/>

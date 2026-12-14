@@ -1,4 +1,5 @@
 import SectionBase from "./SectionBase";
+import { openCustomerMail } from "../../../util/customerMail";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import EventBus from "sap/ui/core/EventBus";
 import ResizeHandler from "sap/ui/core/ResizeHandler";
@@ -265,6 +266,18 @@ export default class Documents extends SectionBase {
 			files: rows, index: Math.max(0, rows.findIndex((r) => r.id === row.id)), context: this.context(),
 			onDetails: (file) => navTo(`/bauakten/${this.bauakteId}/datei/${file.id}?abschnitt=dokumente`),
 		});
+	}
+
+	/** Dokument per E-Mail an Kunden oder Beteiligte (Vorlage „Unterlagen“ mit dem Dokument als Anhang). */
+	onMail(event: Event): void {
+		const row = this.rowOf(event);
+		void openCustomerMail({ scope: { kind: "bauakte", id: this.bauakteId }, attachments: [`file:${row.id}`], onSent: () => akte.invalidate(this.bauakteId) });
+	}
+
+	onMailSelected(): void {
+		const rows = this.selected().filter((r) => r.state === "stored" && r.kind === "document");
+		if (!rows.length) { this.toast("Bitte Dokumente auswählen (Fotos und Videos lassen sich nicht anhängen)."); return; }
+		void openCustomerMail({ scope: { kind: "bauakte", id: this.bauakteId }, attachments: rows.map((r) => `file:${r.id}`), onSent: () => akte.invalidate(this.bauakteId) });
 	}
 
 	onArchiveProof(event: Event): void {

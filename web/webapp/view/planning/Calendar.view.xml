@@ -1,27 +1,47 @@
-<mvc:View controllerName="estrichone.controller.planning.Calendar" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core"
+<mvc:View controllerName="estrichone.controller.planning.Calendar" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core"
 	xmlns:unified="sap.ui.unified" xmlns:eo="estrichone.control" height="100%">
 	<Page id="page" showHeader="false" enableScrolling="false" class="eoCalendarPage">
 		<FlexBox height="100%" alignItems="Stretch" class="eoCalendarLayout">
-			<VBox id="sidebar" class="eoCalendarSide" width="18rem" visible="{view>/sidebar}">
+			<ScrollContainer id="sidebar" vertical="true" height="100%" width="18rem" visible="{view>/sidebar}" class="eoCalendarSide">
 				<Button text="Neuer Termin" icon="sap-icon://add" type="Emphasized" press=".onNew" width="100%" class="sapUiSmallMarginBottom"/>
+				<SearchField id="search" value="{view>/query}" placeholder="Termine suchen" search=".onSearch" width="100%" class="sapUiTinyMarginBottom"/>
 				<unified:Calendar id="mini" calendarWeekNumbering="ISO_8601" showWeekNumbers="true" select=".onMiniSelect" width="100%" class="eoMiniCalendar"/>
 				<Toolbar style="Clear" class="sapUiTinyMarginTop">
-					<Title text="Kalender" level="H3"/>
+					<Title text="Meine Kalender" level="H3"/>
 					<ToolbarSpacer/>
 					<Button icon="sap-icon://add" type="Transparent" tooltip="Kalender hinzufügen" press=".onAddCalendar"/>
 				</Toolbar>
 				<List id="calendarList" items="{view>/calendars}" showSeparators="None" mode="None" class="eoCalendarList">
 					<CustomListItem>
 						<HBox alignItems="Center" justifyContent="SpaceBetween">
-							<CheckBox selected="{view>visible}" select=".onToggleCalendar" text="{view>name}" tooltip="{= ${view>visible} ? ${view>name} + ' ausblenden' : ${view>name} + ' einblenden' }"/>
+							<CheckBox selected="{view>visible}" select=".onToggleCalendar" text="{view>name}" wrapping="true"
+								tooltip="{= ${view>visible} ? ${view>name} + ' ausblenden' : ${view>name} + ' einblenden' }"/>
 							<HBox alignItems="Center">
-								<eo:Swatch color="{view>color}"/>
-								<Button icon="sap-icon://edit" type="Transparent" press=".onEditCalendar" visible="{view>canEdit}" tooltip="{= ${view>name} + ' bearbeiten' }"/>
+								<eo:Swatch color="{view>displayColor}"/>
+								<Button icon="sap-icon://overflow" type="Transparent" press=".onCalendarMenu" tooltip="{= 'Optionen für ' + ${view>name} }"/>
 							</HBox>
 						</HBox>
 					</CustomListItem>
 				</List>
-				<CheckBox text="Einsätze der Planung" selected="{view>/showAssignments}" select=".onToggleAssignments" tooltip="Einsätze auf Bauvorhaben mit anzeigen"/>
+				<Toolbar style="Clear" class="sapUiTinyMarginTop" visible="{= ${view>/layers/planning/available} || ${view>/layers/absences/available} }">
+					<Title text="Ebenen" level="H3"/>
+				</Toolbar>
+				<VBox class="eoCalendarLayers" visible="{view>/layers/planning/available}">
+					<HBox alignItems="Center" justifyContent="SpaceBetween">
+						<CheckBox id="layerPlanning" text="Baustellenplanung" selected="{view>/layers/planning/visible}" select=".onToggleLayer"
+							tooltip="Geplante Einsätze (Bauakte, Kolonne, Personen, Zeit) einblenden oder ausblenden"/>
+						<eo:Swatch color="{view>/layers/planning/color}"/>
+					</HBox>
+					<Select id="planningFilter" selectedKey="{view>/layers/planning/filter}" change=".onPlanningFilter" width="100%" items="{view>/layers/planning/filters}"
+						enabled="{view>/layers/planning/visible}" tooltip="Welche Einsätze angezeigt werden">
+						<core:Item key="{view>key}" text="{view>text}"/>
+					</Select>
+				</VBox>
+				<HBox alignItems="Center" justifyContent="SpaceBetween" visible="{view>/layers/absences/available}">
+					<CheckBox id="layerAbsences" text="Abwesenheiten" selected="{view>/layers/absences/visible}" select=".onToggleLayer"
+						tooltip="Urlaub, Krankheit und weitere Abwesenheiten einblenden"/>
+					<eo:Swatch color="{view>/layers/absences/color}"/>
+				</HBox>
 				<Label text="Farben nach" labelFor="colorMode" class="sapUiSmallMarginTop"/>
 				<SegmentedButton id="colorMode" selectedKey="{view>/colorMode}" selectionChange=".onColorMode" width="100%" class="eoSegFill">
 					<items>
@@ -32,23 +52,31 @@
 				<VBox items="{view>/legend}" class="sapUiTinyMarginTop" visible="{= ${view>/colorMode} === 'kind' }">
 					<HBox alignItems="Center"><eo:Swatch color="{view>color}"/><Text text="{view>text}"/></HBox>
 				</VBox>
-			</VBox>
+				<VBox class="sapUiSmallMarginTop">
+					<Button text="Termine importieren" icon="sap-icon://upload" type="Transparent" press=".onImport" width="100%"/>
+					<Button text="Kalender abonnieren" icon="sap-icon://chain-link" type="Transparent" press=".onFeeds" width="100%"/>
+					<Button text="Google Kalender" icon="sap-icon://connected" type="Transparent" press=".onGoogle" width="100%"/>
+				</VBox>
+			</ScrollContainer>
 			<VBox class="eoGrow eoCalendarMain" height="100%">
 				<MessageStrip text="{view>/error}" type="Error" showIcon="true" visible="{= !!${view>/error} }" class="sapUiTinyMarginBottom"/>
+				<MessageStrip text="{view>/notice}" type="Information" showIcon="true" showCloseButton="true" visible="{= !!${view>/notice} }" class="sapUiTinyMarginBottom"/>
 				<SinglePlanningCalendar id="spc" title="{view>/title}" startDate="{view>/startDate}" calendarWeekNumbering="ISO_8601" startHour="6" endHour="21"
-					fullDay="{view>/fullDay}" stickyMode="All" visible="{= ${view>/mode} !== 'agenda' }" busy="{view>/busy}" busyIndicatorDelay="200"
+					fullDay="{view>/fullDay}" stickyMode="All" visible="{= ${view>/mode} !== 'agenda' &amp;&amp; !${view>/searching} }" busy="{view>/busy}" busyIndicatorDelay="200"
 					enableAppointmentsDragAndDrop="true" enableAppointmentsResize="true" enableAppointmentsCreate="true"
 					appointments="{path: 'view>/appointments', templateShareable: false}" appointmentSelect=".onSelect" appointmentDrop=".onDrop"
 					appointmentResize=".onResize" appointmentCreate=".onCreate" startDateChange=".onStartDateChange" headerDateSelect=".onHeaderDate"
 					moreLinkPress=".onMore" cellPress=".onCell" height="100%" class="eoSpc">
 					<actions>
+						<Button text="Heute" press=".onToday" tooltip="Zum heutigen Tag"/>
 						<SegmentedButton selectedKey="{view>/mode}" selectionChange=".onMode">
 							<items>
 								<SegmentedButtonItem key="tag" text="Tag"/>
+								<SegmentedButtonItem key="dreitage" text="3 Tage"/>
 								<SegmentedButtonItem key="woche" text="Woche"/>
 								<SegmentedButtonItem key="arbeitswoche" text="Mo bis Fr"/>
 								<SegmentedButtonItem key="monat" text="Monat"/>
-								<SegmentedButtonItem key="agenda" text="Agenda"/>
+								<SegmentedButtonItem key="agenda" text="Terminübersicht"/>
 							</items>
 						</SegmentedButton>
 						<ToggleButton icon="sap-icon://full-screen" pressed="{view>/fullDay}" tooltip="Ganzen Tag (0 bis 24 Uhr) zeigen"/>
@@ -56,29 +84,31 @@
 					</actions>
 					<appointments>
 						<unified:CalendarAppointment key="{view>key}" title="{view>title}" text="{view>text}" startDate="{view>start}" endDate="{view>end}"
-							color="{view>color}" icon="{view>icon}" tooltip="{view>tooltip}"/>
+							color="{view>color}" icon="{view>icon}" tooltip="{view>tooltip}" tentative="{view>tentative}"/>
 					</appointments>
 				</SinglePlanningCalendar>
-				<VBox visible="{= ${view>/mode} === 'agenda' }" height="100%" class="eoAgenda">
+				<VBox visible="{= ${view>/mode} === 'agenda' || ${view>/searching} }" height="100%" class="eoAgenda">
 					<Toolbar>
 						<Title text="{view>/title}" level="H2"/>
 						<ToolbarSpacer/>
-						<Button icon="sap-icon://navigation-left-arrow" tooltip="Zurück" press=".onAgendaPrev"/>
-						<Button text="Heute" press=".onToday"/>
-						<Button icon="sap-icon://navigation-right-arrow" tooltip="Weiter" press=".onAgendaNext"/>
-						<SegmentedButton selectedKey="{view>/mode}" selectionChange=".onMode">
+						<Button text="Suche beenden" icon="sap-icon://decline" press=".onEndSearch" visible="{view>/searching}"/>
+						<Button icon="sap-icon://navigation-left-arrow" tooltip="Zurück" press=".onAgendaPrev" visible="{= !${view>/searching} }"/>
+						<Button text="Heute" press=".onToday" visible="{= !${view>/searching} }"/>
+						<Button icon="sap-icon://navigation-right-arrow" tooltip="Weiter" press=".onAgendaNext" visible="{= !${view>/searching} }"/>
+						<SegmentedButton selectedKey="{view>/mode}" selectionChange=".onMode" visible="{= !${view>/searching} }">
 							<items>
 								<SegmentedButtonItem key="tag" text="Tag"/>
+								<SegmentedButtonItem key="dreitage" text="3 Tage"/>
 								<SegmentedButtonItem key="woche" text="Woche"/>
 								<SegmentedButtonItem key="arbeitswoche" text="Mo bis Fr"/>
 								<SegmentedButtonItem key="monat" text="Monat"/>
-								<SegmentedButtonItem key="agenda" text="Agenda"/>
+								<SegmentedButtonItem key="agenda" text="Terminübersicht"/>
 							</items>
 						</SegmentedButton>
 						<ToggleButton icon="sap-icon://menu2" pressed="{view>/sidebar}" tooltip="Kalenderliste ein-/ausblenden"/>
 					</Toolbar>
 					<ScrollContainer vertical="true" height="100%">
-						<List id="agenda" items="{path: 'view>/agenda', sorter: {path: 'day', group: true}}" noDataText="Keine Termine in den nächsten 30 Tagen."
+						<List id="agenda" items="{path: 'view>/agenda', sorter: {path: 'dayKey', group: '.agendaGroup'}}" noDataText="{view>/agendaEmpty}"
 							busy="{view>/busy}" growing="true" growingThreshold="200">
 							<CustomListItem type="Active" press=".onAgendaPress">
 								<HBox alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom eoAgendaItem">

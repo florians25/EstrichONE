@@ -145,7 +145,7 @@ test('Urlaub: beantragen, genehmigen, Urlaubsplan mit Feiertagen und PDF, Krankm
 test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kalender ausblenden, ein Vorkommen löschen', async ({ page }) => {
   await onWeekday(page);
   await signIn(page, 'admin', adminPassword);
-  await nav(page, 'Terminkalender').click();
+  await nav(page, 'Kalender').click();
   await expect(page.locator('.eoCalendarSide')).toBeVisible();
   await expect(page.locator('.eoCalendarList').getByRole('checkbox', { name: 'Firmenkalender' })).toBeVisible();
   await page.getByRole('button', { name: 'Neuer Termin' }).click();
@@ -160,7 +160,7 @@ test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kale
   await expect(page.locator('.sapUiCalendarApp, .sapMSinglePCAppointment, [role=listitem]').filter({ hasText: 'Baubesprechung Büro' }).first()).toBeVisible();
 
   // Agenda: die nächsten 30 Tage, Serie erscheint mehrfach.
-  await page.getByRole('option', { name: 'Agenda', exact: true }).first().click();
+  await page.getByRole('option', { name: 'Terminübersicht', exact: true }).first().click();
   await expect(page).toHaveURL(/ansicht=agenda/);
   const items = page.locator('.eoAgenda').getByText('Baubesprechung Büro', { exact: true });
   await expect(items.first()).toBeVisible();

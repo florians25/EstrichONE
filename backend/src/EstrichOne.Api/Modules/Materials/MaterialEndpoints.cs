@@ -1,6 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
+using EstrichOne.Api.Modules.Audit.Exports;
+using EstrichOne.Api.Modules.Identity.Exports;
+using EstrichOne.Api.Modules.Lexware.Exports;
 using EstrichOne.Api.Modules.Materials.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -52,8 +55,20 @@ public sealed record SaveMaterialRequest(
     MaterialSalesRequest? Sales = null);
 
 /// <summary>Lieferanten und Materialstamm. Lesen mit „Material sehen“, Pflegen mit „Material bestellen“.</summary>
+/// <summary>Mehrere Artikel des Materialstamms entfernen (höchstens <see cref="MaterialEndpoints.MaxBulk"/> je Aufruf).</summary>
+public sealed record BulkRemoveMaterialsRequest([property: Required, MaxLength(MaterialEndpoints.MaxBulk)] IReadOnlyList<Guid> Ids);
+
+/// <summary>Ergebnis je Artikel: <c>deleted</c>, <c>deactivated</c> (verwendet, daher nur inaktiv gesetzt) oder <c>notFound</c>.</summary>
+public sealed record BulkRemoveMaterialItem(Guid Id, string? Name, string Action, string? Reason);
+
+/// <param name="Deleted">Gelöschte Artikel (nirgends verwendet).</param>
+/// <param name="Deactivated">Artikel, die in Bestellungen, Materialanforderungen oder „Artikel und Leistungen“ verwendet werden: inaktiv gesetzt statt gelöscht.</param>
+public sealed record BulkRemoveMaterialsResponse(int Deleted, int Deactivated, int NotFound, IReadOnlyList<BulkRemoveMaterialItem> Items);
+
 internal static class MaterialEndpoints
 {
+    public const int MaxBulk = 10000;
+
     public static void Map(IEndpointRouteBuilder api)
     {
         var suppliers = api.MapGroup("/suppliers").WithTags("Material").RequireModule(AppModules.Materials);
@@ -70,6 +85,86 @@ internal static class MaterialEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.MaterialsManage);
         materials.MapDelete("/{id:guid}", DeleteMaterialAsync).WithName("DeleteMaterial")
             .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.MaterialsManage);
+        materials.MapPost("/bulk-remove", BulkRemoveAsync).WithName("BulkRemoveMaterials")
+            .WithSummary("Mehrere Artikel entfernen: nirgends verwendete werden gelöscht, verwendete (Bestellungen, Materialanforderungen, Artikel und Leistungen) nur inaktiv gesetzt")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.MaterialsManage);
+    }
+
+    /// <summary>
+    /// Mehrfach entfernen wie bei Kunden: Was nirgends verwendet wird, wird gelöscht. Artikel mit Verweisen aus Bestellungen,
+    /// Materialanforderungen oder „Artikel und Leistungen“ bleiben erhalten und werden inaktiv gesetzt, damit Belege und
+    /// Auswertungen vollständig bleiben. Nichts wird in Lexware Office gelöscht.
+    /// </summary>
+    private static async Task<Results<Ok<BulkRemoveMaterialsResponse>, ProblemHttpResult>> BulkRemoveAsync(BulkRemoveMaterialsRequest request,
+        EstrichOneDbContext db, ILexwareArticleDirectory catalog, IAuditLog audit, ICurrentUser currentUser, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var ids = (request.Ids ?? []).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return Problems.Validation("Bitte mindestens einen Artikel auswählen.");
+        }
+
+        if (ids.Count > MaxBulk)
+        {
+            return Problems.Validation($"Höchstens {MaxBulk} Artikel auf einmal.");
+        }
+
+        var materials = await db.Set<Material>().Where(m => ids.Contains(m.Id)).ToListAsync(cancellationToken);
+        var inOrders = await db.Set<MaterialOrderLine>().AsNoTracking().Where(l => l.MaterialId != null && ids.Contains(l.MaterialId.Value))
+            .Select(l => l.MaterialId!.Value).Distinct().ToListAsync(cancellationToken);
+        var inRequests = await db.Set<MaterialRequestLine>().AsNoTracking().Where(l => l.MaterialId != null && ids.Contains(l.MaterialId.Value))
+            .Select(l => l.MaterialId!.Value).Distinct().ToListAsync(cancellationToken);
+        var inCatalog = await catalog.MaterialsInUseAsync(ids, cancellationToken);
+        var now = clock.GetUtcNow();
+        var items = new List<BulkRemoveMaterialItem>();
+        foreach (var id in ids)
+        {
+            var material = materials.FirstOrDefault(m => m.Id == id);
+            if (material is null)
+            {
+                items.Add(new BulkRemoveMaterialItem(id, null, "notFound", "Nicht gefunden"));
+                continue;
+            }
+
+            var uses = new List<string>();
+            if (inOrders.Contains(id))
+            {
+                uses.Add("Bestellungen");
+            }
+
+            if (inRequests.Contains(id))
+            {
+                uses.Add("Materialanforderungen");
+            }
+
+            if (inCatalog.Contains(id))
+            {
+                uses.Add("Artikel und Leistungen");
+            }
+
+            if (uses.Count > 0)
+            {
+                material.Deactivate();
+                items.Add(new BulkRemoveMaterialItem(id, material.Name, "deactivated", "Verwendet in " + string.Join(", ", uses)));
+            }
+            else
+            {
+                material.Delete(now);
+                items.Add(new BulkRemoveMaterialItem(id, material.Name, "deleted", null));
+            }
+        }
+
+        var deleted = items.Count(i => i.Action == "deleted");
+        var deactivated = items.Count(i => i.Action == "deactivated");
+        audit.Record("materials.bulk_removed", currentUser.UserId, "material", null, new Dictionary<string, string?>
+        {
+            ["selected"] = ids.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["deleted"] = deleted.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["deactivated"] = deactivated.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(new BulkRemoveMaterialsResponse(deleted, deactivated, items.Count(i => i.Action == "notFound"), items));
     }
 
     private static async Task<Ok<List<SupplierResponse>>> ListSuppliersAsync(

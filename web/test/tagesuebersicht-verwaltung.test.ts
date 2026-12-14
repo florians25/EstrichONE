@@ -117,7 +117,7 @@ describe('Verwaltung', () => {
     for (const g of navigation.filter((e) => e.children)) expect(g.children!.length, g.key).toBeLessThanOrEqual(7);
     const keys = navTargets().map((e) => e.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(navigation.map((e) => e.key)).toEqual(['start', 'chat', 'teams', 'groupOrders', 'groupPlanning', 'groupMaterial', 'groupOffice', 'groupHr']);
+    expect(navigation.map((e) => e.key)).toEqual(['start', 'chat', 'calendar', 'teams', 'groupOrders', 'groupPlanning', 'groupMaterial', 'groupOffice', 'groupHr']);
     expect(navigation.find((e) => e.key === 'groupPlanning')?.children?.map((e) => e.key)).toContain('crews');
   });
 

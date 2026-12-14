@@ -42,7 +42,7 @@ public sealed record LexwareArticleMatch(Guid CatalogItemId, string LexwareId, I
 /// Artikelabgleich als reine Funktionen: Feldwerte beider Seiten, Dublettenprüfung über Artikelnummer und Bezeichnung und
 /// Dreiwege-Abgleich gegen den zuletzt abgeglichenen Stand (gleiche Regeln wie beim Kundenabgleich). Kein Netz, keine Datenbank.
 /// </summary>
-public static class LexwareArticleRules
+public static partial class LexwareArticleRules
 {
     public static string Kind(CatalogItemKind kind) => kind == CatalogItemKind.Product ? "PRODUCT" : "SERVICE";
 
@@ -50,10 +50,67 @@ public static class LexwareArticleRules
 
     public static string Number(decimal? value) => value is { } v ? v.ToString("0.####", CultureInfo.InvariantCulture) : string.Empty;
 
+    /// <summary>
+    /// Wert eines Feldes für den Abgleich: Beschreibungen mehrzeilig (<see cref="MultiLine"/>), alle anderen Felder ohne
+    /// Rand- und Mehrfachleerzeichen (<see cref="LexwareContactSync.Clean"/>).
+    /// </summary>
+    public static string? Clean(string field, string? value) =>
+        field == LexwareArticleFields.Description ? MultiLine(value) : LexwareContactSync.Clean(value);
+
+    /// <summary>
+    /// Mehrzeiliger Text aus bzw. für Lexware Office: Zeilenumbrüche bleiben erhalten (<c>\r\n</c> und <c>\r</c> werden zu
+    /// <c>\n</c>, HTML-Umbrüche <c>&lt;br&gt;</c> und Absätze <c>&lt;p&gt;</c> zu Zeilenumbrüchen, <c>&amp;nbsp;</c> zu Leerzeichen).
+    /// Je Zeile entfallen Leerzeichen am Ende, mehr als eine Leerzeile in Folge und Leerzeilen am Anfang und Ende.
+    /// </summary>
+    public static string? MultiLine(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var text = value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        if (text.Contains('<', StringComparison.Ordinal) || text.Contains("&nbsp;", StringComparison.OrdinalIgnoreCase))
+        {
+            text = HtmlBreak().Replace(text, "\n");
+            text = HtmlParagraph().Replace(text, "\n\n");
+            text = HtmlParagraphEdge().Replace(text, string.Empty);
+            text = text.Replace("&nbsp;", " ", StringComparison.OrdinalIgnoreCase);
+        }
+
+        var lines = new List<string>();
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.Replace('\t', ' ').TrimEnd();
+            if (line.Length == 0 && (lines.Count == 0 || lines[^1].Length == 0))
+            {
+                continue;
+            }
+
+            lines.Add(line);
+        }
+
+        while (lines.Count > 0 && lines[^1].Length == 0)
+        {
+            lines.RemoveAt(lines.Count - 1);
+        }
+
+        return lines.Count == 0 ? null : string.Join('\n', lines);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"<br\s*/?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex HtmlBreak();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"</p>\s*<p(\s[^>]*)?>", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex HtmlParagraph();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*<p(\s[^>]*)?>|</p>\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex HtmlParagraphEdge();
+
     public static Dictionary<string, string?> Local(CatalogItem item) => new(StringComparer.Ordinal)
     {
         [LexwareArticleFields.Title] = LexwareContactSync.Clean(item.Title),
-        [LexwareArticleFields.Description] = LexwareContactSync.Clean(item.Description),
+        [LexwareArticleFields.Description] = MultiLine(item.Description),
         [LexwareArticleFields.Kind] = Kind(item.Kind),
         [LexwareArticleFields.ArticleNumber] = LexwareContactSync.Clean(item.ArticleNumber),
         [LexwareArticleFields.Gtin] = LexwareContactSync.Clean(item.Gtin),
@@ -65,7 +122,7 @@ public static class LexwareArticleRules
     public static Dictionary<string, string?> Remote(LexwareArticle article) => new(StringComparer.Ordinal)
     {
         [LexwareArticleFields.Title] = LexwareContactSync.Clean(article.Title),
-        [LexwareArticleFields.Description] = LexwareContactSync.Clean(article.Description),
+        [LexwareArticleFields.Description] = MultiLine(article.Description),
         [LexwareArticleFields.Kind] = article.Type,
         [LexwareArticleFields.ArticleNumber] = LexwareContactSync.Clean(article.ArticleNumber),
         [LexwareArticleFields.Gtin] = LexwareContactSync.Clean(article.Gtin),
@@ -93,8 +150,8 @@ public static class LexwareArticleRules
         var pull = direction is LexwareArticleSync.Both or LexwareArticleSync.FromLexware;
         foreach (var field in fields ?? LexwareArticleFields.All)
         {
-            var mine = LexwareContactSync.Clean(local.GetValueOrDefault(field));
-            var theirs = LexwareContactSync.Clean(remote.GetValueOrDefault(field));
+            var mine = Clean(field, local.GetValueOrDefault(field));
+            var theirs = Clean(field, remote.GetValueOrDefault(field));
             if (mine == theirs)
             {
                 next[field] = mine;
@@ -102,7 +159,7 @@ public static class LexwareArticleRules
             }
 
             var known = baseline is not null && baseline.ContainsKey(field);
-            var before = known ? LexwareContactSync.Clean(baseline![field]) : null;
+            var before = known ? Clean(field, baseline![field]) : null;
             var localChanged = !known || mine != before;
             var remoteChanged = !known || theirs != before;
             var choice = choices?.GetValueOrDefault(field);

@@ -45,6 +45,7 @@ import { runAcceptance } from "../../util/acceptanceFlow";
 import { openInitialInspectionWizard } from "../../util/inspectionWizard";
 import { askWaiveInitialInspection } from "../../util/inspectionWaiverDialog";
 import { openArchiveProof } from "../../util/archiveProof";
+import { openCustomerMail } from "../../util/customerMail";
 import { akteContextOf } from "../../util/akteHeader";
 import { catalog, textBlocks, type BauakteTemplate, type TextBlock } from "../../util/catalog";
 import { priorities, projectView } from "../../util/project";
@@ -743,6 +744,12 @@ export default class ObjectController extends BaseController {
 
 	onReport(): void {
 		this.download(`bauakten/${this.id}/report.pdf?parts=uebersicht,raeume,tagebuch,pruefungen,maengel&maxPhotos=0`, true);
+	}
+
+	/** E-Mail an Kunden und Beteiligte mit Protokollen und Dokumenten der Bauakte als Anhang. */
+	onCustomerMail(): void {
+		const id = this.id;
+		void openCustomerMail({ scope: { kind: "bauakte", id }, onSent: () => setTimeout(() => akte.invalidate(id), 1500) });
 	}
 
 	onArchiveProof(): void {

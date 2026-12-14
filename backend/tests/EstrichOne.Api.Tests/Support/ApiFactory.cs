@@ -40,6 +40,9 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
         // Anlageprotokoll: kein Hintergrunddienst (er legte sonst nach Clock.Advance in fremden Tests Dateien ab); die Tests des
         // Anlageprotokolls lösen Durchläufe selbst aus (CreationProtocolJob.RunOnceAsync).
         builder.UseSetting("EstrichOne:CreationProtocol:Worker", "false");
+        // Kalender: Google-Abgleich und Erinnerungen laufen in Tests nur gezielt (RunOnceAsync).
+        builder.UseSetting("EstrichOne:Calendar:GoogleWorker", "false");
+        builder.UseSetting("EstrichOne:Calendar:ReminderWorker", "false");
         builder.UseSetting("EstrichOne:Geocoding:MinIntervalMs", "0");
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {

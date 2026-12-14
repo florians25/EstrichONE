@@ -75,6 +75,21 @@ public static class MailTemplateKeys
     /// <summary>Subunternehmerportal: Passwort vergessen (Platzhalter: name, benutzername, pfad, gueltig).</summary>
     public const string SubcontractorPasswordReset = "subcontractor.password_reset";
 
+    /// <summary>Nachricht an den Kunden aus der Bauakte (Platzhalter: anrede, kunde, bauvorhaben, nummer, baustelle, dokumente, firma).</summary>
+    public const string CustomerMessage = "customer.message";
+
+    /// <summary>Unterlagen an den Kunden (Platzhalter wie <see cref="CustomerMessage"/>; dokumente = Liste der Anhänge).</summary>
+    public const string CustomerDocuments = "customer.documents";
+
+    /// <summary>Protokoll an den Kunden (Anlage- oder Abnahmeprotokoll; Platzhalter wie <see cref="CustomerMessage"/>).</summary>
+    public const string CustomerProtocol = "customer.protocol";
+
+    /// <summary>Nachricht von der Kundenseite ohne Bauakte (Platzhalter: anrede, kunde, firma).</summary>
+    public const string CustomerContact = "customer.contact";
+
+    /// <summary>Vorlagen, die im Dialog „Per E-Mail senden“ zur Auswahl stehen.</summary>
+    public static IReadOnlyList<string> CustomerTemplates { get; } = [CustomerMessage, CustomerDocuments, CustomerProtocol, CustomerContact];
+
     /// <summary>Archivierung fehlgeschlagen (Platzhalter: dokument, bauakte, fehler, link).</summary>
     public const string ArchiveFailed = "archive.failed";
 }

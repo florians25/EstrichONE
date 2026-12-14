@@ -18,6 +18,7 @@ public sealed class BauaktenModule : IModule
         services.AddScoped<IValueListUsage, BauakteValueListUsage>();
         services.AddScoped<IBauakteDataFill, BauakteDataFill>();
         services.AddScoped<IBauakteHistory, BauakteHistory>();
+        services.AddScoped<IBauakteMailRecipients, BauakteMailRecipients>();
         services.AddScoped<BauakteCommands>();
         services.AddScoped<IBauakteHintSource, BauakteOwnHints>();
         services.AddScoped<IBauakteSummaries, BauakteSummaries>();

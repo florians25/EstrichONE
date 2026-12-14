@@ -519,6 +519,9 @@ public sealed record ModuleSettings
     /// <summary>Disposition und Kolonnenplanung (Cockpit, Kolonnenplanung, Teamplaner, Kalender, Arbeitsplan, Kolonnen).</summary>
     public bool Planning { get; init; } = true;
 
+    /// <summary>Kalender (gemeinsame und persönliche Kalender, Ebenen, Import und Abgleich). Vorgabe an.</summary>
+    public bool Calendar { get; init; } = true;
+
     /// <summary>Maschinen und Fahrzeuge (Stammdaten der Geräte; setzt die Planung voraus).</summary>
     public bool Machines { get; init; } = true;
 
@@ -623,6 +626,7 @@ public sealed record ModuleSettings
     {
         AppModules.Calls => Calls,
         AppModules.Planning => Planning,
+        AppModules.Calendar => Calendar,
         AppModules.Machines => Machines,
         AppModules.Map => Map,
         AppModules.Materials => Materials,
@@ -664,6 +668,7 @@ public sealed record ModuleSettings
     {
         AppModules.Calls => this with { Calls = on },
         AppModules.Planning => this with { Planning = on },
+        AppModules.Calendar => this with { Calendar = on },
         AppModules.Machines => this with { Machines = on },
         AppModules.Map => this with { Map = on },
         AppModules.Materials => this with { Materials = on },
@@ -849,8 +854,20 @@ public sealed record PdfSettings
 
     public string? Bic { get; init; }
 
+    /// <summary>Registergericht, z. B. „Amtsgericht Musterstadt“ (E-Mail-Signatur, Pflichtangaben).</summary>
+    public string? RegisterCourt { get; init; }
+
+    /// <summary>Registernummer, z. B. „HRB 12345“.</summary>
+    public string? RegisterNumber { get; init; }
+
+    /// <summary>Geschäftsführung (Namen, kommagetrennt).</summary>
+    public string? ManagingDirectors { get; init; }
+
     public PdfSettings Normalize() => this with
     {
+        RegisterCourt = SystemSettings.Text(RegisterCourt, 100),
+        RegisterNumber = SystemSettings.Text(RegisterNumber, 50),
+        ManagingDirectors = SystemSettings.Text(ManagingDirectors, 200),
         AccentColor = AccentColor is { Length: 7 } c && c[0] == '#' && c[1..].All(Uri.IsHexDigit) ? c.ToUpperInvariant() : "#1F4E79",
         FooterText = SystemSettings.Text(FooterText, 200),
         PhotosPerRow = Math.Clamp(PhotosPerRow, 1, 3),

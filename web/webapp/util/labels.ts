@@ -373,6 +373,7 @@ export const auditTexts: Record<string, string> = {
 	"lexware.voucher_assigned": "Beleg aus Lexware Office der Bauakte zugeordnet", "lexware.voucher_unassigned": "Zuordnung des Belegs gelöst", "lexware.sync_changed": "Abgleich mit Lexware Office für Kunden umgestellt",
 	"lexware.sync_enabled_bulk": "Abgleich mit Lexware Office für mehrere Kunden eingeschaltet",
 	"lexware.contact_synced": "Kundendaten mit Lexware Office abgeglichen", "lexware.customers_synced": "Kundenabgleich mit Lexware Office",
+	"lexware.customers_reconciled": "Kunden nächtlich mit Lexware Office abgeglichen (Lexware Office hat Vorrang)", "materials.bulk_removed": "Mehrere Artikel gelöscht oder inaktiv gesetzt",
 	"lexware.articles_synced": "Artikel mit Lexware Office abgeglichen", "lexware.article_synced": "Artikel nach Lexware Office übertragen",
 	"lexware.article_created": "Artikel in Lexware Office angelegt", "lexware.article_imported": "Artikel aus Lexware Office übernommen",
 	"lexware.materials_synced": "Materialabgleich mit Lexware Office", "lexware.material_synced": "Material mit Lexware Office abgeglichen",

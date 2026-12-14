@@ -1,5 +1,6 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Close
@@ -357,6 +358,10 @@ private fun DocumentsArea(id: String) {
     var loading by remember { mutableStateOf<String?>(null) }
     val documents by session.local(id) { session.service.documents(id) }
     val keptOffline by session.offlineManual.collectAsState()
+    val permissions by session.permissions.collectAsState()
+    val canMail = de.estrichone.core.CustomerMailDraft.PERMISSION in permissions
+    // Dokument für „Per E-Mail senden“ (Schlüssel `file:{id}`).
+    var mailing by remember { mutableStateOf<String?>(null) }
     fun open(file: FileItem) {
         if (loading != null) return
         scope.launch {
@@ -414,6 +419,11 @@ private fun DocumentsArea(id: String) {
                                         file.isArchived -> IconButton(onClick = { keepOffline(file) }) {
                                             Icon(Icons.Outlined.DownloadForOffline, ArchivedFiles.MAKE_AVAILABLE_OFFLINE)
                                         }
+                                        // Übertragene Dokumente: per E-Mail an Kunde oder Beteiligte (nur online).
+                                        canMail && file.syncState == de.estrichone.core.SyncState.Synced ->
+                                            IconButton(onClick = { mailing = "file:${file.id.lowercase()}" }, modifier = Modifier.testTag("mail-${file.displayName}")) {
+                                                Icon(Icons.Outlined.Email, "Per E-Mail senden")
+                                            }
                                         else -> SyncMark(file.syncState)
                                     }
                                 })
@@ -424,6 +434,7 @@ private fun DocumentsArea(id: String) {
         }
     }
     if (importing) DocumentImport(id) { importing = false }
+    mailing?.let { key -> CustomerMailSheet(id, key) { mailing = null } }
 }
 
 /**

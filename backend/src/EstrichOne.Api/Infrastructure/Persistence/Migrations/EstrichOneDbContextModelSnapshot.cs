@@ -5482,6 +5482,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Both")
                         .HasColumnName("change_sync");
 
+                    b.Property<string>("ConflictRule")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Lexware")
+                        .HasColumnName("conflict_rule");
+
                     b.Property<string>("ContactsMirrorStamp")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -5553,6 +5561,20 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("last_material_sync_result");
 
+                    b.Property<DateTimeOffset?>("LastNightlyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_nightly_at");
+
+                    b.Property<string>("LastNightlyError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_nightly_error");
+
+                    b.Property<string>("LastNightlyResult")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_nightly_result");
+
                     b.Property<DateTimeOffset?>("LastTestAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_test_at");
@@ -5585,6 +5607,18 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<bool>("NewCustomersSync")
                         .HasColumnType("boolean")
                         .HasColumnName("new_customers_sync");
+
+                    b.Property<TimeOnly>("NightlyAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time without time zone")
+                        .HasDefaultValue(new TimeOnly(2, 30, 0))
+                        .HasColumnName("nightly_at");
+
+                    b.Property<bool>("NightlyReconcile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("nightly_reconcile");
 
                     b.Property<string>("OrganizationId")
                         .HasMaxLength(100)
@@ -6278,6 +6312,21 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AllowUserSignatures")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("allow_user_signatures");
+
+                    b.Property<bool>("AutomaticCustomerMails")
+                        .HasColumnType("boolean")
+                        .HasColumnName("automatic_customer_mails");
+
+                    b.Property<string>("AutomaticTypes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("automatic_types");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -6296,6 +6345,33 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("from_name");
+
+                    b.Property<string>("GraphAuth")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("graph_auth");
+
+                    b.Property<string>("GraphClientId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("graph_client_id");
+
+                    b.Property<string>("GraphMailbox")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("graph_mailbox");
+
+                    b.Property<bool>("GraphSaveToSentItems")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("graph_save_to_sent_items");
+
+                    b.Property<string>("GraphTenantId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("graph_tenant_id");
 
                     b.Property<string>("Host")
                         .IsRequired()
@@ -6320,6 +6396,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("port");
 
+                    b.Property<string>("ProtectedGraphCertificate")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_graph_certificate");
+
+                    b.Property<string>("ProtectedGraphSecret")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_graph_secret");
+
                     b.Property<string>("ProtectedPassword")
                         .HasColumnType("text")
                         .HasColumnName("protected_password");
@@ -6334,6 +6418,34 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("security");
+
+                    b.Property<bool>("SignatureEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("signature_enabled");
+
+                    b.Property<string>("SignatureHtml")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("signature_html");
+
+                    b.Property<bool>("SignatureLogo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("signature_logo");
+
+                    b.Property<string>("SignatureText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("signature_text");
+
+                    b.Property<string>("Transport")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("transport");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -6369,6 +6481,20 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("attempts");
 
+                    b.Property<string>("AutomaticType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("automatic_type");
+
+                    b.Property<Guid?>("BauakteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bauakte_id");
+
+                    b.Property<string>("Bcc")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("bcc");
+
                     b.Property<string>("Body")
                         .IsRequired()
                         .HasColumnType("text")
@@ -6379,6 +6505,15 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("category");
 
+                    b.Property<string>("Cc")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("cc");
+
+                    b.Property<Guid?>("ContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -6388,6 +6523,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("error");
 
+                    b.Property<string>("HtmlBody")
+                        .HasColumnType("text")
+                        .HasColumnName("html_body");
+
                     b.Property<DateTimeOffset>("NextAttemptAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_attempt_at");
@@ -6396,6 +6535,15 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("related_entity");
+
+                    b.Property<string>("ReplyTo")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("reply_to");
+
+                    b.Property<Guid?>("SenderUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_user_id");
 
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone")
@@ -6420,8 +6568,8 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("To")
                         .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("character varying(254)")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
                         .HasColumnName("to");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -6430,6 +6578,12 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_mail_log");
+
+                    b.HasIndex("BauakteId")
+                        .HasDatabaseName("ix_mail_log_bauakte_id");
+
+                    b.HasIndex("ContactId")
+                        .HasDatabaseName("ix_mail_log_contact_id");
 
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_mail_log_created_at");
@@ -6471,6 +6625,37 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasName("pk_mail_templates");
 
                     b.ToTable("mail_templates", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Mail.MailUserSignature", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Html")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("html");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_mail_user_signatures");
+
+                    b.ToTable("mail_user_signatures", (string)null);
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Materials.Material", b =>
@@ -8392,6 +8577,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("CrewId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("crew_id");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -8417,6 +8606,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_user_id");
 
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<bool>("Restricted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("restricted");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
@@ -8433,8 +8630,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_calendars");
 
+                    b.HasIndex("CrewId")
+                        .HasDatabaseName("ix_calendars_crew_id");
+
                     b.HasIndex("OwnerUserId")
                         .HasDatabaseName("ix_calendars_owner_user_id");
+
+                    b.HasIndex("ResourceId")
+                        .HasDatabaseName("ix_calendars_resource_id");
 
                     b.ToTable("calendars", (string)null);
                 });
@@ -8493,11 +8696,35 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("date[]")
                         .HasColumnName("exception_dates");
 
+                    b.PrimitiveCollection<List<string>>("ExternalAttendees")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("external_attendees");
+
                     b.Property<string>("Frequency")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("frequency");
+
+                    b.Property<string>("GoogleEtag")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("google_etag");
+
+                    b.Property<string>("GoogleEventId")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("google_event_id");
+
+                    b.Property<long?>("GoogleSyncedVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("google_synced_version");
+
+                    b.Property<string>("ICalUid")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("i_cal_uid");
 
                     b.Property<int>("Interval")
                         .HasColumnType("integer")
@@ -8518,6 +8745,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("uuid[]")
                         .HasColumnName("participant_user_ids");
+
+                    b.PrimitiveCollection<List<int>>("ReminderMinutes")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("reminder_minutes");
 
                     b.Property<Guid?>("SeriesId")
                         .HasColumnType("uuid")
@@ -8541,6 +8773,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint")
@@ -8561,10 +8797,16 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("CrewIds"), "gin");
 
+                    b.HasIndex("GoogleEventId")
+                        .HasDatabaseName("ix_calendar_events_google_event_id");
+
                     b.HasIndex("ParticipantUserIds")
                         .HasDatabaseName("ix_calendar_events_participant_user_ids");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("ParticipantUserIds"), "gin");
+
+                    b.HasIndex("CalendarId", "ICalUid")
+                        .HasDatabaseName("ix_calendar_events_calendar_id_i_cal_uid");
 
                     b.HasIndex("CalendarId", "Start")
                         .HasDatabaseName("ix_calendar_events_calendar_id_start");
@@ -8573,6 +8815,194 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_calendar_events_range", "\"end\" > start");
                         });
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarEventResponse", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("EventId", "UserId")
+                        .HasName("pk_calendar_event_responses");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_calendar_event_responses_user_id");
+
+                    b.ToTable("calendar_event_responses", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarFeed", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CalendarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("calendar_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("LastAccessAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_access_at");
+
+                    b.Property<string>("Layer")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("layer");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_calendar_feeds");
+
+                    b.HasIndex("CalendarId")
+                        .HasDatabaseName("ix_calendar_feeds_calendar_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_calendar_feeds_token_hash");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_calendar_feeds_user_id");
+
+                    b.ToTable("calendar_feeds", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarReminderSent", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTime>("OccurrenceStart")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("occurrence_start");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("EventId", "OccurrenceStart", "Minutes")
+                        .HasName("pk_calendar_reminders_sent");
+
+                    b.HasIndex("SentAt")
+                        .HasDatabaseName("ix_calendar_reminders_sent_sent_at");
+
+                    b.ToTable("calendar_reminders_sent", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarShare", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Access")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("access");
+
+                    b.Property<Guid>("CalendarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("calendar_id");
+
+                    b.Property<Guid>("PrincipalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("principal_id");
+
+                    b.Property<string>("PrincipalType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("principal_type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_calendar_shares");
+
+                    b.HasIndex("PrincipalId")
+                        .HasDatabaseName("ix_calendar_shares_principal_id");
+
+                    b.HasIndex("CalendarId", "PrincipalType", "PrincipalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_calendar_shares_calendar_id_principal_type_principal_id");
+
+                    b.ToTable("calendar_shares", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarUserSetting", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("color");
+
+                    b.Property<string>("Filter")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("filter");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hidden");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("UserId", "Key")
+                        .HasName("pk_calendar_user_settings");
+
+                    b.ToTable("calendar_user_settings", (string)null);
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CompanyClosure", b =>
@@ -9071,6 +9501,169 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_employee_qualifications_expires_on");
 
                     b.ToTable("employee_qualifications", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.GoogleCalendarConnection", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("ConnectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("connected_at");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sync_at");
+
+                    b.Property<string>("ProtectedRefreshToken")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protected_refresh_token");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_google_calendar_connections");
+
+                    b.ToTable("google_calendar_connections", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.GoogleCalendarDeletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("GoogleEventId")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("google_event_id");
+
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("link_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_google_calendar_deletions");
+
+                    b.HasIndex("LinkId")
+                        .HasDatabaseName("ix_google_calendar_deletions_link_id");
+
+                    b.ToTable("google_calendar_deletions", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.GoogleCalendarLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Exported")
+                        .HasColumnType("integer")
+                        .HasColumnName("exported");
+
+                    b.Property<string>("GoogleCalendarId")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("google_calendar_id");
+
+                    b.Property<int>("Imported")
+                        .HasColumnType("integer")
+                        .HasColumnName("imported");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sync_at");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SyncToken")
+                        .HasColumnType("text")
+                        .HasColumnName("sync_token");
+
+                    b.Property<Guid>("TargetCalendarId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_calendar_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_google_calendar_links");
+
+                    b.HasIndex("TargetCalendarId")
+                        .HasDatabaseName("ix_google_calendar_links_target_calendar_id");
+
+                    b.HasIndex("UserId", "GoogleCalendarId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_google_calendar_links_user_id_google_calendar_id");
+
+                    b.ToTable("google_calendar_links", (string)null);
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.GoogleCalendarSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClientId")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("client_id");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<string>("ProtectedClientSecret")
+                        .HasColumnType("text")
+                        .HasColumnName("protected_client_secret");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_google_calendar_settings");
+
+                    b.ToTable("google_calendar_settings", (string)null);
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.HrSettings", b =>
@@ -11599,11 +12192,23 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.Calendar", b =>
                 {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.Crew", null)
+                        .WithMany()
+                        .HasForeignKey("CrewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_calendars_crew_crew_id");
+
                     b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_calendars_users_owner_user_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Planning.Resource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_calendars_resource_resource_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarEvent", b =>
@@ -11620,6 +12225,69 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_calendar_events_calendars_calendar_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarEventResponse", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.CalendarEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_calendar_event_responses_calendar_events_event_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_calendar_event_responses_users_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarFeed", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.Calendar", null)
+                        .WithMany()
+                        .HasForeignKey("CalendarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_calendar_feeds_calendars_calendar_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_calendar_feeds_users_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarReminderSent", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.CalendarEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_calendar_reminders_sent_calendar_events_event_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarShare", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.Calendar", null)
+                        .WithMany()
+                        .HasForeignKey("CalendarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_calendar_shares_calendars_calendar_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CalendarUserSetting", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_calendar_user_settings_users_user_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.CompanyClosure", b =>
@@ -11694,6 +12362,43 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_employee_qualifications_employees_employee_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.GoogleCalendarConnection", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Identity.Exports.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_google_calendar_connections_users_user_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.GoogleCalendarDeletion", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.GoogleCalendarLink", null)
+                        .WithMany()
+                        .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_google_calendar_deletions_google_calendar_link_link_id");
+                });
+
+            modelBuilder.Entity("EstrichOne.Api.Modules.Planning.GoogleCalendarLink", b =>
+                {
+                    b.HasOne("EstrichOne.Api.Modules.Planning.Calendar", null)
+                        .WithMany()
+                        .HasForeignKey("TargetCalendarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_google_calendar_links_calendars_target_calendar_id");
+
+                    b.HasOne("EstrichOne.Api.Modules.Planning.GoogleCalendarConnection", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_google_calendar_links_google_calendar_connections_user_id");
                 });
 
             modelBuilder.Entity("EstrichOne.Api.Modules.Planning.Resource", b =>

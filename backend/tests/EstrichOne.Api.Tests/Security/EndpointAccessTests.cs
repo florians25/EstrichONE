@@ -37,6 +37,8 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         ["GET /api/v1/company/logo/"] = "public", // Anmeldeseite zeigt das Firmenlogo
         ["GET /api/v1/public/acceptances/{token}/"] = "token", ["GET /api/v1/public/acceptances/{token}/photos/{fileId:guid}"] = "token",
         ["GET /api/v1/public/acceptances/{token}/signature"] = "token", ["POST /api/v1/public/acceptances/{token}/decision"] = "token",
+        // Kalender: Abonnement (geheimer Schlüssel in der Adresse) und Rückkehr von der Google-Anmeldung (Zustand signiert, zeitlich begrenzt).
+        ["GET /api/v1/public/calendar-feeds/{token}"] = "token", ["GET /api/v1/public/calendar/google/callback"] = "public", // leitet nur weiter
         // Bestätigungen per E-Mail: persönlicher Link; Modul ab Werk aus (dann 409 ohne Daten).
         ["GET /api/v1/public/confirmations/{token}/"] = "token-module", ["GET /api/v1/public/confirmations/{token}/document"] = "token-module",
         ["POST /api/v1/public/confirmations/{token}/code"] = "token-module", ["POST /api/v1/public/confirmations/{token}/decision"] = "token-module",

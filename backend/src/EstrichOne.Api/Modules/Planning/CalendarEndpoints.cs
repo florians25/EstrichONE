@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
+using EstrichOne.Api.Modules.Audit.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Organization.Exports;
@@ -11,13 +12,24 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Planning;
 
-/// <param name="CanEdit">Gemeinsame Kalender: mit Planungsrecht; persönliche: nur der Besitzer.</param>
+/// <param name="CanEdit">Termine anlegen und ändern (Zugriff mindestens „bearbeiten“).</param>
+/// <param name="Access">Eigener Zugriff: lesen, bearbeiten oder verwalten (Name, Farbe, Freigaben, löschen).</param>
+/// <param name="Hidden">Vom Benutzer ausgeblendet (gilt auf allen seinen Geräten).</param>
+/// <param name="DisplayColor">Farbe für den Benutzer: eigene Farbe oder die des Kalenders.</param>
+/// <param name="OwnerName">Besitzer bei persönlichen Kalendern.</param>
+/// <param name="Restricted">Nur für Freigegebene sichtbar.</param>
+/// <param name="ShareCount">Anzahl der Freigaben.</param>
 public sealed record CalendarResponse(
-    Guid Id, string Name, string? Description, string Color, CalendarKind Kind, Guid? OwnerUserId, int SortOrder, bool IsActive, bool CanEdit, long Version);
+    Guid Id, string Name, string? Description, string Color, CalendarKind Kind, Guid? OwnerUserId, int SortOrder, bool IsActive, bool CanEdit, long Version,
+    CalendarAccess Access = CalendarAccess.Read, bool Hidden = false, string? DisplayColor = null, string? OwnerName = null, Guid? CrewId = null,
+    Guid? ResourceId = null, bool Restricted = false, int ShareCount = 0);
 
+/// <param name="CrewId">Nur bei Art <c>crew</c>: die Kolonne.</param>
+/// <param name="ResourceId">Nur bei Art <c>resource</c>: Fahrzeug oder Gerät.</param>
+/// <param name="Restricted">Gemeinsame Kalender nur für Freigegebene sichtbar.</param>
 public sealed record SaveCalendarRequest(
     [property: Required, MaxLength(100)] string Name, [property: MaxLength(500)] string? Description, [property: Required, MaxLength(7)] string Color,
-    CalendarKind Kind = CalendarKind.Shared, int SortOrder = 0, bool IsActive = true);
+    CalendarKind Kind = CalendarKind.Shared, int SortOrder = 0, bool IsActive = true, Guid? CrewId = null, Guid? ResourceId = null, bool Restricted = false);
 
 /// <param name="Weekdays">Nur bei wöchentlich; leer = Wochentag des ersten Termins.</param>
 /// <param name="Until">Letzter möglicher Tag (einschließlich) oder leer.</param>
@@ -40,101 +52,188 @@ public enum CalendarEditScope
 /// <param name="End">Exklusiv; ganztägig: Folgetag 00:00 nach dem letzten Tag.</param>
 /// <param name="SeriesId">Beim Bearbeiten eines Vorkommens (<paramref name="Scope"/> Occurrence/Following): die Serie.</param>
 /// <param name="OccurrenceDate">Das bearbeitete Vorkommen der Serie.</param>
+/// <param name="ExternalAttendees">Externe Teilnehmer (E-Mail-Adressen).</param>
+/// <param name="ReminderMinutes">Erinnerungen in Minuten vor Beginn (Push an die Apps), höchstens fünf. Leer (null) = unverändert bzw. keine.</param>
+/// <param name="ExpectedVersion">Bekannte Version beim Ändern: weicht sie ab, antwortet der Server mit 409 VERSION_CONFLICT (parallel geändert).</param>
+/// <param name="SendInvitations">Einladung mit iCalendar-Anhang an die externen Teilnehmer senden (ausdrücklich, über das E-Mail-Konto der Firma).</param>
 public sealed record SaveCalendarEventRequest(
     Guid CalendarId, [property: Required, MaxLength(200)] string Title, [property: MaxLength(300)] string? Location,
     [property: MaxLength(4000)] string? Description, CalendarEventKind Kind, [property: MaxLength(7)] string? Color, bool AllDay,
     DateTime Start, DateTime End, IReadOnlyList<Guid>? ParticipantUserIds = null, IReadOnlyList<Guid>? CrewIds = null, Guid? BauakteId = null,
-    RecurrenceRule? Recurrence = null, Guid? SeriesId = null, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series);
+    RecurrenceRule? Recurrence = null, Guid? SeriesId = null, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series,
+    IReadOnlyList<string>? ExternalAttendees = null, IReadOnlyList<int>? ReminderMinutes = null, long? ExpectedVersion = null, bool SendInvitations = false);
 
 /// <summary>Termin verschieben oder Dauer ändern (Ziehen im Kalender).</summary>
-public sealed record MoveCalendarEventRequest(DateTime Start, DateTime End, bool AllDay, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series);
+public sealed record MoveCalendarEventRequest(DateTime Start, DateTime End, bool AllDay, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series,
+    long? ExpectedVersion = null);
 
+/// <summary>Interner Teilnehmer mit Antwort.</summary>
+public sealed record CalendarAttendee(Guid UserId, string Name, AttendeeResponse Response, DateTimeOffset? RespondedAt);
+
+/// <param name="Attendees">Interne Teilnehmer mit Zu- oder Absage.</param>
+/// <param name="MyResponse">Eigene Antwort, wenn eingeladen.</param>
+/// <param name="Notice">Hinweis zum Speichern, z. B. ob die Einladung per E-Mail verschickt wurde.</param>
 public sealed record CalendarEventDetail(
     Guid Id, Guid CalendarId, string Title, string? Location, string? Description, CalendarEventKind Kind, string? Color, bool AllDay,
     DateTime Start, DateTime End, IReadOnlyList<Guid> ParticipantUserIds, IReadOnlyList<Guid> CrewIds, Guid? BauakteId, RecurrenceRule Recurrence,
-    IReadOnlyList<DateOnly> ExceptionDates, Guid? SeriesId, bool CanEdit, long Version);
+    IReadOnlyList<DateOnly> ExceptionDates, Guid? SeriesId, bool CanEdit, long Version,
+    IReadOnlyList<CalendarAttendee>? Attendees = null, IReadOnlyList<string>? ExternalAttendees = null, IReadOnlyList<int>? ReminderMinutes = null,
+    AttendeeResponse? MyResponse = null, PersonRef? CreatedBy = null, PersonRef? UpdatedBy = null, DateTimeOffset? UpdatedAt = null,
+    string? CalendarName = null, string? CalendarColor = null, string? BauakteNumber = null, string? BauakteTitle = null, string? Notice = null,
+    string? ICalUid = null);
 
-/// <summary>
-/// Terminkalender wie Google Kalender: mehrere Kalender (gemeinsam/persönlich, Farben), Tag/Woche/Monat/Agenda,
-/// wiederkehrende Termine mit Ausnahmen, Teilnehmer und Kolonnen, Bezug zur Bauakte.
-/// </summary>
-internal static class CalendarEndpoints
+public sealed record RespondCalendarEventRequest(AttendeeResponse Response, [property: MaxLength(300)] string? Comment = null);
+
+/// <summary>Terminkalender: Kalender, Termine, Teilnehmer, Freigaben, Ebenen, Echtzeit.</summary>
+internal static partial class CalendarEndpoints
 {
     public static void Map(IEndpointRouteBuilder api)
     {
-        var group = api.MapGroup("/calendar").WithTags("Kalender").RequireModule(AppModules.Planning);
+        // Grundfunktionen auch für die Planung (Termine im Teamplaner): Modul „Kalender“ oder „Disposition“.
+        var group = api.MapGroup("/calendar").WithTags("Kalender").RequireModule(AppModules.Calendar, AppModules.Planning);
         group.MapGet("/calendars", ListCalendarsAsync).WithName("ListCalendars")
-            .WithSummary("Sichtbare Kalender (gemeinsame und der eigene persönliche, der bei Bedarf angelegt wird)")
-            .RequirePermission(Permissions.PlanningRead);
+            .WithSummary("Kalender mit Zugriff (eigener persönlicher Kalender wird bei Bedarf angelegt), mit eigener Sichtbarkeit und Farbe")
+            .RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
         group.MapPut("/calendars/{id:guid}", SaveCalendarAsync).WithName("SaveCalendar")
+            .WithSummary("Kalender anlegen oder ändern (persönlich: jeder; gemeinsam, Kolonne, Ressource: „Kalender verwalten“)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .RequirePermission(Permissions.PlanningRead);
+            .RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
         group.MapDelete("/calendars/{id:guid}", DeleteCalendarAsync).WithName("DeleteCalendar").WithSummary("Kalender mit allen Terminen löschen")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
-            .RequirePermission(Permissions.PlanningRead);
+            .RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
 
         group.MapGet("/events", ListEventsAsync).WithName("ListCalendarEvents")
-            .WithSummary("Termine von–bis (Ortszeit, höchstens 400 Tage), Serien aufgelöst; calendars = kommagetrennte Kalender-IDs")
-            .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.PlanningRead);
+            .WithSummary("Termine von bis (Ortszeit, höchstens 400 Tage), Serien aufgelöst; calendars = kommagetrennte Kalender-IDs")
+            .ProducesProblem(StatusCodes.Status400BadRequest).RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
         group.MapGet("/events/{id:guid}", GetEventAsync).WithName("GetCalendarEvent")
-            .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.PlanningRead);
+            .ProducesProblem(StatusCodes.Status404NotFound).RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
         group.MapPut("/events/{id:guid}", SaveEventAsync).WithName("SaveCalendarEvent")
-            .WithSummary("Termin anlegen oder ändern; bei Serien auch nur ein Vorkommen oder alle folgenden")
-            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.PlanningRead);
+            .WithSummary("Termin anlegen oder ändern; bei Serien auch nur ein Vorkommen oder alle folgenden; mit expectedVersion 409 bei paralleler Änderung")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
         group.MapPost("/events/{id:guid}/move", MoveEventAsync).WithName("MoveCalendarEvent")
             .WithSummary("Verschieben oder Dauer ändern (Ziehen); Serie, nur dieses Vorkommen oder alle folgenden")
-            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.PlanningRead);
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
         group.MapDelete("/events/{id:guid}", DeleteEventAsync).WithName("DeleteCalendarEvent")
             .WithSummary("Termin löschen; bei Serien mit occurrence (JJJJ-MM-TT) und scope nur dieses oder alle folgenden")
-            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.PlanningRead);
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .RequireAnyPermission(Permissions.CalendarRead, Permissions.PlanningRead);
+
+        // Ab hier nur mit Modul „Kalender“.
+        var calendar = api.MapGroup("/calendar").WithTags("Kalender").RequireModule(AppModules.Calendar);
+        calendar.MapPost("/events/{id:guid}/response", RespondAsync).WithName("RespondCalendarEvent")
+            .WithSummary("Einladung zusagen, unter Vorbehalt annehmen oder absagen (nur eingeladene Teilnehmer)")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict).RequirePermission(Permissions.CalendarRead);
+        calendar.MapGet("/search", SearchAsync).WithName("SearchCalendarEvents")
+            .WithSummary("Termine suchen (Titel, Ort, Beschreibung) in allen sichtbaren Kalendern; Standard: 6 Monate zurück bis 12 Monate voraus")
+            .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.CalendarRead);
+        calendar.MapGet("/layers", LayersAsync).WithName("ListCalendarLayers")
+            .WithSummary("Ebenen „Baustellenplanung“ und „Abwesenheiten“ mit eigener Sichtbarkeit, Farbe und Filter")
+            .RequirePermission(Permissions.CalendarRead);
+        calendar.MapPut("/preferences/{key}", SavePreferenceAsync).WithName("SaveCalendarPreference")
+            .WithSummary("Kalender oder Ebene ein- oder ausblenden, eigene Farbe, Filter der Baustellenplanung (mine, all, crew:ID); gilt auf allen Geräten")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.CalendarRead);
+        calendar.MapGet("/calendars/{id:guid}/shares", ListSharesAsync).WithName("ListCalendarShares")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.CalendarRead);
+        calendar.MapPut("/calendars/{id:guid}/shares", SaveSharesAsync).WithName("SaveCalendarShares")
+            .WithSummary("Freigaben ersetzen (Benutzer, Rolle oder Kolonne; lesen oder bearbeiten); nur Besitzer bzw. „Kalender verwalten“")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.CalendarRead);
+        calendar.MapGet("/overlay", OverlayAsync).WithName("GetCalendarOverlay")
+            .WithSummary("Baustellenplanung und Abwesenheiten als Kalenderebene (nur lesen); Filter aus den eigenen Einstellungen oder planning=mine|all|crew:ID")
+            .ProducesProblem(StatusCodes.Status400BadRequest).RequirePermission(Permissions.CalendarRead);
+        calendar.MapGet("/stream", StreamAsync).WithName("StreamCalendarChanges")
+            .WithSummary("Echtzeit (Server-Sent Events): Änderungen mit IDs, Herzschlag alle 20 s, Ende nach 15 min (Client verbindet neu)")
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream").RequirePermission(Permissions.CalendarRead);
+
+        CalendarFeedEndpoints.Map(api, calendar);
+        CalendarImportEndpoints.Map(calendar);
+        GoogleCalendarEndpoints.Map(api, calendar);
     }
 
-    private static CalendarResponse ToResponse(Calendar c, bool canEdit) =>
-        new(c.Id, c.Name, c.Description, c.Color, c.Kind, c.OwnerUserId, c.SortOrder, c.IsActive, canEdit, c.Version);
+    internal static CalendarResponse ToResponse(Calendar c, CalendarAccess access, CalendarUserSetting? setting = null, string? ownerName = null, int shareCount = 0) =>
+        new(c.Id, c.Name, c.Description, c.Color, c.Kind, c.OwnerUserId, c.SortOrder, c.IsActive, access >= CalendarAccess.Edit, c.Version,
+            access, setting?.Hidden ?? false, setting?.Color ?? c.Color, ownerName, c.CrewId, c.ResourceId, c.Restricted, shareCount);
 
-    private static CalendarEventDetail ToDetail(CalendarEvent e, bool canEdit) =>
-        new(e.Id, e.CalendarId, e.Title, e.Location, e.Description, e.Kind, e.Color, e.AllDay, e.Start, e.End, e.ParticipantUserIds, e.CrewIds,
-            e.BauakteId, new RecurrenceRule(e.Frequency, e.Interval, e.WeekdayList, e.Until, e.Count), e.ExceptionDates.Order().ToList(), e.SeriesId,
-            canEdit, e.Version);
+    internal static RecurrenceRule RuleOf(CalendarEvent e) => new(e.Frequency, e.Interval, e.WeekdayList, e.Until, e.Count);
 
-    private static async Task<Ok<List<CalendarResponse>>> ListCalendarsAsync(CalendarService service, CancellationToken cancellationToken)
+    private static async Task<CalendarEventDetail> DetailAsync(CalendarEvent e, Calendar calendar, CalendarAccess access, EstrichOneDbContext db,
+        Guid userId, CancellationToken cancellationToken, string? notice = null)
+    {
+        var ids = e.ParticipantUserIds.Append(e.CreatedByUserId).Concat(e.UpdatedByUserId is { } u ? [u] : []).Distinct().ToList();
+        var names = await db.Set<User>().AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken);
+        var responses = await db.Set<CalendarEventResponse>().AsNoTracking().Where(r => r.EventId == e.Id).ToDictionaryAsync(r => r.UserId, cancellationToken);
+        var attendees = e.ParticipantUserIds.Select(id => new CalendarAttendee(id, names.GetValueOrDefault(id) ?? "Unbekannt",
+                responses.TryGetValue(id, out var r) ? r.Status : AttendeeResponse.NeedsAction, responses.GetValueOrDefault(id)?.RespondedAt))
+            .OrderBy(a => a.Name, StringComparer.CurrentCulture).ToList();
+        var bauakte = e.BauakteId is { } bid
+            ? await db.Set<Bauakte>().AsNoTracking().Where(b => b.Id == bid).Select(b => new { b.Number, b.Title }).SingleOrDefaultAsync(cancellationToken)
+            : null;
+        AttendeeResponse? mine = e.ParticipantUserIds.Contains(userId) ? responses.GetValueOrDefault(userId)?.Status ?? AttendeeResponse.NeedsAction : null;
+        PersonRef? Person(Guid? id) => id is { } x ? new PersonRef(x, names.GetValueOrDefault(x) ?? "Unbekannt") : null;
+        return new CalendarEventDetail(e.Id, e.CalendarId, e.Title, e.Location, e.Description, e.Kind, e.Color, e.AllDay, e.Start, e.End,
+            e.ParticipantUserIds, e.CrewIds, e.BauakteId, RuleOf(e), e.ExceptionDates.Order().ToList(), e.SeriesId, access >= CalendarAccess.Edit,
+            e.Version, attendees, e.ExternalAttendees, e.ReminderMinutes, mine, Person(e.CreatedByUserId), Person(e.UpdatedByUserId), e.UpdatedAt,
+            calendar.Name, calendar.Color, bauakte?.Number, bauakte?.Title, notice, e.ICalUid);
+    }
+
+    private static async Task<Ok<List<CalendarResponse>>> ListCalendarsAsync(CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken)
     {
         var calendars = await service.VisibleCalendarsAsync(true, cancellationToken);
-        var result = new List<CalendarResponse>();
-        foreach (var calendar in calendars)
-        {
-            result.Add(ToResponse(calendar, await service.CanEditAsync(calendar, cancellationToken)));
-        }
-
-        return TypedResults.Ok(result);
+        var userId = service.UserId;
+        var settings = await db.Set<CalendarUserSetting>().AsNoTracking().Where(s => s.UserId == userId).ToDictionaryAsync(s => s.Key, cancellationToken);
+        var owners = calendars.Select(c => c.Calendar.OwnerUserId).OfType<Guid>().Distinct().ToList();
+        var names = await db.Set<User>().AsNoTracking().Where(u => owners.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
+        var ids = calendars.Select(c => c.Calendar.Id).ToList();
+        var shareCounts = await db.Set<CalendarShare>().AsNoTracking().Where(s => ids.Contains(s.CalendarId)).GroupBy(s => s.CalendarId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+        return TypedResults.Ok(calendars.Select(c => ToResponse(c.Calendar, c.Access, settings.GetValueOrDefault(c.Calendar.Id.ToString()),
+            c.Calendar.OwnerUserId is { } o ? names.GetValueOrDefault(o) : null, shareCounts.GetValueOrDefault(c.Calendar.Id))).ToList());
     }
 
     private static async Task<Results<Ok<CalendarResponse>, ProblemHttpResult>> SaveCalendarAsync(
-        Guid id, SaveCalendarRequest request, CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken)
+        Guid id, SaveCalendarRequest request, CalendarService service, EstrichOneDbContext db, IAuditLog audit, CalendarHub hub,
+        CancellationToken cancellationToken)
     {
         try
         {
+            var rights = await service.RightsAsync(cancellationToken);
             var calendar = await db.Set<Calendar>().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+            var created = calendar is null;
             if (calendar is null)
             {
                 calendar = Calendar.Create(id, request.Kind, request.Kind == CalendarKind.Personal ? service.UserId : null, request.Name, request.Color);
-                if (!await service.CanEditAsync(calendar, cancellationToken))
+                if (request.Kind != CalendarKind.Personal && !rights.Admin)
                 {
-                    return Forbidden("Gemeinsame Kalender legt die Planung an.");
+                    return Forbidden("Gemeinsame Kalender legt an, wer Kalender verwalten darf.");
                 }
 
                 db.Add(calendar);
             }
-            else if (!await service.CanEditAsync(calendar, cancellationToken))
+            else if (await service.AccessAsync(calendar, cancellationToken) < CalendarAccess.Manage)
             {
                 return Forbidden("Diesen Kalender dürfen Sie nicht ändern.");
             }
 
+            if (request.CrewId is { } crewId && !await db.Set<Crew>().AnyAsync(c => c.Id == crewId, cancellationToken))
+            {
+                return Validation("Die Kolonne gibt es nicht.");
+            }
+
+            if (request.ResourceId is { } resourceId && !await db.Set<Resource>().AnyAsync(r => r.Id == resourceId, cancellationToken))
+            {
+                return Validation("Das Fahrzeug oder Gerät gibt es nicht.");
+            }
+
             calendar.Update(request.Name, request.Description, request.Color, request.SortOrder, request.IsActive);
+            calendar.Link(created ? request.CrewId : request.CrewId ?? calendar.CrewId, created ? request.ResourceId : request.ResourceId ?? calendar.ResourceId,
+                request.Restricted);
+            audit.Record(created ? "calendar.created" : "calendar.updated", service.UserId, "calendar", calendar.Id.ToString(),
+                new Dictionary<string, string?> { ["name"] = calendar.Name, ["kind"] = calendar.Kind.ToString() });
             await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Ok(ToResponse(calendar, true));
+            hub.Publish(new CalendarChange("calendar", calendar.Id), calendar.Kind == CalendarKind.Personal ? [service.UserId] : null);
+            return TypedResults.Ok(ToResponse(calendar, await service.AccessAsync(calendar, cancellationToken)));
         }
         catch (ArgumentException exception)
         {
@@ -143,15 +242,16 @@ internal static class CalendarEndpoints
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> DeleteCalendarAsync(
-        Guid id, CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken)
+        Guid id, CalendarService service, EstrichOneDbContext db, IAuditLog audit, CalendarHub hub, CancellationToken cancellationToken)
     {
         var calendar = await db.Set<Calendar>().SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
-        if (calendar is null || (calendar.Kind == CalendarKind.Personal && calendar.OwnerUserId != service.UserId))
+        var access = calendar is null ? CalendarAccess.None : await service.AccessAsync(calendar, cancellationToken);
+        if (calendar is null || access == CalendarAccess.None)
         {
             return NotFound("Kalender nicht gefunden");
         }
 
-        if (!await service.CanEditAsync(calendar, cancellationToken))
+        if (access < CalendarAccess.Manage)
         {
             return Forbidden("Diesen Kalender dürfen Sie nicht löschen.");
         }
@@ -162,8 +262,17 @@ internal static class CalendarEndpoints
                 detail: "Mindestens ein gemeinsamer Kalender muss bleiben.", extensions: new Dictionary<string, object?> { ["code"] = "LAST_SHARED_CALENDAR" });
         }
 
+        if (calendar.Kind == CalendarKind.Personal && calendar.OwnerUserId == service.UserId
+            && await db.Set<Calendar>().CountAsync(c => c.Kind == CalendarKind.Personal && c.OwnerUserId == service.UserId, cancellationToken) == 1)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Eigener Kalender",
+                detail: "Ihr persönlicher Kalender bleibt erhalten. Sie können ihn ausblenden.", extensions: new Dictionary<string, object?> { ["code"] = "LAST_PERSONAL_CALENDAR" });
+        }
+
         db.Remove(calendar);
+        audit.Record("calendar.deleted", service.UserId, "calendar", calendar.Id.ToString(), new Dictionary<string, string?> { ["name"] = calendar.Name });
         await db.SaveChangesAsync(cancellationToken);
+        hub.Publish(new CalendarChange("calendar", calendar.Id));
         return TypedResults.NoContent();
     }
 
@@ -174,45 +283,74 @@ internal static class CalendarEndpoints
         if (!PlanningService.TryParseDay(from, out var start) || !PlanningService.TryParseDay(to, out var end) || end < start
             || end.DayNumber - start.DayNumber > 400)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Ungültiger Zeitraum",
-                detail: "from und to im Format JJJJ-MM-TT, höchstens 400 Tage.", extensions: new Dictionary<string, object?> { ["code"] = "INVALID_RANGE" });
+            return InvalidRange("from und to im Format JJJJ-MM-TT, höchstens 400 Tage.");
         }
 
-        List<Guid>? ids = null;
-        if (!string.IsNullOrWhiteSpace(calendars))
-        {
-            ids = [];
-            foreach (var part in calendars.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (Guid.TryParse(part, out var calendarId))
-                {
-                    ids.Add(calendarId);
-                }
-            }
-        }
-
-        var occurrences = await service.OccurrencesAsync(start.ToDateTime(TimeOnly.MinValue), end.AddDays(1).ToDateTime(TimeOnly.MinValue), ids, false,
+        var occurrences = await service.OccurrencesAsync(start.ToDateTime(TimeOnly.MinValue), end.AddDays(1).ToDateTime(TimeOnly.MinValue), Ids(calendars), false,
             cancellationToken);
         return TypedResults.Ok(occurrences);
     }
 
-    private static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> GetEventAsync(Guid id, CalendarService service, CancellationToken cancellationToken)
+    internal static List<Guid>? Ids(string? csv)
     {
-        var found = await service.FindReadableAsync(id, false, cancellationToken);
-        return found is { } f ? TypedResults.Ok(ToDetail(f.Event, await service.CanEditAsync(f.Calendar, cancellationToken))) : NotFound("Termin nicht gefunden");
+        if (string.IsNullOrWhiteSpace(csv))
+        {
+            return null;
+        }
+
+        var ids = new List<Guid>();
+        foreach (var part in csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (Guid.TryParse(part, out var calendarId))
+            {
+                ids.Add(calendarId);
+            }
+        }
+
+        return ids;
     }
 
-    private static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> SaveEventAsync(
-        Guid id, SaveCalendarEventRequest request, CalendarService service, EstrichOneDbContext db, IBauakteAccess bauakten,
+    private static async Task<Results<Ok<List<CalendarOccurrence>>, ProblemHttpResult>> SearchAsync(
+        CalendarService service, TimeProvider clock, CancellationToken cancellationToken, [FromQuery] string? q = null, [FromQuery] string? from = null,
+        [FromQuery] string? to = null)
+    {
+        if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2 || q.Length > 100)
+        {
+            return InvalidRange("Suchbegriff mit 2 bis 100 Zeichen angeben.");
+        }
+
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, ICalendarFormat.Berlin));
+        var start = PlanningService.TryParseDay(from, out var f) ? f : today.AddMonths(-6);
+        var end = PlanningService.TryParseDay(to, out var t) ? t : today.AddMonths(12);
+        if (end < start || end.DayNumber - start.DayNumber > 800)
+        {
+            return InvalidRange("Zeitraum höchstens 800 Tage.");
+        }
+
+        var found = await service.OccurrencesAsync(start.ToDateTime(TimeOnly.MinValue), end.AddDays(1).ToDateTime(TimeOnly.MinValue), null, false,
+            cancellationToken, search: q);
+        return TypedResults.Ok(found.Take(200).ToList());
+    }
+
+    private static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> GetEventAsync(Guid id, CalendarService service, EstrichOneDbContext db,
         CancellationToken cancellationToken)
     {
+        var found = await service.FindReadableAsync(id, false, cancellationToken);
+        return found is { } f ? TypedResults.Ok(await DetailAsync(f.Event, f.Calendar, f.Access, db, service.UserId, cancellationToken)) : NotFound("Termin nicht gefunden");
+    }
+
+    internal static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> SaveEventAsync(
+        Guid id, SaveCalendarEventRequest request, CalendarService service, EstrichOneDbContext db, IBauakteAccess bauakten,
+        CalendarNotifications notifications, CancellationToken cancellationToken)
+    {
         var target = await db.Set<Calendar>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == request.CalendarId, cancellationToken);
-        if (target is null || (target.Kind == CalendarKind.Personal && target.OwnerUserId != service.UserId))
+        var targetAccess = target is null ? CalendarAccess.None : await service.AccessAsync(target, cancellationToken);
+        if (target is null || targetAccess == CalendarAccess.None)
         {
             return Validation("Bitte einen Kalender wählen.");
         }
 
-        if (!await service.CanEditAsync(target, cancellationToken))
+        if (targetAccess < CalendarAccess.Edit)
         {
             return Forbidden("In diesem Kalender dürfen Sie keine Termine eintragen.");
         }
@@ -233,6 +371,8 @@ internal static class CalendarEndpoints
         try
         {
             var item = await db.Set<CalendarEvent>().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+            CalendarEvent? before = null;
+            var created = item is null;
             if (item is null && request.SeriesId is { } seriesId && request.OccurrenceDate is { } occurrence && request.Scope != CalendarEditScope.Series)
             {
                 // Ein Vorkommen bzw. alle folgenden einer Serie bearbeiten: Serie anpassen, neuer Termin mit der gewünschten ID.
@@ -242,9 +382,14 @@ internal static class CalendarEndpoints
                     return NotFound("Terminserie nicht gefunden");
                 }
 
-                if (!await service.CanEditAsync(series.Calendar, cancellationToken))
+                if (series.Access < CalendarAccess.Edit)
                 {
                     return Forbidden("Diesen Termin dürfen Sie nicht ändern.");
+                }
+
+                if (request.ExpectedVersion is { } expected && expected != series.Event.Version)
+                {
+                    return VersionConflict(series.Event.Version);
                 }
 
                 if (request.Scope == CalendarEditScope.Occurrence)
@@ -256,6 +401,7 @@ internal static class CalendarEndpoints
                     series.Event.EndBefore(occurrence);
                 }
 
+                series.Event.UpdatedByUserId = service.UserId;
                 item = CalendarEvent.Create(id, request.CalendarId, service.UserId);
                 item.DetachFrom(seriesId);
                 db.Add(item);
@@ -263,6 +409,8 @@ internal static class CalendarEndpoints
                     request.Start, request.End, users, crews, request.BauakteId);
                 var rule = request.Scope == CalendarEditScope.Following ? request.Recurrence ?? RuleOf(series.Event) : new RecurrenceRule(RecurrenceFrequency.None);
                 item.Repeat(rule.Frequency, rule.Interval, rule.Weekdays ?? [], rule.Until, rule.Count);
+                item.Extras(request.ExternalAttendees ?? series.Event.ExternalAttendees, request.ReminderMinutes ?? series.Event.ReminderMinutes);
+                item.ICalUid = series.Event.ICalUid is { } uid ? $"{uid}#{occurrence:yyyyMMdd}" : null;
             }
             else
             {
@@ -274,31 +422,54 @@ internal static class CalendarEndpoints
                 else
                 {
                     var current = await db.Set<Calendar>().AsNoTracking().SingleAsync(c => c.Id == item.CalendarId, cancellationToken);
-                    if (!await service.CanEditAsync(current, cancellationToken) || (current.Kind == CalendarKind.Personal && current.OwnerUserId != service.UserId))
+                    if (await service.AccessAsync(current, cancellationToken) < CalendarAccess.Edit)
                     {
                         return Forbidden("Diesen Termin dürfen Sie nicht ändern.");
                     }
+
+                    if (request.ExpectedVersion is { } expected && expected != item.Version)
+                    {
+                        return VersionConflict(item.Version);
+                    }
+
+                    before = Snapshot(item);
                 }
 
                 item.Update(request.CalendarId, request.Title, request.Location, request.Description, request.Kind, request.Color, request.AllDay,
                     request.Start, request.End, users, crews, request.BauakteId);
                 var rule = request.Recurrence ?? new RecurrenceRule(RecurrenceFrequency.None);
                 item.Repeat(rule.Frequency, rule.Interval, rule.Weekdays ?? [], rule.Until, rule.Count);
+                item.Extras(request.ExternalAttendees ?? (created ? [] : item.ExternalAttendees), request.ReminderMinutes ?? (created ? [] : item.ReminderMinutes));
             }
 
+            item.UpdatedByUserId = service.UserId;
+            notifications.Audit(created ? "calendar.event.created" : "calendar.event.updated", item);
             await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Ok(ToDetail(item, true));
+            var notice = await notifications.AfterSaveAsync(item, before, target, request.SendInvitations, cancellationToken);
+            return TypedResults.Ok(await DetailAsync(item, target, targetAccess, db, service.UserId, cancellationToken, notice));
         }
         catch (ArgumentException exception)
         {
             return Validation(exception.Message);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return VersionConflict(null);
+        }
     }
 
-    private static RecurrenceRule RuleOf(CalendarEvent e) => new(e.Frequency, e.Interval, e.WeekdayList, e.Until, e.Count);
+    /// <summary>Stand vor der Änderung (für Benachrichtigungen: verschoben, neu eingeladen, ausgeladen).</summary>
+    private static CalendarEvent Snapshot(CalendarEvent item)
+    {
+        var copy = CalendarEvent.Create(item.Id, item.CalendarId, item.CreatedByUserId);
+        copy.Update(item.CalendarId, item.Title, item.Location, item.Description, item.Kind, item.Color, item.AllDay, item.Start, item.End,
+            item.ParticipantUserIds.ToList(), item.CrewIds.ToList(), item.BauakteId);
+        return copy;
+    }
 
     private static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> MoveEventAsync(
-        Guid id, MoveCalendarEventRequest request, CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken)
+        Guid id, MoveCalendarEventRequest request, CalendarService service, EstrichOneDbContext db, CalendarNotifications notifications,
+        CancellationToken cancellationToken)
     {
         var found = await service.FindReadableAsync(id, true, cancellationToken);
         if (found is not { } f)
@@ -306,12 +477,18 @@ internal static class CalendarEndpoints
             return NotFound("Termin nicht gefunden");
         }
 
-        if (!await service.CanEditAsync(f.Calendar, cancellationToken))
+        if (f.Access < CalendarAccess.Edit)
         {
             return Forbidden("Diesen Termin dürfen Sie nicht ändern.");
         }
 
         var item = f.Event;
+        if (request.ExpectedVersion is { } expected && expected != item.Version)
+        {
+            return VersionConflict(item.Version);
+        }
+
+        var before = Snapshot(item);
         try
         {
             if (!item.IsRecurring || request.Scope == CalendarEditScope.Series || request.OccurrenceDate is null)
@@ -328,15 +505,20 @@ internal static class CalendarEndpoints
                     item.Reschedule(request.AllDay, request.Start, request.End);
                 }
 
+                item.UpdatedByUserId = service.UserId;
+                notifications.Audit("calendar.event.moved", item);
                 await db.SaveChangesAsync(cancellationToken);
-                return TypedResults.Ok(ToDetail(item, true));
+                await notifications.AfterSaveAsync(item, before, f.Calendar, false, cancellationToken);
+                return TypedResults.Ok(await DetailAsync(item, f.Calendar, f.Access, db, service.UserId, cancellationToken));
             }
 
             var occurrence = request.OccurrenceDate.Value;
             var copy = CalendarEvent.Create(Guid.CreateVersion7(), item.CalendarId, service.UserId);
             copy.Update(item.CalendarId, item.Title, item.Location, item.Description, item.Kind, item.Color, request.AllDay, request.Start, request.End,
                 item.ParticipantUserIds, item.CrewIds, item.BauakteId);
+            copy.Extras(item.ExternalAttendees, item.ReminderMinutes);
             copy.DetachFrom(item.Id);
+            copy.UpdatedByUserId = service.UserId;
             if (request.Scope == CalendarEditScope.Occurrence)
             {
                 item.Skip(occurrence);
@@ -348,13 +530,20 @@ internal static class CalendarEndpoints
                 item.EndBefore(occurrence);
             }
 
+            item.UpdatedByUserId = service.UserId;
             db.Add(copy);
+            notifications.Audit("calendar.event.moved", copy);
             await db.SaveChangesAsync(cancellationToken);
-            return TypedResults.Ok(ToDetail(copy, true));
+            await notifications.AfterSaveAsync(copy, before, f.Calendar, false, cancellationToken);
+            return TypedResults.Ok(await DetailAsync(copy, f.Calendar, f.Access, db, service.UserId, cancellationToken));
         }
         catch (ArgumentException exception)
         {
             return Validation(exception.Message);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return VersionConflict(null);
         }
     }
 
@@ -362,8 +551,8 @@ internal static class CalendarEndpoints
     private static List<DayOfWeek> ShiftWeekdays(CalendarEvent series, TimeSpan shift) =>
         series.WeekdayList.Select(d => (DayOfWeek)((((int)d + (int)Math.Round(shift.TotalDays)) % 7 + 7) % 7)).ToList();
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteEventAsync(
-        Guid id, CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken,
+    internal static async Task<Results<NoContent, ProblemHttpResult>> DeleteEventAsync(
+        Guid id, CalendarService service, EstrichOneDbContext db, CalendarNotifications notifications, CancellationToken cancellationToken,
         [FromQuery] string? occurrence = null, [FromQuery] string? scope = null)
     {
         var editScope = Enum.TryParse<CalendarEditScope>(scope, ignoreCase: true, out var parsed) ? parsed : CalendarEditScope.Series;
@@ -373,11 +562,12 @@ internal static class CalendarEndpoints
             return NotFound("Termin nicht gefunden");
         }
 
-        if (!await service.CanEditAsync(f.Calendar, cancellationToken))
+        if (f.Access < CalendarAccess.Edit)
         {
             return Forbidden("Diesen Termin dürfen Sie nicht löschen.");
         }
 
+        var removed = false;
         if (f.Event.IsRecurring && editScope != CalendarEditScope.Series
             && DateOnly.TryParseExact(occurrence, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
         {
@@ -387,28 +577,84 @@ internal static class CalendarEndpoints
             }
             else if (day <= DateOnly.FromDateTime(f.Event.Start))
             {
-                db.Remove(f.Event);
+                removed = true;
             }
             else
             {
                 f.Event.EndBefore(day);
             }
+
+            f.Event.UpdatedByUserId = service.UserId;
         }
         else
         {
-            db.Remove(f.Event);
+            removed = true;
         }
 
+        if (removed)
+        {
+            db.Remove(f.Event);
+            await notifications.BeforeDeleteAsync(f.Event, cancellationToken);
+        }
+
+        notifications.Audit(removed ? "calendar.event.deleted" : "calendar.event.updated", f.Event);
         await db.SaveChangesAsync(cancellationToken);
+        notifications.Publish(f.Event, f.Calendar);
+        if (removed)
+        {
+            await notifications.CancelledAsync(f.Event, cancellationToken);
+        }
+
         return TypedResults.NoContent();
     }
 
-    private static ProblemHttpResult NotFound(string title) =>
+    internal static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> RespondAsync(
+        Guid id, RespondCalendarEventRequest request, CalendarService service, EstrichOneDbContext db, CalendarNotifications notifications,
+        TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var found = await service.FindReadableAsync(id, false, cancellationToken);
+        if (found is not { } f || !f.Event.ParticipantUserIds.Contains(service.UserId))
+        {
+            return NotFound("Einladung nicht gefunden");
+        }
+
+        var row = await db.Set<CalendarEventResponse>().SingleOrDefaultAsync(r => r.EventId == id && r.UserId == service.UserId, cancellationToken);
+        if (row is null)
+        {
+            row = CalendarEventResponse.Create(id, service.UserId);
+            db.Add(row);
+        }
+
+        var changed = row.Status != request.Response;
+        row.Status = request.Response;
+        row.Comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
+        row.RespondedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        if (changed)
+        {
+            await notifications.RespondedAsync(f.Event, f.Calendar, request.Response, cancellationToken);
+        }
+
+        return TypedResults.Ok(await DetailAsync(f.Event, f.Calendar, f.Access, db, service.UserId, cancellationToken));
+    }
+
+    private static Task StreamAsync(HttpContext http, CalendarHub hub, ICurrentUser user, TimeProvider clock) =>
+        CalendarStream.RunAsync(http, hub, user.UserId, clock);
+
+    internal static ProblemHttpResult NotFound(string title) =>
         TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: title, extensions: new Dictionary<string, object?> { ["code"] = "NOT_FOUND" });
 
-    private static ProblemHttpResult Forbidden(string detail) => TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden,
+    internal static ProblemHttpResult Forbidden(string detail) => TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden,
         title: "Keine Berechtigung", detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "PERMISSION_DENIED" });
 
-    private static ProblemHttpResult Validation(string detail) => TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity,
+    internal static ProblemHttpResult Validation(string detail) => TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity,
         title: "Ungültige Angaben", detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "VALIDATION_FAILED" });
+
+    internal static ProblemHttpResult InvalidRange(string detail) => TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+        title: "Ungültiger Zeitraum", detail: detail, extensions: new Dictionary<string, object?> { ["code"] = "INVALID_RANGE" });
+
+    private static ProblemHttpResult VersionConflict(long? current) => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict,
+        title: "Termin wurde inzwischen geändert",
+        detail: "Jemand anderes hat diesen Termin gerade geändert. Bitte neu laden und die Änderung erneut vornehmen.",
+        extensions: new Dictionary<string, object?> { ["code"] = "VERSION_CONFLICT", ["currentVersion"] = current });
 }
