@@ -473,7 +473,7 @@ private fun CalendarTimeGrid(days: List<LocalDate>, entries: List<CalendarEntry>
                 Column(Modifier.weight(1f).padding(horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     CalendarDayBadge(day, today)
                     snapshot.holiday(day)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = tones.danger, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    val banners = CalendarDayLayout.sortedForDay(entries.filter { it.isBanner && it.touches(day) })
+                    val banners = CalendarDayLayout.sortedForDay(entries.filter { it.inHeader && it.touches(day) })
                     banners.take(2).forEach { entry -> CalendarChip(entry, Modifier.fillMaxWidth().padding(top = 2.dp)) { onOpen(entry) } }
                     if (banners.size > 2) Text("+${banners.size - 2} weitere", style = MaterialTheme.typography.labelSmall, color = tones.textSecondary)
                 }
@@ -502,7 +502,7 @@ private fun CalendarTimeGrid(days: List<LocalDate>, entries: List<CalendarEntry>
                         HorizontalDivider(Modifier.offset(y = HourHeight * hour), color = tones.separator)
                     }
                     Box(Modifier.fillMaxHeight().width(1.dp).background(tones.separator))
-                    val dayEntries = entries.filter { !it.isBanner && it.touches(day) }
+                    val dayEntries = entries.filter { !it.inHeader && it.touches(day) }
                     val byId = dayEntries.associateBy { it.id }
                     CalendarDayLayout.layout(dayEntries, day).forEach { placement ->
                         val entry = byId[placement.id] ?: return@forEach
@@ -548,8 +548,8 @@ private fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, on
     val shape = RoundedCornerShape(4.dp)
     Text(
         (if (!entry.allDay && !entry.isBanner) entry.start.toLocalTime().toString() + " " else "") + entry.title,
-        color = if (outlined) tint else Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clip(shape).background(if (outlined) tones.card else tint)
+        color = if (outlined) tint else Color.White, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.height(16.dp).clip(shape).background(if (outlined) tones.card else tint)
             .then(if (outlined) Modifier.border(1.dp, tint, shape) else Modifier)
             .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 1.dp),
     )
@@ -570,8 +570,8 @@ private fun CalendarMonthGrid(anchor: LocalDate, entries: List<CalendarEntry>, s
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cellHeight = maxHeight / 6
-            // Platz für Datum (22 dp), je Zeile 18 dp.
-            val capacity = ((cellHeight - 22.dp) / 18.dp).toInt().coerceAtLeast(1)
+            // Platz für Datum (20 dp und Abstand), je Zeile 18 dp (16 dp Zeile, 2 dp Abstand); die letzte Zeile ist ggf. „+n weitere“.
+            val capacity = ((cellHeight - 26.dp) / 18.dp).toInt().coerceAtLeast(1)
             Column {
                 days.chunked(7).forEach { week ->
                     Row(Modifier.fillMaxWidth().height(cellHeight)) {
@@ -594,8 +594,9 @@ private fun CalendarMonthGrid(anchor: LocalDate, entries: List<CalendarEntry>, s
                                 }
                                 shown.forEach { entry -> CalendarChip(entry, Modifier.fillMaxWidth().padding(top = 2.dp)) { onOpen(entry) } }
                                 if (more > 0) {
-                                    Text("+$more weitere", fontSize = 11.sp, color = tones.textSecondary, fontWeight = FontWeight.Medium, maxLines = 1,
-                                        modifier = Modifier.fillMaxWidth().clickable { onMore(day) }.padding(top = 2.dp, start = 2.dp))
+                                    Text("+$more weitere", fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Medium, maxLines = 1,
+                                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(16.dp).clickable { onMore(day) }.padding(start = 2.dp))
                                 }
                             }
                         }

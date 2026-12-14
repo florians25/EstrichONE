@@ -65,6 +65,10 @@ public struct CalendarEntry: Equatable, Identifiable, Sendable {
         guard let next = calendar.date(byAdding: .day, value: 1, to: startDay) else { return false }
         return end > next
     }
+
+    /// Steht in der Kopfzeile statt im Zeitraster: ganztägig, mehrtägig oder Eintrag einer Ebene (Baustellenplanung,
+    /// Abwesenheit). So bleiben gleichzeitige Termine im Raster breit genug, auch wenn ein Einsatz den ganzen Tag dauert.
+    public func inHeader(calendar: Calendar = .current) -> Bool { isOverlay || isBanner(calendar: calendar) }
 }
 
 /// Ortszeit ohne Zone wie in der API (`2026-11-04T08:00:00`).
@@ -112,7 +116,7 @@ public enum CalendarDayLayout {
             let visualEnd: Int
         }
         let items: [Item] = entries.compactMap { entry in
-            guard entry.touches(day: day, calendar: calendar), !entry.isBanner(calendar: calendar) else { return nil }
+            guard entry.touches(day: day, calendar: calendar), !entry.inHeader(calendar: calendar) else { return nil }
             let start = max(0, Int(entry.start.timeIntervalSince(dayStart) / 60))
             let end = min(24 * 60, max(start, Int(entry.end.timeIntervalSince(dayStart) / 60)))
             return Item(id: entry.id, start: start, end: end, visualEnd: min(24 * 60, max(end, start + minimumMinutes)))

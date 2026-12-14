@@ -35,8 +35,15 @@ struct CalendarTests {
 
     private func entry(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEntry {
         CalendarEntry(id: id, title: id, subtitle: nil, start: LocalDateTime.date(start, calendar: berlin)!, end: LocalDateTime.date(end, calendar: berlin)!,
-                      allDay: allDay, color: "#0A6ED1", source: .overlay(CalendarOverlayItem(layer: "planning", id: UUID(), title: id, day: "2026-11-04",
-                                                                                              start: start, end: end, allDay: allDay, color: "#0A6ED1")))
+                      allDay: allDay, color: "#0A6ED1", source: .event(CalendarOccurrence(eventId: UUID(), start: start, end: end, allDay: allDay, title: id,
+                                                                                          calendarId: UUID(), calendarName: "Firmenkalender",
+                                                                                          calendarColor: "#0A6ED1", canEdit: true)))
+    }
+
+    private func planning(_ id: String, _ start: String, _ end: String) -> CalendarEntry {
+        CalendarEntry(id: id, title: id, subtitle: nil, start: LocalDateTime.date(start, calendar: berlin)!, end: LocalDateTime.date(end, calendar: berlin)!,
+                      allDay: false, color: "#E9730C", source: .overlay(CalendarOverlayItem(layer: "planning", id: UUID(), title: id, day: "2026-11-04",
+                                                                                          start: start, end: end, allDay: false, color: "#E9730C")))
     }
 
     @Test("Fünf gleichzeitige Termine stehen nebeneinander, spätere nutzen frei gewordene Spalten und werden breiter")
@@ -51,9 +58,12 @@ struct CalendarTests {
             entry("f", "2026-11-04T09:30:00", "2026-11-04T10:00:00"),
             entry("g", "2026-11-04T14:00:00", "2026-11-04T14:10:00"),
             entry("ganz", "2026-11-04T00:00:00", "2026-11-05T00:00:00", allDay: true),
+            // Einsatz der Baustellenplanung über den ganzen Tag: Kopfzeile, nimmt im Raster keine Spalte weg.
+            planning("einsatz", "2026-11-04T07:00:00", "2026-11-04T15:00:00"),
         ]
+        #expect(planning("x", "2026-11-04T07:00:00", "2026-11-04T15:00:00").inHeader(calendar: berlin))
         let placements = Dictionary(uniqueKeysWithValues: CalendarDayLayout.layout(entries, day: day, calendar: berlin).map { ($0.id, $0) })
-        #expect(placements["ganz"] == nil)
+        #expect(placements["ganz"] == nil && placements["einsatz"] == nil)
         #expect(placements.count == 7)
         let first = ["a", "b", "c", "d", "e"].compactMap { placements[$0] }
         #expect(Set(first.map(\.column)) == [0, 1, 2, 3, 4])
