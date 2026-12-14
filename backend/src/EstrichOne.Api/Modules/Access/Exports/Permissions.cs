@@ -17,6 +17,9 @@ public static class Permissions
     public const string ContactsEdit = "contacts.edit";
     public const string ContactsDelete = "contacts.delete";
     public const string ContactsAnonymize = "contacts.anonymize";
+
+    /// <summary>E-Mails an Kunden und Beteiligte aus Bauakte, Kundenseite und Apps senden (mit Anhängen aus der Bauakte).</summary>
+    public const string MailSendCustomer = "mail.send.customer";
     public const string FilesUpload = "files.upload";
     public const string FilesDelete = "files.delete";
     public const string DocumentsApprove = "documents.approve";
@@ -127,6 +130,7 @@ public static class Permissions
         new(ContactsRead, "Kontakte", "Kunden und Projektbeteiligte sehen", "Kontakte sehen"),
         new(ContactsEdit, "Kontakte", "Kunden und Projektbeteiligte bearbeiten, archivieren und reaktivieren", "Kontakte bearbeiten"),
         new(ContactsDelete, "Kontakte", "Kunden ohne Bauakten, Anrufe und andere Bezüge endgültig löschen", "Kontakte löschen"),
+        new(MailSendCustomer, "Kontakte", "E-Mails an Kunden und Beteiligte senden: aus der Bauakte (mit Protokollen und Dokumenten als Anhang), von der Kundenseite und aus den Apps. Gesendet wird über das E-Mail-Konto unter System › E-Mail", "E-Mails an Kunden senden"),
         new(ContactsAnonymize, "Kontakte", "Kunden mit Altdaten anonymisieren (DSGVO: Name und Kontaktdaten werden unwiderruflich ersetzt)", "Kontakte anonymisieren"),
         new(FilesUpload, "Dokumentation", "Fotos, Videos und Dokumente hochladen", "Dateien hochladen"),
         new(FilesDelete, "Dokumentation", "Fotos, Videos und Dokumente löschen", "Dateien löschen"),

@@ -27,7 +27,7 @@ public static class RoleTemplates
             "Bauakten anlegen und vollständig bearbeiten, Einsätze planen, Prüfungen und Freigaben. Belege und Beträge aus Lexware Office nur ansehen.",
         [
             P.BauaktenRead, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenAssign, P.ContactsRead, P.ContactsEdit,
-            P.FilesUpload, P.FilesDelete, P.DocumentsApprove, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit, P.PlanningRead,
+            P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.DocumentsApprove, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit, P.PlanningRead,
             P.PlanningManage, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.TimesheetsOwn, P.MaterialsRead, P.MaterialsRequest, P.FuelRecord,
             P.InvoicesRead, P.LexwareOpen, P.SalesInvoicesRead, P.QuotationsRead, P.PurchasesRead, P.ChatUse, P.DevicesSelfEnroll, P.NotificationsSend,
         ]),
@@ -35,7 +35,7 @@ public static class RoleTemplates
             "Kunden, Bauakten, Planung, Stundenzettel und Material verwalten. Lexware Office vollständig: Belege sehen, öffnen, zuordnen und Kunden übernehmen.",
         [
             P.BauaktenRead, P.BauaktenReadAll, P.BauaktenCreate, P.BauaktenEdit, P.BauaktenEditAll, P.BauaktenDelete, P.BauaktenAssign, P.ContactsRead,
-            P.ContactsEdit, P.ContactsDelete, P.FilesUpload, P.FilesDelete, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
+            P.ContactsEdit, P.ContactsDelete, P.MailSendCustomer, P.FilesUpload, P.FilesDelete, P.NotesWrite, P.DiaryWrite, P.InspectionsWrite, P.WorkRead, P.WorkEdit,
             P.PlanningRead, P.PlanningManage, P.HrRead, P.AbsenceRequest, P.AbsenceApprove, P.TimesheetsOwn, P.TimesheetsEdit, P.TimesheetsRelease,
             P.MaterialsRead, P.MaterialsManage, P.MaterialsRequest, P.FuelRecord, P.FuelManage, P.FuelExport, P.InvoicesRead, P.LexwareOpen,
             P.InvoicesAssign, P.LexwareContacts, P.LexwareArticles, P.QuotationsRead, P.QuotationsPrepare, P.OrderConfirmationsRead, P.OrderConfirmationsEdit,

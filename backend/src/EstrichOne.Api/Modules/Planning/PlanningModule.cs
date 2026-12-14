@@ -22,6 +22,7 @@ public sealed class PlanningModule : IModule
         services.AddScoped<Exports.IVehicleDirectory, VehicleDirectory>();
         services.AddScoped<Exports.IBauakteAssignments, BauakteAssignments>();
         services.AddScoped<Exports.ITimesheetStaff, TimesheetStaff>();
+        services.AddScoped<Exports.IStaffContactCards, StaffContactCards>();
         services.AddScoped<IFileReadGrant, EmployeeDocumentGrant>();
         services.AddScoped<IFileReadGrant, ResourceFileGrant>();
         services.AddScoped<IDataInitializer, CalendarSeed>();

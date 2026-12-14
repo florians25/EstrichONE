@@ -438,6 +438,8 @@ public sealed class SubcontractorPortalTests(PostgresFixture postgres) : IAsyncL
             enabled = true, host = "127.0.0.1", port = smtp.Port, security = "none", userName = (string?)null, password = (string?)null,
             clearPassword = false, fromAddress = "buero@firma.example", fromName = "Estrichbau Test", replyTo = (string?)null,
         }, Ct)).EnsureSuccessStatusCode();
+        // Portal-E-Mails gehen an externe Empfänger und sind daher erst nach Freigabe aktiv.
+        (await _admin.PutAsJsonAsync("/api/v1/mail/automatic", new { enabled = true, types = new[] { AutomaticMailTypes.Portal } }, Ct)).EnsureSuccessStatusCode();
         return smtp;
     }
 

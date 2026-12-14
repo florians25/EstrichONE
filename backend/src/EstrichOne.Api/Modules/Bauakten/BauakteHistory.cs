@@ -142,6 +142,11 @@ internal static class BauakteHistoryEndpoints
             } + (Detail("note").Length > 0 ? $" Vermerk: {Detail("note")}" : string.Empty),
             "bauakte.material_ordered" => $"{actor} hat angefordertes Material bei {Detail("supplier")} bestellt (Bestellung {Detail("number")}): {Detail("items")}.",
             "bauakte.material_delivered" => $"Angefordertes Material ist geliefert (Bestellung {Detail("number")}): {Detail("items")}.",
+            "bauakte.mail_queued" => (Detail("automatic") == "true" ? "Automatisch: E-Mail" : $"{actor} hat eine E-Mail")
+                + $" an {Detail("to")} gesendet: „{Detail("subject")}“" + (Detail("attachments").Length > 0 ? $" (Anhänge: {Detail("attachments")})." : "."),
+            "bauakte.mail_failed" => $"Die E-Mail an {Detail("to")} („{Detail("subject")}“) konnte nicht zugestellt werden: {Detail("error")}",
+            "bauakte.mail_skipped" => $"E-Mail an {Detail("to")} („{Detail("subject")}“) nicht gesendet: {Detail("error")}",
+            "bauakte.mail_retry" => $"{actor} hat die E-Mail an {Detail("to")} („{Detail("subject")}“) erneut gesendet.",
             "bauakte.order_created" => $"{actor} hat die Bestellung {Detail("number")} bei {Detail("supplier")} angelegt.",
             "bauakte.order_sent" => $"{actor} hat die Bestellung {Detail("number")} per E-Mail an {Detail("supplier")} gesendet ({Detail("to")}, Anhang {Detail("file")}).",
             "bauakte.order_status" => $"{actor} hat die Bestellung {Detail("number")} bei {Detail("supplier")} auf „{OrderStatusName(Detail("to"))}“ gesetzt.",
@@ -243,7 +248,7 @@ internal static class BauakteHistoryEndpoints
         _ => value,
     };
 
-    private static string PartyRole(string value) => value switch
+    internal static string PartyRole(string value) => value switch
     {
         "Client" => "Bauherr/Kunde",
         "SiteContact" => "Ansprechpartner vor Ort",
