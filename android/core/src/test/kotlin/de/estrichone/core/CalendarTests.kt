@@ -42,13 +42,61 @@ class CalendarTests {
     @Test
     fun `Termine werden nach rechts so breit wie möglich`() {
         val placements = CalendarDayLayout.layout(
-            listOf(entry("lang", "08:00", "12:00"), entry("a", "08:00", "09:00"), entry("b", "08:00", "09:00"), entry("d", "09:00", "10:00")), day,
+            listOf(entry("lang", "08:00", "12:00"), entry("a", "08:00", "09:00"), entry("b", "08:00", "09:00"), entry("c", "08:15", "09:30")), day,
         ).associateBy { it.id }
         assertEquals(0, placements["lang"]!!.column)
-        assertEquals(3, placements["d"]!!.columns)
-        assertEquals(1, placements["d"]!!.column)
-        assertEquals(2, placements["d"]!!.span)
+        assertEquals(4, placements["c"]!!.columns)
+        assertEquals(3, placements["c"]!!.column)
         assertEquals(1, placements["a"]!!.span)
+    }
+
+    @Test
+    fun `Später beginnende Termine werden wie im Google Kalender eingerückt darübergelegt`() {
+        // Langer Termin 12 bis 15 Uhr, darin ein kurzer ab 12:30 (daneben) und ein späterer ab 14:05 (Kaskade über dem langen).
+        val placements = CalendarDayLayout.layout(
+            listOf(entry("lang", "12:00", "15:00"), entry("kurz", "12:30", "13:30"), entry("spaet", "14:05", "15:05")), day,
+        )
+        val byId = placements.associateBy { it.id }
+        assertEquals(0f, byId["lang"]!!.leadingFraction)
+        assertEquals(0.5f, byId["lang"]!!.widthFraction)
+        assertEquals(0.5f, byId["kurz"]!!.leadingFraction)
+        val spaet = byId["spaet"]!!
+        assertEquals(1, spaet.depth)
+        assertEquals(CalendarDayLayout.CASCADE_INDENT, spaet.leadingFraction)
+        assertEquals(1f - CalendarDayLayout.CASCADE_INDENT, spaet.widthFraction, 0.0001f)
+        // Zeichenreihenfolge: die Kaskade liegt oben.
+        assertEquals("spaet", placements.last().id)
+    }
+
+    @Test
+    fun `Zu viele parallele Termine werden zu plus N zusammengefasst`() {
+        val five = (1..5).map { entry("t$it", "09:00", "10:00") }
+        val placements = CalendarDayLayout.layout(five, day, maxColumns = 3)
+        val tiles = placements.filter { !it.isMore }
+        val more = placements.single { it.isMore }
+        assertEquals(2, tiles.size)
+        assertEquals(3, more.more.size)
+        assertEquals(2, more.column)
+        assertTrue(placements.all { it.widthFraction >= 1f / 3 - 0.0001f })
+        assertEquals(3, CalendarDayLayout.maxColumns(150f))
+        assertEquals(2, CalendarDayLayout.maxColumns(40f))
+        assertEquals(1, CalendarDayLayout.textLines(30))
+        assertEquals(3, CalendarDayLayout.textLines(120))
+    }
+
+    @Test
+    fun `Mehrtägige Balken laufen durch, Einzeltage darunter, Schrift mit Kontrast`() {
+        val week = CalendarDayLayout.week(day)
+        val trip = entry("messe", "00:00", "00:00", allDay = true, endDay = day.plusDays(3))
+        val single = entry("urlaub", "00:00", "00:00", allDay = true, endDay = day.plusDays(1))
+        val later = CalendarEntry("spaeter", "spaeter", null, day.plusDays(4).atStartOfDay(), day.plusDays(5).atStartOfDay(), true, "#0A6ED1")
+        val bars = CalendarDayLayout.bars(listOf(single, trip, later), week).associateBy { it.id }
+        assertEquals(CalendarDayLayout.Bar("messe", 0, 2, 0), bars["messe"])
+        assertEquals(1, bars["urlaub"]!!.lane)
+        assertEquals(0, bars["spaeter"]!!.lane)
+        assertTrue(CalendarContrast.prefersDarkText("#F5C518"))
+        assertFalse(CalendarContrast.prefersDarkText("#0A6ED1"))
+        assertTrue(CalendarContrast.ratio("#FFFFFF", "#000000") > 20)
     }
 
     @Test
@@ -112,8 +160,8 @@ class CalendarTests {
         assertEquals("Mein Kalender", loaded.writableCalendars.first().name)
         val todays = loaded.entries().filter { it.touches(today) }
         val titles = todays.map { it.title }
-        assertTrue(titles.containsAll(listOf("Baubesprechung Neubau Kita", "Aufmaß Hallenboden", "Kundentermin Musterhaus", "Lieferung Fließestrich",
-            "Telefonat Architekturbüro", "Fachmesse Bodenbau")))
+        assertTrue(titles.containsAll(listOf("Baubesprechung Neubau Kindertagesstätte Sonnenhof mit Architekturbüro und Bauleitung", "Aufmaß Hallenboden Gewerbering einschließlich Feuchtemessung", "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau", "Lieferung Fließestrich CA-F5 per Silozug für Bauabschnitt Nord",
+            "Telefonat Architekturbüro wegen Dehnungsfugen im Erdgeschoss", "Fachmesse Bodenbau")))
         assertTrue(CalendarDayLayout.layout(todays, today).first { it.id.contains("1005") }.columns == 5)
         // Ebenen: Abwesenheiten ausgeblendet, Baustellenplanung nur eigene Einsätze.
         assertFalse(loaded.entries().any { it.overlay?.layer == "absences" })
@@ -127,7 +175,7 @@ class CalendarTests {
         assertFalse(cached.isCurrent)
         assertTrue(cached.entries().any { it.title == "2026-094 Wohnanlage Am Bach" })
         assertTrue(cached.entries().any { it.overlay?.layer == "absences" })
-        assertFalse(cached.entries().any { it.title == "Kundentermin Musterhaus" })
+        assertFalse(cached.entries().any { it.title == "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau" })
         assertEquals(3, agenda.preferences().size)
 
         val start = today.atTime(18, 0)
@@ -149,7 +197,7 @@ class CalendarTests {
         assertTrue(agenda.preferences().isEmpty())
         assertTrue(synced.entries().any { it.title == "Elternabend" && it.occurrence?.canEdit == true })
         assertFalse(synced.entries().any { it.title == "Werkstatt Sprinter" })
-        assertFalse(synced.entries().any { it.title == "Kundentermin Musterhaus" })
+        assertFalse(synced.entries().any { it.title == "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau" })
         assertTrue(synced.entries().any { it.overlay?.layer == "absences" })
         assertNotNull(agenda.detail(id))
     }

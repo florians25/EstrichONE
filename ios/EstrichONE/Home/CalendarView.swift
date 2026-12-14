@@ -52,6 +52,8 @@ struct CalendarView: View {
     @State private var dayList: Date?
     @State private var editor: CalendarEditorRequest?
     @State private var showsFilter = false
+    @State private var showsMonths = false
+    @State private var showsSearch = false
     @State private var toast: BannerMessage?
     @State private var pendingIds: Set<UUID> = []
     @State private var openBauakte: UUID?
@@ -82,27 +84,35 @@ struct CalendarView: View {
                     .background(Theme.fill)
             }
             content
+                .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
+                    // Wischen blättert wie im Google Kalender (nicht in der Terminübersicht, die selbst scrollt).
+                    guard mode != .agenda, abs(value.translation.width) > 80, abs(value.translation.width) > abs(value.translation.height) * 2 else { return }
+                    withAnimation(.snappy) { move(value.translation.width < 0 ? 1 : -1) }
+                })
         }
         .background(Theme.canvas)
         .overlay { if !loaded { ListSkeleton() } }
         .navigationTitle("Kalender")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button { showsFilter = true } label: { Label("Kalender und Ebenen", systemImage: "line.3.horizontal.decrease.circle") }
-                    .accessibilityIdentifier("calendarFilterButton")
-                Menu {
-                    Picker("Ansicht", selection: Binding(get: { mode }, set: { chosenMode = $0 })) {
-                        ForEach(Mode.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                    }
-                } label: {
-                    Label("Ansicht", systemImage: mode.symbol)
+        .overlay(alignment: .bottomTrailing) {
+            // Schwebender Knopf „Neuer Termin“ wie im Google Kalender.
+            if snapshot?.writableCalendars.isEmpty == false {
+                Button { newEvent(at: nil) } label: {
+                    Image(systemName: "plus")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(width: 58, height: 58)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accentFill))
+                        .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
                 }
-                .accessibilityIdentifier("calendarModeMenu")
-                if snapshot?.writableCalendars.isEmpty == false {
-                    Button { newEvent(at: nil) } label: { Label("Neuer Termin", systemImage: "plus") }
-                        .accessibilityIdentifier("calendarNewButton")
-                }
+                .accessibilityLabel("Neuer Termin")
+                .accessibilityIdentifier("calendarNewButton")
+                .padding(Space.l)
+            }
+        }
+        .fullScreenCover(isPresented: $showsSearch) {
+            CalendarSearchView(snapshot: snapshot, calendar: calendar) { entry in
+                afterSearch(entry)
             }
         }
         .toast($toast)
@@ -143,7 +153,10 @@ struct CalendarView: View {
         }
         .sheet(isPresented: $showsFilter) {
             NavigationStack {
-                CalendarFilterView(snapshot: snapshot) { key, hidden in
+                CalendarFilterView(snapshot: snapshot, mode: mode, setMode: { item in
+                    chosenMode = item
+                    showsFilter = false
+                }) { key, hidden in
                     Task { await setHidden(hidden, key: key) }
                 } setFilter: { filter in
                     Task { await setFilter(filter) }
@@ -156,34 +169,53 @@ struct CalendarView: View {
 
     // MARK: Kopf
 
+    /// Kopf wie im Google Kalender: Menü (Ansichten und Kalender), Monat mit Aufklapp-Pfeil (Monatsleiste), Suche,
+    /// Heute mit Tageszahl. Wischen nach links oder rechts blättert.
     private var header: some View {
         VStack(spacing: Space.s) {
-            HStack(spacing: Space.s) {
-                Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 36) }
-                    .accessibilityLabel("Zurück")
-                    .accessibilityIdentifier("calendarPrevious")
-                Text(title)
-                    .font(Typo.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("calendarTitle")
-                Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 36, height: 36) }
-                    .accessibilityLabel("Weiter")
-                    .accessibilityIdentifier("calendarNext")
-                Button("Heute") { focus = calendar.startOfDay(for: .now) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .accessibilityIdentifier("calendarToday")
-            }
-            .padding(.horizontal, Space.m)
-            if sizeClass != .regular, mode != .agenda {
-                Picker("Ansicht", selection: Binding(get: { mode }, set: { chosenMode = $0 })) {
-                    ForEach([Mode.agenda, .day, .threeDays, .month]) { Text($0 == .agenda ? "Liste" : $0.title).tag($0) }
+            HStack(spacing: Space.xs) {
+                Button { showsFilter = true } label: {
+                    Image(systemName: "line.3.horizontal").font(.title3).frame(width: 44, height: 44)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Space.m)
-            } else if sizeClass == .regular {
+                .accessibilityLabel("Ansichten und Kalender")
+                .accessibilityIdentifier("calendarFilterButton")
+                Button { withAnimation(.snappy) { showsMonths.toggle() } } label: {
+                    HStack(spacing: 4) {
+                        Text(title)
+                            .font(.title3.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .foregroundStyle(Theme.textPrimary)
+                        Image(systemName: showsMonths ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .accessibilityIdentifier("calendarTitle")
+                .accessibilityHint("Monatsauswahl ein- oder ausblenden")
+                Spacer(minLength: Space.xs)
+                if sizeClass == .regular {
+                    Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 44) }
+                        .accessibilityLabel("Zurück")
+                        .accessibilityIdentifier("calendarPrevious")
+                    Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 36, height: 44) }
+                        .accessibilityLabel("Weiter")
+                        .accessibilityIdentifier("calendarNext")
+                }
+                Button { showsSearch = true } label: {
+                    Image(systemName: "magnifyingglass").font(.title3).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Termine suchen")
+                .accessibilityIdentifier("calendarSearchButton")
+                Button { focus = calendar.startOfDay(for: .now) } label: {
+                    Image(systemName: "\(calendar.component(.day, from: .now)).square").font(.title3).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Heute")
+                .accessibilityIdentifier("calendarToday")
+            }
+            .padding(.horizontal, Space.s)
+            if showsMonths { monthStrip }
+            if sizeClass == .regular {
                 Picker("Ansicht", selection: Binding(get: { mode }, set: { chosenMode = $0 })) {
                     ForEach(Mode.allCases) { Text($0.title).tag($0) }
                 }
@@ -192,12 +224,55 @@ struct CalendarView: View {
                 .padding(.horizontal, Space.m)
             }
         }
-        .padding(.vertical, Space.s)
+        .padding(.vertical, Space.xs)
         .background(Theme.surface)
         .overlay(alignment: .bottom) { Divider() }
     }
 
+    /// Monatsleiste: Monate als Chips, vor dem Januar die Jahreszahl; der gewählte Monat gefüllt.
+    private var monthStrip: some View {
+        let first = CalendarGrid.firstOfMonth(focus, calendar: calendar)
+        let months = (-6 ... 17).compactMap { calendar.date(byAdding: .month, value: $0, to: first) }
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Space.s) {
+                    ForEach(months, id: \.self) { month in
+                        if calendar.component(.month, from: month) == 1 {
+                            Text(month.formatted(.dateTime.year()))
+                                .font(Typo.bodyStrong)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        let current = calendar.isDate(month, equalTo: focus, toGranularity: .month)
+                        Button {
+                            focus = calendar.isDate(month, equalTo: .now, toGranularity: .month) ? calendar.startOfDay(for: .now) : month
+                            withAnimation(.snappy) { showsMonths = false }
+                        } label: {
+                            Text(month.formatted(.dateTime.month(.abbreviated)))
+                                .font(Typo.bodyStrong)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .foregroundStyle(current ? Theme.onAccent : Theme.textPrimary)
+                                .padding(.horizontal, Space.m)
+                                .frame(minHeight: 34)
+                                .background { Capsule().fill(current ? Theme.accentFill : Color.clear) }
+                                .overlay { if !current { Capsule().strokeBorder(Theme.separator, lineWidth: 1) } }
+                        }
+                        .buttonStyle(.plain)
+                        .id(month)
+                    }
+                }
+                .padding(.horizontal, Space.m)
+            }
+            .onAppear { proxy.scrollTo(first, anchor: .leading) }
+        }
+        .accessibilityIdentifier("calendarMonthStrip")
+    }
+
     private var title: String {
+        if sizeClass != .regular {
+            return calendar.isDate(focus, equalTo: .now, toGranularity: .year)
+                ? focus.formatted(.dateTime.month(.wide)) : focus.formatted(.dateTime.month(.wide).year())
+        }
         switch mode {
         case .day:
             return focus.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
@@ -257,6 +332,7 @@ struct CalendarView: View {
                 } openDay: { day in
                     dayList = day
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             case .day, .threeDays, .week:
                 CalendarTimeGrid(days: visibleDays, entries: entries, snapshot: snapshot, calendar: calendar) { entry in
                     selected = entry
@@ -265,6 +341,8 @@ struct CalendarView: View {
                 } openDay: { day in
                     focus = day
                     chosenMode = .day
+                } showMore: { day in
+                    dayList = day
                 }
             }
         }
@@ -296,7 +374,10 @@ struct CalendarView: View {
         guard let calendarId = snapshot?.writableCalendars.first?.id else { return }
         let begin = start ?? CalendarGrid.nextSlot(on: focus, calendar: calendar)
         let end = calendar.date(byAdding: .hour, value: 1, to: begin) ?? begin
-        editor = CalendarEditorRequest(draft: CalendarEventDraft(calendarId: calendarId, start: begin, end: end, calendar: calendar), isNew: true)
+        var draft = CalendarEventDraft(calendarId: calendarId, start: begin, end: end, calendar: calendar)
+        // Wie im Google Kalender: Erinnerung standardmäßig 30 Minuten vorher.
+        draft.reminderMinutes = [30]
+        editor = CalendarEditorRequest(draft: draft, isNew: true)
     }
 
     private func edit(_ entry: CalendarEntry, scope: CalendarEditScope) async {
@@ -354,6 +435,17 @@ struct CalendarView: View {
         await reload()
     }
 
+    /// Suchtreffer: zum Tag springen und den Termin öffnen.
+    private func afterSearch(_ entry: CalendarEntry) {
+        showsSearch = false
+        focus = calendar.startOfDay(for: entry.start)
+        if mode == .month { chosenMode = .day }
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            selected = entry
+        }
+    }
+
     private func runAfterSheet() {
         let action = afterSheet
         afterSheet = nil
@@ -369,9 +461,15 @@ struct CalendarView: View {
         case "kalender-3tage": chosenMode = .threeDays
         case "kalender-monat": chosenMode = .month
         case "kalender-liste": chosenMode = .agenda
-        case "kalender-filter":
+        case "kalender-filter", "kalender-menue":
             try? await Task.sleep(for: .milliseconds(400))
             showsFilter = true
+        case "kalender-monate":
+            chosenMode = .month
+            showsMonths = true
+        case "kalender-suche":
+            try? await Task.sleep(for: .milliseconds(400))
+            showsSearch = true
         case "kalender-termin":
             try? await Task.sleep(for: .milliseconds(400))
             if selected == nil { selected = entries.first { $0.occurrence?.myResponse != nil } ?? entries.first { !$0.allDay } }
@@ -452,4 +550,6 @@ enum CalendarGrid {
 
 extension CalendarEntry {
     var tint: Color { Color(hexString: color) ?? Theme.accent }
+    /// Schrift auf der Kalenderfarbe: dunkel oder weiß, je nachdem, was nach WCAG besser lesbar ist.
+    var textOnTint: Color { CalendarContrast.prefersDarkText(color) ? Color(hex: 0x1D1D1F) : .white }
 }

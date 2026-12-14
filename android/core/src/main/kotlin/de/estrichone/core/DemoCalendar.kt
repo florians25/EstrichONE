@@ -31,12 +31,17 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         val base = today()
         fun at(offset: Long, hour: Int, minute: Int = 0): LocalDateTime = base.plusDays(offset).atTime(hour, minute)
         // Heute: fünf Termine zur selben Zeit, dazu die Messe ganztägig über zwei Tage.
-        add(1, "Baubesprechung Neubau Kita", at(0, 8), at(0, 10), 2, location = "Baustelle Kita Sonnenhof")
-        add(2, "Aufmaß Hallenboden", at(0, 8, 30), at(0, 10), 1, location = "Gewerbering 3, Ergolding")
-        add(3, "Kundentermin Musterhaus", at(0, 9), at(0, 10), 3, location = "Musterstraße 12, Landshut", response = "needsAction")
-        add(4, "Lieferung Fließestrich", at(0, 9), at(0, 11), 5)
-        add(5, "Telefonat Architekturbüro", at(0, 9, 30), at(0, 10, 30), 1)
-        add(6, "Werkstatt Sprinter", at(0, 13), at(0, 14), 4)
+        add(1, "Baubesprechung Neubau Kindertagesstätte Sonnenhof mit Architekturbüro und Bauleitung", at(0, 8), at(0, 10), 2, location = "Baustelle Kita Sonnenhof")
+        add(2, "Aufmaß Hallenboden Gewerbering einschließlich Feuchtemessung", at(0, 8, 30), at(0, 10), 1, location = "Gewerbering 3, Ergolding")
+        add(3, "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau", at(0, 9), at(0, 10), 3, location = "Musterstraße 12, Landshut", response = "needsAction")
+        add(4, "Lieferung Fließestrich CA-F5 per Silozug für Bauabschnitt Nord", at(0, 9), at(0, 11), 5)
+        add(5, "Telefonat Architekturbüro wegen Dehnungsfugen im Erdgeschoss", at(0, 9, 30), at(0, 10, 30), 1)
+        add(10, "Rückruf Statiker zur Lastannahme im Dachgeschoss", at(0, 11, 30), at(0, 11, 45), 1)
+        // Überlappung wie im Google Kalender: langer Termin, darin ein kurzer (daneben), dann ein späterer (eingerückt darüber).
+        add(11, "Estrichabnahme Bürogebäude Nordring mit Bauherr und Sachverständigem", at(0, 12), at(0, 15), 2, location = "Nordring 8, Landshut")
+        add(6, "Werkstatt Sprinter", at(0, 12, 30), at(0, 13, 30), 4)
+        add(12, "Weihnachtsfeier Vorbereitung Kolonne Nord", at(0, 14, 5), at(0, 15, 5), 3)
+        add(13, "Heizestrichverlegung Einfamilienhaus Hofmark", at(1, 8), at(1, 16), 5, location = "Hofmark 4, Altdorf")
         add(7, "Fachmesse Bodenbau", at(0, 0), at(2, 0), 2, allDay = true)
         add(8, "Angebot Wohnanlage besprechen", at(0, 15, 30), at(0, 16, 15), 2, response = "accepted")
         for (offset in -40L..70L) {
@@ -64,6 +69,15 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
             "canEdit" to info.canEdit, "participants" to emptyList<Any>(), "crews" to emptyList<Any>(), "people" to emptyList<Any>(), "bauakteId" to null,
             "version" to 1, "myResponse" to response, "externalAttendeeCount" to 0, "reminderMinutes" to listOf(15),
         )
+    }
+
+    /** `GET calendar/search?q=`: Titel oder Ort enthält den Begriff, ohne Serientermine, nach Beginn. */
+    fun search(query: String): List<Map<String, Any?>> {
+        val needle = query.trim().lowercase()
+        if (needle.length < 2) return emptyList()
+        return events.filter { event ->
+            event["isRecurring"] != true && listOf(event["title"], event["location"]).any { (it as? String)?.lowercase()?.contains(needle) == true }
+        }.sortedBy { it["start"] as? String }
     }
 
     fun handle(method: String, path: String, body: JsonObject): Pair<Int, Any?>? = when {

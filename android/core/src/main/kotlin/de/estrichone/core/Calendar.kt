@@ -290,17 +290,76 @@ data class CalendarEntry(
 
 /** Anordnung wie im Google Kalender: überschneidende Termine nebeneinander, jeder so breit wie möglich. */
 object CalendarDayLayout {
-    data class Placement(val id: String, val startMinute: Int, val endMinute: Int, val column: Int, val columns: Int, val span: Int) {
-        val leadingFraction: Float get() = column.toFloat() / columns
-        val widthFraction: Float get() = span.toFloat() / columns
+    /**
+     * Platz eines Termins im Zeitraster. [leadingFraction] und [widthFraction] beziehen sich auf die Tagesspalte, [depth]
+     * ist die Kaskadenebene (höhere Ebenen liegen darüber). [more] nicht leer: Sammelkachel „+N“ für Termine, die nicht mehr
+     * lesbar nebeneinander passen (Tippen zeigt sie alle).
+     */
+    data class Placement(
+        val id: String, val startMinute: Int, val endMinute: Int, val column: Int, val columns: Int, val span: Int,
+        val leadingFraction: Float, val widthFraction: Float, val depth: Int = 0,
+        val more: List<String> = emptyList(),
+    ) {
+        val isMore: Boolean get() = more.isNotEmpty()
     }
 
-    /** Mindesthöhe in Minuten, damit kurze Termine lesbar bleiben. */
+    /** Mindesthöhe in Minuten, damit immer eine Textzeile lesbar ist. */
     const val MINIMUM_MINUTES = 30
+
+    /** Mindestbreite einer Kachel (dp bzw. pt); schmaler wird nicht geteilt, sondern zu „+N“ zusammengefasst. */
+    const val MINIMUM_TILE_WIDTH = 48
+
+    /** Unter dieser Breite (dp bzw. pt) zeigt eine Kachel nur noch die Farbe, der Text steht im Detail. */
+    const val COLOR_ONLY_WIDTH = 24
+
+    /** Höchstens so viele Spalten nebeneinander (auch auf breiten Bildschirmen), danach „+N“ wie im Google Kalender. */
+    const val MAXIMUM_COLUMNS = 4
+
+    /**
+     * Beginnt ein Termin mindestens so viele Minuten nach den Terminen, mit denen er sich überschneidet, wird er nicht
+     * daneben gestellt, sondern leicht eingerückt darübergelegt (Kaskade wie im Google Kalender): Der Titel des unteren
+     * Termins bleibt oben sichtbar, der spätere Termin bleibt breit und lesbar.
+     */
+    const val CASCADE_MINUTES = 45
+
+    /** Einzug je Kaskadenebene als Anteil der Spaltenbreite; höchstens bis zur halben Breite. */
+    const val CASCADE_INDENT = 0.12f
+    private const val MAXIMUM_INDENT = 0.5f
+
+    /** Spalten, die in eine Tagesspalte der Breite [width] lesbar passen (mindestens 2: eine Kachel und „+N“). */
+    fun maxColumns(width: Float): Int = (width / MINIMUM_TILE_WIDTH).toInt().coerceIn(2, MAXIMUM_COLUMNS)
+
+    /** Textzeilen einer Kachel nach Dauer: unter 45 Minuten eine Zeile („Titel, 9:00“), bis 90 Minuten Titel und Zeit, sonst auch der Ort. */
+    fun textLines(minutes: Int): Int = when {
+        minutes < 45 -> 1
+        minutes < 90 -> 2
+        else -> 3
+    }
 
     private data class Item(val id: String, val start: Int, val end: Int, val visualEnd: Int)
 
-    fun layout(entries: List<CalendarEntry>, day: LocalDate): List<Placement> {
+    private class Group(val left: Float, val depth: Int) {
+        val members = mutableListOf<Pair<Item, Int>>()
+        val columnEnds = mutableListOf<Int>()
+
+        fun add(item: Item) {
+            val index = columnEnds.indexOfFirst { it <= item.start }
+            if (index >= 0) {
+                columnEnds[index] = item.visualEnd
+                members += item to index
+            } else {
+                columnEnds += item.visualEnd
+                members += item to columnEnds.size - 1
+            }
+        }
+    }
+
+    /**
+     * Ordnet die Termine eines Tages wie im Google Kalender an: Termine, die fast gleichzeitig beginnen, stehen in Spalten
+     * nebeneinander; ein deutlich später beginnender, überlappender Termin wird eingerückt über den früheren gelegt.
+     * Mehr als [maxColumns] Spalten werden zu „+N“ zusammengefasst. Reihenfolge des Ergebnisses = Zeichenreihenfolge.
+     */
+    fun layout(entries: List<CalendarEntry>, day: LocalDate, maxColumns: Int = Int.MAX_VALUE, indent: Float = CASCADE_INDENT): List<Placement> {
         val dayStart = day.atStartOfDay()
         val items = entries.filter { it.touches(day) && !it.inHeader }.map { entry ->
             val start = ChronoUnit.MINUTES.between(dayStart, entry.start).toInt().coerceAtLeast(0)
@@ -308,46 +367,78 @@ object CalendarDayLayout {
             Item(entry.id, start, end, minOf(24 * 60, maxOf(end, start + MINIMUM_MINUTES)))
         }.sortedWith(compareBy<Item>({ it.start }, { -it.visualEnd }, { it.id }))
 
-        val result = mutableListOf<Placement>()
-        val cluster = mutableListOf<Item>()
-        var clusterEnd = -1
-
-        fun flush() {
-            if (cluster.isEmpty()) return
-            val columnEnds = mutableListOf<Int>()
-            val assigned = mutableListOf<Pair<Item, Int>>()
-            for (item in cluster) {
-                val index = columnEnds.indexOfFirst { it <= item.start }
-                if (index >= 0) {
-                    columnEnds[index] = item.visualEnd
-                    assigned += item to index
-                } else {
-                    columnEnds += item.visualEnd
-                    assigned += item to columnEnds.size - 1
-                }
+        val groups = mutableListOf<Group>()
+        val placed = mutableListOf<Pair<Item, Group>>()
+        for (item in items) {
+            val active = placed.filter { it.first.visualEnd > item.start }
+            val recent = active.filter { item.start - it.first.start < CASCADE_MINUTES }
+            val group = when {
+                active.isEmpty() -> Group(0f, 0).also { groups += it }
+                recent.isNotEmpty() -> recent.maxWith(compareBy({ it.first.start }, { it.second.depth })).second
+                else -> Group(minOf(MAXIMUM_INDENT, active.maxOf { it.second.left } + indent), active.maxOf { it.second.depth } + 1)
+                    .also { groups += it }
             }
-            val columns = columnEnds.size
-            for ((item, column) in assigned) {
+            group.add(item)
+            placed += item to group
+        }
+
+        val result = mutableListOf<Placement>()
+        for (group in groups) {
+            val groupWidth = 1f - group.left
+            val needed = group.columnEnds.size
+            val limit = if (maxColumns == Int.MAX_VALUE) Int.MAX_VALUE else maxOf(2, (maxColumns * groupWidth + 0.01f).toInt())
+            // Zu viele nebeneinander: die ersten Spalten bleiben lesbar, der Rest wird je Zeitabschnitt zu „+N“.
+            val visibleColumns = if (needed > limit) limit - 1 else needed
+            val columns = if (needed > limit) limit else needed
+            val shown = group.members.filter { it.second < visibleColumns }
+            val hidden = group.members.filter { it.second >= visibleColumns }.map { it.first }.sortedBy { it.start }
+            val moreGroups = mutableListOf<MutableList<Item>>()
+            for (item in hidden) {
+                val last = moreGroups.lastOrNull()
+                if (last != null && item.start < last.maxOf { it.visualEnd }) last += item else moreGroups += mutableListOf(item)
+            }
+            val moreRanges = moreGroups.map { list -> list.minOf { it.start } to list.maxOf { it.visualEnd } }
+            val unit = groupWidth / columns
+            for ((item, column) in shown) {
                 var span = 1
                 while (column + span < columns) {
                     val next = column + span
-                    val blocked = assigned.any { (other, otherColumn) -> otherColumn == next && other.start < item.visualEnd && other.visualEnd > item.start }
+                    val blocked = if (next >= visibleColumns) moreRanges.any { (from, to) -> from < item.visualEnd && to > item.start }
+                    else shown.any { (other, otherColumn) -> otherColumn == next && other.start < item.visualEnd && other.visualEnd > item.start }
                     if (blocked) break
                     span++
                 }
-                result += Placement(item.id, item.start, item.visualEnd, column, columns, span)
+                result += Placement(item.id, item.start, item.visualEnd, column, columns, span, group.left + column * unit, span * unit, group.depth)
             }
-            cluster.clear()
-            clusterEnd = -1
+            for ((index, list) in moreGroups.withIndex()) {
+                val (from, to) = moreRanges[index]
+                result += Placement("more:$day:$from", from, to, visibleColumns, columns, 1, group.left + visibleColumns * unit, unit,
+                    group.depth, list.map { it.id })
+            }
         }
+        return result.sortedWith(compareBy({ it.depth }, { it.startMinute }))
+    }
 
-        for (item in items) {
-            if (item.start >= clusterEnd) flush()
-            cluster += item
-            clusterEnd = maxOf(clusterEnd, item.visualEnd)
+    /**
+     * Balken in einer Reihe von Tagen (Woche im Monat, Kopfzeile von Tag, 3 Tage und Woche): [first] bis [last] sind Indizes
+     * in den Tagen, [lane] die Zeile. Mehrtägige Einträge laufen als ein Balken durch, Einzeltage stehen darunter.
+     */
+    data class Bar(val id: String, val first: Int, val last: Int, val lane: Int)
+
+    fun bars(entries: List<CalendarEntry>, days: List<LocalDate>): List<Bar> {
+        val spans = entries.mapNotNull { entry ->
+            val touched = days.indices.filter { entry.touches(days[it]) }
+            if (touched.isEmpty()) null else Triple(entry, touched.first(), touched.last())
+        }.sortedWith(compareBy<Triple<CalendarEntry, Int, Int>>({ -(it.third - it.second) }, { if (it.first.allDay || it.first.isBanner) 0 else 1 },
+            { it.second }, { it.first.start }, { it.first.title.lowercase() }))
+        val lanes = mutableListOf<MutableList<IntRange>>()
+        return spans.map { (entry, first, last) ->
+            val range = first..last
+            var lane = lanes.indexOfFirst { taken -> taken.none { it.first <= range.last && range.first <= it.last } }
+            if (lane < 0) { lanes += mutableListOf<IntRange>(); lane = lanes.size - 1 }
+            lanes[lane] += range
+            Bar(entry.id, first, last, lane)
         }
-        flush()
-        return result
     }
 
     /** Monatsansicht: höchstens [capacity] Zeilen je Tag, der Rest als „+n weitere“. */
@@ -485,6 +576,10 @@ data class CalendarEventDraft(
 
 suspend fun EstrichOneApi.calendars(): List<CalendarInfo> = send("GET", "calendar/calendars", null)
 
+/** Terminsuche (Titel, Ort, Beschreibung) über ein halbes Jahr zurück und ein Jahr voraus. */
+suspend fun EstrichOneApi.calendarSearch(query: String): List<CalendarOccurrence> =
+    send("GET", "calendar/search", null, query = mapOf("q" to query))
+
 suspend fun EstrichOneApi.calendarEvents(from: String, to: String): List<CalendarOccurrence> =
     send("GET", "calendar/events", null, query = mapOf("from" to from, "to" to to))
 
@@ -516,6 +611,19 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
     internal data class Preference(val hidden: Boolean? = null, val filter: String? = null)
 
     /** Zeitraum laden (höchstens 62 Tage); ohne Verbindung der gespeicherte Stand. */
+    /** Suche wie im Google Kalender: mit Verbindung über den Server, sonst im gespeicherten Zeitraum [current]. */
+    suspend fun search(query: String, current: CalendarSnapshot?): List<CalendarEntry> {
+        val text = query.trim()
+        if (text.length < 2) return emptyList()
+        val colors = current?.calendars?.associate { it.id.lowercase() to it.shownColor }.orEmpty()
+        val api = api
+        if (api != null) {
+            runCatching { api.calendarSearch(text) }.getOrNull()?.let { found -> return found.mapNotNull { CalendarEntry.of(it, colors) } }
+        }
+        val needle = text.lowercase()
+        return current?.entries().orEmpty().filter { it.title.lowercase().contains(needle) || it.subtitle?.lowercase()?.contains(needle) == true }
+    }
+
     suspend fun load(from: LocalDate, to: LocalDate): CalendarSnapshot? {
         val fromText = from.toString()
         val toText = to.toString()
@@ -704,4 +812,26 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
         const val PREFERENCES = "calendar_preferences"
         const val KEPT_RANGES = 6
     }
+}
+
+/** Schriftfarbe auf Kalenderfarben: die mit dem höheren Kontrast nach WCAG (dunkel oder weiß). */
+object CalendarContrast {
+    private fun luminance(hex: String): Double? {
+        val text = hex.trim().removePrefix("#")
+        val value = text.takeIf { it.length == 6 }?.toIntOrNull(16) ?: return null
+        fun channel(shift: Int): Double {
+            val c = ((value shr shift) and 0xFF) / 255.0
+            return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+
+    fun ratio(first: String, second: String): Double {
+        val a = luminance(first) ?: return 1.0
+        val b = luminance(second) ?: return 1.0
+        return (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
+    }
+
+    /** Dunkle Schrift (`#1D1D1F`) statt Weiß, wenn sie auf [hex] besser lesbar ist. */
+    fun prefersDarkText(hex: String): Boolean = ratio(hex, "#1D1D1F") > ratio(hex, "#FFFFFF")
 }

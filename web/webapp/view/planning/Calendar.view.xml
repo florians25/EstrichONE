@@ -62,7 +62,7 @@
 				<MessageStrip text="{view>/error}" type="Error" showIcon="true" visible="{= !!${view>/error} }" class="sapUiTinyMarginBottom"/>
 				<MessageStrip text="{view>/notice}" type="Information" showIcon="true" showCloseButton="true" visible="{= !!${view>/notice} }" class="sapUiTinyMarginBottom"/>
 				<SinglePlanningCalendar id="spc" title="{view>/title}" startDate="{view>/startDate}" calendarWeekNumbering="ISO_8601" startHour="6" endHour="21"
-					fullDay="{view>/fullDay}" stickyMode="All" visible="{= ${view>/mode} !== 'agenda' &amp;&amp; !${view>/searching} }" busy="{view>/busy}" busyIndicatorDelay="200"
+					fullDay="{view>/fullDay}" stickyMode="All" visible="{= ${view>/mode} === 'monat' &amp;&amp; !${view>/searching} }" busy="{view>/busy}" busyIndicatorDelay="200"
 					enableAppointmentsDragAndDrop="true" enableAppointmentsResize="true" enableAppointmentsCreate="true"
 					appointments="{path: 'view>/appointments', templateShareable: false}" appointmentSelect=".onSelect" appointmentDrop=".onDrop"
 					appointmentResize=".onResize" appointmentCreate=".onCreate" startDateChange=".onStartDateChange" headerDateSelect=".onHeaderDate"
@@ -87,6 +87,30 @@
 							color="{view>color}" icon="{view>icon}" tooltip="{view>tooltip}" tentative="{view>tentative}"/>
 					</appointments>
 				</SinglePlanningCalendar>
+				<VBox renderType="Bare" visible="{= ${view>/mode} !== 'agenda' &amp;&amp; ${view>/mode} !== 'monat' &amp;&amp; !${view>/searching} }" height="100%" class="eoTgWrap"
+					busy="{view>/busy}" busyIndicatorDelay="200">
+					<Toolbar class="eoTgToolbar">
+						<Button text="Heute" press=".onToday" tooltip="Zum heutigen Tag"/>
+						<Button icon="sap-icon://navigation-left-arrow" tooltip="Zurück" press=".onGridPrev"/>
+						<Button icon="sap-icon://navigation-right-arrow" tooltip="Weiter" press=".onGridNext"/>
+						<Button id="gridTitle" text="{view>/gridTitle}" icon="sap-icon://slim-arrow-down" iconFirst="false" type="Transparent"
+							press=".onPickDate" tooltip="Datum wählen" class="eoTgTitleButton"/>
+						<ToolbarSpacer/>
+						<SegmentedButton selectedKey="{view>/mode}" selectionChange=".onMode">
+							<items>
+								<SegmentedButtonItem key="tag" text="Tag"/>
+								<SegmentedButtonItem key="dreitage" text="3 Tage"/>
+								<SegmentedButtonItem key="woche" text="Woche"/>
+								<SegmentedButtonItem key="arbeitswoche" text="Mo bis Fr"/>
+								<SegmentedButtonItem key="monat" text="Monat"/>
+								<SegmentedButtonItem key="agenda" text="Terminübersicht"/>
+							</items>
+						</SegmentedButton>
+						<ToggleButton icon="sap-icon://menu2" pressed="{view>/sidebar}" tooltip="Kalenderliste ein-/ausblenden"/>
+					</Toolbar>
+					<eo:TimeGrid id="grid" days="{view>/gridDays}" items="{view>/gridItems}" select=".onGridSelect" create=".onGridCreate"
+						move=".onGridMove" more=".onGridMore" dayPress=".onGridDay"/>
+				</VBox>
 				<VBox visible="{= ${view>/mode} === 'agenda' || ${view>/searching} }" height="100%" class="eoAgenda">
 					<Toolbar>
 						<Title text="{view>/title}" level="H2"/>

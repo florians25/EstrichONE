@@ -193,81 +193,151 @@ struct CalendarEditorView: View {
         _draft = State(initialValue: request.draft)
     }
 
+    @State private var showsMore = false
+
+    /// Art des Eintrags als Chips wie im Google Kalender (Termin, Baustelle, Abwesenheit).
+    private static let kinds: [(value: String, title: String)] = [("appointment", "Termin"), ("siteVisit", "Baustelle"), ("vacation", "Abwesenheit")]
+    private static let colors = ["#0A6ED1", "#188918", "#C0399F", "#6C32A9", "#E9730C", "#7A5B45", "#D04343", "#0F828F"]
+
     var body: some View {
         Form {
             Section {
-                TextField("Titel", text: $draft.title)
-                    .font(Typo.headline)
+                TextField("Titel hinzufügen", text: $draft.title, axis: .vertical)
+                    .font(.title2)
+                    .lineLimit(1 ... 3)
                     .focused($titleFocused)
                     .accessibilityIdentifier("calendarTitleField")
-                if calendars.count > 1 || draft.calendarId == nil {
-                    Picker("Kalender", selection: $draft.calendarId) {
-                        ForEach(calendars) { info in
-                            Label {
-                                Text(info.name)
-                            } icon: {
-                                Image(systemName: "circle.fill").foregroundStyle(Color(hexString: info.shownColor) ?? Theme.accent)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Space.s) {
+                        ForEach(Self.kinds, id: \.value) { kind in
+                            let chosen = draft.kind == kind.value || (kind.value == "appointment" && !Self.kinds.contains { $0.value == draft.kind })
+                            Button { draft.kind = kind.value } label: {
+                                Text(kind.title)
+                                    .font(Typo.bodyStrong)
+                                    .foregroundStyle(chosen ? Theme.onAccent : Theme.textPrimary)
+                                    .padding(.horizontal, Space.m)
+                                    .frame(minHeight: 34)
+                                    .background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(chosen ? Theme.accentFill : Color.clear) }
+                                    .overlay { if !chosen { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.separator) } }
                             }
-                            .tag(Optional(info.id))
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(chosen ? .isSelected : [])
                         }
                     }
                 }
             }
+            .listRowSeparator(.hidden)
             Section {
-                Toggle("Ganztägig", isOn: $draft.allDay)
+                Toggle(isOn: $draft.allDay) { Label("Ganztägig", systemImage: "clock") }
                 DatePicker("Beginn", selection: $draft.start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
                 DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                if !showsMore {
+                    Button("Weitere Optionen") { withAnimation { showsMore = true } }
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            if showsMore {
+                Section {
+                    if calendars.count > 1 || draft.calendarId == nil {
+                        Picker(selection: $draft.calendarId) {
+                            ForEach(calendars) { info in
+                                Label {
+                                    Text(info.name)
+                                } icon: {
+                                    Image(systemName: "circle.fill").foregroundStyle(Color(hexString: info.shownColor) ?? Theme.accent)
+                                }
+                                .tag(Optional(info.id))
+                            }
+                        } label: {
+                            Label("Kalender", systemImage: "calendar")
+                        }
+                    }
+                    Toggle(isOn: Binding(get: { draft.kind == "private" }, set: { draft.kind = $0 ? "private" : "appointment" })) {
+                        Label("Privat", systemImage: "lock")
+                    }
+                }
             }
             Section {
-                TextField("Ort", text: $draft.location)
-                TextField("Notizen", text: $draft.notes, axis: .vertical)
-                    .lineLimit(3 ... 8)
+                Label {
+                    Text(draft.participantUserIds.isEmpty && draft.externalAttendees.isEmpty
+                         ? "Teilnehmer und Einladungen per E-Mail in der Weboberfläche"
+                         : "\(draft.participantUserIds.count + draft.externalAttendees.count) Teilnehmer, Pflege in der Weboberfläche")
+                        .foregroundStyle(Theme.textSecondary)
+                } icon: { Image(systemName: "person.2") }
+                Label {
+                    TextField("Ort hinzufügen", text: $draft.location)
+                } icon: { Image(systemName: "mappin.and.ellipse") }
             }
             Section {
-                ForEach(CalendarReminderOption.minutes, id: \.self) { minutes in
-                    Button {
-                        if let index = draft.reminderMinutes.firstIndex(of: minutes) {
-                            draft.reminderMinutes.remove(at: index)
-                        } else if draft.reminderMinutes.count < 5 {
-                            draft.reminderMinutes.append(minutes)
+                ForEach(draft.reminderMinutes, id: \.self) { minutes in
+                    HStack {
+                        Label(CalendarReminderOption.text(minutes), systemImage: "bell")
+                        Spacer()
+                        Button { draft.reminderMinutes.removeAll { $0 == minutes } } label: { Image(systemName: "xmark").foregroundStyle(Theme.textSecondary) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Erinnerung entfernen")
+                    }
+                }
+                if draft.reminderMinutes.count < 5 {
+                    Menu {
+                        ForEach(CalendarReminderOption.minutes.filter { !draft.reminderMinutes.contains($0) }, id: \.self) { minutes in
+                            Button(CalendarReminderOption.text(minutes)) { draft.reminderMinutes.append(minutes) }
                         }
                     } label: {
-                        HStack {
-                            Text(CalendarReminderOption.text(minutes)).foregroundStyle(Theme.textPrimary)
-                            Spacer()
-                            if draft.reminderMinutes.contains(minutes) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                        Label("Weitere Erinnerung hinzufügen", systemImage: draft.reminderMinutes.isEmpty ? "bell" : "plus")
+                    }
+                }
+            } footer: {
+                Text("Erinnerungen kommen als Mitteilung auf Ihre Geräte, höchstens fünf je Termin.")
+            }
+            Section {
+                HStack(spacing: Space.s) {
+                    Image(systemName: "paintpalette").foregroundStyle(Theme.textSecondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Space.s) {
+                            Button { draft.color = nil } label: {
+                                Text("Kalenderfarbe").font(Typo.meta).padding(.horizontal, Space.s).frame(minHeight: 30)
+                                    .overlay { Capsule().strokeBorder(draft.color == nil ? Theme.accent : Theme.separator, lineWidth: draft.color == nil ? 2 : 1) }
+                            }
+                            .buttonStyle(.plain)
+                            ForEach(Self.colors, id: \.self) { hex in
+                                Button { draft.color = hex } label: {
+                                    Circle().fill(Color(hexString: hex) ?? Theme.accent).frame(width: 28, height: 28)
+                                        .overlay { if draft.color?.uppercased() == hex { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white) } }
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Farbe \(hex)")
+                            }
                         }
                     }
                 }
-            } header: {
-                Text("Erinnerungen")
-            } footer: {
-                Text("Erinnerungen kommen als Mitteilung auf Ihre Geräte, höchstens fünf je Termin.")
+                Label {
+                    TextField("Beschreibung hinzufügen", text: $draft.notes, axis: .vertical).lineLimit(2 ... 8)
+                } icon: { Image(systemName: "text.alignleft") }
             }
             if !request.isNew, draft.scope == .occurrence {
                 Section {
                     Text("Änderungen gelten nur für diesen Termin der Serie.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                 }
             }
-            if !draft.participantUserIds.isEmpty || !draft.externalAttendees.isEmpty {
-                Section {
-                    Text("Teilnehmer bleiben unverändert. Teilnehmer und Einladungen per E-Mail pflegen Sie in der Weboberfläche.")
-                        .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-                }
-            }
         }
         .navigationTitle(request.isNew ? "Neuer Termin" : "Termin bearbeiten")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                Button { dismiss() } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("Abbrechen")
+            }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Sichern") {
+                Button("Speichern") {
                     if let problem = draft.validate() {
                         error = problem.message
                     } else {
                         save(draft)
                     }
                 }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("calendarSaveButton")
             }
         }
@@ -285,11 +355,97 @@ struct CalendarEditorView: View {
     }
 }
 
+// MARK: Suche
+
+/// Suche als Vollbild wie im Google Kalender: Zurück und Suchfeld oben, Tastatur sofort offen, Treffer als Terminliste.
+/// Mit Verbindung über den Server (ein halbes Jahr zurück, ein Jahr voraus), sonst im geladenen Zeitraum.
+struct CalendarSearchView: View {
+    let snapshot: CalendarAgenda.Snapshot?
+    let calendar: Calendar
+    let open: (CalendarEntry) -> Void
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.shotScene) private var shotScene
+    @State private var query = ""
+    @State private var results: [CalendarEntry] = []
+    @State private var searched = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Space.s) {
+                Button { dismiss() } label: { Image(systemName: "chevron.left").font(.title3).frame(width: 44, height: 44) }
+                    .accessibilityLabel("Zurück")
+                TextField("Suchen", text: $query)
+                    .font(.title3)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("calendarSearchField")
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary) }
+                        .accessibilityLabel("Suchbegriff löschen")
+                }
+            }
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            Divider()
+            List {
+                if searched, results.isEmpty {
+                    Text("Keine Termine gefunden").foregroundStyle(Theme.textSecondary)
+                }
+                ForEach(groups, id: \.day) { group in
+                    Section(CalendarDayTitle.text(group.day, calendar: calendar)) {
+                        ForEach(group.entries) { entry in
+                            Button { open(entry) } label: { CalendarEntryRow(entry: entry, day: group.day, calendar: calendar) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .listStyle(.plain)
+        }
+        .background(Theme.surface)
+        .task(id: query) {
+            let text = query.trimmingCharacters(in: .whitespaces)
+            guard text.count >= 2 else { results = []; searched = false; return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            await search(text)
+        }
+        .onAppear {
+            focused = true
+            if shotScene == "kalender-suche" { query = "Estrich" }
+        }
+    }
+
+    private var groups: [(day: Date, entries: [CalendarEntry])] {
+        Dictionary(grouping: results) { calendar.startOfDay(for: $0.start) }
+            .map { ($0.key, $0.value.sorted { $0.start < $1.start }) }
+            .sorted { $0.day < $1.day }
+    }
+
+    private func search(_ text: String) async {
+        let colors = Dictionary((snapshot?.calendars ?? []).map { ($0.id, $0.shownColor) }, uniquingKeysWith: { first, _ in first })
+        if let client = model.active?.client, let found = try? await client.calendarSearch(text) {
+            results = found.compactMap { CalendarEntry($0, colors: colors, calendar: calendar) }
+        } else {
+            let needle = text.lowercased()
+            results = (snapshot?.entries(calendar: calendar) ?? []).filter {
+                $0.title.lowercased().contains(needle) || ($0.subtitle?.lowercased().contains(needle) ?? false)
+            }
+        }
+        searched = true
+    }
+}
+
 // MARK: Kalender und Ebenen
 
 /// Kalender und Ebenen ein- und ausblenden (gilt auf allen Geräten), Baustellenplanung: eigene oder alle Einsätze.
 struct CalendarFilterView: View {
     let snapshot: CalendarAgenda.Snapshot?
+    var mode: CalendarView.Mode = .agenda
+    var setMode: (CalendarView.Mode) -> Void = { _ in }
     let setHidden: (String, Bool) -> Void
     let setFilter: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -298,6 +454,20 @@ struct CalendarFilterView: View {
 
     var body: some View {
         List {
+            Section {
+                ForEach(CalendarView.Mode.allCases) { item in
+                    Button { setMode(item) } label: {
+                        Label(item.title, systemImage: item.symbol)
+                            .foregroundStyle(item == mode ? Theme.accent : Theme.textPrimary)
+                            .fontWeight(item == mode ? .semibold : .regular)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .listRowBackground(item == mode ? Theme.accentSoft : Theme.surface)
+                    .accessibilityAddTraits(item == mode ? .isSelected : [])
+                }
+            } header: {
+                Text("Ansicht")
+            }
             Section {
                 ForEach(snapshot?.calendars ?? []) { info in
                     let key = info.id.uuidString.lowercased()
@@ -353,12 +523,12 @@ struct CalendarFilterView: View {
                 } header: {
                     Text("Ebenen")
                 } footer: {
-                    Text("Die Baustellenplanung zeigt die Einsätze aus der Disposition im Kalender, nur lesend. Ein Tippen öffnet die Bauakte.")
+                    Text("Die Baustellenplanung zeigt die Einsätze aus der Disposition im Kalender, nur lesend. Ein Tippen öffnet die Bauakte. Abwesenheiten zeigen Urlaub und Krankheit.")
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Kalender und Ebenen")
+        .navigationTitle("Ansichten und Kalender")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         .onAppear {

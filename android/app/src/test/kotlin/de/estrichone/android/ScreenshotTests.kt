@@ -948,7 +948,8 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun dispositionFreigabe() = main("dispo-freigabe", Tab.More, listOf(Route.Dispatch(scene = "freigabe")))
 
     // Kalender: Telefon startet in der Übersicht, Tablet in der Woche (heute fünf gleichzeitige Termine nebeneinander);
-    // Monat mit „+n weitere“, Kalender und Ebenen ein- und ausblenden, Termin mit Einladung, neuer Termin.
+    // Monat mit „+n weitere“, Kalender und Ebenen ein- und ausblenden, Termin mit Einladung, neuer Termin; dazu Liste, Tag und
+    // 3 Tage mit überlappenden Terminen (Kaskade), Monatsleiste, Seitenmenü und Suche.
 
     @Test
     fun kalender() = main("kalender", Tab.More, listOf(Route.Calendar("kalender")))
@@ -967,6 +968,24 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     @Test
     fun kalenderNeu() = main("kalender-neu", Tab.More, listOf(Route.Calendar("kalender-neu")))
+
+    @Test
+    fun kalenderListe() = main("kalender-liste", Tab.More, listOf(Route.Calendar("kalender-liste")))
+
+    @Test
+    fun kalenderTag() = main("kalender-tag", Tab.More, listOf(Route.Calendar("kalender-tag")))
+
+    @Test
+    fun kalenderDreiTage() = main("kalender-3tage", Tab.More, listOf(Route.Calendar("kalender-3tage")))
+
+    @Test
+    fun kalenderMonate() = main("kalender-monate", Tab.More, listOf(Route.Calendar("kalender-monate")))
+
+    @Test
+    fun kalenderMenue() = main("kalender-menue", Tab.More, listOf(Route.Calendar("kalender-menue")))
+
+    @Test
+    fun kalenderSuche() = main("kalender-suche", Tab.More, listOf(Route.Calendar("kalender-suche")))
 
     // Tagesbesetzung (Planer im Demomodus): Einsätze nach Kolonne mit Besetzung, Auswahl einer Person, Besetzung übernehmen;
     // Tablet zweispaltig (Einsätze | Personen), dazu eine Person beim Ziehen auf einen Einsatz.

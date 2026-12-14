@@ -176,6 +176,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "planning/mine" -> 200 to DemoData.myPlanning(LocalDate.parse(query["from"] ?: LocalDate.now(Dates.zone).toString()))
             path.startsWith("planning/dispatch/") -> 200 to DemoData.dispatch(parts.last())
             path == "planning/today" -> 200 to planning.today(query["day"] ?: LocalDate.now(Dates.zone).toString())
+            path == "calendar/search" -> 200 to calendar.search(query["q"].orEmpty())
             path.startsWith("calendar/") -> calendar.handle(method, path, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path.startsWith("planning/") -> planning.handle(method, parts, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path == "system/notices" -> 200 to if (maintenance) json("announcements" to emptyList<String>(), "maintenance" to mapOf("active" to true,

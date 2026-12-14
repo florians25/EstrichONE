@@ -68,10 +68,11 @@ struct CalendarTests {
         let first = ["a", "b", "c", "d", "e"].compactMap { placements[$0] }
         #expect(Set(first.map(\.column)) == [0, 1, 2, 3, 4])
         #expect(first.allSatisfy { $0.columns == 5 })
-        // „f“ beginnt nach „b“ und „e“: erste frei gewordene Spalte, nach rechts so weit frei.
+        // „f“ beginnt mindestens 45 Minuten nach allen noch laufenden Terminen: eingerückt darübergelegt (Kaskade).
         let f = placements["f"]!
-        #expect(f.column == 1)
-        #expect(f.columns == 5)
+        #expect(f.depth == 1)
+        #expect(f.leadingFraction == CalendarDayLayout.cascadeIndent)
+        #expect(abs(f.widthFraction - (1 - CalendarDayLayout.cascadeIndent)) < 0.0001)
         #expect(f.startMinute == 9 * 60 + 30)
         // Einzelner kurzer Termin: volle Breite, Mindesthöhe 30 Minuten.
         let g = placements["g"]!
@@ -79,6 +80,52 @@ struct CalendarTests {
         #expect(g.endMinute - g.startMinute == CalendarDayLayout.minimumMinutes)
         #expect(placements["a"]!.leadingFraction == 0)
         #expect(placements["e"]!.widthFraction == 0.2)
+    }
+
+    @Test("Überlappung wie im Google Kalender: kurzer Termin daneben, späterer eingerückt darüber")
+    func cascadeLayout() {
+        let day = LocalDateTime.date("2026-11-04T00:00:00", calendar: berlin)!
+        let entries = [
+            entry("lang", "2026-11-04T12:00:00", "2026-11-04T15:00:00"),
+            entry("kurz", "2026-11-04T12:30:00", "2026-11-04T13:30:00"),
+            entry("spaet", "2026-11-04T14:05:00", "2026-11-04T15:05:00"),
+        ]
+        let placements = CalendarDayLayout.layout(entries, day: day, calendar: berlin)
+        let byId = Dictionary(uniqueKeysWithValues: placements.map { ($0.id, $0) })
+        #expect(byId["lang"]!.leadingFraction == 0 && byId["lang"]!.widthFraction == 0.5)
+        #expect(byId["kurz"]!.leadingFraction == 0.5)
+        #expect(byId["spaet"]!.depth == 1)
+        #expect(byId["spaet"]!.leadingFraction == CalendarDayLayout.cascadeIndent)
+        #expect(placements.last?.id == "spaet")
+    }
+
+    @Test("Zu viele parallele Termine: lesbare Kacheln und „+N“")
+    func overflowLayout() {
+        let day = LocalDateTime.date("2026-11-04T00:00:00", calendar: berlin)!
+        let five = (1 ... 5).map { entry("t\($0)", "2026-11-04T09:00:00", "2026-11-04T10:00:00") }
+        let placements = CalendarDayLayout.layout(five, day: day, maxColumns: 3, calendar: berlin)
+        #expect(placements.filter { !$0.isMore }.count == 2)
+        #expect(placements.filter(\.isMore).count == 1)
+        #expect(placements.first(where: \.isMore)?.more.count == 3)
+        #expect(CalendarDayLayout.maxColumns(width: 150) == 3)
+        #expect(CalendarDayLayout.maxColumns(width: 40) == 2)
+        #expect(CalendarDayLayout.textLines(minutes: 30) == 1)
+    }
+
+    @Test("Balken: mehrtägige laufen durch, Einzeltage darunter; Schrift mit Kontrast")
+    func bars() {
+        let days = (0 ..< 7).map { LocalDateTime.date("2026-11-0\($0 + 2)T00:00:00", calendar: berlin)! }
+        let entries = [
+            entry("urlaub", "2026-11-02T00:00:00", "2026-11-03T00:00:00", allDay: true),
+            entry("messe", "2026-11-02T00:00:00", "2026-11-05T00:00:00", allDay: true),
+            entry("spaeter", "2026-11-06T00:00:00", "2026-11-07T00:00:00", allDay: true),
+        ]
+        let bars = Dictionary(uniqueKeysWithValues: CalendarDayLayout.bars(entries, days: days, calendar: berlin).map { ($0.id, $0) })
+        #expect(bars["messe"] == CalendarDayLayout.Bar(id: "messe", first: 0, last: 2, lane: 0))
+        #expect(bars["urlaub"]?.lane == 1)
+        #expect(bars["spaeter"]?.lane == 0)
+        #expect(CalendarContrast.prefersDarkText("#F5C518"))
+        #expect(!CalendarContrast.prefersDarkText("#0A6ED1"))
     }
 
     @Test("Monatsansicht: höchstens drei Zeilen, der Rest als „+n weitere“; ganztägige zuerst")

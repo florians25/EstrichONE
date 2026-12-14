@@ -10,7 +10,14 @@ async function dialog(page: Page, name: string | RegExp) {
 const shots = process.env['E2E_SHOT_DIR'];
 async function shot(page: Page, name: string) {
   if (shots) await page.waitForTimeout(700).then(() => page.screenshot({ path: `${shots}/${name}.png` }));
-  else if (process.env['SCREENSHOTS']) await page.waitForTimeout(700).then(() => page.screenshot({ path: `test-results/screenshots/${name}.png` }));
+  else if (process.env['SCREENSHOTS']) {
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `test-results/screenshots/${name}.png` });
+    // Zusätzlich ins Protokoll (JPEG in Stücken), damit die Kalenderbilder ohne Artefakt-Download geprüft werden können.
+    const data = (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64');
+    const parts = data.match(/.{1,60000}/g) ?? [];
+    parts.forEach((part, i) => console.log(`SHOT|${name}|jpg|${i + 1}/${parts.length}|${part}`));
+  }
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -61,13 +68,57 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   await nav(page, 'Kalender').click();
   await expect(page).toHaveURL(/\/kalender/);
   await page.goto(`/kalender?ansicht=woche&datum=${day}`);
-  for (const title of titles) await expect(page.locator('.sapMSinglePCAppointment').filter({ hasText: title }).first()).toBeVisible();
+  // Jeder Titel ist erreichbar: als Kachel oder in der Sammelkachel „+N“ (zu viele parallele Termine), immer mit vollem Text.
+  for (const title of titles) await expect(page.locator(`.eoTg [aria-label*="${title}"]`).first()).toBeVisible();
+  // Kein Titel wird mitten im Wort umbrochen: jedes Wort steht in einem eigenen, nicht umbrechenden Block.
+  const words = page.locator('.eoTgTile:not(.eoTgSingle) .eoTgWord');
+  await expect(words.first()).toBeVisible();
+  expect(await words.evaluateAll((els) => els.every((e) => getComputedStyle(e).whiteSpace === 'nowrap'))).toBe(true);
   await shot(page, 'web-kalender-woche');
+  const moreTile = page.locator('.eoTgMore').first();
+  if (await moreTile.count()) {
+    await moreTile.click();
+    await expect(page.locator('.sapMPopover, .sapMDialog').filter({ hasText: 'Tagesansicht öffnen' }).last()).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
 
   // 3 Tage ab Mittwoch.
   await page.getByRole('option', { name: '3 Tage', exact: true }).first().click();
   await expect(page).toHaveURL(/ansicht=dreitage/);
-  await expect(page.locator('.sapMSinglePCAppointment').filter({ hasText: titles[0] }).first()).toBeVisible();
+  await expect(page.locator(`.eoTg [aria-label*="${titles[0]}"]`).first()).toBeVisible();
+
+  // Verschachtelung wie im Google Kalender (Donnerstag): lange Fahrt, darin kürzere Termine eingerückt darüber.
+  const thursday = iso(new Date(new Date(`${day}T00:00:00`).getTime() + 86400_000));
+  const nested: [string, string, string, string | null][] = [
+    ['Fahrt Baustelle Nordring mit Materialanhänger', '08:09', '13:46', null],
+    ['Estrichabnahme Bürogebäude Nordring', '09:00', '09:50', 'Nordring 8, Landshut'],
+    ['Rückruf Statiker', '10:30', '10:45', null],
+    ['Materialbestellung Fließestrich Bauabschnitt Nord', '11:00', '12:30', 'Lager Ergolding'],
+  ];
+  for (const [title, from, to, location] of nested) {
+    expect((await apiCall(page, 'PUT', `/api/v1/calendar/events/${crypto.randomUUID()}`, {
+      calendarId: firm.id, title, location, description: null, kind: 'appointment', color: null, allDay: false,
+      start: `${thursday}T${from}:00`, end: `${thursday}T${to}:00`, participantUserIds: [], crewIds: [], reminderMinutes: [],
+    })).status).toBe(200);
+  }
+  await page.goto(`/kalender?ansicht=dreitage&datum=${day}`);
+  const fahrt = page.locator('.eoTgTile[aria-label^="Fahrt Baustelle Nordring"]');
+  const abnahme = page.locator('.eoTgTile[aria-label^="Estrichabnahme Bürogebäude Nordring"]');
+  await expect(fahrt).toBeVisible();
+  await expect(abnahme).toHaveClass(/eoTgCascade/);
+  const [outer, inner] = [await fahrt.boundingBox(), await abnahme.boundingBox()];
+  expect(inner!.x).toBeGreaterThan(outer!.x + 6);
+  expect(inner!.x + inner!.width).toBeGreaterThan(outer!.x + outer!.width - 4);
+  // Kurzer Termin einzeilig „Titel, 10:30“.
+  await expect(page.locator('.eoTgTile.eoTgSingle[aria-label^="Rückruf Statiker"] .eoTgOne')).toContainText('Rückruf Statiker, 10:30');
+  await page.locator('.eoTgScroll').evaluate((el) => { el.scrollTop = 7 * 48; });
+  await shot(page, 'web-kalender-verschachtelt-hell');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(fahrt).toBeVisible();
+  await page.locator('.eoTgScroll').evaluate((el) => { el.scrollTop = 7 * 48; });
+  await shot(page, 'web-kalender-verschachtelt-dunkel');
+  await page.emulateMedia({ colorScheme: 'light' });
 
   // Monat: zu viele Einträge am Mittwoch, „weitere“ öffnet die Liste des Tages.
   await page.goto(`/kalender?ansicht=monat&datum=${day}`);

@@ -11,7 +11,7 @@ import SinglePlanningCalendarWorkWeekView from "sap/m/SinglePlanningCalendarWork
 import SinglePlanningCalendarMonthView from "sap/m/SinglePlanningCalendarMonthView";
 import type SinglePlanningCalendarView from "sap/m/SinglePlanningCalendarView";
 import type CalendarAppointment from "sap/ui/unified/CalendarAppointment";
-import type UnifiedCalendar from "sap/ui/unified/Calendar";
+import UnifiedCalendar from "sap/ui/unified/Calendar";
 import DateRange from "sap/ui/unified/DateRange";
 import ResponsivePopover from "sap/m/ResponsivePopover";
 import List from "sap/m/List";
@@ -23,6 +23,7 @@ import Menu from "sap/m/Menu";
 import MenuItem from "sap/m/MenuItem";
 import type Context from "sap/ui/model/Context";
 import ThreeDayView from "../../control/ThreeDayView";
+import type { GridItem } from "../../control/TimeGrid";
 import { showToast } from "../../util/toast";
 import type { RouteMatch } from "../../util/router";
 import { apiUrl, del, get, post, put } from "../../util/api";
@@ -88,7 +89,7 @@ export default class Calendar extends BaseController {
 	onInit(): void {
 		const prefs = readJson<{ colorMode?: string; fullDay?: boolean }>(PREFS_KEY, {});
 		this.local({
-			mode: "woche", startDate: new Date(), title: "", busy: false, error: "", notice: "", appointments: [], agenda: [], calendars: [],
+			mode: "woche", startDate: new Date(), title: "", gridTitle: "", gridDays: [], gridItems: [], busy: false, error: "", notice: "", appointments: [], agenda: [], calendars: [],
 			colorMode: prefs.colorMode === "kind" ? "kind" : "calendar", fullDay: prefs.fullDay === true,
 			sidebar: !Device.system.phone, query: "", searching: false, agendaEmpty: "",
 			legend: Object.values(calendarEventKinds).map((k) => ({ color: k.color, text: k.text })),
@@ -185,7 +186,8 @@ export default class Calendar extends BaseController {
 	/** Genau eine Ansicht im SinglePlanningCalendar; die Umschaltung (inkl. Terminübersicht) liegt in eigener Hand. */
 	private applyView(mode: Mode): void {
 		const spc = this.byId("spc") as SinglePlanningCalendar;
-		if (!this.views || mode === "agenda") return;
+		// Tag, 3 Tage und Woche zeigt das eigene Zeitraster (TimeGrid), der SinglePlanningCalendar nur noch den Monat.
+		if (!this.views || mode !== "monat") return;
 		const wanted = this.views[mode];
 		const current = spc.getViews()[0];
 		if (current !== wanted) {
@@ -236,8 +238,10 @@ export default class Calendar extends BaseController {
 
 	/** Monat: „+n weitere“ öffnet die Liste aller Einträge des Tages (wie Google Kalender). */
 	onMore(e: Event): void {
-		const date = e.getParameter("date" as never) as Date;
-		const link = e.getParameter("sourceLink" as never) as Control | undefined;
+		this.showDayList(e.getParameter("date" as never) as Date, e.getParameter("sourceLink" as never) as Control | undefined);
+	}
+
+	private showDayList(date: Date, link?: Control | HTMLElement): void {
 		const day = isoDay(date);
 		const start = parseDay(day).getTime();
 		const end = start + 86400_000;
@@ -266,6 +270,52 @@ export default class Calendar extends BaseController {
 	onToday(): void { this.go({ datum: isoDay(new Date()) }); }
 	onAgendaPrev(): void { this.go({ datum: addDays(this.anchor(), -30) }); }
 	onAgendaNext(): void { this.go({ datum: addDays(this.anchor(), 30) }); }
+
+	private gridStep(): number {
+		const mode = this.model().getProperty("/mode") as Mode;
+		return mode === "tag" ? 1 : mode === "dreitage" ? 3 : 7;
+	}
+
+	onGridPrev(): void { this.go({ datum: addDays(this.anchor(), -this.gridStep()) }); }
+	onGridNext(): void { this.go({ datum: addDays(this.anchor(), this.gridStep()) }); }
+
+	/** Monat und Jahr mit Pfeil: kleiner Kalender zur Auswahl des Datums (wie im Google Kalender). */
+	onPickDate(e: Event): void {
+		const button = e.getSource() as Control;
+		const picker = new UnifiedCalendar({
+			calendarWeekNumbering: "ISO_8601",
+			select: () => {
+				const date = picker.getSelectedDates()[0]?.getStartDate() as Date | undefined;
+				this.popover?.close();
+				if (date) this.go({ datum: isoDay(date) });
+			},
+		});
+		picker.addSelectedDate(new DateRange({ startDate: parseDay(this.anchor()) }));
+		picker.focusDate(parseDay(this.anchor()) as never);
+		this.showPopover("Datum wählen", [picker], button);
+	}
+
+	onGridSelect(e: Event): void {
+		this.open(String(e.getParameter("key" as never)), e.getParameter("domRef" as never) as HTMLElement);
+	}
+
+	onGridCreate(e: Event): void {
+		void openEventDialog({ defaults: { start: e.getParameter("start" as never) as Date, end: e.getParameter("end" as never) as Date,
+			allDay: e.getParameter("allDay" as never) as boolean } });
+	}
+
+	onGridMove(e: Event): void {
+		void this.move(String(e.getParameter("key" as never)), e.getParameter("start" as never) as Date, e.getParameter("end" as never) as Date);
+	}
+
+	/** „+N“ im Raster: alle Termine dieses Zeitabschnitts bzw. Tages als Liste. */
+	onGridMore(e: Event): void {
+		this.showDayList(e.getParameter("day" as never) as Date, e.getParameter("domRef" as never) as HTMLElement);
+	}
+
+	onGridDay(e: Event): void {
+		this.go({ ansicht: "tag", datum: isoDay(e.getParameter("day" as never) as Date) });
+	}
 
 	agendaGroup(context: Context): { key: string; text: string } {
 		const key = String(context.getProperty("dayKey"));
@@ -401,6 +451,30 @@ export default class Calendar extends BaseController {
 		if (m.getProperty("/searching")) return;
 		const mode = m.getProperty("/mode") as Mode;
 		const a = parseDay(this.anchor());
+		if (mode !== "monat" && mode !== "agenda") {
+			const { from } = this.range();
+			const count = mode === "tag" ? 1 : mode === "dreitage" ? 3 : mode === "arbeitswoche" ? 5 : 7;
+			const days = Array.from({ length: count }, (_, i) => parseDay(addDays(from, i)));
+			const items: GridItem[] = [
+				...this.occurrences.filter((o) => visible.has(o.calendarId)).map((o) => {
+					const x = this.appointmentOf(o, colors);
+					return { key: x.key, title: x.title, text: x.text, start: x.start, end: x.end, color: x.color, allDay: o.allDay, tentative: x.tentative,
+						tooltip: x.tooltip, editable: o.canEdit };
+				}),
+				...this.overlay.map((i) => {
+					const x = this.overlayAppointment(i);
+					return { key: x.key, title: x.title, text: x.text, start: x.start, end: x.end, color: x.color, allDay: i.allDay, tentative: false,
+						tooltip: x.tooltip, editable: false };
+				}),
+			];
+			const first = days[0];
+			const last = days[days.length - 1];
+			const month = (d: Date, year: boolean) => d.toLocaleDateString("de-DE", year ? { month: "long", year: "numeric" } : { month: "long" });
+			m.setProperty("/gridTitle", first.getMonth() === last.getMonth() ? month(first, true)
+				: `${month(first, first.getFullYear() !== last.getFullYear())} bis ${month(last, true)}`);
+			m.setProperty("/gridDays", days);
+			m.setProperty("/gridItems", items);
+		}
 		m.setProperty("/title", mode === "monat" ? a.toLocaleDateString("de-DE", { month: "long", year: "numeric" })
 			: mode === "agenda" ? `Termine ab ${a.toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric" })}` : "Kalender");
 		m.setProperty("/agendaEmpty", "Keine Termine in den nächsten 30 Tagen.");

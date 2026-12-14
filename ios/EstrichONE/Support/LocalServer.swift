@@ -111,6 +111,13 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
             return ((try? JSONSerialization.data(withJSONObject: list)) ?? Data("[]".utf8), response)
         }
+        if demo != nil, path == "/api/v1/calendar/search" {
+            // Terminsuche: Titel und Ort enthalten den Suchbegriff.
+            let q = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "q" }?.value ?? ""
+            let list = lock.withLock { calendarDemo.search(q) }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+            return ((try? JSONSerialization.data(withJSONObject: list)) ?? Data("[]".utf8), response)
+        }
         if demo != nil, path == "/api/v1/planning/today" {
             // Tagesbesetzung (Planung): Tag aus der Abfrage, sonst heute.
             let day = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "day" }?.value

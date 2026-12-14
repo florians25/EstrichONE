@@ -301,6 +301,11 @@ extension AuthorizedClient {
         try await get("calendar/events", query: [URLQueryItem(name: "from", value: from), URLQueryItem(name: "to", value: to)])
     }
 
+    /// Terminsuche (Titel, Ort, Beschreibung) über ein halbes Jahr zurück und ein Jahr voraus.
+    public func calendarSearch(_ query: String) async throws(APIError) -> [CalendarOccurrence] {
+        try await get("calendar/search", query: [URLQueryItem(name: "q", value: query)])
+    }
+
     public func calendarLayers() async throws(APIError) -> [CalendarLayer] {
         try await get("calendar/layers")
     }

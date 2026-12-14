@@ -23,12 +23,34 @@ bearbeiten** zusätzlich **Gemeinsame Termine bearbeiten** und **Kalender verwal
 
 **Kalender** in der Navigation öffnet die Woche. Oben wählen Sie die Ansicht:
 
-- **Tag**, **3 Tage**, **Woche** und **Mo bis Fr**: Zeitraster mit einer Zeile für ganztägige Termine. Termine, die
-  sich überschneiden, stehen nebeneinander; auch vier oder fünf gleichzeitige Termine bleiben lesbar, der Titel bricht
-  um statt abgeschnitten zu werden. **Ganzer Tag** (Vollbild-Symbol) zeigt 0 bis 24 Uhr statt 6 bis 21 Uhr.
+- **Tag**, **3 Tage**, **Woche** und **Mo bis Fr**: Zeitraster von 0 bis 24 Uhr, beim Öffnen auf den Morgen gerollt,
+  mit einer roten Linie für die aktuelle Uhrzeit. Darüber stehen ganztägige und mehrtägige Termine als durchgehende
+  Balken und die Einsätze der Baustellenplanung. Die Überschrift zeigt Monat und Jahr; ein Klick darauf öffnet einen
+  kleinen Kalender zur Datumswahl.
 - **Monat**: Passen nicht alle Termine in einen Tag, steht dort „weitere“. Ein Klick zeigt alle Termine des Tages in
   einer Liste; **Tagesansicht öffnen** springt in den Tag.
 - **Terminübersicht**: die nächsten 30 Tage als Liste, nach Tagen gruppiert. Auf dem Smartphone ist sie die Startansicht.
+
+### Gleichzeitige Termine lesbar halten
+
+Auch an Tagen mit vier oder fünf gleichzeitigen Terminen bleibt der Kalender übersichtlich, im Browser wie in den Apps:
+
+- **Nebeneinander:** Termine, die etwa zur selben Zeit beginnen (weniger als 45 Minuten Abstand), teilen sich die Breite
+  in Spalten.
+- **Verschachtelt:** Beginnt ein Termin deutlich später innerhalb eines längeren (z. B. ein kurzer Rückruf während einer
+  Fahrt von 08:09 bis 13:46), liegt er leicht eingerückt über dem langen Termin und erhält die restliche Breite. Ein
+  schmaler Rand in der Hintergrundfarbe trennt die beiden Kacheln; der lange Termin bleibt dahinter sichtbar.
+- **+N:** Passen nicht alle Spalten in die Breite (bei schmalen Spalten ab etwa vier), fasst eine Kachel **+N** die
+  übrigen Termine zusammen. Ein Klick zeigt alle Termine dieses Tages.
+- **Text:** Der Titel steht fett und bricht nur zwischen Wörtern um, nie mitten im Wort; was nicht passt, endet mit
+  „…“. Kurze Termine stehen einzeilig als „Titel, 09:00“, längere zweizeilig mit „08:00 bis 09:50“, sehr lange
+  zusätzlich mit Ort. Sehr schmale Kacheln zeigen nur noch den Titel, unter etwa 24 Punkt Breite nur noch die Farbe.
+- **Vollständiger Text:** Den ganzen Titel zeigen der Tooltip (Maus), die Einzelheiten nach Klick oder Tippen und der
+  Screenreader.
+- **Farben:** Kacheln sind vollflächig in der Kalenderfarbe; die Schrift ist je nach Helligkeit der Farbe hell oder
+  dunkel, damit der Kontrast mindestens WCAG AA erreicht.
+- **Tastatur (Browser):** Mit Tab erreichen Sie jede Kachel, Eingabe oder Leertaste öffnet den Termin. Termine ziehen
+  Sie mit der Maus in 15-Minuten-Schritten, auch auf einen anderen Tag; der Griff am unteren Rand ändert die Dauer.
 
 **Heute**, die Pfeile und der kleine Monatskalender links wechseln den Zeitraum. Die Adresse der Seite enthält Ansicht
 und Datum, Sie können sie also als Lesezeichen speichern oder weitergeben.
@@ -165,15 +187,28 @@ Adresse) und darf `accounts.google.com`, `oauth2.googleapis.com` und `www.google
 Die Apps für iPhone, iPad und Android haben den Bereich **Kalender** unter **Mehr**, Abschnitt **Planung**, mit denselben
 Kalendern, Ebenen und Einstellungen wie die Weboberfläche.
 
-- **Ansichten:** Terminübersicht (Liste nach Tagen), Tag, 3 Tage, Woche und Monat. Auf dem iPhone und Android-Telefon
-  startet die Terminübersicht, auf dem iPad und Android-Tablet die Woche. Gleichzeitige Termine stehen nebeneinander, im
-  Monat zeigt **+n weitere** alle Termine des Tages. In Tag, 3 Tage und Woche stehen ganztägige Termine und die Einsätze
-  der Baustellenplanung in der Kopfzeile über dem Zeitraster, damit gleichzeitige Termine breit genug bleiben.
-- **Übersicht:** Im laufenden Monat beginnt die Liste mit heute, in anderen Monaten mit dem Monatsersten.
-- **Ein- und ausblenden:** Das Filtersymbol öffnet **Kalender und Ebenen**. Häkchen blenden Kalender, die
-  Baustellenplanung und die Abwesenheiten ein oder aus; bei der Baustellenplanung wählen Sie eigene oder alle Einsätze.
+- **Kopfzeile:** links das Menü, daneben der Monat mit Pfeil. Ein Tippen auf den Monat klappt eine Leiste mit den
+  Monaten auf. Rechts **Suchen** und **Heute** (Symbol mit dem heutigen Tag). Wischen nach links oder rechts blättert.
+- **Menü:** oben die Ansichten **Terminübersicht**, **Tag**, **3 Tage**, **Woche** und **Monat**, darunter die Kalender
+  mit farbigen Häkchen sowie die Ebenen **Baustellenplanung** (eigene oder alle Einsätze) und **Urlaub und Krankheit**.
   Die Auswahl gilt auf allen Geräten und in der Weboberfläche.
-- **Termine:** Mit **+** anlegen (Titel, Kalender, ganztägig, Beginn, Ende, Ort, Notizen, Erinnerungen), durch Antippen
+- **Terminübersicht:** Start auf dem iPhone und Android-Telefon. Links Wochentag und Tag (heute als gefüllter Kreis),
+  rechts farbige Karten; ganztägige Termine einzeilig, Termine mit Uhrzeit zweizeilig mit „08:00 bis 09:00“. Über jeder
+  Woche steht der Zeitraum, z. B. „14. bis 20. Dezember“; eine Linie markiert die aktuelle Uhrzeit. Tage ohne Termine
+  entfallen, **Weitere Termine anzeigen** lädt die folgenden Wochen.
+- **Tag, 3 Tage und Woche:** Zeitraster mit den Regeln aus **Gleichzeitige Termine lesbar halten**. Ganztägige und
+  mehrtägige Termine sowie die Baustellenplanung stehen als einzeilige Balken über dem Raster. Auf dem iPad und
+  Android-Tablet startet die Woche.
+- **Monat:** einzeilige Einträge, mehrtägige Termine als durchgehende Balken, bei Platzmangel **+n**. Ein Tippen auf
+  einen Tag zeigt alle Termine des Tages, **Tag öffnen** springt in die Tagesansicht.
+- **Suchen:** ganzer Bildschirm mit Suchfeld, die Tastatur ist sofort offen. Treffer erscheinen nach Tagen gruppiert;
+  ohne Netz sucht die App in den geladenen Terminen.
+- **Schriftgröße:** Die Apps folgen der eingestellten Schriftgröße des Geräts. Im Zeitraster wächst die Schrift nur bis
+  etwa 130 Prozent, damit Kacheln lesbar bleiben; den vollen Text zeigen die Einzelheiten.
+- **Termine:** Mit **+** unten rechts anlegen. Das Titelfeld ist sofort aktiv; darunter Terminart (Termin,
+  Baustelle oder Einsatz, Abwesenheit), **Ganztägig**, Beginn und Ende (Datum links, Uhrzeit rechts), **Weitere
+  Optionen** (Kalender, Wiederholung, Privat), Ort, Erinnerungen (ab Werk 30 Minuten vorher, weitere hinzufügbar), Farbe
+  und Beschreibung. **Speichern** steht oben rechts, das Kreuz links verwirft. Durch Antippen
   ansehen, bearbeiten, löschen und Einladungen zu- oder absagen. Bei Serien fragt die App, ob nur dieser Termin oder die
   ganze Serie gemeint ist. Teilnehmer und Einladungen per E-Mail pflegen Sie in der Weboberfläche.
 - **Ohne Netz:** Der zuletzt geladene Monat bleibt auf dem Gerät. Neue und geänderte Termine erscheinen sofort mit dem

@@ -1,6 +1,43 @@
 package de.estrichone.android.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.CalendarViewMonth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.material.icons.filled.ViewDay
+import androidx.compose.material.icons.filled.ViewWeek
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import de.estrichone.core.CalendarContrast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,7 +77,6 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
@@ -86,6 +122,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -121,6 +162,7 @@ enum class CalendarMode(val title: String) { Agenda("Übersicht"), Day("Tag"), T
 
 private sealed interface CalendarSheet {
     data object Filter : CalendarSheet
+    data object Search : CalendarSheet
     data class Detail(val entry: CalendarEntry) : CalendarSheet
     data class DayList(val day: LocalDate) : CalendarSheet
     data class Editor(val draft: CalendarEventDraft, val editing: Boolean) : CalendarSheet
@@ -133,6 +175,8 @@ private val HourHeight = 56.dp
 private val Gutter = 46.dp
 private val monthTitle = DateTimeFormatter.ofPattern("LLLL yyyy", Dates.german)
 private val shortDay = DateTimeFormatter.ofPattern("d. MMM", Dates.german)
+private val monthOnly = DateTimeFormatter.ofPattern("LLLL", Dates.german)
+private val monthShort = DateTimeFormatter.ofPattern("LLL", Dates.german)
 
 /**
  * Kalender (wie CalendarView auf iOS): Termine der eigenen und geteilten Kalender, dazu die Baustellenplanung und Abwesenheiten
@@ -157,6 +201,7 @@ fun CalendarScreen(scene: String? = null) {
                 "kalender-tag" -> CalendarMode.Day
                 "kalender-3tage" -> CalendarMode.ThreeDays
                 "kalender-liste" -> CalendarMode.Agenda
+                "kalender-monate" -> CalendarMode.Month
                 else -> if (wide) CalendarMode.Week else CalendarMode.Agenda
             },
         )
@@ -169,6 +214,7 @@ fun CalendarScreen(scene: String? = null) {
     var question by remember { mutableStateOf<SeriesQuestion?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var sceneShown by remember { mutableStateOf(false) }
+    var showsMonths by remember { mutableStateOf(scene == "kalender-monate") }
     val window = CalendarDayLayout.window(anchor)
 
     LaunchedEffect(window, reload) {
@@ -198,7 +244,8 @@ fun CalendarScreen(scene: String? = null) {
             return
         }
         val begin = start ?: CalendarGrid.nextSlot(anchor)
-        sheet = CalendarSheet.Editor(CalendarEventDraft(calendarId = calendar.id, start = begin, end = begin.plusHours(1)), editing = false)
+        // Wie im Google Kalender: Erinnerung standardmäßig 30 Minuten vorher.
+        sheet = CalendarSheet.Editor(CalendarEventDraft(calendarId = calendar.id, start = begin, end = begin.plusHours(1), reminderMinutes = listOf(30)), editing = false)
     }
 
     fun edit(entry: CalendarEntry, editScope: CalendarEditScope) {
@@ -236,7 +283,8 @@ fun CalendarScreen(scene: String? = null) {
         sceneShown = true
         delay(300)
         when (scene) {
-            "kalender-filter" -> sheet = CalendarSheet.Filter
+            "kalender-filter", "kalender-menue" -> sheet = CalendarSheet.Filter
+            "kalender-suche" -> sheet = CalendarSheet.Search
             "kalender-termin" -> current.entries().firstOrNull { it.touches(today) && it.occurrence?.myResponse == "needsAction" }
                 ?.let { sheet = CalendarSheet.Detail(it) }
             "kalender-neu" -> newEvent(today.atTime(14, 0))
@@ -244,12 +292,12 @@ fun CalendarScreen(scene: String? = null) {
         }
     }
 
-    val title = when (mode) {
+    val title = if (wide) when (mode) {
         CalendarMode.Month, CalendarMode.Agenda -> anchor.format(monthTitle).replaceFirstChar { it.uppercase() }
         CalendarMode.Day -> Dates.long(anchor, today)
         CalendarMode.ThreeDays -> "${anchor.format(shortDay)} bis ${anchor.plusDays(2).format(shortDay)}"
         CalendarMode.Week -> CalendarDayLayout.week(anchor).let { "${it.first().format(shortDay)} bis ${it.last().format(shortDay)}" }
-    }
+    } else (if (anchor.year == today.year) anchor.format(monthOnly) else anchor.format(monthTitle)).replaceFirstChar { it.uppercase() }
 
     fun step(forward: Boolean) {
         val sign = if (forward) 1L else -1L
@@ -261,22 +309,58 @@ fun CalendarScreen(scene: String? = null) {
         }
     }
 
-    ScreenScaffold("Kalender", subtitle = title, actions = {
-        IconButton(onClick = { sheet = CalendarSheet.Filter }) { Icon(Icons.Filled.Tune, "Kalender und Ebenen") }
+    ScreenScaffold("Kalender", actions = {
+        IconButton(onClick = { sheet = CalendarSheet.Search }) { Icon(Icons.Filled.Search, "Termine suchen") }
+        // Heute: Symbol mit der heutigen Tageszahl wie im Google Kalender.
+        IconButton(onClick = { anchor = today }) {
+            Box(Modifier.size(24.dp).border(2.dp, LocalContentColor.current, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                Text(today.dayOfMonth.toString(), fontSize = 11.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
     }, floating = {
         if (snapshot?.writableCalendars?.isNotEmpty() == true) {
             FloatingActionButton(onClick = { newEvent() }) { Icon(Icons.Filled.Add, "Neuer Termin") }
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { step(false) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Zurück") }
-                IconButton(onClick = { step(true) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Weiter") }
-                TextButton(onClick = { anchor = today }) { Text("Heute") }
+            // Kopf wie im Google Kalender: Menü (Ansichten und Kalender), Monat mit Aufklapp-Pfeil (Monatsleiste).
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { sheet = CalendarSheet.Filter }) { Icon(Icons.Filled.Menu, "Ansichten und Kalender") }
+                Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { showsMonths = !showsMonths }.padding(horizontal = Space.s, vertical = 6.dp)
+                    .semantics { stateDescription = if (showsMonths) "Monatsauswahl offen" else "Monatsauswahl geschlossen" },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(if (showsMonths) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, null)
+                }
                 Spacer(Modifier.weight(1f))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CalendarMode.entries.forEach { option ->
-                        FilterChip(selected = mode == option, onClick = { mode = option }, label = { Text(option.title) })
+                if (wide) {
+                    IconButton(onClick = { step(false) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Zurück") }
+                    IconButton(onClick = { step(true) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Weiter") }
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CalendarMode.entries.forEach { option ->
+                            FilterChip(selected = mode == option, onClick = { mode = option }, label = { Text(option.title) })
+                        }
+                    }
+                }
+            }
+            if (showsMonths) {
+                // Monatsleiste: Monate als Chips, vor dem Januar die Jahreszahl; der gewählte Monat gefüllt.
+                val first = anchor.withDayOfMonth(1)
+                val months = (-6L..17L).map { first.plusMonths(it) }
+                val listState = rememberLazyListState(initialFirstVisibleItemIndex = 6)
+                LazyRow(state = listState, contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = Space.s)) {
+                    items(months, key = { it.toString() }) { month ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (month.monthValue == 1) {
+                                Text(month.year.toString(), style = MaterialTheme.typography.titleSmall, color = tones.textSecondary)
+                                Spacer(Modifier.width(Space.s))
+                            }
+                            FilterChip(selected = month.year == anchor.year && month.month == anchor.month, onClick = {
+                                anchor = if (month.year == today.year && month.month == today.month) today else month
+                                showsMonths = false
+                            }, label = { Text(month.format(monthShort).replaceFirstChar { it.uppercase() }, maxLines = 1) })
+                        }
                     }
                 }
             }
@@ -295,13 +379,23 @@ fun CalendarScreen(scene: String? = null) {
                 else -> {
                     val entries = current.entries().map { if (it.occurrence?.eventId?.lowercase()?.let { id -> id in pending } == true) it.copy(pending = true) else it }
                     val open: (CalendarEntry) -> Unit = { sheet = CalendarSheet.Detail(it) }
+                    // Wischen nach links oder rechts blättert (wie im Google Kalender), nicht in der Übersicht.
+                    Box(Modifier.fillMaxSize().pointerInput(mode, anchor) {
+                        if (mode == CalendarMode.Agenda) return@pointerInput
+                        var total = 0f
+                        detectHorizontalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
+                            if (kotlin.math.abs(total) > 120f) step(total < 0)
+                        }) { _, delta -> total += delta }
+                    }) {
                     when (mode) {
-                        CalendarMode.Agenda -> CalendarAgendaList(entries, current, anchor, today, open, bottom = padding.calculateBottomPadding())
-                        CalendarMode.Day -> CalendarTimeGrid(listOf(anchor), entries, current, today, open, onCreate = { newEvent(it) })
-                        CalendarMode.ThreeDays -> CalendarTimeGrid((0L..2L).map { anchor.plusDays(it) }, entries, current, today, open, onCreate = { newEvent(it) })
-                        CalendarMode.Week -> CalendarTimeGrid(CalendarDayLayout.week(anchor), entries, current, today, open, onCreate = { newEvent(it) })
+                        CalendarMode.Agenda -> CalendarAgendaList(entries, current, anchor, today, open, onLoadMore = { anchor = anchor.withDayOfMonth(1).plusMonths(1) },
+                            bottom = padding.calculateBottomPadding())
+                        CalendarMode.Day -> CalendarTimeGrid(listOf(anchor), entries, current, today, open, onCreate = { newEvent(it) }, onMore = { sheet = CalendarSheet.DayList(it) })
+                        CalendarMode.ThreeDays -> CalendarTimeGrid((0L..2L).map { anchor.plusDays(it) }, entries, current, today, open, onCreate = { newEvent(it) }, onMore = { sheet = CalendarSheet.DayList(it) })
+                        CalendarMode.Week -> CalendarTimeGrid(CalendarDayLayout.week(anchor), entries, current, today, open, onCreate = { newEvent(it) }, onMore = { sheet = CalendarSheet.DayList(it) })
                         CalendarMode.Month -> CalendarMonthGrid(anchor, entries, current, today, open,
-                            onDay = { anchor = it; mode = CalendarMode.Day }, onMore = { sheet = CalendarSheet.DayList(it) })
+                            onDay = { sheet = CalendarSheet.DayList(it) }, onMore = { sheet = CalendarSheet.DayList(it) })
+                    }
                     }
                 }
             }
@@ -314,10 +408,16 @@ fun CalendarScreen(scene: String? = null) {
         null -> Unit
         CalendarSheet.Filter -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = sheetState) {
             if (current != null) {
-                CalendarFilterSheet(current,
+                CalendarFilterSheet(current, mode, onMode = { mode = it; sheet = null },
                     onHidden = { key, hidden -> scope.launch { withContext(Dispatchers.IO) { agenda.setHidden(hidden, key) }; snapshot = withContext(Dispatchers.IO) { agenda.withLocalChanges(current) } } },
                     onFilter = { filter -> scope.launch { withContext(Dispatchers.IO) { agenda.setPlanningFilter(filter) }; snapshot = withContext(Dispatchers.IO) { agenda.withLocalChanges(current) } } })
             }
+        }
+        CalendarSheet.Search -> CalendarSearchDialog(scene == "kalender-suche", onClose = { sheet = null },
+            search = { query -> withContext(Dispatchers.IO) { agenda.search(query, current) } }) { entry ->
+            anchor = entry.start.toLocalDate()
+            if (mode == CalendarMode.Month) mode = CalendarMode.Day
+            sheet = CalendarSheet.Detail(entry)
         }
         is CalendarSheet.Detail -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = sheetState) {
             CalendarDetailSheet(open.entry,
@@ -341,7 +441,10 @@ fun CalendarScreen(scene: String? = null) {
             val day = open.day
             val entries = current?.entries()?.filter { it.touches(day) }.orEmpty()
             Column(Modifier.padding(horizontal = Space.l).padding(bottom = 32.dp)) {
-                Text(Dates.long(day, today), style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Dates.long(day, today), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { anchor = day; mode = CalendarMode.Day; sheet = null }) { Text("Tag öffnen") }
+                }
                 current?.holiday(day)?.let { Secondary("Feiertag: $it") }
                 Spacer(Modifier.height(Space.s))
                 CalendarDayLayout.sortedForDay(entries).forEach { entry ->
@@ -397,46 +500,118 @@ private fun CalendarEntry.tint(): Color = parseColor(color) ?: MaterialTheme.col
 
 // Übersicht
 
+private val weekTitleDay = DateTimeFormatter.ofPattern("d. MMMM", Dates.german)
+
+/** Wochenüberschrift der Übersicht, z. B. „14. bis 20. Dezember“. */
+private fun weekTitle(monday: LocalDate): String {
+    val sunday = monday.plusDays(6)
+    return if (monday.month == sunday.month) "${monday.dayOfMonth}. bis ${sunday.format(weekTitleDay)}"
+    else "${monday.format(weekTitleDay)} bis ${sunday.format(weekTitleDay)}"
+}
+
+/** Schrift auf der Kalenderfarbe: dunkel oder weiß, je nachdem, was nach WCAG besser lesbar ist. */
+private fun CalendarEntry.textOnTint(): Color = if (CalendarContrast.prefersDarkText(color)) Color(0xFF1D1D1F) else Color.White
+
+/**
+ * Terminübersicht wie im Google Kalender: links Wochentag und Tageszahl (heute im Kreis), rechts je Termin eine farbige
+ * Karte; ganztägige einzeilig, Zeittermine mit Zeit darunter. Zwischen den Wochen eine dezente Überschrift, heute eine Linie
+ * für die aktuelle Uhrzeit. Leere Tage entfallen.
+ */
 @Composable
-private fun CalendarAgendaList(entries: List<CalendarEntry>, snapshot: CalendarSnapshot, anchor: LocalDate, today: LocalDate, onOpen: (CalendarEntry) -> Unit, bottom: Dp) {
+private fun CalendarAgendaList(entries: List<CalendarEntry>, snapshot: CalendarSnapshot, anchor: LocalDate, today: LocalDate, onOpen: (CalendarEntry) -> Unit,
+                               onLoadMore: () -> Unit, bottom: Dp) {
     val start = if (anchor.month == today.month && anchor.year == today.year) today else anchor.withDayOfMonth(1)
     val end = LocalDate.parse(snapshot.to)
     val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }
         .map { day -> day to CalendarDayLayout.sortedForDay(entries.filter { it.touches(day) }) }
         .filter { (day, list) -> list.isNotEmpty() || day == today }
         .toList()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = Space.l, end = Space.l, top = Space.s, bottom = bottom + 96.dp)) {
+    val now = Live.clock()
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Space.s, end = Space.l, top = Space.xs, bottom = bottom + 96.dp)) {
+        var lastWeek: LocalDate? = null
         days.forEach { (day, list) ->
+            val monday = day.minusDays((day.dayOfWeek.value - 1).toLong())
+            if (monday != lastWeek) {
+                lastWeek = monday
+                item(key = "week-$monday") {
+                    Text(weekTitle(monday).uppercase(), style = MaterialTheme.typography.labelMedium, color = tones.textSecondary,
+                        modifier = Modifier.padding(start = 64.dp, top = Space.l, bottom = Space.xs).semantics { heading() })
+                }
+            }
             item(key = "day-$day") {
-                Row(Modifier.fillMaxWidth().padding(top = Space.m, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                    CalendarDayBadge(day, today)
-                    Spacer(Modifier.width(Space.m))
-                    Column {
-                        Text(Dates.relativeDay(day, today).let { if (it.length > 7) Dates.long(day, today) else "$it, ${Dates.long(day, today)}" },
-                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        snapshot.holiday(day)?.let { Secondary("Feiertag: $it") }
+                Row(Modifier.fillMaxWidth().padding(top = Space.s)) {
+                    Column(Modifier.width(56.dp)) {
+                        CalendarDayBadge(day, today, Modifier.align(Alignment.CenterHorizontally))
+                        snapshot.holiday(day)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = tones.danger, maxLines = 2,
+                            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (list.isEmpty()) Secondary("Nichts geplant", modifier = Modifier.padding(vertical = Space.s))
+                        val nowIndex = if (day == today) list.indexOfFirst { !it.inHeader && it.start.toLocalTime().isAfter(now) }.let { if (it < 0) list.size else it } else -1
+                        list.forEachIndexed { index, entry ->
+                            if (index == nowIndex) CalendarNowLine()
+                            CalendarAgendaCard(entry, day) { onOpen(entry) }
+                        }
+                        if (nowIndex == list.size && list.isNotEmpty()) CalendarNowLine()
                     }
                 }
             }
-            if (list.isEmpty()) item(key = "empty-$day") { Secondary("Keine Termine", modifier = Modifier.padding(start = 52.dp, bottom = Space.s)) }
-            items(list, key = { "$day-${it.id}" }) { entry -> CalendarEntryRow(entry, day, Modifier.padding(start = 40.dp)) { onOpen(entry) } }
         }
+        item(key = "more") {
+            Box(Modifier.fillMaxWidth().padding(vertical = Space.l), contentAlignment = Alignment.Center) {
+                OutlinedButton(onClick = onLoadMore) { Text("Weitere Termine anzeigen") }
+            }
+        }
+    }
+}
+
+/** Linie mit Punkt für die aktuelle Uhrzeit. */
+@Composable
+private fun CalendarNowLine() {
+    Box(Modifier.fillMaxWidth().height(10.dp).clearAndSetSemantics { contentDescription = "Jetzt" }, contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(2.dp).background(tones.danger))
+        Box(Modifier.offset(x = (-4).dp).size(10.dp).clip(CircleShape).background(tones.danger))
+    }
+}
+
+/** Karte der Übersicht: volle Kalenderfarbe, Schrift mit Kontrast; ganztägige einzeilig, sonst Titel und Zeit. */
+@Composable
+private fun CalendarAgendaCard(entry: CalendarEntry, day: LocalDate, onClick: () -> Unit) {
+    val tint = entry.tint()
+    val invited = entry.occurrence?.myResponse == "needsAction"
+    val declined = entry.occurrence?.myResponse == "declined"
+    val outlined = invited || declined
+    val text = if (outlined) tint else entry.textOnTint()
+    val shape = RoundedCornerShape(8.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(if (outlined) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
+        .then(if (outlined) Modifier.border(1.5.dp, tint, shape) else Modifier)
+        .clickable(onClick = onClick).padding(horizontal = Space.m, vertical = if (entry.inHeader) 6.dp else Space.s)
+        .semantics(mergeDescendants = true) {}) {
+        Text(entry.title, color = text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+            maxLines = if (entry.inHeader) 1 else 2, overflow = TextOverflow.Ellipsis, textDecoration = if (declined) TextDecoration.LineThrough else null)
+        if (!entry.inHeader || !entry.allDay) {
+            if (!entry.allDay) Text(entry.timeText(day), color = text.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            entry.subtitle?.let { Text(it, color = text.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        if (invited || entry.pending) Text(listOfNotNull(if (invited) "Einladung" else null, if (entry.pending) "wird übertragen" else null).joinToString(", "),
+            color = text, style = MaterialTheme.typography.labelMedium)
     }
 }
 
 @Composable
-private fun CalendarDayBadge(day: LocalDate, today: LocalDate) {
+private fun CalendarDayBadge(day: LocalDate, today: LocalDate, modifier: Modifier = Modifier, narrow: Boolean = false) {
     val isToday = day == today
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(40.dp)) {
-        Text(Dates.weekdayShort(day).removeSuffix("."), style = MaterialTheme.typography.labelSmall, color = if (isToday) MaterialTheme.colorScheme.primary else tones.textSecondary)
-        Box(Modifier.size(32.dp).clip(CircleShape).background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent), contentAlignment = Alignment.Center) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Text((if (narrow) Dates.weekdayShort(day).take(1) else Dates.weekdayShort(day).removeSuffix(".")).uppercase(), style = MaterialTheme.typography.labelSmall,
+            color = if (isToday) MaterialTheme.colorScheme.primary else tones.textSecondary, maxLines = 1)
+        Box(Modifier.size(36.dp).clip(CircleShape).background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent), contentAlignment = Alignment.Center) {
             Text(day.dayOfMonth.toString(), color = if (isToday) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleMedium)
+                style = MaterialTheme.typography.titleLarge, maxLines = 1)
         }
     }
 }
 
-/** Zeile in Übersicht und Tagesliste: Farbbalken, Titel, Zeit, Ort. */
+/** Zeile in Tagesliste und Suche: Farbbalken, Titel, Zeit, Ort. */
 @Composable
 private fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val tint = entry.tint()
@@ -448,7 +623,7 @@ private fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Mod
         Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(tint))
         Spacer(Modifier.width(Space.m))
         Column(Modifier.weight(1f)) {
-            Text(entry.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val details = listOfNotNull(entry.timeText(day), entry.subtitle, entry.overlay?.let { if (it.layer == "planning") "Baustellenplanung" else "Abwesenheit" },
                 if (invited) "Einladung" else null, if (entry.pending) "wird übertragen" else null)
             Secondary(details.joinToString(", "), maxLines = 2)
@@ -459,26 +634,31 @@ private fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Mod
 
 // Tag, 3 Tage, Woche
 
+private const val BannerLanes = 3
+private val LaneHeight = 22.dp
+
+/**
+ * Zeitraster wie im Google Kalender: oben Wochentag und Tageszahl, darunter ganztägige und mehrtägige Einträge als
+ * durchgehende Balken (höchstens drei Zeilen, sonst „+N“), darunter die Stunden. Überschneidende Termine: fast gleichzeitige
+ * nebeneinander, spätere eingerückt darüber, zu viele als „+N“ (siehe CalendarDayLayout).
+ */
 @Composable
 private fun CalendarTimeGrid(days: List<LocalDate>, entries: List<CalendarEntry>, snapshot: CalendarSnapshot, today: LocalDate,
-                             onOpen: (CalendarEntry) -> Unit, onCreate: (LocalDateTime) -> Unit) {
+                             onOpen: (CalendarEntry) -> Unit, onCreate: (LocalDateTime) -> Unit, onMore: (LocalDate) -> Unit) = LimitedFontScale {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     LaunchedEffect(Unit) { scroll.scrollTo(with(density) { (HourHeight * 7).roundToPx() }) }
     Column(Modifier.fillMaxSize()) {
-        // Kopf: Wochentag, Datum, ganztägige und mehrtägige Einträge.
-        Row(Modifier.fillMaxWidth().padding(end = Space.s)) {
+        Row(Modifier.fillMaxWidth().padding(end = Space.s, top = Space.xs)) {
             Spacer(Modifier.width(Gutter))
             days.forEach { day ->
-                Column(Modifier.weight(1f).padding(horizontal = 1.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CalendarDayBadge(day, today)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CalendarDayBadge(day, today, narrow = days.size > 3)
                     snapshot.holiday(day)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = tones.danger, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    val banners = CalendarDayLayout.sortedForDay(entries.filter { it.inHeader && it.touches(day) })
-                    banners.take(2).forEach { entry -> CalendarChip(entry, Modifier.fillMaxWidth().padding(top = 2.dp)) { onOpen(entry) } }
-                    if (banners.size > 2) Text("+${banners.size - 2} weitere", style = MaterialTheme.typography.labelSmall, color = tones.textSecondary)
                 }
             }
         }
+        CalendarBanners(days, entries.filter { entry -> entry.inHeader && days.any { entry.touches(it) } }, onOpen, onMore)
         HorizontalDivider(color = tones.separator)
         Row(Modifier.fillMaxSize().verticalScroll(scroll).padding(end = Space.s)) {
             Column(Modifier.width(Gutter)) {
@@ -504,12 +684,19 @@ private fun CalendarTimeGrid(days: List<LocalDate>, entries: List<CalendarEntry>
                     Box(Modifier.fillMaxHeight().width(1.dp).background(tones.separator))
                     val dayEntries = entries.filter { !it.inHeader && it.touches(day) }
                     val byId = dayEntries.associateBy { it.id }
-                    CalendarDayLayout.layout(dayEntries, day).forEach { placement ->
-                        val entry = byId[placement.id] ?: return@forEach
+                    // Wie im Google Kalender: lesbare Breite, spätere Termine eingerückt darüber, der Rest als „+N“.
+                    CalendarDayLayout.layout(dayEntries, day, CalendarDayLayout.maxColumns(width.value), (14f / width.value).coerceAtMost(0.2f)).forEach { placement ->
                         val top = HourHeight * (placement.startMinute / 60f)
-                        val height = HourHeight * ((placement.endMinute - placement.startMinute) / 60f)
-                        CalendarBlock(entry, day, Modifier.offset(x = width * placement.leadingFraction, y = top)
-                            .width(width * placement.widthFraction).height(height).padding(end = 1.dp, bottom = 1.dp)) { onOpen(entry) }
+                        val height = HourHeight * ((placement.endMinute - placement.startMinute) / 60f) - 1.dp
+                        val place = Modifier.offset(x = width * placement.leadingFraction, y = top)
+                            .width(width * placement.widthFraction - 1.dp).height(height)
+                        if (placement.isMore) {
+                            val hidden = placement.more.mapNotNull { byId[it] }
+                            CalendarMoreBlock(hidden, place) { onMore(day) }
+                        } else {
+                            val entry = byId[placement.id] ?: return@forEach
+                            CalendarBlock(entry, day, placement.endMinute - placement.startMinute, cascaded = placement.depth > 0, modifier = place) { onOpen(entry) }
+                        }
                     }
                     if (day == today) {
                         val now = Live.clock()
@@ -523,81 +710,235 @@ private fun CalendarTimeGrid(days: List<LocalDate>, entries: List<CalendarEntry>
     }
 }
 
-/** Termin im Raster: Termine gefüllt, Einladungen umrandet, Ebenen hell mit Rand. */
+/** Kopfzeile des Rasters: ganztägige und mehrtägige Einträge als durchgehende Balken. */
 @Composable
-private fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modifier, onClick: () -> Unit) {
-    val tint = entry.tint()
-    val outlined = entry.isOverlay || entry.occurrence?.myResponse == "needsAction"
-    val shape = RoundedCornerShape(6.dp)
-    Column(modifier.clip(shape)
-        .background(if (outlined) tones.card else tint)
-        .then(if (outlined) Modifier.border(BorderStroke(1.dp, tint), shape) else Modifier)
-        .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 2.dp)
-        .semantics { contentDescription = "${entry.title}, ${entry.timeText(day)}" }) {
-        val text = if (outlined) tint else Color.White
-        Text(entry.title, color = text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
-        Text(entry.timeText(day), color = text.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun CalendarBanners(days: List<LocalDate>, header: List<CalendarEntry>, onOpen: (CalendarEntry) -> Unit, onMore: (LocalDate) -> Unit) {
+    if (header.isEmpty()) return
+    val bars = CalendarDayLayout.bars(header, days)
+    val byId = header.associateBy { it.id }
+    val overflowing = days.indices.map { index -> bars.any { it.first <= index && it.last >= index && it.lane >= BannerLanes } }
+    val visible = bars.filter { bar -> bar.lane < BannerLanes - 1 || (bar.lane == BannerLanes - 1 && (bar.first..bar.last).none { overflowing[it] }) }
+    val lanes = minOf(BannerLanes, (bars.maxOfOrNull { it.lane } ?: 0) + 1)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(LaneHeight * lanes + 4.dp).padding(start = Gutter, end = Space.s)) {
+        val column = maxWidth / days.size
+        visible.forEach { bar ->
+            val entry = byId[bar.id] ?: return@forEach
+            CalendarChip(entry, Modifier.offset(x = column * bar.first + 1.dp, y = LaneHeight * bar.lane).width(column * (bar.last - bar.first + 1) - 2.dp)
+                .height(LaneHeight - 3.dp)) { onOpen(entry) }
+        }
+        days.forEachIndexed { index, day ->
+            val hidden = bars.count { it.first <= index && it.last >= index } - visible.count { it.first <= index && it.last >= index }
+            if (hidden > 0) {
+                Text("+$hidden", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary, textAlign = TextAlign.Center,
+                    modifier = Modifier.offset(x = column * index, y = LaneHeight * (BannerLanes - 1)).width(column).height(LaneHeight - 3.dp)
+                        .clickable { onMore(day) }.semantics { contentDescription = "$hidden weitere ganztägige Einträge" })
+            }
+        }
     }
 }
 
-/** Schmale Zeile (Monat, ganztägig). */
+/**
+ * Bricht nur an Wortgrenzen um, nie mitten im Wort: jedes Wort ist ein eigener, nicht umbrechender Text. Passt ein Wort
+ * allein nicht in die Breite, endet es mit „…“. Zeilen, die nicht in [maxLines] passen, entfallen; das nächste Wort zeigt
+ * dann, wenn Platz ist, seinen Anfang mit „…“.
+ */
+@Composable
+private fun CalendarWordWrap(words: List<String>, maxLines: Int, color: Color, decoration: TextDecoration?) {
+    Layout(content = {
+        words.forEach {
+            Text(it, color = color, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                overflow = TextOverflow.Ellipsis, textDecoration = decoration)
+        }
+    }) { measurables, constraints ->
+        val maxWidth = constraints.maxWidth
+        val space = 3.dp.roundToPx()
+        val minRest = 18.dp.roundToPx()
+        val rows = mutableListOf<MutableList<Pair<Int, Int>>>()
+        var current = mutableListOf<Pair<Int, Int>>()
+        var used = 0
+        var done = false
+        measurables.forEachIndexed { index, measurable ->
+            if (done) return@forEachIndexed
+            val width = measurable.maxIntrinsicWidth(Constraints.Infinity)
+            if (current.isNotEmpty() && used + space + width > maxWidth) {
+                if (rows.size + 1 >= maxLines) {
+                    val rest = maxWidth - used - space
+                    if (rest >= minRest) current.add(index to rest)
+                    done = true
+                    return@forEachIndexed
+                }
+                rows += current
+                current = mutableListOf()
+                used = 0
+            }
+            val fitted = minOf(width, maxWidth)
+            used = if (current.isEmpty()) fitted else used + space + fitted
+            current.add(index to fitted)
+        }
+        if (current.isNotEmpty()) rows += current
+        val placed = rows.map { row -> row.map { (index, width) -> measurables[index].measure(Constraints(maxWidth = width.coerceAtLeast(0))) } }
+        val lineHeight = placed.firstOrNull()?.firstOrNull()?.height ?: 0
+        layout(maxWidth, lineHeight * placed.size) {
+            placed.forEachIndexed { row, items ->
+                var x = 0
+                items.forEach { placeable ->
+                    placeable.placeRelative(x, row * lineHeight)
+                    x += placeable.width + space
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Termin im Raster: volle Kalenderfarbe, Titel fett oben links in Kontrastschrift. Kurze Termine als eine Zeile
+ * „Titel, 9:00“; längere mit Titel (Umbruch nur an Wortgrenzen), darunter „9:00 bis 10:30“ und, wenn Platz ist, der Ort.
+ * Unter 24 dp Breite nur die Farbe. Eingerückt darübergelegte Termine haben einen dünnen Rand in Hintergrundfarbe.
+ * Der vollständige Text steht im Detail und für TalkBack.
+ */
+@Composable
+private fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, cascaded: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val tint = entry.tint()
+    val invited = entry.occurrence?.myResponse == "needsAction"
+    val declined = entry.occurrence?.myResponse == "declined"
+    val outlined = invited || declined
+    val shape = RoundedCornerShape(6.dp)
+    val text = if (outlined) tint else entry.textOnTint()
+    val decoration = if (declined) TextDecoration.LineThrough else null
+    val lineHeight = with(LocalDensity.current) { 15.sp.toDp() }
+    BoxWithConstraints(modifier.clip(shape)
+        .background(if (outlined) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
+        .then(when {
+            outlined -> Modifier.border(BorderStroke(1.5.dp, tint), shape)
+            cascaded -> Modifier.border(BorderStroke(1.dp, tones.card), shape)
+            else -> Modifier
+        })
+        .clickable(onClick = onClick)
+        .clearAndSetSemantics { contentDescription = listOfNotNull(entry.title, entry.timeText(day), entry.subtitle).joinToString(", ") }) {
+        val width = maxWidth
+        val rows = ((maxHeight - 4.dp) / lineHeight).toInt().coerceAtLeast(1)
+        val single = CalendarDayLayout.textLines(minutes) == 1 || rows < 2
+        val padding = if (width < 50.dp) 3.dp else 5.dp
+        when {
+            width < CalendarDayLayout.COLOR_ONLY_WIDTH.dp -> Unit
+            single -> Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(entry.title) }
+                    if (width >= 70.dp) append(", ${entry.start.toLocalTime()}")
+                },
+                color = text, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                textDecoration = decoration, modifier = Modifier.padding(horizontal = padding, vertical = 1.dp),
+            )
+            else -> Column(Modifier.padding(horizontal = padding, vertical = 2.dp)) {
+                val showTime = width >= 44.dp
+                val showSubtitle = showTime && CalendarDayLayout.textLines(minutes) >= 3 && entry.subtitle != null && rows >= 4
+                val titleRows = (rows - (if (showTime) 1 else 0) - (if (showSubtitle) 1 else 0)).coerceAtLeast(1)
+                CalendarWordWrap(entry.title.split(' ').filter { it.isNotBlank() }, titleRows, text, decoration)
+                if (showTime) Text(entry.timeText(day), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false,
+                    overflow = TextOverflow.Ellipsis)
+                if (showSubtitle) Text(entry.subtitle.orEmpty(), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,
+                    softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** Sammelkachel „+N“ für Termine, die nicht mehr lesbar nebeneinander passen; Tippen zeigt alle Termine des Tages. */
+@Composable
+private fun CalendarMoreBlock(hidden: List<CalendarEntry>, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(modifier.clip(shape).background(tones.fillStrong).border(1.dp, tones.separator, shape).clickable(onClick = onClick)
+        .clearAndSetSemantics { contentDescription = "${hidden.size} weitere Termine: ${hidden.joinToString(", ") { it.title }}" }
+        .padding(top = 3.dp), contentAlignment = Alignment.TopCenter) {
+        Text("+${hidden.size}", fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+            color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** Große Systemschrift: Raster und Monat bleiben lesbar (höchstens 130 %); voller Text im Detail und für TalkBack. */
+@Composable
+private fun LimitedFontScale(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)), content = content)
+}
+
+/** Einzeiliger Chip bzw. Balken (Monat, Kopfzeile): volle Kalenderfarbe, Text am Rand abgeschnitten statt umbrochen. */
 @Composable
 private fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val tint = entry.tint()
-    val outlined = entry.isOverlay || entry.occurrence?.myResponse == "needsAction"
+    val invited = entry.occurrence?.myResponse == "needsAction"
     val shape = RoundedCornerShape(4.dp)
-    Text(
-        (if (!entry.allDay && !entry.isBanner) entry.start.toLocalTime().toString() + " " else "") + entry.title,
-        color = if (outlined) tint else Color.White, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.height(16.dp).clip(shape).background(if (outlined) tones.card else tint)
-            .then(if (outlined) Modifier.border(1.dp, tint, shape) else Modifier)
-            .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 1.dp),
-    )
+    Box(modifier.clip(shape).background(if (invited) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
+        .then(if (invited) Modifier.border(1.dp, tint, shape) else Modifier)
+        .clickable(onClick = onClick).clearAndSetSemantics { contentDescription = entry.title }
+        .padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+        Text(entry.title, color = if (invited) tint else entry.textOnTint(), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+    }
 }
 
 // Monat
 
+/**
+ * Monatsraster wie im Google Kalender: mehrtägige Einträge als durchgehende Balken je Woche, Einzeltermine als einzeilige
+ * farbige Chips (am Rand abgeschnitten, nie umbrochen), bei Überlauf „+N“. Heute als gefüllter Kreis.
+ */
 @Composable
 private fun CalendarMonthGrid(anchor: LocalDate, entries: List<CalendarEntry>, snapshot: CalendarSnapshot, today: LocalDate,
-                              onOpen: (CalendarEntry) -> Unit, onDay: (LocalDate) -> Unit, onMore: (LocalDate) -> Unit) {
+                              onOpen: (CalendarEntry) -> Unit, onDay: (LocalDate) -> Unit, onMore: (LocalDate) -> Unit) = LimitedFontScale {
     val days = CalendarGrid.monthDays(anchor)
-    Column(Modifier.fillMaxSize().padding(horizontal = Space.s).padding(bottom = Space.s)) {
+    Column(Modifier.fillMaxSize().padding(bottom = Space.s)) {
         Row(Modifier.fillMaxWidth()) {
-            listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach {
-                Text(it, Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = tones.textSecondary,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            listOf("M", "D", "M", "D", "F", "S", "S").forEach {
+                Text(it, Modifier.weight(1f).padding(vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium,
+                    color = tones.textSecondary, textAlign = TextAlign.Center)
             }
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cellHeight = maxHeight / 6
-            // Platz für Datum (20 dp und Abstand), je Zeile 18 dp (16 dp Zeile, 2 dp Abstand); die letzte Zeile ist ggf. „+n weitere“.
-            val capacity = ((cellHeight - 26.dp) / 18.dp).toInt().coerceAtLeast(1)
+            val column = maxWidth / 7
+            val dayHeader = 24.dp
+            val lane = 18.dp
+            val capacity = ((cellHeight - dayHeader) / lane).toInt().coerceAtLeast(1)
             Column {
                 days.chunked(7).forEach { week ->
-                    Row(Modifier.fillMaxWidth().height(cellHeight)) {
-                        week.forEach { day ->
-                            val inMonth = day.month == anchor.month
-                            val list = entries.filter { it.touches(day) }
-                            val (shown, more) = CalendarDayLayout.monthCell(list, capacity)
-                            Column(Modifier.weight(1f).fillMaxHeight().border(0.5.dp, tones.separator)
-                                .background(if (inMonth) tones.card else tones.fill).clickable { onDay(day) }.padding(2.dp)) {
+                    val weekEntries = entries.filter { entry -> week.any { entry.touches(it) } }
+                    val bars = CalendarDayLayout.bars(weekEntries, week)
+                    val byId = weekEntries.associateBy { it.id }
+                    val overflowing = week.indices.map { index -> bars.any { it.first <= index && it.last >= index && it.lane >= capacity } }
+                    val visible = bars.filter { bar -> bar.lane < capacity - 1 || (bar.lane == capacity - 1 && (bar.first..bar.last).none { overflowing[it] }) }
+                    Box(Modifier.fillMaxWidth().height(cellHeight).clip(RoundedCornerShape(0.dp))) {
+                        Row(Modifier.fillMaxSize()) {
+                            week.forEach { day ->
+                                val inMonth = day.month == anchor.month
                                 val isToday = day == today
-                                Box(Modifier.size(20.dp).clip(CircleShape).background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                    .align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {
-                                    Text(day.dayOfMonth.toString(), fontSize = 11.sp,
-                                        color = when {
-                                            isToday -> MaterialTheme.colorScheme.onPrimary
-                                            snapshot.holiday(day) != null -> tones.danger
-                                            inMonth -> MaterialTheme.colorScheme.onSurface
-                                            else -> tones.textTertiary
-                                        })
+                                Box(Modifier.weight(1f).fillMaxHeight().border(0.5.dp, tones.separator).background(if (inMonth) tones.card else tones.fill)
+                                    .clickable { onDay(day) }.semantics { contentDescription = Dates.long(day, today) }, contentAlignment = Alignment.TopCenter) {
+                                    Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(day.dayOfMonth.toString(), fontSize = 11.sp, maxLines = 1,
+                                            color = when {
+                                                isToday -> MaterialTheme.colorScheme.onPrimary
+                                                snapshot.holiday(day) != null -> tones.danger
+                                                inMonth -> MaterialTheme.colorScheme.onSurface
+                                                else -> tones.textTertiary
+                                            })
+                                    }
                                 }
-                                shown.forEach { entry -> CalendarChip(entry, Modifier.fillMaxWidth().padding(top = 2.dp)) { onOpen(entry) } }
-                                if (more > 0) {
-                                    Text("+$more weitere", fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium, maxLines = 1,
-                                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(16.dp).clickable { onMore(day) }.padding(start = 2.dp))
-                                }
+                            }
+                        }
+                        visible.forEach { bar ->
+                            val entry = byId[bar.id] ?: return@forEach
+                            CalendarChip(entry, Modifier.offset(x = column * bar.first + 1.dp, y = dayHeader + lane * bar.lane)
+                                .width(column * (bar.last - bar.first + 1) - 2.dp).height(lane - 2.dp)) { onOpen(entry) }
+                        }
+                        week.forEachIndexed { index, day ->
+                            val hidden = bars.count { it.first <= index && it.last >= index } - visible.count { it.first <= index && it.last >= index }
+                            if (hidden > 0) {
+                                Text("+$hidden", fontSize = 11.sp, lineHeight = 14.sp, color = tones.textSecondary, fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center, maxLines = 1,
+                                    modifier = Modifier.offset(x = column * index, y = dayHeader + lane * (capacity - 1)).width(column).height(lane - 2.dp)
+                                        .clickable { onMore(day) }.semantics { contentDescription = "$hidden weitere Termine" })
                             }
                         }
                     }
@@ -610,9 +951,33 @@ private fun CalendarMonthGrid(anchor: LocalDate, entries: List<CalendarEntry>, s
 // Blätter
 
 @Composable
-private fun CalendarFilterSheet(snapshot: CalendarSnapshot, onHidden: (String, Boolean) -> Unit, onFilter: (String) -> Unit) {
+private fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode, onMode: (CalendarMode) -> Unit, onHidden: (String, Boolean) -> Unit,
+                                onFilter: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = 32.dp)) {
-        Text("Kalender und Ebenen", style = MaterialTheme.typography.titleLarge)
+        Text("Ansichten und Kalender", style = MaterialTheme.typography.titleLarge)
+        // Ansichten wie im Seitenmenü des Google Kalenders.
+        Column(Modifier.padding(vertical = Space.s)) {
+            CalendarMode.entries.forEach { option ->
+                val selected = option == mode
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .clickable { onMode(option) }.padding(horizontal = Space.m, vertical = Space.m)
+                    .semantics { this.selected = selected }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(when (option) {
+                        CalendarMode.Agenda -> Icons.AutoMirrored.Filled.ViewList
+                        CalendarMode.Day -> Icons.Filled.ViewDay
+                        CalendarMode.ThreeDays -> Icons.Filled.ViewColumn
+                        CalendarMode.Week -> Icons.Filled.ViewWeek
+                        CalendarMode.Month -> Icons.Filled.CalendarViewMonth
+                    }, null, tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else tones.textSecondary)
+                    Spacer(Modifier.width(Space.l))
+                    Text(if (option == CalendarMode.Agenda) "Terminübersicht" else option.title, style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+        HorizontalDivider(color = tones.separator)
         GroupLabel("Kalender", Modifier.padding(start = 0.dp))
         snapshot.calendars.sortedWith(compareBy({ if (it.kind == "personal") 0 else 1 }, { it.sortOrder })).forEach { info ->
             val tint = parseColor(info.shownColor) ?: MaterialTheme.colorScheme.primary
@@ -633,7 +998,7 @@ private fun CalendarFilterSheet(snapshot: CalendarSnapshot, onHidden: (String, B
                     colors = CheckboxDefaults.colors(checkedColor = tint, uncheckedColor = tint))
                 Column(Modifier.weight(1f)) {
                     Text(layer.name, style = MaterialTheme.typography.bodyLarge)
-                    Secondary(if (layer.key == "planning") "Einsätze aus der Planung, nur lesen" else "Urlaub und Abwesenheiten, nur lesen")
+                    Secondary(if (layer.key == "planning") "Einsätze aus der Planung, nur lesen" else "Urlaub und Krankheit, nur lesen")
                 }
             }
             if (layer.key == "planning" && !layer.hidden && layer.canSeeAll) {
@@ -715,82 +1080,186 @@ private fun DetailLine(icon: androidx.compose.ui.graphics.vector.ImageVector, te
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * Suche als Vollbild wie im Google Kalender: Zurück und Suchfeld oben, Tastatur sofort offen, Treffer als Terminliste
+ * (mit Verbindung über den Server, sonst im gespeicherten Zeitraum).
+ */
+@Composable
+private fun CalendarSearchDialog(demo: Boolean, onClose: () -> Unit, search: suspend (String) -> List<CalendarEntry>, onOpen: (CalendarEntry) -> Unit) {
+    var query by remember { mutableStateOf(if (demo) "Estrich" else "") }
+    var results by remember { mutableStateOf<List<CalendarEntry>?>(null) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(query) {
+        if (query.trim().length < 2) { results = null; return@LaunchedEffect }
+        delay(250)
+        results = search(query)
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Space.xs, vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
+                    TextField(query, { query = it }, placeholder = { Text("Suchen") }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
+                        colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
+                        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Suchbegriff löschen") } })
+                }
+                HorizontalDivider(color = tones.separator)
+                val found = results
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s)) {
+                    if (found != null && found.isEmpty()) item { Secondary("Keine Termine gefunden", modifier = Modifier.padding(Space.m)) }
+                    found.orEmpty().groupBy { it.start.toLocalDate() }.toSortedMap().forEach { (day, list) ->
+                        item(key = "h-$day") {
+                            Text(Dates.long(day), style = MaterialTheme.typography.titleSmall, color = tones.textSecondary,
+                                modifier = Modifier.padding(top = Space.m, bottom = Space.xs).semantics { heading() })
+                        }
+                        items(list, key = { "$day-${it.id}" }) { entry -> CalendarEntryRow(entry, day) { onOpen(entry) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Neuer Termin bzw. Termin bearbeiten wie im Google Kalender: X links, „Speichern“ rechts, großes Titelfeld (sofort
+ * fokussiert), Art als Chips, Ganztägig, Beginn und Ende mit Datum links und Uhrzeit rechts, „Weitere Optionen“, darunter
+ * Zeilen mit Symbol für Teilnehmer, Ort, Erinnerungen (Standard 30 Minuten vorher), Farbe und Beschreibung.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CalendarEditorSheet(initial: CalendarEventDraft, editing: Boolean, snapshot: CalendarSnapshot?, onCancel: () -> Unit, onSave: (CalendarEventDraft) -> Unit) {
     var draft by remember(initial) { mutableStateOf(initial) }
     var choosingCalendar by remember { mutableStateOf(false) }
     var choosingRepeat by remember { mutableStateOf(false) }
+    var choosingReminder by remember { mutableStateOf(false) }
+    var showsMore by remember { mutableStateOf(editing) }
     var pickingDate by remember { mutableStateOf<Boolean?>(null) }
     var pickingTime by remember { mutableStateOf<Boolean?>(null) }
     val calendars = snapshot?.writableCalendars.orEmpty()
     val calendar = calendars.firstOrNull { it.id.equals(draft.calendarId, ignoreCase = true) }
     val singleOfSeries = draft.seriesId != null
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (!editing) runCatching { titleFocus.requestFocus() } }
+    val kinds = listOf("appointment" to "Termin", "siteVisit" to "Baustelle", "vacation" to "Abwesenheit")
+    val colors = listOf("#0A6ED1", "#188918", "#C0399F", "#6C32A9", "#E9730C", "#7A5B45", "#D04343", "#0F828F")
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(Space.m)) {
+        verticalArrangement = Arrangement.spacedBy(Space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onCancel) { Text("Abbrechen") }
-            Text(if (editing) "Termin bearbeiten" else "Neuer Termin", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Button(onClick = { onSave(draft) }) { Text("Sichern") }
+            IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "Abbrechen") }
+            Spacer(Modifier.weight(1f))
+            Button(onClick = { onSave(draft) }) { Text("Speichern") }
         }
-        OutlinedTextField(draft.title, { draft = draft.copy(title = it) }, label = { Text("Titel") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Box {
-            OutlinedButton(onClick = { choosingCalendar = true }, modifier = Modifier.fillMaxWidth()) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(calendar?.shownColor) ?: MaterialTheme.colorScheme.primary))
-                Spacer(Modifier.width(Space.s))
-                Text(calendar?.name ?: "Kalender wählen", modifier = Modifier.weight(1f))
-            }
-            DropdownMenu(choosingCalendar, onDismissRequest = { choosingCalendar = false }) {
-                calendars.forEach { info ->
-                    DropdownMenuItem(text = { Text(info.name) }, onClick = { draft = draft.copy(calendarId = info.id); choosingCalendar = false },
-                        leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(info.shownColor) ?: Color.Gray)) })
-                }
+        TextField(draft.title, { draft = draft.copy(title = it) }, placeholder = { Text("Titel hinzufügen", style = MaterialTheme.typography.headlineSmall) },
+            textStyle = MaterialTheme.typography.headlineSmall, maxLines = 3, modifier = Modifier.fillMaxWidth().focusRequester(titleFocus)
+                .semantics { contentDescription = if (editing) "Titel" else "Titel hinzufügen" },
+            colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            kinds.forEach { (value, label) ->
+                val selected = draft.kind == value || (value == "appointment" && kinds.none { it.first == draft.kind })
+                FilterChip(selected = selected, onClick = { draft = draft.copy(kind = value) }, label = { Text(label) })
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(color = tones.separator)
+        EditorLine(Icons.Filled.Schedule) {
             Text("Ganztägig", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Switch(draft.allDay, { draft = draft.copy(allDay = it) })
         }
         listOf(true, false).forEach { isStart ->
             val value = if (isStart) draft.start else draft.end
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (isStart) "Beginn" else "Ende", Modifier.width(64.dp), style = MaterialTheme.typography.bodyLarge)
-                OutlinedButton(onClick = { pickingDate = isStart }) { Text(Dates.relativeDay(value.toLocalDate()).let { if (it.contains(",")) Dates.date(value.toLocalDate()) else it }) }
-                if (!draft.allDay) {
-                    Spacer(Modifier.width(Space.s))
-                    OutlinedButton(onClick = { pickingTime = isStart }) { Text(value.toLocalTime().toString()) }
-                }
+            EditorLine(null) {
+                Text(value.toLocalDate().format(editorDay).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f).clickable { pickingDate = isStart }.padding(vertical = Space.s)
+                        .semantics { contentDescription = (if (isStart) "Beginn, " else "Ende, ") + Dates.long(value.toLocalDate()) })
+                if (!draft.allDay) Text(value.toLocalTime().toString(), style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.clickable { pickingTime = isStart }.padding(Space.s)
+                        .semantics { contentDescription = (if (isStart) "Beginn um " else "Ende um ") + value.toLocalTime() })
             }
         }
-        OutlinedTextField(draft.location, { draft = draft.copy(location = it) }, label = { Text("Ort") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        if (!singleOfSeries) {
-            Box {
-                val frequency = draft.recurrence?.frequency ?: "none"
-                OutlinedButton(onClick = { choosingRepeat = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Repeat, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(Space.s))
-                    Text(repeatText(frequency), modifier = Modifier.weight(1f))
+        if (!showsMore) {
+            TextButton(onClick = { showsMore = true }, modifier = Modifier.padding(start = 32.dp)) { Text("Weitere Optionen", color = tones.textSecondary) }
+        } else {
+            EditorLine(Icons.Filled.Event) {
+                Box(Modifier.weight(1f)) {
+                    Row(Modifier.clickable { choosingCalendar = true }.padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(calendar?.shownColor) ?: MaterialTheme.colorScheme.primary))
+                        Spacer(Modifier.width(Space.s))
+                        Text(calendar?.name ?: "Kalender wählen", style = MaterialTheme.typography.bodyLarge)
+                    }
+                    DropdownMenu(choosingCalendar, onDismissRequest = { choosingCalendar = false }) {
+                        calendars.forEach { info ->
+                            DropdownMenuItem(text = { Text(info.name) }, onClick = { draft = draft.copy(calendarId = info.id); choosingCalendar = false },
+                                leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(info.shownColor) ?: Color.Gray)) })
+                        }
+                    }
                 }
-                DropdownMenu(choosingRepeat, onDismissRequest = { choosingRepeat = false }) {
-                    listOf("none", "daily", "weekly", "monthly", "yearly").forEach { option ->
-                        DropdownMenuItem(text = { Text(repeatText(option)) }, onClick = {
-                            draft = draft.copy(recurrence = if (option == "none") null else CalendarRecurrence(option))
-                            choosingRepeat = false
+            }
+            if (!singleOfSeries) EditorLine(Icons.Filled.Repeat) {
+                Box(Modifier.weight(1f)) {
+                    Text(repeatText(draft.recurrence?.frequency ?: "none"), style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.clickable { choosingRepeat = true }.padding(vertical = Space.s))
+                    DropdownMenu(choosingRepeat, onDismissRequest = { choosingRepeat = false }) {
+                        listOf("none", "daily", "weekly", "monthly", "yearly").forEach { option ->
+                            DropdownMenuItem(text = { Text(repeatText(option)) }, onClick = {
+                                draft = draft.copy(recurrence = if (option == "none") null else CalendarRecurrence(option))
+                                choosingRepeat = false
+                            })
+                        }
+                    }
+                }
+            }
+            EditorLine(Icons.Filled.Lock) {
+                Text("Privat", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(draft.kind == "private", { draft = draft.copy(kind = if (it) "private" else "appointment") })
+            }
+        }
+        HorizontalDivider(color = tones.separator)
+        EditorLine(Icons.Filled.Groups) {
+            Secondary(if (draft.participantUserIds.isEmpty() && draft.externalAttendees.isEmpty()) "Teilnehmer und Einladungen per E-Mail in der Weboberfläche"
+                else "${draft.participantUserIds.size + draft.externalAttendees.size} Teilnehmer, Pflege in der Weboberfläche")
+        }
+        EditorLine(Icons.Filled.LocationOn) {
+            TextField(draft.location, { draft = draft.copy(location = it) }, placeholder = { Text("Ort hinzufügen") }, singleLine = true,
+                modifier = Modifier.weight(1f), colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
+        }
+        HorizontalDivider(color = tones.separator)
+        draft.reminderMinutes.forEach { minutes ->
+            EditorLine(Icons.Filled.Notifications) {
+                Text(CalendarReminders.text(minutes), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                IconButton(onClick = { draft = draft.copy(reminderMinutes = draft.reminderMinutes - minutes) }) { Icon(Icons.Filled.Close, "Erinnerung entfernen") }
+            }
+        }
+        if (draft.reminderMinutes.size < 5) EditorLine(if (draft.reminderMinutes.isEmpty()) Icons.Filled.Notifications else null) {
+            Box {
+                Text("Weitere Erinnerung hinzufügen", style = MaterialTheme.typography.bodyLarge, color = tones.textSecondary,
+                    modifier = Modifier.clickable { choosingReminder = true }.padding(vertical = Space.s))
+                DropdownMenu(choosingReminder, onDismissRequest = { choosingReminder = false }) {
+                    CalendarReminders.minutes.filter { it !in draft.reminderMinutes }.forEach { minutes ->
+                        DropdownMenuItem(text = { Text(CalendarReminders.text(minutes)) }, onClick = {
+                            draft = draft.copy(reminderMinutes = (draft.reminderMinutes + minutes).sorted())
+                            choosingReminder = false
                         })
                     }
                 }
             }
         }
-        Text("Erinnerung", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            CalendarReminders.minutes.forEach { minutes ->
-                val selected = minutes in draft.reminderMinutes
-                FilterChip(selected = selected, onClick = {
-                    draft = draft.copy(reminderMinutes = if (selected) draft.reminderMinutes - minutes else (draft.reminderMinutes + minutes).sorted())
-                }, label = { Text(CalendarReminders.text(minutes)) })
+        HorizontalDivider(color = tones.separator)
+        EditorLine(Icons.Filled.Palette) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = draft.color == null, onClick = { draft = draft.copy(color = null) }, label = { Text("Kalenderfarbe") })
+                colors.forEach { hex ->
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(parseColor(hex) ?: Color.Gray).clickable { draft = draft.copy(color = hex) }
+                        .semantics { contentDescription = "Farbe $hex"; selected = draft.color.equals(hex, ignoreCase = true) },
+                        contentAlignment = Alignment.Center) {
+                        if (draft.color.equals(hex, ignoreCase = true)) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                }
             }
         }
-        OutlinedTextField(draft.notes, { draft = draft.copy(notes = it) }, label = { Text("Beschreibung") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        EditorLine(Icons.AutoMirrored.Filled.Notes) {
+            TextField(draft.notes, { draft = draft.copy(notes = it) }, placeholder = { Text("Beschreibung hinzufügen") }, minLines = 2,
+                modifier = Modifier.weight(1f), colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent))
+        }
         draft.validate()?.takeIf { draft.title.isNotBlank() }?.let { Text(it, color = tones.danger) }
     }
 
@@ -828,6 +1297,17 @@ private fun CalendarEditorSheet(initial: CalendarEventDraft, editing: Boolean, s
                 }) { Text("Übernehmen") }
             },
             dismissButton = { TextButton(onClick = { pickingTime = null }) { Text("Abbrechen") } })
+    }
+}
+
+private val editorDay = DateTimeFormatter.ofPattern("EEEE, d. MMM", Dates.german)
+
+/** Zeile im Formular: Symbol links (oder Einzug), Inhalt rechts. */
+@Composable
+private fun EditorLine(icon: androidx.compose.ui.graphics.vector.ImageVector?, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(40.dp)) { if (icon != null) Icon(icon, null, tint = tones.textSecondary) }
+        content()
     }
 }
 

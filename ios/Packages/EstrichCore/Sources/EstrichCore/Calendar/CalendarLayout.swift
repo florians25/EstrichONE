@@ -88,7 +88,8 @@ public enum LocalDateTime {
     }
 }
 
-/// Anordnung im Zeitraster wie im Google Kalender: Überschneidende Termine stehen nebeneinander, jeder so breit wie möglich.
+/// Anordnung im Zeitraster wie im Google Kalender: Fast gleichzeitig beginnende Termine stehen nebeneinander, deutlich
+/// später beginnende werden eingerückt darübergelegt (Kaskade), zu viele parallele werden zu „+N“ zusammengefasst.
 public enum CalendarDayLayout {
     public struct Placement: Equatable, Sendable {
         public let id: String
@@ -99,22 +100,77 @@ public enum CalendarDayLayout {
         public let column: Int
         public let columns: Int
         public let span: Int
+        /// Lage in der Tagesspalte (Anteile der Breite).
+        public let leadingFraction: Double
+        public let widthFraction: Double
+        /// Kaskadenebene: höhere Ebenen liegen darüber.
+        public var depth = 0
+        /// Nicht leer: Sammelkachel „+N“ für Termine, die nicht mehr lesbar nebeneinander passen (Tippen zeigt sie alle).
+        public var more: [String] = []
 
-        public var leadingFraction: Double { Double(column) / Double(columns) }
-        public var widthFraction: Double { Double(span) / Double(columns) }
+        public var isMore: Bool { !more.isEmpty }
     }
 
-    /// Mindesthöhe in Minuten, damit kurze Termine lesbar bleiben.
+    /// Mindesthöhe in Minuten, damit immer eine Textzeile lesbar ist.
     public static let minimumMinutes = 30
 
-    public static func layout(_ entries: [CalendarEntry], day: Date, calendar: Calendar = .current) -> [Placement] {
-        let dayStart = calendar.startOfDay(for: day)
-        struct Item {
-            let id: String
-            let start: Int
-            let end: Int
-            let visualEnd: Int
+    /// Mindestbreite einer Kachel in Punkten; schmaler wird nicht geteilt, sondern zu „+N“ zusammengefasst.
+    public static let minimumTileWidth: Double = 48
+
+    /// Unter dieser Breite (Punkte) zeigt eine Kachel nur noch die Farbe, der Text steht im Detail.
+    public static let colorOnlyWidth: Double = 24
+
+    /// Höchstens so viele Spalten nebeneinander (auch auf breiten Bildschirmen), danach „+N“ wie im Google Kalender.
+    public static let maximumColumns = 4
+
+    /// Beginnt ein Termin mindestens so viele Minuten nach den Terminen, mit denen er sich überschneidet, wird er leicht
+    /// eingerückt darübergelegt statt daneben gestellt: Der Titel des unteren Termins bleibt oben sichtbar, der spätere bleibt breit.
+    public static let cascadeMinutes = 45
+
+    /// Einzug je Kaskadenebene als Anteil der Spaltenbreite; höchstens bis zur halben Breite.
+    public static let cascadeIndent = 0.12
+    static let maximumIndent = 0.5
+
+    /// Spalten, die in eine Tagesspalte der Breite `width` lesbar passen (mindestens 2: eine Kachel und „+N“).
+    public static func maxColumns(width: Double) -> Int { min(maximumColumns, max(2, Int(width / minimumTileWidth))) }
+
+    /// Textzeilen einer Kachel nach Dauer: unter 45 Minuten eine Zeile („Titel, 9:00“), bis 90 Minuten Titel und Zeit, sonst auch der Ort.
+    public static func textLines(minutes: Int) -> Int { minutes < 45 ? 1 : (minutes < 90 ? 2 : 3) }
+
+    struct Item {
+        let id: String
+        let start: Int
+        let end: Int
+        let visualEnd: Int
+    }
+
+    final class Group {
+        let left: Double
+        let depth: Int
+        var members: [(Item, Int)] = []
+        var columnEnds: [Int] = []
+
+        init(left: Double, depth: Int) {
+            self.left = left
+            self.depth = depth
         }
+
+        func add(_ item: Item) {
+            // Erste Spalte, deren letzter Termin schon zu Ende ist.
+            if let index = columnEnds.firstIndex(where: { $0 <= item.start }) {
+                columnEnds[index] = item.visualEnd
+                members.append((item, index))
+            } else {
+                columnEnds.append(item.visualEnd)
+                members.append((item, columnEnds.count - 1))
+            }
+        }
+    }
+
+    /// Ergebnis in Zeichenreihenfolge (Kaskaden zuletzt, also oben).
+    public static func layout(_ entries: [CalendarEntry], day: Date, maxColumns: Int = .max, indent: Double = cascadeIndent,
+                              calendar: Calendar = .current) -> [Placement] {
+        let dayStart = calendar.startOfDay(for: day)
         let items: [Item] = entries.compactMap { entry in
             guard entry.touches(day: day, calendar: calendar), !entry.inHeader(calendar: calendar) else { return nil }
             let start = max(0, Int(entry.start.timeIntervalSince(dayStart) / 60))
@@ -122,48 +178,109 @@ public enum CalendarDayLayout {
             return Item(id: entry.id, start: start, end: end, visualEnd: min(24 * 60, max(end, start + minimumMinutes)))
         }.sorted { ($0.start, -$0.visualEnd, $0.id) < ($1.start, -$1.visualEnd, $1.id) }
 
-        var result: [Placement] = []
-        var cluster: [Item] = []
-        var clusterEnd = -1
+        var groups: [Group] = []
+        var placed: [(Item, Group)] = []
+        for item in items {
+            let active = placed.filter { $0.0.visualEnd > item.start }
+            let recent = active.filter { item.start - $0.0.start < cascadeMinutes }
+            let group: Group
+            if active.isEmpty {
+                group = Group(left: 0, depth: 0)
+                groups.append(group)
+            } else if let latest = recent.max(by: { ($0.0.start, $0.1.depth) < ($1.0.start, $1.1.depth) }) {
+                group = latest.1
+            } else {
+                group = Group(left: min(maximumIndent, (active.map(\.1.left).max() ?? 0) + indent), depth: (active.map(\.1.depth).max() ?? 0) + 1)
+                groups.append(group)
+            }
+            group.add(item)
+            placed.append((item, group))
+        }
 
-        func flush() {
-            guard !cluster.isEmpty else { return }
-            // Spalten der Reihe nach füllen: erste Spalte, deren letzter Termin schon zu Ende ist.
-            var columnEnds: [Int] = []
-            var assigned: [(Item, Int)] = []
-            for item in cluster {
-                if let index = columnEnds.firstIndex(where: { $0 <= item.start }) {
-                    columnEnds[index] = item.visualEnd
-                    assigned.append((item, index))
+        var result: [Placement] = []
+        for group in groups {
+            let groupWidth = 1 - group.left
+            let needed = group.columnEnds.count
+            let limit = maxColumns == .max ? Int.max : max(2, Int(Double(maxColumns) * groupWidth + 0.01))
+            // Zu viele nebeneinander: die ersten Spalten bleiben lesbar, der Rest wird je Zeitabschnitt zu „+N“.
+            let visibleColumns = needed > limit ? limit - 1 : needed
+            let columns = needed > limit ? limit : needed
+            let shown = group.members.filter { $0.1 < visibleColumns }
+            let hidden = group.members.filter { $0.1 >= visibleColumns }.map(\.0).sorted { $0.start < $1.start }
+            var moreGroups: [[Item]] = []
+            for item in hidden {
+                if let last = moreGroups.last, item.start < (last.map(\.visualEnd).max() ?? 0) {
+                    moreGroups[moreGroups.count - 1].append(item)
                 } else {
-                    columnEnds.append(item.visualEnd)
-                    assigned.append((item, columnEnds.count - 1))
+                    moreGroups.append([item])
                 }
             }
-            let columns = columnEnds.count
-            for (item, column) in assigned {
+            let ranges = moreGroups.map { list in (list.map(\.start).min() ?? 0, list.map(\.visualEnd).max() ?? 0) }
+            let unit = groupWidth / Double(columns)
+            for (item, column) in shown {
                 // Nach rechts verbreitern, solange keine Spalte rechts davon zur selben Zeit belegt ist.
                 var span = 1
                 while column + span < columns {
                     let next = column + span
-                    let blocked = assigned.contains { other, otherColumn in
-                        otherColumn == next && other.start < item.visualEnd && other.visualEnd > item.start
-                    }
+                    let blocked = next >= visibleColumns
+                        ? ranges.contains { $0.0 < item.visualEnd && $0.1 > item.start }
+                        : shown.contains { other, otherColumn in otherColumn == next && other.start < item.visualEnd && other.visualEnd > item.start }
                     if blocked { break }
                     span += 1
                 }
-                result.append(Placement(id: item.id, startMinute: item.start, endMinute: item.visualEnd, column: column, columns: columns, span: span))
+                result.append(Placement(id: item.id, startMinute: item.start, endMinute: item.visualEnd, column: column, columns: columns, span: span,
+                                        leadingFraction: group.left + Double(column) * unit, widthFraction: Double(span) * unit, depth: group.depth))
             }
-            cluster = []
-            clusterEnd = -1
+            for (index, list) in moreGroups.enumerated() {
+                result.append(Placement(id: "more:\(dayStart.timeIntervalSince1970):\(ranges[index].0)", startMinute: ranges[index].0,
+                                        endMinute: ranges[index].1, column: visibleColumns, columns: columns, span: 1,
+                                        leadingFraction: group.left + Double(visibleColumns) * unit, widthFraction: unit, depth: group.depth,
+                                        more: list.map(\.id)))
+            }
         }
+        return result.sorted { ($0.depth, $0.startMinute) < ($1.depth, $1.startMinute) }
+    }
 
-        for item in items {
-            if item.start >= clusterEnd { flush() }
-            cluster.append(item)
-            clusterEnd = max(clusterEnd, item.visualEnd)
+    /// Balken in einer Reihe von Tagen (Woche im Monat, Kopfzeile von Tag, 3 Tage und Woche): `first` bis `last` sind
+    /// Indizes in `days`, `lane` die Zeile. Mehrtägige Einträge laufen als ein Balken durch, Einzeltage stehen darunter.
+    public struct Bar: Equatable, Sendable {
+        public let id: String
+        public let first: Int
+        public let last: Int
+        public let lane: Int
+
+        public init(id: String, first: Int, last: Int, lane: Int) {
+            self.id = id
+            self.first = first
+            self.last = last
+            self.lane = lane
         }
-        flush()
+    }
+
+    public static func bars(_ entries: [CalendarEntry], days: [Date], calendar: Calendar = .current) -> [Bar] {
+        let starts = days.map { calendar.startOfDay(for: $0) }
+        let spans: [(entry: CalendarEntry, first: Int, last: Int)] = entries.compactMap { entry in
+            let touched = starts.indices.filter { entry.touches(day: starts[$0], calendar: calendar) }
+            guard let first = touched.first, let last = touched.last else { return nil }
+            return (entry, first, last)
+        }
+        let sorted = spans.sorted { lhs, rhs in
+            let left = (lhs.last - lhs.first, lhs.entry.allDay || lhs.entry.isBanner(calendar: calendar) ? 1 : 0)
+            let right = (rhs.last - rhs.first, rhs.entry.allDay || rhs.entry.isBanner(calendar: calendar) ? 1 : 0)
+            if left != right { return left > right }
+            if lhs.first != rhs.first { return lhs.first < rhs.first }
+            if lhs.entry.start != rhs.entry.start { return lhs.entry.start < rhs.entry.start }
+            return lhs.entry.title.localizedCaseInsensitiveCompare(rhs.entry.title) == .orderedAscending
+        }
+        var lanes: [[ClosedRange<Int>]] = []
+        var result: [Bar] = []
+        for span in sorted {
+            let range = span.first ... span.last
+            let lane = lanes.firstIndex { taken in !taken.contains { $0.overlaps(range) } } ?? lanes.count
+            if lane == lanes.count { lanes.append([]) }
+            lanes[lane].append(range)
+            result.append(Bar(id: span.entry.id, first: span.first, last: span.last, lane: lane))
+        }
         return result
     }
 
@@ -184,4 +301,27 @@ public enum CalendarDayLayout {
             return lhs.title.localizedCompare(rhs.title) == .orderedAscending
         }
     }
+}
+
+/// Schriftfarbe auf Kalenderfarben: die mit dem höheren Kontrast nach WCAG (dunkel oder weiß).
+public enum CalendarContrast {
+    static func luminance(_ hex: String) -> Double? {
+        var text = hex.trimmingCharacters(in: .whitespaces)
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        func channel(_ shift: UInt32) -> Double {
+            let c = Double((value >> shift) & 0xFF) / 255
+            return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+
+    /// Kontrastverhältnis zweier Farben.
+    public static func ratio(_ first: String, _ second: String) -> Double {
+        guard let a = luminance(first), let b = luminance(second) else { return 1 }
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    /// Dunkle Schrift (`#1D1D1F`) statt Weiß, wenn sie auf `hex` besser lesbar ist.
+    public static func prefersDarkText(_ hex: String) -> Bool { ratio(hex, "#1D1D1F") > ratio(hex, "#FFFFFF") }
 }

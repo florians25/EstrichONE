@@ -157,7 +157,7 @@ test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kale
   await form.getByLabel('Ort').fill('Besprechungsraum');
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText('Termin gespeichert');
-  await expect(page.locator('.sapUiCalendarApp, .sapMSinglePCAppointment, [role=listitem]').filter({ hasText: 'Baubesprechung Büro' }).first()).toBeVisible();
+  await expect(page.locator('.eoTgTile, .sapUiCalendarApp, .sapMSinglePCAppointment, [role=listitem]').filter({ hasText: 'Baubesprechung Büro' }).first()).toBeVisible();
 
   // Agenda: die nächsten 30 Tage, Serie erscheint mehrfach.
   await page.getByRole('option', { name: 'Terminübersicht', exact: true }).first().click();

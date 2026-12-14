@@ -44,12 +44,17 @@ final class DemoCalendar {
             return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
         }
         // Heute: fünf Termine zur selben Zeit (wie im Büro üblich), dazu Messe ganztägig über zwei Tage.
-        add(1, "Baubesprechung Neubau Kita", at(0, 8), at(0, 10), calendar: 2, location: "Baustelle Kita Sonnenhof")
-        add(2, "Aufmaß Hallenboden", at(0, 8, 30), at(0, 10), calendar: 1, location: "Gewerbering 3, Ergolding")
-        add(3, "Kundentermin Musterhaus", at(0, 9), at(0, 10), calendar: 3, location: "Musterstraße 12, Landshut", response: "needsAction")
-        add(4, "Lieferung Fließestrich", at(0, 9), at(0, 11), calendar: 5)
-        add(5, "Telefonat Architekturbüro", at(0, 9, 30), at(0, 10, 30), calendar: 1)
-        add(6, "Werkstatt Sprinter", at(0, 13), at(0, 14), calendar: 4)
+        add(1, "Baubesprechung Neubau Kindertagesstätte Sonnenhof mit Architekturbüro und Bauleitung", at(0, 8), at(0, 10), calendar: 2, location: "Baustelle Kita Sonnenhof")
+        add(2, "Aufmaß Hallenboden Gewerbering einschließlich Feuchtemessung", at(0, 8, 30), at(0, 10), calendar: 1, location: "Gewerbering 3, Ergolding")
+        add(3, "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau", at(0, 9), at(0, 10), calendar: 3, location: "Musterstraße 12, Landshut", response: "needsAction")
+        add(4, "Lieferung Fließestrich CA-F5 per Silozug für Bauabschnitt Nord", at(0, 9), at(0, 11), calendar: 5)
+        add(5, "Telefonat Architekturbüro wegen Dehnungsfugen im Erdgeschoss", at(0, 9, 30), at(0, 10, 30), calendar: 1)
+        add(10, "Rückruf Statiker zur Lastannahme im Dachgeschoss", at(0, 11, 30), at(0, 11, 45), calendar: 1)
+        // Überlappung wie im Google Kalender: langer Termin, darin ein kurzer (daneben), dann ein späterer (eingerückt darüber).
+        add(11, "Estrichabnahme Bürogebäude Nordring mit Bauherr und Sachverständigem", at(0, 12), at(0, 15), calendar: 2, location: "Nordring 8, Landshut")
+        add(6, "Werkstatt Sprinter", at(0, 12, 30), at(0, 13, 30), calendar: 4)
+        add(12, "Weihnachtsfeier Vorbereitung Kolonne Nord", at(0, 14, 5), at(0, 15, 5), calendar: 3)
+        add(13, "Heizestrichverlegung Einfamilienhaus Hofmark", at(1, 8), at(1, 16), calendar: 5, location: "Hofmark 4, Altdorf")
         add(7, "Fachmesse Bodenbau", at(0, 0), at(2, 0), calendar: 2, allDay: true)
         add(8, "Angebot Wohnanlage besprechen", at(0, 15, 30), at(0, 16, 15), calendar: 2, response: "accepted")
         // Frühbesprechung als Serie an Werktagen.
@@ -105,6 +110,17 @@ final class DemoCalendar {
     }
 
     func eventList() -> [[String: Any]] { events }
+
+    /// `GET calendar/search?q=`: Titel oder Ort enthält den Begriff, ohne Serientermine, nach Beginn.
+    func search(_ query: String) -> [[String: Any]] {
+        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard needle.count >= 2 else { return [] }
+        return events.filter { event in
+            (event["isRecurring"] as? Bool) != true
+                && [event["title"], event["location"]].contains { ($0 as? String)?.lowercased().contains(needle) == true }
+        }
+        .sorted { ($0["start"] as? String ?? "") < ($1["start"] as? String ?? "") }
+    }
 
     func detail(_ id: String) -> [String: Any]? {
         guard let event = events.first(where: { ($0["eventId"] as? String) == id }) else { return nil }
