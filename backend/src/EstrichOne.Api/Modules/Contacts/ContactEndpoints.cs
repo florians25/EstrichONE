@@ -15,7 +15,7 @@ public sealed record ContactResponse(
     IReadOnlyList<ContactPhone> Phones, IReadOnlyList<ContactEmail> Emails, string? Salutation, string? Title,
     ContactAddress? BillingAddress, ContactAddress? DeliveryAddress, string? VatId, string? TaxNumber,
     ContactChannel? PreferredChannel, DateOnly? Birthday, string? Website,
-    DateTimeOffset? ArchivedAt = null, DateTimeOffset? AnonymizedAt = null, bool LexwareSync = false);
+    DateTimeOffset? ArchivedAt = null, DateTimeOffset? AnonymizedAt = null, bool LexwareSync = false, DateTimeOffset? LexwareGoneAt = null);
 
 /// <summary>
 /// Erweiterte Kundendaten im Anlegen/Ändern. Sendet ein Client keines dieser Felder (ältere App), bleiben sie
@@ -386,7 +386,7 @@ internal static class ContactEndpoints
 
     internal static ContactResponse ToResponse(Contact c) => new(c.Id, c.Kind, c.Name, c.CustomerNumber, c.Street, c.PostalCode,
         c.City, c.Phone, c.Email, c.Notes, c.Version, c.Phones, c.Emails, c.Salutation, c.Title, c.BillingAddress, c.DeliveryAddress,
-        c.VatId, c.TaxNumber, c.PreferredChannel, c.Birthday, c.Website, c.ArchivedAt, c.AnonymizedAt, c.LexwareSync);
+        c.VatId, c.TaxNumber, c.PreferredChannel, c.Birthday, c.Website, c.ArchivedAt, c.AnonymizedAt, c.LexwareSync, c.LexwareGoneAt);
 
     private static bool HasDetails(IContactDetailsRequest r) =>
         r.Phones is not null || r.Emails is not null || r.Salutation is not null || r.Title is not null || r.BillingAddress is not null

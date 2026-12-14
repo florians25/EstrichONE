@@ -458,10 +458,13 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
     [Fact]
     public async Task MissingOrArchivedLexwareContact_IsShownClearly_AndNothingIsWritten()
     {
+        // Beide Kunden haben Bauakten: Sie bleiben erhalten, auch wenn der Kontakt in Lexware Office fehlt.
         var (customer, lexware) = await SyncedPairAsync();
         var gone = _lexware.AddContact("Lang Zimmerei", email: "lang@example.org");
         var other = await CustomerAsync("Lang Zimmerei", email: "lang@example.org");
         await LinkAsync(other, gone);
+        await BauakteAsync(customer);
+        await BauakteAsync(other);
         await RunAsync();
 
         _lexware.Edit(lexware, c => c["archived"] = true);
@@ -475,12 +478,15 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
         var overview = await SendAsync<LexwareReconciliationResponse>(HttpMethod.Get, Reconciliation);
         overview.LinkedItems.ShouldAllBe(p => p.MissingInLexware);
         overview.LinkedItems.Select(p => p.Sync!.State).ShouldBe(["archived", "missing"], ignoreOrder: true);
+        (await StoredAsync(customer)).LexwareGoneAt.ShouldNotBeNull();
+        (await StoredAsync(other)).DeletedAt.ShouldBeNull();
 
         // Wird der Kontakt in Lexware wiederhergestellt, läuft der Abgleich weiter.
         _lexware.Edit(lexware, c => c["archived"] = false);
         await RunAsync(full: true);
         (await StateAsync(customer)).Sync!.State.ShouldBe("synced");
         Billing(lexware)["street"]!.GetValue<string>().ShouldBe("Neuweg 2");
+        (await StoredAsync(customer)).LexwareGoneAt.ShouldBeNull();
     }
 
     [Fact]
@@ -971,5 +977,152 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
 
         // Alles nur gelesen.
         _lexware.Calls.ShouldAllBe(c => c.Method == "GET");
+    }
+
+    // ---------- Löschungen aus Lexware Office ----------
+
+    /// <summary>Kunde und Kontakt mit eigenem Namen, verknüpft und abgeglichen.</summary>
+    private async Task<(Guid Customer, string Lexware)> PairAsync(string name, string email)
+    {
+        var lexware = _lexware.AddContact(name, email: email, street: "Werkstraße 3", zip: "84028", city: "Landshut");
+        var customer = await CustomerAsync(name, email: email, street: "Werkstraße 3", postalCode: "84028", city: "Landshut");
+        await LinkAsync(customer, lexware);
+        return (customer, lexware);
+    }
+
+    private Task<EstrichOne.Api.Modules.Contacts.Exports.Contact> StoredAsync(Guid id) =>
+        DbAsync(db => db.Set<EstrichOne.Api.Modules.Contacts.Exports.Contact>().IgnoreQueryFilters().AsNoTracking().SingleAsync(c => c.Id == id, Ct));
+
+    private async Task<Guid> BauakteAsync(Guid customer)
+    {
+        var id = Guid.CreateVersion7();
+        await SendAsync<JsonObject>(HttpMethod.Post, "/api/v1/bauakten", new { id, title = "Heizestrich Musterhalle", customerId = customer, status = "planned" },
+            HttpStatusCode.Created);
+        return id;
+    }
+
+    [Theory]
+    [InlineData(20, 1000, false)]
+    [InlineData(21, 1000, true)] // mehr als 20 Kunden
+    [InlineData(2, 3, false)] // einzelne Löschungen in kleinen Beständen
+    [InlineData(3, 29, true)] // mehr als 10 Prozent
+    [InlineData(3, 30, false)]
+    public void RemovalLimit_TwentyCustomersOrTenPercent(int removals, int total, bool blocked) =>
+        LexwareChangeSyncService.TooManyRemovals(removals, total).ShouldBe(blocked);
+
+    [Fact]
+    public async Task DeletedInLexware_RemovesCustomerWithoutBauakte_KeepsAndMarksCustomerWithBauakte_NeverDeletesInLexware()
+    {
+        var (gone, goneLexware) = await PairAsync("Estrich Muster GmbH", "info@estrich-muster.example");
+        var (archived, archivedLexware) = await PairAsync("Fliesen Beispiel KG", "info@fliesen-beispiel.example");
+        var (kept, keptLexware) = await PairAsync("Bau Demo AG", "info@bau-demo.example");
+        var (stays, _) = await PairAsync("Holzbau Probe OHG", "info@holzbau-probe.example");
+        var (localDelete, localDeleteLexware) = await PairAsync("Putz Test GmbH", "info@putz-test.example");
+        var bauakte = await BauakteAsync(kept);
+        // Auch eine Bauakte im Papierkorb schützt den Kunden.
+        (await DbAsync(db => db.Set<EstrichOne.Api.Modules.Bauakten.Exports.Bauakte>().IgnoreQueryFilters().Where(b => b.Id == bauakte)
+            .ExecuteUpdateAsync(b => b.SetProperty(x => x.DeletedAt, DateTimeOffset.UtcNow), Ct))).ShouldBe(1);
+        await RunAsync(full: true);
+
+        // Gegenrichtung gibt es nicht: In EstrichONE gelöscht, in Lexware Office bleibt der Kontakt.
+        var number = (await GetCustomerAsync(localDelete))["customerNumber"]!.GetValue<string>();
+        (await _admin.DeleteAsync($"/api/v1/contacts/{localDelete}?confirm={number}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        _lexware.Contacts.ContainsKey(localDeleteLexware).ShouldBeTrue();
+
+        _lexware.Contacts.TryRemove(goneLexware, out _).ShouldBeTrue();
+        _lexware.Contacts[archivedLexware]["archived"] = true;
+        _lexware.Contacts.TryRemove(keptLexware, out _).ShouldBeTrue();
+        var run = await RunAsync(full: true);
+
+        (run.Removed, run.Kept, run.Blocked).ShouldBe((2, 1, 0));
+        (await StoredAsync(gone)).DeletedAt.ShouldNotBeNull();
+        (await StoredAsync(archived)).DeletedAt.ShouldNotBeNull();
+        (await DbAsync(db => db.Set<LexwareContactLink>().AnyAsync(l => l.ContactId == gone || l.ContactId == archived, Ct))).ShouldBeFalse();
+        var keptContact = await StoredAsync(kept);
+        (keptContact.DeletedAt, keptContact.ArchivedAt).ShouldBe((null, null));
+        keptContact.LexwareGoneAt.ShouldNotBeNull();
+        (await GetCustomerAsync(kept))["lexwareGoneAt"].ShouldNotBeNull();
+        (await StoredAsync(stays)).DeletedAt.ShouldBeNull();
+        (await StateAsync(kept)).Sync!.State.ShouldBe("missing");
+
+        // Offen zur Entscheidung: in der Abgleichübersicht und in der Zahl der Abweichungen.
+        var overview = await SendAsync<LexwareReconciliationResponse>(HttpMethod.Get, Reconciliation);
+        var item = overview.DeviationItems!.ShouldHaveSingleItem();
+        (item.Customer.Id, item.Gone).ShouldBe((kept, "missing"));
+        item.Fields.ShouldHaveSingleItem().Lexware.ShouldBe("gelöscht");
+        var settings = await SendAsync<LexwareSettingsResponse>(HttpMethod.Get, Settings);
+        settings.Deletions!.Kept.ShouldBe(1);
+        settings.Deletions.BlockedAt.ShouldBeNull();
+
+        var audits = await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().Where(e => e.Action == "contact.deleted").ToListAsync(Ct));
+        audits.Count(a => a.Details!.Contains("Lexware", StringComparison.Ordinal)).ShouldBe(2);
+        (await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().CountAsync(e => e.Action == "lexware.contact_gone_kept", Ct))).ShouldBe(1);
+        _lexware.Calls.ShouldNotContain(c => c.Method == "DELETE" || c.Method == "POST");
+
+        // Ein zweiter Lauf ändert nichts mehr; Lösen der Verknüpfung beendet die Markierung.
+        (await RunAsync(full: true)).Removed.ShouldBe(0);
+        (await _admin.DeleteAsync($"/api/v1/lexware/customers/{kept}/link", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await StoredAsync(kept)).LexwareGoneAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Deletions_NeverOnOutageOrEmptyList_SafetyLimitBlocksAndWarns()
+    {
+        var pairs = new List<(Guid Customer, string Lexware)>();
+        foreach (var (name, mail) in new[] { ("Estrich Eins GmbH", "eins"), ("Estrich Zwei GmbH", "zwei"), ("Estrich Drei GmbH", "drei"), ("Estrich Vier GmbH", "vier") })
+        {
+            pairs.Add(await PairAsync(name, $"info@{mail}.example"));
+        }
+
+        await RunAsync(full: true);
+
+        // Leere Kontaktliste (Störung): Einzelabruf findet die Kontakte, nichts wird gelöscht.
+        _lexware.EmptyContactList = true;
+        (await RunAsync(full: true)).Removed.ShouldBe(0);
+        _lexware.EmptyContactList = false;
+        // Lexware Office nicht erreichbar: Lauf bricht ab, nichts wird gelöscht.
+        var removedContacts = pairs.Take(3).Select(p => (p.Lexware, _lexware.Contacts[p.Lexware])).ToList();
+        foreach (var (id, _) in removedContacts)
+        {
+            _lexware.Contacts.TryRemove(id, out _);
+        }
+
+        _lexware.Raw["/v1/contacts"] = (503, "{\"message\":\"Service Unavailable\"}");
+        var outage = await RunAsync(full: true);
+        outage.Error.ShouldNotBeNull();
+        outage.Removed.ShouldBe(0);
+        _lexware.Raw.Clear();
+        foreach (var (customer, _) in pairs)
+        {
+            (await StoredAsync(customer)).DeletedAt.ShouldBeNull();
+        }
+
+        // Drei von vier Kunden wären entfernt worden (mehr als 10 Prozent): angehalten, protokolliert, in den Einstellungen gewarnt.
+        var blocked = await RunAsync(full: true);
+        (blocked.Removed, blocked.Blocked).ShouldBe((0, 3));
+        foreach (var (customer, _) in pairs)
+        {
+            (await StoredAsync(customer)).DeletedAt.ShouldBeNull();
+        }
+
+        var settings = await SendAsync<LexwareSettingsResponse>(HttpMethod.Get, Settings);
+        settings.Deletions!.BlockedAt.ShouldNotBeNull();
+        settings.Deletions.Blocked!.ShouldContain("3 Kunden");
+        (settings.Deletions.MaxCustomers, settings.Deletions.MaxPercent).ShouldBe((20, 10));
+        await RunAsync(full: true);
+        (await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().CountAsync(e => e.Action == "lexware.customer_deletions_blocked", Ct))).ShouldBe(1);
+
+        // Zwei Kontakte waren nur kurz weg: Danach liegt der Lauf unter der Grenze, der eine fehlende Kunde wird gelöscht.
+        foreach (var (id, contact) in removedContacts.Skip(1))
+        {
+            _lexware.Contacts[id] = contact;
+        }
+
+        var after = await RunAsync(full: true);
+        (after.Removed, after.Blocked).ShouldBe((1, 0));
+        (await StoredAsync(pairs[0].Customer)).DeletedAt.ShouldNotBeNull();
+        (await StoredAsync(pairs[1].Customer)).DeletedAt.ShouldBeNull();
+        (await SendAsync<LexwareSettingsResponse>(HttpMethod.Get, Settings)).Deletions!.BlockedAt.ShouldBeNull();
+        (await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().CountAsync(e => e.Action == "lexware.customers_removed", Ct))).ShouldBe(1);
     }
 }

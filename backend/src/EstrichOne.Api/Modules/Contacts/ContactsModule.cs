@@ -10,6 +10,7 @@ public sealed class ContactsModule : IModule
     {
         services.AddScoped<ContactImport>();
         services.AddScoped<Exports.ICustomerNumbers, CustomerNumberGenerator>();
+        services.AddScoped<Exports.ICustomerRemoval, CustomerRemoval>();
         services.AddScoped<ISyncEntitySource, ContactSource>();
         services.AddScoped<ISyncOperationHandler, ContactSync>();
     }

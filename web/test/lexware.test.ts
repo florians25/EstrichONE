@@ -183,7 +183,7 @@ describe('Lexware Office: Einstellungen, Modul und Rechte', () => {
 
   it('Protokolltexte vorhanden und ohne Gedankenstriche oder Trennpunkte', () => {
     const texts = Object.entries(auditTexts).filter(([key]) => key.startsWith('lexware.'));
-    expect(texts.length).toBe(32);
+    expect(texts.length).toBe(35);
     expect(auditTexts['lexware.contact_synced']).toBe('Kundendaten mit Lexware Office abgeglichen');
     expect(auditTexts['lexware.customers_reconciled']).toBe('Kunden nächtlich mit Lexware Office abgeglichen (Lexware Office hat Vorrang)');
     for (const [, text] of texts) expect(text).not.toMatch(/[–—·]/);
@@ -224,8 +224,8 @@ describe('Lexware Office: Änderungsabgleich verknüpfter Kunden', () => {
     expect(changeSyncState(sync('pending', { syncedAt: null }), at)).toMatchObject({ text: 'Abgleich steht aus', state: 'Information' });
     expect(changeSyncState(sync('pending', { syncedAt: null }), at).hint).toContain('Noch nicht abgeglichen');
     expect(changeSyncState(sync('error', { error: 'Lexware Office hat die Angaben nicht angenommen.' }), at).hint).toContain('nicht angenommen');
-    expect(changeSyncState(sync('missing'), at)).toMatchObject({ text: 'Kontakt in Lexware Office nicht mehr vorhanden', state: 'Error' });
-    expect(changeSyncState(sync('archived'), at)).toMatchObject({ text: 'Kontakt in Lexware Office archiviert', state: 'Warning' });
+    expect(changeSyncState(sync('missing'), at)).toMatchObject({ text: 'In Lexware gelöscht', state: 'Error' });
+    expect(changeSyncState(sync('archived'), at)).toMatchObject({ text: 'In Lexware archiviert', state: 'Warning' });
     expect(changeSyncState(sync('paused'), at).text).toBe('Abgleich ruht');
     expect(changeSyncState(sync('off'), at).text).toBe('Änderungsabgleich ausgeschaltet');
     expect(changeSyncState(sync('disabled'), at).text).toBe('');

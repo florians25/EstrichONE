@@ -65,6 +65,8 @@ export interface LexwareSettings {
 	conflictRule?: ConflictRule;
 	/** Nächtlicher Kundenabgleich mit Vorrang für Lexware Office. */
 	nightly?: LexwareNightlyStatus | null;
+	/** Übernahme von Löschungen aus Lexware Office: Sicherheitsgrenze und Kunden mit Markierung „In Lexware gelöscht“. */
+	deletions?: LexwareDeletionGuard | null;
 	/** Richtung des Änderungsabgleichs verknüpfter Kunden. */
 	changeSync: ChangeSync;
 	lastChangeSyncAt: string | null;
@@ -95,7 +97,12 @@ export type SyncStateKey = "synced" | "deviations" | "pending" | "error" | "miss
 export interface LexwareSyncState { state: SyncStateKey | string; syncedAt: string | null; deviations: LexwareDeviationField[]; error: string | null }
 export interface LexwareDeviationItem {
 	customer: LexwareCustomerSummary; lexwareContactId: string; lexwareName: string | null; lexwareUrl: string; fields: LexwareDeviationField[]; syncedAt: string | null;
+	/** Kontakt in Lexware Office gelöscht (`missing`) oder archiviert (`archived`), Kunde wegen Bauakten erhalten. */
+	gone?: "missing" | "archived" | null;
 }
+
+/** Sicherheitsgrenze beim Übernehmen von Löschungen aus Lexware Office. */
+export interface LexwareDeletionGuard { maxCustomers: number; maxPercent: number; blockedAt: string | null; blocked: string | null; kept: number }
 
 export interface LexwareTestResponse { ok: boolean; organizationName: string | null; error: string | null; at: string }
 
@@ -468,6 +475,17 @@ export function nightlyStand(n: LexwareNightlyStatus | null | undefined, at: (is
 	return { text: parts.join(". "), state: "None" };
 }
 
+/** Warnung der Sicherheitsgrenze und Hinweis auf erhaltene Kunden für die Einstellungen. */
+export function deletionStand(d: LexwareDeletionGuard | null | undefined, at: (iso: string) => string): { text: string; state: "None" | "Warning" } {
+	if (!d) return { text: "", state: "None" };
+	if (d.blockedAt) return { text: `Löschungen angehalten am ${at(d.blockedAt)}: ${d.blocked ?? ""}`.trim(), state: "Warning" };
+	if (d.kept > 0) {
+		return { text: `${d.kept === 1 ? "1 Kunde ist" : `${d.kept} Kunden sind`} in Lexware gelöscht, bleiben wegen Bauakten aber erhalten. `
+			+ "Sie stehen im Reiter „Kundenabgleich“ bei den Abweichungen zur Entscheidung.", state: "Warning" };
+	}
+	return { text: "", state: "None" };
+}
+
 export function customerSyncNext(status: LexwareCustomerSyncStatus | null | undefined, at: (iso: string) => string): string {
 	if (!status) return "";
 	const parts: string[] = [];
@@ -656,10 +674,12 @@ export function changeSyncState(sync: LexwareSyncState | null | undefined, at: (
 			hint: `${last}. Beide Seiten haben unterschiedliche Angaben. Es wurde nichts überschrieben.` };
 		case "pending": return { text: "Abgleich steht aus", state: "Information", icon: "sap-icon://pending", hint: `${last}. Der Abgleich läuft in Kürze im Hintergrund.` };
 		case "error": return { text: "Abgleich fehlgeschlagen", state: "Error", icon: "sap-icon://error", hint: `${last}. ${sync.error ?? ""}`.trim() };
-		case "missing": return { text: "Kontakt in Lexware Office nicht mehr vorhanden", state: "Error", icon: "sap-icon://alert",
-			hint: "Der verknüpfte Kontakt wurde in Lexware Office gelöscht. Lösen Sie die Verknüpfung und verknüpfen Sie den Kunden bei Bedarf neu." };
-		case "archived": return { text: "Kontakt in Lexware Office archiviert", state: "Warning", icon: "sap-icon://alert",
-			hint: "Der verknüpfte Kontakt ist in Lexware Office archiviert. Solange er archiviert ist, wird nichts abgeglichen." };
+		case "missing": return { text: "In Lexware gelöscht", state: "Error", icon: "sap-icon://alert",
+			hint: "Der verknüpfte Kontakt wurde in Lexware Office gelöscht. Kunden ohne Bauakte löscht EstrichONE beim nächsten Abgleich ebenfalls; "
+				+ "mit Bauakten bleibt der Kunde erhalten. Lösen Sie dann die Verknüpfung oder archivieren Sie den Kunden." };
+		case "archived": return { text: "In Lexware archiviert", state: "Warning", icon: "sap-icon://alert",
+			hint: "Der verknüpfte Kontakt ist in Lexware Office archiviert. Kunden ohne Bauakte löscht EstrichONE beim nächsten Abgleich; "
+				+ "mit Bauakten bleibt der Kunde erhalten. Lösen Sie dann die Verknüpfung oder archivieren Sie den Kunden." };
 		case "paused": return { text: "Abgleich ruht", state: "None", icon: "", hint: "Archivierte Kunden werden nicht abgeglichen. Der Kontakt in Lexware Office bleibt unverändert." };
 		case "off": return { text: "Änderungsabgleich ausgeschaltet", state: "None", icon: "", hint: "Der Änderungsabgleich ist in den Einstellungen von Lexware Office ausgeschaltet." };
 		default: return { text: "", state: "None", icon: "", hint: "" };

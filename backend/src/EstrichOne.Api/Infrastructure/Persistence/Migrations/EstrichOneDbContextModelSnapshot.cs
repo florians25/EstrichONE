@@ -2257,6 +2257,10 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("kind");
 
+                    b.Property<DateTimeOffset?>("LexwareGoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lexware_gone_at");
+
                     b.Property<bool>("LexwareSync")
                         .HasColumnType("boolean")
                         .HasColumnName("lexware_sync");
@@ -5510,6 +5514,15 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Immediate")
                         .HasColumnName("customer_sync");
+
+                    b.Property<string>("DeletionsBlocked")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("deletions_blocked");
+
+                    b.Property<DateTimeOffset?>("DeletionsBlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deletions_blocked_at");
 
                     b.Property<bool>("ImportNewContacts")
                         .HasColumnType("boolean")

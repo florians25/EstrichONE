@@ -92,6 +92,13 @@ public sealed class Contact : IVersionedEntity, ISoftDeletable
     /// <summary>Personenbezogene Daten entfernt (DSGVO); Kundennummer und Bezüge bleiben.</summary>
     public DateTimeOffset? AnonymizedAt { get; private set; }
 
+    /// <summary>
+    /// Der verknüpfte Kontakt wurde in Lexware Office gelöscht oder archiviert, der Kunde bleibt aber erhalten, weil es
+    /// Bauakten zu ihm gibt (Markierung „In Lexware gelöscht“, offene Entscheidung). Leer, sobald der Kontakt wieder da
+    /// ist oder die Verknüpfung gelöst wird.
+    /// </summary>
+    public DateTimeOffset? LexwareGoneAt { get; private set; }
+
     private Contact()
     {
     }
@@ -169,6 +176,9 @@ public sealed class Contact : IVersionedEntity, ISoftDeletable
     public void Archive(DateTimeOffset at) => ArchivedAt ??= at;
 
     public void Reactivate() => ArchivedAt = null;
+
+    /// <summary>Markierung „In Lexware gelöscht“ setzen (Zeitpunkt) oder entfernen (<c>null</c>).</summary>
+    public void MarkLexwareGone(DateTimeOffset? at) => LexwareGoneAt = at is null ? null : LexwareGoneAt ?? at;
 
     /// <summary>
     /// Endgültig löschen: alle Inhalte (Name, Anschriften, Telefon, E-Mail, Notiz, Ansprechpartner) werden entfernt. Die

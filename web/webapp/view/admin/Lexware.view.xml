@@ -80,8 +80,13 @@
 										<TimePicker id="lxNightlyAt" value="{view>/nightlyAt}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem"
 											enabled="{= ${view>/s/nightly/enabled} !== false }" placeholder="02:30"/>
 									</HBox>
-									<Text text="Jede Nacht gleicht EstrichONE alle verknüpften Kunden vollständig mit Lexware Office ab. Dabei hat Lexware Office immer Vorrang: Unterschiedliche Werte der abgeglichenen Felder werden aus Lexware Office übernommen, auch offene Abweichungen. Gelöscht wird nie ein Kunde. Das Ergebnis steht im Protokoll. Die Uhrzeit gilt in deutscher Zeit."/>
+									<Text text="Jede Nacht gleicht EstrichONE alle verknüpften Kunden vollständig mit Lexware Office ab. Dabei hat Lexware Office immer Vorrang: Unterschiedliche Werte der abgeglichenen Felder werden aus Lexware Office übernommen, auch offene Abweichungen. Das Ergebnis steht im Protokoll. Die Uhrzeit gilt in deutscher Zeit."/>
 									<ObjectStatus id="lxNightlyStand" text="{view>/nightlyStand/text}" state="{view>/nightlyStand/state}" visible="{= !!${view>/nightlyStand/text} }"/>
+								</VBox>
+								<Label text="In Lexware gelöschte Kunden" labelFor="lxDeletionText"/>
+								<VBox>
+									<Text id="lxDeletionText" text="{= 'Wird ein Kontakt in Lexware Office gelöscht oder archiviert, löscht EstrichONE den verknüpften Kunden beim nächsten Abgleich ebenfalls, aber nur, wenn es keine Bauakte zu ihm gibt (auch keine archivierte). Hat der Kunde andere Bezüge wie Anrufe, wird er archiviert. Kunden mit Bauakten bleiben erhalten, bekommen die Markierung „In Lexware gelöscht“ und stehen bei den Abweichungen zur Entscheidung. Ein Kunde, der in EstrichONE gelöscht wird, bleibt in Lexware Office immer erhalten. Sicherheitsgrenze: Würde ein Lauf mehr als ' + (${view>/s/deletions/maxCustomers} || 20) + ' Kunden oder mehr als ' + (${view>/s/deletions/maxPercent} || 10) + ' Prozent entfernen, löscht er nichts und warnt hier.' }"/>
+									<ObjectStatus id="lxDeletionStand" text="{view>/deletionStand/text}" state="{view>/deletionStand/state}" icon="sap-icon://alert" visible="{= !!${view>/deletionStand/text} }"/>
 								</VBox>
 								<Label text="Neue Kontakte aus Lexware Office übernehmen" labelFor="lxImportNew"/>
 								<VBox>
@@ -176,7 +181,7 @@
 						</IconTabFilter>
 						<IconTabFilter key="customers" text="Kundenabgleich" visible="{= ${view>/s/moduleEnabled} === true &amp;&amp; ${view>/s/hasApiKey} === true }">
 							<VBox class="sapUiSmallMargin" busy="{view>/recBusy}" busyIndicatorDelay="0">
-								<Text text="Kunden gibt es in EstrichONE und in Lexware Office. Hier sehen Sie, was zusammengehört, was fehlt und wo verknüpfte Kunden unterschiedliche Angaben haben. EstrichONE führt nichts automatisch zusammen und löscht nichts; jede Verknüpfung und jede Neuanlage bestätigen Sie selbst."
+								<Text text="Kunden gibt es in EstrichONE und in Lexware Office. Hier sehen Sie, was zusammengehört, was fehlt und wo verknüpfte Kunden unterschiedliche Angaben haben. EstrichONE führt nichts automatisch zusammen; jede Verknüpfung und jede Neuanlage bestätigen Sie selbst. Gelöscht wird nur ein Kunde ohne Bauakte, dessen Kontakt in Lexware Office gelöscht wurde, in Lexware Office nie etwas."
 									class="sapUiSmallMarginBottom"/>
 								<FlexBox id="lexwareFigures" class="eoKpiBar sapUiSmallMarginBottom" items="{view>/figures}" wrap="Wrap" renderType="Bare">
 									<VBox class="eoKpiItem" renderType="Bare">
@@ -233,11 +238,15 @@
 												</HBox>
 											</VBox>
 											<HBox justifyContent="End" renderType="Bare" wrap="Wrap">
-												<Button text="Je Feld entscheiden" icon="sap-icon://compare" press=".onResolve"/>
-												<Button text="EstrichONE übernehmen" type="Transparent" press=".onTakeLocal"
+												<Button text="Je Feld entscheiden" icon="sap-icon://compare" press=".onResolve" visible="{= !${view>gone} }"/>
+												<Button text="EstrichONE übernehmen" type="Transparent" press=".onTakeLocal" visible="{= !${view>gone} }"
 													tooltip="Alle abweichenden Angaben aus EstrichONE nach Lexware Office übernehmen"/>
-												<Button text="Lexware übernehmen" type="Transparent" press=".onTakeRemote"
+												<Button text="Lexware übernehmen" type="Transparent" press=".onTakeRemote" visible="{= !${view>gone} }"
 													tooltip="Alle abweichenden Angaben aus Lexware Office nach EstrichONE übernehmen"/>
+												<Button text="Verknüpfung lösen" icon="sap-icon://disconnected" press=".onUnlinkGone" visible="{= !!${view>gone} }"
+													tooltip="Kunde mit Bauakten bleibt in EstrichONE, die Verknüpfung zu Lexware Office endet"/>
+												<Button text="Kunden archivieren" type="Transparent" press=".onArchiveGone" visible="{= !!${view>gone} }"
+													tooltip="Kunden archivieren; Bauakten und Unterlagen bleiben vollständig erhalten"/>
 											</HBox>
 										</ColumnListItem>
 									</items>

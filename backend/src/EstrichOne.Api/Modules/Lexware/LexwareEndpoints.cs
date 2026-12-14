@@ -38,11 +38,16 @@ public sealed record LexwareSettingsResponse(
     LexwareTaxTypesResponse? TaxTypes = null, bool AutoAssign = true, bool AutoAssignSingleOpen = false,
     LexwareCustomerSync CustomerSync = LexwareCustomerSync.Immediate, bool ImportNewContacts = false, LexwareCustomerSyncStatus? CustomerSyncStatus = null,
     LexwareMaterialSync MaterialSync = LexwareMaterialSync.Off, bool MaterialCreateInLexware = false, LexwareMaterialSyncStatus? MaterialSyncStatus = null,
-    LexwareConflictRule ConflictRule = LexwareConflictRule.Lexware, LexwareNightlyStatus? Nightly = null);
+    LexwareConflictRule ConflictRule = LexwareConflictRule.Lexware, LexwareNightlyStatus? Nightly = null, LexwareDeletionGuard? Deletions = null);
 
 /// <summary>Nächtlicher Kundenabgleich (Lexware Office hat Vorrang).</summary>
 /// <param name="At">Uhrzeit „HH:mm“, Ortszeit Europe/Berlin.</param>
 /// <param name="NextAt">Nächster geplanter Lauf (ohne Angabe: keiner geplant).</param>
+/// <summary>Übernahme von Löschungen aus Lexware Office: Sicherheitsgrenze und Kunden mit Markierung „In Lexware gelöscht“.</summary>
+/// <param name="BlockedAt">Zuletzt hat die Sicherheitsgrenze Löschungen angehalten (leer = keine Warnung).</param>
+/// <param name="Kept">Kunden, deren Kontakt in Lexware Office fehlt, die wegen Bauakten erhalten bleiben.</param>
+public sealed record LexwareDeletionGuard(int MaxCustomers, int MaxPercent, DateTimeOffset? BlockedAt, string? Blocked, int Kept);
+
 public sealed record LexwareNightlyStatus(bool Enabled, string At, DateTimeOffset? LastAt, string? LastResult, string? LastError, DateTimeOffset? NextAt);
 
 /// <summary>Erlaubte Steuerarten laut Lexware Office (Einstellungen › Lexware Office).</summary>
@@ -134,9 +139,10 @@ public sealed record LexwareCreationState(string State, string? Error, DateTimeO
 public sealed record ResolveLexwareDeviationsRequest([property: MaxLength(20)] string? Source = null, IReadOnlyDictionary<string, string>? Fields = null);
 
 /// <summary>Kunde mit offenen Abweichungen zum verknüpften Lexware-Kontakt.</summary>
+/// <param name="Gone">Kontakt in Lexware Office gelöscht oder archiviert, Kunde wegen Bauakten erhalten (<c>missing</c> oder <c>archived</c>).</param>
 public sealed record LexwareDeviationItem(
     LexwareCustomerSummary Customer, string LexwareContactId, string? LexwareName, string LexwareUrl, IReadOnlyList<LexwareDeviationField> Fields,
-    DateTimeOffset? SyncedAt);
+    DateTimeOffset? SyncedAt, string? Gone = null);
 
 public sealed record SetLexwareSyncRequest(bool Enabled);
 
@@ -509,12 +515,16 @@ internal static class LexwareEndpoints
             row.LastTestError, await db.Set<LexwareContactLink>().CountAsync(cancellationToken),
             await db.Set<LexwareVoucherLink>().CountAsync(cancellationToken), LexwareService.KeyHelpUrl, row.Version, row.NewCustomersSync, row.ChangeSync,
             row.LastChangeSyncAt, row.LastChangeSyncError,
-            row.ChangeSync == LexwareChangeSync.Off ? 0 : await db.Set<LexwareContactLink>().CountAsync(l => l.DeviationCount > 0, cancellationToken),
+            row.ChangeSync == LexwareChangeSync.Off ? 0
+                : await db.Set<LexwareContactLink>().CountAsync(l => l.DeviationCount > 0
+                    || db.Set<Contact>().Any(c => c.Id == l.ContactId && c.LexwareGoneAt != null && c.DeletedAt == null && c.ArchivedAt == null), cancellationToken),
             row.AutoCreate, row.ArticleSync, row.LastArticleSyncAt, row.LastArticleSyncError, await db.Set<CatalogItem>().CountAsync(cancellationToken),
             await db.Set<CatalogItem>().CountAsync(c => c.DeviationCount > 0, cancellationToken), row.StatusOnQuotationAccepted, row.StatusOnInvoicesPaid,
             TaxTypes(LexwareTaxTypes.State(row)), row.AutoAssign, row.AutoAssignSingleOpen, row.CustomerSync, row.ImportNewContacts,
             await CustomerSyncStatusAsync(lexware, row, cancellationToken), row.MaterialSync, row.MaterialCreateInLexware,
-            await LexwareMaterialEndpoints.BuildStatusAsync(lexware, row, cancellationToken), row.ConflictRule, NightlyStatus(lexware, row));
+            await LexwareMaterialEndpoints.BuildStatusAsync(lexware, row, cancellationToken), row.ConflictRule, NightlyStatus(lexware, row),
+            new LexwareDeletionGuard(LexwareChangeSyncService.MaxRemovals, 10, row.DeletionsBlockedAt, row.DeletionsBlocked,
+                await db.Set<Contact>().CountAsync(c => c.LexwareGoneAt != null && c.DeletedAt == null && c.ArchivedAt == null, cancellationToken)));
     }
 
     internal static LexwareNightlyStatus NightlyStatus(LexwareService lexware, LexwareSettingsRow row) =>
@@ -834,6 +844,10 @@ internal static class LexwareEndpoints
         db.ChangeTracker.Clear();
         return TypedResults.Ok(await CustomerResponseAsync(lexware, contactId, true, cancellationToken));
     }
+
+    /// <summary>Zeile „Kontakt“ der Abweichung für einen Kunden mit Bauakten, dessen Kontakt in Lexware Office fehlt.</summary>
+    private static LexwareDeviationField GoneField(string remoteState) =>
+        new("contact", "Kontakt", "Kunde mit Bauakten, bleibt erhalten", remoteState == LexwareContactLink.RemoteArchived ? "archiviert" : "gelöscht");
 
     private static List<LexwareDeviationField> DeviationFields(LexwareContactLink link) =>
         LexwareContactSync.Deviations(link.Deviations).Select(d => new LexwareDeviationField(d.Field, LexwareSyncFields.Label(d.Field), d.EstrichOne, d.Lexware))
@@ -1212,6 +1226,12 @@ internal static class LexwareEndpoints
         }
 
         db.Remove(link);
+        // Markierung „In Lexware gelöscht“ endet mit der Verknüpfung (die Entscheidung ist gefallen: Kunde bleibt nur in EstrichONE).
+        if (await db.Set<Contact>().SingleOrDefaultAsync(c => c.Id == contactId, cancellationToken) is { LexwareGoneAt: not null } gone)
+        {
+            gone.MarkLexwareGone(null);
+        }
+
         // Bewusst gelöst: Der Kunde wird danach nicht von selbst erneut in Lexware Office angelegt.
         if (!await db.Set<LexwareContactCreation>().AnyAsync(x => x.ContactId == contactId, cancellationToken))
         {
@@ -1460,12 +1480,16 @@ internal static class LexwareEndpoints
                 return new LexwareLinkedPair(Summary(c, data.Links[c.Id]), remote is null ? null : Remote(remote), remote is null || link?.RemoteState is not null,
                     link is null ? null : SyncState(row, link, c));
             }).ToList();
-        var deviations = data.Customers.Where(c => syncLinks.TryGetValue(c.Id, out var link) && SyncState(row, link, c).State == "deviations")
+        var deviations = data.Customers.Where(c => syncLinks.TryGetValue(c.Id, out var link)
+                && (SyncState(row, link, c).State == "deviations" || (c.LexwareGoneAt is not null && c.ArchivedAt is null && link.RemoteState is not null)))
             .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Select(c =>
             {
                 var link = syncLinks[c.Id];
-                return new LexwareDeviationItem(Summary(c, link.LexwareContactId), link.LexwareContactId, link.LexwareName,
-                    lexware.ContactUrl(row, link.LexwareContactId), DeviationFields(link), link.SyncedAt);
+                return c.LexwareGoneAt is not null && c.ArchivedAt is null && link.RemoteState is not null
+                    ? new LexwareDeviationItem(Summary(c, link.LexwareContactId), link.LexwareContactId, link.LexwareName,
+                        lexware.ContactUrl(row, link.LexwareContactId), [GoneField(link.RemoteState)], link.SyncedAt, link.RemoteState)
+                    : new LexwareDeviationItem(Summary(c, link.LexwareContactId), link.LexwareContactId, link.LexwareName,
+                        lexware.ContactUrl(row, link.LexwareContactId), DeviationFields(link), link.SyncedAt);
             }).ToList();
         var notes = await lexware.Db.Set<LexwareContactCreation>().AsNoTracking().ToDictionaryAsync(x => x.ContactId, cancellationToken);
         var auto = row.Configured && row.AutoCreate;

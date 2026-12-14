@@ -247,7 +247,8 @@ abgeglichenes Feld (Name, Anrede, Rechnungsanschrift, E-Mail-Adresse, Telefon, U
 aus Lexware Office, auch bei offenen Abweichungen. Änderungen, die nur in EstrichONE gemacht und noch nicht übertragen
 wurden, gehen in der eingestellten Richtung nach Lexware Office. Ein leerer Wert in Lexware Office überschreibt nur einen
 bereits abgeglichenen Wert; ist ein Feld nur in EstrichONE gefüllt und noch nie abgeglichen, bleibt es als Abweichung
-offen, und der nächtliche Lauf schreibt es nicht nach Lexware Office. Kunden werden nie gelöscht oder archiviert.
+offen, und der nächtliche Lauf schreibt es nicht nach Lexware Office. Wie im laufenden Abgleich werden in Lexware
+Office gelöschte Kunden ohne Bauakte entfernt (siehe „In Lexware Office gelöschte Kunden“).
 
 Unter **Verwaltung** → **Integrationen** → **Lexware Office** schalten Sie bei **Nächtlicher Kundenabgleich** den Lauf
 aus oder ändern die Uhrzeit. Darunter stehen der letzte Lauf mit Ergebnis, zum Beispiel „120 Kunden geprüft, 3 Kunden
@@ -272,12 +273,31 @@ Dafür benötigen Sie das Recht **Lexware Office einrichten**.
 
 ![Kundenabgleich in den Einstellungen](bilder/lexware-kundenabgleich-einstellung.png "Kundenabgleich alle 2 Stunden mit letztem Abgleich und Jetzt abgleichen")
 
+### In Lexware Office gelöschte Kunden
+
+Wird ein verknüpfter Kontakt in Lexware Office gelöscht oder archiviert, übernimmt EstrichONE das beim nächsten Abgleich
+(laufend und nächtlich), aber nur, wenn es zu dem Kunden **keine Bauakte** gibt, auch keine archivierte und keine im
+Papierkorb:
+
+| Kunde in EstrichONE | Was geschieht |
+|---|---|
+| keine Bezüge | Der Kunde wird gelöscht wie mit **Löschen** (Protokoll „Kunde gelöscht“ mit Grund). |
+| keine Bauakte, aber andere Bezüge (z. B. Anrufe, Projektbeteiligungen) | Der Kunde wird archiviert; alle Bezüge bleiben. |
+| mit Bauakten | Nichts wird gelöscht. Der Kunde erhält die Markierung **In Lexware gelöscht** (Kundenliste und Kunde) und steht im Reiter **Kundenabgleich** bei den Abweichungen zur Entscheidung: **Verknüpfung lösen** oder **Kunden archivieren**. |
+
+EstrichONE löscht nur, wenn Lexware Office den Kontakt beim gezielten Abruf als gelöscht (nicht gefunden) oder
+archiviert meldet. Ist Lexware Office nicht erreichbar oder liefert es eine leere Kontaktliste, wird nie etwas gelöscht.
+
+**Sicherheitsgrenze:** Würde ein Lauf mehr als 20 Kunden oder mehr als 10 Prozent der abgeglichenen Kunden entfernen (die
+Prozentgrenze gilt ab drei Kunden), löscht er nichts. Unter **Verwaltung** → **Integrationen** → **Lexware Office** steht
+dann bei **In Lexware gelöschte Kunden** eine Warnung, und das Protokoll enthält „Löschungen aus Lexware Office wegen der
+Sicherheitsgrenze angehalten“. Prüfen Sie Lexware Office; sobald ein Lauf wieder unter der Grenze liegt, verschwindet
+die Warnung.
+
 ### Was nicht geschieht
 
 - EstrichONE archiviert oder löscht in Lexware Office keinen Kontakt. Löschen Sie einen Kunden in EstrichONE, endet nur
   die Verknüpfung. Archivierte Kunden werden nicht abgeglichen; ihr Kontakt in Lexware Office bleibt unverändert.
-- Wurde der Kontakt in Lexware Office gelöscht oder archiviert, zeigen Kunde und Kundenabgleich das an. Geschrieben
-  wird dann nichts.
 - Hat der Kunde mehrere E-Mail-Adressen oder Telefonnummern, wird jeweils die erste abgeglichen. Weitere Einträge
   bleiben in beiden Systemen, wie sie sind.
 
@@ -324,7 +344,8 @@ Dafür benötigen Sie die Rechte **Kunden aus Lexware übernehmen** und Kunden z
 | Verknüpft | zusammengehörige Einträge | Verknüpfung lösen |
 
 Unter den möglichen Dubletten stehen als Hinweis auch doppelte Einträge innerhalb eines Systems. EstrichONE führt
-nichts automatisch zusammen und löscht nichts. **Eindeutige Treffer verknüpfen** zeigt eine Vorschau und verknüpft dann
+nichts automatisch zusammen. Gelöscht wird nur ein Kunde ohne Bauakte, dessen Kontakt in Lexware Office gelöscht wurde
+(siehe „In Lexware Office gelöschte Kunden“), in Lexware Office nie etwas. **Eindeutige Treffer verknüpfen** zeigt eine Vorschau und verknüpft dann
 nur Paare, bei denen es auf beiden Seiten genau ein Gegenstück mit gleicher E-Mail-Adresse oder gleicher Kundennummer
 gibt. **Aktualisieren** lädt die Kontaktliste neu aus Lexware Office und gleicht die Änderungen aller verknüpften
 Kunden ab; sonst liest EstrichONE die abgeglichene Kopie der Kontaktliste (siehe Kundenabgleich als Grundeinstellung).
@@ -760,5 +781,5 @@ Leistungen** sind dann der Katalog. Unter **Module** lässt er sich wieder einbl
 | Ein neuer Kunde wurde nicht in Lexware Office angelegt. | Es gibt dort einen ähnlichen Kontakt, der Schalter am Kunden ist aus oder die automatische Anlage ist ausgeschaltet. Der Abschnitt Lexware Office am Kunden nennt den Stand. |
 | Ein Kunde zeigt „Abweichungen offen“. | Kunde und Kontakt haben unterschiedliche Angaben. Entscheiden Sie am Kunden oder im Kundenabgleich, welcher Wert gilt. |
 | Eine Änderung aus Lexware Office ist noch nicht da. | Der Abgleich läuft etwa alle 15 Minuten. **Jetzt abgleichen** am Kunden holt sie sofort. |
-| Der Kunde zeigt „Kontakt in Lexware Office nicht mehr vorhanden“. | Der Kontakt wurde dort gelöscht. Lösen Sie die Verknüpfung und verknüpfen Sie den Kunden bei Bedarf neu. |
+| Der Kunde zeigt „In Lexware gelöscht“. | Der Kontakt wurde dort gelöscht oder archiviert, der Kunde hat aber Bauakten und bleibt deshalb erhalten. Lösen Sie die Verknüpfung oder archivieren Sie den Kunden. |
 | **PDF anzeigen** ist nicht wählbar. | Der Beleg ist ein Entwurf. Lexware Office stellt das PDF erst nach dem Abschließen bereit. |

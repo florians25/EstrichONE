@@ -13,7 +13,17 @@ namespace EstrichOne.Api.Modules.Lexware;
 /// <param name="Error">Lexware Office war nicht erreichbar oder hat den Zugriff abgelehnt; der Lauf wurde abgebrochen.</param>
 /// <param name="FromLexware">Kunden, bei denen Werte aus Lexware Office übernommen wurden.</param>
 /// <param name="ToLexware">Kunden, deren Werte nach Lexware Office übertragen wurden.</param>
-public sealed record LexwareChangeSyncRun(bool Active, bool Full, int Checked, int Failed, string? Error, int FromLexware = 0, int ToLexware = 0);
+/// <param name="Removed">In Lexware Office gelöschte oder archivierte Kontakte, deren Kunden ohne Bauakte gelöscht oder archiviert wurden.</param>
+/// <param name="Kept">Kontakte, die in Lexware Office fehlen, deren Kunden wegen Bauakten erhalten bleiben (Markierung „In Lexware gelöscht“).</param>
+/// <param name="Blocked">Löschungen, die die Sicherheitsgrenze aufgehalten hat (0 = keine).</param>
+public sealed record LexwareChangeSyncRun(bool Active, bool Full, int Checked, int Failed, string? Error, int FromLexware = 0, int ToLexware = 0,
+    int Removed = 0, int Kept = 0, int Blocked = 0);
+
+/// <summary>Ergebnis der Übernahme von Löschungen aus Lexware Office in einem Lauf.</summary>
+public sealed record LexwareRemovalOutcome(int Deleted, int Archived, int Kept, int Blocked)
+{
+    public static readonly LexwareRemovalOutcome None = new(0, 0, 0, 0);
+}
 
 /// <summary>Was der Abgleich eines Kunden geändert hat.</summary>
 public sealed record LexwareCustomerOutcome(bool FromLexware, bool ToLexware);
@@ -22,11 +32,24 @@ public sealed record LexwareCustomerOutcome(bool FromLexware, bool ToLexware);
 /// Änderungsabgleich verknüpfter Kunden mit Lexware Office: Dreiwege-Abgleich je Feld gegen den zuletzt abgeglichenen
 /// Stand (<see cref="LexwareContactSync"/>). Abgeglichen werden nur Kunden mit Verknüpfung und eingeschaltetem „Mit
 /// Lexware Office abgleichen“, die weder archiviert noch anonymisiert sind. In Lexware Office wird dabei ausschließlich
-/// der Kontakt geändert (<c>PUT /v1/contacts/{id}</c>), nie angelegt, archiviert oder gelöscht.
+/// der Kontakt geändert (<c>PUT /v1/contacts/{id}</c>), nie angelegt, archiviert oder gelöscht. Löschungen gehen nur in
+/// eine Richtung: Ist der Kontakt in Lexware Office gelöscht (404 beim Einzelabruf) oder archiviert, wird der Kunde ohne
+/// Bauakte in EstrichONE gelöscht bzw. archiviert (<see cref="ICustomerRemoval"/>), mit Sicherheitsgrenze je Lauf.
 /// </summary>
 public sealed class LexwareChangeSyncService(
     LexwareService lexware, IAuditLog audit, ISystemSettings system, IServiceScopeFactory scopes, ILogger<LexwareChangeSyncService> logger)
 {
+    /// <summary>Höchstens so viele Kunden darf ein Lauf wegen Löschungen in Lexware Office entfernen.</summary>
+    internal const int MaxRemovals = 20;
+
+    /// <summary>
+    /// Sicherheitsgrenze: mehr als <see cref="MaxRemovals"/> Kunden oder mehr als 10 Prozent der abgeglichenen Kunden. Die
+    /// Prozentgrenze greift ab drei Kunden, damit kleine Bestände einzelne Löschungen übernehmen können.
+    /// </summary>
+    internal static bool TooManyRemovals(int removals, int total) => removals > MaxRemovals || (removals >= 3 && removals * 10 > total);
+
+    internal const string RemovalReason = "Kontakt in Lexware Office gelöscht oder archiviert";
+
     /// <summary>Verknüpfungen, die ein Lauf ohne Kontaktliste höchstens einzeln abruft; darüber wird die Liste gelesen.</summary>
     private const int SingleLimit = 25;
 
@@ -104,6 +127,11 @@ public sealed class LexwareChangeSyncService(
         link.LexwareNumber = LexwareService.Cut(remote.CustomerNumber, 50) ?? link.LexwareNumber;
         link.SyncedAt = lexware.Clock.GetUtcNow();
         Settle(link, contact, null);
+        if (contact.LexwareGoneAt is not null)
+        {
+            contact.MarkLexwareGone(null); // Der Kontakt ist in Lexware Office wieder da.
+        }
+
         if (written)
         {
             Audit(contact, actor, "EstrichONE nach Lexware Office", merge.ToLexware.Keys);
@@ -266,7 +294,9 @@ public sealed class LexwareChangeSyncService(
                     .SetProperty(r => r.LastChangeSyncError, (string?)null), cancellationToken);
             }
 
-            return new LexwareChangeSyncRun(true, full, work.Count, failed, null, fromLexware, toLexware);
+            var removal = await RemoveGoneAsync(links.Count(l => l.Eligible), now, cancellationToken);
+            return new LexwareChangeSyncRun(true, full, work.Count, failed, null, fromLexware, toLexware, removal.Deleted + removal.Archived, removal.Kept,
+                removal.Blocked);
         }
         catch (LexwareException exception)
         {
@@ -276,6 +306,108 @@ public sealed class LexwareChangeSyncService(
             return new LexwareChangeSyncRun(true, full, work.Count, 0, exception.Message);
         }
     }
+
+    /// <summary>
+    /// Löschungen aus Lexware Office übernehmen. Grundlage ist nur der festgestellte Zustand der Verknüpfung (404 beim
+    /// Einzelabruf oder archiviert), nie eine fehlende Zeile in der Kontaktliste. Kunden mit Bauakten bleiben und bekommen
+    /// die Markierung „In Lexware gelöscht“; würden zu viele entfernt (<see cref="TooManyRemovals"/>), wird nichts entfernt.
+    /// </summary>
+    private async Task<LexwareRemovalOutcome> RemoveGoneAsync(int total, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var db = lexware.Db;
+        var gone = await db.Set<LexwareContactLink>().AsNoTracking().Where(l => l.RemoteState != null)
+            .Join(db.Set<Contact>().AsNoTracking().Where(c => c.LexwareSync && c.ArchivedAt == null && c.AnonymizedAt == null && c.DeletedAt == null),
+                l => l.ContactId, c => c.Id, (l, c) => new { l.ContactId, l.RemoteState, l.LexwareName, c.Name, c.LexwareGoneAt })
+            .ToListAsync(cancellationToken);
+        if (gone.Count == 0)
+        {
+            await ClearBlockedAsync(cancellationToken);
+            return LexwareRemovalOutcome.None;
+        }
+
+        using var scope = scopes.CreateScope();
+        var removal = scope.ServiceProvider.GetRequiredService<ICustomerRemoval>();
+        var plan = new List<(Guid ContactId, string Name, string? State, bool Marked, CustomerRemovalResult Check)>();
+        foreach (var g in gone)
+        {
+            plan.Add((g.ContactId, g.Name, g.RemoteState, g.LexwareGoneAt is not null, await removal.CheckAsync(g.ContactId, cancellationToken)));
+        }
+
+        var kept = plan.Where(p => p.Check.Action == CustomerRemovalAction.Kept).ToList();
+        var newlyKept = kept.Where(p => !p.Marked).Select(p => p.ContactId).ToList();
+        if (newlyKept.Count > 0)
+        {
+            foreach (var contact in await db.Set<Contact>().Where(c => newlyKept.Contains(c.Id)).ToListAsync(cancellationToken))
+            {
+                contact.MarkLexwareGone(now);
+                var item = kept.First(p => p.ContactId == contact.Id);
+                audit.Record("lexware.contact_gone_kept", null, "contact", contact.Id.ToString(), new Dictionary<string, string?>
+                {
+                    ["name"] = contact.Name, ["remoteState"] = item.State, ["bauakten"] = item.Check.Bauakten.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                });
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            // Die Markierung erhöht die Version des Kunden; das ist keine Änderung, die nach Lexware Office gehört.
+            await db.Set<LexwareContactLink>().Where(l => newlyKept.Contains(l.ContactId))
+                .Join(db.Set<Contact>(), l => l.ContactId, c => c.Id, (l, c) => new { l, c.Version })
+                .ForEachAsync(x => x.l.LocalVersion = x.Version, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var removable = plan.Where(p => p.Check.Action is CustomerRemovalAction.Deleted or CustomerRemovalAction.Archived).ToList();
+        if (removable.Count == 0)
+        {
+            await ClearBlockedAsync(cancellationToken);
+            return new LexwareRemovalOutcome(0, 0, kept.Count, 0);
+        }
+
+        if (TooManyRemovals(removable.Count, total))
+        {
+            var message = $"{removable.Count} Kunden wären gelöscht oder archiviert worden (von {total} abgeglichenen). Das ist mehr als die "
+                + $"Sicherheitsgrenze ({MaxRemovals} Kunden oder 10 Prozent), daher wurde nichts gelöscht. Bitte prüfen Sie Lexware Office.";
+            logger.LogWarning("Lexware: Übernahme von {Count} Löschungen wegen der Sicherheitsgrenze abgebrochen", removable.Count);
+            var first = await db.Set<LexwareSettingsRow>().AsNoTracking().Select(r => r.DeletionsBlockedAt).FirstOrDefaultAsync(cancellationToken) is null;
+            await db.Set<LexwareSettingsRow>().ExecuteUpdateAsync(s => s.SetProperty(r => r.DeletionsBlockedAt, now)
+                .SetProperty(r => r.DeletionsBlocked, message), cancellationToken);
+            if (first)
+            {
+                audit.Record("lexware.customer_deletions_blocked", null, "lexware", "customers", new Dictionary<string, string?>
+                {
+                    ["count"] = removable.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["total"] = total.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["names"] = string.Join(", ", removable.Take(10).Select(p => p.Name)),
+                });
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return new LexwareRemovalOutcome(0, 0, kept.Count, removable.Count);
+        }
+
+        int deleted = 0, archived = 0;
+        foreach (var item in removable)
+        {
+            using var each = scopes.CreateScope();
+            var result = await each.ServiceProvider.GetRequiredService<ICustomerRemoval>().RemoveAsync(item.ContactId, null, RemovalReason, cancellationToken);
+            deleted += result.Action == CustomerRemovalAction.Deleted ? 1 : 0;
+            archived += result.Action == CustomerRemovalAction.Archived ? 1 : 0;
+        }
+
+        audit.Record("lexware.customers_removed", null, "lexware", "customers", new Dictionary<string, string?>
+        {
+            ["deleted"] = deleted.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["archived"] = archived.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["names"] = string.Join(", ", removable.Take(10).Select(p => p.Name)),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await ClearBlockedAsync(cancellationToken);
+        return new LexwareRemovalOutcome(deleted, archived, kept.Count, 0);
+    }
+
+    private Task<int> ClearBlockedAsync(CancellationToken cancellationToken) =>
+        lexware.Db.Set<LexwareSettingsRow>().Where(r => r.DeletionsBlockedAt != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.DeletionsBlockedAt, (DateTimeOffset?)null).SetProperty(r => r.DeletionsBlocked, (string?)null),
+                cancellationToken);
 
     /// <summary>Abgeglichenen Stand und Abweichungen verwerfen (der nächste Abgleich ist wieder ein Erstabgleich).</summary>
     public static Task ForgetAsync(IQueryable<LexwareContactLink> links, CancellationToken cancellationToken) =>

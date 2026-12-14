@@ -591,8 +591,16 @@ Ablauf:
 - **Fehler:** Ist Lexware nicht erreichbar oder lehnt es den Schlüssel ab, bricht der Lauf ab, merkt die Meldung in den
   Einstellungen (`lastChangeSyncError`) und pausiert fünf Minuten. Lehnt Lexware einen einzelnen Kontakt ab, steht die
   Meldung an der Verknüpfung; der nächste Versuch folgt nach 2, 4, 8 bis höchstens 60 Minuten.
-- **Kontakt fehlt oder ist archiviert:** `remote_state`; angezeigt am Kunden und in der Abgleichübersicht, geschrieben
-  wird nichts. Wird der Kontakt wiederhergestellt, läuft der Abgleich weiter.
+- **Kontakt fehlt oder ist archiviert:** `remote_state` (`missing` nur bei 404 beim Einzelabruf, `archived` aus dem
+  Kontakt; eine fehlende Zeile in der Kontaktliste, eine leere Liste oder ein Netzwerkfehler setzen ihn nie). Am Ende
+  jedes Laufs übernimmt `LexwareChangeSyncService.RemoveGoneAsync` die Löschung über `ICustomerRemoval` (Modul Kontakte):
+  ohne Bezüge Löschen wie „Kunde löschen“ (Tombstone, `contact.deleted` mit `reason`), mit Bezügen ohne Bauakte
+  Archivieren (`contact.archived`), mit Bauakten (auch archiviert oder im Papierkorb) bleibt der Kunde und erhält
+  `contacts.lexware_gone_at` (Markierung „In Lexware gelöscht“, `lexware.contact_gone_kept`, zählt als offene Abweichung).
+  Sicherheitsgrenze: mehr als 20 Kunden oder (ab drei Kunden) mehr als 10 Prozent der abgeglichenen Kunden: nichts wird
+  entfernt, `lexware_settings.deletions_blocked(_at)` und einmal `lexware.customer_deletions_blocked`. Läufe mit
+  Entfernungen schreiben `lexware.customers_removed`. In Lexware Office wird nie etwas gelöscht oder archiviert. Wird
+  der Kontakt wiederhergestellt, läuft der Abgleich weiter und die Markierung entfällt.
 - **Kunde gelöscht oder anonymisiert:** Die Verknüpfung endet, der Lexware-Kontakt bleibt unberührt. **Kunde
   archiviert:** Die Verknüpfung bleibt (sonst verlöre der Kunde seine Belegliste), der Abgleich ruht.
 - **Abgleich ruht** (Schalter am Kunden aus, Kunde archiviert, Einstellung „Aus“): Der abgeglichene Stand wird verworfen.

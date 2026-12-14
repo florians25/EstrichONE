@@ -121,6 +121,9 @@ public sealed class FakeLexware : HttpMessageHandler
     /// <summary>Jedes <c>PUT</c> auf einen Kontakt mit diesem Status und Text ablehnen.</summary>
     public (int Status, string Text)? PutFailure { get; set; }
 
+    /// <summary>Die Kontaktliste antwortet leer (z. B. Störung in Lexware Office); Einzelabrufe liefern die Kontakte weiter.</summary>
+    public bool EmptyContactList { get; set; }
+
     public static byte[] Pdf(string id) => Encoding.ASCII.GetBytes($"%PDF-1.4\n% Beleg {id}\n%%EOF\n");
 
     /// <summary>Kontakt wie in der Lexware-Oberfläche ändern: Version und Änderungszeitpunkt steigen.</summary>
@@ -275,7 +278,7 @@ public sealed class FakeLexware : HttpMessageHandler
 
             case ("GET", "/v1/contacts"):
             {
-                var all = Contacts.Values.Where(c => c["roles"]?["customer"] is not null).OrderBy(c => c["id"]!.GetValue<string>(), StringComparer.Ordinal).ToList();
+                var all = Contacts.Values.Where(c => !EmptyContactList && c["roles"]?["customer"] is not null).OrderBy(c => c["id"]!.GetValue<string>(), StringComparer.Ordinal).ToList();
                 if (parameters.TryGetValue("name", out var name))
                 {
                     all = all.Where(c => DisplayName(c).Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
