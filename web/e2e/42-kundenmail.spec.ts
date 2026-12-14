@@ -66,6 +66,8 @@ test('Bauakte: Per E-Mail senden mit Empfängern aus Kunde und Beteiligten, Vorl
   const customer = crypto.randomUUID();
   expect((await apiCall(page, 'POST', '/api/v1/contacts', {
     id: customer, kind: 'person', name: 'Erika Musterkundin', salutation: 'Frau', email: 'erika.musterkundin@example.org',
+    // Frühere Tests verbinden Lexware Office; dieser Kunde bleibt lokal.
+    lexwareSync: false, lexwareCreateAnyway: true, lexwareSkipCheck: true,
   })).status).toBe(201);
   const id = crypto.randomUUID();
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', {
