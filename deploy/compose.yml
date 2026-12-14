@@ -222,6 +222,7 @@ services:
       ESTRICHONE_RATE_LOGIN: ${ESTRICHONE_RATE_LOGIN:-30}
       ESTRICHONE_RATE_SESSION: ${ESTRICHONE_RATE_SESSION:-300}
       ESTRICHONE_RATE_API: ${ESTRICHONE_RATE_API:-3000}
+      ESTRICHONE_RATE_CONFIRM: ${ESTRICHONE_RATE_CONFIRM:-60}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${ESTRICHONE_DATA_DIR:-./data}/caddy/data:/data

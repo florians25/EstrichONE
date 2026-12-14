@@ -410,6 +410,17 @@ Dokumentation, Kommunikation und Service). Die Schalter wirken **sofort** für a
   Bauakten in diesen Status wieder auf **In Ausführung**; nach dem Einschalten sind die Status wieder wählbar. Der
   frühere Serverschalter `EstrichOne:Bauakten:DryingPhases` gilt nur noch als Vorgabe, solange der Schalter hier nie
   betätigt wurde.
+- **Bestätigungen per E-Mail** (Baustelle und Dokumentation, ab Werk aus): Kunden und Beteiligte bestätigen PDFs der
+  Bauakte über einen persönlichen Link (Kapitel „Bauakten“, Abschnitt „Bestätigung per E-Mail anfordern“). Setzt ein
+  eingerichtetes E-Mail-Konto voraus. Das Recht **Bestätigungen anfordern** (Bereich Bauakten) erhalten Büro-Rollen mit
+  „Alle Bauakten bearbeiten“. Die Einstellungen stehen unter **Dokumente**, Reiter **Bestätigungen**, Zahnrad (ändern mit
+  „Einstellungen ändern“): **Gültigkeit des Links** (Vorgabe 14 Tage, höchstens 90), **Dokument als PDF anhängen** (bis
+  8 MB) und **Code per E-Mail verlangen** (ab Werk aus; der Empfänger fordert vor dem Bestätigen einen 6-stelligen Code an
+  dieselbe Adresse an). Die Seite `/bestaetigen/…` ist ohne Anmeldung erreichbar; der Server lässt nur Links zu offenen,
+  nicht abgelaufenen Anfragen mit unverändertem Dokument zu, alles andere wird abgelehnt und im **Protokoll** vermerkt
+  („confirmation.link_denied“). Hinter einem eigenen Reverse Proxy muss nichts freigeschaltet werden; die Ratenbegrenzung
+  steuert `ESTRICHONE_RATE_CONFIRM` (Vorgabe 60 je Minute und Adresse). Die Bestätigung ist eine einfache elektronische
+  Signatur nach eIDAS, keine qualifizierte.
 - **Immer aktiv** sind Bauakten, Kunden und Kontakte, Benutzer und Rechte, Einstellungen und Sicherung.
 - **Lexware Office** ist nach der Installation ausgeschaltet und wird erst mit hinterlegtem API-Schlüssel eingeschaltet
   (Kapitel „Lexware Office“).

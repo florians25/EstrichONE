@@ -417,6 +417,40 @@ zurücknehmen. Alle Freigaben über alle Bauakten finden Sie unter **Auftragsbea
 
 ![Freigaben](bilder/freigaben.png "Zentrale Übersicht der Freigaben: Warten auf meine Freigabe und Von mir angefragt")
 
+### Bestätigung per E-Mail anfordern {#bestaetigungen}
+
+Mit dem Modul **Bestätigungen per E-Mail** lassen Sie ein PDF der Bauakte vom Kunden oder einem Beteiligten bestätigen,
+etwa das Abnahmeprotokoll, eine Auftrags- oder Leistungsbestätigung, Regieberichte oder einen Bautagebuch-Bericht. Der
+Empfänger braucht kein Konto: Er erhält eine E-Mail mit den Schaltflächen **Bestätigen** und **Ablehnen oder Rückfrage**.
+
+1. Menü der Zeile → **Bestätigung anfordern** (nur bei PDFs in der aktuellen Fassung, Recht „Bestätigungen anfordern“).
+2. **Empfänger** wählen: Kunde, Ansprechpartner und Beteiligte mit E-Mail-Adresse stehen zur Auswahl; weitere Adressen
+   tragen Sie darunter ein. Jeder Empfänger erhält einen eigenen Link.
+3. Optional eine **Nachricht**, dann **Antwort bis** (Vorgabe 14 Tage) und **Senden**.
+
+Der Empfänger öffnet den Link auf Telefon oder Computer, sieht genau dieses Dokument, setzt das Häkchen „Ich habe das
+Dokument gelesen und bestätige es“, prüft seinen Namen und klickt auf **Verbindlich bestätigen**. Zum Ablehnen schreibt
+er einen Grund oder eine Rückfrage. Danach:
+
+- Die Dokumentzeile zeigt den Stand (**Bestätigung offen**, **Bestätigt**, **Bestätigung abgelehnt**, **abgelaufen**,
+  **widerrufen**, **Ungültig**).
+- Unter der Dokumentliste stehen alle Bestätigungen der Bauakte mit Empfänger, Zeitpunkt und Kommentar.
+- Der **Bestätigungsnachweis** liegt als PDF unter **Protokolle**, Ordner **Bestätigungen**: Dokument mit Prüfsumme,
+  Name, E-Mail-Adresse, Zeitpunkt, IP-Adresse, Browser und Protokoll der Zugriffe.
+- Sie erhalten eine Benachrichtigung, der **Verlauf** nennt jeden Schritt.
+
+**Widerrufen** macht den Link sofort ungültig. **Erneut senden** schickt einen neuen Link (der alte gilt dann nicht mehr),
+etwa wenn die E-Mail nicht angekommen ist; abgelaufene Anfragen erhalten dabei eine neue Frist. Ändert sich das Dokument
+oder wird es gelöscht, wird die Anfrage **ungültig**; senden Sie dann die neue Fassung. Antworten auf die E-Mail selbst
+wertet EstrichONE nicht aus, gültig ist nur die Antwort über den Link.
+
+Alle Bitten um Bestätigung über alle Bauakten finden Sie unter **Auftragsbearbeitung** → **Dokumente** im Reiter
+**Bestätigungen** (offen, beantwortet, alle).
+
+> **Rechtlicher Hinweis:** Die Bestätigung ist eine **einfache elektronische Signatur** nach eIDAS. Sie belegt die
+> Kenntnisnahme und Zustimmung des Empfängers, ist aber keine qualifizierte elektronische Signatur und ersetzt keine
+> gesetzlich vorgeschriebene Schriftform.
+
 ### Zentrale Dokumentverwaltung
 
 **Auftragsbearbeitung** → **Dokumente** zeigt die Ablage **aller** Bauakten in einem Baum nach Kunde und Bauakte. Hier

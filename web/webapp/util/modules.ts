@@ -74,6 +74,7 @@ const PATH_RULES: PathRule[] = [
 	{ path: "/chat", modules: ["chat"] },
 	{ path: "/verwaltung/subunternehmer", modules: ["subcontractors"] },
 	{ path: "/dokumente", modules: ["approvals"], query: ["reiter", "freigaben"] },
+	{ path: "/dokumente", modules: ["confirmations"], query: ["reiter", "bestaetigungen"] },
 ];
 
 /**
@@ -101,6 +102,7 @@ const PERMISSION_PREFIXES: { modules: string[]; prefixes: string[] }[] = [
 	{ modules: ["chat"], prefixes: ["chat."] },
 	{ modules: ["tasks", "defects"], prefixes: ["work."] },
 	{ modules: ["subcontractors"], prefixes: ["subcontractors."] },
+	{ modules: ["confirmations"], prefixes: ["confirmations."] },
 ];
 
 /** Eingeschaltet? Unbekannte bzw. fehlende Schlüssel gelten als an. */
