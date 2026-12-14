@@ -69,7 +69,7 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   await expect(page).toHaveURL(/\/kalender/);
   await page.goto(`/kalender?ansicht=woche&datum=${day}`);
   // Jeder Titel ist erreichbar: als Kachel oder in der Sammelkachel „+N“ (zu viele parallele Termine), immer mit vollem Text.
-  for (const title of titles) await expect(page.locator(`.eoTg [aria-label*="${title}"]`).first()).toBeVisible();
+  for (const title of titles) await expect(page.locator(`.eoTg [aria-label*="${title}"]:visible`).first()).toBeVisible();
   // Kein Titel wird mitten im Wort umbrochen: jedes Wort steht in einem eigenen, nicht umbrechenden Block.
   const words = page.locator('.eoTgTile:not(.eoTgSingle) .eoTgWord');
   await expect(words.first()).toBeVisible();
@@ -85,7 +85,7 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   // 3 Tage ab Mittwoch.
   await page.getByRole('option', { name: '3 Tage', exact: true }).first().click();
   await expect(page).toHaveURL(/ansicht=dreitage/);
-  await expect(page.locator(`.eoTg [aria-label*="${titles[0]}"]`).first()).toBeVisible();
+  await expect(page.locator(`.eoTg [aria-label*="${titles[0]}"]:visible`).first()).toBeVisible();
 
   // Verschachtelung wie im Google Kalender (Donnerstag): lange Fahrt, darin kürzere Termine eingerückt darüber.
   const thursday = iso(new Date(new Date(`${day}T00:00:00`).getTime() + 86400_000));
