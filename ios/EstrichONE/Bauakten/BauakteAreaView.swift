@@ -33,6 +33,9 @@ struct BauakteAreaView: View {
     @State private var waivingInspection = false
     /// Datei, die gerade „Offline verfügbar gemacht“ wird.
     @State private var keepingOffline: UUID?
+    /// Blatt „Per E-Mail senden“ für ein Dokument bzw. Protokoll (nur online, Recht „E-Mails an Kunden senden“).
+    @State private var mailing: CustomerMailTarget?
+    @State private var canMail = false
 
     private var bauakte: Bauakte { content.bauakte }
     private var offlineCenter: OfflineCenter? { model.active?.sync?.offline }
@@ -130,7 +133,15 @@ struct BauakteAreaView: View {
             toast = message
             Task { await reload() }
         }
+        .sheet(item: $mailing) { target in
+            CustomerMailView(bauakteId: bauakte.id, attachment: target.attachment) { toast = .success($0) }
+        }
         .toast($toast)
+        .task {
+            if let store = model.active?.sync?.store {
+                canMail = await MyPermissions(store: store).cached().contains(CustomerMailDraft.permission)
+            }
+        }
         .task {
             // Screenshot-Modus „raum“: einen Raum zum Bearbeiten öffnen; „protokoll“: Protokoll der Erstbegehung.
             if shotScene == "raum", area == .rooms, editingRoom == nil, let room = content.rooms.first(where: { $0.notes != nil }) ?? content.rooms.first {
@@ -240,6 +251,11 @@ struct BauakteAreaView: View {
                 .contextMenu {
                     Button("Ansehen", systemImage: "eye") { previewing = document }
                     Button("Titel und Art ändern", systemImage: "pencil") { editingDocument = document }
+                    if canMail {
+                        Button("Per E-Mail senden", systemImage: "envelope") {
+                            mailing = CustomerMailTarget(attachment: "file:\(document.id.uuidString.lowercased())")
+                        }
+                    }
                     // Archivierte Dateien werden nicht automatisch für unterwegs geladen, auf Wunsch aber einzeln.
                     if document.isArchived, offlineCenter != nil {
                         if keptOffline {
@@ -519,6 +535,13 @@ struct BauakteAreaView: View {
                     AcceptanceRow(acceptance: acceptance)
                 }
                 .accessibilityIdentifier("acceptanceLink")
+                .contextMenu {
+                    if canMail, let pdf = acceptance.pdfFileId {
+                        Button("Per E-Mail senden", systemImage: "envelope") {
+                            mailing = CustomerMailTarget(attachment: "file:\(pdf.uuidString.lowercased())")
+                        }
+                    }
+                }
             }
         } header: {
             Text("Abnahme")

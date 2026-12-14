@@ -389,6 +389,13 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         data?.let { de.estrichone.android.ui.LexwareSection(session, session.service.bauakte(DemoData.EFH)!!, it, loadSelf = false) }
     }
 
+    /** Per E-Mail senden: Empfänger aus der Bauakte, Vorlage, Anhänge (Bauakte-PDF vorgewählt), Kopie an mich. */
+    @Test
+    fun bauakteEmail() = lexwareShot("bauakte-email") { _, _ ->
+        de.estrichone.android.ui.CustomerMailContent(DemoData.EFH, "report:bauakte", onDone = {},
+            modifier = androidx.compose.ui.Modifier.verticalScroll(rememberScrollState()))
+    }
+
     /** Beleg zuordnen: Vorschläge mit Grund (Adresse, Kunde, Bauvorhaben), darunter weitere Belege des Kunden. */
     @Test
     fun lexwareVorschlaege() = lexwareShot("lexware-vorschlaege") { _, session ->

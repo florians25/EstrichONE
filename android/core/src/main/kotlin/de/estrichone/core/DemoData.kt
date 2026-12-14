@@ -11,6 +11,27 @@ import java.time.ZonedDateTime
  * Beteiligten. Alles im Format des Änderungsfeeds.
  */
 object DemoData {
+    /** „Per E-Mail senden“ für die Bauakte (Beispieldaten wie vom Server): Kunde, Beteiligte, Vorlagen und Anhänge. */
+    fun mailCompose(): JsonObject {
+        val documents = "Sehr geehrte Frau Schneider,\n\nanbei erhalten Sie die Unterlagen zum Bauvorhaben EFH Schneider, Neubau:\n\n{{dokumente}}\n\n" +
+            "Bei Fragen erreichen Sie uns gerne.\n\nMit freundlichen Grüßen"
+        return json("configured" to true, "transport" to "graph", "senderAddress" to "buero@estrichbau-demo.example",
+            "recipients" to listOf(
+                mapOf("name" to "Sabine Schneider", "address" to "s.schneider@example.org", "source" to "Kunde", "preselected" to true),
+                mapOf("name" to "Anna Lechner", "address" to "lechner@architekten.example", "source" to "Architektin", "preselected" to false),
+                mapOf("name" to "Stefan Wimmer", "address" to "s.wimmer@wimmer-hausbau.example", "source" to "Bauleitung", "preselected" to false)),
+            "attachments" to listOf(
+                mapOf("key" to "report:bauakte", "name" to "Bauakte als PDF (aktueller Stand, mit Fotos)", "group" to "Neu erzeugen"),
+                mapOf("key" to "report:diary", "name" to "Bautagebuch-Bericht (aktueller Stand)", "group" to "Neu erzeugen"),
+                mapOf("key" to "file:demo-abnahme", "name" to "Abnahmeprotokoll EG.pdf", "group" to "Protokolle", "sizeBytes" to 248_000),
+                mapOf("key" to "file:demo-plan", "name" to "Grundriss EG.pdf", "group" to "Pläne", "sizeBytes" to 1_240_000)),
+            "templates" to listOf(
+                mapOf("key" to "customer.documents", "name" to "Unterlagen zum Bauvorhaben", "subject" to "Unterlagen zum Bauvorhaben EFH Schneider, Neubau", "body" to documents),
+                mapOf("key" to "customer.message", "name" to "Nachricht zum Bauvorhaben", "subject" to "Bauvorhaben EFH Schneider, Neubau",
+                    "body" to "Sehr geehrte Frau Schneider,\n\n\n\nMit freundlichen Grüßen")),
+            "defaultTemplateKey" to "customer.documents", "userEmail" to "m.huber@estrichbau-demo.example")
+    }
+
     /** Lexware Office im Demomodus: Die Bauakte „EFH“ gehört zu einem verknüpften Kunden mit Belegen; alle anderen sind nicht verknüpft. */
     fun lexware(bauakteId: String): JsonObject {
         if (bauakteId != EFH) return json("bauakteId" to bauakteId, "configured" to true, "vouchers" to emptyList<String>())

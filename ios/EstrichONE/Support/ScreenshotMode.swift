@@ -251,6 +251,8 @@ final class ScreenshotDirector {
         if scene == "kundenkarte-lexware" { return 4400 }
         // Kundenkarte, dann das Blatt „Anschrift bearbeiten“.
         if scene == "kundenkarte-adresse" { return 3800 }
+        // Per E-Mail senden: Bauakte, Rechte, dann Blatt mit Empfängern und Vorlagen vom Server.
+        if scene == "bauakte-email" { return 4400 }
         if scene.hasPrefix("bauakte") { return 3000 }
         // Ausgelagerte Akte: Liste, dann Bereich; beim Fehler zusätzlich Wartezeit des Archivs und Banner.
         if scene == "archiv-fehler" { return 5200 }

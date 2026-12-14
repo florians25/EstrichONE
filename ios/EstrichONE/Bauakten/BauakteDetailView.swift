@@ -76,6 +76,8 @@ struct BauakteDetailView: View {
     @State private var planning: PlanningSheet?
     /// Rechte (zuletzt bekannter Stand) für „Material anfordern“.
     @State private var permissions: Set<String> = []
+    /// Blatt „Per E-Mail senden“ (Recht „E-Mails an Kunden senden“, nur online).
+    @State private var mailing: CustomerMailTarget?
 
     /// Materialbedarf: Modul „Bestellungen“ und Recht; in einer stornierten Bauakte nur Ansicht.
     private var material: MaterialAccess {
@@ -161,6 +163,9 @@ struct BauakteDetailView: View {
                     BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
                 }
                 .sheet(item: $planning) { which in planningSheet(which, content: content) }
+                .sheet(item: $mailing) { target in
+                    CustomerMailView(bauakteId: bauakteId, attachment: target.attachment) { toast = .success($0) }
+                }
                 .task(id: bauakteId) {
                     await loadChat()
                     await loadTeams()
@@ -1171,6 +1176,10 @@ struct BauakteDetailView: View {
             }
             Section {
                 Button("Bauakte als PDF", systemImage: "doc.richtext") { Task { await openPDF(bauakte) } }
+                if permissions.contains(CustomerMailDraft.permission) {
+                    Button("Per E-Mail senden", systemImage: "envelope") { mailing = CustomerMailTarget(attachment: nil) }
+                        .accessibilityIdentifier("customerMailMenuItem")
+                }
                 if let url = MapsLink.url(for: bauakte) {
                     Button("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond") { openURL(url) }
                 }
@@ -1282,6 +1291,10 @@ struct BauakteDetailView: View {
 
     private func reload() async {
         if let store = model.active?.sync?.store { permissions = await MyPermissions(store: store).cached() }
+        // Screenshot-Modus: Blatt „Per E-Mail senden“ mit dem Bauakte-PDF als Anhang.
+        if shotScene == "bauakte-email", mailing == nil, permissions.contains(CustomerMailDraft.permission) {
+            mailing = CustomerMailTarget(attachment: "report:bauakte")
+        }
         let fresh = await BauakteContent.load(bauakteId, model: model)
         // Ein vorübergehender Lesefehler (etwa während die Synchronisation schreibt) blendet die geöffnete Bauakte nicht
         // aus: Sonst verschwänden mit ihr die darüber geöffnete Kamera und alle Formulare, die Kamera schlösse sofort.
