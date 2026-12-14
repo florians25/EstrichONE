@@ -13,7 +13,7 @@ namespace EstrichOne.Api.Tests.Documentation;
 
 /// <summary>
 /// Ausdrucke im ERP-Stil: Kundenschreiben, Erstbegehungsprotokoll, Arbeitsplan, Abnahmeprotokoll und Onboarding-Unterlagen mit Belegtitel,
-/// Inhalt und durchgehend der eingebetteten Hausschrift (IBM Plex Sans; IBM Plex Mono nur für Zugangsdaten).
+/// Inhalt und durchgehend der eingebetteten Hausschrift (IBM Plex Sans; IBM Plex Mono nur für Zugangsdaten), Formulare in Liberation Sans.
 /// </summary>
 public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
 {
@@ -34,13 +34,15 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
         return id;
     }
 
-    private static string Text(byte[] pdf, string sample)
+    /// <summary>Text des Ausdrucks; Briefe und Berichte durchgehend in IBM Plex, Formulare (<paramref name="form"/>) in Liberation Sans.</summary>
+    private static string Text(byte[] pdf, string sample, bool form = false)
     {
         var text = PdfText.Of(pdf, sample);
         using var document = PdfDocument.Open(pdf);
         var fonts = document.GetPages().SelectMany(p => p.Letters).Select(l => l.FontName ?? "").Distinct().ToList();
-        fonts.ShouldContain(f => f.Contains("IBM Plex Sans", StringComparison.Ordinal), string.Join(", ", fonts));
-        fonts.ShouldAllBe(f => f.Contains("IBM Plex", StringComparison.Ordinal), string.Join(", ", fonts));
+        var family = form ? "Liberation Sans" : "IBM Plex";
+        fonts.ShouldContain(f => f.Contains(form ? family : "IBM Plex Sans", StringComparison.Ordinal), string.Join(", ", fonts));
+        fonts.ShouldAllBe(f => f.Contains(family, StringComparison.Ordinal), string.Join(", ", fonts));
         return text;
     }
 
@@ -83,7 +85,7 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
             assignment.StatusCode.ShouldBe(HttpStatusCode.OK, await assignment.Content.ReadAsStringAsync(Ct));
         }
 
-        var plan = Text(await office.GetByteArrayAsync(new Uri("/api/v1/planning/work-plan.pdf?from=2026-11-02&days=5", UriKind.Relative), Ct), "arbeitsplan");
+        var plan = Text(await office.GetByteArrayAsync(new Uri("/api/v1/planning/work-plan.pdf?from=2026-11-02&days=5", UriKind.Relative), Ct), "arbeitsplan", form: true);
         foreach (var expected in new[] { "Arbeitsplan", "Mi 04.11.", "07:00", "Estrich einbringen EG", "Kolonne Nord", "MFH Lindenstraße" })
         {
             plan.ShouldContain(expected);
@@ -96,13 +98,13 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
         }))).Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
         var files = (await office.GetFromJsonAsync<List<FileResponse>>($"/api/v1/bauakten/{bauakte}/files", TestJson.Options, Ct))!;
         var protocol = files.First(f => f.OriginalName.StartsWith("Abnahmeprotokoll", StringComparison.Ordinal));
-        var acceptance = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/files/{protocol.Id}/content", UriKind.Relative), Ct), "abnahmeprotokoll");
+        var acceptance = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/files/{protocol.Id}/content", UriKind.Relative), Ct), "abnahmeprotokoll", form: true);
         foreach (var expected in new[] { "Abnahmeprotokoll", "Heizestrich EG und OG", "Herr Kraus", "M. Huber", "Firmenstempel", "Ort, Datum" })
         {
             acceptance.ShouldContain(expected);
         }
 
-        var form = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/bauakten/{bauakte}/acceptance-form.pdf", UriKind.Relative), Ct), "abnahmeprotokoll-vordruck");
+        var form = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/bauakten/{bauakte}/acceptance-form.pdf", UriKind.Relative), Ct), "abnahmeprotokoll-vordruck", form: true);
         form.ShouldContain("abgenommen mit Vorbehalt");
         form.ShouldContain("Firmenstempel");
     }

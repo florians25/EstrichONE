@@ -9,7 +9,7 @@ namespace EstrichOne.Api.Modules.Materials;
 internal readonly record struct FormColumn(string Title, double Width, ParagraphAlignment Align = ParagraphAlignment.Left);
 
 /// <summary>
-/// Bausteine der Materialformulare (Materialliste, Kommissionierliste): A4 hoch, durchgehend IBM Plex Mono (gleich breite Schrift der Hausschrift), Bezeichnungen fett in Großbuchstaben,
+/// Bausteine der Materialformulare (Materialliste, Kommissionierliste) im ERP-Formularstil (<see cref="PdfErp"/>): A4 hoch, Ränder 12 mm, durchgehend die Formularschrift Liberation Sans, Bezeichnungen fett in Großbuchstaben,
 /// alle Rahmen geschlossen in einheitlich 0,5 pt, Titel links mit Firmenlogo rechts (nur Seite 1), Fußzeile im Briefbogenstil mit „Blatt x von y“.
 /// </summary>
 internal static class MaterialForm
@@ -17,18 +17,18 @@ internal static class MaterialForm
     /// <summary>Zeichen für angekreuzte Spalten (angekreuzt wie auf Papier).</summary>
     public const string Mark = "X";
 
-    public const string Font = PdfReport.Mono;
-    public const double Left = 1.8;
-    public const double Right = 1.8;
+    public const string Font = PdfErp.Font;
+    public const double Left = PdfErp.Margin;
+    public const double Right = PdfErp.Margin;
     public const double Width = 21.0 - Left - Right;
-    public const double RowHeight = 0.66;
+    public const double RowHeight = 0.6;
     public const double FieldWidth = Width / 3;
 
     /// <summary>Einheitliche Linienstärke aller Rahmen und Tabellenlinien in Punkt.</summary>
-    public const double Stroke = 0.5;
+    public const double Stroke = PdfErp.Frame;
 
     public static readonly Color Ink = PdfReport.Text;
-    public static readonly Color Rule = Color.FromRgb(0x9A, 0x9E, 0xA3);
+    public static readonly Color Rule = Color.FromRgb(0x80, 0x80, 0x80);
 
     /// <summary>Neues Dokument: Seite A4 hoch, Folgeseiten mit schmaler Kopfzeile (Titel links, Zusatz rechts), Fußlinie mit Firmenzeile und Blattzahl.</summary>
     public static (Document Document, Section Section) Create(string title, string subject, PdfCompany company, string? followRight)
@@ -43,9 +43,7 @@ internal static class MaterialForm
         normal.Font.Size = 9;
         normal.Font.Color = Ink;
         normal.ParagraphFormat.SpaceAfter = 0;
-        // IBM Plex Mono setzt Zeilen mit 1,3 Geviert; eng gesetzt wie ein Schreibmaschinenformular, damit Tabellen und Felder kompakt bleiben.
-        normal.ParagraphFormat.LineSpacingRule = LineSpacingRule.Multiple;
-        normal.ParagraphFormat.LineSpacing = 0.88;
+        normal.ParagraphFormat.LineSpacingRule = LineSpacingRule.Single;
 
         var section = document.AddSection();
         var setup = section.PageSetup;
@@ -53,15 +51,15 @@ internal static class MaterialForm
         setup.Orientation = Orientation.Portrait;
         setup.LeftMargin = Unit.FromCentimeter(Left);
         setup.RightMargin = Unit.FromCentimeter(Right);
-        setup.TopMargin = Unit.FromCentimeter(2.0);
-        setup.HeaderDistance = Unit.FromCentimeter(1.0);
+        setup.TopMargin = Unit.FromCentimeter(PdfErp.Margin + 0.35);
+        setup.HeaderDistance = Unit.FromCentimeter(0.6);
         // Platz für die Fußzeile im Briefbogenstil (Linie, Überschriften, bis zu vier Zeilen).
-        setup.BottomMargin = Unit.FromCentimeter(2.5);
+        setup.BottomMargin = Unit.FromCentimeter(2.2);
         setup.FooterDistance = Unit.FromCentimeter(0.6);
         setup.DifferentFirstPageHeaderFooter = true;
         FollowHeader(section.Headers.Primary, title.ToUpperInvariant(), followRight);
         PdfReport.Letterhead(section.Footers.Primary, company, Width, "Blatt", Font);
-        PdfReport.Letterhead(section.Footers.FirstPage, company, Width, "Blatt", Font);
+        PdfReport.Letterhead(section.Footers.FirstPage, company, Width, null, Font);
         return (document, section);
     }
 
@@ -76,37 +74,25 @@ internal static class MaterialForm
         }
     }
 
-    /// <summary>Kopf: Titel groß und fett links mit Untertitel, rechts das Firmenlogo (ohne Logo der Firmenname), darunter eine kräftige Linie.</summary>
-    public static void Head(Section section, PdfCompany company, string title, string subtitle)
-    {
-        var table = section.AddTable();
-        table.Borders.Visible = false;
-        table.LeftPadding = 0;
-        table.RightPadding = 0;
-        table.AddColumn(Unit.FromCentimeter(Width - 6.0));
-        table.AddColumn(Unit.FromCentimeter(6.0));
-        var row = table.AddRow();
-        row.VerticalAlignment = VerticalAlignment.Bottom;
-        row.BottomPadding = Unit.FromPoint(5);
-        row.Borders.Bottom.Width = 1.5;
-        row.Borders.Bottom.Color = Ink;
-        var heading = row.Cells[0].AddParagraph(title);
-        heading.Format.Font.Size = 22;
-        heading.Format.Font.Bold = true;
-        heading.Format.SpaceAfter = Unit.FromPoint(2);
-        var sub = row.Cells[0].AddParagraph(subtitle);
-        sub.Format.Font.Size = 9;
+    /// <summary>
+    /// Belegkopf im ERP-Formularstil (<see cref="PdfErp.Head"/>): links Firmenlogo (ohne Logo der Firmenname) mit Anschrift, Mitte der Zweck des
+    /// Formulars, rechts der Titel groß und kräftig mit „Blatt x von y“.
+    /// </summary>
+    public static void Head(Section section, PdfCompany company, string title, string subtitle, IReadOnlyList<PdfErp.Meta>? right = null) =>
+        PdfErp.Head(section, company, title, [new(string.Empty, subtitle)], right ?? [], pageWord: "Blatt");
 
-        var brand = row.Cells[1].AddParagraph();
-        brand.Format.Alignment = ParagraphAlignment.Right;
-        if (company.Logo is { } logo)
+    /// <summary>Graue Titelleiste über der Tabelle (Großbuchstaben, auf Folgeseiten wiederholt).</summary>
+    public static Row TitleBar(Table table, string title)
+    {
+        var bar = PdfErp.TitleBar(table, title);
+        bar.Format.Font.Size = 8;
+        foreach (var border in new[] { bar.Borders.Top, bar.Cells[0].Borders.Left, bar.Cells[table.Columns.Count - 1].Borders.Right })
         {
-            PdfImages.Add(brand, logo, 5.5, 1.6);
+            border.Width = Stroke;
+            border.Color = Ink;
         }
-        else
-        {
-            brand.AddFormattedText(company.Name, new Font { Name = Font, Size = 12, Bold = true, Color = PdfReport.Accent(company) });
-        }
+
+        return bar;
     }
 
     /// <summary>Kopffelder: drei Spalten, je Feld kleine fette Bezeichnung über dem Wert, jede Zelle rundum gerahmt.</summary>
@@ -195,10 +181,12 @@ internal static class MaterialForm
         table.RightPadding = Unit.FromPoint(2.5);
         table.TopPadding = Unit.FromPoint(1.5);
         table.BottomPadding = Unit.FromPoint(1.5);
-        table.Format.Font.Size = 8.5;
+        table.Format.Font.Size = 9;
+        // Spalten auf die Satzbreite (Ränder 12 mm) verteilt.
+        var scale = Width / columns.Sum(c => c.Width);
         foreach (var column in columns)
         {
-            table.AddColumn(Unit.FromCentimeter(column.Width)).Format.Alignment = column.Align;
+            table.AddColumn(Unit.FromCentimeter(column.Width * scale)).Format.Alignment = column.Align;
         }
 
         return table;
@@ -210,7 +198,7 @@ internal static class MaterialForm
         var head = table.AddRow();
         head.HeadingFormat = true;
         head.VerticalAlignment = VerticalAlignment.Bottom;
-        head.Format.Font.Size = 7;
+        head.Format.Font.Size = 8;
         head.Format.Font.Bold = true;
         head.TopPadding = Unit.FromPoint(4);
         head.BottomPadding = Unit.FromPoint(3);
@@ -218,6 +206,7 @@ internal static class MaterialForm
         head.Borders.Top.Width = Stroke;
         head.Borders.Top.Color = Ink;
         head.Borders.Bottom.Color = Ink;
+        head.Borders.Bottom.Width = 0.6;
         for (var i = 0; i < columns.Count; i++)
         {
             head.Cells[i].AddParagraph(columns[i].Title);
@@ -234,6 +223,12 @@ internal static class MaterialForm
         row.HeightRule = rule;
         row.VerticalAlignment = VerticalAlignment.Center;
         Grid(row, columns);
+        // Zeilen im Wechsel hellgrau (auch die leeren Schreibzeilen).
+        if (table.Rows.Cast<Row>().Count(r => !r.HeadingFormat) % 2 == 0)
+        {
+            row.Shading.Color = PdfErp.Zebra;
+        }
+
         return row;
     }
 
@@ -278,12 +273,12 @@ internal static class MaterialForm
 
         var available = Unit.FromCentimeter(width).Point - 5.5;
         var longest = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Max(w => w.Length);
-        var size = Math.Floor(Math.Min(8.5, available / (longest * 0.6)) * 10) / 10;
+        var size = Math.Floor(Math.Min(9, available / (longest * 0.6)) * 10) / 10;
         var paragraph = cell.AddParagraph(size < 6.5 ? PdfReport.Breakable(value, width) : value);
         paragraph.Format.Font.Size = Math.Max(6.5, size);
     }
 
-    /// <summary>Wert einzeilig in die Spalte setzen; ist er bei 8,5 pt zu breit, wird die Schrift passend verkleinert (Schreibmaschinenschrift: 0,6 em je Zeichen).</summary>
+    /// <summary>Wert einzeilig in die Spalte setzen; ist er bei 9 pt zu breit, wird die Schrift passend verkleinert (geschätzt mit 0,55 em je Zeichen, Ziffern der Formularschrift).</summary>
     public static void Fit(Cell cell, string? value, double width)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -292,7 +287,7 @@ internal static class MaterialForm
         }
 
         var available = Unit.FromCentimeter(width).Point - 5.5;
-        var size = Math.Min(8.5, available / (value.Length * 0.6));
+        var size = Math.Min(9, available / (value.Length * 0.55));
         var paragraph = cell.AddParagraph(value.Replace(' ', ' '));
         paragraph.Format.Font.Size = Math.Max(4, Math.Floor(size * 10) / 10);
     }

@@ -225,8 +225,34 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
         PlanBoardAssert.Grid(twoWeeks, "r117-arbeitsplan-zwei-wochen", "Kolonne", []);
 
         var day = await PdfAsync(office, "/api/v1/planning/print.pdf?mode=day&from=2026-12-09&rows=crews", "r117-tageseinteilung");
-        PdfText.Of(day).ShouldContain("Mi 09.12.");
-        PlanBoardAssert.Grid(day, "r117-tageseinteilung", "Kolonne", ["Mi", "09.12."]);
+        // Tageseinteilung als Formular: genau fünf Spalten, eine Zeile je Einsatz.
+        var dayText = PdfText.Of(day);
+        foreach (var expected in new[] { "Tageseinteilung", "Mittwoch, 09.12.2026", "Bauvorhaben", "Adresse", "Zeit", "Personen", "Was wird gemacht" })
+        {
+            dayText.ShouldContain(expected);
+        }
+
+        dayText.ShouldNotContain("Legende");
+
+        // Wochenplan als Zeitstrahl: je Tag eine Seite (A4 hoch) und die Wochenübersicht; ungültige Tage und Stunden werden abgewiesen.
+        var timeline = await PdfAsync(office, "/api/v1/planning/timeline.pdf?from=2026-12-09&days=5&group=crews", "r137-wochenplan-api");
+        using (var document = PdfDocument.Open(timeline))
+        {
+            document.NumberOfPages.ShouldBe(6);
+            document.GetPage(1).Height.ShouldBeGreaterThan(document.GetPage(1).Width);
+            document.GetPage(1).Text.ShouldContain("Wochenplan");
+            document.GetPage(6).Text.ShouldContain("Wochenübersicht");
+        }
+
+        using (var invalid = await office.GetAsync(new Uri("/api/v1/planning/timeline.pdf?days=3", UriKind.Relative), Ct))
+        {
+            invalid.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
+
+        using (var hours = await office.GetAsync(new Uri("/api/v1/planning/timeline.pdf?hours=10-12", UriKind.Relative), Ct))
+        {
+            hours.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        }
 
         var a3 = await PdfAsync(office, "/api/v1/planning/print.pdf?mode=week&from=2026-12-07&rows=crews&format=a3", "r117-plantafel-a3");
         using (var document = PdfDocument.Open(a3))

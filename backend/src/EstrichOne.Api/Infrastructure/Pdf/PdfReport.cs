@@ -1111,13 +1111,27 @@ public static class PdfReport
 
 /// <summary>
 /// Liefert die eingebettete Hausschrift IBM Plex (SIL OFL 1.1) für alle Schriftanfragen (Server ohne Systemschriften): IBM Plex Sans für alle
-/// Ausdrucke, IBM Plex Mono für Familien mit „Mono“ oder „Courier“ im Namen (Formulare in Schreibmaschinenoptik). „Fett“ ist der Schnitt
+/// Ausdrucke, IBM Plex Mono für Familien mit „Mono“ oder „Courier“ im Namen (Formulare in Schreibmaschinenoptik), Liberation Sans (SIL OFL 1.1,
+/// metrisch wie Arial) für „Liberation“, „Arial“ und „Helvetica“ (Formularschrift des ERP-Formularstils, <see cref="PdfErp.Font"/>). „Fett“ ist der Schnitt
 /// SemiBold: im Druck klar abgesetzt, aber ruhiger als Bold.
 /// </summary>
 internal sealed class EmbeddedFontResolver : IFontResolver
 {
     public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
     {
+        // Formularschrift des ERP-Formularstils (metrisch wie Arial): echte fette Schnitte.
+        if (familyName.Contains("Liberation", StringComparison.OrdinalIgnoreCase) || familyName.Contains("Arial", StringComparison.OrdinalIgnoreCase)
+            || familyName.Contains("Helvetica", StringComparison.OrdinalIgnoreCase))
+        {
+            return new FontResolverInfo((bold, italic) switch
+            {
+                (true, true) => "LiberationSans-BoldItalic",
+                (true, false) => "LiberationSans-Bold",
+                (false, true) => "LiberationSans-Italic",
+                _ => "LiberationSans-Regular",
+            });
+        }
+
         var family = familyName.Contains("Courier", StringComparison.OrdinalIgnoreCase) || familyName.Contains("Mono", StringComparison.OrdinalIgnoreCase)
             ? "IBMPlexMono"
             : "IBMPlexSans";

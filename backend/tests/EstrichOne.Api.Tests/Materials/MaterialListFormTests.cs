@@ -8,7 +8,7 @@ namespace EstrichOne.Api.Tests.Materials;
 
 /// <summary>
 /// Materialliste als Formular: Kopf, Kopffelder, Materialtabelle mit Ankreuzspalten, leere Zeilen bis die Seite voll ist, Folgeseiten mit
-/// wiederholtem Tabellenkopf, Hinweise und Unterschriften nur auf der letzten Seite, „Blatt x von y“, durchgehend IBM Plex Mono.
+/// wiederholtem Tabellenkopf, Hinweise und Unterschriften nur auf der letzten Seite, „Blatt x von y“, durchgehend Formularschrift Liberation Sans.
 /// </summary>
 public sealed class MaterialListFormTests
 {
@@ -76,11 +76,11 @@ public sealed class MaterialListFormTests
         crosses.Single(c => In(c, delivered)).BoundingBox.Centroid.Y.ShouldBe(screed, 6);
         crosses.Count(c => Math.Abs(c.BoundingBox.Centroid.Y - foil) < 6).ShouldBe(0);
 
-        // Durchgehend IBM Plex Mono (Bezeichnungen fett).
+        // Durchgehend Formularschrift Liberation Sans (Bezeichnungen fett).
         var fonts = page.Letters.Select(l => l.FontName ?? string.Empty).Distinct().ToList();
-        fonts.ShouldAllBe(f => f.Contains("IBM Plex Mono", StringComparison.Ordinal), string.Join(", ", fonts));
+        fonts.ShouldAllBe(f => f.Contains("Liberation", StringComparison.Ordinal), string.Join(", ", fonts));
         page.Letters.Where(l => "BEZEICHNUNG".Contains(l.Value, StringComparison.Ordinal) && l.PointSize < 8)
-            .ShouldContain(l => (l.FontName ?? string.Empty).Contains("SmBld", StringComparison.Ordinal));
+            .ShouldContain(l => (l.FontName ?? string.Empty).Contains("Bold", StringComparison.Ordinal));
 
         AssertClosedFrames(page);
         // Lange Lieferantennamen: kleiner gesetzt und nur an Wortgrenzen umbrochen, kein Trennstrich.
@@ -103,13 +103,14 @@ public sealed class MaterialListFormTests
     /// Alle Rahmen geschlossen: Jede feine waagrechte Linie, die an der linken oder rechten Kante des Formulars endet (Tabelle, Kopffelder,
     /// Lieferfelder, Hinweisfeld), trifft dort auf eine senkrechte Linie. Die rechten Kanten liegen alle auf derselben x-Position.
     /// Unterschriftslinien (unter dem Hinweisfeld), die kräftigeren Kopflinien und die Fußzeile unterhalb des Satzspiegels (Linie mit Quadrat in der
-    /// Akzentfarbe) sind keine Rahmen.
+    /// Akzentfarbe) sind keine Rahmen, ebenso hinterlegte Flächen (Titelleisten, Zeilen im Wechsel grau).
     /// </summary>
     internal static void AssertClosedFrames(Page page, int minimumEdges = 20)
     {
         // Satzspiegel endet 2,5 cm über dem unteren Rand; darunter steht nur die Fußzeile.
         const double footer = 2.4 / 2.54 * 72;
-        var segments = page.Paths.Where(p => p.LineWidth <= 0.6).SelectMany(p => p.SelectMany(sp => sp.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()))
+        // Nur gezeichnete Linien: hinterlegte Flächen (graue Titelleisten, Zeilen im Wechsel) sind keine Rahmen.
+        var segments = page.Paths.Where(p => p.IsStroked && p.LineWidth <= 0.6).SelectMany(p => p.SelectMany(sp => sp.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()))
             .Select(l => (X1: Math.Min(l.From.X, l.To.X), X2: Math.Max(l.From.X, l.To.X), Y1: Math.Min(l.From.Y, l.To.Y), Y2: Math.Max(l.From.Y, l.To.Y)))
             .Where(l => l.Y1 > footer).ToList();
         var cutoff = page.GetWords().FirstOrDefault(w => w.Text is "Erstellt" or "Kommissioniert")?.BoundingBox.Top + 10 ?? 0;
@@ -184,7 +185,7 @@ public sealed class MaterialListFormTests
             text.Contains("Erstellt durch", StringComparison.Ordinal).ShouldBe(last);
             text.Contains("Geprüft / bestellt durch", StringComparison.Ordinal).ShouldBe(last);
             text.Contains("BETRIEB", StringComparison.Ordinal).ShouldBe(i == 0);
-            pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("IBM Plex Mono", StringComparison.Ordinal));
+            pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation", StringComparison.Ordinal));
             AssertClosedFrames(pages[i]);
         }
 

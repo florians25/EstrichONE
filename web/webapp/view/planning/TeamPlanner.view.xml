@@ -14,7 +14,7 @@
 							</Menu>
 						</menu>
 					</MenuButton>
-					<Button text="Tages-PDF" icon="sap-icon://pdf-attachment" press=".onPdf" tooltip="Tageseinteilung als Plantafel (PDF): Einsätze je Kolonne mit Uhrzeit, Besetzung und Hinweisen"/>
+					<Button text="Tages-PDF" icon="sap-icon://pdf-attachment" press=".onPdf" tooltip="Tageseinteilung als PDF: Bauvorhaben, Adresse, Zeit, Personen und was gemacht wird"/>
 					<Button icon="sap-icon://refresh" tooltip="Neu laden" press=".onRefresh"/>
 				</f:actions>
 			</f:DynamicPageTitle>

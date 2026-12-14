@@ -168,84 +168,111 @@ public sealed class AcceptanceService(
     {
         PdfReport.EnsureFonts();
         var company = await branding.GetAsync(cancellationToken);
-        var (document, section) = PdfReport.Create("Abnahmeprotokoll", $"Abnahme {info.Number} {info.Title}", company);
+        var (document, section) = PdfErp.Create("Abnahmeprotokoll", $"Abnahme {info.Number} {info.Title}", company);
         var width = PdfReport.Usable(section);
-        PdfReport.Head(section, "Abnahmeprotokoll",
-        [
-            ("Bauvorhaben", $"{info.Number ?? "ohne Nummer"} {info.Title}".Trim()),
-            ("Datum der Abnahme", blankForm ? "____________________" : PdfReport.DateTime(p.PerformedAt)),
-            ("Auftraggeber", info.Customer?.Name),
-        ], "Abnahme nach § 12 VOB/B bzw. § 640 BGB");
-
+        var project = $"{info.Number ?? "ohne Nummer"} {info.Title}".Trim();
         var address = string.Join(", ", new[] { info.Street, string.Join(' ', new[] { info.PostalCode, info.City }.Where(v => !string.IsNullOrWhiteSpace(v))) }
             .Where(v => !string.IsNullOrWhiteSpace(v)));
-        PdfReport.AddFacts(section, width,
-            ("Baustelle", string.IsNullOrEmpty(address) ? "–" : address),
-            ("Ort", p.Location ?? (string.IsNullOrEmpty(address) ? "–" : address)),
-            ("Für den Auftraggeber", p.ClientName ?? p.CustomerDecisionName ?? "–"),
-            ("Für den Auftragnehmer", p.ContractorName ?? company.Name));
+        PdfErp.Head(section, company, "Abnahmeprotokoll",
+        [
+            new("Erstellt am", PdfReport.DateTime(clock.GetUtcNow())), new("Grundlage", "§ 12 VOB/B bzw. § 640 BGB"),
+            new("Auftragnehmer", p.ContractorName ?? company.Name),
+        ],
+        [
+            new("Abnahme am", blankForm ? "__________________" : PdfReport.DateTime(p.PerformedAt), Highlight: true),
+            new("Bauakte", info.Number ?? "ohne Nummer"),
+        ],
+        [new("Bauvorhaben", project), new("Auftraggeber", info.Customer?.Name)]);
 
-        section.AddParagraph("Abgenommene Leistung", StyleNames.Heading2);
-        section.AddParagraph(p.Scope ?? "Estricharbeiten gemäß Auftrag.");
+        PdfErp.Fields(section, "Angaben zur Abnahme",
+        [
+            new("Bauvorhaben", project), new("Baustelle", string.IsNullOrEmpty(address) ? "nicht erfasst" : address),
+            new("Ort der Abnahme", p.Location ?? (string.IsNullOrEmpty(address) ? null : address)), new("Auftraggeber", info.Customer?.Name),
+            new("Für den Auftraggeber", p.ClientName ?? p.CustomerDecisionName), new("Für den Auftragnehmer", p.ContractorName ?? company.Name),
+        ], columns: 3, keepEmpty: blankForm);
+
         var rooms = info.Rooms.Where(r => p.RoomIds.Count == 0 || p.RoomIds.Contains(r.Id)).ToList();
+        var scopeWidth = width;
+        PdfErp.Column[] roomColumns = [new("Raum", 5.0), new("Geschoss", 2.6), new("Fläche", 2.4, ParagraphAlignment.Right), new("Estrich", scopeWidth - 10.0)];
+        var scope = PdfErp.Box(section, "Abgenommene Leistung", [.. roomColumns.Select(c => c with { Title = string.Empty })]);
+        var scopeRow = PdfErp.Note(scope, p.Scope ?? "Estricharbeiten gemäß Auftrag.");
+        scopeRow.Cells[0].Elements.OfType<Paragraph>().First().Format.Font.Color = PdfReport.Text;
+        scopeRow.Cells[0].Elements.OfType<Paragraph>().First().Format.Font.Bold = true;
+        scopeRow.TopPadding = Unit.FromPoint(4);
+        scopeRow.BottomPadding = Unit.FromPoint(4);
         if (rooms.Count > 0)
         {
-            var table = PdfReport.AddTable(section, ("Raum", 5.6, ParagraphAlignment.Left), ("Geschoss", 2.4, ParagraphAlignment.Left),
-                ("Fläche", 2.4, ParagraphAlignment.Right), ("Estrich", 6.1, ParagraphAlignment.Left));
-            foreach (var room in rooms)
-            {
-                PdfReport.AddRow(table, room.Name, room.Floor ?? "", room.AreaSquareMeters is { } a ? $"{PdfReport.Number(a)} m²" : "–",
-                    $"{room.ScreedType ?? "–"}{(room.ThicknessMillimeters is { } t ? $", {t} mm" : "")}{(room.UnderfloorHeating ? ", beheizt" : "")}");
-            }
-
-            var total = rooms.Sum(r => r.AreaSquareMeters ?? 0);
-            var sum = PdfReport.AddRow(table, "Summe", "", $"{PdfReport.Number(total)} m²", "");
-            sum.Format.Font.Bold = true;
+            PdfErp.ColumnHead(scope, roomColumns);
         }
 
-        section.AddParagraph("Ergebnis", StyleNames.Heading2);
-        var result = section.AddParagraph();
+        foreach (var room in rooms)
+        {
+            PdfErp.Line(scope, room.Name, room.Floor ?? "", room.AreaSquareMeters is { } a ? $"{PdfReport.Number(a)} m²" : "",
+                $"{room.ScreedType ?? "nicht angegeben"}{(room.ThicknessMillimeters is { } t ? $", {t} mm" : "")}{(room.UnderfloorHeating ? ", beheizt" : "")}");
+        }
+
+        if (rooms.Count > 0)
+        {
+            PdfErp.Total(scope, "Summe", "", $"{PdfReport.Number(rooms.Sum(r => r.AreaSquareMeters ?? 0))} m²", "");
+        }
+
+        PdfErp.Close(section, scope);
+
+        var result = PdfErp.Box(section, "Ergebnis der Abnahme", new PdfErp.Column(string.Empty, width));
+        var resultRow = PdfErp.Note(result, " ");
+        var resultText = resultRow.Cells[0].Elements.OfType<Paragraph>().First();
+        resultText.Elements.Clear();
+        resultText.Format.Font.Color = PdfReport.Text;
+        resultRow.TopPadding = Unit.FromPoint(4);
+        resultRow.BottomPadding = Unit.FromPoint(4);
         if (blankForm)
         {
             foreach (var option in new[] { "abgenommen", "abgenommen mit Vorbehalt", "Abnahme verweigert" })
             {
-                result.AddFormattedText("□", new Font { Name = PdfReport.Font, Size = 12 });
-                result.AddText($" {option}     ");
-            }
-
-            section.AddParagraph("Mängel und Restarbeiten (mit Frist)", StyleNames.Heading2);
-            for (var i = 0; i < 6; i++)
-            {
-                var line = section.AddParagraph(" ");
-                line.Format.Borders.Bottom.Width = 0.5;
-                line.Format.Borders.Bottom.Color = PdfReport.Line;
-                line.Format.SpaceBefore = Unit.FromMillimeter(4);
+                resultText.AddFormattedText("□", new Font { Size = 12 });
+                resultText.AddText($" {option}          ");
             }
         }
+        else
+        {
+            var chosen = resultText.AddFormattedText(Result(p.Result), TextFormat.Bold);
+            chosen.Font.Size = 10.5;
+        }
 
-        var resultText = result.AddFormattedText(blankForm ? "" : Result(p.Result), TextFormat.Bold);
-        resultText.Font.Size = 12;
-        resultText.Font.Size = 10.5;
+        PdfErp.Close(section, result);
+
+        if (blankForm)
+        {
+            var lines = PdfErp.Box(section, "Mängel und Restarbeiten (mit Frist)", new PdfErp.Column("Beschreibung", width - 6.0), new PdfErp.Column("Frist", 3.0),
+                new PdfErp.Column("Erledigt", 3.0));
+            for (var i = 0; i < 6; i++)
+            {
+                var row = PdfErp.Line(lines, " ");
+                row.Height = Unit.FromCentimeter(0.75);
+                row.HeightRule = RowHeightRule.AtLeast;
+            }
+
+            PdfErp.Close(section, lines);
+        }
 
         var defects = rows.Where(r => p.DefectWorkItemIds.Contains(r.Id)).ToList();
         if (defects.Count > 0)
         {
-            section.AddParagraph("Mängel und Restarbeiten", StyleNames.Heading2);
-            var table = PdfReport.AddTable(section, ("Beschreibung", 10.3, ParagraphAlignment.Left), ("Frist", 3.0, ParagraphAlignment.Left),
-                ("Stand", 3.2, ParagraphAlignment.Left));
+            var table = PdfErp.Box(section, "Mängel und Restarbeiten", new PdfErp.Column("Beschreibung", width - 6.2), new PdfErp.Column("Frist", 3.0),
+                new PdfErp.Column("Stand", 3.2));
             foreach (var d in defects)
             {
-                PdfReport.AddRow(table, d.Title, PdfReport.Date(d.DueDate), d.Status);
+                PdfErp.Line(table, d.Title, PdfReport.Date(d.DueDate), d.Status);
             }
+
+            PdfErp.Close(section, table);
         }
 
         if (!string.IsNullOrWhiteSpace(p.Notes))
         {
-            section.AddParagraph("Notizen", StyleNames.Heading2);
-            foreach (var line in p.Notes.Split('\n'))
-            {
-                section.AddParagraph(line.Length == 0 ? " " : line);
-            }
+            var notes = PdfErp.Box(section, "Notizen", new PdfErp.Column(string.Empty, width));
+            PdfErp.Line(notes, p.Notes.Trim());
+            PdfErp.Close(section, notes);
         }
 
         await AddPhotosAsync(section, width, p.PhotoFileIds, cancellationToken);
@@ -258,11 +285,14 @@ public sealed class AcceptanceService(
 
         if (p.CustomerDecision is { } decision && p.CustomerDecidedAt is { } decidedAt)
         {
-            section.AddParagraph("Freigabe durch den Auftraggeber (online)", StyleNames.Heading2);
-            section.AddParagraph($"{(decision == CustomerDecision.Approved ? "Freigegeben" : "Abgelehnt")} von {p.CustomerDecisionName} am {PdfReport.DateTime(decidedAt)}"
+            PdfErp.Space(section, 8);
+            var online = PdfErp.Box(section, "Freigabe durch den Auftraggeber (online)", new PdfErp.Column(string.Empty, width));
+            PdfErp.Line(online, $"{(decision == CustomerDecision.Approved ? "Freigegeben" : "Abgelehnt")} von {p.CustomerDecisionName} am {PdfReport.DateTime(decidedAt)}"
                 + (p.CustomerIp is null ? "" : $" (IP-Adresse {p.CustomerIp})") + (p.CustomerComment is null ? "." : $": „{p.CustomerComment}“"));
+            PdfErp.Close(section, online);
         }
 
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 
