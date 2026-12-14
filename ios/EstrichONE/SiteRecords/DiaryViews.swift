@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Bautagebuch-Eintrag nach VOB/B-Praxis: Abschnitte und eigene Baustellenwerte in der Reihenfolge des Formulars
 /// „Bautagebuch“ (Verwaltung › Stammdaten, offline über den Abgleich). Personal, Kolonne, Arbeitszeit und Geräte kommen aus
-/// der Tagesbesetzung, Leistungen aus den Räumen, Wetter über große Kacheln, Zahlen mit Plus und Minus. Schnell erfasst
+/// der Tagesbesetzung, Leistungen aus den Räumen, Wetter (geringe Priorität) eingeklappt am Ende, Zahlen mit Plus und Minus. Schnell erfasst
 /// über Textbausteine oder per Diktat; die Eingaben werden laufend als Entwurf gesichert und nach einem Abbruch oder
 /// Neustart wieder angeboten.
 struct NewDiaryEntryView: View {
@@ -26,6 +26,8 @@ struct NewDiaryEntryView: View {
     @State private var day = Date.now
     @State private var text = ""
     @State private var weather: DiaryWeather?
+    /// Wetterbereich aufgeklappt (ab Werk zu, bei vorhandenen Angaben offen).
+    @State private var showsWeather = false
     @State private var recordsTemperature = false
     @State private var temperature = 10
     @State private var noonTemperature = 14
@@ -79,10 +81,12 @@ struct NewDiaryEntryView: View {
                 }
                 .task(id: form) {
                     // Screenshots der erweiterten Erfassung: zu Personal und Leistungen bzw. zu den Baustellenwerten.
-                    let target = shotScene == "tagebuch-erweitert" ? "section-staff" : shotScene == "tagebuch-werte" ? "group-baustellenwerte" : nil
+                    // „tagebuch-wetter“: ans Ende zum (aufgeklappten) Wetter.
+                    let target = shotScene == "tagebuch-erweitert" ? "section-staff" : shotScene == "tagebuch-werte" ? "group-baustellenwerte"
+                        : shotScene == "tagebuch-wetter" ? "section-weather" : nil
                     guard let target, form != .standard || target == "section-staff" else { return }
                     try? await Task.sleep(for: .milliseconds(700))
-                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    withAnimation { proxy.scrollTo(target, anchor: target == "section-weather" ? .bottom : .top) }
                 }
             }
             .errorBanner($error)
@@ -179,10 +183,18 @@ struct NewDiaryEntryView: View {
         }
     }
 
+    /// Wetter in einer Zeile für den eingeklappten Bereich.
+    private var weatherSummary: String {
+        let parts = [weather?.title, recordsTemperature ? "morgens \(temperature) °C, mittags \(noonTemperature) °C" : nil,
+                     journal.precipitation.map { "Niederschlag \($0.title)" },
+                     journal.wind.map { $0 == .calm ? $0.title : "Wind \($0.title)" }].compactMap { $0 }
+        return parts.isEmpty ? "Keine Angabe" : parts.joined(separator: ", ")
+    }
+
+    /// Wetter hat im Tagebuch geringe Priorität: kompakt in einem eingeklappten Bereich.
     @ViewBuilder
     private func weatherRows(label: String, required: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            BasicsInputLabel(title: label, required: required)
+        DisclosureGroup(isExpanded: $showsWeather.animation()) {
             ChipFlow(spacing: Space.s) {
                 ForEach(DiaryWeather.allCases) { option in
                     Button {
@@ -195,42 +207,45 @@ struct NewDiaryEntryView: View {
                 }
             }
             .sensoryFeedback(.selection, trigger: weather)
+            .padding(.vertical, Space.xs)
+            Toggle("Temperatur erfassen", isOn: $recordsTemperature.animation())
+            if recordsTemperature {
+                Stepper("Morgens \(temperature) °C", value: $temperature, in: -20...45)
+                Stepper("Mittags \(noonTemperature) °C", value: $noonTemperature, in: -20...45)
+            }
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("Niederschlag").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
+                ChipFlow(spacing: Space.s) {
+                    ForEach(DiaryPrecipitation.allCases) { option in
+                        Button {
+                            journal.precipitation = journal.precipitation == option ? nil : option
+                        } label: {
+                            SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.precipitation == option)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Text("Wind").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
+                ChipFlow(spacing: Space.s) {
+                    ForEach(DiaryWind.allCases) { option in
+                        Button {
+                            journal.wind = journal.wind == option ? nil : option
+                        } label: {
+                            SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.wind == option)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.vertical, Space.xs)
+        } label: {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                BasicsInputLabel(title: label, required: required)
+                Text(weatherSummary).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+            }
         }
-        .padding(.vertical, Space.xs)
         .id("section-weather")
-        Toggle("Temperatur erfassen", isOn: $recordsTemperature.animation())
-        if recordsTemperature {
-            Stepper("Morgens \(temperature) °C", value: $temperature, in: -20...45)
-            Stepper("Mittags \(noonTemperature) °C", value: $noonTemperature, in: -20...45)
-        }
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("Niederschlag").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
-            ChipFlow(spacing: Space.s) {
-                ForEach(DiaryPrecipitation.allCases) { option in
-                    Button {
-                        journal.precipitation = journal.precipitation == option ? nil : option
-                    } label: {
-                        SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.precipitation == option)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            Text("Wind").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
-            ChipFlow(spacing: Space.s) {
-                ForEach(DiaryWind.allCases) { option in
-                    Button {
-                        journal.wind = journal.wind == option ? nil : option
-                    } label: {
-                        SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.wind == option)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(.vertical, Space.xs)
-        if !sections.contains(.staff) {
-            Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
-        }
+        .accessibilityIdentifier("diaryWeather")
     }
 
     @ViewBuilder
@@ -243,6 +258,9 @@ struct NewDiaryEntryView: View {
         }
         TextField("Kolonne", text: binding(\.crew))
             .accessibilityIdentifier("diaryCrew")
+        if !sections.contains(.staff) {
+            Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
+        }
     }
 
     @ViewBuilder
@@ -637,7 +655,8 @@ struct NewDiaryEntryView: View {
             media = ["0193a1b2-de00-7000-8000-00000000a003", "0193a1b2-de00-7000-8000-00000000a005"].compactMap(UUID.init(uuidString:))
             return
         }
-        if shotScene == "tagebuch-erweitert" || shotScene == "tagebuch-werte" {
+        if shotScene == "tagebuch-erweitert" || shotScene == "tagebuch-werte" || shotScene == "tagebuch-wetter" {
+            showsWeather = shotScene == "tagebuch-wetter"
             // Erweiterte Erfassung: Personal aus der Planung, Leistungen aus den Räumen, Lieferung, Baustellenwerte, Behinderung.
             text = "Estrich im OG eingebracht, 65 mm."
             weather = .cloudy
@@ -681,12 +700,14 @@ struct NewDiaryEntryView: View {
             }
             prefilled = false
         }
+        showsWeather = weather != nil || recordsTemperature || journal.precipitation != nil || journal.wind != nil
         restoredAt = stored.savedAt
     }
 
     private func discardDraft() {
         text = suggestedText
         weather = nil
+        showsWeather = false
         recordsTemperature = false
         workers = 0
         media = []
@@ -762,12 +783,6 @@ struct DiaryRow: View {
             HStack(spacing: Space.s) {
                 if showsDate {
                     Text(Self.dayTitle(entry.day)).font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
-                }
-                if let weather = entry.weather {
-                    Chip(text: weather.title, symbol: weather.symbol)
-                }
-                if let temperature = entry.temperatureCelsius {
-                    Chip(text: "\(temperature) °C", symbol: "thermometer.medium")
                 }
                 if entry.hasHindrance {
                     Chip(text: entry.journal.hindranceNotice ? "Behinderungsanzeige" : "Behinderung", symbol: "exclamationmark.triangle.fill", tone: .warning)

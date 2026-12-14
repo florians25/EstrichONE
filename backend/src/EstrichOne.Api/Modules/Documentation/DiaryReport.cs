@@ -28,7 +28,8 @@ internal static class DiaryReportEndpoints
     public static void Map(IEndpointRouteBuilder api) =>
         api.MapGet("/bauakten/{id:guid}/diary/report.pdf", CreateAsync).WithTags("Ausdrucke").WithName("DiaryReportPdf")
             .WithSummary("Bautagebuch-Bericht als PDF; from/to (ohne: ganze Bauakte), kind=tagebuch|behinderungen, parts (Standard: alle): "
-                + "weather,worktime,staff,equipment,work,deliveries,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary; "
+                + "worktime,staff,equipment,work,deliveries,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary,weather "
+                + "(Wetter kompakt in einer Zeile am Ende); "
                 + "pagePerDay, store (in der Bauakte ablegen)")
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -77,8 +78,8 @@ internal sealed class DiaryReportBuilder(
 {
     public static readonly IReadOnlySet<string> AllParts = new HashSet<string>(
     [
-        "weather", "worktime", "staff", "equipment", "work", "deliveries", "values", "text", "hindrances", "incidents", "instructions", "visitors",
-        "photos", "signature", "summary",
+        "worktime", "staff", "equipment", "work", "deliveries", "values", "text", "hindrances", "incidents", "instructions", "visitors",
+        "photos", "signature", "summary", "weather",
     ], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Höchstzahl der Fotos je Tag im Bericht; weitere stehen als Hinweis darunter.</summary>
@@ -164,7 +165,7 @@ internal sealed class DiaryReportBuilder(
             var perRow = Math.Clamp((await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow, 2, 3);
             if (options.Parts.Contains("summary") && days > 1)
             {
-                RenderSummary(section, entries);
+                RenderSummary(section, entries, options.Parts.Contains("weather"));
             }
 
             var mediaIds = options.Parts.Contains("photos") ? entries.SelectMany(e => e.PhotoFileIds.Concat(e.VideoFileIds)).Distinct().ToList() : [];
@@ -213,12 +214,14 @@ internal sealed class DiaryReportBuilder(
         return (Render(document), SafeName($"{title} {info.Number ?? string.Empty} {span}".Replace("  ", " ", StringComparison.Ordinal)) + ".pdf");
     }
 
-    /// <summary>Übersicht für Zeiträume: je Tag Wetter, Personal, Fläche und ob Behinderungen vermerkt sind.</summary>
-    private static void RenderSummary(Section section, IReadOnlyList<DiaryEntry> entries)
+    /// <summary>Übersicht für Zeiträume: je Tag Personal, Fläche und ob Behinderungen vermerkt sind; das Wetter (falls gewählt) als letzte Spalte.</summary>
+    private static void RenderSummary(Section section, IReadOnlyList<DiaryEntry> entries, bool weather)
     {
         SectionHead(section, "Übersicht");
-        var table = AddPositions(section, new("Tag", 3.0), new("Wetter", 4.6), new("Personal", 2.0, true), new("Stunden", 1.9, true),
-            new("Fläche", 2.4, true), new("Hinweise", 2.6));
+        var table = weather
+            ? AddPositions(section, new("Tag", 3.0), new("Personal", 2.0, true), new("Stunden", 1.9, true), new("Fläche", 2.4, true), new("Hinweise", 3.0),
+                new("Wetter", 4.2))
+            : AddPositions(section, new("Tag", 3.0), new("Personal", 2.0, true), new("Stunden", 1.9, true), new("Fläche", 2.4, true), new("Hinweise", 7.2));
         foreach (var day in entries.GroupBy(e => e.Day))
         {
             var list = day.ToList();
@@ -228,13 +231,15 @@ internal sealed class DiaryReportBuilder(
             var area = list.SelectMany(e => e.Work).Sum(w => w.AreaSquareMeters ?? 0);
             var notes = Join(", ", list.Any(e => e.Hindrances is not null || e.HindranceNotice) ? "Behinderung" : null,
                 list.Any(e => e.Concerns is not null) ? "Bedenken" : null, list.Any(e => e.Instructions is not null) ? "Anordnung" : null);
-            AddPosition(table, day.Key.ToString("ddd dd.MM.yyyy", German), WeatherLine(list[0]), workers > 0 ? workers.ToString(German) : null,
-                hours > 0 ? Number(hours, hours % 1 == 0 ? 0 : 2) : null, area > 0 ? $"{Number(area)} m²" : null, notes);
+            string?[] values = [day.Key.ToString("ddd dd.MM.yyyy", German), workers > 0 ? workers.ToString(German) : null,
+                hours > 0 ? Number(hours, hours % 1 == 0 ? 0 : 2) : null, area > 0 ? $"{Number(area)} m²" : null, notes];
+            AddPosition(table, weather ? [.. values, WeatherLine(list[0])] : values);
         }
 
         var totalHours = entries.SelectMany(e => e.Staff).Sum(s => s.Hours ?? 0);
         var totalArea = entries.SelectMany(e => e.Work).Sum(w => w.AreaSquareMeters ?? 0);
-        AddSum(table, "Summe", null, null, totalHours > 0 ? Number(totalHours, totalHours % 1 == 0 ? 0 : 2) : null, totalArea > 0 ? $"{Number(totalArea)} m²" : null, null);
+        string?[] sums = ["Summe", null, totalHours > 0 ? Number(totalHours, totalHours % 1 == 0 ? 0 : 2) : null, totalArea > 0 ? $"{Number(totalArea)} m²" : null, null];
+        AddSum(table, weather ? [.. sums, null] : sums);
         Space(section, 2);
     }
 
@@ -244,12 +249,6 @@ internal sealed class DiaryReportBuilder(
     {
         // Eckdaten des Tages im Feldraster.
         var facts = new List<Field>();
-        if (parts.Contains("weather"))
-        {
-            facts.Add(new("Wetter", WeatherLine(entry)));
-            facts.Add(new("Niederschlag, Wind", Join(", ", entry.Precipitation is { } p ? PrecipitationNames[p] : null, entry.Wind is { } w ? WindNames[w] : null)));
-        }
-
         if (parts.Contains("worktime"))
         {
             facts.Add(new("Arbeitszeit", entry.StartTime is { } s ? $"{s:HH\\:mm}{(entry.EndTime is { } e ? $" bis {e:HH\\:mm}" : string.Empty)} Uhr" : null));
@@ -369,6 +368,13 @@ internal sealed class DiaryReportBuilder(
             await RenderMediaAsync(section, width, entry, media, perRow, cancellationToken);
         }
 
+        // Wetter hat geringe Priorität: kompakt in einer Zeile als letzter Punkt des Tages.
+        if (parts.Contains("weather") && WeatherCompact(entry) is { } weather)
+        {
+            var line = Note(section, $"Wetter: {weather}");
+            line.Format.SpaceBefore = Unit.FromPoint(4);
+        }
+
         if (parts.Contains("signature") && entry.SignaturePng is { } png)
         {
             AddSignatures(section, 1.6, new PdfSignature("Bauleiter", $"{entry.SignedByName}, {PdfReport.DateTime(entry.SignedAt)}", Image: png));
@@ -438,6 +444,10 @@ internal sealed class DiaryReportBuilder(
         AddSignatures(section, 1.6, new PdfSignature($"Für {company.Name}", "Ort, Datum, Unterschrift"),
             new PdfSignature("Auftraggeber (zur Kenntnis genommen)", "Ort, Datum, Unterschrift"));
     }
+
+    /// <summary>Wetter in einer Zeile: Wetterlage, Temperaturen, Niederschlag und Wind.</summary>
+    internal static string? WeatherCompact(DiaryEntry e) =>
+        Join(", ", WeatherLine(e), e.Precipitation is { } p ? PrecipitationNames[p] : null, e.Wind is { } w ? WindNames[w] : null);
 
     internal static string? WeatherLine(DiaryEntry e)
     {

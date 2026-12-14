@@ -32,7 +32,6 @@
 								<HBox alignItems="Center" wrap="Wrap">
 									<core:Icon src="sap-icon://calendar" class="sapUiTinyMarginEnd"/>
 									<Title text="{path: 'dc>day', formatter: 'fmt.longDay'}" level="H4" class="sapUiSmallMarginEnd"/>
-									<ObjectStatus text="{dc>weatherText}" icon="sap-icon://weather-proofing" visible="{= !!${dc>weatherText} }" class="sapUiSmallMarginEnd"/>
 									<ObjectStatus text="{dc>timeText}" icon="sap-icon://time-entry-request" visible="{= !!${dc>timeText} }" class="sapUiSmallMarginEnd"/>
 									<ObjectStatus text="{dc>crew}" icon="sap-icon://group" visible="{= !!${dc>crew} }" class="sapUiSmallMarginEnd"/>
 									<ObjectStatus text="{dc>hindranceText}" icon="sap-icon://warning2" state="Warning" inverted="true" visible="{= !!${dc>hindranceText} }"/>

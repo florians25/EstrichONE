@@ -687,7 +687,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun tagebuch() = main("tagebuch", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Diary)))
 
-    /** Erweitertes Bautagebuch: Wetter mit Niederschlag und Wind, Personal mit Stunden, Geräte, Leistungen aus den Räumen. */
+    /** Erweitertes Bautagebuch: Personal mit Stunden, Geräte, Leistungen aus den Räumen, Wetter mit Niederschlag und Wind am Ende. */
     private fun tagebuchErfassung(name: String, act: (() -> Unit)? = null) {
         val model = demo()
         val session = model.session.value!!
@@ -716,6 +716,10 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     /** Eigene Baustellenwerte aus den Stammdaten (Formular „Bautagebuch“): Zahl mit Einheit, Ja/Nein. */
     @Test
     fun tagebuchWerte() = tagebuchErfassung("tagebuch-werte") { compose.onNodeWithTag("diaryValue-fensterEingebaut").performScrollTo() }
+
+    /** Wetter mit geringer Priorität: am Ende des Formulars, kompakt. */
+    @Test
+    fun tagebuchWetter() = tagebuchErfassung("tagebuch-wetter") { compose.onNodeWithTag("diaryItem-weather").performScrollTo() }
 
     /** Bericht drucken oder teilen: Art, Zeitraum, Elemente. */
     @Test

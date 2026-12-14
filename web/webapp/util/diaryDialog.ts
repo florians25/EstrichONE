@@ -15,7 +15,7 @@ import ComboBox from "sap/m/ComboBox";
 import MultiComboBox from "sap/m/MultiComboBox";
 import MultiInput from "sap/m/MultiInput";
 import Token from "sap/m/Token";
-import StepInput from "sap/m/StepInput";
+import Panel from "sap/m/Panel";
 import CheckBox from "sap/m/CheckBox";
 import SegmentedButton from "sap/m/SegmentedButton";
 import SegmentedButtonItem from "sap/m/SegmentedButtonItem";
@@ -37,7 +37,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import type Control from "sap/ui/core/Control";
 import SignaturePad from "../control/SignaturePad";
 import { largeDialogSize } from "./dialogSize";
-import { dateTime, weatherNames } from "./format";
+import { dateTime, parseNumber, weatherLine, weatherNames } from "./format";
 import type { FormSchema, SchemaField } from "./formSchema";
 import type { Option } from "./forms";
 import type { DiaryEntry } from "./models";
@@ -177,19 +177,26 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 			}
 			switch (field.key) {
 				case "weather": {
+					// Wetter hat geringe Priorität: kompakt in einem eingeklappten Bereich, aufgeklappt nur bei vorhandenen Angaben.
 					const weather = new SegmentedButton("diaryDlgWeather", { selectedKey: "{d>/weather}", width: "100%",
 						items: [new SegmentedButtonItem({ key: "", text: "keine Angabe" }), ...Object.entries(weatherNames).map(([key, text]) => new SegmentedButtonItem({ key, text }))] });
-					add(field.label, weather);
-					add("Temperatur morgens und mittags",
-						new HBox({ renderType: "Bare", items: [
-							new StepInput("diaryDlgTempMorning", { value: "{d>/temperatureCelsius}", min: -40, max: 60, step: 1, width: "10rem", description: "°C morgens", fieldWidth: "60%" }),
-							new StepInput("diaryDlgTempNoon", { value: "{d>/temperatureNoonCelsius}", min: -40, max: 60, step: 1, width: "10rem", description: "°C mittags", fieldWidth: "60%" })
-								.addStyleClass("sapUiSmallMarginBegin"),
-						] }));
-					add("Niederschlag", new SegmentedButton("diaryDlgPrecipitation", { selectedKey: "{d>/precipitation}",
-						items: [new SegmentedButtonItem({ key: "", text: "keine Angabe" }), ...Object.entries(precipitationNames).map(([key, text]) => new SegmentedButtonItem({ key, text }))] }));
-					add("Wind", new SegmentedButton("diaryDlgWind", { selectedKey: "{d>/wind}",
-						items: [new SegmentedButtonItem({ key: "", text: "keine Angabe" }), ...Object.entries(windNames).map(([key, text]) => new SegmentedButtonItem({ key, text }))] }));
+					const row = (text: string, control: Control) => new VBox({ renderType: "Bare", items: [new Label({ text, labelFor: control }), control] })
+						.addStyleClass("sapUiTinyMarginBottom");
+					const filled = !!(data.weather || data.temperatureCelsius != null || data.temperatureNoonCelsius != null || data.precipitation || data.wind);
+					add(field.label, new Panel("diaryDlgWeatherPanel", { expandable: true, expanded: filled, width: "100%",
+						headerText: { parts: ["d>/weather", "d>/temperatureCelsius"], formatter: (w: string, t: number | null) =>
+							weatherLine({ weather: w || null, temperatureCelsius: t ?? null, workersPresent: null }) || "Keine Angabe, zum Erfassen aufklappen" } as unknown as string,
+						content: [
+							row("Wetterlage", weather),
+							row("Temperatur morgens und mittags", new HBox({ renderType: "Bare", items: [
+								numberInput("diaryDlgTempMorning", "d>/temperatureCelsius", { width: "12rem", description: "°C morgens", fieldWidth: "45%" }),
+								numberInput("diaryDlgTempNoon", "d>/temperatureNoonCelsius", { width: "12rem", description: "°C mittags", fieldWidth: "45%" }).addStyleClass("sapUiSmallMarginBegin"),
+							] })),
+							row("Niederschlag", new SegmentedButton("diaryDlgPrecipitation", { selectedKey: "{d>/precipitation}",
+								items: [new SegmentedButtonItem({ key: "", text: "keine Angabe" }), ...Object.entries(precipitationNames).map(([key, text]) => new SegmentedButtonItem({ key, text }))] })),
+							row("Wind", new SegmentedButton("diaryDlgWind", { selectedKey: "{d>/wind}",
+								items: [new SegmentedButtonItem({ key: "", text: "keine Angabe" }), ...Object.entries(windNames).map(([key, text]) => new SegmentedButtonItem({ key, text }))] })),
+						] }).addStyleClass("sapUiNoContentPadding"));
 					help(field.help && field.help !== "Wetterlage, Temperatur morgens und mittags, Niederschlag, Wind" ? field.help : null);
 					break;
 				}
@@ -200,7 +207,7 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 					] }));
 					add("Kolonne", new ComboBox("diaryDlgCrew", { value: "{d>/crew}", width: "100%", placeholder: "z. B. Kolonne Nord",
 						items: o.crews.map((c) => new Item({ key: c, text: c })) }));
-					if (!sections.has("staff")) add("Anwesende", new StepInput({ value: "{d>/workersPresent}", min: 0, max: 500, width: "10rem", description: "Pers." }));
+					if (!sections.has("staff")) add("Anwesende", numberInput(undefined, "d>/workersPresent", { width: "10rem", description: "Pers.", integer: true }));
 					break;
 				case "staff":
 					form.addContent(new Title({ text: field.label, level: "H5" }));
@@ -209,7 +216,7 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 						new Input({ value: "{d>name}", width: "100%", showSuggestion: true, suggestionItems: o.people.map((p) => new Item({ key: p.id, text: p.name })),
 							placeholder: "Name" }),
 						new Input({ value: "{d>role}", width: "100%", placeholder: "z. B. Vorarbeiter" }),
-						new StepInput({ value: "{d>hours}", min: 0, max: 24, step: 0.25, displayValuePrecision: 2, width: "100%" }),
+						numberInput(undefined, "d>hours", { width: "100%" }),
 					], "Person", () => model.setProperty("/staff", [...m().staff, { name: "", hours: workHours(m().startTime, m().endTime), role: null }]), [
 						new Button({ text: "Stunden aus Arbeitszeit", icon: "sap-icon://time-entry-request", tooltip: "Stunden aller Personen aus Beginn und Ende (abzüglich Pause)",
 							press: () => {
@@ -236,8 +243,8 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 						{ title: "Fläche m²", width: "8rem" }, { title: "Bemerkung", width: "12rem" }], () => [
 						new Input({ value: "{d>room}", width: "100%", placeholder: "z. B. Wohnen EG" }),
 						new Input({ value: "{d>screedType}", width: "100%" }),
-						new StepInput({ value: "{d>thicknessMm}", min: 0, max: 500, width: "100%" }),
-						new StepInput({ value: "{d>areaSquareMeters}", min: 0, max: 100000, step: 0.5, displayValuePrecision: 2, width: "100%" }),
+						numberInput(undefined, "d>thicknessMm", { width: "100%", integer: true }),
+						numberInput(undefined, "d>areaSquareMeters", { width: "100%" }),
 						new Input({ value: "{d>note}", width: "100%" }),
 					], "Fläche", () => model.setProperty("/work", [...m().work, { room: "", areaSquareMeters: null }]), o.rooms.length ? [roomPicker] : []);
 					break;
@@ -248,7 +255,7 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 					table("diaryDlgDeliveries", "/deliveries", [{ title: "Material" }, { title: "Menge", width: "7rem" }, { title: "Einheit", width: "6rem" },
 						{ title: "Lieferant", width: "10rem" }, { title: "Lieferschein", width: "8rem" }], () => [
 						new Input({ value: "{d>material}", width: "100%", placeholder: "z. B. Zement CEM II" }),
-						new StepInput({ value: "{d>quantity}", min: 0, max: 1000000, step: 0.5, displayValuePrecision: 2, width: "100%" }),
+						numberInput(undefined, "d>quantity", { width: "100%" }),
 						new ComboBox({ value: "{d>unit}", width: "100%", items: UNITS.map((u) => new Item({ key: u, text: u })) }),
 						new Input({ value: "{d>supplier}", width: "100%" }),
 						new Input({ value: "{d>deliveryNote}", width: "100%", placeholder: "Nr." }),
@@ -304,6 +311,27 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 		}
 	}
 
+	/**
+	 * Zahlenfeld, das leer bleibt, solange kein Wert erfasst ist (keine vorbelegte „0“ wie beim StepInput). Deutsche Schreibweise
+	 * („12,5“), leer speichert null, ungültige Eingaben werden markiert und nicht übernommen.
+	 */
+	function numberInput(id: string | undefined, path: string, opts: { width: string; description?: string; integer?: boolean; fieldWidth?: string }): Input {
+		return new Input(id, {
+			value: { path, formatter: (v: unknown) => (typeof v === "number" ? v.toLocaleString("de-DE", { maximumFractionDigits: 2, useGrouping: false }) : "") } as unknown as string,
+			width: opts.width, description: opts.description ?? "", fieldWidth: opts.fieldWidth ?? (opts.description ? "60%" : "100%"), textAlign: "End",
+			change: (ev) => {
+				const source = ev.getSource() as Input;
+				const n = parseNumber(source.getValue());
+				const valid = n === null || (Number.isFinite(n) && (!opts.integer || Number.isInteger(n)));
+				source.setValueState(valid ? "None" : "Error");
+				source.setValueStateText(valid ? "" : opts.integer ? "Bitte eine ganze Zahl eingeben" : "Bitte eine Zahl eingeben, z. B. 12,5");
+				if (!valid) return;
+				const binding = source.getBinding("value") as unknown as { getPath(): string; getContext(): unknown } | undefined;
+				if (binding) model.setProperty(binding.getPath(), n, binding.getContext() as never);
+			},
+		});
+	}
+
 	/** Eigenes Feld nach Typ (Baustellenwerte). */
 	function addCustom(f: SchemaField): void {
 		const path = `{d>/values/${f.key}}`;
@@ -312,8 +340,7 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 		switch (f.type) {
 			case "number":
 			case "integer":
-				control = new StepInput({ value: path as unknown as number, step: f.type === "integer" ? 1 : 0.5, displayValuePrecision: f.type === "integer" ? 0 : 1, min: -1000, max: 100000,
-					width: "15rem", fieldWidth: f.unit ? "75%" : "100%", description: f.unit ?? "" });
+				control = numberInput(undefined, `d>/values/${f.key}`, { width: "15rem", description: f.unit ?? "", integer: f.type === "integer" });
 				break;
 			case "boolean":
 				control = new SegmentedButton({ selectedKey: { path: `d>/values/${f.key}`, formatter: (v: unknown) => (v === true ? "ja" : v === false ? "nein" : "") },

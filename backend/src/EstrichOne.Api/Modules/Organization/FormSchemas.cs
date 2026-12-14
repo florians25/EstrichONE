@@ -253,7 +253,7 @@ internal static class DiaryFormFields
 
     public static IReadOnlyList<FormSchemaGroup> Default() =>
     [
-        new("tag", "Tag und Wetter", [Builtin["weather"], Builtin["worktime"]]),
+        new("tag", "Arbeitstag", [Builtin["worktime"]]),
         new("einsatz", "Personal und Leistung", [Builtin["staff"], Builtin["equipment"], Builtin["work"], Builtin["deliveries"]]),
         new("baustellenwerte", "Baustellenwerte", [
             new FormSchemaField("estrichTemperatur", "Estrichtemperatur bei Einbau", "number", Unit: "°C", Help: "Gemessen im eingebrachten Estrich"),
@@ -262,7 +262,42 @@ internal static class DiaryFormFields
         ]),
         new("bericht", "Bericht", [Builtin["text"], Builtin["hindrances"], Builtin["incidents"], Builtin["instructions"], Builtin["visitors"]]),
         new("nachweis", "Nachweise", [Builtin["media"], Builtin["signature"]]),
+        new(WeatherGroup, "Wetter", [Builtin["weather"]]),
     ];
+
+    /// <summary>Gruppe am Ende des Formulars, in der das Wetter ab Werk steht (geringe Priorität, kompakt).</summary>
+    public const string WeatherGroup = "wetter";
+
+    /// <summary>
+    /// Datenanpassung der früheren Vorgabe („Tag und Wetter“ mit Wetter vor der Arbeitszeit ganz oben): Steht die Gruppe „tag“
+    /// noch unverändert an erster Stelle mit genau Wetter und Arbeitszeit in dieser Reihenfolge, wandert das Wetter samt seinen
+    /// Einstellungen (Beschriftung, aktiv, Objektarten) in eine eigene letzte Gruppe „Wetter“. Eine selbst angepasste Reihenfolge
+    /// bleibt unberührt. Liefert die neue Definition oder <c>null</c>, wenn nichts zu tun ist.
+    /// </summary>
+    public static string? MoveWeatherLast(string definition)
+    {
+        if (JsonNode.Parse(definition) is not JsonArray groups || groups.Count == 0 || groups[0] is not JsonObject first)
+        {
+            return null;
+        }
+
+        if (first["key"]?.GetValue<string>() != "tag" || first["fields"] is not JsonArray fields || fields.Count != 2
+            || fields[0]?["key"]?.GetValue<string>() != "weather" || fields[1]?["key"]?.GetValue<string>() != "worktime"
+            || groups.Any(g => g?["key"]?.GetValue<string>() == WeatherGroup))
+        {
+            return null;
+        }
+
+        var weather = fields[0]!;
+        fields.RemoveAt(0);
+        if (first["label"]?.GetValue<string>() == "Tag und Wetter")
+        {
+            first["label"] = "Arbeitstag";
+        }
+
+        groups.Add(new JsonObject { ["key"] = WeatherGroup, ["label"] = "Wetter", ["fields"] = new JsonArray(weather) });
+        return groups.ToJsonString();
+    }
 }
 
 internal sealed class FormSchemaSeed(EstrichOneDbContext db) : IDataInitializer
@@ -285,6 +320,12 @@ internal sealed class FormSchemaSeed(EstrichOneDbContext db) : IDataInitializer
         if (!present.Contains(FormSchemaKeys.Bautagebuch))
         {
             db.Add(FormSchema.Create(Guid.CreateVersion7(), FormSchemaKeys.Bautagebuch, JsonSerializer.Serialize(DiaryFormFields.Default(), FormSchemaEndpoints.Json)));
+        }
+        else if (await db.Set<FormSchema>().SingleOrDefaultAsync(s => s.Key == FormSchemaKeys.Bautagebuch, cancellationToken) is { } diary
+            && DiaryFormFields.MoveWeatherLast(diary.Definition) is { } moved)
+        {
+            // Wetter hat im Tagebuch geringe Priorität: frühere Vorgabe ans Ende, eigene Reihenfolgen bleiben.
+            diary.Change(moved);
         }
 
         await db.SaveChangesAsync(cancellationToken);

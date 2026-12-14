@@ -15,9 +15,8 @@ export type DiaryWind = "calm" | "light" | "strong" | "storm";
 export const precipitationNames: Record<DiaryPrecipitation, string> = { none: "kein", light: "leicht", moderate: "mäßig", heavy: "stark" };
 export const windNames: Record<DiaryWind, string> = { calm: "windstill", light: "schwach", strong: "stark", storm: "Sturm" };
 
-/** Standardabschnitte des Bautagebuchs (Schlüssel wie im Formular, Typ „section“) in der Vorgabe-Reihenfolge. */
+/** Standardabschnitte des Bautagebuchs (Schlüssel wie im Formular, Typ „section“) in der Vorgabe-Reihenfolge; Wetter mit geringer Priorität am Ende. */
 export const DIARY_SECTIONS: { key: string; label: string; help?: string }[] = [
-	{ key: "weather", label: "Wetter", help: "Wetterlage, Temperatur morgens und mittags, Niederschlag, Wind" },
 	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
 	{ key: "staff", label: "Personal vor Ort", help: "Aus der Tagesbesetzung vorbelegt, Stunden änderbar" },
 	{ key: "equipment", label: "Geräte und Fahrzeuge" },
@@ -30,6 +29,7 @@ export const DIARY_SECTIONS: { key: string; label: string; help?: string }[] = [
 	{ key: "visitors", label: "Besucher" },
 	{ key: "media", label: "Fotos, Videos und Sprachnotizen" },
 	{ key: "signature", label: "Unterschrift Bauleiter" },
+	{ key: "weather", label: "Wetter", help: "Wetterlage, Temperatur morgens und mittags, Niederschlag, Wind" },
 ];
 
 export interface DiaryFormGroup { key: string; label: string; fields: SchemaField[] }
@@ -117,7 +117,7 @@ export interface DiaryEntryLike {
 
 const number = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 2 });
 
-/** Kurzinfo der Zeile: Personal mit Stunden, ausgeführte Fläche, Lieferungen. */
+/** Kurzinfo der Zeile: Personal mit Stunden, ausgeführte Fläche, Lieferungen (bewusst ohne Wetter). */
 export function diaryFacts(e: DiaryEntryLike): string[] {
 	const facts: string[] = [];
 	const staff = e.staff ?? [];
@@ -149,7 +149,6 @@ export function diarySearchText(e: DiaryEntryLike): string {
 
 /** Elemente des Bautagebuch-Berichts (Schlüssel wie beim Server) mit Beschriftung im Druckdialog. */
 export const REPORT_PARTS: { key: string; label: string }[] = [
-	{ key: "weather", label: "Wetter" },
 	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
 	{ key: "staff", label: "Personal vor Ort" },
 	{ key: "equipment", label: "Geräte und Fahrzeuge" },
@@ -164,6 +163,7 @@ export const REPORT_PARTS: { key: string; label: string }[] = [
 	{ key: "photos", label: "Fotos und Videos" },
 	{ key: "signature", label: "Unterschrift Bauleiter" },
 	{ key: "summary", label: "Übersicht mit Summen (bei Zeiträumen)" },
+	{ key: "weather", label: "Wetter (kompakt in einer Zeile)" },
 ];
 
 /** Schnellauswahl im Druckdialog. */

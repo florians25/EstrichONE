@@ -386,7 +386,7 @@ object DemoData {
         fun value(key: String, label: String, type: String, unit: String? = null, help: String? = null) =
             mapOf("key" to key, "label" to label, "type" to type, "path" to "", "unit" to unit, "help" to help, "required" to false)
         val diary = listOf(
-            mapOf("key" to "tag", "label" to "Tag und Wetter", "fields" to listOf(section("weather", "Wetter"), section("worktime", "Arbeitszeit und Kolonne"))),
+            mapOf("key" to "tag", "label" to "Arbeitstag", "fields" to listOf(section("worktime", "Arbeitszeit und Kolonne"))),
             mapOf("key" to "einsatz", "label" to "Personal und Leistung", "fields" to listOf(section("staff", "Personal vor Ort"),
                 section("equipment", "Geräte und Fahrzeuge"), section("work", "Ausgeführte Leistungen"), section("deliveries", "Materialeingang und Lieferscheine"))),
             mapOf("key" to "baustellenwerte", "label" to "Baustellenwerte", "fields" to listOf(
@@ -397,6 +397,7 @@ object DemoData {
                 section("incidents", "Besondere Vorkommnisse"), section("instructions", "Anordnungen des Auftraggebers"), section("visitors", "Besucher"))),
             mapOf("key" to "nachweis", "label" to "Nachweise", "fields" to listOf(section("media", "Fotos, Videos und Sprachnotizen"),
                 section("signature", "Unterschrift Bauleiter"))),
+            mapOf("key" to "wetter", "label" to "Wetter", "fields" to listOf(section("weather", "Wetter"))),
         )
         return listOf(
             json("id" to "0193a1b2-de00-7000-8000-0000000f0001", "key" to "bauakte", "version" to 1, "groups" to bauakte, "lists" to null),

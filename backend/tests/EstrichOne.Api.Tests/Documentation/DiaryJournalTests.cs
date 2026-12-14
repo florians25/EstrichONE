@@ -1,12 +1,17 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access;
 using EstrichOne.Api.Modules.Documentation;
 using EstrichOne.Api.Modules.Organization;
+using EstrichOne.Api.Modules.Organization.Exports;
 using EstrichOne.Api.Modules.Sync;
 using EstrichOne.Api.Modules.Sync.Exports;
 using EstrichOne.Api.Tests.Support;
 using EstrichOne.Api.Tests.Sync;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NetVips;
 
 namespace EstrichOne.Api.Tests.Documentation;
@@ -119,6 +124,9 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
         text.ShouldContain("Raumluftfeuchte");
         text.ShouldContain("Behinderungsanzeige");
         text.ShouldContain("Bauleiter");
+        // Wetter geringe Priorität: kompakt in einer Zeile nach dem Tagesbericht.
+        text.ShouldContain("Wetter: bewölkt, morgens 3 °C, mittags 7 °C, leichter Niederschlag, starker Wind");
+        text.IndexOf("Wetter: bewölkt", StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf("Heizestrich im EG", StringComparison.Ordinal));
         var files = await site.GetStringAsync($"/api/v1/bauakten/{bauakte}/files", Ct);
         files.ShouldContain("Bautagebuch");
 
@@ -127,6 +135,7 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
         onlyText.ShouldContain("Personal vor Ort");
         onlyText.ShouldNotContain("LS 44817");
         onlyText.ShouldNotContain("Zugluft");
+        onlyText.ShouldNotContain("bewölkt");
 
         using var hindrances = await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/diary/report.pdf?kind=behinderungen", UriKind.Relative), Ct);
         var hindranceText = PdfText.Of(await hindrances.Content.ReadAsByteArrayAsync(Ct), "behinderungsprotokoll");
@@ -188,5 +197,49 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
             groups = bauakte!.Groups.Append(new FormSchemaGroup("x", "X", [new FormSchemaField("bild", "Bild", "photo")])).ToList(),
         }, Ct);
         wrong.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task DiaryForm_PutsWeatherLast_AndMovesItOnlyForUnchangedOrder()
+    {
+        using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
+        var schema = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
+        schema!.Groups[0].Fields.Select(f => f.Key).ShouldBe(["worktime"]);
+        schema.Groups[^1].Key.ShouldBe("wetter");
+        schema.Groups[^1].Fields.ShouldHaveSingleItem().Key.ShouldBe("weather");
+
+        // Frühere Vorgabe mit Wetter oben (hier ausgeblendet und umbenannt): wandert samt Einstellungen ans Ende.
+        var groups = schema.Groups.Where(g => g.Key != "wetter").Select(g => g.Key == "tag"
+            ? g with { Label = "Tag und Wetter", Fields = [DiaryFormFields.Builtin["weather"] with { Label = "Witterung", Inactive = true }, .. g.Fields] }
+            : g).ToList();
+        var old = JsonSerializer.Serialize(groups, FormSchemaEndpoints.Json);
+        var moved = DiaryFormFields.MoveWeatherLast(old);
+        moved.ShouldNotBeNull();
+        var result = JsonSerializer.Deserialize<List<FormSchemaGroup>>(moved, FormSchemaEndpoints.Json)!;
+        result[0].Label.ShouldBe("Arbeitstag");
+        result[0].Fields.Select(f => f.Key).ShouldBe(["worktime"]);
+        var weather = result[^1].Fields.ShouldHaveSingleItem();
+        (weather.Key, weather.Label, weather.Inactive).ShouldBe(("weather", "Witterung", true));
+        DiaryFormFields.MoveWeatherLast(moved).ShouldBeNull(); // idempotent
+
+        // Eigene Reihenfolge (Arbeitszeit vor Wetter) bleibt unberührt.
+        var custom = groups.Select(g => g.Key == "tag" ? g with { Fields = [.. g.Fields.Reverse()] } : g).ToList();
+        DiaryFormFields.MoveWeatherLast(JsonSerializer.Serialize(custom, FormSchemaEndpoints.Json)).ShouldBeNull();
+
+        // Datenanpassung beim Start: gespeicherte frühere Vorgabe wird umgestellt, die Version steigt für den Abgleich der Apps.
+        long version;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+            var stored = await db.Set<FormSchema>().SingleAsync(f => f.Key == FormSchemaKeys.Bautagebuch, Ct);
+            stored.Change(old);
+            await db.SaveChangesAsync(Ct);
+            version = stored.Version;
+            await new FormSchemaSeed(db).InitializeAsync(Ct);
+        }
+
+        var after = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
+        after!.Groups[^1].Fields.ShouldHaveSingleItem().Label.ShouldBe("Witterung");
+        after.Version.ShouldBeGreaterThan(version);
     }
 }
