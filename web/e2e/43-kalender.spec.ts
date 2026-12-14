@@ -122,11 +122,19 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
 
   // Monat: zu viele Einträge am Mittwoch, „weitere“ öffnet die Liste des Tages.
   await page.goto(`/kalender?ansicht=monat&datum=${day}`);
-  const more = page.locator('.sapMSPCMonthDay .sapMLnk, .sapMSinglePCGrid .sapMLnk').filter({ hasText: /weitere|mehr|More/i }).first();
-  await expect(more).toBeVisible();
+  const links = page.locator('.sapMSPCMonthDay .sapMLnk, .sapMSinglePCGrid .sapMLnk').filter({ hasText: /weitere|mehr|More/i });
+  await expect(links.first()).toBeVisible();
   await shot(page, 'web-kalender-monat');
-  await more.click();
+  // Andere Tests legen an anderen Tagen ebenfalls Termine an: den „weitere“-Link des Mittwochs suchen.
   const popover = page.locator('.sapMPopover, .sapMDialog').filter({ hasText: 'Tagesansicht öffnen' }).last();
+  let found = false;
+  for (let i = 0; i < await links.count() && !found; i++) {
+    await links.nth(i).click();
+    await expect(popover).toBeVisible();
+    found = await popover.getByText(titles[0], { exact: true }).isVisible();
+    if (!found) { await page.keyboard.press('Escape'); await expect(popover).toBeHidden(); }
+  }
+  expect(found).toBe(true);
   for (const title of titles) await expect(popover.getByText(title, { exact: true })).toBeVisible();
   await shot(page, 'web-kalender-monat-weitere');
   await page.keyboard.press('Escape');

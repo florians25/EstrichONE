@@ -189,10 +189,7 @@ export default class TimeGrid extends Control {
 		if (!root) return;
 		this.place(root);
 		const scroll = root.querySelector<HTMLElement>(".eoTgScroll");
-		if (scroll && !this.scrolled) {
-			scroll.scrollTop = (this.getProperty("scrollHour") as number) * HOUR;
-			this.scrolled = true;
-		}
+		if (scroll) this.scrollToHour(scroll);
 		this.nowTimer = setInterval(() => this.placeNow(root), 60_000);
 		root.onclick = (e) => this.onClickGrid(e);
 		root.onkeydown = (e) => this.onKey(e);
@@ -200,6 +197,7 @@ export default class TimeGrid extends Control {
 		if (typeof ResizeObserver !== "undefined" && scroll) {
 			let last = scroll.clientWidth;
 			this.observer = new ResizeObserver(() => {
+				this.scrollToHour(scroll);
 				if (Math.abs(scroll.clientWidth - last) > 8) {
 					last = scroll.clientWidth;
 					this.place(root);
@@ -207,6 +205,13 @@ export default class TimeGrid extends Control {
 			});
 			this.observer.observe(scroll);
 		}
+	}
+
+	/** Einmalig auf den Morgen rollen, sobald der Bildlaufbereich eine Höhe hat. */
+	private scrollToHour(scroll: HTMLElement): void {
+		if (this.scrolled || scroll.clientHeight < 48 || scroll.scrollHeight <= scroll.clientHeight) return;
+		scroll.scrollTop = (this.getProperty("scrollHour") as number) * HOUR;
+		this.scrolled = true;
 	}
 
 	/** Lage aller Kacheln und Balken berechnen und setzen. */
@@ -234,6 +239,9 @@ export default class TimeGrid extends Control {
 			const tiles = new Map(Array.from(col.querySelectorAll<HTMLElement>(".eoTgTile")).map((el) => [el.dataset.key ?? "", el]));
 			const entries = Array.from(tiles.keys()).map((key) => items.get(key)).filter((i): i is GridItem => !!i);
 			const placements = layoutDay(entries, day, maxColumns(width), Math.min(0.2, 14 / width));
+			// Termine im „+N“ bleiben unsichtbar (vollständig in der Liste hinter „+N“).
+			const placed = new Set(placements.filter((p) => !p.more.length).map((p) => p.key));
+			tiles.forEach((el, key) => { el.style.display = placed.has(key) ? "" : "none"; });
 			placements.forEach((p, index) => {
 				const top = (p.startMinute / 60) * HOUR;
 				const height = Math.max(18, ((p.endMinute - p.startMinute) / 60) * HOUR - 1);
