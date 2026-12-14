@@ -671,8 +671,15 @@ private fun AttachmentView(a: ChatAttachment, session: Session, inset: Color) {
             scope.launch { session.api.chatAttachment(a.id)?.let { Links.open(context, it, a.fileName.ifBlank { "Foto.jpg" }, a.contentType.ifBlank { "image/jpeg" }) } }
         }) { bitmap?.let { Image(it.asImageBitmap(), a.fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } }
     } else {
+        // Videos in der App mit Ton abspielen, andere Dateien mit der passenden App öffnen.
+        var playing by remember { mutableStateOf<java.io.File?>(null) }
+        playing?.let { VideoPlayerDialog(it) { playing = null } }
         Row(Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(inset).clickable {
-            scope.launch { session.api.chatAttachment(a.id)?.let { Links.open(context, it, a.fileName, a.contentType) } }
+            scope.launch {
+                val bytes = session.api.chatAttachment(a.id) ?: return@launch
+                if (a.contentType.startsWith("video/")) playing = withContext(Dispatchers.IO) { cacheVideo(context, bytes, a.fileName.ifBlank { "Video.mp4" }) }
+                else Links.open(context, bytes, a.fileName, a.contentType)
+            }
         }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Description, null, tint = tones.danger)
             Spacer(Modifier.width(8.dp))
