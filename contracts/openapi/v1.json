@@ -12797,7 +12797,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Plantafel als PDF: mode=week|day, from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)",
+        "summary": "Plantafel als PDF: mode=week|day (day: Tageseinteilung als Formular), from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)",
         "operationId": "PlanningPdf",
         "parameters": [
           {
@@ -12904,6 +12904,102 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/timeline.pdf": {
+      "get": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Wochenplan als Zeitstrahl: from (Tag bzw. ein Tag der Woche, Standard heute), days=1|5|6|7 (je Tag eine Seite; ab 5 Tagen ab Montag mit Wochenübersicht), hours=6-20 (Zeitstrahl, Standard 06 bis 20 Uhr), group=crews (nach Kolonne gruppiert), sort=name|start, crewId (nur eine Kolonne), format=a4 (hoch, Standard)|a4q (quer)|a3 (quer)",
+        "operationId": "PlanningTimelinePdf",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "crewId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "Nicht angemeldet oder Token abgelaufen"
