@@ -13,44 +13,150 @@ public sealed record CrewRef(Guid Id, string Name, string? Color);
 /// <param name="OccurrenceDate">Bei Serien: Tag des Vorkommens (zum Verschieben oder Löschen nur dieses Termins).</param>
 /// <param name="Color">Eigene Farbe des Termins, sonst leer (dann <paramref name="CalendarColor"/> bzw. Farbe der Terminart).</param>
 /// <param name="People">Alle Beteiligten: Teilnehmer und Mitglieder der eingeladenen Kolonnen.</param>
+/// <param name="MyResponse">Eigene Antwort, wenn der Benutzer eingeladen ist (sonst leer).</param>
+/// <param name="CalendarColor">Farbe des Kalenders (bzw. die eigene Farbe, die der Benutzer dem Kalender gegeben hat).</param>
+/// <param name="ExternalAttendeeCount">Anzahl externer Teilnehmer (E-Mail-Adressen).</param>
+/// <param name="ReminderMinutes">Erinnerungen in Minuten vor Beginn.</param>
 public sealed record CalendarOccurrence(
     Guid EventId, DateOnly? OccurrenceDate, DateTime Start, DateTime End, bool AllDay, string Title, string? Location, string? Description,
     CalendarEventKind Kind, string? Color, Guid CalendarId, string CalendarName, string CalendarColor, bool IsRecurring, bool CanEdit,
     IReadOnlyList<PersonRef> Participants, IReadOnlyList<CrewRef> Crews, IReadOnlyList<PersonRef> People,
-    Guid? BauakteId, string? BauakteNumber, string? BauakteTitle, long Version);
+    Guid? BauakteId, string? BauakteNumber, string? BauakteTitle, long Version,
+    AttendeeResponse? MyResponse = null, int ExternalAttendeeCount = 0, IReadOnlyList<int>? ReminderMinutes = null);
 
-/// <summary>Kalender und Termine lesen: Sichtbarkeit, Rechte, Wiederholungen auflösen.</summary>
-public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser currentUser, IUserPermissions permissions, IBauakteAccess bauakten)
+/// <summary>Rechte des Benutzers im Kalender (einmal je Anfrage ermittelt).</summary>
+/// <param name="Read">„Kalender nutzen“ (oder bei älteren Rollen „Planung sehen“).</param>
+/// <param name="Edit">„Gemeinsame Termine bearbeiten“ (oder bei älteren Rollen „Einsätze planen“).</param>
+/// <param name="Admin">„Kalender verwalten“.</param>
+public sealed record CalendarRights(Guid UserId, bool Read, bool Edit, bool Admin, bool PlanningRead, IReadOnlySet<Guid> RoleIds, IReadOnlySet<Guid> CrewIds);
+
+/// <summary>Kalender und Termine lesen: Sichtbarkeit, Freigaben, Rechte, Wiederholungen auflösen.</summary>
+public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser currentUser, IUserPermissions permissions, IBauakteAccess bauakten,
+    IRoleAssignments roles)
 {
     public const string DefaultPersonalColor = "#188918";
 
-    public Guid UserId => currentUser.UserId;
+    private CalendarRights? _rights;
+    private List<CalendarShare>? _shares;
+    private Guid? _user;
+
+    public Guid UserId => _user ?? currentUser.UserId;
+
+    /// <summary>
+    /// Für einen anderen Benutzer rechnen (abonnierte Kalenderadresse ohne Anmeldung): Rechte aus seinen Rollen; nur aktive
+    /// Benutzer. Liefert false, wenn der Benutzer den Kalender nicht (mehr) nutzen darf.
+    /// </summary>
+    public async Task<bool> ActAsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        _user = userId;
+        _shares = null;
+        async Task<bool> Has(string permission) => (await roles.GetUserIdsWithPermissionAsync(permission, cancellationToken)).Contains(userId);
+        var read = await Has(Permissions.CalendarRead);
+        var planningRead = await Has(Permissions.PlanningRead);
+        var roleIds = (await roles.GetRoleIdsAsync(userId, cancellationToken)).ToHashSet();
+        var crews = await db.Set<Crew>().AsNoTracking().Where(c => c.MemberUserIds.Contains(userId) || c.LeaderUserId == userId)
+            .Select(c => c.Id).ToListAsync(cancellationToken);
+        _rights = new CalendarRights(userId, read, await Has(Permissions.CalendarEdit) || await Has(Permissions.PlanningManage),
+            await Has(Permissions.CalendarAdmin), planningRead, roleIds, crews.ToHashSet());
+        return read;
+    }
+
+    public async Task<CalendarRights> RightsAsync(CancellationToken cancellationToken)
+    {
+        if (_rights is not null)
+        {
+            return _rights;
+        }
+
+        var granted = await permissions.GetAsync(cancellationToken);
+        var userId = UserId;
+        var roleIds = userId == Guid.Empty ? [] : (await roles.GetRoleIdsAsync(userId, cancellationToken)).ToHashSet();
+        var crews = await db.Set<Crew>().AsNoTracking().Where(c => c.MemberUserIds.Contains(userId) || c.LeaderUserId == userId)
+            .Select(c => c.Id).ToListAsync(cancellationToken);
+        _rights = new CalendarRights(userId,
+            granted.Contains(Permissions.CalendarRead) || granted.Contains(Permissions.PlanningRead),
+            granted.Contains(Permissions.CalendarEdit) || granted.Contains(Permissions.PlanningManage),
+            granted.Contains(Permissions.CalendarAdmin), granted.Contains(Permissions.PlanningRead), roleIds, crews.ToHashSet());
+        return _rights;
+    }
+
+    private async Task<List<CalendarShare>> SharesAsync(CancellationToken cancellationToken) =>
+        _shares ??= await db.Set<CalendarShare>().AsNoTracking().ToListAsync(cancellationToken);
+
+    /// <summary>Freigaben neu laden (nach dem Speichern von Freigaben in derselben Anfrage).</summary>
+    public void Reset() => _shares = null;
+
+    /// <summary>
+    /// Zugriff auf einen Kalender. Persönlich: Besitzer verwaltet, sonst nur Freigaben (auch Administratoren sehen fremde
+    /// persönliche Kalender nicht). Gemeinsam, Kolonne, Ressource: „Kalender verwalten“ verwaltet; sonst lesen alle mit
+    /// „Kalender nutzen“ (außer bei <see cref="Calendar.Restricted"/>), bearbeiten mit „Gemeinsame Termine bearbeiten“;
+    /// Mitglieder einer Kolonne sehen deren Kalender immer; Freigaben heben den Zugriff an.
+    /// </summary>
+    public static CalendarAccess AccessOf(Calendar calendar, CalendarRights rights, IEnumerable<CalendarShare> shares)
+    {
+        var shared = shares.Where(s => s.CalendarId == calendar.Id && (
+                (s.PrincipalType == CalendarPrincipalType.User && s.PrincipalId == rights.UserId)
+                || (s.PrincipalType == CalendarPrincipalType.Role && rights.RoleIds.Contains(s.PrincipalId))
+                || (s.PrincipalType == CalendarPrincipalType.Crew && rights.CrewIds.Contains(s.PrincipalId))))
+            .Select(s => s.Access).DefaultIfEmpty(CalendarAccess.None).Max();
+        if (calendar.Kind == CalendarKind.Personal)
+        {
+            return calendar.OwnerUserId == rights.UserId && rights.UserId != Guid.Empty ? CalendarAccess.Manage : shared;
+        }
+
+        if (rights.Admin)
+        {
+            return CalendarAccess.Manage;
+        }
+
+        var access = CalendarAccess.None;
+        var member = calendar.Kind == CalendarKind.Crew && calendar.CrewId is { } crewId && rights.CrewIds.Contains(crewId);
+        if (rights.Read && (!calendar.Restricted || member))
+        {
+            access = rights.Edit ? CalendarAccess.Edit : CalendarAccess.Read;
+        }
+
+        return (CalendarAccess)Math.Max((int)access, (int)shared);
+    }
+
+    public async Task<CalendarAccess> AccessAsync(Calendar calendar, CancellationToken cancellationToken) =>
+        AccessOf(calendar, await RightsAsync(cancellationToken), await SharesAsync(cancellationToken));
 
     public async Task<bool> CanEditAsync(Calendar calendar, CancellationToken cancellationToken) =>
-        calendar.Kind == CalendarKind.Personal
-            ? calendar.OwnerUserId == currentUser.UserId
-            : await permissions.HasAsync(Permissions.PlanningManage, cancellationToken);
+        await AccessAsync(calendar, cancellationToken) >= CalendarAccess.Edit;
 
-    /// <summary>Gemeinsame Kalender und der eigene persönliche Kalender (wird beim ersten Aufruf angelegt).</summary>
-    public async Task<List<Calendar>> VisibleCalendarsAsync(bool ensurePersonal, CancellationToken cancellationToken)
+    /// <summary>Alle Kalender mit Zugriff (persönlicher Kalender wird beim ersten Aufruf angelegt).</summary>
+    public async Task<List<(Calendar Calendar, CalendarAccess Access)>> VisibleCalendarsAsync(bool ensurePersonal, CancellationToken cancellationToken)
     {
-        var userId = currentUser.UserId;
-        var calendars = await db.Set<Calendar>().Where(c => c.Kind == CalendarKind.Shared || c.OwnerUserId == userId)
-            .OrderBy(c => c.Kind).ThenBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(cancellationToken);
-        if (ensurePersonal && userId != Guid.Empty && !calendars.Any(c => c.Kind == CalendarKind.Personal)
+        var userId = UserId;
+        var rights = await RightsAsync(cancellationToken);
+        var shares = await SharesAsync(cancellationToken);
+        var all = await db.Set<Calendar>().AsNoTracking().ToListAsync(cancellationToken);
+        if (ensurePersonal && userId != Guid.Empty && !all.Any(c => c.Kind == CalendarKind.Personal && c.OwnerUserId == userId)
             && await db.Set<User>().AnyAsync(u => u.Id == userId, cancellationToken))
         {
             var personal = Calendar.Create(Guid.CreateVersion7(), CalendarKind.Personal, userId, "Mein Kalender", DefaultPersonalColor);
             db.Add(personal);
             await db.SaveChangesAsync(cancellationToken);
-            calendars.Add(personal);
+            all.Add(personal);
         }
 
-        return calendars;
+        return all.Select(c => (Calendar: c, Access: AccessOf(c, rights, shares))).Where(x => x.Access > CalendarAccess.None)
+            // Reihenfolge wie bisher: gemeinsame Kalender zuerst, dann der eigene, Kolonnen, Fahrzeuge und Geräte, freigegebene fremde.
+            .OrderBy(x => x.Calendar.Kind switch
+            {
+                CalendarKind.Shared => 0,
+                CalendarKind.Personal when x.Calendar.OwnerUserId == userId => 1,
+                CalendarKind.Crew => 2,
+                CalendarKind.Resource => 3,
+                _ => 4,
+            })
+            .ThenBy(x => x.Calendar.SortOrder).ThenBy(x => x.Calendar.Name, StringComparer.CurrentCulture).ToList();
     }
 
     /// <summary>Termin, den der Benutzer sehen darf (Kalender sichtbar oder selbst Teilnehmer).</summary>
-    public async Task<(CalendarEvent Event, Calendar Calendar)?> FindReadableAsync(Guid id, bool track, CancellationToken cancellationToken)
+    public async Task<(CalendarEvent Event, Calendar Calendar, CalendarAccess Access)?> FindReadableAsync(Guid id, bool track,
+        CancellationToken cancellationToken)
     {
         var query = track ? db.Set<CalendarEvent>() : db.Set<CalendarEvent>().AsNoTracking();
         var item = await query.SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
@@ -60,30 +166,28 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
         }
 
         var calendar = await db.Set<Calendar>().AsNoTracking().SingleAsync(c => c.Id == item.CalendarId, cancellationToken);
-        if (calendar.Kind == CalendarKind.Shared || calendar.OwnerUserId == currentUser.UserId)
+        var access = await AccessAsync(calendar, cancellationToken);
+        if (access > CalendarAccess.None)
         {
-            return (item, calendar);
+            return (item, calendar, access);
         }
 
-        var crews = await MyCrewIdsAsync(cancellationToken);
-        return item.ParticipantUserIds.Contains(currentUser.UserId) || item.CrewIds.Any(crews.Contains) ? (item, calendar) : null;
-    }
-
-    private async Task<List<Guid>> MyCrewIdsAsync(CancellationToken cancellationToken)
-    {
-        var userId = currentUser.UserId;
-        return await db.Set<Crew>().Where(c => c.MemberUserIds.Contains(userId)).Select(c => c.Id).ToListAsync(cancellationToken);
+        var rights = await RightsAsync(cancellationToken);
+        return item.ParticipantUserIds.Contains(UserId) || item.CrewIds.Any(rights.CrewIds.Contains)
+            ? (item, calendar, CalendarAccess.None)
+            : null;
     }
 
     /// <summary>
     /// Vorkommen im Zeitraum [from, to). <paramref name="calendarIds"/> = null: alle sichtbaren Kalender;
     /// <paramref name="teamOnly"/>: nur Termine mit Teilnehmern oder Kolonnen (für Plantafel und Konflikte).
     /// <paramref name="all"/>: ohne Sichtbarkeitsprüfung (Konfliktprüfung braucht alle Termine der Beteiligten).
+    /// <paramref name="search"/>: nur Termine, deren Titel, Ort oder Beschreibung den Text enthalten.
     /// </summary>
     public async Task<List<CalendarOccurrence>> OccurrencesAsync(DateTime from, DateTime to, IReadOnlyCollection<Guid>? calendarIds, bool teamOnly,
-        CancellationToken cancellationToken, bool all = false)
+        CancellationToken cancellationToken, bool all = false, string? search = null)
     {
-        var userId = currentUser.UserId;
+        var userId = UserId;
         var calendars = await db.Set<Calendar>().AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
         var fromDay = DateOnly.FromDateTime(from);
         var query = db.Set<CalendarEvent>().AsNoTracking()
@@ -99,16 +203,22 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
             query = query.Where(e => calendarIds.Contains(e.CalendarId));
         }
 
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{search.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)}%";
+            query = query.Where(e => EF.Functions.ILike(e.Title, pattern) || (e.Location != null && EF.Functions.ILike(e.Location, pattern))
+                || (e.Description != null && EF.Functions.ILike(e.Description, pattern)));
+        }
+
         var events = await query.ToListAsync(cancellationToken);
         var crews = await db.Set<Crew>().AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
-        var myCrews = crews.Values.Where(c => c.MemberUserIds.Contains(userId)).Select(c => c.Id).ToHashSet();
-        var canManage = await permissions.HasAsync(Permissions.PlanningManage, cancellationToken);
+        var rights = await RightsAsync(cancellationToken);
+        var shares = await SharesAsync(cancellationToken);
+        var access = calendars.Values.ToDictionary(c => c.Id, c => AccessOf(c, rights, shares));
         if (!all)
         {
-            var mayReadShared = await permissions.HasAsync(Permissions.PlanningRead, cancellationToken);
             events = events.Where(e => calendars.TryGetValue(e.CalendarId, out var c) && c.IsActive
-                && ((c.Kind == CalendarKind.Shared && mayReadShared) || c.OwnerUserId == userId
-                    || e.ParticipantUserIds.Contains(userId) || e.CrewIds.Any(myCrews.Contains))).ToList();
+                && (access[c.Id] > CalendarAccess.None || e.ParticipantUserIds.Contains(userId) || e.CrewIds.Any(rights.CrewIds.Contains))).ToList();
         }
 
         IReadOnlyList<Guid> PeopleOf(CalendarEvent e) =>
@@ -121,6 +231,13 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
             ? new Dictionary<Guid, (string? Number, string Title)>()
             : (await (await bauakten.VisibleAsync(db.Set<Bauakte>().AsNoTracking(), cancellationToken)).Where(b => bauakteIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Number, b.Title }).ToListAsync(cancellationToken)).ToDictionary(b => b.Id, b => (b.Number, b.Title));
+        var invited = events.Where(e => e.ParticipantUserIds.Contains(userId)).Select(e => e.Id).ToList();
+        var responses = invited.Count == 0 ? new Dictionary<Guid, AttendeeResponse>()
+            : await db.Set<CalendarEventResponse>().AsNoTracking().Where(r => r.UserId == userId && invited.Contains(r.EventId))
+                .ToDictionaryAsync(r => r.EventId, r => r.Status, cancellationToken);
+        var colors = userId == Guid.Empty ? new Dictionary<string, string?>()
+            : await db.Set<CalendarUserSetting>().AsNoTracking().Where(s => s.UserId == userId && s.Color != null)
+                .ToDictionaryAsync(s => s.Key, s => s.Color, cancellationToken);
 
         PersonRef Person(Guid id) => new(id, users.GetValueOrDefault(id) ?? "Unbekannt");
 
@@ -128,16 +245,19 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
         foreach (var e in events)
         {
             var calendar = calendars[e.CalendarId];
-            var canEdit = calendar.Kind == CalendarKind.Personal ? calendar.OwnerUserId == userId : canManage;
+            var canEdit = access[calendar.Id] >= CalendarAccess.Edit;
             var participants = e.ParticipantUserIds.Select(Person).OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList();
             var crewRefs = e.CrewIds.Where(crews.ContainsKey).Select(id => new CrewRef(id, crews[id].Name, crews[id].Color)).ToList();
             var people = PeopleOf(e).Select(Person).OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList();
             (string? Number, string Title)? bauakte = e.BauakteId is { } bid && visible.TryGetValue(bid, out var b) ? b : null;
+            AttendeeResponse? mine = e.ParticipantUserIds.Contains(userId) ? responses.GetValueOrDefault(e.Id, AttendeeResponse.NeedsAction) : null;
+            var color = colors.GetValueOrDefault(calendar.Id.ToString()) ?? calendar.Color;
             foreach (var start in e.Occurrences(from, to))
             {
                 result.Add(new CalendarOccurrence(e.Id, e.IsRecurring ? DateOnly.FromDateTime(start) : null, start, start + e.Duration, e.AllDay,
-                    e.Title, e.Location, e.Description, e.Kind, e.Color, calendar.Id, calendar.Name, calendar.Color, e.IsRecurring, canEdit,
-                    participants, crewRefs, people, e.BauakteId, bauakte?.Number, bauakte?.Title, e.Version));
+                    e.Title, e.Location, e.Description, e.Kind, e.Color, calendar.Id, calendar.Name, color, e.IsRecurring, canEdit,
+                    participants, crewRefs, people, e.BauakteId, bauakte?.Number, bauakte?.Title, e.Version, mine, e.ExternalAttendees.Count,
+                    e.ReminderMinutes));
             }
         }
 

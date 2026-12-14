@@ -27,6 +27,9 @@ public static class Permissions
     public const string WorkEdit = "work.edit";
     public const string PlanningRead = "planning.read";
     public const string PlanningManage = "planning.manage";
+    public const string CalendarRead = "calendar.read";
+    public const string CalendarEdit = "calendar.edit";
+    public const string CalendarAdmin = "calendar.admin";
     public const string HrRead = "hr.read";
     public const string HrManage = "hr.manage";
     public const string AbsenceRequest = "absence.request";
@@ -101,6 +104,7 @@ public static class Permissions
         new("Dokumentation", "Fotos, Dokumente, Notizen, Bautagebuch und Prüfungen auf der Baustelle."),
         new("Aufgaben", "Aufgaben und Mängel."),
         new("Planung", "Einsatzplanung und Disposition."),
+        new("Kalender", "Gemeinsame und persönliche Kalender, Termine und Einladungen."),
         new("Personal", "Personalstamm, Urlaub und Abwesenheiten."),
         new("Stundenzettel", "Erfassung, Akkord und Abschluss der Stundenzettel."),
         new("Material", "Material, Anforderungen und Bestellungen."),
@@ -138,6 +142,9 @@ public static class Permissions
         new(WorkEdit, "Aufgaben", "Aufgaben und Mängel anlegen und bearbeiten", "Aufgaben bearbeiten"),
         new(PlanningRead, "Planung", "Einsatzplanung sehen", "Planung sehen"),
         new(PlanningManage, "Planung", "Einsätze planen", "Einsätze planen"),
+        new(CalendarRead, "Kalender", "Kalender nutzen: eigener Kalender, gemeinsame und freigegebene Kalender sehen, Einladungen beantworten, Baustellenplanung einblenden (alle Einsätze zusätzlich mit „Planung sehen“)", "Kalender nutzen"),
+        new(CalendarEdit, "Kalender", "Termine in gemeinsamen Kalendern (Firma, Kolonnen, Fahrzeuge) anlegen, ändern und löschen", "Gemeinsame Termine bearbeiten"),
+        new(CalendarAdmin, "Kalender", "Gemeinsame Kalender anlegen, Freigaben verwalten und Google Kalender für alle einrichten (OAuth-Zugang)", "Kalender verwalten"),
         new(HrRead, "Personal", "Personalstamm, Urlaubsplan und Fristen sehen (ohne Stundensätze und Personalakte)", "Personal sehen"),
         new(HrManage, "Personal", "Personalstamm pflegen, Stundensätze, Mitarbeiterakte und Krankmeldungen (Datenschutz: nur Personalverwaltung)", "Personal verwalten"),
         new(AbsenceRequest, "Personal", "Eigenen Urlaub beantragen", "Urlaub beantragen"),

@@ -37,6 +37,8 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         ["GET /api/v1/company/logo/"] = "public", // Anmeldeseite zeigt das Firmenlogo
         ["GET /api/v1/public/acceptances/{token}/"] = "token", ["GET /api/v1/public/acceptances/{token}/photos/{fileId:guid}"] = "token",
         ["GET /api/v1/public/acceptances/{token}/signature"] = "token", ["POST /api/v1/public/acceptances/{token}/decision"] = "token",
+        // Kalender: Abonnement (geheimer Schlüssel in der Adresse) und Rückkehr von der Google-Anmeldung (Zustand signiert, zeitlich begrenzt).
+        ["GET /api/v1/public/calendar-feeds/{token}"] = "token", ["GET /api/v1/public/calendar/google/callback"] = "public", // leitet nur weiter
         ["POST /api/v1/tickets/device"] = "token", // Gerät ohne Konto meldet ein Problem (Geräteschlüssel, Rate-Limit)
         // Subunternehmerportal: Passwort vergessen (Antwort immer 202) und Link aus der E-Mail.
         ["POST /api/v1/portal/password-reset/request"] = "public", ["POST /api/v1/portal/password-reset/confirm"] = "token",

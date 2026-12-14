@@ -24,6 +24,9 @@ public static class AppModules
 {
     public const string Calls = "calls";
     public const string Planning = "planning";
+
+    /// <summary>Kalender wie Google Kalender: gemeinsame und persönliche Kalender, Einladungen, Baustellenplanung als Ebene, Import und Abgleich.</summary>
+    public const string Calendar = "calendar";
     public const string Machines = "machines";
     public const string Map = "map";
     public const string Materials = "materials";
@@ -101,6 +104,9 @@ public static class AppModules
         new(Planning, "planning", "Disposition und Kolonnenplanung",
             "Cockpit, Kolonnenplanung, Teamplaner, Kalender, Arbeitsplan, Kolonnen und „Wer fährt wohin“ inklusive Planfreigabe und Push.", [],
             NotificationEvents: ["planning.released", "planning.changed"]),
+        new(Calendar, "planning", "Kalender",
+            "Gemeinsame und persönliche Kalender wie Google Kalender in Web und Apps: Termine mit Teilnehmern, Erinnerungen und Wiederholung, Freigaben, Baustellenplanung und Abwesenheiten als einblendbare Ebenen, Import aus Google Kalender (iCalendar), Abonnement und Abgleich.",
+            [], NotificationEvents: ["calendar.invitation", "calendar.reminder", "calendar.response"]),
         new(Machines, "planning", "Maschinen und Fahrzeuge", "Fahrzeuge, Pumpen und Maschinen pflegen und Einsätzen zuordnen.", [Planning]),
         new(Fuel, "office", "Tankbelege",
             "Tankbelege in den Apps fotografieren und erfassen, im Büro prüfen, private Auslagen erstatten und für die Buchhaltung exportieren.",
