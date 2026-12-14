@@ -23,8 +23,11 @@ test('Stammdaten: Formular Bautagebuch mit Standardabschnitten und eigenen Baust
   const keys = schema.json.groups.flatMap((g) => g.fields.map((f) => f.key));
   expect(keys).toEqual(expect.arrayContaining(['weather', 'staff', 'work', 'hindrances', 'estrichTemperatur', 'raumluftfeuchte', 'fensterEingebaut']));
   await page.goto('/verwaltung/stammdaten?bereich=formular-bautagebuch');
-  await expect(page.getByText('Estrichtemperatur bei Einbau').first()).toBeVisible();
-  await expect(page.getByText('Personal vor Ort').first()).toBeVisible();
+  // Beschriftungen stehen in Eingabefeldern (im Designer änderbar), Standardabschnitte sind gekennzeichnet.
+  const table = page.locator('[id$=formTable]');
+  await expect(table.locator('input').and(page.locator('[value="Estrichtemperatur bei Einbau"]'))).toBeVisible();
+  await expect(table.locator('input').and(page.locator('[value="Personal vor Ort"]'))).toBeVisible();
+  await expect(table.getByText('Standardabschnitt').first()).toBeVisible();
   await shot(page, 'bautagebuch-stammdaten');
 });
 

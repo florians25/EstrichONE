@@ -331,6 +331,7 @@ export default class Documentation extends SectionBase {
 			equipmentSuggestions: [...new Set(plan.flatMap((a) => a.resources.map((r) => r.name)))],
 			media: this.mediaOptions(), photos: diaryMediaOptions(this.photos), userName: session.data.user?.displayName ?? "",
 			upload: (dialog, field) => this.diaryUpload(dialog, field),
+			isVideo: (id) => this.videos.some((v) => v.id === id),
 			save: async (values, day) => {
 				if (entry) await syncPush("diary.update", entry.id, { changes: values, base: {} }, uuidv7());
 				else await syncPush("diary.create", uuidv7(), { bauakteId: this.bauakteId, day, ...values }, uuidv7());
