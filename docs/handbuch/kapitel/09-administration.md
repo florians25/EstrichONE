@@ -177,11 +177,12 @@ lässt sich dort nur ein inaktiver Eintrag.
   Formular, Pfeile und Ziehen ändern die Reihenfolge.
 - **Formular Bautagebuch** (wenn das Modul Bautagebuch eingeschaltet ist): Abschnitte und eigene Baustellenwerte der
   Tagesdoku in Web und Apps, in dieser Reihenfolge. Die **Standardabschnitte** (Arbeitszeit, Personal, Geräte,
-  Leistungen, Materialeingang, Tagesbericht, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Medien, Unterschrift,
-  Wetter) verschieben Sie oder blenden sie mit dem Schalter **Aktiv** aus. Das Wetter steht ab Werk in einer eigenen
-  Gruppe ganz am Ende und erscheint in der Erfassung eingeklappt. Bestehende Installationen mit unveränderter früherer
-  Reihenfolge (Wetter oben) stellt EstrichONE beim Update einmalig so um; haben Sie die Reihenfolge selbst angepasst,
-  bleibt sie, wie sie ist. **Feld hinzufügen** → **Eigenes Feld** legt einen
+  Leistungen, Tagesbericht, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Medien, Unterschrift, Materialeingang,
+  Wetter) verschieben Sie oder blenden sie mit dem Schalter **Aktiv** aus. Materialeingang und Wetter stehen ab Werk
+  in eigenen Gruppen ganz am Ende und erscheinen in der Erfassung eingeklappt. Bestehende Installationen mit
+  unveränderter früherer Reihenfolge (Wetter oben, Materialeingang bei Personal und Leistung) stellt EstrichONE beim
+  Update einmalig so um; haben Sie die Reihenfolge selbst angepasst, bleibt sie, wie sie ist. Bereits erfasste
+  Lieferungen und Wetterangaben bleiben erhalten. **Feld hinzufügen** → **Eigenes Feld** legt einen
   Baustellenwert an: Beschriftung, Typ (Text, Zahl mit Einheit, Ja/Nein, Auswahl aus einer Werteliste, Datum, Uhrzeit,
   Foto), Pflichtfeld, Hinweis, Gruppe und auf Wunsch **Nur für Objektarten** (z. B. nur Mehrfamilienhaus). Ausgeblendete
   Felder werden nicht mehr abgefragt, erfasste Werte bleiben erhalten. Die Apps erhalten das Formular mit dem Abgleich

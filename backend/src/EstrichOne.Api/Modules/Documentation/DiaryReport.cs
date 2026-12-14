@@ -28,8 +28,8 @@ internal static class DiaryReportEndpoints
     public static void Map(IEndpointRouteBuilder api) =>
         api.MapGet("/bauakten/{id:guid}/diary/report.pdf", CreateAsync).WithTags("Ausdrucke").WithName("DiaryReportPdf")
             .WithSummary("Bautagebuch-Bericht als PDF; from/to (ohne: ganze Bauakte), kind=tagebuch|behinderungen, parts (Standard: alle): "
-                + "worktime,staff,equipment,work,deliveries,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary,weather "
-                + "(Wetter kompakt in einer Zeile am Ende); "
+                + "worktime,staff,equipment,work,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary,deliveries,weather "
+                + "(Materialeingang und Wetter kompakt am Ende); "
                 + "pagePerDay, store (in der Bauakte ablegen)")
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -78,8 +78,8 @@ internal sealed class DiaryReportBuilder(
 {
     public static readonly IReadOnlySet<string> AllParts = new HashSet<string>(
     [
-        "worktime", "staff", "equipment", "work", "deliveries", "values", "text", "hindrances", "incidents", "instructions", "visitors",
-        "photos", "signature", "summary", "weather",
+        "worktime", "staff", "equipment", "work", "values", "text", "hindrances", "incidents", "instructions", "visitors",
+        "photos", "signature", "summary", "deliveries", "weather",
     ], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Höchstzahl der Fotos je Tag im Bericht; weitere stehen als Hinweis darunter.</summary>
@@ -296,18 +296,6 @@ internal sealed class DiaryReportBuilder(
             Space(section, 2);
         }
 
-        if (parts.Contains("deliveries") && entry.Deliveries.Count > 0)
-        {
-            SubHead(section, "Materialeingang und Lieferscheine");
-            var table = AddPositions(section, new("Material", 6.0), new("Menge", 2.6, true), new("Lieferant", 4.2), new("Lieferschein", 3.7));
-            foreach (var d in entry.Deliveries)
-            {
-                AddPosition(table, d.Material, d.Quantity is { } q ? Quantity(q, d.Unit) : d.Unit, d.Supplier, d.DeliveryNote);
-            }
-
-            Close(section, table);
-        }
-
         if (parts.Contains("values") && entry.Values.Count > 0)
         {
             var values = new List<Field>();
@@ -368,11 +356,17 @@ internal sealed class DiaryReportBuilder(
             await RenderMediaAsync(section, width, entry, media, perRow, cancellationToken);
         }
 
-        // Wetter hat geringe Priorität: kompakt in einer Zeile als letzter Punkt des Tages.
+        // Materialeingang und Wetter haben geringe Priorität: kompakt am Ende des Tages.
+        if (parts.Contains("deliveries") && entry.Deliveries.Count > 0)
+        {
+            var line = Note(section, $"Materialeingang: {string.Join("; ", entry.Deliveries.Select(DeliveryCompact))}");
+            line.Format.SpaceBefore = Unit.FromPoint(4);
+        }
+
         if (parts.Contains("weather") && WeatherCompact(entry) is { } weather)
         {
             var line = Note(section, $"Wetter: {weather}");
-            line.Format.SpaceBefore = Unit.FromPoint(4);
+            line.Format.SpaceBefore = Unit.FromPoint(parts.Contains("deliveries") && entry.Deliveries.Count > 0 ? 0 : 4);
         }
 
         if (parts.Contains("signature") && entry.SignaturePng is { } png)
@@ -444,6 +438,11 @@ internal sealed class DiaryReportBuilder(
         AddSignatures(section, 1.6, new PdfSignature($"Für {company.Name}", "Ort, Datum, Unterschrift"),
             new PdfSignature("Auftraggeber (zur Kenntnis genommen)", "Ort, Datum, Unterschrift"));
     }
+
+    /// <summary>Lieferung in Kurzform: Menge, Material, Lieferant und Lieferschein.</summary>
+    internal static string DeliveryCompact(DiaryDelivery d) =>
+        Join(", ", Join(" ", d.Quantity is { } q ? Quantity(q, d.Unit) : null, d.Material), d.Supplier, d.DeliveryNote is { } note ? $"Lieferschein {note}" : null)
+        ?? d.Material;
 
     /// <summary>Wetter in einer Zeile: Wetterlage, Temperaturen, Niederschlag und Wind.</summary>
     internal static string? WeatherCompact(DiaryEntry e) =>

@@ -265,7 +265,7 @@
 						<f:header><card:Header title="Bautagebuch-Bericht" subtitle="Tag, Zeitraum oder ganze Bauakte, Elemente wählbar" iconSrc="sap-icon://notes"/></f:header>
 						<f:content>
 							<VBox class="sapUiSmallMargin">
-								<Text text="Personal, Leistungen, Wetter, Lieferungen, Baustellenwerte, Fotos und Unterschrift nach Wahl; Behinderungen auch als eigenes Behinderungsprotokoll."/>
+								<Text text="Personal, Leistungen, Baustellenwerte, Fotos und Unterschrift nach Wahl, Materialeingang und Wetter kompakt am Ende; Behinderungen auch als eigenes Behinderungsprotokoll."/>
 								<Button id="diaryReportButton" text="{i18n>reports.open}" type="Emphasized" icon="sap-icon://print" press=".onDiaryPrint" class="sapUiSmallMarginTop"/>
 							</VBox>
 						</f:content>

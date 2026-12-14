@@ -454,8 +454,7 @@ struct DemoContent: Sendable {
         let diary: [[String: Any]] = [
             ["key": "tag", "label": "Arbeitstag", "fields": [section("worktime", "Arbeitszeit und Kolonne")]],
             ["key": "einsatz", "label": "Personal und Leistung", "fields": [section("staff", "Personal vor Ort"), section("equipment", "Geräte und Fahrzeuge"),
-                                                                           section("work", "Ausgeführte Leistungen"),
-                                                                           section("deliveries", "Materialeingang und Lieferscheine")]],
+                                                                           section("work", "Ausgeführte Leistungen")]],
             ["key": "baustellenwerte", "label": "Baustellenwerte", "fields": [
                 value("estrichTemperatur", "Estrichtemperatur bei Einbau", "number", unit: "°C", help: "Gemessen im eingebrachten Estrich"),
                 value("raumluftfeuchte", "Raumluftfeuchte", "integer", unit: "%", help: "Relative Luftfeuchte im Gebäude"),
@@ -466,6 +465,7 @@ struct DemoContent: Sendable {
                                                              section("instructions", "Anordnungen des Auftraggebers"), section("visitors", "Besucher")]],
             ["key": "nachweis", "label": "Nachweise", "fields": [section("media", "Fotos, Videos und Sprachnotizen"),
                                                                 section("signature", "Unterschrift Bauleiter")]],
+            ["key": "material", "label": "Materialeingang", "fields": [section("deliveries", "Materialeingang und Lieferscheine")]],
             ["key": "wetter", "label": "Wetter", "fields": [section("weather", "Wetter")]],
         ]
         return [

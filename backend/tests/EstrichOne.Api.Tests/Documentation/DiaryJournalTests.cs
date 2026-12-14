@@ -120,13 +120,16 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
         text.ShouldContain("Personal vor Ort");
         text.ShouldContain("Ausgeführte Leistungen");
         text.ShouldContain("50,75");
-        text.ShouldContain("LS 44817");
         text.ShouldContain("Raumluftfeuchte");
         text.ShouldContain("Behinderungsanzeige");
         text.ShouldContain("Bauleiter");
         // Wetter geringe Priorität: kompakt in einer Zeile nach dem Tagesbericht.
         text.ShouldContain("Wetter: bewölkt, morgens 3 °C, mittags 7 °C, leichter Niederschlag, starker Wind");
         text.IndexOf("Wetter: bewölkt", StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf("Heizestrich im EG", StringComparison.Ordinal));
+        // Materialeingang ebenso: kompakt vor dem Wetter, keine eigene Tabelle mehr.
+        text.ShouldContain("Materialeingang: 2,50 t Zement CEM II 32,5, Baustoff Brandl, Lieferschein LS 44817");
+        text.IndexOf("Materialeingang:", StringComparison.Ordinal).ShouldBeLessThan(text.IndexOf("Wetter: bewölkt", StringComparison.Ordinal));
+        text.ShouldNotContain("Materialeingang und Lieferscheine");
         var files = await site.GetStringAsync($"/api/v1/bauakten/{bauakte}/files", Ct);
         files.ShouldContain("Bautagebuch");
 
@@ -200,31 +203,36 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DiaryForm_PutsWeatherLast_AndMovesItOnlyForUnchangedOrder()
+    public async Task DiaryForm_PutsDeliveriesAndWeatherLast_AndMovesThemOnlyForUnchangedOrder()
     {
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         var schema = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
         schema!.Groups[0].Fields.Select(f => f.Key).ShouldBe(["worktime"]);
-        schema.Groups[^1].Key.ShouldBe("wetter");
-        schema.Groups[^1].Fields.ShouldHaveSingleItem().Key.ShouldBe("weather");
+        schema.Groups.Single(g => g.Key == "einsatz").Fields.Select(f => f.Key).ShouldBe(["staff", "equipment", "work"]);
+        schema.Groups.TakeLast(2).Select(g => (g.Key, g.Fields.Single().Key)).ShouldBe([("material", "deliveries"), ("wetter", "weather")]);
 
-        // Frühere Vorgabe mit Wetter oben (hier ausgeblendet und umbenannt): wandert samt Einstellungen ans Ende.
-        var groups = schema.Groups.Where(g => g.Key != "wetter").Select(g => g.Key == "tag"
-            ? g with { Label = "Tag und Wetter", Fields = [DiaryFormFields.Builtin["weather"] with { Label = "Witterung", Inactive = true }, .. g.Fields] }
-            : g).ToList();
+        // Frühere Vorgabe: Wetter oben (hier ausgeblendet und umbenannt), Materialeingang in Personal und Leistung. Beides wandert samt Einstellungen ans Ende.
+        var groups = schema.Groups.Where(g => g.Key is not ("wetter" or "material")).Select(g => g.Key switch
+        {
+            "tag" => g with { Label = "Tag und Wetter", Fields = [DiaryFormFields.Builtin["weather"] with { Label = "Witterung", Inactive = true }, .. g.Fields] },
+            "einsatz" => g with { Fields = [.. g.Fields, DiaryFormFields.Builtin["deliveries"] with { Label = "Lieferscheine" }] },
+            _ => g,
+        }).ToList();
         var old = JsonSerializer.Serialize(groups, FormSchemaEndpoints.Json);
-        var moved = DiaryFormFields.MoveWeatherLast(old);
+        var moved = DiaryFormFields.MoveMinorSectionsLast(old);
         moved.ShouldNotBeNull();
         var result = JsonSerializer.Deserialize<List<FormSchemaGroup>>(moved, FormSchemaEndpoints.Json)!;
         result[0].Label.ShouldBe("Arbeitstag");
         result[0].Fields.Select(f => f.Key).ShouldBe(["worktime"]);
+        result.Single(g => g.Key == "einsatz").Fields.Select(f => f.Key).ShouldBe(["staff", "equipment", "work"]);
+        result[^2].Fields.ShouldHaveSingleItem().Label.ShouldBe("Lieferscheine");
         var weather = result[^1].Fields.ShouldHaveSingleItem();
         (weather.Key, weather.Label, weather.Inactive).ShouldBe(("weather", "Witterung", true));
-        DiaryFormFields.MoveWeatherLast(moved).ShouldBeNull(); // idempotent
+        DiaryFormFields.MoveMinorSectionsLast(moved).ShouldBeNull(); // idempotent
 
-        // Eigene Reihenfolge (Arbeitszeit vor Wetter) bleibt unberührt.
-        var custom = groups.Select(g => g.Key == "tag" ? g with { Fields = [.. g.Fields.Reverse()] } : g).ToList();
-        DiaryFormFields.MoveWeatherLast(JsonSerializer.Serialize(custom, FormSchemaEndpoints.Json)).ShouldBeNull();
+        // Eigene Reihenfolgen (Arbeitszeit vor Wetter, Materialeingang vor Personal) bleiben unberührt.
+        var custom = groups.Select(g => g.Key is "tag" or "einsatz" ? g with { Fields = [.. g.Fields.Reverse()] } : g).ToList();
+        DiaryFormFields.MoveMinorSectionsLast(JsonSerializer.Serialize(custom, FormSchemaEndpoints.Json)).ShouldBeNull();
 
         // Datenanpassung beim Start: gespeicherte frühere Vorgabe wird umgestellt, die Version steigt für den Abgleich der Apps.
         long version;
@@ -240,6 +248,7 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
 
         var after = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
         after!.Groups[^1].Fields.ShouldHaveSingleItem().Label.ShouldBe("Witterung");
+        after.Groups[^2].Fields.ShouldHaveSingleItem().Label.ShouldBe("Lieferscheine");
         after.Version.ShouldBeGreaterThan(version);
     }
 }

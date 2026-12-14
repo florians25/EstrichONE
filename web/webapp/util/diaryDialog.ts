@@ -249,18 +249,32 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 					], "Fläche", () => model.setProperty("/work", [...m().work, { room: "", areaSquareMeters: null }]), o.rooms.length ? [roomPicker] : []);
 					break;
 				}
-				case "deliveries":
-					form.addContent(new Title({ text: field.label, level: "H5" }));
-					help(field.help);
-					table("diaryDlgDeliveries", "/deliveries", [{ title: "Material" }, { title: "Menge", width: "7rem" }, { title: "Einheit", width: "6rem" },
+				case "deliveries": {
+					// Materialeingang hat geringe Priorität: kompakt in einem eingeklappten Bereich, aufgeklappt nur bei vorhandenen Lieferungen.
+					const deliveries = table("diaryDlgDeliveries", "/deliveries", [{ title: "Material" }, { title: "Menge", width: "7rem" }, { title: "Einheit", width: "6rem" },
 						{ title: "Lieferant", width: "10rem" }, { title: "Lieferschein", width: "8rem" }], () => [
-						new Input({ value: "{d>material}", width: "100%", placeholder: "z. B. Zement CEM II" }),
+						new Input({ value: "{d>material}", width: "100%", placeholder: "z. B. Zement CEM II", valueLiveUpdate: true }),
 						numberInput(undefined, "d>quantity", { width: "100%" }),
 						new ComboBox({ value: "{d>unit}", width: "100%", items: UNITS.map((u) => new Item({ key: u, text: u })) }),
 						new Input({ value: "{d>supplier}", width: "100%" }),
 						new Input({ value: "{d>deliveryNote}", width: "100%", placeholder: "Nr." }),
 					], "Lieferung", () => model.setProperty("/deliveries", [...m().deliveries, { material: "", unit: "t" }]));
+					form.removeContent(deliveries);
+					// Kopfzeile von Hand nachführen: die Bindung an das Feld der Lieferungen merkt Änderungen einzelner Zeilen nicht.
+					const deliveriesPanel = new Panel("diaryDlgDeliveriesPanel", { expandable: true, expanded: data.deliveries.length > 0, width: "100%",
+						content: [deliveries] }).addStyleClass("sapUiNoContentPadding");
+					const deliveriesHeader = () => {
+						const named = m().deliveries.map((r) => r.material?.trim()).filter(Boolean);
+						deliveriesPanel.setHeaderText(named.length ? `${named.length === 1 ? "1 Lieferung" : `${named.length} Lieferungen`}: ${named.join(", ")}`
+							: "Keine Angabe, zum Erfassen aufklappen");
+					};
+					deliveriesHeader();
+					model.attachPropertyChange(deliveriesHeader);
+					deliveries.attachUpdateFinished(deliveriesHeader);
+					add(field.label, deliveriesPanel);
+					help(field.help);
 					break;
+				}
 				case "text":
 					add(field.label, new TextArea("diaryDlgText", { value: "{d>/text}", rows: 5, width: "100%", maxLength: 10000, growing: true, growingMaxLines: 14,
 						placeholder: "Arbeiten, Besonderheiten, Absprachen" }));

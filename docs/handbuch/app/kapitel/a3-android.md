@@ -161,10 +161,10 @@ Bautagebuch mit Beginn, Ende und einem Textvorschlag. Die Uhrzeiten bleiben auf 
 
 **Bautagebuch erweitert.** Der Eintrag folgt dem Formular **Bautagebuch** der Stammdaten wie auf dem iPhone:
 Personal aus der Einsatzplanung mit Stunden (änderbar, **Person** ergänzt), Geräte als Chips, Leistungen durch
-Antippen der Räume, Materialeingang, Behinderungen mit **Behinderungsanzeige gestellt**, eigene Baustellenwerte
+Antippen der Räume, Behinderungen mit **Behinderungsanzeige gestellt**, eigene Baustellenwerte
 (Zahlen mit Plus und Minus, Ja/Nein, Auswahl als Kacheln), optional die Unterschrift der Bauleitung und ganz am Ende
-das Wetter, eingeklappt mit einer Kurzzeile (Antippen zeigt Wetterlage, Temperaturen, Niederschlag und Wind). Die Liste
-der Einträge zeigt kein Wetter. **Bericht** oben im Bereich Bautagebuch erstellt das PDF (Bautagebuch oder
+Materialeingang und Wetter, beide eingeklappt mit einer Kurzzeile (Antippen zeigt die Lieferungen bzw. Wetterlage,
+Temperaturen, Niederschlag und Wind). Die Liste der Einträge zeigt weder Lieferungen noch Wetter. **Bericht** oben im Bereich Bautagebuch erstellt das PDF (Bautagebuch oder
 Behinderungsprotokoll, Tag, Zeitraum oder ganze Bauakte, Elemente wählbar) und öffnet es zum Drucken oder gibt es
 mit **Teilen** weiter.
 

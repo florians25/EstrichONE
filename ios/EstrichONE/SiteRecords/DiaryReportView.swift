@@ -34,15 +34,16 @@ struct DiaryReportView: View {
         var id: String { key }
     }
 
-    /// Elemente wie beim Server (`parts`) und im Web; Wetter mit geringer Priorität zuletzt.
+    /// Elemente wie beim Server (`parts`) und im Web; Materialeingang und Wetter mit geringer Priorität zuletzt.
     static let parts: [Part] = [
         Part(key: "worktime", title: "Arbeitszeit und Kolonne"),
         Part(key: "staff", title: "Personal vor Ort"), Part(key: "equipment", title: "Geräte und Fahrzeuge"),
-        Part(key: "work", title: "Ausgeführte Leistungen"), Part(key: "deliveries", title: "Materialeingang"),
+        Part(key: "work", title: "Ausgeführte Leistungen"),
         Part(key: "values", title: "Baustellenwerte"), Part(key: "text", title: "Tagesbericht"),
         Part(key: "hindrances", title: "Behinderungen und Bedenken"), Part(key: "incidents", title: "Besondere Vorkommnisse"),
         Part(key: "instructions", title: "Anordnungen des Auftraggebers"), Part(key: "visitors", title: "Besucher"),
         Part(key: "photos", title: "Fotos"), Part(key: "signature", title: "Unterschrift"), Part(key: "summary", title: "Übersicht mit Summen"),
+        Part(key: "deliveries", title: "Materialeingang (kompakt)"),
         Part(key: "weather", title: "Wetter (kompakt in einer Zeile)"),
     ]
     static var allKeys: Set<String> { Set(parts.map { $0.key }) }

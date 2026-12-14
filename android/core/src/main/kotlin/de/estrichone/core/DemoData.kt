@@ -388,7 +388,7 @@ object DemoData {
         val diary = listOf(
             mapOf("key" to "tag", "label" to "Arbeitstag", "fields" to listOf(section("worktime", "Arbeitszeit und Kolonne"))),
             mapOf("key" to "einsatz", "label" to "Personal und Leistung", "fields" to listOf(section("staff", "Personal vor Ort"),
-                section("equipment", "Geräte und Fahrzeuge"), section("work", "Ausgeführte Leistungen"), section("deliveries", "Materialeingang und Lieferscheine"))),
+                section("equipment", "Geräte und Fahrzeuge"), section("work", "Ausgeführte Leistungen"))),
             mapOf("key" to "baustellenwerte", "label" to "Baustellenwerte", "fields" to listOf(
                 value("estrichTemperatur", "Estrichtemperatur bei Einbau", "number", unit = "°C", help = "Gemessen im eingebrachten Estrich"),
                 value("raumluftfeuchte", "Raumluftfeuchte", "integer", unit = "%", help = "Relative Luftfeuchte im Gebäude"),
@@ -397,6 +397,7 @@ object DemoData {
                 section("incidents", "Besondere Vorkommnisse"), section("instructions", "Anordnungen des Auftraggebers"), section("visitors", "Besucher"))),
             mapOf("key" to "nachweis", "label" to "Nachweise", "fields" to listOf(section("media", "Fotos, Videos und Sprachnotizen"),
                 section("signature", "Unterschrift Bauleiter"))),
+            mapOf("key" to "material", "label" to "Materialeingang", "fields" to listOf(section("deliveries", "Materialeingang und Lieferscheine"))),
             mapOf("key" to "wetter", "label" to "Wetter", "fields" to listOf(section("weather", "Wetter"))),
         )
         return listOf(

@@ -28,6 +28,8 @@ struct NewDiaryEntryView: View {
     @State private var weather: DiaryWeather?
     /// Wetterbereich aufgeklappt (ab Werk zu, bei vorhandenen Angaben offen).
     @State private var showsWeather = false
+    /// Materialeingang aufgeklappt (ab Werk zu, bei vorhandenen Lieferungen offen).
+    @State private var showsDeliveries = false
     @State private var recordsTemperature = false
     @State private var temperature = 10
     @State private var noonTemperature = 14
@@ -383,34 +385,49 @@ struct NewDiaryEntryView: View {
         }
     }
 
+    /// Lieferungen in einer Zeile für den eingeklappten Bereich.
+    private var deliverySummary: String {
+        let named = journal.deliveries.map { $0.material.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !named.isEmpty else { return "Keine Angabe" }
+        return "\(named.count == 1 ? "1 Lieferung" : "\(named.count) Lieferungen"): \(named.joined(separator: ", "))"
+    }
+
+    /// Materialeingang hat im Tagebuch geringe Priorität: kompakt in einem eingeklappten Bereich.
     @ViewBuilder
     private func deliveryRows(label: String, required: Bool) -> some View {
-        BasicsInputLabel(title: label, required: required)
-            .id("section-deliveries")
-        ForEach($journal.deliveries) { $row in
-            VStack(alignment: .leading, spacing: Space.s) {
-                TextField("Material", text: $row.material)
-                    .font(Typo.bodyStrong)
-                HStack {
-                    BasicsNumberInput(field: Self.quantityField, value: $row.quantity)
-                    Picker("Einheit", selection: Binding { row.unit ?? "t" } set: { row.unit = $0 }) {
-                        ForEach(Self.units, id: \.self) { Text($0).tag($0) }
+        DisclosureGroup(isExpanded: $showsDeliveries.animation()) {
+            ForEach($journal.deliveries) { $row in
+                VStack(alignment: .leading, spacing: Space.s) {
+                    TextField("Material", text: $row.material)
+                        .font(Typo.bodyStrong)
+                    HStack {
+                        BasicsNumberInput(field: Self.quantityField, value: $row.quantity)
+                        Picker("Einheit", selection: Binding { row.unit ?? "t" } set: { row.unit = $0 }) {
+                            ForEach(Self.units, id: \.self) { Text($0).tag($0) }
+                        }
+                        .labelsHidden()
                     }
-                    .labelsHidden()
+                    HStack {
+                        TextField("Lieferant", text: Binding { row.supplier ?? "" } set: { row.supplier = $0.isEmpty ? nil : $0 })
+                        TextField("Lieferschein-Nr.", text: Binding { row.deliveryNote ?? "" } set: { row.deliveryNote = $0.isEmpty ? nil : $0 })
+                    }
                 }
-                HStack {
-                    TextField("Lieferant", text: Binding { row.supplier ?? "" } set: { row.supplier = $0.isEmpty ? nil : $0 })
-                    TextField("Lieferschein-Nr.", text: Binding { row.deliveryNote ?? "" } set: { row.deliveryNote = $0.isEmpty ? nil : $0 })
-                }
+                .padding(.vertical, Space.xs)
             }
-            .padding(.vertical, Space.xs)
-        }
-        .onDelete { journal.deliveries.remove(atOffsets: $0) }
-        Button {
-            journal.deliveries.append(DiaryDelivery(material: "", unit: "t"))
+            .onDelete { journal.deliveries.remove(atOffsets: $0) }
+            Button {
+                journal.deliveries.append(DiaryDelivery(material: "", unit: "t"))
+            } label: {
+                Label("Lieferung hinzufügen", systemImage: "shippingbox")
+            }
         } label: {
-            Label("Lieferung hinzufügen", systemImage: "shippingbox")
+            VStack(alignment: .leading, spacing: Space.xs) {
+                BasicsInputLabel(title: label, required: required)
+                Text(deliverySummary).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+            }
         }
+        .id("section-deliveries")
+        .accessibilityIdentifier("diaryDeliveries")
     }
 
     @ViewBuilder
@@ -701,6 +718,7 @@ struct NewDiaryEntryView: View {
             prefilled = false
         }
         showsWeather = weather != nil || recordsTemperature || journal.precipitation != nil || journal.wind != nil
+        showsDeliveries = !journal.deliveries.isEmpty
         restoredAt = stored.savedAt
     }
 
@@ -708,6 +726,7 @@ struct NewDiaryEntryView: View {
         text = suggestedText
         weather = nil
         showsWeather = false
+        showsDeliveries = false
         recordsTemperature = false
         workers = 0
         media = []
@@ -813,7 +832,7 @@ struct DiaryRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Kurzinfo: Personal mit Stunden, ausgeführte Fläche, Lieferungen, Geräte.
+    /// Kurzinfo: Personal mit Stunden, ausgeführte Fläche, Geräte (Materialeingang und Wetter nur im Eintrag und im Bericht).
     static func facts(_ entry: DiaryEntry) -> String? {
         let journal = entry.journal
         var parts: [String] = []
@@ -826,7 +845,6 @@ struct DiaryRow: View {
         } else if !journal.work.isEmpty {
             parts.append(journal.work.count == 1 ? "1 Leistung" : "\(journal.work.count) Leistungen")
         }
-        if !journal.deliveries.isEmpty { parts.append(journal.deliveries.count == 1 ? "1 Lieferung" : "\(journal.deliveries.count) Lieferungen") }
         if !journal.equipment.isEmpty { parts.append(journal.equipment.joined(separator: ", ")) }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }

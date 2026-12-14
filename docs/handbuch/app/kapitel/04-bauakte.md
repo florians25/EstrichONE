@@ -263,7 +263,7 @@ Das Bautagebuch hält fest, was auf der Baustelle passiert ist, als Nachweis im 
   Pause). Stunden ändern Sie direkt, **Person** ergänzt jemanden, das Minus entfernt eine Zeile. Darüber steht die Summe.
 - **Geräte und Fahrzeuge**: eingeplante Geräte sind gewählt, weitere tippen Sie an oder tragen sie ein.
 - **Ausgeführte Leistungen**: Räume der Bauakte antippen übernimmt Raum, Fläche, Estrichart und Dicke; **Freie
-  Fläche** für alles andere. **Materialeingang** mit Menge, Einheit, Lieferant und Lieferschein.
+  Fläche** für alles andere.
 - **Baustellenwerte**: die eigenen Felder des Büros, z. B. Estrichtemperatur bei Einbau mit Plus und Minus,
   Raumluftfeuchte und Fenster eingebaut (Ja/Nein).
 - **Was ist passiert?** ein Text, den Sie tippen oder diktieren. **Textbausteine** für häufige Einträge mit einem Tipp:
@@ -275,6 +275,9 @@ Das Bautagebuch hält fest, was auf der Baustelle passiert ist, als Nachweis im 
   Video umschalten), **Aus der Mediathek wählen** übernimmt bis zu zehn Aufnahmen auf einmal. Die Vorschau steht im
   Eintrag; das Kreuz löst eine Aufnahme wieder aus dem Eintrag, sie bleibt aber in der Bauakte.
 - **Unterschrift Bauleiter** (optional): Name und Unterschrift mit dem Finger oder Apple Pencil.
+- **Materialeingang** (am Ende, eingeklappt): Die Zeile nennt die Lieferungen kurz oder „Keine Angabe“. Antippen
+  klappt Material, Menge, Einheit, Lieferant und Lieferschein auf. In der Liste der Einträge erscheint der
+  Materialeingang nicht, im Bericht als kompakte Zeile vor dem Wetter.
 - **Wetter** (ganz am Ende, eingeklappt): Die Zeile nennt die Angaben kurz oder „Keine Angabe“. Antippen klappt
   Wetterlage, Temperatur morgens und mittags, Niederschlag und Wind auf. In der Liste der Einträge erscheint das Wetter
   nicht, im Bericht als letzte Zeile des Tages.

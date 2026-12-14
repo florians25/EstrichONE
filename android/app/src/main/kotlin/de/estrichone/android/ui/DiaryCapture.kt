@@ -330,7 +330,18 @@ private fun WorkSection(item: DiaryForm.Item, journal: DiaryJournal, rooms: List
 
 @Composable
 private fun DeliveriesSection(item: DiaryForm.Item, journal: DiaryJournal, onJournal: (DiaryJournal) -> Unit) {
-    ItemTitle(item)
+    // Materialeingang hat geringe Priorität: eingeklappt mit Kurzfassung, aufgeklappt nur bei vorhandenen Lieferungen oder auf Antippen.
+    var expanded by rememberSaveable { mutableStateOf(journal.deliveries.isNotEmpty()) }
+    val named = journal.deliveries.map { it.material.trim() }.filter { it.isNotEmpty() }
+    val summary = if (named.isEmpty()) "Keine Angabe" else "${if (named.size == 1) "1 Lieferung" else "${named.size} Lieferungen"}: ${named.joinToString(", ")}"
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.testTag("diaryDeliveriesToggle")) {
+        Column(Modifier.weight(1f)) {
+            Text(requiredLabel(item, item.label), style = MaterialTheme.typography.titleSmall)
+            Secondary(summary)
+        }
+        Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Materialeingang einklappen" else "Materialeingang aufklappen")
+    }
+    if (!expanded) return
     journal.deliveries.forEachIndexed { index, delivery ->
         fun update(change: DiaryDelivery) = onJournal(journal.copy(deliveries = journal.deliveries.toMutableList().also { it[index] = change }))
         if (index > 0) HorizontalDivider(color = tones.separator)
@@ -408,13 +419,13 @@ fun diaryFacts(entry: de.estrichone.core.DiaryEntry, form: DiaryForm): List<Stri
     return listOfNotNull(staff, time, entry.crew, area) + values
 }
 
-/** Elemente des Berichts wie beim Server (`parts`), im Web und auf iOS; Wetter mit geringer Priorität zuletzt. */
+/** Elemente des Berichts wie beim Server (`parts`), im Web und auf iOS; Materialeingang und Wetter mit geringer Priorität zuletzt. */
 private val reportParts = listOf(
     "worktime" to "Arbeitszeit und Kolonne", "staff" to "Personal vor Ort", "equipment" to "Geräte und Fahrzeuge",
-    "work" to "Ausgeführte Leistungen", "deliveries" to "Materialeingang", "values" to "Baustellenwerte", "text" to "Tagesbericht",
+    "work" to "Ausgeführte Leistungen", "values" to "Baustellenwerte", "text" to "Tagesbericht",
     "hindrances" to "Behinderungen und Bedenken", "incidents" to "Besondere Vorkommnisse", "instructions" to "Anordnungen des Auftraggebers",
     "visitors" to "Besucher", "photos" to "Fotos", "signature" to "Unterschrift", "summary" to "Übersicht mit Summen",
-    "weather" to "Wetter (kompakt in einer Zeile)",
+    "deliveries" to "Materialeingang (kompakt)", "weather" to "Wetter (kompakt in einer Zeile)",
 )
 
 /**
