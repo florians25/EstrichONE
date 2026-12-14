@@ -4650,7 +4650,7 @@
             "name": "kind",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/ContactKind"
+              "type": "string"
             }
           },
           {
@@ -18224,6 +18224,55 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/materials/bulk-remove": {
+      "post": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Mehrere Artikel entfernen: nirgends verwendete werden gelöscht, verwendete (Bestellungen, Materialanforderungen, Artikel und Leistungen) nur inaktiv gesetzt",
+        "operationId": "BulkRemoveMaterials",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkRemoveMaterialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkRemoveMaterialsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -40530,6 +40579,81 @@
           }
         }
       },
+      "BulkRemoveMaterialItem": {
+        "required": [
+          "id",
+          "name",
+          "action",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BulkRemoveMaterialsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 10000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "BulkRemoveMaterialsResponse": {
+        "required": [
+          "deleted",
+          "deactivated",
+          "notFound",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deactivated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notFound": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkRemoveMaterialItem"
+            }
+          }
+        }
+      },
       "BulkTicketFailure": {
         "required": [
           "id",
@@ -51785,6 +51909,13 @@
         ],
         "default": "both"
       },
+      "LexwareConflictRule": {
+        "enum": [
+          "lexware",
+          "decide"
+        ],
+        "default": "lexware"
+      },
       "LexwareContactCandidate": {
         "required": [
           "contact",
@@ -52972,6 +53103,51 @@
           }
         }
       },
+      "LexwareNightlyStatus": {
+        "required": [
+          "enabled",
+          "at",
+          "lastAt",
+          "lastResult",
+          "lastError",
+          "nextAt"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string"
+          },
+          "lastAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "LexwarePaymentCondition": {
         "required": [
           "id",
@@ -53312,6 +53488,19 @@
               },
               {
                 "$ref": "#/components/schemas/LexwareMaterialSyncStatus"
+              }
+            ]
+          },
+          "conflictRule": {
+            "$ref": "#/components/schemas/LexwareConflictRule"
+          },
+          "nightly": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareNightlyStatus"
               }
             ]
           }
@@ -63616,6 +63805,29 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "conflictRule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareConflictRule"
+              }
+            ]
+          },
+          "nightlyReconcile": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "nightlyAt": {
+            "maxLength": 5,
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

@@ -209,9 +209,9 @@ public sealed class LexwareContactSyncTests
         var result = LexwareContactSync.Merge(null, Fields(street: "Neuweg 2", phone: "08031 2222"), Fields(street: "Neuer Weg 2", phone: null),
             LexwareChangeSync.ToLexware, reconcile: true);
         result.ToEstrichOne.ShouldBe(new Dictionary<string, string?> { [LexwareSyncFields.Street] = "Neuer Weg 2" });
-        // Leer in Lexware Office ohne Stand: EstrichONE füllt Lexware Office (Richtung erlaubt), statt zu leeren.
-        result.ToLexware.ShouldBe(new Dictionary<string, string?> { [LexwareSyncFields.Phone] = "08031 2222" });
-        result.Deviations.ShouldBeEmpty();
+        // Leer in Lexware Office ohne Stand: nichts wird geleert und nichts nach Lexware Office geschrieben, der Wert bleibt als Abweichung offen.
+        result.ToLexware.ShouldBeEmpty();
+        result.Deviations.ShouldHaveSingleItem().Field.ShouldBe(LexwareSyncFields.Phone);
 
         // Mit Stand geleert: auch EstrichONE wird geleert. Ein leerer Name überschreibt nie.
         var cleared = LexwareContactSync.Merge(Fields(), Fields(), Fields(phone: null, name: null), LexwareChangeSync.FromLexware, reconcile: true);

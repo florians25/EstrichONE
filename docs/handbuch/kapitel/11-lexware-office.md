@@ -246,7 +246,8 @@ Kundenabgleich als Grundeinstellung aus ist. Dabei hat **Lexware Office immer Vo
 abgeglichenes Feld (Name, Anrede, Rechnungsanschrift, E-Mail-Adresse, Telefon, USt-ID), übernimmt EstrichONE den Wert
 aus Lexware Office, auch bei offenen Abweichungen. Änderungen, die nur in EstrichONE gemacht und noch nicht übertragen
 wurden, gehen in der eingestellten Richtung nach Lexware Office. Ein leerer Wert in Lexware Office überschreibt nur einen
-bereits abgeglichenen Wert. Kunden werden nie gelöscht oder archiviert.
+bereits abgeglichenen Wert; ist ein Feld nur in EstrichONE gefüllt und noch nie abgeglichen, bleibt es als Abweichung
+offen, und der nächtliche Lauf schreibt es nicht nach Lexware Office. Kunden werden nie gelöscht oder archiviert.
 
 Unter **Verwaltung** → **Integrationen** → **Lexware Office** schalten Sie bei **Nächtlicher Kundenabgleich** den Lauf
 aus oder ändern die Uhrzeit. Darunter stehen der letzte Lauf mit Ergebnis, zum Beispiel „120 Kunden geprüft, 3 Kunden

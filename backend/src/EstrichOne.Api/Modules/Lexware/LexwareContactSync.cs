@@ -156,11 +156,6 @@ public static class LexwareContactSync
                 toEstrichOne[field] = theirs;
                 next[field] = theirs;
             }
-            else if (reconcile && !known && theirs is null && mine is not null && push)
-            {
-                toLexware[field] = mine;
-                next[field] = mine;
-            }
             else
             {
                 deviations.Add(new LexwareFieldDeviation(field, mine, theirs));

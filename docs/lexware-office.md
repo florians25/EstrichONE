@@ -109,7 +109,7 @@ Richtung Änderungen aus Lexware Office zulässt. Der nächtliche Abgleich (`nig
 Vorgabe 02:30 Europe/Berlin, Nachholen bis 3 Stunden) ruft `LexwareCustomerSyncService.RunAsync(nightly: true)` auf:
 alle verknüpften Kunden, auch mit offenen Abweichungen und unabhängig von Grundeinstellung und Richtung, mit
 `reconcile`: jeder abweichende Wert kommt aus Lexware Office; ein leerer Wert aus Lexware Office ersetzt nur einen
-abgeglichenen Wert. Ergebnis in `last_nightly_*` und als Protokolleintrag `lexware.customers_reconciled`.
+abgeglichenen Wert, ein nie abgeglichener Wert nur in EstrichONE bleibt Abweichung und wird nicht übertragen. Ergebnis in `last_nightly_*` und als Protokolleintrag `lexware.customers_reconciled`.
 
 Artikel und Materialstamm: Beschreibungen werden mehrzeilig verglichen und übernommen (`LexwareArticleRules.MultiLine`:
 `\r\n` und `<br>` zu `\n`, Absätze `<p>` zu Leerzeile, Leerzeichen am Zeilenende entfernt), alle übrigen Felder wie bisher

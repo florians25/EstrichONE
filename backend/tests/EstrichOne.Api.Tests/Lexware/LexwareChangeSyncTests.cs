@@ -349,6 +349,7 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
         await RunAsync(full: true);
         (await StateAsync(customer)).Sync!.Deviations.ShouldHaveSingleItem().Field.ShouldBe("street");
         await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { customerSync = "off", changeSync = "toLexware" });
+        var puts = _lexware.CallsTo("PUT", "/v1/contacts/").Count();
 
         // Vor der geplanten Zeit passiert nichts; zur Zeit (02:30 Europe/Berlin) genau ein Lauf.
         var job = _factory.Services.GetRequiredService<LexwareChangeSyncJob>();
@@ -367,7 +368,7 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
         contact.DeletedAt.ShouldBeNull();
         (await DbAsync(db => db.Set<LexwareContactLink>().AsNoTracking().SingleAsync(l => l.ContactId == customer, Ct))).DeviationCount.ShouldBe(0);
         (await DbAsync(db => db.Set<EstrichOne.Api.Modules.Contacts.Exports.Contact>().AsNoTracking().CountAsync(c => c.Id == untouched, Ct))).ShouldBe(1);
-        _lexware.CallsTo("PUT", "/v1/contacts/").ShouldBeEmpty();
+        _lexware.CallsTo("PUT", "/v1/contacts/").Count().ShouldBe(puts, "Der nächtliche Lauf schreibt nichts nach Lexware Office.");
         var audits = await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().Where(e => e.Action == "lexware.customers_reconciled").ToListAsync(Ct));
         var details = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(audits.ShouldHaveSingleItem().Details!)!;
         (details["trigger"], details["checked"], details["fromLexware"], details["toLexware"]).ShouldBe(("nightly", "2", "1", "0"));
