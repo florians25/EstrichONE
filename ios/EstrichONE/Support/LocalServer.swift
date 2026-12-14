@@ -49,6 +49,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private lazy var requests = DemoRequests()
     /// Stundenzettel im Demomodus.
     private lazy var timesheets = DemoTimesheets()
+    /// Kalender im Demomodus.
+    private lazy var calendarDemo = DemoCalendar(userId: currentUserId)
 
     init(serverInfoStatus: Int, serverInfoBody: String, password: String, newDeviceStatus: String, demo: DemoContent? = nil) {
         self.serverInfoStatus = serverInfoStatus
@@ -277,6 +279,12 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
                 if type == "fuelReceipt.create", demo != nil {
                     entity = fuel.add(id: entityId, payload: entity)
                 }
+                if type.hasPrefix("calendarEvent."), demo != nil {
+                    let result = calendarDemo.apply(type: type, id: entityId, payload: operation["payload"] as? [String: Any] ?? [:])
+                    var reply: [String: Any] = ["opId": operation["opId"] ?? "", "status": "applied", "version": 1]
+                    if !result.isEmpty { reply["entity"] = result }
+                    return reply
+                }
                 if type.hasPrefix("materialRequestLine."), demo != nil {
                     requests.apply(type: type, id: entityId, payload: entity)
                     return ["opId": operation["opId"] ?? "", "status": "applied", "version": 1]
@@ -385,7 +393,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
-                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open"])
+                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "calendar.read", "calendar.edit"])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }
@@ -420,6 +428,20 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             case (5, "rating"): return helpdesk.rate(parts[3].lowercased(), body: body).map { json(200, $0) } ?? problem(404, "NOT_FOUND", "Nicht gefunden")
             default: return problem(404, "NOT_FOUND", "Nicht gefunden")
             }
+        case "/api/v1/calendar/calendars" where demo != nil:
+            return json(200, calendarDemo.calendarList())
+        case "/api/v1/calendar/layers" where demo != nil:
+            return json(200, calendarDemo.layers())
+        case "/api/v1/calendar/events" where demo != nil:
+            return json(200, calendarDemo.eventList())
+        case "/api/v1/calendar/overlay" where demo != nil:
+            return json(200, calendarDemo.overlay())
+        case let preferencePath where demo != nil && preferencePath.hasPrefix("/api/v1/calendar/preferences/"):
+            calendarDemo.savePreference(String(preferencePath.dropFirst("/api/v1/calendar/preferences/".count)), body: body)
+            return (204, "")
+        case let eventPath where demo != nil && method == "GET" && eventPath.hasPrefix("/api/v1/calendar/events/"):
+            return calendarDemo.detail(String(eventPath.dropFirst("/api/v1/calendar/events/".count)).lowercased()).map { json(200, $0) }
+                ?? problem(404, "NOT_FOUND", "Termin nicht gefunden")
         case "/api/v1/fuel-receipts/options" where demo != nil:
             return json(200, fuel.options())
         case "/api/v1/fuel-receipts/mine" where demo != nil:

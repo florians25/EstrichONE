@@ -269,6 +269,22 @@ public actor LocalStore {
         }
     }
 
+    /// Operation ohne eigenen lokalen Stand (z. B. `calendarEvent.respond` oder das Löschen eines Serienvorkommens):
+    /// nur in die Outbox. Eine noch nicht gesendete gleiche Operation desselben Datensatzes wird ersetzt.
+    public func enqueue(_ operation: String, for type: EntityType, id: UUID, payload: [String: JSONValue]) throws {
+        try ensureWritable()
+        try db.write { db in
+            let pending = try db.query("""
+                SELECT * FROM outbox WHERE entity_type = ? AND entity_id = ? AND state = 'pending' AND type = ? ORDER BY seq DESC LIMIT 1
+                """, [.text(type.rawValue), .text(id.key), .text(operation)]).first.map(makeOperation)
+            if let pending, pending.payload["occurrence"] == payload["occurrence"] {
+                try replacePayload(db, pending, with: .object(payload))
+            } else {
+                try insertOperation(db, type: operation, entityType: type, entityId: id, baseVersion: nil, payload: .object(payload))
+            }
+        }
+    }
+
     /// Löscht einen Datensatz. Nie gesendete Anlagen verschwinden ohne Serverkontakt.
     public func delete(_ type: EntityType, id: UUID) throws {
         try ensureWritable()
@@ -695,6 +711,7 @@ public actor LocalStore {
         case .bauakteParty: ["name", "company", "phone", "email"]
         case .fuelReceipt: ["number", "vehicleName", "station"]
         case .materialRequestLine: ["description", "notes"]
+        case .calendarEvent: ["title", "location"]
         }
         let search = searchFields.compactMap { data[$0]?.string }.joined(separator: " ").lowercased()
         let sortKey = data["performedAt"]?.string ?? data["day"]?.string.map { $0 + (data["createdAt"]?.string ?? "") }
