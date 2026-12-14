@@ -8,7 +8,10 @@
 /** Texte der Knöpfe, die einen Dialog beenden. */
 export const closingTexts = new Set(["Schließen", "Abbrechen", "Fertig", "Zurück", "Nein", "OK"]);
 
-/** Bleibt der Knopf immer in der Fußleiste? Schließen/Abbrechen und die hervorgehobene Hauptaktion. */
-export function keepsVisible(text: string | null | undefined, type: string | null | undefined): boolean {
-	return type === "Emphasized" || closingTexts.has(String(text ?? "").trim());
+/**
+ * Bleibt der Knopf immer in der Fußleiste? Die hervorgehobene Hauptaktion und der Knopf, der den Dialog beendet.
+ * Schließen/Abbrechen zählt nur an letzter Stelle: Weiter vorn ist „Abbrechen“ eine Aktion (z. B. Anfrage abbrechen).
+ */
+export function keepsVisible(text: string | null | undefined, type: string | null | undefined, last = true): boolean {
+	return type === "Emphasized" || (last && closingTexts.has(String(text ?? "").trim()));
 }

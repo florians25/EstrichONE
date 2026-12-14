@@ -103,7 +103,7 @@ export default class Inquiries extends BaseController {
 		buttons.push(new Button({ text: "Schließen", press: () => dialog.close() }));
 		const progress = new ProgressIndicator({ percentValue: (step / 3) * 100, displayValue: `${step} von 3: ${inquiryStatus[c.inquiryStatus].text}`,
 			state: c.inquiryStatus === "cancelled" ? "Error" : c.inquiryStatus === "converted" ? "Success" : "Information" });
-		const dialog = new Dialog({ title: `Anfrage${c.number ? ` ${c.number}` : ""}: ${caller(c)}`, contentWidth: "40rem", draggable: true, resizable: true,
+		const dialog = new Dialog({ title: `Anfrage${c.number ? ` ${c.number}` : ""}: ${caller(c)}`, contentWidth: "48rem", draggable: true, resizable: true,
 			content: [new VBox({ items: [new HBox({ items: [new Text({ text: "Offen → In Bearbeitung → Bauakte erstellt" })] }), progress, form] }).addStyleClass("sapUiSmallMargin")],
 			buttons, afterClose: () => dialog.destroy() });
 		dialog.open();

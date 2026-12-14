@@ -13,4 +13,10 @@ describe("Fußleiste der Dialoge", () => {
 		expect(keepsVisible("", "Transparent")).toBe(false);
 		expect(keepsVisible(null, null)).toBe(false);
 	});
+
+	it("Abbrechen weiter vorn ist eine Aktion (Anfrage abbrechen), nur der letzte Knopf beendet den Dialog", () => {
+		expect(keepsVisible("Abbrechen", "Default", false)).toBe(false);
+		expect(keepsVisible("Schließen", "Default", true)).toBe(true);
+		expect(keepsVisible("In Bauakte umwandeln", "Emphasized", false)).toBe(true);
+	});
 });
