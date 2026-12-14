@@ -1,6 +1,8 @@
 package de.estrichone.android.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -127,9 +129,9 @@ fun StaffingQuickSheet(bauakteId: String, title: String, activity: String, initi
         }
         LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item(key = "day") {
+            item(key = "day") { Column {
                 SectionHeader("Tag", Modifier.padding(top = 0.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (QuickPlan.quickDays.map { (label, offset) -> label to today.plusDays(offset) } + listOfNotNull(planned?.let { PlanChange.dayText(it.toString()) to it }))
                         .forEach { (label, value) ->
                             FilterChip(selected = date == value, onClick = { date = value }, label = { Text(label, maxLines = 1) },
@@ -143,7 +145,7 @@ fun StaffingQuickSheet(bauakteId: String, title: String, activity: String, initi
                     Secondary("Neuer Einsatz ab 07:00 Uhr: $activity. Uhrzeit und Kolonne lassen sich in der Disposition ändern.",
                         Modifier.padding(top = 4.dp))
                 }
-            }
+            } }
             item(key = "people-header") {
                 SectionHeader(if (selected.isEmpty()) "Mitarbeiter" else "Mitarbeiter (${selected.size} gewählt)")
             }
