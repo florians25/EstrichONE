@@ -104,7 +104,9 @@ import de.estrichone.core.SiteNote
 import de.estrichone.core.WorkItemKind
 import de.estrichone.core.display
 import de.estrichone.core.formatNumber
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
@@ -278,6 +280,8 @@ fun PhotoScreen(fileId: String) {
     var caption by remember(file?.caption) { mutableStateOf(file?.caption ?: "") }
     var deleting by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf<String?>(null) }
+    var playing by remember { mutableStateOf<java.io.File?>(null) }
+    playing?.let { VideoPlayerDialog(it) { playing = null } }
     val f = file ?: run { ScreenScaffold("Foto") { EmptyState(Icons.Outlined.PhotoLibrary, "Foto nicht gefunden", null, Modifier.padding(it)) }; return }
     val bitmap by produceState<android.graphics.Bitmap?>(null, fileId) { value = session.thumbnail(f, 1600) }
     val editable = remember(f) { (f.entity.data["bauakteId"] as? JsonPrimitive)?.content?.let { session.service.canEdit(it) } ?: true }
@@ -306,13 +310,13 @@ fun PhotoScreen(fileId: String) {
                     ?: if (f.isVideo) Icon(Icons.Filled.Videocam, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(56.dp))
                     else androidx.compose.material3.CircularProgressIndicator()
                 if (f.isVideo) {
-                    // Video mit der Abspiel-App des Geräts öffnen (echte Datei mit Videoendung).
+                    // Video in der App mit Ton abspielen (echte Datei mit Videoendung im Cache).
                     IconButton(onClick = {
                         scope.launch {
                             loading = ArchivedFiles.loadingText(f, "Video wird geladen …")
                             val bytes = loadForOpening(session, model, f)
                             loading = null
-                            if (bytes != null && !Links.open(context, bytes, f.shareName, f.shareMime)) model.error("Keine App zum Abspielen gefunden.")
+                            if (bytes != null) playing = withContext(Dispatchers.IO) { cacheVideo(context, bytes, f.shareName) }
                         }
                     }, modifier = Modifier.size(72.dp)) {
                         Icon(Icons.Filled.PlayCircle, "Video abspielen", tint = Color.White, modifier = Modifier.size(64.dp))

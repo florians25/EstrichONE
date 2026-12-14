@@ -231,6 +231,10 @@ final class DemoPlanning {
                                              start: a["startTime"] as? String, end: a["endTime"] as? String,
                                              activity: a["activity"] as? String ?? "Estrich einbringen", notes: a["notes"] as? String,
                                              sequence: sequence, version: 1)
+                // Tagesbesetzung direkt beim Anlegen („Mitarbeiter einplanen“).
+                if let staff = (a["staffUserIds"] as? [String]) ?? (crew == nil ? a["userIds"] as? [String] : nil) {
+                    assignments[id]?.staff = staff.map { $0.lowercased() }
+                }
                 touched.append((crew, day))
             case "move":
                 guard var a = assignments[id] else { return notFound(dryRun ? backup : nil) }
@@ -258,7 +262,7 @@ final class DemoPlanning {
             }
         }
         var found: [String] = []
-        for operation in operations where operation["staffUserIds"] != nil {
+        for operation in operations where operation["staffUserIds"] != nil || (operation["assignment"] as? [String: Any])?["staffUserIds"] != nil {
             if let id = (operation["id"] as? String)?.lowercased(), let a = assignments[id] {
                 found += conflicts(id, a).compactMap { $0["text"] as? String }
             }

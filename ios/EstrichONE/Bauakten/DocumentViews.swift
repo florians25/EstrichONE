@@ -137,6 +137,7 @@ struct FilePreviewModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .quickLookPreview($url)
+            .videoAudio(for: url)
             .task(id: file?.id) {
                 guard let file else { return }
                 banner = nil
@@ -227,7 +228,7 @@ struct EditDocumentView: View {
                 category = file.category ?? .other
             }
         }
-        .presentationDetents([.medium])
+        .fullEditSheet()
     }
 
     private func save() async {
@@ -239,13 +240,12 @@ struct EditDocumentView: View {
     }
 }
 
-/// Video abspielen (AVPlayer): eigene Aufnahme aus der verschlüsselten Ablage oder vom Server geladen.
+/// Video abspielen (AVPlayer mit Ton, auch bei Stummschalter wie in der Fotos-App): eigene Aufnahme aus der verschlüsselten Ablage oder vom Server geladen.
 struct VideoPreview: View {
     let file: FileItem
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var player: AVPlayer?
     /// Entschlüsselte Kopie mit Videoendung – zum Abspielen und Teilen (WhatsApp, Mail, AirDrop …).
     @State private var url: URL?
     @State private var failure: String?
@@ -254,8 +254,8 @@ struct VideoPreview: View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
-                if let player {
-                    VideoPlayer(player: player)
+                if let url {
+                    SoundVideoPlayer(url: url)
                         .accessibilityIdentifier("videoPlayer")
                 } else if let failure {
                     Text(failure)
@@ -285,9 +285,6 @@ struct VideoPreview: View {
             do throws(FilePreview.Failure) {
                 let url = try await FilePreview.temporaryCopy(of: file, using: model)
                 self.url = url
-                let player = AVPlayer(url: url)
-                self.player = player
-                player.play()
             } catch {
                 switch error {
                 case .notAvailable:
@@ -298,7 +295,6 @@ struct VideoPreview: View {
             }
         }
         .onDisappear {
-            player?.pause()
             FilePreview.removeCopies()
         }
     }

@@ -29,6 +29,8 @@ struct DispatchView: View {
     @State private var releasing = false
     /// Verfügbare Breite: ab etwa iPad-Hochformat Kolonnen als Karten nebeneinander.
     @State private var width: CGFloat = 0
+    /// „Mitarbeiter einplanen“: Personen in wenigen Tipps auf eine Baustelle planen.
+    @State private var quickStaffing = false
 
     /// Breite Darstellung (iPad): Kolonnen als Raster; zum Sortieren wieder die Liste (Ziehen nur dort).
     private var usesBoard: Bool { sizeClass == .regular && width >= 680 && !editMode.isEditing && plan != nil }
@@ -54,6 +56,11 @@ struct DispatchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if plan?.canPlan == true {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { quickStaffing = true } label: { Label("Einplanen", systemImage: "person.badge.plus") }
+                        .accessibilityLabel("Mitarbeiter einplanen")
+                        .accessibilityIdentifier("dispatchQuickStaffButton")
+                }
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink(value: HomeRoute.staffing(dayText)) {
                         Label("Tagesbesetzung", systemImage: "person.2.badge.gearshape")
@@ -86,6 +93,14 @@ struct DispatchView: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showsPending) { PendingPlanChangesView(entries: $pending, outbox: outbox) }
+        .sheet(isPresented: $quickStaffing) {
+            StaffingQuickSheet(initialDay: day) { message in
+                quickStaffing = false
+                guard let message else { return }
+                toast = message
+                Task { await load() }
+            }
+        }
         .confirmationDialog("Aus dem Plan nehmen?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
                             titleVisibility: .visible, presenting: removing) { stop in
             Button("„\(stop.title)“ entfernen", role: .destructive) {
@@ -539,6 +554,7 @@ struct DispatchView: View {
         case .nextFreeDay: "Auf den nächsten freien Tag gelegt"
         case .swapCrews: "Kolonnen getauscht"
         case .staff: "Besetzung geändert"
+        case .staffNew: "Eingeplant"
         }
     }
 
