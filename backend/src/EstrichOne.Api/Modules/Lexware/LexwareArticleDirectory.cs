@@ -22,6 +22,11 @@ internal sealed class LexwareArticleDirectory(EstrichOneDbContext db) : ILexware
     public async Task<IReadOnlyList<LexwareArticleInfo>> GetAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         ids.Count == 0 ? [] : await db.Set<CatalogItem>().AsNoTracking().Where(c => ids.Contains(c.Id)).Select(c => Info(c)).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlySet<Guid>> MaterialsInUseAsync(IReadOnlyCollection<Guid> materialIds, CancellationToken cancellationToken) =>
+        materialIds.Count == 0 ? new HashSet<Guid>() : (await db.Set<CatalogItem>().AsNoTracking()
+            .Where(c => c.MaterialId != null && materialIds.Contains(c.MaterialId.Value)).Select(c => c.MaterialId!.Value).Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+
     private static LexwareArticleInfo Info(CatalogItem c) => new(c.Id, c.Title, c.Description, c.ArticleNumber, c.Unit, c.NetPrice,
         c.Kind == CatalogItemKind.Product, c.IsActive, c.MaterialId, c.LexwareId != null);
 }

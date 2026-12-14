@@ -7,29 +7,40 @@ using Microsoft.EntityFrameworkCore;
 namespace EstrichOne.Api.Modules.Lexware;
 
 /// <summary>
-/// Felder des Materialabgleichs und ihre Zuordnung: Bezeichnung (title), Beschreibung (description), Einheit (unitName),
-/// Verkaufspreis netto (netPrice) und Steuersatz (taxRate); die Materialnummer füllt eine leere Artikelnummer (articleNumber). Die Art ist immer Ware
-/// (PRODUCT); Leistungen gehören nicht in den Materialstamm. Einkaufspreis, Lieferant, Kategorie und Hinweise bleiben nur in EstrichONE.
+/// Felder des Materialabgleichs und ihre Zuordnung: Bezeichnung (title), Beschreibung (description, mehrzeilig mit
+/// Zeilenumbrüchen), Artikelnummer (articleNumber), Einheit (unitName), Verkaufspreis netto (netPrice) und Steuersatz (taxRate).
+/// Ist die Artikelnummer auf beiden Seiten leer, trägt der Abgleich die Materialnummer ein. Die Art ist immer Ware (PRODUCT);
+/// Leistungen gehören nicht in den Materialstamm. Einkaufspreis, Lieferant, Kategorie und Hinweise bleiben nur in EstrichONE.
 /// </summary>
 public static class LexwareMaterialRules
 {
     public static IReadOnlyList<string> Fields { get; } =
     [
-        LexwareArticleFields.Title, LexwareArticleFields.Description, LexwareArticleFields.Unit, LexwareArticleFields.NetPrice, LexwareArticleFields.TaxRate,
+        LexwareArticleFields.Title, LexwareArticleFields.Description, LexwareArticleFields.ArticleNumber, LexwareArticleFields.Unit, LexwareArticleFields.NetPrice,
+        LexwareArticleFields.TaxRate,
     ];
 
     /// <summary>
-    /// Die Materialnummer kommt immer aus dem Nummernkreis von EstrichONE. Sie wird in Lexware Office als Artikelnummer
-    /// eingetragen, wenn dort keine steht; eine vorhandene Artikelnummer bleibt, und aus Lexware Office wird keine Nummer übernommen.
+    /// Die Materialnummer kommt immer aus dem Nummernkreis von EstrichONE. Die Artikelnummer wird mit Lexware Office
+    /// abgeglichen; ist sie auf beiden Seiten leer, wird die Materialnummer auf beiden Seiten als Artikelnummer eingetragen.
     /// </summary>
     public static LexwareMergeResult FillNumber(LexwareMergeResult merge, MaterialLexwareItem item, LexwareArticle article)
     {
-        if (LexwareContactSync.Clean(item.Number) is not { } number || LexwareContactSync.Clean(article.ArticleNumber) is not null)
+        // Stand nach diesem Abgleich: übernommene bzw. übertragene Werte zählen schon.
+        var mine = merge.ToEstrichOne.TryGetValue(LexwareArticleFields.ArticleNumber, out var pulled) ? pulled : item.ArticleNumber;
+        var theirs = merge.ToLexware.TryGetValue(LexwareArticleFields.ArticleNumber, out var pushed) ? pushed : article.ArticleNumber;
+        if (LexwareContactSync.Clean(item.Number) is not { } number || LexwareContactSync.Clean(mine) is not null || LexwareContactSync.Clean(theirs) is not null
+            || merge.Deviations.Any(d => d.Field == LexwareArticleFields.ArticleNumber))
         {
             return merge;
         }
 
-        return merge with { ToLexware = new Dictionary<string, string?>(merge.ToLexware, StringComparer.Ordinal) { [LexwareArticleFields.ArticleNumber] = number } };
+        return merge with
+        {
+            ToLexware = new Dictionary<string, string?>(merge.ToLexware, StringComparer.Ordinal) { [LexwareArticleFields.ArticleNumber] = number },
+            ToEstrichOne = new Dictionary<string, string?>(merge.ToEstrichOne, StringComparer.Ordinal) { [LexwareArticleFields.ArticleNumber] = number },
+            Baseline = new Dictionary<string, string?>(merge.Baseline, StringComparer.Ordinal) { [LexwareArticleFields.ArticleNumber] = number },
+        };
     }
 
     public const string Product = "PRODUCT";
@@ -37,7 +48,8 @@ public static class LexwareMaterialRules
     public static Dictionary<string, string?> Local(MaterialLexwareItem m) => new(StringComparer.Ordinal)
     {
         [LexwareArticleFields.Title] = LexwareContactSync.Clean(m.Name),
-        [LexwareArticleFields.Description] = LexwareContactSync.Clean(m.Description),
+        [LexwareArticleFields.Description] = LexwareArticleRules.MultiLine(m.Description),
+        [LexwareArticleFields.ArticleNumber] = LexwareContactSync.Clean(m.ArticleNumber),
         [LexwareArticleFields.Unit] = LexwareContactSync.Clean(m.Unit),
         [LexwareArticleFields.NetPrice] = LexwareArticleRules.Number(m.SalesPrice ?? 0m),
         [LexwareArticleFields.TaxRate] = LexwareArticleRules.Number(m.TaxRate),
@@ -60,6 +72,7 @@ public static class LexwareMaterialRules
                 LexwareArticleFields.Title => result with { Name = LexwareService.Cut(value, 200) },
                 LexwareArticleFields.Unit => result with { Unit = LexwareService.Cut(value, 20) },
                 LexwareArticleFields.Description => result with { Description = LexwareService.Cut(value, 2000), HasDescription = true },
+                LexwareArticleFields.ArticleNumber => result with { ArticleNumber = LexwareService.Cut(value, 50), HasArticleNumber = true },
                 LexwareArticleFields.NetPrice => result with { SalesPrice = LexwareArticleRules.Parse(value), HasSalesPrice = true },
                 LexwareArticleFields.TaxRate => result with { TaxRate = LexwareArticleRules.Parse(value) },
                 _ => result,
@@ -71,13 +84,15 @@ public static class LexwareMaterialRules
 
     /// <summary>Neuer Artikel in Lexware Office aus einem Material (Ware, Preis netto).</summary>
     public static LexwareArticleDraft Draft(MaterialLexwareItem m) =>
-        new(m.Name, m.Description, Product, m.Number, null, m.Unit, m.SalesPrice ?? 0m, m.TaxRate);
+        new(m.Name, LexwareArticleRules.MultiLine(m.Description), Product, LexwareContactSync.Clean(m.ArticleNumber) ?? m.Number, null, m.Unit, m.SalesPrice ?? 0m, m.TaxRate);
 
     /// <summary>Gründe, aus denen ein Material und ein Lexware-Artikel derselbe Artikel sein könnten (leer = kein Treffer).</summary>
     public static List<string> Reasons(MaterialLexwareItem m, LexwareArticle article)
     {
         var reasons = new List<string>();
-        if (LexwareContactSync.Clean(m.Number) is { } number && string.Equals(number, LexwareContactSync.Clean(article.ArticleNumber), StringComparison.OrdinalIgnoreCase))
+        var remoteNumber = LexwareContactSync.Clean(article.ArticleNumber);
+        if (remoteNumber is not null && (string.Equals(LexwareContactSync.Clean(m.Number), remoteNumber, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(LexwareContactSync.Clean(m.ArticleNumber), remoteNumber, StringComparison.OrdinalIgnoreCase)))
         {
             reasons.Add("gleiche Artikelnummer");
         }
@@ -101,8 +116,8 @@ public static class LexwareMaterialRules
         var deviations = new List<LexwareFieldDeviation>();
         foreach (var field in Fields)
         {
-            var mine = LexwareContactSync.Clean(local.GetValueOrDefault(field));
-            var theirs = LexwareContactSync.Clean(remote.GetValueOrDefault(field));
+            var mine = LexwareArticleRules.Clean(field, local.GetValueOrDefault(field));
+            var theirs = LexwareArticleRules.Clean(field, remote.GetValueOrDefault(field));
             if (mine == theirs)
             {
                 baseline[field] = mine;
@@ -350,6 +365,13 @@ public sealed class LexwareMaterialSyncService(
         IReadOnlyDictionary<string, string>? choices, CancellationToken cancellationToken)
     {
         var baseline = LexwareArticleRules.Baseline(link.SyncedFields);
+        if (baseline is not null && !baseline.ContainsKey(LexwareArticleFields.ArticleNumber))
+        {
+            // Verknüpfung von vor dem Abgleich der Artikelnummer: Ist eine Seite leer, füllt der Abgleich sie mit dem Wert der
+            // anderen; unterschiedliche Nummern stehen als Abweichung zur Entscheidung.
+            baseline[LexwareArticleFields.ArticleNumber] = null;
+        }
+
         var local = LexwareMaterialRules.Local(item);
         var merge = LexwareMaterialRules.FillNumber(
             LexwareArticleRules.Merge(baseline, local, LexwareMaterialRules.Remote(article), LexwareArticleSync.Both, choices, LexwareMaterialRules.Fields), item, article);
@@ -387,7 +409,7 @@ public sealed class LexwareMaterialSyncService(
             var applied = LexwareMaterialRules.Local(after);
             foreach (var (field, value) in merge.ToEstrichOne)
             {
-                if (LexwareContactSync.Clean(applied.GetValueOrDefault(field)) == LexwareContactSync.Clean(value))
+                if (LexwareArticleRules.Clean(field, applied.GetValueOrDefault(field)) == LexwareArticleRules.Clean(field, value))
                 {
                     changed = true;
                     continue;

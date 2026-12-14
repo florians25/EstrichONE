@@ -135,6 +135,7 @@ import java.time.LocalDate
 import de.estrichone.core.bauakteTeams
 import de.estrichone.core.bauakteLexware
 import de.estrichone.core.BauakteLexware
+import de.estrichone.core.CustomerMailDraft
 import de.estrichone.core.Lexware
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -193,6 +194,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     var menu by remember { mutableStateOf(false) }
     var cancelling by remember { mutableStateOf(false) }
     var editingAddress by remember { mutableStateOf(false) }
+    // Blatt „Per E-Mail senden“ (nur online, Recht „E-Mails an Kunden senden“).
+    var mailing by remember { mutableStateOf(false) }
     // „Mitarbeiter einplanen“ (Planer): Personen in wenigen Tipps auf diese Baustelle planen.
     var staffingQuick by remember { mutableStateOf(false) }
     // Für „Zuletzt geöffnet“ auf Heute merken.
@@ -279,6 +282,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                     else model.error("Das PDF ist nur mit Verbindung zum Server verfügbar.")
                 }
             })
+            if (CustomerMailDraft.PERMISSION in permissions) CustomerMailMenuItem { menu = false; mailing = true }
             teamChat?.let { chat ->
                 DropdownMenuItem(text = { Text("Chat mit dem Team in Teams") }, leadingIcon = { Icon(Icons.Outlined.Groups, null) }, onClick = {
                     menu = false
@@ -347,6 +351,7 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     }
     if (cancelling) CancelDialog(onDismiss = { cancelling = false }) { reason -> session.service.setStatus(id, BauakteStatus.Cancelled, reason) }
     if (editingAddress) SiteAddressSheet(id) { editingAddress = false }
+    if (mailing) CustomerMailSheet(id, attachment = null) { mailing = false }
     if (staffingQuick) {
         StaffingQuickSheet(b.id, listOfNotNull(b.number, b.title).joinToString(", "), de.estrichone.core.QuickPlan.defaultActivity(b.status),
             appointment?.day, onDismiss = { staffingQuick = false }) {

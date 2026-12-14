@@ -5,6 +5,8 @@ import { timesheetsAny } from "./timesheets";
 
 /** Rechte, mit denen der Verkauf sichtbar ist (ansehen bzw. erfassen einer Belegart). */
 export const purchasesRead = ["purchases.read", "purchases.edit"];
+/** Kalender: „Kalender nutzen“ oder (ältere Rollen) „Planung sehen“. */
+export const calendarRead = ["calendar.read", "planning.read"];
 export const salesRead = ["quotations.read", "quotations.prepare", "orderconfirmations.read", "salesinvoices.read", "creditnotes.read"];
 
 export const routes: RouteDef[] = [
@@ -54,7 +56,10 @@ export const routes: RouteDef[] = [
 	{ name: "customer", pattern: "/kunden/:id", view: "Customer", permission: "contacts.read", nav: "customers", title: "nav.customers" },
 	{ name: "cockpit", pattern: "/planung/cockpit", view: "planning.Cockpit", permission: "planning.read", nav: "cockpit", title: "nav.cockpit" },
 	{ name: "planning", pattern: "/planung", view: "planning.Planning", permission: "planning.read", nav: "planning", title: "nav.planning" },
-	{ name: "calendar", pattern: "/planung/kalender", view: "planning.Calendar", permission: "planning.read", nav: "calendar", title: "nav.calendar" },
+	{ name: "calendar", pattern: "/kalender", view: "planning.Calendar", anyPermission: calendarRead, nav: "calendar", title: "nav.calendar" },
+	// Frühere Adresse des Terminkalenders (Lesezeichen): auf /kalender umleiten.
+	{ name: "calendarLegacy", pattern: "/planung/kalender", view: "planning.Calendar", anyPermission: calendarRead, title: "nav.calendar",
+		redirect: (query) => `/kalender${query.toString() ? `?${query.toString()}` : ""}` },
 	{ name: "teamPlanner", pattern: "/planung/teamplaner", view: "planning.TeamPlanner", permission: "planning.read", nav: "teamPlanner", title: "nav.teamPlanner" },
 	// „Wer fährt wohin“ gibt es nur noch in der App (API bleibt); Links aus Pushnachrichten führen ins Cockpit.
 	{ name: "dispatch", pattern: "/planung/wer-faehrt-wohin", view: "planning.Cockpit", permission: "planning.read", nav: "cockpit", title: "nav.cockpit",
@@ -94,6 +99,8 @@ export const routes: RouteDef[] = [
 	{ name: "archive", pattern: "/system/archiv", view: "admin.Archive", permission: "settings.manage", nav: "archive", title: "nav.archive" },
 	{ name: "offload", pattern: "/system/auslagerung", view: "admin.Offload", permission: "settings.manage", nav: "offload", title: "nav.offload" },
 	{ name: "mail", pattern: "/system/e-mail", view: "admin.Mail", permission: "settings.manage", nav: "mail", title: "nav.mail" },
+	{ name: "googleCalendarSettings", pattern: "/system/google-kalender", view: "admin.GoogleCalendar", permission: "calendar.admin", nav: "googleCalendarSettings",
+		title: "nav.googleCalendarSettings" },
 	{ name: "teamsSettings", pattern: "/system/microsoft-teams", view: "admin.Teams", permission: "settings.integrations", nav: "teamsSettings", title: "nav.teamsSettings" },
 	{ name: "lexwareSettings", pattern: "/system/lexware-office", view: "admin.Lexware", permission: "lexware.settings", nav: "lexwareSettings", title: "nav.lexwareSettings" },
 	{ name: "dossiers", pattern: "/system/aktenarchiv", view: "admin.Dossiers", permission: "bauakten.read", nav: "dossiers", title: "nav.dossiers" },
@@ -128,6 +135,7 @@ const helpdeskArea = (key: string): NavEntry => {
 export const navigation: NavEntry[] = [
 	{ key: "start", path: "/start", icon: "sap-icon://home" },
 	{ key: "chat", path: "/chat", icon: "sap-icon://discussion-2", permission: "chat.use" },
+	{ key: "calendar", path: "/kalender", icon: "sap-icon://calendar", anyPermission: calendarRead },
 	// Microsoft Teams: öffnet Teams (Team „Baustellen“) in neuem Fenster; sichtbar im Chat-Modus „Teams“ oder „beides“.
 	{ key: "teams", icon: "sap-icon://collaborate" },
 	{
@@ -146,7 +154,6 @@ export const navigation: NavEntry[] = [
 			{ key: "cockpit", path: "/planung/cockpit", icon: "sap-icon://manager-insight", permission: "planning.read" },
 			{ key: "planning", path: "/planung", icon: "sap-icon://gantt-bars", permission: "planning.read" },
 			{ key: "teamPlanner", path: "/planung/teamplaner", icon: "sap-icon://time-entry-request", permission: "planning.read" },
-			{ key: "calendar", path: "/planung/kalender", icon: "sap-icon://calendar", permission: "planning.read" },
 			{ key: "workPlan", path: "/planung/arbeitsplan", icon: "sap-icon://list", permission: "planning.read" },
 			{ key: "crews", path: "/planung/kolonnen", icon: "sap-icon://group", permission: "planning.read" },
 			{ key: "vehicles", path: "/planung/geraete", icon: "sap-icon://shipping-status", permission: "planning.read" },

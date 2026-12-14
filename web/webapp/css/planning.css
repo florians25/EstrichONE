@@ -50,6 +50,11 @@
 .eoAgendaItem { gap: 0.75rem; }
 .eoAgendaTime { min-width: 6.5rem; color: var(--sapContent_LabelColor); }
 .eoDateTimePair { gap: 0.5rem; }
+.eoCalendarLayers { gap: 0.25rem; padding-bottom: 0.25rem; }
+.eoGoogleRow { gap: 0.25rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--sapGroup_TitleBorderColor); }
+/* Viele gleichzeitige Termine (4 bis 5 nebeneinander): Titel umbrechen statt abschneiden, Zusatztext kleiner. */
+.eoSpc .sapMSinglePCAppointment .sapUiCalendarAppTitle { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+.eoSpc .sapMSinglePCAppointment .sapUiCalendarAppText { font-size: 0.75rem; }
 .eoDateTimePair > * { flex: 1 1 50%; }
 @media (max-width: 40rem) {
 	.eoCalendarSide { position: absolute; z-index: 10; height: 100%; box-shadow: var(--sapContent_Shadow2); }

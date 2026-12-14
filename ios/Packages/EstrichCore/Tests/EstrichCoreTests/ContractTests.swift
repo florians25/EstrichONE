@@ -64,6 +64,27 @@ struct ContractTests {
         try checkRequest("StaffingCopyRequest", sample: try #require(StaffingCopy.request(.previousWeek, day: "2026-12-09", overwrite: false)))
     }
 
+    @Test("Kalender: Kalender, Termine, Ebenen, Detail")
+    func calendar() throws {
+        let id = UUID()
+        try checkResponse("CalendarResponse", sample: CalendarInfo(id: id, name: "Firma", color: "#0A6ED1", kind: "shared", canEdit: true))
+        try checkResponse("CalendarOccurrence", sample: CalendarOccurrence(eventId: id, start: "2026-11-04T08:00:00", end: "2026-11-04T09:00:00",
+                                                                           allDay: false, title: "x", calendarId: id, calendarName: "Firma",
+                                                                           calendarColor: "#0A6ED1", canEdit: true))
+        try checkResponse("PersonRef", sample: CalendarPerson(id: id, name: "x"))
+        try checkResponse("CalendarLayerResponse", sample: CalendarLayer(key: "planning", name: "Baustellenplanung", color: "#E9730C", hidden: false))
+        let item = CalendarOverlayItem(layer: "planning", id: id, title: "x", day: "2026-11-04", start: "2026-11-04T07:00:00", end: "2026-11-04T15:00:00",
+                                       allDay: false, color: "#E9730C")
+        try checkResponse("CalendarOverlayItem", sample: item)
+        try checkResponse("CalendarOverlayResponse", sample: CalendarOverlay(from: "2026-11-01", to: "2026-11-30", items: [item]))
+        try checkResponse("Holiday", sample: CalendarHoliday(date: "2026-11-01", name: "Allerheiligen"))
+        let detail = CalendarEventDetail(id: id, calendarId: id, title: "x", allDay: false, start: "2026-11-04T08:00:00", end: "2026-11-04T09:00:00",
+                                         recurrence: .none, canEdit: true, version: 1)
+        try checkResponse("CalendarEventDetail", sample: detail)
+        try checkResponse("RecurrenceRule", sample: CalendarRecurrence.none)
+        try checkResponse("CalendarAttendee", sample: CalendarAttendee(userId: id, name: "x", response: "accepted"))
+    }
+
     @Test("Antworttypen")
     func responses() throws {
         let tokens = Samples.tokens()

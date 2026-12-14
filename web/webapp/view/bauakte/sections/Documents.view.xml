@@ -51,6 +51,8 @@
 				<ToggleButton text="{i18n>docs.allVersions}" pressed="{doc>/allVersions}" press=".refreshRows" icon="sap-icon://history"/>
 				<ToolbarSpacer/>
 				<Button text="{i18n>docs.download}" icon="sap-icon://download" enabled="{= ${doc>/selectedCount} > 0 }" press=".onDownloadSelected"/>
+				<Button id="docMailSelected" text="Per E-Mail senden" icon="sap-icon://email" enabled="{= ${doc>/selectedCount} > 0 }" press=".onMailSelected"
+					visible="{= ${session>/permissions/mail.send.customer} === true }"/>
 				<Button text="{i18n>docs.move}" icon="sap-icon://move" enabled="{= ${doc>/selectedCount} > 0 &amp;&amp; (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }" press=".onMoveSelected"/>
 				<Button text="{i18n>common.delete}" icon="sap-icon://delete" type="Reject"
 					enabled="{= ${doc>/selectedCount} > 0 &amp;&amp; (${session>/permissions/files.delete} === true &amp;&amp; ${akte>/writable} !== false) }" press=".onDeleteSelected"/>
@@ -102,6 +104,7 @@
 										<MenuItem text="{i18n>docs.rename}" icon="sap-icon://edit" press=".onRename" visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }"/>
 										<MenuItem text="{i18n>docs.moveOne}" icon="sap-icon://move" press=".onMove" visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }"/>
 										<MenuItem text="{i18n>docs.newVersion}" icon="sap-icon://upload" press=".onNewVersion" visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) }"/>
+										<MenuItem text="Per E-Mail senden …" icon="sap-icon://email" press=".onMail" visible="{= ${session>/permissions/mail.send.customer} === true &amp;&amp; ${doc>state} === 'stored' }"/>
 										<MenuItem text="Archivnachweis …" icon="sap-icon://attachment-zip-file" press=".onArchiveProof"/>
 										<MenuItem text="Freigabe anfordern" icon="sap-icon://approvals" press=".onRequestApproval"
 											visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${doc>approvalStatus} !== 'pending' &amp;&amp; !${doc>superseded} }"/>

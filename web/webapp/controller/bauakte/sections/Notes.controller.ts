@@ -7,7 +7,9 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type MenuItem from "sap/m/MenuItem";
 import type TextArea from "sap/m/TextArea";
-import { patch, post } from "../../../util/api";
+import { get, patch, post } from "../../../util/api";
+import { mailStatus, openCustomerMail } from "../../../util/customerMail";
+import type { CustomerMailHistoryItem } from "../../../util/infraModels";
 import { akte } from "../../../util/akteStore";
 import { uuidv7 } from "../../../util/ids";
 import type { BauakteHistoryEntry, NoteDto } from "../../../util/models";
@@ -20,7 +22,7 @@ export default class Notes extends SectionBase {
 	private history: BauakteHistoryEntry[] = [];
 
 	protected init(): void {
-		this.v().setModel(new JSONModel({ items: [], pinned: [], filter: "all", text: "", pin: false }), "nt");
+		this.v().setModel(new JSONModel({ items: [], pinned: [], filter: "all", text: "", pin: false, mails: [], mailHeader: "E-Mails" }), "nt");
 		(this.v().byId("noteInput") as TextArea).attachBrowserEvent("keydown", (event: KeyboardEvent) => {
 			if (event.ctrlKey && event.key === "Enter") {
 				event.preventDefault();
@@ -37,6 +39,37 @@ export default class Notes extends SectionBase {
 		await session.people();
 		[this.notes, this.history] = await Promise.all([akte.notes(this.bauakteId), akte.history(this.bauakteId)]);
 		this.refresh();
+		await this.loadMails();
+	}
+
+	/** Gesendete E-Mails der Bauakte mit Status und „Erneut senden“ (nur mit Recht „E-Mails an Kunden senden“). */
+	private async loadMails(): Promise<void> {
+		if (!session.has("mail.send.customer")) return;
+		const mails = await get<CustomerMailHistoryItem[]>(`bauakten/${this.bauakteId}/mails`).catch(() => [] as CustomerMailHistoryItem[]);
+		const m = this.nt();
+		m.setProperty("/mails", mails.map((x) => {
+			const st = mailStatus[x.status] ?? mailStatus.queued;
+			return {
+				...x, recipients: x.cc ? `${x.to}; Kopie: ${x.cc}` : x.to, statusState: st.state,
+				statusText: `${st.text}${x.automatic ? " (automatisch)" : ""}${x.attempts > 1 ? `, ${x.attempts} Versuche` : ""}`,
+			};
+		}));
+		const failed = mails.filter((x) => x.status === "failed").length;
+		m.setProperty("/mailHeader", `E-Mails (${mails.length}${failed > 0 ? `, ${failed} fehlgeschlagen` : ""})`);
+	}
+
+	onMail(): void {
+		void openCustomerMail({ scope: { kind: "bauakte", id: this.bauakteId }, onSent: () => { setTimeout(() => this.reloadAll(), 1500); } });
+	}
+
+	private reloadAll(): void {
+		akte.invalidate(this.bauakteId);
+	}
+
+	async onMailRetry(event: Event): Promise<void> {
+		const mail = (event.getSource() as Control).getBindingContext("nt")?.getObject() as CustomerMailHistoryItem;
+		await this.run(() => post(`bauakten/${this.bauakteId}/mails/${mail.id}/retry`), "Wird erneut gesendet");
+		setTimeout(() => void this.loadMails(), 2500);
 	}
 
 	refresh(): void {

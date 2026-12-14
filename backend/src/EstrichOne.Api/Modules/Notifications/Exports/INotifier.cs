@@ -32,6 +32,9 @@ public enum NotificationCategory
 
     /// <summary>Urlaubsantrag entschieden.</summary>
     Absence,
+
+    /// <summary>Kalender: Einladung, Antwort eines Teilnehmers, Erinnerung.</summary>
+    Calendar,
 }
 
 public enum NotificationUrgency
@@ -137,6 +140,9 @@ public static class NotificationEvents
     public const string LoginAttack = "security.login_attack";
     public const string AppUpdateRequested = "app.update_requested";
     public const string SubcontractorFeedback = "subcontractor.feedback";
+    public const string CalendarInvitation = "calendar.invitation";
+    public const string CalendarReminder = "calendar.reminder";
+    public const string CalendarResponse = "calendar.response";
     public const string ConfirmationDecided = "confirmation.decided";
 
     public static IReadOnlyList<NotificationEventInfo> All { get; } =
@@ -149,6 +155,9 @@ public static class NotificationEvents
             "Ihre Bauakte hat automatisch einen wichtigen Status erreicht, z. B. „Beauftragt“, „Angebot abgelehnt“, „Abgenommen“ oder „Zur Abschlussprüfung“."),
         new(SubcontractorFeedback, "Bauakten", "Rückmeldung eines Subunternehmers",
             "Ein Subunternehmer hat in Ihrer Bauakte Fotos oder Dokumente hochgeladen oder eine Nachricht geschrieben (Modul Subunternehmerportal)."),
+        new(CalendarInvitation, "Kalender", "Einladung zu einem Termin", "Sie wurden zu einem Termin eingeladen oder ein Termin mit Ihnen wurde verschoben oder abgesagt."),
+        new(CalendarResponse, "Kalender", "Zu- oder Absage", "Ein Teilnehmer hat einen Termin zugesagt, unter Vorbehalt angenommen oder abgesagt (nur für den Organisator)."),
+        new(CalendarReminder, "Kalender", "Terminerinnerung", "Erinnerung vor Ihren Terminen (Zeitpunkt je Termin)."),
         new(ConfirmationDecided, "Bauakten", "Bestätigung per E-Mail beantwortet",
             "Ein Kunde oder Beteiligter hat ein Dokument bestätigt oder abgelehnt, das Sie zur Bestätigung gesendet haben (Modul Bestätigungen per E-Mail)."),
         new(WorkAssigned, "Aufgaben", "Aufgabe oder Mangel mir zugewiesen", "Ihnen wurde eine Aufgabe oder ein Mangel zugewiesen."),
@@ -204,6 +213,7 @@ public static class NotificationEvents
         NotificationCategory.Chat => ChatMessage,
         NotificationCategory.Work => WorkAssigned,
         NotificationCategory.Absence => AbsenceDecided,
+        NotificationCategory.Calendar => CalendarInvitation,
         _ => Test,
     };
 }

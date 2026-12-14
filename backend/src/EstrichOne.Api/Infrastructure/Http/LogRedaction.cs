@@ -10,6 +10,6 @@ public static partial class LogRedaction
 {
     public static string Path(string path) => PublicToken().Replace(path, "$1***");
 
-    [GeneratedRegex("(/public/(?:acceptances|confirmations)/|/bestaetigen/)[^/?]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("(/public/(?:acceptances|confirmations|calendar-feeds)/|/bestaetigen/)[^/?]+", RegexOptions.IgnoreCase)]
     private static partial Regex PublicToken();
 }

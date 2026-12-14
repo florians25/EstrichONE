@@ -52,6 +52,9 @@ const PATH_RULES: PathRule[] = [
 	{ path: "/bauakten/karte", modules: ["map"] },
 	{ path: "/planung/geraete", modules: ["machines"] },
 	{ path: "/planung/kolonnen", modules: ["machines"], query: ["reiter", "geraete"] },
+	{ path: "/planung/kalender", modules: ["calendar"] },
+	{ path: "/kalender", modules: ["calendar"] },
+	{ path: "/system/google-kalender", modules: ["calendar"] },
 	{ path: "/planung", modules: ["planning"] },
 	{ path: "/material", modules: ["materials"] },
 	{ path: "/lieferanten", modules: ["materials"] },
@@ -83,6 +86,7 @@ const PATH_RULES: PathRule[] = [
  */
 const PERMISSION_PREFIXES: { modules: string[]; prefixes: string[] }[] = [
 	{ modules: ["planning"], prefixes: ["planning."] },
+	{ modules: ["calendar"], prefixes: ["calendar."] },
 	{ modules: ["staff"], prefixes: ["hr."] },
 	{ modules: ["absence"], prefixes: ["absence."] },
 	{ modules: ["materials"], prefixes: ["materials."] },

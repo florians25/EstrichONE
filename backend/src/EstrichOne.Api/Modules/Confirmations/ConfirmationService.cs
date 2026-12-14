@@ -36,7 +36,7 @@ internal sealed class ConfirmationService(
     EstrichOneDbContext db,
     IDocumentContents documents,
     IGeneratedDocuments generated,
-    IMailService mail,
+    ICustomerMailSender customerMail,
     INotifier notifier,
     IAuditLog audit,
     IBauakteReportSource bauakten,
@@ -86,7 +86,7 @@ internal sealed class ConfirmationService(
     public async Task<IReadOnlyList<ConfirmationRequest>> CreateAsync(Guid bauakteId, Guid fileId, IReadOnlyList<(string Email, string? Name)> recipients,
         string? message, DateOnly? expiresOn, Guid actor, string fallbackBaseUrl, CancellationToken cancellationToken)
     {
-        if (!await mail.IsConfiguredAsync(cancellationToken))
+        if (!(await customerMail.GetAvailabilityAsync(cancellationToken)).Configured)
         {
             throw new ConfirmationException("MAIL_NOT_CONFIGURED",
                 "Es ist kein E-Mail-Konto eingerichtet. Bitte zuerst unter Einstellungen, E-Mail ein Konto einrichten.", StatusCodes.Status409Conflict);
@@ -168,7 +168,7 @@ internal sealed class ConfirmationService(
             throw new ConfirmationException("ALREADY_CLOSED", "Die Anfrage ist bereits abgeschlossen.", StatusCodes.Status409Conflict);
         }
 
-        if (!await mail.IsConfiguredAsync(cancellationToken))
+        if (!(await customerMail.GetAvailabilityAsync(cancellationToken)).Configured)
         {
             throw new ConfirmationException("MAIL_NOT_CONFIGURED", "Es ist kein E-Mail-Konto eingerichtet.", StatusCodes.Status409Conflict);
         }
@@ -354,9 +354,12 @@ internal sealed class ConfirmationService(
         db.Add(ConfirmationEvent.Create(request.Id, ConfirmationEventKinds.CodeSent, client.Ip, client.UserAgent, now));
         await db.SaveChangesAsync(cancellationToken);
         var company = await companies.GetDisplayNameAsync(cancellationToken);
-        await mail.QueueAsync(new MailRequest(request.RecipientEmail, $"Ihr Bestätigungscode für {request.DocumentName}",
+        // Ohne Bauakte (kein Eintrag im Verlauf) und ohne persönliche Signatur: der Code gehört nur dem Empfänger.
+        var result = await customerMail.SendAsync(new CustomerMailMessage(
+            [new CustomerMailRecipient(request.RecipientEmail, request.RecipientName)], $"Ihr Bestätigungscode für {request.DocumentName}",
             ConfirmationMails.CodeBody(company, request.DocumentName, code, request.CodeExpiresAt!.Value),
-            "confirmation.code", $"bauakte:{request.BauakteId}"), cancellationToken);
+            Category: CustomerMailCategories.Confirmation, AppendSignature: false), cancellationToken);
+        LogIfNotQueued(request, result);
         return request.CodeExpiresAt!.Value;
     }
 
@@ -463,9 +466,24 @@ internal sealed class ConfirmationService(
         var site = info is null ? null : $"{info.Number} {info.Title}".Trim();
         var link = Link(baseUrl, token);
         var withAttachment = attach && document.Content.LongLength <= MaxAttachmentBytes;
-        var body = ConfirmationMails.RequestBody(company, request, site, sender, link, withAttachment);
         IReadOnlyList<MailAttachment>? attachments = withAttachment ? [new MailAttachment(document.Name, "application/pdf", document.Content)] : null;
-        await mail.QueueAsync(new MailRequest(request.RecipientEmail, $"Bitte um Bestätigung: {request.DocumentName}{(site is null ? "" : $" ({site})")}",
-            body, "confirmation.request", $"bauakte:{request.BauakteId}", attachments), cancellationToken);
+        // Ausgelöst durch „Senden“ bzw. „Erneut senden“ im Büro: manueller Versand (braucht nur ein eingerichtetes Konto),
+        // Signatur des anfragenden Benutzers, Eintrag im Verlauf der Bauakte.
+        var result = await customerMail.SendAsync(new CustomerMailMessage(
+            [new CustomerMailRecipient(request.RecipientEmail, request.RecipientName)],
+            $"Bitte um Bestätigung: {request.DocumentName}{(site is null ? "" : $" ({site})")}",
+            ConfirmationMails.RequestBody(company, request, site, sender, link, withAttachment),
+            ConfirmationMails.RequestHtml(company, request, site, sender, link, withAttachment),
+            attachments, BauakteId: request.BauakteId, Category: CustomerMailCategories.Confirmation, SenderUserId: request.RequestedByUserId),
+            cancellationToken);
+        LogIfNotQueued(request, result);
+    }
+
+    private void LogIfNotQueued(ConfirmationRequest request, CustomerMailResult result)
+    {
+        if (!result.IsQueued)
+        {
+            logger.LogWarning("E-Mail zur Bestätigung {Request} nicht eingereiht: {Outcome} {Message}", request.Id, result.Outcome, result.Message);
+        }
     }
 }

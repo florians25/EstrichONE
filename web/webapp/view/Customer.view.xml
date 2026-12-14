@@ -16,7 +16,7 @@
 				<uxap:snappedContent><Text text="{view>/headline}"/></uxap:snappedContent>
 				<uxap:actions>
 					<Button text="Anrufen" icon="sap-icon://call" press=".onCall" visible="{= !!${view>/primaryPhone} }" tooltip="{= 'Anrufen: ' + ${view>/primaryPhone} }"/>
-					<Button text="E-Mail" icon="sap-icon://email" press=".onMail" visible="{= !!${view>/primaryEmail} }" tooltip="{= 'E-Mail an ' + ${view>/primaryEmail} }"/>
+					<Button id="customerMailButton" text="E-Mail" icon="sap-icon://email" press=".onMail" visible="{= !!${view>/primaryEmail} &amp;&amp; !${view>/c/anonymizedAt} }" tooltip="{= 'E-Mail an ' + ${view>/primaryEmail} }"/>
 					<Button text="Route" icon="sap-icon://map-3" press=".onRoute" visible="{= !!${view>/routeUrl} }" tooltip="Route zur Kundenanschrift planen"/>
 					<Button text="Bearbeiten" icon="sap-icon://edit" press=".onEdit" visible="{= ${session>/permissions/contacts.edit} === true &amp;&amp; !${view>/c/anonymizedAt} }"/>
 					<Button id="reactivateCustomer" text="Reaktivieren" icon="sap-icon://undo" press=".onReactivate"

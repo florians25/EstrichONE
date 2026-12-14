@@ -1,0 +1,46 @@
+<mvc:View controllerName="estrichone.controller.admin.GoogleCalendar" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form"
+	xmlns:core="sap.ui.core" height="100%">
+	<f:DynamicPage id="page" toggleHeaderOnTitleClick="false" class="eoAdmin">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>nav.googleCalendarSettings}" level="H1"/></f:heading>
+				<f:expandedContent><Text text="Benutzer verbinden ihren Google Kalender selbst (Kalender, Google Kalender). Dafür braucht EstrichONE einmalig einen OAuth-Client aus der Google Cloud Console. Ohne Einrichtung bleibt der Import von .ics-Dateien und das Abonnieren per Adresse möglich."/></f:expandedContent>
+				<f:actions>
+					<Button id="googleSave" text="{i18n>common.save}" icon="sap-icon://save" type="Emphasized" press=".onSave" enabled="{view>/loaded}"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<VBox renderType="Bare" busy="{view>/busy}">
+				<MessageStrip id="googleStatus" text="{view>/statusText}" type="{view>/statusType}" showIcon="true" class="eoAdminStatus"/>
+				<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" width="56rem">
+					<core:Title text="OAuth-Client (Google Cloud Console)"/>
+					<Label text="Weiterleitungs-URI" labelFor="googleRedirect"/>
+					<HBox>
+						<Input id="googleRedirect" value="{view>/s/redirectUri}" editable="false" width="100%"/>
+						<Button icon="sap-icon://copy" tooltip="Weiterleitungs-URI kopieren" press=".onCopyRedirect"/>
+					</HBox>
+					<Label text="Client-ID" labelFor="googleClientId"/>
+					<Input id="googleClientId" value="{view>/s/clientId}" placeholder="1234567890-abc.apps.googleusercontent.com" maxLength="300"/>
+					<Label text="Clientschlüssel" labelFor="googleSecret"/>
+					<VBox>
+						<Input id="googleSecret" value="{view>/secret}" type="Password"
+							placeholder="{= ${view>/s/secretSet} ? 'gespeichert (leer lassen, um ihn beizubehalten)' : 'Clientschlüssel aus der Google Cloud Console' }"/>
+						<Text text="Wird verschlüsselt gespeichert und nie wieder angezeigt." class="sapUiTinyMarginTop"/>
+					</VBox>
+					<Label text="Für Benutzer freigeben" labelFor="googleEnabled"/>
+					<Switch id="googleEnabled" state="{view>/s/enabled}" customTextOn=" " customTextOff=" "/>
+					<core:Title text="Einrichtung in fünf Schritten"/>
+					<Label text="Anleitung"/>
+					<VBox>
+						<Text text="1. Google Cloud Console öffnen, Projekt anlegen oder wählen."/>
+						<Text text="2. APIs und Dienste, Bibliothek: Google Calendar API aktivieren."/>
+						<Text text="3. OAuth-Zustimmungsbildschirm: intern (Google Workspace) oder extern mit Testnutzern; Bereich „calendar“ hinzufügen."/>
+						<Text text="4. Anmeldedaten, OAuth-Client-ID, Webanwendung: die Weiterleitungs-URI oben als autorisierte Weiterleitungs-URI eintragen."/>
+						<Text text="5. Client-ID und Clientschlüssel hier eintragen, „Für Benutzer freigeben“ einschalten und speichern."/>
+					</VBox>
+				</form:SimpleForm>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

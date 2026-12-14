@@ -13,7 +13,6 @@ EstrichONE bietet mehrere Ansichten auf dieselben Daten:
 | **Planungs-Cockpit** | Die Plantafel für die Disposition: Vorrat einplanen, ziehen, Konflikte lösen, Plan freigeben |
 | **Kolonnenplanung** | Plantafel nach Kolonnen oder Mitarbeitern über Tag, Woche oder Monat, mit Wochen-PDF |
 | **Teamplaner** | Zeitachse in Stunden je Kolonne bzw. Mitarbeiter, mit Terminen und Abwesenheiten |
-| **Terminkalender** | Termine (Besprechungen, Kundentermine, Lieferungen) in gemeinsamen und eigenen Kalendern |
 | **Arbeitsplan** | Liste „wer ist wann wo“ für 7 oder 14 Tage, mit Navigation und Druck |
 
 ## Planungs-Cockpit {#cockpit}
@@ -218,20 +217,11 @@ druckt die Tageseinteilung (siehe „Tageseinteilung drucken“). Ein Hinweis ob
 der Zeile **Einzelne Mitarbeiter**. In der Ansicht je Mitarbeiter zeigt jede Zeile die Kolonnen, bei denen die Person an
 dem Tag eingeteilt ist; Abwesenheiten erscheinen bei einer Kolonne nur an Tagen, an denen die Person dort eingeteilt ist.
 
-## Terminkalender
+## Kalender
 
-Der **Terminkalender** verwaltet Termine, die keine Baustelleneinsätze sind: Baubesprechungen, Kundentermine,
-Lieferungen, Schulungen, Urlaub oder Privates.
-
-![Terminkalender](bilder/kalender.png "Der Terminkalender in der Wochenansicht mit Kalenderliste")
-
-- **Neuer Termin**: Titel, Ort, Beginn und Ende (oder ganztägig), Terminart, Teilnehmer, Kolonnen, Bezug zu einer
-  Bauakte und optional eine **Wiederholung** (Serie). Beim Ändern einer Serie wählen Sie, ob nur dieser Termin, alle
-  folgenden oder die ganze Serie betroffen ist.
-- Links schalten Sie die Kalender ein und aus: **Mein Kalender**, gemeinsame Kalender wie **Firmenkalender** und
-  **Kundentermine** sowie **Einsätze der Planung**. Mit **+** legen Sie weitere Kalender an.
-- **Farben nach** **Kalender** oder **Terminart**.
-- Ansichten **Tag**, **Woche**, **Mo bis Fr**, **Monat** und **Agenda**. Termine lassen sich per Ziehen verschieben.
+Termine, die keine Baustelleneinsätze sind (Besprechungen, Kundentermine, Lieferungen, Schulungen, Urlaub, Privates),
+stehen im **Kalender** (eigener Eintrag in der Navigation). Dort lässt sich die Baustellenplanung als Ebene einblenden.
+Alles Weitere, auch der Umzug von Google Kalender, steht im Kapitel **Kalender**.
 
 ## Arbeitsplan
 

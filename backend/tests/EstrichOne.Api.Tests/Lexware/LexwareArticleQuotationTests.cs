@@ -100,6 +100,38 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
 
     // ---------- Artikel ----------
 
+    [Theory]
+    [InlineData("Zeile eins\r\nZeile zwei", "Zeile eins\nZeile zwei")]
+    [InlineData("Zeile eins<br>Zeile zwei<BR />Zeile drei", "Zeile eins\nZeile zwei\nZeile drei")]
+    [InlineData("<p>Absatz eins</p><p>Absatz zwei</p>", "Absatz eins\n\nAbsatz zwei")]
+    [InlineData("\n\nOben  \n\n\n\nUnten&nbsp;mit\tTab \n\n", "Oben\n\nUnten mit Tab")]
+    [InlineData("  - Punkt eins\n  - Punkt zwei", "  - Punkt eins\n  - Punkt zwei")]
+    [InlineData("   ", null)]
+    public void MultiLine_KeepsLineBreaks_NormalizesLineEndsAndHtmlBreaks(string input, string? expected) =>
+        LexwareArticleRules.MultiLine(input).ShouldBe(expected);
+
+    [Fact]
+    public void ArticleMerge_DescriptionWithLineBreaks_IsComparedWithoutCollapsing()
+    {
+        var item = new CatalogItem { Title = "Estrich CT-C25", Description = "Zeile eins\nZeile zwei", Unit = "m²", NetPrice = 24m, TaxRate = 19m };
+        var baseline = LexwareArticleRules.Local(item);
+        baseline[LexwareArticleFields.Description].ShouldBe("Zeile eins\nZeile zwei");
+
+        // Andere Zeilenenden: gleich, nichts zu tun.
+        var crlf = new Dictionary<string, string?>(baseline) { [LexwareArticleFields.Description] = "Zeile eins\r\nZeile zwei" };
+        var same = LexwareArticleRules.Merge(baseline, baseline, crlf, LexwareArticleSync.Both);
+        (same.ToEstrichOne.Count, same.ToLexware.Count, same.Deviations.Count).ShouldBe((0, 0, 0));
+
+        // Nur der Zeilenumbruch geändert: Das ist eine Änderung und wird übernommen (früher als gleich verschluckt).
+        var joined = new Dictionary<string, string?>(baseline) { [LexwareArticleFields.Description] = "Zeile eins Zeile zwei" };
+        LexwareArticleRules.Merge(baseline, baseline, joined, LexwareArticleSync.FromLexware).ToEstrichOne[LexwareArticleFields.Description]
+            .ShouldBe("Zeile eins Zeile zwei");
+
+        var target = new CatalogItem();
+        LexwareArticleRules.Apply(target, new Dictionary<string, string?> { [LexwareArticleFields.Description] = "A\nB", [LexwareArticleFields.ArticleNumber] = "E-7" });
+        (target.Description, target.ArticleNumber).ShouldBe(("A\nB", "E-7"));
+    }
+
     [Fact]
     public void ArticleMerge_PullsLexwareChanges_KeepsLocalChangesAsDeviations_UnlessBoth()
     {
@@ -126,7 +158,8 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
     public async Task ArticleSync_ImportsFromLexware_DuplicatesWaitForDecision_WritesNothingByDefault()
     {
         await ConfigureAsync(null, "lexwareArticles");
-        var estrich = _lexware.AddArticle("Zementestrich CT-C25-F4 einbauen", number: "L-100", net: 24m);
+        var estrich = _lexware.AddArticle("Zementestrich CT-C25-F4 einbauen", number: "L-100", net: 24m,
+            description: "Einbau nach DIN 18560\r\ninkl. Randdämmstreifen<br>ohne Bewehrung");
         _lexware.AddArticle("Randdämmstreifen 8 mm", type: "PRODUCT", number: "L-200", net: 0.9m, unit: "lfm");
         _lexware.AddArticle("Alter Artikel", archived: true);
         var dup = _lexware.AddArticle("Anfahrt", number: "A-1", unit: "pauschal");
@@ -141,6 +174,9 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
         list.Direction.ShouldBe(LexwareArticleSync.FromLexware);
         list.Items.Count.ShouldBe(3);
         list.Items.Single(i => i.LexwareId == estrich).Sync.State.ShouldBe("synced");
+        // Artikelnummer und mehrzeilige Beschreibung aus Lexware Office (Zeilenumbrüche bleiben erhalten).
+        (list.Items.Single(i => i.LexwareId == estrich).ArticleNumber, list.Items.Single(i => i.LexwareId == estrich).Description)
+            .ShouldBe(("L-100", "Einbau nach DIN 18560\ninkl. Randdämmstreifen\nohne Bewehrung"));
         list.Items.Single(i => i.Id == local).Sync.State.ShouldBe("local");
 
         var reconciliation = await SendAsync<LexwareArticleReconciliationResponse>(_admin, HttpMethod.Get, "/api/v1/lexware/articles/reconciliation");
@@ -155,7 +191,7 @@ public sealed class LexwareArticleQuotationTests(PostgresFixture postgres) : IAs
         _lexware.EditArticle(estrich, a => a["price"]!["netPrice"] = 26.5m);
         var item = list.Items.Single(i => i.LexwareId == estrich);
         await SendAsync<CatalogItemResponse>(_admin, HttpMethod.Put, $"/api/v1/lexware/articles/{item.Id}",
-            new { id = item.Id, title = item.Title, kind = "service", articleNumber = item.ArticleNumber, unit = "qm", netPrice = item.NetPrice, taxRate = 19m, version = item.Version });
+            new { id = item.Id, title = item.Title, description = item.Description, kind = "service", articleNumber = item.ArticleNumber, unit = "qm", netPrice = item.NetPrice, taxRate = 19m, version = item.Version });
         await SendAsync<LexwareArticleSyncResponse>(_admin, HttpMethod.Post, "/api/v1/lexware/articles/sync");
         var after = (await SendAsync<CatalogListResponse>(_admin, HttpMethod.Get, "/api/v1/lexware/articles")).Items.Single(i => i.LexwareId == estrich);
         after.NetPrice.ShouldBe(26.5m);

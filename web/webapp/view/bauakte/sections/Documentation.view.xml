@@ -230,15 +230,6 @@
 
 			<IconTabFilter key="berichte" text="{i18n>reports.title}" icon="sap-icon://print">
 				<l:Grid defaultSpan="XL4 L4 M6 S12" class="sapUiSmallMarginTop">
-					<f:Card visible="{= ${session>/modules/diary} !== false }">
-						<f:header><card:Header title="Bautagebuch-Bericht" subtitle="Tag, Zeitraum oder ganze Bauakte, Elemente wählbar" iconSrc="sap-icon://notes"/></f:header>
-						<f:content>
-							<VBox class="sapUiSmallMargin">
-								<Text text="Personal, Leistungen, Wetter, Lieferungen, Baustellenwerte, Fotos und Unterschrift nach Wahl; Behinderungen auch als eigenes Behinderungsprotokoll."/>
-								<Button id="diaryReportButton" text="{i18n>reports.open}" type="Emphasized" icon="sap-icon://print" press=".onDiaryPrint" class="sapUiSmallMarginTop"/>
-							</VBox>
-						</f:content>
-					</f:Card>
 					<f:Card>
 						<f:header><card:Header title="{i18n>reports.site}" subtitle="{i18n>reports.siteText}" iconSrc="sap-icon://print"/></f:header>
 						<f:content>
@@ -268,6 +259,15 @@
 							<VBox class="sapUiSmallMargin">
 								<Text text="{i18n>reports.sheetHelp}"/>
 								<Button text="{i18n>reports.open}" icon="sap-icon://print" press=".onSheet" class="sapUiSmallMarginTop"/>
+							</VBox>
+						</f:content>
+					</f:Card>
+					<f:Card visible="{= ${session>/modules/diary} !== false }">
+						<f:header><card:Header title="Bautagebuch-Bericht" subtitle="Tag, Zeitraum oder ganze Bauakte, Elemente wählbar" iconSrc="sap-icon://notes"/></f:header>
+						<f:content>
+							<VBox class="sapUiSmallMargin">
+								<Text text="Personal, Leistungen, Wetter, Lieferungen, Baustellenwerte, Fotos und Unterschrift nach Wahl; Behinderungen auch als eigenes Behinderungsprotokoll."/>
+								<Button id="diaryReportButton" text="{i18n>reports.open}" type="Emphasized" icon="sap-icon://print" press=".onDiaryPrint" class="sapUiSmallMarginTop"/>
 							</VBox>
 						</f:content>
 					</f:Card>

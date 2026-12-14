@@ -13,24 +13,36 @@ import type SinglePlanningCalendarView from "sap/m/SinglePlanningCalendarView";
 import type CalendarAppointment from "sap/ui/unified/CalendarAppointment";
 import type UnifiedCalendar from "sap/ui/unified/Calendar";
 import DateRange from "sap/ui/unified/DateRange";
-import { showToast } from "../../util/toast";
+import ResponsivePopover from "sap/m/ResponsivePopover";
+import List from "sap/m/List";
+import StandardListItem from "sap/m/StandardListItem";
+import VBox from "sap/m/VBox";
+import Text from "sap/m/Text";
 import Button from "sap/m/Button";
+import Menu from "sap/m/Menu";
+import MenuItem from "sap/m/MenuItem";
+import type Context from "sap/ui/model/Context";
+import ThreeDayView from "../../control/ThreeDayView";
+import { showToast } from "../../util/toast";
 import type { RouteMatch } from "../../util/router";
-import { del, get, post, put } from "../../util/api";
+import { apiUrl, del, get, post, put } from "../../util/api";
 import { addDays, isoDay, mondayOf, parseDay } from "../../util/days";
-import { assignmentKinds } from "../../util/labels";
 import { openForm } from "../../util/forms";
 import { uuidv7 } from "../../util/ids";
 import { session } from "../../util/session";
+import { navTo } from "../../util/navigation";
 import { draftOf, openAssignment, planningLookups } from "../../util/assignmentDialog";
-import { askScope, calendarChanged, calendars, openEventDialog, palette } from "../../util/calendarDialog";
-import { assignmentSpan, calendarEventKinds, localIso, parseLocal, type CalendarOccurrence, type CalendarResponse } from "../../util/planningModels";
+import { askScope, calendarChanged, calendarKindText, calendars, openEventDialog, palette } from "../../util/calendarDialog";
+import { openFeedsDialog, openGoogleDialog, openImportDialog, openSharesDialog } from "../../util/calendarTools";
+import {
+	attendeeResponses, calendarEventKinds, localIso, parseLocal,
+	type CalendarLayer, type CalendarOccurrence, type CalendarOverlay, type CalendarOverlayItem, type CalendarResponse,
+} from "../../util/planningModels";
 import { navQuery } from "../../util/planningModels";
-import type { AssignmentView, CrewResponse, PlanningRange } from "../../util/models";
+import type { CrewResponse, PlanningRange, ResourceResponse } from "../../util/models";
 
-type Mode = "tag" | "woche" | "arbeitswoche" | "monat" | "agenda";
-const modes: Mode[] = ["tag", "woche", "arbeitswoche", "monat", "agenda"];
-const HIDDEN_KEY = "eo.calendar.hidden";
+type Mode = "tag" | "dreitage" | "woche" | "arbeitswoche" | "monat" | "agenda";
+const modes: Mode[] = ["tag", "dreitage", "woche", "arbeitswoche", "monat", "agenda"];
 const PREFS_KEY = "eo.calendar.prefs";
 
 function readJson<T>(key: string, fallback: T): T {
@@ -45,36 +57,51 @@ function writeJson(key: string, value: unknown): void {
 	try {
 		window.localStorage.setItem(key, JSON.stringify(value));
 	} catch {
-		// Kein Speicher (privates Fenster) – Einstellung gilt dann nur für diese Sitzung.
+		// Kein Speicher (privates Fenster): Einstellung gilt dann nur für diese Sitzung.
 	}
 }
 const hm = (d: Date) => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const dayText = (d: Date) => d.toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" });
+
+interface Appointment { key: string; title: string; text: string; start: Date; end: Date; color: string; icon: string; tooltip: string; tentative: boolean }
 
 /**
- * Terminkalender (C4) wie Google Kalender: Tag, Woche, Mo–Fr, Monat und Agenda; mehrere Kalender ein- und ausblenden,
- * Farben nach Kalender oder Terminart, Termine ziehen und verlängern, im freien Bereich anlegen, wiederkehrende
- * Termine, Teilnehmer, Bezug zur Bauakte. Einsätze der Planung lassen sich einblenden und ebenfalls verschieben.
+ * Kalender (wie Google Kalender): Tag, 3 Tage, Woche, Mo bis Fr, Monat und Terminübersicht; mehrere Kalender ein- und
+ * ausblenden (gilt auf allen Geräten), Baustellenplanung und Abwesenheiten als Ebenen, Suche, Freigaben, Import,
+ * Abonnements und Google Kalender. Überschneidende Termine stehen nebeneinander, im Monat „+n weitere“ mit Liste.
+ * Änderungen anderer Benutzer erscheinen ohne Neuladen (Ereignisstrom).
  * @namespace estrichone.controller.planning
  */
 export default class Calendar extends BaseController {
 	private views: Record<Exclude<Mode, "agenda">, SinglePlanningCalendarView> | null = null;
 	private occurrences: CalendarOccurrence[] = [];
-	private assignments: AssignmentView[] = [];
+	private overlay: CalendarOverlayItem[] = [];
 	private crews: CrewResponse[] = [];
+	private resources: ResourceResponse[] = [];
 	private loadSeq = 0;
+	private stream: EventSource | null = null;
+	private streamRetry: ReturnType<typeof setTimeout> | undefined;
+	private reloadTimer: ReturnType<typeof setTimeout> | undefined;
+	private popover: ResponsivePopover | null = null;
+	private menu: Menu | null = null;
 
 	onInit(): void {
-		const prefs = readJson<{ colorMode?: string; showAssignments?: boolean; fullDay?: boolean }>(PREFS_KEY, {});
+		const prefs = readJson<{ colorMode?: string; fullDay?: boolean }>(PREFS_KEY, {});
 		this.local({
-			mode: "woche", startDate: new Date(), title: "", busy: false, error: "", appointments: [], agenda: [], calendars: [],
-			colorMode: prefs.colorMode === "kind" ? "kind" : "calendar", showAssignments: prefs.showAssignments !== false, fullDay: prefs.fullDay === true,
-			sidebar: !Device.system.phone,
+			mode: "woche", startDate: new Date(), title: "", busy: false, error: "", notice: "", appointments: [], agenda: [], calendars: [],
+			colorMode: prefs.colorMode === "kind" ? "kind" : "calendar", fullDay: prefs.fullDay === true,
+			sidebar: !Device.system.phone, query: "", searching: false, agendaEmpty: "",
 			legend: Object.values(calendarEventKinds).map((k) => ({ color: k.color, text: k.text })),
+			layers: {
+				planning: { available: false, visible: false, filter: "all", color: "#0B2D5B", filters: [] },
+				absences: { available: false, visible: false, color: "#7A5BA8" },
+			},
 		});
 		const spc = this.byId("spc") as SinglePlanningCalendar;
 		const id = this.createId("");
 		this.views = {
 			tag: new SinglePlanningCalendarDayView(`${id}vDay`, { key: "tag", title: "Tag" }),
+			dreitage: new ThreeDayView(`${id}vThree`, { key: "dreitage", title: "3 Tage" }),
 			woche: new SinglePlanningCalendarWeekView(`${id}vWeek`, { key: "woche", title: "Woche" }),
 			arbeitswoche: new SinglePlanningCalendarWorkWeekView(`${id}vWorkWeek`, { key: "arbeitswoche", title: "Mo bis Fr" }),
 			monat: new SinglePlanningCalendarMonthView(`${id}vMonth`, { key: "monat", title: "Monat" }),
@@ -87,6 +114,9 @@ export default class Calendar extends BaseController {
 	onExit(): void {
 		EventBus.getInstance().unsubscribe("estrichone", "calendarChanged", this.changed, this);
 		EventBus.getInstance().unsubscribe("estrichone", "planningChanged", this.changed, this);
+		this.disconnect();
+		this.popover?.destroy();
+		this.menu?.destroy();
 		for (const view of Object.values(this.views ?? {})) view.destroy();
 	}
 
@@ -99,11 +129,60 @@ export default class Calendar extends BaseController {
 		const next: Mode = mode && modes.includes(mode) ? mode : Device.system.phone ? "agenda" : "woche";
 		m.setProperty("/mode", next);
 		m.setProperty("/startDate", parseDay(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : isoDay(new Date())));
+		const google = match.query.get("google");
+		m.setProperty("/notice", google === "verbunden" ? "Google Kalender ist verbunden. Wählen Sie unter „Google Kalender“, welche Kalender übernommen werden."
+			: google === "fehler" ? "Die Verbindung zu Google ist fehlgeschlagen. Bitte erneut versuchen."
+				: google === "abgelaufen" ? "Die Anmeldung bei Google hat zu lange gedauert. Bitte erneut verbinden."
+					: google === "abgebrochen" ? "Die Anmeldung bei Google wurde abgebrochen." : "");
 		this.applyView(next);
-		void this.load();
+		this.connect();
+		void this.load().then(() => {
+			const open = match.query.get("termin");
+			if (open && /^[0-9a-f-]{36}$/i.test(open)) void openEventDialog({ eventId: open });
+			if (google === "verbunden") void this.onGoogle();
+		});
 	}
 
-	/** Genau eine Ansicht im SinglePlanningCalendar – die Umschaltung (inkl. Agenda) liegt in eigener Hand. */
+	// ---- Live: Änderungen anderer Benutzer ------------------------------------------------------------------
+
+	private connect(): void {
+		if (this.stream || typeof EventSource === "undefined") return;
+		const source = new EventSource(apiUrl("calendar/stream"), { withCredentials: true });
+		this.stream = source;
+		const reload = () => {
+			clearTimeout(this.reloadTimer);
+			// Seite verlassen (Ansichten bleiben erhalten): Strom schließen, beim nächsten Aufruf neu verbinden.
+			if (!this.shown()) {
+				this.disconnect();
+				return;
+			}
+			this.reloadTimer = setTimeout(() => void this.load(), 400);
+		};
+		for (const type of ["event", "calendar", "response"]) source.addEventListener(type, reload);
+		source.onerror = () => {
+			if (source.readyState === EventSource.CLOSED) {
+				this.stream = null;
+				clearTimeout(this.streamRetry);
+				this.streamRetry = setTimeout(() => { if (this.shown()) this.connect(); }, 15_000);
+			}
+		};
+	}
+
+	private shown(): boolean {
+		const dom = this.getView()?.getDomRef() as HTMLElement | null | undefined;
+		return !!dom && dom.isConnected && dom.offsetParent !== null;
+	}
+
+	private disconnect(): void {
+		clearTimeout(this.streamRetry);
+		clearTimeout(this.reloadTimer);
+		this.stream?.close();
+		this.stream = null;
+	}
+
+	// ---- Ansicht und Zeitraum -------------------------------------------------------------------------------
+
+	/** Genau eine Ansicht im SinglePlanningCalendar; die Umschaltung (inkl. Terminübersicht) liegt in eigener Hand. */
 	private applyView(mode: Mode): void {
 		const spc = this.byId("spc") as SinglePlanningCalendar;
 		if (!this.views || mode === "agenda") return;
@@ -111,7 +190,7 @@ export default class Calendar extends BaseController {
 		const current = spc.getViews()[0];
 		if (current !== wanted) {
 			spc.removeAllViews();
-			// removeAllViews() entfernt die Umschalt-Einträge („<Ansicht>--item“) nur, ohne sie zu zerstören – beim erneuten
+			// removeAllViews() entfernt die Umschalt-Einträge („<Ansicht>--item“) nur, ohne sie zu zerstören: beim erneuten
 			// Hinzufügen derselben Ansicht gäbe es sonst eine doppelte ID („duplicate id …vWeek--item“).
 			for (const view of Object.values(this.views)) Element.getElementById(`${view.getId()}--item`)?.destroy();
 			spc.addView(wanted);
@@ -121,11 +200,12 @@ export default class Calendar extends BaseController {
 
 	private anchor(): string { return isoDay(this.model().getProperty("/startDate") as Date); }
 
-	/** Geladener Zeitraum: sichtbare Tage der Ansicht (Monat inkl. angrenzender Wochen, Agenda 30 Tage). */
+	/** Geladener Zeitraum: sichtbare Tage der Ansicht (Monat inkl. angrenzender Wochen, Terminübersicht 30 Tage). */
 	private range(): { from: string; to: string } {
 		const mode = this.model().getProperty("/mode") as Mode;
 		const a = this.anchor();
 		if (mode === "tag") return { from: a, to: a };
+		if (mode === "dreitage") return { from: a, to: addDays(a, 2) };
 		if (mode === "woche" || mode === "arbeitswoche") return { from: mondayOf(a), to: addDays(mondayOf(a), 6) };
 		if (mode === "agenda") return { from: a, to: addDays(a, 29) };
 		const first = `${a.slice(0, 7)}-01`;
@@ -135,7 +215,8 @@ export default class Calendar extends BaseController {
 	}
 
 	private go(values: { ansicht?: Mode; datum?: string }): void {
-		navQuery({ ansicht: values.ansicht ?? String(this.model().getProperty("/mode")), datum: values.datum ?? this.anchor() });
+		this.model().setProperty("/searching", false);
+		navQuery({ ansicht: values.ansicht ?? String(this.model().getProperty("/mode")), datum: values.datum ?? this.anchor(), termin: null, google: null });
 	}
 
 	onMode(e: Event): void {
@@ -153,8 +234,27 @@ export default class Calendar extends BaseController {
 		this.go({ ansicht: "tag", datum: isoDay(e.getParameter("date" as never) as Date) });
 	}
 
+	/** Monat: „+n weitere“ öffnet die Liste aller Einträge des Tages (wie Google Kalender). */
 	onMore(e: Event): void {
-		this.go({ ansicht: "tag", datum: isoDay(e.getParameter("date" as never) as Date) });
+		const date = e.getParameter("date" as never) as Date;
+		const link = e.getParameter("sourceLink" as never) as Control | undefined;
+		const day = isoDay(date);
+		const start = parseDay(day).getTime();
+		const end = start + 86400_000;
+		const items = (this.model().getProperty("/appointments") as Appointment[])
+			.filter((a) => a.start.getTime() < end && a.end.getTime() > start)
+			.sort((x, y) => x.start.getTime() - y.start.getTime());
+		const list = new List({
+			items: items.map((a) => {
+				const allDay = a.start.getHours() === 0 && a.start.getMinutes() === 0 && a.end.getHours() === 0 && a.end.getMinutes() === 0;
+				return new StandardListItem({
+					title: a.title, description: [allDay ? "ganztags" : `${hm(a.start)} bis ${hm(a.end)}`, a.text].filter(Boolean).join(", "),
+					icon: a.icon || "sap-icon://appointment", type: "Active", wrapping: true,
+					press: () => { this.popover?.close(); this.open(a.key, link); },
+				}).addStyleClass("eoMoreItem").data("color", a.color);
+			}),
+		});
+		this.showPopover(dayText(date), [list, new Button({ text: "Tagesansicht öffnen", type: "Transparent", press: () => { this.popover?.close(); this.go({ ansicht: "tag", datum: day }); } })], link);
 	}
 
 	onMiniSelect(e: Event): void {
@@ -167,9 +267,14 @@ export default class Calendar extends BaseController {
 	onAgendaPrev(): void { this.go({ datum: addDays(this.anchor(), -30) }); }
 	onAgendaNext(): void { this.go({ datum: addDays(this.anchor(), 30) }); }
 
+	agendaGroup(context: Context): { key: string; text: string } {
+		const key = String(context.getProperty("dayKey"));
+		return { key, text: dayText(parseDay(key)) };
+	}
+
 	private savePrefs(): void {
 		const m = this.model();
-		writeJson(PREFS_KEY, { colorMode: m.getProperty("/colorMode"), showAssignments: m.getProperty("/showAssignments"), fullDay: m.getProperty("/fullDay") });
+		writeJson(PREFS_KEY, { colorMode: m.getProperty("/colorMode"), fullDay: m.getProperty("/fullDay") });
 	}
 
 	onColorMode(): void {
@@ -177,16 +282,28 @@ export default class Calendar extends BaseController {
 		this.render();
 	}
 
-	onToggleAssignments(): void {
-		this.savePrefs();
-		void this.load();
+	/** Kalender ein- oder ausblenden: gilt für den Benutzer auf allen Geräten. */
+	onToggleCalendar(e: Event): void {
+		const c = (e.getSource() as Control).getBindingContext("view")?.getObject() as CalendarResponse & { visible: boolean };
+		this.render();
+		void put(`calendar/preferences/${c.id}`, { hidden: !c.visible }).catch(() => showToast("Die Einstellung konnte nicht gespeichert werden."));
 	}
 
-	onToggleCalendar(): void {
-		const visible = this.model().getProperty("/calendars") as { id: string; visible: boolean }[];
-		writeJson(HIDDEN_KEY, visible.filter((c) => !c.visible).map((c) => c.id));
-		this.render();
+	onToggleLayer(e: Event): void {
+		const planning = (e.getSource() as Control).getId().endsWith("layerPlanning");
+		const visible = this.model().getProperty(planning ? "/layers/planning/visible" : "/layers/absences/visible") as boolean;
+		void put(`calendar/preferences/${planning ? "layer:planning" : "layer:absences"}`, { hidden: !visible })
+			.then(() => this.load())
+			.catch(() => showToast("Die Einstellung konnte nicht gespeichert werden."));
 	}
+
+	onPlanningFilter(): void {
+		const filter = this.model().getProperty("/layers/planning/filter") as string;
+		void put("calendar/preferences/layer:planning", { filter }).then(() => this.load())
+			.catch(() => showToast("Die Einstellung konnte nicht gespeichert werden."));
+	}
+
+	// ---- Laden und Darstellen ----------------------------------------------------------------------------
 
 	private async load(): Promise<void> {
 		const m = this.model();
@@ -195,18 +312,35 @@ export default class Calendar extends BaseController {
 		m.setProperty("/busy", true);
 		m.setProperty("/error", "");
 		try {
-			const showAssignments = m.getProperty("/showAssignments") === true && session.has("planning.read");
-			const [all, occurrences, lookups] = await Promise.all([
-				calendars(true), get<CalendarOccurrence[]>("calendar/events", { from, to }), planningLookups(),
+			const [all, occurrences, layers, lookups] = await Promise.all([
+				calendars(true), get<CalendarOccurrence[]>("calendar/events", { from, to }),
+				get<CalendarLayer[]>("calendar/layers").catch(() => [] as CalendarLayer[]),
+				planningLookups().catch(() => ({ crews: [] as CrewResponse[], resources: [] as ResourceResponse[] })),
 			]);
-			// Einsätze der Planung: höchstens 62 Tage je Abfrage.
-			const assignments = showAssignments ? (await get<PlanningRange>("planning/range", { from, to: to > addDays(from, 61) ? addDays(from, 61) : to })).assignments : [];
+			const planning = layers.find((l) => l.key === "layer:planning");
+			const absences = layers.find((l) => l.key === "layer:absences");
+			const wantOverlay = (planning?.available && !planning.hidden) || (absences?.available && !absences.hidden);
+			const overlay = wantOverlay ? await get<CalendarOverlay>("calendar/overlay", { from, to }).catch(() => null) : null;
 			if (seq !== this.loadSeq) return;
 			this.occurrences = occurrences;
-			this.assignments = assignments;
+			this.overlay = overlay?.items ?? [];
 			this.crews = lookups.crews;
-			const hidden = new Set(readJson<string[]>(HIDDEN_KEY, []));
-			m.setProperty("/calendars", all.filter((c) => c.isActive).map((c) => ({ ...c, visible: !hidden.has(c.id) })));
+			this.resources = lookups.resources;
+			m.setProperty("/calendars", all.filter((c) => c.isActive).map((c) => ({
+				...c, visible: !c.hidden, displayColor: c.displayColor ?? c.color, kindText: calendarKindText(c),
+			})));
+			const filters = [
+				...(planning?.canSeeAll ? [{ key: "all", text: "Alle Einsätze" }] : []),
+				{ key: "mine", text: "Meine Einsätze" },
+				...(planning?.canSeeAll ? this.crews.filter((c) => c.isActive).map((c) => ({ key: `crew:${c.id}`, text: `Kolonne ${c.name}` })) : []),
+			];
+			m.setProperty("/layers", {
+				planning: {
+					available: !!planning?.available, visible: !!planning && !planning.hidden, filter: overlay?.planningFilter ?? planning?.filter ?? "mine",
+					color: planning?.color ?? "#0B2D5B", filters,
+				},
+				absences: { available: !!absences?.available, visible: !!absences && !absences.hidden, color: absences?.color ?? "#7A5BA8" },
+			});
 		} catch (error) {
 			m.setProperty("/error", (error as Error).message);
 		}
@@ -220,85 +354,178 @@ export default class Calendar extends BaseController {
 		}
 	}
 
-	private colorOf(o: CalendarOccurrence): string {
+	private colorOf(o: CalendarOccurrence, calendarColor: string): string {
 		if (o.color) return o.color;
-		return this.model().getProperty("/colorMode") === "kind" ? calendarEventKinds[o.kind]?.color ?? o.calendarColor : o.calendarColor;
+		return this.model().getProperty("/colorMode") === "kind" ? calendarEventKinds[o.kind]?.color ?? calendarColor : calendarColor;
+	}
+
+	private appointmentOf(o: CalendarOccurrence, colors: Map<string, string>): Appointment {
+		const kind = calendarEventKinds[o.kind];
+		const response = o.myResponse && o.myResponse !== "accepted" ? attendeeResponses[o.myResponse]?.text : null;
+		return {
+			key: `e:${o.eventId}:${o.occurrenceDate ?? ""}:${o.start}`, title: o.title,
+			text: [o.location, o.people.length ? o.people.map((p) => p.name).join(", ") : null, o.bauakteTitle].filter(Boolean).join(", "),
+			start: parseLocal(o.start), end: parseLocal(o.end), color: this.colorOf(o, colors.get(o.calendarId) ?? o.calendarColor),
+			icon: o.isRecurring ? "sap-icon://repost" : kind?.icon ?? "",
+			tooltip: [o.title, o.calendarName, kind?.text, o.location, response ? `Ihre Antwort: ${response}` : null, o.description].filter(Boolean).join("\n"),
+			tentative: o.myResponse === "needsAction" || o.myResponse === "tentative",
+		};
+	}
+
+	private overlayAppointment(i: CalendarOverlayItem): Appointment {
+		const planning = i.layer === "planning";
+		return {
+			key: `o:${i.layer}:${i.id}:${i.day}`, title: i.title, text: i.subtitle ?? "",
+			start: parseLocal(i.start), end: parseLocal(i.end), color: i.color,
+			icon: planning ? "sap-icon://construction" : "sap-icon://general-leave-request",
+			tooltip: [planning ? "Baustellenplanung" : "Abwesenheit", i.title, i.subtitle, i.address, ...i.warnings].filter(Boolean).join("\n"),
+			tentative: false,
+		};
 	}
 
 	private render(): void {
 		const m = this.model();
-		const visible = new Set((m.getProperty("/calendars") as { id: string; visible: boolean }[]).filter((c) => c.visible).map((c) => c.id));
-		const events = this.occurrences.filter((o) => visible.has(o.calendarId));
+		const list = m.getProperty("/calendars") as (CalendarResponse & { visible: boolean; displayColor: string })[];
+		const visible = new Set(list.filter((c) => c.visible).map((c) => c.id));
+		const colors = new Map(list.map((c) => [c.id, c.displayColor]));
 		const appointments = [
-			...events.map((o) => {
-				const kind = calendarEventKinds[o.kind];
-				return {
-					key: `e:${o.eventId}:${o.occurrenceDate ?? ""}:${o.start}`, title: o.title,
-					text: [o.location, o.people.length ? o.people.map((p) => p.name).join(", ") : null, o.bauakteTitle].filter(Boolean).join(", "),
-					start: parseLocal(o.start), end: parseLocal(o.end), color: this.colorOf(o), icon: o.isRecurring ? "sap-icon://repost" : kind?.icon ?? "",
-					tooltip: [o.title, o.calendarName, kind?.text, o.location, o.description].filter(Boolean).join("\n"),
-				};
-			}),
-			...this.assignments.map((a) => {
-				const kind = assignmentKinds[a.kind];
-				const span = assignmentSpan(a);
-				return {
-					key: `a:${a.id}`, title: `${a.bauakteNumber ? `${a.bauakteNumber} ` : ""}${a.bauakteTitle}`,
-					text: [a.activity, a.crewName ?? a.people.map((p) => p.name).join(", ")].filter(Boolean).join(", "),
-					start: span.timed ? span.start : parseDay(a.day), end: span.timed ? span.end : parseDay(addDays(a.day, 1)),
-					color: a.crewColor ?? kind?.color ?? "#0B2D5B", icon: kind?.icon ?? "sap-icon://building",
-					tooltip: ["Einsatz (Planung)", a.activity, a.bauakteAddress, ...a.warnings].filter(Boolean).join("\n"),
-				};
-			}),
+			...this.occurrences.filter((o) => visible.has(o.calendarId)).map((o) => this.appointmentOf(o, colors)),
+			...this.overlay.map((i) => this.overlayAppointment(i)),
 		];
 		m.setProperty("/appointments", appointments);
+		if (m.getProperty("/searching")) return;
 		const mode = m.getProperty("/mode") as Mode;
 		const a = parseDay(this.anchor());
 		m.setProperty("/title", mode === "monat" ? a.toLocaleDateString("de-DE", { month: "long", year: "numeric" })
-			: mode === "agenda" ? `Agenda ab ${a.toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric" })}` : "Terminkalender");
-		m.setProperty("/agenda", appointments.slice().sort((x, y) => x.start.getTime() - y.start.getTime()).map((x) => {
+			: mode === "agenda" ? `Termine ab ${a.toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric" })}` : "Kalender");
+		m.setProperty("/agendaEmpty", "Keine Termine in den nächsten 30 Tagen.");
+		m.setProperty("/agenda", this.agendaRows(appointments));
+	}
+
+	private agendaRows(appointments: Appointment[]): object[] {
+		return appointments.slice().sort((x, y) => x.start.getTime() - y.start.getTime()).map((x) => {
 			const allDay = x.start.getHours() === 0 && x.start.getMinutes() === 0 && x.end.getHours() === 0 && x.end.getMinutes() === 0;
 			return {
 				key: x.key, title: x.title, meta: x.text, color: x.color, icon: x.icon || "sap-icon://appointment", kindText: x.tooltip.split("\n")[1] ?? "",
-				day: x.start.toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" }), time: allDay ? "ganztags" : `${hm(x.start)} bis ${hm(x.end)}`,
+				dayKey: isoDay(x.start), time: allDay ? "ganztags" : `${hm(x.start)} bis ${hm(x.end)}`,
 			};
-		}));
+		});
 	}
 
-	// ---- Termine öffnen, anlegen, verschieben -------------------------------------------------------------------
+	// ---- Suche ------------------------------------------------------------------------------------------
 
-	private parseKey(key: string): { type: string; id: string; occurrence: string | null; start: string | null } {
-		const [type, id, occurrence, ...rest] = key.split(":");
-		return { type, id, occurrence: occurrence || null, start: rest.length ? rest.join(":") : null };
+	async onSearch(): Promise<void> {
+		const m = this.model();
+		const q = String(m.getProperty("/query") ?? "").trim();
+		if (q.length < 2) {
+			this.onEndSearch();
+			return;
+		}
+		m.setProperty("/searching", true);
+		m.setProperty("/busy", true);
+		try {
+			const found = await get<CalendarOccurrence[]>("calendar/search", { q });
+			const list = m.getProperty("/calendars") as (CalendarResponse & { displayColor: string })[];
+			const colors = new Map(list.map((c) => [c.id, c.displayColor]));
+			m.setProperty("/title", `Suchergebnisse für „${q}“`);
+			m.setProperty("/agendaEmpty", "Keine passenden Termine gefunden.");
+			m.setProperty("/agenda", this.agendaRows(found.map((o) => this.appointmentOf(o, colors))));
+		} catch (error) {
+			m.setProperty("/error", (error as Error).message);
+		}
+		m.setProperty("/busy", false);
 	}
 
-	private open(key: string): void {
+	onEndSearch(): void {
+		const m = this.model();
+		m.setProperty("/searching", false);
+		m.setProperty("/query", "");
+		this.render();
+	}
+
+	// ---- Termine öffnen, anlegen, verschieben -------------------------------------------------------------
+
+	private parseKey(key: string): { type: string; id: string; occurrence: string | null; start: string | null; layer: string | null } {
+		const [type, ...rest] = key.split(":");
+		if (type === "o") return { type, layer: rest[0], id: rest[1], occurrence: rest[2] ?? null, start: null };
+		const [id, occurrence, ...time] = rest;
+		return { type, id, occurrence: occurrence || null, start: time.length ? time.join(":") : null, layer: null };
+	}
+
+	private open(key: string, anchor?: Control | HTMLElement): void {
 		const k = this.parseKey(key);
-		if (k.type === "a") {
-			const a = this.assignments.find((x) => x.id === k.id);
-			if (a) void openAssignment(draftOf(a, this.crews));
+		if (k.type === "o") {
+			const item = this.overlay.find((x) => x.id === k.id && x.day === k.occurrence && x.layer === k.layer);
+			if (item) this.openOverlay(item, anchor);
 			return;
 		}
 		void openEventDialog({ eventId: k.id, occurrenceDate: k.occurrence, occurrenceStart: k.start ?? undefined });
+	}
+
+	/** Eintrag der Baustellenplanung bzw. Abwesenheit: nur lesen, mit Sprung in Einsatz oder Bauakte. */
+	private openOverlay(item: CalendarOverlayItem, anchor?: Control | HTMLElement): void {
+		const planning = item.layer === "planning";
+		const start = parseLocal(item.start);
+		const end = parseLocal(item.end);
+		const lines = [
+			item.allDay ? `${dayText(start)}, ganztags` : `${dayText(start)}, ${hm(start)} bis ${hm(end)}`,
+			item.activity, item.crewName ? `Kolonne ${item.crewName}` : null,
+			item.people.length ? `Personen: ${item.people.map((p) => p.name).join(", ")}` : null,
+			item.resources.length ? `Geräte und Fahrzeuge: ${item.resources.join(", ")}` : null,
+			item.address, item.notes, ...item.warnings,
+		].filter(Boolean) as string[];
+		const buttons: Button[] = [];
+		if (planning && item.bauakteId) {
+			buttons.push(new Button({ text: "Bauakte öffnen", icon: "sap-icon://folder-full", press: () => { this.popover?.close(); navTo(`/bauakten/${item.bauakteId}`); } }));
+		}
+		if (planning && session.has("planning.read")) {
+			buttons.push(new Button({
+				text: session.has("planning.manage") ? "Einsatz bearbeiten" : "Einsatz ansehen", icon: "sap-icon://edit",
+				press: async () => {
+					this.popover?.close();
+					const range = await get<PlanningRange>("planning/range", { from: item.day, to: item.day }).catch(() => null);
+					const a = range?.assignments.find((x) => x.id === item.id);
+					if (a) await openAssignment(draftOf(a, this.crews));
+					else navTo(`/planung?ansicht=tag&datum=${item.day}`);
+				},
+			}));
+		}
+		this.showPopover(planning ? "Baustellenplanung" : "Abwesenheit", [
+			new Text({ text: item.title }).addStyleClass("eoStrong"),
+			...lines.map((l) => new Text({ text: l })),
+			...(buttons.length ? [new VBox({ items: buttons }).addStyleClass("sapUiSmallMarginTop")] : []),
+		], anchor);
+	}
+
+	private showPopover(title: string, content: Control[], anchor?: Control | HTMLElement): void {
+		this.popover?.destroy();
+		this.popover = new ResponsivePopover({
+			title, contentWidth: "22rem", placement: "Auto", showHeader: true,
+			content: [new VBox({ items: content }).addStyleClass("sapUiSmallMargin")],
+			afterClose: () => { /* bleibt bis zum nächsten Öffnen bestehen */ },
+		});
+		this.getView()?.addDependent(this.popover);
+		const target = anchor ?? (this.byId("spc") as Control);
+		this.popover.openBy(target);
 	}
 
 	onSelect(e: Event): void {
 		const appointment = e.getParameter("appointment" as never) as CalendarAppointment | null;
 		if (!appointment) return;
 		appointment.setSelected(false);
-		this.open(appointment.getKey());
+		this.open(appointment.getKey(), (appointment.getDomRef() as HTMLElement | null) ?? undefined);
 	}
 
 	onAgendaPress(e: Event): void {
-		const item = (e.getSource() as Control).getBindingContext("view")?.getObject() as { key: string };
-		this.open(item.key);
+		const source = e.getSource() as Control;
+		const item = source.getBindingContext("view")?.getObject() as { key: string };
+		this.open(item.key, source);
 	}
 
 	onNew(): void {
 		const start = new Date();
 		start.setMinutes(0, 0, 0);
-		// Nächste volle Stunde, aber im sichtbaren Bereich (6–21 Uhr) und am selben Tag – sonst erschiene der neue
-		// Termin abends bzw. Sonntagnacht außerhalb der Ansicht (nächster Tag/nächste Woche).
+		// Nächste volle Stunde, aber im sichtbaren Bereich (6 bis 21 Uhr) und am selben Tag.
 		start.setHours(Math.min(Math.max(start.getHours() + 1, 8), 17));
 		const day = parseDay(this.anchor());
 		if (isoDay(day) !== isoDay(new Date())) start.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
@@ -333,20 +560,9 @@ export default class Calendar extends BaseController {
 	private async move(key: string, start: Date, end: Date): Promise<void> {
 		const k = this.parseKey(key);
 		const allDay = start.getHours() === 0 && start.getMinutes() === 0 && end.getHours() === 0 && end.getMinutes() === 0 && end > start;
-		if (k.type === "a") {
-			const a = this.assignments.find((x) => x.id === k.id);
-			if (!a || !session.has("planning.manage")) {
-				showToast("Einsätze plant das Büro.");
-				this.render();
-				return;
-			}
-			const pad = (n: number) => String(n).padStart(2, "0");
-			const t = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
-			const saved = await this.run(() => post<AssignmentView>(`planning/assignments/${a.id}/move`, {
-				day: isoDay(start), startTime: allDay ? null : t(start), endTime: allDay || isoDay(end) !== isoDay(start) ? null : t(end),
-			}));
-			if (saved?.warnings.length) showToast(`Verschoben. ${saved.warnings.join(" ")}`);
-			calendarChanged();
+		if (k.type === "o") {
+			showToast("Einsätze und Abwesenheiten werden in der Planung geändert.");
+			this.render();
 			return;
 		}
 		const o = this.occurrences.find((x) => x.eventId === k.id && x.start === k.start);
@@ -365,59 +581,115 @@ export default class Calendar extends BaseController {
 			scope = chosen;
 		}
 		const ok = await this.run(() => post(`calendar/events/${o.eventId}/move`, {
-			start: localIso(start), end: localIso(end), allDay: allDay || (o.allDay && this.model().getProperty("/mode") === "monat"), occurrenceDate: o.occurrenceDate, scope,
+			start: localIso(start), end: localIso(end), allDay: allDay || (o.allDay && this.model().getProperty("/mode") === "monat"),
+			occurrenceDate: o.occurrenceDate, scope, expectedVersion: o.version,
 		}));
 		if (ok) {
 			showToast(`„${o.title}“ verschoben`);
 			calendarChanged();
 		} else {
-			this.render();
+			void this.load();
 		}
 	}
 
-	// ---- Kalender verwalten ---------------------------------------------------------------------------------------
+	// ---- Kalender verwalten ---------------------------------------------------------------------------------
 
 	onAddCalendar(): void { void this.editCalendar(null); }
 
-	onEditCalendar(e: Event): void {
-		const c = (e.getSource() as Control).getBindingContext("view")?.getObject() as CalendarResponse;
-		void this.editCalendar(c);
+	onCalendarMenu(e: Event): void {
+		const button = e.getSource() as Control;
+		const c = button.getBindingContext("view")?.getObject() as CalendarResponse;
+		const manage = c.access === "manage" || (c.access === undefined && c.canEdit);
+		this.menu?.destroy();
+		this.menu = new Menu({
+			title: c.name,
+			items: [
+				new MenuItem({ text: "Nur diesen Kalender anzeigen", icon: "sap-icon://show", press: () => void this.onlyThis(c) }),
+				new MenuItem({ text: "Eigene Farbe", icon: "sap-icon://palette", press: () => void this.ownColor(c) }),
+				...(manage ? [
+					new MenuItem({ text: "Bearbeiten", icon: "sap-icon://edit", press: () => void this.editCalendar(c) }),
+					new MenuItem({ text: "Freigeben", icon: "sap-icon://share-2", press: () => void openSharesDialog(c) }),
+				] : []),
+				...(c.canEdit ? [new MenuItem({ text: "Termine importieren", icon: "sap-icon://upload", press: () => void openImportDialog(this.allCalendars(), c.id) })] : []),
+				new MenuItem({ text: "Abonnieren", icon: "sap-icon://chain-link", press: () => void openFeedsDialog(this.allCalendars()) }),
+			],
+		});
+		this.getView()?.addDependent(this.menu);
+		this.menu.openBy(button, false);
+	}
+
+	private allCalendars(): CalendarResponse[] { return this.model().getProperty("/calendars") as CalendarResponse[]; }
+
+	private async onlyThis(c: CalendarResponse): Promise<void> {
+		const list = this.model().getProperty("/calendars") as (CalendarResponse & { visible: boolean })[];
+		for (const x of list) x.visible = x.id === c.id;
+		this.model().refresh(true);
+		this.render();
+		await Promise.all(list.map((x) => put(`calendar/preferences/${x.id}`, { hidden: x.id !== c.id }).catch(() => undefined)));
+	}
+
+	private async ownColor(c: CalendarResponse): Promise<void> {
+		const result = await openForm<unknown>({
+			title: `Farbe für ${c.name}`, width: "24rem",
+			intro: "Die Farbe gilt nur für Sie, auf allen Geräten.",
+			initial: { color: c.displayColor ?? c.color },
+			fields: [{ key: "color", label: "Farbe", type: "select", required: true, options: [{ key: c.color, text: "Farbe des Kalenders" }, ...palette.filter((p) => p.key !== c.color)] }],
+			submit: (v) => put(`calendar/preferences/${c.id}`, v.color === c.color ? { resetColor: true } : { color: v.color }),
+		});
+		if (result) void this.load();
 	}
 
 	private async editCalendar(c: CalendarResponse | null): Promise<void> {
-		const canShared = session.has("planning.manage");
+		const admin = session.has("calendar.admin") || session.has("planning.manage");
+		const kinds = [
+			{ key: "personal", text: "Persönlich" },
+			...(admin ? [{ key: "shared", text: "Firma oder Team" }, { key: "crew", text: "Kolonne" }, { key: "resource", text: "Fahrzeug oder Gerät" }] : []),
+		];
 		const result = await openForm<CalendarResponse>({
-			title: c ? "Kalender bearbeiten" : "Kalender hinzufügen", width: "30rem",
-			initial: c ? { ...c } : { kind: canShared ? "shared" : "personal", color: palette[Math.floor(Math.random() * palette.length)].key, sortOrder: 0 },
+			title: c ? "Kalender bearbeiten" : "Kalender hinzufügen", width: "32rem",
+			initial: c ? { ...c, crewId: c.crewId ?? "", resourceId: c.resourceId ?? "", restricted: !!c.restricted }
+				: { kind: "personal", color: palette[Math.floor(Math.random() * palette.length)].key, sortOrder: 0, crewId: "", resourceId: "", restricted: false },
 			fields: [
-				{ key: "name", label: "Name", required: true, maxLength: 100, placeholder: "z. B. Kundentermine, Werkstatt" },
-				...(c ? [] : [{ key: "kind", label: "Art", type: "segmented" as const, options: [
-					...(canShared ? [{ key: "shared", text: "Gemeinsam (Firma)" }] : []), { key: "personal", text: "Persönlich" }] }]),
+				{ key: "name", label: "Name", required: true, maxLength: 100, placeholder: "z. B. Büro, Fahrzeuge, Termine Kunden" },
+				...(c ? [] : [{ key: "kind", label: "Art", type: "select" as const, required: true, options: kinds }]),
+				{ key: "crewId", label: "Kolonne", type: "select", options: [{ key: "", text: "Bitte wählen" }, ...this.crews.filter((x) => x.isActive).map((x) => ({ key: x.id, text: x.name }))],
+					help: "Nur bei Art Kolonne: Mitglieder sehen den Kalender immer.",
+					validate: (v, all) => (all.kind ?? c?.kind) === "crew" && !v ? "Bitte eine Kolonne wählen." : null },
+				{ key: "resourceId", label: "Fahrzeug oder Gerät", type: "select", options: [{ key: "", text: "Bitte wählen" }, ...this.resources.filter((x) => x.isActive).map((x) => ({ key: x.id, text: x.name }))],
+					help: "Nur bei Art Fahrzeug oder Gerät.",
+					validate: (v, all) => (all.kind ?? c?.kind) === "resource" && !v ? "Bitte ein Fahrzeug oder Gerät wählen." : null },
 				{ key: "color", label: "Farbe", type: "select", required: true, options: palette },
+				{ key: "restricted", label: "Nur für Freigegebene sichtbar", type: "switch", help: "Nicht bei persönlichen Kalendern; diese sehen ohnehin nur Freigegebene." },
 				{ key: "description", label: "Beschreibung", type: "textarea", rows: 2, maxLength: 500 },
 				{ key: "sortOrder", label: "Reihenfolge", type: "integer", min: 0, max: 999 },
 			],
-			leftButton: c ? (dialog) => {
-				const b = new Button({
-					text: "Löschen", type: "Reject", icon: "sap-icon://delete",
-					press: async () => {
-						if (!(await this.confirm(`Kalender „${c.name}“ mit allen Terminen löschen?`, { action: "Löschen", danger: true }))) return;
-						const ok = await this.run(async () => { await del(`calendar/calendars/${c.id}`); return true; });
-						if (ok) {
-							dialog.close();
-							calendarChanged();
-						}
-					},
+			leftButton: c && (c.access === "manage" || c.canEdit) ? (dialog) => new Button({
+				text: "Löschen", type: "Reject", icon: "sap-icon://delete",
+				press: async () => {
+					if (!(await this.confirm(`Kalender „${c.name}“ mit allen Terminen löschen?`, { action: "Löschen", danger: true }))) return;
+					const ok = await this.run(async () => { await del(`calendar/calendars/${c.id}`); return true; });
+					if (ok) {
+						dialog.close();
+						calendarChanged();
+					}
+				},
+			}) : undefined,
+			submit: (v) => {
+				const kind = String(c?.kind ?? v.kind ?? "personal");
+				return put<CalendarResponse>(`calendar/calendars/${c?.id ?? uuidv7()}`, {
+					name: v.name, description: v.description || null, color: v.color, kind, sortOrder: v.sortOrder ?? 0, isActive: true,
+					crewId: kind === "crew" ? v.crewId || null : null, resourceId: kind === "resource" ? v.resourceId || null : null,
+					restricted: kind !== "personal" && v.restricted === true,
 				});
-				return b;
-			} : undefined,
-			submit: (v) => put<CalendarResponse>(`calendar/calendars/${c?.id ?? uuidv7()}`, {
-				name: v.name, description: v.description || null, color: v.color, kind: c?.kind ?? v.kind ?? "personal", sortOrder: v.sortOrder ?? 0, isActive: true,
-			}),
+			},
 		});
 		if (result) {
 			this.toast("Kalender gespeichert");
 			calendarChanged();
 		}
 	}
+
+	onImport(): void { void openImportDialog(this.allCalendars()); }
+	onFeeds(): void { void openFeedsDialog(this.allCalendars()); }
+	async onGoogle(): Promise<void> { await openGoogleDialog(this.allCalendars()); }
 }

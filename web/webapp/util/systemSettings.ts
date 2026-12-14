@@ -43,9 +43,8 @@ export interface SystemSettings {
 		showCompanyLogo: boolean; showEstrichOneLogo: boolean; accentColor: string; footerText: string | null; photosPerRow: number;
 		/** Briefbogen: Logo rechts oben, Absenderzeile, Fußzeilenspalten Kontakt, Steuerdaten und Bankverbindung (leer: Spalte entfällt). */
 		logoRight?: boolean; showSenderLine?: boolean; fax?: string | null; vatId?: string | null; taxNumber?: string | null;
+		registerCourt?: string | null; registerNumber?: string | null; managingDirectors?: string | null;
 		bankName?: string | null; iban?: string | null; bic?: string | null;
-		/** Fußzeile der Formulare: Handelsregister und Geschäftsführung (leer: entfällt). */
-		register?: string | null; managingDirectors?: string | null;
 	};
 	/** Abschaltbare Module (Einstellungen › Module); Ändern über PUT settings/modules. */
 	modules: Record<string, boolean>;

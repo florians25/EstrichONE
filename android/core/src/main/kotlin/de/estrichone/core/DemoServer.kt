@@ -32,6 +32,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private val fuel = DemoFuel()
     private val requests = DemoRequests()
     private val planning = DemoPlanning()
+    private val calendar = DemoCalendar(DemoData.USER_ID)
 
     /** Störungen vorführen (Menü „Demo“). */
     @Volatile var backupDown = false
@@ -123,8 +124,8 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
                     "createdAt" to ApiDate.format(now.minusSeconds(86_400)), "lastSeenAt" to ApiDate.format(now.minusSeconds(7200)), "current" to false))
             path == "auth/two-factor" -> 200 to json("enabled" to false, "recoveryCodesRemaining" to 0, "requiredByPolicy" to false)
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "notes.write", "files.upload", "work.edit",
-                "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage",
-                "invoices.read", "invoices.assign", "lexware.open", "materials.request") + (if (itAgent) listOf("helpdesk.agent") else emptyList())
+                "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage", "calendar.read", "calendar.edit",
+                "invoices.read", "invoices.assign", "lexware.open", "materials.request", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
                 "modules" to listOf(mapOf("key" to "lexware", "enabled" to true, "core" to false)))
@@ -150,6 +151,10 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             parts.size == 3 && parts[0] == "files" && parts[2] == "content" -> (uploaded[parts[1]] ?: content(parts[1]))?.let { 200 to it }
                 ?: problem(404, "NOT_FOUND", "Datei nicht gefunden")
             path.startsWith("bauakten/") && path.endsWith("/members/me") -> 200 to emptyList<String>()
+            // Per E-Mail senden: Empfänger, Vorlagen und Anhänge wie vom Server; die Demo sendet nichts.
+            parts.size == 4 && parts[0] == "bauakten" && parts[2] == "mail" && parts[3] == "compose" -> 200 to DemoData.mailCompose()
+            parts.size == 3 && parts[0] == "bauakten" && parts[2] == "mail" && method == "POST" ->
+                200 to json("outcome" to "queued", "mailId" to EstrichOneApi.newId())
             // Lexware Office (nur lesend): Daten des verknüpften Kontakts und Belege der Bauakte, Beleg-PDF, Prüfung beim Anlegen.
             parts.size == 3 && parts[0] == "bauakten" && parts[2] == "lexware" -> 200 to DemoData.lexware(parts[1])
             parts.size == 4 && parts[0] == "bauakten" && parts[2] == "lexware" && parts[3] == "candidates" -> 200 to DemoData.lexwareCandidates(parts[1])
@@ -171,6 +176,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "planning/mine" -> 200 to DemoData.myPlanning(LocalDate.parse(query["from"] ?: LocalDate.now(Dates.zone).toString()))
             path.startsWith("planning/dispatch/") -> 200 to DemoData.dispatch(parts.last())
             path == "planning/today" -> 200 to planning.today(query["day"] ?: LocalDate.now(Dates.zone).toString())
+            path.startsWith("calendar/") -> calendar.handle(method, path, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path.startsWith("planning/") -> planning.handle(method, parts, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path == "system/notices" -> 200 to if (maintenance) json("announcements" to emptyList<String>(), "maintenance" to mapOf("active" to true,
                 "message" to "Update auf Version 1.1. EstrichONE ist in Kürze wieder verfügbar.", "startsAt" to ApiDate.format(now.minusSeconds(120)),
@@ -228,6 +234,10 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             val type = op.str("type") ?: ""
             if (type.startsWith("materialRequestLine.")) {
                 requests.apply(type, (op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
+                return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1)
+            }
+            if (type.startsWith("calendarEvent.")) {
+                calendar.apply(type, (op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
                 return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1)
             }
             if (type == "fuelReceipt.create") {

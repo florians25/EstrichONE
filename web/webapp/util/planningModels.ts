@@ -9,7 +9,9 @@ export interface ResourceRef { id: string; name: string; kind: "vehicle" | "pump
 
 // ---- Kalender -----------------------------------------------------------------------------------------------------
 
-export type CalendarKind = "shared" | "personal";
+export type CalendarKind = "shared" | "personal" | "crew" | "resource";
+export type CalendarAccess = "none" | "read" | "edit" | "manage";
+export type AttendeeResponse = "needsAction" | "accepted" | "tentative" | "declined";
 export type CalendarEventKind =
 	| "appointment" | "meeting" | "customerAppointment" | "siteVisit" | "delivery" | "vacation" | "training" | "private" | "other";
 export type RecurrenceFrequency = "none" | "daily" | "weekly" | "monthly" | "yearly";
@@ -19,6 +21,8 @@ export type CalendarEditScope = "series" | "occurrence" | "following";
 export interface CalendarResponse {
 	id: string; name: string; description: string | null; color: string; kind: CalendarKind; ownerUserId: string | null;
 	sortOrder: number; isActive: boolean; canEdit: boolean; version: number;
+	access?: CalendarAccess; hidden?: boolean; displayColor?: string | null; ownerName?: string | null; crewId?: string | null;
+	resourceId?: string | null; restricted?: boolean; shareCount?: number;
 }
 
 export interface RecurrenceRule { frequency: RecurrenceFrequency; interval: number; weekdays: Weekday[] | null; until: string | null; count: number | null }
@@ -28,13 +32,76 @@ export interface CalendarOccurrence {
 	description: string | null; kind: CalendarEventKind; color: string | null; calendarId: string; calendarName: string; calendarColor: string;
 	isRecurring: boolean; canEdit: boolean; participants: PersonRef[]; crews: CrewRef[]; people: PersonRef[];
 	bauakteId: string | null; bauakteNumber: string | null; bauakteTitle: string | null; version: number;
+	myResponse?: AttendeeResponse | null; externalAttendeeCount?: number; reminderMinutes?: number[] | null;
 }
 
 export interface CalendarEventDetail {
 	id: string; calendarId: string; title: string; location: string | null; description: string | null; kind: CalendarEventKind; color: string | null;
 	allDay: boolean; start: string; end: string; participantUserIds: string[]; crewIds: string[]; bauakteId: string | null; recurrence: RecurrenceRule;
 	exceptionDates: string[]; seriesId: string | null; canEdit: boolean; version: number;
+	attendees?: CalendarAttendee[] | null; externalAttendees?: string[] | null; reminderMinutes?: number[] | null; myResponse?: AttendeeResponse | null;
+	createdBy?: PersonRef | null; updatedBy?: PersonRef | null; updatedAt?: string | null; calendarName?: string | null; calendarColor?: string | null;
+	bauakteNumber?: string | null; bauakteTitle?: string | null; notice?: string | null; iCalUid?: string | null;
 }
+
+export interface CalendarAttendee { userId: string; name: string; response: AttendeeResponse; respondedAt: string | null }
+
+/** Ebene im Kalender: Baustellenplanung bzw. Abwesenheiten. */
+export interface CalendarLayer {
+	key: string; name: string; color: string; hidden: boolean; filter: string | null; available: boolean; canSeeAll: boolean; hint: string | null;
+}
+
+export interface CalendarOverlayItem {
+	layer: "planning" | "absences"; id: string; title: string; subtitle: string | null; day: string; start: string; end: string; allDay: boolean; color: string;
+	bauakteId: string | null; bauakteNumber: string | null; bauakteTitle: string | null; address: string | null; crewId: string | null; crewName: string | null;
+	people: PersonRef[]; resources: string[]; activity: string | null; kind: string | null; mine: boolean; warnings: string[]; notes: string | null;
+}
+
+export interface CalendarOverlay {
+	from: string; to: string; planningFilter: string; planningAvailable: boolean; absencesAvailable: boolean; items: CalendarOverlayItem[];
+	holidays: { date: string; name: string }[];
+}
+
+export type CalendarPrincipalType = "user" | "role" | "crew";
+export interface CalendarShareEntry { principalType: CalendarPrincipalType; principalId: string; access: CalendarAccess; name?: string | null }
+
+export interface CalendarFeed { id: string; calendarId: string | null; layer: string | null; name: string; createdAt: string; lastAccessAt: string | null; url: string | null }
+
+export type CalendarImportStatus = "new" | "update" | "unchanged" | "skipped";
+export interface CalendarImportItem {
+	uid: string; title: string; start: string; end: string; allDay: boolean; recurrence: string | null; location: string | null; status: CalendarImportStatus;
+	warning: string | null; existingEventId: string | null;
+}
+export interface CalendarImportPreview { name: string | null; new: number; update: number; unchanged: number; skipped: number; items: CalendarImportItem[]; warnings: string[] }
+export interface CalendarImportResult { created: number; updated: number; unchanged: number; skipped: number; warnings: string[] }
+
+export type GoogleSyncMode = "import" | "twoWay";
+export interface GoogleCalendarLink {
+	id: string; googleCalendarId: string; name: string; targetCalendarId: string; targetCalendarName: string | null; mode: GoogleSyncMode;
+	lastSyncAt: string | null; lastError: string | null; imported: number; exported: number;
+}
+export interface GoogleCalendarStatus {
+	available: boolean; connected: boolean; email: string | null; connectedAt: string | null; lastSyncAt: string | null; lastError: string | null;
+	links: GoogleCalendarLink[];
+}
+export interface GoogleCalendarEntry { id: string; name: string; color: string | null; primary: boolean; writable: boolean; linkedCalendarId: string | null; mode: GoogleSyncMode | null }
+export interface GoogleCalendarSettings { configured: boolean; enabled: boolean; clientId: string | null; secretSet: boolean; redirectUri: string; connectedUsers: number }
+
+/** Antworten auf Einladungen. */
+export const attendeeResponses: Record<AttendeeResponse, { text: string; icon: string; state: "None" | "Success" | "Warning" | "Error" }> = {
+	needsAction: { text: "Offen", icon: "sap-icon://pending", state: "None" },
+	accepted: { text: "Zugesagt", icon: "sap-icon://accept", state: "Success" },
+	tentative: { text: "Vielleicht", icon: "sap-icon://question-mark", state: "Warning" },
+	declined: { text: "Abgesagt", icon: "sap-icon://decline", state: "Error" },
+};
+
+/** Vorschläge für Erinnerungen (Minuten vor Beginn). */
+export const reminderOptions: { key: string; text: string }[] = [
+	{ key: "0", text: "Zu Beginn" }, { key: "5", text: "5 Minuten vorher" }, { key: "10", text: "10 Minuten vorher" },
+	{ key: "15", text: "15 Minuten vorher" }, { key: "30", text: "30 Minuten vorher" }, { key: "60", text: "1 Stunde vorher" },
+	{ key: "120", text: "2 Stunden vorher" }, { key: "1440", text: "1 Tag vorher" }, { key: "2880", text: "2 Tage vorher" },
+	{ key: "10080", text: "1 Woche vorher" },
+];
 
 // ---- Wer fährt wohin --------------------------------------------------------------------------------------------
 

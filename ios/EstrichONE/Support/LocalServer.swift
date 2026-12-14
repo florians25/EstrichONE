@@ -49,6 +49,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
     private lazy var requests = DemoRequests()
     /// Stundenzettel im Demomodus.
     private lazy var timesheets = DemoTimesheets()
+    /// Kalender im Demomodus.
+    private lazy var calendarDemo = DemoCalendar(userId: currentUserId)
 
     init(serverInfoStatus: Int, serverInfoBody: String, password: String, newDeviceStatus: String, demo: DemoContent? = nil) {
         self.serverInfoStatus = serverInfoStatus
@@ -277,6 +279,12 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
                 if type == "fuelReceipt.create", demo != nil {
                     entity = fuel.add(id: entityId, payload: entity)
                 }
+                if type.hasPrefix("calendarEvent."), demo != nil {
+                    let result = calendarDemo.apply(type: type, id: entityId, payload: operation["payload"] as? [String: Any] ?? [:])
+                    var reply: [String: Any] = ["opId": operation["opId"] ?? "", "status": "applied", "version": 1]
+                    if !result.isEmpty { reply["entity"] = result }
+                    return reply
+                }
                 if type.hasPrefix("materialRequestLine."), demo != nil {
                     requests.apply(type: type, id: entityId, payload: entity)
                     return ["opId": operation["opId"] ?? "", "status": "applied", "version": 1]
@@ -385,7 +393,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
-                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open"])
+                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit"])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }
@@ -420,6 +428,20 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             case (5, "rating"): return helpdesk.rate(parts[3].lowercased(), body: body).map { json(200, $0) } ?? problem(404, "NOT_FOUND", "Nicht gefunden")
             default: return problem(404, "NOT_FOUND", "Nicht gefunden")
             }
+        case "/api/v1/calendar/calendars" where demo != nil:
+            return json(200, calendarDemo.calendarList())
+        case "/api/v1/calendar/layers" where demo != nil:
+            return json(200, calendarDemo.layers())
+        case "/api/v1/calendar/events" where demo != nil:
+            return json(200, calendarDemo.eventList())
+        case "/api/v1/calendar/overlay" where demo != nil:
+            return json(200, calendarDemo.overlay())
+        case let preferencePath where demo != nil && preferencePath.hasPrefix("/api/v1/calendar/preferences/"):
+            calendarDemo.savePreference(String(preferencePath.dropFirst("/api/v1/calendar/preferences/".count)), body: body)
+            return (204, "")
+        case let eventPath where demo != nil && method == "GET" && eventPath.hasPrefix("/api/v1/calendar/events/"):
+            return calendarDemo.detail(String(eventPath.dropFirst("/api/v1/calendar/events/".count)).lowercased()).map { json(200, $0) }
+                ?? problem(404, "NOT_FOUND", "Termin nicht gefunden")
         case "/api/v1/fuel-receipts/options" where demo != nil:
             return json(200, fuel.options())
         case "/api/v1/fuel-receipts/mine" where demo != nil:
@@ -570,6 +592,13 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if path.hasSuffix("/lexware/plan") {
             return demoSalesPlan(path)
         }
+        if path.hasSuffix("/mail/compose") {
+            return demoMailCompose()
+        }
+        if path.hasSuffix("/mail") {
+            // Die Demo sendet nichts.
+            return json(200, ["outcome": "queued", "mailId": UUID().uuidString.lowercased(), "message": NSNull()])
+        }
         if path.hasSuffix("/lexware/candidates") {
             return demoVoucherCandidates()
         }
@@ -673,6 +702,32 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             path.hasSuffix("/catalog") ? requests.catalog() : requests.list(bauakteId: bauakte)
         }
         return ((try? JSONSerialization.data(withJSONObject: payload)) ?? Data("[]".utf8), response)
+    }
+
+    /// „Per E-Mail senden“ in der Demo: Kunde, Beteiligte, Vorlagen und Anhänge wie vom Server (Beispieldaten).
+    private func demoMailCompose() -> (Int, String) {
+        let body = "Sehr geehrte Frau Schneider,\n\nanbei erhalten Sie die Unterlagen zum Bauvorhaben EFH Schneider, Neubau:\n\n{{dokumente}}\n\n"
+            + "Bei Fragen erreichen Sie uns gerne.\n\nMit freundlichen Grüßen"
+        return json(200, [
+            "configured": true, "transport": "graph", "senderAddress": "buero@estrichbau-demo.example", "hint": NSNull(),
+            "recipients": [
+                ["name": "Sabine Schneider", "address": "s.schneider@example.org", "source": "Kunde", "preselected": true],
+                ["name": "Anna Lechner", "address": "lechner@architekten.example", "source": "Architektin", "preselected": false],
+                ["name": "Thomas Weber", "address": "weber@haustechnik.example", "source": "Heizungsbauer", "preselected": false],
+            ],
+            "attachments": [
+                ["key": "report:bauakte", "name": "Bauakte als PDF (aktueller Stand, mit Fotos)", "group": "Neu erzeugen", "sizeBytes": NSNull()],
+                ["key": "report:diary", "name": "Bautagebuch-Bericht (aktueller Stand)", "group": "Neu erzeugen", "sizeBytes": NSNull()],
+                ["key": "file:demo-abnahme", "name": "Abnahmeprotokoll EG.pdf", "group": "Protokolle", "sizeBytes": 248_000],
+                ["key": "file:demo-plan", "name": "Grundriss EG.pdf", "group": "Pläne", "sizeBytes": 1_240_000],
+            ],
+            "templates": [
+                ["key": "customer.documents", "name": "Unterlagen zum Bauvorhaben", "subject": "Unterlagen zum Bauvorhaben EFH Schneider, Neubau", "body": body],
+                ["key": "customer.message", "name": "Nachricht zum Bauvorhaben", "subject": "Bauvorhaben EFH Schneider, Neubau",
+                 "body": "Sehr geehrte Frau Schneider,\n\n\n\nMit freundlichen Grüßen"],
+            ],
+            "defaultTemplateKey": "customer.documents", "userEmail": "m.huber@estrichbau-demo.example", "canEditOwnSignature": true,
+        ])
     }
 
     private func json(_ status: Int, _ object: Any) -> (Int, String) {

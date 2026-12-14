@@ -44,12 +44,52 @@ export interface BackupTargetDto {
 }
 
 export type MailSecurity = "startTls" | "sslOnConnect" | "none";
-export type MailStatus = "queued" | "sent" | "failed";
+export type MailStatus = "queued" | "sent" | "failed" | "skipped";
+export type MailTransport = "smtp" | "graph";
+export type MailGraphAuth = "secret" | "certificate";
+
+export interface AutomaticMailTypeDto { key: string; name: string; description: string; enabled: boolean }
 
 export interface MailSettingsDto {
 	configured: boolean; enabled: boolean; host: string; port: number; security: MailSecurity; userName: string | null; hasPassword: boolean;
 	fromAddress: string; fromName: string | null; replyTo: string | null; lastTestAt: string | null; lastTestOk: boolean | null;
 	lastTestError: string | null;
+	transport: MailTransport; graphTenantId: string | null; graphClientId: string | null; graphAuth: MailGraphAuth; hasGraphSecret: boolean;
+	hasGraphCertificate: boolean; graphMailbox: string | null; graphSaveToSentItems: boolean; automaticCustomerMails: boolean;
+	automaticTypes: AutomaticMailTypeDto[];
+}
+
+export interface GraphConnectionTestResult { ok: boolean; error: string | null; tokenOk: boolean; mailSendGranted: boolean; roles: string[]; hint: string | null }
+
+export interface MailPlaceholderDto { key: string; description: string }
+
+export interface MailSignatureDto {
+	enabled: boolean; text: string; html: string; logo: boolean; allowUserSignatures: boolean; customized: boolean; defaultText: string; defaultHtml: string;
+	placeholders: MailPlaceholderDto[];
+}
+
+export interface MyMailSignatureDto {
+	allowed: boolean; customized: boolean; text: string; html: string; companyText: string; companyHtml: string; placeholders: MailPlaceholderDto[];
+}
+
+export interface MailSignaturePreview { text: string; html: string }
+
+export interface MailRecipientOption { name: string; address: string; source: string; preselected: boolean }
+export interface MailAttachmentOption { key: string; name: string; group: string; sizeBytes: number | null; createdAt: string | null }
+export interface CustomerMailTemplateOption { key: string; name: string; subject: string; body: string }
+
+export interface CustomerMailCompose {
+	configured: boolean; transport: MailTransport | null; senderAddress: string | null; hint: string | null; recipients: MailRecipientOption[];
+	attachments: MailAttachmentOption[]; templates: CustomerMailTemplateOption[]; defaultTemplateKey: string; userEmail: string | null;
+	canEditOwnSignature: boolean;
+}
+
+export interface CustomerMailPreview { subject: string; html: string; text: string }
+export interface CustomerMailSendResponse { outcome: "queued" | "notConfigured" | "automaticDisabled" | "invalid"; mailId: string | null; message: string | null }
+
+export interface CustomerMailHistoryItem {
+	id: string; createdAt: string; to: string; cc: string | null; subject: string; status: MailStatus; attempts: number; sentAt: string | null;
+	error: string | null; attachmentNames: string | null; senderName: string | null; canRetry: boolean; category: string | null; automatic: boolean;
 }
 
 export interface TestMailResult { ok: boolean; error: string | null; at: string }
@@ -59,6 +99,7 @@ export interface MailTemplateDto { key: string; name: string; subject: string; b
 export interface MailLogItem {
 	id: string; createdAt: string; to: string; subject: string; templateKey: string | null; category: string | null; relatedEntity: string | null;
 	status: MailStatus; attempts: number; sentAt: string | null; error: string | null; attachmentNames: string | null;
+	cc?: string | null; bauakteId?: string | null; automaticType?: string | null;
 }
 
 export const triggerText: Record<ArchiveTrigger, string> = {
