@@ -61,6 +61,10 @@ export interface LexwareSettings {
 	/** Neue Materialien in Lexware Office als Ware anlegen (nur nach dem Einschalten angelegte). */
 	materialCreateInLexware?: boolean;
 	materialSyncStatus?: LexwareMaterialSyncStatus | null;
+	/** Konfliktregel des Kundenabgleichs: Lexware Office hat Vorrang (Vorgabe) oder Abweichung zur Entscheidung. */
+	conflictRule?: ConflictRule;
+	/** Nächtlicher Kundenabgleich mit Vorrang für Lexware Office. */
+	nightly?: LexwareNightlyStatus | null;
 	/** Richtung des Änderungsabgleichs verknüpfter Kunden. */
 	changeSync: ChangeSync;
 	lastChangeSyncAt: string | null;
@@ -425,6 +429,45 @@ export function customerSyncStand(status: LexwareCustomerSyncStatus | null | und
 }
 
 /** Nächster geplanter Lauf und Stand der lokalen Kontaktliste. */
+export type ConflictRule = "lexware" | "decide";
+
+/** Nächtlicher Kundenabgleich (Uhrzeit „HH:mm“, Europe/Berlin). */
+export interface LexwareNightlyStatus {
+	enabled: boolean;
+	at: string;
+	lastAt: string | null;
+	lastResult: string | null;
+	lastError: string | null;
+	nextAt: string | null;
+}
+
+export const conflictRuleOptions: { key: ConflictRule; text: string }[] = [
+	{ key: "lexware", text: "Lexware Office hat Vorrang" },
+	{ key: "decide", text: "Abweichung zur Entscheidung anzeigen" },
+];
+
+/** Erklärung der Konfliktregel. */
+export function conflictRuleHelp(rule: ConflictRule | undefined): string {
+	return rule === "decide"
+		? "Ändern beide Seiten dasselbe Feld unterschiedlich, überschreibt EstrichONE nichts. Der Unterschied steht im Kundenabgleich unter „Abweichungen“ zur Entscheidung."
+		: "Ändern beide Seiten dasselbe Feld unterschiedlich, gilt der Wert aus Lexware Office und wird in EstrichONE übernommen.";
+}
+
+/** Uhrzeit „HH:mm“ (00:00 bis 23:59). */
+export function validNightlyAt(value: string | null | undefined): boolean {
+	return /^([01]?\d|2[0-3]):[0-5]\d$/.test(String(value ?? "").trim());
+}
+
+/** Stand des nächtlichen Abgleichs als Satz. */
+export function nightlyStand(n: LexwareNightlyStatus | null | undefined, at: (iso: string) => string): { text: string; state: "None" | "Error" } {
+	if (!n) return { text: "", state: "None" };
+	if (n.lastError) return { text: `Letzter nächtlicher Abgleich fehlgeschlagen: ${n.lastError}`, state: "Error" };
+	const parts: string[] = [];
+	if (n.lastAt) parts.push(`Letzter nächtlicher Abgleich ${at(n.lastAt)}${n.lastResult ? `: ${n.lastResult}` : ""}`);
+	if (n.enabled && n.nextAt) parts.push(`Nächster Lauf ${at(n.nextAt)}`);
+	return { text: parts.join(". "), state: "None" };
+}
+
 export function customerSyncNext(status: LexwareCustomerSyncStatus | null | undefined, at: (iso: string) => string): string {
 	if (!status) return "";
 	const parts: string[] = [];

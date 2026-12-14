@@ -37,7 +37,13 @@ public sealed record LexwareSettingsResponse(
     int CatalogItems = 0, int ArticlesWithDeviations = 0, bool StatusOnQuotationAccepted = true, bool StatusOnInvoicesPaid = true,
     LexwareTaxTypesResponse? TaxTypes = null, bool AutoAssign = true, bool AutoAssignSingleOpen = false,
     LexwareCustomerSync CustomerSync = LexwareCustomerSync.Immediate, bool ImportNewContacts = false, LexwareCustomerSyncStatus? CustomerSyncStatus = null,
-    LexwareMaterialSync MaterialSync = LexwareMaterialSync.Off, bool MaterialCreateInLexware = false, LexwareMaterialSyncStatus? MaterialSyncStatus = null);
+    LexwareMaterialSync MaterialSync = LexwareMaterialSync.Off, bool MaterialCreateInLexware = false, LexwareMaterialSyncStatus? MaterialSyncStatus = null,
+    LexwareConflictRule ConflictRule = LexwareConflictRule.Lexware, LexwareNightlyStatus? Nightly = null);
+
+/// <summary>Nächtlicher Kundenabgleich (Lexware Office hat Vorrang).</summary>
+/// <param name="At">Uhrzeit „HH:mm“, Ortszeit Europe/Berlin.</param>
+/// <param name="NextAt">Nächster geplanter Lauf (ohne Angabe: keiner geplant).</param>
+public sealed record LexwareNightlyStatus(bool Enabled, string At, DateTimeOffset? LastAt, string? LastResult, string? LastError, DateTimeOffset? NextAt);
 
 /// <summary>Erlaubte Steuerarten laut Lexware Office (Einstellungen › Lexware Office).</summary>
 /// <param name="SmallBusiness">Kleinunternehmer nach § 19 UStG laut <c>GET /v1/profile</c> (<c>null</c>: nicht geliefert bzw. noch nicht geprüft).</param>
@@ -59,13 +65,17 @@ public sealed record LexwareTaxTypeRejectionResponse(string VoucherType, string 
 /// <param name="ImportNewContacts">Neue Kontakte aus Lexware Office beim Kundenabgleich als Kunden übernehmen; ohne Angabe unverändert.</param>
 /// <param name="MaterialSync">Materialabgleich (aus, alle 2 Stunden, sofort bei Änderungen); ohne Angabe unverändert.</param>
 /// <param name="MaterialCreateInLexware">Neue Materialien ohne Treffer in Lexware Office anlegen (ab dem Einschalten); ohne Angabe unverändert.</param>
+/// <param name="ConflictRule">Konfliktregel des Kundenabgleichs: <c>lexware</c> (Lexware Office hat Vorrang) oder <c>decide</c>; ohne Angabe unverändert.</param>
+/// <param name="NightlyReconcile">Nächtlicher Kundenabgleich mit Vorrang für Lexware Office; ohne Angabe unverändert.</param>
+/// <param name="NightlyAt">Uhrzeit des nächtlichen Abgleichs „HH:mm“ (Europe/Berlin); ohne Angabe unverändert.</param>
 /// <param name="StatusOnQuotationAccepted">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
 /// <param name="StatusOnInvoicesPaid">Veraltet, ohne Wirkung: Die Regeln stehen in den Einstellungen unter bauakte.autoPhase.</param>
 public sealed record SaveLexwareSettingsRequest(
     [property: MaxLength(500)] string? ApiKey = null, bool ClearApiKey = false, [property: MaxLength(LexwareSettingsRow.MaxUrl)] string? BaseUrl = null,
     long? Version = null, bool? NewCustomersSync = null, LexwareChangeSync? ChangeSync = null, bool? AutoCreate = null, LexwareArticleSync? ArticleSync = null,
     bool? StatusOnQuotationAccepted = null, bool? StatusOnInvoicesPaid = null, bool? AutoAssign = null, bool? AutoAssignSingleOpen = null,
-    LexwareCustomerSync? CustomerSync = null, bool? ImportNewContacts = null, LexwareMaterialSync? MaterialSync = null, bool? MaterialCreateInLexware = null);
+    LexwareCustomerSync? CustomerSync = null, bool? ImportNewContacts = null, LexwareMaterialSync? MaterialSync = null, bool? MaterialCreateInLexware = null,
+    LexwareConflictRule? ConflictRule = null, bool? NightlyReconcile = null, [property: MaxLength(5)] string? NightlyAt = null);
 
 public sealed record LexwareTestResponse(bool Ok, string? OrganizationName, string? Error, DateTimeOffset At);
 
@@ -504,8 +514,12 @@ internal static class LexwareEndpoints
             await db.Set<CatalogItem>().CountAsync(c => c.DeviationCount > 0, cancellationToken), row.StatusOnQuotationAccepted, row.StatusOnInvoicesPaid,
             TaxTypes(LexwareTaxTypes.State(row)), row.AutoAssign, row.AutoAssignSingleOpen, row.CustomerSync, row.ImportNewContacts,
             await CustomerSyncStatusAsync(lexware, row, cancellationToken), row.MaterialSync, row.MaterialCreateInLexware,
-            await LexwareMaterialEndpoints.BuildStatusAsync(lexware, row, cancellationToken));
+            await LexwareMaterialEndpoints.BuildStatusAsync(lexware, row, cancellationToken), row.ConflictRule, NightlyStatus(lexware, row));
     }
+
+    internal static LexwareNightlyStatus NightlyStatus(LexwareService lexware, LexwareSettingsRow row) =>
+        new(row.NightlyReconcile, LexwareNightly.Format(row.NightlyAt), row.LastNightlyAt, row.LastNightlyResult, row.LastNightlyError,
+            row.NightlyReconcile && row.Configured ? LexwareNightly.Next(lexware.Clock.GetUtcNow(), row.NightlyAt) : null);
 
     internal static async Task<LexwareCustomerSyncStatus> CustomerSyncStatusAsync(LexwareService lexware, LexwareSettingsRow row,
         CancellationToken cancellationToken)
@@ -638,6 +652,25 @@ internal static class LexwareEndpoints
 
         row.CustomerSync = customerSync;
         row.ImportNewContacts = request.ImportNewContacts ?? row.ImportNewContacts;
+        var conflictRule = request.ConflictRule ?? row.ConflictRule;
+        if (!Enum.IsDefined(conflictRule))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: Tag,
+                detail: "Die Konfliktregel ist unbekannt.", extensions: Code("LEXWARE_INVALID_CONFLICT_RULE"));
+        }
+
+        row.ConflictRule = conflictRule;
+        row.NightlyReconcile = request.NightlyReconcile ?? row.NightlyReconcile;
+        if (request.NightlyAt is not null)
+        {
+            if (!LexwareNightly.TryParse(request.NightlyAt, out var nightlyAt))
+            {
+                return TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: Tag,
+                    detail: "Bitte die Uhrzeit des nächtlichen Abgleichs als HH:MM angeben, z. B. 02:30.", extensions: Code("LEXWARE_INVALID_NIGHTLY_AT"));
+            }
+
+            row.NightlyAt = nightlyAt;
+        }
         var materialSync = request.MaterialSync ?? row.MaterialSync;
         if (!Enum.IsDefined(materialSync))
         {
@@ -676,6 +709,8 @@ internal static class LexwareEndpoints
             ["statusOnQuotationAccepted"] = row.StatusOnQuotationAccepted ? "ja" : "nein", ["statusOnInvoicesPaid"] = row.StatusOnInvoicesPaid ? "ja" : "nein",
             ["customerSync"] = row.CustomerSync.ToString(), ["importNewContacts"] = row.ImportNewContacts ? "ja" : "nein",
             ["materialSync"] = row.MaterialSync.ToString(), ["materialCreateInLexware"] = row.MaterialCreateInLexware ? "ja" : "nein",
+            ["conflictRule"] = row.ConflictRule.ToString(), ["nightlyReconcile"] = row.NightlyReconcile ? "ja" : "nein",
+            ["nightlyAt"] = LexwareNightly.Format(row.NightlyAt),
         });
         if (keepExisting)
         {

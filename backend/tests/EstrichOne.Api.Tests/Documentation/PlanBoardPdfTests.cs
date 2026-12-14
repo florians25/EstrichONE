@@ -87,20 +87,20 @@ public sealed class PlanBoardPdfTests
         PlanBoardAssert.Grid(pdf, "r117-plantafel-volle-zelle", "Kolonne", ["Mo", "21.12."]);
     }
 
-    /// <summary>Tageseinteilung (eine breite Spalte): Baustellenbedingungen ausgeschrieben, nicht erfasster Strom bleibt sichtbar.</summary>
+    /// <summary>Plantafel mit einem Tag (breite Spalte, z. B. Arbeitsplan eines Tages): Baustellenbedingungen ausgeschrieben, nicht erfasster Strom bleibt sichtbar.</summary>
     [Fact]
     public void DayBoard_ShowsSiteConditionsInFull()
     {
         var lanes = new List<PlanBoardLane> { new("Kolonne 1", [Card(Monday, 0), Card(Monday, 1)], new Dictionary<DateOnly, string>()) };
         var pdf = PlanBoardPdf.Render(Board(lanes, days: 1) with { AllDays = true }, Company);
-        var text = PdfText.Of(pdf, "r117-tageseinteilung-bedingungen");
+        var text = PdfText.Of(pdf, "r117-plantafel-tag-bedingungen");
         foreach (var expected in new[] { "Zugang zum Gebäude: Schlüssel beim Nachbarn", "Anlieferung: kein Sattelzug, Zufahrt nur bis 7,5 t",
             "Wasser vor Ort: ja, Außenhahn Garage", "Strom vor Ort: nicht erfasst", "Anton Ahorn, Bruno Birke" })
         {
             text.ShouldContain(expected);
         }
 
-        PlanBoardAssert.Grid(pdf, "r117-tageseinteilung-bedingungen", "Kolonne", ["Mo", "21.12."]);
+        PlanBoardAssert.Grid(pdf, "r117-plantafel-tag-bedingungen", "Kolonne", ["Mo", "21.12."]);
     }
 
     /// <summary>Viele Kolonnen über mehrere Seiten (A4 und A3): Rasterkopf und laufende Kopfzeile mit Stand auf jeder Seite, Logo nur auf Seite 1.</summary>

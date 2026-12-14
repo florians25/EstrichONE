@@ -246,6 +246,7 @@ public sealed class LexwareMaterialSyncTests(PostgresFixture postgres) : IAsyncL
         (created.Unit, created.SalesPrice, created.Description, created.Price).ShouldBe(("m", 0.85m, "Rolle 50 m", null));
         created.Number.ShouldNotBeNullOrEmpty();
         created.Number.ShouldNotBe("RD-8"); // Materialnummer immer aus dem Nummernkreis
+        created.ArticleNumber.ShouldBe("RD-8"); // Artikelnummer aus Lexware Office
 
         // Nochmals übernehmen legt nichts doppelt an; die Dublette wird verknüpft.
         var again = await SendAsync<LexwareMaterialImportResult>(HttpMethod.Post, $"{Materials}/import", new
@@ -292,19 +293,73 @@ public sealed class LexwareMaterialSyncTests(PostgresFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task Number_FillsOnlyEmptyArticleNumber_NeverTakenFromLexware()
+    public async Task ArticleNumber_SyncsBothWays_MaterialNumberStaysFromNumberRange()
     {
         var (material, article) = await LinkedPairAsync();
         var number = (await MaterialAsync(material)).Number;
-        _lexware.Articles[article]["articleNumber"]!.GetValue<string>().ShouldBe("M-100"); // vorhandene Artikelnummer bleibt
+        await SyncAsync();
+        // Die Artikelnummer aus Lexware Office steht im Materialstamm als Artikelnummer; die Materialnummer bleibt.
+        (await MaterialAsync(material)).ArticleNumber.ShouldBe("M-100");
+        (await MaterialAsync(material)).Number.ShouldBe(number);
+
         _lexware.EditArticle(article, a => a["articleNumber"] = "Z-9");
         await SyncAsync();
+        (await MaterialAsync(material)).ArticleNumber.ShouldBe("Z-9");
         (await MaterialAsync(material)).Number.ShouldBe(number);
         (await SendAsync<LexwareMaterialState>(HttpMethod.Get, $"{Materials}/{material}")).State.ShouldBe("synced");
 
+        // Änderung in EstrichONE geht nach Lexware Office.
+        await SendAsync<MaterialResponse>(HttpMethod.Put, $"/api/v1/materials/{material}", new
+        {
+            id = material, name = "Zementestrich CT-C25 Sackware", articleNumber = "Z-10", category = "screed", unit = "Sack", price = 4.10m,
+            sales = new { salesPrice = 7.90m, taxRate = 19m },
+        });
+        await SyncAsync();
+        _lexware.Articles[article]["articleNumber"]!.GetValue<string>().ShouldBe("Z-10");
+
+        // Auf beiden Seiten leer: Die Materialnummer wird eingetragen.
         _lexware.EditArticle(article, a => a["articleNumber"] = null);
         await SyncAsync();
         _lexware.Articles[article]["articleNumber"]!.GetValue<string>().ShouldBe(number);
+        (await MaterialAsync(material)).ArticleNumber.ShouldBe(number);
+    }
+
+    [Fact]
+    public async Task Description_KeepsLineBreaks_FromHtmlAndCrLf()
+    {
+        var article = _lexware.AddArticle("Dämmplatte EPS 040", "PRODUCT", "D-40", 9.50m, 19m, "m²",
+            description: "Format 100 x 50 cm\r\nStärke 40 mm<br/>WLG 040\r\n\r\n\r\nNur trocken lagern  ");
+        var preview = await SendAsync<LexwareMaterialPreview>(HttpMethod.Get, $"{Materials}/import/preview?refresh=true");
+        preview.Items.ShouldContain(i => i.Article.Id == article);
+        var import = await SendAsync<LexwareMaterialImportResult>(HttpMethod.Post, $"{Materials}/import", new
+        {
+            items = new[] { new { lexwareArticleId = article, action = "create" } },
+        });
+        import.Created.ShouldBe(1);
+        var created = (await SendAsync<List<MaterialResponse>>(HttpMethod.Get, "/api/v1/materials")).Single(m => m.Name == "Dämmplatte EPS 040");
+        created.Description.ShouldBe("Format 100 x 50 cm\nStärke 40 mm\nWLG 040\n\nNur trocken lagern");
+        created.ArticleNumber.ShouldBe("D-40");
+
+        // Gleicher Text mit anderen Zeilenenden gilt als gleich: keine Abweichung, nichts wird geschrieben.
+        _lexware.EditArticle(article, a => a["description"] = "Format 100 x 50 cm\nStärke 40 mm\nWLG 040\n\nNur trocken lagern");
+        var calls = _lexware.Calls.Count(c => c.Method == "PUT");
+        await SyncAsync();
+        _lexware.Calls.Count(c => c.Method == "PUT").ShouldBe(calls);
+        (await SendAsync<LexwareMaterialState>(HttpMethod.Get, $"{Materials}/{created.Id}")).State.ShouldBe("synced");
+
+        // Mehrzeilige Änderung in Lexware Office kommt mit Zeilenumbrüchen an.
+        _lexware.EditArticle(article, a => a["description"] = "Zeile eins\nZeile zwei");
+        await SyncAsync();
+        (await MaterialAsync(created.Id)).Description.ShouldBe("Zeile eins\nZeile zwei");
+
+        // Und umgekehrt: Zeilenumbrüche aus EstrichONE gehen unverändert nach Lexware Office.
+        await SendAsync<MaterialResponse>(HttpMethod.Put, $"/api/v1/materials/{created.Id}", new
+        {
+            id = created.Id, name = "Dämmplatte EPS 040", articleNumber = "D-40", category = "other", unit = "m²",
+            sales = new { description = "Zeile eins\nZeile zwei\nZeile drei", salesPrice = 9.50m, taxRate = 19m },
+        });
+        await SyncAsync();
+        _lexware.Articles[article]["description"]!.GetValue<string>().ShouldBe("Zeile eins\nZeile zwei\nZeile drei");
     }
 
     [Fact]

@@ -56,7 +56,7 @@
 										<core:Item key="{view>key}" text="{view>text}"/>
 									</Select>
 									<Text id="lxCustomerSyncHelp" text="{view>/customerSyncHelp}"/>
-									<Text text="Neue und geänderte Kontakte aus Lexware Office kommen beim Abgleich nach EstrichONE, angelegte und geänderte Kunden aus EstrichONE nach Lexware Office. Ändert nur eine Seite ein Feld, gilt diese Änderung. Ändern beide Seiten dasselbe Feld unterschiedlich, entscheiden Sie im Kundenabgleich. Gelöscht oder archiviert wird nie etwas, weder in EstrichONE noch in Lexware Office. Listen, Suche und die Prüfung beim Anlegen lesen die abgeglichene Kontaktliste in EstrichONE und sind dadurch schneller."/>
+									<Text text="Neue und geänderte Kontakte aus Lexware Office kommen beim Abgleich nach EstrichONE, angelegte und geänderte Kunden aus EstrichONE nach Lexware Office. Ändert nur eine Seite ein Feld, gilt diese Änderung. Ändern beide Seiten dasselbe Feld unterschiedlich, gilt die Konfliktregel (Vorgabe: Lexware Office hat Vorrang). Gelöscht oder archiviert wird nie etwas, weder in EstrichONE noch in Lexware Office. Listen, Suche und die Prüfung beim Anlegen lesen die abgeglichene Kontaktliste in EstrichONE und sind dadurch schneller."/>
 									<HBox alignItems="Center" wrap="Wrap" renderType="Bare" class="sapUiTinyMarginTop">
 										<ObjectStatus id="lxCustomerSyncStand" text="{view>/customerSyncStand/text}" state="{view>/customerSyncStand/state}"
 											icon="{= ${view>/syncStatus/running} ? 'sap-icon://synchronize' : '' }" visible="{= !!${view>/customerSyncStand/text} }" class="sapUiSmallMarginEnd"/>
@@ -64,6 +64,24 @@
 											enabled="{= ${view>/s/moduleEnabled} === true &amp;&amp; ${view>/s/hasApiKey} === true &amp;&amp; ${view>/syncStatus/running} !== true }"/>
 									</HBox>
 									<Text id="lxCustomerSyncNext" text="{view>/customerSyncNext}" visible="{= !!${view>/customerSyncNext} }" class="eoMuted"/>
+								</VBox>
+								<Label text="Bei Konflikten" labelFor="lxConflictRule"/>
+								<VBox>
+									<Select id="lxConflictRule" selectedKey="{view>/s/conflictRule}" items="{view>/conflictRuleOptions}" width="24rem">
+										<core:Item key="{view>key}" text="{view>text}"/>
+									</Select>
+									<Text id="lxConflictRuleHelp" text="{view>/conflictRuleHelp}"/>
+								</VBox>
+								<Label text="Nächtlicher Kundenabgleich" labelFor="lxNightly"/>
+								<VBox>
+									<HBox alignItems="Center" wrap="Wrap" renderType="Bare">
+										<Switch id="lxNightly" state="{view>/s/nightly/enabled}" customTextOn=" " customTextOff=" " class="sapUiSmallMarginEnd"/>
+										<Label text="Uhrzeit" labelFor="lxNightlyAt" class="sapUiTinyMarginEnd"/>
+										<TimePicker id="lxNightlyAt" value="{view>/nightlyAt}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem"
+											enabled="{= ${view>/s/nightly/enabled} !== false }" placeholder="02:30"/>
+									</HBox>
+									<Text text="Jede Nacht gleicht EstrichONE alle verknüpften Kunden vollständig mit Lexware Office ab. Dabei hat Lexware Office immer Vorrang: Unterschiedliche Werte der abgeglichenen Felder werden aus Lexware Office übernommen, auch offene Abweichungen. Gelöscht wird nie ein Kunde. Das Ergebnis steht im Protokoll. Die Uhrzeit gilt in deutscher Zeit."/>
+									<ObjectStatus id="lxNightlyStand" text="{view>/nightlyStand/text}" state="{view>/nightlyStand/state}" visible="{= !!${view>/nightlyStand/text} }"/>
 								</VBox>
 								<Label text="Neue Kontakte aus Lexware Office übernehmen" labelFor="lxImportNew"/>
 								<VBox>

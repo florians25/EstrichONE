@@ -146,10 +146,38 @@ internal static class ContactEndpoints
     /// <summary>Höchstzahl Kunden je Abruf der Liste.</summary>
     internal const int MaxListLimit = 10000;
 
-    private static async Task<Ok<List<ContactResponse>>> SearchAsync(EstrichOneDbContext db, CancellationToken cancellationToken,
-        [FromQuery] string? search = null, [FromQuery] int? limit = null, [FromQuery] ContactKind? kind = null, [FromQuery] string? sort = null,
+    /// <summary>
+    /// Art aus der Abfrage (<c>company</c>, <c>person</c>, ohne Rücksicht auf Groß- und Kleinschreibung). Die Bindung eines
+    /// Enum-Parameters durch ASP.NET Core unterscheidet Groß- und Kleinschreibung: <c>kind=company</c> aus dem Filter
+    /// „Firmen“ wurde mit 400 abgewiesen. Deshalb wird der Wert hier selbst gelesen.
+    /// </summary>
+    internal static bool TryKind(string? value, out ContactKind? kind)
+    {
+        kind = null;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        if (!int.TryParse(value, out _) && Enum.TryParse<ContactKind>(value.Trim(), ignoreCase: true, out var parsed))
+        {
+            kind = parsed;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static async Task<Results<Ok<List<ContactResponse>>, ProblemHttpResult>> SearchAsync(EstrichOneDbContext db, CancellationToken cancellationToken,
+        [FromQuery] string? search = null, [FromQuery] int? limit = null, [FromQuery(Name = "kind")] string? kindText = null, [FromQuery] string? sort = null,
         [FromQuery] string? status = null)
     {
+        if (!TryKind(kindText, out var kind))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Ungültige Art",
+                detail: "Der Filter kind erlaubt nur company (Firmen) oder person (Privat).", extensions: new Dictionary<string, object?> { ["code"] = "INVALID_KIND" });
+        }
+
         var query = db.Set<Contact>().AsNoTracking();
         // Archivierte Kunden erscheinen nur auf Wunsch (Filter „Archivierte anzeigen“), nie in Auswahllisten.
         query = status switch

@@ -102,6 +102,20 @@ Lexware-Oberfläche (`AppBaseUrl`), Abstände des Änderungsabgleichs (`ChangePo
 15 min, `ChangeSyncPause` 5 min), Versuche bei Versionskonflikt (`UpdateAttempts` 3) und der Weg zum Beleg-PDF
 (`VoucherDocumentRoute`: `Auto`, `File`, `Document`).
 
+Konfliktregel und nächtlicher Abgleich stehen in `lexware_settings` (Einstellungen der Oberfläche): `conflict_rule`
+(`Lexware` = Lexware Office hat Vorrang, Vorgabe; `Decide` = Abweichung zur Entscheidung) gilt im Dreiwege-Abgleich
+(`LexwareContactSync.Merge`) nur für Felder mit abgeglichenem Stand, die beide Seiten geändert haben, und nur, wenn die
+Richtung Änderungen aus Lexware Office zulässt. Der nächtliche Abgleich (`nightly_reconcile`, Vorgabe an; `nightly_at`,
+Vorgabe 02:30 Europe/Berlin, Nachholen bis 3 Stunden) ruft `LexwareCustomerSyncService.RunAsync(nightly: true)` auf:
+alle verknüpften Kunden, auch mit offenen Abweichungen und unabhängig von Grundeinstellung und Richtung, mit
+`reconcile`: jeder abweichende Wert kommt aus Lexware Office; ein leerer Wert aus Lexware Office ersetzt nur einen
+abgeglichenen Wert, ein nie abgeglichener Wert nur in EstrichONE bleibt Abweichung und wird nicht übertragen. Ergebnis in `last_nightly_*` und als Protokolleintrag `lexware.customers_reconciled`.
+
+Artikel und Materialstamm: Beschreibungen werden mehrzeilig verglichen und übernommen (`LexwareArticleRules.MultiLine`:
+`\r\n` und `<br>` zu `\n`, Absätze `<p>` zu Leerzeile, Leerzeichen am Zeilenende entfernt), alle übrigen Felder wie bisher
+ohne Mehrfachleerzeichen. Die Artikelnummer in Lexware Office entspricht der Artikelnummer des Materials (Dreiwege-Abgleich);
+sind beide leer, trägt der Abgleich die Materialnummer ein.
+
 ## Verwendete Endpunkte von Lexware Office
 
 Basis-URL `https://api.lexware.io` (früher `https://api.lexoffice.io`, weiterhin einstellbar). Kopfzeilen:

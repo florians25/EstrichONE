@@ -209,6 +209,8 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
     [Fact]
     public async Task ConflictRule_OneSidedChangesWin_BothSidedChangesWaitForDecision()
     {
+        // Konfliktregel „Abweichung zur Entscheidung“: beidseitige Änderungen bleiben offen.
+        await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { conflictRule = "decide" });
         var (customer, lexware) = await LinkedPairAsync();
         await SyncAsync();
 

@@ -45,7 +45,7 @@ internal static class PickingListForm
     public static byte[] Render(PickingSheet sheet)
     {
         var (document, section) = MaterialForm.Create("Kommissionierliste", Subtitle, sheet.Company, sheet.Date is null ? null : $"Ladetag {sheet.Date}");
-        MaterialForm.Head(section, sheet.Company, Title, Subtitle);
+        MaterialForm.Head(section, sheet.Company, Title, Subtitle, [new("Ladetag", sheet.Date, Highlight: true)]);
         var positions = sheet.Blocks.Sum(b => b.Items.Count);
         MaterialForm.Fields(section,
         [
@@ -58,10 +58,10 @@ internal static class PickingListForm
             }.Where(v => !string.IsNullOrWhiteSpace(v)))),
         ]);
 
-        foreach (var block in sheet.Blocks)
+        for (var i = 0; i < sheet.Blocks.Count; i++)
         {
             MaterialForm.Space(section, 12);
-            Block(section, block);
+            Block(section, sheet.Blocks[i], $"BAUAKTE {i + 1} VON {sheet.Blocks.Count}");
         }
 
         if (sheet.Blocks.Count == 0)
@@ -72,8 +72,6 @@ internal static class PickingListForm
         else
         {
             MaterialForm.Space(section, 14);
-            MaterialForm.Heading(section.AddParagraph("ZUSAMMENSTELLUNG (GESAMTMENGE JE MATERIAL ÜBER ALLE BAUAKTEN)"), 8);
-            MaterialForm.Space(section, 2);
             Summary(section, sheet.Blocks);
         }
 
@@ -86,10 +84,11 @@ internal static class PickingListForm
     /// Block einer Bauakte als eine Tabelle: Kopfzeilen mit den Angaben der Bauakte und den Spaltenüberschriften gelten als Tabellenkopf. Sie
     /// werden auf Folgeseiten wiederholt und nie von den Positionen getrennt.
     /// </summary>
-    private static void Block(Section section, PickingBlock block)
+    private static void Block(Section section, PickingBlock block, string title)
     {
         var table = MaterialForm.Table(section, Columns);
         table.LeftPadding = Unit.FromPoint(4);
+        MaterialForm.TitleBar(table, title);
         var left = Columns[0].Width + Columns[1].Width - 0.3;
         var right = Columns.Skip(2).Sum(c => c.Width) - 0.3;
         var first = InfoRow(table);
@@ -155,6 +154,7 @@ internal static class PickingListForm
             .Select(g => (First: g.First().Item, Total: g.Sum(x => x.Item.Quantity), Blocks: g.Select(x => x.Block).Distinct().Count()))
             .ToList();
         var table = MaterialForm.Table(section, SummaryColumns);
+        MaterialForm.TitleBar(table, "ZUSAMMENSTELLUNG (GESAMTMENGE JE MATERIAL ÜBER ALLE BAUAKTEN)");
         MaterialForm.ColumnHead(table, SummaryColumns);
         var number = 0;
         foreach (var (item, total, count) in groups)

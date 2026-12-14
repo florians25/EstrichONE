@@ -5482,6 +5482,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Both")
                         .HasColumnName("change_sync");
 
+                    b.Property<string>("ConflictRule")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Lexware")
+                        .HasColumnName("conflict_rule");
+
                     b.Property<string>("ContactsMirrorStamp")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -5553,6 +5561,20 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("last_material_sync_result");
 
+                    b.Property<DateTimeOffset?>("LastNightlyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_nightly_at");
+
+                    b.Property<string>("LastNightlyError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("last_nightly_error");
+
+                    b.Property<string>("LastNightlyResult")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_nightly_result");
+
                     b.Property<DateTimeOffset?>("LastTestAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_test_at");
@@ -5585,6 +5607,18 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                     b.Property<bool>("NewCustomersSync")
                         .HasColumnType("boolean")
                         .HasColumnName("new_customers_sync");
+
+                    b.Property<TimeOnly>("NightlyAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time without time zone")
+                        .HasDefaultValue(new TimeOnly(2, 30, 0))
+                        .HasColumnName("nightly_at");
+
+                    b.Property<bool>("NightlyReconcile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("nightly_reconcile");
 
                     b.Property<string>("OrganizationId")
                         .HasMaxLength(100)

@@ -45,5 +45,5 @@ internal sealed class MaterialLexware(EstrichOneDbContext db, INumberRanges numb
     }
 
     private static MaterialLexwareItem Item(Material m) =>
-        new(m.Id, m.Name, m.Number, m.Unit, m.Description, m.SalesPrice, m.TaxRate, m.IsActive, m.CreatedAt, m.UpdatedAt);
+        new(m.Id, m.Name, m.Number, m.Unit, m.Description, m.SalesPrice, m.TaxRate, m.IsActive, m.CreatedAt, m.UpdatedAt, m.ArticleNumber);
 }

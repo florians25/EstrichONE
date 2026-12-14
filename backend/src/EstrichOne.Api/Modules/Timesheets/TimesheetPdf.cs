@@ -42,6 +42,7 @@ internal static class TimesheetPdf
     {
         var (document, section) = PdfReport.Create($"Arbeitszeitnachweis {sheet.MonthTitle}", "Stundenzettel", company, landscape: true);
         AddSheet(section, company, sheet);
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 
@@ -97,6 +98,7 @@ internal static class TimesheetPdf
             AddSheet(section, company, s);
         }
 
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 
