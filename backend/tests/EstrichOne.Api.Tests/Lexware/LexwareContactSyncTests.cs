@@ -181,4 +181,67 @@ public sealed class LexwareContactSyncTests
         company.BillingAddress.ShouldBe(new ContactAddress("Buchhaltung", "Postfach 7", "83001", "Kolbermoor"));
         (company.Street, company.City).ShouldBe(("Neuweg 2", "Rosenheim"));
     }
+
+    [Fact]
+    public void ConflictRuleLexware_BothChanged_LexwareWins_OnlyWithKnownBaselineAndPull()
+    {
+        var local = Fields(street: "Neuweg 2", email: "neu@huber.example");
+        var remote = Fields(street: "Neuer Weg 2", city: "Kolbermoor");
+        var result = LexwareContactSync.Merge(Fields(), local, remote, LexwareChangeSync.Both, rule: LexwareConflictRule.Lexware);
+        result.ToEstrichOne.ShouldBe(new Dictionary<string, string?>
+        {
+            [LexwareSyncFields.Street] = "Neuer Weg 2", [LexwareSyncFields.City] = "Kolbermoor",
+        });
+        result.ToLexware.ShouldBe(new Dictionary<string, string?> { [LexwareSyncFields.Email] = "neu@huber.example" }); // nur lokal geändert
+        result.Deviations.ShouldBeEmpty();
+        result.Baseline[LexwareSyncFields.Street].ShouldBe("Neuer Weg 2");
+
+        // Erstabgleich (ohne Stand) und Richtung nur nach Lexware Office: weiterhin Abweichung, nichts überschrieben.
+        LexwareContactSync.Merge(null, local, remote, LexwareChangeSync.Both, rule: LexwareConflictRule.Lexware).ToEstrichOne.ShouldBeEmpty();
+        LexwareContactSync.Merge(Fields(), local, remote, LexwareChangeSync.ToLexware, rule: LexwareConflictRule.Lexware).Deviations
+            .Select(d => d.Field).ShouldContain(LexwareSyncFields.Street);
+    }
+
+    [Fact]
+    public void Reconcile_LexwareAlwaysWins_ButNeverClearsWithoutBaseline_AndKeepsTheName()
+    {
+        // Ohne abgeglichenen Stand (offene Abweichungen) und bei gesperrter Richtung: Wert aus Lexware Office.
+        var result = LexwareContactSync.Merge(null, Fields(street: "Neuweg 2", phone: "08031 2222"), Fields(street: "Neuer Weg 2", phone: null),
+            LexwareChangeSync.ToLexware, reconcile: true);
+        result.ToEstrichOne.ShouldBe(new Dictionary<string, string?> { [LexwareSyncFields.Street] = "Neuer Weg 2" });
+        // Leer in Lexware Office ohne Stand: EstrichONE füllt Lexware Office (Richtung erlaubt), statt zu leeren.
+        result.ToLexware.ShouldBe(new Dictionary<string, string?> { [LexwareSyncFields.Phone] = "08031 2222" });
+        result.Deviations.ShouldBeEmpty();
+
+        // Mit Stand geleert: auch EstrichONE wird geleert. Ein leerer Name überschreibt nie.
+        var cleared = LexwareContactSync.Merge(Fields(), Fields(), Fields(phone: null, name: null), LexwareChangeSync.FromLexware, reconcile: true);
+        cleared.ToEstrichOne.ShouldBe(new Dictionary<string, string?> { [LexwareSyncFields.Phone] = null });
+
+        // Richtung aus, nur EstrichONE geändert: Lexware Office hat Vorrang.
+        LexwareContactSync.Merge(Fields(), Fields(city: "Kolbermoor"), Fields(), LexwareChangeSync.Off, reconcile: true).ToEstrichOne
+            .ShouldBe(new Dictionary<string, string?> { [LexwareSyncFields.City] = "Rosenheim" });
+    }
+
+    [Theory]
+    [InlineData("2026-12-14T01:31:00Z", null, true)] // 02:31 Winterzeit
+    [InlineData("2026-12-14T01:29:00Z", null, false)] // 02:29: noch nicht
+    [InlineData("2026-12-14T04:29:00Z", null, true)] // nachgeholt bis 3 Stunden
+    [InlineData("2026-12-14T04:31:00Z", null, false)] // tagsüber nicht mehr
+    [InlineData("2026-12-14T01:45:00Z", "2026-12-14T01:31:00Z", false)] // schon gelaufen
+    [InlineData("2026-12-15T01:31:00Z", "2026-12-14T01:31:00Z", true)] // nächste Nacht
+    [InlineData("2026-07-14T00:31:00Z", null, true)] // 02:31 Sommerzeit
+    public void Nightly_IsDueOncePerNight_InBerlinTime(string now, string? last, bool due) =>
+        LexwareNightly.Due(DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture), new TimeOnly(2, 30),
+            last is null ? null : DateTimeOffset.Parse(last, System.Globalization.CultureInfo.InvariantCulture)).ShouldBe(due);
+
+    [Fact]
+    public void Nightly_NextRun_AndTimeFormat()
+    {
+        LexwareNightly.Next(DateTimeOffset.Parse("2026-12-14T12:00:00Z", System.Globalization.CultureInfo.InvariantCulture), new TimeOnly(2, 30))
+            .ShouldBe(DateTimeOffset.Parse("2026-12-15T01:30:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        LexwareNightly.TryParse("3:05", out var at).ShouldBeTrue();
+        LexwareNightly.Format(at).ShouldBe("03:05");
+        LexwareNightly.TryParse("25:00", out _).ShouldBeFalse();
+        LexwareNightly.TryParse("abends", out _).ShouldBeFalse();
+    }
 }

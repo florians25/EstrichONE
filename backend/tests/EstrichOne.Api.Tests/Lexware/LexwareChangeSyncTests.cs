@@ -249,6 +249,8 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
     [Fact]
     public async Task BothSidesChangedTheSameField_IsNotOverwritten_UserDecidesPerFieldOrForAll()
     {
+        // Konfliktregel „Abweichung zur Entscheidung“ (Vorgabe ist „Lexware Office hat Vorrang“).
+        (await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { conflictRule = "decide" })).ConflictRule.ShouldBe(LexwareConflictRule.Decide);
         var (customer, lexware) = await SyncedPairAsync();
         await EditCustomerAsync(customer, c =>
         {
@@ -298,6 +300,79 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
         audits.Count(a => a.ActorUserId is not null).ShouldBe(3); // Straße nach Lexware, Ort und E-Mail nach EstrichONE
         (await RunAsync(full: true)).Failed.ShouldBe(0);
         (await StateAsync(customer)).Sync!.State.ShouldBe("synced");
+    }
+
+    [Fact]
+    public async Task ConflictRule_DefaultLexwareWins_SettingsShowNightlyDefaults()
+    {
+        var settings = await SendAsync<LexwareSettingsResponse>(HttpMethod.Get, Settings);
+        settings.ConflictRule.ShouldBe(LexwareConflictRule.Lexware);
+        (settings.Nightly!.Enabled, settings.Nightly.At).ShouldBe((true, "02:30"));
+        settings.Nightly.NextAt.ShouldNotBeNull();
+
+        var (customer, lexware) = await SyncedPairAsync();
+        await EditCustomerAsync(customer, c =>
+        {
+            c["street"] = "Neuweg 2";
+            c["email"] = "a@huber.example";
+        });
+        _lexware.Edit(lexware, c =>
+        {
+            c["addresses"]!["billing"]![0]!["street"] = "Neuer Weg 2";
+            c["emailAddresses"]!["business"] = new JsonArray("b@huber.example");
+        });
+
+        (await RunAsync()).Checked.ShouldBe(1);
+        var state = await StateAsync(customer);
+        state.Sync!.State.ShouldBe("synced");
+        var after = await GetCustomerAsync(customer);
+        (after["street"]!.GetValue<string>(), after["email"]!.GetValue<string>()).ShouldBe(("Neuer Weg 2", "b@huber.example"));
+        _lexware.CallsTo("PUT", "/v1/contacts/").ShouldBeEmpty();
+
+        (await ProblemAsync(_admin, HttpMethod.Put, Settings, HttpStatusCode.UnprocessableEntity, new { nightlyAt = "25:61" }))
+            .ShouldStartWith("LEXWARE_INVALID_NIGHTLY_AT");
+        var saved = await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { nightlyAt = "3:15", nightlyReconcile = false });
+        (saved.Nightly!.Enabled, saved.Nightly.At, saved.Nightly.NextAt).ShouldBe((false, "03:15", null));
+    }
+
+    [Fact]
+    public async Task Nightly_LexwareAlwaysWins_EvenOpenDeviationsAndSyncOff_RunsOncePerNight_LogsSummary()
+    {
+        // Abweichung entsteht unter „Abweichung zur Entscheidung“, der Kundenabgleich ist aus, die Richtung nur nach Lexware Office.
+        await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { conflictRule = "decide" });
+        var (customer, lexware) = await SyncedPairAsync();
+        var other = _lexware.AddContact("Maier Estrich KG", email: "info@maier.example", city: "Kolbermoor");
+        var untouched = await CustomerAsync("Maier Estrich KG", email: "info@maier.example", city: "Kolbermoor");
+        await LinkAsync(untouched, other);
+        await EditCustomerAsync(customer, c => c["street"] = "Neuweg 2");
+        _lexware.Edit(lexware, c => c["addresses"]!["billing"]![0]!["street"] = "Neuer Weg 2");
+        await RunAsync(full: true);
+        (await StateAsync(customer)).Sync!.Deviations.ShouldHaveSingleItem().Field.ShouldBe("street");
+        await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { customerSync = "off", changeSync = "toLexware" });
+
+        // Vor der geplanten Zeit passiert nichts; zur Zeit (02:30 Europe/Berlin) genau ein Lauf.
+        var job = _factory.Services.GetRequiredService<LexwareChangeSyncJob>();
+        var berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+        var local = TimeZoneInfo.ConvertTime(_factory.Clock.GetUtcNow(), berlin);
+        var target = new DateTimeOffset(local.Date.AddDays(1).AddHours(2).AddMinutes(31), berlin.GetUtcOffset(local.Date.AddDays(1).AddHours(2)));
+        _factory.Clock.Advance(target - _factory.Clock.GetUtcNow() - TimeSpan.FromMinutes(5));
+        await job.RunOnceAsync(Ct);
+        (await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().CountAsync(e => e.Action == "lexware.customers_reconciled", Ct))).ShouldBe(0);
+        _factory.Clock.Advance(TimeSpan.FromMinutes(5));
+        await job.RunOnceAsync(Ct);
+        await job.RunOnceAsync(Ct);
+
+        var contact = await DbAsync(db => db.Set<EstrichOne.Api.Modules.Contacts.Exports.Contact>().AsNoTracking().SingleAsync(c => c.Id == customer, Ct));
+        contact.Street.ShouldBe("Neuer Weg 2"); // Lexware Office hat Vorrang, auch bei offener Abweichung
+        contact.DeletedAt.ShouldBeNull();
+        (await DbAsync(db => db.Set<LexwareContactLink>().AsNoTracking().SingleAsync(l => l.ContactId == customer, Ct))).DeviationCount.ShouldBe(0);
+        (await DbAsync(db => db.Set<EstrichOne.Api.Modules.Contacts.Exports.Contact>().AsNoTracking().CountAsync(c => c.Id == untouched, Ct))).ShouldBe(1);
+        _lexware.CallsTo("PUT", "/v1/contacts/").ShouldBeEmpty();
+        var audits = await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().Where(e => e.Action == "lexware.customers_reconciled").ToListAsync(Ct));
+        var details = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string?>>(audits.ShouldHaveSingleItem().Details!)!;
+        (details["trigger"], details["checked"], details["fromLexware"], details["toLexware"]).ShouldBe(("nightly", "2", "1", "0"));
+        var row = await DbAsync(db => db.Set<LexwareSettingsRow>().AsNoTracking().SingleAsync(Ct));
+        (row.LastNightlyResult, row.LastNightlyError).ShouldBe(("2 Kunden geprüft, 1 Kunde aus Lexware Office aktualisiert", null));
     }
 
     [Theory]

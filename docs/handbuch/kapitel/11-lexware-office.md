@@ -229,12 +229,31 @@ sie. Ein neuer Kontakt, zu dem es in EstrichONE schon einen ähnlichen Kunden gi
 verknüpft; er bleibt unter **Kunden aus Lexware übernehmen** als mögliche Dublette zur Entscheidung stehen. Jeder Kontakt
 wird nur einmal übernommen, auch wenn der Abgleich mehrfach läuft.
 
-Es gilt immer dieselbe Regel für Konflikte:
+Für Konflikte gilt:
 
 - Hat nur eine Seite ein Feld geändert, gilt diese Änderung, in der eingestellten Richtung.
-- Haben beide Seiten dasselbe Feld unterschiedlich geändert, gewinnt keine Seite. Das Feld erscheint als **Abweichung**
-  und Sie entscheiden.
+- Haben beide Seiten dasselbe Feld unterschiedlich geändert, entscheidet die Einstellung **Bei Konflikten**:
+  **Lexware Office hat Vorrang** (Vorgabe) übernimmt den Wert aus Lexware Office in EstrichONE.
+  **Abweichung zur Entscheidung anzeigen** überschreibt nichts; das Feld erscheint als **Abweichung** und Sie entscheiden.
+- Beim ersten Abgleich nach dem Verknüpfen überschreibt EstrichONE nichts; Unterschiede stehen als Abweichungen da.
 - Gelöscht oder archiviert wird nie etwas, weder in EstrichONE noch in Lexware Office.
+
+### Nächtlicher Kundenabgleich
+
+Jede Nacht gleicht EstrichONE alle verknüpften Kunden vollständig mit Lexware Office ab, zunächst um **02:30 Uhr**
+(deutsche Zeit). Der nächtliche Abgleich ist eingeschaltet, sobald Lexware Office verbunden ist, und läuft auch, wenn der
+Kundenabgleich als Grundeinstellung aus ist. Dabei hat **Lexware Office immer Vorrang**: Unterscheidet sich ein
+abgeglichenes Feld (Name, Anrede, Rechnungsanschrift, E-Mail-Adresse, Telefon, USt-ID), übernimmt EstrichONE den Wert
+aus Lexware Office, auch bei offenen Abweichungen. Änderungen, die nur in EstrichONE gemacht und noch nicht übertragen
+wurden, gehen in der eingestellten Richtung nach Lexware Office. Ein leerer Wert in Lexware Office überschreibt nur einen
+bereits abgeglichenen Wert. Kunden werden nie gelöscht oder archiviert.
+
+Unter **Verwaltung** → **Integrationen** → **Lexware Office** schalten Sie bei **Nächtlicher Kundenabgleich** den Lauf
+aus oder ändern die Uhrzeit. Darunter stehen der letzte Lauf mit Ergebnis, zum Beispiel „120 Kunden geprüft, 3 Kunden
+aus Lexware Office aktualisiert“, und der nächste geplante Lauf. Jeder nächtliche Lauf steht mit dieser Zusammenfassung
+im Protokoll (Aktion „Kunden nächtlich abgeglichen“, technisch `lexware.customers_reconciled`), die einzelnen Änderungen je
+Kunde wie gewohnt am Kunden. War der Server zur geplanten Zeit nicht erreichbar, holt EstrichONE den Lauf bis zu drei
+Stunden später nach, sonst in der nächsten Nacht.
 
 Unter der Auswahl steht **Letzter Abgleich** mit Zeitpunkt und Ergebnis, zum Beispiel „Letzter Abgleich 08.12.2026,
 14:05: 3 Kunden übernommen, 2 Kunden aktualisiert, 1 mögliche Dublette offen“. Ist ein Abgleich fehlgeschlagen, steht
@@ -473,17 +492,25 @@ weiter unter **Artikel und Leistungen**. Die Verknüpfung erfolgt über die Kenn
 | Material in EstrichONE | Artikel in Lexware Office |
 |---|---|
 | Bezeichnung | Bezeichnung |
-| Beschreibung | Beschreibung |
+| Beschreibung (mehrzeilig) | Beschreibung |
+| Artikelnummer | Artikelnummer |
 | Einheit | Einheit |
 | Verkaufspreis je Einheit (netto) | Preis netto |
 | Steuersatz | Steuersatz |
-| Materialnummer | Artikelnummer, nur wenn dort noch keine steht |
 
-Die Art ist immer **Ware**. Einkaufspreis, Lieferant, Kategorie, Artikelnummer des Lieferanten und Hinweise bleiben nur
-in EstrichONE; der Einkaufspreis geht nie nach Lexware Office. Den Verkaufspreis, den Steuersatz und die Beschreibung
-pflegen Sie im Material unter **Verkauf**. Die Materialnummer vergibt EstrichONE immer aus dem Nummernkreis. Sie wird in
-Lexware Office als Artikelnummer eingetragen, wenn der Artikel dort keine hat; eine vorhandene Artikelnummer bleibt, und
-aus Lexware Office übernimmt EstrichONE keine Nummer.
+Die Art ist immer **Ware**. Einkaufspreis, Lieferant, Kategorie und Hinweise bleiben nur in EstrichONE; der
+Einkaufspreis geht nie nach Lexware Office. Den Verkaufspreis, den Steuersatz und die Beschreibung pflegen Sie im
+Material unter **Verkauf**.
+
+Die **Artikelnummer** des Materials ist die Artikelnummer in Lexware Office: Übernommene Artikel bringen ihre Nummer
+mit, und spätere Änderungen gehen wie die übrigen Felder in beide Richtungen. Ist die Artikelnummer auf beiden Seiten
+leer, trägt EstrichONE die Materialnummer auf beiden Seiten ein. Die Materialnummer selbst vergibt EstrichONE immer aus
+dem Nummernkreis; sie wird nie aus Lexware Office überschrieben.
+
+**Beschreibungen mit Zeilenumbrüchen** bleiben erhalten, in beiden Richtungen. Zeilenumbrüche aus Lexware Office (auch
+als HTML-Umbruch) erscheinen in EstrichONE als eigene Zeilen, in der Liste, im Formular und in Dokumenten. Nur
+Leerzeichen am Zeilenende und mehrere Leerzeilen hintereinander fasst EstrichONE zusammen; ein Unterschied allein darin
+gilt nicht als Änderung.
 
 ### Materialabgleich als Grundeinstellung
 

@@ -17,4 +17,7 @@ public interface ILexwareArticleDirectory
 
     /// <summary>Genau diese Artikel (auch inaktive).</summary>
     Task<IReadOnlyList<LexwareArticleInfo>> GetAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>Artikel des Materialstamms (aus <paramref name="materialIds"/>), mit denen ein Eintrag in „Artikel und Leistungen“ verknüpft ist.</summary>
+    Task<IReadOnlySet<Guid>> MaterialsInUseAsync(IReadOnlyCollection<Guid> materialIds, CancellationToken cancellationToken);
 }
