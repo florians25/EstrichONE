@@ -5,12 +5,12 @@ import type Control from "sap/ui/core/Control";
 import { get, syncPush } from "../../../util/api";
 import { akte } from "../../../util/akteStore";
 import { addDays, isoDay } from "../../../util/days";
-import { area, date, dateTime, timeRange, weatherLine } from "../../../util/format";
+import { area, date, dateTime, timeRange } from "../../../util/format";
 import { openInitialInspectionWizard } from "../../../util/inspectionWizard";
 import { openForm, type Option } from "../../../util/forms";
 import { diaryMediaOptions, diaryMediaProblem } from "../../../util/diaryMedia";
-import { customValueText, diaryFacts, diaryLayout, diarySearchText, hasHindrance, precipitationNames, prefillFromPlanning, REPORT_PARTS, REPORT_PRESETS,
-	reportPath, windNames, type ReportRequest } from "../../../util/diary";
+import { customValueText, diaryFacts, diaryLayout, diarySearchText, hasHindrance, prefillFromPlanning, REPORT_PARTS, REPORT_PRESETS,
+	reportPath, type ReportRequest } from "../../../util/diary";
 import { openDiaryDialog } from "../../../util/diaryDialog";
 import { formSchema, type FormSchema } from "../../../util/formSchema";
 import type { PlanningRange } from "../../../util/models";
@@ -203,8 +203,6 @@ export default class Documentation extends SectionBase {
 		const customFields = diaryLayout(diarySchema, null).flatMap((g) => g.fields).filter((f) => f.type !== "section");
 		const entries = [...diary].sort((a, b) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt)).map((e) => ({
 			...e,
-			weatherText: [weatherLine(e), e.temperatureNoonCelsius != null ? `mittags ${e.temperatureNoonCelsius} °C` : "",
-				e.precipitation ? `Niederschlag ${precipitationNames[e.precipitation]}` : "", e.wind ? `Wind ${windNames[e.wind]}` : ""].filter(Boolean).join(", "),
 			factsText: diaryFacts(e).join(", "),
 			hindrance: hasHindrance(e),
 			hindranceText: e.hindranceNotice ? "Behinderungsanzeige" : e.hindrances ? "Behinderung" : e.concerns ? "Bedenken" : "",

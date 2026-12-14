@@ -69,6 +69,8 @@ internal sealed class PdfBranding(EstrichOneDbContext db, ICompanyProfiles compa
             BankName = pdf.BankName,
             Iban = pdf.Iban,
             Bic = pdf.Bic,
+            Register = string.Join(" ", new[] { pdf.RegisterCourt, pdf.RegisterNumber }.Where(v => !string.IsNullOrWhiteSpace(v))) is { Length: > 0 } register ? register : null,
+            ManagingDirectors = pdf.ManagingDirectors,
         };
     }
 }

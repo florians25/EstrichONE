@@ -93,7 +93,7 @@ public sealed class PickingListFormTests
             var last = i == pages.Count - 1;
             text.Contains("Kommissioniert durch", StringComparison.Ordinal).ShouldBe(last);
             pages[i].Letters.ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation", StringComparison.Ordinal));
-            MaterialListFormTests.AssertClosedFrames(pages[i]);
+            MaterialListFormTests.AssertClosedFrames(pages[i], last ? 2 : 20);
 
             // Jeder Spaltenkopf hat auf derselben Seite direkt darunter eine Position.
             var words = pages[i].GetWords().ToList();

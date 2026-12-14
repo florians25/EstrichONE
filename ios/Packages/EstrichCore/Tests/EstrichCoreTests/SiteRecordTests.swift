@@ -113,6 +113,9 @@ struct SiteRecordTests {
         #expect(form.fields.map(\.key) == ["estrichTemperatur"])
         #expect(try #require(DiaryForm(schema, objectType: "efh")).fields.map(\.key) == ["estrichTemperatur", "fenster"])
         #expect(form.missingRequired(text: "", weather: nil, journal: DiaryJournal(), hasSignature: false) == ["Wetter"])
+        // Vorgabe ohne Formular: Materialeingang und Wetter haben geringe Priorität und stehen als eigene Gruppen am Ende.
+        #expect(DiaryForm.standard.groups.suffix(2).map(\.key) == ["material", "wetter"])
+        #expect(DiaryForm.standard.groups.first?.items.count == 1)
 
         #expect(DiaryJournal.workHours(start: "07:00:00", end: "16:00:00") == 8.5)
         #expect(DiaryJournal.workHours(start: "06:30", end: "16:00") == 8.75)

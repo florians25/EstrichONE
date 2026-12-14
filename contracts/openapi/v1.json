@@ -656,7 +656,7 @@
         "tags": [
           "Ausdrucke"
         ],
-        "summary": "Bautagebuch-Bericht als PDF; from/to (ohne: ganze Bauakte), kind=tagebuch|behinderungen, parts (Standard: alle): weather,worktime,staff,equipment,work,deliveries,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary; pagePerDay, store (in der Bauakte ablegen)",
+        "summary": "Bautagebuch-Bericht als PDF; from/to (ohne: ganze Bauakte), kind=tagebuch|behinderungen, parts (Standard: alle): worktime,staff,equipment,work,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary,deliveries,weather (Materialeingang und Wetter kompakt am Ende); pagePerDay, store (in der Bauakte ablegen)",
         "operationId": "DiaryReportPdf",
         "parameters": [
           {
@@ -46800,6 +46800,13 @@
           "lexwareSync": {
             "type": "boolean",
             "default": false
+          },
+          "lexwareGoneAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -55739,6 +55746,43 @@
           }
         }
       },
+      "LexwareDeletionGuard": {
+        "required": [
+          "maxCustomers",
+          "maxPercent",
+          "blockedAt",
+          "blocked",
+          "kept"
+        ],
+        "type": "object",
+        "properties": {
+          "maxCustomers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blockedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "blocked": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "LexwareDeviationField": {
         "required": [
           "field",
@@ -55806,6 +55850,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "gone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -56933,6 +56983,16 @@
               },
               {
                 "$ref": "#/components/schemas/LexwareNightlyStatus"
+              }
+            ]
+          },
+          "deletions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareDeletionGuard"
               }
             ]
           }

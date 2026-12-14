@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Bautagebuch-Eintrag nach VOB/B-Praxis: Abschnitte und eigene Baustellenwerte in der Reihenfolge des Formulars
 /// „Bautagebuch“ (Verwaltung › Stammdaten, offline über den Abgleich). Personal, Kolonne, Arbeitszeit und Geräte kommen aus
-/// der Tagesbesetzung, Leistungen aus den Räumen, Wetter über große Kacheln, Zahlen mit Plus und Minus. Schnell erfasst
+/// der Tagesbesetzung, Leistungen aus den Räumen, Wetter (geringe Priorität) eingeklappt am Ende, Zahlen mit Plus und Minus. Schnell erfasst
 /// über Textbausteine oder per Diktat; die Eingaben werden laufend als Entwurf gesichert und nach einem Abbruch oder
 /// Neustart wieder angeboten.
 struct NewDiaryEntryView: View {
@@ -26,6 +26,10 @@ struct NewDiaryEntryView: View {
     @State private var day = Date.now
     @State private var text = ""
     @State private var weather: DiaryWeather?
+    /// Wetterbereich aufgeklappt (ab Werk zu, bei vorhandenen Angaben offen).
+    @State private var showsWeather = false
+    /// Materialeingang aufgeklappt (ab Werk zu, bei vorhandenen Lieferungen offen).
+    @State private var showsDeliveries = false
     @State private var recordsTemperature = false
     @State private var temperature = 10
     @State private var noonTemperature = 14
@@ -79,10 +83,12 @@ struct NewDiaryEntryView: View {
                 }
                 .task(id: form) {
                     // Screenshots der erweiterten Erfassung: zu Personal und Leistungen bzw. zu den Baustellenwerten.
-                    let target = shotScene == "tagebuch-erweitert" ? "section-staff" : shotScene == "tagebuch-werte" ? "group-baustellenwerte" : nil
+                    // „tagebuch-wetter“: ans Ende zum (aufgeklappten) Wetter.
+                    let target = shotScene == "tagebuch-erweitert" ? "section-staff" : shotScene == "tagebuch-werte" ? "group-baustellenwerte"
+                        : shotScene == "tagebuch-wetter" ? "section-weather" : nil
                     guard let target, form != .standard || target == "section-staff" else { return }
                     try? await Task.sleep(for: .milliseconds(700))
-                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                    withAnimation { proxy.scrollTo(target, anchor: target == "section-weather" ? .bottom : .top) }
                 }
             }
             .errorBanner($error)
@@ -179,10 +185,18 @@ struct NewDiaryEntryView: View {
         }
     }
 
+    /// Wetter in einer Zeile für den eingeklappten Bereich.
+    private var weatherSummary: String {
+        let parts = [weather?.title, recordsTemperature ? "morgens \(temperature) °C, mittags \(noonTemperature) °C" : nil,
+                     journal.precipitation.map { "Niederschlag \($0.title)" },
+                     journal.wind.map { $0 == .calm ? $0.title : "Wind \($0.title)" }].compactMap { $0 }
+        return parts.isEmpty ? "Keine Angabe" : parts.joined(separator: ", ")
+    }
+
+    /// Wetter hat im Tagebuch geringe Priorität: kompakt in einem eingeklappten Bereich.
     @ViewBuilder
     private func weatherRows(label: String, required: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            BasicsInputLabel(title: label, required: required)
+        DisclosureGroup(isExpanded: $showsWeather.animation()) {
             ChipFlow(spacing: Space.s) {
                 ForEach(DiaryWeather.allCases) { option in
                     Button {
@@ -195,42 +209,45 @@ struct NewDiaryEntryView: View {
                 }
             }
             .sensoryFeedback(.selection, trigger: weather)
+            .padding(.vertical, Space.xs)
+            Toggle("Temperatur erfassen", isOn: $recordsTemperature.animation())
+            if recordsTemperature {
+                Stepper("Morgens \(temperature) °C", value: $temperature, in: -20...45)
+                Stepper("Mittags \(noonTemperature) °C", value: $noonTemperature, in: -20...45)
+            }
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("Niederschlag").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
+                ChipFlow(spacing: Space.s) {
+                    ForEach(DiaryPrecipitation.allCases) { option in
+                        Button {
+                            journal.precipitation = journal.precipitation == option ? nil : option
+                        } label: {
+                            SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.precipitation == option)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Text("Wind").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
+                ChipFlow(spacing: Space.s) {
+                    ForEach(DiaryWind.allCases) { option in
+                        Button {
+                            journal.wind = journal.wind == option ? nil : option
+                        } label: {
+                            SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.wind == option)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.vertical, Space.xs)
+        } label: {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                BasicsInputLabel(title: label, required: required)
+                Text(weatherSummary).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+            }
         }
-        .padding(.vertical, Space.xs)
         .id("section-weather")
-        Toggle("Temperatur erfassen", isOn: $recordsTemperature.animation())
-        if recordsTemperature {
-            Stepper("Morgens \(temperature) °C", value: $temperature, in: -20...45)
-            Stepper("Mittags \(noonTemperature) °C", value: $noonTemperature, in: -20...45)
-        }
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("Niederschlag").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
-            ChipFlow(spacing: Space.s) {
-                ForEach(DiaryPrecipitation.allCases) { option in
-                    Button {
-                        journal.precipitation = journal.precipitation == option ? nil : option
-                    } label: {
-                        SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.precipitation == option)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            Text("Wind").font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
-            ChipFlow(spacing: Space.s) {
-                ForEach(DiaryWind.allCases) { option in
-                    Button {
-                        journal.wind = journal.wind == option ? nil : option
-                    } label: {
-                        SelectableChipLabel(title: option.title, symbol: nil, isSelected: journal.wind == option)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(.vertical, Space.xs)
-        if !sections.contains(.staff) {
-            Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
-        }
+        .accessibilityIdentifier("diaryWeather")
     }
 
     @ViewBuilder
@@ -243,6 +260,9 @@ struct NewDiaryEntryView: View {
         }
         TextField("Kolonne", text: binding(\.crew))
             .accessibilityIdentifier("diaryCrew")
+        if !sections.contains(.staff) {
+            Stepper(workers == 0 ? "Anwesende: keine Angabe" : "Anwesende: \(workers)", value: $workers, in: 0...50)
+        }
     }
 
     @ViewBuilder
@@ -365,34 +385,49 @@ struct NewDiaryEntryView: View {
         }
     }
 
+    /// Lieferungen in einer Zeile für den eingeklappten Bereich.
+    private var deliverySummary: String {
+        let named = journal.deliveries.map { $0.material.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !named.isEmpty else { return "Keine Angabe" }
+        return "\(named.count == 1 ? "1 Lieferung" : "\(named.count) Lieferungen"): \(named.joined(separator: ", "))"
+    }
+
+    /// Materialeingang hat im Tagebuch geringe Priorität: kompakt in einem eingeklappten Bereich.
     @ViewBuilder
     private func deliveryRows(label: String, required: Bool) -> some View {
-        BasicsInputLabel(title: label, required: required)
-            .id("section-deliveries")
-        ForEach($journal.deliveries) { $row in
-            VStack(alignment: .leading, spacing: Space.s) {
-                TextField("Material", text: $row.material)
-                    .font(Typo.bodyStrong)
-                HStack {
-                    BasicsNumberInput(field: Self.quantityField, value: $row.quantity)
-                    Picker("Einheit", selection: Binding { row.unit ?? "t" } set: { row.unit = $0 }) {
-                        ForEach(Self.units, id: \.self) { Text($0).tag($0) }
+        DisclosureGroup(isExpanded: $showsDeliveries.animation()) {
+            ForEach($journal.deliveries) { $row in
+                VStack(alignment: .leading, spacing: Space.s) {
+                    TextField("Material", text: $row.material)
+                        .font(Typo.bodyStrong)
+                    HStack {
+                        BasicsNumberInput(field: Self.quantityField, value: $row.quantity)
+                        Picker("Einheit", selection: Binding { row.unit ?? "t" } set: { row.unit = $0 }) {
+                            ForEach(Self.units, id: \.self) { Text($0).tag($0) }
+                        }
+                        .labelsHidden()
                     }
-                    .labelsHidden()
+                    HStack {
+                        TextField("Lieferant", text: Binding { row.supplier ?? "" } set: { row.supplier = $0.isEmpty ? nil : $0 })
+                        TextField("Lieferschein-Nr.", text: Binding { row.deliveryNote ?? "" } set: { row.deliveryNote = $0.isEmpty ? nil : $0 })
+                    }
                 }
-                HStack {
-                    TextField("Lieferant", text: Binding { row.supplier ?? "" } set: { row.supplier = $0.isEmpty ? nil : $0 })
-                    TextField("Lieferschein-Nr.", text: Binding { row.deliveryNote ?? "" } set: { row.deliveryNote = $0.isEmpty ? nil : $0 })
-                }
+                .padding(.vertical, Space.xs)
             }
-            .padding(.vertical, Space.xs)
-        }
-        .onDelete { journal.deliveries.remove(atOffsets: $0) }
-        Button {
-            journal.deliveries.append(DiaryDelivery(material: "", unit: "t"))
+            .onDelete { journal.deliveries.remove(atOffsets: $0) }
+            Button {
+                journal.deliveries.append(DiaryDelivery(material: "", unit: "t"))
+            } label: {
+                Label("Lieferung hinzufügen", systemImage: "shippingbox")
+            }
         } label: {
-            Label("Lieferung hinzufügen", systemImage: "shippingbox")
+            VStack(alignment: .leading, spacing: Space.xs) {
+                BasicsInputLabel(title: label, required: required)
+                Text(deliverySummary).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+            }
         }
+        .id("section-deliveries")
+        .accessibilityIdentifier("diaryDeliveries")
     }
 
     @ViewBuilder
@@ -637,7 +672,8 @@ struct NewDiaryEntryView: View {
             media = ["0193a1b2-de00-7000-8000-00000000a003", "0193a1b2-de00-7000-8000-00000000a005"].compactMap(UUID.init(uuidString:))
             return
         }
-        if shotScene == "tagebuch-erweitert" || shotScene == "tagebuch-werte" {
+        if shotScene == "tagebuch-erweitert" || shotScene == "tagebuch-werte" || shotScene == "tagebuch-wetter" {
+            showsWeather = shotScene == "tagebuch-wetter"
             // Erweiterte Erfassung: Personal aus der Planung, Leistungen aus den Räumen, Lieferung, Baustellenwerte, Behinderung.
             text = "Estrich im OG eingebracht, 65 mm."
             weather = .cloudy
@@ -681,12 +717,16 @@ struct NewDiaryEntryView: View {
             }
             prefilled = false
         }
+        showsWeather = weather != nil || recordsTemperature || journal.precipitation != nil || journal.wind != nil
+        showsDeliveries = !journal.deliveries.isEmpty
         restoredAt = stored.savedAt
     }
 
     private func discardDraft() {
         text = suggestedText
         weather = nil
+        showsWeather = false
+        showsDeliveries = false
         recordsTemperature = false
         workers = 0
         media = []
@@ -763,12 +803,6 @@ struct DiaryRow: View {
                 if showsDate {
                     Text(Self.dayTitle(entry.day)).font(Typo.subheadStrong).foregroundStyle(Theme.textSecondary)
                 }
-                if let weather = entry.weather {
-                    Chip(text: weather.title, symbol: weather.symbol)
-                }
-                if let temperature = entry.temperatureCelsius {
-                    Chip(text: "\(temperature) °C", symbol: "thermometer.medium")
-                }
                 if entry.hasHindrance {
                     Chip(text: entry.journal.hindranceNotice ? "Behinderungsanzeige" : "Behinderung", symbol: "exclamationmark.triangle.fill", tone: .warning)
                 }
@@ -798,7 +832,7 @@ struct DiaryRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Kurzinfo: Personal mit Stunden, ausgeführte Fläche, Lieferungen, Geräte.
+    /// Kurzinfo: Personal mit Stunden, ausgeführte Fläche, Geräte (Materialeingang und Wetter nur im Eintrag und im Bericht).
     static func facts(_ entry: DiaryEntry) -> String? {
         let journal = entry.journal
         var parts: [String] = []
@@ -811,7 +845,6 @@ struct DiaryRow: View {
         } else if !journal.work.isEmpty {
             parts.append(journal.work.count == 1 ? "1 Leistung" : "\(journal.work.count) Leistungen")
         }
-        if !journal.deliveries.isEmpty { parts.append(journal.deliveries.count == 1 ? "1 Lieferung" : "\(journal.deliveries.count) Lieferungen") }
         if !journal.equipment.isEmpty { parts.append(journal.equipment.joined(separator: ", ")) }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }

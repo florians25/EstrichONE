@@ -1,6 +1,7 @@
 package de.estrichone.android.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material3.AssistChip
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -208,7 +212,19 @@ private fun ItemTitle(item: DiaryForm.Item, trailing: String? = null) {
 @Composable
 private fun WeatherSection(item: DiaryForm.Item, weather: DiaryWeather?, onWeather: (DiaryWeather?) -> Unit, temperature: String, onTemperature: (String) -> Unit,
                            journal: DiaryJournal, onJournal: (DiaryJournal) -> Unit) {
-    ItemTitle(item)
+    // Wetter hat geringe Priorität: eingeklappt mit Kurzfassung, aufgeklappt nur bei vorhandenen Angaben oder auf Antippen.
+    var expanded by rememberSaveable { mutableStateOf(weather != null || temperature.isNotBlank() || journal.temperatureNoon != null || journal.precipitation != null || journal.wind != null) }
+    val summary = listOfNotNull(weather?.label, temperature.takeIf { it.isNotBlank() }?.let { "morgens $it °C" }, journal.temperatureNoon?.let { "mittags $it °C" },
+        journal.precipitation?.let { "Niederschlag ${it.label}" }, journal.wind?.let { if (it == DiaryWind.Calm) it.label else "Wind ${it.label}" })
+        .joinToString(", ").ifEmpty { "Keine Angabe" }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.testTag("diaryWeatherToggle")) {
+        Column(Modifier.weight(1f)) {
+            Text(requiredLabel(item, item.label), style = MaterialTheme.typography.titleSmall)
+            Secondary(summary)
+        }
+        Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Wetter einklappen" else "Wetter aufklappen")
+    }
+    if (!expanded) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DiaryWeather.entries.forEach { w ->
             FilterChip(selected = weather == w, onClick = { onWeather(if (weather == w) null else w) }, label = { Text(w.label) },
@@ -314,7 +330,18 @@ private fun WorkSection(item: DiaryForm.Item, journal: DiaryJournal, rooms: List
 
 @Composable
 private fun DeliveriesSection(item: DiaryForm.Item, journal: DiaryJournal, onJournal: (DiaryJournal) -> Unit) {
-    ItemTitle(item)
+    // Materialeingang hat geringe Priorität: eingeklappt mit Kurzfassung, aufgeklappt nur bei vorhandenen Lieferungen oder auf Antippen.
+    var expanded by rememberSaveable { mutableStateOf(journal.deliveries.isNotEmpty()) }
+    val named = journal.deliveries.map { it.material.trim() }.filter { it.isNotEmpty() }
+    val summary = if (named.isEmpty()) "Keine Angabe" else "${if (named.size == 1) "1 Lieferung" else "${named.size} Lieferungen"}: ${named.joinToString(", ")}"
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.testTag("diaryDeliveriesToggle")) {
+        Column(Modifier.weight(1f)) {
+            Text(requiredLabel(item, item.label), style = MaterialTheme.typography.titleSmall)
+            Secondary(summary)
+        }
+        Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Materialeingang einklappen" else "Materialeingang aufklappen")
+    }
+    if (!expanded) return
     journal.deliveries.forEachIndexed { index, delivery ->
         fun update(change: DiaryDelivery) = onJournal(journal.copy(deliveries = journal.deliveries.toMutableList().also { it[index] = change }))
         if (index > 0) HorizontalDivider(color = tones.separator)
@@ -381,25 +408,24 @@ private fun CustomValue(item: DiaryForm.Item, value: JsonElement?, lists: de.est
     item.help?.takeIf { item.type != "text" }?.let { Secondary(it) }
 }
 
-/** Kurzfassung eines Eintrags für die Liste: Wetter, Personal und Stunden, Fläche, Baustellenwerte. */
+/** Kurzfassung eines Eintrags für die Liste: Personal und Stunden, Fläche, Baustellenwerte (bewusst ohne Wetter, geringe Priorität). */
 fun diaryFacts(entry: de.estrichone.core.DiaryEntry, form: DiaryForm): List<String> {
     val j = entry.journal
-    val weather = listOfNotNull(entry.weather?.label, listOfNotNull(entry.temperature?.let { "$it °C" }, j.temperatureNoon?.let { "$it °C" }).joinToString(" / ").ifEmpty { null },
-        j.precipitation?.takeIf { it != DiaryPrecipitation.None }?.let { "Niederschlag ${it.label}" }, j.wind?.let { "Wind ${it.label}" })
     val staff = if (j.staff.isNotEmpty()) "${j.staff.size} ${if (j.staff.size == 1) "Person" else "Personen"}${if (j.totalHours > 0) ", ${formatNumber(j.totalHours)} Std." else ""}"
     else entry.workers?.let { "$it Personen" }
     val time = listOfNotNull(Dates.clock(entry.startTime), Dates.clock(entry.endTime)).joinToString(" bis ").ifEmpty { null }
     val area = j.totalArea.takeIf { it > 0 }?.let { "${formatNumber(it)} m²" }
     val values = form.fields.mapNotNull { item -> DiaryForm.display(item, j.values[item.key])?.let { "${item.label}: $it" } }
-    return weather + listOfNotNull(staff, time, entry.crew, area) + values
+    return listOfNotNull(staff, time, entry.crew, area) + values
 }
 
-/** Elemente des Berichts wie beim Server (`parts`), im Web und auf iOS. */
+/** Elemente des Berichts wie beim Server (`parts`), im Web und auf iOS; Materialeingang und Wetter mit geringer Priorität zuletzt. */
 private val reportParts = listOf(
-    "weather" to "Wetter", "worktime" to "Arbeitszeit und Kolonne", "staff" to "Personal vor Ort", "equipment" to "Geräte und Fahrzeuge",
-    "work" to "Ausgeführte Leistungen", "deliveries" to "Materialeingang", "values" to "Baustellenwerte", "text" to "Tagesbericht",
+    "worktime" to "Arbeitszeit und Kolonne", "staff" to "Personal vor Ort", "equipment" to "Geräte und Fahrzeuge",
+    "work" to "Ausgeführte Leistungen", "values" to "Baustellenwerte", "text" to "Tagesbericht",
     "hindrances" to "Behinderungen und Bedenken", "incidents" to "Besondere Vorkommnisse", "instructions" to "Anordnungen des Auftraggebers",
     "visitors" to "Besucher", "photos" to "Fotos", "signature" to "Unterschrift", "summary" to "Übersicht mit Summen",
+    "deliveries" to "Materialeingang (kompakt)", "weather" to "Wetter (kompakt in einer Zeile)",
 )
 
 /**

@@ -66,9 +66,11 @@ export function summarizeBulk(outcomes: BulkOutcome[]): string {
 }
 
 /** Kurzer Statustext für Liste und Kopf. */
-export function customerState(c: { archivedAt?: string | null; anonymizedAt?: string | null }): { text: string; state: "None" | "Warning" | "Information" } {
+export function customerState(c: { archivedAt?: string | null; anonymizedAt?: string | null; lexwareGoneAt?: string | null }): { text: string; state: "None" | "Warning" | "Information" | "Error" } {
 	if (c.anonymizedAt) return { text: "Anonymisiert", state: "Warning" };
 	if (c.archivedAt) return { text: "Archiviert", state: "Warning" };
+	// Kontakt in Lexware Office gelöscht oder archiviert, Kunde wegen Bauakten erhalten: offen zur Entscheidung.
+	if (c.lexwareGoneAt) return { text: "In Lexware gelöscht", state: "Error" };
 	return { text: "", state: "None" };
 }
 

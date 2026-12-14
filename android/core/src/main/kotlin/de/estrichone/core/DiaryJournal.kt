@@ -215,12 +215,14 @@ data class DiaryForm(val groups: List<Group>) {
         /** Typen eigener Felder, die die App anbietet. */
         val FIELD_TYPES = setOf("text", "textarea", "number", "integer", "boolean", "select", "date", "time", "photo")
 
-        /** Ohne Formular (älterer Server): alle Standardabschnitte. */
+        /** Ohne Formular (älterer Server): alle Standardabschnitte; Materialeingang und Wetter mit geringer Priorität am Ende. */
         val STANDARD = DiaryForm(listOf(
-            Group("tag", "Tag und Wetter", listOf(DiarySection.Weather, DiarySection.Worktime).map(::sectionItem)),
-            Group("einsatz", "Personal und Leistung", listOf(DiarySection.Staff, DiarySection.Equipment, DiarySection.Work, DiarySection.Deliveries).map(::sectionItem)),
+            Group("tag", "Arbeitstag", listOf(DiarySection.Worktime).map(::sectionItem)),
+            Group("einsatz", "Personal und Leistung", listOf(DiarySection.Staff, DiarySection.Equipment, DiarySection.Work).map(::sectionItem)),
             Group("bericht", "Bericht", listOf(DiarySection.Text, DiarySection.Hindrances, DiarySection.Incidents, DiarySection.Instructions, DiarySection.Visitors).map(::sectionItem)),
             Group("nachweis", "Nachweise", listOf(DiarySection.Media, DiarySection.Signature).map(::sectionItem)),
+            Group("material", "Materialeingang", listOf(DiarySection.Deliveries).map(::sectionItem)),
+            Group("wetter", "Wetter", listOf(DiarySection.Weather).map(::sectionItem)),
         ))
 
         private fun sectionItem(section: DiarySection) = Item(section.key, section.title, "section", section)

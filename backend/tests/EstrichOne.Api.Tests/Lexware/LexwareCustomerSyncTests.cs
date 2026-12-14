@@ -230,7 +230,7 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task NewContacts_AreImportedOnce_DuplicatesStayOpen_AndNothingIsEverDeleted()
+    public async Task NewContacts_AreImportedOnce_DuplicatesStayOpen_NothingIsDeletedInLexware()
     {
         await ConfigureAsync("immediate", importNewContacts: true);
         var existing = await CustomerAsync("Schmid Estrich GmbH", "info@schmid.example");
@@ -256,12 +256,13 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
         (second.Imported, second.Duplicates).ShouldBe((0, 1));
         (await DbAsync(db => db.Set<Contact>().CountAsync(Ct))).ShouldBe(before + 2);
 
-        // Verschwindet ein Kontakt in Lexware Office oder wird ein Kunde in EstrichONE gelöscht, löscht der Abgleich nichts.
+        // Verschwindet ein Kontakt in Lexware Office, wird nur der verknüpfte Kunde ohne Bauakte in EstrichONE gelöscht;
+        // in Lexware Office wird nie etwas gelöscht oder archiviert, nicht verknüpfte Kunden bleiben.
         _lexware.Contacts.TryRemove(linkedLexware, out _);
         await AdvanceAsync(TimeSpan.FromMinutes(16));
         await TickAsync();
         await SyncAsync();
-        (await DbAsync(db => db.Set<Contact>().IgnoreQueryFilters().AnyAsync(c => c.Id == linkedCustomer && c.DeletedAt == null, Ct))).ShouldBeTrue();
+        (await DbAsync(db => db.Set<Contact>().IgnoreQueryFilters().AnyAsync(c => c.Id == linkedCustomer && c.DeletedAt != null, Ct))).ShouldBeTrue();
         (await DbAsync(db => db.Set<Contact>().IgnoreQueryFilters().AnyAsync(c => c.Id == existing && c.DeletedAt == null, Ct))).ShouldBeTrue();
         _lexware.Calls.ShouldNotContain(c => c.Method == "DELETE");
         _lexware.Contacts.Where(c => c.Key != archived).ShouldAllBe(c => !c.Value["archived"]!.GetValue<bool>());

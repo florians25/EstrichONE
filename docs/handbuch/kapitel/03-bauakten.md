@@ -480,9 +480,9 @@ Fotos und Videos der Baustelle kommen meist aus der App, mit Aufnahmezeit und St
 ## Bautagebuch
 
 Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle, als Nachweis im Sinne der
-VOB/B: je Tag Wetter, Arbeitszeit, Personal mit Stunden, Geräte, ausgeführte Leistungen, Materialeingang,
+VOB/B: je Tag Arbeitszeit, Personal mit Stunden, Geräte, ausgeführte Leistungen,
 Behinderungen und Bedenken, besondere Vorkommnisse, Anordnungen des Auftraggebers, Besucher, eigene Baustellenwerte,
-Fotos und Videos sowie auf Wunsch die Unterschrift der Bauleitung. Alle Angaben sind optional. Welche Abschnitte und
+Fotos und Videos, auf Wunsch die Unterschrift der Bauleitung und zuletzt Materialeingang und Wetter. Alle Angaben sind optional. Welche Abschnitte und
 Felder erscheinen und in welcher Reihenfolge, legt das Formular **Bautagebuch** unter **Verwaltung** → **Stammdaten**
 fest (siehe Kapitel 9, Stammdaten). Die Kolonnen erfassen ihre Tagesberichte meist in der App; im Web ergänzen oder
 korrigieren Sie sie.
@@ -492,25 +492,33 @@ korrigieren Sie sie.
 1. Klicken Sie auf **Tagesbericht erfassen**.
 2. Wählen Sie den **Tag**. Personal, Stunden, Geräte, Kolonne und Uhrzeiten übernimmt EstrichONE aus der Einsatzplanung
    des Tages; ein Hinweis oben nennt, was übernommen wurde. Prüfen und ändern Sie die Werte bei Bedarf.
-3. **Wetter**: Wetterlage, Temperatur morgens und mittags, Niederschlag und Wind.
-4. **Personal vor Ort**: je Person Name, Funktion und Stunden; **Person** fügt eine Zeile hinzu. Die Summe (z. B.
+3. **Personal vor Ort**: je Person Name, Funktion und Stunden; **Person** fügt eine Zeile hinzu. Die Summe (z. B.
    „3 Personen, 24 Std.“) steht über der Tabelle.
-5. **Ausgeführte Leistungen**: **Aus Räumen** übernimmt Räume der Bauakte mit Fläche, Estrichart und Dicke; freie
-   Flächen tragen Sie selbst ein. **Materialeingang** erfasst Material, Menge, Einheit, Lieferant und Lieferschein.
-6. **Behinderungen und Bedenken**: Text zu Ursache, Dauer und Folgen; der Schalter **Behinderungsanzeige gestellt**
+4. **Ausgeführte Leistungen**: **Aus Räumen** übernimmt Räume der Bauakte mit Fläche, Estrichart und Dicke; freie
+   Flächen tragen Sie selbst ein.
+5. **Behinderungen und Bedenken**: Text zu Ursache, Dauer und Folgen; der Schalter **Behinderungsanzeige gestellt**
    vermerkt die schriftliche Anzeige an den Auftraggeber nach § 6 VOB/B. Solche Tage sind in der Chronik markiert.
-7. **Baustellenwerte**: die eigenen Felder aus den Stammdaten, z. B. Estrichtemperatur bei Einbau, Raumluftfeuchte und
+6. **Baustellenwerte**: die eigenen Felder aus den Stammdaten, z. B. Estrichtemperatur bei Einbau, Raumluftfeuchte und
    Fenster eingebaut.
-8. Unter **Fotos, Videos und Sprachnotizen** verknüpfen Sie Fotos und Videos der Bauakte. Mit **Foto oder Video
+7. Unter **Fotos, Videos und Sprachnotizen** verknüpfen Sie Fotos und Videos der Bauakte. Mit **Foto oder Video
    hinzufügen** laden Sie Dateien vom Rechner hoch (Fotos sowie Videos als MP4 oder MOV bis 200 MB); sie werden in der
    Bauakte mit der Beschriftung „Bautagebuch“ abgelegt und gleich ausgewählt. Je Bericht sind bis zu 50 Fotos und
    10 Videos möglich.
-9. Optional unterschreibt die Bauleitung im Feld **Unterschrift Bauleiter**.
+8. Optional unterschreibt die Bauleitung im Feld **Unterschrift Bauleiter**.
+9. **Materialeingang** und **Wetter** stehen ganz am Ende und sind eingeklappt, da sie im Tagebuch meist nur am Rande
+   zählen. Die Kopfzeile nennt die erfassten Angaben in einer Zeile (z. B. „1 Lieferung: Zement CEM II 32,5“) oder
+   „Keine Angabe“. Ein Klick klappt den Bereich auf: beim Materialeingang Material, Menge, Einheit, Lieferant und
+   Lieferschein, beim Wetter Wetterlage, Temperatur morgens und mittags, Niederschlag und Wind. Einträge mit Angaben
+   öffnen den jeweiligen Bereich aufgeklappt.
 10. **Speichern** (oder <kbd>Strg</kbd> + <kbd>Enter</kbd>). Fehlen Pflichtangaben laut Formular, nennt der Dialog sie.
 
 ![Tagesbericht erfassen](bilder/bautagebuch-dialog.png "Dialog Tagesbericht erfassen")
 
-In der Chronik stehen die Fotos als Miniaturen und die Videos mit Länge. Über der Chronik grenzen **Von** und **Bis**
+Zahlenfelder (Temperaturen, Stunden, Flächen, Baustellenwerte) bleiben leer, solange nichts eingetragen ist; Kommazahlen
+schreiben Sie wie gewohnt mit Komma, z. B. 12,5.
+
+In der Chronik stehen je Tag Arbeitszeit, Kolonne, Personal, Fläche und Hinweise, die Fotos als Miniaturen und die
+Videos mit Länge; Materialeingang und Wetter zeigt die Chronik nicht. Über der Chronik grenzen **Von** und **Bis**
 den Zeitraum ein, **Nur Behinderungen** zeigt nur Tage mit Behinderungen oder Bedenken. Mit dem Stift bearbeiten, mit
 dem Papierkorb löschen Sie einen Bericht. Die Suche findet Texte, Kolonnen und Daten.
 
@@ -523,9 +531,12 @@ mit Briefkopf:
   Bedenken als Tabelle, mit Hinweis auf § 6 VOB/B und Feldern für die Unterschriften).
 - **Umfang**: ein Tag, ein Zeitraum oder die ganze Bauakte. Mehrere Tage beginnen mit einer Übersicht und Summen
   (Personenstunden, Fläche).
-- **Elemente**: Wetter, Arbeitszeit, Personal, Geräte, Leistungen, Materialeingang, Baustellenwerte, Tagesbericht,
-  Behinderungen, Vorkommnisse, Anordnungen, Besucher, Fotos, Unterschrift und Übersicht einzeln wählbar; die
-  Schnellwahl **Alles**, **Nur Personal und Leistungen** oder **Ohne Fotos** setzt mehrere auf einmal.
+- **Elemente**: Arbeitszeit, Personal, Geräte, Leistungen, Baustellenwerte, Tagesbericht, Behinderungen,
+  Vorkommnisse, Anordnungen, Besucher, Fotos, Unterschrift, Übersicht und zuletzt Materialeingang und Wetter einzeln
+  wählbar; die Schnellwahl **Alles**, **Nur Personal und Leistungen** oder **Ohne Fotos** setzt mehrere auf einmal.
+  Materialeingang und Wetter stehen kompakt in je einer Zeile am Ende jedes Tages (z. B. „Materialeingang: 2,50 t
+  Zement CEM II 32,5, Baustoff Brandl, Lieferschein LS 44817“; das Wetter bei Zeiträumen zusätzlich als letzte Spalte
+  der Übersicht); **Nur Personal und Leistungen** lässt beide weg.
 - **Jeden Tag auf neuer Seite** und **In der Bauakte ablegen**: Abgelegte Berichte stehen unter **Protokolle** im
   Ordner **Bautagebuch**.
 

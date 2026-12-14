@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-	customValueText, diaryFacts, diaryLayout, hasHindrance, missingRequired, prefillFromPlanning, reportPath, REPORT_PARTS, REPORT_PRESETS,
+	customValueText, DIARY_SECTIONS, diaryFacts, diaryLayout, hasHindrance, missingRequired, prefillFromPlanning, reportPath, REPORT_PARTS, REPORT_PRESETS,
 	visibleSections, workFromRoom, workHours,
 } from "../webapp/util/diary";
 import type { FormSchema } from "../webapp/util/formSchema";
@@ -73,6 +73,17 @@ describe("Bautagebuch", () => {
 			.toBe("bauakten/a/diary/report.pdf?from=2026-12-01&to=2026-12-11&parts=worktime%2Cstaff%2Cwork%2Csummary&store=true");
 		expect(reportPath("a", { kind: "behinderungen", parts: [] })).toBe("bauakten/a/diary/report.pdf?kind=behinderungen");
 		expect(REPORT_PRESETS.noPhotos.parts).toHaveLength(REPORT_PARTS.length - 1);
+	});
+
+	it("führt Materialeingang und Wetter mit geringer Priorität: zuletzt, nicht in Kurzinfo und nicht bei Personal und Leistungen", () => {
+		expect(REPORT_PARTS.slice(-2).map((p) => p.key)).toEqual(["deliveries", "weather"]);
+		expect(REPORT_PRESETS.all.parts.slice(-2)).toEqual(["deliveries", "weather"]);
+		expect(REPORT_PRESETS.staffWork.parts).not.toContain("weather");
+		expect(REPORT_PRESETS.staffWork.parts).not.toContain("deliveries");
+		expect(DIARY_SECTIONS.slice(-2).map((s) => s.key)).toEqual(["deliveries", "weather"]);
+		expect(diaryLayout(null, null)[0].fields.at(-1)?.key).toBe("weather");
+		expect(diaryFacts({ text: "", weather: "rain", temperatureCelsius: 9, workersPresent: 3,
+			deliveries: [{ material: "Zement", quantity: 2, unit: "t" }] } as never)).toEqual(["3 Personen vor Ort"]);
 	});
 
 	it("zeigt eigene Werte lesbar", () => {

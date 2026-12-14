@@ -55,7 +55,8 @@ test('Mehrere Artikel löschen: Alle auswählen, Bestätigung mit Anzahl, verwen
   await shot(page, 'web-material-mehrfach-ergebnis');
   await result.getByRole('button', { name: 'OK', exact: true }).click();
 
-  await expect(rows).toHaveCount(0);
+  // Die leere Tabelle zeigt nur noch die Zeile „Noch keine Artikel“ (auch sie ist eine Tabellenzeile).
+  await expect(rows.filter({ hasText: tag })).toHaveCount(0);
   const all = (await apiCall<{ id: string; isActive: boolean }[]>(page, 'GET', '/api/v1/materials?includeInactive=true')).json;
   expect(all.find((m) => m.id === ordered)?.isActive).toBe(false);
 });

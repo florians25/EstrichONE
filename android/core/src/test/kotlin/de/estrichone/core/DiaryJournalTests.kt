@@ -48,6 +48,10 @@ class DiaryJournalTests {
         assertEquals(listOf("estrichTemperatur"), form.fields.map { it.key })
         assertEquals(listOf("estrichTemperatur", "fenster"), DiaryForm.from(schema, "efh").fields.map { it.key })
         assertEquals(listOf("weather"), form.missingRequired("", null, DiaryJournal(), false))
+        // Vorgabe: Materialeingang und Wetter haben geringe Priorität und stehen als eigene Gruppen am Ende.
+        assertEquals(listOf("material", "wetter"), DiaryForm.STANDARD.groups.takeLast(2).map { it.key })
+        assertEquals(listOf("staff", "equipment", "work"), DiaryForm.STANDARD.groups.first { it.key == "einsatz" }.items.map { it.key })
+        assertEquals(listOf("worktime"), DiaryForm.STANDARD.groups.first().items.map { it.key })
         assertEquals("12,5 °C", DiaryForm.display(form.fields.first(), JsonPrimitive(12.5)))
 
         assertEquals(8.5, DiaryJournal.workHours("07:00:00", "16:00:00"))

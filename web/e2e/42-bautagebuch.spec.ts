@@ -51,10 +51,6 @@ test('Tagesbericht: Personal aus der Tagesbesetzung, Leistung, Baustellenwerte, 
   const diary = page.getByRole('dialog', { name: 'Tagesbericht erfassen' });
   await expect(diary.getByText('Aus der Einsatzplanung übernommen')).toBeVisible();
   await expect(diary.locator('#diaryDlgStaff input[placeholder="Name"]').first()).toHaveValue('Bernd Tagebuch');
-  await diary.locator('#diaryDlgWeather').getByRole('option', { name: 'bewölkt', exact: true }).click();
-  await diary.locator('#diaryDlgTempMorning input').fill('4');
-  await diary.locator('#diaryDlgTempNoon input').fill('8');
-  await diary.locator('#diaryDlgPrecipitation').getByRole('option', { name: 'kein', exact: true }).click();
   await diary.locator('#diaryDlgWork').getByRole('button', { name: 'Fläche' }).click();
   await diary.locator('#diaryDlgWork input[placeholder="z. B. Wohnen EG"]').fill('Wohnen EG');
   await diary.locator('#diaryDlgWork input').nth(1).fill('CT-C25-F4');
@@ -63,7 +59,29 @@ test('Tagesbericht: Personal aus der Tagesbesetzung, Leistung, Baustellenwerte, 
   await diary.locator('#diaryDlgText textarea').fill('Zementestrich im EG eingebracht und abgezogen.');
   await diary.locator('#diaryDlgHindrances textarea').fill('Fenster im OG noch offen, Estricharbeiten im OG nicht möglich.');
   await diary.locator('#diaryDlgNotice').click();
+  // Wetter steht am Ende, eingeklappt; leere Zahlenfelder zeigen keine 0.
+  const weather = diary.locator('#diaryDlgWeatherPanel');
+  await expect(weather).toContainText('Keine Angabe, zum Erfassen aufklappen');
+  await expect(diary.locator('#diaryDlgWeather')).toBeHidden();
+  await expect(diary.locator('.eoDiaryValue-raumluftfeuchte input')).toHaveValue('');
   await shot(page, 'bautagebuch-tagesbericht');
+  // Materialeingang steht ebenfalls am Ende, eingeklappt.
+  const deliveries = diary.locator('#diaryDlgDeliveriesPanel');
+  await expect(deliveries).toContainText('Keine Angabe, zum Erfassen aufklappen');
+  await expect(diary.locator('#diaryDlgDeliveries')).toBeHidden();
+  await deliveries.getByRole('button', { name: /Keine Angabe/ }).click();
+  await diary.locator('#diaryDlgDeliveries').getByRole('button', { name: 'Lieferung' }).click();
+  await diary.locator('#diaryDlgDeliveries input[placeholder="z. B. Zement CEM II"]').fill('Zement CEM II 32,5');
+  await diary.locator('#diaryDlgDeliveries input[placeholder="Nr."]').fill('LS 44817');
+  await expect(deliveries).toContainText('1 Lieferung: Zement CEM II 32,5');
+  await weather.getByRole('button', { name: /Keine Angabe/ }).click();
+  await diary.locator('#diaryDlgWeather').getByRole('option', { name: 'bewölkt', exact: true }).click();
+  await diary.locator('#diaryDlgTempMorning input').fill('4');
+  await diary.locator('#diaryDlgTempNoon input').fill('8');
+  await diary.locator('#diaryDlgPrecipitation').getByRole('option', { name: 'kein', exact: true }).click();
+  await expect(weather).toContainText('bewölkt, 4 °C');
+  await weather.scrollIntoViewIfNeeded();
+  await shot(page, 'bautagebuch-wetter');
   await diary.locator('#diaryDlgSave').click();
   await expect(toast(page)).toContainText('Tagesbericht erfasst');
 
@@ -72,6 +90,8 @@ test('Tagesbericht: Personal aus der Tagesbesetzung, Leistung, Baustellenwerte, 
   await expect(entry).toContainText('Behinderungsanzeige');
   await expect(entry).toContainText('Estrichtemperatur bei Einbau: 12 °C');
   await expect(entry).toContainText('Fenster eingebaut: nein');
+  await expect(entry).not.toContainText('bewölkt');
+  await expect(entry).not.toContainText('Lieferung');
   await page.locator('[id$=diaryHindranceFilter]').click();
   await expect(entry).toBeVisible();
   await shot(page, 'bautagebuch-liste');
@@ -96,6 +116,11 @@ test('Bautagebuch drucken: Elemente wählen, Behinderungsprotokoll, Ablage in de
   expect(text).toContain('Personal vor Ort');
   expect(text).toContain('Bernd Tagebuch');
   expect(text).toContain('Estrichtemperatur bei Einbau');
+  // Wetter kompakt in einer Zeile als letzter Punkt des Tages.
+  expect(text).toContain('Wetter: bewölkt, morgens 4 °C, mittags 8 °C, kein Niederschlag');
+  expect(text.indexOf('Wetter: bewölkt')).toBeGreaterThan(text.indexOf('Fenster im OG noch offen'));
+  expect(text).toContain('Materialeingang: Zement CEM II 32,5, Lieferschein LS 44817');
+  expect(text.indexOf('Materialeingang:')).toBeLessThan(text.indexOf('Wetter: bewölkt'));
   const hindrances = await fetchPdfText(page, `/api/v1/bauakten/${ids.akte}/diary/report.pdf?kind=behinderungen`);
   expect(hindrances).toContain('Behinderungsprotokoll');
   expect(hindrances).toContain('Fenster im OG noch offen');

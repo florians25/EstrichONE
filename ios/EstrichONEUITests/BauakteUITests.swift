@@ -156,7 +156,7 @@ final class BauakteUITests: XCTestCase {
 
         // Bautagebuch mit Textbaustein.
         capture("addDiaryButton", in: app)
-        // Der Tagesbericht steht im Formular nach Wetter, Personal und Leistungen: bei Bedarf hinscrollen.
+        // Der Tagesbericht steht im Formular nach Arbeitszeit, Personal und Leistungen: bei Bedarf hinscrollen.
         let diaryText = app.element("diaryTextField")
         XCTAssertTrue(diaryText.waitForExistence(timeout: 10) || app.reveal(diaryText), app.debugDescription)
         let phrase = app.buttons["Estrich eingebracht"].firstMatch

@@ -12,10 +12,13 @@ let installed = false;
 
 /** Fußleiste eines Dialogs: Schließen, Abbrechen und Hauptaktion nie im Überlauf. */
 export function pinDialogFooter(dialog: Dialog): void {
-	for (const button of dialog.getButtons()) {
-		if (!(button instanceof Button) || button.getLayoutData()) continue;
-		if (keepsVisible(button.getText(), button.getType())) button.setLayoutData(new OverflowToolbarLayoutData({ priority: "NeverOverflow" }));
-	}
+	const buttons = dialog.getButtons();
+	buttons.forEach((button, index) => {
+		if (!(button instanceof Button) || button.getLayoutData()) return;
+		if (keepsVisible(button.getText(), button.getType(), index === buttons.length - 1)) {
+			button.setLayoutData(new OverflowToolbarLayoutData({ priority: "NeverOverflow" }));
+		}
+	});
 }
 
 export function installDialogFooter(): void {

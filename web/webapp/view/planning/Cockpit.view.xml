@@ -67,7 +67,7 @@
 								<MenuItem text="Plantafel Mitarbeiter (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfPeople" tooltip="Mitarbeiter als Zeilen mit Urlaub und Abwesenheiten"/>
 								<MenuItem text="Tageseinteilung (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfDay" tooltip="Ein Tag als Formular: Bauvorhaben, Adresse, Zeit, Personen und was gemacht wird"/>
 								<MenuItem text="Wochenplan Tag (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfTimelineDay" tooltip="Zeitstrahl eines Tages: Mitarbeitende als Zeilen, Einsätze als Balken von 06 bis 20 Uhr, A4 hoch"/>
-								<MenuItem text="Wochenplan Woche (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfTimelineWeek" tooltip="Zeitstrahl je Tag eine Seite, nach Kolonne gruppiert, mit Wochenübersicht, A4 hoch"/>
+								<MenuItem text="Wochenplan Woche (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfTimelineWeek" tooltip="Zeitstrahl je Tag eine Seite mit Wochenübersicht, A4 hoch"/>
 								<MenuItem text="Wochenplan Woche A3 (PDF)" icon="sap-icon://pdf-attachment" press=".onPdfTimelineWeekA3" tooltip="Wie der Wochenplan Woche, im Format A3 quer zum Aushang"/>
 							</Menu>
 						</menu>

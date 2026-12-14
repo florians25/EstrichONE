@@ -176,9 +176,13 @@ lässt sich dort nur ein inaktiver Eintrag.
   Messwerte). Beschriftungen ändern Sie direkt in der Tabelle, **Feld hinzufügen** und **Gruppe anlegen** ergänzen das
   Formular, Pfeile und Ziehen ändern die Reihenfolge.
 - **Formular Bautagebuch** (wenn das Modul Bautagebuch eingeschaltet ist): Abschnitte und eigene Baustellenwerte der
-  Tagesdoku in Web und Apps, in dieser Reihenfolge. Die **Standardabschnitte** (Wetter, Arbeitszeit, Personal, Geräte,
-  Leistungen, Materialeingang, Tagesbericht, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Medien, Unterschrift)
-  verschieben Sie oder blenden sie mit dem Schalter **Aktiv** aus. **Feld hinzufügen** → **Eigenes Feld** legt einen
+  Tagesdoku in Web und Apps, in dieser Reihenfolge. Die **Standardabschnitte** (Arbeitszeit, Personal, Geräte,
+  Leistungen, Tagesbericht, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Medien, Unterschrift, Materialeingang,
+  Wetter) verschieben Sie oder blenden sie mit dem Schalter **Aktiv** aus. Materialeingang und Wetter stehen ab Werk
+  in eigenen Gruppen ganz am Ende und erscheinen in der Erfassung eingeklappt. Bestehende Installationen mit
+  unveränderter früherer Reihenfolge (Wetter oben, Materialeingang bei Personal und Leistung) stellt EstrichONE beim
+  Update einmalig so um; haben Sie die Reihenfolge selbst angepasst, bleibt sie, wie sie ist. Bereits erfasste
+  Lieferungen und Wetterangaben bleiben erhalten. **Feld hinzufügen** → **Eigenes Feld** legt einen
   Baustellenwert an: Beschriftung, Typ (Text, Zahl mit Einheit, Ja/Nein, Auswahl aus einer Werteliste, Datum, Uhrzeit,
   Foto), Pflichtfeld, Hinweis, Gruppe und auf Wunsch **Nur für Objektarten** (z. B. nur Mehrfamilienhaus). Ausgeblendete
   Felder werden nicht mehr abgefragt, erfasste Werte bleiben erhalten. Die Apps erhalten das Formular mit dem Abgleich
@@ -288,7 +292,7 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
 | **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer (ab Werk **Systemeinstellung folgen** mit Quartz hell oder dunkel; Horizon und alle übrigen Themes wählbar, eigene Auswahl der Benutzer bleibt erhalten), Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
-| **PDF-Layout** | Firmenlogo im Kopf von Seite 1, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Logo rechts oben, Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN und BIC |
+| **PDF-Layout** | Firmenlogo im Kopf von Seite 1, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Logo rechts oben, Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN, BIC, Registergericht, Registernummer und Geschäftsführung |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
@@ -313,6 +317,19 @@ Seite beginnt mit einer feinen Linie und einem kleinen Quadrat in der Akzentfarb
 **Steuerdaten** und **Bankverbindung** aus dem PDF-Layout. Spalten ohne Angaben entfallen, die übrigen rücken nach links.
 Mit **Logo rechts oben** steht das Logo wie auf einem Briefbogen rechts; im Kopf der Bauakte rückt der Informationsblock
 dann nach links.
+
+**Formulare im ERP-Stil.** Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung
+und die Briefe an Externe verwenden die Formularschrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten und
+Ränder von 12 mm. Ihre Fußzeile steht im Satzspiegel des Inhalts unter einer dünnen Linie: links die Angaben aus den
+Stammdaten (Firmenname fett mit Anschrift, Kontakt, Steuerdaten, Bankverbindung, **Handelsregister** und
+**Geschäftsführung**), rechts bündig das Druckdatum und ab Seite 2 „Seite x von y“. Nicht hinterlegte Angaben entfallen.
+
+**Briefe an Externe (DIN 5008 Form B).** Die Bestellung, das Schreiben an Kunden sowie der Zugangs- und Onboardingbrief
+passen ins Fensterkuvert DIN lang mit Fenster links: Anschriftfeld 85 x 45 mm, 20 mm von links und 45 mm von oben (oben die
+Zusatz- und Vermerkzone von 17,7 mm mit der Absenderzeile, darunter 27,3 mm für die Anschrift), Informationsblock ab
+125 mm auf Höhe des Anschriftfelds mit „Seite x von y“, Betreff ab 98,46 mm, Falzmarken bei 105 und 210 mm, Lochmarke bei
+148,5 mm, linker Rand 25 mm, rechter Rand 20 mm. Im Fensterbereich steht nur die Anschrift. Folgeseiten haben kein
+Anschriftfeld, sondern einen kompakten Kopf mit Belegtitel und Seitenzahl.
 
 ### Status und Statuswechsel
 

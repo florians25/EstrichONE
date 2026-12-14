@@ -15,14 +15,12 @@ export type DiaryWind = "calm" | "light" | "strong" | "storm";
 export const precipitationNames: Record<DiaryPrecipitation, string> = { none: "kein", light: "leicht", moderate: "mäßig", heavy: "stark" };
 export const windNames: Record<DiaryWind, string> = { calm: "windstill", light: "schwach", strong: "stark", storm: "Sturm" };
 
-/** Standardabschnitte des Bautagebuchs (Schlüssel wie im Formular, Typ „section“) in der Vorgabe-Reihenfolge. */
+/** Standardabschnitte des Bautagebuchs (Schlüssel wie im Formular, Typ „section“) in der Vorgabe-Reihenfolge; Materialeingang und Wetter mit geringer Priorität am Ende. */
 export const DIARY_SECTIONS: { key: string; label: string; help?: string }[] = [
-	{ key: "weather", label: "Wetter", help: "Wetterlage, Temperatur morgens und mittags, Niederschlag, Wind" },
 	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
 	{ key: "staff", label: "Personal vor Ort", help: "Aus der Tagesbesetzung vorbelegt, Stunden änderbar" },
 	{ key: "equipment", label: "Geräte und Fahrzeuge" },
 	{ key: "work", label: "Ausgeführte Leistungen", help: "Räume und Flächen mit m², Estrichart und Dicke" },
-	{ key: "deliveries", label: "Materialeingang und Lieferscheine" },
 	{ key: "text", label: "Tagesbericht", help: "Was wurde gemacht? Freier Text, Diktat möglich" },
 	{ key: "hindrances", label: "Behinderungen und Bedenken", help: "Mit Kennzeichen für die Behinderungsanzeige nach § 6 VOB/B" },
 	{ key: "incidents", label: "Besondere Vorkommnisse" },
@@ -30,6 +28,8 @@ export const DIARY_SECTIONS: { key: string; label: string; help?: string }[] = [
 	{ key: "visitors", label: "Besucher" },
 	{ key: "media", label: "Fotos, Videos und Sprachnotizen" },
 	{ key: "signature", label: "Unterschrift Bauleiter" },
+	{ key: "deliveries", label: "Materialeingang und Lieferscheine" },
+	{ key: "weather", label: "Wetter", help: "Wetterlage, Temperatur morgens und mittags, Niederschlag, Wind" },
 ];
 
 export interface DiaryFormGroup { key: string; label: string; fields: SchemaField[] }
@@ -117,7 +117,7 @@ export interface DiaryEntryLike {
 
 const number = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 2 });
 
-/** Kurzinfo der Zeile: Personal mit Stunden, ausgeführte Fläche, Lieferungen. */
+/** Kurzinfo der Zeile: Personal mit Stunden, ausgeführte Fläche, Geräte (bewusst ohne Materialeingang und Wetter, geringe Priorität). */
 export function diaryFacts(e: DiaryEntryLike): string[] {
 	const facts: string[] = [];
 	const staff = e.staff ?? [];
@@ -130,7 +130,6 @@ export function diaryFacts(e: DiaryEntryLike): string[] {
 	const area = (e.work ?? []).reduce((sum, w) => sum + (w.areaSquareMeters ?? 0), 0);
 	if (area > 0) facts.push(`${number(area)} m² ausgeführt`);
 	else if (e.work?.length) facts.push(e.work.length === 1 ? "1 Leistung" : `${e.work.length} Leistungen`);
-	if (e.deliveries?.length) facts.push(e.deliveries.length === 1 ? "1 Lieferung" : `${e.deliveries.length} Lieferungen`);
 	if (e.equipment?.length) facts.push(e.equipment.length === 1 ? "1 Gerät" : `${e.equipment.length} Geräte`);
 	return facts;
 }
@@ -149,12 +148,10 @@ export function diarySearchText(e: DiaryEntryLike): string {
 
 /** Elemente des Bautagebuch-Berichts (Schlüssel wie beim Server) mit Beschriftung im Druckdialog. */
 export const REPORT_PARTS: { key: string; label: string }[] = [
-	{ key: "weather", label: "Wetter" },
 	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
 	{ key: "staff", label: "Personal vor Ort" },
 	{ key: "equipment", label: "Geräte und Fahrzeuge" },
 	{ key: "work", label: "Ausgeführte Leistungen" },
-	{ key: "deliveries", label: "Materialeingang und Lieferscheine" },
 	{ key: "values", label: "Baustellenwerte (eigene Felder)" },
 	{ key: "text", label: "Tagesbericht" },
 	{ key: "hindrances", label: "Behinderungen und Bedenken" },
@@ -164,6 +161,8 @@ export const REPORT_PARTS: { key: string; label: string }[] = [
 	{ key: "photos", label: "Fotos und Videos" },
 	{ key: "signature", label: "Unterschrift Bauleiter" },
 	{ key: "summary", label: "Übersicht mit Summen (bei Zeiträumen)" },
+	{ key: "deliveries", label: "Materialeingang (kompakt)" },
+	{ key: "weather", label: "Wetter (kompakt in einer Zeile)" },
 ];
 
 /** Schnellauswahl im Druckdialog. */

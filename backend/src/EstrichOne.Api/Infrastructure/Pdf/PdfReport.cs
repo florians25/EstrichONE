@@ -40,6 +40,12 @@ public sealed record PdfCompany(string Name, string? Street, string? PostalCode,
 
     public string? Bic { get; init; }
 
+    /// <summary>Handelsregister (Registergericht und Nummer) für die Fußzeile der Formulare.</summary>
+    public string? Register { get; init; }
+
+    /// <summary>Geschäftsführung für die Fußzeile der Formulare.</summary>
+    public string? ManagingDirectors { get; init; }
+
     public string AddressLine => string.Join(", ", new[] { Street, string.Join(' ', new[] { PostalCode, City }.Where(v => !string.IsNullOrWhiteSpace(v))) }
         .Where(v => !string.IsNullOrWhiteSpace(v)));
 
@@ -445,7 +451,7 @@ public static class PdfReport
     }
 
     /// <summary>Falzmarken (105 und 210 mm) und Lochmarke (148,5 mm) am linken Rand.</summary>
-    private static void AddMarks(HeaderFooter header)
+    internal static void AddMarks(HeaderFooter header)
     {
         foreach (var y in new[] { 105.0, 148.5, 210.0 })
         {

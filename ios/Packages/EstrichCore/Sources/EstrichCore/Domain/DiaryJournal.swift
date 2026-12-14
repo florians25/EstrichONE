@@ -343,12 +343,14 @@ public struct DiaryForm: Equatable, Sendable {
         self.groups = groups
     }
 
-    /// Ohne Formular (älterer Server): alle Standardabschnitte, keine eigenen Felder.
+    /// Ohne Formular (älterer Server): alle Standardabschnitte, keine eigenen Felder; Materialeingang und Wetter mit geringer Priorität am Ende.
     public static let standard = DiaryForm(groups: [
-        Group(key: "tag", label: "Tag und Wetter", items: standardItems([.weather, .worktime])),
-        Group(key: "einsatz", label: "Personal und Leistung", items: standardItems([.staff, .equipment, .work, .deliveries])),
+        Group(key: "tag", label: "Arbeitstag", items: standardItems([.worktime])),
+        Group(key: "einsatz", label: "Personal und Leistung", items: standardItems([.staff, .equipment, .work])),
         Group(key: "bericht", label: "Bericht", items: standardItems([.text, .hindrances, .incidents, .instructions, .visitors])),
         Group(key: "nachweis", label: "Nachweise", items: standardItems([.media, .signature])),
+        Group(key: "material", label: "Materialeingang", items: standardItems([.deliveries])),
+        Group(key: "wetter", label: "Wetter", items: standardItems([.weather])),
     ])
 
     private static func standardItems(_ sections: [DiarySection]) -> [Item] {

@@ -366,24 +366,35 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   await expect(page.locator('[id$="lexwareChangeState"]')).toContainText('Abgeglichen');
   expect(await readCustomer()).toMatchObject({ city: 'Kolbermoor', phone: '08031 44120', street: 'Am Anger 9', name: 'Huber Bau GmbH' });
 
-  // Beide Seiten ändern dasselbe Feld unterschiedlich: nichts wird überschrieben, der Nutzer entscheidet.
+  // Beide Seiten ändern dasselbe Feld unterschiedlich. Vorgabe „Lexware Office hat Vorrang“: der Wert aus Lexware Office gilt.
   stub.edit(lexwareHuber, (c) => { c.emailAddresses = { business: ['rechnung@huber-bau.example'] }; });
+  await editCustomer({ email: 'kontakt@huber-bau.example', emails: [{ address: 'kontakt@huber-bau.example' }] });
+  await page.locator('[id$="lexwareSyncNow"]').click();
+  await expect(toast(page)).toContainText('Mit Lexware Office abgeglichen');
+  await expect.poll(async () => (await readCustomer()).email, { timeout: 20_000 }).toBe('rechnung@huber-bau.example');
+  expect(JSON.stringify(stub.contacts.get(lexwareHuber)!.emailAddresses)).toBe('{"business":["rechnung@huber-bau.example"]}');
+
+  // Einstellung „Abweichung zur Entscheidung“: nichts wird überschrieben, der Nutzer entscheidet.
+  expect((await apiCall(page, 'PUT', '/api/v1/settings/integrations/lexware', { conflictRule: 'decide', baseUrl: stub.url })).status).toBe(200);
+  stub.edit(lexwareHuber, (c) => { c.emailAddresses = { business: ['buchhaltung@huber-bau.example'] }; });
+  await page.goto(`/kunden/${customer}?abschnitt=lexware`);
   await editCustomer({ email: 'kontakt@huber-bau.example', emails: [{ address: 'kontakt@huber-bau.example' }] });
   await page.locator('[id$="lexwareSyncNow"]').click();
   await expect(toast(page)).toContainText('Abgeglichen, es gibt Abweichungen');
   await expect(page.locator('[id$="lexwareChangeState"]')).toContainText('1 Abweichung offen');
   const mail = customerDeviations.getByRole('row').filter({ hasText: 'E-Mail-Adresse' });
   await expect(mail).toContainText('kontakt@huber-bau.example');
-  await expect(mail).toContainText('rechnung@huber-bau.example');
+  await expect(mail).toContainText('buchhaltung@huber-bau.example');
   expect((await readCustomer()).email).toBe('kontakt@huber-bau.example');
-  expect(JSON.stringify(stub.contacts.get(lexwareHuber)!.emailAddresses)).toBe('{"business":["rechnung@huber-bau.example"]}');
+  expect(JSON.stringify(stub.contacts.get(lexwareHuber)!.emailAddresses)).toBe('{"business":["buchhaltung@huber-bau.example"]}');
   await page.locator('[id$="lexwareTakeRemote"]').click();
   const takeOver = page.getByRole('alertdialog');
   await expect(takeOver).toContainText('aus Lexware Office nach EstrichONE übernehmen');
   await takeOver.getByRole('button', { name: 'Lexware übernehmen' }).click();
   await expect(toast(page)).toContainText('Abweichungen übernommen');
   await expect(page.locator('[id$="lexwareChangeState"]')).toContainText('Abgeglichen');
-  expect((await readCustomer()).email).toBe('rechnung@huber-bau.example');
+  expect((await readCustomer()).email).toBe('buchhaltung@huber-bau.example');
+  expect((await apiCall(page, 'PUT', '/api/v1/settings/integrations/lexware', { conflictRule: 'lexware', baseUrl: stub.url })).status).toBe(200);
 
   // Neuer Kunde ohne ähnlichen Kontakt: wird im Hintergrund automatisch in Lexware Office angelegt und verknüpft, genau einmal.
   expect((await apiCall(page, 'PUT', '/api/v1/settings/integrations/lexware', { autoCreate: true, baseUrl: stub.url })).status).toBe(200);
@@ -467,7 +478,7 @@ test('Lexware Office: spätere Änderungen abgleichen, Abweichungen entscheiden,
   await expect(block.locator('span[id$="lexwareContactName"]')).toHaveText('Huber Bau GmbH');
   await expect(block).toContainText('10001');
   await expect(block).toContainText('Am Anger 9, 83022 Kolbermoor');
-  await expect(block).toContainText('rechnung@huber-bau.example');
+  await expect(block).toContainText('buchhaltung@huber-bau.example');
   await expect(block.locator('.sapMObjStatus[id$="lexwareContactState"]')).toContainText('Abgeglichen');
   await expect(block.locator('span[id$="lexwareContactSummary"]')).toContainText('1 Rechnung: offen 5.407,66 €, davon überfällig 5.407,66 €. 1 Angebot: angenommen 5.355,00 €');
   await expect(block.getByRole('link', { name: 'In Lexware öffnen' })).toHaveAttribute('href', new RegExp(`/permalink/contacts/view/${lexwareHuber}$`));
