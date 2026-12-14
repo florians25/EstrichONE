@@ -6,6 +6,7 @@ using EstrichOne.Api.Modules.Backup;
 using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Calls;
 using EstrichOne.Api.Modules.Chat;
+using EstrichOne.Api.Modules.Confirmations;
 using EstrichOne.Api.Modules.Contacts;
 using EstrichOne.Api.Modules.Devices;
 using EstrichOne.Api.Modules.Documentation;
@@ -58,6 +59,7 @@ public static class ModuleCatalog
         new NotificationsModule(),
         new ChatModule(),
         new SubcontractorsModule(),
+        new ConfirmationsModule(),
         new TeamsModule(),
         new LexwareModule(),
         new BackupModule(),

@@ -14,7 +14,9 @@
 #   - Client-Adresse nur aus X-Forwarded-For vertrauenswürdiger Proxys, von rechts gelesen (trusted_proxies_strict).
 #   - Rate-Limits je Client-Adresse (Plugin caddy-ratelimit, docker/web.Dockerfile), einstellbar über die .env:
 #       ESTRICHONE_RATE_LOGIN (Anmeldung, Ersteinrichtung, Koppeln; Standard 30/min),
-#       ESTRICHONE_RATE_SESSION (Sitzung erneuern; 300/min), ESTRICHONE_RATE_API (übrige API; 3000/min).
+#       ESTRICHONE_RATE_SESSION (Sitzung erneuern; 300/min), ESTRICHONE_RATE_API (übrige API; 3000/min),
+#       ESTRICHONE_RATE_CONFIRM (Bestätigungslinks aus E-Mails, /api/v1/public/confirmations/…; 60/min).
+#     Die Seite /bestaetigen/… selbst ist Teil der Weboberfläche (gleiche strikte CSP); die API prüft jeden Link.
 #     Die API begrenzt Anmeldungen zusätzlich selbst (je Konto und je Adresse).
 #   - Kein Server-Header, Anmelde-Anfragen höchstens 1 MB, sonst 600 MB (Videos; Hochladen in 4-MB-Teilen).
 {
@@ -77,6 +79,14 @@
 			}
 			key {client_ip}
 			events {$ESTRICHONE_RATE_SESSION:300}
+			window 1m
+		}
+		zone bestaetigung {
+			match {
+				path /api/v1/public/confirmations/*
+			}
+			key {client_ip}
+			events {$ESTRICHONE_RATE_CONFIRM:60}
 			window 1m
 		}
 		zone api {

@@ -3,10 +3,13 @@ import BaseController from "./BaseController";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type { RouteMatch } from "../util/router";
-import { get } from "../util/api";
+import { get, put } from "../util/api";
 import { documentCategories } from "../util/labels";
 import { fileIcon } from "../util/documents";
 import { dateTime } from "../util/format";
+import { confirmationLine, confirmationStates, resendConfirmation, revokeConfirmation, signatureNotice, type ConfirmationResponse, type ConfirmationSettings } from "../util/confirmations";
+import { session } from "../util/session";
+import { openForm } from "../util/forms";
 import { approvalStatus, cancelApproval, decideApproval, requestApproval, type ApprovalResponse, type ApprovalStatus } from "../util/approvals";
 import type { BauaktePage, FileResponse } from "../util/models";
 import type JSONModel from "sap/ui/model/json/JSONModel";
@@ -57,27 +60,32 @@ export default class Documents extends BaseController {
 		this.local({
 			tab: "ablage", search: "", bauakteId: "", approval: "", sort: "newest", category: "", busy: false,
 			items: [], folders: [], tree: [], node: "", customerAkten: null, akten: [], facets: { total: 0, categories: {}, pendingApprovals: 0 }, mine: [], requested: [],
+			confirmations: [], confirmationFilter: "open", openConfirmations: 0, signatureNotice,
 		});
 	}
 
 	onRouteMatched(match: RouteMatch): void {
 		const m = this.model();
-		m.setProperty("/tab", match.query.get("reiter") === "freigaben" ? "freigaben" : "ablage");
+		const tab = match.query.get("reiter");
+		m.setProperty("/tab", tab === "freigaben" || tab === "bestaetigungen" ? tab : "ablage");
 		m.setProperty("/category", match.query.get("ordner") ?? "");
 		m.setProperty("/approval", match.query.get("freigabe") ?? "");
 		void this.loadAkten();
 		void this.loadTree();
 		void this.load();
 		void this.loadApprovals();
+		void this.loadConfirmations();
 	}
 
 	onTab(e: Event): void {
-		this.setQuery({ reiter: String(e.getParameter("key" as never)) === "freigaben" ? "freigaben" : null });
+		const key = String(e.getParameter("key" as never));
+		this.setQuery({ reiter: key === "freigaben" || key === "bestaetigungen" ? key : null });
 	}
 
 	onRefresh(): void {
 		void this.load();
 		void this.loadApprovals();
+		void this.loadConfirmations();
 	}
 
 	/** Ordnerbaum Kunde → Bauakte → Dokumentart: setzt die Filter (Kunde = alle seine Bauakten). */
@@ -169,6 +177,69 @@ export default class Documents extends BaseController {
 		const m = this.model();
 		m.setProperty("/mine", mine.map((a) => ({ ...a, requestText: `angefragt von ${a.requestedByName} am ${dateTime(a.requestedAt)}${a.dueDate ? `, bis ${a.dueDate.split("-").reverse().join(".")}` : ""}` })));
 		m.setProperty("/requested", requested.map((a) => ({ ...a, statusText: approvalStatus[a.status].text, statusState: approvalStatus[a.status].state })));
+	}
+
+	/** Reiter „Bestätigungen“: offene bzw. alle Bitten um Bestätigung per E-Mail über alle sichtbaren Bauakten. */
+	private async loadConfirmations(): Promise<void> {
+		const m = this.model();
+		if (session.model.getProperty("/permissions/confirmations.request") !== true) return;
+		const filter = String(m.getProperty("/confirmationFilter") ?? "open");
+		const [list, open] = await Promise.all([
+			get<ConfirmationResponse[]>("confirmations", { state: filter }).catch(() => [] as ConfirmationResponse[]),
+			filter === "open" ? Promise.resolve(null) : get<ConfirmationResponse[]>("confirmations", { state: "open" }).catch(() => [] as ConfirmationResponse[]),
+		]);
+		m.setProperty("/openConfirmations", (open ?? list).filter((c) => c.state === "open").length);
+		m.setProperty("/confirmations", list.map((c) => ({
+			...c, stateText: confirmationStates[c.state].text, stateState: confirmationStates[c.state].state, line: confirmationLine(c, dateTime),
+			akteText: `${c.bauakteNumber ?? "neu"}, ${c.bauakteTitle}`, recipient: c.recipientName ? `${c.recipientName} <${c.recipientEmail}>` : c.recipientEmail,
+			openHref: `/bauakten/${c.bauakteId}?abschnitt=dokumente`,
+		})));
+	}
+
+	onConfirmationFilter(): void {
+		void this.loadConfirmations();
+	}
+
+	async onResendConfirmation(e: Event): Promise<void> {
+		const c = this.row<ConfirmationResponse>(e);
+		if (await this.run(() => resendConfirmation(c))) {
+			this.toast(`Neuer Link an ${c.recipientEmail} gesendet, der bisherige Link ist ungültig`);
+			void this.loadConfirmations();
+		}
+	}
+
+	async onRevokeConfirmation(e: Event): Promise<void> {
+		const c = this.row<ConfirmationResponse>(e);
+		if (!(await this.confirm(`Bitte um Bestätigung von „${c.documentName}“ an ${c.recipientEmail} widerrufen? Der Link ist danach sofort ungültig.`, { action: "Widerrufen" }))) return;
+		if (await this.run(() => revokeConfirmation(c))) {
+			this.toast("Widerrufen");
+			void this.loadConfirmations();
+		}
+	}
+
+	onOpenEvidence(e: Event): void {
+		const c = this.row<ConfirmationResponse>(e);
+		if (c.evidenceFileId) window.open(`/api/v1/files/${c.evidenceFileId}/content`, "_blank", "noopener");
+	}
+
+	/** Einstellungen (Code per E-Mail, Gültigkeit, Anhang); ändern nur mit „Einstellungen ändern“. */
+	async onConfirmationSettings(): Promise<void> {
+		const current = await this.run(() => get<ConfirmationSettings>("confirmations/settings"));
+		if (!current) return;
+		const saved = await openForm<ConfirmationSettings>({
+			title: "Einstellungen der Bestätigungen", submitText: "Speichern", width: "34rem",
+			readOnly: session.model.getProperty("/permissions/settings.manage") !== true,
+			intro: signatureNotice,
+			initial: { ...current },
+			fields: [
+				{ key: "validityDays", label: "Gültigkeit des Links (Tage)", type: "integer", min: 1, max: 90, required: true },
+				{ key: "attachDocument", label: "Dokument als PDF anhängen", type: "switch", help: "Bis 8 MB; größere Dokumente nur über den Link." },
+				{ key: "requireCode", label: "Code per E-Mail verlangen", type: "switch",
+					help: "Vor dem Bestätigen fordert der Empfänger einen 6-stelligen Code an, der an dieselbe Adresse geht. Belegt den Zugriff auf das Postfach zum Zeitpunkt der Bestätigung." },
+			],
+			submit: (v) => put<ConfirmationSettings>("confirmations/settings", { validityDays: Number(v.validityDays), attachDocument: !!v.attachDocument, requireCode: !!v.requireCode }),
+		});
+		if (saved) this.toast("Gespeichert");
 	}
 
 	private row<T>(e: Event): T {

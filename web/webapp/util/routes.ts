@@ -12,6 +12,8 @@ export const routes: RouteDef[] = [
 	{ name: "setup", pattern: "/einrichtung", view: "auth.Setup", public: true, title: "setup.title" },
 	{ name: "setupAlias", pattern: "/einrichten", view: "auth.Setup", public: true, title: "setup.title" },
 	{ name: "acceptancePublic", pattern: "/abnahme/:token", view: "public.Acceptance", public: true, title: "acceptance.title" },
+	// Bestätigung per E-Mail-Link (ohne Anmeldung); der Server prüft den Link bei jedem Aufruf.
+	{ name: "confirmationPublic", pattern: "/bestaetigen/:token", view: "public.Confirmation", public: true, title: "confirmation.title" },
 	{ name: "orderPrint", pattern: "/bestellungen/:id/druck", view: "materials.OrderPrint", bare: true, permission: "materials.read", title: "orders.print" },
 	{ name: "report", pattern: "/bauakten/:id/bericht", view: "bauakte.Report", bare: true, permission: "bauakten.read", title: "report.title" },
 	// Subunternehmerportal: eigener Einstieg ohne Programmrahmen, nur für Portalkonten (Server prüft jede Anfrage).

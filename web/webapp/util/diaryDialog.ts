@@ -64,6 +64,8 @@ export interface DiaryDialogOptions {
 	photos: Option[];
 	/** Name des angemeldeten Benutzers (Vorschlag für die Unterschrift). */
 	userName: string;
+	/** Video der Bauakte? (auch eben im Dialog hochgeladene Dateien) */
+	isVideo: (id: string) => boolean;
 	/** Schaltfläche „Foto oder Video hinzufügen“ (lädt hoch und wählt im Feld aus). */
 	upload: (dialog: Dialog, field: MultiComboBox) => Control[];
 	save: (payload: Record<string, unknown>, day: string) => Promise<void>;
@@ -382,7 +384,6 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 				return;
 			}
 			const media = d.media;
-			const photoKeys = new Set(o.photos.map((p) => p.key));
 			const payload: Record<string, unknown> = {
 				text: d.text.trim(), weather: d.weather || null, temperatureCelsius: d.temperatureCelsius ?? null, temperatureNoonCelsius: d.temperatureNoonCelsius ?? null,
 				precipitation: d.precipitation || null, wind: d.wind || null, startTime: d.startTime || null, endTime: d.endTime || null, crew: d.crew || null,
@@ -390,7 +391,7 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 				staff: cleanStaff, equipment: d.equipment, work: cleanWork, deliveries: cleanDeliveries,
 				hindrances: d.hindrances.trim() || null, hindranceNotice: d.hindranceNotice, concerns: d.concerns.trim() || null, incidents: d.incidents.trim() || null,
 				instructions: d.instructions.trim() || null, visitors: d.visitors.trim() || null, values,
-				photoFileIds: media.filter((id) => photoKeys.has(id)), videoFileIds: media.filter((id) => !photoKeys.has(id)),
+				photoFileIds: media.filter((id) => !o.isVideo(id)), videoFileIds: media.filter((id) => o.isVideo(id)),
 			};
 			if (signaturePng) payload.signature = { png: signaturePng.replace(/^data:image\/png;base64,/, ""), name: d.signatureName.trim() };
 			else if (d.removeSignature) payload.signature = null;

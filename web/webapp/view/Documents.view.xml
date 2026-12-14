@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>nav.documents}" level="H1"/></f:heading>
-				<f:expandedContent><Text text="Dokumentverwaltung über alle Bauakten: Ablage, Fassungen und Freigaben"/></f:expandedContent>
+				<f:expandedContent><Text text="Dokumentverwaltung über alle Bauakten: Ablage, Fassungen, Freigaben und Bestätigungen"/></f:expandedContent>
 				<f:actions>
 					<Button icon="sap-icon://refresh" tooltip="Neu laden" press=".onRefresh"/>
 				</f:actions>
@@ -130,6 +130,52 @@
 									</VBox>
 									<Text text="{= ${view>decisionComment} || '–' }"/>
 									<Button text="Zurückziehen" type="Transparent" press=".onCancel" visible="{= ${view>status} === 'pending' }"/>
+								</ColumnListItem>
+							</items>
+						</Table>
+					</IconTabFilter>
+					<IconTabFilter key="bestaetigungen" text="Bestätigungen" count="{view>/openConfirmations}" iconColor="Critical"
+						visible="{= ${session>/permissions/confirmations.request} === true }">
+						<OverflowToolbar style="Clear" class="sapUiSmallMarginTop">
+							<Title id="confListTitle" text="Bestätigungen per E-Mail" level="H3"/>
+							<ToolbarSpacer/>
+							<SegmentedButton selectedKey="{view>/confirmationFilter}" selectionChange=".onConfirmationFilter">
+								<items>
+									<SegmentedButtonItem key="open" text="Offen"/>
+									<SegmentedButtonItem key="closed" text="Beantwortet und beendet"/>
+									<SegmentedButtonItem key="all" text="Alle"/>
+								</items>
+							</SegmentedButton>
+							<Button icon="sap-icon://action-settings" tooltip="Einstellungen der Bestätigungen" press=".onConfirmationSettings"/>
+						</OverflowToolbar>
+						<MessageStrip text="{view>/signatureNotice}" type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
+						<Table id="confList" items="{view>/confirmations}" noDataText="Keine Bitten um Bestätigung." popinLayout="GridSmall" ariaLabelledBy="confListTitle">
+							<columns>
+								<Column><Text text="Dokument"/></Column>
+								<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Empfänger"/></Column>
+								<Column width="12rem"><Text text="Stand"/></Column>
+								<Column width="10rem" hAlign="End"><Text text="Aktionen" class="sapUiPseudoInvisibleText"/></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<VBox>
+										<Text text="{view>documentName}"/>
+										<Link text="{view>akteText}" href="{view>openHref}"/>
+										<Text text="{view>line}" class="eoMuted"/>
+										<Text text="{= '„' + ${view>decisionComment} + '“' }" visible="{= !!${view>decisionComment} }"/>
+									</VBox>
+									<VBox>
+										<Text text="{view>recipient}"/>
+										<Text text="gesendet von {view>requestedByName}" class="eoMuted"/>
+									</VBox>
+									<ObjectStatus text="{view>stateText}" state="{view>stateState}" inverted="true"/>
+									<HBox justifyContent="End" renderType="Bare">
+										<Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="Nachweis öffnen" press=".onOpenEvidence" visible="{= !!${view>evidenceFileId} }"/>
+										<Button icon="sap-icon://email" type="Transparent" tooltip="Erneut senden (neuer Link)" press=".onResendConfirmation"
+											visible="{= ${view>state} === 'open' || ${view>state} === 'expired' }"/>
+										<Button icon="sap-icon://undo" type="Transparent" tooltip="Widerrufen" press=".onRevokeConfirmation"
+											visible="{= ${view>state} === 'open' || ${view>state} === 'expired' }"/>
+									</HBox>
 								</ColumnListItem>
 							</items>
 						</Table>

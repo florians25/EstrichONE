@@ -145,7 +145,7 @@ Einträge:
 | Gruppe | Inhalt |
 |---|---|
 | **Auswahllisten** | Estricharten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
-| **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben und, wenn das Modul eingeschaltet ist, Erstbegehung |
+| **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
 | **Stammdaten in anderen Bereichen** | Verweise auf Materialstamm, Lieferanten, Artikel, Kolonnen, Geräte, Status der Bauakte und Module |
 
@@ -175,6 +175,16 @@ lässt sich dort nur ein inaktiver Eintrag.
 - **Formulare**: die Felder der **Basisdaten** (Kennwerte der Bauakte) und der **Erstbegehung** (Prüfpunkte,
   Messwerte). Beschriftungen ändern Sie direkt in der Tabelle, **Feld hinzufügen** und **Gruppe anlegen** ergänzen das
   Formular, Pfeile und Ziehen ändern die Reihenfolge.
+- **Formular Bautagebuch** (wenn das Modul Bautagebuch eingeschaltet ist): Abschnitte und eigene Baustellenwerte der
+  Tagesdoku in Web und Apps, in dieser Reihenfolge. Die **Standardabschnitte** (Wetter, Arbeitszeit, Personal, Geräte,
+  Leistungen, Materialeingang, Tagesbericht, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Medien, Unterschrift)
+  verschieben Sie oder blenden sie mit dem Schalter **Aktiv** aus. **Feld hinzufügen** → **Eigenes Feld** legt einen
+  Baustellenwert an: Beschriftung, Typ (Text, Zahl mit Einheit, Ja/Nein, Auswahl aus einer Werteliste, Datum, Uhrzeit,
+  Foto), Pflichtfeld, Hinweis, Gruppe und auf Wunsch **Nur für Objektarten** (z. B. nur Mehrfamilienhaus). Ausgeblendete
+  Felder werden nicht mehr abgefragt, erfasste Werte bleiben erhalten. Die Apps erhalten das Formular mit dem Abgleich
+  und zeigen offline genau diese Felder (Zahlen mit Plus und Minus, Ja/Nein als Schalter, Auswahl als Kacheln). Die
+  Werte erscheinen im Bautagebuch-Bericht unter **Baustellenwerte**. Ab Werk enthält die Gruppe Baustellenwerte
+  Estrichtemperatur bei Einbau (°C), Raumluftfeuchte (%) und Fenster eingebaut (Ja/Nein).
 - **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die jede Bauakte ganz oben zeigt, im Web wie in der
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
   Basisdaten, Pfeile und Ziehen ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die
@@ -410,6 +420,17 @@ Dokumentation, Kommunikation und Service). Die Schalter wirken **sofort** für a
   Bauakten in diesen Status wieder auf **In Ausführung**; nach dem Einschalten sind die Status wieder wählbar. Der
   frühere Serverschalter `EstrichOne:Bauakten:DryingPhases` gilt nur noch als Vorgabe, solange der Schalter hier nie
   betätigt wurde.
+- **Bestätigungen per E-Mail** (Baustelle und Dokumentation, ab Werk aus): Kunden und Beteiligte bestätigen PDFs der
+  Bauakte über einen persönlichen Link (Kapitel „Bauakten“, Abschnitt „Bestätigung per E-Mail anfordern“). Setzt ein
+  eingerichtetes E-Mail-Konto voraus. Das Recht **Bestätigungen anfordern** (Bereich Bauakten) erhalten Büro-Rollen mit
+  „Alle Bauakten bearbeiten“. Die Einstellungen stehen unter **Dokumente**, Reiter **Bestätigungen**, Zahnrad (ändern mit
+  „Einstellungen ändern“): **Gültigkeit des Links** (Vorgabe 14 Tage, höchstens 90), **Dokument als PDF anhängen** (bis
+  8 MB) und **Code per E-Mail verlangen** (ab Werk aus; der Empfänger fordert vor dem Bestätigen einen 6-stelligen Code an
+  dieselbe Adresse an). Die Seite `/bestaetigen/…` ist ohne Anmeldung erreichbar; der Server lässt nur Links zu offenen,
+  nicht abgelaufenen Anfragen mit unverändertem Dokument zu, alles andere wird abgelehnt und im **Protokoll** vermerkt
+  („confirmation.link_denied“). Hinter einem eigenen Reverse Proxy muss nichts freigeschaltet werden; die Ratenbegrenzung
+  steuert `ESTRICHONE_RATE_CONFIRM` (Vorgabe 60 je Minute und Adresse). Die Bestätigung ist eine einfache elektronische
+  Signatur nach eIDAS, keine qualifizierte.
 - **Immer aktiv** sind Bauakten, Kunden und Kontakte, Benutzer und Rechte, Einstellungen und Sicherung.
 - **Lexware Office** ist nach der Installation ausgeschaltet und wird erst mit hinterlegtem API-Schlüssel eingeschaltet
   (Kapitel „Lexware Office“).

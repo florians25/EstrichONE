@@ -251,6 +251,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
                     }
                     if (entityType == EntityTypes.NOTE) data = data.merged(mapOf("isPinned" to (payload["pinned"] ?: JsonPrimitive(false))))
                     if (entityType == EntityTypes.FILE) data = data.merged(mapOf("state" to JsonPrimitive("pending")))
+                    // Unterschrift wie der Server: nur Merkmal und Name in den Daten, das Bild bleibt im Eintrag auf dem Server.
+                    if (entityType == EntityTypes.DIARY && payload["signature"] is JsonObject) data = data.merged(mapOf("signature" to JsonNull,
+                        "hasSignature" to JsonPrimitive(true), "signedByName" to (payload.obj("signature")?.get("name") ?: JsonNull)))
                     data
                 }
                 action == "setStatus" -> (existing ?: JsonObject(emptyMap())).merged(
