@@ -1,0 +1,704 @@
+package de.estrichone.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
+// Kalender in den Apps (wie EstrichCore Calendar/*.swift): Kalender, Termine und Ebenen (Baustellenplanung, Abwesenheiten)
+// vom Server, offline der zuletzt geladene Stand je Zeitraum. Anlegen, Ändern, Löschen und Zu- oder Absagen über die Outbox
+// (`calendarEvent.save`, `.delete`, `.respond`). Ein- und Ausblenden gilt auf allen Geräten des Benutzers.
+
+/** Kalender (`CalendarResponse`): persönlich, Firma, Kolonne, Ressource oder frei angelegt. */
+@Serializable
+data class CalendarInfo(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val color: String = "#0A6ED1",
+    /** `shared`, `personal`, `crew` oder `resource`. */
+    val kind: String = "shared",
+    val ownerUserId: String? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val canEdit: Boolean = false,
+    val version: Long = 0,
+    val access: String? = null,
+    val hidden: Boolean = false,
+    val displayColor: String? = null,
+    val ownerName: String? = null,
+) {
+    val shownColor: String get() = displayColor ?: color
+
+    val kindText: String
+        get() = when (kind) {
+            "personal" -> "Persönlich"
+            "crew" -> "Kolonne"
+            "resource" -> "Ressource"
+            else -> "Firma"
+        }
+}
+
+@Serializable
+data class CalendarPerson(val id: String, val name: String = "")
+
+/** Vorkommen eines Termins (`CalendarOccurrence`); Zeiten in Ortszeit ohne Zone, Ende exklusiv. */
+@Serializable
+data class CalendarOccurrence(
+    val eventId: String,
+    val occurrenceDate: String? = null,
+    val start: String,
+    val end: String,
+    val allDay: Boolean = false,
+    val title: String = "",
+    val location: String? = null,
+    val description: String? = null,
+    val kind: String = "appointment",
+    val color: String? = null,
+    val calendarId: String,
+    val calendarName: String = "",
+    val calendarColor: String = "#0A6ED1",
+    val isRecurring: Boolean = false,
+    val canEdit: Boolean = false,
+    val participants: List<CalendarPerson> = emptyList(),
+    val people: List<CalendarPerson> = emptyList(),
+    val bauakteId: String? = null,
+    val bauakteNumber: String? = null,
+    val bauakteTitle: String? = null,
+    val version: Long = 0,
+    /** `needsAction`, `accepted`, `tentative`, `declined` (nur wenn eingeladen). */
+    val myResponse: String? = null,
+    val externalAttendeeCount: Int = 0,
+    val reminderMinutes: List<Int>? = null,
+)
+
+/** Ebene „Baustellenplanung“ bzw. „Abwesenheiten“ (`CalendarLayerResponse`). */
+@Serializable
+data class CalendarLayer(
+    /** `planning` oder `absences`. */
+    val key: String,
+    val name: String = "",
+    val color: String = "#E9730C",
+    val hidden: Boolean = false,
+    /** Nur Baustellenplanung: `mine`, `all` oder `crew:{id}`. */
+    val filter: String? = null,
+    val available: Boolean = false,
+    val canSeeAll: Boolean = false,
+    val hint: String? = null,
+) {
+    val preferenceKey: String get() = "layer:$key"
+}
+
+/** Eintrag einer Ebene (`CalendarOverlayItem`), nur lesend. */
+@Serializable
+data class CalendarOverlayItem(
+    val layer: String,
+    val id: String,
+    val title: String = "",
+    val subtitle: String? = null,
+    val day: String,
+    val start: String,
+    val end: String,
+    val allDay: Boolean = false,
+    val color: String = "#E9730C",
+    val bauakteId: String? = null,
+    val bauakteNumber: String? = null,
+    val bauakteTitle: String? = null,
+    val address: String? = null,
+    val crewId: String? = null,
+    val crewName: String? = null,
+    val people: List<CalendarPerson> = emptyList(),
+    val resources: List<String> = emptyList(),
+    val activity: String? = null,
+    val kind: String? = null,
+    val mine: Boolean = false,
+    val warnings: List<String> = emptyList(),
+    val notes: String? = null,
+)
+
+@Serializable
+data class CalendarHoliday(val date: String, val name: String)
+
+@Serializable
+data class CalendarOverlay(
+    val from: String,
+    val to: String,
+    val planningFilter: String = "mine",
+    val planningAvailable: Boolean = false,
+    val absencesAvailable: Boolean = false,
+    val items: List<CalendarOverlayItem> = emptyList(),
+    val holidays: List<CalendarHoliday> = emptyList(),
+)
+
+@Serializable
+data class CalendarRecurrence(
+    /** `none`, `daily`, `weekly`, `monthly`, `yearly`. */
+    val frequency: String = "none",
+    val interval: Int = 1,
+    val weekdays: List<String>? = null,
+    val until: String? = null,
+    val count: Int? = null,
+)
+
+/** Termin mit allen Angaben (`CalendarEventDetail`), Grundlage zum Bearbeiten. */
+@Serializable
+data class CalendarEventDetail(
+    val id: String,
+    val calendarId: String,
+    val title: String = "",
+    val location: String? = null,
+    val description: String? = null,
+    val kind: String = "appointment",
+    val color: String? = null,
+    val allDay: Boolean = false,
+    val start: String,
+    val end: String,
+    val participantUserIds: List<String> = emptyList(),
+    val crewIds: List<String> = emptyList(),
+    val bauakteId: String? = null,
+    val recurrence: CalendarRecurrence? = null,
+    val seriesId: String? = null,
+    val canEdit: Boolean = false,
+    val version: Long = 0,
+    val externalAttendees: List<String>? = null,
+    val reminderMinutes: List<Int>? = null,
+    val myResponse: String? = null,
+) {
+    companion object {
+        /** Ersatz für einen noch nicht übertragenen Termin (nur auf dem Gerät). */
+        fun of(occurrence: CalendarOccurrence) = CalendarEventDetail(
+            occurrence.eventId, occurrence.calendarId, occurrence.title, occurrence.location, occurrence.description, occurrence.kind, occurrence.color,
+            occurrence.allDay, occurrence.start, occurrence.end, bauakteId = occurrence.bauakteId, canEdit = occurrence.canEdit,
+            version = occurrence.version, reminderMinutes = occurrence.reminderMinutes,
+        )
+    }
+}
+
+/** Antwort auf eine Einladung. */
+enum class CalendarResponseChoice(val raw: String, val title: String) {
+    Accepted("accepted", "Zusagen"), Tentative("tentative", "Vielleicht"), Declined("declined", "Absagen");
+
+    companion object {
+        fun text(value: String?): String? = when (value) {
+            "accepted" -> "Zugesagt"
+            "tentative" -> "Vielleicht"
+            "declined" -> "Abgesagt"
+            "needsAction" -> "Noch keine Antwort"
+            else -> null
+        }
+    }
+}
+
+/** Bearbeitungsumfang bei Serienterminen. */
+enum class CalendarEditScope(val raw: String) { Series("series"), Occurrence("occurrence"), Following("following") }
+
+object CalendarReminders {
+    val minutes = listOf(0, 5, 10, 15, 30, 60, 120, 1440)
+
+    fun text(minutes: Int): String = when {
+        minutes == 0 -> "Zu Beginn"
+        minutes == 1440 -> "1 Tag vorher"
+        minutes == 60 -> "1 Stunde vorher"
+        minutes >= 60 && minutes % 60 == 0 -> "${minutes / 60} Stunden vorher"
+        else -> "$minutes Minuten vorher"
+    }
+}
+
+/** Ortszeit ohne Zone wie in der API (`2026-11-04T08:00:00`). */
+object LocalTimes {
+    private val format = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+
+    fun parse(value: String?): LocalDateTime? = value?.let { text ->
+        runCatching { LocalDateTime.parse(text.take(19)) }.getOrNull() ?: runCatching { LocalDate.parse(text.take(10)).atStartOfDay() }.getOrNull()
+    }
+
+    fun format(value: LocalDateTime): String = value.truncatedTo(ChronoUnit.MINUTES).format(format)
+}
+
+/** Eintrag im Kalender: Termin oder Eintrag einer Ebene. */
+data class CalendarEntry(
+    val id: String,
+    val title: String,
+    val subtitle: String?,
+    val start: LocalDateTime,
+    /** Exklusiv. */
+    val end: LocalDateTime,
+    val allDay: Boolean,
+    val color: String,
+    val occurrence: CalendarOccurrence? = null,
+    val overlay: CalendarOverlayItem? = null,
+    val pending: Boolean = false,
+) {
+    val isOverlay: Boolean get() = overlay != null
+
+    /** Liegt (teilweise) am Tag. */
+    fun touches(day: LocalDate): Boolean {
+        val dayStart = day.atStartOfDay()
+        val dayEnd = day.plusDays(1).atStartOfDay()
+        if (!end.isAfter(start)) return !start.isBefore(dayStart) && start.isBefore(dayEnd)
+        return start.isBefore(dayEnd) && end.isAfter(dayStart)
+    }
+
+    /** Ganztägig oder über Mitternacht: oben in der Tagesleiste statt im Raster. */
+    val isBanner: Boolean get() = allDay || end.isAfter(start.toLocalDate().plusDays(1).atStartOfDay())
+
+    /** „08:00 bis 09:30“, „Ganztägig“, „ab 18:00“, „bis 10:00“. */
+    fun timeText(day: LocalDate? = null): String {
+        if (allDay) return "Ganztägig"
+        val from = start.format(CLOCK)
+        val to = end.format(CLOCK)
+        if (day != null && isBanner) {
+            return when {
+                start.toLocalDate() == day -> "ab $from"
+                end.toLocalDate() == day -> "bis $to"
+                else -> "Ganztägig"
+            }
+        }
+        return "$from bis $to"
+    }
+
+    companion object {
+        private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
+
+        fun of(occurrence: CalendarOccurrence, colors: Map<String, String> = emptyMap()): CalendarEntry? {
+            val start = LocalTimes.parse(occurrence.start) ?: return null
+            val end = LocalTimes.parse(occurrence.end) ?: return null
+            val subtitle = listOfNotNull(occurrence.location, occurrence.bauakteNumber).filter { it.isNotBlank() }.joinToString(", ")
+            return CalendarEntry("e:${occurrence.eventId}:${occurrence.occurrenceDate.orEmpty()}", occurrence.title, subtitle.ifBlank { null }, start,
+                maxOf(start, end), occurrence.allDay, occurrence.color ?: colors[occurrence.calendarId.lowercase()] ?: occurrence.calendarColor, occurrence = occurrence)
+        }
+
+        fun of(item: CalendarOverlayItem): CalendarEntry? {
+            val start = LocalTimes.parse(item.start) ?: return null
+            val end = LocalTimes.parse(item.end) ?: return null
+            return CalendarEntry("o:${item.layer}:${item.id}:${item.day}", item.title, item.subtitle, start, maxOf(start, end), item.allDay, item.color, overlay = item)
+        }
+    }
+}
+
+/** Anordnung wie im Google Kalender: überschneidende Termine nebeneinander, jeder so breit wie möglich. */
+object CalendarDayLayout {
+    data class Placement(val id: String, val startMinute: Int, val endMinute: Int, val column: Int, val columns: Int, val span: Int) {
+        val leadingFraction: Float get() = column.toFloat() / columns
+        val widthFraction: Float get() = span.toFloat() / columns
+    }
+
+    /** Mindesthöhe in Minuten, damit kurze Termine lesbar bleiben. */
+    const val MINIMUM_MINUTES = 30
+
+    private data class Item(val id: String, val start: Int, val end: Int, val visualEnd: Int)
+
+    fun layout(entries: List<CalendarEntry>, day: LocalDate): List<Placement> {
+        val dayStart = day.atStartOfDay()
+        val items = entries.filter { it.touches(day) && !it.isBanner }.map { entry ->
+            val start = ChronoUnit.MINUTES.between(dayStart, entry.start).toInt().coerceAtLeast(0)
+            val end = ChronoUnit.MINUTES.between(dayStart, entry.end).toInt().coerceIn(start, 24 * 60)
+            Item(entry.id, start, end, minOf(24 * 60, maxOf(end, start + MINIMUM_MINUTES)))
+        }.sortedWith(compareBy<Item>({ it.start }, { -it.visualEnd }, { it.id }))
+
+        val result = mutableListOf<Placement>()
+        val cluster = mutableListOf<Item>()
+        var clusterEnd = -1
+
+        fun flush() {
+            if (cluster.isEmpty()) return
+            val columnEnds = mutableListOf<Int>()
+            val assigned = mutableListOf<Pair<Item, Int>>()
+            for (item in cluster) {
+                val index = columnEnds.indexOfFirst { it <= item.start }
+                if (index >= 0) {
+                    columnEnds[index] = item.visualEnd
+                    assigned += item to index
+                } else {
+                    columnEnds += item.visualEnd
+                    assigned += item to columnEnds.size - 1
+                }
+            }
+            val columns = columnEnds.size
+            for ((item, column) in assigned) {
+                var span = 1
+                while (column + span < columns) {
+                    val next = column + span
+                    val blocked = assigned.any { (other, otherColumn) -> otherColumn == next && other.start < item.visualEnd && other.visualEnd > item.start }
+                    if (blocked) break
+                    span++
+                }
+                result += Placement(item.id, item.start, item.visualEnd, column, columns, span)
+            }
+            cluster.clear()
+            clusterEnd = -1
+        }
+
+        for (item in items) {
+            if (item.start >= clusterEnd) flush()
+            cluster += item
+            clusterEnd = maxOf(clusterEnd, item.visualEnd)
+        }
+        flush()
+        return result
+    }
+
+    /** Monatsansicht: höchstens [capacity] Zeilen je Tag, der Rest als „+n weitere“. */
+    fun monthCell(entries: List<CalendarEntry>, capacity: Int): Pair<List<CalendarEntry>, Int> {
+        val sorted = sortedForDay(entries)
+        if (sorted.size <= capacity) return sorted to 0
+        val shown = (capacity - 1).coerceAtLeast(0)
+        return sorted.take(shown) to sorted.size - shown
+    }
+
+    /** Ganztägige zuerst, dann nach Beginn, längere vor kürzeren. */
+    fun sortedForDay(entries: List<CalendarEntry>): List<CalendarEntry> =
+        entries.sortedWith(compareBy<CalendarEntry>({ !it.allDay }, { it.start }, { -ChronoUnit.MINUTES.between(it.start, it.end) }, { it.title.lowercase() }))
+
+    /** Sechs Wochen ab dem Montag vor dem Monatsersten (Monatsraster); geladen wird immer dieser Zeitraum. */
+    fun window(around: LocalDate): Pair<LocalDate, LocalDate> {
+        val first = around.withDayOfMonth(1)
+        val start = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        return start to start.plusDays(41)
+    }
+
+    fun week(of: LocalDate): List<LocalDate> {
+        val start = of.minusDays((of.dayOfWeek.value - 1).toLong())
+        return (0L until 7L).map { start.plusDays(it) }
+    }
+}
+
+/** Stand eines Zeitraums. */
+data class CalendarSnapshot(
+    val calendars: List<CalendarInfo>,
+    val layers: List<CalendarLayer>,
+    val events: List<CalendarOccurrence>,
+    val overlay: CalendarOverlay?,
+    val from: String,
+    val to: String,
+    val loadedAt: Instant,
+    val isCurrent: Boolean,
+) {
+    fun layer(key: String): CalendarLayer? = layers.firstOrNull { it.key == key }
+
+    /** Sichtbare Einträge (ausgeblendete Kalender und Ebenen weggelassen), sortiert. */
+    fun entries(): List<CalendarEntry> {
+        val hidden = calendars.filter { it.hidden }.map { it.id.lowercase() }.toSet()
+        val colors = calendars.associate { it.id.lowercase() to it.shownColor }
+        val result = events.filter { it.calendarId.lowercase() !in hidden }.mapNotNull { CalendarEntry.of(it, colors) }.toMutableList()
+        val shown = layers.filter { it.available && !it.hidden }.map { it.key }.toSet()
+        val filter = layer("planning")?.filter ?: "mine"
+        for (item in overlay?.items.orEmpty()) {
+            if (item.layer !in shown) continue
+            if (item.layer == "planning" && filter == "mine" && !item.mine) continue
+            if (item.layer == "planning" && filter.startsWith("crew:") && item.crewId?.lowercase() != filter.drop(5).lowercase()) continue
+            CalendarEntry.of(item)?.let { result += it }
+        }
+        return CalendarDayLayout.sortedForDay(result)
+    }
+
+    fun holiday(day: LocalDate): String? = overlay?.holidays?.firstOrNull { it.date == day.toString() }?.name
+
+    /** Kalender, in die der Benutzer eintragen darf (eigener persönlicher zuerst). */
+    val writableCalendars: List<CalendarInfo>
+        get() = calendars.filter { it.canEdit && it.isActive }.sortedWith(compareBy<CalendarInfo>({ if (it.kind == "personal") 0 else 1 }, { it.sortOrder }))
+}
+
+class CalendarDraftException(message: String) : Exception(message)
+
+/** Eingaben zum Anlegen oder Ändern (`calendarEvent.save`, wie `PUT calendar/events/{id}`). */
+data class CalendarEventDraft(
+    val id: String = Ids.v7(),
+    val calendarId: String?,
+    val title: String = "",
+    val location: String = "",
+    val notes: String = "",
+    val allDay: Boolean = false,
+    val start: LocalDateTime,
+    val end: LocalDateTime,
+    val kind: String = "appointment",
+    val color: String? = null,
+    val reminderMinutes: List<Int> = listOf(15),
+    val bauakteId: String? = null,
+    val participantUserIds: List<String> = emptyList(),
+    val crewIds: List<String> = emptyList(),
+    val externalAttendees: List<String> = emptyList(),
+    val recurrence: CalendarRecurrence? = null,
+    val expectedVersion: Long? = null,
+    val seriesId: String? = null,
+    val occurrenceDate: String? = null,
+    val scope: CalendarEditScope = CalendarEditScope.Series,
+) {
+    fun validate(): String? = when {
+        title.isBlank() -> "Bitte einen Titel eingeben."
+        calendarId == null -> "Bitte einen Kalender wählen."
+        if (allDay) end.toLocalDate().isBefore(start.toLocalDate()) else end.isBefore(start) -> "Das Ende liegt vor dem Beginn."
+        else -> null
+    }
+
+    /** Nutzdaten der Operation. Ganztägig: Ende exklusiv am Folgetag 00:00. */
+    fun payload(): JsonObject {
+        val (from, to) = if (allDay) start.toLocalDate().atStartOfDay() to end.toLocalDate().plusDays(1).atStartOfDay() else start to end
+        val values = mutableMapOf<String, JsonElement>(
+            "calendarId" to toJson(calendarId), "title" to JsonPrimitive(title.trim()), "location" to toJson(location.trim().ifBlank { null }),
+            "description" to toJson(notes.trim().ifBlank { null }), "kind" to JsonPrimitive(kind), "color" to toJson(color), "allDay" to JsonPrimitive(allDay),
+            "start" to JsonPrimitive(LocalTimes.format(from)), "end" to JsonPrimitive(LocalTimes.format(to)),
+            "participantUserIds" to JsonArray(participantUserIds.map { JsonPrimitive(it) }), "crewIds" to JsonArray(crewIds.map { JsonPrimitive(it) }),
+            "bauakteId" to toJson(bauakteId), "externalAttendees" to JsonArray(externalAttendees.map { JsonPrimitive(it) }),
+            "reminderMinutes" to JsonArray(reminderMinutes.sorted().map { JsonPrimitive(it) }), "scope" to JsonPrimitive(scope.raw),
+        )
+        val rule = recurrence
+        if (rule != null && rule.frequency != "none" && scope == CalendarEditScope.Series) {
+            values["recurrence"] = json("frequency" to rule.frequency, "interval" to rule.interval, "weekdays" to rule.weekdays, "until" to rule.until,
+                "count" to rule.count)
+        }
+        if (expectedVersion != null && scope == CalendarEditScope.Series) values["expectedVersion"] = JsonPrimitive(expectedVersion)
+        if (seriesId != null) values["seriesId"] = JsonPrimitive(seriesId)
+        if (occurrenceDate != null) values["occurrenceDate"] = JsonPrimitive(occurrenceDate)
+        return JsonObject(values)
+    }
+
+    companion object {
+        /** Bestehenden Termin bearbeiten (alle Angaben aus dem Detail, damit nichts verloren geht). */
+        fun editing(detail: CalendarEventDetail, occurrence: CalendarOccurrence? = null, scope: CalendarEditScope = CalendarEditScope.Series): CalendarEventDraft {
+            val start = LocalTimes.parse(occurrence?.start ?: detail.start) ?: LocalDateTime.now()
+            val end = LocalTimes.parse(occurrence?.end ?: detail.end) ?: start
+            val single = occurrence != null && occurrence.isRecurring && scope != CalendarEditScope.Series
+            return CalendarEventDraft(
+                id = detail.id, calendarId = detail.calendarId, title = detail.title, location = detail.location.orEmpty(), notes = detail.description.orEmpty(),
+                allDay = detail.allDay, start = start, end = if (detail.allDay) end.minusDays(1) else end, kind = detail.kind, color = detail.color,
+                reminderMinutes = detail.reminderMinutes.orEmpty(), bauakteId = detail.bauakteId, participantUserIds = detail.participantUserIds,
+                crewIds = detail.crewIds, externalAttendees = detail.externalAttendees.orEmpty(), recurrence = if (single) null else detail.recurrence,
+                expectedVersion = detail.version, seriesId = if (single) detail.id else null, occurrenceDate = if (single) occurrence?.occurrenceDate else null,
+                scope = if (single) scope else CalendarEditScope.Series,
+            )
+        }
+    }
+}
+
+suspend fun EstrichOneApi.calendars(): List<CalendarInfo> = send("GET", "calendar/calendars", null)
+
+suspend fun EstrichOneApi.calendarEvents(from: String, to: String): List<CalendarOccurrence> =
+    send("GET", "calendar/events", null, query = mapOf("from" to from, "to" to to))
+
+suspend fun EstrichOneApi.calendarLayers(): List<CalendarLayer> = send("GET", "calendar/layers", null)
+
+/** Ebenen unabhängig vom Ausblenden laden (die App blendet selbst aus, auch ohne Verbindung). */
+suspend fun EstrichOneApi.calendarOverlay(from: String, to: String, planningFilter: String): CalendarOverlay =
+    send("GET", "calendar/overlay", null, query = mapOf("from" to from, "to" to to, "planning" to planningFilter, "absences" to "true"))
+
+suspend fun EstrichOneApi.calendarEvent(id: String): CalendarEventDetail = send("GET", "calendar/events/$id", null)
+
+suspend fun EstrichOneApi.saveCalendarPreference(key: String, hidden: Boolean? = null, filter: String? = null) =
+    send<Unit>("PUT", "calendar/preferences/$key", json("hidden" to hidden, "filter" to filter))
+
+/**
+ * Kalender laden (online, offline der gespeicherte Stand), ein- und ausblenden und Termine über die Outbox bearbeiten.
+ * Ungesendete Änderungen liegen über dem Serverstand und erscheinen sofort.
+ */
+class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneApi?, private val now: () -> Instant = Instant::now) {
+    private val backend get() = store.backend
+
+    @Serializable
+    private data class Stored(
+        val from: String, val to: String, val calendars: List<CalendarInfo>, val layers: List<CalendarLayer>, val events: List<CalendarOccurrence>,
+        val overlay: CalendarOverlay? = null, val loadedAt: String,
+    )
+
+    @Serializable
+    internal data class Preference(val hidden: Boolean? = null, val filter: String? = null)
+
+    /** Zeitraum laden (höchstens 62 Tage); ohne Verbindung der gespeicherte Stand. */
+    suspend fun load(from: LocalDate, to: LocalDate): CalendarSnapshot? {
+        val fromText = from.toString()
+        val toText = to.toString()
+        val api = api
+        if (api != null) {
+            try {
+                sendPendingPreferences()
+                val calendars = api.calendars()
+                val layers = runCatching { api.calendarLayers() }.getOrDefault(emptyList())
+                val events = api.calendarEvents(fromText, toText)
+                val planning = layers.firstOrNull { it.key == "planning" }
+                // Mit „Alle“ laden, wenn erlaubt: Umschalten auf „Meine“ geht dann auch ohne Verbindung.
+                val filter = if (planning?.canSeeAll == true && planning?.filter?.startsWith("crew:") != true) "all" else planning?.filter ?: "mine"
+                val overlay = if (layers.any { it.available }) runCatching { api.calendarOverlay(fromText, toText, filter) }.getOrNull() else null
+                val snapshot = CalendarSnapshot(calendars, layers, events, overlay, fromText, toText, now(), isCurrent = true)
+                save(snapshot)
+                return withLocalChanges(snapshot)
+            } catch (e: ApiException) {
+                // Offline oder Recht fehlt: gespeicherten Stand zeigen.
+            }
+        }
+        return cached(fromText, toText)?.let { withLocalChanges(it) }
+    }
+
+    fun cached(from: String, to: String): CalendarSnapshot? {
+        val stored = storedRanges().ifEmpty { return null }
+        val matching = stored.filter { it.from <= to && it.to >= from }
+        val base = matching.firstOrNull() ?: stored.first()
+        val events = LinkedHashMap<String, CalendarOccurrence>()
+        val items = LinkedHashMap<String, CalendarOverlayItem>()
+        val holidays = LinkedHashMap<String, CalendarHoliday>()
+        for (entry in matching) {
+            entry.events.forEach { events["${it.eventId}|${it.occurrenceDate ?: it.start}"] = it }
+            entry.overlay?.items?.forEach { items["${it.layer}|${it.id}|${it.day}"] = it }
+            entry.overlay?.holidays?.forEach { holidays[it.date] = it }
+        }
+        return CalendarSnapshot(base.calendars, base.layers, events.values.toList(),
+            base.overlay?.copy(items = items.values.toList(), holidays = holidays.values.toList()), from, to,
+            ApiDate.parse(base.loadedAt) ?: now(), isCurrent = false)
+    }
+
+    // Ein- und Ausblenden
+
+    /** Kalender (`id`) oder Ebene (`layer:planning`) ein- bzw. ausblenden; ohne Verbindung später übertragen. */
+    suspend fun setHidden(hidden: Boolean, key: String) {
+        val preferences = preferences().toMutableMap()
+        preferences[key] = (preferences[key] ?: Preference()).copy(hidden = hidden)
+        storePreferences(preferences)
+        sendPendingPreferences()
+    }
+
+    suspend fun setPlanningFilter(filter: String) {
+        val preferences = preferences().toMutableMap()
+        preferences["layer:planning"] = (preferences["layer:planning"] ?: Preference()).copy(filter = filter)
+        storePreferences(preferences)
+        sendPendingPreferences()
+    }
+
+    private suspend fun sendPendingPreferences() {
+        val api = api ?: return
+        val preferences = preferences().toMutableMap()
+        if (preferences.isEmpty()) return
+        for ((key, preference) in preferences.toMap()) {
+            try {
+                api.saveCalendarPreference(key, preference.hidden, preference.filter)
+                preferences.remove(key)
+            } catch (e: ApiException) {
+                if (e.status in 400..499) preferences.remove(key)
+            }
+        }
+        storePreferences(preferences)
+    }
+
+    internal fun preferences(): Map<String, Preference> = backend.meta(PREFERENCES)
+        ?.let { runCatching { EstrichOneApi.json.decodeFromString(MapSerializer(String.serializer(), Preference.serializer()), it) }.getOrNull() }
+        ?: emptyMap()
+
+    private fun storePreferences(preferences: Map<String, Preference>) {
+        backend.transaction {
+            backend.setMeta(PREFERENCES, if (preferences.isEmpty()) null else EstrichOneApi.json.encodeToString(MapSerializer(String.serializer(), Preference.serializer()), preferences))
+        }
+    }
+
+    // Termine bearbeiten (Outbox)
+
+    /** Anlegen oder ändern; bei Serien mit `occurrence` als eigener Termin mit Bezug zur Serie. Liefert die ID. */
+    fun save(draft: CalendarEventDraft): String {
+        draft.validate()?.let { throw CalendarDraftException(it) }
+        val id = if (draft.scope == CalendarEditScope.Occurrence && draft.seriesId != null) Ids.v7() else draft.id
+        store.operation(EntityTypes.CALENDAR_EVENT, id, "calendarEvent.save", draft.payload())
+        return id
+    }
+
+    /** Löschen; bei Serien nur dieses Vorkommen (`Occurrence`) oder ab hier (`Following`). */
+    fun delete(eventId: String, occurrence: String? = null, scope: CalendarEditScope = CalendarEditScope.Series) {
+        val payload = if (occurrence != null && scope != CalendarEditScope.Series) json("occurrence" to occurrence, "scope" to scope.raw) else JsonObject(emptyMap())
+        store.operation(EntityTypes.CALENDAR_EVENT, eventId, "calendarEvent.delete", payload)
+    }
+
+    fun respond(eventId: String, choice: CalendarResponseChoice, comment: String? = null) {
+        store.operation(EntityTypes.CALENDAR_EVENT, eventId, "calendarEvent.respond", json("response" to choice.raw, "comment" to comment?.ifBlank { null }))
+    }
+
+    /** Termin mit allen Angaben (zum Bearbeiten); offline der zuletzt geladene. */
+    suspend fun detail(id: String): CalendarEventDetail? {
+        val key = "calendar_event_${id.lowercase()}"
+        if (api != null) {
+            try {
+                val detail = api.calendarEvent(id)
+                backend.transaction { backend.setMeta(key, EstrichOneApi.json.encodeToString(CalendarEventDetail.serializer(), detail)) }
+                return detail
+            } catch (_: ApiException) {
+                // Offline: gespeicherter Stand.
+            }
+        }
+        return backend.meta(key)?.let { runCatching { EstrichOneApi.json.decodeFromString(CalendarEventDetail.serializer(), it) }.getOrNull() }
+    }
+
+    /** Noch nicht übertragene Termine. */
+    fun pendingEventIds(): Set<String> =
+        backend.outbox().filter { it.entityType == EntityTypes.CALENDAR_EVENT && it.state != OutboxState.Rejected }.map { it.entityId.lowercase() }.toSet()
+
+    /** Ungesendete Änderungen und Einstellungen über den Serverstand legen. */
+    fun withLocalChanges(snapshot: CalendarSnapshot): CalendarSnapshot {
+        val preferences = preferences()
+        val calendars = snapshot.calendars.map { info -> preferences[info.id.lowercase()]?.hidden?.let { info.copy(hidden = it) } ?: info }
+        val layers = snapshot.layers.map { layer ->
+            val preference = preferences[layer.preferenceKey] ?: return@map layer
+            layer.copy(hidden = preference.hidden ?: layer.hidden, filter = preference.filter ?: layer.filter)
+        }
+        val events = snapshot.events.toMutableList()
+        val byId = calendars.associateBy { it.id.lowercase() }
+        val operations = backend.outbox().filter { it.entityType == EntityTypes.CALENDAR_EVENT && it.state != OutboxState.Rejected }
+        for (operation in operations) {
+            val id = operation.entityId.lowercase()
+            val payload = operation.payload
+            when (operation.type) {
+                "calendarEvent.save" -> {
+                    events.removeAll { it.eventId.lowercase() == id }
+                    val series = payload.str("seriesId")?.lowercase()
+                    val occurrenceDate = payload.str("occurrenceDate")
+                    if (series != null && occurrenceDate != null) events.removeAll { it.eventId.lowercase() == series && it.occurrenceDate == occurrenceDate }
+                    val calendarId = payload.str("calendarId") ?: continue
+                    val start = payload.str("start") ?: continue
+                    val end = payload.str("end") ?: continue
+                    val info = byId[calendarId.lowercase()]
+                    events += CalendarOccurrence(
+                        eventId = id, start = start, end = end, allDay = payload.bool("allDay") ?: false, title = payload.str("title") ?: "Termin",
+                        location = payload.str("location"), description = payload.str("description"), color = payload.str("color"), calendarId = calendarId,
+                        calendarName = info?.name ?: "Kalender", calendarColor = info?.shownColor ?: "#0A6ED1", canEdit = true,
+                        version = payload.long("expectedVersion") ?: 0, bauakteId = payload.str("bauakteId"),
+                        reminderMinutes = payload.arr("reminderMinutes")?.mapNotNull { (it as? JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() },
+                    )
+                }
+                "calendarEvent.delete" -> {
+                    val occurrence = payload.str("occurrence")
+                    when (payload.str("scope")) {
+                        "occurrence" -> events.removeAll { it.eventId.lowercase() == id && it.occurrenceDate == occurrence }
+                        "following" -> events.removeAll { it.eventId.lowercase() == id && (it.occurrenceDate ?: "") >= (occurrence ?: "") }
+                        else -> events.removeAll { it.eventId.lowercase() == id }
+                    }
+                }
+                "calendarEvent.respond" -> {
+                    val response = payload.str("response")
+                    for (index in events.indices) if (events[index].eventId.lowercase() == id) events[index] = events[index].copy(myResponse = response)
+                }
+            }
+        }
+        return snapshot.copy(calendars = calendars, layers = layers, events = events)
+    }
+
+    private fun storedRanges(): List<Stored> = backend.meta(SNAPSHOTS)
+        ?.let { runCatching { EstrichOneApi.json.decodeFromString(ListSerializer(Stored.serializer()), it) }.getOrNull() }
+        ?: emptyList()
+
+    private fun save(snapshot: CalendarSnapshot) {
+        val stored = storedRanges().filterNot { it.from == snapshot.from && it.to == snapshot.to }.toMutableList()
+        stored.add(0, Stored(snapshot.from, snapshot.to, snapshot.calendars, snapshot.layers, snapshot.events, snapshot.overlay, ApiDate.format(snapshot.loadedAt)))
+        // Kalender und Ebenen gelten überall: in allen Zeiträumen der neueste Stand.
+        val kept = stored.take(KEPT_RANGES).map { it.copy(calendars = snapshot.calendars, layers = snapshot.layers) }
+        backend.transaction { backend.setMeta(SNAPSHOTS, EstrichOneApi.json.encodeToString(ListSerializer(Stored.serializer()), kept)) }
+    }
+
+    companion object {
+        const val SNAPSHOTS = "calendar_snapshots"
+        const val PREFERENCES = "calendar_preferences"
+        const val KEPT_RANGES = 6
+    }
+}

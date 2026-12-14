@@ -27,6 +27,8 @@ object EntityTypes {
     const val FUEL_RECEIPT = "fuelReceipt"
     /** Nur ausgehend (Einkaufsliste der Bauakte bis zur Übertragung); den Stand lädt die App direkt vom Server. */
     const val MATERIAL_REQUEST_LINE = "materialRequestLine"
+    /** Nur ausgehend (eigene Termine bis zur Übertragung, `calendarEvent.save`, `.delete`, `.respond`); den Stand lädt die App direkt. */
+    const val CALENDAR_EVENT = "calendarEvent"
 
     val all = listOf(BAUAKTE, NOTE, FILE, WORK_ITEM, CONTACT, SCREED_TYPE, DIARY, INSPECTION, ACCEPTANCE, VALUE_LIST, FORM_SCHEMA, TICKET, ROOM, PARTY)
 

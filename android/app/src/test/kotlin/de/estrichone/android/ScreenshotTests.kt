@@ -904,6 +904,27 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun dispositionFreigabe() = main("dispo-freigabe", Tab.More, listOf(Route.Dispatch(scene = "freigabe")))
 
+    // Kalender: Telefon startet in der Übersicht, Tablet in der Woche (heute fünf gleichzeitige Termine nebeneinander);
+    // Monat mit „+n weitere“, Kalender und Ebenen ein- und ausblenden, Termin mit Einladung, neuer Termin.
+
+    @Test
+    fun kalender() = main("kalender", Tab.More, listOf(Route.Calendar("kalender")))
+
+    @Test
+    fun kalenderWoche() = main("kalender-woche", Tab.More, listOf(Route.Calendar("kalender-woche")))
+
+    @Test
+    fun kalenderMonat() = main("kalender-monat", Tab.More, listOf(Route.Calendar("kalender-monat")))
+
+    @Test
+    fun kalenderFilter() = main("kalender-filter", Tab.More, listOf(Route.Calendar("kalender-filter")))
+
+    @Test
+    fun kalenderTermin() = main("kalender-termin", Tab.More, listOf(Route.Calendar("kalender-termin")))
+
+    @Test
+    fun kalenderNeu() = main("kalender-neu", Tab.More, listOf(Route.Calendar("kalender-neu")))
+
     // Tagesbesetzung (Planer im Demomodus): Einsätze nach Kolonne mit Besetzung, Auswahl einer Person, Besetzung übernehmen;
     // Tablet zweispaltig (Einsätze | Personen), dazu eine Person beim Ziehen auf einen Einsatz.
 

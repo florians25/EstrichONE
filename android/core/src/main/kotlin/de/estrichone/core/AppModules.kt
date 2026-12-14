@@ -35,6 +35,7 @@ data class AppModules(val states: Map<String, Boolean> = emptyMap()) {
     companion object {
         const val CALLS = "calls"
         const val PLANNING = "planning"
+        const val CALENDAR = "calendar"
         const val MACHINES = "machines"
         const val MAP = "map"
         const val MATERIALS = "materials"
