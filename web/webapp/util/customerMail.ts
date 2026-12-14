@@ -77,9 +77,13 @@ function recipientInput(id: string, options: MailRecipientOption[]): MultiInput 
 		const match = options.find((o) => o.address.toLowerCase() === text.toLowerCase());
 		if (match) return recipientToken(match);
 		if (validAddress(text)) return recipientToken({ address: text });
-		showToast(`„${text}“ ist keine gültige E-Mail-Adresse.`, { type: "warning" });
+		// Feldhinweis statt Meldung: der Validator läuft je Eingabe mehrfach (Enter und Verlassen des Felds).
+		input.setValueState("Error");
+		input.setValueStateText(`„${text}“ ist keine gültige E-Mail-Adresse.`);
 		return undefined as unknown as Token;
 	});
+	input.attachLiveChange(() => { if (input.getValueState() !== "None") input.setValueState("None"); });
+	input.attachTokenUpdate(() => input.setValueState("None"));
 	return input;
 }
 

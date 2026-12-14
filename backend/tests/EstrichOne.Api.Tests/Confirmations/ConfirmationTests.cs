@@ -10,6 +10,8 @@ using EstrichOne.Api.Modules.Audit;
 using EstrichOne.Api.Modules.Bauakten;
 using EstrichOne.Api.Modules.Confirmations;
 using EstrichOne.Api.Modules.Documentation;
+using EstrichOne.Api.Modules.Mail;
+using EstrichOne.Api.Modules.Mail.Exports;
 using EstrichOne.Api.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -161,6 +163,14 @@ public sealed partial class ConfirmationTests(PostgresFixture postgres) : IAsync
         mail.ShouldContain("Bitte um Best");
         mail.ShouldContain("antwort=ablehnen");
         mail.ShouldContain("Abnahmeprotokoll.pdf"); // Anhang
+        // HTML mit Schaltflächen und Signatur des Absenders, protokolliert als Kundenmail im Verlauf der Bauakte.
+        mail.ShouldMatch(@"(?s).*>Best(ä|&#228;)tigen</a>.*");
+        mail.ShouldContain(">Ablehnen</a>");
+        mail.ShouldContain("antwort=ablehnen\"");
+        var logged = await InScopeAsync(db => db.Set<MailLogEntry>().AsNoTracking().Where(m => m.BauakteId == bauakte).ToListAsync(Ct));
+        logged.ShouldHaveSingleItem().Category.ShouldBe(CustomerMailCategories.Confirmation);
+        (await InScopeAsync(db => db.Set<AuditEvent>().AsNoTracking()
+            .CountAsync(a => a.Action == "bauakte.mail_queued" && a.EntityId == bauakte.ToString(), Ct))).ShouldBe(1);
         var token = TokenOf(mail);
         token.Length.ShouldBe(43);
 
