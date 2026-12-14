@@ -4,7 +4,7 @@ namespace EstrichOne.Api.Infrastructure.Pdf;
 
 /// <summary>
 /// Geschäftsbrief nach DIN 5008, Form B (Schreiben an Kunden, Zugangsbriefe): gleiche Gestaltung wie die Bestellung
-/// (<see cref="PdfFormLetter"/>) mit Logo rechts oben, Anschriftfeld, Informationsblock und Fußzeile, nur ohne Belegtitel.
+/// (<see cref="PdfFormLetter"/>) mit Logo links oben, Anschriftfeld, Informationsblock und Fußzeile, nur ohne Belegtitel.
 /// </summary>
 public static class PdfLetter
 {

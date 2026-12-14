@@ -849,6 +849,12 @@ public sealed record PdfSettings
 
     public string? Bic { get; init; }
 
+    /// <summary>Handelsregister (z. B. „Amtsgericht Musterstadt HRB 12345“) für die Fußzeile der Formulare; leer: entfällt.</summary>
+    public string? Register { get; init; }
+
+    /// <summary>Geschäftsführung (Namen) für die Fußzeile der Formulare; leer: entfällt.</summary>
+    public string? ManagingDirectors { get; init; }
+
     public PdfSettings Normalize() => this with
     {
         AccentColor = AccentColor is { Length: 7 } c && c[0] == '#' && c[1..].All(Uri.IsHexDigit) ? c.ToUpperInvariant() : "#1F4E79",
@@ -860,5 +866,7 @@ public sealed record PdfSettings
         BankName = SystemSettings.Text(BankName, 100),
         Iban = SystemSettings.Text(Iban, 42),
         Bic = SystemSettings.Text(Bic, 11),
+        Register = SystemSettings.Text(Register, 100),
+        ManagingDirectors = SystemSettings.Text(ManagingDirectors, 150),
     };
 }

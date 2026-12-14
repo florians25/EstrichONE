@@ -304,7 +304,7 @@
 							<StepInput id="setPhotos" value="{view>/s/pdf/photosPerRow}" min="1" max="3" width="8rem"/>
 							<core:Title text="Briefbogen"/>
 							<Label text=""/>
-							<Text text="Seite 1 trägt das Logo, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und Seitenzahl. Die Fußzeile zeigt auf jeder Seite Anschrift und Kontakt aus den Firmendaten sowie Steuerdaten und Bankverbindung von hier; Spalten ohne Angaben entfallen. Überschriften und das kleine Quadrat an der Linie erscheinen in der Akzentfarbe." class="eoMuted"/>
+							<Text text="Seite 1 trägt das Logo, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und Seitenzahl. Die Fußzeile zeigt auf jeder Seite Anschrift und Kontakt aus den Firmendaten sowie Steuerdaten und Bankverbindung von hier; Spalten ohne Angaben entfallen. Überschriften und das kleine Quadrat an der Linie erscheinen in der Akzentfarbe. Formulare und Briefe an Externe zeigen in der Fußzeile zusätzlich Handelsregister und Geschäftsführung, wenn hinterlegt." class="eoMuted"/>
 							<Label text="Logo rechts oben"/><Switch id="setLogoRight" state="{view>/s/pdf/logoRight}" customTextOn=" " customTextOff=" "/>
 							<Label text="Absenderzeile über der Anschrift"/><Switch id="setSenderLine" state="{= ${view>/s/pdf/showSenderLine} !== false }" change=".onSenderLine" customTextOn=" " customTextOff=" "/>
 							<Label text="Telefax" labelFor="setFax"/><Input id="setFax" value="{view>/s/pdf/fax}" maxLength="50"/>
@@ -313,6 +313,8 @@
 							<Label text="Bank" labelFor="setBank"/><Input id="setBank" value="{view>/s/pdf/bankName}" maxLength="100"/>
 							<Label text="IBAN" labelFor="setIban"/><Input id="setIban" value="{view>/s/pdf/iban}" maxLength="42"/>
 							<Label text="BIC" labelFor="setBic"/><Input id="setBic" value="{view>/s/pdf/bic}" maxLength="11"/>
+							<Label text="Handelsregister" labelFor="setRegister"/><Input id="setRegister" value="{view>/s/pdf/register}" maxLength="100" placeholder="Registergericht und Nummer"/>
+							<Label text="Geschäftsführung" labelFor="setDirectors"/><Input id="setDirectors" value="{view>/s/pdf/managingDirectors}" maxLength="150"/>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="speicher" text="Speicher">

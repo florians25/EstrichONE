@@ -40,9 +40,10 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
         var text = PdfText.Of(pdf, sample);
         using var document = PdfDocument.Open(pdf);
         var fonts = document.GetPages().SelectMany(p => p.Letters).Select(l => l.FontName ?? "").Distinct().ToList();
+        // Formulare in Liberation Sans; gleich breite Schrift (IBM Plex Mono) nur für Zugangsdaten.
         var family = form ? "Liberation Sans" : "IBM Plex";
         fonts.ShouldContain(f => f.Contains(form ? family : "IBM Plex Sans", StringComparison.Ordinal), string.Join(", ", fonts));
-        fonts.ShouldAllBe(f => f.Contains(family, StringComparison.Ordinal), string.Join(", ", fonts));
+        fonts.ShouldAllBe(f => f.Contains(family, StringComparison.Ordinal) || (form && f.Contains("IBM Plex Mono", StringComparison.Ordinal)), string.Join(", ", fonts));
         return text;
     }
 
@@ -56,8 +57,8 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
             new { subject = "Terminbestätigung {Bauvorhaben}", body = "wir bestätigen den Estrichtermin.\n\nBitte halten Sie die Zufahrt frei." }, Ct);
         created.StatusCode.ShouldBe(HttpStatusCode.OK, await created.Content.ReadAsStringAsync(Ct));
         var letter = (await created.Content.ReadFromJsonAsync<CustomerLetterResult>(TestJson.Options, Ct))!;
-        var letterText = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/files/{letter.FileId}/content", UriKind.Relative), Ct), "kundenschreiben");
-        foreach (var expected in new[] { "Terminbestätigung MFH Lindenstraße", "Sehr geehrte Damen und Herren,", "Estrichtermin.", "Zufahrt", "Mit freundlichen Grüßen", "Seite 1 von 1" })
+        var letterText = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/files/{letter.FileId}/content", UriKind.Relative), Ct), "kundenschreiben", form: true);
+        foreach (var expected in new[] { "Terminbestätigung MFH Lindenstraße", "Sehr geehrte Damen und Herren,", "Estrichtermin.", "Zufahrt", "Mit freundlichen Grüßen", "Seite:", "1 von 1" })
         {
             letterText.ShouldContain(expected);
         }
@@ -122,7 +123,7 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
         using var response = await admin.PostAsJsonAsync($"/api/v1/staff/employees/{employee}/onboarding", new { userName = "anna.kraus", roleIds = new[] { StandardRoles.SiteWorkerId } }, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         var result = (await response.Content.ReadFromJsonAsync<EmployeeOnboardingResponse>(TestJson.Options, Ct))!;
-        var text = Text(await admin.GetByteArrayAsync(new Uri($"/api/v1/files/{result.DocumentFileId}/content", UriKind.Relative), Ct), "onboarding");
+        var text = Text(await admin.GetByteArrayAsync(new Uri($"/api/v1/files/{result.DocumentFileId}/content", UriKind.Relative), Ct), "onboarding", form: true);
         foreach (var expected in new[] { "anna.kraus", result.OneTimePassword, "Estrichlegerin", "Einmalpasswort", "Mit freundlichen Grüßen" })
         {
             text.ShouldContain(expected);

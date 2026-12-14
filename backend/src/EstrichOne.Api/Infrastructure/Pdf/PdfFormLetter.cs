@@ -5,17 +5,36 @@ using MigraDoc.DocumentObjectModel.Tables;
 namespace EstrichOne.Api.Infrastructure.Pdf;
 
 /// <summary>
-/// Geschäftsformular nach DIN 5008 (Form B) für Belege an Geschäftspartner (Bestellung, Materialliste, Schreiben) im Stil eines ERP-Belegs:
-/// Firmenlogo links oben mit Linie über die Satzbreite, rechts der Belegtitel groß und fett und darunter der Informationsblock (Bezeichnung klein
-/// serifenlos, Wert in Schreibmaschinenschrift), links die Rücksendeangabe mit Linie und die Anschrift in Schreibmaschinenschrift (Anschriftfeld
-/// 45 mm von oben), Betreff fett ab etwa 98 mm, Falz- und Lochmarken. Folgeseiten mit Belegtitel im Kopf; Fußzeile mit Firmendaten und Seitenzahl.
+/// Geschäftsformular nach DIN 5008, Form B, für Schreiben an Externe (Bestellung, Kundenschreiben, Zugangsbriefe) im ERP-Formularstil
+/// (<see cref="PdfErp"/>, Formularschrift Liberation Sans) und passend für das Fensterkuvert DIN lang mit Fenster links:
+/// <list type="bullet">
+/// <item>Briefkopf (0 bis 45 mm): Mandantenlogo bzw. Firmenname mit Anschrift und Kontakt aus den Stammdaten, rechts der Belegtitel.</item>
+/// <item>Anschriftfeld 85 x 45 mm, 20 mm von links und 45 mm von oben: oben die Zusatz- und Vermerkzone (17,7 mm) mit der Rücksendeangabe in
+/// ihrer untersten Zeile, darunter die Anschriftzone (27,3 mm), Text 5 mm eingerückt. Im Fensterbereich steht nichts außer diesen Angaben.</item>
+/// <item>Informationsblock ab 125 mm von links auf Höhe des Anschriftfelds als gerahmtes Raster (Bezeichnung links, Wert rechts, Seite x von y).</item>
+/// <item>Betreff ab 98,46 mm, linker Rand 25 mm, rechter Rand 20 mm, Falzmarken bei 105 und 210 mm, Lochmarke bei 148,5 mm.</item>
+/// <item>Folgeseiten ohne Anschriftfeld mit kompaktem Kopf (Belegtitel und „Seite x von y“), Fußzeile wie alle Formulare (<see cref="PdfErp.Footer"/>).</item>
+/// </list>
+/// Nach dem Inhalt ruft der Aufrufer <see cref="PdfErp.UseFormFont"/> auf, damit allgemeine Bausteine (Grußformel) die Formularschrift tragen.
 /// </summary>
 public static class PdfFormLetter
 {
-    private const double PageWidth = 210;
-    private const double Left = 25;
-    private const double Right = 20;
-    private const double InfoLeft = 125;
+    /// <summary>Maße in mm (DIN 5008 Form B, A4).</summary>
+    public const double PageWidth = 210;
+    public const double Left = 25;
+    public const double Right = 20;
+    public const double InfoLeft = 125;
+
+    /// <summary>Breite der Bezeichnungsspalte im Informationsblock in mm.</summary>
+    private const double LabelWidth = 25;
+    public const double WindowLeft = 20;
+    public const double WindowTop = 45;
+    public const double WindowWidth = 85;
+    public const double WindowHeight = 45;
+    public const double NoteZone = 17.7;
+    public const double AddressZone = 27.3;
+    public const double SubjectTop = 98.46;
+    private const double FollowTop = 25;
 
     public static readonly Color Text = PdfReport.Text;
 
@@ -24,67 +43,184 @@ public static class PdfFormLetter
     {
         PdfReport.EnsureFonts();
         var (document, section) = PdfReport.Create(title, title, company);
+        PdfErp.Styles(document);
         var setup = section.PageSetup;
         setup.LeftMargin = Unit.FromMillimeter(Left);
         setup.RightMargin = Unit.FromMillimeter(Right);
-        setup.BottomMargin = Unit.FromMillimeter(29);
+        setup.HeaderDistance = Unit.FromMillimeter(12);
+        setup.TopMargin = Unit.FromMillimeter(FollowTop);
+        setup.DifferentFirstPageHeaderFooter = true;
         var usable = (PageWidth - Left - Right) / 10.0;
+        section.Headers.FirstPage.Elements.Clear();
+        section.Headers.Primary.Elements.Clear();
 
-        // Kopf (Logo links oben, Linie, Folgeseiten mit Belegtitel), Falz- und Lochmarken sowie Fußzeile wie bei allen Ausdrucken.
-        PdfReport.Decorate(section, company, documentTitle ?? title, usable, 1.25);
-
-        // Belegtitel rechts (Briefe ohne Belegtitel).
+        var first = section.Headers.FirstPage;
+        Brand(first, company);
         if (documentTitle is not null)
         {
-            PdfReport.Title(Frame(section, InfoLeft, 31, PageWidth - Right - InfoLeft, 9).AddParagraph(documentTitle));
+            var heading = Frame(first, InfoLeft, 24, PageWidth - Right - InfoLeft, 12).AddParagraph(documentTitle);
+            heading.Format.Alignment = ParagraphAlignment.Right;
+            heading.Format.Font.Name = PdfErp.Font;
+            heading.Format.Font.Size = PdfErp.Title;
+            heading.Format.Font.Bold = true;
         }
 
-        // Anschriftfeld: Rücksendeangabe klein mit Linie darunter, Anschrift in Schreibmaschinenschrift.
-        var address = Frame(section, Left, 45, 80, 45);
-        // Absenderzeile (abschaltbar, Einstellungen, PDF-Layout); ohne sie beginnt die Anschrift an derselben Stelle.
-        var sender = address.AddParagraph(company.ShowSenderLine
-            ? string.Join(", ", new[] { company.Name, company.AddressLine }.Where(v => !string.IsNullOrWhiteSpace(v)))
-            : string.Empty);
-        sender.Format.Font.Name = PdfReport.Font;
-        sender.Format.Font.Size = 6.5;
-        sender.Format.Font.Color = PdfReport.Muted;
-        sender.Format.LineSpacingRule = LineSpacingRule.Single;
-        if (company.ShowSenderLine)
-        {
-            sender.Format.Borders.Bottom.Width = 0.5;
-            sender.Format.Borders.Bottom.Color = PdfReport.Muted;
-            sender.Format.Borders.DistanceFromBottom = Unit.FromPoint(2);
-        }
+        Window(first, company, recipient);
+        InfoBlock(first, info, recipientContact);
+        PdfReport.AddMarks(first);
+        FollowHeader(section.Headers.Primary, documentTitle ?? subject, usable);
+        PdfReport.AddMarks(section.Headers.Primary);
+        PdfErp.Footer(section, company, usable, pageWord: null);
 
-        sender.Format.SpaceAfter = Unit.FromMillimeter(4);
-        foreach (var line in recipient.Where(l => !string.IsNullOrWhiteSpace(l)).Take(6))
-        {
-            var p = address.AddParagraph(line);
-            p.Format.Font.Size = 10;
-            p.Format.SpaceAfter = 0;
-        }
-
-        // Kontakt des Empfängers klein unter der Anschrift (eine Angabe je Zeile).
-        foreach (var (line, index) in (recipientContact ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select((l, i) => (l, i)))
-        {
-            var contact = address.AddParagraph(line);
-            contact.Format.Font.Size = 8;
-            contact.Format.Font.Color = PdfReport.Muted;
-            contact.Format.SpaceAfter = 0;
-            contact.Format.SpaceBefore = index == 0 ? Unit.FromMillimeter(2) : 0;
-        }
-
-        // Informationsblock: Bezeichnung klein und fett, Wert darunter.
-        var block = Frame(section, InfoLeft, documentTitle is null ? 45 : 40, PageWidth - Right - InfoLeft, 56);
-        foreach (var (label, value) in info.Where(i => !string.IsNullOrWhiteSpace(i.Value)))
-        {
-            PdfReport.Info(block.AddParagraph(), block.AddParagraph(), label, value!);
-        }
-
+        // Platzhalter bis zum Betreff (98,46 mm): MigraDoc lässt den Abstand vor dem ersten Absatz einer Seite weg, eine feste Zeilenhöhe nicht.
+        var spacer = section.AddParagraph();
+        spacer.Format.LineSpacingRule = LineSpacingRule.Exactly;
+        spacer.Format.LineSpacing = Unit.FromMillimeter(SubjectTop - FollowTop);
+        spacer.Format.SpaceBefore = 0;
+        spacer.Format.SpaceAfter = 0;
         var subjectLine = section.AddParagraph(subject);
         PdfReport.Subject(subjectLine);
-        subjectLine.Format.SpaceBefore = Unit.FromMillimeter(68);
+        subjectLine.Format.SpaceBefore = 0;
         return (document, section);
+    }
+
+    /// <summary>Briefkopf links: Logo (höchstens 70 x 18 mm) oder Firmenname, darunter Anschrift und Kontakt in einer Zeile.</summary>
+    private static void Brand(HeaderFooter header, PdfCompany company)
+    {
+        var frame = Frame(header, Left, 12, InfoLeft - Left - 5, 30);
+        var top = frame.AddParagraph();
+        top.Format.SpaceAfter = Unit.FromPoint(2);
+        if (company.Logo is { } image)
+        {
+            PdfImages.Add(top, image, 7.0, 1.8);
+        }
+        else
+        {
+            top.AddFormattedText(company.Name, new Font { Name = PdfErp.Font, Size = 14, Bold = true, Color = PdfErp.Ink });
+        }
+
+        foreach (var line in new[] { company.Logo is null ? null : company.Name, company.AddressLine, company.ContactLine }.Where(v => !string.IsNullOrWhiteSpace(v)))
+        {
+            var p = frame.AddParagraph(PdfReport.Ellipsis(line, Unit.FromMillimeter(InfoLeft - Left - 5).Point, PdfErp.Font, 8));
+            p.Format.Font.Name = PdfErp.Font;
+            p.Format.Font.Size = 8;
+            p.Format.SpaceAfter = 0;
+        }
+    }
+
+    /// <summary>
+    /// Anschriftfeld: Zusatz- und Vermerkzone (17,7 mm) mit der Rücksendeangabe in der untersten Zeile, darunter die Anschriftzone (27,3 mm)
+    /// mit höchstens sechs Zeilen; Text 5 mm eingerückt.
+    /// </summary>
+    private static void Window(HeaderFooter header, PdfCompany company, IReadOnlyList<string> recipient)
+    {
+        const double indent = 5;
+        if (company.ShowSenderLine)
+        {
+            var sender = Frame(header, WindowLeft + indent, WindowTop + NoteZone - 4.2, WindowWidth - indent - 2, 4.2).AddParagraph(PdfReport.Ellipsis(
+                string.Join(", ", new[] { company.Name, company.AddressLine }.Where(v => !string.IsNullOrWhiteSpace(v))),
+                Unit.FromMillimeter(WindowWidth - indent - 2).Point, PdfErp.Font, 6.5));
+            sender.Format.Font.Name = PdfErp.Font;
+            sender.Format.Font.Size = 6.5;
+            sender.Format.Font.Underline = Underline.Single;
+        }
+
+        var address = Frame(header, WindowLeft + indent, WindowTop + NoteZone, WindowWidth - indent - 2, AddressZone);
+        foreach (var line in recipient.Where(l => !string.IsNullOrWhiteSpace(l)).Take(6))
+        {
+            var p = address.AddParagraph(PdfReport.Ellipsis(line, Unit.FromMillimeter(WindowWidth - indent - 2).Point, PdfErp.Font, 10));
+            p.Format.Font.Name = PdfErp.Font;
+            p.Format.Font.Size = 10;
+            p.Format.LineSpacingRule = LineSpacingRule.Exactly;
+            p.Format.LineSpacing = Unit.FromPoint(12);
+            p.Format.SpaceAfter = 0;
+        }
+    }
+
+    /// <summary>Informationsblock ab 125 mm auf Höhe des Anschriftfelds: gerahmtes Raster, erste Angabe grau hinterlegt, zuletzt die Seite.</summary>
+    private static void InfoBlock(HeaderFooter header, IReadOnlyList<(string Label, string? Value)> info, string? recipientContact)
+    {
+        var width = PageWidth - Right - InfoLeft;
+        var frame = Frame(header, InfoLeft, WindowTop, width, SubjectTop - WindowTop - 4);
+        var table = frame.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = Unit.FromPoint(2.5);
+        table.RightPadding = Unit.FromPoint(2.5);
+        table.TopPadding = Unit.FromPoint(PdfErp.RowPadding);
+        table.BottomPadding = Unit.FromPoint(PdfErp.RowPadding);
+        table.Format.Font.Name = PdfErp.Font;
+        table.Format.Font.Size = 8.5;
+        table.AddColumn(Unit.FromMillimeter(LabelWidth));
+        table.AddColumn(Unit.FromMillimeter(width - LabelWidth));
+        table.Columns[1].Format.Alignment = ParagraphAlignment.Right;
+        var rows = info.Where(i => !string.IsNullOrWhiteSpace(i.Value)).Select(i => (i.Label, i.Value!)).ToList();
+        foreach (var (label, value) in rows)
+        {
+            var row = table.AddRow();
+            PdfErp.FrameRow(row, 2, table.Rows.Count == 1);
+            row.Borders.Bottom.Width = PdfErp.Hair;
+            row.Borders.Bottom.Color = PdfErp.Ink;
+            row.Cells[0].AddParagraph(label.Length == 0 ? string.Empty : label + ":");
+            row.Cells[1].AddParagraph(PdfReport.Ellipsis(value, Unit.FromMillimeter(width - LabelWidth).Point - 6, PdfErp.Font, 8.5, bold: table.Rows.Count == 1));
+            if (table.Rows.Count == 1)
+            {
+                row.Shading.Color = PdfErp.Highlight;
+                row.Format.Font.Bold = true;
+            }
+        }
+
+        // Erreichbarkeit beim Empfänger (Telefon, E-Mail) über die volle Breite, damit lange Adressen nicht gekürzt werden.
+        var contact = (recipientContact ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var (line, index) in contact.Select((l, i) => (l, i)))
+        {
+            var row = table.AddRow();
+            PdfErp.FrameRow(row, 2, false);
+            if (index == contact.Length - 1)
+            {
+                row.Borders.Bottom.Width = PdfErp.Hair;
+                row.Borders.Bottom.Color = PdfErp.Ink;
+            }
+
+            row.Cells[0].MergeRight = 1;
+            var p = row.Cells[0].AddParagraph();
+            p.Format.Alignment = ParagraphAlignment.Left;
+            var prefix = index == 0 ? "Empfänger: " : string.Empty;
+            p.AddText(prefix + PdfReport.Ellipsis(line, Unit.FromMillimeter(width).Point - 6 - (index == 0 ? 45 : 0), PdfErp.Font, 8.5));
+        }
+
+        var pages = table.AddRow();
+        PdfErp.FrameRow(pages, 2, table.Rows.Count == 1);
+        pages.Borders.Bottom.Width = PdfErp.Frame;
+        pages.Borders.Bottom.Color = PdfErp.Ink;
+        pages.Cells[0].AddParagraph("Seite:");
+        var number = pages.Cells[1].AddParagraph();
+        number.AddPageField();
+        number.AddText(" von ");
+        number.AddNumPagesField();
+    }
+
+    /// <summary>Kompakter Kopf der Folgeseiten: Belegtitel links fett, „Seite x von y“ rechts, Linie darunter.</summary>
+    private static void FollowHeader(HeaderFooter header, string title, double usable)
+    {
+        var table = header.AddTable();
+        table.Borders.Visible = false;
+        table.LeftPadding = 0;
+        table.RightPadding = 0;
+        table.Format.Font.Name = PdfErp.Font;
+        table.AddColumn(Unit.FromCentimeter(usable * 0.7));
+        table.AddColumn(Unit.FromCentimeter(usable * 0.3));
+        var row = table.AddRow();
+        row.VerticalAlignment = VerticalAlignment.Bottom;
+        row.BottomPadding = Unit.FromPoint(2.5);
+        row.Borders.Bottom.Width = PdfErp.Frame;
+        row.Borders.Bottom.Color = PdfErp.Ink;
+        var left = row.Cells[0].AddParagraph(PdfReport.Ellipsis(title, Unit.FromCentimeter(usable * 0.7).Point - 4, PdfErp.Font, 10, bold: true));
+        left.Format.Font.Size = 10;
+        left.Format.Font.Bold = true;
+        var pages = row.Cells[1].AddParagraph();
+        pages.Format.Alignment = ParagraphAlignment.Right;
+        pages.Format.Font.Size = PdfErp.Body;
+        PdfErp.AddPages(pages);
     }
 
     /// <summary>Anrede und ein kurzer Satz, wie im Geschäftsbrief.</summary>
@@ -101,9 +237,9 @@ public static class PdfFormLetter
     public static Table AddPositions(Section section, params (string Title, double Width, ParagraphAlignment Align)[] columns) =>
         PdfReport.AddTable(section, [.. columns.Select(c => (c.Title, c.Width / 10.0, c.Align))]);
 
-    private static TextFrame Frame(Section section, double left, double top, double width, double height)
+    private static TextFrame Frame(HeaderFooter header, double left, double top, double width, double height)
     {
-        var frame = section.AddTextFrame();
+        var frame = header.AddTextFrame();
         frame.RelativeHorizontal = RelativeHorizontal.Page;
         frame.RelativeVertical = RelativeVertical.Page;
         frame.Left = Unit.FromMillimeter(left);

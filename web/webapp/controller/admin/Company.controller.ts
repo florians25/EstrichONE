@@ -494,6 +494,7 @@ export default class Company extends BaseController {
 			pdf: {
 				...s.pdf, footerText: s.pdf.footerText || null, fax: s.pdf.fax || null, vatId: s.pdf.vatId || null, taxNumber: s.pdf.taxNumber || null,
 				bankName: s.pdf.bankName || null, iban: s.pdf.iban || null, bic: s.pdf.bic || null,
+				register: s.pdf.register || null, managingDirectors: s.pdf.managingDirectors || null,
 			},
 		};
 		m.setProperty("/busy", true);

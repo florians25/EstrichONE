@@ -160,7 +160,7 @@ public sealed class PdfFollowPageTests
         AssertFollowPages(picking, "r114-kommissionierliste-lang", "KOMMISSIONIERLISTE", "Blatt");
     }
 
-    /// <summary>Fußzeile im Briefbogenstil: vier Spalten mit Überschrift auf jeder Seite, Spalten ohne Angaben entfallen.</summary>
+    /// <summary>Fußzeile: Briefbogenstil mit vier Spalten und Überschrift (Berichte); Briefe im Formularstil ohne Überschriften, leere Spalten entfallen.</summary>
     [Fact]
     public void Letterhead_ShowsFourColumns_AndHidesEmptyOnes()
     {
@@ -185,23 +185,20 @@ public sealed class PdfFollowPageTests
             using var document = PdfDocument.Open(pdf);
             foreach (var page in document.GetPages())
             {
+                // Formularfußzeile (ERP-Stil): Mandantenangaben ohne Überschriften, leere Spalten entfallen.
                 var text = Text(page);
-                text.ShouldContain("ANSCHRIFT");
-                text.ShouldContain("KONTAKT");
-                text.ShouldContain("Telefon 0871 12345");
+                text.ShouldContain("Tel. 0871 12345");
+                text.ShouldContain("Gedruckt am");
                 if (company.VatId is null)
                 {
-                    text.ShouldNotContain("STEUERDATEN");
-                    text.ShouldNotContain("BANKVERBINDUNG");
+                    text.ShouldNotContain("USt-IdNr.");
                     text.ShouldNotContain("IBAN");
                 }
                 else
                 {
-                    text.ShouldContain("STEUERDATEN");
-                    text.ShouldContain("BANKVERBINDUNG");
                     text.ShouldContain("USt-IdNr. DE000000000");
                     text.ShouldContain("IBAN DE00 0000 0000 0000 0000 00");
-                    text.ShouldContain("Telefax 0871 12346");
+                    text.ShouldContain("Fax 0871 12346");
                 }
             }
 

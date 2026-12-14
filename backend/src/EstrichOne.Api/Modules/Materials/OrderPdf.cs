@@ -43,7 +43,7 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
             string.Join("\n", new[] { supplier.Phone is null ? null : $"Tel. {supplier.Phone}", supplier.Email is null ? null : $"E-Mail {supplier.Email}" }
                 .Where(v => v is not null)),
             [
-                ("Bestell-Nr. / Datum", $"{order.Number} / {date}"), ("Ihr Zeichen", order.SupplierReference), ("Unsere Kundennummer", supplier.CustomerNumber),
+                ("Bestell-Nr.", order.Number), ("Datum", date), ("Ihr Zeichen", order.SupplierReference), ("Unsere Kundennummer", supplier.CustomerNumber),
                 ("Ansprechpartner", creator?.DisplayName), ("Durchwahl", creator?.Phone ?? company.Phone), ("E-Mail", creator?.Email ?? company.Email),
                 ("Versand", order.ShippingMethod),
             ],

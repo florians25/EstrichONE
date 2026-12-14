@@ -107,12 +107,15 @@ public sealed class MaterialListFormTests
     /// </summary>
     internal static void AssertClosedFrames(Page page, int minimumEdges = 20)
     {
-        // Satzspiegel endet 2,5 cm über dem unteren Rand; darunter steht nur die Fußzeile.
-        const double footer = 2.4 / 2.54 * 72;
         // Nur gezeichnete Linien: hinterlegte Flächen (graue Titelleisten, Zeilen im Wechsel) sind keine Rahmen.
-        var segments = page.Paths.Where(p => p.IsStroked && p.LineWidth <= 0.6).SelectMany(p => p.SelectMany(sp => sp.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()))
-            .Select(l => (X1: Math.Min(l.From.X, l.To.X), X2: Math.Max(l.From.X, l.To.X), Y1: Math.Min(l.From.Y, l.To.Y), Y2: Math.Max(l.From.Y, l.To.Y)))
-            .Where(l => l.Y1 > footer).ToList();
+        var all = page.Paths.Where(p => p.IsStroked && p.LineWidth <= 0.6).SelectMany(p => p.SelectMany(sp => sp.Commands.OfType<UglyToad.PdfPig.Core.PdfSubpath.Line>()))
+            .Select(l => (X1: Math.Min(l.From.X, l.To.X), X2: Math.Max(l.From.X, l.To.X), Y1: Math.Min(l.From.Y, l.To.Y), Y2: Math.Max(l.From.Y, l.To.Y))).ToList();
+        // Die Fußzeile beginnt mit der ersten waagrechten Linie über der Zeile „Gedruckt am“; ohne Fußzeile endet der Satzspiegel 2,4 cm über dem Rand.
+        var stamp = page.GetWords().Where(w => w.Text == "Gedruckt").Select(w => w.BoundingBox.Top).DefaultIfEmpty(0).Min();
+        var footer = stamp > 0
+            ? all.Where(l => l.Y2 - l.Y1 < 0.1 && l.X2 - l.X1 > 5 && l.Y1 > stamp).Select(l => l.Y1).DefaultIfEmpty(2.4 / 2.54 * 72).Min() + 0.5
+            : 2.4 / 2.54 * 72;
+        var segments = all.Where(l => l.Y1 > footer).ToList();
         var cutoff = page.GetWords().FirstOrDefault(w => w.Text is "Erstellt" or "Kommissioniert")?.BoundingBox.Top + 10 ?? 0;
         var horizontal = segments.Where(l => l.Y2 - l.Y1 < 0.1 && l.X2 - l.X1 > 5 && l.Y1 > cutoff).ToList();
         var vertical = segments.Where(l => l.X2 - l.X1 < 0.1 && l.Y2 - l.Y1 > 5).ToList();
