@@ -272,6 +272,9 @@ export default class Calendar extends BaseController {
 		return { key, text: dayText(parseDay(key)) };
 	}
 
+	/** Einstellungen der Reihe nach an den Server. */
+	private prefQueue: Promise<void> = Promise.resolve();
+
 	private savePrefs(): void {
 		const m = this.model();
 		writeJson(PREFS_KEY, { colorMode: m.getProperty("/colorMode"), fullDay: m.getProperty("/fullDay") });
@@ -286,15 +289,17 @@ export default class Calendar extends BaseController {
 	onToggleCalendar(e: Event): void {
 		const c = (e.getSource() as Control).getBindingContext("view")?.getObject() as CalendarResponse & { visible: boolean };
 		this.render();
-		void put(`calendar/preferences/${c.id}`, { hidden: !c.visible }).catch(() => showToast("Die Einstellung konnte nicht gespeichert werden."));
+		// Nacheinander senden: schnelles Aus- und Einblenden darf sich auf dem Server nicht überholen.
+		const hidden = !c.visible;
+		this.prefQueue = this.prefQueue.then(() => put(`calendar/preferences/${c.id}`, { hidden }))
+			.then(() => undefined, () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
 	}
 
 	onToggleLayer(e: Event): void {
 		const planning = (e.getSource() as Control).getId().endsWith("layerPlanning");
 		const visible = this.model().getProperty(planning ? "/layers/planning/visible" : "/layers/absences/visible") as boolean;
-		void put(`calendar/preferences/${planning ? "layer:planning" : "layer:absences"}`, { hidden: !visible })
-			.then(() => this.load())
-			.catch(() => showToast("Die Einstellung konnte nicht gespeichert werden."));
+		this.prefQueue = this.prefQueue.then(() => put(`calendar/preferences/${planning ? "layer:planning" : "layer:absences"}`, { hidden: !visible }))
+			.then(() => this.load(), () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
 	}
 
 	onPlanningFilter(): void {
@@ -317,8 +322,8 @@ export default class Calendar extends BaseController {
 				get<CalendarLayer[]>("calendar/layers").catch(() => [] as CalendarLayer[]),
 				planningLookups().catch(() => ({ crews: [] as CrewResponse[], resources: [] as ResourceResponse[] })),
 			]);
-			const planning = layers.find((l) => l.key === "layer:planning");
-			const absences = layers.find((l) => l.key === "layer:absences");
+			const planning = layers.find((l) => l.key === "planning" || l.key === "layer:planning");
+			const absences = layers.find((l) => l.key === "absences" || l.key === "layer:absences");
 			const wantOverlay = (planning?.available && !planning.hidden) || (absences?.available && !absences.hidden);
 			const overlay = wantOverlay ? await get<CalendarOverlay>("calendar/overlay", { from, to }).catch(() => null) : null;
 			if (seq !== this.loadSeq) return;

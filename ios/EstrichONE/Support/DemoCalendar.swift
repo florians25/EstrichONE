@@ -44,7 +44,7 @@ final class DemoCalendar {
             return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
         }
         // Heute: fünf Termine zur selben Zeit (wie im Büro üblich), dazu Messe ganztägig über zwei Tage.
-        add(1, "Baubesprechung Neubau Kita", at(0, 8), at(0, 9, 30), calendar: 2, location: "Baustelle Kita Sonnenhof")
+        add(1, "Baubesprechung Neubau Kita", at(0, 8), at(0, 10), calendar: 2, location: "Baustelle Kita Sonnenhof")
         add(2, "Aufmaß Hallenboden", at(0, 8, 30), at(0, 10), calendar: 1, location: "Gewerbering 3, Ergolding")
         add(3, "Kundentermin Musterhaus", at(0, 9), at(0, 10), calendar: 3, location: "Musterstraße 12, Landshut", response: "needsAction")
         add(4, "Lieferung Fließestrich", at(0, 9), at(0, 11), calendar: 5)

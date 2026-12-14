@@ -329,7 +329,7 @@ struct CalendarTimeGrid: View {
 
     @ViewBuilder
     private var banners: some View {
-        let perDay = days.map { day in CalendarDayLayout.sortedForDay(entries.filter { $0.touches(day: day, calendar: calendar) && $0.isBanner(calendar: calendar) }) }
+        let perDay = days.map { day in CalendarDayLayout.sortedForDay(entries.filter { $0.touches(day: day, calendar: calendar) && $0.inHeader(calendar: calendar) }) }
         if perDay.contains(where: { !$0.isEmpty }) {
             HStack(alignment: .top, spacing: 0) {
                 Text("ganztägig")

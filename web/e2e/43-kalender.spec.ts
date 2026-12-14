@@ -54,6 +54,9 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
     })).status).toBe(200);
   }
 
+  // Beide Kalender eingeblendet (frühere Tests blenden Kalender aus und wieder ein).
+  for (const id of new Set([firm.id, customers.id])) expect((await apiCall(page, 'PUT', `/api/v1/calendar/preferences/${id}`, { hidden: false })).status).toBe(204);
+
   // Woche: alle fünf sichtbar (nebeneinander), Navigation „Kalender“ oben.
   await nav(page, 'Kalender').click();
   await expect(page).toHaveURL(/\/kalender/);
@@ -86,10 +89,10 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   await shot(page, 'web-kalender-ebenen');
   await layer.click();
   await expect.poll(async () => (await apiCall<{ key: string; hidden: boolean }[]>(page, 'GET', '/api/v1/calendar/layers')).json
-    .find((l) => l.key === 'layer:planning')?.hidden).toBe(true);
+    .find((l) => l.key === 'planning')?.hidden).toBe(true);
   await layer.click();
   await expect.poll(async () => (await apiCall<{ key: string; hidden: boolean }[]>(page, 'GET', '/api/v1/calendar/layers')).json
-    .find((l) => l.key === 'layer:planning')?.hidden).toBe(false);
+    .find((l) => l.key === 'planning')?.hidden).toBe(false);
 
   // Suche.
   await page.getByPlaceholder('Termine suchen').fill('Musterhaus');
