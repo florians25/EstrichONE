@@ -101,7 +101,7 @@ struct RoomEditView: View {
                 if input.floor.isEmpty { input.floor = last.floor }
             }
         }
-        .presentationDetents([.large])
+        .fullEditSheet()
     }
 
     private func numberRow(_ title: String, unit: String, value: Binding<Double?>, decimals: Bool = false) -> some View {

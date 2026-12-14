@@ -228,7 +228,7 @@ struct EditDocumentView: View {
                 category = file.category ?? .other
             }
         }
-        .presentationDetents([.medium])
+        .fullEditSheet()
     }
 
     private func save() async {
