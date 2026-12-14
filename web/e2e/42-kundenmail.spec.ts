@@ -89,10 +89,12 @@ test('Bauakte: Per E-Mail senden mit Empfängern aus Kunde und Beteiligten, Vorl
   const cc = dialog.locator('input[id$="cmCc-inner"]');
   await cc.fill('kein-mail');
   await cc.press('Enter');
-  await expect(toast(page)).toContainText('keine gültige E-Mail-Adresse');
+  await expect(cc).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText('„kein-mail“ ist keine gültige E-Mail-Adresse.').first()).toBeVisible();
   await cc.fill('planung@example.org');
   await cc.press('Enter');
   await expect(dialog).toContainText('Architekturbüro Beispiel <planung@example.org>');
+  await expect(cc).not.toHaveAttribute('aria-invalid', 'true');
 
   await dialog.getByText('Bauakte als PDF (aktueller Stand, mit Fotos)').click();
   await shot(page, 'mail-send-dialog');
