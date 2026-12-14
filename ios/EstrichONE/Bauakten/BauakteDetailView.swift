@@ -83,7 +83,7 @@ struct BauakteDetailView: View {
     }
 
     private enum PlanningSheet: String, Identifiable {
-        case plan, move
+        case plan, move, staff
         var id: String { rawValue }
     }
 
@@ -550,6 +550,10 @@ struct BauakteDetailView: View {
             Button("Einplanen") { planning = .plan }
                 .estrichButton(.secondary)
                 .accessibilityIdentifier("planBauakteButton")
+            Button("Mitarbeiter") { planning = .staff }
+                .estrichButton(.secondary)
+                .accessibilityLabel("Mitarbeiter einplanen")
+                .accessibilityIdentifier("staffBauakteButton")
             if moving {
                 Button("Verschieben") { planning = .move }
                     .estrichButton(.secondary)
@@ -568,6 +572,17 @@ struct BauakteDetailView: View {
             QuickPlanSheet(target: QuickPlanSheet.Target(content.bauakte)) { result in
                 planning = nil
                 if let result { Task { await applyPlan(result.change, confirmation: result.confirmation) } }
+            }
+        case .staff:
+            StaffingQuickSheet(target: QuickPlanSheet.Target(content.bauakte),
+                               initialDay: nextPlanned.flatMap { CalendarDay.date($0.day) } ?? .now) { message in
+                planning = nil
+                guard let message else { return }
+                toast = message
+                Task {
+                    await reload()
+                    await loadPlanned()
+                }
             }
         case .move:
             if let nextPlanned, let nextPlan, let date = CalendarDay.date(nextPlanned.day) {
@@ -1186,6 +1201,8 @@ struct BauakteDetailView: View {
                 Section {
                     Button("Einplanen", systemImage: "calendar.badge.plus") { planning = .plan }
                         .accessibilityIdentifier("planBauakteMenuItem")
+                    Button("Mitarbeiter einplanen", systemImage: "person.badge.plus") { planning = .staff }
+                        .accessibilityIdentifier("staffBauakteMenuItem")
                     if nextPlanned != nil {
                         Button("Nächsten Einsatz verschieben", systemImage: "arrow.right.circle") { planning = .move }
                             .accessibilityIdentifier("moveAssignmentMenuItem")
@@ -1332,6 +1349,7 @@ struct BauakteDetailView: View {
             case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
+            case "bauakte-mitarbeiter": if planning == nil { planning = .staff }
             case "foto-vorschau", "foto-kunde":
                 if viewing == nil, let photo = content?.photos.first(where: \.isPhoto) { viewing = photo }
             default: break

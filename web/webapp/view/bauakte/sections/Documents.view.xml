@@ -81,6 +81,7 @@
 									visible="{= ${doc>versionCount} > 1 }" tooltip="{= ${doc>superseded} ? 'Ersetzt durch eine neuere Fassung' : 'Aktuelle Fassung' }"/>
 								<ObjectStatus text="{i18n>docs.pending}" state="Warning" visible="{= ${doc>state} !== 'stored' }"/>
 								<ObjectStatus text="{doc>approvalText}" state="{doc>approvalState}" icon="sap-icon://approvals" visible="{= !!${doc>approvalText} }"/>
+								<ObjectStatus text="{doc>confirmationText}" state="{doc>confirmationState}" icon="sap-icon://signature" visible="{= !!${doc>confirmationText} }"/>
 							</VBox>
 						</HBox>
 						<Text text="{doc>typeText}" wrapping="false"/>
@@ -104,6 +105,8 @@
 										<MenuItem text="Archivnachweis …" icon="sap-icon://attachment-zip-file" press=".onArchiveProof"/>
 										<MenuItem text="Freigabe anfordern" icon="sap-icon://approvals" press=".onRequestApproval"
 											visible="{= (${session>/permissions/files.upload} === true &amp;&amp; ${akte>/writable} !== false) &amp;&amp; ${doc>approvalStatus} !== 'pending' &amp;&amp; !${doc>superseded} }"/>
+										<MenuItem text="Bestätigung anfordern" icon="sap-icon://signature" press=".onRequestConfirmation"
+											visible="{= ${session>/permissions/confirmations.request} === true &amp;&amp; ${akte>/writable} !== false &amp;&amp; ${doc>isPdf} &amp;&amp; ${doc>state} === 'stored' &amp;&amp; !${doc>superseded} }"/>
 										<MenuItem text="{i18n>common.delete}" icon="sap-icon://delete" press=".onDelete" visible="{= (${session>/permissions/files.delete} === true &amp;&amp; ${akte>/writable} !== false) }" startsSection="true"/>
 									</Menu>
 								</menu>
@@ -112,6 +115,37 @@
 					</ColumnListItem>
 				</items>
 			</Table>
+			<!-- Bestätigungen per E-Mail zu Dokumenten dieser Bauakte (Modul „Bestätigungen per E-Mail“). -->
+			<VBox id="confirmationsBox" visible="{= ${session>/modules/confirmations} === true &amp;&amp; ${doc>/confirmations}.length > 0 }" class="sapUiMediumMarginTop">
+				<Title id="confirmationsTitle" text="Bestätigungen per E-Mail" level="H3"/>
+				<Table id="confirmationsTable" items="{path: 'doc>/confirmations', templateShareable: false}" popinLayout="GridSmall" contextualWidth="Auto"
+					ariaLabelledBy="confirmationsTitle" class="sapUiTinyMarginTop">
+					<columns>
+						<Column><Text text="Dokument"/></Column>
+						<Column minScreenWidth="34rem" demandPopin="true"><Text text="Empfänger"/></Column>
+						<Column width="12rem"><Text text="Stand"/></Column>
+						<Column width="10rem" hAlign="End"><Text text="Aktionen" class="sapUiPseudoInvisibleText"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem>
+							<VBox>
+								<Text text="{doc>documentName}"/>
+								<Text text="{doc>line}" class="eoMuted"/>
+								<Text text="{= '„' + ${doc>decisionComment} + '“' }" visible="{= !!${doc>decisionComment} }"/>
+							</VBox>
+							<Text text="{doc>recipient}"/>
+							<ObjectStatus text="{doc>stateText}" state="{doc>stateState}" inverted="true"/>
+							<HBox justifyContent="End" renderType="Bare">
+								<Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="Nachweis öffnen" press=".onOpenEvidence" visible="{= !!${doc>evidenceFileId} }"/>
+								<Button icon="sap-icon://email" type="Transparent" tooltip="Erneut senden (neuer Link)" press=".onResendConfirmation"
+									visible="{= (${doc>state} === 'open' || ${doc>state} === 'expired') &amp;&amp; ${session>/permissions/confirmations.request} === true }"/>
+								<Button icon="sap-icon://undo" type="Transparent" tooltip="Widerrufen" press=".onRevokeConfirmation"
+									visible="{= (${doc>state} === 'open' || ${doc>state} === 'expired') &amp;&amp; ${session>/permissions/confirmations.request} === true }"/>
+							</HBox>
+						</ColumnListItem>
+					</items>
+				</Table>
+			</VBox>
 		</VBox>
 	</FlexBox>
 	<core:InvisibleText id="sortLabel" text="{i18n>docs.sort}"/>

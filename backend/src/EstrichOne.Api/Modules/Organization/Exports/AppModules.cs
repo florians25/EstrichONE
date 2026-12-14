@@ -63,6 +63,9 @@ public static class AppModules
     /// <summary>Subunternehmerportal (eigene Zugänge für Subunternehmer, Freigabe je Bauakte).</summary>
     public const string Subcontractors = "subcontractors";
 
+    /// <summary>Bestätigungen per E-Mail: Kunden bestätigen Dokumente der Bauakte über einen persönlichen Link (einfache elektronische Signatur).</summary>
+    public const string Confirmations = "confirmations";
+
     /// <summary>Eingangsbelege hochladen und an Lexware Office übergeben (Belegeingang); setzt „Eingangsbelege“ voraus.</summary>
     public const string PurchasesUpload = "purchasesUpload";
     /// <summary>
@@ -157,6 +160,9 @@ public static class AppModules
         new(Subcontractors, "site", "Subunternehmerportal",
             "Eigene Zugänge für Subunternehmer im Web und in den Apps: nur freigegebene Baustellen mit Plänen, Dokumenten, Hinweisen und Terminen, Foto-Upload und Rückmeldungen. Freigabe je Bauakte mit Zeitraum.",
             [], NotificationEvents: ["subcontractor.feedback"]),
+        new(Confirmations, "site", "Bestätigungen per E-Mail",
+            "Dokumente der Bauakte (z. B. Protokolle, Berichte, Auftragsbestätigungen) per E-Mail an Kunden oder Beteiligte senden und über einen persönlichen Link bestätigen oder ablehnen lassen. Nachweis als PDF in der Bauakte (einfache elektronische Signatur). Benötigt ein eingerichtetes E-Mail-Konto.",
+            [], NotificationEvents: ["confirmation.decided"]),
         new(Dossiers, "site", "Aktenarchiv", "Abgeschlossene Bauakten als unveränderliche Archivakte ablegen und abrufen.", []),
 
         new(Helpdesk, "service", "Helpdesk", "Supporttickets an die IT mit Diagnose und Anhängen.", [], NotificationEvents: ["ticket.updated", "ticket.created", "ticket.assigned", "ticket.mentioned", "ticket.overdue"]),

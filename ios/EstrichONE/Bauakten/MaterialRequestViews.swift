@@ -157,7 +157,7 @@ struct MaterialRequestScreen: View {
                     } remove: {
                         Task { await remove(line) }
                     }
-                    .presentationDetents([.medium])
+                    .fullEditSheet()
                     .presentationDragIndicator(.visible)
                 }
                 .confirmationDialog("Noch nicht angefordert", isPresented: $confirmClose, titleVisibility: .visible) {

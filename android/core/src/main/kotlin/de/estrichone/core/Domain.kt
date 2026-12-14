@@ -329,6 +329,10 @@ data class DiaryEntry(val entity: LocalEntity) {
     val photoFileIds: List<String> = d.strings("photoFileIds").map { it.lowercase() }
     /** Videos des Tages (eigene Liste, damit ältere Apps beim Bearbeiten keine Videos verlieren). */
     val videoFileIds: List<String> = d.strings("videoFileIds").map { it.lowercase() }
+    /** Erweiterte Angaben (Personal, Leistungen, Behinderungen, Baustellenwerte …). */
+    val journal: DiaryJournal = DiaryJournal.from(d)
+    val hasSignature: Boolean = d.bool("hasSignature") ?: false
+    val signedByName: String? = d.str("signedByName")
     val syncState: SyncState get() = entity.syncState
 
     companion object {

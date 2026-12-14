@@ -1,0 +1,79 @@
+import Foundation
+
+/// „Mitarbeiter einplanen“ in wenigen Tipps (Bauakte, Heute, Disposition): Baustelle, Tag oder mehrere Tage, Personen,
+/// Uhrzeit und Tätigkeit. Je Tag wird der vorhandene Einsatz der Baustelle um die gewählten Personen ergänzt
+/// (`PlanChange.staff`), sonst ein neuer Einsatz ohne Kolonne mit dieser Besetzung angelegt (`PlanChange.staffNew`).
+/// Gesendet wird über dieselben Endpunkte wie die Tagesbesetzung; ohne Verbindung vorgemerkt.
+public enum StaffingQuickPlan {
+    /// Höchstens so viele Tage in einem Schritt.
+    public static let maxDays = 10
+
+    /// Tage ab `start`: `count` Tage, Samstag und Sonntag auf Wunsch übersprungen (zählen dann nicht mit).
+    public static func days(from start: Date, count: Int, skipWeekends: Bool, calendar: Calendar = .current) -> [String] {
+        var result: [String] = []
+        var date = calendar.startOfDay(for: start)
+        var guardSteps = 0
+        while result.count < max(1, min(count, maxDays)), guardSteps < 40 {
+            if !(skipWeekends && calendar.isDateInWeekend(date)) {
+                result.append(CalendarDay.string(date, calendar: calendar))
+            }
+            date = calendar.date(byAdding: .day, value: 1, to: date) ?? date
+            guardSteps += 1
+        }
+        return result
+    }
+
+    /// Vorhandener Einsatz der Baustelle am Tag (der erste in der Reihenfolge des Tages).
+    public static func existingJob(of bauakteId: UUID, in staffing: StaffingDay?) -> StaffingDay.Job? {
+        staffing?.jobs.filter { $0.bauakteId == bauakteId }.min { $0.order < $1.order }
+    }
+
+    /// Änderung für einen Tag; `nil`, wenn alle gewählten Personen dort schon eingeteilt sind oder niemand gewählt ist.
+    public static func change(bauakteId: UUID, title: String, day: String, staffing: StaffingDay?, people: [StaffingDay.Person],
+                              activity: String, startTime: String?, endTime: String?, newId: UUID = UUID.v7()) -> PlanChange? {
+        guard !people.isEmpty else { return nil }
+        let names = peopleText(people)
+        if let job = existingJob(of: bauakteId, in: staffing) {
+            let added = people.filter { !job.contains($0.id) }
+            guard !added.isEmpty else { return nil }
+            return .staff(day: day, assignments: [PlanChange.StaffAssignment(id: job.assignmentId, userIds: job.people.map(\.id) + added.map(\.id))],
+                          text: "\(peopleText(added)) bei \(title) einteilen (\(PlanChange.dayText(day)))")
+        }
+        var seen = Set<UUID>()
+        let ids = people.map(\.id).filter { seen.insert($0).inserted }
+        let trimmed = activity.trimmingCharacters(in: .whitespacesAndNewlines)
+        return .staffNew(id: newId, bauakteId: bauakteId, title: title, day: day, activity: trimmed.isEmpty ? QuickPlan.activities[0] : trimmed,
+                         startTime: startTime, endTime: endTime, userIds: ids,
+                         text: "\(names) bei \(title) einplanen (\(PlanChange.dayText(day)))")
+    }
+
+    /// „Max Huber“, „Max Huber und Anna Koller“, „3 Personen“.
+    public static func peopleText(_ people: [StaffingDay.Person]) -> String {
+        switch people.count {
+        case 0: "Niemand"
+        case 1: people[0].name
+        case 2: "\(people[0].name) und \(people[1].name)"
+        default: "\(people.count) Personen"
+        }
+    }
+
+    /// Hinweise zu den gewählten Personen am Tag: abwesend, Termin oder schon bei einer anderen Baustelle.
+    public static func hints(for people: [StaffingDay.Person], bauakteId: UUID, in staffing: StaffingDay) -> [String] {
+        people.flatMap { person -> [String] in
+            var list: [String] = []
+            if let absent = staffing.absent.first(where: { $0.id == person.id }) {
+                list.append(DailyStaffing.absenceConflict(person.name, absent).text)
+            }
+            for other in staffing.jobs where other.bauakteId != bauakteId && other.contains(person.id) {
+                list.append(DailyStaffing.doubleText(person.name, other))
+            }
+            return list
+        }
+    }
+
+    /// Bestätigung: „2 Personen für 3 Tage eingeplant“, „Max Huber eingeplant“.
+    public static func confirmation(people: Int, days: Int) -> String {
+        let who = people == 1 ? "1 Person" : "\(people) Personen"
+        return days > 1 ? "\(who) für \(days) Tage eingeplant" : "\(who) eingeplant"
+    }
+}
