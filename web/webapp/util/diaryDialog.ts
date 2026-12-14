@@ -313,7 +313,7 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 			case "number":
 			case "integer":
 				control = new StepInput({ value: path as unknown as number, step: f.type === "integer" ? 1 : 0.5, displayValuePrecision: f.type === "integer" ? 0 : 1, min: -1000, max: 100000,
-					width: "12rem", description: f.unit ?? "" });
+					width: "15rem", fieldWidth: f.unit ? "75%" : "100%", description: f.unit ?? "" });
 				break;
 			case "boolean":
 				control = new SegmentedButton({ selectedKey: { path: `d>/values/${f.key}`, formatter: (v: unknown) => (v === true ? "ja" : v === false ? "nein" : "") },
