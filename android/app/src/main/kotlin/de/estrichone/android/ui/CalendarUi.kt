@@ -1126,7 +1126,7 @@ private fun CalendarSearchDialog(demo: Boolean, onClose: () -> Unit, search: sus
  * fokussiert), Art als Chips, Ganztägig, Beginn und Ende mit Datum links und Uhrzeit rechts, „Weitere Optionen“, darunter
  * Zeilen mit Symbol für Teilnehmer, Ort, Erinnerungen (Standard 30 Minuten vorher), Farbe und Beschreibung.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun CalendarEditorSheet(initial: CalendarEventDraft, editing: Boolean, snapshot: CalendarSnapshot?, onCancel: () -> Unit, onSave: (CalendarEventDraft) -> Unit) {
     var draft by remember(initial) { mutableStateOf(initial) }
