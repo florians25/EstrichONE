@@ -363,7 +363,7 @@ struct CalendarChip: View {
             .fixedSize()
             .foregroundStyle(invited ? entry.tint : entry.textOnTint)
             .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: 4, style: .continuous).fill(invited ? Theme.surface : entry.tint.opacity(entry.isOverlay ? 0.85 : 1))
             }
