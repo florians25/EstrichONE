@@ -125,7 +125,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "auth/two-factor" -> 200 to json("enabled" to false, "recoveryCodesRemaining" to 0, "requiredByPolicy" to false)
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "notes.write", "files.upload", "work.edit",
                 "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage", "calendar.read", "calendar.edit",
-                "invoices.read", "invoices.assign", "lexware.open", "materials.request") + (if (itAgent) listOf("helpdesk.agent") else emptyList())
+                "invoices.read", "invoices.assign", "lexware.open", "materials.request", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
                 "modules" to listOf(mapOf("key" to "lexware", "enabled" to true, "core" to false)))
@@ -151,6 +151,10 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             parts.size == 3 && parts[0] == "files" && parts[2] == "content" -> (uploaded[parts[1]] ?: content(parts[1]))?.let { 200 to it }
                 ?: problem(404, "NOT_FOUND", "Datei nicht gefunden")
             path.startsWith("bauakten/") && path.endsWith("/members/me") -> 200 to emptyList<String>()
+            // Per E-Mail senden: Empfänger, Vorlagen und Anhänge wie vom Server; die Demo sendet nichts.
+            parts.size == 4 && parts[0] == "bauakten" && parts[2] == "mail" && parts[3] == "compose" -> 200 to DemoData.mailCompose()
+            parts.size == 3 && parts[0] == "bauakten" && parts[2] == "mail" && method == "POST" ->
+                200 to json("outcome" to "queued", "mailId" to EstrichOneApi.newId())
             // Lexware Office (nur lesend): Daten des verknüpften Kontakts und Belege der Bauakte, Beleg-PDF, Prüfung beim Anlegen.
             parts.size == 3 && parts[0] == "bauakten" && parts[2] == "lexware" -> 200 to DemoData.lexware(parts[1])
             parts.size == 4 && parts[0] == "bauakten" && parts[2] == "lexware" && parts[3] == "candidates" -> 200 to DemoData.lexwareCandidates(parts[1])
@@ -257,6 +261,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
                     }
                     if (entityType == EntityTypes.NOTE) data = data.merged(mapOf("isPinned" to (payload["pinned"] ?: JsonPrimitive(false))))
                     if (entityType == EntityTypes.FILE) data = data.merged(mapOf("state" to JsonPrimitive("pending")))
+                    // Unterschrift wie der Server: nur Merkmal und Name in den Daten, das Bild bleibt im Eintrag auf dem Server.
+                    if (entityType == EntityTypes.DIARY && payload["signature"] is JsonObject) data = data.merged(mapOf("signature" to JsonNull,
+                        "hasSignature" to JsonPrimitive(true), "signedByName" to (payload.obj("signature")?.get("name") ?: JsonNull)))
                     data
                 }
                 action == "setStatus" -> (existing ?: JsonObject(emptyMap())).merged(

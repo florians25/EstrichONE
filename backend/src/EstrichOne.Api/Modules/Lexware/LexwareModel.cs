@@ -37,6 +37,22 @@ public sealed class LexwareSettingsRow : IVersionedEntity
     /// <summary>Neue Kontakte aus Lexware Office beim Kundenabgleich als Kunden übernehmen (ohne mögliche Dublette; Vorgabe aus).</summary>
     public bool ImportNewContacts { get; set; }
 
+    /// <summary>Konfliktregel des Kundenabgleichs (Vorgabe: Lexware Office hat Vorrang).</summary>
+    public LexwareConflictRule ConflictRule { get; set; } = LexwareConflictRule.Lexware;
+
+    /// <summary>Nächtlicher Kundenabgleich mit Vorrang für Lexware Office (Vorgabe an, sobald Lexware Office verbunden ist).</summary>
+    public bool NightlyReconcile { get; set; } = true;
+
+    /// <summary>Uhrzeit des nächtlichen Abgleichs (Ortszeit Europe/Berlin), Vorgabe 02:30.</summary>
+    public TimeOnly NightlyAt { get; set; } = DefaultNightlyAt;
+
+    /// <summary>Letzter nächtlicher Abgleich, sein Ergebnis als Satz und sein Fehler (ohne Versionswechsel geschrieben).</summary>
+    public DateTimeOffset? LastNightlyAt { get; set; }
+    public string? LastNightlyResult { get; set; }
+    public string? LastNightlyError { get; set; }
+
+    public static readonly TimeOnly DefaultNightlyAt = new(2, 30);
+
     /// <summary>Letzter vollständiger Kundenabgleich, sein Ergebnis als Satz und sein Fehler (ohne Versionswechsel geschrieben).</summary>
     public DateTimeOffset? LastCustomerSyncAt { get; set; }
     public string? LastCustomerSyncResult { get; set; }
@@ -338,6 +354,11 @@ internal sealed class LexwareSettingsRowConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.CustomerSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareCustomerSync.Immediate);
         builder.Property(s => s.LastCustomerSyncResult).HasMaxLength(500);
         builder.Property(s => s.LastCustomerSyncError).HasMaxLength(2000);
+        builder.Property(s => s.ConflictRule).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareConflictRule.Lexware);
+        builder.Property(s => s.NightlyReconcile).HasDefaultValue(true);
+        builder.Property(s => s.NightlyAt).HasDefaultValue(LexwareSettingsRow.DefaultNightlyAt);
+        builder.Property(s => s.LastNightlyResult).HasMaxLength(500);
+        builder.Property(s => s.LastNightlyError).HasMaxLength(2000);
         builder.Property(s => s.ContactsMirrorStamp).HasMaxLength(32);
         builder.Property(s => s.MaterialSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareMaterialSync.Off);
         builder.Property(s => s.LastMaterialSyncResult).HasMaxLength(500);

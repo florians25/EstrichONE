@@ -1,0 +1,412 @@
+import EstrichCore
+import SwiftUI
+
+/// „Mitarbeiter einplanen“ (Recht `planning.manage`): Baustelle, Tag oder mehrere Tage, Personen in einer Mehrfachauswahl
+/// mit Status (frei, eingeteilt, abwesend), Uhrzeit und Tätigkeit. Aus der Bauakte ist die Baustelle vorbelegt, aus Heute,
+/// der Tagesbesetzung und der Disposition wird sie gewählt (am Tag geplante Baustellen zuerst). Je Tag ergänzt die App
+/// den vorhandenen Einsatz der Baustelle um die gewählten Personen, sonst legt sie einen Einsatz ohne Kolonne mit dieser
+/// Besetzung an (`StaffingQuickPlan`). Dieselben Endpunkte wie die Tagesbesetzung; ohne Verbindung vorgemerkt.
+struct StaffingQuickSheet: View {
+    /// Vorbelegte Baustelle; ohne Angabe wird sie im Blatt gewählt.
+    var target: QuickPlanSheet.Target?
+    var initialDay: Date = .now
+    /// Ergebnis als Meldung; `nil` = abgebrochen.
+    let done: (BannerMessage?) -> Void
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.shotScene) private var shotScene
+    @State private var chosen: QuickPlanSheet.Target?
+    @State private var start = Calendar.current.startOfDay(for: .now)
+    @State private var dayCount = 1
+    @State private var skipWeekends = true
+    /// Tagesbesetzung des ersten Tages (Personen, Status, vorhandener Einsatz).
+    @State private var staffing: StaffingDay?
+    @State private var staffingCurrent = true
+    @State private var loading = true
+    @State private var selected: Set<UUID> = []
+    @State private var activity = QuickPlan.activities[0]
+    @State private var hasTime = true
+    @State private var startTime = PlanTime.date("07:00:00")
+    @State private var hasEnd = false
+    @State private var endTime = PlanTime.date("16:00:00")
+    @State private var saving = false
+    @State private var prepared = false
+
+    private var current: QuickPlanSheet.Target? { target ?? chosen }
+    private var startText: String { CalendarDay.string(start) }
+    private var days: [String] { StaffingQuickPlan.days(from: start, count: dayCount, skipWeekends: skipWeekends) }
+
+    /// Personen des Tages: frei zuerst, dann eingeteilt, dann abwesend; je Gruppe nach Namen.
+    private var people: [StaffingDay.Person] {
+        guard let staffing else { return [] }
+        func rank(_ person: StaffingDay.Person) -> Int {
+            switch DailyStaffing.status(of: person.id, in: staffing).kind {
+            case .free: 0
+            case .assigned: 1
+            case .absent: 2
+            }
+        }
+        return DailyStaffing.people(staffing).sorted { (rank($0), $0.name.lowercased()) < (rank($1), $1.name.lowercased()) }
+    }
+
+    private var chosenPeople: [StaffingDay.Person] { people.filter { selected.contains($0.id) } }
+
+    private var existingJob: StaffingDay.Job? { current.flatMap { StaffingQuickPlan.existingJob(of: $0.id, in: staffing) } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                siteSection
+                daySection
+                peopleSection
+                jobSection
+            }
+            .navigationTitle("Mitarbeiter einplanen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
+            }
+            .safeAreaInset(edge: .bottom) { confirmBar }
+        }
+        .fullEditSheet()
+        .interactiveDismissDisabled(!selected.isEmpty)
+        .onAppear {
+            guard !prepared else { return }
+            prepared = true
+            start = Calendar.current.startOfDay(for: initialDay)
+            activity = QuickPlan.defaultActivity(for: target?.status)
+        }
+        .task(id: startText) { await loadStaffing() }
+    }
+
+    // MARK: Abschnitte
+
+    @ViewBuilder
+    private var siteSection: some View {
+        Section("Baustelle") {
+            if let current {
+                HStack(spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(current.title).font(Typo.bodyStrong).fixedSize(horizontal: false, vertical: true)
+                        if let subtitle = current.subtitle, !subtitle.isEmpty {
+                            Text(subtitle).font(Typo.meta).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if target == nil {
+                        Button("Ändern") { chosen = nil }
+                            .font(Typo.subheadStrong)
+                            .buttonStyle(.borderless)
+                    }
+                }
+                .accessibilityIdentifier("staffingQuickSite")
+            } else {
+                NavigationLink {
+                    StaffingSitePicker(staffing: staffing) { site in
+                        chosen = site
+                        activity = QuickPlan.defaultActivity(for: site.status)
+                    }
+                } label: {
+                    Label("Baustelle wählen", systemImage: "building.2")
+                }
+                .accessibilityIdentifier("staffingQuickChooseSite")
+            }
+        }
+    }
+
+    private var daySection: some View {
+        Section {
+            DatePicker("Ab", selection: $start, displayedComponents: .date)
+                .accessibilityIdentifier("staffingQuickDate")
+            Stepper(value: $dayCount, in: 1...StaffingQuickPlan.maxDays) {
+                LabeledContent("Tage", value: dayCount == 1 ? "1 Tag" : "\(dayCount) Tage")
+            }
+            .accessibilityIdentifier("staffingQuickDays")
+            if dayCount > 1 {
+                Toggle("Wochenende auslassen", isOn: $skipWeekends)
+            }
+        } header: {
+            Text("Tag")
+        } footer: {
+            if dayCount > 1 {
+                Text(days.map { PlanChange.displayDay($0) }.joined(separator: ", "))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var peopleSection: some View {
+        Section {
+            if let staffing {
+                if people.isEmpty {
+                    Text("Keine Mitarbeiter für diesen Tag bekannt.")
+                        .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                }
+                ForEach(people) { person in
+                    personRow(person, in: staffing)
+                }
+            } else if loading {
+                HStack(spacing: Space.s) {
+                    ProgressView()
+                    Text("Mitarbeiter werden geladen …").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                }
+            } else {
+                Text("Ohne Verbindung ist die Tagesbesetzung dieses Tages nicht bekannt. Öffnen Sie den Tag einmal mit Verbindung, dann bleibt er auf dem Gerät.")
+                    .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+            }
+        } header: {
+            HStack {
+                Text("Mitarbeiter")
+                Spacer()
+                if !selected.isEmpty {
+                    Text("\(selected.count) gewählt").monospacedDigit()
+                }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                if let staffing, let current {
+                    ForEach(StaffingQuickPlan.hints(for: chosenPeople, bauakteId: current.id, in: staffing), id: \.self) { hint in
+                        Label(hint, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Color.orange)
+                    }
+                }
+                if staffing != nil, !staffingCurrent {
+                    Text("Keine Verbindung. Status nach dem zuletzt geladenen Stand.")
+                }
+            }
+        }
+    }
+
+    private func personRow(_ person: StaffingDay.Person, in staffing: StaffingDay) -> some View {
+        let status = DailyStaffing.status(of: person.id, in: staffing)
+        let already = existingJob?.contains(person.id) == true
+        let isOn = already || selected.contains(person.id)
+        return Button {
+            if selected.contains(person.id) { selected.remove(person.id) } else { selected.insert(person.id) }
+        } label: {
+            HStack(spacing: Space.m) {
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isOn ? Theme.accent : Theme.textTertiary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(person.name).font(Typo.body).foregroundStyle(Theme.textPrimary)
+                    Text(already ? "Bereits hier eingeteilt" : status.text)
+                        .font(Typo.subhead)
+                        .foregroundStyle(status.kind == .absent && !already ? Color.orange : Theme.textSecondary)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: Size.minTap)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(already)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("staffingQuickPerson-\(person.name)")
+    }
+
+    private var jobSection: some View {
+        Section {
+            if let existingJob {
+                Label {
+                    Text("Am \(PlanChange.displayDay(startText)) besteht schon ein Einsatz: \(existingJob.timeText), \(existingJob.activity)"
+                         + (existingJob.crewName.map { ", \($0)" } ?? "") + ". Die Personen werden dort ergänzt.")
+                } icon: {
+                    Image(systemName: "info.circle")
+                }
+                .font(Typo.subhead)
+                .foregroundStyle(Theme.textSecondary)
+            }
+            Picker("Tätigkeit", selection: $activity) {
+                ForEach(QuickPlan.activities, id: \.self) { Text($0).tag($0) }
+            }
+            .accessibilityIdentifier("staffingQuickActivity")
+            Toggle("Uhrzeit festlegen", isOn: $hasTime.animation())
+            if hasTime {
+                DatePicker("Beginn", selection: $startTime, displayedComponents: .hourAndMinute)
+                Toggle("Ende festlegen", isOn: $hasEnd.animation())
+                if hasEnd {
+                    DatePicker("Ende", selection: $endTime, displayedComponents: .hourAndMinute)
+                }
+            }
+        } header: {
+            Text("Einsatz")
+        } footer: {
+            Text("Gilt für Tage ohne Einsatz dieser Baustelle. Vorhandene Einsätze behalten Uhrzeit, Tätigkeit und Kolonne.")
+        }
+    }
+
+    private var confirmBar: some View {
+        Button {
+            Task { await submit() }
+        } label: {
+            Text(selected.isEmpty ? "Einplanen" : "\(StaffingQuickPlan.peopleText(chosenPeople)) einplanen")
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+        }
+        .estrichButton(.primary, size: .regular, fullWidth: true)
+        .disabled(current == nil || selected.isEmpty || saving)
+        .accessibilityIdentifier("staffingQuickConfirm")
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
+        .background(.bar)
+    }
+
+    // MARK: Laden und Senden
+
+    private func loadStaffing() async {
+        let requested = startText
+        loading = true
+        defer { if requested == startText { loading = false } }
+        let (loaded, fresh) = await Self.staffing(for: requested, model: model)
+        guard requested == startText, !Task.isCancelled else { return }
+        staffing = loaded
+        staffingCurrent = fresh
+        // Wer nicht mehr in der Liste steht, ist auch nicht gewählt.
+        let known = Set(people.map(\.id))
+        selected = selected.filter(known.contains)
+        applyShotScene()
+    }
+
+    /// Tagesbesetzung eines Tages: frisch vom Server (dann gespeichert), sonst der zuletzt geladene Stand.
+    static func staffing(for day: String, model: AppModel) async -> (StaffingDay?, Bool) {
+        guard let active = model.active else { return (nil, false) }
+        do throws(APIError) {
+            if let fresh = try await active.client.staffingDay(day) {
+                await StaffingStore.save(fresh, model: model)
+                return (fresh, true)
+            }
+            return (nil, true)
+        } catch {
+            return (await StaffingStore.cached(day: day, model: model)?.day, false)
+        }
+    }
+
+    private func submit() async {
+        guard let current, let active = model.active, !selected.isEmpty else { return }
+        if active.sync?.isReadOnly == true {
+            done(.warning("Nur Ansicht: Planen ist gerade gesperrt."))
+            return
+        }
+        saving = true
+        defer { saving = false }
+        let team = chosenPeople
+        let begin = hasTime ? PlanTime.text(startTime) : nil
+        let end = hasTime && hasEnd ? PlanTime.text(endTime) : nil
+        var changes: [PlanChange] = []
+        for day in days {
+            let dayStaffing = day == startText ? staffing : await Self.staffing(for: day, model: model).0
+            if let change = StaffingQuickPlan.change(bauakteId: current.id, title: current.title, day: day, staffing: dayStaffing, people: team,
+                                                     activity: activity, startTime: begin, endTime: end) {
+                changes.append(change)
+            }
+        }
+        guard !changes.isEmpty else {
+            done(.info("Die gewählten Personen sind dort bereits eingeteilt."))
+            return
+        }
+        var queued = 0
+        var offline = false
+        var warnings: [String] = []
+        let outbox = active.sync.map { PlanningOutbox(store: $0.store) }
+        for change in changes {
+            if !offline {
+                do throws(APIError) {
+                    warnings += try await active.client.apply(change).warnings
+                    continue
+                } catch {
+                    guard error == .offline else {
+                        done(.error(error.serverMessage ?? error.message))
+                        return
+                    }
+                    offline = true
+                }
+            }
+            if let outbox, (try? await outbox.add(change)) != nil { queued += 1 }
+        }
+        if queued < changes.count, let store = active.sync?.store {
+            // Eigene Einsätze neu laden, damit Heute und „Nächster Termin“ den neuen Stand zeigen.
+            _ = await MyPlanning(store: store).load(using: active.client)
+        }
+        let text = StaffingQuickPlan.confirmation(people: team.count, days: changes.count)
+        if offline {
+            done(.info(queued > 0 ? "Keine Verbindung. \(text), vorgemerkt. Versand beim Öffnen der Tagesbesetzung."
+                                  : "Keine Verbindung. Die Änderung konnte nicht vorgemerkt werden."))
+        } else {
+            done(.success(text + (warnings.first.map { ". Hinweis: \($0)" } ?? "")))
+        }
+    }
+
+    /// Screenshot-Modus: Baustelle (falls offen) und zwei freie Personen vorwählen.
+    private func applyShotScene() {
+        guard let shotScene, shotScene.hasSuffix("einplanen") || shotScene.hasSuffix("mitarbeiter"), selected.isEmpty, let staffing else { return }
+        if current == nil, let job = staffing.jobs.first(where: \.isUnstaffed) ?? staffing.jobs.first {
+            chosen = QuickPlanSheet.Target(id: job.bauakteId, title: [job.number, job.title].compactMap { $0 }.joined(separator: ", "), subtitle: job.address)
+        }
+        selected = Set(people.filter { DailyStaffing.status(of: $0.id, in: staffing).kind == .free }.prefix(2).map(\.id))
+    }
+}
+
+/// Baustelle für „Mitarbeiter einplanen“: am Tag geplante Baustellen zuerst, dann die Bauakten auf dem Gerät (Suche).
+struct StaffingSitePicker: View {
+    let staffing: StaffingDay?
+    let onPick: (QuickPlanSheet.Target) -> Void
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+    @State private var local: [Bauakte] = []
+
+    private var planned: [QuickPlanSheet.Target] {
+        var seen = Set<UUID>()
+        let text = search.trimmingCharacters(in: .whitespaces)
+        return (staffing?.jobs ?? []).sorted { $0.order < $1.order }.filter { seen.insert($0.bauakteId).inserted }
+            .map { QuickPlanSheet.Target(id: $0.bauakteId, title: [$0.number, $0.title].compactMap { $0 }.joined(separator: ", "), subtitle: $0.address) }
+            .filter { text.isEmpty || $0.title.localizedStandardContains(text) }
+    }
+
+    var body: some View {
+        let plannedIds = Set(planned.map(\.id))
+        List {
+            if !planned.isEmpty {
+                Section("Am Tag geplant") {
+                    ForEach(planned) { site in row(site) }
+                }
+            }
+            Section("Bauakten") {
+                let others = local.filter { !plannedIds.contains($0.id) && !$0.phase.isClosed }.prefix(60)
+                if others.isEmpty {
+                    Text("Keine passenden Bauakten auf diesem Gerät.")
+                        .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                }
+                ForEach(Array(others)) { bauakte in row(QuickPlanSheet.Target(bauakte)) }
+            }
+        }
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Baustelle suchen")
+        .navigationTitle("Baustelle wählen")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: search) {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            let text = search.trimmingCharacters(in: .whitespaces)
+            local = (try? await model.active?.service?.bauakten(search: text.isEmpty ? nil : text)) ?? []
+        }
+    }
+
+    private func row(_ site: QuickPlanSheet.Target) -> some View {
+        Button {
+            onPick(site)
+            dismiss()
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(site.title).font(Typo.body).foregroundStyle(Theme.textPrimary)
+                if let subtitle = site.subtitle, !subtitle.isEmpty {
+                    Text(subtitle).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                }
+            }
+        }
+        .accessibilityIdentifier("staffingSite-\(site.title)")
+    }
+}

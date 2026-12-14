@@ -393,7 +393,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "contacts.edit", "planning.read", "planning.manage",
                               "helpdesk.agent", "absence.request", "absence.approve", "files.upload", "fuel.record", "materials.request",
-                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "calendar.read", "calendar.edit"])
+                              "timesheets.edit", "timesheets.release", "invoices.read", "lexware.open", "mail.send.customer", "calendar.read", "calendar.edit"])
         case "/api/v1/files" where demo != nil:
             // Eigene Datei ohne Bauakte ankündigen (Anhang einer Antwort im Helpdesk).
             if let id = (body["id"] as? String)?.lowercased() { files[id] = ((body["sizeBytes"] as? Int) ?? 0, 0) }
@@ -592,6 +592,13 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         if path.hasSuffix("/lexware/plan") {
             return demoSalesPlan(path)
         }
+        if path.hasSuffix("/mail/compose") {
+            return demoMailCompose()
+        }
+        if path.hasSuffix("/mail") {
+            // Die Demo sendet nichts.
+            return json(200, ["outcome": "queued", "mailId": UUID().uuidString.lowercased(), "message": NSNull()])
+        }
         if path.hasSuffix("/lexware/candidates") {
             return demoVoucherCandidates()
         }
@@ -695,6 +702,32 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             path.hasSuffix("/catalog") ? requests.catalog() : requests.list(bauakteId: bauakte)
         }
         return ((try? JSONSerialization.data(withJSONObject: payload)) ?? Data("[]".utf8), response)
+    }
+
+    /// „Per E-Mail senden“ in der Demo: Kunde, Beteiligte, Vorlagen und Anhänge wie vom Server (Beispieldaten).
+    private func demoMailCompose() -> (Int, String) {
+        let body = "Sehr geehrte Frau Schneider,\n\nanbei erhalten Sie die Unterlagen zum Bauvorhaben EFH Schneider, Neubau:\n\n{{dokumente}}\n\n"
+            + "Bei Fragen erreichen Sie uns gerne.\n\nMit freundlichen Grüßen"
+        return json(200, [
+            "configured": true, "transport": "graph", "senderAddress": "buero@estrichbau-demo.example", "hint": NSNull(),
+            "recipients": [
+                ["name": "Sabine Schneider", "address": "s.schneider@example.org", "source": "Kunde", "preselected": true],
+                ["name": "Anna Lechner", "address": "lechner@architekten.example", "source": "Architektin", "preselected": false],
+                ["name": "Thomas Weber", "address": "weber@haustechnik.example", "source": "Heizungsbauer", "preselected": false],
+            ],
+            "attachments": [
+                ["key": "report:bauakte", "name": "Bauakte als PDF (aktueller Stand, mit Fotos)", "group": "Neu erzeugen", "sizeBytes": NSNull()],
+                ["key": "report:diary", "name": "Bautagebuch-Bericht (aktueller Stand)", "group": "Neu erzeugen", "sizeBytes": NSNull()],
+                ["key": "file:demo-abnahme", "name": "Abnahmeprotokoll EG.pdf", "group": "Protokolle", "sizeBytes": 248_000],
+                ["key": "file:demo-plan", "name": "Grundriss EG.pdf", "group": "Pläne", "sizeBytes": 1_240_000],
+            ],
+            "templates": [
+                ["key": "customer.documents", "name": "Unterlagen zum Bauvorhaben", "subject": "Unterlagen zum Bauvorhaben EFH Schneider, Neubau", "body": body],
+                ["key": "customer.message", "name": "Nachricht zum Bauvorhaben", "subject": "Bauvorhaben EFH Schneider, Neubau",
+                 "body": "Sehr geehrte Frau Schneider,\n\n\n\nMit freundlichen Grüßen"],
+            ],
+            "defaultTemplateKey": "customer.documents", "userEmail": "m.huber@estrichbau-demo.example", "canEditOwnSignature": true,
+        ])
     }
 
     private func json(_ status: Int, _ object: Any) -> (Int, String) {

@@ -16,7 +16,7 @@ internal sealed class MailCustomerReferences(EstrichOneDbContext db) : ICustomer
     public async Task AnonymizeAsync(Guid contactId, string replacementName, CancellationToken cancellationToken)
     {
         var related = $"contact:{contactId}";
-        foreach (var entry in await db.Set<MailLogEntry>().Where(m => m.RelatedEntity == related).ToListAsync(cancellationToken))
+        foreach (var entry in await db.Set<MailLogEntry>().Where(m => m.RelatedEntity == related || m.ContactId == contactId).ToListAsync(cancellationToken))
         {
             entry.Anonymize();
         }

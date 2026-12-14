@@ -328,4 +328,33 @@ class DailyStaffingTests {
         assertTrue(api.copyStaffing(request.copy(overwrite = true)).assignments > 0)
         Unit
     }
+
+    @Test
+    fun `Mitarbeiter einplanen, vorhandenen Einsatz ergänzen, sonst neuer Einsatz ohne Kolonne mit Besetzung`() {
+        val day = day()
+        val jonasP = StaffingDay.Person(jonas, "Jonas Wirth")
+        val maxP = StaffingDay.Person(max, "Max Huber")
+        val staff = StaffingQuickPlan.change("b$efh", "EFH Schneider", day.day, day, listOf(jonasP, maxP), "Estrich einbringen", "07:00:00", null)
+        assertTrue(staff is PlanChange.Staff)
+        staff as PlanChange.Staff
+        assertEquals(listOf(max, lukas, jonas), staff.assignments.single().userIds)
+        assertTrue(staff.text.startsWith("Jonas Wirth bei EFH Schneider einteilen"))
+        assertNull(StaffingQuickPlan.change("b$efh", "EFH Schneider", day.day, day, listOf(maxP), "", null, null))
+        val created = StaffingQuickPlan.change("neu", "Anbau Weber", "2026-12-10", null, listOf(jonasP, StaffingDay.Person(emre, "Emre Kaya")), " ",
+            "07:30:00", null, newId = "n1")
+        assertTrue(created is PlanChange.StaffNew)
+        val op = created!!.batchOperations!!.single()
+        assertEquals(JsonPrimitive("upsert"), op["op"])
+        val assignment = op["assignment"] as JsonObject
+        assertEquals(JsonArray(listOf(JsonPrimitive(jonas), JsonPrimitive(emre))), assignment["staffUserIds"])
+        assertEquals(JsonPrimitive("Estrich einbringen"), assignment["activity"])
+        assertEquals(kotlinx.serialization.json.JsonNull, assignment["crewId"])
+        assertEquals("2026-12-10", created.targetDay)
+        // Vormerken: dieselbe Änderung nach dem Speichern.
+        assertEquals(created, EstrichOneApi.json.decodeFromString(PlanChange.serializer(), EstrichOneApi.json.encodeToString(PlanChange.serializer(), created)))
+        val hints = StaffingQuickPlan.hints(listOf(StaffingDay.Person(tobias, "Tobias Lang"), StaffingDay.Person(lukas, "Lukas Brandl")), "b$single", day)
+        assertEquals(3, hints.size)
+        assertEquals(setOf(jonas, emre), StaffingQuickPlan.candidates(day).take(2).map { it.id }.toSet())
+        assertEquals("2 Personen eingeplant", StaffingQuickPlan.confirmation(2))
+    }
 }

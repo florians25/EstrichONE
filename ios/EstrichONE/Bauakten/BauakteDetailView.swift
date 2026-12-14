@@ -76,6 +76,8 @@ struct BauakteDetailView: View {
     @State private var planning: PlanningSheet?
     /// Rechte (zuletzt bekannter Stand) für „Material anfordern“.
     @State private var permissions: Set<String> = []
+    /// Blatt „Per E-Mail senden“ (Recht „E-Mails an Kunden senden“, nur online).
+    @State private var mailing: CustomerMailTarget?
 
     /// Materialbedarf: Modul „Bestellungen“ und Recht; in einer stornierten Bauakte nur Ansicht.
     private var material: MaterialAccess {
@@ -83,7 +85,7 @@ struct BauakteDetailView: View {
     }
 
     private enum PlanningSheet: String, Identifiable {
-        case plan, move
+        case plan, move, staff
         var id: String { rawValue }
     }
 
@@ -161,6 +163,9 @@ struct BauakteDetailView: View {
                     BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
                 }
                 .sheet(item: $planning) { which in planningSheet(which, content: content) }
+                .sheet(item: $mailing) { target in
+                    CustomerMailView(bauakteId: bauakteId, attachment: target.attachment) { toast = .success($0) }
+                }
                 .task(id: bauakteId) {
                     await loadChat()
                     await loadTeams()
@@ -550,6 +555,10 @@ struct BauakteDetailView: View {
             Button("Einplanen") { planning = .plan }
                 .estrichButton(.secondary)
                 .accessibilityIdentifier("planBauakteButton")
+            Button("Mitarbeiter") { planning = .staff }
+                .estrichButton(.secondary)
+                .accessibilityLabel("Mitarbeiter einplanen")
+                .accessibilityIdentifier("staffBauakteButton")
             if moving {
                 Button("Verschieben") { planning = .move }
                     .estrichButton(.secondary)
@@ -568,6 +577,17 @@ struct BauakteDetailView: View {
             QuickPlanSheet(target: QuickPlanSheet.Target(content.bauakte)) { result in
                 planning = nil
                 if let result { Task { await applyPlan(result.change, confirmation: result.confirmation) } }
+            }
+        case .staff:
+            StaffingQuickSheet(target: QuickPlanSheet.Target(content.bauakte),
+                               initialDay: nextPlanned.flatMap { CalendarDay.date($0.day) } ?? .now) { message in
+                planning = nil
+                guard let message else { return }
+                toast = message
+                Task {
+                    await reload()
+                    await loadPlanned()
+                }
             }
         case .move:
             if let nextPlanned, let nextPlan, let date = CalendarDay.date(nextPlanned.day) {
@@ -1171,6 +1191,10 @@ struct BauakteDetailView: View {
             }
             Section {
                 Button("Bauakte als PDF", systemImage: "doc.richtext") { Task { await openPDF(bauakte) } }
+                if permissions.contains(CustomerMailDraft.permission) {
+                    Button("Per E-Mail senden", systemImage: "envelope") { mailing = CustomerMailTarget(attachment: nil) }
+                        .accessibilityIdentifier("customerMailMenuItem")
+                }
                 if let url = MapsLink.url(for: bauakte) {
                     Button("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond") { openURL(url) }
                 }
@@ -1186,6 +1210,8 @@ struct BauakteDetailView: View {
                 Section {
                     Button("Einplanen", systemImage: "calendar.badge.plus") { planning = .plan }
                         .accessibilityIdentifier("planBauakteMenuItem")
+                    Button("Mitarbeiter einplanen", systemImage: "person.badge.plus") { planning = .staff }
+                        .accessibilityIdentifier("staffBauakteMenuItem")
                     if nextPlanned != nil {
                         Button("Nächsten Einsatz verschieben", systemImage: "arrow.right.circle") { planning = .move }
                             .accessibilityIdentifier("moveAssignmentMenuItem")
@@ -1282,6 +1308,10 @@ struct BauakteDetailView: View {
 
     private func reload() async {
         if let store = model.active?.sync?.store { permissions = await MyPermissions(store: store).cached() }
+        // Screenshot-Modus: Blatt „Per E-Mail senden“ mit dem Bauakte-PDF als Anhang.
+        if shotScene == "bauakte-email", mailing == nil, permissions.contains(CustomerMailDraft.permission) {
+            mailing = CustomerMailTarget(attachment: "report:bauakte")
+        }
         let fresh = await BauakteContent.load(bauakteId, model: model)
         // Ein vorübergehender Lesefehler (etwa während die Synchronisation schreibt) blendet die geöffnete Bauakte nicht
         // aus: Sonst verschwänden mit ihr die darüber geöffnete Kamera und alle Formulare, die Kamera schlösse sofort.
@@ -1332,6 +1362,7 @@ struct BauakteDetailView: View {
             case "bauakte-anforderung", "bauakte-anforderung-suche", "bauakte-anforderung-zeile": action = .material
             case "bauakte-materialliste": action = .materialList
             case "bauakte-einplanen": if planning == nil { planning = .plan }
+            case "bauakte-mitarbeiter": if planning == nil { planning = .staff }
             case "foto-vorschau", "foto-kunde":
                 if viewing == nil, let photo = content?.photos.first(where: \.isPhoto) { viewing = photo }
             default: break

@@ -126,6 +126,30 @@ vorgemerkt und beim nächsten Laden gesendet. **Besetzung übernehmen** geht nur
 
 Die App für Android bietet die Tagesbesetzung mit demselben Umfang (Anhang A3, „Tagesbesetzung planen“).
 
+### Mitarbeiter einplanen
+
+![Mitarbeiter einplanen](bilder/iphone-besetzung-einplanen.jpg "Mitarbeiter einplanen: Baustelle, Tage, Mitarbeiter mit Status, Uhrzeit und Tätigkeit"){rechts}
+
+Am schnellsten planen Sie Personen mit **Mitarbeiter einplanen** auf eine Baustelle, auch für mehrere Tage am Stück.
+Sie erreichen das Blatt auf der Heute-Seite unter **Alle Einsätze heute** (**Mitarbeiter einplanen**), in der
+Tagesbesetzung und in der Disposition über **Einplanen** oben rechts sowie in der Bauakte unter **Nächster Termin**
+mit **Mitarbeiter** (auch unter **Weitere Aktionen**). Aus der Bauakte ist die Baustelle schon gewählt.
+
+1. Wählen Sie die **Baustelle**. Oben stehen die Baustellen, die an dem Tag schon geplant sind, darunter alle Bauakten
+   auf dem Gerät mit Suche.
+2. Wählen Sie den **Tag** und bei Bedarf die Zahl der **Tage**. Das Wochenende lässt die App auf Wunsch aus.
+3. Kreuzen Sie die **Mitarbeiter** an. Freie stehen oben, darunter eingeteilte und abwesende, jeweils mit ihrem Stand.
+   Wer schon bei dieser Baustelle eingeteilt ist, ist bereits angehakt. Hinweise wie abwesend oder bei einer anderen
+   Baustelle erscheinen in Orange unter der Liste.
+4. **Tätigkeit** und **Uhrzeit** gelten für Tage, an denen die Baustelle noch keinen Einsatz hat.
+5. Tippen Sie auf **Einplanen**.
+
+Hat die Baustelle an einem Tag schon einen Einsatz, ergänzt die App dort die gewählten Personen; Uhrzeit, Tätigkeit und
+Kolonne bleiben. Sonst legt sie einen Einsatz ohne Kolonne mit dieser Besetzung an, den Sie in der Disposition einer
+Kolonne zuweisen können. Ohne Verbindung merkt die App die Änderungen vor und sendet sie beim nächsten Öffnen der
+Tagesbesetzung bzw. Disposition. Auf dem iPad ziehen Sie Personen in der Tagesbesetzung außerdem direkt auf einen
+Einsatz (Kapitel 10).
+
 ## Plan freigeben
 
 ![Freigabe](bilder/iphone-dispo-freigabe.jpg "Freigabe: freigeben bis, Hinweis und Änderungen seit der Freigabe"){rechts}

@@ -611,6 +611,9 @@ public sealed record ModuleSettings
     /// <summary>Stundenzettel (setzt Personal voraus). Zunächst aus.</summary>
     public bool Timesheets { get; init; }
 
+    /// <summary>Bestätigungen per E-Mail: Kunden bestätigen Dokumente über einen persönlichen Link (einfache elektronische Signatur). Zunächst aus.</summary>
+    public bool Confirmations { get; init; }
+
     /// <summary>
     /// Status „Trocknung“ und „Belegreif“ (Modul „Trocknung und Belegreife“). Nicht gespeichert (ältere Installationen): Vorgabe des
     /// Serverschalters <see cref="PhaseAvailabilityOptions.DryingPhases"/> (ab Werk aus); wirksam setzt sie
@@ -655,6 +658,7 @@ public sealed record ModuleSettings
         AppModules.LexwareStatus => LexwareStatus,
         AppModules.Subcontractors => Subcontractors,
         AppModules.Timesheets => Timesheets,
+        AppModules.Confirmations => Confirmations,
         AppModules.DryingPhases => DryingPhases == true,
         _ => true,
     };
@@ -695,6 +699,7 @@ public sealed record ModuleSettings
         AppModules.LexwareStatus => this with { LexwareStatus = on },
         AppModules.Subcontractors => this with { Subcontractors = on },
         AppModules.Timesheets => this with { Timesheets = on },
+        AppModules.Confirmations => this with { Confirmations = on },
         AppModules.DryingPhases => this with { DryingPhases = on },
         _ => this,
     };
@@ -849,8 +854,20 @@ public sealed record PdfSettings
 
     public string? Bic { get; init; }
 
+    /// <summary>Registergericht, z. B. „Amtsgericht Musterstadt“ (E-Mail-Signatur, Pflichtangaben).</summary>
+    public string? RegisterCourt { get; init; }
+
+    /// <summary>Registernummer, z. B. „HRB 12345“.</summary>
+    public string? RegisterNumber { get; init; }
+
+    /// <summary>Geschäftsführung (Namen, kommagetrennt).</summary>
+    public string? ManagingDirectors { get; init; }
+
     public PdfSettings Normalize() => this with
     {
+        RegisterCourt = SystemSettings.Text(RegisterCourt, 100),
+        RegisterNumber = SystemSettings.Text(RegisterNumber, 50),
+        ManagingDirectors = SystemSettings.Text(ManagingDirectors, 200),
         AccentColor = AccentColor is { Length: 7 } c && c[0] == '#' && c[1..].All(Uri.IsHexDigit) ? c.ToUpperInvariant() : "#1F4E79",
         FooterText = SystemSettings.Text(FooterText, 200),
         PhotosPerRow = Math.Clamp(PhotosPerRow, 1, 3),

@@ -134,7 +134,7 @@ struct SiteAddressEditView: View {
                 city = bauakte.city ?? ""
             }
         }
-        .presentationDetents([.large])
+        .fullEditSheet()
         .interactiveDismissDisabled(hasChanges)
     }
 
@@ -258,7 +258,7 @@ struct CustomerAddressEditView: View {
                 city = contact.city ?? ""
             }
         }
-        .presentationDetents([.medium, .large])
+        .fullEditSheet()
         .interactiveDismissDisabled(hasChanges)
     }
 

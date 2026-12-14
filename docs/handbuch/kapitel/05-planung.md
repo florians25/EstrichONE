@@ -111,7 +111,8 @@ Spätere Änderungen werden markiert, bis Sie erneut freigeben.
 
 - **Karte** zeigt die Baustellen des Zeitraums auf der Karte.
 - **Drucken** erstellt den Plan als PDF (z. B. für den Aushang im Lager): **Plantafel Woche**, **Plantafel Woche A3**,
-  **Plantafel Mitarbeiter** und **Tageseinteilung** (siehe „Plantafel drucken“).
+  **Plantafel Mitarbeiter** (siehe „Plantafel drucken“), **Tageseinteilung** (siehe „Tageseinteilung drucken“) sowie
+  **Wochenplan Tag**, **Wochenplan Woche** und **Wochenplan Woche A3** (siehe „Wochenplan als Zeitstrahl“).
 - **Filter** und **Im Plan suchen** grenzen Kolonnen, Baustellen und Tätigkeiten ein.
 - **Kolonnen tauschen**, **Tagesbesetzung** und **Reihenfolge** ändern Sie über das Kontextmenü einer Zelle.
 
@@ -131,8 +132,8 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan) haben
   Personen, zeigt eine graue Karte **VB Vorbesetzung**.
 - Ein rotes **!** weist auf einen Konflikt hin (Doppelbelegung, Abwesenheit, Termin oder noch niemand eingeteilt). Lange
   Angaben werden mit „…“ gekürzt, nie abgeschnitten; passen nicht alle Karten in eine Zeile, steht dort **+n weitere**.
-  Die **Tageseinteilung** zeigt dieselben Einsätze ausführlich mit Adresse, allen Baustellenbedingungen (Zugang zum
-  Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand), Besetzung mit vollen Namen, Geräten, Hinweisen und
+  Der Arbeitsplan eines einzelnen Tages zeigt die Einsätze ausführlich mit Adresse, allen Baustellenbedingungen (Zugang
+  zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand), Besetzung mit vollen Namen, Geräten, Hinweisen und
   Konflikttexten.
 - **Abwesenheiten** stehen nach Kolonnen in der Fußzeile **Abwesend** je Tag (z. B. „C. Eiche U“), nach Mitarbeitern
   direkt in der Zeile der Person (grau hinterlegt, z. B. „Urlaub“). Krankheit erscheint in der Planung nur als „abwesend“.
@@ -143,6 +144,48 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan) haben
   Fußzeile aus **Verwaltung** → **Systemeinstellungen** → **Firma**.
 
 ![Plantafel als PDF](bilder/plantafel-pdf.png "Plantafel einer Woche nach Kolonnen (erfundene Beispieldaten)")
+
+### Tageseinteilung drucken
+
+**Drucken** → **Tageseinteilung** im Cockpit (bzw. **Tages-PDF** in Kolonnenplanung und Teamplaner) gibt einen Tag als
+schlichtes Formular im Format A4 hoch aus. Die Tabelle hat genau fünf Spalten, eine Zeile je Einsatz, sortiert nach
+Beginn:
+
+| Spalte | Inhalt |
+|---|---|
+| Bauvorhaben | Bauvorhaben-Nummer (fett) und Bezeichnung |
+| Adresse | Straße und Ort der Baustelle, zeilenweise |
+| Zeit | z. B. „07:00 bis 16:00“, „ab 07:00“ oder „ganztags“ |
+| Personen | eingeteilte Personen untereinander, ohne Einteilung „nicht besetzt“ |
+| Was wird gemacht | Art und Tätigkeit, eine Notiz zum Einsatz gekürzt als „Hinweis“ |
+
+Der Kopf nennt den Tag (grau hinterlegt), Erstellungsdatum, Ersteller und die Zahl der Einsätze und Personen.
+Baustellenbedingungen, Geräte und Konflikte stehen bewusst nicht in der Tageseinteilung, sondern im Arbeitsplan und in
+„Wer fährt wohin“.
+
+### Wochenplan als Zeitstrahl
+
+**Drucken** → **Wochenplan Tag**, **Wochenplan Woche** bzw. **Wochenplan Woche A3** im Cockpit druckt den
+Personaleinsatz als Zeitstrahl, je Tag eine Seite:
+
+- **Kopf** auf jeder Seite: Druckdatum und Uhrzeit links, „Seite x von y“ rechts, Titel **Wochenplan** zentriert
+  (Firmenlogo nur auf Seite 1), darunter Betrieb, KW, Jahr und Bereich.
+- **Zeilen** sind die Mitarbeitenden, nach Kolonne gruppiert (graue Zwischenzeile), darin nach Namen. Die erste
+  Kopfzelle nennt den Tag, daneben die Spalten **von**, **bis**, **Pa.** (Pause) und **Std.** in Stunden und Minuten
+  (z. B. „8:30“), danach das **Stundenraster** von 06 bis 20 Uhr.
+- Jeder **Einsatz** ist ein gerahmter Balken mit Beginn links, Art und Bauvorhaben in der Mitte und Ende rechts. Mehrere
+  Einsätze am Tag stehen nebeneinander (geteilter Dienst), überlappende Einsätze in einer weiteren Zeile. Ein Einsatz
+  ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
+- **Abwesenheiten** (Urlaub, Schule, abwesend) sind grau mit gepunktetem Rahmen, Personen ohne Einsatz tragen „frei“
+  bzw. „Wochenende“ oder „Feiertag“.
+- Die Zeile **Besetzung** zeigt in gerahmten Abschnitten, wie viele Personen gerade im Einsatz sind.
+- **Pause**: nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die Lücke zwischen zwei
+  Einsätzen, wenn sie länger ist.
+- Unter der Tabelle stehen **Plan-Std./Tag** und **Plan-Std./Woche**, bei hinterlegtem Arbeitszeitmodell (Personalakte:
+  Wochenstunden und Arbeitstage) zusätzlich **Soll-Std.** und **Plan - Soll**. Die Woche endet mit einer
+  **Wochenübersicht** je Person und Tag.
+- Format: A4 hoch; **Wochenplan Woche A3** im Format A3 quer zum Aushang. Samstag und Sonntag werden mitgedruckt, wenn
+  das Wochenende im Cockpit eingeblendet ist.
 
 ## Kolonnenplanung
 
@@ -158,7 +201,7 @@ Baustelle, Tätigkeit, Gerät und Hinweisen (z. B. „Jonas Schmid ist im Urlaub
 - Einsätze lassen sich wie im Cockpit per Ziehen verschieben; die Tagesbesetzung wandert mit dem Einsatz. In der Ansicht
   nach **Mitarbeitern** steht jede Person in der Zeile der Einsätze, für die sie an dem Tag eingeteilt ist.
 - Die Filter oben grenzen nach Bauakte, Kolonne, Status und Terminart ein.
-- **Wochen-PDF** bzw. **Tages-PDF** druckt die Plantafel mit den Zeilen der Ansicht, **Baustellen-Vorrat** zeigt noch nicht eingeplante Bauvorhaben, **Cockpit** wechselt
+- **Wochen-PDF** druckt die Plantafel mit den Zeilen der Ansicht, **Tages-PDF** die Tageseinteilung, **Baustellen-Vorrat** zeigt noch nicht eingeplante Bauvorhaben, **Cockpit** wechselt
   in das Planungs-Cockpit.
 
 ## Teamplaner
@@ -170,7 +213,7 @@ Abwesenheiten werden mit angezeigt; die Legende unten erklärt die Farben der Te
 ![Teamplaner](bilder/teamplaner.png "Der Teamplaner mit Stunden-Zeitachse je Kolonne")
 
 Ansichten: **Tag (Stunden)**, **Woche**, **2 Wochen**, **Monat**. **Einplanung** legt einen Einsatz an, **Tages-PDF**
-druckt die Tageseinteilung als Plantafel. Ein Hinweis oben fasst Konflikte zusammen (**Anzeigen** listet sie auf). Einsätze ohne Kolonne stehen in
+druckt die Tageseinteilung (siehe „Tageseinteilung drucken“). Ein Hinweis oben fasst Konflikte zusammen (**Anzeigen** listet sie auf). Einsätze ohne Kolonne stehen in
 der Zeile **Einzelne Mitarbeiter**. In der Ansicht je Mitarbeiter zeigt jede Zeile die Kolonnen, bei denen die Person an
 dem Tag eingeteilt ist; Abwesenheiten erscheinen bei einer Kolonne nur an Tagen, an denen die Person dort eingeteilt ist.
 
@@ -186,7 +229,7 @@ Der **Arbeitsplan** ist die Liste „wer ist wann wo“ für die nächsten **7 T
 Abwesenheiten und alle Einsätze mit Zeit, Baustelle, Tätigkeit, Kolonne, Team und Geräten. **Navigation starten**
 öffnet die Route zur Baustelle, **Nur meine Einsätze** zeigt nur Ihre eigenen. **PDF** und **Drucken** geben den Zeitraum
 als Plantafel aus (je Kalenderwoche ein Raster, mit **Nur meine Einsätze** nur Ihre eigene Zeile). Im Ausdruck von
-Arbeitsplan, Tageseinteilung und „Wer fährt wohin“ stehen bei jeder Baustelle die erfassten **Baustellenbedingungen**
+Arbeitsplan und „Wer fährt wohin“ stehen bei jeder Baustelle die erfassten **Baustellenbedingungen**
 (Zugang zum Gebäude, Sattelzug, Mischplatz, Wasser und Strom mit Ort, Restsand).
 
 ![Arbeitsplan](bilder/arbeitsplan.png "Der Arbeitsplan der nächsten 7 Tage")

@@ -8,6 +8,12 @@ import Select from "sap/m/Select";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
+import HBox from "sap/m/HBox";
+import Title from "sap/m/Title";
+import ObjectStatus from "sap/m/ObjectStatus";
+import OverflowToolbarLayoutData from "sap/m/OverflowToolbarLayoutData";
+import SimpleForm from "sap/ui/layout/form/SimpleForm";
+import CoreTitle from "sap/ui/core/Title";
 import Item from "sap/ui/core/Item";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import { get, put } from "../../util/api";
@@ -136,34 +142,56 @@ export default class Purchases extends BaseController {
 		return { path: purchasePdfPath(row.lexwareId, row.type), title: `${row.typeName} ${row.number ?? "ohne Nummer"}`, lexwareUrl: row.lexwareUrl ?? "" };
 	}
 
+	/**
+	 * Eingangsbeleg als Fiori-Dialog: Kopf mit Nummer, Lieferant und Status, Angaben als Formular (Datum, Fällig, Beträge),
+	 * Zuordnung zur Bauakte und zum Lieferanten im Materialstamm. „Schließen“ bleibt immer sichtbar (zentral: dialogFooter).
+	 */
 	async onVoucher(e: Event): Promise<void> {
 		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as PurchaseItem;
 		const list = this.list!;
 		const canEdit = list.canEdit;
-		const bauakte = new ComboBox({ width: "100%", placeholder: "Bauakte suchen", showClearIcon: true, enabled: canEdit });
+		const bauakte = new ComboBox({ id: this.createId("voucherBauakte"), width: "100%", placeholder: "Bauakte suchen", showClearIcon: true, enabled: canEdit });
 		if (row.bauakteId) bauakte.addItem(new Item({ key: row.bauakteId, text: [row.bauakteNumber, row.bauakteTitle].filter(Boolean).join(" ") }));
 		bauakte.setSelectedKey(row.bauakteId ?? "");
 		const page = await get<{ items: { id: string; number: string | null; title: string }[] }>("bauakten", { limit: 200 }).catch(() => ({ items: [] }));
 		page.items.filter((b) => b.id !== row.bauakteId).forEach((b) => bauakte.addItem(new Item({ key: b.id, text: [b.number, b.title].filter(Boolean).join(" ") })));
-		const supplier = new Select({ width: "100%", enabled: canEdit && !!row.lexwareContactId, forceSelection: false,
+		const supplier = new Select({ id: this.createId("voucherSupplier"), width: "100%", enabled: canEdit && !!row.lexwareContactId, forceSelection: false,
 			items: [new Item({ key: "", text: "Automatisch (gleicher Name)" }), ...list.suppliers.map((s) => new Item({ key: s.id, text: [s.number, s.name].filter(Boolean).join(" ") }))] });
 		supplier.setSelectedKey(row.supplierLinkedByHand ? row.supplierId ?? "" : "");
 		const status = purchaseStatus(row.status);
-		const facts = [
-			`Lieferant: ${row.contactName ?? "unbekannt"}`, `Datum: ${row.voucherDate ? date(row.voucherDate) : "unbekannt"}`,
-			row.dueDate ? `Fällig: ${date(row.dueDate)}` : null, `Brutto: ${money(row.gross)}`, row.openAmount !== null ? `Offen: ${money(row.openAmount)}` : null,
-			`Status: ${status.text}`,
-		].filter(Boolean).join("\n");
-		const dialog: Dialog = new Dialog({
-			title: `${row.typeName} ${row.number ?? "ohne Nummer"}`, contentWidth: "32rem",
-			content: [new VBox({ items: [
-				new Text({ text: facts }),
-				new Label({ text: "Bauakte (Kosten der Bauakte)", labelFor: bauakte }).addStyleClass("sapUiSmallMarginTop"), bauakte,
-				new Label({ text: "Lieferant im Materialstamm", labelFor: supplier }).addStyleClass("sapUiSmallMarginTop"), supplier,
+		const credit = row.type === "purchasecreditnote";
+		const amount = (value: number | null) => (value === null ? "nicht angegeben" : money(credit ? -value : value));
+		const pair = (label: string, text: string, id?: string): Control[] =>
+			[new Label({ text: label }), new Text({ id: id ? this.createId(id) : undefined, text })];
+		const title = `${row.typeName} ${row.number ?? "ohne Nummer"}`;
+		// Kopf wie eine Objektseite: Lieferant als Überschrift, Belegart und Nummer darunter, Status rechts.
+		const header = new HBox({ renderType: "Bare", alignItems: "Start", justifyContent: "SpaceBetween", wrap: "Wrap", items: [
+			new VBox({ renderType: "Bare", items: [
+				new Title({ id: this.createId("voucherSupplierName"), text: row.contactName ?? "Lieferant unbekannt", level: "H3", wrapping: true }),
+				new Text({ text: `${row.typeName} ${row.number ?? "ohne Nummer"}${row.voucherDate ? ` vom ${date(row.voucherDate)}` : ""}` }).addStyleClass("eoMuted"),
+			] }).addStyleClass("sapUiTinyMarginEnd"),
+			new ObjectStatus({ id: this.createId("voucherStatus"), text: status.text, state: status.state, inverted: true }),
+		] }).addStyleClass("sapUiSmallMarginBeginEnd sapUiSmallMarginTop eoVoucherHead");
+		const form = new SimpleForm({
+			editable: canEdit, layout: "ColumnLayout", columnsM: 2, columnsL: 2, columnsXL: 2, labelSpanM: 12, labelSpanL: 12, labelSpanXL: 12,
+			content: [
+				new CoreTitle({ text: "Beleg" }),
+				...pair("Belegdatum", row.voucherDate ? date(row.voucherDate) : "nicht angegeben", "voucherDate"),
+				...pair("Fällig", row.dueDate ? date(row.dueDate) : "nicht angegeben", "voucherDue"),
+				new CoreTitle({ text: "Beträge" }),
+				...pair(credit ? "Gutschrift brutto" : "Betrag brutto", amount(row.gross), "voucherGross"),
+				...pair("Offen", row.openAmount === null ? "nicht angegeben" : money(row.openAmount), "voucherOpen"),
+				new CoreTitle({ text: "Zuordnung" }),
+				new Label({ text: "Bauakte (Kosten der Bauakte)", labelFor: bauakte }), bauakte,
+				new Label({ text: "Lieferant im Materialstamm", labelFor: supplier }), supplier,
+				new Label({ text: "" }),
 				new Text({ text: row.supplierName ? `Verknüpft mit ${row.supplierName}.` : "Kein Lieferant mit gleichem Namen im Materialstamm." }).addStyleClass("eoMuted"),
-			] }).addStyleClass("sapUiSmallMargin")],
+			],
+		});
+		const dialog: Dialog = new Dialog({
+			id: this.createId("voucherDialog"), title, contentWidth: "44rem", resizable: true, draggable: true, content: [header, form],
 			buttons: [
-				...(canEdit ? [new Button({ text: "Speichern", type: "Emphasized", press: async () => {
+				...(canEdit ? [new Button({ id: this.createId("voucherSave"), text: "Speichern", type: "Emphasized", press: async () => {
 					const ok = await this.run(async () => {
 						if ((bauakte.getSelectedKey() || null) !== row.bauakteId) {
 							await put(`purchases/vouchers/${encodeURIComponent(row.lexwareId)}/bauakte`, { bauakteId: bauakte.getSelectedKey() || null });
@@ -178,10 +206,12 @@ export default class Purchases extends BaseController {
 					dialog.close();
 					await this.load(false);
 				} })] : []),
-				new Button({ text: "PDF anzeigen", icon: "sap-icon://pdf-attachment", press: () => void openVoucherPdf(this.pdf(row)) }),
-				new Button({ icon: "sap-icon://download", tooltip: "PDF herunterladen", press: () => void downloadVoucherPdf(this.pdf(row)) }),
-				...(row.lexwareUrl ? [new Button({ text: "In Lexware Office öffnen", icon: "sap-icon://action", press: () => window.open(row.lexwareUrl!, "_blank", "noopener") })] : []),
-				new Button({ text: "Schließen", press: () => dialog.close() }),
+				new Button({ id: this.createId("voucherPdf"), text: "PDF anzeigen", icon: "sap-icon://pdf-attachment", press: () => void openVoucherPdf(this.pdf(row)) }),
+				new Button({ icon: "sap-icon://download", tooltip: "PDF herunterladen", text: "PDF herunterladen", press: () => void downloadVoucherPdf(this.pdf(row)),
+					layoutData: new OverflowToolbarLayoutData({ priority: "Low" }) }),
+				...(row.lexwareUrl ? [new Button({ id: this.createId("voucherLexware"), text: "In Lexware Office öffnen", icon: "sap-icon://action",
+					press: () => window.open(row.lexwareUrl!, "_blank", "noopener") })] : []),
+				new Button({ id: this.createId("voucherClose"), text: "Schließen", press: () => dialog.close() }),
 			],
 			afterClose: () => dialog.destroy(),
 		});

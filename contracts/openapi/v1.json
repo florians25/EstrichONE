@@ -1236,6 +1236,35 @@
         ]
       }
     },
+    "/api/v1/mail/availability": {
+      "get": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "Ist der Versand an Kunden möglich (Konto eingerichtet) und sind automatische E-Mails eingeschaltet?",
+        "operationId": "GetMailAvailability",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMailAvailability"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/system/health-banner": {
       "get": {
         "tags": [
@@ -4721,7 +4750,7 @@
             "name": "kind",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/ContactKind"
+              "type": "string"
             }
           },
           {
@@ -12839,7 +12868,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Plantafel als PDF: mode=week|day, from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)",
+        "summary": "Plantafel als PDF: mode=week|day (day: Tageseinteilung als Formular), from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)",
         "operationId": "PlanningPdf",
         "parameters": [
           {
@@ -12946,6 +12975,102 @@
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planning/timeline.pdf": {
+      "get": {
+        "tags": [
+          "Planung"
+        ],
+        "summary": "Wochenplan als Zeitstrahl: from (Tag bzw. ein Tag der Woche, Standard heute), days=1|5|6|7 (je Tag eine Seite; ab 5 Tagen ab Montag mit Wochenübersicht), hours=6-20 (Zeitstrahl, Standard 06 bis 20 Uhr), group=crews (nach Kolonne gruppiert), sort=name|start, crewId (nur eine Kolonne), format=a4 (hoch, Standard)|a4q (quer)|a3 (quer)",
+        "operationId": "PlanningTimelinePdf",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "crewId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "Nicht angemeldet oder Token abgelaufen"
@@ -19391,6 +19516,55 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/materials/bulk-remove": {
+      "post": {
+        "tags": [
+          "Material"
+        ],
+        "summary": "Mehrere Artikel entfernen: nirgends verwendete werden gelöscht, verwendete (Bestellungen, Materialanforderungen, Artikel und Leistungen) nur inaktiv gesetzt",
+        "operationId": "BulkRemoveMaterials",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkRemoveMaterialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkRemoveMaterialsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27688,6 +27862,780 @@
         }
       }
     },
+    "/api/v1/bauakten/{id}/confirmations": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Bestätigungsanfragen der Bauakte (neueste zuerst)",
+        "operationId": "ListBauakteConfirmations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Dokument per E-Mail zur Bestätigung senden (je Empfänger eine Anfrage mit eigenem Link)",
+        "operationId": "CreateConfirmations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConfirmationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/confirmation-recipients": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Vorschläge für Empfänger: Kunde, Ansprechpartner und Beteiligte mit E-Mail-Adresse",
+        "operationId": "ListConfirmationRecipients",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationRecipientSuggestion"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Bestätigungsanfragen aller sichtbaren Bauakten (state = open | closed | all; Vorgabe open)",
+        "operationId": "ListConfirmations",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/events": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Protokoll der Zugriffe auf den Link einer Anfrage",
+        "operationId": "ListConfirmationEvents",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationEventDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/evidence.pdf": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Nachweis als PDF (beantwortete Anfragen)",
+        "operationId": "GetConfirmationEvidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Anfrage widerrufen: Der Link ist sofort ungültig",
+        "operationId": "RevokeConfirmation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/resend": {
+      "post": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Erneut senden: neuer Link per E-Mail, der bisherige Link ist sofort ungültig",
+        "operationId": "ResendConfirmation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/settings": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Einstellungen der Bestätigungen per E-Mail",
+        "operationId": "GetConfirmationSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationSettingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Einstellungen ändern (Code per E-Mail, Gültigkeit, Anhang)",
+        "operationId": "UpdateConfirmationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConfirmationSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/public/confirmations/{token}": {
+      "get": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Anfrage hinter dem Link (ohne Anmeldung)",
+        "operationId": "GetPublicConfirmation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfirmationView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/confirmations/{token}/document": {
+      "get": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Das zu bestätigende Dokument, genau in der Fassung mit der gespeicherten Prüfsumme (download = true als Anhang)",
+        "operationId": "GetPublicConfirmationDocument",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/confirmations/{token}/code": {
+      "post": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Bestätigungscode an die Adresse der Anfrage senden (nur wenn die Anfrage ihn verlangt)",
+        "operationId": "SendPublicConfirmationCode",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfirmationCode"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/confirmations/{token}/decision": {
+      "post": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Bestätigen oder ablehnen (nur einmal möglich)",
+        "operationId": "DecidePublicConfirmation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicConfirmationDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfirmationResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/teams/people": {
       "get": {
         "tags": [
@@ -35269,6 +36217,177 @@
         ]
       }
     },
+    "/api/v1/mail/test-connection": {
+      "post": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Microsoft 365: Anmeldung der App-Registrierung und Berechtigung Mail.Send prüfen (sendet nichts)",
+        "operationId": "TestMailConnection",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphConnectionTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/automatic": {
+      "put": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Automatische E-Mails an Kunden ein- oder ausschalten (ab Werk aus), je Art",
+        "operationId": "UpdateAutomaticMails",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAutomaticMailsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/signature": {
+      "get": {
+        "tags": [
+          "E-Mail"
+        ],
+        "operationId": "GetMailSignature",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSignatureDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "E-Mail"
+        ],
+        "operationId": "UpdateMailSignature",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMailSignatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSignatureDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/signature/preview": {
+      "post": {
+        "tags": [
+          "E-Mail"
+        ],
+        "summary": "Signatur mit den Daten des angemeldeten Benutzers und der Firma (Entwurf oder gespeichert)",
+        "operationId": "PreviewMailSignature",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailSignaturePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSignaturePreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/mail/log": {
       "get": {
         "tags": [
@@ -35337,6 +36456,600 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/mail/compose": {
+      "get": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "Empfänger (Kunde, Ansprechpartner, Beteiligte), Anhänge (Dokumente, Protokolle, Berichte) und Vorlagen für eine E-Mail aus der Bauakte",
+        "operationId": "ComposeBauakteMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMailCompose"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/mail/preview": {
+      "post": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "Vorschau der E-Mail mit Signatur (HTML und Text)",
+        "operationId": "PreviewBauakteMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerMailPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMailPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/mail": {
+      "post": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "E-Mail an Kunden bzw. Beteiligte senden (Warteschlange); erscheint im Verlauf der Bauakte",
+        "operationId": "SendBauakteMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendCustomerMailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMailSendResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/mails": {
+      "get": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "Gesendete E-Mails der Bauakte mit Status",
+        "operationId": "ListBauakteMails",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerMailHistoryItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/mails/{mailId}/retry": {
+      "post": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "Fehlgeschlagene E-Mail erneut senden",
+        "operationId": "RetryBauakteMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "mailId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contacts/{id}/mail/compose": {
+      "get": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "operationId": "ComposeContactMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMailCompose"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contacts/{id}/mail/preview": {
+      "post": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "operationId": "PreviewContactMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerMailPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMailPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contacts/{id}/mail": {
+      "post": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "operationId": "SendContactMail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendCustomerMailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerMailSendResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/contacts/{id}/mails": {
+      "get": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "E-Mails an den Kunden (Kundenseite und Bauakten)",
+        "operationId": "ListContactMails",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerMailHistoryItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/my-signature": {
+      "get": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "operationId": "GetMyMailSignature",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMailSignatureDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "operationId": "UpdateMyMailSignature",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMyMailSignatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMailSignatureDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "summary": "Eigene Signatur löschen (Firmensignatur gilt)",
+        "operationId": "ResetMyMailSignature",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyMailSignatureDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mail/my-signature/preview": {
+      "post": {
+        "tags": [
+          "E-Mail an Kunden"
+        ],
+        "operationId": "PreviewMyMailSignature",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailSignaturePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSignaturePreview"
+                }
+              }
+            }
           },
           "401": {
             "description": "Nicht angemeldet oder Token abgelaufen"
@@ -38779,6 +40492,29 @@
           }
         }
       },
+      "AutomaticMailTypeDto": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "AutoPhaseSettings": {
         "type": "object",
         "properties": {
@@ -40929,6 +42665,81 @@
           "pending": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "BulkRemoveMaterialItem": {
+        "required": [
+          "id",
+          "name",
+          "action",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "BulkRemoveMaterialsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "maxItems": 10000,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "BulkRemoveMaterialsResponse": {
+        "required": [
+          "deleted",
+          "deactivated",
+          "notFound",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deactivated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notFound": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkRemoveMaterialItem"
+            }
           }
         }
       },
@@ -44290,6 +46101,279 @@
           }
         }
       },
+      "ConfirmationDto": {
+        "required": [
+          "id",
+          "bauakteId",
+          "bauakteNumber",
+          "bauakteTitle",
+          "fileId",
+          "documentName",
+          "documentSha256",
+          "recipientEmail",
+          "recipientName",
+          "message",
+          "requestedByUserId",
+          "requestedByName",
+          "requestedAt",
+          "expiresAt",
+          "state",
+          "decidedAt",
+          "decisionName",
+          "decisionComment",
+          "requireCode",
+          "decisionCodeVerified",
+          "evidenceFileId",
+          "firstOpenedAt",
+          "openCount",
+          "sendCount",
+          "lastSentAt",
+          "closedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": "string"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentName": {
+            "type": "string"
+          },
+          "documentSha256": {
+            "type": "string"
+          },
+          "recipientEmail": {
+            "type": "string"
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConfirmationState"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decisionName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionComment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requireCode": {
+            "type": "boolean"
+          },
+          "decisionCodeVerified": {
+            "type": "boolean"
+          },
+          "evidenceFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "firstOpenedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "openCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sendCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastSentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ConfirmationEventDto": {
+        "required": [
+          "at",
+          "kind",
+          "text",
+          "ip",
+          "userAgent",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ip": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userAgent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ConfirmationRecipientInput": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ConfirmationRecipientSuggestion": {
+        "required": [
+          "email",
+          "name",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "ConfirmationSettingsDto": {
+        "required": [
+          "requireCode",
+          "validityDays",
+          "attachDocument",
+          "mailConfigured"
+        ],
+        "type": "object",
+        "properties": {
+          "requireCode": {
+            "type": "boolean"
+          },
+          "validityDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attachDocument": {
+            "type": "boolean"
+          },
+          "mailConfigured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmationState": {
+        "enum": [
+          "open",
+          "expired",
+          "confirmed",
+          "rejected",
+          "revoked",
+          "invalidated"
+        ]
+      },
       "ContactAddress": {
         "required": [
           "name",
@@ -44961,6 +47045,41 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateConfirmationsRequest": {
+        "required": [
+          "fileId",
+          "recipients"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipients": {
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmationRecipientInput"
+            }
+          },
+          "message": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -45899,6 +48018,307 @@
                 "$ref": "#/components/schemas/LexwareCreationState"
               }
             ]
+          }
+        }
+      },
+      "CustomerMailAvailability": {
+        "required": [
+          "configured",
+          "transport",
+          "automaticEnabled",
+          "automaticTypes"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "transport": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "automaticEnabled": {
+            "type": "boolean"
+          },
+          "automaticTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CustomerMailCompose": {
+        "required": [
+          "configured",
+          "transport",
+          "senderAddress",
+          "hint",
+          "recipients",
+          "attachments",
+          "templates",
+          "defaultTemplateKey",
+          "userEmail",
+          "canEditOwnSignature"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "transport": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailRecipientOption"
+            }
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailAttachmentOption"
+            }
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerMailTemplateOption"
+            }
+          },
+          "defaultTemplateKey": {
+            "type": "string"
+          },
+          "userEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canEditOwnSignature": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CustomerMailHistoryItem": {
+        "required": [
+          "id",
+          "createdAt",
+          "to",
+          "cc",
+          "subject",
+          "status",
+          "attempts",
+          "sentAt",
+          "error",
+          "attachmentNames",
+          "senderName",
+          "canRetry",
+          "category",
+          "automatic"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string"
+          },
+          "cc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachmentNames": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "senderName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canRetry": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "automatic": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CustomerMailPreview": {
+        "required": [
+          "subject",
+          "html",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "CustomerMailPreviewRequest": {
+        "required": [
+          "subject",
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "maxLength": 300,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "body": {
+            "maxLength": 50000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CustomerMailRecipientInput": {
+        "required": [
+          "address"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "maxLength": 254,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CustomerMailSendResponse": {
+        "required": [
+          "outcome",
+          "mailId",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "mailId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CustomerMailTemplateOption": {
+        "required": [
+          "key",
+          "name",
+          "subject",
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
           }
         }
       },
@@ -51266,6 +53686,46 @@
           "twoWay"
         ]
       },
+      "GraphConnectionTestResult": {
+        "required": [
+          "ok",
+          "error",
+          "tokenOk",
+          "mailSendGranted",
+          "roles",
+          "hint"
+        ],
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tokenOk": {
+            "type": "boolean"
+          },
+          "mailSendGranted": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "HealthBanner": {
         "required": [
           "key",
@@ -52881,6 +55341,13 @@
         ],
         "default": "both"
       },
+      "LexwareConflictRule": {
+        "enum": [
+          "lexware",
+          "decide"
+        ],
+        "default": "lexware"
+      },
       "LexwareContactCandidate": {
         "required": [
           "contact",
@@ -54068,6 +56535,51 @@
           }
         }
       },
+      "LexwareNightlyStatus": {
+        "required": [
+          "enabled",
+          "at",
+          "lastAt",
+          "lastResult",
+          "lastError",
+          "nextAt"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "string"
+          },
+          "lastAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastResult": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "LexwarePaymentCondition": {
         "required": [
           "id",
@@ -54408,6 +56920,19 @@
               },
               {
                 "$ref": "#/components/schemas/LexwareMaterialSyncStatus"
+              }
+            ]
+          },
+          "conflictRule": {
+            "$ref": "#/components/schemas/LexwareConflictRule"
+          },
+          "nightly": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareNightlyStatus"
               }
             ]
           }
@@ -55027,6 +57552,47 @@
           }
         }
       },
+      "MailAttachmentOption": {
+        "required": [
+          "key",
+          "name",
+          "group",
+          "sizeBytes",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "MailGraphAuth": {
+        "enum": [
+          "secret",
+          "certificate"
+        ]
+      },
       "MailLogItem": {
         "required": [
           "id",
@@ -55101,6 +57667,63 @@
               "null",
               "string"
             ]
+          },
+          "cc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "automaticType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MailPlaceholderDto": {
+        "required": [
+          "key",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "MailRecipientOption": {
+        "required": [
+          "name",
+          "address",
+          "source",
+          "preselected"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "preselected": {
+            "type": "boolean"
           }
         }
       },
@@ -55125,7 +57748,17 @@
           "replyTo",
           "lastTestAt",
           "lastTestOk",
-          "lastTestError"
+          "lastTestError",
+          "transport",
+          "graphTenantId",
+          "graphClientId",
+          "graphAuth",
+          "hasGraphSecret",
+          "hasGraphCertificate",
+          "graphMailbox",
+          "graphSaveToSentItems",
+          "automaticCustomerMails",
+          "automaticTypes"
         ],
         "type": "object",
         "properties": {
@@ -55187,6 +57820,137 @@
               "null",
               "string"
             ]
+          },
+          "transport": {
+            "$ref": "#/components/schemas/MailTransport"
+          },
+          "graphTenantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphClientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphAuth": {
+            "$ref": "#/components/schemas/MailGraphAuth"
+          },
+          "hasGraphSecret": {
+            "type": "boolean"
+          },
+          "hasGraphCertificate": {
+            "type": "boolean"
+          },
+          "graphMailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphSaveToSentItems": {
+            "type": "boolean"
+          },
+          "automaticCustomerMails": {
+            "type": "boolean"
+          },
+          "automaticTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutomaticMailTypeDto"
+            }
+          }
+        }
+      },
+      "MailSignatureDto": {
+        "required": [
+          "enabled",
+          "text",
+          "html",
+          "logo",
+          "allowUserSignatures",
+          "customized",
+          "defaultText",
+          "defaultHtml",
+          "placeholders"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "logo": {
+            "type": "boolean"
+          },
+          "allowUserSignatures": {
+            "type": "boolean"
+          },
+          "customized": {
+            "type": "boolean"
+          },
+          "defaultText": {
+            "type": "string"
+          },
+          "defaultHtml": {
+            "type": "string"
+          },
+          "placeholders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailPlaceholderDto"
+            }
+          }
+        }
+      },
+      "MailSignaturePreview": {
+        "required": [
+          "text",
+          "html"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          }
+        }
+      },
+      "MailSignaturePreviewRequest": {
+        "required": [
+          "text",
+          "html",
+          "logo"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "html": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logo": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -55194,7 +57958,8 @@
         "enum": [
           "queued",
           "sent",
-          "failed"
+          "failed",
+          "skipped"
         ]
       },
       "MailTemplateDto": {
@@ -55230,6 +57995,12 @@
             }
           }
         }
+      },
+      "MailTransport": {
+        "enum": [
+          "smtp",
+          "graph"
+        ]
       },
       "MaintenanceState": {
         "required": [
@@ -56030,6 +58801,9 @@
           "timesheets": {
             "type": "boolean"
           },
+          "confirmations": {
+            "type": "boolean"
+          },
           "dryingPhases": {
             "type": [
               "null",
@@ -56391,6 +59165,44 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "MyMailSignatureDto": {
+        "required": [
+          "allowed",
+          "customized",
+          "text",
+          "html",
+          "companyText",
+          "companyHtml",
+          "placeholders"
+        ],
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "customized": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "companyText": {
+            "type": "string"
+          },
+          "companyHtml": {
+            "type": "string"
+          },
+          "placeholders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MailPlaceholderDto"
+            }
           }
         }
       },
@@ -58430,6 +61242,24 @@
               "null",
               "string"
             ]
+          },
+          "registerCourt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registerNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "managingDirectors": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -59714,6 +62544,166 @@
                 "$ref": "#/components/schemas/CustomerDecision"
               }
             ]
+          }
+        }
+      },
+      "PublicConfirmationCode": {
+        "required": [
+          "sentTo",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "sentTo": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicConfirmationDecision": {
+        "required": [
+          "confirm",
+          "accepted",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "comment": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "maxLength": 12,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PublicConfirmationResult": {
+        "required": [
+          "state",
+          "decidedAt",
+          "name",
+          "documentName",
+          "companyName"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ConfirmationState"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "documentName": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicConfirmationView": {
+        "required": [
+          "companyName",
+          "hasCompanyLogo",
+          "bauakteNumber",
+          "bauakteTitle",
+          "documentName",
+          "documentSize",
+          "documentSha256",
+          "recipientName",
+          "recipientEmail",
+          "message",
+          "requestedByName",
+          "requestedAt",
+          "expiresAt",
+          "requireCode",
+          "codeActive"
+        ],
+        "type": "object",
+        "properties": {
+          "companyName": {
+            "type": "string"
+          },
+          "hasCompanyLogo": {
+            "type": "boolean"
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": "string"
+          },
+          "documentName": {
+            "type": "string"
+          },
+          "documentSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentSha256": {
+            "type": "string"
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recipientEmail": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requireCode": {
+            "type": "boolean"
+          },
+          "codeActive": {
+            "type": "boolean"
           }
         }
       },
@@ -64711,6 +67701,29 @@
               "null",
               "boolean"
             ]
+          },
+          "conflictRule": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareConflictRule"
+              }
+            ]
+          },
+          "nightlyReconcile": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "nightlyAt": {
+            "maxLength": 5,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -66502,6 +69515,63 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "SendCustomerMailRequest": {
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerMailRecipientInput"
+            }
+          },
+          "subject": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 50000,
+            "type": "string"
+          },
+          "cc": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CustomerMailRecipientInput"
+            }
+          },
+          "attachments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "templateKey": {
+            "maxLength": 60,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "copyToMe": {
+            "type": "boolean",
+            "default": false
+          },
+          "replyToMe": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -71935,6 +75005,27 @@
           }
         }
       },
+      "UpdateAutomaticMailsRequest": {
+        "required": [
+          "enabled",
+          "types"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "types": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "UpdateBauakteRequest": {
         "required": [
           "title",
@@ -72085,6 +75176,28 @@
                 "$ref": "#/components/schemas/BauaktePhase"
               }
             ]
+          }
+        }
+      },
+      "UpdateConfirmationSettingsRequest": {
+        "required": [
+          "requireCode",
+          "validityDays",
+          "attachDocument"
+        ],
+        "type": "object",
+        "properties": {
+          "requireCode": {
+            "type": "boolean"
+          },
+          "validityDays": {
+            "maximum": 90,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "attachDocument": {
+            "type": "boolean"
           }
         }
       },
@@ -72501,6 +75614,79 @@
               "null",
               "string"
             ]
+          },
+          "transport": {
+            "$ref": "#/components/schemas/MailTransport"
+          },
+          "graphTenantId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphClientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphAuth": {
+            "$ref": "#/components/schemas/MailGraphAuth"
+          },
+          "graphSecret": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphCertificate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphMailbox": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "graphSaveToSentItems": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "UpdateMailSignatureRequest": {
+        "required": [
+          "enabled",
+          "text",
+          "html",
+          "logo",
+          "allowUserSignatures"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "html": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logo": {
+            "type": "boolean"
+          },
+          "allowUserSignatures": {
+            "type": "boolean"
           }
         }
       },
@@ -72586,6 +75772,29 @@
           },
           "blocking": {
             "type": "boolean"
+          }
+        }
+      },
+      "UpdateMyMailSignatureRequest": {
+        "required": [
+          "text",
+          "html"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "html": {
+            "maxLength": 20000,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -73747,6 +76956,9 @@
       "name": "Backup Center"
     },
     {
+      "name": "E-Mail an Kunden"
+    },
+    {
       "name": "Überwachung"
     },
     {
@@ -73826,6 +77038,12 @@
     },
     {
       "name": "Subunternehmerportal"
+    },
+    {
+      "name": "Bestätigungen"
+    },
+    {
+      "name": "Bestätigungen (öffentlich)"
     },
     {
       "name": "Eingangsbelege"

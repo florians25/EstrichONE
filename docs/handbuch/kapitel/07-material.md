@@ -15,6 +15,16 @@ Sonstiges), **Einheit**, Standardlieferant und Einkaufspreis je Einheit.
 **Artikel anlegen** erfasst einen neuen Artikel. Nicht mehr benötigte Artikel setzen Sie auf inaktiv statt sie zu
 löschen; **Inaktive anzeigen** blendet sie wieder ein.
 
+### Mehrere Artikel löschen
+
+Mit dem Recht **Material verwalten** wählen Sie Artikel über die Häkchen in der Tabelle aus. **Alle auswählen** wählt
+alle Artikel der gefilterten Liste aus, auch die noch nicht nachgeladenen; ein zweiter Klick hebt die Auswahl auf.
+**Löschen** zeigt vorher die Anzahl, zum Beispiel „25 Artikel löschen?“. Gelöscht werden nur Artikel, die nirgends
+verwendet werden. Artikel aus Bestellungen, Materialanforderungen oder unter **Artikel und Leistungen** bleiben erhalten
+und werden stattdessen inaktiv gesetzt, damit Bestellungen und Belege vollständig bleiben. Das Ergebnis nennt beides,
+zum Beispiel „20 Artikel gelöscht, 5 Artikel inaktiv gesetzt (in Verwendung)“, mit dem Grund je Artikel. In Lexware
+Office wird nichts gelöscht. Die Aktion steht im Protokoll.
+
 Unter **Verkauf** hinterlegen Sie zusätzlich Verkaufspreis je Einheit (netto), Steuersatz und Beschreibung. Mit Lexware
 Office gleicht EstrichONE diese Angaben auf Wunsch mit den Waren dort ab; **Aus Lexware übernehmen** übernimmt Waren aus
 Lexware Office in den Materialstamm (Kapitel 11, Materialstamm abgleichen).

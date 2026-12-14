@@ -13,16 +13,16 @@ namespace EstrichOne.Api.Modules.Planning;
 
 /// <summary>
 /// Planungsausdrucke als Plantafel (<see cref="PlanBoardPdf"/>): Kolonnenplan der Woche (Zeilen Kolonnen oder Mitarbeiter, Spalten Tage),
-/// Tageseinteilung (ein Tag, breite Karten mit Adresse, Besetzung, Geräten und Hinweisen) und Arbeitsplan (mehrere Wochen, optional nur eine
-/// Kolonne oder die eigenen Einsätze). Baustellenbedingungen (Zugang, Anlieferung, Wasser, Strom, Restsand) stehen in der Tageseinteilung
-/// ausgeschrieben, im Wochenraster kurz. Abwesenheiten stehen in der Mitarbeiteransicht in der Zeile, sonst in der Fußzeile „Abwesend“.
+/// Arbeitsplan (mehrere Wochen, optional nur eine Kolonne oder die eigenen Einsätze) sowie die Tageseinteilung als Formular
+/// (<see cref="DayPlanPdf"/>: Bauvorhaben, Adresse, Zeit, Personen, was gemacht wird). Baustellenbedingungen (Zugang, Anlieferung, Wasser, Strom,
+/// Restsand) stehen im Arbeitsplan eines Tages ausgeschrieben, im Wochenraster kurz. Abwesenheiten stehen in der Mitarbeiteransicht in der Zeile, sonst in der Fußzeile „Abwesend“.
 /// </summary>
 internal static class PlanningPrint
 {
     public static void Map(RouteGroupBuilder planning)
     {
         planning.MapGet("/print.pdf", CreateAsync).WithName("PlanningPdf")
-            .WithSummary("Plantafel als PDF: mode=week|day, from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); "
+            .WithSummary("Plantafel als PDF: mode=week|day (day: Tageseinteilung als Formular), from (Tag bzw. Montag), rows=crews|people, format=a4|a3 (Querformat); "
                 + "Samstag und Sonntag erscheinen, sobald dort etwas geplant ist (weekend bleibt für ältere Clients erlaubt)")
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .RequirePermission(Permissions.PlanningRead);
@@ -30,6 +30,129 @@ internal static class PlanningPrint
             .WithSummary("Arbeitsplan als Plantafel: from (Standard heute), days (1 bis 31, Standard 7), crewId, mine=true (nur eigene Einsätze), format=a4|a3")
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .RequirePermission(Permissions.PlanningRead);
+        planning.MapGet("/timeline.pdf", TimelineAsync).WithName("PlanningTimelinePdf")
+            .WithSummary("Wochenplan als Zeitstrahl: from (Tag bzw. ein Tag der Woche, Standard heute), days=1|5|6|7 (je Tag eine Seite; ab 5 Tagen "
+                + "ab Montag mit Wochenübersicht), hours=6-20 (Zeitstrahl, Standard 06 bis 20 Uhr), group=crews (nach Kolonne gruppiert), "
+                + "sort=name|start, crewId (nur eine Kolonne), format=a4 (hoch, Standard)|a4q (quer)|a3 (quer)")
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .RequirePermission(Permissions.PlanningRead);
+    }
+
+    /// <summary>
+    /// Wochenplan als Zeitstrahl (<see cref="PlanTimelinePdf"/>): Personen sind alle aktiven Mitarbeitenden mit Personalakte oder in einer aktiven
+    /// Kolonne sowie alle, die im Zeitraum eingeteilt oder abwesend sind; mit Kolonne nur deren Stammbesetzung und die dort Eingeteilten.
+    /// </summary>
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> TimelineAsync(
+        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, ICurrentUser currentUser, TimeProvider clock, CancellationToken cancellationToken,
+        [FromQuery] DateOnly? from = null, [FromQuery] int? days = null, [FromQuery] string? hours = null, [FromQuery] string? group = null,
+        [FromQuery] string? sort = null, [FromQuery] Guid? crewId = null, [FromQuery] string? format = null)
+    {
+        var count = days ?? 1;
+        if (count is not (1 or 5 or 6 or 7))
+        {
+            return Invalid("TIMELINE_DAYS", "Bitte 1, 5, 6 oder 7 Tage wählen.");
+        }
+
+        var (fromHour, toHour) = (6, 20);
+        if (!string.IsNullOrWhiteSpace(hours))
+        {
+            var parts = hours.Split('-', 2);
+            if (parts.Length != 2 || !int.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out fromHour)
+                || !int.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out toHour) || fromHour < 0 || toHour > 24 || toHour - fromHour < 4)
+            {
+                return Invalid("TIMELINE_HOURS", "Bitte den Zeitstrahl als Stunden von bis angeben, z. B. 6-20 (mindestens 4 Stunden).");
+            }
+        }
+
+        var start = from ?? PdfReport.Today(clock);
+        if (count > 1)
+        {
+            start = start.AddDays(-(((int)start.DayOfWeek + 6) % 7));
+        }
+
+        var printed = Enumerable.Range(0, count).Select(start.AddDays).ToList();
+        // Wochensummen über die ganzen Kalenderwochen der gedruckten Tage.
+        var weekStart = printed[0].AddDays(-(((int)printed[0].DayOfWeek + 6) % 7));
+        var weekEnd = printed[^1].AddDays(6 - (((int)printed[^1].DayOfWeek + 6) % 7));
+        var week = Enumerable.Range(0, weekEnd.DayNumber - weekStart.DayNumber + 1).Select(weekStart.AddDays).ToList();
+        var range = await service.RangeAsync(weekStart, weekEnd, null, cancellationToken);
+        var crews = await db.Set<Crew>().AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(cancellationToken);
+        var crew = crewId is null ? null : crews.FirstOrDefault(c => c.Id == crewId);
+        if (crewId is not null && crew is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "Nicht gefunden", extensions: new Dictionary<string, object?> { ["code"] = "CREW_NOT_FOUND" });
+        }
+
+        var assignments = range.Assignments.Where(a => crew is null || a.CrewId == crew.Id).ToList();
+        var employees = await db.Set<Employee>().AsNoTracking().Where(e => e.UserId != null).ToListAsync(cancellationToken);
+        var activeCrews = crews.Where(c => c.IsActive && (crew is null || c.Id == crew.Id)).ToList();
+        var crewMembers = activeCrews.SelectMany(c => c.MemberUserIds.Concat(c.LeaderUserId is { } l ? [l] : [])).ToHashSet();
+        var assigned = assignments.SelectMany(a => a.People.Select(p => p.Id)).ToHashSet();
+        var absent = range.Absences.Where(a => a.From <= printed[^1] && a.To >= printed[0]).Select(a => a.UserId).ToHashSet();
+        var candidates = crew is null
+            ? employees.Select(e => e.UserId!.Value).Concat(crewMembers).Concat(assigned).Concat(absent).ToHashSet()
+            : crewMembers.Concat(assigned).ToHashSet();
+        var users = await db.Set<User>().AsNoTracking().Where(u => candidates.Contains(u.Id)).ToListAsync(cancellationToken);
+        users = [.. users.Where(u => (u.IsActive && !u.IsPortalUser) || assigned.Contains(u.Id))];
+        var holidays = (range.Holidays ?? []).ToDictionary(h => h.Date, h => h.Name);
+        var byUser = employees.ToDictionary(e => e.UserId!.Value);
+
+        TimelineBar BarOf(AssignmentView a)
+        {
+            var label = string.Join(" ", new[] { a.BauakteNumber, a.BauakteTitle }.Where(v => !string.IsNullOrWhiteSpace(v)));
+            if (!string.IsNullOrWhiteSpace(a.Activity))
+            {
+                label += $", {a.Activity}";
+            }
+
+            var code = PlanBoardPdf.Kinds[a.Kind].Code;
+            return a.StartTime is { } s
+                ? new TimelineBar(s, a.EndTime is { } e && e > s ? e : (PlanTimelinePdf.OpenEnd > s ? PlanTimelinePdf.OpenEnd : s.AddHours(1)), label, code, a.EndTime is null, a.Kind)
+                : new TimelineBar(PlanTimelinePdf.AllDayFrom, PlanTimelinePdf.AllDayTo, label, code, true, a.Kind);
+        }
+
+        var people = users.Select(u =>
+        {
+            var home = activeCrews.FirstOrDefault(c => c.LeaderUserId == u.Id || c.MemberUserIds.Contains(u.Id));
+            var entries = new Dictionary<DateOnly, TimelineDay>();
+            Dictionary<DateOnly, decimal>? target = null;
+            var employee = byUser.GetValueOrDefault(u.Id);
+            var workDays = employee?.WorkDayList ?? [];
+            if (employee?.WeeklyHours is > 0 && workDays.Count > 0)
+            {
+                target = [];
+            }
+
+            foreach (var day in week)
+            {
+                var bars = assignments.Where(a => a.Day == day && a.People.Any(p => p.Id == u.Id)).Select(BarOf).ToList();
+                var absence = range.Absences.FirstOrDefault(a => a.UserId == u.Id && a.From <= day && day <= a.To);
+                var text = absence is null ? null
+                    : absence.Label is { Length: > 0 } label && absence.Kind != AbsenceKind.Other ? label : PlanBoardPdf.AbsenceCodes[absence.Kind].Name;
+                var half = absence?.IsHalf(day) == true;
+                if (bars.Count > 0 || text is not null)
+                {
+                    entries[day] = new TimelineDay(bars, text, half);
+                }
+
+                if (target is not null && workDays.Contains(day.DayOfWeek) && !holidays.ContainsKey(day))
+                {
+                    var perDay = employee!.WeeklyHours!.Value / workDays.Count;
+                    target[day] = Math.Round(absence is null ? perDay : half ? perDay / 2 : 0, 2);
+                }
+            }
+
+            return new TimelinePerson(PlanBoardPdf.LastFirst(u.DisplayName), home?.Name, home is null ? int.MaxValue : activeCrews.IndexOf(home), entries, target);
+        }).ToList();
+
+        var me = await db.Set<User>().AsNoTracking().Where(u => u.Id == currentUser.UserId).Select(u => u.DisplayName).FirstOrDefaultAsync(cancellationToken);
+        var plan = new TimelinePlan(printed, week, people, holidays, fromHour, toHour,
+            Grouped: string.Equals(group, "crews", StringComparison.OrdinalIgnoreCase), SortByStart: string.Equals(sort, "start", StringComparison.OrdinalIgnoreCase),
+            Scope: crew?.Name ?? "alle Mitarbeitenden", clock.GetUtcNow(), me, FormatOf(format));
+        var company = await branding.GetAsync(cancellationToken);
+        var name = count == 1 ? $"Wochenplan {printed[0]:yyyy-MM-dd}.pdf" : $"Wochenplan KW {System.Globalization.ISOWeek.GetWeekOfYear(printed[0].ToDateTime(TimeOnly.MinValue))} {printed[0]:yyyy-MM-dd}.pdf";
+        return TypedResults.File(PlanTimelinePdf.Render(plan, company), "application/pdf", name);
     }
 
     /// <summary>Arbeitsplan: je Kalenderwoche ein Raster; mit Kolonne nur deren Zeile, mit „mine“ nur die eigene Zeile.</summary>
@@ -52,8 +175,8 @@ internal static class PlanningPrint
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CreateAsync(
-        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, IBauakteSiteConditions siteConditions, TimeProvider clock,
-        CancellationToken cancellationToken, [FromQuery] DateOnly? from = null, [FromQuery] string? mode = null, [FromQuery] string? rows = null, [FromQuery] bool weekend = false,
+        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, IBauakteSiteConditions siteConditions, ICurrentUser currentUser,
+        TimeProvider clock, CancellationToken cancellationToken, [FromQuery] DateOnly? from = null, [FromQuery] string? mode = null, [FromQuery] string? rows = null, [FromQuery] bool weekend = false,
         [FromQuery] string? format = null)
     {
         var day = mode?.ToLowerInvariant() == "day";
@@ -66,6 +189,12 @@ internal static class PlanningPrint
         // Woche immer bis Sonntag laden: Samstag und Sonntag erscheinen nur mit Einträgen.
         var days = Enumerable.Range(0, day ? 1 : 7).Select(start.AddDays).ToList();
         var range = await service.RangeAsync(days[0], days[^1], null, cancellationToken);
+        if (day)
+        {
+            return TypedResults.File(DayPlanPdf.Render(await DayPlanAsync(db, currentUser, range, days[0], clock, cancellationToken),
+                await branding.GetAsync(cancellationToken)), "application/pdf", $"Tageseinteilung {days[0]:yyyy-MM-dd}.pdf");
+        }
+
         var byPeople = rows?.ToLowerInvariant() == "people";
         var title = day ? "Tageseinteilung" : $"Plantafel KW {System.Globalization.ISOWeek.GetWeekOfYear(days[0].ToDateTime(TimeOnly.MinValue))}";
         var subject = day ? days[0].ToString("dddd, dd.MM.yyyy", German) : $"{days[0]:dd.MM.} bis {days[4]:dd.MM.yyyy}";
@@ -73,6 +202,38 @@ internal static class PlanningPrint
         var company = await branding.GetAsync(cancellationToken);
         var fileName = day ? $"Tageseinteilung {days[0]:yyyy-MM-dd}.pdf" : $"Kolonnenplan {days[0]:yyyy-MM-dd}.pdf";
         return TypedResults.File(PlanBoardPdf.Render(board, company), "application/pdf", fileName);
+    }
+
+    /// <summary>
+    /// Tageseinteilung (<see cref="DayPlanPdf"/>): je Einsatz Bauvorhaben, Adresse, Zeit, eingeteilte Personen und was gemacht wird (Art und
+    /// Tätigkeit, Notizen des Einsatzes als kurzer Hinweis), nach Beginn sortiert (ohne Uhrzeit wie 07:00).
+    /// </summary>
+    private static async Task<DaySheet> DayPlanAsync(EstrichOneDbContext db, ICurrentUser currentUser, PlanningRange range, DateOnly day, TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var me = await db.Set<User>().AsNoTracking().Where(u => u.Id == currentUser.UserId).Select(u => u.DisplayName).FirstOrDefaultAsync(cancellationToken);
+        var rows = range.Assignments.Where(a => a.Day == day)
+            .OrderBy(a => a.StartTime ?? PlanTimelinePdf.AllDayFrom).ThenBy(a => a.BauakteNumber, StringComparer.CurrentCulture)
+            .ThenBy(a => a.BauakteTitle, StringComparer.CurrentCulture)
+            .Select(a => new DaySheetRow(a.BauakteNumber, a.BauakteTitle, a.BauakteAddress, a.StartTime, a.EndTime,
+                [.. a.People.Select(p => p.Name).Order(StringComparer.CurrentCulture)], Work(a)))
+            .ToList();
+        var holiday = (range.Holidays ?? []).FirstOrDefault(h => h.Date == day)?.Name;
+        return new DaySheet(day, holiday, rows, clock.GetUtcNow(), me);
+    }
+
+    /// <summary>Was gemacht wird: Art und Tätigkeit, Notizen gekürzt als Hinweis.</summary>
+    private static string Work(AssignmentView a)
+    {
+        var kind = PlanBoardPdf.Kinds[a.Kind].Name;
+        var work = string.IsNullOrWhiteSpace(a.Activity) ? kind : $"{kind}: {a.Activity.Trim()}";
+        if (a.Notes is { } notes && !string.IsNullOrWhiteSpace(notes))
+        {
+            var flat = string.Join(' ', notes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            work += "\nHinweis: " + (flat.Length <= 140 ? flat : flat[..139].TrimEnd() + "…");
+        }
+
+        return work;
     }
 
     /// <summary>Plantafel aus dem Planungszeitraum: Zeilen, Karten (Einsätze und Vorbesetzungen), Abwesenheiten, Feiertage und Kürzel.</summary>
@@ -170,6 +331,9 @@ internal static class PlanningPrint
             A3: string.Equals(format, "a3", StringComparison.OrdinalIgnoreCase), AllDays: allDays);
     }
 
+    private static ProblemHttpResult Invalid(string code, string detail) => TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,
+        title: "Ungültige Angaben", detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });
+
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
 
     private static DateOnly Min(DateOnly a, DateOnly b) => a < b ? a : b;
@@ -186,4 +350,12 @@ internal static class PlanningPrint
         var space = last.IndexOf(' ', StringComparison.Ordinal);
         return space > 0 && last[..space].All(char.IsDigit) ? last[(space + 1)..] : last;
     }
+
+    /// <summary>Papierformat des Wochenplans: a4 (hoch, Standard), a4q (quer) oder a3 (quer).</summary>
+    private static TimelineFormat FormatOf(string? format) => format?.ToLowerInvariant() switch
+    {
+        "a3" => TimelineFormat.A3Landscape,
+        "a4q" or "quer" => TimelineFormat.A4Landscape,
+        _ => TimelineFormat.A4Portrait,
+    };
 }

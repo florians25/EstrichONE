@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using EstrichOne.Api.Infrastructure.Hosting;
 using EstrichOne.Api.Infrastructure.Persistence;
@@ -80,8 +81,8 @@ public sealed record FormSchemaField(
     bool Photos = false,
     [property: MaxLength(80)] string? Target = null,
     [property: MaxLength(40)] string? ShowIf = null,
-    bool Inactive = false,
-    IReadOnlyList<string>? ObjectTypes = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Inactive = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? ObjectTypes = null);
 
 public sealed record FormSchemaGroup(
     [property: Required, MaxLength(40)] string Key,

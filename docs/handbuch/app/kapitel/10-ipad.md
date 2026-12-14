@@ -70,7 +70,8 @@ tauschen, freigeben) sind wie auf dem iPhone verfügbar. Zum Ändern der **Reihe
 Die **Tagesbesetzung** ist auf dem iPad zweispaltig: links die Einsätze des Tages nach Kolonne mit ihrer Besetzung,
 rechts die Personen (**Ohne Einsatz**, **Eingeteilt**, **Abwesend**). Ziehen Sie eine Person aus der rechten Spalte auf
 einen Einsatz, um sie einzuteilen; eine Person aus einem Einsatz auf einen anderen gezogen wird umgesetzt. Alle
-übrigen Aktionen aus Kapitel 6 („Tagesbesetzung planen“) stehen wie auf dem iPhone zur Verfügung.
+übrigen Aktionen aus Kapitel 6 („Tagesbesetzung planen“) stehen wie auf dem iPhone zur Verfügung, ebenso
+**Einplanen** oben rechts für **Mitarbeiter einplanen** (Baustelle, Tage und mehrere Personen auf einmal).
 
 ## Kunden und Chat
 

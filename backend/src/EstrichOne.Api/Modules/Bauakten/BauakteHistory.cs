@@ -142,6 +142,11 @@ internal static class BauakteHistoryEndpoints
             } + (Detail("note").Length > 0 ? $" Vermerk: {Detail("note")}" : string.Empty),
             "bauakte.material_ordered" => $"{actor} hat angefordertes Material bei {Detail("supplier")} bestellt (Bestellung {Detail("number")}): {Detail("items")}.",
             "bauakte.material_delivered" => $"Angefordertes Material ist geliefert (Bestellung {Detail("number")}): {Detail("items")}.",
+            "bauakte.mail_queued" => (Detail("automatic") == "true" ? "Automatisch: E-Mail" : $"{actor} hat eine E-Mail")
+                + $" an {Detail("to")} gesendet: „{Detail("subject")}“" + (Detail("attachments").Length > 0 ? $" (Anhänge: {Detail("attachments")})." : "."),
+            "bauakte.mail_failed" => $"Die E-Mail an {Detail("to")} („{Detail("subject")}“) konnte nicht zugestellt werden: {Detail("error")}",
+            "bauakte.mail_skipped" => $"E-Mail an {Detail("to")} („{Detail("subject")}“) nicht gesendet: {Detail("error")}",
+            "bauakte.mail_retry" => $"{actor} hat die E-Mail an {Detail("to")} („{Detail("subject")}“) erneut gesendet.",
             "bauakte.order_created" => $"{actor} hat die Bestellung {Detail("number")} bei {Detail("supplier")} angelegt.",
             "bauakte.order_sent" => $"{actor} hat die Bestellung {Detail("number")} per E-Mail an {Detail("supplier")} gesendet ({Detail("to")}, Anhang {Detail("file")}).",
             "bauakte.order_status" => $"{actor} hat die Bestellung {Detail("number")} bei {Detail("supplier")} auf „{OrderStatusName(Detail("to"))}“ gesetzt.",
@@ -169,6 +174,13 @@ internal static class BauakteHistoryEndpoints
             "bauakte.acceptance_customer_approved" => $"Der Kunde ({Detail("name")}) hat das Abnahmeprotokoll online freigegeben.",
             "bauakte.acceptance_customer_rejected" => $"Der Kunde ({Detail("name")}) hat die Abnahme abgelehnt: „{Detail("comment")}“.",
             "bauakte.acceptance_completed" => $"Abnahmeprotokoll abgeschlossen ({AcceptanceResult(Detail("result"))}) und als PDF unter „Abnahmen“ abgelegt.",
+            "bauakte.confirmation_requested" => $"{actor} hat „{Detail("document")}“ per E-Mail zur Bestätigung an {Detail("email")} gesendet.",
+            "bauakte.confirmation_resent" => $"{actor} hat die Bitte um Bestätigung von „{Detail("document")}“ erneut an {Detail("email")} gesendet (neuer Link).",
+            "bauakte.confirmation_opened" => $"{Detail("email")} hat den Link zur Bestätigung von „{Detail("document")}“ geöffnet.",
+            "bauakte.confirmation_confirmed" => $"{Detail("name")} ({Detail("email")}) hat „{Detail("document")}“ per E-Mail-Link bestätigt. Nachweis unter „Protokolle“, Ordner „Bestätigungen“.",
+            "bauakte.confirmation_rejected" => $"{Detail("name")} ({Detail("email")}) hat die Bestätigung von „{Detail("document")}“ abgelehnt oder eine Rückfrage gestellt.",
+            "bauakte.confirmation_revoked" => $"{actor} hat die Bitte um Bestätigung von „{Detail("document")}“ an {Detail("email")} widerrufen.",
+            "bauakte.confirmation_invalidated" => $"Die Bitte um Bestätigung von „{Detail("document")}“ an {Detail("email")} ist ungültig, weil sich das Dokument geändert hat.",
             "bauakte.subcontractor_shared" =>
                 $"{actor} hat die Bauakte für den Subunternehmer „{Detail("subcontractor")}“ freigegeben ({SharePeriod(Detail("from"), Detail("until"))}; {Detail("areas")}).",
             "bauakte.subcontractor_share_changed" =>
@@ -243,7 +255,7 @@ internal static class BauakteHistoryEndpoints
         _ => value,
     };
 
-    private static string PartyRole(string value) => value switch
+    internal static string PartyRole(string value) => value switch
     {
         "Client" => "Bauherr/Kunde",
         "SiteContact" => "Ansprechpartner vor Ort",

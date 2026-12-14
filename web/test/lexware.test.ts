@@ -183,8 +183,9 @@ describe('Lexware Office: Einstellungen, Modul und Rechte', () => {
 
   it('Protokolltexte vorhanden und ohne Gedankenstriche oder Trennpunkte', () => {
     const texts = Object.entries(auditTexts).filter(([key]) => key.startsWith('lexware.'));
-    expect(texts.length).toBe(31);
+    expect(texts.length).toBe(32);
     expect(auditTexts['lexware.contact_synced']).toBe('Kundendaten mit Lexware Office abgeglichen');
+    expect(auditTexts['lexware.customers_reconciled']).toBe('Kunden nächtlich mit Lexware Office abgeglichen (Lexware Office hat Vorrang)');
     for (const [, text] of texts) expect(text).not.toMatch(/[–—·]/);
   });
 });

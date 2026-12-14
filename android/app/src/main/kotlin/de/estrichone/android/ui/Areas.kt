@@ -1,5 +1,6 @@
 package de.estrichone.android.ui
 
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Close
@@ -104,7 +105,9 @@ import de.estrichone.core.SiteNote
 import de.estrichone.core.WorkItemKind
 import de.estrichone.core.display
 import de.estrichone.core.formatNumber
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
@@ -278,6 +281,8 @@ fun PhotoScreen(fileId: String) {
     var caption by remember(file?.caption) { mutableStateOf(file?.caption ?: "") }
     var deleting by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf<String?>(null) }
+    var playing by remember { mutableStateOf<java.io.File?>(null) }
+    playing?.let { VideoPlayerDialog(it) { playing = null } }
     val f = file ?: run { ScreenScaffold("Foto") { EmptyState(Icons.Outlined.PhotoLibrary, "Foto nicht gefunden", null, Modifier.padding(it)) }; return }
     val bitmap by produceState<android.graphics.Bitmap?>(null, fileId) { value = session.thumbnail(f, 1600) }
     val editable = remember(f) { (f.entity.data["bauakteId"] as? JsonPrimitive)?.content?.let { session.service.canEdit(it) } ?: true }
@@ -306,13 +311,13 @@ fun PhotoScreen(fileId: String) {
                     ?: if (f.isVideo) Icon(Icons.Filled.Videocam, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(56.dp))
                     else androidx.compose.material3.CircularProgressIndicator()
                 if (f.isVideo) {
-                    // Video mit der Abspiel-App des Geräts öffnen (echte Datei mit Videoendung).
+                    // Video in der App mit Ton abspielen (echte Datei mit Videoendung im Cache).
                     IconButton(onClick = {
                         scope.launch {
                             loading = ArchivedFiles.loadingText(f, "Video wird geladen …")
                             val bytes = loadForOpening(session, model, f)
                             loading = null
-                            if (bytes != null && !Links.open(context, bytes, f.shareName, f.shareMime)) model.error("Keine App zum Abspielen gefunden.")
+                            if (bytes != null) playing = withContext(Dispatchers.IO) { cacheVideo(context, bytes, f.shareName) }
                         }
                     }, modifier = Modifier.size(72.dp)) {
                         Icon(Icons.Filled.PlayCircle, "Video abspielen", tint = Color.White, modifier = Modifier.size(64.dp))
@@ -353,6 +358,10 @@ private fun DocumentsArea(id: String) {
     var loading by remember { mutableStateOf<String?>(null) }
     val documents by session.local(id) { session.service.documents(id) }
     val keptOffline by session.offlineManual.collectAsState()
+    val permissions by session.permissions.collectAsState()
+    val canMail = de.estrichone.core.CustomerMailDraft.PERMISSION in permissions
+    // Dokument für „Per E-Mail senden“ (Schlüssel `file:{id}`).
+    var mailing by remember { mutableStateOf<String?>(null) }
     fun open(file: FileItem) {
         if (loading != null) return
         scope.launch {
@@ -410,6 +419,11 @@ private fun DocumentsArea(id: String) {
                                         file.isArchived -> IconButton(onClick = { keepOffline(file) }) {
                                             Icon(Icons.Outlined.DownloadForOffline, ArchivedFiles.MAKE_AVAILABLE_OFFLINE)
                                         }
+                                        // Übertragene Dokumente: per E-Mail an Kunde oder Beteiligte (nur online).
+                                        canMail && file.syncState == de.estrichone.core.SyncState.Synced ->
+                                            IconButton(onClick = { mailing = "file:${file.id.lowercase()}" }, modifier = Modifier.testTag("mail-${file.displayName}")) {
+                                                Icon(Icons.Outlined.Email, "Per E-Mail senden")
+                                            }
                                         else -> SyncMark(file.syncState)
                                     }
                                 })
@@ -420,6 +434,7 @@ private fun DocumentsArea(id: String) {
         }
     }
     if (importing) DocumentImport(id) { importing = false }
+    mailing?.let { key -> CustomerMailSheet(id, key) { mailing = null } }
 }
 
 /**
@@ -465,26 +480,39 @@ private fun TasksArea(id: String) {
 private fun DiaryArea(id: String) {
     val session = LocalSession.current
     var adding by remember { mutableStateOf(false) }
+    var printing by remember { mutableStateOf(false) }
     val entries by session.local(id) { session.service.diary(id) }
-    ScreenScaffold(AreaKind.Diary.title, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
+    val form = remember(id) { session.service.diaryForm((session.service.bauakte(id)?.project?.get("objectType") as? JsonPrimitive)?.content) }
+    ScreenScaffold(AreaKind.Diary.title, actions = {
+        if (entries.isNotEmpty()) TextButton(onClick = { printing = true }, modifier = Modifier.testTag("diaryPrint")) { Text("Bericht") }
+    }, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
-            if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Eintrag je Tag: Wetter, Personen, was gemacht wurde.") }
+            if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Eintrag je Tag: Wetter, Personal, Leistungen, Behinderungen.") }
             items(entries, key = { it.id }) { entry ->
                 SectionCard(padding = PaddingValues(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.day?.let { Dates.long(it) } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         SyncMark(entry.syncState)
                     }
-                    val facts = listOfNotNull(entry.weather?.label, entry.temperature?.let { "$it °C" }, entry.workers?.let { "$it Personen" },
-                        listOfNotNull(Dates.clock(entry.startTime), Dates.clock(entry.endTime)).joinToString("–").ifEmpty { null }, entry.crew)
+                    val facts = diaryFacts(entry, form)
                     if (facts.isNotEmpty()) Secondary(facts.joinToString(", "), Modifier.padding(top = 2.dp, bottom = 6.dp))
-                    Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+                    if (entry.journal.hasHindrance) {
+                        Text(if (entry.journal.hindranceNotice) "Behinderung angezeigt" else "Behinderung oder Bedenken", color = tones.warning,
+                            style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    if (entry.text.isNotBlank()) Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+                    entry.journal.work.takeIf { it.isNotEmpty() }?.let { work ->
+                        Secondary("Leistungen: " + work.joinToString(", ") { w -> listOfNotNull(w.room, w.areaSquareMeters?.let { "${de.estrichone.core.formatNumber(it)} m²" }).joinToString(" ") },
+                            Modifier.padding(top = 4.dp))
+                    }
+                    if (entry.hasSignature) Secondary("Unterschrieben${entry.signedByName?.let { " von $it" } ?: ""}", Modifier.padding(top = 4.dp))
                     DiaryEntryMedia(entry)
                 }
             }
         }
     }
     if (adding) DiarySheet(id) { adding = false }
+    if (printing) DiaryReportSheet(id) { printing = false }
 }
 
 /** Fotos und Videos eines Tagebucheintrags als Vorschaubilder (Videos mit Länge); Antippen öffnet die Ansicht. */

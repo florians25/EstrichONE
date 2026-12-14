@@ -155,7 +155,7 @@ public struct DiaryJournal: Equatable, Codable, Sendable {
 
     public init() {}
 
-    static func clean(_ text: String?) -> String? {
+    public static func clean(_ text: String?) -> String? {
         let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : trimmed
     }

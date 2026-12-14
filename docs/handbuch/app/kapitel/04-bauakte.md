@@ -151,6 +151,16 @@ Die App bestätigt den Einsatz, und **Nächster Termin** zeigt ihn sofort. Steht
 **Baustellen** erreichen Sie **Einplanen** durch Wischen nach links oder langes Drücken. Ohne Verbindung merkt die App
 die Änderung vor und sendet sie beim nächsten Öffnen der **Disposition**.
 
+![Mitarbeiter einplanen](bilder/iphone-bauakte-mitarbeiter.jpg "Mitarbeiter einplanen aus der Bauakte"){rechts}
+
+**Mitarbeiter** neben **Einplanen** (auch unter **Weitere Aktionen**: **Mitarbeiter einplanen**) plant Personen direkt
+auf diese Baustelle: Tag und Zahl der Tage wählen, Mitarbeiter ankreuzen, Uhrzeit und Tätigkeit prüfen, **Einplanen**.
+Hat die Baustelle an dem Tag schon einen Einsatz, werden die Personen dort ergänzt, sonst entsteht ein Einsatz mit
+dieser Besetzung (Kapitel 6, „Mitarbeiter einplanen“).
+
+Bearbeitungsfenster der Bauakte (Abschnitte der Basisdaten, Adressen, Kontakte, Räume, Notizen und alle Erfassungen)
+öffnen immer in voller Höhe, auf dem iPad als großes Blatt.
+
 Erfasst wird über **„+“** oben rechts: Es öffnet die Auswahl aller Erfassungen (Abschnitt „Erfassen in der Bauakte“).
 **Foto** in der Aktionsleiste öffnet sofort die Kamera, die Aufnahme landet in dieser Bauakte. Unter **Weitere
 Aktionen** (**…** bzw. **⋮**) stehen **Erfassen**, **Bauakte als PDF**, **Route starten**, **Basisdaten erfassen**,
@@ -207,6 +217,10 @@ Videos werden auf die ersten 2 Minuten gekürzt. Die App verkleinert das Video v
 15 MB je Minute, im Browser überall abspielbar) und zeigt die Größe an.
 Mit **Video speichern** landet es in **Fotos, Videos und Dokumente**.
 
+Ein Tipp auf ein Video spielt es **mit Ton** ab, auch im Bautagebuch und im Chat. Wie in der Fotos-App ist der Ton auch
+bei eingeschaltetem Stummschalter zu hören; die Lautstärke regeln Sie mit den Lautstärketasten. Nach dem Schließen läuft
+eine zuvor unterbrochene Musik weiter.
+
 ## Dokumente scannen
 
 Lieferscheine, Pläne oder unterschriebene Formulare scannen Sie direkt als **PDF**:
@@ -242,16 +256,29 @@ Dokumente bleiben in der App sichtbar:
 ![Bautagebuch](bilder/iphone-bereich-tagebuch.jpg "Bautagebuch: Einträge nach Tagen")
 ![Neuer Eintrag](bilder/iphone-tagebuch-neu.jpg "Neuer Eintrag mit Textbausteinen")
 
-Das Bautagebuch hält fest, was auf der Baustelle passiert ist. Tippen Sie auf **Weitere Aktionen** → **Bautagebuch-Eintrag** bzw. im Bereich auf **Neuer Eintrag**:
+Das Bautagebuch hält fest, was auf der Baustelle passiert ist, als Nachweis im Sinne der VOB/B. Tippen Sie auf **Weitere Aktionen** → **Bautagebuch-Eintrag** bzw. im Bereich auf **Neuer Eintrag**. Welche Abschnitte und eigenen Felder erscheinen und in welcher Reihenfolge, legt das Büro unter **Verwaltung** → **Stammdaten** im Formular **Bautagebuch** fest; die App erhält es mit dem Abgleich und zeigt es auch offline. Alle Angaben sind optional, außer das Büro hat ein Feld als Pflicht markiert.
 
-- **Tag** (vorbelegt mit heute) und **Was ist passiert?** ein Text, den Sie tippen oder diktieren.
-- **Textbausteine** für häufige Einträge mit einem Tipp: „Estrich eingebracht“, „Randdämmstreifen gesetzt“, „Folie
-  verlegt“, „Material angeliefert“, „CM-Messung durchgeführt“, „Aufheizen begonnen“, „Baustelle nicht frei“, „Wartezeit
-  wegen Vorgewerk“.
-- **Wetter und Anwesende** (optional): Wetter, Temperatur und anwesende Personen.
+- **Tag und Wetter**: Wetterlage als Auswahl, Temperatur morgens und mittags, Niederschlag und Wind. Beginn, Ende und
+  Kolonne kommen aus der Einsatzplanung des Tages.
+- **Personal vor Ort**: Die eingeplanten Personen stehen mit ihren Stunden schon da (aus Beginn und Ende, abzüglich
+  Pause). Stunden ändern Sie direkt, **Person** ergänzt jemanden, das Minus entfernt eine Zeile. Darüber steht die Summe.
+- **Geräte und Fahrzeuge**: eingeplante Geräte sind gewählt, weitere tippen Sie an oder tragen sie ein.
+- **Ausgeführte Leistungen**: Räume der Bauakte antippen übernimmt Raum, Fläche, Estrichart und Dicke; **Freie
+  Fläche** für alles andere. **Materialeingang** mit Menge, Einheit, Lieferant und Lieferschein.
+- **Baustellenwerte**: die eigenen Felder des Büros, z. B. Estrichtemperatur bei Einbau mit Plus und Minus,
+  Raumluftfeuchte und Fenster eingebaut (Ja/Nein).
+- **Was ist passiert?** ein Text, den Sie tippen oder diktieren. **Textbausteine** für häufige Einträge mit einem Tipp:
+  „Estrich eingebracht“, „Randdämmstreifen gesetzt“, „Folie verlegt“, „Material angeliefert“, „CM-Messung
+  durchgeführt“, „Aufheizen begonnen“, „Baustelle nicht frei“, „Wartezeit wegen Vorgewerk“.
+- **Behinderungen und Bedenken** mit dem Schalter **Behinderungsanzeige gestellt** (§ 6 VOB/B), dazu **Besondere
+  Vorkommnisse**, **Anordnungen des Auftraggebers** und **Besucher**.
 - **Fotos und Videos** (optional): **Foto oder Video aufnehmen** öffnet die Kamera (in der Kamera zwischen Foto und
   Video umschalten), **Aus der Mediathek wählen** übernimmt bis zu zehn Aufnahmen auf einmal. Die Vorschau steht im
   Eintrag; das Kreuz löst eine Aufnahme wieder aus dem Eintrag, sie bleibt aber in der Bauakte.
+- **Unterschrift Bauleiter** (optional): Name und Unterschrift mit dem Finger oder Apple Pencil.
+
+![Erweitertes Bautagebuch](bilder/iphone-tagebuch-erweitert.jpg "Personal mit Stunden aus der Einsatzplanung")
+![Baustellenwerte](bilder/iphone-tagebuch-werte.jpg "Eigene Baustellenwerte aus den Stammdaten")
 
 Jede Aufnahme wird sofort auf dem Gerät gesichert und wie die übrigen Fotos der Bauakte im Hintergrund übertragen, auch
 ohne Verbindung. Videos sind höchstens 2 Minuten lang und werden vorher auf 720p verkleinert (rund 15 MB je Minute).
@@ -260,6 +287,14 @@ Je Eintrag sind bis zu 50 Fotos und 10 Videos möglich.
 Tippen Sie auf **Sichern**. Die Einträge stehen nach Tagen sortiert in der Bauakte und im Büro, mit
 Miniaturen der Fotos und Videos (Tippen öffnet die Großansicht bzw. spielt das Video ab). Im Bauakte-PDF stehen die Fotos
 als Miniaturen und die Videos mit Dateiname und Länge.
+
+**Bericht drucken oder teilen:** Im Bereich Bautagebuch erstellt **Drucken** den Bautagebuch-Bericht oder das
+Behinderungsprotokoll als PDF mit Briefkopf: ein Tag, ein Zeitraum oder die ganze Bauakte, die Elemente wählbar (z. B.
+nur Personal und Leistungen oder ohne Fotos). Das PDF öffnet sich in der Vorschau mit **Teilen** und **Drucken**. Mit
+**In der Bauakte ablegen** liegt es zusätzlich unter Protokolle im Ordner Bautagebuch. Der Bericht entsteht auf dem
+Server und braucht daher eine Verbindung.
+
+![Bericht drucken](bilder/iphone-tagebuch-bericht.jpg "Bautagebuch-Bericht: Umfang und Elemente wählen")
 
 **Diktieren:** Unter dem Textfeld steht **Diktieren**. Tippen Sie darauf und sprechen Sie; der erkannte Text wird an den
 vorhandenen angehängt und bleibt bearbeitbar. **Diktat beenden** stoppt die Erkennung. Sie läuft, wo das Gerät es kann,
@@ -615,6 +650,26 @@ dass noch nicht übertragene Zeilen fehlen.
   storniert** bzw. **Altakten**.
 - **Bauakte als PDF** lädt die vollständige Bauakte als PDF vom Server (nur mit Verbindung) und zeigt sie in der
   Vorschau, von wo aus Sie sie teilen können.
+
+## Per E-Mail senden {#per-e-mail}
+
+Protokolle und Dokumente schicken Sie direkt aus der App an den Kunden und die Beteiligten, über das E-Mail-Konto der
+Firma und mit Ihrer Signatur, genau wie im Büro. Dafür brauchen Sie das Recht **E-Mails an Kunden senden** und eine
+Verbindung zum Server; ohne Netz zeigt das Blatt **Keine Verbindung** mit **Erneut versuchen**, es wird nichts
+vorgemerkt.
+
+![Per E-Mail senden](../bilder/iphone-bauakte-email.jpg "Empfänger, Vorlage und Anhänge"){rechts}
+
+- **Ganze Bauakte**: **…** oben rechts → **Per E-Mail senden**.
+- **Ein Dokument**: Dokument lange drücken → **Per E-Mail senden**; es ist als Anhang vorgewählt.
+- **Abnahmeprotokoll**: in **Protokolle** die Abnahme lange drücken → **Per E-Mail senden**.
+
+Im Blatt wählen Sie die **Empfänger** (der Kunde ist vorausgewählt, darunter Ansprechpartner und Beteiligte mit
+E-Mail-Adresse) und tragen bei Bedarf **Weitere Adressen** ein, getrennt durch Komma. Die **Vorlage** füllt Betreff und
+Text mit Anrede und Bauvorhaben; beides lässt sich ändern. Unter den Anhängen stehen alle Dokumente der Bauakte sowie
+**Bauakte als PDF** und **Bautagebuch-Bericht**, die der Server beim Senden frisch erzeugt. **Kopie an mich** schickt
+Ihnen eine Blindkopie. **Senden** übergibt die E-Mail dem Server; sie erscheint mit Status im Verlauf der Bauakte.
+Ist im Büro kein E-Mail-Konto eingerichtet, sagt das Blatt das und bietet kein **Senden** an.
 
 ## Nur ansehen oder bearbeiten {#beteiligter}
 

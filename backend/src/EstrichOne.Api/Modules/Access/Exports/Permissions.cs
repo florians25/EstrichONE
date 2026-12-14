@@ -17,6 +17,9 @@ public static class Permissions
     public const string ContactsEdit = "contacts.edit";
     public const string ContactsDelete = "contacts.delete";
     public const string ContactsAnonymize = "contacts.anonymize";
+
+    /// <summary>E-Mails an Kunden und Beteiligte aus Bauakte, Kundenseite und Apps senden (mit Anhängen aus der Bauakte).</summary>
+    public const string MailSendCustomer = "mail.send.customer";
     public const string FilesUpload = "files.upload";
     public const string FilesDelete = "files.delete";
     public const string DocumentsApprove = "documents.approve";
@@ -94,6 +97,9 @@ public static class Permissions
     public const string ChatAdmin = "chat.admin";
     public const string SubcontractorsManage = "subcontractors.manage";
 
+    /// <summary>Bestätigungen per E-Mail anfordern, widerrufen und erneut senden (Modul „Bestätigungen per E-Mail“).</summary>
+    public const string ConfirmationsRequest = "confirmations.request";
+
     /// <summary>
     /// Bereiche der Rechtevergabe in der Reihenfolge der Verwaltung, je mit einer kurzen Erklärung.
     /// </summary>
@@ -131,6 +137,7 @@ public static class Permissions
         new(ContactsRead, "Kontakte", "Kunden und Projektbeteiligte sehen", "Kontakte sehen"),
         new(ContactsEdit, "Kontakte", "Kunden und Projektbeteiligte bearbeiten, archivieren und reaktivieren", "Kontakte bearbeiten"),
         new(ContactsDelete, "Kontakte", "Kunden ohne Bauakten, Anrufe und andere Bezüge endgültig löschen", "Kontakte löschen"),
+        new(MailSendCustomer, "Kontakte", "E-Mails an Kunden und Beteiligte senden: aus der Bauakte (mit Protokollen und Dokumenten als Anhang), von der Kundenseite und aus den Apps. Gesendet wird über das E-Mail-Konto unter System › E-Mail", "E-Mails an Kunden senden"),
         new(ContactsAnonymize, "Kontakte", "Kunden mit Altdaten anonymisieren (DSGVO: Name und Kontaktdaten werden unwiderruflich ersetzt)", "Kontakte anonymisieren"),
         new(FilesUpload, "Dokumentation", "Fotos, Videos und Dokumente hochladen", "Dateien hochladen"),
         new(FilesDelete, "Dokumentation", "Fotos, Videos und Dokumente löschen", "Dateien löschen"),
@@ -182,6 +189,7 @@ public static class Permissions
         new(ChatUse, "Chat", "Chat nutzen: Einzel- und Gruppenunterhaltungen mit Kollegen und Büro (wenn das Modul aktiv ist)", "Chat nutzen"),
         new(ChatAdmin, "Chat", "Chat verwalten: Gruppen anlegen, Einstellungen, Export und Löschung für Betroffenenrechte", "Chat verwalten"),
         new(SubcontractorsManage, "Subunternehmerportal", "Subunternehmer, ihre Zugänge und die Freigaben je Bauakte verwalten, Rückmeldungen lesen und beantworten (wenn das Modul aktiv ist)", "Subunternehmer verwalten"),
+        new(ConfirmationsRequest, "Bauakten", "Dokumente der Bauakte per E-Mail zur Bestätigung an Kunden und Beteiligte senden, Anfragen widerrufen und erneut senden (wenn das Modul „Bestätigungen per E-Mail“ aktiv ist)", "Bestätigungen anfordern"),
         new(UsersManage, "Verwaltung", "Benutzer anlegen, sperren und ihnen Rollen zuordnen", "Benutzer verwalten"),
         new(RolesManage, "Verwaltung", "Rollen anlegen und Rechte vergeben", "Rollen und Rechte verwalten"),
         new(NotificationsSend, "Verwaltung", "Nachrichten und Pushnachrichten an Benutzer, Rollen und Kolonnen senden", "Nachrichten senden"),

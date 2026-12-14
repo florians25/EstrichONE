@@ -182,6 +182,12 @@ public sealed class Material : IVersionedEntity, ISoftDeletable
             SalesPrice = values.SalesPrice;
         }
 
+        if (values.HasArticleNumber)
+        {
+            var number = Text.Blank(values.ArticleNumber);
+            ArticleNumber = number is { Length: > 50 } ? number[..50] : number;
+        }
+
         if (values.TaxRate is { } taxRate)
         {
             TaxRate = taxRate;
@@ -189,6 +195,9 @@ public sealed class Material : IVersionedEntity, ISoftDeletable
     }
 
     public void Delete(DateTimeOffset at) => DeletedAt ??= at;
+
+    /// <summary>Inaktiv setzen: bleibt erhalten (Verweise in Bestellungen), wird aber nicht mehr zur Auswahl angeboten.</summary>
+    public void Deactivate() => IsActive = false;
 
     public void SetNumber(string? number) => Number = string.IsNullOrWhiteSpace(number) ? Number : number.Trim();
 }

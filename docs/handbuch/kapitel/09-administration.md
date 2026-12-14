@@ -145,7 +145,7 @@ Einträge:
 | Gruppe | Inhalt |
 |---|---|
 | **Auswahllisten** | Estricharten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
-| **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben und, wenn das Modul eingeschaltet ist, Erstbegehung |
+| **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
 | **Stammdaten in anderen Bereichen** | Verweise auf Materialstamm, Lieferanten, Artikel, Kolonnen, Geräte, Status der Bauakte und Module |
 
@@ -175,6 +175,16 @@ lässt sich dort nur ein inaktiver Eintrag.
 - **Formulare**: die Felder der **Basisdaten** (Kennwerte der Bauakte) und der **Erstbegehung** (Prüfpunkte,
   Messwerte). Beschriftungen ändern Sie direkt in der Tabelle, **Feld hinzufügen** und **Gruppe anlegen** ergänzen das
   Formular, Pfeile und Ziehen ändern die Reihenfolge.
+- **Formular Bautagebuch** (wenn das Modul Bautagebuch eingeschaltet ist): Abschnitte und eigene Baustellenwerte der
+  Tagesdoku in Web und Apps, in dieser Reihenfolge. Die **Standardabschnitte** (Wetter, Arbeitszeit, Personal, Geräte,
+  Leistungen, Materialeingang, Tagesbericht, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Medien, Unterschrift)
+  verschieben Sie oder blenden sie mit dem Schalter **Aktiv** aus. **Feld hinzufügen** → **Eigenes Feld** legt einen
+  Baustellenwert an: Beschriftung, Typ (Text, Zahl mit Einheit, Ja/Nein, Auswahl aus einer Werteliste, Datum, Uhrzeit,
+  Foto), Pflichtfeld, Hinweis, Gruppe und auf Wunsch **Nur für Objektarten** (z. B. nur Mehrfamilienhaus). Ausgeblendete
+  Felder werden nicht mehr abgefragt, erfasste Werte bleiben erhalten. Die Apps erhalten das Formular mit dem Abgleich
+  und zeigen offline genau diese Felder (Zahlen mit Plus und Minus, Ja/Nein als Schalter, Auswahl als Kacheln). Die
+  Werte erscheinen im Bautagebuch-Bericht unter **Baustellenwerte**. Ab Werk enthält die Gruppe Baustellenwerte
+  Estrichtemperatur bei Einbau (°C), Raumluftfeuchte (%) und Fenster eingebaut (Ja/Nein).
 - **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die jede Bauakte ganz oben zeigt, im Web wie in der
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
   Basisdaten, Pfeile und Ziehen ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die
@@ -410,6 +420,17 @@ Dokumentation, Kommunikation und Service). Die Schalter wirken **sofort** für a
   Bauakten in diesen Status wieder auf **In Ausführung**; nach dem Einschalten sind die Status wieder wählbar. Der
   frühere Serverschalter `EstrichOne:Bauakten:DryingPhases` gilt nur noch als Vorgabe, solange der Schalter hier nie
   betätigt wurde.
+- **Bestätigungen per E-Mail** (Baustelle und Dokumentation, ab Werk aus): Kunden und Beteiligte bestätigen PDFs der
+  Bauakte über einen persönlichen Link (Kapitel „Bauakten“, Abschnitt „Bestätigung per E-Mail anfordern“). Setzt ein
+  eingerichtetes E-Mail-Konto voraus. Das Recht **Bestätigungen anfordern** (Bereich Bauakten) erhalten Büro-Rollen mit
+  „Alle Bauakten bearbeiten“. Die Einstellungen stehen unter **Dokumente**, Reiter **Bestätigungen**, Zahnrad (ändern mit
+  „Einstellungen ändern“): **Gültigkeit des Links** (Vorgabe 14 Tage, höchstens 90), **Dokument als PDF anhängen** (bis
+  8 MB) und **Code per E-Mail verlangen** (ab Werk aus; der Empfänger fordert vor dem Bestätigen einen 6-stelligen Code an
+  dieselbe Adresse an). Die Seite `/bestaetigen/…` ist ohne Anmeldung erreichbar; der Server lässt nur Links zu offenen,
+  nicht abgelaufenen Anfragen mit unverändertem Dokument zu, alles andere wird abgelehnt und im **Protokoll** vermerkt
+  („confirmation.link_denied“). Hinter einem eigenen Reverse Proxy muss nichts freigeschaltet werden; die Ratenbegrenzung
+  steuert `ESTRICHONE_RATE_CONFIRM` (Vorgabe 60 je Minute und Adresse). Die Bestätigung ist eine einfache elektronische
+  Signatur nach eIDAS, keine qualifizierte.
 - **Immer aktiv** sind Bauakten, Kunden und Kontakte, Benutzer und Rechte, Einstellungen und Sicherung.
 - **Lexware Office** ist nach der Installation ausgeschaltet und wird erst mit hinterlegtem API-Schlüssel eingeschaltet
   (Kapitel „Lexware Office“).
@@ -421,23 +442,121 @@ Dokumentation, Kommunikation und Service). Die Schalter wirken **sofort** für a
   Recht „Chat verwalten“ können Einzelchats nur mit dem Büro beginnen). **Bestand** zeigt Umfang und letzte Löschung;
   Auskunft und Löschung je Person erledigen Sie in der Benutzerverwaltung.
 
-## E-Mail
+## E-Mail {#e-mail}
 
 **Verwaltung** → **E-Mail** richtet das E-Mail-Konto ein, über das EstrichONE Benachrichtigungen (Freigaben, Helpdesk),
-Zugangsbriefe und Fehlermeldungen verschickt.
+Zugangsbriefe, Fehlermeldungen und E-Mails an Kunden verschickt. Ohne eingerichtetes Konto verschickt EstrichONE keine
+E-Mails; Benachrichtigungen erscheinen dann im Versandprotokoll als **Nicht gesendet** mit Grund.
 
 ![E-Mail](bilder/e-mail.png "E-Mail-Konto mit SMTP-Server, Verschlüsselung und Testmail")
 
+Im Reiter **Konto** wählen Sie den **Versandweg**:
+
+- **SMTP-Server**: jeder Mailserver mit Benutzername und Passwort (z. B. IONOS, Strato, eigener Server).
+- **Microsoft 365 / Exchange Online**: Versand aus einem Sammelpostfach (z. B. buero@ihre-firma.de) über Microsoft Graph,
+  ohne Passwort eines Benutzers. Empfohlen, wenn Ihre Firma Microsoft 365 nutzt.
+
+### SMTP einrichten
+
 1. **E-Mail-Versand** einschalten.
-2. **SMTP-Server** (z. B. smtp.ionos.de, smtp.office365.com), **Port** und **Verschlüsselung** (STARTTLS auf Port 587 ist
-   üblich, SSL/TLS auf Port 465, „Keine“ nur für ein internes Relay).
+2. **SMTP-Server**, **Port** und **Verschlüsselung** (STARTTLS auf Port 587 ist üblich, SSL/TLS auf Port 465, „Keine“ nur
+   für ein internes Relay).
 3. **Benutzername** (meist die E-Mail-Adresse) und **Passwort**. Es wird verschlüsselt gespeichert und nie wieder
    angezeigt.
 4. **Absenderadresse**, **Absendername** und optional **Antworten an**.
 5. **Speichern** und mit **Testmail senden** prüfen.
 
-Im Reiter **Vorlagen** passen Sie Betreff und Text jeder E-Mail an (**Standardtext wiederherstellen** setzt zurück). Das
-**Versandprotokoll** zeigt jede verschickte E-Mail mit Status; fehlgeschlagene lassen sich **erneut senden**.
+> Hinweis zu smtp.office365.com: Microsoft schaltet die Anmeldung mit Benutzername und Passwort (Basic Auth) für SMTP in
+> Exchange Online schrittweise ab; sie muss je Postfach freigeschaltet sein und funktioniert mit Mehrstufiger
+> Authentifizierung nicht. EstrichONE meldet sich per SMTP nur mit Benutzername und Passwort an, nicht per OAuth. Für
+> Microsoft 365 daher **Microsoft 365 / Exchange Online** wählen.
+
+### Microsoft 365 / Exchange Online einrichten {#exchange-online}
+
+Einmalig im Microsoft Entra Admin Center (Rolle Anwendungsadministrator) und im Exchange Admin Center:
+
+1. **Sammelpostfach** anlegen bzw. auswählen (Exchange Admin Center → **Empfänger** → **Postfächer** → **Freigegebenes
+   Postfach hinzufügen**), z. B. buero@ihre-firma.de. Ein freigegebenes Postfach braucht keine Lizenz.
+2. **App registrieren**: Entra Admin Center → **Identität** → **Anwendungen** → **App-Registrierungen** → **Neue
+   Registrierung**, Name z. B. „EstrichONE E-Mail“, nur Konten in diesem Organisationsverzeichnis. Notieren Sie die
+   **Anwendungs-ID (Client)** und die **Verzeichnis-ID (Mandant)**.
+3. **API-Berechtigung**: **API-Berechtigungen** → **Berechtigung hinzufügen** → **Microsoft Graph** →
+   **Anwendungsberechtigungen** → **Mail.Send**. Danach **Administratorzustimmung erteilen**.
+4. **Geheimer Clientschlüssel** (**Zertifikate & Geheimnisse** → **Neuer geheimer Clientschlüssel**) und den **Wert**
+   kopieren. Alternativ ein **Zertifikat** hochladen; EstrichONE braucht dann das Zertifikat mit privatem Schlüssel als
+   PEM. Das Ablaufdatum des Schlüssels vormerken.
+5. **Zugriff auf das Sammelpostfach beschränken** (dringend empfohlen): Mail.Send als Anwendungsberechtigung erlaubt sonst
+   das Senden aus jedem Postfach der Organisation. In der Exchange Online PowerShell entweder mit RBAC für Anwendungen:
+
+   ```
+   New-ServicePrincipal -AppId <Anwendungs-ID> -ObjectId <Objekt-ID der Unternehmensanwendung> -DisplayName "EstrichONE E-Mail"
+   New-ManagementScope -Name "EstrichONE Sammelpostfach" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'buero@ihre-firma.de'"
+   New-ManagementRoleAssignment -App <Anwendungs-ID> -Role "Application Mail.Send" -CustomResourceScope "EstrichONE Sammelpostfach"
+   ```
+
+   In diesem Fall die Graph-Berechtigung **Mail.Send** aus Schritt 3 wieder entfernen, die Rechte kommen dann aus
+   Exchange. Oder mit einer Anwendungszugriffsrichtlinie (älteres Verfahren) über eine E-Mail-aktivierte
+   Sicherheitsgruppe, die nur das Sammelpostfach enthält:
+
+   ```
+   New-ApplicationAccessPolicy -AppId <Anwendungs-ID> -PolicyScopeGroupId estrichone-versand@ihre-firma.de -AccessRight RestrictAccess -Description "EstrichONE nur Sammelpostfach"
+   Test-ApplicationAccessPolicy -AppId <Anwendungs-ID> -Identity buero@ihre-firma.de
+   ```
+
+   Änderungen können bis zu einer Stunde dauern.
+
+In EstrichONE (**Verwaltung** → **E-Mail** → **Konto**):
+
+1. **Versandweg** auf **Microsoft 365 / Exchange Online** stellen und **E-Mail-Versand** einschalten.
+2. **Verzeichnis-ID (Mandant)**, **Anwendungs-ID (Client)**, **Anmeldung** (**Geheimer Clientschlüssel** oder **Zertifikat**)
+   und den Schlüssel bzw. das Zertifikat (PEM) eintragen. Beides wird verschlüsselt gespeichert und nie wieder angezeigt; leer
+   lassen behält den gespeicherten Wert.
+3. **Postfach (Absender)**, also das Sammelpostfach, und **Absendername**. **In „Gesendete Elemente“ ablegen** legt jede E-Mail im
+   Sammelpostfach ab, so sieht das Büro in Outlook, was verschickt wurde.
+4. **Speichern**, dann **Verbindung testen**: EstrichONE meldet sich an und prüft, ob die Berechtigung Mail.Send
+   vorhanden ist. Die Meldung nennt die Ursache, z. B. falscher Schlüssel, fehlende Administratorzustimmung oder Postfach
+   nicht freigegeben.
+5. Mit **Testmail senden** einen echten Versand prüfen.
+
+![Exchange Online](bilder/e-mail-exchange.png "Versand über Microsoft 365 mit Sammelpostfach und Verbindungstest")
+
+### Automatische E-Mails an Kunden {#automatische-e-mails}
+
+Im Reiter **Automatische E-Mails** legen Sie fest, ob EstrichONE ohne Klick auf **Senden** E-Mails an Kunden und andere
+Externe verschickt. Der Schalter ist ab Werk **aus**: Ohne Ihre Freigabe geht keine automatische E-Mail an Kunden,
+auch nicht bei eingerichtetem Konto. Je Art lässt sich der Versand einzeln einschalten:
+
+- **Subunternehmerportal**: Einladung, neue Freigaben, neue Dokumente und Antworten an Nachunternehmer.
+- **Bestätigungen und Erinnerungen**: automatische Erinnerungen an offene Bestätigungen durch den Kunden.
+
+Ausgeschaltete E-Mails erscheinen im **Versandprotokoll** als **Nicht gesendet** mit Grund. E-Mails, die Sie selbst
+senden (z. B. **Per E-Mail senden** in der Bauakte), brauchen nur ein eingerichtetes Konto. Interne E-Mails
+(Freigaben, Helpdesk, Systemmeldungen) gehen an Mitarbeiter und hängen nicht an diesem Schalter.
+
+### Signatur {#signatur}
+
+Im Reiter **Signatur** gestalten Sie die Signatur aller E-Mails an Kunden, als HTML und als reinen Text. Platzhalter
+werden beim Senden ersetzt (**Signatur anhängen** schaltet sie ganz ab):
+
+| Platzhalter | Inhalt |
+|---|---|
+| `{{benutzer.name}}`, `{{benutzer.funktion}}` | Name und Funktion des sendenden Benutzers (Personal) |
+| `{{benutzer.telefon}}`, `{{benutzer.mobil}}`, `{{benutzer.email}}` | Kontaktdaten des sendenden Benutzers |
+| `{{firma.name}}`, `{{firma.strasse}}`, `{{firma.plz}}`, `{{firma.ort}}` | Firmendaten (**Verwaltung** → **Firmendaten**) |
+| `{{firma.telefon}}`, `{{firma.fax}}`, `{{firma.email}}`, `{{firma.web}}` | Kontakt der Firma |
+| `{{firma.registergericht}}`, `{{firma.registernummer}}`, `{{firma.geschaeftsfuehrer}}`, `{{firma.ustid}}`, `{{firma.steuernummer}}` | Pflichtangaben (**Firmendaten und Briefbogen**) |
+| `{{logo}}` | Firmenlogo (nur HTML, wenn **Firmenlogo zeigen** an ist) |
+
+Zeilen, deren Platzhalter alle leer sind, entfallen. Die **Vorschau** zeigt die Signatur mit Ihren eigenen Daten.
+Ist **Eigene Signaturen erlauben** an, kann jeder Benutzer im Dialog **Per E-Mail senden** über
+**Meine Signatur bearbeiten** eine eigene Fassung hinterlegen.
+
+### Vorlagen und Versandprotokoll
+
+Im Reiter **Vorlagen** passen Sie Betreff und Text jeder E-Mail an (**Standardtext wiederherstellen** setzt zurück),
+auch die Vorlagen für E-Mails an Kunden (Nachricht, Unterlagen, Protokoll). Das **Versandprotokoll** zeigt jede
+E-Mail mit Status (**Wartet**, **Gesendet**, **Fehlgeschlagen**, **Nicht gesendet**); fehlgeschlagene lassen sich
+**erneut senden**.
 
 ## Microsoft Teams {#teams}
 

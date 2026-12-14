@@ -57,10 +57,22 @@ public static class DefaultMailTemplates
             "Guten Tag {{name}},\n\nfür Ihren Zugang {{benutzername}} wurde ein neues Passwort angefordert. Über diesen Link vergeben Sie ein neues Passwort " +
             "(gültig {{gueltig}}, nur einmal verwendbar):\n{{adresse}}{{pfad}}\n\nHaben Sie das nicht angefordert, können Sie diese E-Mail ignorieren; " +
             "Ihr bisheriges Passwort bleibt gültig.\n\nMit freundlichen Grüßen\n{{firma}}", ["name", "benutzername", "pfad", "gueltig", "firma", "adresse"]),
+        new(MailTemplateKeys.CustomerMessage, "Kunde: Nachricht zum Bauvorhaben", "Ihr Bauvorhaben {{bauvorhaben}}",
+            "{{anrede}}\n\n\n\nMit freundlichen Grüßen", CustomerPlaceholders),
+        new(MailTemplateKeys.CustomerDocuments, "Kunde: Unterlagen zum Bauvorhaben", "Unterlagen zu Ihrem Bauvorhaben {{bauvorhaben}}",
+            "{{anrede}}\n\nanbei erhalten Sie folgende Unterlagen zu Ihrem Bauvorhaben {{bauvorhaben}} ({{baustelle}}):\n\n{{dokumente}}\n\n" +
+            "Bei Fragen stehen wir Ihnen gerne zur Verfügung.\n\nMit freundlichen Grüßen", CustomerPlaceholders),
+        new(MailTemplateKeys.CustomerProtocol, "Kunde: Protokoll", "Protokoll zu Ihrem Bauvorhaben {{bauvorhaben}}",
+            "{{anrede}}\n\nanbei erhalten Sie das Protokoll zu Ihrem Bauvorhaben {{bauvorhaben}} ({{baustelle}}):\n\n{{dokumente}}\n\n" +
+            "Bitte prüfen Sie das Protokoll und melden Sie sich bei Rückfragen.\n\nMit freundlichen Grüßen", CustomerPlaceholders),
+        new(MailTemplateKeys.CustomerContact, "Kunde: Nachricht (Kundenseite)", "Nachricht von {{firma}}",
+            "{{anrede}}\n\n\n\nMit freundlichen Grüßen", ["anrede", "kunde", "firma"]),
         new(MailTemplateKeys.ArchiveFailed, "Archivierung fehlgeschlagen", "EstrichONE: Archivierung fehlgeschlagen",
             "Guten Tag,\n\ndas Dokument „{{dokument}}“ (Bauakte {{bauakte}}) konnte nicht archiviert werden.\n\nFehler: {{fehler}}\n\n" +
             "Die Archivierung wird automatisch erneut versucht. Status: {{link}}\n\nMit freundlichen Grüßen\nEstrichONE", ["dokument", "bauakte", "fehler", "link"]),
     ];
+
+    private static IReadOnlyList<string> CustomerPlaceholders => ["anrede", "kunde", "bauvorhaben", "nummer", "baustelle", "dokumente", "firma"];
 
     public static MailTemplateDefinition? Find(string key) => All.FirstOrDefault(template => template.Key == key);
 

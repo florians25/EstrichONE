@@ -9,7 +9,7 @@ import { dateTime } from "../../util/format";
 import { session } from "../../util/session";
 import type { RouteMatch } from "../../util/router";
 import {
-	changeSyncHelp, changeSyncOptions, changeSyncStand, customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus, type LexwareMaterialSyncStatus, materialSyncHelp, materialSyncNext, materialSyncStand, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
+	changeSyncHelp, changeSyncOptions, changeSyncStand, conflictRuleHelp, conflictRuleOptions, nightlyStand, validNightlyAt, type ConflictRule, customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus, type LexwareMaterialSyncStatus, materialSyncHelp, materialSyncNext, materialSyncStand, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
 	type DeviationSource, type LexwareContactSummary, type LexwareCustomerSummary, type LexwareDeviationItem, type LexwareInternalDuplicate, type LexwareLinkedPair,
 	type LexwareReconciliation, type LexwareSettings, type LexwareSuggestion, type LexwareAutoAssigned, type LexwareTaxTypes, type LexwareTestResponse, voucherTypeText,
 } from "../../util/lexware";
@@ -28,12 +28,14 @@ export default class Lexware extends BaseController {
 			deviations: [], customerSyncOptions, customerSyncHelp: "", customerSyncStand: { text: "", state: "None" }, customerSyncNext: "", syncStatus: null,
 			materialSyncHelp: "", materialSyncStand: { text: "", state: "None" }, materialSyncNext: "", materialStatus: null,
 			changeSyncOptions, changeSyncHelp: "", changeSyncStand: { text: "", state: "None" },
+			conflictRuleOptions, conflictRuleHelp: "", nightlyAt: "02:30", nightlyStand: { text: "", state: "None" },
 			articleSyncOptions, articleSyncHelp: "", articleSyncStand: { text: "", state: "None" }, ruleTexts: statusRuleTexts,
 		});
 		this.model().bindProperty("/s/articleSync").attachChange(() => this.model().setProperty("/articleSyncHelp", articleSyncHelp(this.model().getProperty("/s/articleSync") as string)));
 		// Die Erläuterung folgt der Auswahl, noch vor dem Speichern.
 		this.model().bindProperty("/s/customerSync").attachChange(() => this.model().setProperty("/customerSyncHelp", customerSyncHelp(this.model().getProperty("/s/customerSync") as string)));
 		this.model().bindProperty("/s/materialSync").attachChange(() => this.model().setProperty("/materialSyncHelp", materialSyncHelp(this.model().getProperty("/s/materialSync") as string)));
+		this.model().bindProperty("/s/conflictRule").attachChange(() => this.model().setProperty("/conflictRuleHelp", conflictRuleHelp(this.model().getProperty("/s/conflictRule") as ConflictRule)));
 		this.model().bindProperty("/s/changeSync").attachChange(() => this.model().setProperty("/changeSyncHelp", changeSyncHelp(this.model().getProperty("/s/changeSync") as string)));
 	}
 
@@ -73,6 +75,9 @@ export default class Lexware extends BaseController {
 		m.setProperty("/baseUrl", s.customBaseUrl ? s.baseUrl : "");
 		m.setProperty("/lastTestText", lastTestText(s, dateTime));
 		m.setProperty("/changeSyncHelp", changeSyncHelp(s.changeSync));
+		m.setProperty("/conflictRuleHelp", conflictRuleHelp(s.conflictRule));
+		m.setProperty("/nightlyAt", s.nightly?.at ?? "02:30");
+		m.setProperty("/nightlyStand", nightlyStand(s.nightly, dateTime));
 		m.setProperty("/customerSyncHelp", customerSyncHelp(s.customerSync));
 		this.applySyncStatus(s.customerSyncStatus ?? null);
 		m.setProperty("/materialSyncHelp", materialSyncHelp(s.materialSync));
@@ -104,6 +109,10 @@ export default class Lexware extends BaseController {
 	private async save(): Promise<LexwareSettings | undefined> {
 		const m = this.model();
 		const s = m.getProperty("/s") as LexwareSettings;
+		if (!validNightlyAt(m.getProperty("/nightlyAt") as string)) {
+			this.showError(new Error("Bitte die Uhrzeit des nächtlichen Abgleichs als HH:MM angeben, z. B. 02:30."));
+			return undefined;
+		}
 		const saved = await this.run(() => put<LexwareSettings>("settings/integrations/lexware", {
 			apiKey: String(m.getProperty("/apiKey") ?? "").trim() || null, baseUrl: String(m.getProperty("/baseUrl") ?? "").trim() || null,
 			version: s.version, newCustomersSync: s.newCustomersSync === true, changeSync: s.changeSync, autoCreate: s.autoCreate === true,
@@ -111,6 +120,7 @@ export default class Lexware extends BaseController {
 			autoAssign: s.autoAssign !== false, autoAssignSingleOpen: s.autoAssignSingleOpen === true,
 			customerSync: s.customerSync ?? "immediate", importNewContacts: s.importNewContacts === true,
 			materialSync: s.materialSync ?? "off", materialCreateInLexware: s.materialCreateInLexware === true,
+			conflictRule: s.conflictRule ?? "lexware", nightlyReconcile: s.nightly?.enabled !== false, nightlyAt: String(m.getProperty("/nightlyAt") ?? "02:30").trim(),
 		}));
 		if (saved) {
 			this.apply(saved);

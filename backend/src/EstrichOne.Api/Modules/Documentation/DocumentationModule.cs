@@ -22,6 +22,7 @@ public sealed class DocumentationModule : IModule
         services.AddHostedService(sp => sp.GetRequiredService<StorageOptimizationJob>());
         services.AddScoped<Exports.IStoredFiles, StoredFiles>();
         services.AddScoped<Exports.IPortalFiles, PortalFiles>();
+        services.AddScoped<Exports.IDocumentContents, DocumentContents>();
         services.AddScoped<ApprovalService>();
         services.AddScoped<Exports.IArchivableDocuments, ArchivableDocuments>();
         services.AddScoped(provider => new ReportPhotos(provider.GetRequiredService<LocalFileStorage>(), provider.GetRequiredService<OriginalFiles>(),
@@ -45,6 +46,7 @@ public sealed class DocumentationModule : IModule
         services.AddScoped<ISyncEntitySource, InspectionSource>();
         services.AddScoped<AcceptanceService>();
         services.AddScoped<Exports.IGeneratedDocuments, GeneratedDocuments>();
+        services.AddScoped<Exports.IBauakteMailDocuments, BauakteMailDocuments>();
         services.AddScoped<Exports.IMediaPreparation, MediaPreparation>();
         services.AddScoped<ISyncOperationHandler, AcceptanceSync>();
         services.AddScoped<ISyncEntitySource, AcceptanceSource>();

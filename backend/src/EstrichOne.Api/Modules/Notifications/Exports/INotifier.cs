@@ -143,6 +143,7 @@ public static class NotificationEvents
     public const string CalendarInvitation = "calendar.invitation";
     public const string CalendarReminder = "calendar.reminder";
     public const string CalendarResponse = "calendar.response";
+    public const string ConfirmationDecided = "confirmation.decided";
 
     public static IReadOnlyList<NotificationEventInfo> All { get; } =
     [
@@ -157,6 +158,8 @@ public static class NotificationEvents
         new(CalendarInvitation, "Kalender", "Einladung zu einem Termin", "Sie wurden zu einem Termin eingeladen oder ein Termin mit Ihnen wurde verschoben oder abgesagt."),
         new(CalendarResponse, "Kalender", "Zu- oder Absage", "Ein Teilnehmer hat einen Termin zugesagt, unter Vorbehalt angenommen oder abgesagt (nur für den Organisator)."),
         new(CalendarReminder, "Kalender", "Terminerinnerung", "Erinnerung vor Ihren Terminen (Zeitpunkt je Termin)."),
+        new(ConfirmationDecided, "Bauakten", "Bestätigung per E-Mail beantwortet",
+            "Ein Kunde oder Beteiligter hat ein Dokument bestätigt oder abgelehnt, das Sie zur Bestätigung gesendet haben (Modul Bestätigungen per E-Mail)."),
         new(WorkAssigned, "Aufgaben", "Aufgabe oder Mangel mir zugewiesen", "Ihnen wurde eine Aufgabe oder ein Mangel zugewiesen."),
         new(Deadline, "Aufgaben", "Fristen", "Zugewiesene Aufgaben und Mängel sind heute oder morgen fällig oder überfällig."),
         new(ApprovalRequested, "Freigaben", "Dokument zur Genehmigung", "Ein Dokument wartet auf Ihre Freigabe."),

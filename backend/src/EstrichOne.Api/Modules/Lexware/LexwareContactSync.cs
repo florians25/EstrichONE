@@ -20,6 +20,16 @@ public enum LexwareChangeSync
     Off,
 }
 
+/// <summary>Regel für Konflikte im Kundenabgleich: ein Feld wurde seit dem letzten Abgleich auf beiden Seiten geändert.</summary>
+public enum LexwareConflictRule
+{
+    /// <summary>Lexware Office hat Vorrang (Vorgabe): Der Wert aus Lexware Office wird in EstrichONE übernommen.</summary>
+    Lexware,
+
+    /// <summary>Nichts überschreiben: Der Konflikt steht als Abweichung zur Entscheidung am Kunden.</summary>
+    Decide,
+}
+
 /// <summary>Felder, die zwischen Kunde und Lexware-Kontakt abgeglichen werden. Kundennummern gehören nie dazu.</summary>
 public static class LexwareSyncFields
 {
@@ -77,8 +87,19 @@ public static class LexwareContactSync
     /// Entscheidungen des Nutzers je Feld (<see cref="EstrichOne"/> oder <see cref="Lexware"/>) und gelten unabhängig von der Richtung.
     /// </summary>
     /// <param name="remote">Werte in Lexware Office; nur die hier genannten Felder werden abgeglichen.</param>
+    /// <param name="rule">
+    /// Konfliktregel: Bei <see cref="LexwareConflictRule.Lexware"/> gilt bei einem Feld, das seit dem letzten Abgleich auf
+    /// beiden Seiten geändert wurde, der Wert aus Lexware Office (sofern die Richtung Änderungen aus Lexware Office zulässt).
+    /// </param>
+    /// <param name="reconcile">
+    /// Nächtlicher Abgleich: Lexware Office hat immer Vorrang. Jeder abweichende Wert wird aus Lexware Office übernommen,
+    /// auch ohne abgeglichenen Stand und unabhängig von der Richtung. Ein leerer Wert aus Lexware Office überschreibt nur
+    /// einen bereits abgeglichenen Wert; ohne abgeglichenen Stand füllt der Wert aus EstrichONE stattdessen Lexware Office
+    /// (wenn die Richtung es zulässt). Gelöscht wird nie ein Kunde.
+    /// </param>
     public static LexwareMergeResult Merge(IReadOnlyDictionary<string, string?>? baseline, IReadOnlyDictionary<string, string?> local,
-        IReadOnlyDictionary<string, string?> remote, LexwareChangeSync direction, IReadOnlyDictionary<string, string>? choices = null)
+        IReadOnlyDictionary<string, string?> remote, LexwareChangeSync direction, IReadOnlyDictionary<string, string>? choices = null,
+        LexwareConflictRule rule = LexwareConflictRule.Decide, bool reconcile = false)
     {
         var next = new Dictionary<string, string?>(StringComparer.Ordinal);
         var toLexware = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -125,6 +146,13 @@ public static class LexwareContactSync
             }
             else if (known && pull && remoteChanged && !localChanged && !(field == LexwareSyncFields.Name && theirs is null))
             {
+                toEstrichOne[field] = theirs;
+                next[field] = theirs;
+            }
+            else if (((reconcile && (known || theirs is not null)) || (rule == LexwareConflictRule.Lexware && known && pull && localChanged && remoteChanged))
+                && !(field == LexwareSyncFields.Name && theirs is null))
+            {
+                // Lexware Office hat Vorrang.
                 toEstrichOne[field] = theirs;
                 next[field] = theirs;
             }

@@ -21,6 +21,7 @@ import { navTo } from "../util/navigation";
 import { openCustomerRemoval, reactivateCustomer } from "../util/customerRemovalDialog";
 import { customerState } from "../util/customerRemoval";
 import { session } from "../util/session";
+import { openCustomerMail } from "../util/customerMail";
 import {
 	changeSyncState, creationStateText, deviationValue, euro, lexwareVisible, linkText, pdfAvailable, PDF_DRAFT_HINT, problemText, syncStateText, voucherNumber, voucherPdfPath, voucherStatus,
 	voucherSummary, voucherTitle, voucherTypeText, type CustomerLexware, type CustomerVouchers, type DeviationSource, type LexwareDeviationField, type LexwareVoucherItem,
@@ -194,7 +195,14 @@ export default class Customer extends BaseController {
 	}
 
 	onCall(): void { window.location.href = `tel:${String(this.model().getProperty("/primaryPhone")).replace(/\s/g, "")}`; }
-	onMail(): void { window.location.href = `mailto:${this.model().getProperty("/primaryEmail")}`; }
+	/** Mit Recht „E-Mails an Kunden senden“ aus EstrichONE (Vorlage, Signatur, Protokoll), sonst im eigenen Mailprogramm. */
+	onMail(): void {
+		if (session.has("mail.send.customer")) {
+			void openCustomerMail({ scope: { kind: "contact", id: this.id } });
+			return;
+		}
+		window.location.href = `mailto:${this.model().getProperty("/primaryEmail")}`;
+	}
 	onRoute(): void { window.open(this.model().getProperty("/routeUrl") as string, "_blank", "noopener"); }
 	onBauakte(e: Event): void { this.nav(`/bauakten/${this.obj<{ id: string }>(e).id}`); }
 	onHistory(e: Event): void { const to = this.obj<{ to?: string }>(e).to; if (to) this.nav(to); }
