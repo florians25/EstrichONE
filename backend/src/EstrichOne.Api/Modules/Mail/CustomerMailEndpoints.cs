@@ -91,6 +91,7 @@ internal static class CustomerMailEndpoints
         mine.MapPost("/preview", PreviewMySignatureAsync).WithName("PreviewMyMailSignature");
 
         api.MapGet("/mail/availability", AvailabilityAsync).WithTags("E-Mail an Kunden").WithName("GetMailAvailability")
+            .RequirePermission(Permissions.MailSendCustomer)
             .WithSummary("Ist der Versand an Kunden möglich (Konto eingerichtet) und sind automatische E-Mails eingeschaltet?");
     }
 
