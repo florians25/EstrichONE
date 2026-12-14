@@ -68,7 +68,7 @@ internal static class MaterialListForm
     private static Document Build(MaterialListSheet sheet, int blankRows)
     {
         var (document, section) = MaterialForm.Create("Materialliste", Subtitle, sheet.Company, sheet.Project);
-        MaterialForm.Head(section, sheet.Company, Title, Subtitle);
+        MaterialForm.Head(section, sheet.Company, Title, Subtitle, [new("Datum", sheet.Date, Highlight: true)]);
         MaterialForm.Fields(section,
         [
             ("BETRIEB", sheet.Company.Name), ("BAUVORHABEN", sheet.Project), ("LISTEN-NR.", sheet.ListNumber),
@@ -76,8 +76,6 @@ internal static class MaterialListForm
         ]);
         MaterialForm.WideField(section, "ANLIEFERUNG UND BAUSTELLE", sheet.Conditions);
         MaterialForm.Space(section, 10);
-        MaterialForm.Heading(section.AddParagraph("MATERIAL"), 8);
-        MaterialForm.Space(section, 2);
         Positions(section, sheet.Items, blankRows);
         MaterialForm.Space(section, 8);
         MaterialForm.Closing(section,
@@ -89,6 +87,7 @@ internal static class MaterialListForm
     private static void Positions(Section section, IReadOnlyList<MaterialListItem> items, int blankRows)
     {
         var table = MaterialForm.Table(section, Columns);
+        MaterialForm.TitleBar(table, "MATERIAL");
         MaterialForm.ColumnHead(table, Columns);
         var number = 0;
         foreach (var item in items)

@@ -24,7 +24,7 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private ApiFactory _factory = null!;
 
-    /// <summary>Ohne Anmeldung erreichbar. „token“: eigenes Geheimnis statt Sitzung (muss ohne es abgelehnt werden).</summary>
+    /// <summary>Ohne Anmeldung erreichbar. „token“: eigenes Geheimnis statt Sitzung (muss ohne es abgelehnt werden); „token-module“ ebenso, zusätzlich 409 bei abgeschaltetem Modul.</summary>
     private static readonly Dictionary<string, string> Anonymous = new()
     {
         ["GET /health/live"] = "public", ["GET /health/ready"] = "public", ["GET /api/openapi/{documentName}.json"] = "public",
@@ -37,6 +37,9 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
         ["GET /api/v1/company/logo/"] = "public", // Anmeldeseite zeigt das Firmenlogo
         ["GET /api/v1/public/acceptances/{token}/"] = "token", ["GET /api/v1/public/acceptances/{token}/photos/{fileId:guid}"] = "token",
         ["GET /api/v1/public/acceptances/{token}/signature"] = "token", ["POST /api/v1/public/acceptances/{token}/decision"] = "token",
+        // Bestätigungen per E-Mail: persönlicher Link; Modul ab Werk aus (dann 409 ohne Daten).
+        ["GET /api/v1/public/confirmations/{token}/"] = "token-module", ["GET /api/v1/public/confirmations/{token}/document"] = "token-module",
+        ["POST /api/v1/public/confirmations/{token}/code"] = "token-module", ["POST /api/v1/public/confirmations/{token}/decision"] = "token-module",
         ["POST /api/v1/tickets/device"] = "token", // Gerät ohne Konto meldet ein Problem (Geräteschlüssel, Rate-Limit)
         // Subunternehmerportal: Passwort vergessen (Antwort immer 202) und Link aus der E-Mail.
         ["POST /api/v1/portal/password-reset/request"] = "public", ["POST /api/v1/portal/password-reset/confirm"] = "token",
@@ -117,6 +120,7 @@ public sealed class EndpointAccessTests(PostgresFixture postgres) : IAsyncLifeti
             {
                 null => status == 401,
                 "token" => status is 400 or 401 or 403 or 404 or 422,
+                "token-module" => status is 400 or 401 or 403 or 404 or 409 or 422,
                 _ => status < 500,
             };
             if (!ok)

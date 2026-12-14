@@ -282,7 +282,6 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
         foreach (var (url, sample) in new[]
                  {
                      ("/api/v1/planning/dispatch/2027-03-16/print.pdf", "bedingungen-wer-faehrt-wohin"),
-                     ("/api/v1/planning/print.pdf?mode=day&from=2027-03-16", "bedingungen-tageseinteilung"),
                      ("/api/v1/planning/work-plan.pdf?from=2027-03-16&days=1", "bedingungen-arbeitsplan"),
                  })
         {

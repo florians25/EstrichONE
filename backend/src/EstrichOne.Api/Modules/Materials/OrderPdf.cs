@@ -51,82 +51,53 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
         PdfFormLetter.AddOpening(section, supplier.ContactName is null ? "Sehr geehrte Damen und Herren," : $"Guten Tag {supplier.ContactName},",
             "hiermit bestellen wir die nachstehend aufgeführten Positionen.");
 
-        // Lieferangaben: Bezeichnung klein serifenlos, Werte in Schreibmaschinenschrift.
-        var delivery = section.AddTable();
-        delivery.Borders.Width = 0;
-        delivery.Rows.LeftIndent = 0;
-        delivery.LeftPadding = 0;
-        delivery.AddColumn(Unit.FromMillimeter(85));
-        delivery.AddColumn(Unit.FromMillimeter(80));
-        var row = delivery.AddRow();
-        var where = row.Cells[0];
-        PdfReport.Caption(where, $"Lieferadresse ({MaterialOrder.Labels.Of(order.DeliveryTarget)})");
+        // Lieferangaben als gerahmtes Feldraster (ERP-Formularstil), Liefertermin hervorgehoben.
         var target = order.DeliveryTarget == DeliveryTarget.Site && akte is not null ? $"Baustelle {akte.Title}" : null;
-        foreach (var line in new[] { target, order.DeliveryStreet, $"{order.DeliveryPostalCode} {order.DeliveryCity}".Trim() }.Where(v => !string.IsNullOrWhiteSpace(v)))
-        {
-            where.AddParagraph(line!).Format.SpaceAfter = 0;
-        }
-
+        var where = string.Join("\n", new[] { target, order.DeliveryStreet, $"{order.DeliveryPostalCode} {order.DeliveryCity}".Trim() }
+            .Where(v => !string.IsNullOrWhiteSpace(v)));
         if (string.IsNullOrWhiteSpace(order.DeliveryStreet) && string.IsNullOrWhiteSpace(order.DeliveryCity))
         {
-            where.AddParagraph("wird telefonisch mitgeteilt");
+            where = string.Join("\n", new[] { target, "wird telefonisch mitgeteilt" }.Where(v => v is not null));
         }
 
-        if (order.SiteContact is { } siteContact)
-        {
-            where.AddParagraph($"Ansprechpartner vor Ort: {siteContact}").Format.SpaceBefore = Unit.FromPoint(2);
-        }
-
-        var when = row.Cells[1];
-        PdfReport.Caption(when, "Liefertermin");
-        when.AddParagraph(order.DeliveryDate is { } day
+        var when = order.DeliveryDate is { } day
             ? $"{day.ToString("dddd, dd.MM.yyyy", PdfReport.German)}{(string.IsNullOrWhiteSpace(order.DeliveryTime) ? "" : $", {order.DeliveryTime}")}"
-            : "nach Absprache").Format.Font.Bold = true;
-        if (project is not null)
-        {
-            PdfReport.Caption(when, "Bauvorhaben").Format.SpaceBefore = Unit.FromPoint(4);
-            when.AddParagraph(project);
-        }
-
-        section.AddParagraph().Format.SpaceAfter = Unit.FromMillimeter(4);
+            : "nach Absprache";
+        PdfErp.Fields(section, "Lieferung",
+        [
+            new($"Lieferadresse ({MaterialOrder.Labels.Of(order.DeliveryTarget)})", where), new("Liefertermin", when, Highlight: true),
+            new("Bauvorhaben", project ?? "ohne Bauvorhaben"), new("Ansprechpartner vor Ort", order.SiteContact), new("Versand", order.ShippingMethod),
+        ], columns: 3);
 
         var priced = order.Lines.Any(l => l.UnitPrice is not null);
         var columns = priced
-            ? new (string, double, ParagraphAlignment)[]
+            ? new PdfErp.Column[]
             {
-                ("Pos.", 11, ParagraphAlignment.Left), ("Bezeichnung", 70, ParagraphAlignment.Left), ("Artikelnummer", 26, ParagraphAlignment.Left),
-                ("Menge", 22, ParagraphAlignment.Right), ("Einzelpreis", 18, ParagraphAlignment.Right), ("Gesamt", 18, ParagraphAlignment.Right),
+                new("Pos.", 1.1), new("Bezeichnung", 7.0), new("Artikelnummer", 2.6), new("Menge", 2.2, ParagraphAlignment.Right),
+                new("Einzelpreis", 1.8, ParagraphAlignment.Right), new("Gesamt", 1.8, ParagraphAlignment.Right),
             }
-            : [
-                ("Pos.", 11, ParagraphAlignment.Left), ("Bezeichnung", 94, ParagraphAlignment.Left), ("Artikelnummer", 34, ParagraphAlignment.Left),
-                ("Menge", 26, ParagraphAlignment.Right),
-            ];
-        var table = PdfFormLetter.AddPositions(section, columns);
+            : [new("Pos.", 1.1), new("Bezeichnung", 9.4), new("Artikelnummer", 3.4), new("Menge", 2.6, ParagraphAlignment.Right)];
+        var table = PdfErp.Box(section, $"Positionen ({order.Lines.Count})", columns);
         decimal total = 0;
         var index = 0;
         foreach (var line in order.Lines.OrderBy(l => l.Position))
         {
-            var r = PdfReport.AddRow(table, PdfReport.Position(++index), null,
-                line.ArticleNumber ?? (line.MaterialId is { } m ? articleNumbers.GetValueOrDefault(m) : null) ?? "", PdfReport.Quantity(line.Quantity, line.Unit));
-            r.Cells[1].Elements.Clear();
-            r.Cells[1].AddParagraph(PdfReport.Breakable(line.Description, table.Columns[1].Width.Centimeter)).Format.Font.Bold = true;
-            if (priced)
-            {
-                var sum = line.UnitPrice is { } price ? Math.Round(price * line.Quantity, 2) : (decimal?)null;
-                total += sum ?? 0;
-                r.Cells[4].AddParagraph(line.UnitPrice is { } u ? $"{PdfReport.Number(u)} €" : "");
-                r.Cells[5].AddParagraph(sum is { } t ? $"{PdfReport.Number(t)} €" : "");
-            }
+            var sum = line.UnitPrice is { } price ? Math.Round(price * line.Quantity, 2) : (decimal?)null;
+            total += sum ?? 0;
+            var r = PdfErp.Line(table, PdfReport.Position(++index), line.Description,
+                line.ArticleNumber ?? (line.MaterialId is { } m ? articleNumbers.GetValueOrDefault(m) : null) ?? "", PdfReport.Quantity(line.Quantity, line.Unit),
+                priced && line.UnitPrice is { } u ? $"{PdfReport.Number(u)} €" : null, sum is { } t ? $"{PdfReport.Number(t)} €" : null);
+            r.Cells[1].Format.Font.Bold = true;
         }
 
         if (priced)
         {
-            var sumRow = table.AddRow();
-            sumRow.Format.Font.Bold = true;
+            var sumRow = PdfErp.Total(table, null, order.Lines.All(l => l.UnitPrice is not null) ? "Summe netto" : "Summe netto der Positionen mit Preis",
+                null, null, null, $"{PdfReport.Number(total)} €");
             sumRow.Cells[1].MergeRight = 3;
-            sumRow.Cells[1].AddParagraph(order.Lines.All(l => l.UnitPrice is not null) ? "Summe netto" : "Summe netto der Positionen mit Preis");
-            sumRow.Cells[5].AddParagraph($"{PdfReport.Number(total)} €");
         }
+
+        PdfErp.Close(section, table, 0);
 
         var closing = section.AddParagraph();
         closing.Format.SpaceBefore = Unit.FromMillimeter(6);
@@ -140,6 +111,7 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
         closing.AddLineBreak();
         closing.AddText("Bitte bestätigen Sie die Bestellung und den Liefertermin.");
         PdfReport.AddClosing(section, company, creator?.DisplayName);
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 

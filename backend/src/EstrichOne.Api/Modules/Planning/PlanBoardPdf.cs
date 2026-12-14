@@ -116,6 +116,7 @@ internal static class PlanBoardPdf
         }
 
         Legend(section, board, usable, codes);
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 
