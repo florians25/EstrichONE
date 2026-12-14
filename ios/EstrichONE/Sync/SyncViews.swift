@@ -342,12 +342,15 @@ struct SyncView: View {
         case .bauakteParty: "Beteiligter"
         case .fuelReceipt: "Tankbeleg"
         case .materialRequestLine: "Materialbedarf"
+        case .calendarEvent: "Termin"
         }
         let action = operation.type.split(separator: ".").last ?? ""
         return switch action {
         case "create", "announce": "\(object) angelegt"
         case "update": "\(object) geändert"
         case "delete": "\(object) gelöscht"
+        case "save": "\(object) gespeichert"
+        case "respond": "Antwort auf Einladung"
         case "setStatus":
             operation.payload["status"]?.string == "cancelled"
                 ? "\(object) storniert"

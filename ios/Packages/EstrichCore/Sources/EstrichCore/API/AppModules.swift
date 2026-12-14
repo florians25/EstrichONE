@@ -24,6 +24,8 @@ public struct AppModules: Codable, Sendable, Equatable {
     public static let lexware = "lexware"
     public static let purchases = "purchases"
     public static let purchasesUpload = "purchasesUpload"
+    /// Kalender (Termine, Freigaben, Baustellenplanung als Ebene).
+    public static let calendar = "calendar"
     /// Kein Modul: Vorgabe „Mit Lexware Office abgleichen“ für neue Kunden, zusammen mit den Schaltern gespeichert.
     static let lexwareSyncDefaultKey = "lexwareSyncDefault"
 

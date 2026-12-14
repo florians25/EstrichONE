@@ -168,11 +168,19 @@ fun MoreScreen() {
                 }
             }
             // Planung: Planer (Recht zur Planung) öffnen hier die Disposition, alle anderen „Wer fährt wohin“; dazu Meine Woche.
-            if (modules.isOn(AppModules.PLANNING)) {
+            val calendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
+            if (modules.isOn(AppModules.PLANNING) || calendar) {
                 val planner = DispatchDesk.PERMISSION_MANAGE in permissions
+                val planning = modules.isOn(AppModules.PLANNING)
                 item { GroupLabel("Planung") }
                 item {
                     SectionCard {
+                        if (calendar) {
+                            RowItem("Kalender", icon = Icons.Outlined.CalendarMonth, subtitle = "Termine, Baustellenplanung einblendbar", showChevron = true,
+                                onClick = { nav.push(Route.Calendar()) })
+                            if (planning) RowDivider()
+                        }
+                        if (planning) {
                         RowItem(if (planner) "Disposition" else "Wer fährt wohin", icon = Icons.Filled.DirectionsCar,
                             subtitle = if (planner) "Wer fährt wohin, zuweisen, tauschen, freigeben" else null, showChevron = true,
                             onClick = { nav.push(Route.Dispatch()) })
@@ -183,6 +191,7 @@ fun MoreScreen() {
                         }
                         RowDivider()
                         RowItem("Meine Woche", icon = Icons.Outlined.CalendarMonth, showChevron = true, onClick = { nav.push(Route.Week) })
+                        }
                     }
                 }
             }
@@ -365,10 +374,13 @@ private fun operationLabel(type: String) = when (type.substringBefore('.')) {
     "acceptance" -> "Abnahme"
     "room" -> "Raum"
     "contact" -> "Kunde"
+    "calendarEvent" -> "Termin"
     else -> type
 } + when (type.substringAfter('.')) {
     "create", "announce" -> " anlegen"
     "update", "setStatus" -> " ändern"
+    "save" -> " speichern"
+    "respond" -> ", Antwort auf Einladung"
     "delete" -> " löschen"
     else -> ""
 }

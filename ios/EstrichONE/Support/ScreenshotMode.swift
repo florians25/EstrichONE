@@ -215,6 +215,7 @@ final class ScreenshotDirector {
     /// Blätter und Seitenwechsel brauchen etwas länger, bis alles steht.
     private static func settleMilliseconds(_ scene: String) -> Int {
         // Filtermenü der Listen öffnet sich nach dem Laden (ListFilter.swift, `ShotMenuOpener`).
+        if scene.hasPrefix("kalender") { return scene == "kalender" || scene.hasSuffix("woche") || scene.hasSuffix("monat") ? 3600 : 4200 }
         if scene.hasSuffix("-filter") { return 3200 }
         if scene.hasPrefix("postfach") { return scene.hasSuffix("detail") ? 3600 : 3200 }
         // Übertragungszeile erscheint erst nach einem Moment (kurze Übertragungen blenden sie nicht ein).

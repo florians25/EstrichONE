@@ -11,8 +11,14 @@ public enum CalendarKind
     /// <summary>Gemeinsamer Kalender der Firma (z. B. Firmenkalender, Kundentermine); pflegt die Planung.</summary>
     Shared,
 
-    /// <summary>Persönlicher Kalender eines Benutzers; nur er selbst bearbeitet ihn.</summary>
+    /// <summary>Persönlicher Kalender eines Benutzers; nur er selbst bearbeitet ihn (oder wem er ihn freigibt).</summary>
     Personal,
+
+    /// <summary>Kalender einer Kolonne (<see cref="Calendar.CrewId"/>); die Mitglieder sehen ihn immer.</summary>
+    Crew,
+
+    /// <summary>Kalender einer Ressource, z. B. Fahrzeug oder Maschine (<see cref="Calendar.ResourceId"/>).</summary>
+    Resource,
 }
 
 /// <summary>Kalender mit Farbe – einzeln ein- und ausblendbar wie in Google Kalender.</summary>
@@ -26,6 +32,18 @@ public sealed class Calendar : IVersionedEntity
     public Guid? OwnerUserId { get; private set; }
     public int SortOrder { get; private set; }
     public bool IsActive { get; private set; } = true;
+
+    /// <summary>Kolonne eines Kolonnenkalenders.</summary>
+    public Guid? CrewId { get; private set; }
+
+    /// <summary>Fahrzeug oder Maschine eines Ressourcenkalenders.</summary>
+    public Guid? ResourceId { get; private set; }
+
+    /// <summary>
+    /// Gemeinsame Kalender: nur für Freigegebene sichtbar (Freigaben je Benutzer, Rolle oder Kolonne) statt für alle mit
+    /// „Kalender nutzen“. Persönliche Kalender sind immer nur für Besitzer und Freigegebene sichtbar.
+    /// </summary>
+    public bool Restricted { get; private set; }
 
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -54,6 +72,24 @@ public sealed class Calendar : IVersionedEntity
         Color = PlanningText.Color(color) ?? throw new ArgumentException("Bitte eine Farbe wählen.", nameof(color));
         SortOrder = sortOrder;
         IsActive = isActive;
+    }
+
+    /// <summary>Bezug eines Kolonnen- oder Ressourcenkalenders und Sichtbarkeit (nur Freigegebene).</summary>
+    public void Link(Guid? crewId, Guid? resourceId, bool restricted)
+    {
+        CrewId = Kind == CalendarKind.Crew ? crewId : null;
+        ResourceId = Kind == CalendarKind.Resource ? resourceId : null;
+        if (Kind == CalendarKind.Crew && CrewId is null)
+        {
+            throw new ArgumentException("Bitte eine Kolonne wählen.", nameof(crewId));
+        }
+
+        if (Kind == CalendarKind.Resource && ResourceId is null)
+        {
+            throw new ArgumentException("Bitte ein Fahrzeug oder Gerät wählen.", nameof(resourceId));
+        }
+
+        Restricted = Kind != CalendarKind.Personal && restricted;
     }
 }
 
@@ -120,6 +156,25 @@ public sealed class CalendarEvent : IVersionedEntity
     public Guid? BauakteId { get; private set; }
     public Guid CreatedByUserId { get; private set; }
 
+    /// <summary>Zuletzt geändert von (für den Verlauf in der Detailansicht).</summary>
+    public Guid? UpdatedByUserId { get; set; }
+
+    /// <summary>Externe Teilnehmer (nur E-Mail-Adressen als Text; Einladungen nur auf ausdrücklichen Wunsch).</summary>
+    public List<string> ExternalAttendees { get; private set; } = [];
+
+    /// <summary>Erinnerungen in Minuten vor Beginn (Push an die Apps), höchstens fünf.</summary>
+    public List<int> ReminderMinutes { get; private set; } = [];
+
+    /// <summary>UID aus iCalendar (Import, Google): erkennt Dubletten beim erneuten Import.</summary>
+    public string? ICalUid { get; set; }
+
+    /// <summary>Google Kalender: ID und ETag des verknüpften Termins.</summary>
+    public string? GoogleEventId { get; set; }
+    public string? GoogleEtag { get; set; }
+
+    /// <summary>Version, die zuletzt mit Google Kalender abgeglichen wurde (abweichend = lokal geändert).</summary>
+    public long? GoogleSyncedVersion { get; set; }
+
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -153,6 +208,35 @@ public sealed class CalendarEvent : IVersionedEntity
         ParticipantUserIds = participants;
         CrewIds = crewIds.Distinct().ToList();
         BauakteId = bauakteId;
+    }
+
+    public const int MaxReminders = 5;
+
+    /// <summary>Externe Teilnehmer und Erinnerungen setzen (geprüft).</summary>
+    public void Extras(IReadOnlyCollection<string> externalAttendees, IReadOnlyCollection<int> reminderMinutes)
+    {
+        var emails = externalAttendees.Select(e => e.Trim()).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (emails.Count > 50)
+        {
+            throw new ArgumentException("Höchstens 50 externe Teilnehmer.", nameof(externalAttendees));
+        }
+
+        foreach (var email in emails)
+        {
+            if (email.Length > 254 || !System.Net.Mail.MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)
+            {
+                throw new ArgumentException($"„{email}“ ist keine gültige E-Mail-Adresse.", nameof(externalAttendees));
+            }
+        }
+
+        var reminders = reminderMinutes.Distinct().Order().ToList();
+        if (reminders.Count > MaxReminders || reminders.Any(m => m is < 0 or > 40_320))
+        {
+            throw new ArgumentException("Höchstens fünf Erinnerungen, jeweils bis vier Wochen vorher.", nameof(reminderMinutes));
+        }
+
+        ExternalAttendees = emails;
+        ReminderMinutes = reminders;
     }
 
     public void Reschedule(bool allDay, DateTime start, DateTime end)
@@ -355,6 +439,8 @@ internal sealed class CalendarConfiguration : IEntityTypeConfiguration<Calendar>
         builder.Property(c => c.Color).HasMaxLength(7);
         builder.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
         builder.HasOne<User>().WithMany().HasForeignKey(c => c.OwnerUserId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Crew>().WithMany().HasForeignKey(c => c.CrewId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Resource>().WithMany().HasForeignKey(c => c.ResourceId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(c => c.OwnerUserId);
     }
 }
@@ -377,6 +463,13 @@ internal sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Cale
         builder.Property(e => e.ExceptionDates).HasColumnType("date[]");
         builder.Property(e => e.ParticipantUserIds).HasColumnType("uuid[]");
         builder.Property(e => e.CrewIds).HasColumnType("uuid[]");
+        builder.Property(e => e.ExternalAttendees).HasColumnType("text[]");
+        builder.Property(e => e.ReminderMinutes).HasColumnType("integer[]");
+        builder.Property(e => e.ICalUid).HasMaxLength(300);
+        builder.Property(e => e.GoogleEventId).HasMaxLength(300);
+        builder.Property(e => e.GoogleEtag).HasMaxLength(100);
+        builder.HasIndex(e => new { e.CalendarId, e.ICalUid });
+        builder.HasIndex(e => e.GoogleEventId);
         builder.Ignore(e => e.WeekdayList);
         builder.HasOne<Calendar>().WithMany().HasForeignKey(e => e.CalendarId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Bauakte>().WithMany().HasForeignKey(e => e.BauakteId).OnDelete(DeleteBehavior.SetNull);

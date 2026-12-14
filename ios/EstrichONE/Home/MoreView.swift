@@ -5,7 +5,7 @@ import SwiftUI
 /// Service, Gerät und Server, Sperren und Abmelden (07, Abschnitt 2).
 struct MoreView: View {
     enum Route: String, Identifiable, Hashable {
-        case sync, tasks, dispatch, staffing, week, absences, tickets, inbox, chat, security, device, fuel, timesheets
+        case sync, tasks, dispatch, staffing, week, calendar, absences, tickets, inbox, chat, security, device, fuel, timesheets
         var id: String { rawValue }
     }
 
@@ -27,6 +27,11 @@ struct MoreView: View {
 
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
     private var modules: AppModules { model.active?.sync?.modules ?? .allOn }
+
+    /// Kalender: Modul an und „Kalender nutzen“ (bei älteren Rollen „Planung sehen“).
+    private var showsCalendar: Bool {
+        modules.isOn(AppModules.calendar) && (granted.contains("calendar.read") || granted.contains("planning.read"))
+    }
 
     /// Stundenzettel: Modul an und ein Recht zum Bearbeiten, Freigeben oder Akkord pflegen.
     private var showsTimesheets: Bool { TimesheetAccess(modules: modules, permissions: granted).isVisible }
@@ -80,18 +85,24 @@ struct MoreView: View {
                 }
 
                 // Planung: Planer öffnen hier die Disposition (Schnelldisposition), alle anderen „Wer fährt wohin“.
-                if modules.isOn(AppModules.planning) {
+                if modules.isOn(AppModules.planning) || showsCalendar {
                     Section("Planung") {
-                        Button { route = .dispatch } label: {
-                            row(canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2")
+                        if showsCalendar {
+                            Button { route = .calendar } label: { row("Kalender", symbol: "calendar.badge.clock") }
+                                .accessibilityIdentifier("calendarRow")
                         }
-                        .accessibilityIdentifier("dispatchRow")
-                        if canPlan {
-                            Button { route = .staffing } label: { row("Tagesbesetzung", symbol: "person.2.badge.gearshape") }
-                                .accessibilityIdentifier("staffingRow")
+                        if modules.isOn(AppModules.planning) {
+                            Button { route = .dispatch } label: {
+                                row(canPlan ? "Disposition" : "Wer fährt wohin", symbol: "car.2")
+                            }
+                            .accessibilityIdentifier("dispatchRow")
+                            if canPlan {
+                                Button { route = .staffing } label: { row("Tagesbesetzung", symbol: "person.2.badge.gearshape") }
+                                    .accessibilityIdentifier("staffingRow")
+                            }
+                            Button { route = .week } label: { row("Meine Woche", symbol: "calendar") }
+                                .accessibilityIdentifier("weekRow")
                         }
-                        Button { route = .week } label: { row("Meine Woche", symbol: "calendar") }
-                            .accessibilityIdentifier("weekRow")
                     }
                 }
 
@@ -167,6 +178,7 @@ struct MoreView: View {
                 case .dispatch: DispatchView()
                 case .staffing: StaffingPlanView()
                 case .week: MyWeekView()
+                case .calendar: CalendarView()
                 case .absences: AbsenceOverviewView()
                 case .tickets: MyTicketsView()
                 case .inbox: NotificationInboxView()
@@ -264,6 +276,7 @@ struct MoreView: View {
         case "aufgaben": route = .tasks
         case let scene? where scene.hasPrefix("stundenzettel"): route = .timesheets
         case "woche": route = .week
+        case let scene? where scene.hasPrefix("kalender"): route = .calendar
         case "abwesenheit", "abwesenheit-antrag", "abwesenheit-genehmigung", "abwesenheit-aenderung": route = .absences
         case "meldung", "meldung-detail", "meldung-bearbeitung", "meldung-bewertung", "meldung-it", "meldung-aufnehmen", "meldung-anleitung", "meldung-support": route = .tickets
         case "dispo-zuweisen", "dispo-verschieben", "dispo-tauschen", "dispo-fahrzeug", "dispo-kolonnen", "dispo-freigabe", "dispo-meldung": route = .dispatch

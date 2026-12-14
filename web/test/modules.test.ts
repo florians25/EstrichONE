@@ -30,6 +30,12 @@ describe('Module: Seiten', () => {
     expect(modulesOfPath('/dokumente?reiter=freigaben')).toEqual(['approvals']);
     expect(modulesOfPath('/dokumente')).toEqual([]);
     expect(modulesOfPath('/materialien')).toEqual([]); // nur ganze Pfadsegmente
+    // Kalender: eigenes Modul, auch unter der früheren Adresse.
+    expect(modulesOfPath('/kalender?ansicht=monat')).toEqual(['calendar']);
+    expect(modulesOfPath('/planung/kalender')).toEqual(['calendar']);
+    expect(pathEnabled({ calendar: false }, '/kalender')).toBe(false);
+    expect(pathEnabled({ planning: false }, '/kalender')).toBe(true);
+    expect(filterPermissions({ calendar: false }, ['calendar.read', 'planning.read'])).toEqual(['planning.read']);
   });
 
   it('blendet Ziele abgeschalteter Module aus', () => {

@@ -2,6 +2,7 @@ using EstrichOne.Api.Infrastructure.Hosting;
 using EstrichOne.Api.Infrastructure.Modules;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Documentation.Exports;
+using EstrichOne.Api.Modules.Sync.Exports;
 
 namespace EstrichOne.Api.Modules.Planning;
 
@@ -12,6 +13,15 @@ public sealed class PlanningModule : IModule
     {
         services.AddScoped<PlanningService>();
         services.AddScoped<CalendarService>();
+        services.AddScoped<CalendarNotifications>();
+        services.AddSingleton<CalendarHub>();
+        services.AddScoped<ISyncOperationHandler, CalendarSync>();
+        services.AddOptions<CalendarOptions>().Bind(configuration.GetSection(CalendarOptions.SectionName));
+        services.AddHttpClient(GoogleCalendarClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(60)).RemoveAllLoggers();
+        services.AddScoped<GoogleCalendarClient>();
+        services.AddScoped<GoogleCalendarSync>();
+        services.AddHostedService<GoogleCalendarWorker>();
+        services.AddHostedService<CalendarReminderJob>();
         services.AddScoped<HrService>();
         services.AddScoped<AbsenceWarningService>();
         services.AddSingleton<AbsenceWarningScanner>();

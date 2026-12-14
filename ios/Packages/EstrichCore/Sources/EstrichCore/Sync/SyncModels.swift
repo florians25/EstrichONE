@@ -25,6 +25,8 @@ public enum EntityType: String, CaseIterable, Sendable {
     case fuelReceipt
     /// Nur ausgehend (Einkaufsliste der Bauakte bis zur Übertragung, `materialRequestLine.save` und `.delete`); den Stand lädt die App direkt.
     case materialRequestLine
+    /// Nur ausgehend (eigene Termine bis zur Übertragung, `calendarEvent.save`, `.delete`, `.respond`); den Stand lädt die App direkt.
+    case calendarEvent
 
     /// Präfix der Operationstypen (`bauakte.create`, `workitem.update`, `diary.create`).
     var operationPrefix: String {

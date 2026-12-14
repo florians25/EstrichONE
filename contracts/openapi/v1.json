@@ -912,6 +912,77 @@
         ]
       }
     },
+    "/api/v1/public/calendar-feeds/{token}": {
+      "get": {
+        "tags": [
+          "Kalender (Abonnement)"
+        ],
+        "summary": "Kalender als iCalendar (text/calendar) für Abonnements; ohne Anmeldung, geheimer Schlüssel in der Adresse",
+        "operationId": "GetCalendarFeed",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/calendar/google/callback": {
+      "get": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "summary": "Rückkehr von der Google-Anmeldung (OAuth 2.0); leitet in den Kalender weiter",
+        "operationId": "GoogleCalendarCallback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/material-orders/{id}/pdf": {
       "get": {
         "tags": [
@@ -13637,7 +13708,7 @@
         "tags": [
           "Kalender"
         ],
-        "summary": "Sichtbare Kalender (gemeinsame und der eigene persönliche, der bei Bedarf angelegt wird)",
+        "summary": "Kalender mit Zugriff (eigener persönlicher Kalender wird bei Bedarf angelegt), mit eigener Sichtbarkeit und Farbe",
         "operationId": "ListCalendars",
         "responses": {
           "200": {
@@ -13669,6 +13740,7 @@
         "tags": [
           "Kalender"
         ],
+        "summary": "Kalender anlegen oder ändern (persönlich: jeder; gemeinsam, Kolonne, Ressource: „Kalender verwalten“)",
         "operationId": "SaveCalendar",
         "parameters": [
           {
@@ -13799,7 +13871,7 @@
         "tags": [
           "Kalender"
         ],
-        "summary": "Termine von–bis (Ortszeit, höchstens 400 Tage), Serien aufgelöst; calendars = kommagetrennte Kalender-IDs",
+        "summary": "Termine von bis (Ortszeit, höchstens 400 Tage), Serien aufgelöst; calendars = kommagetrennte Kalender-IDs",
         "operationId": "ListCalendarEvents",
         "parameters": [
           {
@@ -13911,7 +13983,7 @@
         "tags": [
           "Kalender"
         ],
-        "summary": "Termin anlegen oder ändern; bei Serien auch nur ein Vorkommen oder alle folgenden",
+        "summary": "Termin anlegen oder ändern; bei Serien auch nur ein Vorkommen oder alle folgenden; mit expectedVersion 409 bei paralleler Änderung",
         "operationId": "SaveCalendarEvent",
         "parameters": [
           {
@@ -13957,6 +14029,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14110,8 +14192,1093 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/events/{id}/response": {
+      "post": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Einladung zusagen, unter Vorbehalt annehmen oder absagen (nur eingeladene Teilnehmer)",
+        "operationId": "RespondCalendarEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondCalendarEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEventDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/search": {
+      "get": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Termine suchen (Titel, Ort, Beschreibung) in allen sichtbaren Kalendern; Standard: 6 Monate zurück bis 12 Monate voraus",
+        "operationId": "SearchCalendarEvents",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarOccurrence"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/layers": {
+      "get": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Ebenen „Baustellenplanung“ und „Abwesenheiten“ mit eigener Sichtbarkeit, Farbe und Filter",
+        "operationId": "ListCalendarLayers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarLayerResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/preferences/{key}": {
+      "put": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Kalender oder Ebene ein- oder ausblenden, eigene Farbe, Filter der Baustellenplanung (mine, all, crew:ID); gilt auf allen Geräten",
+        "operationId": "SaveCalendarPreference",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCalendarPreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/calendars/{id}/shares": {
+      "get": {
+        "tags": [
+          "Kalender"
+        ],
+        "operationId": "ListCalendarShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarShareEntry"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Freigaben ersetzen (Benutzer, Rolle oder Kolonne; lesen oder bearbeiten); nur Besitzer bzw. „Kalender verwalten“",
+        "operationId": "SaveCalendarShares",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCalendarSharesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarShareEntry"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/overlay": {
+      "get": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Baustellenplanung und Abwesenheiten als Kalenderebene (nur lesen); Filter aus den eigenen Einstellungen oder planning=mine|all|crew:ID",
+        "operationId": "GetCalendarOverlay",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "planning",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "absences",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarOverlayResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/stream": {
+      "get": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Echtzeit (Server-Sent Events): Änderungen mit IDs, Herzschlag alle 20 s, Ende nach 15 min (Client verbindet neu)",
+        "operationId": "StreamCalendarChanges",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/feeds": {
+      "get": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Eigene abonnierbare Kalenderadressen",
+        "operationId": "ListCalendarFeeds",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarFeedResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Abonnierbare Adresse (iCalendar) für einen Kalender oder die eigenen Einsätze erzeugen; die Adresse wird nur jetzt angezeigt",
+        "operationId": "CreateCalendarFeed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCalendarFeedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeedResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/feeds/{id}": {
+      "delete": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Adresse widerrufen (Abonnements erhalten nichts mehr)",
+        "operationId": "RevokeCalendarFeed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/calendars/{id}/import/preview": {
+      "post": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "iCalendar-Datei (z. B. Export aus Google Kalender) prüfen: neue, geänderte und doppelte Termine (gleiche UID)",
+        "operationId": "PreviewCalendarImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarImportPreview"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/calendars/{id}/import": {
+      "post": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Termine aus einer iCalendar-Datei in den Kalender übernehmen (Dubletten nach UID werden übersprungen oder aktualisiert)",
+        "operationId": "ImportCalendar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarImportResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/google/settings": {
+      "get": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "operationId": "GetGoogleCalendarSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "summary": "Zugang zur Google Calendar API (OAuth-Client der Google Cloud Console) eintragen und einschalten",
+        "operationId": "SaveGoogleCalendarSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGoogleCalendarSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarSettingsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/google/status": {
+      "get": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "operationId": "GetGoogleCalendarStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleCalendarStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/google/connect": {
+      "post": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "summary": "Anmeldeadresse bei Google (OAuth 2.0); nach der Zustimmung leitet Google auf den Server zurück",
+        "operationId": "ConnectGoogleCalendar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleConnectResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/google/connection": {
+      "delete": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "summary": "Verbindung trennen (Zugang bei Google widerrufen); übernommene Termine bleiben",
+        "operationId": "DisconnectGoogleCalendar",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/google/calendars": {
+      "get": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "summary": "Kalender im verbundenen Google-Konto",
+        "operationId": "ListGoogleCalendars",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GoogleCalendarListEntry"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/google/links": {
+      "put": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "summary": "Abzugleichende Google-Kalender wählen: Ziel in EstrichONE und Richtung (nur übernehmen oder beidseitig)",
+        "operationId": "SaveGoogleCalendarLinks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGoogleCalendarLinksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GoogleCalendarLinkResponse"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/google/sync": {
+      "post": {
+        "tags": [
+          "Kalender: Google"
+        ],
+        "summary": "Jetzt abgleichen",
+        "operationId": "SyncGoogleCalendar",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GoogleLinkResult"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -39210,6 +40377,15 @@
           }
         }
       },
+      "AttendeeResponse": {
+        "enum": [
+          "needsAction",
+          "accepted",
+          "tentative",
+          "declined",
+          null
+        ]
+      },
       "AudienceOption": {
         "required": [
           "id",
@@ -41715,6 +42891,43 @@
           }
         }
       },
+      "CalendarAccess": {
+        "enum": [
+          "none",
+          "read",
+          "edit",
+          "manage"
+        ],
+        "default": "read"
+      },
+      "CalendarAttendee": {
+        "required": [
+          "userId",
+          "name",
+          "response",
+          "respondedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "response": {
+            "$ref": "#/components/schemas/AttendeeResponse"
+          },
+          "respondedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "CalendarEditScope": {
         "enum": [
           "series",
@@ -41833,6 +43046,107 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "attendees": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CalendarAttendee"
+            }
+          },
+          "externalAttendees": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "reminderMinutes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "myResponse": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttendeeResponse"
+              }
+            ]
+          },
+          "createdBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "calendarName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "calendarColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iCalUid": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -41849,11 +43163,284 @@
           "other"
         ]
       },
+      "CalendarFeedResponse": {
+        "required": [
+          "id",
+          "calendarId",
+          "layer",
+          "name",
+          "createdAt",
+          "lastAccessAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "calendarId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "layer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastAccessAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CalendarImportItem": {
+        "required": [
+          "uid",
+          "title",
+          "start",
+          "end",
+          "allDay",
+          "recurrence",
+          "location",
+          "status",
+          "warning",
+          "existingEventId"
+        ],
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "recurrence": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/CalendarImportStatus"
+          },
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "existingEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CalendarImportPreview": {
+        "required": [
+          "name",
+          "new",
+          "update",
+          "unchanged",
+          "skipped",
+          "items",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "new": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "update": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarImportItem"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CalendarImportRequest": {
+        "required": [
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "uids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "updateExisting": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "CalendarImportResult": {
+        "required": [
+          "created",
+          "updated",
+          "unchanged",
+          "skipped",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CalendarImportStatus": {
+        "enum": [
+          "new",
+          "update",
+          "unchanged",
+          "skipped"
+        ]
+      },
       "CalendarKind": {
         "enum": [
           "shared",
-          "personal"
+          "personal",
+          "crew",
+          "resource"
         ]
+      },
+      "CalendarLayerResponse": {
+        "required": [
+          "key",
+          "name",
+          "color",
+          "hidden",
+          "filter",
+          "available",
+          "canSeeAll",
+          "hint"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "filter": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "canSeeAll": {
+            "type": "boolean"
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "CalendarOccurrence": {
         "required": [
@@ -41984,8 +43571,223 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "myResponse": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttendeeResponse"
+              }
+            ]
+          },
+          "externalAttendeeCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "reminderMinutes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
+      },
+      "CalendarOverlayItem": {
+        "required": [
+          "layer",
+          "id",
+          "title",
+          "subtitle",
+          "day",
+          "start",
+          "end",
+          "allDay",
+          "color",
+          "bauakteId",
+          "bauakteNumber",
+          "bauakteTitle",
+          "address",
+          "crewId",
+          "crewName",
+          "people",
+          "resources",
+          "activity",
+          "kind",
+          "mine",
+          "warnings",
+          "notes"
+        ],
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "bauakteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "crewId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "crewName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonRef"
+            }
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "activity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CalendarOverlayResponse": {
+        "required": [
+          "from",
+          "to",
+          "planningFilter",
+          "planningAvailable",
+          "absencesAvailable",
+          "items",
+          "holidays"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "planningFilter": {
+            "type": "string"
+          },
+          "planningAvailable": {
+            "type": "boolean"
+          },
+          "absencesAvailable": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarOverlayItem"
+            }
+          },
+          "holidays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Holiday"
+            }
+          }
+        }
+      },
+      "CalendarPrincipalType": {
+        "enum": [
+          "user",
+          "role",
+          "crew"
+        ]
       },
       "CalendarResponse": {
         "required": [
@@ -42041,6 +43843,74 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          },
+          "access": {
+            "$ref": "#/components/schemas/CalendarAccess"
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false
+          },
+          "displayColor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "crewId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "restricted": {
+            "type": "boolean",
+            "default": false
+          },
+          "shareCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
+      "CalendarShareEntry": {
+        "required": [
+          "principalType",
+          "principalId",
+          "access"
+        ],
+        "type": "object",
+        "properties": {
+          "principalType": {
+            "$ref": "#/components/schemas/CalendarPrincipalType"
+          },
+          "principalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "access": {
+            "$ref": "#/components/schemas/CalendarAccess"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -45156,6 +47026,24 @@
               {
                 "$ref": "#/components/schemas/BauaktePhase"
               }
+            ]
+          }
+        }
+      },
+      "CreateCalendarFeedRequest": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "layer": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -51508,6 +53396,296 @@
           }
         }
       },
+      "GoogleCalendarLinkRequest": {
+        "required": [
+          "googleCalendarId",
+          "name",
+          "targetCalendarId"
+        ],
+        "type": "object",
+        "properties": {
+          "googleCalendarId": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetCalendarId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/GoogleSyncMode"
+          },
+          "color": {
+            "maxLength": 7,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "GoogleCalendarLinkResponse": {
+        "required": [
+          "id",
+          "googleCalendarId",
+          "name",
+          "targetCalendarId",
+          "targetCalendarName",
+          "mode",
+          "lastSyncAt",
+          "lastError",
+          "imported",
+          "exported"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "googleCalendarId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "targetCalendarId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetCalendarName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/GoogleSyncMode"
+          },
+          "lastSyncAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exported": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GoogleCalendarListEntry": {
+        "required": [
+          "id",
+          "name",
+          "color",
+          "primary",
+          "writable",
+          "linkedCalendarId",
+          "mode"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "writable": {
+            "type": "boolean"
+          },
+          "linkedCalendarId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "mode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleSyncMode"
+              }
+            ]
+          }
+        }
+      },
+      "GoogleCalendarSettingsResponse": {
+        "required": [
+          "configured",
+          "enabled",
+          "clientId",
+          "secretSet",
+          "redirectUri",
+          "connectedUsers"
+        ],
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secretSet": {
+            "type": "boolean"
+          },
+          "redirectUri": {
+            "type": "string"
+          },
+          "connectedUsers": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GoogleCalendarStatus": {
+        "required": [
+          "available",
+          "connected",
+          "email",
+          "connectedAt",
+          "lastSyncAt",
+          "lastError",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "connectedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastSyncAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleCalendarLinkResponse"
+            }
+          }
+        }
+      },
+      "GoogleConnectResponse": {
+        "required": [
+          "authorizationUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "GoogleLinkResult": {
+        "required": [
+          "linkId",
+          "name",
+          "imported",
+          "exported",
+          "deleted",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "linkId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "GoogleSyncMode": {
+        "enum": [
+          "import",
+          "twoWay"
+        ]
+      },
       "GraphConnectionTestResult": {
         "required": [
           "ok",
@@ -56527,6 +58705,9 @@
           "planning": {
             "type": "boolean"
           },
+          "calendar": {
+            "type": "boolean"
+          },
           "machines": {
             "type": "boolean"
           },
@@ -56890,6 +59071,13 @@
           },
           "scope": {
             "$ref": "#/components/schemas/CalendarEditScope"
+          },
+          "expectedVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -57250,7 +59438,8 @@
           "system",
           "chat",
           "work",
-          "absence"
+          "absence",
+          "calendar"
         ]
       },
       "NotificationDelivery": {
@@ -61839,6 +64028,24 @@
           }
         }
       },
+      "RespondCalendarEventRequest": {
+        "required": [
+          "response"
+        ],
+        "type": "object",
+        "properties": {
+          "response": {
+            "$ref": "#/components/schemas/AttendeeResponse"
+          },
+          "comment": {
+            "maxLength": 300,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RestoreProgress": {
         "required": [
           "status",
@@ -63834,6 +66041,65 @@
           },
           "scope": {
             "$ref": "#/components/schemas/CalendarEditScope"
+          },
+          "externalAttendees": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "reminderMinutes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "expectedVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "sendInvitations": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SaveCalendarPreferenceRequest": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "color": {
+            "maxLength": 7,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "filter": {
+            "maxLength": 60,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resetColor": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -63871,6 +66137,38 @@
           "isActive": {
             "type": "boolean",
             "default": true
+          },
+          "crewId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "restricted": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SaveCalendarSharesRequest": {
+        "required": [
+          "shares"
+        ],
+        "type": "object",
+        "properties": {
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarShareEntry"
+            }
           }
         }
       },
@@ -65026,6 +67324,47 @@
             "items": {
               "$ref": "#/components/schemas/FuelReceiptItemRequest"
             }
+          }
+        }
+      },
+      "SaveGoogleCalendarLinksRequest": {
+        "required": [
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoogleCalendarLinkRequest"
+            }
+          }
+        }
+      },
+      "SaveGoogleCalendarSettingsRequest": {
+        "required": [
+          "clientId",
+          "clientSecret",
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "maxLength": 300,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientSecret": {
+            "maxLength": 300,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -74591,6 +76930,12 @@
     },
     {
       "name": "Aufgaben"
+    },
+    {
+      "name": "Kalender (Abonnement)"
+    },
+    {
+      "name": "Kalender: Google"
     },
     {
       "name": "Material"

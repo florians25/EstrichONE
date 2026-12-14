@@ -10,7 +10,7 @@ import { adminPassword, dialogFitIssues, layoutIssues, openSection, signIn } fro
 const pages = [
   '/start', '/tagesuebersicht', '/bauakten', '/bauakten/karte', '/dokumente', '/dokumente?reiter=freigaben', '/benachrichtigungen', '/chat',
   '/anrufe', '/anfragen', '/kunden', '/bestellungen', '/material', '/lieferanten',
-  '/planung/cockpit', '/planung', '/planung/kalender', '/planung/teamplaner', '/planung/arbeitsplan', '/planung/kolonnen', '/planung/geraete',
+  '/planung/cockpit', '/planung', '/kalender', '/planung/teamplaner', '/planung/arbeitsplan', '/planung/kolonnen', '/planung/geraete',
   '/personal', '/personal/urlaub', '/verwaltung', '/verwaltung/stammdaten', '/verwaltung/rollen', '/verwaltung/benutzer', '/verwaltung/nachrichten',
   '/it-center/geraete', '/it-center/helpdesk', '/it-center/helpdesk-einstellungen', '/wissen', '/it-center/meldungen', '/meine-meldungen', '/system/sicherung', '/system/backup-ziele', '/system/archiv', '/system/auslagerung', '/system/e-mail',
   '/system/aktenarchiv', '/system/ueberwachung', '/system/hinweise', '/system/protokoll', '/konto/sicherheit',
@@ -240,7 +240,7 @@ test('Helpdesk-Verlauf: Symbole berühren und überdecken die Einträge nicht, E
  * Helpdesk-Einstellungen mit lesbaren Werten, Kopf der Bauakte mit sichtbarem „Bearbeiten“ und die großen Dialoge
  * (Kennwerte, Bauakte bearbeiten, Neue Bauakte, Was gibt’s Neues) vollständig im Fenster mit sichtbaren Knöpfen.
  */
-const monitorPages = ['/start', '/bauakten', '/kunden', '/planung/cockpit', '/planung', '/planung/kalender', '/planung/teamplaner',
+const monitorPages = ['/start', '/bauakten', '/kunden', '/planung/cockpit', '/planung', '/kalender', '/planung/teamplaner',
   '/it-center/helpdesk', '/it-center/helpdesk-einstellungen', '/system/firmendaten?bereich=benachrichtigungen', '/dokumente', '/personal'];
 for (const [width, height, scale] of [[1536, 740, 1.25], [1680, 930, 1], [1920, 960, 1]] as const) {
   test(`Büromonitore: Seiten und Dialoge bei ${width} × ${height} mit ${scale * 100} %`, async ({ browser }) => {

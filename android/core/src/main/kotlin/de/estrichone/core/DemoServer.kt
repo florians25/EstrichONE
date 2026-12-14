@@ -32,6 +32,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
     private val fuel = DemoFuel()
     private val requests = DemoRequests()
     private val planning = DemoPlanning()
+    private val calendar = DemoCalendar(DemoData.USER_ID)
 
     /** Störungen vorführen (Menü „Demo“). */
     @Volatile var backupDown = false
@@ -123,7 +124,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
                     "createdAt" to ApiDate.format(now.minusSeconds(86_400)), "lastSeenAt" to ApiDate.format(now.minusSeconds(7200)), "current" to false))
             path == "auth/two-factor" -> 200 to json("enabled" to false, "recoveryCodesRemaining" to 0, "requiredByPolicy" to false)
             path == "access/me/permissions" -> 200 to listOf("bauakten.read", "bauakten.create", "bauakten.edit", "notes.write", "files.upload", "work.edit",
-                "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage",
+                "contacts.read", "contacts.edit", "chat.use", "absence.request", "absence.approve", "fuel.record", "planning.read", "planning.manage", "calendar.read", "calendar.edit",
                 "invoices.read", "invoices.assign", "lexware.open", "materials.request", CustomerMailDraft.PERMISSION) + (if (itAgent) listOf("helpdesk.agent") else emptyList())
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
@@ -175,6 +176,7 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             path == "planning/mine" -> 200 to DemoData.myPlanning(LocalDate.parse(query["from"] ?: LocalDate.now(Dates.zone).toString()))
             path.startsWith("planning/dispatch/") -> 200 to DemoData.dispatch(parts.last())
             path == "planning/today" -> 200 to planning.today(query["day"] ?: LocalDate.now(Dates.zone).toString())
+            path.startsWith("calendar/") -> calendar.handle(method, path, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path.startsWith("planning/") -> planning.handle(method, parts, body) ?: problem(404, "NOT_FOUND", "Im Demomodus nicht verfügbar.")
             path == "system/notices" -> 200 to if (maintenance) json("announcements" to emptyList<String>(), "maintenance" to mapOf("active" to true,
                 "message" to "Update auf Version 1.1. EstrichONE ist in Kürze wieder verfügbar.", "startsAt" to ApiDate.format(now.minusSeconds(120)),
@@ -232,6 +234,10 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             val type = op.str("type") ?: ""
             if (type.startsWith("materialRequestLine.")) {
                 requests.apply(type, (op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
+                return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1)
+            }
+            if (type.startsWith("calendarEvent.")) {
+                calendar.apply(type, (op.str("entityId") ?: "").lowercase(), op.obj("payload") ?: JsonObject(emptyMap()))
                 return@map json("opId" to op.str("opId"), "status" to "applied", "version" to 1)
             }
             if (type == "fuelReceipt.create") {
