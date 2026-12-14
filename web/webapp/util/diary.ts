@@ -1,0 +1,219 @@
+/**
+ * Bautagebuch (Tagesdoku) nach VOB/B-Praxis: Abschnitte aus dem Formular „Bautagebuch“ (Verwaltung › Stammdaten), Vorbelegung aus der
+ * Tagesbesetzung (Einsatzplanung), Leistungen aus den Räumen, Texte für Liste und Filter, Auswahl der Elemente für den Bericht.
+ * Reine Logik ohne UI5, damit sie getestet werden kann.
+ */
+import type { FormSchema, SchemaField } from "./formSchema";
+
+export interface DiaryStaff { userId?: string | null; name: string; hours?: number | null; role?: string | null }
+export interface DiaryWork { roomId?: string | null; room: string; areaSquareMeters?: number | null; screedType?: string | null; thicknessMm?: number | null; note?: string | null }
+export interface DiaryDelivery { material: string; quantity?: number | null; unit?: string | null; supplier?: string | null; deliveryNote?: string | null; fileId?: string | null }
+
+export type DiaryPrecipitation = "none" | "light" | "moderate" | "heavy";
+export type DiaryWind = "calm" | "light" | "strong" | "storm";
+
+export const precipitationNames: Record<DiaryPrecipitation, string> = { none: "kein", light: "leicht", moderate: "mäßig", heavy: "stark" };
+export const windNames: Record<DiaryWind, string> = { calm: "windstill", light: "schwach", strong: "stark", storm: "Sturm" };
+
+/** Standardabschnitte des Bautagebuchs (Schlüssel wie im Formular, Typ „section“) in der Vorgabe-Reihenfolge. */
+export const DIARY_SECTIONS: { key: string; label: string; help?: string }[] = [
+	{ key: "weather", label: "Wetter", help: "Wetterlage, Temperatur morgens und mittags, Niederschlag, Wind" },
+	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
+	{ key: "staff", label: "Personal vor Ort", help: "Aus der Tagesbesetzung vorbelegt, Stunden änderbar" },
+	{ key: "equipment", label: "Geräte und Fahrzeuge" },
+	{ key: "work", label: "Ausgeführte Leistungen", help: "Räume und Flächen mit m², Estrichart und Dicke" },
+	{ key: "deliveries", label: "Materialeingang und Lieferscheine" },
+	{ key: "text", label: "Tagesbericht", help: "Was wurde gemacht? Freier Text, Diktat möglich" },
+	{ key: "hindrances", label: "Behinderungen und Bedenken", help: "Mit Kennzeichen für die Behinderungsanzeige nach § 6 VOB/B" },
+	{ key: "incidents", label: "Besondere Vorkommnisse" },
+	{ key: "instructions", label: "Anordnungen des Auftraggebers" },
+	{ key: "visitors", label: "Besucher" },
+	{ key: "media", label: "Fotos, Videos und Sprachnotizen" },
+	{ key: "signature", label: "Unterschrift Bauleiter" },
+];
+
+export interface DiaryFormGroup { key: string; label: string; fields: SchemaField[] }
+
+/**
+ * Sichtbare Gruppen und Felder für eine Bauakte: aktive Felder, die für ihre Objektart gelten. Ohne Formular (älterer Server)
+ * alle Standardabschnitte in der Vorgabe-Reihenfolge. Gruppen ohne sichtbares Feld entfallen.
+ */
+export function diaryLayout(schema: FormSchema | null | undefined, objectType: string | null | undefined): DiaryFormGroup[] {
+	if (!schema?.groups?.length) {
+		return [{ key: "tag", label: "Bautagebuch", fields: DIARY_SECTIONS.map((s) => ({ key: s.key, label: s.label, type: "section", path: "", builtin: true, help: s.help ?? null })) }];
+	}
+	return schema.groups.map((g) => ({
+		key: g.key, label: g.label,
+		fields: g.fields.filter((f) => !f.inactive && (!f.objectTypes?.length || (!!objectType && f.objectTypes.includes(objectType)))),
+	})).filter((g) => g.fields.length > 0);
+}
+
+/** Sichtbare Standardabschnitte (Schlüssel). */
+export function visibleSections(layout: DiaryFormGroup[]): Set<string> {
+	return new Set(layout.flatMap((g) => g.fields.filter((f) => f.type === "section").map((f) => f.key)));
+}
+
+/** „07:00:00“ bzw. „07:00“ in Minuten. */
+function minutes(time: string | null | undefined): number | null {
+	const m = /^(\d{1,2}):(\d{2})/.exec(time ?? "");
+	return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** Arbeitsstunden aus Beginn und Ende, abzüglich Pause nach ArbZG (über 6 Std. 30 Min., über 9 Std. 45 Min.), auf Viertelstunden. */
+export function workHours(start: string | null | undefined, end: string | null | undefined): number | null {
+	const a = minutes(start);
+	const b = minutes(end);
+	if (a === null || b === null || b <= a) return null;
+	const total = b - a;
+	const pause = total > 9 * 60 ? 45 : total > 6 * 60 ? 30 : 0;
+	return Math.round(((total - pause) / 60) * 4) / 4;
+}
+
+export interface PlannedAssignment {
+	day: string; bauakteId: string; startTime: string | null; endTime?: string | null; crewName: string | null;
+	people: { id: string; name: string }[]; resources: { id: string; name: string; kind?: string }[];
+}
+
+export interface DiaryPrefill { staff: DiaryStaff[]; equipment: string[]; crew: string | null; startTime: string | null; endTime: string | null }
+
+/**
+ * Vorbelegung aus der Einsatzplanung für Tag und Bauakte: Personen der Tagesbesetzung (ohne Doppelte) mit Stunden aus Beginn und Ende,
+ * eingeteilte Fahrzeuge, Pumpen und Maschinen, Kolonne und früheste bzw. späteste Uhrzeit.
+ */
+export function prefillFromPlanning(assignments: PlannedAssignment[], day: string, bauakteId: string): DiaryPrefill {
+	const today = assignments.filter((a) => a.day === day && a.bauakteId === bauakteId)
+		.sort((a, b) => (a.startTime ?? "99").localeCompare(b.startTime ?? "99"));
+	const starts = today.map((a) => a.startTime).filter((t): t is string => !!t).sort();
+	const ends = today.map((a) => a.endTime).filter((t): t is string => !!t).sort();
+	const startTime = starts[0] ?? null;
+	const endTime = ends[ends.length - 1] ?? null;
+	const hours = workHours(startTime, endTime);
+	const staff: DiaryStaff[] = [];
+	for (const a of today) {
+		for (const p of a.people) {
+			if (!staff.some((s) => s.userId === p.id)) staff.push({ userId: p.id, name: p.name, hours, role: null });
+		}
+	}
+	const equipment = [...new Set(today.flatMap((a) => a.resources.map((r) => r.name)))];
+	return { staff, equipment, crew: today.find((a) => a.crewName)?.crewName ?? null, startTime, endTime };
+}
+
+export interface RoomLike { id: string; name: string; floor: string | null; areaSquareMeters: number | null; screedTypeName: string | null; thicknessMillimeters: number | null }
+
+/** Leistung aus einem Raum der Bauakte: Bezeichnung mit Geschoss, Fläche, Estrichart und Dicke. */
+export function workFromRoom(room: RoomLike): DiaryWork {
+	return {
+		roomId: room.id, room: [room.name, room.floor].filter(Boolean).join(" "), areaSquareMeters: room.areaSquareMeters,
+		screedType: room.screedTypeName, thicknessMm: room.thicknessMillimeters, note: null,
+	};
+}
+
+export interface DiaryEntryLike {
+	text: string; staff?: DiaryStaff[] | null; work?: DiaryWork[] | null; deliveries?: DiaryDelivery[] | null; equipment?: string[] | null;
+	hindrances?: string | null; hindranceNotice?: boolean; concerns?: string | null; incidents?: string | null; instructions?: string | null;
+	visitors?: string | null; workersPresent?: number | null; temperatureNoonCelsius?: number | null; precipitation?: DiaryPrecipitation | null;
+	wind?: DiaryWind | null; values?: Record<string, unknown> | null; hasSignature?: boolean; signedByName?: string | null;
+}
+
+const number = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 2 });
+
+/** Kurzinfo der Zeile: Personal mit Stunden, ausgeführte Fläche, Lieferungen. */
+export function diaryFacts(e: DiaryEntryLike): string[] {
+	const facts: string[] = [];
+	const staff = e.staff ?? [];
+	if (staff.length) {
+		const hours = staff.reduce((sum, s) => sum + (s.hours ?? 0), 0);
+		facts.push(`${staff.length === 1 ? "1 Person" : `${staff.length} Personen`}${hours > 0 ? `, ${number(hours)} Std.` : ""}`);
+	} else if (e.workersPresent) {
+		facts.push(`${e.workersPresent === 1 ? "1 Person" : `${e.workersPresent} Personen`} vor Ort`);
+	}
+	const area = (e.work ?? []).reduce((sum, w) => sum + (w.areaSquareMeters ?? 0), 0);
+	if (area > 0) facts.push(`${number(area)} m² ausgeführt`);
+	else if (e.work?.length) facts.push(e.work.length === 1 ? "1 Leistung" : `${e.work.length} Leistungen`);
+	if (e.deliveries?.length) facts.push(e.deliveries.length === 1 ? "1 Lieferung" : `${e.deliveries.length} Lieferungen`);
+	if (e.equipment?.length) facts.push(e.equipment.length === 1 ? "1 Gerät" : `${e.equipment.length} Geräte`);
+	return facts;
+}
+
+/** Behinderung oder Bedenken vermerkt? */
+export function hasHindrance(e: DiaryEntryLike): boolean {
+	return !!e.hindrances || !!e.concerns || !!e.hindranceNotice;
+}
+
+/** Suchtext für die Filterzeile (alle Texte und Namen des Tages). */
+export function diarySearchText(e: DiaryEntryLike): string {
+	return [e.text, e.hindrances, e.concerns, e.incidents, e.instructions, e.visitors, ...(e.staff ?? []).map((s) => s.name),
+		...(e.work ?? []).map((w) => w.room), ...(e.deliveries ?? []).map((d) => `${d.material} ${d.deliveryNote ?? ""} ${d.supplier ?? ""}`), ...(e.equipment ?? [])]
+		.filter(Boolean).join(" ").toLowerCase();
+}
+
+/** Elemente des Bautagebuch-Berichts (Schlüssel wie beim Server) mit Beschriftung im Druckdialog. */
+export const REPORT_PARTS: { key: string; label: string }[] = [
+	{ key: "weather", label: "Wetter" },
+	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
+	{ key: "staff", label: "Personal vor Ort" },
+	{ key: "equipment", label: "Geräte und Fahrzeuge" },
+	{ key: "work", label: "Ausgeführte Leistungen" },
+	{ key: "deliveries", label: "Materialeingang und Lieferscheine" },
+	{ key: "values", label: "Baustellenwerte (eigene Felder)" },
+	{ key: "text", label: "Tagesbericht" },
+	{ key: "hindrances", label: "Behinderungen und Bedenken" },
+	{ key: "incidents", label: "Besondere Vorkommnisse" },
+	{ key: "instructions", label: "Anordnungen des Auftraggebers" },
+	{ key: "visitors", label: "Besucher" },
+	{ key: "photos", label: "Fotos und Videos" },
+	{ key: "signature", label: "Unterschrift Bauleiter" },
+	{ key: "summary", label: "Übersicht mit Summen (bei Zeiträumen)" },
+];
+
+/** Schnellauswahl im Druckdialog. */
+export const REPORT_PRESETS: Record<string, { label: string; parts: string[] }> = {
+	all: { label: "Alles", parts: REPORT_PARTS.map((p) => p.key) },
+	staffWork: { label: "Nur Personal und Leistungen", parts: ["worktime", "staff", "work", "summary"] },
+	noPhotos: { label: "Alles ohne Fotos", parts: REPORT_PARTS.map((p) => p.key).filter((k) => k !== "photos") },
+};
+
+export interface ReportRequest { kind: "tagebuch" | "behinderungen"; from?: string | null; to?: string | null; parts: string[]; pagePerDay?: boolean; store?: boolean }
+
+/** Adresse des Berichts (relativ zu /api/v1). Alle Elemente: ohne „parts“ (Server nimmt alle). */
+export function reportPath(bauakteId: string, r: ReportRequest): string {
+	const q = new URLSearchParams();
+	if (r.kind === "behinderungen") q.set("kind", "behinderungen");
+	if (r.from) q.set("from", r.from);
+	if (r.to) q.set("to", r.to);
+	if (r.kind === "tagebuch" && r.parts.length < REPORT_PARTS.length) q.set("parts", r.parts.join(","));
+	if (r.pagePerDay) q.set("pagePerDay", "true");
+	if (r.store) q.set("store", "true");
+	const query = q.toString();
+	return `bauakten/${bauakteId}/diary/report.pdf${query ? `?${query}` : ""}`;
+}
+
+/** Wert eines eigenen Feldes lesbar (Liste, Bericht in der Web-Anzeige). */
+export function customValueText(field: SchemaField, value: unknown, lists: FormSchema["lists"] | undefined): string | null {
+	if (value === null || value === undefined || value === "") return null;
+	if (typeof value === "boolean") return value ? "ja" : "nein";
+	if (Array.isArray(value)) return value.length === 0 ? null : value.length === 1 ? "1 Foto" : `${value.length} Fotos`;
+	if (typeof value === "number") return `${number(value)}${field.unit ? ` ${field.unit}` : ""}`;
+	const text = String(value);
+	if (field.type === "select" && field.list) return lists?.[field.list]?.find((o) => o.key === text)?.label ?? text;
+	if (field.type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(text)) return `${text.slice(8, 10)}.${text.slice(5, 7)}.${text.slice(0, 4)}`;
+	if (field.type === "time") return `${text.slice(0, 5)} Uhr`;
+	return `${text}${field.unit ? ` ${field.unit}` : ""}`;
+}
+
+/** Pflichtfelder ohne Wert (eigene Felder und die Standardabschnitte Wetter, Tagesbericht, Personal, Leistungen). */
+export function missingRequired(layout: DiaryFormGroup[], entry: DiaryEntryLike & { weather?: string | null }): string[] {
+	const missing: string[] = [];
+	for (const f of layout.flatMap((g) => g.fields).filter((x) => x.required)) {
+		if (f.type === "section") {
+			const empty = f.key === "weather" ? !entry.weather : f.key === "text" ? !entry.text?.trim() : f.key === "staff" ? !(entry.staff ?? []).length
+				: f.key === "work" ? !(entry.work ?? []).length : f.key === "deliveries" ? !(entry.deliveries ?? []).length
+				: f.key === "equipment" ? !(entry.equipment ?? []).length : f.key === "signature" ? !entry.hasSignature : false;
+			if (empty) missing.push(f.label);
+			continue;
+		}
+		const v = entry.values?.[f.key];
+		if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) missing.push(f.label);
+	}
+	return missing;
+}

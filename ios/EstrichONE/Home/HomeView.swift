@@ -29,6 +29,8 @@ struct HomeView: View {
     @State private var dispatch: DispatchData.Day?
     /// Recht zur Planung (`planning.manage`, zuletzt bekannter Stand): „Disposition heute“ oben statt „Wer fährt wohin“ unten.
     @State private var canPlan = false
+    /// „Mitarbeiter einplanen“ (Planer): Personen in wenigen Tipps auf eine Baustelle planen.
+    @State private var quickStaffing = false
     /// Tagesplan für „Disposition heute“ (nur Planer).
     @State private var todayPlan: DayPlan?
     @State private var todayPlanLoaded = false
@@ -186,6 +188,14 @@ struct HomeView: View {
                     try? await Task.sleep(for: .milliseconds(450))
                     materialFor = bauakte
                 }
+            }
+        }
+        .sheet(isPresented: $quickStaffing) {
+            StaffingQuickSheet { message in
+                quickStaffing = false
+                guard let message else { return }
+                toast = message
+                Task { await reload() }
             }
         }
         .confirmationDialog(visitProposal?.title ?? "", isPresented: Binding(get: { visitProposal != nil }, set: { if !$0 { visitProposal = nil } }),
@@ -736,11 +746,7 @@ struct HomeView: View {
                     }
                 }
                 if !plan.free.isEmpty {
-                    LabeledContent("Ohne Einsatz") {
-                        Text(plan.free.map(\.name).joined(separator: ", "))
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .font(.subheadline)
+                    ValueRow("Ohne Einsatz", value: plan.free.map(\.name).joined(separator: ", "), symbol: "person.badge.clock")
                 }
             } header: {
                 Text("Alle Einsätze heute")
@@ -751,8 +757,16 @@ struct HomeView: View {
         }
     }
 
-    /// Personen je Tag den Einsätzen zuteilen (Tagesbesetzung).
+    /// Mitarbeiter einplanen (Schnellblatt) und Personen je Tag den Einsätzen zuteilen (Tagesbesetzung).
+    @ViewBuilder
     private var staffingLink: some View {
+        Button { quickStaffing = true } label: {
+            Label("Mitarbeiter einplanen", systemImage: "person.badge.plus")
+                .font(Typo.bodyStrong)
+                .foregroundStyle(Theme.accent)
+        }
+        .accessibilityHint("Mitarbeiter auf eine Baustelle planen, auch für mehrere Tage")
+        .accessibilityIdentifier("staffingQuickTile")
         NavigationLink(value: HomeRoute.staffing(CalendarDay.string(.now))) {
             Label("Besetzung planen", systemImage: "person.2.badge.gearshape")
         }

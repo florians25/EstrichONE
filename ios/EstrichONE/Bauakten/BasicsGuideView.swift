@@ -878,7 +878,7 @@ struct QuickFieldEditView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .fullEditSheet()
     }
 
     private func save() async {

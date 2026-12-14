@@ -29,6 +29,8 @@ struct DispatchView: View {
     @State private var releasing = false
     /// Verfügbare Breite: ab etwa iPad-Hochformat Kolonnen als Karten nebeneinander.
     @State private var width: CGFloat = 0
+    /// „Mitarbeiter einplanen“: Personen in wenigen Tipps auf eine Baustelle planen.
+    @State private var quickStaffing = false
 
     /// Breite Darstellung (iPad): Kolonnen als Raster; zum Sortieren wieder die Liste (Ziehen nur dort).
     private var usesBoard: Bool { sizeClass == .regular && width >= 680 && !editMode.isEditing && plan != nil }
@@ -54,6 +56,11 @@ struct DispatchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if plan?.canPlan == true {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { quickStaffing = true } label: { Label("Einplanen", systemImage: "person.badge.plus") }
+                        .accessibilityLabel("Mitarbeiter einplanen")
+                        .accessibilityIdentifier("dispatchQuickStaffButton")
+                }
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink(value: HomeRoute.staffing(dayText)) {
                         Label("Tagesbesetzung", systemImage: "person.2.badge.gearshape")
@@ -86,6 +93,14 @@ struct DispatchView: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showsPending) { PendingPlanChangesView(entries: $pending, outbox: outbox) }
+        .sheet(isPresented: $quickStaffing) {
+            StaffingQuickSheet(initialDay: day) { message in
+                quickStaffing = false
+                guard let message else { return }
+                toast = message
+                Task { await load() }
+            }
+        }
         .confirmationDialog("Aus dem Plan nehmen?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
                             titleVisibility: .visible, presenting: removing) { stop in
             Button("„\(stop.title)“ entfernen", role: .destructive) {
@@ -395,20 +410,13 @@ struct DispatchView: View {
     private func peopleSection(_ plan: DayPlan) -> some View {
         if !plan.free.isEmpty || !plan.absent.isEmpty {
             Section {
+                // Namen unter der Bezeichnung, linksbündig umbrochen (`ValueRow`).
                 if !plan.free.isEmpty {
-                    LabeledContent {
-                        Text(plan.free.map(\.name).joined(separator: ", ")).multilineTextAlignment(.trailing)
-                    } label: {
-                        Label("Frei", systemImage: "person.badge.clock")
-                    }
+                    ValueRow("Frei", value: plan.free.map(\.name).joined(separator: ", "), symbol: "person.badge.clock")
                 }
                 if !plan.absent.isEmpty {
-                    LabeledContent {
-                        Text(plan.absent.map { "\($0.name) (\($0.absenceNote ?? "abwesend"))" }.joined(separator: ", "))
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        Label("Abwesend", systemImage: "person.fill.xmark")
-                    }
+                    ValueRow("Abwesend", value: plan.absent.map { "\($0.name) (\($0.absenceNote ?? "abwesend"))" }.joined(separator: ", "),
+                             symbol: "person.fill.xmark")
                 }
             } header: {
                 Text("Mitarbeiter")
@@ -546,6 +554,7 @@ struct DispatchView: View {
         case .nextFreeDay: "Auf den nächsten freien Tag gelegt"
         case .swapCrews: "Kolonnen getauscht"
         case .staff: "Besetzung geändert"
+        case .staffNew: "Eingeplant"
         }
     }
 

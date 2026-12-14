@@ -189,16 +189,23 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
                 item { SectionHeader("Kontakt") }
                 item {
                     SectionCard {
+                        // Art oben, Nummer bzw. Adresse darunter wie alle Angaben in Detailansichten (ValueRow).
                         c.phones.forEachIndexed { index, p ->
-                            if (index > 0) RowDivider()
-                            RowItem(p.number, icon = if (p.kind == ContactPhoneKind.Mobile) Icons.Filled.Smartphone else Icons.Filled.Phone,
-                                subtitle = listOfNotNull(p.kind.label, p.label).joinToString(", "), onClick = { Links.call(context, p.number) })
+                            if (index > 0) RowDivider(56.dp)
+                            ValueRow(listOfNotNull(p.kind.label, p.label).joinToString(", "), p.number,
+                                icon = if (p.kind == ContactPhoneKind.Mobile) Icons.Filled.Smartphone else Icons.Filled.Phone,
+                                valueColor = MaterialTheme.colorScheme.primary, onClick = { Links.call(context, p.number) }, onClickLabel = "Anrufen")
                         }
-                        c.emails.forEach { e ->
-                            RowDivider()
-                            RowItem(e.address, icon = Icons.Filled.Email, subtitle = e.label ?: "E-Mail", onClick = { Links.mail(context, e.address) })
+                        c.emails.forEachIndexed { index, e ->
+                            if (index > 0 || c.phones.isNotEmpty()) RowDivider(56.dp)
+                            ValueRow(e.label ?: "E-Mail", e.address, icon = Icons.Filled.Email, valueColor = MaterialTheme.colorScheme.primary,
+                                onClick = { Links.mail(context, e.address) }, onClickLabel = "E-Mail schreiben")
                         }
-                        c.website?.let { w -> RowDivider(); RowItem(w, icon = Icons.Filled.Language, subtitle = "Webseite", onClick = { Links.web(context, w) }) }
+                        c.website?.let { w ->
+                            if (c.phones.isNotEmpty() || c.emails.isNotEmpty()) RowDivider(56.dp)
+                            ValueRow("Webseite", w, icon = Icons.Filled.Language, valueColor = MaterialTheme.colorScheme.primary,
+                                onClick = { Links.web(context, w) }, onClickLabel = "Webseite öffnen")
+                        }
                     }
                 }
             }
@@ -208,7 +215,9 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
                 item { SectionHeader("Anschrift") }
                 item {
                     SectionCard {
-                        c.addressLine?.let { address -> RowItem(address, icon = Icons.Outlined.Place, onClick = { Links.route(context, address) }) }
+                        c.addressLine?.let { address ->
+                            ValueRow("Anschrift", address, icon = Icons.Outlined.Place, onClick = { Links.route(context, address) }, onClickLabel = "Route")
+                        }
                         if (editAddress) {
                             if (c.addressLine != null) RowDivider()
                             RowItem(if (c.addressLine == null) "Anschrift ergänzen" else "Anschrift bearbeiten", icon = Icons.Filled.Edit,
@@ -225,7 +234,7 @@ fun CustomerScreen(id: String, showBack: Boolean = true) {
             }
             c.notes?.takeIf { it.isNotBlank() }?.let { notes ->
                 item { SectionHeader("Notiz") }
-                item { SectionCard { RowItem(notes, icon = Icons.AutoMirrored.Outlined.StickyNote2) } }
+                item { SectionCard { ValueRow("Notiz", notes, icon = Icons.AutoMirrored.Outlined.StickyNote2) } }
             }
             item { SectionHeader("Bauakten (${bauakten.size})") }
             item {

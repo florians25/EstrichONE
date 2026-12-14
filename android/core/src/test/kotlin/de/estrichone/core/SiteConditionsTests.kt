@@ -76,8 +76,8 @@ class SiteConditionLinesTests {
         val json = """{"buildingAccess":" Schlüssel beim Nachbarn ","semiTrailerAccess":false,"semiTrailerNote":"Zufahrt nur bis 7,5 t",
             "mixingSite":"Hofeinfahrt links","waterOnSite":true,"waterOnSiteLocation":"Außenhahn Garage","powerOnSite":true,
             "powerOnSiteLocation":"Baustromverteiler Einfahrt","residualSand":"bigPack","desiredDate":"2027-03-15"}"""
-        assertEquals(listOf("Zugang zum Gebäude: Schlüssel beim Nachbarn", "Anlieferung: kein Sattelzug, Zufahrt nur bis 7,5 t", "Mischplatz: Hofeinfahrt links",
-            "Wasser vor Ort: ja, Außenhahn Garage", "Strom vor Ort: ja, Baustromverteiler Einfahrt", "Restsand: BigPack"), texts(json))
+        assertEquals(listOf("Zugang zum Gebäude: Schlüssel beim Nachbarn", "Anlieferung: Kein Sattelzug, Zufahrt nur bis 7,5 t", "Mischplatz: Hofeinfahrt links",
+            "Wasser vor Ort: Ja, Außenhahn Garage", "Strom vor Ort: Ja, Baustromverteiler Einfahrt", "Restsand: BigPack"), texts(json))
         assertEquals("15.03.2027", SiteConditionLines.desiredDateText(project(json)))
         assertEquals(listOf("Zugang zum Gebäude", "Wasser vor Ort", "Strom vor Ort", "Restsand"),
             SiteConditionLines.lines(project(json)).filter { it.key in SiteConditionLines.CREW_KEYS }.map { it.label })
@@ -87,9 +87,9 @@ class SiteConditionLinesTests {
     @DisplayName("Werteliste, Fotos ohne Text und „nicht erfasst“ nur, wenn sonst etwas erfasst ist")
     fun missingAndLists() {
         val lists = ValueLists(listOf(ValueListItem("residualSand", "silo", "Silo", null, 0, true)))
-        assertEquals(listOf("Anlieferung: Sattelzug möglich", "Mischplatz: 2 Fotos", "Wasser vor Ort: nicht erfasst", "Strom vor Ort: nicht erfasst", "Restsand: Silo"),
+        assertEquals(listOf("Anlieferung: Sattelzug möglich", "Mischplatz: 2 Fotos", "Wasser vor Ort: Nicht erfasst", "Strom vor Ort: Nicht erfasst", "Restsand: Silo"),
             texts("""{"semiTrailerAccess":true,"mixingSitePhotoIds":["a","b"],"residualSand":"silo"}""", lists))
-        assertEquals(listOf("Wasser vor Ort: nicht erfasst", "Strom vor Ort: nein"), texts("""{"powerOnSite":false}"""))
+        assertEquals(listOf("Wasser vor Ort: Nicht erfasst", "Strom vor Ort: Nein"), texts("""{"powerOnSite":false}"""))
         assertEquals(emptyList<String>(), texts("""{"screedType":"ct","waterOnSiteLocation":"  "}"""))
         assertNull(SiteConditionLines.desiredDateText(project("{}")))
     }

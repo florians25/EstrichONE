@@ -172,6 +172,7 @@ struct BauakteActionHost: ViewModifier {
             }
             .sheet(item: Binding(get: { action?.isFullScreen == false ? action : nil }, set: { action = $0 })) { current in
                 form(current)
+                    .fullEditSheet()
             }
     }
 
