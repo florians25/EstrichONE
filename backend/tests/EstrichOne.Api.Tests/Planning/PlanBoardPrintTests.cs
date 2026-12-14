@@ -238,10 +238,11 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
         var timeline = await PdfAsync(office, "/api/v1/planning/timeline.pdf?from=2026-12-09&days=5&group=crews", "r137-wochenplan-api");
         using (var document = PdfDocument.Open(timeline))
         {
-            document.NumberOfPages.ShouldBe(6);
+            // Viele Personen: ein Tag darf auf eine Folgeseite laufen (Tabellenkopf und Besetzung wiederholen sich).
+            document.NumberOfPages.ShouldBeGreaterThanOrEqualTo(6);
             document.GetPage(1).Height.ShouldBeGreaterThan(document.GetPage(1).Width);
             document.GetPage(1).Text.ShouldContain("Wochenplan");
-            document.GetPage(6).Text.ShouldContain("Wochenübersicht");
+            document.GetPage(document.NumberOfPages).Text.ShouldContain("Wochenübersicht");
         }
 
         using (var invalid = await office.GetAsync(new Uri("/api/v1/planning/timeline.pdf?days=3", UriKind.Relative), Ct))
