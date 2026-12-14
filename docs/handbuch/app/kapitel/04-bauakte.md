@@ -616,6 +616,26 @@ dass noch nicht übertragene Zeilen fehlen.
 - **Bauakte als PDF** lädt die vollständige Bauakte als PDF vom Server (nur mit Verbindung) und zeigt sie in der
   Vorschau, von wo aus Sie sie teilen können.
 
+## Per E-Mail senden {#per-e-mail}
+
+Protokolle und Dokumente schicken Sie direkt aus der App an den Kunden und die Beteiligten, über das E-Mail-Konto der
+Firma und mit Ihrer Signatur, genau wie im Büro. Dafür brauchen Sie das Recht **E-Mails an Kunden senden** und eine
+Verbindung zum Server; ohne Netz zeigt das Blatt **Keine Verbindung** mit **Erneut versuchen**, es wird nichts
+vorgemerkt.
+
+![Per E-Mail senden](../bilder/iphone-bauakte-email.jpg "Empfänger, Vorlage und Anhänge"){rechts}
+
+- **Ganze Bauakte**: **…** oben rechts → **Per E-Mail senden**.
+- **Ein Dokument**: Dokument lange drücken → **Per E-Mail senden**; es ist als Anhang vorgewählt.
+- **Abnahmeprotokoll**: in **Protokolle** die Abnahme lange drücken → **Per E-Mail senden**.
+
+Im Blatt wählen Sie die **Empfänger** (der Kunde ist vorausgewählt, darunter Ansprechpartner und Beteiligte mit
+E-Mail-Adresse) und tragen bei Bedarf **Weitere Adressen** ein, getrennt durch Komma. Die **Vorlage** füllt Betreff und
+Text mit Anrede und Bauvorhaben; beides lässt sich ändern. Unter den Anhängen stehen alle Dokumente der Bauakte sowie
+**Bauakte als PDF** und **Bautagebuch-Bericht**, die der Server beim Senden frisch erzeugt. **Kopie an mich** schickt
+Ihnen eine Blindkopie. **Senden** übergibt die E-Mail dem Server; sie erscheint mit Status im Verlauf der Bauakte.
+Ist im Büro kein E-Mail-Konto eingerichtet, sagt das Blatt das und bietet kein **Senden** an.
+
 ## Nur ansehen oder bearbeiten {#beteiligter}
 
 Alle sehen alle Bauakten. **Auf dem Gerät** liegen aber nur die Bauakten, denen Sie **zugeteilt** sind: als

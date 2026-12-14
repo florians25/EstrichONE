@@ -401,6 +401,8 @@ Frühere Fassungen bleiben unverändert erhalten.
 - **Umbenennen …**, **Löschen** (nur mit Recht „Fotos, Videos und Dokumente löschen“).
 - **Archivnachweis …**: zeigt, ob und wann das Dokument revisionssicher archiviert wurde.
 - **Neuer Unterordner**: eigene Ordner innerhalb einer Dokumentart.
+- **Per E-Mail senden**: markierte Dokumente oder das Menü der Zeile öffnen den Dialog **Per E-Mail senden** mit den
+  Dokumenten als Anhang (siehe [E-Mail an Kunde und Beteiligte](#kundenmail)).
 
 ### Freigaben (Genehmigungen) {#freigaben}
 
@@ -591,6 +593,35 @@ Unter **Einsätze** sehen Sie alle geplanten Einsätze der Baustelle mit Tag, Ze
 - **Neue Notiz**: Text schreiben, optional **Textbaustein einfügen**, einfärben (Gelb, Rot, Grün, Blau) und
   **Anheften**, angeheftete Notizen erscheinen auch in der Übersicht. <kbd>Strg</kbd> + <kbd>Enter</kbd> speichert.
 - **Mit Systemänderungen** zeigt den vollständigen Verlauf, **Nur Notizen** blendet die Systemeinträge aus.
+
+## E-Mail an Kunde und Beteiligte {#kundenmail}
+
+Protokolle, Dokumente und Nachrichten senden Sie direkt aus EstrichONE an den Kunden und die Beteiligten, über das
+E-Mail-Konto der Firma und mit Ihrer Signatur. Voraussetzung: Ein E-Mail-Konto ist eingerichtet (siehe
+[E-Mail](#e-mail)) und Sie haben das Recht **E-Mails an Kunden senden** (ab Werk für Büro und Bauleitung).
+
+Sie öffnen den Dialog über **…** → **Per E-Mail senden …** in der Bauakte, über **E-Mail senden** in **Notizen &
+Verlauf**, über die Dokumente (siehe oben) oder auf der Kundenseite über **E-Mail**.
+
+![Per E-Mail senden](bilder/bauakte-email.png "Dialog Per E-Mail senden mit Empfängern, Vorlage und Anhängen")
+
+1. **An**: Vorgeschlagen sind die E-Mail-Adressen des Kunden, seiner Ansprechpartner, des Ansprechpartners auf der
+   Baustelle und der Beteiligten; der Kunde ist vorausgewählt. Weitere Adressen tippen Sie ein und übernehmen sie mit
+   <kbd>Enter</kbd>. **Kopie (Cc)** für weitere Empfänger, die mitlesen sollen.
+2. **Vorlage**: **Unterlagen zum Bauvorhaben** (Standard), **Nachricht zum Bauvorhaben** oder **Protokoll**. Betreff
+   und Text kommen mit Anrede, Bauvorhaben und Baustelle aus der Vorlage und lassen sich frei ändern. Die Vorlagen pflegt
+   die Verwaltung unter **E-Mail** → **Vorlagen**.
+3. **Anhänge**: alle Dokumente der Bauakte (jeweils die aktuelle Fassung) sowie unter **Neu erzeugen** die **Bauakte als
+   PDF** (mit Anlageprotokoll und Fotos) und der **Bautagebuch-Bericht**, die beim Senden frisch erzeugt und unter
+   **Berichte** abgelegt werden. Der Platzhalter
+   `{{dokumente}}` im Text wird durch die Liste der Anhänge ersetzt. Zusammen höchstens 20 MB.
+4. Optional **Kopie an mich** (Blindkopie) und **Antworten an mich statt an das Postfach**.
+5. **Vorschau** zeigt die E-Mail so, wie der Kunde sie erhält, mit Signatur. **Senden** stellt sie in den Versand.
+
+Jede E-Mail steht im **Verlauf** der Bauakte (wer, an wen, Betreff, Anhänge) und unter **Notizen & Verlauf** im Bereich
+**E-Mails** mit Status: **Wird gesendet**, **Gesendet**, **Fehlgeschlagen** (mit Grund) oder **Nicht gesendet**.
+Fehlgeschlagene E-Mails senden Sie dort mit **Erneut senden**. Ist kein E-Mail-Konto eingerichtet, weist der Dialog
+darauf hin und es wird nichts verschickt.
 
 ## Lexware Office in der Bauakte
 
