@@ -115,6 +115,7 @@ public sealed class AccessLetterService(IPdfBranding branding, IMailService mail
         var hint = section.AddParagraph("Bitte vertraulich aufbewahren und das Passwort nicht weitergeben.");
         hint.Format.SpaceBefore = Unit.FromMillimeter(5);
         PdfReport.AddClosing(section, company, null);
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 

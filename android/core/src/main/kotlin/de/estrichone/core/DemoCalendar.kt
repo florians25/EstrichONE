@@ -31,7 +31,7 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         val base = today()
         fun at(offset: Long, hour: Int, minute: Int = 0): LocalDateTime = base.plusDays(offset).atTime(hour, minute)
         // Heute: fünf Termine zur selben Zeit, dazu die Messe ganztägig über zwei Tage.
-        add(1, "Baubesprechung Neubau Kita", at(0, 8), at(0, 9, 30), 2, location = "Baustelle Kita Sonnenhof")
+        add(1, "Baubesprechung Neubau Kita", at(0, 8), at(0, 10), 2, location = "Baustelle Kita Sonnenhof")
         add(2, "Aufmaß Hallenboden", at(0, 8, 30), at(0, 10), 1, location = "Gewerbering 3, Ergolding")
         add(3, "Kundentermin Musterhaus", at(0, 9), at(0, 10), 3, location = "Musterstraße 12, Landshut", response = "needsAction")
         add(4, "Lieferung Fließestrich", at(0, 9), at(0, 11), 5)

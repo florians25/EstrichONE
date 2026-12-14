@@ -39,6 +39,12 @@ struct CalendarView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var chosenMode: Mode?
     @State private var focus = CalendarGrid.calendar.startOfDay(for: .now)
+
+    /// Übersicht: im laufenden Monat ab heute (wie im Google Kalender), sonst ab dem Monatsersten.
+    private var agendaStart: Date {
+        calendar.isDate(focus, equalTo: .now, toGranularity: .month)
+            ? calendar.startOfDay(for: .now) : CalendarGrid.firstOfMonth(focus, calendar: calendar)
+    }
     @State private var snapshot: CalendarAgenda.Snapshot?
     @State private var loaded = false
     @State private var loading = false
@@ -243,7 +249,7 @@ struct CalendarView: View {
         } else {
             switch mode {
             case .agenda:
-                CalendarAgendaList(from: max(window.from, CalendarGrid.firstOfMonth(focus, calendar: calendar)), to: window.to, entries: entries,
+                CalendarAgendaList(from: max(window.from, agendaStart), to: window.to, entries: entries,
                                    snapshot: snapshot, calendar: calendar) { selected = $0 } loadMore: { move(1) }
             case .month:
                 CalendarMonthGrid(month: focus, entries: entries, snapshot: snapshot, calendar: calendar) { entry in

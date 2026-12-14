@@ -251,6 +251,9 @@ data class CalendarEntry(
     /** Ganztägig oder über Mitternacht: oben in der Tagesleiste statt im Raster. */
     val isBanner: Boolean get() = allDay || end.isAfter(start.toLocalDate().plusDays(1).atStartOfDay())
 
+    /** In der Kopfzeile statt im Zeitraster: ganztägig, mehrtägig oder Eintrag einer Ebene (Baustellenplanung, Abwesenheit). */
+    val inHeader: Boolean get() = isBanner || isOverlay
+
     /** „08:00 bis 09:30“, „Ganztägig“, „ab 18:00“, „bis 10:00“. */
     fun timeText(day: LocalDate? = null): String {
         if (allDay) return "Ganztägig"
@@ -299,7 +302,7 @@ object CalendarDayLayout {
 
     fun layout(entries: List<CalendarEntry>, day: LocalDate): List<Placement> {
         val dayStart = day.atStartOfDay()
-        val items = entries.filter { it.touches(day) && !it.isBanner }.map { entry ->
+        val items = entries.filter { it.touches(day) && !it.inHeader }.map { entry ->
             val start = ChronoUnit.MINUTES.between(dayStart, entry.start).toInt().coerceAtLeast(0)
             val end = ChronoUnit.MINUTES.between(dayStart, entry.end).toInt().coerceIn(start, 24 * 60)
             Item(entry.id, start, end, minOf(24 * 60, maxOf(end, start + MINIMUM_MINUTES)))

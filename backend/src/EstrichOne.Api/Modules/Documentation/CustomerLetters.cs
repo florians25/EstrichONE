@@ -77,6 +77,7 @@ internal static class CustomerLetterEndpoints
 
         PdfReport.AddClosing(section, company, author?.DisplayName);
 
+        PdfErp.UseFormFont(document);
         var pdf = PdfReport.Render(document);
         var fileName = $"Schreiben {PdfLetter.Today(clock)} {string.Concat(subject.Take(60).Where(c => !Path.GetInvalidFileNameChars().Contains(c)))}.pdf";
         var fileId = await generated.StoreAsync(id, currentUser.UserId, fileName, pdf, "customer", "Schreiben", subject, cancellationToken);

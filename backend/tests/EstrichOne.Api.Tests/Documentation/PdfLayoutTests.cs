@@ -82,7 +82,8 @@ public sealed class PdfLayoutTests
         {
             using var pdf = PdfDocument.Open(PdfReport.Render(document));
             var words = string.Join(' ', pdf.GetPage(1).GetWords().Select(w => w.Text));
-            words.ShouldContain("Seite 1 von 1");
+            // Brief: „Seite: 1 von 1“ im Informationsblock; Bericht: „Seite 1 von 1“ in der Fußzeile.
+            words.Replace("Seite:", "Seite", StringComparison.Ordinal).ShouldContain("Seite 1 von 1");
             words.ShouldContain("buero@estrichbau-beispiel.example");
         }
     }

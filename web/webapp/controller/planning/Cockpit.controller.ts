@@ -1411,11 +1411,11 @@ export default class CockpitController extends BaseController {
 		this.pdfWeek("people", "a4");
 	}
 
-	/** Wochenplan als Zeitstrahl: ein Tag oder die Woche ab Montag (Samstag und Sonntag nur mit eingeblendetem Wochenende), nach Kolonne gruppiert. */
+	/** Wochenplan als Zeitstrahl: ein Tag oder die Woche ab Montag (Samstag und Sonntag nur mit eingeblendetem Wochenende), nach Namen sortiert. */
 	private pdfTimeline(week: boolean, format: "a4" | "a3"): void {
 		const from = week ? mondayOf(this.days()[0]) : this.pdfDay();
 		const days = week ? (this.showWeekend() ? 7 : 5) : 1;
-		download(`/api/v1/planning/timeline.pdf?from=${from}&days=${days}&group=crews&format=${format}`).catch((error: unknown) => this.showError(error));
+		download(`/api/v1/planning/timeline.pdf?from=${from}&days=${days}&format=${format}`).catch((error: unknown) => this.showError(error));
 	}
 
 	onPdfTimelineDay(): void {

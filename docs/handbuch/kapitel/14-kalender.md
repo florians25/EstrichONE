@@ -167,7 +167,9 @@ Kalendern, Ebenen und Einstellungen wie die Weboberfläche.
 
 - **Ansichten:** Terminübersicht (Liste nach Tagen), Tag, 3 Tage, Woche und Monat. Auf dem iPhone und Android-Telefon
   startet die Terminübersicht, auf dem iPad und Android-Tablet die Woche. Gleichzeitige Termine stehen nebeneinander, im
-  Monat zeigt **+n weitere** alle Termine des Tages.
+  Monat zeigt **+n weitere** alle Termine des Tages. In Tag, 3 Tage und Woche stehen ganztägige Termine und die Einsätze
+  der Baustellenplanung in der Kopfzeile über dem Zeitraster, damit gleichzeitige Termine breit genug bleiben.
+- **Übersicht:** Im laufenden Monat beginnt die Liste mit heute, in anderen Monaten mit dem Monatsersten.
 - **Ein- und ausblenden:** Das Filtersymbol öffnet **Kalender und Ebenen**. Häkchen blenden Kalender, die
   Baustellenplanung und die Abwesenheiten ein oder aus; bei der Baustellenplanung wählen Sie eigene oder alle Einsätze.
   Die Auswahl gilt auf allen Geräten und in der Weboberfläche.

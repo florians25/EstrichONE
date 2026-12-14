@@ -33,6 +33,11 @@ steht auch in der E-Mail.
 
 Im Büro wird der Link nie angezeigt: Nur der Empfänger kennt ihn. Ohne eingerichtetes E-Mail-Konto ist keine Anfrage
 möglich (`MAIL_NOT_CONFIGURED`). Nach dem Versand leert der Mailversand den Text im Versandprotokoll.
+Versand über den Kundenmailversand (`ICustomerMailSender`, Kategorie `customer.confirmation`): HTML mit den Schaltflächen
+**Bestätigen** und **Ablehnen** sowie Textteil, dynamische Signatur des anfragenden Benutzers, Eintrag im Verlauf der
+Bauakte (Empfänger, Betreff, Anhang, Status, erneuter Versuch). Anfrage und erneutes Senden gelten als manueller Versand
+(ein Benutzer drückt „Senden“); sie brauchen nur ein eingerichtetes E-Mail-Konto, nicht die Einstellung „Automatische
+E-Mails an Kunden“. Die Code-Mail geht ohne persönliche Signatur und ohne Eintrag im Verlauf hinaus.
 
 ## Sicherheitsmodell
 

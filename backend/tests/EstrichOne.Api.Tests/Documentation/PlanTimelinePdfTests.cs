@@ -6,8 +6,8 @@ using UglyToad.PdfPig;
 namespace EstrichOne.Api.Tests.Documentation;
 
 /// <summary>
-/// Wochenplan als Zeitstrahl mit erfundenen Daten ohne Datenbank: Kennzahlen (Pause nach Arbeitszeitgesetz, Lücke als Pause), Besetzung je
-/// Stunde, je Tag eine Seite (A4 hoch) mit Kopf auf jeder Seite, Balken mit Beginn und Ende, Abwesenheit, Summen, Wochenübersicht und Formularschrift.
+/// Wochenplan als Zeitstrahl mit erfundenen Daten ohne Datenbank: Kennzahlen (Pause nach Arbeitszeitgesetz, Lücke als Pause),
+/// je Tag eine Seite (A4 hoch, ohne Besetzung) mit Kopf auf jeder Seite, Balken mit Beginn und Ende, Abwesenheit, Summen, Wochenübersicht und Formularschrift.
 /// </summary>
 public sealed class PlanTimelinePdfTests
 {
@@ -90,13 +90,6 @@ public sealed class PlanTimelinePdfTests
     }
 
     [Fact]
-    public void Coverage_CountsPeoplePerHour()
-    {
-        var counts = PlanTimelinePdf.Coverage([new TimelineDay([Bar(7, 0, 9, 30, "A")]), new TimelineDay([Bar(9, 0, 10, 0, "B")]), TimelineDay.Empty], 6, 12);
-        counts.ShouldBe([0, 1, 1, 2, 0, 0]);
-    }
-
-    [Fact]
     public void Day_IsOnePage_WithHeadBarsTotalsAndLegend()
     {
         var pdf = PlanTimelinePdf.Render(Plan(1), Company);
@@ -107,15 +100,17 @@ public sealed class PlanTimelinePdfTests
         foreach (var expected in new[]
         {
             "Wochenplan", "11.12.2026", "Seite 1 von 1", "Betrieb:", "Estrichbau Beispiel GmbH", "KW Woche:", "Jahr:", "2026", "Bereich:",
-            "alle Mitarbeitenden", "Erstellt von: Max Beispiel", "Mo 14.12.2026", "von", "bis", "Pa.", "Std.", "06", "19", "Besetzung", "Ahorn, Anton",
+            "alle Mitarbeitenden", "Erstellt von: Max Beispiel", "Mo 14.12.2026", "von", "bis", "Pa.", "Std.", "06", "19", "20", "Ahorn, Anton",
             "Urlaub", "Soll-Std./Tag:", "Plan-Std./Tag:", "Plan - Soll Std./Tag:", "Soll-Std./Woche:", "Plan-Std./Woche:", "Plan - Soll Std./Woche:",
-            "Eingeplant:", "Abwesend:", "06:30", "16:45", "1:30", "EST", "ABN", "Hinweise:",
+            "06:30", "16:45", "1:30", "EST", "ABN",
         })
         {
             text.ShouldContain(expected);
         }
 
         text.ShouldNotContain("00:00");
+        text.ShouldNotContain("Besetzung");
+        text.ShouldNotContain("Hinweise");
         text.ShouldNotContain("–");
         text.ShouldNotContain("·");
         var fonts = document.GetPages().SelectMany(p => p.Letters).Select(l => l.FontName ?? string.Empty).Distinct().ToList();
@@ -138,8 +133,7 @@ public sealed class PlanTimelinePdfTests
         {
             pages[i].ShouldContain("Wochenplan");
             pages[i].ShouldContain($"Seite {i + 1} von 6");
-            pages[i].ShouldContain(Monday.AddDays(i).ToString("ddd dd.MM.yyyy", PdfReport.German));
-            pages[i].ShouldContain("Besetzung");
+            pages[i].ShouldContain(Monday.AddDays(i).ToString("dd.MM.yyyy", PdfReport.German));
         }
 
         pages[5].ShouldContain("Wochenübersicht");
@@ -155,7 +149,7 @@ public sealed class PlanTimelinePdfTests
         using var document = PdfDocument.Open(pdf);
         document.NumberOfPages.ShouldBe(8);
         document.GetPage(1).Width.ShouldBeGreaterThan(1190);
-        document.GetPage(6).Text.ShouldContain("Wochenende");
+        document.GetPage(8).Text.ShouldContain("Wochenübersicht");
     }
 
     [Fact]

@@ -46,13 +46,12 @@ internal sealed record TimelinePlan(
 internal readonly record struct TimelineFigures(TimeOnly? Begin, TimeOnly? End, int PauseMinutes, int Minutes, bool Estimated);
 
 /// <summary>
-/// Wochenplan als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne (Formularschrift Liberation Sans, Ränder 12 mm; A4 hoch, wahlweise A4
+/// Wochenplan als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne (Formularschrift Liberation Sans, Ränder 10 mm, ohne Fußzeile; A4 hoch, wahlweise A4
 /// oder A3 quer). Kopf auf jeder Seite: Druckdatum links, „Seite x von y“ rechts, Titel „Wochenplan“ zentriert und fett (Firmenlogo nur auf
 /// Seite 1), darunter Betrieb, KW, Jahr und Bereich mit Linie. Je Tag eine Seite: Zeilen sind die Mitarbeitenden (optional nach Kolonne
 /// gruppiert), Spalten von, bis, Pause, Stunden und ein Stundenraster (Standard 06 bis 20 Uhr). Jeder Einsatz ist ein gerahmter Balken mit
 /// Beginn links, Kennung in der Mitte und Ende rechts; mehrere Einsätze stehen nebeneinander, überlappende in einer weiteren Zeile.
-/// Abwesenheiten als grauer Balken mit gepunktetem Rahmen. Über den Personen die Besetzung (gerahmte Abschnitte mit der Zahl der Personen),
-/// unter der Tabelle die Summen des Tages und der Woche (Soll nur mit Arbeitszeitmodell); bei mehreren Tagen am Ende die Wochenübersicht.
+/// Abwesenheiten als grauer Balken mit gepunktetem Rahmen. Unter der Tabelle die Summen des Tages und der Woche (Soll nur mit Arbeitszeitmodell); bei mehreren Tagen am Ende die Wochenübersicht.
 /// Pause nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die Lücke zwischen den Einsätzen, wenn sie länger ist.
 /// </summary>
 internal static class PlanTimelinePdf
@@ -66,11 +65,18 @@ internal static class PlanTimelinePdf
 
     private const string Font = PdfErp.Font;
     private const int Slots = 4;
-    private const double Size = 8;
-    private const double BarSize = 6.5;
-    private const double RowHeight = 0.5;
+
+    // Maße nach Vorlage: Ränder 10 mm, Tabellenschrift 7 pt, Zeilenhöhe 4,5 mm, Balkenschrift 6 pt.
+    private const double Edge = 1.0;
+    private const double Size = 7;
+    private const double BarSize = 6;
+    private const double RowHeight = 0.45;
+    private const double Rule = 0.5;
+    private const double HourRule = 0.4;
+    private const double BarRule = 0.6;
     private static readonly Color Ink = PdfErp.Ink;
-    private static readonly Color AbsenceFill = Color.FromRgb(0xD0, 0xD0, 0xD0);
+    private static readonly Color HourLine = Color.FromRgb(0x8C, 0x8C, 0x8C);
+    private static readonly Color AbsenceFill = Color.FromRgb(0xD9, 0xD9, 0xD9);
 
     public static byte[] Render(TimelinePlan plan, PdfCompany company)
     {
@@ -82,12 +88,15 @@ internal static class PlanTimelinePdf
         var (document, section) = PdfReport.Create($"Wochenplan KW {week}, {period}", "Planung", company,
             landscape: plan.Format != TimelineFormat.A4Portrait, a3: plan.Format == TimelineFormat.A3Landscape);
         PdfErp.Styles(document);
-        PdfErp.Margins(section);
-        section.PageSetup.HeaderDistance = Unit.FromCentimeter(PdfErp.Margin);
-        section.PageSetup.TopMargin = Unit.FromCentimeter(3.4);
+        var setup = section.PageSetup;
+        setup.LeftMargin = Unit.FromCentimeter(Edge);
+        setup.RightMargin = Unit.FromCentimeter(Edge);
+        setup.HeaderDistance = Unit.FromCentimeter(Edge);
+        setup.TopMargin = Unit.FromCentimeter(Edge + 2.1);
+        setup.BottomMargin = Unit.FromCentimeter(Edge);
+        setup.FooterDistance = Unit.FromCentimeter(0.5);
         var usable = Usable(section);
         Header(section, company, plan, week, year, usable);
-        PdfErp.Footer(section, company, usable);
 
         for (var i = 0; i < plan.Days.Count; i++)
         {
@@ -103,21 +112,26 @@ internal static class PlanTimelinePdf
         {
             section.AddPageBreak();
             Overview(section, plan, usable);
+            Legend(section);
         }
 
-        Legend(section);
         return PdfReport.Render(document);
     }
 
     /// <summary>
-    /// Kopf jeder Seite: Druckdatum und Uhrzeit links, „Seite x von y“ rechts, Titel zentriert fett, auf Seite 1 links das Firmenlogo (ohne Logo
-    /// der Firmenname), darunter die Zeile mit Betrieb, KW, Jahr und Bereich mit Linie.
+    /// Kopf jeder Seite wie in der Vorlage: Druckdatum und Uhrzeit links, „Seite x von y“ rechts, Titel „Wochenplan“ zentriert fett (16 pt),
+    /// auf Seite 1 links das Firmenlogo (falls hinterlegt), darunter die Zeile mit Betrieb, KW, Jahr und Bereich über einer kräftigen Linie.
+    /// Keine Fußzeile: die Mandantenangaben stehen in der Kopfzeile.
     /// </summary>
     private static void Header(Section section, PdfCompany company, TimelinePlan plan, int week, int year, double usable)
     {
         section.PageSetup.DifferentFirstPageHeaderFooter = true;
         section.Headers.FirstPage.Elements.Clear();
         section.Headers.Primary.Elements.Clear();
+        section.Footers.FirstPage.Elements.Clear();
+        section.Footers.Primary.Elements.Clear();
+        section.Footers.FirstPage.AddParagraph();
+        section.Footers.Primary.AddParagraph();
         var third = usable / 3;
         foreach (var (header, logo) in new[] { (section.Headers.FirstPage, true), (section.Headers.Primary, false) })
         {
@@ -125,57 +139,43 @@ internal static class PlanTimelinePdf
             table.Borders.Visible = false;
             table.LeftPadding = 0;
             table.RightPadding = 0;
+            table.TopPadding = 0;
+            table.BottomPadding = 0;
             table.Format.Font.Name = Font;
-            table.Format.Font.Size = PdfErp.Body;
+            table.Format.Font.Size = 9.5;
             table.AddColumn(Unit.FromCentimeter(third));
             table.AddColumn(Unit.FromCentimeter(third));
             table.AddColumn(Unit.FromCentimeter(third));
             var top = table.AddRow();
+            top.VerticalAlignment = VerticalAlignment.Bottom;
             top.Cells[0].AddParagraph(PdfReport.DateTime(plan.PrintedAt).Replace(",", string.Empty, StringComparison.Ordinal));
             var pages = top.Cells[2].AddParagraph();
             pages.Format.Alignment = ParagraphAlignment.Right;
             PdfErp.AddPages(pages);
 
             var title = table.AddRow();
-            title.Height = Unit.FromCentimeter(1.0);
-            title.HeightRule = RowHeightRule.AtLeast;
+            title.Height = Unit.FromCentimeter(0.95);
+            title.HeightRule = RowHeightRule.Exactly;
             title.VerticalAlignment = VerticalAlignment.Center;
-            if (logo)
+            if (logo && company.Logo is { } image)
             {
-                var brand = title.Cells[0].AddParagraph();
-                if (company.Logo is { } image)
-                {
-                    PdfImages.Add(brand, image, Math.Min(4.5, third - 0.2), 0.8);
-                }
-                else
-                {
-                    brand.AddFormattedText(Ellipsis(company.Name, Unit.FromCentimeter(third).Point - 4, Font, 10, bold: true), TextFormat.Bold);
-                }
+                PdfImages.Add(title.Cells[0].AddParagraph(), image, Math.Min(4.0, third - 0.2), 0.75);
             }
 
             var heading = title.Cells[1].AddParagraph("Wochenplan");
             heading.Format.Alignment = ParagraphAlignment.Center;
-            heading.Format.Font.Size = PdfErp.Title;
+            heading.Format.Font.Size = 16;
             heading.Format.Font.Bold = true;
 
             var line = table.AddRow();
-            line.TopPadding = Unit.FromPoint(1);
-            line.BottomPadding = Unit.FromPoint(2);
-            line.Borders.Bottom.Width = PdfErp.Frame;
+            line.BottomPadding = Unit.FromPoint(1);
+            line.Borders.Bottom.Width = 1.0;
             line.Borders.Bottom.Color = Ink;
             line.Cells[0].MergeRight = 2;
             var text = line.Cells[0].AddParagraph();
-            text.Format.TabStops.AddTabStop(Unit.FromCentimeter(third), TabAlignment.Left);
+            text.Format.Font.Size = 8;
             text.Format.TabStops.AddTabStop(Unit.FromCentimeter(usable), TabAlignment.Right);
-            text.AddText("Betrieb: ");
-            text.AddFormattedText(Ellipsis(company.Name, Unit.FromCentimeter(third).Point - 40, Font, PdfErp.Body, bold: true), TextFormat.Bold);
-            text.AddTab();
-            text.AddText("KW Woche: ");
-            text.AddFormattedText(week.ToString(German), TextFormat.Bold);
-            text.AddText(" / Jahr: ");
-            text.AddFormattedText(year.ToString(German), TextFormat.Bold);
-            text.AddText("    Bereich: ");
-            text.AddFormattedText(plan.Scope, TextFormat.Bold);
+            text.AddText($"Betrieb: {company.Name}    KW Woche: {week} / Jahr: {year}    Bereich: {plan.Scope}");
             if (plan.CreatedBy is { Length: > 0 } by)
             {
                 text.AddTab();
@@ -213,30 +213,6 @@ internal static class PlanTimelinePdf
         return new(begin, end, pause, Math.Max(0, span - pause), day.Bars.Any(b => b.Estimated));
     }
 
-    /// <summary>Personen je Stunde (Einsatz berührt die Stunde).</summary>
-    public static int[] Coverage(IEnumerable<TimelineDay> days, int fromHour, int toHour) => Counts(days, fromHour, toHour, 1);
-
-    /// <summary>Personen je Abschnitt (<paramref name="perHour"/> Abschnitte je Stunde).</summary>
-    private static int[] Counts(IEnumerable<TimelineDay> days, int fromHour, int toHour, int perHour)
-    {
-        var step = 60 / perHour;
-        var counts = new int[(toHour - fromHour) * perHour];
-        foreach (var day in days)
-        {
-            for (var s = 0; s < counts.Length; s++)
-            {
-                var start = (fromHour * 60) + (s * step);
-                var stop = start + step;
-                if (day.Bars.Any(b => Minutes(b.From) < stop && start < Minutes(b.To)))
-                {
-                    counts[s]++;
-                }
-            }
-        }
-
-        return counts;
-    }
-
     private static int Minutes(TimeOnly time) => (time.Hour * 60) + time.Minute;
 
     /// <summary>Dauer in Stunden und Minuten (h:mm), z. B. 8:30.</summary>
@@ -251,9 +227,9 @@ internal static class PlanTimelinePdf
     {
         double[] fixedWidths = plan.Format switch
         {
-            TimelineFormat.A3Landscape => [5.2, 1.3, 1.3, 1.1, 1.3],
-            TimelineFormat.A4Landscape => [4.2, 1.1, 1.1, 1.0, 1.1],
-            _ => [3.6, 1.0, 1.0, 0.85, 1.0],
+            TimelineFormat.A3Landscape => [5.0, 1.2, 1.2, 1.0, 1.2],
+            TimelineFormat.A4Landscape => [3.6, 0.95, 0.95, 0.8, 0.95],
+            _ => [3.0, 0.85, 0.85, 0.75, 0.85],
         };
         var hours = plan.ToHour - plan.FromHour;
         return (fixedWidths, (usable - fixedWidths.Sum()) / (hours * Slots));
@@ -264,15 +240,15 @@ internal static class PlanTimelinePdf
         var (fixedWidths, slot) = Widths(plan, usable);
         var hours = plan.ToHour - plan.FromHour;
         var first = fixedWidths.Length;
-        var columns = first + (hours * Slots);
+        var total = hours * Slots;
         var table = section.AddTable();
         table.Tag = PdfErp.Tag;
         table.Borders.Visible = false;
         table.Rows.LeftIndent = 0;
-        table.TopPadding = Unit.FromPoint(0.8);
-        table.BottomPadding = Unit.FromPoint(0.8);
-        table.LeftPadding = Unit.FromPoint(2.5);
-        table.RightPadding = Unit.FromPoint(2.5);
+        table.TopPadding = 0;
+        table.BottomPadding = 0;
+        table.LeftPadding = Unit.FromPoint(2);
+        table.RightPadding = Unit.FromPoint(2);
         table.Format.Font.Name = Font;
         table.Format.Font.Size = Size;
         table.Format.SpaceAfter = 0;
@@ -281,7 +257,7 @@ internal static class PlanTimelinePdf
             table.AddColumn(Unit.FromCentimeter(w));
         }
 
-        for (var s = 0; s < hours * Slots; s++)
+        for (var s = 0; s < total; s++)
         {
             var column = table.AddColumn(Unit.FromCentimeter(slot));
             column.LeftPadding = 0;
@@ -293,60 +269,35 @@ internal static class PlanTimelinePdf
             table.Columns[c].Format.Alignment = ParagraphAlignment.Center;
         }
 
-        // Spaltenkopf: Tag in der Namensspalte, von, bis, Pause, Std. und die Stunden über den Rasterlinien.
+        // Spaltenkopf: Tag in der Namensspalte (fett), von, bis, Pa., Std.; die Stunden stehen mittig über den Stundenlinien.
         var head = table.AddRow();
         head.HeadingFormat = true;
-        head.Format.Font.Bold = true;
+        head.Height = Unit.FromCentimeter(RowHeight);
+        head.HeightRule = RowHeightRule.Exactly;
         head.VerticalAlignment = VerticalAlignment.Bottom;
-        head.TopPadding = Unit.FromPoint(2);
-        head.BottomPadding = Unit.FromPoint(1.5);
-        Grid(head, first, hours, top: true);
+        head.BottomPadding = Unit.FromPoint(1);
+        Grid(head, first, 0, top: true);
         var holiday = plan.Holidays.GetValueOrDefault(day);
-        head.Cells[0].AddParagraph(day.ToString("ddd dd.MM.yyyy", German));
+        var dayText = head.Cells[0].AddParagraph(day.ToString("ddd dd.MM.yyyy", German));
+        dayText.Format.Font.Bold = true;
         string[] titles = ["von", "bis", "Pa.", "Std."];
         for (var c = 0; c < titles.Length; c++)
         {
             head.Cells[c + 1].AddParagraph(titles[c]);
         }
 
-        for (var h = 0; h < hours; h++)
+        for (var h = 0; h <= hours; h++)
         {
-            var cell = head.Cells[first + (h * Slots)];
-            cell.MergeRight = Slots - 1;
+            var from = Math.Max(0, (h * Slots) - (Slots / 2));
+            var to = Math.Min(total - 1, (h * Slots) + (Slots / 2) - 1);
+            var cell = head.Cells[first + from];
+            cell.MergeRight = to - from;
             var p = cell.AddParagraph($"{plan.FromHour + h:00}");
-            p.Format.Alignment = ParagraphAlignment.Left;
-            p.Format.LeftIndent = Unit.FromPoint(1.5);
+            p.Format.Alignment = h == 0 ? ParagraphAlignment.Left : h == hours ? ParagraphAlignment.Right : ParagraphAlignment.Center;
+            p.Format.LeftIndent = Unit.FromPoint(h == 0 ? 0.5 : 0);
         }
 
-        // Besetzung: gerahmte Abschnitte gleicher Personenzahl (je Stunde), Zahl in der Mitte.
         var people = Ordered(plan, day);
-        var staffing = table.AddRow();
-        staffing.HeadingFormat = true;
-        staffing.Height = Unit.FromCentimeter(RowHeight);
-        staffing.HeightRule = RowHeightRule.Exactly;
-        staffing.VerticalAlignment = VerticalAlignment.Center;
-        Grid(staffing, first, hours);
-        staffing.Cells[0].MergeRight = first - 1;
-        var label = staffing.Cells[0].AddParagraph(holiday is null ? "Besetzung" : $"Besetzung ({holiday})");
-        label.Format.Font.Bold = true;
-        label.Format.Alignment = ParagraphAlignment.Left;
-        var counts = Counts(people.Select(p => p.On(day)), plan.FromHour, plan.ToHour, 1);
-        for (var s = 0; s < counts.Length;)
-        {
-            var end = s;
-            while (end + 1 < counts.Length && counts[end + 1] == counts[s])
-            {
-                end++;
-            }
-
-            if (counts[s] > 0)
-            {
-                Box(staffing.Cells[first + (s * Slots)], (end - s + 1) * Slots, slot, null, counts[s].ToString(German), null, false, false);
-            }
-
-            s = end + 1;
-        }
-
         string? group = null;
         var firstGroup = true;
         foreach (var person in people)
@@ -356,18 +307,19 @@ internal static class PlanTimelinePdf
                 firstGroup = false;
                 group = person.Group;
                 var g = table.AddRow();
-                g.Shading.Color = PdfErp.Bar;
-                g.TopPadding = Unit.FromPoint(1.3);
-                g.BottomPadding = Unit.FromPoint(1.1);
+                g.Height = Unit.FromCentimeter(RowHeight);
+                g.HeightRule = RowHeightRule.Exactly;
+                g.VerticalAlignment = VerticalAlignment.Center;
+                g.Shading.Color = PdfErp.Zebra;
                 Grid(g, first, 0);
-                g.Cells[0].MergeRight = columns - 1;
+                g.Cells[0].MergeRight = table.Columns.Count - 1;
                 var text = g.Cells[0].AddParagraph(group ?? "Ohne Kolonne");
                 text.Format.Font.Bold = true;
                 text.Format.Alignment = ParagraphAlignment.Left;
                 g.KeepWith = 1;
             }
 
-            PersonRows(table, plan, person, day, first, hours, slot, holiday is not null);
+            PersonRows(table, plan, person, day, first, hours, slot, holiday);
         }
 
         if (people.Count == 0)
@@ -378,28 +330,34 @@ internal static class PlanTimelinePdf
         Totals(section, plan, day, people, usable);
     }
 
-    /// <summary>Raster einer Zeile: Rahmen außen, senkrechte Linien zwischen den festen Spalten, Stundenlinien, Linie unten.</summary>
+    /// <summary>Raster einer Zeile: Rahmen außen und Linie unten schwarz, Linien zwischen den festen Spalten schwarz, Stundenlinien grau.</summary>
     private static void Grid(Row row, int first, int hours, bool top = false)
     {
-        PdfErp.FrameRow(row, row.Table!.Columns.Count, top);
-        row.Borders.Bottom.Width = PdfErp.Frame;
+        var table = row.Table!;
+        var columns = table.Columns.Count;
+        row.Cells[0].Borders.Left.Width = Rule;
+        row.Cells[0].Borders.Left.Color = Ink;
+        row.Cells[columns - 1].Borders.Right.Width = Rule;
+        row.Cells[columns - 1].Borders.Right.Color = Ink;
+        row.Borders.Bottom.Width = Rule;
         row.Borders.Bottom.Color = Ink;
-        if (hours == 0)
+        if (top)
         {
-            return;
+            row.Borders.Top.Width = Rule;
+            row.Borders.Top.Color = Ink;
         }
 
-        for (var c = 1; c < first; c++)
+        for (var c = 1; c <= first && c < columns; c++)
         {
-            row.Cells[c].Borders.Left.Width = PdfErp.Frame;
+            row.Cells[c].Borders.Left.Width = Rule;
             row.Cells[c].Borders.Left.Color = Ink;
         }
 
-        for (var h = 0; h < hours; h++)
+        for (var h = 1; h < hours; h++)
         {
             var border = row.Cells[first + (h * Slots)].Borders.Left;
-            border.Width = h == 0 ? PdfErp.Frame : PdfErp.Hair;
-            border.Color = Ink;
+            border.Width = HourRule;
+            border.Color = HourLine;
         }
     }
 
@@ -436,7 +394,7 @@ internal static class PlanTimelinePdf
         return lanes;
     }
 
-    private static void PersonRows(Table table, TimelinePlan plan, TimelinePerson person, DateOnly day, int first, int hours, double slot, bool holiday)
+    private static void PersonRows(Table table, TimelinePlan plan, TimelinePerson person, DateOnly day, int first, int hours, double slot, string? holiday)
     {
         var entry = person.On(day);
         var figures = Figures(entry);
@@ -456,7 +414,7 @@ internal static class PlanTimelinePdf
         rows[0].KeepWith = count - 1;
         var name = rows[0].Cells[0];
         name.MergeDown = count - 1;
-        name.AddParagraph(Ellipsis(person.Name, Unit.FromCentimeter(table.Columns[0].Width.Centimeter).Point - 6, Font, Size));
+        name.AddParagraph(Ellipsis(person.Name, Unit.FromCentimeter(table.Columns[0].Width.Centimeter).Point - 4, Font, Size));
         if (figures.Begin is not null)
         {
             string[] values = [Clock(figures.Begin), Clock(figures.End), Hours(figures.PauseMinutes), Hours(figures.Minutes)];
@@ -483,16 +441,13 @@ internal static class PlanTimelinePdf
             var text = entry.HalfAbsence ? $"½ Tag {absence}" : absence;
             Box(row.Cells[first], hours * Slots, slot, null, char.ToUpper(text[0], German) + text[1..], null, false, true);
         }
-        else if (entry.Bars.Count == 0)
+        else if (entry.Bars.Count == 0 && holiday is not null)
         {
             var cell = rows[0].Cells[first];
             cell.MergeRight = (hours * Slots) - 1;
-            var p = cell.AddParagraph(holiday ? "Feiertag" : day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "Wochenende" : "frei");
+            var p = cell.AddParagraph("Feiertag: " + holiday);
             p.Format.Font.Italic = true;
-            p.Format.Font.Size = 7;
-            p.Format.Font.Color = PdfReport.Muted;
-            p.Format.Alignment = ParagraphAlignment.Left;
-            p.Format.LeftIndent = Unit.FromPoint(4);
+            p.Format.Alignment = ParagraphAlignment.Center;
         }
     }
 
@@ -521,34 +476,35 @@ internal static class PlanTimelinePdf
     }
 
     /// <summary>
-    /// Gerahmtes Kästchen über <paramref name="span"/> Viertelstunden innerhalb der Zeile: Text links, in der Mitte und rechts; gestrichelt bei
-    /// geschätzter Uhrzeit, grau mit gepunktetem Rahmen für Abwesenheiten.
+    /// Gerahmtes Kästchen über <paramref name="span"/> Viertelstunden, fast zeilenhoch wie in der Vorlage: Beginn links, Kennung mittig, Ende
+    /// rechts; gestrichelt bei geschätzter Uhrzeit, grau mit gepunktetem Rahmen für Abwesenheiten.
     /// </summary>
     private static void Box(Cell cell, int span, double slot, string? left, string? center, string? right, bool estimated, bool absence)
     {
         cell.MergeRight = span - 1;
-        const double inset = 1.5;
-        var width = Unit.FromCentimeter(slot * span).Point - (2 * inset) - 3;
+        const double inset = 1.0;
+        var width = Unit.FromCentimeter(slot * span).Point - (2 * inset) - 2;
         var p = cell.AddParagraph();
         p.Format.Font.Size = BarSize;
         p.Format.SpaceAfter = 0;
+        p.Format.LineSpacingRule = LineSpacingRule.Exactly;
+        p.Format.LineSpacing = Unit.FromPoint(BarSize + 1.2);
         p.Format.Alignment = ParagraphAlignment.Left;
-        p.Format.LeftIndent = Unit.FromPoint(inset + 1.5);
-        p.Format.RightIndent = Unit.FromPoint(inset + 1.5);
-        p.Format.Borders.Width = PdfErp.Frame;
-        p.Format.Borders.Color = absence ? PdfReport.Muted : Ink;
+        p.Format.LeftIndent = Unit.FromPoint(inset + 1);
+        p.Format.RightIndent = Unit.FromPoint(inset + 1);
+        p.Format.Borders.Width = BarRule;
+        p.Format.Borders.Color = Ink;
         p.Format.Borders.Style = absence ? BorderStyle.Dot : estimated ? BorderStyle.DashSmallGap : BorderStyle.Single;
-        p.Format.Borders.DistanceFromLeft = Unit.FromPoint(1.5);
-        p.Format.Borders.DistanceFromRight = Unit.FromPoint(1.5);
-        p.Format.Borders.DistanceFromTop = Unit.FromPoint(1);
-        p.Format.Borders.DistanceFromBottom = Unit.FromPoint(0.3);
+        p.Format.Borders.DistanceFromLeft = Unit.FromPoint(1);
+        p.Format.Borders.DistanceFromRight = Unit.FromPoint(1);
+        p.Format.Borders.DistanceFromTop = Unit.FromPoint(1.2);
+        p.Format.Borders.DistanceFromBottom = Unit.FromPoint(0.6);
         p.Format.Shading.Color = absence ? AbsenceFill : Colors.White;
 
         if (left is null && right is null)
         {
             p.Format.Alignment = ParagraphAlignment.Center;
-            var text = p.AddFormattedText(Ellipsis(center, width, Font, BarSize, bold: absence));
-            text.Bold = absence;
+            p.AddFormattedText(Ellipsis(center, width, Font, BarSize));
             return;
         }
 
@@ -575,8 +531,8 @@ internal static class PlanTimelinePdf
     }
 
     /// <summary>
-    /// Summen unter dem Tag: je eine Zeile für den Tag und die Woche mit Soll, Plan und Plan minus Soll (Soll nur mit Arbeitszeitmodell), dazu
-    /// die Zahl der eingeplanten und abwesenden Personen; jede Zeile mit Linie darunter.
+    /// Summen unter dem Tag wie in der Vorlage: je eine Zeile für den Tag und die Woche mit Soll, Plan und Plan minus Soll (Soll nur mit
+    /// Arbeitszeitmodell), fett, jede Zeile mit Linie darunter.
     /// </summary>
     private static void Totals(Section section, TimelinePlan plan, DateOnly day, List<TimelinePerson> people, double usable)
     {
@@ -585,21 +541,18 @@ internal static class PlanTimelinePdf
         var dayWeek = ISOWeek.GetWeekOfYear(day.ToDateTime(TimeOnly.MinValue));
         var weekDays = plan.Week.Where(d => ISOWeek.GetWeekOfYear(d.ToDateTime(TimeOnly.MinValue)) == dayWeek).ToList();
         var weekPlan = people.Sum(p => weekDays.Sum(d => Figures(p.On(d)).Minutes));
-        var planned = people.Count(p => p.On(day).Bars.Count > 0);
-        var absent = people.Count(p => p.On(day).Absence is not null);
 
-        PdfErp.Space(section, 4);
         var table = section.AddTable();
         table.Borders.Visible = false;
         table.Rows.LeftIndent = 0;
         table.LeftPadding = 0;
         table.RightPadding = Unit.FromPoint(2);
-        table.TopPadding = Unit.FromPoint(3);
-        table.BottomPadding = Unit.FromPoint(1.5);
+        table.TopPadding = Unit.FromPoint(4);
+        table.BottomPadding = Unit.FromPoint(1);
         table.Format.Font.Name = Font;
-        table.Format.Font.Size = PdfErp.Body;
+        table.Format.Font.Size = 7.5;
         table.Format.Font.Bold = true;
-        foreach (var w in new[] { 0.24, 0.24, 0.28, 0.24 })
+        foreach (var w in new[] { 0.31, 0.31, 0.38 })
         {
             table.AddColumn(Unit.FromCentimeter(usable * w));
         }
@@ -607,33 +560,27 @@ internal static class PlanTimelinePdf
         void Line(params string[] values)
         {
             var row = table.AddRow();
-            row.Borders.Bottom.Width = PdfErp.Frame;
+            row.Borders.Bottom.Width = Rule;
             row.Borders.Bottom.Color = Ink;
             for (var i = 0; i < values.Length; i++)
             {
                 row.Cells[i].AddParagraph(values[i]);
             }
-
-            row.Cells[values.Length - 1].Format.Alignment = ParagraphAlignment.Right;
-            row.Cells[values.Length - 1].Format.Font.Bold = false;
         }
 
         if (withTarget)
         {
             var daySoll = Minutes(people.Sum(p => p.Target?.GetValueOrDefault(day) ?? 0));
             var weekSoll = Minutes(people.Sum(p => weekDays.Sum(d => p.Target?.GetValueOrDefault(d) ?? 0)));
-            Line($"Soll-Std./Tag: {Hours(daySoll)}", $"Plan-Std./Tag: {Hours(dayPlan)}", $"Plan - Soll Std./Tag: {Signed(dayPlan - daySoll)}",
-                $"Eingeplant: {planned}  Abwesend: {absent}");
-            Line($"Soll-Std./Woche: {Hours(weekSoll)}", $"Plan-Std./Woche: {Hours(weekPlan)}", $"Plan - Soll Std./Woche: {Signed(weekPlan - weekSoll)}",
-                $"KW {dayWeek}");
+            Line($"Soll-Std./Tag: {Hours(daySoll)}", $"Plan-Std./Tag: {Hours(dayPlan)}", $"Plan - Soll Std./Tag: {Signed(dayPlan - daySoll)}");
+            Line($"Soll-Std./Woche: {Hours(weekSoll)}", $"Plan-Std./Woche: {Hours(weekPlan)}", $"Plan - Soll Std./Woche: {Signed(weekPlan - weekSoll)}");
         }
         else
         {
-            Line($"Plan-Std./Tag: {Hours(dayPlan)}", $"Plan-Std./Woche: {Hours(weekPlan)}", $"KW {dayWeek}", $"Eingeplant: {planned}  Abwesend: {absent}");
+            Line($"Plan-Std./Tag: {Hours(dayPlan)}", $"Plan-Std./Woche: {Hours(weekPlan)}", $"KW {dayWeek}");
         }
 
         table.Rows[0].KeepWith = table.Rows.Count - 1;
-        PdfErp.Space(section, 6);
     }
 
     /// <summary>Wochenübersicht im Formularstil: Plan-Stunden je Person und Tag, Woche, Soll und Differenz, Summenzeile.</summary>
@@ -713,6 +660,6 @@ internal static class PlanTimelinePdf
         p.AddText("Balken je Einsatz mit Beginn links, Art und Bauvorhaben in der Mitte und Ende rechts (EST Estrich, ABN Abnahme, CM CM-Messung). "
             + "Gestrichelt und kursiv: Uhrzeit nicht geplant (ganztags 07:00 bis 15:30, ohne Ende bis 16:00). Grau mit gepunktetem Rahmen: abwesend. "
             + "Pa.: Pause nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) bzw. die Lücke zwischen den Einsätzen. "
-            + "Besetzung: Personen mit Einsatz im jeweiligen Abschnitt. Zeiten in Stunden und Minuten.");
+            + "Zeiten in Stunden und Minuten.");
     }
 }

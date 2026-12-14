@@ -58,8 +58,7 @@ internal static class MaterialForm
         setup.FooterDistance = Unit.FromCentimeter(0.6);
         setup.DifferentFirstPageHeaderFooter = true;
         FollowHeader(section.Headers.Primary, title.ToUpperInvariant(), followRight);
-        PdfReport.Letterhead(section.Footers.Primary, company, Width, "Blatt", Font);
-        PdfReport.Letterhead(section.Footers.FirstPage, company, Width, null, Font);
+        PdfErp.Footer(section, company, Width, "Blatt");
         return (document, section);
     }
 

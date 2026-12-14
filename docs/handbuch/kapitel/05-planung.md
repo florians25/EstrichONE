@@ -169,21 +169,21 @@ Baustellenbedingungen, Geräte und Konflikte stehen bewusst nicht in der Tagesei
 Personaleinsatz als Zeitstrahl, je Tag eine Seite:
 
 - **Kopf** auf jeder Seite: Druckdatum und Uhrzeit links, „Seite x von y“ rechts, Titel **Wochenplan** zentriert
-  (Firmenlogo nur auf Seite 1), darunter Betrieb, KW, Jahr und Bereich.
-- **Zeilen** sind die Mitarbeitenden, nach Kolonne gruppiert (graue Zwischenzeile), darin nach Namen. Die erste
+  (Firmenlogo nur auf Seite 1, falls hinterlegt), darunter Betrieb, KW, Jahr und Bereich über einer Linie. Der
+  Wochenplan hat keine Fußzeile, damit möglichst viele Personen auf eine Seite passen.
+- **Zeilen** sind die Mitarbeitenden, nach Namen sortiert (über die Schnittstelle auch nach Kolonne gruppiert). Die erste
   Kopfzelle nennt den Tag, daneben die Spalten **von**, **bis**, **Pa.** (Pause) und **Std.** in Stunden und Minuten
-  (z. B. „8:30“), danach das **Stundenraster** von 06 bis 20 Uhr.
+  (z. B. „8:30“), danach das **Stundenraster** von 06 bis 20 Uhr mit den Stunden über den Stundenlinien.
 - Jeder **Einsatz** ist ein gerahmter Balken mit Beginn links, Art und Bauvorhaben in der Mitte und Ende rechts. Mehrere
   Einsätze am Tag stehen nebeneinander (geteilter Dienst), überlappende Einsätze in einer weiteren Zeile. Ein Einsatz
   ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
 - **Abwesenheiten** (Urlaub, Schule, abwesend) sind grau mit gepunktetem Rahmen, Personen ohne Einsatz tragen „frei“
   bzw. „Wochenende“ oder „Feiertag“.
-- Die Zeile **Besetzung** zeigt in gerahmten Abschnitten, wie viele Personen gerade im Einsatz sind.
 - **Pause**: nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die Lücke zwischen zwei
   Einsätzen, wenn sie länger ist.
 - Unter der Tabelle stehen **Plan-Std./Tag** und **Plan-Std./Woche**, bei hinterlegtem Arbeitszeitmodell (Personalakte:
-  Wochenstunden und Arbeitstage) zusätzlich **Soll-Std.** und **Plan - Soll**. Die Woche endet mit einer
-  **Wochenübersicht** je Person und Tag.
+  Wochenstunden und Arbeitstage) zusätzlich **Soll-Std.** und **Plan - Soll**, jeweils als Zeile mit Linie. Die Woche
+  endet mit einer **Wochenübersicht** je Person und Tag und den Hinweisen zu den Zeichen.
 - Format: A4 hoch; **Wochenplan Woche A3** im Format A3 quer zum Aushang. Samstag und Sonntag werden mitgedruckt, wenn
   das Wochenende im Cockpit eingeblendet ist.
 

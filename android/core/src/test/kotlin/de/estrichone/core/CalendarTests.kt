@@ -26,7 +26,11 @@ class CalendarTests {
     fun `Fünf gleichzeitige Termine nebeneinander, kurze mit Mindesthöhe`() {
         val five = (1..5).map { entry("t$it", "09:00", "10:00") }
         val short = entry("kurz", "13:00", "13:10")
-        val placements = CalendarDayLayout.layout(five + short, day).associateBy { it.id }
+        // Einsatz der Baustellenplanung über den ganzen Tag: Kopfzeile, nimmt im Raster keine Spalte weg.
+        val site = entry("einsatz", "07:00", "15:00").copy(overlay = CalendarOverlayItem("planning", "p1", day = day.toString(), start = "x", end = "x"))
+        assertTrue(site.inHeader)
+        val placements = CalendarDayLayout.layout(five + short + site, day).associateBy { it.id }
+        assertNull(placements["einsatz"])
         assertEquals((0..4).toSet(), five.map { placements[it.id]!!.column }.toSet())
         assertTrue(five.all { placements[it.id]!!.columns == 5 && placements[it.id]!!.widthFraction == 0.2f })
         val kurz = placements["kurz"]!!
@@ -110,7 +114,7 @@ class CalendarTests {
         val titles = todays.map { it.title }
         assertTrue(titles.containsAll(listOf("Baubesprechung Neubau Kita", "Aufmaß Hallenboden", "Kundentermin Musterhaus", "Lieferung Fließestrich",
             "Telefonat Architekturbüro", "Fachmesse Bodenbau")))
-        assertTrue(CalendarDayLayout.layout(todays, today).first { it.id.contains("1005") }.columns >= 5)
+        assertTrue(CalendarDayLayout.layout(todays, today).first { it.id.contains("1005") }.columns == 5)
         // Ebenen: Abwesenheiten ausgeblendet, Baustellenplanung nur eigene Einsätze.
         assertFalse(loaded.entries().any { it.overlay?.layer == "absences" })
         assertFalse(loaded.entries().any { it.title == "2026-094 Wohnanlage Am Bach" })

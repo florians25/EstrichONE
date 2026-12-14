@@ -120,7 +120,8 @@ public static class PdfErp
 
     private static void Fix(MigraDoc.DocumentObjectModel.Font font)
     {
-        if (font.Name.StartsWith("IBM Plex", StringComparison.Ordinal))
+        // Gleich breite Schrift (Zugangsdaten) bleibt erhalten.
+        if (font.Name.StartsWith("IBM Plex Sans", StringComparison.Ordinal))
         {
             font.Name = Font;
         }
@@ -191,19 +192,119 @@ public static class PdfErp
         // Seite 1: nur ein leerer Absatz, damit MigraDoc die abweichende erste Seite beachtet.
         section.Headers.FirstPage.AddParagraph().Format.SpaceAfter = 0;
         FollowHeader(section.Headers.Primary, title, usable, pageWord);
-        Footer(section, company, usable);
+        Footer(section, company, usable, pageWord);
     }
 
-    /// <summary>Fußzeile mit den Firmendaten (Briefbogen) in der Formularschrift auf allen Seiten.</summary>
-    public static void Footer(Section section, PdfCompany company, double usable)
+    /// <summary>Schriftgröße der Fußzeile (Punkt) und Zeilenabstand.</summary>
+    private const double FooterSize = 6.5;
+    private const double FooterLine = 7.8;
+
+    /// <summary>
+    /// Fußzeile im Formularstil auf allen Seiten, im Satzspiegel des Inhalts (gleiche Ränder, Formularschrift, Linie 0,5 pt darüber): links die
+    /// Mandantenangaben aus den Stammdaten in Spalten (Anschrift mit Firmenname fett, Kontakt, Steuerdaten, Bank, Handelsregister und
+    /// Geschäftsführung; Spalten ohne Angaben entfallen), rechts bündig das Druckdatum
+    /// und ab Seite 2 „Seite x von y“ (Seite 1 trägt die Seitenzahl im Belegkopf). Der untere Rand wird aus der Höhe der Fußzeile berechnet,
+    /// damit nichts überlappt und kein Leerraum bleibt.
+    /// </summary>
+    /// <param name="pageWord">„Seite“ oder „Blatt“; ohne Angabe keine Seitenzahl in der Fußzeile (sie steht dann im Kopf der Folgeseiten).</param>
+    public static void Footer(Section section, PdfCompany company, double usable, string? pageWord = "Seite", DateTimeOffset? printedAt = null)
     {
+        var printed = PdfReport.DateTime(printedAt ?? DateTimeOffset.UtcNow);
         section.Footers.FirstPage.Elements.Clear();
         section.Footers.Primary.Elements.Clear();
-        PdfReport.Letterhead(section.Footers.FirstPage, company, usable, null, Font, 6.5);
-        PdfReport.Letterhead(section.Footers.Primary, company, usable, null, Font, 6.5);
+        var lines = FormFooter(section.Footers.FirstPage, company, usable, null, printed);
+        FormFooter(section.Footers.Primary, company, usable, pageWord, printed);
+        var height = Unit.FromPoint((lines * FooterLine) + 6).Centimeter;
+        section.PageSetup.FooterDistance = Unit.FromCentimeter(Margin);
+        section.PageSetup.BottomMargin = Unit.FromCentimeter(Margin + height + 0.35);
     }
 
-    /// <summary>Schmale Kopfzeile der Folgeseiten: Belegtitel links fett, „Seite x von y“ rechts, Linie darunter.</summary>
+    /// <summary>Fußzeile setzen; Ergebnis ist die Zahl der Zeilen (für den unteren Rand).</summary>
+    private static int FormFooter(HeaderFooter footer, PdfCompany company, double usable, string? pageWord, string printed)
+    {
+        static List<string> Lines(params string?[] values) => [.. values.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim())];
+        static string? With(string label, string? value) => string.IsNullOrWhiteSpace(value) ? null : $"{label} {value.Trim()}";
+        var city = string.Join(' ', new[] { company.PostalCode, company.City }.Where(v => !string.IsNullOrWhiteSpace(v)));
+        var phone = string.Join(", ", new[] { With("Tel.", company.Phone), With("Fax", company.Fax) }.Where(v => v is not null));
+        var columns = new List<List<string>>
+        {
+            Lines(company.Name, company.Street, city),
+            Lines(phone, company.Email, company.Website),
+            Lines(With("USt-IdNr.", company.VatId), With("Steuernr.", company.TaxNumber)),
+            Lines(company.BankName, With("IBAN", company.Iban), With("BIC", company.Bic)),
+        }.Where(c => c.Count > 0).ToList();
+        // Handelsregister, Geschäftsführung und die zusätzliche Fußzeile in einer Zeile über die volle Breite darunter.
+        var notes = new[]
+        {
+            company.Register, With("Geschäftsführung:", company.ManagingDirectors), company.FooterText,
+            company.ShowEstrichOneLogo ? "Erstellt mit EstrichONE" : null,
+        }.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim()).ToList();
+
+        var widths = columns.Select(c => (c.Max(l => PdfReport.Measure(l, Font, FooterSize, bold: true)) / 72 * 2.54) + 0.35).ToList();
+        if (widths.Sum() > usable)
+        {
+            var factor = usable / widths.Sum();
+            widths = [.. widths.Select(w => w * factor)];
+        }
+
+        Table Grid(params double[] columnWidths)
+        {
+            var grid = footer.AddTable();
+            grid.Borders.Visible = false;
+            grid.LeftPadding = 0;
+            grid.RightPadding = 0;
+            grid.TopPadding = 0;
+            grid.BottomPadding = 0;
+            grid.Format.Font.Name = Font;
+            grid.Format.Font.Size = FooterSize;
+            grid.Format.Font.Color = Ink;
+            grid.Format.SpaceAfter = 0;
+            grid.Format.LineSpacingRule = LineSpacingRule.Exactly;
+            grid.Format.LineSpacing = Unit.FromPoint(FooterLine);
+            foreach (var w in columnWidths)
+            {
+                grid.AddColumn(Unit.FromCentimeter(w));
+            }
+
+            return grid;
+        }
+
+        // Spalten mit den Mandantenangaben über die volle Satzbreite unter einer Linie 0,5 pt.
+        var table = Grid([.. widths, Math.Max(0.01, usable - widths.Sum())]);
+        var row = table.AddRow();
+        row.TopPadding = Unit.FromPoint(3);
+        row.Borders.Top.Width = Frame;
+        row.Borders.Top.Color = Ink;
+        for (var c = 0; c < columns.Count; c++)
+        {
+            for (var l = 0; l < columns[c].Count; l++)
+            {
+                var p = row.Cells[c].AddParagraph(PdfReport.Ellipsis(columns[c][l], Unit.FromCentimeter(widths[c]).Point - 8, Font, FooterSize, bold: c == 0 && l == 0));
+                p.Format.Font.Bold = c == 0 && l == 0;
+            }
+        }
+
+        // Letzte Zeile: links Handelsregister, Geschäftsführung und zusätzliche Fußzeile, rechts bündig Druckdatum und Seitenzahl.
+        var right = (PdfReport.Measure($"Gedruckt am {printed}    Seite 99 von 99", Font, FooterSize, bold: true) / 72 * 2.54) + 0.2;
+        var last = Grid(usable - right, right).AddRow();
+        last.TopPadding = Unit.FromPoint(1.5);
+        last.Cells[0].AddParagraph(PdfReport.Ellipsis(string.Join("   ", notes), Unit.FromCentimeter(usable - right).Point - 8, Font, FooterSize));
+        var stamp = last.Cells[1].AddParagraph("Gedruckt am " + printed);
+        stamp.Format.Alignment = ParagraphAlignment.Right;
+        if (pageWord is not null)
+        {
+            stamp.AddText("    ");
+            var page = stamp.AddFormattedText(string.Empty, TextFormat.Bold);
+            page.AddText(pageWord + " ");
+            page.AddPageField();
+            page.AddText(" von ");
+            page.AddNumPagesField();
+        }
+
+        return columns.Select(c => c.Count).DefaultIfEmpty(0).Max() + 1;
+    }
+
+    /// <summary>Schmale Kopfzeile der Folgeseiten: Belegtitel links fett, Linie darunter.</summary>
     private static void FollowHeader(HeaderFooter header, string title, double usable, string pageWord)
     {
         var table = header.AddTable();
@@ -222,12 +323,8 @@ public static class PdfErp
         left.Format.Font.Size = 10;
         left.Format.Font.Bold = true;
         left.Format.SpaceAfter = 0;
-        var pages = row.Cells[1].AddParagraph();
-        pages.Format.Font.Name = Font;
-        pages.Format.Alignment = ParagraphAlignment.Right;
-        pages.Format.Font.Size = Body;
-        pages.Format.SpaceAfter = 0;
-        AddPages(pages, pageWord);
+        // Seitenzahl steht in der Fußzeile, rechts bündig unter dem Druckdatum.
+        _ = pageWord;
     }
 
     /// <summary>„Seite x von y“ als Seitenfelder.</summary>
