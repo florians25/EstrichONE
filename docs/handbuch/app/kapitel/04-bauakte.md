@@ -151,6 +151,16 @@ Die App bestätigt den Einsatz, und **Nächster Termin** zeigt ihn sofort. Steht
 **Baustellen** erreichen Sie **Einplanen** durch Wischen nach links oder langes Drücken. Ohne Verbindung merkt die App
 die Änderung vor und sendet sie beim nächsten Öffnen der **Disposition**.
 
+![Mitarbeiter einplanen](bilder/iphone-bauakte-mitarbeiter.jpg "Mitarbeiter einplanen aus der Bauakte"){rechts}
+
+**Mitarbeiter** neben **Einplanen** (auch unter **Weitere Aktionen**: **Mitarbeiter einplanen**) plant Personen direkt
+auf diese Baustelle: Tag und Zahl der Tage wählen, Mitarbeiter ankreuzen, Uhrzeit und Tätigkeit prüfen, **Einplanen**.
+Hat die Baustelle an dem Tag schon einen Einsatz, werden die Personen dort ergänzt, sonst entsteht ein Einsatz mit
+dieser Besetzung (Kapitel 6, „Mitarbeiter einplanen“).
+
+Bearbeitungsfenster der Bauakte (Abschnitte der Basisdaten, Adressen, Kontakte, Räume, Notizen und alle Erfassungen)
+öffnen immer in voller Höhe, auf dem iPad als großes Blatt.
+
 Erfasst wird über **„+“** oben rechts: Es öffnet die Auswahl aller Erfassungen (Abschnitt „Erfassen in der Bauakte“).
 **Foto** in der Aktionsleiste öffnet sofort die Kamera, die Aufnahme landet in dieser Bauakte. Unter **Weitere
 Aktionen** (**…** bzw. **⋮**) stehen **Erfassen**, **Bauakte als PDF**, **Route starten**, **Basisdaten erfassen**,
@@ -206,6 +216,10 @@ Werkzeuge. Blättern und Vergrößern bleiben möglich; das **X** oben rechts be
 Videos werden auf die ersten 2 Minuten gekürzt. Die App verkleinert das Video vor der Übertragung (720p, H.264, rund
 15 MB je Minute, im Browser überall abspielbar) und zeigt die Größe an.
 Mit **Video speichern** landet es in **Fotos, Videos und Dokumente**.
+
+Ein Tipp auf ein Video spielt es **mit Ton** ab, auch im Bautagebuch und im Chat. Wie in der Fotos-App ist der Ton auch
+bei eingeschaltetem Stummschalter zu hören; die Lautstärke regeln Sie mit den Lautstärketasten. Nach dem Schließen läuft
+eine zuvor unterbrochene Musik weiter.
 
 ## Dokumente scannen
 
