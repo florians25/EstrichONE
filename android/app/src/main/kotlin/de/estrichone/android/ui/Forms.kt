@@ -118,78 +118,13 @@ fun NumberField(value: String, onChange: (String) -> Unit, label: String, suffix
 
 fun String.toDecimal(): Double? = replace(',', '.').toDoubleOrNull()
 
-private fun weatherIcon(w: DiaryWeather) = when (w) {
+internal fun weatherIcon(w: DiaryWeather) = when (w) {
     DiaryWeather.Sunny -> Icons.Filled.WbSunny
     DiaryWeather.Cloudy -> Icons.Filled.Cloud
     DiaryWeather.Rain -> Icons.Filled.Umbrella
     DiaryWeather.Snow -> Icons.Filled.AcUnit
     DiaryWeather.Frost -> Icons.Filled.Grain
     DiaryWeather.Wind -> Icons.Filled.Air
-}
-
-/** Bautagebuch für heute: Wetter, Temperatur, Personen, Arbeitszeit, Kolonne, Text (wie DiaryViews auf iOS). */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onDismiss: () -> Unit) {
-    val session = LocalSession.current
-    val model = LocalModel.current
-    // Entwurf: bei jeder Eingabe gesichert, nach Abbruch oder Neustart wieder da. Vorgaben (Ankunft, Abschluss) füllen Lücken.
-    var generation by remember { mutableIntStateOf(0) }
-    val draft = rememberDraft(Drafts.DIARY, bauakteId, generation)
-    fun initial(key: String) = draft?.get(key) ?: prefill[key].takeIf { generation == 0 } ?: ""
-    var weather by remember(generation) { mutableStateOf(DiaryWeather.entries.firstOrNull { it.raw == draft?.get("weather") }) }
-    var temperature by remember(generation) { mutableStateOf(initial("temperature")) }
-    var workers by remember(generation) { mutableStateOf(initial("workers")) }
-    var start by remember(generation) { mutableStateOf(initial("start")) }
-    var end by remember(generation) { mutableStateOf(initial("end")) }
-    var text by remember(generation) { mutableStateOf(initial("text")) }
-    // Fotos und Videos des Eintrags (schon in der Bauakte gespeichert); im Entwurf als Liste der Datei-IDs.
-    var media by remember(generation) { mutableStateOf(initial("media").split(',').filter { it.isNotBlank() }) }
-    // Vorgaben allein (Uhrzeiten aus Ankunft und Abschluss) sind kein Entwurf.
-    DraftAutosave(Drafts.DIARY, bauakteId, if (text.isBlank() && temperature.isBlank() && workers.isBlank() && weather == null && media.isEmpty()) emptyMap() else mapOf(
-        "weather" to (weather?.raw ?: ""), "temperature" to temperature, "workers" to workers, "start" to start, "end" to end, "text" to text,
-        "media" to media.joinToString(",")))
-    val day = remember { LocalDate.now(Dates.zone) }
-    // Fotos von heute zu dieser Baustelle (wie auf iOS am Tagebucheintrag).
-    val todaysPhotos = remember { session.service.photos(bauakteId).filter { it.time?.atZone(Dates.zone)?.toLocalDate() == day && it.isPhoto } }
-    var attachPhotos by remember { mutableStateOf(true) }
-    FormSheet("Bautagebuch: ${Dates.relativeDay(day)}", bauakteId, onDismiss, canSave = text.isNotBlank(), onSave = {
-        val attached = media.mapNotNull { session.service.file(it) }
-        session.service.addDiary(bauakteId, day, text, weather, temperature.toIntOrNull(), workers.toIntOrNull(),
-            start.takeIf { it.length == 5 }?.let { "$it:00" }, end.takeIf { it.length == 5 }?.let { "$it:00" },
-            photoFileIds = ((if (attachPhotos) todaysPhotos.map { it.id } else emptyList()) + attached.filter { it.isPhoto }.map { it.id }).distinct(),
-            videoFileIds = attached.filter { it.isVideo }.map { it.id })
-        session.drafts.clear(Drafts.DIARY, bauakteId)
-        model.message("Bautagebuch gespeichert.")
-    }) {
-        if (draft != null) DraftNotice { session.drafts.clear(Drafts.DIARY, bauakteId); generation++ }
-        Text("Wetter", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DiaryWeather.entries.forEach { w ->
-                FilterChip(selected = weather == w, onClick = { weather = if (weather == w) null else w }, label = { Text(w.label) },
-                    leadingIcon = { Icon(weatherIcon(w), null, Modifier.padding(0.dp)) })
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NumberField(temperature, { temperature = it.take(3) }, "Temperatur", "°C", Modifier.weight(1f))
-            NumberField(workers, { workers = it.take(2) }, "Personen", null, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TimeField(start, { start = it }, "Beginn", Modifier.weight(1f))
-            TimeField(end, { end = it }, "Ende", Modifier.weight(1f))
-        }
-        DictationField(text, { text = it }, "Was wurde gemacht?", minLines = 5)
-        DiaryMediaSection(bauakteId, media) { media = it.distinct() }
-        if (todaysPhotos.any { it.id !in media }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Fotos von heute anhängen")
-                    Secondary("${todaysPhotos.size} Foto${if (todaysPhotos.size == 1) "" else "s"} dieser Baustelle")
-                }
-                Switch(attachPhotos, { attachPhotos = it })
-            }
-        }
-    }
 }
 
 /** Uhrzeit „07:30“. */

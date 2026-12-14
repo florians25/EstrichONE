@@ -30,6 +30,8 @@ public struct Assignment: Codable, Equatable, Identifiable, Sendable {
     public let warnings: [String]
     /// Terminart (`screed`, `initialInspection`, …); ältere Server liefern sie nicht.
     public var kind: String? = nil
+    /// Ende `HH:mm:ss` (Bautagebuch: Stunden aus Beginn und Ende); ältere Server liefern es nicht.
+    public var endTime: String? = nil
 
     /// „07:00“
     public var startText: String? { startTime.map { String($0.prefix(5)) } }

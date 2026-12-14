@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.ui.text.withLink
 import de.estrichone.core.chatBauakteGroup
 import androidx.compose.material.icons.filled.ExpandMore
@@ -195,6 +196,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     var editingAddress by remember { mutableStateOf(false) }
     // Blatt „Per E-Mail senden“ (nur online, Recht „E-Mails an Kunden senden“).
     var mailing by remember { mutableStateOf(false) }
+    // „Mitarbeiter einplanen“ (Planer): Personen in wenigen Tipps auf diese Baustelle planen.
+    var staffingQuick by remember { mutableStateOf(false) }
     // Für „Zuletzt geöffnet“ auf Heute merken.
     LaunchedEffect(id) { model.prefs.markBauakteOpened(session.user.id, id) }
     val scope = rememberCoroutineScope()
@@ -253,6 +256,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
         DropdownMenu(menu, { menu = false }) {
             if (planner) {
                 DropdownMenuItem(text = { Text("Einplanen") }, leadingIcon = { Icon(Icons.Filled.EventAvailable, null) }, onClick = { menu = false; plan() })
+                DropdownMenuItem(text = { Text("Mitarbeiter einplanen") }, leadingIcon = { Icon(Icons.Filled.PersonAdd, null) },
+                    onClick = { menu = false; staffingQuick = true }, modifier = Modifier.testTag("bauakteStaffQuick"))
                 appointment?.let { next ->
                     DropdownMenuItem(text = { Text("Einsatz verschieben") }, leadingIcon = { Icon(Icons.Filled.Event, null) },
                         onClick = { menu = false; move(next) })
@@ -347,6 +352,13 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     if (cancelling) CancelDialog(onDismiss = { cancelling = false }) { reason -> session.service.setStatus(id, BauakteStatus.Cancelled, reason) }
     if (editingAddress) SiteAddressSheet(id) { editingAddress = false }
     if (mailing) CustomerMailSheet(id, attachment = null) { mailing = false }
+    if (staffingQuick) {
+        StaffingQuickSheet(b.id, listOfNotNull(b.number, b.title).joinToString(", "), de.estrichone.core.QuickPlan.defaultActivity(b.status),
+            appointment?.day, onDismiss = { staffingQuick = false }) {
+            staffingQuick = false
+            nav.planChanged += 1
+        }
+    }
 }
 
 /** Kopf: Nummer, Bauvorhaben, Status (antippen ändert ihn) und Adresse. */

@@ -17,6 +17,8 @@ import FileUploader from "sap/ui/unified/FileUploader";
 import MessageBox from "sap/m/MessageBox";
 import { del, get, problemMessage, put } from "../../../util/api";
 import { approvalStatus, requestApproval, type ApprovalStatus } from "../../../util/approvals";
+import { confirmationLine, confirmationStates, requestConfirmation, resendConfirmation, revokeConfirmation, type ConfirmationResponse } from "../../../util/confirmations";
+import { dateTime } from "../../../util/format";
 import { catalog, type FolderTemplate } from "../../../util/catalog";
 import { akte } from "../../../util/akteStore";
 import {
@@ -49,7 +51,7 @@ export default class Documents extends SectionBase {
 
 	protected init(): void {
 		const model = new JSONModel({ tree: [], folders: [], rows: [], selected: "", category: null, folder: null, query: "", sort: "newest", allVersions: false,
-			selectedCount: 0, title: "", noData: "", compact: false, shown: true });
+			selectedCount: 0, title: "", noData: "", compact: false, shown: true, confirmations: [] });
 		model.setSizeLimit(5000);
 		this.v().setModel(model, "doc");
 		EventBus.getInstance().subscribe("bauakte", "side", (_c: string, _e: string, data: object) => {
@@ -131,14 +133,23 @@ export default class Documents extends SectionBase {
 	}
 
 	protected async load(): Promise<void> {
-		const [files, approvals, templates, archived, rules] = await Promise.all([
+		const confirmationsOn = session.model.getProperty("/modules/confirmations") === true;
+		const [files, approvals, templates, archived, rules, confirmations] = await Promise.all([
 			akte.files(this.bauakteId),
 			get<{ items: { file: { id: string }; approvalStatus: ApprovalStatus | null; approvalAssignee: string | null }[] }>("documents", { bauakteId: this.bauakteId, limit: 1000 })
 				.catch(() => ({ items: [] })),
 			catalog<FolderTemplate>("folderTemplate"),
 			get<{ fileId: string; status: "Pending" | "Archived" | "Failed" | string; retainUntil: string | null }[]>(`archive/bauakten/${this.bauakteId}`).catch(() => []),
 			get<{ documentType: string; enabled: boolean; trigger: string; retentionYears: number }[]>("archive/rules").catch(() => []),
+			confirmationsOn ? get<ConfirmationResponse[]>(`bauakten/${this.bauakteId}/confirmations`).catch(() => [] as ConfirmationResponse[]) : Promise.resolve([] as ConfirmationResponse[]),
 		]);
+		// Bestätigungen: neueste Anfrage je Dokument für die Zeile, alle für die Liste unter den Dokumenten.
+		const confirmationOf = new Map<string, ConfirmationResponse>();
+		for (const c of confirmations) if (!confirmationOf.has(c.fileId)) confirmationOf.set(c.fileId, c);
+		this.doc().setProperty("/confirmations", confirmations.map((c) => ({
+			...c, stateText: confirmationStates[c.state].text, stateState: confirmationStates[c.state].state, line: confirmationLine(c, dateTime),
+			recipient: c.recipientName ? `${c.recipientName} <${c.recipientEmail}>` : c.recipientEmail,
+		})));
 		const archiveById = new Map(archived.map((r) => [r.fileId, r]));
 		const ruleOf = new Map(rules.map((r) => [r.documentType, r]));
 		this.templateFolders = templates.flatMap((t) => (t.content.folders ?? []).map((f) => `${t.content.category}/${f}`));
@@ -149,6 +160,9 @@ export default class Documents extends SectionBase {
 				...r, icon: fileIcon(r.contentType, r.originalName), typeText: fileTypeLabel(r.contentType, r.originalName), approvalStatus: a?.approvalStatus ?? null,
 				approvalText: a?.approvalStatus ? `${approvalStatus[a.approvalStatus].text}${a.approvalStatus === "pending" && a.approvalAssignee ? ` (${a.approvalAssignee})` : ""}` : "",
 				approvalState: a?.approvalStatus ? approvalStatus[a.approvalStatus].state : "None",
+				isPdf: r.contentType === "application/pdf" || r.originalName.toLowerCase().endsWith(".pdf"),
+				confirmationText: confirmationOf.get(r.id) ? confirmationStates[confirmationOf.get(r.id)!.state].text : "",
+				confirmationState: confirmationOf.get(r.id) ? confirmationStates[confirmationOf.get(r.id)!.state].state : "None",
 				...archiveInfo(archiveById.get(r.id), ruleOf.get(r.kind === "document" ? r.category ?? "other" : r.kind), rules.length > 0, r.archived),
 			};
 		});
@@ -277,6 +291,52 @@ export default class Documents extends SectionBase {
 			this.toast("Freigabe angefordert");
 			void this.load();
 		}
+	}
+
+	async onRequestConfirmation(event: Event): Promise<void> {
+		const row = this.rowOf(event);
+		const created = await requestConfirmation(this.bauakteId, row);
+		if (created) {
+			this.toast(created.length === 1 ? `Bitte um Bestätigung an ${created[0].recipientEmail} gesendet` : `Bitte um Bestätigung an ${created.length} Empfänger gesendet`);
+			void this.load();
+		}
+	}
+
+	private confirmationOf(event: Event): ConfirmationResponse {
+		return (event.getSource() as Control).getBindingContext("doc")!.getObject() as ConfirmationResponse;
+	}
+
+	onRevokeConfirmation(event: Event): void {
+		const c = this.confirmationOf(event);
+		MessageBox.confirm(`Bitte um Bestätigung an ${c.recipientEmail} widerrufen? Der Link in der E-Mail ist danach sofort ungültig.`, {
+			title: "Widerrufen", actions: ["Widerrufen", MessageBox.Action.CANCEL], emphasizedAction: "Widerrufen",
+			onClose: async (action: string) => {
+				if (action !== "Widerrufen") return;
+				try {
+					await revokeConfirmation(c);
+					this.toast("Widerrufen");
+					void this.load();
+				} catch (error) {
+					MessageBox.error(problemMessage(error));
+				}
+			},
+		});
+	}
+
+	async onResendConfirmation(event: Event): Promise<void> {
+		const c = this.confirmationOf(event);
+		try {
+			await resendConfirmation(c);
+			this.toast(`Neuer Link an ${c.recipientEmail} gesendet, der bisherige Link ist ungültig`);
+			void this.load();
+		} catch (error) {
+			MessageBox.error(problemMessage(error));
+		}
+	}
+
+	onOpenEvidence(event: Event): void {
+		const c = this.confirmationOf(event);
+		if (c.evidenceFileId) window.open(`/api/v1/files/${c.evidenceFileId}/content`, "_blank", "noopener");
 	}
 
 	onDownload(event: Event): void {

@@ -195,7 +195,7 @@ struct ChatAttachmentViewer: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                (attachment.isPhoto ? Color.black : Theme.canvas).ignoresSafeArea()
+                (attachment.isPhoto || attachment.contentType.hasPrefix("video/") ? Color.black : Theme.canvas).ignoresSafeArea()
                 if let image {
                     Image(uiImage: image)
                         .resizable()
@@ -206,6 +206,10 @@ struct ChatAttachmentViewer: View {
                         })
                         .onTapGesture(count: 2) { withAnimation { scale = scale > 1 ? 1 : 2.5 } }
                         .accessibilityLabel("Foto von \(message.senderName ?? "")")
+                } else if let documentURL, attachment.contentType.hasPrefix("video/") {
+                    // Videos mit Ton abspielen (QuickLook folgt dem Stummschalter).
+                    SoundVideoPlayer(url: documentURL)
+                        .accessibilityIdentifier("chatVideoPlayer")
                 } else if let documentURL {
                     QuickLookPreview(url: documentURL)
                 } else if let failure {

@@ -119,6 +119,7 @@ object DemoData {
 
     const val USER_ID = "0193a1b2-0000-7000-8000-00000000aaaa"
     const val USER_NAME = "Max Huber"
+    private const val LUKAS = "0193a1b2-de00-7000-8000-000000004002"
     const val EFH = "0193a1b2-de00-7000-8000-0000000b0001"
     const val HALLE = "0193a1b2-de00-7000-8000-0000000b0002"
     const val PRAXIS = "0193a1b2-de00-7000-8000-0000000b0003"
@@ -240,10 +241,24 @@ object DemoData {
             "createdAt" to time(-86_400), "version" to 1))
         result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0001", "bauakteId" to EFH, "day" to day(-1),
             "text" to "Randdämmstreifen gesetzt, Folie verlegt.", "weather" to "cloudy", "temperatureCelsius" to 12, "workersPresent" to 3,
+            "temperatureNoonCelsius" to 15, "precipitation" to "none", "wind" to "light",
+            "staff" to listOf(mapOf("userId" to user, "name" to USER_NAME, "hours" to 8.5, "role" to "Vorarbeiter"),
+                mapOf("userId" to LUKAS, "name" to "Lukas Brandl", "hours" to 8.5, "role" to null),
+                mapOf("userId" to null, "name" to "Stefan Demo", "hours" to 6, "role" to "Helfer")),
+            "hindrances" to "Fenster im OG noch nicht eingebaut, Estrich im OG erst nach Einbau möglich.", "hindranceNotice" to true,
+            "values" to mapOf("raumluftfeuchte" to 68, "fensterEingebaut" to false),
             "authorUserId" to user, "createdAt" to time(-86_400), "version" to 1))
         result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0002", "bauakteId" to EFH, "day" to day(0),
             "text" to "Estrich im EG eingebracht, 65 mm.\nPumpe lief ohne Störung.", "weather" to "sunny", "temperatureCelsius" to 15, "workersPresent" to 4,
-            "startTime" to "07:00:00", "endTime" to "15:00:00", "crew" to "Kolonne Huber", "photoFileIds" to listOf(photos[2].id, photos[3].id),
+            "startTime" to "07:00:00", "endTime" to "16:00:00", "crew" to "Kolonne Huber", "photoFileIds" to listOf(photos[2].id, photos[3].id),
+            "temperatureNoonCelsius" to 19, "precipitation" to "none", "wind" to "calm",
+            "staff" to listOf(mapOf("userId" to user, "name" to USER_NAME, "hours" to 8.5, "role" to "Vorarbeiter"),
+                mapOf("userId" to LUKAS, "name" to "Lukas Brandl", "hours" to 8.5, "role" to null)),
+            "equipment" to listOf("Estrichpumpe 1", "Sprinter LA-EO 12"),
+            "work" to listOf(mapOf("roomId" to null, "room" to "Wohnen EG", "areaSquareMeters" to 38.5, "screedType" to "CT-C25-F4", "thicknessMm" to 65, "note" to null),
+                mapOf("roomId" to null, "room" to "Küche EG", "areaSquareMeters" to 14.2, "screedType" to "CT-C25-F4", "thicknessMm" to 65, "note" to null)),
+            "deliveries" to listOf(mapOf("material" to "Estrichsand 0/8", "quantity" to 18, "unit" to "t", "supplier" to "Kieswerk Demo", "deliveryNote" to "LS 4711")),
+            "values" to mapOf("estrichTemperatur" to 14.5, "raumluftfeuchte" to 62, "fensterEingebaut" to true),
             "authorUserId" to user, "createdAt" to time(-3600), "version" to 1))
         result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0003", "bauakteId" to PRAXIS, "day" to day(-11),
             "text" to "Fließestrich im Behandlungsbereich eingebracht.", "weather" to "rain", "temperatureCelsius" to 9, "workersPresent" to 3,
@@ -367,9 +382,26 @@ object DemoData {
                 field("water", "Wasser vor Ort", "boolean", path = "custom.water", target = "project.waterOnSite"),
                 field("power", "Strom vor Ort", "boolean", path = "custom.power", target = "project.powerOnSite"))),
         )
+        fun section(key: String, label: String) = mapOf("key" to key, "label" to label, "type" to "section", "path" to "", "required" to false, "builtin" to true)
+        fun value(key: String, label: String, type: String, unit: String? = null, help: String? = null) =
+            mapOf("key" to key, "label" to label, "type" to type, "path" to "", "unit" to unit, "help" to help, "required" to false)
+        val diary = listOf(
+            mapOf("key" to "tag", "label" to "Tag und Wetter", "fields" to listOf(section("weather", "Wetter"), section("worktime", "Arbeitszeit und Kolonne"))),
+            mapOf("key" to "einsatz", "label" to "Personal und Leistung", "fields" to listOf(section("staff", "Personal vor Ort"),
+                section("equipment", "Geräte und Fahrzeuge"), section("work", "Ausgeführte Leistungen"), section("deliveries", "Materialeingang und Lieferscheine"))),
+            mapOf("key" to "baustellenwerte", "label" to "Baustellenwerte", "fields" to listOf(
+                value("estrichTemperatur", "Estrichtemperatur bei Einbau", "number", unit = "°C", help = "Gemessen im eingebrachten Estrich"),
+                value("raumluftfeuchte", "Raumluftfeuchte", "integer", unit = "%", help = "Relative Luftfeuchte im Gebäude"),
+                value("fensterEingebaut", "Fenster eingebaut", "boolean", help = "Gebäude geschlossen (Zugluft, Frost)"))),
+            mapOf("key" to "bericht", "label" to "Bericht", "fields" to listOf(section("text", "Tagesbericht"), section("hindrances", "Behinderungen und Bedenken"),
+                section("incidents", "Besondere Vorkommnisse"), section("instructions", "Anordnungen des Auftraggebers"), section("visitors", "Besucher"))),
+            mapOf("key" to "nachweis", "label" to "Nachweise", "fields" to listOf(section("media", "Fotos, Videos und Sprachnotizen"),
+                section("signature", "Unterschrift Bauleiter"))),
+        )
         return listOf(
             json("id" to "0193a1b2-de00-7000-8000-0000000f0001", "key" to "bauakte", "version" to 1, "groups" to bauakte, "lists" to null),
             json("id" to "0193a1b2-de00-7000-8000-0000000f0002", "key" to "erstbegehung", "version" to 1, "groups" to inspection, "lists" to null),
+            json("id" to "0193a1b2-de00-7000-8000-0000000f0003", "key" to "bautagebuch", "version" to 1, "groups" to diary, "lists" to null),
         )
     }
 
@@ -400,7 +432,7 @@ object DemoData {
 
     // Planung
 
-    private val me = listOf(mapOf("id" to USER_ID, "name" to USER_NAME), mapOf("id" to "0193a1b2-de00-7000-8000-000000004002", "name" to "Lukas Brandl"))
+    private val me = listOf(mapOf("id" to USER_ID, "name" to USER_NAME), mapOf("id" to LUKAS, "name" to "Lukas Brandl"))
 
     fun myPlanning(from: LocalDate): JsonObject {
         fun job(id: String, offset: Long, start: String, activity: String, bauakte: String, number: String, title: String, address: String,

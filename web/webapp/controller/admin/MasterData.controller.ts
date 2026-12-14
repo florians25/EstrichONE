@@ -19,6 +19,7 @@ import { documentCategories, options } from "../../util/labels";
 import { valueLists, type ValueListItem } from "../../util/valueLists";
 import { bauakteSchema, formSchema, fieldsOf, KEY_FIELDS_MAX, type FormSchema, type SchemaField, type SchemaFieldType } from "../../util/formSchema";
 import { keyFieldRows, moveKeyField, type KeyFieldOption, type KeyFieldSettings } from "../../util/keyFields";
+import { DIARY_SECTIONS } from "../../util/diary";
 import { invalidateCatalog, roomsToText, textToRooms, type CatalogEntry, type CatalogKind, type TemplateRoom } from "../../util/catalog";
 import {
 	dropIndex, hitText, keyOf, listTitle, masterDataEntries, masterDataGroups, moveTo, renumber, searchMasterData, uniqueKey,
@@ -32,7 +33,11 @@ const addTexts: Record<string, string> = {
 const formHints: Record<string, string> = {
 	bauakte: "Der Anlage-Assistent, die Übersicht der Bauakte und die Apps zeigen diese Felder. Eingebaute Felder lassen sich umbenennen und verschieben, eigene Felder kommen hinzu.",
 	erstbegehung: "Prüfpunkte und Angaben der Erstbegehung in Web und Apps. Angaben mit Ziel ergänzen beim Speichern die Basisdaten der Bauakte.",
+	bautagebuch: "Abschnitte und Baustellenwerte der Tagesdoku in Web und Apps, in dieser Reihenfolge. Standardabschnitte (Wetter, Personal, Leistungen …) lassen sich ausblenden und verschieben, eigene Felder kommen hinzu, auf Wunsch nur für bestimmte Objektarten. Die Werte erscheinen im Bautagebuch-Bericht.",
 };
+/** Standardabschnitte des Bautagebuchs (fest: Typ „Abschnitt“). */
+const diaryBuiltins: Record<string, { label: string; type: SchemaFieldType }> = Object.fromEntries(
+	DIARY_SECTIONS.map((s) => [s.key, { label: s.label, type: "section" as SchemaFieldType }]));
 const catalogEmpty: Record<string, string> = {
 	textBlock: "Noch keine Textbausteine.",
 	folderTemplate: "Noch keine Ordnervorlagen. Angelegte Unterordner werden in jeder Bauakte angeboten.",
@@ -46,6 +51,7 @@ const inspectionBuiltins: Record<string, { label: string; type: SchemaFieldType 
 };
 const typeTexts: Record<SchemaFieldType, string> = {
 	check: "Prüfpunkt", text: "Text", textarea: "Langer Text", number: "Zahl", integer: "Ganze Zahl", select: "Auswahl", boolean: "Ja/Nein", date: "Datum",
+	time: "Uhrzeit", photo: "Foto", section: "Abschnitt",
 };
 /** Eingebaute Felder der Bauakte (Server legt Typ und Ablage fest). */
 const builtinFields: Record<string, { label: string; type: SchemaFieldType; list?: string; unit?: string }> = {
@@ -109,15 +115,17 @@ export default class MasterData extends BaseController {
 		invalidateCatalog();
 		this.catalogAll = all;
 		this.items = items;
-		this.entries = masterDataEntries({ lists: items.map((i) => i.list), inspections: session.moduleOn("inspections"), has: (p) => this.has(p),
+		this.entries = masterDataEntries({ lists: items.map((i) => i.list), inspections: session.moduleOn("inspections"), diary: session.moduleOn("diary"), has: (p) => this.has(p),
 			reachable: (p) => session.pathEnabled(p) });
-		const schemas = await Promise.all([formSchema("bauakte", true), session.moduleOn("inspections") ? formSchema("erstbegehung", true) : Promise.resolve(null)]);
+		const schemas = await Promise.all([formSchema("bauakte", true), session.moduleOn("inspections") ? formSchema("erstbegehung", true) : Promise.resolve(null),
+			session.moduleOn("diary") ? formSchema("bautagebuch", true) : Promise.resolve(null)]);
 		this.contents = {};
 		for (const e of this.entries) {
 			if (e.kind === "valueList") this.contents[e.key] = items.filter((i) => i.list === e.list).map((i) => [i.label, i.shortLabel].filter(Boolean).join(" "));
 			if (e.kind === "catalog") this.contents[e.key] = all.filter((c) => c.kind === e.catalog).map((c) => `${c.name} ${String(c.content.text ?? c.content.description ?? "")}`);
 			if (e.form === "bauakte" && schemas[0]) this.contents[e.key] = fieldsOf(schemas[0]).map((f) => f.label);
 			if (e.form === "erstbegehung" && schemas[1]) this.contents[e.key] = fieldsOf(schemas[1]).map((f) => f.label);
+			if (e.form === "bautagebuch" && schemas[2]) this.contents[e.key] = fieldsOf(schemas[2]).map((f) => f.label);
 		}
 		this.renderList();
 	}
@@ -416,6 +424,13 @@ export default class MasterData extends BaseController {
 
 	private inspection(): boolean { return this.formKey() === "erstbegehung"; }
 
+	private diary(): boolean { return this.formKey() === "bautagebuch"; }
+
+	/** Objektarten (Werteliste „objectType“) für „nur für bestimmte Objektarten“. */
+	private objectTypes(): { key: string; text: string }[] {
+		return this.items.filter((i) => i.list === "objectType" && i.isActive !== false).map((i) => ({ key: i.key, text: i.label }));
+	}
+
 	private async loadForm(): Promise<void> {
 		const key = this.formKey();
 		this.schema = await formSchema(key, true);
@@ -435,9 +450,11 @@ export default class MasterData extends BaseController {
 				required: false, badge: false, builtin: false });
 			g.fields.forEach((f, fi) => rows.push({
 				group: false, gi, fi, label: f.label, typeText: typeTexts[f.type] ?? f.type,
-				infoText: [f.builtin ? "eingebaut" : "eigenes Feld", f.list ? listTitle(f.list) : f.unit ?? "",
-					f.target ? `ergänzt ${this.targets.find((t) => t.key === f.target)?.text ?? f.target}` : ""].filter(Boolean).join(", "),
-				required: !!f.required, badge: this.inspection() ? !!f.photos : !!f.badge, builtin: !!f.builtin,
+				infoText: [f.builtin ? (this.diary() ? "Standardabschnitt" : "eingebaut") : "eigenes Feld", f.list ? listTitle(f.list) : f.unit ?? "",
+					f.target ? `ergänzt ${this.targets.find((t) => t.key === f.target)?.text ?? f.target}` : "",
+					f.inactive ? "ausgeblendet" : "",
+					f.objectTypes?.length ? `nur ${f.objectTypes.map((k) => this.objectTypes().find((o) => o.key === k)?.text ?? k).join(", ")}` : ""].filter(Boolean).join(", "),
+				required: !!f.required, badge: this.inspection() ? !!f.photos : this.diary() ? !f.inactive : !!f.badge, builtin: !!f.builtin,
 			}));
 		});
 		this.model().setProperty("/formRows", rows);
@@ -465,7 +482,9 @@ export default class MasterData extends BaseController {
 		const r = this.rowOf(e);
 		const f = this.schema!.groups[r.gi].fields[r.fi];
 		f.required = r.required;
-		if (this.inspection()) f.photos = r.badge; else f.badge = r.badge;
+		if (this.inspection()) f.photos = r.badge;
+		else if (this.diary()) f.inactive = !r.badge;
+		else f.badge = r.badge;
 		this.dirty();
 	}
 
@@ -550,7 +569,7 @@ export default class MasterData extends BaseController {
 
 	async onAddField(): Promise<void> {
 		if (!this.schema) return;
-		if (!this.schema.groups.length) this.schema.groups.push({ key: "bauvorhaben", label: "Bauvorhaben", fields: [] });
+		if (!this.schema.groups.length) this.schema.groups.push(this.diary() ? { key: "tag", label: "Tag", fields: [] } : { key: "bauvorhaben", label: "Bauvorhaben", fields: [] });
 		const v = await this.fieldDialog(null);
 		if (!v) return;
 		const target = this.schema.groups.find((g) => g.key === v.group) ?? this.schema.groups[this.schema.groups.length - 1];
@@ -563,14 +582,16 @@ export default class MasterData extends BaseController {
 	private async fieldDialog(f: SchemaField | null): Promise<(Partial<SchemaField> & { group?: string }) | null> {
 		const used = new Set(fieldsOf(this.schema!).map((x) => x.key));
 		const inspection = this.inspection();
-		const builtins = inspection ? inspectionBuiltins : builtinFields;
+		const diary = this.diary();
+		const builtins = inspection ? inspectionBuiltins : diary ? diaryBuiltins : builtinFields;
 		const freeBuiltins = Object.entries(builtins).filter(([k]) => !used.has(k));
 		const lists = [...new Set(this.items.map((i) => i.list))].map((key) => ({ key, text: listTitle(key) }));
 		const result = await openForm<Record<string, unknown>>({
 			title: f ? `Feld „${f.label}“ bearbeiten` : "Feld hinzufügen", width: "34rem", submitText: "Übernehmen",
 			initial: f ? { label: f.label, type: f.type, list: f.list ?? "", unit: f.unit ?? "", help: f.help ?? "", required: !!f.required, badge: !!f.badge,
-				photos: !!f.photos, target: f.target ?? "" }
-				: { source: freeBuiltins.length ? freeBuiltins[0][0] : "custom", type: inspection ? "check" : "text", group: this.schema!.groups[this.schema!.groups.length - 1].key },
+				photos: !!f.photos, target: f.target ?? "", active: !f.inactive, objectTypes: f.objectTypes ?? [] }
+				: { source: freeBuiltins.length ? freeBuiltins[0][0] : "custom", type: inspection ? "check" : "text", group: this.schema!.groups[this.schema!.groups.length - 1].key,
+					active: true, objectTypes: [] },
 			fields: [
 				...(f ? [] : [
 					{ key: "source", label: "Feld", type: "select" as const, required: true,
@@ -580,7 +601,8 @@ export default class MasterData extends BaseController {
 				{ key: "label", label: "Beschriftung", maxLength: 100, help: f?.builtin || !f ? "Bei eingebauten Feldern leer lassen für die Standardbeschriftung." : undefined },
 				...(f?.builtin ? [] : [
 					{ key: "type", label: "Typ (eigenes Feld)", type: "select" as const,
-						options: Object.entries(typeTexts).filter(([key]) => inspection || key !== "check").map(([key, text]) => ({ key, text })) },
+						options: Object.entries(typeTexts).filter(([key]) => key !== "section" && (inspection || key !== "check")
+							&& (diary || (key !== "time" && key !== "photo"))).map(([key, text]) => ({ key, text })) },
 					...(inspection ? [{ key: "target", label: "Ergänzt in den Basisdaten", type: "select" as const, options: this.targets, placeholder: "(nicht übernehmen)",
 						help: "Der erfasste Wert wird beim Speichern der Erstbegehung in dieses Feld der Bauakte übernommen." }] : []),
 					{ key: "list", label: "Werteliste (bei Auswahl)", type: "select" as const, options: lists, placeholder: "keine" },
@@ -588,21 +610,26 @@ export default class MasterData extends BaseController {
 				]),
 				{ key: "help", label: "Hinweis", maxLength: 300 },
 				{ key: "required", label: "Pflichtfeld", type: "switch" as const },
-				inspection ? { key: "photos", label: "Fotos je Punkt", type: "switch" as const } : { key: "badge", label: "Im Kopf als Badge zeigen", type: "switch" as const },
+				...(diary ? [
+					{ key: "active", label: "Aktiv", type: "switch" as const, help: "Ausgeblendete Felder fragen Web und Apps nicht mehr ab; erfasste Werte bleiben erhalten." },
+					{ key: "objectTypes", label: "Nur für Objektarten", type: "multi" as const, options: this.objectTypes(), placeholder: "alle Objektarten",
+						help: "Leer: bei allen Bauakten. Sonst nur bei Bauakten mit dieser Objektart (Basisdaten)." },
+				] : [inspection ? { key: "photos", label: "Fotos je Punkt", type: "switch" as const } : { key: "badge", label: "Im Kopf als Badge zeigen", type: "switch" as const }]),
 			],
 			submit: async (x) => x,
 		});
 		if (!result) return null;
 		const s = (k: string) => String(result[k] ?? "").trim();
+		const diaryFlags = diary ? { inactive: !result.active, objectTypes: ((result.objectTypes as string[] | undefined) ?? []).length ? result.objectTypes as string[] : null } : {};
 		if (f) {
-			return { label: s("label") || f.label, help: s("help") || null, required: !!result.required, badge: !!result.badge, photos: !!result.photos,
+			return { label: s("label") || f.label, help: s("help") || null, required: !!result.required, badge: !!result.badge, photos: !!result.photos, ...diaryFlags,
 				...(f.builtin ? {} : { type: (s("type") || f.type) as SchemaFieldType, list: s("list") || null, unit: s("unit") || null, target: s("target") || null }) };
 		}
 		const source = s("source");
 		if (source !== "custom") {
 			const b = builtins[source] as { label: string; type: SchemaFieldType; list?: string; unit?: string };
 			return { key: source, label: s("label") || b.label, type: b.type, path: "", list: b.list ?? null, unit: b.unit ?? null, help: s("help") || null,
-				required: !!result.required, badge: !!result.badge, photos: !!result.photos, builtin: true, group: s("group") };
+				required: !!result.required, badge: !!result.badge, photos: !!result.photos, builtin: true, group: s("group"), ...diaryFlags };
 		}
 		const label = s("label");
 		if (!label) { this.toast("Bitte eine Beschriftung angeben."); return null; }
@@ -610,7 +637,7 @@ export default class MasterData extends BaseController {
 		while (used.has(key) || key in builtins) key = `${key}_2`;
 		const type = (s("type") || (inspection ? "check" : "text")) as SchemaFieldType;
 		if (type === "select" && !s("list")) { this.toast("Für eine Auswahl bitte eine Werteliste wählen."); return null; }
-		return { key, label, type, path: inspection ? "" : `project.custom.${key}`, list: type === "select" ? s("list") : null, unit: s("unit") || null, help: s("help") || null,
+		return { ...diaryFlags, key, label, type, path: inspection || diary ? "" : `project.custom.${key}`, list: type === "select" ? s("list") : null, unit: s("unit") || null, help: s("help") || null,
 			required: !!result.required, badge: !inspection && !!result.badge, photos: inspection && !!result.photos, builtin: false, group: s("group"),
 			target: inspection && type !== "check" ? s("target") || null : null };
 	}

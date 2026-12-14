@@ -687,6 +687,42 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun tagebuch() = main("tagebuch", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Diary)))
 
+    /** Erweitertes Bautagebuch: Wetter mit Niederschlag und Wind, Personal mit Stunden, Geräte, Leistungen aus den Räumen. */
+    private fun tagebuchErfassung(name: String, act: (() -> Unit)? = null) {
+        val model = demo()
+        val session = model.session.value!!
+        val journal = de.estrichone.core.DiaryJournal(temperatureNoon = 17, precipitation = de.estrichone.core.DiaryPrecipitation.None,
+            wind = de.estrichone.core.DiaryWind.Light,
+            staff = listOf(de.estrichone.core.DiaryStaff("Max Huber", 8.5), de.estrichone.core.DiaryStaff("Lukas Brandl", 8.5)),
+            equipment = listOf("Estrichpumpe 1", "Mischer"),
+            work = listOf(de.estrichone.core.DiaryWork("Wohnen EG", 38.5, "Zementestrich (CT)", 65)),
+            values = mapOf("estrichTemperatur" to kotlinx.serialization.json.JsonPrimitive(14.5), "raumluftfeuchte" to kotlinx.serialization.json.JsonPrimitive(62),
+                "fensterEingebaut" to kotlinx.serialization.json.JsonPrimitive(true)))
+        session.drafts.save(de.estrichone.core.Drafts.DIARY, DemoData.EFH, mapOf("text" to "Estrich im EG eingebracht, 65 mm.", "start" to "07:00", "end" to "16:00",
+            "weather" to "sunny", "temperature" to "11", "crew" to "Kolonne Huber", "journal" to journal.toJson().toString()))
+        shot(name, act) {
+            val nav = remember { Nav(Tab.Bauakten).also { it.set(Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH))); it.captureTask = de.estrichone.android.ui.SiteTask.Diary.with(DemoData.EFH) } }
+            MainScreen(model, session, nav)
+        }
+    }
+
+    @Test
+    fun tagebuchErweitert() = tagebuchErfassung("tagebuch-erweitert")
+
+    /** Personal vor Ort mit Stunden und Summe. */
+    @Test
+    fun tagebuchPersonal() = tagebuchErfassung("tagebuch-personal") { compose.onNodeWithTag("diaryAddStaff").performScrollTo() }
+
+    /** Eigene Baustellenwerte aus den Stammdaten (Formular „Bautagebuch“): Zahl mit Einheit, Ja/Nein. */
+    @Test
+    fun tagebuchWerte() = tagebuchErfassung("tagebuch-werte") { compose.onNodeWithTag("diaryValue-fensterEingebaut").performScrollTo() }
+
+    /** Bericht drucken oder teilen: Art, Zeitraum, Elemente. */
+    @Test
+    fun tagebuchBericht() = scene("tagebuch-bericht", Tab.Bauakten, {}, act = { compose.onNodeWithTag("diaryPrint").performClick() }) {
+        listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Diary))
+    }
+
     /** Neuer Tagebucheintrag mit Fotos und Videos: Aufnehmen, Galerie, Vorschau der verknüpften Aufnahmen. */
     @Test
     fun tagebuchMedien() {

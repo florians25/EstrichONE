@@ -191,7 +191,7 @@ enum BauakteArea: String, CaseIterable, Identifiable, Hashable {
         switch scene {
         case "bereich-fotos", "archiv-fotos", "archiv-oeffnen", "archiv-fehler": .media
         case "bereich-aufgaben": .work
-        case "bereich-tagebuch": .diary
+        case "bereich-tagebuch", "tagebuch-bericht": .diary
         case "bereich-raeume", "raum": .rooms
         case "bereich-erstbegehung", "protokoll", "erstbegehung-entfaellt": .initialInspection
         case "bereich-protokolle": .protocols

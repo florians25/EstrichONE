@@ -651,6 +651,95 @@
         ]
       }
     },
+    "/api/v1/bauakten/{id}/diary/report.pdf": {
+      "get": {
+        "tags": [
+          "Ausdrucke"
+        ],
+        "summary": "Bautagebuch-Bericht als PDF; from/to (ohne: ganze Bauakte), kind=tagebuch|behinderungen, parts (Standard: alle): weather,worktime,staff,equipment,work,deliveries,values,text,hindrances,incidents,instructions,visitors,photos,signature,summary; pagePerDay, store (in der Bauakte ablegen)",
+        "operationId": "DiaryReportPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parts",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagePerDay",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/bauakten/{id}/letters": {
       "post": {
         "tags": [
@@ -26461,6 +26550,780 @@
         }
       }
     },
+    "/api/v1/bauakten/{id}/confirmations": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Bestätigungsanfragen der Bauakte (neueste zuerst)",
+        "operationId": "ListBauakteConfirmations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Dokument per E-Mail zur Bestätigung senden (je Empfänger eine Anfrage mit eigenem Link)",
+        "operationId": "CreateConfirmations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConfirmationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bauakten/{id}/confirmation-recipients": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Vorschläge für Empfänger: Kunde, Ansprechpartner und Beteiligte mit E-Mail-Adresse",
+        "operationId": "ListConfirmationRecipients",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationRecipientSuggestion"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Bestätigungsanfragen aller sichtbaren Bauakten (state = open | closed | all; Vorgabe open)",
+        "operationId": "ListConfirmations",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/events": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Protokoll der Zugriffe auf den Link einer Anfrage",
+        "operationId": "ListConfirmationEvents",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfirmationEventDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/evidence.pdf": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Nachweis als PDF (beantwortete Anfragen)",
+        "operationId": "GetConfirmationEvidence",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Anfrage widerrufen: Der Link ist sofort ungültig",
+        "operationId": "RevokeConfirmation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/{id}/resend": {
+      "post": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Erneut senden: neuer Link per E-Mail, der bisherige Link ist sofort ungültig",
+        "operationId": "ResendConfirmation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/confirmations/settings": {
+      "get": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Einstellungen der Bestätigungen per E-Mail",
+        "operationId": "GetConfirmationSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationSettingsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Bestätigungen"
+        ],
+        "summary": "Einstellungen ändern (Code per E-Mail, Gültigkeit, Anhang)",
+        "operationId": "UpdateConfirmationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConfirmationSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationSettingsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/public/confirmations/{token}": {
+      "get": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Anfrage hinter dem Link (ohne Anmeldung)",
+        "operationId": "GetPublicConfirmation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfirmationView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/confirmations/{token}/document": {
+      "get": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Das zu bestätigende Dokument, genau in der Fassung mit der gespeicherten Prüfsumme (download = true als Anhang)",
+        "operationId": "GetPublicConfirmationDocument",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/confirmations/{token}/code": {
+      "post": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Bestätigungscode an die Adresse der Anfrage senden (nur wenn die Anfrage ihn verlangt)",
+        "operationId": "SendPublicConfirmationCode",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfirmationCode"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/confirmations/{token}/decision": {
+      "post": {
+        "tags": [
+          "Bestätigungen (öffentlich)"
+        ],
+        "summary": "Bestätigen oder ablehnen (nur einmal möglich)",
+        "operationId": "DecidePublicConfirmation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicConfirmationDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfirmationResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/teams/people": {
       "get": {
         "tags": [
@@ -43148,6 +44011,279 @@
           }
         }
       },
+      "ConfirmationDto": {
+        "required": [
+          "id",
+          "bauakteId",
+          "bauakteNumber",
+          "bauakteTitle",
+          "fileId",
+          "documentName",
+          "documentSha256",
+          "recipientEmail",
+          "recipientName",
+          "message",
+          "requestedByUserId",
+          "requestedByName",
+          "requestedAt",
+          "expiresAt",
+          "state",
+          "decidedAt",
+          "decisionName",
+          "decisionComment",
+          "requireCode",
+          "decisionCodeVerified",
+          "evidenceFileId",
+          "firstOpenedAt",
+          "openCount",
+          "sendCount",
+          "lastSentAt",
+          "closedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": "string"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentName": {
+            "type": "string"
+          },
+          "documentSha256": {
+            "type": "string"
+          },
+          "recipientEmail": {
+            "type": "string"
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConfirmationState"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "decisionName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decisionComment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requireCode": {
+            "type": "boolean"
+          },
+          "decisionCodeVerified": {
+            "type": "boolean"
+          },
+          "evidenceFileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "firstOpenedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "openCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sendCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastSentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ConfirmationEventDto": {
+        "required": [
+          "at",
+          "kind",
+          "text",
+          "ip",
+          "userAgent",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ip": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userAgent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ConfirmationRecipientInput": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ConfirmationRecipientSuggestion": {
+        "required": [
+          "email",
+          "name",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "ConfirmationSettingsDto": {
+        "required": [
+          "requireCode",
+          "validityDays",
+          "attachDocument",
+          "mailConfigured"
+        ],
+        "type": "object",
+        "properties": {
+          "requireCode": {
+            "type": "boolean"
+          },
+          "validityDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attachDocument": {
+            "type": "boolean"
+          },
+          "mailConfigured": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmationState": {
+        "enum": [
+          "open",
+          "expired",
+          "confirmed",
+          "rejected",
+          "revoked",
+          "invalidated"
+        ]
+      },
       "ContactAddress": {
         "required": [
           "name",
@@ -43801,6 +44937,41 @@
                 "$ref": "#/components/schemas/BauaktePhase"
               }
             ]
+          }
+        }
+      },
+      "CreateConfirmationsRequest": {
+        "required": [
+          "fileId",
+          "recipients"
+        ],
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipients": {
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmationRecipientInput"
+            }
+          },
+          "message": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -45763,6 +46934,49 @@
           }
         }
       },
+      "DiaryDelivery": {
+        "required": [
+          "material"
+        ],
+        "type": "object",
+        "properties": {
+          "material": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "DiaryEntryDto": {
         "required": [
           "id",
@@ -45876,6 +47090,167 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "temperatureNoonCelsius": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "precipitation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiaryPrecipitation"
+              }
+            ]
+          },
+          "wind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiaryWind"
+              }
+            ]
+          },
+          "staff": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiaryStaff"
+            }
+          },
+          "equipment": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "work": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiaryWork"
+            }
+          },
+          "deliveries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DiaryDelivery"
+            }
+          },
+          "hindrances": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hindranceNotice": {
+            "type": "boolean",
+            "default": false
+          },
+          "concerns": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "incidents": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "visitors": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasSignature": {
+            "type": "boolean",
+            "default": false
+          },
+          "signedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "values": {
+            "type": [
+              "null",
+              "object"
+            ]
+          }
+        }
+      },
+      "DiaryPrecipitation": {
+        "enum": [
+          "none",
+          "light",
+          "moderate",
+          "heavy",
+          null
+        ]
+      },
+      "DiaryStaff": {
+        "required": [
+          "userId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hours": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -45889,6 +47264,60 @@
           "wind",
           null
         ]
+      },
+      "DiaryWind": {
+        "enum": [
+          "calm",
+          "light",
+          "strong",
+          "storm",
+          null
+        ]
+      },
+      "DiaryWork": {
+        "required": [
+          "roomId",
+          "room"
+        ],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "room": {
+            "type": "string"
+          },
+          "areaSquareMeters": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "screedType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "thicknessMm": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "DirectoryUser": {
         "required": [
@@ -48589,6 +50018,19 @@
               "null",
               "string"
             ]
+          },
+          "inactive": {
+            "type": "boolean",
+            "default": false
+          },
+          "objectTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -54893,6 +56335,9 @@
           "timesheets": {
             "type": "boolean"
           },
+          "confirmations": {
+            "type": "boolean"
+          },
           "dryingPhases": {
             "type": [
               "null",
@@ -58625,6 +60070,166 @@
                 "$ref": "#/components/schemas/CustomerDecision"
               }
             ]
+          }
+        }
+      },
+      "PublicConfirmationCode": {
+        "required": [
+          "sentTo",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "sentTo": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicConfirmationDecision": {
+        "required": [
+          "confirm",
+          "accepted",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "comment": {
+            "maxLength": 2000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "code": {
+            "maxLength": 12,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PublicConfirmationResult": {
+        "required": [
+          "state",
+          "decidedAt",
+          "name",
+          "documentName",
+          "companyName"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ConfirmationState"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "documentName": {
+            "type": "string"
+          },
+          "companyName": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicConfirmationView": {
+        "required": [
+          "companyName",
+          "hasCompanyLogo",
+          "bauakteNumber",
+          "bauakteTitle",
+          "documentName",
+          "documentSize",
+          "documentSha256",
+          "recipientName",
+          "recipientEmail",
+          "message",
+          "requestedByName",
+          "requestedAt",
+          "expiresAt",
+          "requireCode",
+          "codeActive"
+        ],
+        "type": "object",
+        "properties": {
+          "companyName": {
+            "type": "string"
+          },
+          "hasCompanyLogo": {
+            "type": "boolean"
+          },
+          "bauakteNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bauakteTitle": {
+            "type": "string"
+          },
+          "documentName": {
+            "type": "string"
+          },
+          "documentSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentSha256": {
+            "type": "string"
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recipientEmail": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requireCode": {
+            "type": "boolean"
+          },
+          "codeActive": {
+            "type": "boolean"
           }
         }
       },
@@ -70927,6 +72532,28 @@
           }
         }
       },
+      "UpdateConfirmationSettingsRequest": {
+        "required": [
+          "requireCode",
+          "validityDays",
+          "attachDocument"
+        ],
+        "type": "object",
+        "properties": {
+          "requireCode": {
+            "type": "boolean"
+          },
+          "validityDays": {
+            "maximum": 90,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "attachDocument": {
+            "type": "boolean"
+          }
+        }
+      },
       "UpdateContactRequest": {
         "required": [
           "version",
@@ -72758,6 +74385,12 @@
     },
     {
       "name": "Subunternehmerportal"
+    },
+    {
+      "name": "Bestätigungen"
+    },
+    {
+      "name": "Bestätigungen (öffentlich)"
     },
     {
       "name": "Eingangsbelege"

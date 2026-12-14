@@ -419,6 +419,40 @@ zurücknehmen. Alle Freigaben über alle Bauakten finden Sie unter **Auftragsbea
 
 ![Freigaben](bilder/freigaben.png "Zentrale Übersicht der Freigaben: Warten auf meine Freigabe und Von mir angefragt")
 
+### Bestätigung per E-Mail anfordern {#bestaetigungen}
+
+Mit dem Modul **Bestätigungen per E-Mail** lassen Sie ein PDF der Bauakte vom Kunden oder einem Beteiligten bestätigen,
+etwa das Abnahmeprotokoll, eine Auftrags- oder Leistungsbestätigung, Regieberichte oder einen Bautagebuch-Bericht. Der
+Empfänger braucht kein Konto: Er erhält eine E-Mail mit den Schaltflächen **Bestätigen** und **Ablehnen oder Rückfrage**.
+
+1. Menü der Zeile → **Bestätigung anfordern** (nur bei PDFs in der aktuellen Fassung, Recht „Bestätigungen anfordern“).
+2. **Empfänger** wählen: Kunde, Ansprechpartner und Beteiligte mit E-Mail-Adresse stehen zur Auswahl; weitere Adressen
+   tragen Sie darunter ein. Jeder Empfänger erhält einen eigenen Link.
+3. Optional eine **Nachricht**, dann **Antwort bis** (Vorgabe 14 Tage) und **Senden**.
+
+Der Empfänger öffnet den Link auf Telefon oder Computer, sieht genau dieses Dokument, setzt das Häkchen „Ich habe das
+Dokument gelesen und bestätige es“, prüft seinen Namen und klickt auf **Verbindlich bestätigen**. Zum Ablehnen schreibt
+er einen Grund oder eine Rückfrage. Danach:
+
+- Die Dokumentzeile zeigt den Stand (**Bestätigung offen**, **Bestätigt**, **Bestätigung abgelehnt**, **abgelaufen**,
+  **widerrufen**, **Ungültig**).
+- Unter der Dokumentliste stehen alle Bestätigungen der Bauakte mit Empfänger, Zeitpunkt und Kommentar.
+- Der **Bestätigungsnachweis** liegt als PDF unter **Protokolle**, Ordner **Bestätigungen**: Dokument mit Prüfsumme,
+  Name, E-Mail-Adresse, Zeitpunkt, IP-Adresse, Browser und Protokoll der Zugriffe.
+- Sie erhalten eine Benachrichtigung, der **Verlauf** nennt jeden Schritt.
+
+**Widerrufen** macht den Link sofort ungültig. **Erneut senden** schickt einen neuen Link (der alte gilt dann nicht mehr),
+etwa wenn die E-Mail nicht angekommen ist; abgelaufene Anfragen erhalten dabei eine neue Frist. Ändert sich das Dokument
+oder wird es gelöscht, wird die Anfrage **ungültig**; senden Sie dann die neue Fassung. Antworten auf die E-Mail selbst
+wertet EstrichONE nicht aus, gültig ist nur die Antwort über den Link.
+
+Alle Bitten um Bestätigung über alle Bauakten finden Sie unter **Auftragsbearbeitung** → **Dokumente** im Reiter
+**Bestätigungen** (offen, beantwortet, alle).
+
+> **Rechtlicher Hinweis:** Die Bestätigung ist eine **einfache elektronische Signatur** nach eIDAS. Sie belegt die
+> Kenntnisnahme und Zustimmung des Empfängers, ist aber keine qualifizierte elektronische Signatur und ersetzt keine
+> gesetzlich vorgeschriebene Schriftform.
+
 ### Zentrale Dokumentverwaltung
 
 **Auftragsbearbeitung** → **Dokumente** zeigt die Ablage **aller** Bauakten in einem Baum nach Kunde und Bauakte. Hier
@@ -445,27 +479,57 @@ Fotos und Videos der Baustelle kommen meist aus der App, mit Aufnahmezeit und St
 
 ## Bautagebuch
 
-Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle: je Tag Wetter, Temperatur,
-Arbeitszeit, Kolonne, Zahl der Anwesenden, was gemacht wurde, und die Fotos und Videos des Tages. Die Kolonnen erfassen ihre
-Tagesberichte meist in der App; im Web ergänzen oder korrigieren Sie sie.
+Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle, als Nachweis im Sinne der
+VOB/B: je Tag Wetter, Arbeitszeit, Personal mit Stunden, Geräte, ausgeführte Leistungen, Materialeingang,
+Behinderungen und Bedenken, besondere Vorkommnisse, Anordnungen des Auftraggebers, Besucher, eigene Baustellenwerte,
+Fotos und Videos sowie auf Wunsch die Unterschrift der Bauleitung. Alle Angaben sind optional. Welche Abschnitte und
+Felder erscheinen und in welcher Reihenfolge, legt das Formular **Bautagebuch** unter **Verwaltung** → **Stammdaten**
+fest (siehe Kapitel 9, Stammdaten). Die Kolonnen erfassen ihre Tagesberichte meist in der App; im Web ergänzen oder
+korrigieren Sie sie.
 
 ![Bautagebuch](bilder/bauakte-dokumentation.png "Die Tageschronik im Bautagebuch")
 
 1. Klicken Sie auf **Tagesbericht erfassen**.
-2. Füllen Sie **Tag** und **Was wurde gemacht?** aus (Pflicht). Ergänzen Sie Wetter, Temperatur, Arbeitsbeginn und
-   -ende, Kolonne und Anwesende.
-3. Unter **Fotos und Videos** verknüpfen Sie Fotos und Videos der Bauakte. Mit **Foto oder Video hinzufügen** laden
-   Sie Dateien vom Rechner hoch (Fotos sowie Videos als MP4 oder MOV bis 200 MB); sie werden in der Bauakte mit der
-   Beschriftung „Bautagebuch“ abgelegt und gleich ausgewählt. Je Bericht sind bis zu 50 Fotos und 10 Videos möglich.
-4. **Speichern** (oder <kbd>Strg</kbd> + <kbd>Enter</kbd>).
+2. Wählen Sie den **Tag**. Personal, Stunden, Geräte, Kolonne und Uhrzeiten übernimmt EstrichONE aus der Einsatzplanung
+   des Tages; ein Hinweis oben nennt, was übernommen wurde. Prüfen und ändern Sie die Werte bei Bedarf.
+3. **Wetter**: Wetterlage, Temperatur morgens und mittags, Niederschlag und Wind.
+4. **Personal vor Ort**: je Person Name, Funktion und Stunden; **Person** fügt eine Zeile hinzu. Die Summe (z. B.
+   „3 Personen, 24 Std.“) steht über der Tabelle.
+5. **Ausgeführte Leistungen**: **Aus Räumen** übernimmt Räume der Bauakte mit Fläche, Estrichart und Dicke; freie
+   Flächen tragen Sie selbst ein. **Materialeingang** erfasst Material, Menge, Einheit, Lieferant und Lieferschein.
+6. **Behinderungen und Bedenken**: Text zu Ursache, Dauer und Folgen; der Schalter **Behinderungsanzeige gestellt**
+   vermerkt die schriftliche Anzeige an den Auftraggeber nach § 6 VOB/B. Solche Tage sind in der Chronik markiert.
+7. **Baustellenwerte**: die eigenen Felder aus den Stammdaten, z. B. Estrichtemperatur bei Einbau, Raumluftfeuchte und
+   Fenster eingebaut.
+8. Unter **Fotos, Videos und Sprachnotizen** verknüpfen Sie Fotos und Videos der Bauakte. Mit **Foto oder Video
+   hinzufügen** laden Sie Dateien vom Rechner hoch (Fotos sowie Videos als MP4 oder MOV bis 200 MB); sie werden in der
+   Bauakte mit der Beschriftung „Bautagebuch“ abgelegt und gleich ausgewählt. Je Bericht sind bis zu 50 Fotos und
+   10 Videos möglich.
+9. Optional unterschreibt die Bauleitung im Feld **Unterschrift Bauleiter**.
+10. **Speichern** (oder <kbd>Strg</kbd> + <kbd>Enter</kbd>). Fehlen Pflichtangaben laut Formular, nennt der Dialog sie.
 
 ![Tagesbericht erfassen](bilder/bautagebuch-dialog.png "Dialog Tagesbericht erfassen")
 
-In der Chronik stehen die Fotos als Miniaturen und die Videos mit Länge. Im Bauakte-PDF erscheinen bis zu acht
-Fotos je Bericht als Miniaturen, Videos als Hinweis mit Dateiname und Länge.
+In der Chronik stehen die Fotos als Miniaturen und die Videos mit Länge. Über der Chronik grenzen **Von** und **Bis**
+den Zeitraum ein, **Nur Behinderungen** zeigt nur Tage mit Behinderungen oder Bedenken. Mit dem Stift bearbeiten, mit
+dem Papierkorb löschen Sie einen Bericht. Die Suche findet Texte, Kolonnen und Daten.
 
-Mit dem Stift bearbeiten, mit dem Papierkorb löschen Sie einen Bericht. Die Suche über der Chronik findet Texte,
-Kolonnen und Daten.
+### Bautagebuch drucken
+
+**Drucken** über der Chronik (oder **Berichte** → **Bautagebuch** in der Übersicht der Dokumentation) erstellt ein PDF
+mit Briefkopf:
+
+- **Bericht**: **Bautagebuch** (Tagesberichte) oder **Behinderungsprotokoll** (alle Tage mit Behinderungen oder
+  Bedenken als Tabelle, mit Hinweis auf § 6 VOB/B und Feldern für die Unterschriften).
+- **Umfang**: ein Tag, ein Zeitraum oder die ganze Bauakte. Mehrere Tage beginnen mit einer Übersicht und Summen
+  (Personenstunden, Fläche).
+- **Elemente**: Wetter, Arbeitszeit, Personal, Geräte, Leistungen, Materialeingang, Baustellenwerte, Tagesbericht,
+  Behinderungen, Vorkommnisse, Anordnungen, Besucher, Fotos, Unterschrift und Übersicht einzeln wählbar; die
+  Schnellwahl **Alles**, **Nur Personal und Leistungen** oder **Ohne Fotos** setzt mehrere auf einmal.
+- **Jeden Tag auf neuer Seite** und **In der Bauakte ablegen**: Abgelegte Berichte stehen unter **Protokolle** im
+  Ordner **Bautagebuch**.
+
+Dasselbe PDF erstellen die Apps (Bereich Bautagebuch, **Bericht** bzw. **Drucken**) zum Ansehen, Drucken und Teilen.
 
 ## Erstbegehung
 

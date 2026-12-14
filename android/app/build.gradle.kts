@@ -107,6 +107,9 @@ dependencies {
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
     implementation(libs.media3.common)
+    // Videos in der App mit Ton abspielen (ExoPlayer, Audiofokus).
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
     implementation(libs.biometric)
     // BiometricPrompt bringt eine alte Fragment-Version mit; ActivityResult-APIs brauchen mindestens 1.3.
     implementation(libs.fragment)

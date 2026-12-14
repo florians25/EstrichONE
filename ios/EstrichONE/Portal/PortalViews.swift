@@ -401,6 +401,7 @@ struct PortalSiteView: View {
             await load()
         }
         .quickLookPreview($previewURL)
+        .videoAudio(for: previewURL)
         .fullScreenCover(item: $gallery) { start in
             PortalGallery(site: current.id, photos: detail?.allPhotos ?? [], start: start.index)
         }

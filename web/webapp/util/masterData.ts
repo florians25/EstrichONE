@@ -19,7 +19,7 @@ export interface MasterDataEntry {
 	kind: MasterDataKind;
 	/** Werteliste (kind valueList). */
 	list?: string;
-	/** Formular (kind form): „bauakte“ oder „erstbegehung“. */
+	/** Formular (kind form): „bauakte“, „erstbegehung“ oder „bautagebuch“. */
 	form?: string;
 	/** Katalogart (kind catalog). */
 	catalog?: "textBlock" | "folderTemplate" | "bauakteTemplate";
@@ -60,6 +60,8 @@ export interface MasterDataOptions {
 	lists: string[];
 	/** Modul „Erstbegehung“ eingeschaltet. */
 	inspections: boolean;
+	/** Modul „Bautagebuch“ eingeschaltet (Formular „Bautagebuch“ für die Tagesdoku). */
+	diary?: boolean;
 	has: (permission: string) => boolean;
 	/** Seite erreichbar (Module). */
 	reachable: (path: string) => boolean;
@@ -83,6 +85,10 @@ export function masterDataEntries(options: MasterDataOptions): MasterDataEntry[]
 	if (options.inspections) {
 		entries.push({ key: "formular-erstbegehung", group: "forms", kind: "form", form: "erstbegehung", title: "Erstbegehung", icon: "sap-icon://inspection",
 			description: "Prüfpunkte und Angaben der Erstbegehung", keywords: "formular prüfpunkte begehung protokoll" });
+	}
+	if (options.diary) {
+		entries.push({ key: "formular-bautagebuch", group: "forms", kind: "form", form: "bautagebuch", title: "Bautagebuch", icon: "sap-icon://notes",
+			description: "Abschnitte und eigene Felder der Tagesdoku in Web und Apps", keywords: "formular tagesdoku tagesbericht baustellenwerte wetter personal leistungen eigene felder" });
 	}
 	entries.push(
 		{ key: "textbausteine", group: "templates", kind: "catalog", catalog: "textBlock", title: "Textbausteine", icon: "sap-icon://text",

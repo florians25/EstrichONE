@@ -126,6 +126,16 @@ Anfrage endet vor der Autorisierung mit 403 `PORTAL_ONLY`, unabhängig von Rolle
 Zeitraum und Bereich prüft der Server bei jeder Portalanfrage; Dateien nur aus freigegebenen Bereichen, keine Belege mit
 Preisen. Einzelheiten und Tests: [subunternehmerportal.md](subunternehmerportal.md).
 
+## Bestätigungen per E-Mail
+
+Kunden bestätigen Dokumente über einen persönlichen Link auf dem eigenen Server; eingehende E-Mails wertet EstrichONE nie
+aus. Link mit 256 Bit Zufall, gespeichert nur als SHA-256, zeitkonstanter Vergleich, einmalig, befristet (Vorgabe 14 Tage),
+widerrufbar, gebunden an die eine E-Mail-Adresse und an die SHA-256-Prüfsumme der exakten PDF-Bytes (bei Abweichung
+ungültig). Jeder ungültige Link ergibt dieselbe Antwort 404 `LINK_INVALID` ohne Daten; jeder Zugriff und jeder abgelehnte
+Versuch wird protokolliert (`confirmation_events`, Audit `confirmation.link_denied`). Ratenbegrenzung in API und Caddy,
+optional ein 6-stelliger Code an dieselbe Adresse. Die Bestätigung ist eine einfache elektronische Signatur (eIDAS), keine
+qualifizierte. Einzelheiten: [bestaetigungen.md](bestaetigungen.md).
+
 ## Betrieb (öffentlich erreichbar) – Runde 11
 
 Bedrohungsmodell: Der Hauptserver ist aus dem Internet erreichbar (hinter Nginx Proxy Manager, Betriebsart `proxy`,

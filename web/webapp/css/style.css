@@ -347,6 +347,9 @@
 @media (max-width: 40rem) { .eoPublicCard { margin: 0; border-radius: 0; padding: 1rem; } }
 .eoPublicLead { font-size: 1.125rem; font-weight: 600; margin-top: 0.25rem; }
 .eoPublicLogo { max-width: 16rem; object-fit: contain; }
+.eoConfirmDoc { padding: 1rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.5rem; background: var(--sapGroup_ContentBackground); }
+.eoConfirmHash { font-family: var(--sapFontFamily); font-size: 0.75rem; word-break: break-all; }
+.eoConfirmPreview { width: 100%; height: 34rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.25rem; margin-top: 0.75rem; }
 .eoPublicDecision { padding: 1rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.5rem; }
 .eoHintBadges .sapMObjStatus { max-width: min(24rem, 100%); }
 .eoHintBadges .sapMObjStatusWrapper { max-width: 100%; min-width: 0; }

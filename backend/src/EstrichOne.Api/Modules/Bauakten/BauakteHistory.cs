@@ -174,6 +174,13 @@ internal static class BauakteHistoryEndpoints
             "bauakte.acceptance_customer_approved" => $"Der Kunde ({Detail("name")}) hat das Abnahmeprotokoll online freigegeben.",
             "bauakte.acceptance_customer_rejected" => $"Der Kunde ({Detail("name")}) hat die Abnahme abgelehnt: „{Detail("comment")}“.",
             "bauakte.acceptance_completed" => $"Abnahmeprotokoll abgeschlossen ({AcceptanceResult(Detail("result"))}) und als PDF unter „Abnahmen“ abgelegt.",
+            "bauakte.confirmation_requested" => $"{actor} hat „{Detail("document")}“ per E-Mail zur Bestätigung an {Detail("email")} gesendet.",
+            "bauakte.confirmation_resent" => $"{actor} hat die Bitte um Bestätigung von „{Detail("document")}“ erneut an {Detail("email")} gesendet (neuer Link).",
+            "bauakte.confirmation_opened" => $"{Detail("email")} hat den Link zur Bestätigung von „{Detail("document")}“ geöffnet.",
+            "bauakte.confirmation_confirmed" => $"{Detail("name")} ({Detail("email")}) hat „{Detail("document")}“ per E-Mail-Link bestätigt. Nachweis unter „Protokolle“, Ordner „Bestätigungen“.",
+            "bauakte.confirmation_rejected" => $"{Detail("name")} ({Detail("email")}) hat die Bestätigung von „{Detail("document")}“ abgelehnt oder eine Rückfrage gestellt.",
+            "bauakte.confirmation_revoked" => $"{actor} hat die Bitte um Bestätigung von „{Detail("document")}“ an {Detail("email")} widerrufen.",
+            "bauakte.confirmation_invalidated" => $"Die Bitte um Bestätigung von „{Detail("document")}“ an {Detail("email")} ist ungültig, weil sich das Dokument geändert hat.",
             "bauakte.subcontractor_shared" =>
                 $"{actor} hat die Bauakte für den Subunternehmer „{Detail("subcontractor")}“ freigegeben ({SharePeriod(Detail("from"), Detail("until"))}; {Detail("areas")}).",
             "bauakte.subcontractor_share_changed" =>
