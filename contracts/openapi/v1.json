@@ -46800,6 +46800,13 @@
           "lexwareSync": {
             "type": "boolean",
             "default": false
+          },
+          "lexwareGoneAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -55739,6 +55746,43 @@
           }
         }
       },
+      "LexwareDeletionGuard": {
+        "required": [
+          "maxCustomers",
+          "maxPercent",
+          "blockedAt",
+          "blocked",
+          "kept"
+        ],
+        "type": "object",
+        "properties": {
+          "maxCustomers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blockedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "blocked": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "LexwareDeviationField": {
         "required": [
           "field",
@@ -55806,6 +55850,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "gone": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -56933,6 +56983,16 @@
               },
               {
                 "$ref": "#/components/schemas/LexwareNightlyStatus"
+              }
+            ]
+          },
+          "deletions": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LexwareDeletionGuard"
               }
             ]
           }

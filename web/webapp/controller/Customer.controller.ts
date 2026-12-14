@@ -141,7 +141,9 @@ export default class Customer extends BaseController {
 		m.setProperty("/stateText", customerState(c).text);
 		m.setProperty("/stateHint", c.anonymizedAt
 			? `Dieser Kunde wurde am ${date(c.anonymizedAt)} anonymisiert (DSGVO). Bauakten und Unterlagen bleiben erhalten.`
-			: c.archivedAt ? `Archiviert seit ${date(c.archivedAt)}: Der Kunde erscheint nicht in Auswahllisten und Suche. Reaktivieren macht ihn wieder aktiv.` : "");
+			: c.archivedAt ? `Archiviert seit ${date(c.archivedAt)}: Der Kunde erscheint nicht in Auswahllisten und Suche. Reaktivieren macht ihn wieder aktiv.`
+			: c.lexwareGoneAt ? `In Lexware gelöscht: Der verknüpfte Kontakt wurde am ${date(c.lexwareGoneAt)} in Lexware Office gelöscht oder archiviert. `
+				+ "Weil es Bauakten zu diesem Kunden gibt, bleibt er in EstrichONE erhalten. Entscheiden Sie im Reiter Lexware Office: Verknüpfung lösen oder Kunden archivieren." : "");
 		m.setProperty("/headline", [c.customerNumber ? `Kd.-Nr. ${c.customerNumber}` : "ohne Kundennummer", [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", "));
 		m.setProperty("/address", [c.street, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "–");
 		m.setProperty("/salutation", [c.salutation, c.title].filter(Boolean).join(" ") || "–");

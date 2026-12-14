@@ -51,6 +51,13 @@ public sealed class LexwareSettingsRow : IVersionedEntity
     public string? LastNightlyResult { get; set; }
     public string? LastNightlyError { get; set; }
 
+    /// <summary>
+    /// Sicherheitsgrenze beim Übernehmen von Löschungen aus Lexware Office: Zeitpunkt und Grund, wenn ein Lauf zu viele
+    /// Kunden gelöscht hätte und deshalb nichts gelöscht hat. Leer, sobald ein Lauf wieder unter der Grenze liegt.
+    /// </summary>
+    public DateTimeOffset? DeletionsBlockedAt { get; set; }
+    public string? DeletionsBlocked { get; set; }
+
     public static readonly TimeOnly DefaultNightlyAt = new(2, 30);
 
     /// <summary>Letzter vollständiger Kundenabgleich, sein Ergebnis als Satz und sein Fehler (ohne Versionswechsel geschrieben).</summary>
@@ -359,6 +366,7 @@ internal sealed class LexwareSettingsRowConfiguration : IEntityTypeConfiguration
         builder.Property(s => s.NightlyAt).HasDefaultValue(LexwareSettingsRow.DefaultNightlyAt);
         builder.Property(s => s.LastNightlyResult).HasMaxLength(500);
         builder.Property(s => s.LastNightlyError).HasMaxLength(2000);
+        builder.Property(s => s.DeletionsBlocked).HasMaxLength(500);
         builder.Property(s => s.ContactsMirrorStamp).HasMaxLength(32);
         builder.Property(s => s.MaterialSync).HasConversion<string>().HasMaxLength(20).HasDefaultValue(LexwareMaterialSync.Off);
         builder.Property(s => s.LastMaterialSyncResult).HasMaxLength(500);

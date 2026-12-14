@@ -19,7 +19,7 @@ namespace EstrichOne.Api.Modules.Lexware;
 /// <param name="FromLexware">Kunden, bei denen Werte aus Lexware Office übernommen wurden.</param>
 /// <param name="ToLexware">Kunden, deren Werte nach Lexware Office übertragen wurden.</param>
 public sealed record LexwareCustomerSyncResult(bool Active, int Imported, int Duplicates, int Checked, int Failed, int CreatedInLexware, string? Error,
-    int FromLexware = 0, int ToLexware = 0);
+    int FromLexware = 0, int ToLexware = 0, int Removed = 0, int Kept = 0, int Blocked = 0);
 
 /// <summary>Stand des Kundenabgleichs für die Einstellungen.</summary>
 /// <param name="Mode">Grundeinstellung: <c>off</c>, <c>interval</c> (alle 2 Stunden) oder <c>immediate</c> (sofort bei Änderungen).</param>
@@ -86,7 +86,7 @@ public sealed class LexwareCustomerSyncService(
         }
 
         var result = new LexwareCustomerSyncResult(true, imported, duplicates, run?.Checked ?? 0, failed + (run?.Failed ?? 0), created, error,
-            run?.FromLexware ?? 0, run?.ToLexware ?? 0);
+            run?.FromLexware ?? 0, run?.ToLexware ?? 0, run?.Removed ?? 0, run?.Kept ?? 0, run?.Blocked ?? 0);
         var now = lexware.Clock.GetUtcNow();
         var text = ResultText(result);
         var cut = error is { Length: > 2000 } ? error[..2000] : error;
@@ -103,6 +103,7 @@ public sealed class LexwareCustomerSyncService(
                 ["trigger"] = "nightly", ["rule"] = "Lexware Office hat Vorrang", ["checked"] = Text(result.Checked),
                 ["fromLexware"] = Text(result.FromLexware), ["toLexware"] = Text(result.ToLexware), ["imported"] = Text(result.Imported),
                 ["duplicates"] = Text(result.Duplicates), ["failed"] = Text(result.Failed), ["createdInLexware"] = Text(result.CreatedInLexware),
+                ["removed"] = Text(result.Removed), ["keptWithBauakten"] = Text(result.Kept), ["removalsBlocked"] = Text(result.Blocked),
                 ["summary"] = nightlyText, ["error"] = cut,
             });
             await db.SaveChangesAsync(cancellationToken);
@@ -185,6 +186,21 @@ public sealed class LexwareCustomerSyncService(
         if (r.Imported > 0)
         {
             parts.Add(Count(r.Imported, "Kunde", "Kunden") + " übernommen");
+        }
+
+        if (r.Removed > 0)
+        {
+            parts.Add(Count(r.Removed, "Kunde", "Kunden") + " entfernt (in Lexware Office gelöscht)");
+        }
+
+        if (r.Kept > 0)
+        {
+            parts.Add(Count(r.Kept, "Kunde", "Kunden") + " mit Bauakten erhalten (in Lexware gelöscht)");
+        }
+
+        if (r.Blocked > 0)
+        {
+            parts.Add($"Löschungen wegen der Sicherheitsgrenze angehalten ({r.Blocked})");
         }
 
         if (r.Failed > 0)

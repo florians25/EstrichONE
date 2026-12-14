@@ -418,6 +418,8 @@ export interface ContactResponse {
   lexwareSync?: boolean;
   /** Archiviert (inaktiv): nicht in Auswahllisten und Suche. */
   archivedAt?: string | null;
+  /** Kontakt in Lexware Office gelöscht oder archiviert, Kunde wegen Bauakten erhalten (Markierung „In Lexware gelöscht“). */
+  lexwareGoneAt?: string | null;
   /** Anonymisiert (DSGVO): Name und Kontaktdaten ersetzt. */
   anonymizedAt?: string | null;
 }

@@ -9,7 +9,7 @@ import { dateTime } from "../../util/format";
 import { session } from "../../util/session";
 import type { RouteMatch } from "../../util/router";
 import {
-	changeSyncHelp, changeSyncOptions, changeSyncStand, conflictRuleHelp, conflictRuleOptions, nightlyStand, validNightlyAt, type ConflictRule, customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus, type LexwareMaterialSyncStatus, materialSyncHelp, materialSyncNext, materialSyncStand, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
+	changeSyncHelp, changeSyncOptions, changeSyncStand, conflictRuleHelp, conflictRuleOptions, deletionStand, nightlyStand, validNightlyAt, type ConflictRule, customerSyncHelp, customerSyncNext, customerSyncOptions, customerSyncStand, type LexwareCustomerSyncStatus, type LexwareMaterialSyncStatus, materialSyncHelp, materialSyncNext, materialSyncStand, changeSyncState, creationStateText, deviationValue, enableSyncQuestion, lastTestText, matchLabel, placeText, reconciliationFigures, taxTypesText, uniquePairs,
 	type DeviationSource, type LexwareContactSummary, type LexwareCustomerSummary, type LexwareDeviationItem, type LexwareInternalDuplicate, type LexwareLinkedPair,
 	type LexwareReconciliation, type LexwareSettings, type LexwareSuggestion, type LexwareAutoAssigned, type LexwareTaxTypes, type LexwareTestResponse, voucherTypeText,
 } from "../../util/lexware";
@@ -28,7 +28,7 @@ export default class Lexware extends BaseController {
 			deviations: [], customerSyncOptions, customerSyncHelp: "", customerSyncStand: { text: "", state: "None" }, customerSyncNext: "", syncStatus: null,
 			materialSyncHelp: "", materialSyncStand: { text: "", state: "None" }, materialSyncNext: "", materialStatus: null,
 			changeSyncOptions, changeSyncHelp: "", changeSyncStand: { text: "", state: "None" },
-			conflictRuleOptions, conflictRuleHelp: "", nightlyAt: "02:30", nightlyStand: { text: "", state: "None" },
+			conflictRuleOptions, conflictRuleHelp: "", nightlyAt: "02:30", nightlyStand: { text: "", state: "None" }, deletionStand: { text: "", state: "None" },
 			articleSyncOptions, articleSyncHelp: "", articleSyncStand: { text: "", state: "None" }, ruleTexts: statusRuleTexts,
 		});
 		this.model().bindProperty("/s/articleSync").attachChange(() => this.model().setProperty("/articleSyncHelp", articleSyncHelp(this.model().getProperty("/s/articleSync") as string)));
@@ -78,6 +78,7 @@ export default class Lexware extends BaseController {
 		m.setProperty("/conflictRuleHelp", conflictRuleHelp(s.conflictRule));
 		m.setProperty("/nightlyAt", s.nightly?.at ?? "02:30");
 		m.setProperty("/nightlyStand", nightlyStand(s.nightly, dateTime));
+		m.setProperty("/deletionStand", deletionStand(s.deletions, dateTime));
 		m.setProperty("/customerSyncHelp", customerSyncHelp(s.customerSync));
 		this.applySyncStatus(s.customerSyncStatus ?? null);
 		m.setProperty("/materialSyncHelp", materialSyncHelp(s.materialSync));
@@ -305,6 +306,28 @@ export default class Lexware extends BaseController {
 	private async takeAll(e: Event, source: DeviationSource): Promise<void> {
 		const d = this.row<LexwareDeviationItem>(e);
 		if (await resolveAllDeviations({ id: d.customer.id, name: d.customer.name }, source)) await this.loadReconciliation(false);
+	}
+
+	/** Kunde mit Bauakten, Kontakt in Lexware Office gelöscht: Verknüpfung lösen, der Kunde bleibt nur in EstrichONE. */
+	async onUnlinkGone(e: Event): Promise<void> {
+		const d = this.row<LexwareDeviationItem>(e);
+		if (!await this.confirm(`Verknüpfung von „${d.customer.name}“ lösen? Der Kunde bleibt mit seinen Bauakten in EstrichONE erhalten. In Lexware Office wird nichts geändert.`,
+			{ title: "Verknüpfung lösen", action: "Lösen" })) return;
+		if (await this.run(async () => { await del(`lexware/customers/${d.customer.id}/link`); return true; })) {
+			this.toast("Verknüpfung gelöst");
+			await this.loadReconciliation(false);
+		}
+	}
+
+	/** Kunde mit Bauakten, Kontakt in Lexware Office gelöscht: archivieren (Bauakten bleiben vollständig). */
+	async onArchiveGone(e: Event): Promise<void> {
+		const d = this.row<LexwareDeviationItem>(e);
+		if (!await this.confirm(`„${d.customer.name}“ archivieren? Bauakten und Unterlagen bleiben vollständig erhalten; der Kunde erscheint nicht mehr in Auswahllisten.`,
+			{ title: "Kunden archivieren", action: "Archivieren" })) return;
+		if (await this.run(async () => { await post(`contacts/${d.customer.id}/archive`, {}); return true; })) {
+			this.toast("Kunde archiviert");
+			await this.loadReconciliation(false);
+		}
 	}
 
 	onTakeLocal(e: Event): void {
