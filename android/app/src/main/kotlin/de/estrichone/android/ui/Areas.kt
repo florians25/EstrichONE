@@ -465,26 +465,39 @@ private fun TasksArea(id: String) {
 private fun DiaryArea(id: String) {
     val session = LocalSession.current
     var adding by remember { mutableStateOf(false) }
+    var printing by remember { mutableStateOf(false) }
     val entries by session.local(id) { session.service.diary(id) }
-    ScreenScaffold(AreaKind.Diary.title, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
+    val form = remember(id) { session.service.diaryForm((session.service.bauakte(id)?.project?.get("objectType") as? JsonPrimitive)?.content) }
+    ScreenScaffold(AreaKind.Diary.title, actions = {
+        if (entries.isNotEmpty()) TextButton(onClick = { printing = true }, modifier = Modifier.testTag("diaryPrint")) { Text("Bericht") }
+    }, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
-            if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Eintrag je Tag: Wetter, Personen, was gemacht wurde.") }
+            if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Eintrag je Tag: Wetter, Personal, Leistungen, Behinderungen.") }
             items(entries, key = { it.id }) { entry ->
                 SectionCard(padding = PaddingValues(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.day?.let { Dates.long(it) } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         SyncMark(entry.syncState)
                     }
-                    val facts = listOfNotNull(entry.weather?.label, entry.temperature?.let { "$it °C" }, entry.workers?.let { "$it Personen" },
-                        listOfNotNull(Dates.clock(entry.startTime), Dates.clock(entry.endTime)).joinToString("–").ifEmpty { null }, entry.crew)
+                    val facts = diaryFacts(entry, form)
                     if (facts.isNotEmpty()) Secondary(facts.joinToString(", "), Modifier.padding(top = 2.dp, bottom = 6.dp))
-                    Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+                    if (entry.journal.hasHindrance) {
+                        Text(if (entry.journal.hindranceNotice) "Behinderung angezeigt" else "Behinderung oder Bedenken", color = tones.warning,
+                            style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                    if (entry.text.isNotBlank()) Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+                    entry.journal.work.takeIf { it.isNotEmpty() }?.let { work ->
+                        Secondary("Leistungen: " + work.joinToString(", ") { w -> listOfNotNull(w.room, w.areaSquareMeters?.let { "${de.estrichone.core.formatNumber(it)} m²" }).joinToString(" ") },
+                            Modifier.padding(top = 4.dp))
+                    }
+                    if (entry.hasSignature) Secondary("Unterschrieben${entry.signedByName?.let { " von $it" } ?: ""}", Modifier.padding(top = 4.dp))
                     DiaryEntryMedia(entry)
                 }
             }
         }
     }
     if (adding) DiarySheet(id) { adding = false }
+    if (printing) DiaryReportSheet(id) { printing = false }
 }
 
 /** Fotos und Videos eines Tagebucheintrags als Vorschaubilder (Videos mit Länge); Antippen öffnet die Ansicht. */

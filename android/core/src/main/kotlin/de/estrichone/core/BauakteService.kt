@@ -80,6 +80,11 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
     fun parties(bauakteId: String): List<Party> = store.children(EntityTypes.PARTY, bauakteId).map(::Party)
         .sortedWith(compareByDescending<Party> { it.isPrimary }.thenBy { it.role.ordinal })
 
+    /** Formular „Bautagebuch“ aus dem Abgleich (offline), sonst die Standardabschnitte. */
+    fun diaryForm(objectType: String?): DiaryForm =
+        store.entities(EntityTypes.FORM_SCHEMA).firstOrNull { it.data.str("key") == "bautagebuch" }?.let { DiaryForm.from(it.data, objectType) }
+            ?.takeIf { it.groups.isNotEmpty() } ?: DiaryForm.STANDARD
+
     fun schema(key: String): FormSchema? = store.entities(EntityTypes.FORM_SCHEMA).firstOrNull { it.data.str("key") == key }?.let(FormSchema::from)
 
     fun valueLists(): ValueLists = ValueLists(store.entities(EntityTypes.VALUE_LIST).map {
@@ -204,9 +209,11 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
     fun addDiary(
         bauakteId: String, day: LocalDate, text: String, weather: DiaryWeather?, temperature: Int?, workers: Int?,
         startTime: String? = null, endTime: String? = null, crew: String? = null, photoFileIds: List<String> = emptyList(),
-        videoFileIds: List<String> = emptyList(),
+        videoFileIds: List<String> = emptyList(), journal: DiaryJournal = DiaryJournal(), signaturePng: ByteArray? = null,
+        signerName: String? = null,
     ): String {
-        require(text.isNotBlank()) { "Bitte beschreiben, was heute gemacht wurde." }
+        // Text oder eine andere Angabe (Personal, Leistung, Behinderung, Baustellenwert …) genügt.
+        require(text.isNotBlank() || journal.hasContent) { "Bitte beschreiben, was heute gemacht wurde." }
         val photos = photoFileIds.map { it.lowercase() }.distinct()
         val videos = videoFileIds.map { it.lowercase() }.distinct()
         require(photos.size <= DiaryEntry.MAX_PHOTOS && videos.size <= DiaryEntry.MAX_VIDEOS) {
@@ -220,8 +227,15 @@ class BauakteService(val store: LocalStore, private val files: FileVault, privat
         )
         // Nur mit Videos mitsenden: ältere Server kennen das Feld nicht.
         if (videos.isNotEmpty()) fields += "videoFileIds" to videos
-        val payload = json(*fields.toTypedArray())
-        store.create(EntityTypes.DIARY, id, payload.merged(mapOf("authorUserId" to toJson(userId()), "createdAt" to toJson(ApiDate.format(Instant.now())))), payload)
+        var payload = json(*fields.toTypedArray()).merged(journal.payload())
+        val signer = signerName.clean()
+        var local = mapOf("authorUserId" to toJson(userId()), "createdAt" to toJson(ApiDate.format(Instant.now())))
+        if (signaturePng != null && signer != null) {
+            payload = payload.merged(mapOf("signature" to json("png" to java.util.Base64.getEncoder().encodeToString(signaturePng), "name" to signer,
+                "signedAt" to ApiDate.format(Instant.now()))))
+            local = local + mapOf("hasSignature" to toJson(true), "signedByName" to toJson(signer), "signature" to JsonNull)
+        }
+        store.create(EntityTypes.DIARY, id, payload.merged(local), payload)
         return id
     }
 

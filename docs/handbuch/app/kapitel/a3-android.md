@@ -153,6 +153,14 @@ auf einen Einsatz oder eine Baustelle in den Listen bietet Route, Foto, Bautageb
 **Angekommen und Fertig.** Am Einsatz von heute merkt **Angekommen** die Uhrzeit, **Fertig** ebenso und öffnet das
 Bautagebuch mit Beginn, Ende und einem Textvorschlag. Die Uhrzeiten bleiben auf dem Gerät, bis Sie den Eintrag speichern.
 
+**Bautagebuch erweitert.** Der Eintrag folgt dem Formular **Bautagebuch** der Stammdaten wie auf dem iPhone: Wetter
+mit Niederschlag und Wind als Auswahlchips, Personal aus der Einsatzplanung mit Stunden (änderbar, **Person** ergänzt),
+Geräte als Chips, Leistungen durch Antippen der Räume, Materialeingang, Behinderungen mit **Behinderungsanzeige
+gestellt**, eigene Baustellenwerte (Zahlen mit Plus und Minus, Ja/Nein, Auswahl als Kacheln) und optional die
+Unterschrift der Bauleitung. **Bericht** oben im Bereich Bautagebuch erstellt das PDF (Bautagebuch oder
+Behinderungsprotokoll, Tag, Zeitraum oder ganze Bauakte, Elemente wählbar) und öffnet es zum Drucken oder gibt es
+mit **Teilen** weiter.
+
 **Fotos und Videos im Bautagebuch.** Im Eintrag nehmen Sie mit **Foto** und **Video** direkt auf oder wählen über
 **Galerie** bis zu zehn Aufnahmen aus (Android-Fotoauswahl, ohne Speicherberechtigung). Videos sind höchstens 2 Minuten
 lang und werden vor dem Speichern verkleinert. Die Aufnahmen liegen sofort in der Bauakte und werden im Hintergrund
