@@ -59,6 +59,9 @@ public sealed class CalendarUserSetting
     public bool Hidden { get; set; }
     public string? Color { get; set; }
     public string? Filter { get; set; }
+
+    /// <summary>Nur Baustellenplanung: Farbe der Einsätze nach <c>bauakte</c>, <c>crew</c> oder <c>layer</c> (leer = Vorgabe).</summary>
+    public string? ColorBy { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
     private CalendarUserSetting()
@@ -162,6 +165,7 @@ internal sealed class CalendarUserSettingConfiguration : IEntityTypeConfiguratio
         builder.Property(s => s.Key).HasMaxLength(60);
         builder.Property(s => s.Color).HasMaxLength(7);
         builder.Property(s => s.Filter).HasMaxLength(60);
+        builder.Property(s => s.ColorBy).HasMaxLength(20);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -15,6 +15,7 @@ public sealed class PlanningModule : IModule
         services.AddScoped<CalendarService>();
         services.AddScoped<CalendarNotifications>();
         services.AddSingleton<CalendarHub>();
+        services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor, PlanningChangeInterceptor>();
         services.AddScoped<ISyncOperationHandler, CalendarSync>();
         services.AddOptions<CalendarOptions>().Bind(configuration.GetSection(CalendarOptions.SectionName));
         services.AddHttpClient(GoogleCalendarClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(60)).RemoveAllLoggers();

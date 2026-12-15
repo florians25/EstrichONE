@@ -43439,6 +43439,16 @@
               "null",
               "string"
             ]
+          },
+          "colorBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canPlan": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -43736,6 +43746,24 @@
               "null",
               "string"
             ]
+          },
+          "editable": {
+            "type": "boolean",
+            "default": false
+          },
+          "startTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
+          },
+          "endTime": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "time"
           }
         }
       },
@@ -66160,6 +66188,13 @@
           "resetColor": {
             "type": "boolean",
             "default": false
+          },
+          "colorBy": {
+            "maxLength": 20,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

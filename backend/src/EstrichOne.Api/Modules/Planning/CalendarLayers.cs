@@ -15,13 +15,17 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <param name="Filter">Nur Baustellenplanung: <c>mine</c> (eigene Einsätze), <c>all</c> oder <c>crew:{id}</c>.</param>
 /// <param name="Available">Für den Benutzer nutzbar (Modul an, Rechte vorhanden).</param>
 /// <param name="CanSeeAll">Alle Einsätze und Kolonnen wählbar („Planung sehen“).</param>
-public sealed record CalendarLayerResponse(string Key, string Name, string Color, bool Hidden, string? Filter, bool Available, bool CanSeeAll, string? Hint);
+/// <param name="ColorBy">Nur Baustellenplanung: Farbe der Einsätze nach <c>bauakte</c> (Vorgabe), <c>crew</c> (Kolonnenfarbe) oder <c>layer</c> (eine Farbe).</param>
+/// <param name="CanPlan">Einsätze im Kalender anlegen, verschieben und bearbeiten („Einsätze planen“).</param>
+public sealed record CalendarLayerResponse(string Key, string Name, string Color, bool Hidden, string? Filter, bool Available, bool CanSeeAll, string? Hint,
+    string? ColorBy = null, bool CanPlan = false);
 
 /// <param name="Hidden">Ausblenden (ohne Angabe unverändert).</param>
 /// <param name="Color">Eigene Farbe #RRGGBB; leer = Farbe des Kalenders (ohne Angabe unverändert).</param>
 /// <param name="Filter">Nur <c>layer:planning</c>: <c>mine</c>, <c>all</c> oder <c>crew:{id}</c>.</param>
+/// <param name="ColorBy">Nur <c>layer:planning</c>: <c>bauakte</c>, <c>crew</c> oder <c>layer</c>.</param>
 public sealed record SaveCalendarPreferenceRequest(bool? Hidden = null, [property: MaxLength(7)] string? Color = null, [property: MaxLength(60)] string? Filter = null,
-    bool ResetColor = false);
+    bool ResetColor = false, [property: MaxLength(20)] string? ColorBy = null);
 
 public sealed record CalendarShareEntry(CalendarPrincipalType PrincipalType, Guid PrincipalId, CalendarAccess Access, string? Name = null);
 
@@ -30,10 +34,39 @@ public sealed record SaveCalendarSharesRequest(IReadOnlyList<CalendarShareEntry>
 /// <summary>Eintrag einer Ebene: ein Einsatz (Bauakte, Kolonne, Personen, Zeit) bzw. eine Abwesenheit.</summary>
 /// <param name="Layer"><c>planning</c> oder <c>absences</c>.</param>
 /// <param name="Mine">Der Benutzer ist eingeteilt bzw. selbst abwesend.</param>
+/// <param name="Editable">Einsatz: im Kalender verschieben und bearbeiten („Einsätze planen“).</param>
+/// <param name="StartTime">Einsatz: Beginn wie geplant (leer = ganztägig).</param>
+/// <param name="EndTime">Einsatz: Ende wie geplant (leer = ohne Ende; <see cref="End"/> ist dann Beginn plus zwei Stunden).</param>
 public sealed record CalendarOverlayItem(
     string Layer, Guid Id, string Title, string? Subtitle, DateOnly Day, DateTime Start, DateTime End, bool AllDay, string Color,
     Guid? BauakteId, string? BauakteNumber, string? BauakteTitle, string? Address, Guid? CrewId, string? CrewName, IReadOnlyList<PersonRef> People,
-    IReadOnlyList<string> Resources, string? Activity, string? Kind, bool Mine, IReadOnlyList<string> Warnings, string? Notes);
+    IReadOnlyList<string> Resources, string? Activity, string? Kind, bool Mine, IReadOnlyList<string> Warnings, string? Notes,
+    bool Editable = false, TimeOnly? StartTime = null, TimeOnly? EndTime = null);
+
+/// <summary>
+/// Farbpalette der Kalender (zwölf gut unterscheidbare Farben). Jede Farbe erreicht mit weißer oder dunkler Schrift
+/// mindestens 4,5 : 1 nach WCAG. Einsätze ohne eigene Farbe erhalten je Bauakte bzw. Kolonne eine feste Farbe daraus.
+/// </summary>
+public static class CalendarPalette
+{
+    public static readonly IReadOnlyList<(string Color, string Name)> Colors =
+    [
+        ("#AA0808", "Rot"), ("#E57373", "Koralle"), ("#E76500", "Orange"), ("#F2C230", "Gelb"), ("#8D6E00", "Ocker"), ("#188918", "Grün"),
+        ("#00838F", "Petrol"), ("#0064D9", "Blau"), ("#1B3B6F", "Dunkelblau"), ("#7800A4", "Violett"), ("#C0399F", "Magenta"), ("#5D6D7E", "Graphit"),
+    ];
+
+    /// <summary>Feste Farbe zu einer ID (gleiche Bauakte, gleiche Farbe auf allen Geräten).</summary>
+    public static string For(Guid id)
+    {
+        var hash = 2166136261u;
+        foreach (var b in id.ToByteArray())
+        {
+            hash = (hash ^ b) * 16777619u;
+        }
+
+        return Colors[(int)(hash % (uint)Colors.Count)].Color;
+    }
+}
 
 /// <param name="PlanningFilter">Angewendeter Filter der Baustellenplanung.</param>
 public sealed record CalendarOverlayResponse(DateOnly From, DateOnly To, string PlanningFilter, bool PlanningAvailable, bool AbsencesAvailable,
@@ -45,6 +78,21 @@ internal static partial class CalendarEndpoints
     public const string AbsencesKey = "layer:absences";
     public const string PlanningColor = "#0B2D5B";
     public const string AbsenceColor = "#7A5BA8";
+
+    /// <summary>Farbe der Einsätze: je Bauakte (Vorgabe), je Kolonne oder eine Farbe für die ganze Ebene.</summary>
+    private static readonly string[] ColorModes = ["bauakte", "crew", "layer"];
+
+    /// <summary>Gespeicherte Farbwahl; ältere Einstellungen mit eigener Ebenenfarbe bleiben einfarbig.</summary>
+    private static string ColorByOf(CalendarUserSetting? setting) =>
+        setting?.ColorBy is { } mode && ColorModes.Contains(mode) ? mode : setting?.Color is not null ? "layer" : "bauakte";
+
+    /// <summary>Farbe eines Einsatzes nach der Farbwahl.</summary>
+    internal static string AssignmentColor(string colorBy, string? layerColor, Guid bauakteId, Guid? crewId, string? crewColor) => colorBy switch
+    {
+        "layer" => layerColor ?? PlanningColor,
+        "crew" => crewColor ?? (crewId is { } crew ? CalendarPalette.For(crew) : layerColor ?? PlanningColor),
+        _ => CalendarPalette.For(bauakteId),
+    };
 
     private static async Task<(bool Planning, bool Absences)> LayerAvailabilityAsync(CalendarService service, ISystemSettings settings, CancellationToken cancellationToken)
     {
@@ -66,7 +114,7 @@ internal static partial class CalendarEndpoints
         return TypedResults.Ok(new List<CalendarLayerResponse>
         {
             new("planning", "Baustellenplanung", p?.Color ?? PlanningColor, p?.Hidden ?? false, EffectiveFilter(p?.Filter, rights), planning, rights.PlanningRead,
-                planning ? null : "Das Modul Disposition ist ausgeschaltet."),
+                planning ? null : "Das Modul Disposition ist ausgeschaltet.", ColorByOf(p), planning && rights.PlanningManage),
             new("absences", "Abwesenheiten", a?.Color ?? AbsenceColor, a?.Hidden ?? true, null, absences, rights.PlanningRead,
                 absences ? null : "Abwesenheiten sieht, wer die Planung sehen darf."),
         });
@@ -117,6 +165,11 @@ internal static partial class CalendarEndpoints
             }
         }
 
+        if (request.ColorBy is { } mode && (key != PlanningKey || !ColorModes.Contains(mode)))
+        {
+            return Validation("Farbe nach: bauakte, crew oder layer (nur Baustellenplanung).");
+        }
+
         if (request.Filter is { } filter && (key != PlanningKey
             || !(filter is "mine" or "all" || (filter.StartsWith("crew:", StringComparison.Ordinal) && Guid.TryParse(filter[5..], out _)))))
         {
@@ -139,6 +192,7 @@ internal static partial class CalendarEndpoints
         row.Hidden = request.Hidden ?? row.Hidden;
         row.Color = request.ResetColor ? null : color ?? row.Color;
         row.Filter = request.Filter ?? row.Filter;
+        row.ColorBy = request.ColorBy ?? row.ColorBy;
         row.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.NoContent();
@@ -248,6 +302,8 @@ internal static partial class CalendarEndpoints
         var showPlanning = planningOn && (planningFilter is not null || !(stored.GetValueOrDefault(PlanningKey)?.Hidden ?? false));
         var showAbsences = absencesOn && (absences ?? !(stored.GetValueOrDefault(AbsencesKey)?.Hidden ?? true));
         var planningColor = stored.GetValueOrDefault(PlanningKey)?.Color;
+        var colorBy = ColorByOf(stored.GetValueOrDefault(PlanningKey));
+        var editable = planningOn && rights.PlanningManage;
         var absenceColor = stored.GetValueOrDefault(AbsencesKey)?.Color ?? AbsenceColor;
         if (!showPlanning && !showAbsences)
         {
@@ -274,8 +330,9 @@ internal static partial class CalendarEndpoints
                 var title = string.Join(" ", new[] { a.BauakteNumber, a.BauakteTitle }.Where(x => !string.IsNullOrWhiteSpace(x)));
                 var subtitle = string.Join(", ", new[] { a.CrewName, a.Activity }.Where(x => !string.IsNullOrWhiteSpace(x)));
                 items.Add(new CalendarOverlayItem("planning", a.Id, title, subtitle.Length == 0 ? null : subtitle, a.Day, begin, finish, !timed,
-                    planningColor ?? a.CrewColor ?? PlanningColor, a.BauakteId, a.BauakteNumber, a.BauakteTitle, a.BauakteAddress, a.CrewId, a.CrewName,
-                    a.People, a.Resources.Select(r => r.Name).ToList(), a.Activity, a.Kind.ToString(), a.People.Any(p => p.Id == userId), a.Warnings, a.Notes));
+                    AssignmentColor(colorBy, planningColor, a.BauakteId, a.CrewId, a.CrewColor), a.BauakteId, a.BauakteNumber, a.BauakteTitle, a.BauakteAddress,
+                    a.CrewId, a.CrewName, a.People, a.Resources.Select(r => r.Name).ToList(), a.Activity, a.Kind.ToString(), a.People.Any(p => p.Id == userId),
+                    a.Warnings, a.Notes, editable, a.StartTime, a.EndTime));
             }
         }
 

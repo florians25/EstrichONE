@@ -8999,6 +8999,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(7)")
                         .HasColumnName("color");
 
+                    b.Property<string>("ColorBy")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("color_by");
+
                     b.Property<string>("Filter")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")

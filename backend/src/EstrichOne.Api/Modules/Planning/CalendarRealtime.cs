@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Channels;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace EstrichOne.Api.Modules.Planning;
 
@@ -113,6 +116,56 @@ internal static class CalendarStream
         finally
         {
             hub.Unsubscribe(userId, connection);
+        }
+    }
+}
+
+/// <summary>
+/// Meldet gespeicherte Änderungen an Einsätzen als <c>planning</c> an offene Kalender: Ein Einsatz aus dem Kalender, der
+/// Plantafel, der Bauakte oder den Apps erscheint überall ohne Neuladen.
+/// </summary>
+internal sealed class PlanningChangeInterceptor(CalendarHub hub) : SaveChangesInterceptor
+{
+    private static readonly ConditionalWeakTable<DbContext, object> Pending = new();
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        Inspect(eventData.Context);
+        return base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        Inspect(eventData.Context);
+        return base.SavingChanges(eventData, result);
+    }
+
+    public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        Publish(eventData.Context);
+        return base.SavedChangesAsync(eventData, result, cancellationToken);
+    }
+
+    public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
+    {
+        Publish(eventData.Context);
+        return base.SavedChanges(eventData, result);
+    }
+
+    private static void Inspect(DbContext? context)
+    {
+        if (context is not null && context.ChangeTracker.Entries<Assignment>().Any(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            Pending.AddOrUpdate(context, true);
+        }
+    }
+
+    private void Publish(DbContext? context)
+    {
+        if (context is not null && Pending.Remove(context))
+        {
+            hub.Publish(new CalendarChange("planning"));
         }
     }
 }

@@ -409,9 +409,15 @@ internal static class PlanningEndpoints
         }).ToList());
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAssignmentAsync(Guid id, EstrichOneDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAssignmentAsync(Guid id, EstrichOneDbContext db, CalendarHub hub,
+        CancellationToken cancellationToken)
     {
         var deleted = await db.Set<Assignment>().Where(a => a.Id == id).ExecuteDeleteAsync(cancellationToken);
+        if (deleted > 0)
+        {
+            hub.Publish(new CalendarChange("planning"));
+        }
+
         return deleted == 0 ? NotFound("Einsatz nicht gefunden") : TypedResults.NoContent();
     }
 

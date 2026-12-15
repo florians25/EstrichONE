@@ -28,7 +28,9 @@ public sealed record CalendarOccurrence(
 /// <param name="Read">„Kalender nutzen“ (oder bei älteren Rollen „Planung sehen“).</param>
 /// <param name="Edit">„Gemeinsame Termine bearbeiten“ (oder bei älteren Rollen „Einsätze planen“).</param>
 /// <param name="Admin">„Kalender verwalten“.</param>
-public sealed record CalendarRights(Guid UserId, bool Read, bool Edit, bool Admin, bool PlanningRead, IReadOnlySet<Guid> RoleIds, IReadOnlySet<Guid> CrewIds);
+/// <param name="PlanningManage">„Einsätze planen“: Einsätze im Kalender anlegen, verschieben und bearbeiten.</param>
+public sealed record CalendarRights(Guid UserId, bool Read, bool Edit, bool Admin, bool PlanningRead, IReadOnlySet<Guid> RoleIds, IReadOnlySet<Guid> CrewIds,
+    bool PlanningManage = false);
 
 /// <summary>Kalender und Termine lesen: Sichtbarkeit, Freigaben, Rechte, Wiederholungen auflösen.</summary>
 public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser currentUser, IUserPermissions permissions, IBauakteAccess bauakten,
@@ -57,7 +59,7 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
         var crews = await db.Set<Crew>().AsNoTracking().Where(c => c.MemberUserIds.Contains(userId) || c.LeaderUserId == userId)
             .Select(c => c.Id).ToListAsync(cancellationToken);
         _rights = new CalendarRights(userId, read, await Has(Permissions.CalendarEdit) || await Has(Permissions.PlanningManage),
-            await Has(Permissions.CalendarAdmin), planningRead, roleIds, crews.ToHashSet());
+            await Has(Permissions.CalendarAdmin), planningRead, roleIds, crews.ToHashSet(), await Has(Permissions.PlanningManage));
         return read;
     }
 
@@ -76,7 +78,8 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
         _rights = new CalendarRights(userId,
             granted.Contains(Permissions.CalendarRead) || granted.Contains(Permissions.PlanningRead),
             granted.Contains(Permissions.CalendarEdit) || granted.Contains(Permissions.PlanningManage),
-            granted.Contains(Permissions.CalendarAdmin), granted.Contains(Permissions.PlanningRead), roleIds, crews.ToHashSet());
+            granted.Contains(Permissions.CalendarAdmin), granted.Contains(Permissions.PlanningRead), roleIds, crews.ToHashSet(),
+            granted.Contains(Permissions.PlanningManage));
         return _rights;
     }
 
