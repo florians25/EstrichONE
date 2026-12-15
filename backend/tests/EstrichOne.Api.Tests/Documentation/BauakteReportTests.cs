@@ -59,6 +59,7 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
         response.Content.Headers.ContentDisposition!.FileNameStar.ShouldNotBeNull().ShouldContain("EFH Müller");
         var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
+        await SampleAsync("bauakte-bericht-fotos.pdf", pdf);
         System.Text.Encoding.ASCII.GetString(pdf, 0, 5).ShouldBe("%PDF-");
         using var document = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
         document.PageCount.ShouldBeGreaterThanOrEqualTo(3); // Deckblatt, Übersicht …, Fotodokumentation

@@ -116,7 +116,9 @@ Häkchen **Trotzdem als neuen Kunden anlegen**.
 Kurz nach dem Anlegen legt EstrichONE automatisch ein **Anlageprotokoll** als PDF in der Bauakte ab, unter
 **Dokumente** → **Protokolle** → **Anlage** (Dateiname „Anlageprotokoll *Nummer* *Datum*.pdf“). Das gilt für Bauakten
 aus dem Web, aus den Apps und für unterwegs ohne Verbindung angelegte Bauakten (nach der Übertragung). Das Protokoll hält
-fest, was bei der Anlage erfasst wurde, im Stil des Bauakte-PDFs mit Briefkopf und Logo:
+fest, was bei der Anlage erfasst wurde, im ERP-Formularstil wie das Bauakte-PDF (Belegkopf mit Logo, Kästen mit grauer
+Titelleiste, Fußzeile mit Ihren Firmendaten). Die Reihenfolge entspricht dem Bauakte-PDF, die Kennwerte stehen direkt unter
+dem Steckbrief, die Fotos zum Mischplatz bilden den Schluss:
 
 - Aktennummer, Bauvorhaben, Kunde, Baustellenadresse und **Angelegt als** (z. B. Anfrage oder Beauftragt),
 - die **Wichtigsten Angaben** und die übrigen Basisdaten, Bemerkungen und Beteiligte,
@@ -222,40 +224,49 @@ Die Schaltflächen im Kopf:
 | **E-Mail an Baustellenkontakt** | Öffnet Ihr E-Mail-Programm |
 | **Bauakte stornieren** / **In den Papierkorb** | Storno bzw. Löschen (nur mit Recht „Bauakten löschen“) |
 
-**Bauakte als PDF.** Der Bericht ist wie ein Lieferschein aus einem ERP-System aufgebaut. Seite 1 trägt links Ihr
-Firmenlogo, rechts den Titel **Bauakte** mit Bauvorhaben-Nr., Datum und „Seite x von y“, darunter eine Linie. Ab Seite 2
-steht kein Logo mehr im Kopf: links der Titel **Bauakte**, rechts an derselben Stelle Bauvorhaben-Nr., Datum und
-„Seite x von y“, darunter eine feine Linie.
-Seite 1 nennt groß das Bauvorhaben und darunter den **Steckbrief** als zweispaltiges Feldraster: zuerst die **Wichtigsten
-Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde, Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit,
-Tätigkeit und Kolonne, Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt danach
-folgt immer der Block **Bemerkungen** mit Hinweisen und Zugang, Beschreibung und den mehrzeiligen Feldern des Formulars;
-ist nichts erfasst, steht dort „Keine Bemerkungen“. Alle übrigen Stammdaten stehen in Abschnitten mit kräftiger Überschrift
-und feiner Linie, jede Angabe nur einmal:
+**Bauakte als PDF.** Der Bericht ist im ERP-Formularstil aufgebaut, wie Materialliste, Bestellung und Abnahmeprotokoll
+(Schrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten, Ränder 12 mm). Seite 1 beginnt mit dem gerahmten
+Belegkopf: links Ihr Firmenlogo (ohne Logo der Firmenname) mit Anschrift und Kontakt, in der Mitte Erstellungszeitpunkt und
+Umfang (vollständig oder Auszug), rechts der Titel **Bauakte** mit „Seite x von y“, der grau hinterlegten Bauvorhaben-Nr. und
+dem Datum, darunter über die volle Breite das Bauvorhaben. Ab Seite 2 steht oben eine schmale Kopfzeile mit Titel,
+Nummer und Bauvorhaben. Die Fußzeile jeder Seite nennt Ihre Firmendaten aus den Stammdaten, das Druckdatum und ab Seite 2
+„Seite x von y“.
 
-- **Bauvorhaben**: Team, Bauabschnitte und die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Objektart, Geschosse,
-  Gesamtfläche, Priorität). Storno- oder Prüfgrund steht unter Bemerkungen.
-- **Baustelle**: E-Mail vor Ort, Koordinaten, Wasser und Strom vor Ort.
-- **Kunde**: Kundennummer, Anschrift, alle Telefonnummern und E-Mail-Adressen, abweichende Rechnungs- und Lieferanschrift,
-  Ansprechpartner beim Kunden als Tabelle.
-- **Beteiligte und Kontakte** als Tabelle (Rolle, Name und Anschrift, Telefon, E-Mail); der Hauptkontakt ist
-  gekennzeichnet.
+Jeder Abschnitt ist ein Kasten mit grauer Titelleiste. Angaben stehen als Feldraster in drei Spalten (Bezeichnung klein
+und fett über dem Wert, jede zweite Zeile hellgrau), Tabellen haben einen fetten Spaltenkopf. Auf Seite 1 steht zuerst der
+**Steckbrief**: die **Wichtigsten Angaben** (Verwaltung, Stammdaten, bis zu fünf), dann Status, Baustelle, Kunde,
+Ansprechpartner vor Ort mit Telefon, Zuständig, Ausführungszeitraum, nächster Einsatz mit Uhrzeit, Tätigkeit und Kolonne,
+Fläche, Estrich, Heizestrich, offene Punkte (Mängel und Aufgaben) und Belegreife. Direkt darunter folgen die übrigen
+Abschnitte, jede Angabe nur einmal:
+
+- **Kennwerte** mit allen weiteren Gruppen und eigenen Feldern des Formulars (Stammdaten, Formulare), je Gruppe mit
+  Zwischentitel; Werte eigener Felder, die nicht mehr im Formular stehen, unter **Weitere Angaben**.
 - **Flächen nach Geschoss** als Tabelle (Geschoss, Estrich, Räume, Fläche, davon Heizestrich) mit Summenzeile, darunter
   Estrich- und Dämmdicke und Stand der Räume.
 - **Termine und Prüfungen**: weitere Kolonnen, Zahl der Einsätze, Erstbegehung (durchgeführt, nicht erforderlich mit
   Begründung oder noch offen), CM-Messung.
-- **Kennwerte** mit allen weiteren Gruppen und eigenen Feldern des Formulars (Stammdaten, Formulare); Werte eigener Felder,
-  die nicht mehr im Formular stehen, unter **Weitere Angaben**.
+- **Baustellenbedingungen**: Zugang, Anlieferung, Mischplatz mit kleinen Fotos, Wasser, Strom, Restsand.
+- **Baustelle**: E-Mail vor Ort, Koordinaten.
+- **Kunde**: Kundennummer, Anschrift, alle Telefonnummern und E-Mail-Adressen, abweichende Rechnungs- und Lieferanschrift,
+  Ansprechpartner beim Kunden als Tabelle.
+- **Beteiligte und Kontakte** als Tabelle (Rolle, Name und Anschrift, Telefon, E-Mail); der Hauptkontakt ist
+  gekennzeichnet.
+- **Bauvorhaben**: Team, Bauabschnitte und die Kennwerte der Formulargruppe „Bauvorhaben“ (z. B. Objektart, Geschosse,
+  Gesamtfläche, Priorität).
+- **Bemerkungen** (immer, auch leer mit „Keine Bemerkungen“): Storno- oder Prüfgrund, Hinweise und Zugang, Beschreibung
+  und die mehrzeiligen Felder des Formulars.
 - **Lexware Office**: verknüpfter Kontakt mit Kundennummer und eine Tabelle der zugeordneten Angebote,
   Auftragsbestätigungen, Rechnungen und Gutschriften mit Nummer und Belegdatum (ohne Beträge).
 - **Erfassung**: angelegt, zuletzt geändert und Inhalt des Berichts.
 
 Die Dokumentation (Räume und Flächen, Bautagebuch, Prüfungen, Aufgaben und Mängel, Fotodokumentation) beginnt auf einer
-neuen Seite unter **Dokumentation der Bauakte**. Alle Tabellen haben eine Kopfzeile, die auf jeder Folgeseite wiederholt
-wird; Zeilen sind durch feine Haarlinien getrennt, Zahlen mit Einheit stehen rechtsbündig, Räume und Aufgaben enden mit
-einer Summenzeile. Eine Abschnittsüberschrift steht nie allein am Seitenende. In der **Fotodokumentation** stehen die Fotos
-je Reihe unten bündig nebeneinander (Anzahl unter **PDF-Layout**, „Fotos je Zeile“), die Bildunterschriften beginnen darunter auf
-gleicher Höhe: fett Nummer und Aufnahmezeit, darunter grau Raum, Aufgabe oder Mangel, Fotograf und Beschreibung.
+neuen Seite unter **Dokumentation der Bauakte**. Titelleiste und Spaltenkopf jeder Tabelle werden auf jeder Folgeseite
+wiederholt; Zeilen wechseln zwischen Weiß und Hellgrau, Zahlen mit Einheit stehen rechtsbündig, Räume und Aufgaben enden
+mit einer fetten Summenzeile. Eine Titelleiste steht nie allein am Seitenende. Fotos aus Tagesberichten erscheinen als
+Miniaturen im Eintrag. Die **Fotodokumentation** ist ein Kasten mit den Fotos je Reihe nebeneinander (Anzahl unter
+**PDF-Layout**, „Fotos je Zeile“), durch Linien getrennt und unten bündig; die Bildunterschriften beginnen darunter auf
+gleicher Höhe: fett Nummer und Aufnahmezeit, darunter Raum, Aufgabe oder Mangel, Fotograf und Beschreibung. Videos und
+nicht lesbare Fotos stehen als Hinweisfeld in Bildgröße. Das **Erstbegehungsprotokoll** hat denselben Aufbau.
 
 Leere Angaben entfallen. „nicht erfasst“ steht nur dort, wo das Fehlen auf der Baustelle zählt (Baustelle, Kunde,
 Ansprechpartner vor Ort). Der Bericht zeigt nur, was Sie sehen dürfen: Einsatzplanung nur mit eingeschaltetem Modul
@@ -265,10 +276,10 @@ dem Recht, Rechnungen und Angebote aus Lexware Office zu sehen, Erstbegehung und
 erscheinen nur mit dem Recht, Aufgaben zu sehen. Die Apps zeigen denselben Bericht vom Server.
 
 Alle Ausdrucke erstellt der Server als PDF mit Ihrem Firmenlogo; sie werden zusätzlich automatisch in der Bauakte
-abgelegt. Alle PDFs (Bestellung, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung:
-Firmenlogo im Kopf von Seite 1, ab Seite 2 eine schmale Kopfzeile mit Belegtitel und „Seite x von y“, Tabellen mit Linien,
-Fußzeile mit Firmendaten, durchgehend in der Schrift **IBM Plex Sans** (frei lizenziert, im PDF eingebettet, auch Umlaute,
-ß und € werden überall gleich dargestellt). Die Materialliste ist als Formular zum Ausfüllen gestaltet (Kapitel 7), das Logo steht auch dort
+abgelegt. Alle PDFs (Bestellung, Stundenzettel, Berichte, Pläne, Protokolle) haben dieselbe Gestaltung im ERP-Formularstil:
+Firmenlogo im Belegkopf von Seite 1, ab Seite 2 eine schmale Kopfzeile mit dem Belegtitel, gerahmte Kästen und Tabellen mit
+grauer Titelleiste, Fußzeile mit Ihren Firmendaten und „Seite x von y“, durchgehend in der Formularschrift
+**Liberation Sans** (frei lizenziert, im PDF eingebettet, auch Umlaute, ß und € werden überall gleich dargestellt). Die Materialliste ist als Formular zum Ausfüllen gestaltet (Kapitel 7), das Logo steht auch dort
 nur auf Seite 1.
 
 **Nur ansehen.** Sind Sie einer Bauakte nicht zugeteilt, steht oben der Hinweis „Nur ansehen: Trag dich als
@@ -438,7 +449,8 @@ er einen Grund oder eine Rückfrage. Danach:
   **widerrufen**, **Ungültig**).
 - Unter der Dokumentliste stehen alle Bestätigungen der Bauakte mit Empfänger, Zeitpunkt und Kommentar.
 - Der **Bestätigungsnachweis** liegt als PDF unter **Protokolle**, Ordner **Bestätigungen**: Dokument mit Prüfsumme,
-  Name, E-Mail-Adresse, Zeitpunkt, IP-Adresse, Browser und Protokoll der Zugriffe.
+  Name, E-Mail-Adresse, Zeitpunkt, IP-Adresse, Browser und Protokoll der Zugriffe. Der Nachweis ist im ERP-Formularstil
+  gesetzt; die Prüfsumme (SHA-256) bindet ihn an genau das bestätigte Dokument.
 - Sie erhalten eine Benachrichtigung, der **Verlauf** nennt jeden Schritt.
 
 **Widerrufen** macht den Link sofort ungültig. **Erneut senden** schickt einen neuen Link (der alte gilt dann nicht mehr),
@@ -525,7 +537,8 @@ dem Papierkorb löschen Sie einen Bericht. Die Suche findet Texte, Kolonnen und 
 ### Bautagebuch drucken
 
 **Drucken** über der Chronik (oder **Berichte** → **Bautagebuch** in der Übersicht der Dokumentation) erstellt ein PDF
-mit Briefkopf:
+im ERP-Formularstil wie das Bauakte-PDF (Belegkopf mit Logo, Bauvorhaben-Nr. und Zeitraum, je Tag ein Kasten mit grauer
+Titelleiste, Personal und Leistungen als Tabellen mit Summenzeile, Fotos im Kasten mit Bildunterschrift):
 
 - **Bericht**: **Bautagebuch** (Tagesberichte) oder **Behinderungsprotokoll** (alle Tage mit Behinderungen oder
   Bedenken als Tabelle, mit Hinweis auf § 6 VOB/B und Feldern für die Unterschriften).

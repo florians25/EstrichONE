@@ -310,15 +310,13 @@ Ermittlung ausgeschaltet, bleiben vorhandene Standorte erhalten und neue setzen 
 zusätzlich die Servereinstellungen `EstrichOne:Geocoding:MinIntervalMs` (Mindestabstand der Anfragen in Millisekunden,
 ab Werk 1100; nur für eigene Dienste verringern) und `EstrichOne:Geocoding:BatchSize` (Bauakten je Durchlauf, ab Werk 25).
 
-**Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Bestellung, Schreiben, Material- und Kommissionierliste) tragen das
-Firmenlogo nur auf Seite 1. Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Die Fußzeile jeder
-Seite beginnt mit einer feinen Linie und einem kleinen Quadrat in der Akzentfarbe; darunter stehen bis zu vier Spalten mit
-Überschrift in der Akzentfarbe: **Anschrift** und **Kontakt** (Telefon, Telefax, E-Mail, Website) aus den Firmendaten,
-**Steuerdaten** und **Bankverbindung** aus dem PDF-Layout. Spalten ohne Angaben entfallen, die übrigen rücken nach links.
-Mit **Logo rechts oben** steht das Logo wie auf einem Briefbogen rechts; im Kopf der Bauakte rückt der Informationsblock
-dann nach links.
+**Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Protokolle, Stundenzettel, Listen, Bestellung und Schreiben) tragen
+das Firmenlogo nur auf Seite 1. Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Kopf, Fußzeile
+und Tabellen folgen dem ERP-Stil (siehe unten). Die Einstellung **Logo rechts oben** wirkt auf diese Formulare nicht; das
+Logo steht im Belegkopf immer links.
 
-**Formulare im ERP-Stil.** Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung
+**Formulare im ERP-Stil.** Bauakte-PDF, Anlageprotokoll, Erstbegehungsprotokoll, Bautagebuch-Bericht,
+Behinderungsprotokoll, Stundenzettel und Lohnunterlagen, Tankliste, Notfallblatt, Bestätigungsnachweis, Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung
 und die Briefe an Externe verwenden die Formularschrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten und
 Ränder von 12 mm. Ihre Fußzeile steht im Satzspiegel des Inhalts unter einer dünnen Linie: links die Angaben aus den
 Stammdaten (Firmenname fett mit Anschrift, Kontakt, Steuerdaten, Bankverbindung, **Handelsregister** und
@@ -729,7 +727,9 @@ diesem Server oder ein Backup-Ziel).
 
 ### Notfallblatt {#notfallblatt}
 
-Der Reiter **Notfall** erklärt die Neuinstallation nach einem Totalausfall und bietet das **Notfallblatt (PDF)** an.
+Der Reiter **Notfall** erklärt die Neuinstallation nach einem Totalausfall und bietet das **Notfallblatt (PDF)** an. Das
+Notfallblatt ist ein Formular im ERP-Stil: Kopf mit Server und Erstellungsdatum, darunter der Wiederherstellungsschlüssel,
+die Sicherungsziele und die Schritte der Wiederherstellung.
 
 ![Notfall](bilder/sicherung-notfall.png "Reiter Notfall mit Notfallblatt und Befehl für die Neuinstallation")
 

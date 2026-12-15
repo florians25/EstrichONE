@@ -311,7 +311,6 @@ public sealed class AcceptanceService(
             return;
         }
 
-        section.AddParagraph("Fotos", StyleNames.Heading2);
         var entries = new List<ReportPhoto>(photos.Count);
         for (var i = 0; i < photos.Count; i++)
         {
@@ -320,6 +319,9 @@ public sealed class AcceptanceService(
                 $"{(photo.Kind == FileKind.Video ? "Video" : "Foto")} {i + 1}, {PdfReport.DateTime(photo.CapturedAt ?? photo.CreatedAt)}", [photo.Caption]));
         }
 
-        ReportPhotos.AddGrid(section, width, 2, entries);
+        var sheet = new PdfErpSheet(section);
+        sheet.Block("Fotos");
+        ReportPhotos.AddGrid(sheet, 2, entries);
+        sheet.End();
     }
 }

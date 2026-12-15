@@ -14,40 +14,46 @@ internal sealed class EmergencySheetService(
     IPdfBranding branding, BackupTargetService targets, BackupMirrorStore mirrors, IOptions<BackupSettings> settings,
     IOptions<EstrichOneOptions> options, TimeProvider clock)
 {
+    /// <summary>
+    /// Notfallblatt im ERP-Formularstil (<see cref="PdfErp"/>): Belegkopf mit Betrieb, Server und Version, Kästen mit grauer Titelleiste für
+    /// Vertraulichkeit, Wiederherstellungsschlüssel (gleich breite Schrift wie die Zugangsdaten im Zugangsbrief), Sicherungsziele und die
+    /// Schritte der Wiederherstellung; Fußzeile mit den Firmendaten.
+    /// </summary>
     public async Task<byte[]> RenderAsync(string serverUrl, CancellationToken cancellationToken)
     {
         var company = await branding.GetAsync(cancellationToken);
         var s = settings.Value;
-        var (document, section) = PdfReport.Create("Notfallblatt Datensicherung", "Wiederherstellung von EstrichONE nach Totalverlust", company);
-        PdfReport.Head(section, "Notfallblatt",
-        [
-            ("Betrieb", company.Name), ("Server", serverUrl), ("Servername", options.Value.ServerName),
-            ("Version", ApplicationVersion.Current), ("Erstellt", PdfReport.DateTime(clock.GetUtcNow())),
-        ], "Datensicherung, Wiederherstellung nach Totalverlust");
-        section.AddParagraph("VERTRAULICH. Getrennt vom Server aufbewahren (Tresor, Bankschließfach). Mit diesem Blatt lassen sich die Sicherungen "
-            + "entschlüsseln; ohne den Wiederherstellungsschlüssel ist keine Wiederherstellung möglich.").Format.SpaceAfter = Unit.FromMillimeter(2);
+        var now = clock.GetUtcNow();
+        var (document, section) = PdfErp.Create("Notfallblatt Datensicherung", "Wiederherstellung von EstrichONE nach Totalverlust", company, printedAt: now);
+        PdfErp.Head(section, company, "Notfallblatt",
+        [new("Betrieb", company.Name), new("Server", serverUrl), new("Servername", options.Value.ServerName)],
+        [new("Erstellt", PdfReport.DateTime(now), Highlight: true), new("Version", ApplicationVersion.Current)],
+        [new("Zweck", "Datensicherung, Wiederherstellung nach Totalverlust")]);
+        var sheet = new PdfErpSheet(section);
+        sheet.Block("Vertraulich");
+        sheet.Note("VERTRAULICH. Getrennt vom Server aufbewahren (Tresor, Bankschließfach). Mit diesem Blatt lassen sich die Sicherungen "
+            + "entschlüsseln; ohne den Wiederherstellungsschlüssel ist keine Wiederherstellung möglich.");
 
-        section.AddParagraph("Wiederherstellungsschlüssel (Repository-Passwort)").Style = StyleNames.Heading2;
-        var key = section.AddParagraph(string.IsNullOrWhiteSpace(s.RepositoryPassword)
+        sheet.Block("Wiederherstellungsschlüssel (Repository-Passwort)");
+        var missing = string.IsNullOrWhiteSpace(s.RepositoryPassword);
+        var key = sheet.Note(missing
             ? "Nicht hinterlegt. Steht als RESTIC_PASSWORD in der Datei .env des Servers (Installationsverzeichnis)."
-            : Group(s.RepositoryPassword));
-        key.Format.Font.Size = string.IsNullOrWhiteSpace(s.RepositoryPassword) ? 9.5 : 14;
-        key.Format.Font.Bold = !string.IsNullOrWhiteSpace(s.RepositoryPassword);
-        key.Format.Borders.Width = 0.75;
-        key.Format.Borders.Color = PdfReport.Text;
-        key.Format.Borders.Distance = Unit.FromMillimeter(2);
-        key.Format.SpaceBefore = Unit.FromMillimeter(2);
-        key.Format.SpaceAfter = Unit.FromMillimeter(1);
-        if (!string.IsNullOrWhiteSpace(s.RepositoryPassword))
+            : Group(s.RepositoryPassword!));
+        if (!missing)
         {
-            section.AddParagraph("Leerzeichen dienen nur der Lesbarkeit und werden nicht mit eingegeben.").Style = "Muted";
+            key.TopPadding = Unit.FromPoint(6);
+            key.BottomPadding = Unit.FromPoint(6);
+            key.Format.Font.Name = PdfReport.Mono;
+            key.Format.Font.Size = 14;
+            key.Format.Font.Bold = true;
+            sheet.Note("Leerzeichen dienen nur der Lesbarkeit und werden nicht mit eingegeben.", muted: true);
         }
 
-        section.AddParagraph("Sicherungsziele").Style = StyleNames.Heading2;
-        var table = PdfReport.AddTable(section, ("Ziel", 4.2, ParagraphAlignment.Left), ("Zugang für die Wiederherstellung", 12.3, ParagraphAlignment.Left));
+        sheet.Block("Sicherungsziele");
+        var table = sheet.Table(sheet.Columns(("Ziel", 4.2, ParagraphAlignment.Left), ("Zugang für die Wiederherstellung", 12.3, ParagraphAlignment.Left)));
         if (s.Repository is { Length: > 0 } primary)
         {
-            PdfReport.AddRow(table, "Hauptziel", primary == "/repository"
+            PdfErp.Line(table, "Hauptziel", primary == "/repository"
                 ? $"Ordner auf dem Server bzw. der eingebundenen Platte: {s.HostBackupDir ?? "./backup-repository"} (im Installationsverzeichnis). "
                   + "Nach Totalverlust nur nutzbar, wenn diese Platte erhalten ist. Dann den Ordner auf den neuen Server kopieren."
                 : primary);
@@ -55,23 +61,26 @@ internal sealed class EmergencySheetService(
 
         if (s.Repository2 is { Length: > 0 } second)
         {
-            PdfReport.AddRow(table, "Zweites Ziel", second);
+            PdfErp.Line(table, "Zweites Ziel", second);
         }
 
         foreach (var (name, address, repository, fingerprint) in await targets.RecoveryEntriesAsync(cancellationToken))
         {
-            PdfReport.AddRow(table, $"Backup-Ziel „{name}“", $"{repository}\nFingerabdruck: {fingerprint}\nAdresse: {address}");
+            PdfErp.Line(table, $"Backup-Ziel „{name}“", $"{repository}\nFingerabdruck: {fingerprint}\nAdresse: {address}");
         }
 
         foreach (var mirror in mirrors.List().Where(m => m.Paired))
         {
-            PdfReport.AddRow(table, $"Backup-Ziel „{mirror.TargetName ?? mirror.Name}“ (zieht)",
+            PdfErp.Line(table, $"Backup-Ziel „{mirror.TargetName ?? mirror.Name}“ (zieht)",
                 "Spiegel auf dem Rechner zuhause. Dort den Ordner sichern: sudo docker cp estrichone-backup-target:/data/mirror ./estrichone-backup "
                 + "und auf den neuen Server kopieren (USB-Platte, scp). Dann als Quelle den Ordnerpfad angeben.");
         }
 
-        section.AddParagraph("Wiederherstellen auf einem neuen Server").Style = StyleNames.Heading2;
+        sheet.Close(table);
+
+        sheet.Block("Wiederherstellen auf einem neuen Server");
         var version = ApplicationVersion.Current.Split('+')[0];
+        var steps = sheet.Table(sheet.Columns(("Schritt", 1.4, ParagraphAlignment.Center), ("Vorgehen", 15.1, ParagraphAlignment.Left)));
         foreach (var (n, step) in new[]
         {
             (1, "Neuen Linux-Server mit Docker bereitstellen (gleiche Domain bzw. DNS-Eintrag auf die neue IP umstellen)."),
@@ -81,14 +90,13 @@ internal sealed class EmergencySheetService(
             (4, "Anmelden, im Backup Center die Sicherungsziele prüfen und bei geänderter Adresse neu koppeln."),
         })
         {
-            var p = section.AddParagraph($"{n}.\t{step}");
-            p.Format.LeftIndent = Unit.FromMillimeter(6);
-            p.Format.FirstLineIndent = Unit.FromMillimeter(-6);
-            p.Format.TabStops.AddTabStop(Unit.FromMillimeter(6));
-            p.Format.SpaceAfter = Unit.FromMillimeter(1.5);
+            PdfErp.Line(steps, $"{n}.", step);
         }
 
-        section.AddParagraph("Anleitung: docs/backup.md, Abschnitt „Worst Case“.").Style = "Muted";
+        sheet.Close(steps);
+        sheet.Note("Anleitung: docs/backup.md, Abschnitt „Worst Case“.", muted: true);
+        sheet.End();
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 

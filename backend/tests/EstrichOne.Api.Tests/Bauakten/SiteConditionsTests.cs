@@ -218,8 +218,7 @@ public sealed class SiteConditionsTests(PostgresFixture postgres) : IAsyncLifeti
         var pdf = await response.Content.ReadAsByteArrayAsync(Ct);
         PdfText.Of(pdf, "bedingungen-bauakte");
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        var text = System.Text.RegularExpressions.Regex.Replace(string.Join(' ', document.GetPages().Select(p =>
-            UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(p))).Replace("­", string.Empty, StringComparison.Ordinal), @"\s+", " ");
+        var text = PdfText.Flow(pdf);
         foreach (var value in new[]
                  {
                      "Baustellenbedingungen", "Zugang zum Gebäude Schlüssel beim Nachbarn", "Mischplatz Hofeinfahrt links",

@@ -12,13 +12,15 @@ using MigraDoc.DocumentObjectModel;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using static EstrichOne.Api.Infrastructure.Pdf.PdfForm;
 using static EstrichOne.Api.Infrastructure.Pdf.PdfReport;
+using Field = EstrichOne.Api.Infrastructure.Pdf.PdfErp.Meta;
+using R = MigraDoc.DocumentObjectModel.ParagraphAlignment;
 
 namespace EstrichOne.Api.Modules.Documentation;
 
 /// <summary>
-/// Bautagebuch-Bericht als PDF im Stil des Bauakte-Berichts (Briefkopf, Logo auf Seite 1): ein Tag, ein Zeitraum oder die ganze Bauakte,
+/// Bautagebuch-Bericht als PDF im ERP-Formularstil wie der Bauakte-Bericht (Belegkopf mit Logo auf Seite 1, Kästen mit Titelleiste, Fußzeile
+/// mit den Firmendaten): ein Tag, ein Zeitraum oder die ganze Bauakte,
 /// mit wählbaren Elementen (z. B. nur Personal und Leistungen, mit oder ohne Fotos). Art „behinderungen“: Behinderungsprotokoll mit allen
 /// Tagen, an denen Behinderungen oder Bedenken vermerkt sind, und Feldern zur Kenntnisnahme. Optional in der Bauakte abgelegt
 /// (Protokolle / Bautagebuch, je Druck eine neue Fassung).
@@ -124,20 +126,22 @@ internal sealed class DiaryReportBuilder(
         var company = await branding.GetAsync(cancellationToken);
         var title = options.Hindrances ? "Behinderungsprotokoll" : "Bautagebuch";
         var period = PeriodText(from, to, entries);
-        var (document, section) = Create($"{title} {info.Number ?? string.Empty}: {info.Title}", title, company);
-        DecorateSheet(section, company, title,
+        var printed = clock.GetUtcNow();
+        var (document, section) = PdfErp.Create($"{title} {info.Number ?? string.Empty}: {info.Title}", title, company, printedAt: printed);
+        PdfErp.Head(section, company, title,
+        [new("Erstellt am", PdfReport.DateTime(printed))],
         [
-            ("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer"),
-            (from is not null && from == to ? "Tag" : "Zeitraum", period),
-            ("Erstellt am", PdfReport.Date(Today(clock))),
-        ]);
-        var width = Usable(section);
-        PdfForm.Title(section, width, info.Title);
+            new("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer", Highlight: true),
+            new(from is not null && from == to ? "Tag" : "Zeitraum", period),
+        ],
+        [new("Bauvorhaben", info.Title)]);
+        var sheet = new PdfErpSheet(section);
 
         var hours = entries.SelectMany(e => e.Staff).Sum(s => s.Hours ?? 0);
         var area = entries.SelectMany(e => e.Work).Sum(w => w.AreaSquareMeters ?? 0);
         var days = entries.Select(e => e.Day).Distinct().Count();
-        AddFields(section, width,
+        sheet.Block("Angaben zum Bauvorhaben");
+        sheet.Fields(
         [
             new("Baustelle", Join("\n", info.Street, Join(" ", info.PostalCode, info.City))),
             new("Auftraggeber", info.Customer?.Name),
@@ -151,12 +155,12 @@ internal sealed class DiaryReportBuilder(
 
         if (entries.Count == 0)
         {
-            SectionHead(section, options.Hindrances ? "Behinderungen und Bedenken" : "Tagesberichte");
-            Note(section, options.Hindrances ? "Im gewählten Zeitraum sind keine Behinderungen oder Bedenken vermerkt." : "Im gewählten Zeitraum gibt es keine Tagesberichte.");
+            sheet.Block(options.Hindrances ? "Behinderungen und Bedenken" : "Tagesberichte");
+            sheet.Note(options.Hindrances ? "Im gewählten Zeitraum sind keine Behinderungen oder Bedenken vermerkt." : "Im gewählten Zeitraum gibt es keine Tagesberichte.");
         }
         else if (options.Hindrances)
         {
-            RenderHindrances(section, width, entries, names, company);
+            RenderHindrances(sheet, entries, names, company);
         }
         else
         {
@@ -165,7 +169,7 @@ internal sealed class DiaryReportBuilder(
             var perRow = Math.Clamp((await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow, 2, 3);
             if (options.Parts.Contains("summary") && days > 1)
             {
-                RenderSummary(section, entries, options.Parts.Contains("weather"));
+                RenderSummary(sheet, entries, options.Parts.Contains("weather"));
             }
 
             var mediaIds = options.Parts.Contains("photos") ? entries.SelectMany(e => e.PhotoFileIds.Concat(e.VideoFileIds)).Distinct().ToList() : [];
@@ -176,30 +180,27 @@ internal sealed class DiaryReportBuilder(
             {
                 if (options.PagePerDay && !first)
                 {
+                    sheet.End();
                     section.AddPageBreak();
                 }
 
-                var head = SectionHead(section, day.Key.ToString("dddd, dd.MM.yyyy", German));
-                if (options.PagePerDay && !first)
-                {
-                    head.Format.SpaceBefore = 0;
-                }
-
+                sheet.Block(day.Key.ToString("dddd, dd.MM.yyyy", German));
                 first = false;
                 var several = day.Count() > 1;
                 foreach (var entry in day)
                 {
                     if (several)
                     {
-                        SubHead(section, $"Bericht von {names.GetValueOrDefault(entry.AuthorUserId) ?? "unbekannt"}");
+                        sheet.Sub($"Bericht von {names.GetValueOrDefault(entry.AuthorUserId) ?? "unbekannt"}");
                     }
 
-                    await RenderEntryAsync(section, width, entry, options.Parts, fields, lists, media, perRow, several ? null : names.GetValueOrDefault(entry.AuthorUserId),
+                    await RenderEntryAsync(sheet, entry, options.Parts, fields, lists, media, perRow, several ? null : names.GetValueOrDefault(entry.AuthorUserId),
                         cancellationToken);
                 }
             }
         }
 
+        sheet.End();
         audit.Record("bauakte.diary_report_printed", currentUser.UserId, "bauakte", bauakteId.ToString(), new Dictionary<string, string?>
         {
             ["kind"] = options.Hindrances ? "behinderungen" : "tagebuch",
@@ -211,17 +212,18 @@ internal sealed class DiaryReportBuilder(
         var span = from is not null && from == to ? from.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
             : from is not null || to is not null ? $"{from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "Beginn"} bis {to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "heute"}"
             : "gesamt";
+        PdfErp.UseFormFont(document);
         return (Render(document), SafeName($"{title} {info.Number ?? string.Empty} {span}".Replace("  ", " ", StringComparison.Ordinal)) + ".pdf");
     }
 
     /// <summary>Übersicht für Zeiträume: je Tag Personal, Fläche und ob Behinderungen vermerkt sind; das Wetter (falls gewählt) als letzte Spalte.</summary>
-    private static void RenderSummary(Section section, IReadOnlyList<DiaryEntry> entries, bool weather)
+    private static void RenderSummary(PdfErpSheet sheet, IReadOnlyList<DiaryEntry> entries, bool weather)
     {
-        SectionHead(section, "Übersicht");
+        sheet.Block("Übersicht");
         var table = weather
-            ? AddPositions(section, new("Tag", 3.0), new("Personal", 2.0, true), new("Stunden", 1.9, true), new("Fläche", 2.4, true), new("Hinweise", 3.0),
-                new("Wetter", 4.2))
-            : AddPositions(section, new("Tag", 3.0), new("Personal", 2.0, true), new("Stunden", 1.9, true), new("Fläche", 2.4, true), new("Hinweise", 7.2));
+            ? sheet.Table(sheet.Columns(("Tag", 3.0, R.Left), ("Personal", 2.0, R.Right), ("Stunden", 1.9, R.Right), ("Fläche", 2.4, R.Right), ("Hinweise", 3.0, R.Left),
+                ("Wetter", 4.2, R.Left)))
+            : sheet.Table(sheet.Columns(("Tag", 3.0, R.Left), ("Personal", 2.0, R.Right), ("Stunden", 1.9, R.Right), ("Fläche", 2.4, R.Right), ("Hinweise", 7.2, R.Left)));
         foreach (var day in entries.GroupBy(e => e.Day))
         {
             var list = day.ToList();
@@ -233,17 +235,17 @@ internal sealed class DiaryReportBuilder(
                 list.Any(e => e.Concerns is not null) ? "Bedenken" : null, list.Any(e => e.Instructions is not null) ? "Anordnung" : null);
             string?[] values = [day.Key.ToString("ddd dd.MM.yyyy", German), workers > 0 ? workers.ToString(German) : null,
                 hours > 0 ? Number(hours, hours % 1 == 0 ? 0 : 2) : null, area > 0 ? $"{Number(area)} m²" : null, notes];
-            AddPosition(table, weather ? [.. values, WeatherLine(list[0])] : values);
+            PdfErp.Line(table, weather ? [.. values, WeatherLine(list[0])] : values);
         }
 
         var totalHours = entries.SelectMany(e => e.Staff).Sum(s => s.Hours ?? 0);
         var totalArea = entries.SelectMany(e => e.Work).Sum(w => w.AreaSquareMeters ?? 0);
         string?[] sums = ["Summe", null, totalHours > 0 ? Number(totalHours, totalHours % 1 == 0 ? 0 : 2) : null, totalArea > 0 ? $"{Number(totalArea)} m²" : null, null];
-        AddSum(table, weather ? [.. sums, null] : sums);
-        Space(section, 2);
+        PdfErp.Total(table, weather ? [.. sums, null] : sums);
+        sheet.Close(table);
     }
 
-    private async Task RenderEntryAsync(Section section, double width, DiaryEntry entry, IReadOnlySet<string> parts, IReadOnlyList<FormFieldInfo> fields,
+    private async Task RenderEntryAsync(PdfErpSheet sheet, DiaryEntry entry, IReadOnlySet<string> parts, IReadOnlyList<FormFieldInfo> fields,
         IReadOnlyDictionary<string, IReadOnlyList<ValueListEntry>> lists, IReadOnlyDictionary<Guid, FileRecord> media, int perRow, string? author,
         CancellationToken cancellationToken)
     {
@@ -260,40 +262,41 @@ internal sealed class DiaryReportBuilder(
         }
 
         facts.Add(new("Verfasser", author));
-        AddFields(section, width, facts);
+        sheet.Fields(facts);
 
         if (parts.Contains("staff") && entry.Staff.Count > 0)
         {
-            SubHead(section, "Personal vor Ort");
-            var table = AddPositions(section, new("Name", 8.0), new("Funktion", 5.5), new("Stunden", 3.0, true));
+            sheet.Sub("Personal vor Ort");
+            var table = sheet.Table(sheet.Columns(("Name", 8.0, R.Left), ("Funktion", 5.5, R.Left), ("Stunden", 3.0, R.Right)));
             foreach (var s in entry.Staff)
             {
-                AddPosition(table, s.Name, s.Role, s.Hours is { } h ? Number(h, h % 1 == 0 ? 0 : 2) : null);
+                PdfErp.Line(table, s.Name, s.Role, s.Hours is { } h ? Number(h, h % 1 == 0 ? 0 : 2) : null);
             }
 
             var total = entry.Staff.Sum(s => s.Hours ?? 0);
-            AddSum(table, entry.Staff.Count == 1 ? "1 Person" : $"{entry.Staff.Count} Personen", null, total > 0 ? Number(total, total % 1 == 0 ? 0 : 2) : null);
-            Space(section, 2);
+            PdfErp.Total(table, entry.Staff.Count == 1 ? "1 Person" : $"{entry.Staff.Count} Personen", null, total > 0 ? Number(total, total % 1 == 0 ? 0 : 2) : null);
+            sheet.Close(table);
         }
 
         if (parts.Contains("equipment") && entry.Equipment.Count > 0)
         {
-            SubHead(section, "Geräte und Fahrzeuge");
-            section.AddParagraph(string.Join(", ", entry.Equipment)).Format.Font.Size = Body;
+            sheet.Sub("Geräte und Fahrzeuge");
+            sheet.Note(string.Join(", ", entry.Equipment));
         }
 
         if (parts.Contains("work") && entry.Work.Count > 0)
         {
-            SubHead(section, "Ausgeführte Leistungen");
-            var table = AddPositions(section, new("Raum oder Fläche", 5.0), new("Estrich", 3.6), new("Dicke", 1.6, true), new("Fläche", 2.4, true), new("Bemerkung", 3.9));
+            sheet.Sub("Ausgeführte Leistungen");
+            var table = sheet.Table(sheet.Columns(("Raum oder Fläche", 5.0, R.Left), ("Estrich", 3.6, R.Left), ("Dicke", 1.6, R.Right), ("Fläche", 2.4, R.Right),
+                ("Bemerkung", 3.9, R.Left)));
             foreach (var w in entry.Work)
             {
-                AddPosition(table, w.Room, w.ScreedType, w.ThicknessMm is { } t ? $"{t} mm" : null, w.AreaSquareMeters is { } a ? $"{Number(a)} m²" : null, w.Note);
+                PdfErp.Line(table, w.Room, w.ScreedType, w.ThicknessMm is { } t ? $"{t} mm" : null, w.AreaSquareMeters is { } a ? $"{Number(a)} m²" : null, w.Note);
             }
 
             var area = entry.Work.Sum(w => w.AreaSquareMeters ?? 0);
-            AddSum(table, "Summe", null, null, area > 0 ? $"{Number(area)} m²" : null, null);
-            Space(section, 2);
+            PdfErp.Total(table, "Summe", null, null, area > 0 ? $"{Number(area)} m²" : null, null);
+            sheet.Close(table);
         }
 
         if (parts.Contains("values") && entry.Values.Count > 0)
@@ -310,10 +313,10 @@ internal sealed class DiaryReportBuilder(
                 values.Add(new(orphan.Key, ValueText(new FormFieldInfo(orphan.Key, orphan.Key, "text", null, null), orphan.Value, lists, media)));
             }
 
-            if (Filled(values).Count > 0)
+            if (values.Any(v => !string.IsNullOrWhiteSpace(v.Value)))
             {
-                SubHead(section, "Baustellenwerte");
-                AddFields(section, width, values);
+                sheet.Sub("Baustellenwerte");
+                sheet.Fields(values);
             }
         }
 
@@ -345,37 +348,32 @@ internal sealed class DiaryReportBuilder(
             texts.Add(new("Besucher", entry.Visitors));
         }
 
-        if (Filled(texts).Count > 0)
-        {
-            Space(section, 4);
-            AddFields(section, width, texts, columns: 1);
-        }
+        sheet.Fields(texts, columns: 1);
 
         if (parts.Contains("photos"))
         {
-            await RenderMediaAsync(section, width, entry, media, perRow, cancellationToken);
+            await RenderMediaAsync(sheet, entry, media, perRow, cancellationToken);
         }
 
         // Materialeingang und Wetter haben geringe Priorität: kompakt am Ende des Tages.
         if (parts.Contains("deliveries") && entry.Deliveries.Count > 0)
         {
-            var line = Note(section, $"Materialeingang: {string.Join("; ", entry.Deliveries.Select(DeliveryCompact))}");
-            line.Format.SpaceBefore = Unit.FromPoint(4);
+            sheet.Note($"Materialeingang: {string.Join("; ", entry.Deliveries.Select(DeliveryCompact))}");
         }
 
         if (parts.Contains("weather") && WeatherCompact(entry) is { } weather)
         {
-            var line = Note(section, $"Wetter: {weather}");
-            line.Format.SpaceBefore = Unit.FromPoint(parts.Contains("deliveries") && entry.Deliveries.Count > 0 ? 0 : 4);
+            sheet.Note($"Wetter: {weather}");
         }
 
         if (parts.Contains("signature") && entry.SignaturePng is { } png)
         {
-            AddSignatures(section, 1.6, new PdfSignature("Bauleiter", $"{entry.SignedByName}, {PdfReport.DateTime(entry.SignedAt)}", Image: png));
+            sheet.End();
+            AddSignatures(sheet.Section, 1.6, new PdfSignature("Bauleiter", $"{entry.SignedByName}, {PdfReport.DateTime(entry.SignedAt)}", Image: png));
         }
     }
 
-    private async Task RenderMediaAsync(Section section, double width, DiaryEntry entry, IReadOnlyDictionary<Guid, FileRecord> media, int perRow,
+    private async Task RenderMediaAsync(PdfErpSheet sheet, DiaryEntry entry, IReadOnlyDictionary<Guid, FileRecord> media, int perRow,
         CancellationToken cancellationToken)
     {
         var photos = entry.PhotoFileIds.Select(media.GetValueOrDefault).OfType<FileRecord>().Where(f => f.Kind == FileKind.Photo).ToList();
@@ -386,7 +384,7 @@ internal sealed class DiaryReportBuilder(
             return;
         }
 
-        SubHead(section, "Fotos und Videos");
+        sheet.Sub("Fotos und Videos");
         if (stored.Count > 0)
         {
             var list = new List<ReportPhoto>(stored.Count);
@@ -397,7 +395,7 @@ internal sealed class DiaryReportBuilder(
                     [photo.Caption is "Bautagebuch" ? null : photo.Caption]));
             }
 
-            ReportPhotos.AddGrid(section, width, perRow, list);
+            ReportPhotos.AddGrid(sheet, perRow, list);
         }
 
         var lines = new List<string>();
@@ -410,20 +408,19 @@ internal sealed class DiaryReportBuilder(
         lines.AddRange(videos.Select(v => $"Video: {v.OriginalName}{(ReportPhotos.Duration(v.DurationSeconds) is { } length ? $" (Länge {length})" : string.Empty)}"));
         if (lines.Count > 0)
         {
-            var note = Note(section, string.Join("\n", lines));
-            note.Format.SpaceBefore = Unit.FromPoint(4);
+            sheet.Note(string.Join("\n", lines));
         }
     }
 
     /// <summary>Behinderungsprotokoll: je Tag Beschreibung, Bedenken und Kennzeichen; am Ende Felder zur Kenntnisnahme.</summary>
-    private static void RenderHindrances(Section section, double width, IReadOnlyList<DiaryEntry> entries, IReadOnlyDictionary<Guid, string> names, PdfCompany company)
+    private static void RenderHindrances(PdfErpSheet sheet, IReadOnlyList<DiaryEntry> entries, IReadOnlyDictionary<Guid, string> names, PdfCompany company)
     {
-        SectionHead(section, "Behinderungen und Bedenken");
-        var table = AddPositions(section, new("Tag", 2.6), new("Behinderung bzw. Bedenken", 9.0), new("Anzeige", 2.2), new("Erfasst von", 2.7));
+        sheet.Block("Behinderungen und Bedenken");
+        var table = sheet.Table(sheet.Columns(("Tag", 2.6, R.Left), ("Behinderung bzw. Bedenken", 9.0, R.Left), ("Anzeige", 2.2, R.Left), ("Erfasst von", 2.7, R.Left)));
         foreach (var e in entries)
         {
             var text = Join("\n\n", e.Hindrances, e.Concerns is null ? null : $"Bedenken: {e.Concerns}", e.Instructions is null ? null : $"Anordnung des Auftraggebers: {e.Instructions}");
-            var row = AddPosition(table, e.Day.ToString("ddd dd.MM.yyyy", German), text ?? "Behinderung vermerkt", e.HindranceNotice ? "erforderlich bzw. erstattet" : "nein",
+            var row = PdfErp.Line(table, e.Day.ToString("ddd dd.MM.yyyy", German), text ?? "Behinderung vermerkt", e.HindranceNotice ? "erforderlich bzw. erstattet" : "nein",
                 names.GetValueOrDefault(e.AuthorUserId));
             if (e.HindranceNotice)
             {
@@ -431,10 +428,12 @@ internal sealed class DiaryReportBuilder(
             }
         }
 
-        Close(section, table);
-        Space(section, 4);
-        Note(section, "Behinderungen sind dem Auftraggeber nach § 6 Abs. 1 VOB/B unverzüglich schriftlich anzuzeigen. Bedenken nach § 4 Abs. 3 VOB/B "
+        sheet.Close(table);
+        sheet.End();
+        var section = sheet.Section;
+        var note = section.AddParagraph("Behinderungen sind dem Auftraggeber nach § 6 Abs. 1 VOB/B unverzüglich schriftlich anzuzeigen. Bedenken nach § 4 Abs. 3 VOB/B "
             + "sind möglichst vor Beginn der Arbeiten schriftlich mitzuteilen. Dieses Protokoll dokumentiert die im Bautagebuch vermerkten Umstände.");
+        note.Format.Font.Size = PdfErp.Small + 0.5;
         AddSignatures(section, 1.6, new PdfSignature($"Für {company.Name}", "Ort, Datum, Unterschrift"),
             new PdfSignature("Auftraggeber (zur Kenntnis genommen)", "Ort, Datum, Unterschrift"));
     }

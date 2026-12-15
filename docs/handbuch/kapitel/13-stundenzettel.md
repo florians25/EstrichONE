@@ -150,10 +150,12 @@ Jeder Schritt steht im Reiter **Verlauf** mit Zeit, Person und Hinweis.
 
 ## PDF, Excel und Steuerberater
 
-* **PDF** im Stundenzettel: Querformat im Aufbau der Excel mit Firmenlogo, links die Tage, rechts Urlaub, Krankentage und
-  Verpflegungsaufwand des Jahres, darunter die Lohnarten und die Unterschriftszeilen.
+* **PDF** im Stundenzettel: Querformat im ERP-Formularstil (Formularschrift Liberation Sans, dünne Rahmen, graue Titelleisten)
+  mit dem Belegkopf aus Firmenlogo, Mitarbeiter, Personalnummer, Stundenlohn und Status. Darunter stehen die Tage des Monats
+  (Wochenenden grau, Feiertage, Urlaub und Krankheit farbig), auf Seite 2 die Lohnarten, die Jahresübersicht mit Urlaub,
+  Krankentagen und Verpflegungsaufwand, die Bemerkungen und die Unterschriftszeilen.
 * **Excel**: Blatt im Aufbau der Vorlage mit den Formeln (Arbeitsdauer, Lohn, Resturlaub, Lohnarten).
-* **PDF für den Steuerberater** in der Monatsübersicht: eine Übersicht aller Mitarbeiter (Stunden, Akkord, Lohn/Gehalt,
+* **PDF für den Steuerberater** in der Monatsübersicht, im selben Formularstil: eine Übersicht aller Mitarbeiter (Stunden, Akkord, Lohn/Gehalt,
   Abschlag, Urlaub, Resturlaub, Krankentage im Monat und im Jahr, Verpflegungstage) und danach jeder abgeschlossene
   Stundenzettel vollständig. Sind noch nicht alle abgeschlossen, fragt EstrichONE, ob offene als Entwurf mit hinein sollen.
 * **An Steuerberater senden** verschickt dieses PDF an die Adresse aus den Einstellungen (E-Mail-Konto unter

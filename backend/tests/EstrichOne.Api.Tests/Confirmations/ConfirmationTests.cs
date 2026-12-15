@@ -229,7 +229,7 @@ public sealed partial class ConfirmationTests(PostgresFixture postgres) : IAsync
         using (var pdf = await _admin.GetAsync(new Uri($"/api/v1/confirmations/{done.Id}/evidence.pdf", UriKind.Relative), Ct))
         {
             pdf.StatusCode.ShouldBe(HttpStatusCode.OK);
-            var text = PdfText.Of(await pdf.Content.ReadAsByteArrayAsync(Ct));
+            var text = PdfText.Of(await pdf.Content.ReadAsByteArrayAsync(Ct), "bestaetigungsnachweis");
             text.ShouldContain("Bestätigungsnachweis");
             text.ShouldContain("Karin Kunde");
             text.ShouldContain("kunde@example.org");

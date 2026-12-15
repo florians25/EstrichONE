@@ -294,7 +294,7 @@ Miniaturen der Fotos und Videos (Tippen öffnet die Großansicht bzw. spielt das
 als Miniaturen und die Videos mit Dateiname und Länge.
 
 **Bericht drucken oder teilen:** Im Bereich Bautagebuch erstellt **Drucken** den Bautagebuch-Bericht oder das
-Behinderungsprotokoll als PDF mit Briefkopf: ein Tag, ein Zeitraum oder die ganze Bauakte, die Elemente wählbar (z. B.
+Behinderungsprotokoll als PDF im Formularstil: ein Tag, ein Zeitraum oder die ganze Bauakte, die Elemente wählbar (z. B.
 nur Personal und Leistungen oder ohne Fotos). Das PDF öffnet sich in der Vorschau mit **Teilen** und **Drucken**. Mit
 **In der Bauakte ablegen** liegt es zusätzlich unter Protokolle im Ordner Bautagebuch. Der Bericht entsteht auf dem
 Server und braucht daher eine Verbindung.

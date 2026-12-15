@@ -67,13 +67,14 @@ public static class PdfErp
     /// Neues Dokument im ERP-Formularstil (Formularschrift, Ränder 12 mm): Seite 1 ohne Kopfzeile (Logo und Angaben stehen im Belegkopf
     /// <see cref="Head"/>), Folgeseiten mit schmaler Kopfzeile, Fußzeile mit den Firmendaten.
     /// </summary>
+    /// <param name="printedAt">Zeitpunkt für „Gedruckt am“ in der Fußzeile (Uhr des Servers, in Tests fest); ohne Angabe jetzt.</param>
     public static (Document Document, Section Section) Create(string title, string subject, PdfCompany company, bool landscape = false, bool a3 = false,
-        string pageWord = "Seite")
+        string pageWord = "Seite", DateTimeOffset? printedAt = null)
     {
         var (document, section) = PdfReport.Create(title, subject, company, landscape, a3);
         Styles(document);
         Margins(section);
-        Decorate(section, company, title, pageWord);
+        Decorate(section, company, title, pageWord, printedAt);
         return (document, section);
     }
 
@@ -183,7 +184,7 @@ public static class PdfErp
     }
 
     /// <summary>Kopf- und Fußzeilen des Formularstils: Seite 1 ohne Kopfzeile, Folgeseiten schmal, Fußzeile mit Firmendaten.</summary>
-    public static void Decorate(Section section, PdfCompany company, string title, string pageWord = "Seite")
+    public static void Decorate(Section section, PdfCompany company, string title, string pageWord = "Seite", DateTimeOffset? printedAt = null)
     {
         var usable = PdfReport.Usable(section);
         section.PageSetup.DifferentFirstPageHeaderFooter = true;
@@ -192,7 +193,7 @@ public static class PdfErp
         // Seite 1: nur ein leerer Absatz, damit MigraDoc die abweichende erste Seite beachtet.
         section.Headers.FirstPage.AddParagraph().Format.SpaceAfter = 0;
         FollowHeader(section.Headers.Primary, title, usable, pageWord);
-        Footer(section, company, usable, pageWord);
+        Footer(section, company, usable, pageWord, printedAt);
     }
 
     /// <summary>Schriftgröße der Fußzeile (Punkt) und Zeilenabstand.</summary>
@@ -468,7 +469,7 @@ public static class PdfErp
         var label = p.AddFormattedText(meta.Label + ":");
         label.Font.Bold = meta.Highlight;
         p.AddTab();
-        var room = inner - PdfReport.Measure(meta.Label + ": ", Font, Body + 1, meta.Highlight) - 4;
+        var room = inner - PdfReport.Measure(meta.Label + ": ", Font, Body + 1, meta.Highlight) - 10;
         var value = p.AddFormattedText(PdfReport.Ellipsis(meta.Value, room, Font, Body + 1, meta.Highlight));
         value.Font.Bold = meta.Highlight;
         if (meta.Highlight)

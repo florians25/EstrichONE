@@ -115,7 +115,7 @@ Auch in **Planung** → **Geräte & Fahrzeuge** öffnet das Belegsymbol bei eine
 |---|---|
 | **Tankliste als Excel** | Aufbau der bisherigen Liste: Kopf „Tanken ab …“, Spalten **Datum**, **Name**, **Menge**, **Preis**, **Menge**, **Preis**, **Ort**, **Zeit u. Preis /L**, **Summe**, **Kilometerstand**, dazu **Fahrzeug**, **Beleg** und **Positionen**. Ab der dritten Position eines Belegs folgen Folgezeilen. Rechts daneben **Einzeln berechnet** mit den Summen je Mitarbeiter und Monat als Formeln, die bei Änderungen in Excel mitrechnen. |
 | **Tankliste als CSV** | dieselben Spalten als CSV (Semikolon, Komma als Dezimalzeichen) |
-| **Tankliste als PDF** | Summen je Mitarbeiter und Monat und die Belege, zum Ablegen oder Ausdrucken |
+| **Tankliste als PDF** | Formular im ERP-Stil (Querformat): Kopf mit Zeitraum, Summe, Anzahl der Belege und Litern, darunter die Summen je Mitarbeiter und Monat und die Belege, zum Ablegen oder Ausdrucken |
 | **CSV für die Buchhaltung (DATEV)** | siehe unten |
 
 ## Export für die Buchhaltung
