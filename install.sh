@@ -296,19 +296,21 @@ latest_version() { # neueste veröffentlichte Version (GitHub-Releases); leer, w
 # Vorhandener Caddy auf dem Server (Paket, systemd): EstrichONE als eigene Site eintragen, Caddy holt das Zertifikat.
 CADDYFILE=/etc/caddy/Caddyfile
 host_caddy() { [ -f "$CADDYFILE" ] && command -v caddy >/dev/null 2>&1 && systemctl is-active --quiet caddy 2>/dev/null; }
-configure_host_caddy() { # configure_host_caddy DOMAIN PORT
-  local begin="# >>> EstrichONE ($1) – von install.sh verwaltet" end="# <<< EstrichONE ($1)"
-  local tmp
-  tmp="$(mktemp)"
-  awk -v b="$begin" -v e="$end" '$0==b {skip=1} !skip {print} $0==e {skip=0}' "$CADDYFILE" > "$tmp"
-  cat >> "$tmp" <<EOF
-$begin
+host_caddy_site() { # host_caddy_site DOMAIN PORT (Platzhalter __FEHLER__ für die Störungsseite)
+  cat <<EOF
 $1 {
 	encode zstd gzip
 	request_body {
 		max_size 600MB
 	}
 	reverse_proxy 127.0.0.1:$2
+__FEHLER__
+}
+EOF
+}
+
+host_caddy_errors() { # Störungsseite für den Site-Block (Caddy ab 2.8: handle_errors mit Statuscodes)
+  cat <<EOF
 	# EstrichONE nicht erreichbar (Container neu gestartet, Update): API-Aufrufe bekommen Problem-JSON, Seiten die
 	# Störungsseite (legt der Installer bei jedem Update nach $DIR/oeffentlich), die selbst zurückkehrt.
 	handle_errors 502 503 504 {
@@ -326,14 +328,31 @@ $1 {
 			file_server
 		}
 	}
-}
-$end
 EOF
-  if caddy validate --config "$tmp" --adapter caddyfile >/dev/null 2>&1; then
+}
+
+configure_host_caddy() { # configure_host_caddy DOMAIN PORT
+  local begin="# >>> EstrichONE ($1) – von install.sh verwaltet" end="# <<< EstrichONE ($1)"
+  local tmp base site errors block with
+  tmp="$(mktemp)"
+  base="$(mktemp)"
+  awk -v b="$begin" -v e="$end" '$0==b {skip=1} !skip {print} $0==e {skip=0}' "$CADDYFILE" > "$base"
+  site="$(host_caddy_site "$1" "$2")"
+  errors="$(host_caddy_errors)"
+  # Erst mit Störungsseite; ältere Caddy-Versionen (z. B. 2.6 aus den Ubuntu-Paketquellen) kennen
+  # „handle_errors 502 503 504“ nicht, dann ohne (EstrichONE läuft trotzdem, nur ohne eigene Störungsseite).
+  for with in 1 0; do
+    if [ "$with" = 1 ]; then block="${site/__FEHLER__/$errors}"; else block="${site/__FEHLER__$'\n'/}"; fi
+    { cat "$base"; echo "$begin"; printf '%s\n' "$block"; echo "$end"; } > "$tmp"
+    caddy validate --config "$tmp" --adapter caddyfile >/dev/null 2>&1 && break
+    with=""
+  done
+  if [ -n "$with" ]; then
     cp "$CADDYFILE" "$CADDYFILE.vor-estrichone"
     cat "$tmp" > "$CADDYFILE"
     if systemctl reload caddy; then
       ok "Vorhandener Caddy: Site $1 → 127.0.0.1:$2 eingetragen (Zertifikat holt Caddy automatisch)."
+      [ "$with" = 1 ] || hint "Caddy ist älter als 2.8: ohne eigene Störungsseite eingetragen (siehe deploy/README.md, Störungsseite)."
     else
       warn "Caddy konnte nicht neu geladen werden: sudo systemctl status caddy"
     fi
@@ -341,7 +360,7 @@ EOF
     warn "Caddyfile mit EstrichONE-Eintrag ist ungültig. Nichts geändert. Eintrag bitte selbst ergänzen:"
     hint "$1 { reverse_proxy 127.0.0.1:$2 }"
   fi
-  rm -f "$tmp"
+  rm -f "$tmp" "$base"
 }
 
 # Hosting-Konsole: eigenes Installationsskript (gleiche Prüfungen für Docker, RAM, Speicher, Ports).

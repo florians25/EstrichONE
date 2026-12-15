@@ -101,7 +101,7 @@ public static class ProxyConfigBuilder
             // Instanz nicht erreichbar (angehalten, Neustart) oder gesperrt: Wartungsseite statt nackter Fehlermeldung. API-Aufrufe
             // (Web, Apps) bekommen Problem-JSON wie vom Caddy der Instanz, damit die Apps ruhig „Server nicht erreichbar“ zeigen.
             builder.AppendLine("\thandle_errors 502 503 504 {");
-            builder.AppendLine("\t\t@api path /api/* /health/*");
+            builder.AppendLine("\t\t@api path /api/*");
             builder.AppendLine("\t\thandle @api {");
             builder.AppendLine("\t\t\theader Content-Type \"application/problem+json; charset=utf-8\"");
             builder.AppendLine("\t\t\theader Cache-Control \"no-store\"");

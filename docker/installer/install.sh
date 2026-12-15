@@ -128,7 +128,8 @@ cp /installer/update.sh "$DIR/update.sh" && chmod 755 "$DIR/update.sh"
 cp /installer/update-phases.sh "$DIR/update-phases.sh" && chmod 644 "$DIR/update-phases.sh"
 # Störungsseite für einen vorgeschalteten Caddy auf dem Server (install.sh, „Vorhandener Caddy“): Fehlt EstrichONE ganz,
 # liefert er sie aus diesem Verzeichnis. Mit jedem Update erneuert; für den Benutzer caddy lesbar.
-mkdir -p "$DIR/oeffentlich" && chmod 755 "$DIR" "$DIR/oeffentlich"
+# Nur Durchgang ergänzen (Host-Caddy liest die Störungsseite), vorhandene Rechte von $DIR bleiben.
+mkdir -p "$DIR/oeffentlich" && chmod a+x "$DIR" && chmod 755 "$DIR/oeffentlich"
 cp /installer/stoerung.html "$DIR/oeffentlich/stoerung.html" && chmod 644 "$DIR/oeffentlich/stoerung.html"
 PREVIOUS_VERSION="$( [ -f "$DIR/.env" ] && sed -n 's/^ESTRICHONE_VERSION=//p' "$DIR/.env" | tail -n 1 || true)"
 
