@@ -88,6 +88,15 @@ export default class Calendar extends BaseController {
 	private stream: EventSource | null = null;
 	private streamRetry: ReturnType<typeof setTimeout> | undefined;
 	private reloadTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Prüft, ob die Seite noch angezeigt wird; sonst wird der Strom geschlossen (er belegt eine Verbindung des Browsers). */
+	private streamWatch: ReturnType<typeof setInterval> | undefined;
+	private readonly onVisibility = (): void => {
+		if (document.hidden) this.disconnect();
+		else if (this.shown() && !this.stream) {
+			this.connect();
+			void this.load();
+		}
+	};
 	private popover: ResponsivePopover | null = null;
 	private menu: Menu | null = null;
 
@@ -116,11 +125,13 @@ export default class Calendar extends BaseController {
 		spc.addView(this.views.woche);
 		EventBus.getInstance().subscribe("estrichone", "calendarChanged", this.changed, this);
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
+		document.addEventListener("visibilitychange", this.onVisibility);
 	}
 
 	onExit(): void {
 		EventBus.getInstance().unsubscribe("estrichone", "calendarChanged", this.changed, this);
 		EventBus.getInstance().unsubscribe("estrichone", "planningChanged", this.changed, this);
+		document.removeEventListener("visibilitychange", this.onVisibility);
 		this.disconnect();
 		this.popover?.destroy();
 		this.menu?.destroy();
@@ -147,9 +158,13 @@ export default class Calendar extends BaseController {
 	// ---- Live: Änderungen anderer Benutzer ------------------------------------------------------------------
 
 	private connect(): void {
-		if (this.stream || typeof EventSource === "undefined") return;
+		if (this.stream || typeof EventSource === "undefined" || document.hidden) return;
 		const source = new EventSource(apiUrl("calendar/stream"), { withCredentials: true });
 		this.stream = source;
+		// Seite verlassen oder Tab im Hintergrund: Strom schließen. Offene Ströme aller Tabs belegen sonst die wenigen
+		// Verbindungen, die ein Browser je Server über HTTP/1.1 öffnet (6), und alle übrigen Anfragen warten.
+		clearInterval(this.streamWatch);
+		this.streamWatch = setInterval(() => { if (!this.shown()) this.disconnect(); }, 5_000);
 		const reload = () => {
 			clearTimeout(this.reloadTimer);
 			// Seite verlassen (Ansichten bleiben erhalten): Strom schließen, beim nächsten Aufruf neu verbinden.
@@ -175,6 +190,8 @@ export default class Calendar extends BaseController {
 	}
 
 	private disconnect(): void {
+		clearInterval(this.streamWatch);
+		this.streamWatch = undefined;
 		clearTimeout(this.streamRetry);
 		clearTimeout(this.reloadTimer);
 		this.stream?.close();

@@ -256,6 +256,13 @@ public sealed class LexwareChangeSyncService(
                 foreach (var l in due)
                 {
                     var known = byId.GetValueOrDefault(l.LexwareContactId);
+                    if (known is null && l.RemoteState == LexwareContactLink.RemoteMissing && !reconcile)
+                    {
+                        // Schon als gelöscht festgestellt (404) und weiter nicht in der Liste: kein erneuter Einzelabruf bei
+                        // jedem Lauf (bei vielen gelöschten Kontakten sonst hunderte Abrufe); der nächtliche Abgleich prüft neu.
+                        continue;
+                    }
+
                     if (reconcile || known is null || known.Version is null || known.Version != l.LexwareVersion || l.LocalVersion != l.Version || !l.HasBaseline
                         || l.RemoteState is not null)
                     {
@@ -294,7 +301,9 @@ public sealed class LexwareChangeSyncService(
                     .SetProperty(r => r.LastChangeSyncError, (string?)null), cancellationToken);
             }
 
-            var removal = await RemoveGoneAsync(links.Count(l => l.Eligible), now, cancellationToken);
+            // Löschungen nur im vollständigen Lauf übernehmen (alle 15 Minuten bzw. 2 Stunden), nicht bei jedem kurzen Lauf
+            // alle 30 Sekunden: Die Prüfung der Bezüge kostet je gelöschtem Kontakt mehrere Abfragen.
+            var removal = full ? await RemoveGoneAsync(links.Count(l => l.Eligible), now, cancellationToken) : LexwareRemovalOutcome.None;
             return new LexwareChangeSyncRun(true, full, work.Count, failed, null, fromLexware, toLexware, removal.Deleted + removal.Archived, removal.Kept,
                 removal.Blocked);
         }

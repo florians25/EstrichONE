@@ -39,9 +39,9 @@
 }
 
 (app) {
-	# Echtzeit des Chats (Server-Sent Events) nie komprimieren – sonst puffert die Kompression den Strom.
+	# Echtzeit von Chat und Kalender (Server-Sent Events) nie komprimieren, sonst puffert die Kompression den Strom.
 	# Das Android-Paket (APK) ist bereits komprimiert und wird fortsetzbar (Range) geladen.
-	@compress not path /api/v1/chat/events /api/v1/app-updates/android/package
+	@compress not path /api/v1/chat/events /api/v1/calendar/stream /api/v1/app-updates/android/package
 	encode @compress zstd gzip
 
 	header {
@@ -100,8 +100,9 @@
 		}
 	}
 
-	# Chat-Echtzeit: sofort weiterreichen (flush), lange offen lassen; Nginx Proxy Manager davor beachtet X-Accel-Buffering.
-	handle /api/v1/chat/events {
+	# Echtzeit von Chat und Kalender: sofort weiterreichen (flush), lange offen lassen; Nginx Proxy Manager davor beachtet X-Accel-Buffering.
+	@echtzeit path /api/v1/chat/events /api/v1/calendar/stream
+	handle @echtzeit {
 		reverse_proxy api:8080 {
 			flush_interval -1
 		}
