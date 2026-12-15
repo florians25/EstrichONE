@@ -1,7 +1,5 @@
 package de.estrichone.android.ui
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,16 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.MeetingRoom
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,12 +25,10 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,15 +38,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import de.estrichone.core.Dates
-import de.estrichone.core.DiaryDelivery
 import de.estrichone.core.DiaryForm
 import de.estrichone.core.DiaryJournal
-import de.estrichone.core.DiaryPrecipitation
-import de.estrichone.core.DiarySection
-import de.estrichone.core.DiaryStaff
-import de.estrichone.core.DiaryWeather
-import de.estrichone.core.DiaryWind
-import de.estrichone.core.DiaryWork
 import de.estrichone.core.Drafts
 import de.estrichone.core.EstrichOneApi
 import de.estrichone.core.formatNumber
@@ -68,15 +50,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
 /**
- * Bautagebuch für heute (wie NewDiaryEntryView auf iOS): Abschnitte, Reihenfolge und eigene Baustellenwerte aus dem Formular
- * „Bautagebuch“ der Stammdaten. Personal, Stunden, Geräte und Uhrzeiten kommen aus der Einsatzplanung des Tages, Leistungen
- * aus den Räumen der Bauakte; alles bleibt änderbar. Entwurf bei jeder Eingabe gesichert, offline gespeichert und abgeglichen.
+ * Tagesbericht für heute (wie NewDiaryEntryView auf iOS und der Dialog im Web), in unter einer Minute auf einer Seite: „Was wurde
+ * gemacht?“ (Pflicht) mit Fotos und Videos (Kamera, Galerie, Video mit Ton), „Was ist noch zu tun?“ für den nächsten Tag oder Einsatz,
+ * „Sonstige Anmerkungen“ und darunter höchstens drei Kurzfragen aus den Stammdaten (Formular „Bautagebuch“). Wetter, Personal,
+ * Lieferungen und Stunden fragt die Erfassung nicht mehr ab. Entwurf bei jeder Eingabe gesichert, offline gespeichert und abgeglichen.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onDismiss: () -> Unit) {
     val session = LocalSession.current
@@ -86,109 +67,71 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
     val project = bauakte?.project
     fun projectText(key: String) = (project?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
     val form = remember { session.service.diaryForm(projectText("objectType")) }
+    val questions = remember(form) { form.questions }
     val lists = remember { session.service.valueLists() }
-    val screedType = remember { lists.label("screedType", projectText("screedType")) }
-    val rooms = remember { session.service.rooms(bauakteId) }
-    val plan = remember { DiaryJournal.prefill(session.cachedPlan()?.assignments.orEmpty(), day.toString(), bauakteId) }
 
     var generation by remember { mutableIntStateOf(0) }
     val draft = rememberDraft(Drafts.DIARY, bauakteId, generation)
     fun initial(key: String) = draft?.get(key) ?: prefill[key].takeIf { generation == 0 } ?: ""
-    var weather by remember(generation) { mutableStateOf(DiaryWeather.entries.firstOrNull { it.raw == draft?.get("weather") }) }
-    var temperature by remember(generation) { mutableStateOf(initial("temperature")) }
-    var start by remember(generation) { mutableStateOf(initial("start").ifEmpty { if (draft == null) plan.startTime?.take(5) ?: "" else "" }) }
-    var end by remember(generation) { mutableStateOf(initial("end").ifEmpty { if (draft == null) plan.endTime?.take(5) ?: "" else "" }) }
-    var crew by remember(generation) { mutableStateOf(draft?.get("crew") ?: plan.crew ?: "") }
     var text by remember(generation) { mutableStateOf(initial("text")) }
+    var openTasks by remember(generation) { mutableStateOf(initial("openTasks")) }
+    var remarks by remember(generation) { mutableStateOf(initial("remarks")) }
     var media by remember(generation) { mutableStateOf(initial("media").split(',').filter { it.isNotBlank() }) }
-    var journal by remember(generation) {
+    var values by remember(generation) {
         mutableStateOf(draft?.get("journal")?.let { raw ->
-            runCatching { DiaryJournal.from(EstrichOneApi.json.parseToJsonElement(raw) as JsonObject) }.getOrNull()
-        } ?: DiaryJournal(staff = plan.staff, equipment = plan.equipment))
+            runCatching { DiaryJournal.from(EstrichOneApi.json.parseToJsonElement(raw) as JsonObject).values }.getOrNull()
+        } ?: emptyMap())
     }
-    var signature by remember(generation) { mutableStateOf<Bitmap?>(null) }
-    var signer by remember(generation) { mutableStateOf(session.user.displayName) }
-    // Vorbelegung aus der Planung allein ist kein Entwurf.
-    val entered = text.isNotBlank() || temperature.isNotBlank() || weather != null || media.isNotEmpty() || journal.hasEnteredContent ||
-        journal.temperatureNoon != null || journal.precipitation != null || journal.wind != null
+    val entered = text.isNotBlank() || openTasks.isNotBlank() || remarks.isNotBlank() || media.isNotEmpty() || values.isNotEmpty()
     DraftAutosave(Drafts.DIARY, bauakteId, if (!entered) emptyMap() else mapOf(
-        "weather" to (weather?.raw ?: ""), "temperature" to temperature, "start" to start, "end" to end, "crew" to crew, "text" to text,
-        "media" to media.joinToString(","), "journal" to journal.toJson().toString()))
+        "text" to text, "openTasks" to openTasks, "remarks" to remarks, "media" to media.joinToString(","),
+        "journal" to DiaryJournal(values = values).toJson().toString()))
     val todaysPhotos = remember { session.service.photos(bauakteId).filter { it.time?.atZone(Dates.zone)?.toLocalDate() == day && it.isPhoto } }
     var attachPhotos by remember { mutableStateOf(true) }
-    val missing = form.missingRequired(text, weather, journal, signature != null)
-    val canSave = (text.isNotBlank() || journal.hasContent) && missing.isEmpty()
+    // Nachfragen gelten nur bei „Ja“ auf ihre Frage.
+    val answers = values.filterKeys { key -> questions.none { q -> q.followUps.any { it.key == key } && (values[q.item.key] as? JsonPrimitive)?.booleanOrNull != true } }
+    val missing = listOfNotNull("Was wurde gemacht?".takeIf { text.isBlank() }) +
+        questions.flatMap { q -> listOf(q.item) + if ((values[q.item.key] as? JsonPrimitive)?.booleanOrNull == true) q.followUps else emptyList() }
+            .filter { it.required && answers[it.key] == null }.map { it.label }
 
-    FormSheet("Bautagebuch: ${Dates.relativeDay(day)}", bauakteId, onDismiss, canSave = canSave, onSave = {
+    FormSheet("Tagesbericht: ${Dates.relativeDay(day)}", bauakteId, onDismiss, canSave = missing.isEmpty(), onSave = {
         val attached = media.mapNotNull { session.service.file(it) }
-        val workers = journal.cleaned().staff.size.takeIf { it > 0 }
-        session.service.addDiary(bauakteId, day, text.trim(), weather, temperature.toIntOrNull(), workers,
-            start.takeIf { it.length == 5 }?.let { "$it:00" }, end.takeIf { it.length == 5 }?.let { "$it:00" }, crew.trim().ifEmpty { null },
+        session.service.addDiary(bauakteId, day, text.trim(), null, null, null,
             photoFileIds = ((if (attachPhotos) todaysPhotos.map { it.id } else emptyList()) + attached.filter { it.isPhoto }.map { it.id }).distinct(),
-            videoFileIds = attached.filter { it.isVideo }.map { it.id }, journal = journal,
-            signaturePng = signature?.let { bitmap -> ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray() },
-            signerName = signer.trim().ifEmpty { null })
+            videoFileIds = attached.filter { it.isVideo }.map { it.id },
+            journal = DiaryJournal(values = answers, openTasks = openTasks, remarks = remarks))
         session.drafts.clear(Drafts.DIARY, bauakteId)
-        model.message("Bautagebuch gespeichert.")
+        model.message("Tagesbericht gespeichert.")
     }) {
         if (draft != null) DraftNotice { session.drafts.clear(Drafts.DIARY, bauakteId); generation++ }
-        if (plan.staff.isNotEmpty() && draft == null) {
-            Secondary("Personal, Stunden und Geräte aus der Einsatzplanung übernommen. Bitte prüfen.")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("diaryItem-text")) {
+            DictationField(text, { text = it }, "Was wurde gemacht? *", minLines = 4, modifier = Modifier.testTag("diaryText"))
+            DiaryMediaSection(bauakteId, media) { media = it.distinct() }
+            if (todaysPhotos.any { it.id !in media }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Fotos von heute anhängen")
+                        Secondary("${todaysPhotos.size} Foto${if (todaysPhotos.size == 1) "" else "s"} dieser Baustelle")
+                    }
+                    Switch(attachPhotos, { attachPhotos = it })
+                }
+            }
         }
-        form.groups.forEach { group ->
-            Text(group.label, style = SectionTitle, modifier = Modifier.padding(top = 8.dp))
-            group.items.forEach { item ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("diaryItem-${item.key}")) {
-                    when (item.section) {
-                        DiarySection.Weather -> WeatherSection(item, weather, { weather = it }, temperature, { temperature = it }, journal) { journal = it }
-                        DiarySection.Worktime -> {
-                            ItemTitle(item)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                TimeField(start, { start = it }, "Beginn", Modifier.weight(1f))
-                                TimeField(end, { end = it }, "Ende", Modifier.weight(1f))
+        DictationField(openTasks, { openTasks = it }, "Was ist noch zu tun?", minLines = 3, placeholder = "Für den nächsten Tag oder Einsatz",
+            modifier = Modifier.testTag("diaryOpenTasks"))
+        DictationField(remarks, { remarks = it }, "Sonstige Anmerkungen", minLines = 2, modifier = Modifier.testTag("diaryRemarks"))
+        if (questions.isNotEmpty()) {
+            Text("Kurzfragen", style = SectionTitle, modifier = Modifier.padding(top = 4.dp))
+            questions.forEach { q ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("diaryQuestion-${q.item.key}")) {
+                    CustomValue(q.item, values[q.item.key], lists, bauakteId, quick = true) { value ->
+                        values = if (value == null) values - q.item.key else values + (q.item.key to value)
+                    }
+                    if ((values[q.item.key] as? JsonPrimitive)?.booleanOrNull == true) {
+                        q.followUps.forEach { f ->
+                            CustomValue(f, values[f.key], lists, bauakteId, quick = true) { value ->
+                                values = if (value == null) values - f.key else values + (f.key to value)
                             }
-                            OutlinedTextField(crew, { crew = it }, label = { Text("Kolonne") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        }
-                        DiarySection.Staff -> StaffSection(item, journal, DiaryJournal.workHours(start, end)) { journal = it }
-                        DiarySection.Equipment -> EquipmentSection(item, journal, plan.equipment) { journal = it }
-                        DiarySection.Work -> WorkSection(item, journal, rooms, screedType) { journal = it }
-                        DiarySection.Deliveries -> DeliveriesSection(item, journal) { journal = it }
-                        DiarySection.Text -> DictationField(text, { text = it }, requiredLabel(item, "Was wurde gemacht?"), minLines = 4)
-                        DiarySection.Hindrances -> {
-                            ItemTitle(item)
-                            DictationField(journal.hindrances ?: "", { journal = journal.copy(hindrances = it) }, "Behinderungen (Ursache, Dauer, Folgen)", minLines = 2)
-                            DictationField(journal.concerns ?: "", { journal = journal.copy(concerns = it) }, "Bedenken", minLines = 2)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Behinderungsanzeige gestellt")
-                                    Secondary("Schriftliche Anzeige an den Auftraggeber nach § 6 VOB/B")
-                                }
-                                Switch(journal.hindranceNotice, { journal = journal.copy(hindranceNotice = it) }, Modifier.testTag("diaryHindranceNotice"))
-                            }
-                        }
-                        DiarySection.Incidents -> DictationField(journal.incidents ?: "", { journal = journal.copy(incidents = it) }, requiredLabel(item, item.label), minLines = 2)
-                        DiarySection.Instructions -> DictationField(journal.instructions ?: "", { journal = journal.copy(instructions = it) }, requiredLabel(item, item.label), minLines = 2)
-                        DiarySection.Visitors -> OutlinedTextField(journal.visitors ?: "", { journal = journal.copy(visitors = it) }, label = { Text(requiredLabel(item, item.label)) },
-                            placeholder = { Text("Name, Firma, Uhrzeit") }, modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-                        DiarySection.Media -> {
-                            DiaryMediaSection(bauakteId, media) { media = it.distinct() }
-                            if (todaysPhotos.any { it.id !in media }) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Fotos von heute anhängen")
-                                        Secondary("${todaysPhotos.size} Foto${if (todaysPhotos.size == 1) "" else "s"} dieser Baustelle")
-                                    }
-                                    Switch(attachPhotos, { attachPhotos = it })
-                                }
-                            }
-                        }
-                        DiarySection.Signature -> {
-                            OutlinedTextField(signer, { signer = it }, label = { Text("Name Bauleiter") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            SignaturePad(requiredLabel(item, item.label), 140.dp) { signature = it }
-                        }
-                        null -> CustomValue(item, journal.values[item.key], lists, bauakteId) { value ->
-                            journal = journal.copy(values = if (value == null) journal.values - item.key else journal.values + (item.key to value))
                         }
                     }
                 }
@@ -208,166 +151,10 @@ private fun ItemTitle(item: DiaryForm.Item, trailing: String? = null) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WeatherSection(item: DiaryForm.Item, weather: DiaryWeather?, onWeather: (DiaryWeather?) -> Unit, temperature: String, onTemperature: (String) -> Unit,
-                           journal: DiaryJournal, onJournal: (DiaryJournal) -> Unit) {
-    // Wetter hat geringe Priorität: eingeklappt mit Kurzfassung, aufgeklappt nur bei vorhandenen Angaben oder auf Antippen.
-    var expanded by rememberSaveable { mutableStateOf(weather != null || temperature.isNotBlank() || journal.temperatureNoon != null || journal.precipitation != null || journal.wind != null) }
-    val summary = listOfNotNull(weather?.label, temperature.takeIf { it.isNotBlank() }?.let { "morgens $it °C" }, journal.temperatureNoon?.let { "mittags $it °C" },
-        journal.precipitation?.let { "Niederschlag ${it.label}" }, journal.wind?.let { if (it == DiaryWind.Calm) it.label else "Wind ${it.label}" })
-        .joinToString(", ").ifEmpty { "Keine Angabe" }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.testTag("diaryWeatherToggle")) {
-        Column(Modifier.weight(1f)) {
-            Text(requiredLabel(item, item.label), style = MaterialTheme.typography.titleSmall)
-            Secondary(summary)
-        }
-        Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Wetter einklappen" else "Wetter aufklappen")
-    }
-    if (!expanded) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DiaryWeather.entries.forEach { w ->
-            FilterChip(selected = weather == w, onClick = { onWeather(if (weather == w) null else w) }, label = { Text(w.label) },
-                leadingIcon = { Icon(weatherIcon(w), null) }, modifier = Modifier.testTag("diaryWeather-${w.raw}"))
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        NumberField(temperature, { onTemperature(it.take(3)) }, "Morgens", "°C", Modifier.weight(1f))
-        NumberField(journal.temperatureNoon?.toString() ?: "", { onJournal(journal.copy(temperatureNoon = it.take(3).toIntOrNull())) }, "Mittags", "°C", Modifier.weight(1f))
-    }
-    Secondary("Niederschlag")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DiaryPrecipitation.entries.forEach { p ->
-            FilterChip(selected = journal.precipitation == p, onClick = { onJournal(journal.copy(precipitation = if (journal.precipitation == p) null else p)) },
-                label = { Text(p.label) })
-        }
-    }
-    Secondary("Wind")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DiaryWind.entries.forEach { w ->
-            FilterChip(selected = journal.wind == w, onClick = { onJournal(journal.copy(wind = if (journal.wind == w) null else w)) }, label = { Text(w.label) })
-        }
-    }
-}
-
-private fun hoursText(hours: Double?) = hours?.let { formatNumber(it) } ?: ""
-
-@Composable
-private fun StaffSection(item: DiaryForm.Item, journal: DiaryJournal, defaultHours: Double?, onJournal: (DiaryJournal) -> Unit) {
-    val total = journal.cleaned().staff
-    ItemTitle(item, if (total.isEmpty()) null else "${total.size} ${if (total.size == 1) "Person" else "Personen"}, ${formatNumber(journal.totalHours)} Std.")
-    journal.staff.forEachIndexed { index, person ->
-        fun update(change: DiaryStaff) = onJournal(journal.copy(staff = journal.staff.toMutableList().also { it[index] = change }))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(person.name, { update(person.copy(name = it)) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
-            NumberField(hoursText(person.hours), { update(person.copy(hours = it.toDecimal())) }, "Std.", null, Modifier.weight(0.45f), decimal = true)
-            IconButton(onClick = { onJournal(journal.copy(staff = journal.staff.filterIndexed { i, _ -> i != index })) }) { Icon(Icons.Filled.Remove, "Person entfernen") }
-        }
-    }
-    OutlinedButton(onClick = { onJournal(journal.copy(staff = journal.staff + DiaryStaff("", defaultHours))) },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("diaryAddStaff")) {
-        Icon(Icons.Filled.Add, null)
-        Text("Person", Modifier.padding(start = 6.dp))
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun EquipmentSection(item: DiaryForm.Item, journal: DiaryJournal, planned: List<String>, onJournal: (DiaryJournal) -> Unit) {
-    var adding by remember { mutableStateOf("") }
-    ItemTitle(item)
-    val suggestions = (planned + listOf("Estrichpumpe", "Mischer", "Silo", "Transporter", "Lkw", "Glättmaschine", "Bautrockner")).distinct()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (suggestions + journal.equipment.filter { it !in suggestions }).forEach { name ->
-            val on = name in journal.equipment
-            FilterChip(selected = on, onClick = { onJournal(journal.copy(equipment = if (on) journal.equipment - name else journal.equipment + name)) }, label = { Text(name) })
-        }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(adding, { adding = it }, label = { Text("Weiteres Gerät oder Fahrzeug") }, singleLine = true, modifier = Modifier.weight(1f))
-        IconButton(onClick = {
-            adding.trim().takeIf { it.isNotEmpty() }?.let { onJournal(journal.copy(equipment = (journal.equipment + it).distinct())) }
-            adding = ""
-        }, enabled = adding.isNotBlank()) { Icon(Icons.Filled.Add, "Hinzufügen") }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WorkSection(item: DiaryForm.Item, journal: DiaryJournal, rooms: List<de.estrichone.core.Room>, screedType: String?, onJournal: (DiaryJournal) -> Unit) {
-    val cleaned = journal.cleaned().work
-    ItemTitle(item, if (cleaned.isEmpty() || journal.totalArea == 0.0) null else "${formatNumber(journal.totalArea)} m²")
-    val open = rooms.filter { room -> journal.work.none { it.roomId == room.id } }
-    if (open.isNotEmpty()) {
-        Secondary("Räume der Bauakte antippen")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            open.forEach { room ->
-                AssistChip(onClick = { onJournal(journal.copy(work = journal.work + DiaryWork.of(room, screedType))) },
-                    label = { Text(listOfNotNull(room.name, room.area?.let { "${formatNumber(it)} m²" }).joinToString(", ")) },
-                    leadingIcon = { Icon(Icons.Outlined.MeetingRoom, null, Modifier.size(18.dp)) })
-            }
-        }
-    }
-    journal.work.forEachIndexed { index, work ->
-        fun update(change: DiaryWork) = onJournal(journal.copy(work = journal.work.toMutableList().also { it[index] = change }))
-        if (index > 0) HorizontalDivider(color = tones.separator)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(work.room, { update(work.copy(room = it)) }, label = { Text("Raum oder Fläche") }, singleLine = true, modifier = Modifier.weight(1f))
-            IconButton(onClick = { onJournal(journal.copy(work = journal.work.filterIndexed { i, _ -> i != index })) }) { Icon(Icons.Filled.Close, "Leistung entfernen") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(work.areaSquareMeters?.let { formatNumber(it) } ?: "", { update(work.copy(areaSquareMeters = it.toDecimal())) }, "Fläche", "m²", Modifier.weight(1f), decimal = true)
-            NumberField(work.thicknessMm?.toString() ?: "", { update(work.copy(thicknessMm = it.take(3).toIntOrNull())) }, "Dicke", "mm", Modifier.weight(1f))
-        }
-        OutlinedTextField(work.screedType ?: "", { update(work.copy(screedType = it)) }, label = { Text("Estrichart") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    }
-    TextButton(onClick = { onJournal(journal.copy(work = journal.work + DiaryWork("", screedType = screedType))) }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(Icons.Filled.Add, null)
-        Text("Freie Fläche", Modifier.padding(start = 6.dp))
-    }
-}
-
-@Composable
-private fun DeliveriesSection(item: DiaryForm.Item, journal: DiaryJournal, onJournal: (DiaryJournal) -> Unit) {
-    // Materialeingang hat geringe Priorität: eingeklappt mit Kurzfassung, aufgeklappt nur bei vorhandenen Lieferungen oder auf Antippen.
-    var expanded by rememberSaveable { mutableStateOf(journal.deliveries.isNotEmpty()) }
-    val named = journal.deliveries.map { it.material.trim() }.filter { it.isNotEmpty() }
-    val summary = if (named.isEmpty()) "Keine Angabe" else "${if (named.size == 1) "1 Lieferung" else "${named.size} Lieferungen"}: ${named.joinToString(", ")}"
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }.testTag("diaryDeliveriesToggle")) {
-        Column(Modifier.weight(1f)) {
-            Text(requiredLabel(item, item.label), style = MaterialTheme.typography.titleSmall)
-            Secondary(summary)
-        }
-        Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (expanded) "Materialeingang einklappen" else "Materialeingang aufklappen")
-    }
-    if (!expanded) return
-    journal.deliveries.forEachIndexed { index, delivery ->
-        fun update(change: DiaryDelivery) = onJournal(journal.copy(deliveries = journal.deliveries.toMutableList().also { it[index] = change }))
-        if (index > 0) HorizontalDivider(color = tones.separator)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(delivery.material, { update(delivery.copy(material = it)) }, label = { Text("Material") }, singleLine = true, modifier = Modifier.weight(1f))
-            IconButton(onClick = { onJournal(journal.copy(deliveries = journal.deliveries.filterIndexed { i, _ -> i != index })) }) { Icon(Icons.Filled.Close, "Lieferung entfernen") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(delivery.quantity?.let { formatNumber(it) } ?: "", { update(delivery.copy(quantity = it.toDecimal())) }, "Menge", null, Modifier.weight(1f), decimal = true)
-            OutlinedTextField(delivery.unit ?: "", { update(delivery.copy(unit = it)) }, label = { Text("Einheit") }, placeholder = { Text("t, m³, Sack") },
-                singleLine = true, modifier = Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(delivery.supplier ?: "", { update(delivery.copy(supplier = it)) }, label = { Text("Lieferant") }, singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(delivery.deliveryNote ?: "", { update(delivery.copy(deliveryNote = it)) }, label = { Text("Lieferschein") }, singleLine = true, modifier = Modifier.weight(1f))
-        }
-    }
-    TextButton(onClick = { onJournal(journal.copy(deliveries = journal.deliveries + DiaryDelivery(""))) }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(Icons.Filled.Add, null)
-        Text("Lieferung", Modifier.padding(start = 6.dp))
-    }
-}
-
 /** Eigenes Feld aus den Stammdaten: Zahl mit Einheit (Plus und Minus), Ja/Nein, Auswahl als Kacheln, Text, Datum, Uhrzeit, Foto. */
 @Composable
-private fun CustomValue(item: DiaryForm.Item, value: JsonElement?, lists: de.estrichone.core.ValueLists, bauakteId: String, onChange: (JsonElement?) -> Unit) {
+private fun CustomValue(item: DiaryForm.Item, value: JsonElement?, lists: de.estrichone.core.ValueLists, bauakteId: String, quick: Boolean = false,
+                        onChange: (JsonElement?) -> Unit) {
     val primitive = value as? JsonPrimitive
     val text = primitive?.takeIf { it.isString }?.content
     ItemTitle(item)
@@ -385,10 +172,11 @@ private fun CustomValue(item: DiaryForm.Item, value: JsonElement?, lists: de.est
         }
         "boolean" -> {
             val flag = primitive?.takeIf { !it.isString }?.booleanOrNull
-            val options = listOf<Pair<Boolean?, String>>(true to "Ja", false to "Nein", null to "Keine Angabe")
+            // Kurzfrage: nur Ja und Nein, große Schaltflächen; erneutes Antippen hebt die Antwort auf.
+            val options = if (quick) listOf<Pair<Boolean?, String>>(true to "Ja", false to "Nein") else listOf<Pair<Boolean?, String>>(true to "Ja", false to "Nein", null to "Keine Angabe")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("diaryValue-${item.key}")) {
                 options.forEachIndexed { index, (option, label) ->
-                    SegmentedButton(selected = flag == option, onClick = { onChange(option?.let { JsonPrimitive(it) }) },
+                    SegmentedButton(selected = flag == option, onClick = { onChange(if (quick && flag == option) null else option?.let { JsonPrimitive(it) }) },
                         shape = SegmentedButtonDefaults.itemShape(index, options.size), modifier = Modifier.heightIn(min = 52.dp)) { Text(label, maxLines = 1) }
                 }
             }
@@ -421,10 +209,12 @@ fun diaryFacts(entry: de.estrichone.core.DiaryEntry, form: DiaryForm): List<Stri
 
 /** Elemente des Berichts wie beim Server (`parts`), im Web und auf iOS; Materialeingang und Wetter mit geringer Priorität zuletzt. */
 private val reportParts = listOf(
-    "worktime" to "Arbeitszeit und Kolonne", "staff" to "Personal vor Ort", "equipment" to "Geräte und Fahrzeuge",
-    "work" to "Ausgeführte Leistungen", "values" to "Baustellenwerte", "text" to "Tagesbericht",
-    "hindrances" to "Behinderungen und Bedenken", "incidents" to "Besondere Vorkommnisse", "instructions" to "Anordnungen des Auftraggebers",
-    "visitors" to "Besucher", "photos" to "Fotos", "signature" to "Unterschrift", "summary" to "Übersicht mit Summen",
+    "text" to "Was wurde gemacht, noch zu tun, Anmerkungen", "values" to "Kurzfragen und Baustellenwerte", "photos" to "Fotos und Videos",
+    "worktime" to "Arbeitszeit und Kolonne (frühere Einträge)", "staff" to "Personal vor Ort (frühere Einträge)",
+    "equipment" to "Geräte und Fahrzeuge (frühere Einträge)", "work" to "Ausgeführte Leistungen (frühere Einträge)",
+    "hindrances" to "Behinderungen und Bedenken (frühere Einträge)", "incidents" to "Besondere Vorkommnisse (frühere Einträge)",
+    "instructions" to "Anordnungen des Auftraggebers (frühere Einträge)", "visitors" to "Besucher (frühere Einträge)",
+    "signature" to "Unterschrift Bauleiter", "summary" to "Übersicht mit Summen",
     "deliveries" to "Materialeingang (kompakt)", "weather" to "Wetter (kompakt in einer Zeile)",
 )
 
@@ -498,7 +288,7 @@ fun DiaryReportSheet(bauakteId: String, onDismiss: () -> Unit) {
             if (!hindrances) {
                 Text("Elemente", style = MaterialTheme.typography.titleSmall)
                 val all = reportParts.map { it.first }.toSet()
-                val presets = listOf("Alles" to all, "Nur Personal und Leistungen" to setOf("worktime", "staff", "work", "summary"), "Ohne Fotos" to all - "photos")
+                val presets = listOf("Alles" to all, "Nur Texte und Kurzfragen" to setOf("text", "values", "summary"), "Nur Personal und Leistungen" to setOf("worktime", "staff", "work", "summary"), "Ohne Fotos" to all - "photos")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     presets.forEach { (label, parts) -> FilterChip(selected = selected == parts, onClick = { selected = parts }, label = { Text(label) }) }
                 }

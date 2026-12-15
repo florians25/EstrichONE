@@ -95,6 +95,38 @@ struct SiteRecordTests {
         await #expect(throws: SiteRecordError.textRequired) { try await service.addDiaryEntry(empty, to: bauakte) }
     }
 
+    @Test("Tagesbericht: drei Texte, höchstens drei Kurzfragen mit Nachfrage bei Ja, neuestes Noch zu tun")
+    func quickDiaryReport() async throws {
+        let schema: JSONValue = .object(["key": "bautagebuch", "keyFields": .array(["besenrein", "fehlt", "behinderung", "notiz", "menge", "auswahl"]),
+                                         "groups": .array([
+            .object(["key": "kurzfragen", "label": "Kurzfragen", "fields": .array([
+                .object(["key": "besenrein", "label": "Besenrein?", "type": "boolean"]),
+                .object(["key": "behinderung", "label": "Behinderungen?", "type": "boolean"]),
+                .object(["key": "behinderungText", "label": "Welche?", "type": "text", "showIf": "behinderung"]),
+                .object(["key": "notiz", "label": "Notiz", "type": "textarea"]),
+                .object(["key": "menge", "label": "Menge", "type": "number"]),
+                .object(["key": "auswahl", "label": "Auswahl", "type": "select"]),
+            ])]),
+        ])])
+        let form = try #require(DiaryForm(schema, objectType: nil))
+        #expect(form.questions.map(\.field.key) == ["besenrein", "behinderung", "menge"])
+        #expect(form.questions[1].followUps.map(\.key) == ["behinderungText"])
+        #expect(DiaryForm.standard.questions.isEmpty)
+
+        let server = SimulatedSyncServer()
+        let (service, _) = try makeService(server: server)
+        let bauakte = try await service.create(NewBauakte(title: "EFH"))
+        var input = NewDiaryEntry(day: "2026-12-09", text: "Estrich EG")
+        input.journal.openTasks = "OG vorbereiten"
+        input.journal.remarks = "Bauherr vor Ort"
+        let id = try await service.addDiaryEntry(input, to: bauakte)
+        let payload = try #require(try await service.store.operations().first { $0.entityId == id }?.payload)
+        #expect(payload["openTasks"]?.string == "OG vorbereiten" && payload["remarks"]?.string == "Bauherr vor Ort")
+        #expect(DiaryEntry.latestOpenTasks(try await service.diary(of: bauakte))?.id == id)
+        _ = try await service.addDiaryEntry(NewDiaryEntry(day: "2026-12-10", text: "Estrich OG"), to: bauakte)
+        #expect(DiaryEntry.latestOpenTasks(try await service.diary(of: bauakte)) == nil)
+    }
+
     @Test("Bautagebuch: Formular aus den Stammdaten (aktiv, Objektart), Vorbelegung aus der Planung, Stunden mit Pause")
     func diaryFormAndPrefill() throws {
         let schema: JSONValue = .object(["key": "bautagebuch", "groups": .array([

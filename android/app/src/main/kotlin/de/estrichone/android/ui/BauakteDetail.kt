@@ -324,6 +324,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             if (modules.isOn(AppModules.PLANNING)) {
                 item(key = "next") { NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onMove = move) }
             }
+            // 2a. „Noch zu tun“ aus dem neuesten Tagesbericht: Übergabe an den nächsten Tag oder Einsatz
+            item(key = "openTasks") { OpenTasksFromDiary(session, b) }
             // 3. Wichtigste Angaben (Verwaltung › Stammdaten), darunter aufklappbar „Alle Basisdaten“
             item(key = "keyData") { KeyData(session, b) }
             // 3a. Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
@@ -990,6 +992,25 @@ private fun ContactSection(b: Bauakte, session: Session) {
         RowDivider(16.dp)
         RowItem("Einklappen", titleColor = MaterialTheme.colorScheme.primary, onClick = { expanded = false },
             trailing = { Icon(Icons.Filled.ExpandLess, null, tint = MaterialTheme.colorScheme.primary) })
+    }
+}
+
+/** „Noch zu tun“ aus dem neuesten Tagesbericht der Baustelle; leer, wenn dort nichts offen ist. */
+@Composable
+private fun OpenTasksFromDiary(session: Session, b: Bauakte) {
+    val nav = LocalNav.current
+    val entry by session.local(b.id) { de.estrichone.core.DiaryJournal.latestOpenTasks(session.service.diary(b.id)) }
+    val latest = entry ?: return
+    SectionHeader("Noch zu tun", action = "Bautagebuch", onAction = { nav.push(Route.Area(b.id, AreaKind.Diary)) })
+    SectionCard(Modifier.testTag("diaryOpenTasks")) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.AutoMirrored.Outlined.Assignment, null, tint = tones.warning, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(latest.journal.openTasks.orEmpty().trim(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(latest.day?.let { "Aus dem Tagesbericht vom ${Dates.date(it)}" } ?: "Aus dem letzten Tagesbericht", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 }
 

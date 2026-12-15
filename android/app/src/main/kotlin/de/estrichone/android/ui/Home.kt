@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import de.estrichone.core.DiaryJournal
 import de.estrichone.core.SiteVisit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
@@ -395,6 +397,7 @@ fun TodayJobCard(
         SiteGlance.of(service.tasks(job.bauakteId), service.rooms(job.bauakteId), service.inspections(job.bauakteId),
             service.diary(job.bauakteId), LocalDate.now(Dates.zone))
     }
+    val openTasks by session.local(job.bauakteId) { DiaryJournal.latestOpenTasks(session.service.diary(job.bauakteId)) }
     val modules by session.modules.collectAsState()
     val permissions by session.permissions.collectAsState()
     val chat by session.chat.collectAsState()
@@ -463,6 +466,11 @@ fun TodayJobCard(
         val contact = bauakte?.siteContactName
         if (contact != null || phone != null) JobLine(Icons.Outlined.AccountCircle, listOfNotNull(contact?.let { "Vor Ort: $it" } ?: "Ansprechpartner vor Ort", phone).joinToString(", "))
         bauakte?.siteNotesAndAccess?.let { JobLine(Icons.Filled.Warning, it, detailLabel = "Hinweise und Zugang", maxLines = 3) }
+        // „Noch zu tun“ aus dem neuesten Tagesbericht dieser Baustelle: was die vorige Kolonne für diesen Einsatz hinterlassen hat.
+        openTasks?.let { entry ->
+            JobLine(Icons.AutoMirrored.Outlined.Assignment, entry.journal.openTasks!!.trim(), bold = true, color = tones.warning, maxLines = 6,
+                detailLabel = "Noch zu tun", detail = "Noch zu tun laut Tagesbericht vom ${entry.day?.let { Dates.date(it) } ?: "letzten Einsatz"}")
+        }
         conditions.forEach { condition ->
             val icon = when (condition.key) {
                 "water" -> Icons.Filled.WaterDrop

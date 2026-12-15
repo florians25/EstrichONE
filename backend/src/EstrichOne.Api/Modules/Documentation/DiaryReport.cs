@@ -165,6 +165,7 @@ internal sealed class DiaryReportBuilder(
         else
         {
             var fields = (await forms.FieldsAsync(FormSchemaKeys.Bautagebuch, cancellationToken)).ToList();
+            var questions = await forms.DiaryQuestionsAsync(cancellationToken);
             var lists = await valueLists.GetAllAsync(cancellationToken);
             var perRow = Math.Clamp((await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow, 2, 3);
             if (options.Parts.Contains("summary") && days > 1)
@@ -194,7 +195,7 @@ internal sealed class DiaryReportBuilder(
                         sheet.Sub($"Bericht von {names.GetValueOrDefault(entry.AuthorUserId) ?? "unbekannt"}");
                     }
 
-                    await RenderEntryAsync(sheet, entry, options.Parts, fields, lists, media, perRow, several ? null : names.GetValueOrDefault(entry.AuthorUserId),
+                    await RenderEntryAsync(sheet, entry, options.Parts, fields, questions, lists, media, perRow, several ? null : names.GetValueOrDefault(entry.AuthorUserId),
                         cancellationToken);
                 }
             }
@@ -246,10 +247,10 @@ internal sealed class DiaryReportBuilder(
     }
 
     private async Task RenderEntryAsync(PdfErpSheet sheet, DiaryEntry entry, IReadOnlySet<string> parts, IReadOnlyList<FormFieldInfo> fields,
-        IReadOnlyDictionary<string, IReadOnlyList<ValueListEntry>> lists, IReadOnlyDictionary<Guid, FileRecord> media, int perRow, string? author,
-        CancellationToken cancellationToken)
+        IReadOnlyList<FormFieldInfo> questions, IReadOnlyDictionary<string, IReadOnlyList<ValueListEntry>> lists, IReadOnlyDictionary<Guid, FileRecord> media,
+        int perRow, string? author, CancellationToken cancellationToken)
     {
-        // Eckdaten des Tages im Feldraster.
+        // Eckdaten des Tages im Feldraster (Arbeitszeit und Kolonne nur bei früheren Einträgen, die sie erfasst haben).
         var facts = new List<Field>();
         if (parts.Contains("worktime"))
         {
@@ -264,6 +265,45 @@ internal sealed class DiaryReportBuilder(
         facts.Add(new("Verfasser", author));
         sheet.Fields(facts);
 
+        // Die drei Texte des Tagesberichts: gemacht, noch zu tun, sonstige Anmerkungen.
+        if (parts.Contains("text"))
+        {
+            sheet.Fields(
+            [
+                new("Was wurde gemacht?", entry.Text.Length > 0 ? entry.Text : null),
+                new("Was ist noch zu tun?", entry.OpenTasks),
+                new("Sonstige Anmerkungen", entry.Remarks),
+            ], columns: 1);
+        }
+
+        // Kurzfragen mit Antwort (Nachfragen bei „ja“ in derselben Zeile).
+        var shown = new HashSet<string>(StringComparer.Ordinal);
+        if (parts.Contains("values") && entry.Values.Count > 0)
+        {
+            var answers = new List<Field>();
+            foreach (var question in questions.Where(q => entry.Values.ContainsKey(q.Key)))
+            {
+                shown.Add(question.Key);
+                var answer = ValueText(question, entry.Values[question.Key], lists, media);
+                var details = fields.Where(f => f.ShowIf == question.Key && entry.Values.ContainsKey(f.Key)).ToList();
+                shown.UnionWith(details.Select(d => d.Key));
+                var extra = Join(", ", [.. details.Select(d => ValueText(d, entry.Values[d.Key], lists, media))]);
+                answers.Add(new(question.Label, extra is null ? answer : $"{answer}: {extra}"));
+            }
+
+            if (answers.Count > 0)
+            {
+                sheet.Sub("Kurzfragen");
+                sheet.Fields(answers, columns: Math.Min(answers.Count, 3));
+            }
+        }
+
+        if (parts.Contains("photos"))
+        {
+            await RenderMediaAsync(sheet, entry, media, perRow, cancellationToken);
+        }
+
+        // Angaben früherer, ausführlicher Tagesberichte: nur, wenn erfasst.
         if (parts.Contains("staff") && entry.Staff.Count > 0)
         {
             sheet.Sub("Personal vor Ort");
@@ -299,10 +339,10 @@ internal sealed class DiaryReportBuilder(
             sheet.Close(table);
         }
 
-        if (parts.Contains("values") && entry.Values.Count > 0)
+        if (parts.Contains("values") && entry.Values.Keys.Any(k => !shown.Contains(k)))
         {
             var values = new List<Field>();
-            foreach (var field in fields.Where(f => f.Type != "section" && entry.Values.ContainsKey(f.Key)))
+            foreach (var field in fields.Where(f => f.Type != "section" && !shown.Contains(f.Key) && entry.Values.ContainsKey(f.Key)))
             {
                 values.Add(new(field.Label, ValueText(field, entry.Values[field.Key], lists, media)));
             }
@@ -321,11 +361,6 @@ internal sealed class DiaryReportBuilder(
         }
 
         var texts = new List<Field>();
-        if (parts.Contains("text") && entry.Text.Length > 0)
-        {
-            texts.Add(new("Tagesbericht", entry.Text));
-        }
-
         if (parts.Contains("hindrances"))
         {
             texts.Add(new("Behinderungen", entry.Hindrances is null && !entry.HindranceNotice ? null
@@ -349,11 +384,6 @@ internal sealed class DiaryReportBuilder(
         }
 
         sheet.Fields(texts, columns: 1);
-
-        if (parts.Contains("photos"))
-        {
-            await RenderMediaAsync(sheet, entry, media, perRow, cancellationToken);
-        }
 
         // Materialeingang und Wetter haben geringe Priorität: kompakt am Ende des Tages.
         if (parts.Contains("deliveries") && entry.Deliveries.Count > 0)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-	customValueText, DIARY_SECTIONS, diaryFacts, diaryLayout, hasHindrance, missingRequired, prefillFromPlanning, reportPath, REPORT_PARTS, REPORT_PRESETS,
-	visibleSections, workFromRoom, workHours,
+	customValueText, DIARY_SECTIONS, diaryFacts, diaryLayout, hasHindrance, hasLegacyDetails, latestOpenTasks, missingRequired, prefillFromPlanning,
+	quickQuestions, reportPath, REPORT_PARTS, REPORT_PRESETS, visibleSections, workFromRoom, workHours,
 } from "../webapp/util/diary";
 import type { FormSchema } from "../webapp/util/formSchema";
 
@@ -91,5 +91,38 @@ describe("Bautagebuch", () => {
 		expect(customValueText(f, 12.5, schema.lists)).toBe("12,5 °C");
 		expect(customValueText(schema.groups[1].fields[1], false, schema.lists)).toBe("nein");
 		expect(customValueText(f, "", schema.lists)).toBeNull();
+	});
+	it("fragt höchstens drei Kurzfragen aus den Stammdaten ab, Nachfragen nur bei Ja", () => {
+		const quick = {
+			key: "bautagebuch", lists: {}, keyFields: ["besenrein", "behinderung", "weather", "notiz", "fensterEingebaut", "menge"],
+			groups: [
+				{ key: "kurzfragen", label: "Kurzfragen", fields: [
+					{ key: "besenrein", label: "Baustelle besenrein hinterlassen?", type: "boolean", path: "" },
+					{ key: "behinderung", label: "Behinderungen?", type: "boolean", path: "" },
+					{ key: "behinderungText", label: "Welche Behinderung?", type: "text", path: "", showIf: "behinderung" },
+					{ key: "notiz", label: "Notiz", type: "textarea", path: "" },
+					{ key: "fensterEingebaut", label: "Fenster eingebaut", type: "boolean", path: "", objectTypes: ["neubau"] },
+					{ key: "menge", label: "Menge", type: "number", path: "" },
+				] },
+				{ key: "wetter", label: "Wetter", fields: [{ key: "weather", label: "Wetter", type: "section", path: "", builtin: true }] },
+			],
+		} as unknown as FormSchema;
+		const altbau = quickQuestions(quick, "altbau");
+		expect(altbau.map((q) => q.field.key)).toEqual(["besenrein", "behinderung", "menge"]);
+		expect(altbau[1].followUps.map((f) => f.key)).toEqual(["behinderungText"]);
+		expect(quickQuestions(quick, "neubau").map((q) => q.field.key)).toEqual(["besenrein", "behinderung", "fensterEingebaut"]);
+		expect(quickQuestions({ ...quick, keyFields: undefined }, null)).toEqual([]);
+		expect(quickQuestions(null, null)).toEqual([]);
+	});
+
+	it("zeigt „Noch zu tun“ aus dem neuesten Tagesbericht", () => {
+		const a = { day: "2026-12-10", createdAt: "2026-12-10T15:00:00Z", authorUserId: "u1", openTasks: "Bad OG fertig machen" };
+		const b = { day: "2026-12-11", createdAt: "2026-12-11T09:00:00Z", authorUserId: "u2", openTasks: "Fenster schließen" };
+		const c = { day: "2026-12-12", createdAt: "2026-12-12T16:00:00Z", authorUserId: "u1", openTasks: " " };
+		expect(latestOpenTasks([a, b])?.openTasks).toBe("Fenster schließen");
+		expect(latestOpenTasks([b, a, c])).toBeNull();
+		expect(latestOpenTasks([])).toBeNull();
+		expect(hasLegacyDetails({ text: "x", openTasks: "y" })).toBe(false);
+		expect(hasLegacyDetails({ text: "x", staff: [{ name: "A" }] })).toBe(true);
 	});
 });

@@ -19,7 +19,7 @@ export interface MasterDataEntry {
 	kind: MasterDataKind;
 	/** Werteliste (kind valueList). */
 	list?: string;
-	/** Formular (kind form): „bauakte“, „erstbegehung“ oder „bautagebuch“. */
+	/** Formular (kind form): „bauakte“, „erstbegehung“ oder „bautagebuch“; bei kind keyFields das Formular der Auswahl. */
 	form?: string;
 	/** Katalogart (kind catalog). */
 	catalog?: "textBlock" | "folderTemplate" | "bauakteTemplate";
@@ -79,7 +79,7 @@ export function masterDataEntries(options: MasterDataOptions): MasterDataEntry[]
 	entries.push(
 		{ key: "formular-basisdaten", group: "forms", kind: "form", form: "bauakte", title: "Basisdaten", icon: "sap-icon://form",
 			description: "Felder der Bauakte in Anlage, Übersicht und App", keywords: "formular felder pflichtfeld badge gruppe eigenes feld" },
-		{ key: "wichtigste-angaben", group: "forms", kind: "keyFields", title: "Wichtigste Angaben", icon: "sap-icon://favorite-list",
+		{ key: "wichtigste-angaben", group: "forms", kind: "keyFields", form: "bauakte", title: "Wichtigste Angaben", icon: "sap-icon://favorite-list",
 			description: "Bis zu fünf Felder ganz oben in jeder Bauakte", keywords: "kopf oben reihenfolge kennwerte" },
 	);
 	if (options.inspections) {
@@ -88,7 +88,10 @@ export function masterDataEntries(options: MasterDataOptions): MasterDataEntry[]
 	}
 	if (options.diary) {
 		entries.push({ key: "formular-bautagebuch", group: "forms", kind: "form", form: "bautagebuch", title: "Bautagebuch", icon: "sap-icon://notes",
-			description: "Abschnitte und eigene Felder der Tagesdoku in Web und Apps", keywords: "formular tagesdoku tagesbericht baustellenwerte wetter personal leistungen eigene felder" });
+			description: "Eigene Felder der Tagesdoku (Baustellenwerte und Kurzfragen)", keywords: "formular tagesdoku tagesbericht baustellenwerte eigene felder nachfrage" });
+		entries.push({ key: "kurzfragen-tagesbericht", group: "forms", kind: "keyFields", form: "bautagebuch", title: "Kurzfragen im Tagesbericht",
+			icon: "sap-icon://question-mark", description: "Bis zu drei kleine Fragen unter den Texten des Tagesberichts",
+			keywords: "tagesbericht kurzfrage besenrein behinderung ja nein baustelle tagesdoku" });
 	}
 	entries.push(
 		{ key: "textbausteine", group: "templates", kind: "catalog", catalog: "textBlock", title: "Textbausteine", icon: "sap-icon://text",

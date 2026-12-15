@@ -491,48 +491,43 @@ Fotos und Videos der Baustelle kommen meist aus der App, mit Aufnahmezeit und St
 
 ## Bautagebuch
 
-Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle, als Nachweis im Sinne der
-VOB/B: je Tag Arbeitszeit, Personal mit Stunden, Geräte, ausgeführte Leistungen,
-Behinderungen und Bedenken, besondere Vorkommnisse, Anordnungen des Auftraggebers, Besucher, eigene Baustellenwerte,
-Fotos und Videos, auf Wunsch die Unterschrift der Bauleitung und zuletzt Materialeingang und Wetter. Alle Angaben sind optional. Welche Abschnitte und
-Felder erscheinen und in welcher Reihenfolge, legt das Formular **Bautagebuch** unter **Verwaltung** → **Stammdaten**
-fest (siehe Kapitel 9, Stammdaten). Die Kolonnen erfassen ihre Tagesberichte meist in der App; im Web ergänzen oder
-korrigieren Sie sie.
+Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle. Der Tagesbericht ist
+bewusst kurz gehalten, damit die Kolonne ihn auf der Baustelle in unter einer Minute auf einem Bildschirm ausfüllt:
+drei Texte, Fotos und Videos und höchstens drei Kurzfragen. Die Reihenfolge ist im Web, auf dem iPhone und unter
+Android gleich. Die Kolonnen erfassen ihre Tagesberichte meist in der App; im Web ergänzen oder korrigieren Sie sie.
 
 ![Bautagebuch](bilder/bauakte-dokumentation.png "Die Tageschronik im Bautagebuch")
 
-1. Klicken Sie auf **Tagesbericht erfassen**.
-2. Wählen Sie den **Tag**. Personal, Stunden, Geräte, Kolonne und Uhrzeiten übernimmt EstrichONE aus der Einsatzplanung
-   des Tages; ein Hinweis oben nennt, was übernommen wurde. Prüfen und ändern Sie die Werte bei Bedarf.
-3. **Personal vor Ort**: je Person Name, Funktion und Stunden; **Person** fügt eine Zeile hinzu. Die Summe (z. B.
-   „3 Personen, 24 Std.“) steht über der Tabelle.
-4. **Ausgeführte Leistungen**: **Aus Räumen** übernimmt Räume der Bauakte mit Fläche, Estrichart und Dicke; freie
-   Flächen tragen Sie selbst ein.
-5. **Behinderungen und Bedenken**: Text zu Ursache, Dauer und Folgen; der Schalter **Behinderungsanzeige gestellt**
-   vermerkt die schriftliche Anzeige an den Auftraggeber nach § 6 VOB/B. Solche Tage sind in der Chronik markiert.
-6. **Baustellenwerte**: die eigenen Felder aus den Stammdaten, z. B. Estrichtemperatur bei Einbau, Raumluftfeuchte und
-   Fenster eingebaut.
-7. Unter **Fotos, Videos und Sprachnotizen** verknüpfen Sie Fotos und Videos der Bauakte. Mit **Foto oder Video
-   hinzufügen** laden Sie Dateien vom Rechner hoch (Fotos sowie Videos als MP4 oder MOV bis 200 MB); sie werden in der
-   Bauakte mit der Beschriftung „Bautagebuch“ abgelegt und gleich ausgewählt. Je Bericht sind bis zu 50 Fotos und
-   10 Videos möglich.
-8. Optional unterschreibt die Bauleitung im Feld **Unterschrift Bauleiter**.
-9. **Materialeingang** und **Wetter** stehen ganz am Ende und sind eingeklappt, da sie im Tagebuch meist nur am Rande
-   zählen. Die Kopfzeile nennt die erfassten Angaben in einer Zeile (z. B. „1 Lieferung: Zement CEM II 32,5“) oder
-   „Keine Angabe“. Ein Klick klappt den Bereich auf: beim Materialeingang Material, Menge, Einheit, Lieferant und
-   Lieferschein, beim Wetter Wetterlage, Temperatur morgens und mittags, Niederschlag und Wind. Einträge mit Angaben
-   öffnen den jeweiligen Bereich aufgeklappt.
-10. **Speichern** (oder <kbd>Strg</kbd> + <kbd>Enter</kbd>). Fehlen Pflichtangaben laut Formular, nennt der Dialog sie.
+1. Klicken Sie auf **Tagesbericht erfassen** und wählen Sie bei Bedarf den **Tag**.
+2. **Was wurde gemacht?** (Pflicht): kurz in eigenen Worten, z. B. „Estrich im EG eingebracht, 65 mm“. Direkt
+   darunter verknüpfen Sie Fotos und Videos der Bauakte oder laden mit **Foto oder Video hinzufügen** neue vom Rechner
+   hoch (Fotos sowie Videos als MP4 oder MOV bis 200 MB). Sie werden in der Bauakte mit der Beschriftung „Bautagebuch“
+   abgelegt und gleich ausgewählt. Je Bericht sind bis zu 50 Fotos und 10 Videos möglich.
+3. **Was ist noch zu tun?**: was für den nächsten Tag oder den nächsten Einsatz offen bleibt, z. B. „Bad OG: Folie
+   verlegen“.
+4. **Sonstige Anmerkungen**: optional, z. B. „Bauherr war um 10 Uhr vor Ort“.
+5. **Kurzfragen**: höchstens drei kleine Fragen mit Ja oder Nein, einer Zahl oder einer kurzen Auswahl. Welche Fragen
+   erscheinen, legt die Verwaltung unter **Stammdaten** → **Kurzfragen im Tagesbericht** fest (siehe Kapitel 9). Ab
+   Werk sind das „Baustelle besenrein hinterlassen?“ und „Behinderungen?“; bei „Ja“ auf die Behinderung fragt der
+   Bericht in einer Zeile nach, welche Behinderung vorlag.
+6. **Speichern** (oder <kbd>Strg</kbd> + <kbd>Enter</kbd>). Fehlt der Text oder eine Pflichtangabe, nennt der Dialog
+   sie.
 
 ![Tagesbericht erfassen](bilder/bautagebuch-dialog.png "Dialog Tagesbericht erfassen")
 
-Zahlenfelder (Temperaturen, Stunden, Flächen, Baustellenwerte) bleiben leer, solange nichts eingetragen ist; Kommazahlen
-schreiben Sie wie gewohnt mit Komma, z. B. 12,5.
+**Noch zu tun gut sichtbar.** Das „Noch zu tun“ des neuesten Tagesberichts steht im Abschnitt Dokumentation über der
+Chronik in einem farbig abgesetzten Kasten, mit Datum und Verfasser. Die Apps zeigen es zusätzlich in der Bauakte und
+auf **Heute** am nächsten Einsatz dieser Baustelle, damit die Kolonne am Folgetag sofort weiß, wo es weitergeht. Steht
+im neuesten Bericht nichts unter „Noch zu tun“, entfällt der Kasten.
 
-In der Chronik stehen je Tag Arbeitszeit, Kolonne, Personal, Fläche und Hinweise, die Fotos als Miniaturen und die
-Videos mit Länge; Materialeingang und Wetter zeigt die Chronik nicht. Über der Chronik grenzen **Von** und **Bis**
-den Zeitraum ein, **Nur Behinderungen** zeigt nur Tage mit Behinderungen oder Bedenken. Mit dem Stift bearbeiten, mit
-dem Papierkorb löschen Sie einen Bericht. Die Suche findet Texte, Kolonnen und Daten.
+**Ältere Einträge.** Arbeitszeit, Personal, Geräte, Leistungen, Materialeingang, Lieferscheine und Wetter fragt der
+Tagesbericht nicht mehr ab. Bereits erfasste Angaben bleiben vollständig erhalten, stehen weiter in der Chronik und im
+PDF und gehen beim Bearbeiten eines älteren Eintrags nicht verloren; der Dialog weist in diesem Fall darauf hin.
+
+In der Chronik stehen je Tag der Text, „Noch zu tun“, die Anmerkungen und die beantworteten Kurzfragen, die Fotos als
+Miniaturen und die Videos mit Länge. Über der Chronik grenzen **Von** und **Bis** den Zeitraum ein, **Nur
+Behinderungen** zeigt nur Tage mit Behinderungen oder Bedenken. Mit dem Stift bearbeiten, mit dem Papierkorb löschen
+Sie einen Bericht. Die Suche findet Texte, „Noch zu tun“, Anmerkungen, Kolonnen und Daten.
 
 ### Bautagebuch drucken
 
@@ -544,9 +539,11 @@ Titelleiste, Personal und Leistungen als Tabellen mit Summenzeile, Fotos im Kast
   Bedenken als Tabelle, mit Hinweis auf § 6 VOB/B und Feldern für die Unterschriften).
 - **Umfang**: ein Tag, ein Zeitraum oder die ganze Bauakte. Mehrere Tage beginnen mit einer Übersicht und Summen
   (Personenstunden, Fläche).
-- **Elemente**: Arbeitszeit, Personal, Geräte, Leistungen, Baustellenwerte, Tagesbericht, Behinderungen,
-  Vorkommnisse, Anordnungen, Besucher, Fotos, Unterschrift, Übersicht und zuletzt Materialeingang und Wetter einzeln
-  wählbar; die Schnellwahl **Alles**, **Nur Personal und Leistungen** oder **Ohne Fotos** setzt mehrere auf einmal.
+- **Elemente**: Je Tag stehen zuerst die drei Texte „Was wurde gemacht?“, „Was ist noch zu tun?“ und „Sonstige
+  Anmerkungen“, darunter die beantworteten **Kurzfragen** und die Fotos. Angaben älterer Einträge (Arbeitszeit, Personal,
+  Geräte, Leistungen, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Unterschrift, Materialeingang und Wetter)
+  folgen danach und sind ebenfalls einzeln wählbar; die Schnellwahl **Alles**, **Nur Texte und Kurzfragen**, **Nur
+  Personal und Leistungen** oder **Ohne Fotos** setzt mehrere auf einmal.
   Materialeingang und Wetter stehen kompakt in je einer Zeile am Ende jedes Tages (z. B. „Materialeingang: 2,50 t
   Zement CEM II 32,5, Baustoff Brandl, Lieferschein LS 44817“; das Wetter bei Zeiträumen zusätzlich als letzte Spalte
   der Übersicht); **Nur Personal und Leistungen** lässt beide weg.

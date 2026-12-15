@@ -256,34 +256,29 @@ Dokumente bleiben in der App sichtbar:
 ![Bautagebuch](bilder/iphone-bereich-tagebuch.jpg "Bautagebuch: Einträge nach Tagen")
 ![Neuer Eintrag](bilder/iphone-tagebuch-neu.jpg "Neuer Eintrag mit Textbausteinen")
 
-Das Bautagebuch hält fest, was auf der Baustelle passiert ist, als Nachweis im Sinne der VOB/B. Tippen Sie auf **Weitere Aktionen** → **Bautagebuch-Eintrag** bzw. im Bereich auf **Neuer Eintrag**. Welche Abschnitte und eigenen Felder erscheinen und in welcher Reihenfolge, legt das Büro unter **Verwaltung** → **Stammdaten** im Formular **Bautagebuch** fest; die App erhält es mit dem Abgleich und zeigt es auch offline. Alle Angaben sind optional, außer das Büro hat ein Feld als Pflicht markiert.
+Das Bautagebuch hält fest, was auf der Baustelle passiert ist. Tippen Sie auf **Weitere Aktionen** → **Bautagebuch-Eintrag** bzw. im Bereich auf **Neuer Eintrag**. Der **Tagesbericht** passt auf einen Bildschirm und ist in unter einer Minute ausgefüllt, auf dem iPhone, unter Android und im Web in derselben Reihenfolge:
 
-- **Arbeitstag**: Beginn, Ende und Kolonne kommen aus der Einsatzplanung des Tages.
-- **Personal vor Ort**: Die eingeplanten Personen stehen mit ihren Stunden schon da (aus Beginn und Ende, abzüglich
-  Pause). Stunden ändern Sie direkt, **Person** ergänzt jemanden, das Minus entfernt eine Zeile. Darüber steht die Summe.
-- **Geräte und Fahrzeuge**: eingeplante Geräte sind gewählt, weitere tippen Sie an oder tragen sie ein.
-- **Ausgeführte Leistungen**: Räume der Bauakte antippen übernimmt Raum, Fläche, Estrichart und Dicke; **Freie
-  Fläche** für alles andere.
-- **Baustellenwerte**: die eigenen Felder des Büros, z. B. Estrichtemperatur bei Einbau mit Plus und Minus,
-  Raumluftfeuchte und Fenster eingebaut (Ja/Nein).
-- **Was ist passiert?** ein Text, den Sie tippen oder diktieren. **Textbausteine** für häufige Einträge mit einem Tipp:
+- **Was wurde gemacht?** (Pflicht): tippen oder diktieren. **Textbausteine** für häufige Einträge mit einem Tipp:
   „Estrich eingebracht“, „Randdämmstreifen gesetzt“, „Folie verlegt“, „Material angeliefert“, „CM-Messung
   durchgeführt“, „Aufheizen begonnen“, „Baustelle nicht frei“, „Wartezeit wegen Vorgewerk“.
-- **Behinderungen und Bedenken** mit dem Schalter **Behinderungsanzeige gestellt** (§ 6 VOB/B), dazu **Besondere
-  Vorkommnisse**, **Anordnungen des Auftraggebers** und **Besucher**.
-- **Fotos und Videos** (optional): **Foto oder Video aufnehmen** öffnet die Kamera (in der Kamera zwischen Foto und
-  Video umschalten), **Aus der Mediathek wählen** übernimmt bis zu zehn Aufnahmen auf einmal. Die Vorschau steht im
-  Eintrag; das Kreuz löst eine Aufnahme wieder aus dem Eintrag, sie bleibt aber in der Bauakte.
-- **Unterschrift Bauleiter** (optional): Name und Unterschrift mit dem Finger oder Apple Pencil.
-- **Materialeingang** (am Ende, eingeklappt): Die Zeile nennt die Lieferungen kurz oder „Keine Angabe“. Antippen
-  klappt Material, Menge, Einheit, Lieferant und Lieferschein auf. In der Liste der Einträge erscheint der
-  Materialeingang nicht, im Bericht als kompakte Zeile vor dem Wetter.
-- **Wetter** (ganz am Ende, eingeklappt): Die Zeile nennt die Angaben kurz oder „Keine Angabe“. Antippen klappt
-  Wetterlage, Temperatur morgens und mittags, Niederschlag und Wind auf. In der Liste der Einträge erscheint das Wetter
-  nicht, im Bericht als letzte Zeile des Tages.
+- **Fotos und Videos** direkt darunter: **Foto oder Video aufnehmen** öffnet die Kamera (in der Kamera zwischen Foto
+  und Video umschalten), **Aus der Mediathek wählen** übernimmt bis zu zehn Aufnahmen auf einmal. Das Kreuz löst eine
+  Aufnahme wieder aus dem Eintrag, sie bleibt aber in der Bauakte.
+- **Was ist noch zu tun?**: was für den nächsten Tag oder Einsatz offen bleibt.
+- **Sonstige Anmerkungen** (optional).
+- **Kurzfragen**: höchstens drei kleine Fragen des Büros mit großen Schaltflächen, ab Werk „Baustelle besenrein
+  hinterlassen?“ und „Behinderungen?“. Bei „Ja“ auf eine Frage mit Nachfrage erscheint darunter eine Zeile, z. B.
+  „Welche Behinderung?“.
 
-![Erweitertes Bautagebuch](bilder/iphone-tagebuch-erweitert.jpg "Personal mit Stunden aus der Einsatzplanung")
-![Baustellenwerte](bilder/iphone-tagebuch-werte.jpg "Eigene Baustellenwerte aus den Stammdaten")
+Wetter, Personal, Stunden, Geräte, Leistungen und Lieferscheine fragt der Tagesbericht nicht mehr ab. Was ältere
+Einträge dazu enthalten, bleibt erhalten und steht weiter in der Liste und im Bericht.
+
+**Noch zu tun für den nächsten Einsatz:** Das „Noch zu tun“ des neuesten Tagesberichts steht oben in der Bauakte und
+auf **Heute** am Einsatz dieser Baustelle, mit dem Datum des Berichts. So sieht die Kolonne am nächsten Tag sofort,
+wo es weitergeht.
+
+![Tagesbericht](bilder/iphone-tagebuch-erweitert.jpg "Tagesbericht mit Noch zu tun und Anmerkungen")
+![Kurzfragen](bilder/iphone-tagebuch-werte.jpg "Kurzfragen aus den Stammdaten")
 
 Jede Aufnahme wird sofort auf dem Gerät gesichert und wie die übrigen Fotos der Bauakte im Hintergrund übertragen, auch
 ohne Verbindung. Videos sind höchstens 2 Minuten lang und werden vorher auf 720p verkleinert (rund 15 MB je Minute).
@@ -295,7 +290,7 @@ als Miniaturen und die Videos mit Dateiname und Länge.
 
 **Bericht drucken oder teilen:** Im Bereich Bautagebuch erstellt **Drucken** den Bautagebuch-Bericht oder das
 Behinderungsprotokoll als PDF im Formularstil: ein Tag, ein Zeitraum oder die ganze Bauakte, die Elemente wählbar (z. B.
-nur Personal und Leistungen oder ohne Fotos). Das PDF öffnet sich in der Vorschau mit **Teilen** und **Drucken**. Mit
+nur Texte und Kurzfragen oder ohne Fotos). Das PDF öffnet sich in der Vorschau mit **Teilen** und **Drucken**. Mit
 **In der Bauakte ablegen** liegt es zusätzlich unter Protokolle im Ordner Bautagebuch. Der Bericht entsteht auf dem
 Server und braucht daher eine Verbindung.
 

@@ -111,6 +111,8 @@ struct TodayJobMenu: View {
     var canCapture = true
     var chatAvailable = true
     var requestsMaterial = false
+    /// Neuester Tagesbericht der Baustelle mit „Noch zu tun“ (Übergabe an diesen Einsatz).
+    var openTasks: DiaryEntry?
     let perform: (TodayJobAction) -> Void
 
     var body: some View {
@@ -372,6 +374,21 @@ struct TodayJobDetails: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.orange)
                 .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+        }
+        if let entry = openTasks, let open = DiaryJournal.clean(entry.journal.openTasks) {
+            Label {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text("Noch zu tun").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.warning)
+                    Text(open).font(.subheadline).foregroundStyle(.primary)
+                        .lineLimit(typeSize.isAccessibilitySize ? 8 : 4)
+                    Text("Aus dem Tagesbericht vom \(CalendarDay.date(entry.day).map { $0.formatted(date: .numeric, time: .omitted) } ?? entry.day)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "checklist").foregroundStyle(Theme.warning)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("todayOpenTasks")
         }
         if let notes = job.notes?.compactText {
             Label {

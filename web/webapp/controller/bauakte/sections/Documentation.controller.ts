@@ -9,11 +9,10 @@ import { area, date, dateTime, timeRange } from "../../../util/format";
 import { openInitialInspectionWizard } from "../../../util/inspectionWizard";
 import { openForm, type Option } from "../../../util/forms";
 import { diaryMediaOptions, diaryMediaProblem } from "../../../util/diaryMedia";
-import { customValueText, diaryFacts, diaryLayout, diarySearchText, hasHindrance, prefillFromPlanning, REPORT_PARTS, REPORT_PRESETS,
+import { customValueText, diaryFacts, diarySearchText, hasHindrance, latestOpenTasks, REPORT_PARTS, REPORT_PRESETS,
 	reportPath, type ReportRequest } from "../../../util/diary";
 import { openDiaryDialog } from "../../../util/diaryDialog";
 import { formSchema, type FormSchema } from "../../../util/formSchema";
-import type { PlanningRange } from "../../../util/models";
 import { guessType, kindOf, uploadFile, videoDuration } from "../../../util/upload";
 import Button from "sap/m/Button";
 import MessageStrip from "sap/m/MessageStrip";
@@ -24,7 +23,7 @@ import { uuidv7 } from "../../../util/ids";
 import { binderNames, checkTitles, inspectionResult } from "../../../util/labels";
 import { openLightbox } from "../../../util/lightbox";
 import { fileMedia } from "../../../util/media";
-import type { CrewResponse, DiaryEntry, FileResponse, Inspection, RoomOverview } from "../../../util/models";
+import type { DiaryEntry, FileResponse, Inspection, RoomOverview } from "../../../util/models";
 import { session } from "../../../util/session";
 import { acceptanceResults, type AcceptanceResult } from "../../../util/acceptanceWizard";
 import { runAcceptance, showAcceptanceLink } from "../../../util/acceptanceFlow";
@@ -85,10 +84,8 @@ export default class Documentation extends SectionBase {
 	/** Videos der Bauakte (Bautagebuch). */
 	private videos: FileResponse[] = [];
 	private rooms: RoomOverview | null = null;
-	private crews: CrewResponse[] = [];
 	private appointment: InitialAppointment | null = null;
 	private diarySchema: FormSchema | null = null;
-	private plan: PlanningRange | null = null;
 
 	protected init(): void {
 		const today = isoDay(new Date());
@@ -190,26 +187,25 @@ export default class Documentation extends SectionBase {
 			on.tagebuch ? formSchema("bautagebuch") : Promise.resolve(null),
 		]);
 		this.diarySchema = diarySchema;
-		this.plan = planning;
 		this.showAcceptances(acceptances);
-		if (session.has("planning.read") && !this.crews.length) {
-			this.crews = await get<CrewResponse[]>("planning/crews").catch(() => []);
-		}
 		this.photos = files.filter((f) => f.kind === "photo");
 		this.videos = files.filter((f) => f.kind === "video");
 		this.rooms = rooms;
 		const m = this.dc();
 		const own = session.userId;
-		const customFields = diaryLayout(diarySchema, null).flatMap((g) => g.fields).filter((f) => f.type !== "section");
+		const customFields = (diarySchema?.groups ?? []).flatMap((g) => g.fields).filter((f) => f.type !== "section");
 		const entries = [...diary].sort((a, b) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt)).map((e) => ({
 			...e,
 			factsText: diaryFacts(e).join(", "),
 			hindrance: hasHindrance(e),
 			hindranceText: e.hindranceNotice ? "Behinderungsanzeige" : e.hindrances ? "Behinderung" : e.concerns ? "Bedenken" : "",
+			answers: customFields.filter((f) => !f.showIf || e.values?.[f.showIf] === true).map((f) => {
+				const v = customValueText(f, e.values?.[f.key], diarySchema?.lists);
+				return v ? `${f.label}${f.label.trim().endsWith("?") ? "" : ":"} ${v}` : "";
+			}).filter(Boolean).join("\n"),
 			details: [
 				e.hindrances ? `Behinderung: ${e.hindrances}` : "", e.concerns ? `Bedenken: ${e.concerns}` : "", e.incidents ? `Vorkommnisse: ${e.incidents}` : "",
 				e.instructions ? `Anordnung des Auftraggebers: ${e.instructions}` : "", e.visitors ? `Besucher: ${e.visitors}` : "",
-				...customFields.map((f) => { const v = customValueText(f, e.values?.[f.key], diarySchema?.lists); return v ? `${f.label}: ${v}` : ""; }),
 			].filter(Boolean).join("\n"),
 			signedText: e.hasSignature ? `Unterschrieben von ${e.signedByName ?? "?"}` : "",
 			search: `${diarySearchText(e)} ${date(e.day)}`,
@@ -220,6 +216,9 @@ export default class Documentation extends SectionBase {
 		}));
 		m.setProperty("/diary", entries);
 		m.setProperty("/diaryCount", String(entries.length));
+		// „Noch zu tun“ des neuesten Tagesberichts: gut sichtbar für die nächste Kolonne.
+		const open = latestOpenTasks(diary);
+		m.setProperty("/openTasks", open ? { text: open.openTasks, meta: `Aus dem Tagesbericht vom ${date(open.day)}, ${session.name(open.authorUserId)}` } : null);
 		this.refreshDiary();
 
 		const all = [...inspections].sort((a, b) => b.performedAt.localeCompare(a.performedAt));
@@ -316,18 +315,12 @@ export default class Documentation extends SectionBase {
 		];
 	}
 
-	/** Tagesbericht im Fiori-Formular (Abschnitte und Baustellenwerte aus dem Formular „Bautagebuch“ der Stammdaten). */
+	/** Tagesbericht: drei Texte mit Fotos und Videos, darunter die Kurzfragen aus dem Formular „Bautagebuch“ der Stammdaten. */
 	private async diaryForm(entry: DiaryEntry | null): Promise<void> {
 		const b = this.bauakte();
-		const rooms = this.rooms?.rooms ?? [];
-		const plan = this.plan?.assignments ?? [];
 		const saved = await openDiaryDialog({
 			entry, schema: this.diarySchema, objectType: (b?.project as { objectType?: string | null } | null | undefined)?.objectType ?? null,
-			day: isoDay(new Date()), rooms, crews: this.crews.filter((c) => c.isActive).map((c) => c.name),
-			people: (session.data.people ?? []).map((p) => ({ id: p.id, name: p.displayName })),
-			prefill: (day) => prefillFromPlanning(plan, day, this.bauakteId),
-			equipmentSuggestions: [...new Set(plan.flatMap((a) => a.resources.map((r) => r.name)))],
-			media: this.mediaOptions(), photos: diaryMediaOptions(this.photos), userName: session.data.user?.displayName ?? "",
+			day: isoDay(new Date()), media: this.mediaOptions(),
 			upload: (dialog, field) => this.diaryUpload(dialog, field),
 			isVideo: (id) => this.videos.some((v) => v.id === id),
 			save: async (values, day) => {

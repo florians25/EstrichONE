@@ -83,6 +83,12 @@ public sealed record DiaryJournal
     public string? Instructions { get; init; }
     public string? Visitors { get; init; }
 
+    /// <summary>Tagesbericht: „Was ist noch zu tun?“ für den nächsten Tag oder Einsatz (zeigt die Bauakte der nächsten Kolonne).</summary>
+    public string? OpenTasks { get; init; }
+
+    /// <summary>Tagesbericht: „Sonstige Anmerkungen“.</summary>
+    public string? Remarks { get; init; }
+
     /// <summary>Geprüfte und bereinigte Angaben (Texte gekürzt, leere Zeilen entfernt); ungültige Werte werfen <see cref="ArgumentException"/>.</summary>
     public DiaryJournal Normalize()
     {
@@ -147,12 +153,14 @@ public sealed record DiaryJournal
             Incidents = Clean(Incidents, "Besondere Vorkommnisse"),
             Instructions = Clean(Instructions, "Anordnungen des Auftraggebers"),
             Visitors = Clean(Visitors, "Besucher"),
+            OpenTasks = Clean(OpenTasks, "Noch zu tun"),
+            Remarks = Clean(Remarks, "Sonstige Anmerkungen"),
         };
     }
 
     /// <summary>Enthält der Tag Angaben über Wetter und Uhrzeiten hinaus (Personal, Leistungen, Lieferungen, Texte)?</summary>
     public bool HasContent => Staff.Count > 0 || Equipment.Count > 0 || Work.Count > 0 || Deliveries.Count > 0 || Hindrances is not null
-        || Concerns is not null || Incidents is not null || Instructions is not null || Visitors is not null;
+        || Concerns is not null || Incidents is not null || Instructions is not null || Visitors is not null || OpenTasks is not null || Remarks is not null;
 }
 
 /// <summary>
@@ -211,6 +219,12 @@ public sealed class DiaryEntry : IVersionedEntity, ISoftDeletable
     public string? Incidents { get; private set; }
     public string? Instructions { get; private set; }
     public string? Visitors { get; private set; }
+
+    /// <summary>„Was ist noch zu tun?“ (für den nächsten Tag oder Einsatz).</summary>
+    public string? OpenTasks { get; private set; }
+
+    /// <summary>„Sonstige Anmerkungen“.</summary>
+    public string? Remarks { get; private set; }
     public byte[]? SignaturePng { get; private set; }
     public string? SignedByName { get; private set; }
     public DateTimeOffset? SignedAt { get; private set; }
@@ -220,6 +234,7 @@ public sealed class DiaryEntry : IVersionedEntity, ISoftDeletable
     {
         TemperatureNoonCelsius = TemperatureNoonCelsius, Precipitation = Precipitation, Wind = Wind, Staff = Staff, Equipment = Equipment, Work = Work, Deliveries = Deliveries, Hindrances = Hindrances,
         HindranceNotice = HindranceNotice, Concerns = Concerns, Incidents = Incidents, Instructions = Instructions, Visitors = Visitors,
+        OpenTasks = OpenTasks, Remarks = Remarks,
     };
 
     public long Version { get; set; }
@@ -264,6 +279,8 @@ public sealed class DiaryEntry : IVersionedEntity, ISoftDeletable
         Incidents = j.Incidents;
         Instructions = j.Instructions;
         Visitors = j.Visitors;
+        OpenTasks = j.OpenTasks;
+        Remarks = j.Remarks;
         if (Text.Length == 0 && !j.HasContent && Values.Count == 0)
         {
             throw new ArgumentException("Der Eintrag ist leer.", nameof(journal));
@@ -402,6 +419,8 @@ internal sealed class DiaryEntryConfiguration : IEntityTypeConfiguration<DiaryEn
         builder.Property(entry => entry.Incidents).HasMaxLength(DiaryJournal.MaxNoteLength);
         builder.Property(entry => entry.Instructions).HasMaxLength(DiaryJournal.MaxNoteLength);
         builder.Property(entry => entry.Visitors).HasMaxLength(DiaryJournal.MaxNoteLength);
+        builder.Property(entry => entry.OpenTasks).HasMaxLength(DiaryJournal.MaxNoteLength);
+        builder.Property(entry => entry.Remarks).HasMaxLength(DiaryJournal.MaxNoteLength);
         builder.Property(entry => entry.SignedByName).HasMaxLength(DiaryJournal.MaxNameLength);
         builder.Property(entry => entry.Staff).HasColumnType("jsonb").HasConversion(Json<DiaryStaff>(), Comparer<DiaryStaff>());
         builder.Property(entry => entry.Work).HasColumnType("jsonb").HasConversion(Json<DiaryWork>(), Comparer<DiaryWork>());

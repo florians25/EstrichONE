@@ -103,8 +103,9 @@ fun FormSheet(
 
 /** Mehrzeiliges Textfeld mit Diktat. */
 @Composable
-fun DictationField(value: String, onChange: (String) -> Unit, label: String, minLines: Int = 4) {
-    OutlinedTextField(value, onChange, label = { Text(label) }, minLines = minLines, modifier = Modifier.fillMaxWidth(),
+fun DictationField(value: String, onChange: (String) -> Unit, label: String, minLines: Int = 4, placeholder: String? = null, modifier: Modifier = Modifier) {
+    OutlinedTextField(value, onChange, label = { Text(label) }, minLines = minLines, modifier = modifier.fillMaxWidth(),
+        placeholder = placeholder?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         trailingIcon = { DictationButton { spoken -> onChange(appendDictation(value, spoken)) } })
 }
