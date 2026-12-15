@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 // Sicherheitsheader der Weboberfläche (deploy/Caddyfile) und security.txt (RFC 9116) – docs/sicherheit.md, Abschnitt App.
 const caddyfile = readFileSync(resolve(process.cwd(), '../deploy/Caddyfile'), 'utf8');
-const header = (name: string) => caddyfile.match(new RegExp(`${name} "([^"]+)"`))?.[1] ?? '';
+const headers = (name: string) => [...caddyfile.matchAll(new RegExp(`${name} "([^"]+)"`, 'g'))].map((m) => m[1]);
+// Header der App (die Störungsseite hat eine eigene, engere CSP, siehe unten).
+const header = (name: string) => headers(name).find((v) => name !== 'Content-Security-Policy' || v.startsWith("default-src 'self'")) ?? '';
 
 describe('Sicherheitsheader', () => {
   it('CSP ohne unsafe-eval und Inline-Skripte, ohne Einbetten in fremde Seiten', () => {
@@ -16,6 +18,14 @@ describe('Sicherheitsheader', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("base-uri 'self'");
+  });
+
+  it('Störungsseite: CSP ohne fremde Quellen, Skript nur eingebettet, Abfragen nur an diesen Server', () => {
+    const csp = headers('Content-Security-Policy').find((v) => v.startsWith("default-src 'none'")) ?? '';
+    expect(csp).toContain("script-src 'unsafe-inline';");
+    expect(csp).toContain("connect-src 'self';");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toMatch(/https?:|\*/);
   });
 
   it('Permissions-Policy nur für Kamera, Mikrofon, Standort (eigene Seite)', () => {

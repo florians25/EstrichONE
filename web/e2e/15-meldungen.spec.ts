@@ -69,6 +69,10 @@ test('Fehler melden als normaler Benutzer: Art, Pflichtfelder, Bildschirmfoto, Z
   await expect(page.getByText('Interne Notiz (für den Einreicher unsichtbar)')).toHaveCount(0);
   expect((await apiCall(page, 'GET', '/api/v1/feedback')).status).toBe(403);
   await page.goto('/it-center/meldungen');
+  // Klare Hinweisseite statt stiller Umleitung; die Adresse bleibt stehen, „Zur Startseite“ führt weiter.
+  await expect(page.locator('[id$="--statusMessage"]')).toContainText('Keine Berechtigung');
+  await expect(page).toHaveURL(/\/it-center\/meldungen$/);
+  await page.locator('[id$="--statusHome"]').click();
   await expect(page).toHaveURL(/\/start$/);
 });
 

@@ -1497,11 +1497,15 @@ struct MissingBauakteView: View {
     @State private var message: String?
     @State private var triedLoading = false
     @State private var remote: RemoteBauakte?
+    /// Warum sie nicht geladen werden konnte (nicht erreichbar, gelöscht, keine Berechtigung, Serverfehler).
+    @State private var problem: ServerProblem?
 
     var body: some View {
         Group {
             if let remote {
                 preview(remote)
+            } else if triedLoading, let problem {
+                ServerStateView(problem: problem, screen: "Bauakte", onRetry: { await load() })
             } else {
                 ContentUnavailableView {
                     Label(triedLoading ? "Bauakte nicht verfügbar" : "Bauakte wird geladen …", systemImage: "folder.badge.questionmark")
@@ -1589,8 +1593,15 @@ struct MissingBauakteView: View {
         await reload()
         if outcome == .offline {
             message = "Ohne Verbindung kann die Bauakte nicht geladen werden. Bitte später erneut versuchen."
-        } else if let fetched = try? await active.client.onlineBauakte(bauakteId) {
-            remote = fetched
+            problem = ServerProblem.current(APIError.offline)
+        } else {
+            do throws(APIError) {
+                remote = try await active.client.onlineBauakte(bauakteId)
+                problem = nil
+            } catch {
+                // Gelöscht (404), keine Berechtigung, Serverfehler mit Fehlernummer: einheitlicher Zustand.
+                problem = ServerProblem.current(error)
+            }
         }
         triedLoading = true
     }

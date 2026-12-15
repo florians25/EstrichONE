@@ -16,6 +16,8 @@ export interface Problem {
 	/** Wartung: <c>maintenance</c>, <c>restore</c> oder <c>update</c> (Update-Ablauf, util/updateView.ts). */
 	reason?: string;
 	phase?: string;
+	/** Fehlerkennung der API (gleich der Kopfzeile X-Request-Id und dem Eintrag im Server-Log). */
+	traceId?: string;
 }
 
 /** Fehler einer API-Anfrage mit verständlicher Meldung. */
@@ -25,6 +27,8 @@ export class ApiError extends Error {
 		readonly code: string | undefined,
 		message: string,
 		readonly problem?: Problem,
+		/** Fehlerkennung für „Details kopieren“ (traceId bzw. X-Request-Id), wenn der Server eine mitgeschickt hat. */
+		readonly requestId?: string,
 	) {
 		super(message);
 	}
@@ -90,9 +94,64 @@ export class NetworkError extends Error {
 	}
 }
 
+/** Der Server hat nicht innerhalb der Zeitgrenze geantwortet (Anfrage abgebrochen). */
+export class TimeoutError extends NetworkError {
+	constructor() {
+		super("Der Server hat nicht rechtzeitig geantwortet. Bitte erneut versuchen. Gespeichertes ist davon nicht betroffen.");
+	}
+}
+
+/** Zeitgrenzen je Anfrage: Lesen 45 s, Schreiben und Hochladen 3 min (große Dateien gehen in 4-MB-Teilen). */
+export const timeouts = { read: 45_000, write: 180_000 };
+
+/** Nur für Tests: kürzere Zeitgrenzen. */
+export function setTimeouts(read: number, write: number): void {
+	timeouts.read = read;
+	timeouts.write = write;
+}
+
+/**
+ * Ist der Server gerade nicht erreichbar (kein Netz, Zeitüberschreitung, 502/504 oder 503 ohne eigene Wartungsmeldung)?
+ * Beim Start der App führt das zur Störungsseite (stoerung.html), die selbst zurückkehrt, sobald der Server wieder antwortet.
+ */
+export function isUnreachable(error: unknown): boolean {
+	if (error instanceof NetworkError) return true;
+	if (error instanceof ApiError) {
+		return error.status === 502 || error.status === 504 || (error.status === 503 && error.code !== "MAINTENANCE");
+	}
+	return false;
+}
+
+/** Adresse der Störungsseite mit Rücksprung auf die gewünschte Seite. */
+export function outagePage(path: string): string {
+	return `/stoerung.html?zurueck=${encodeURIComponent(path || "/")}`;
+}
+
+/** Kurze, lesbare Fehlernummer: bei W3C-Kennungen (00-<trace>-<span>-01) der Trace-Teil, sonst die Kennung selbst. */
+export function shortRequestId(id: string | undefined): string | undefined {
+	if (!id) return undefined;
+	const w3c = /^[0-9a-f]{2}-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}$/i.exec(id);
+	return w3c ? w3c[1] : id;
+}
+
+/** Text für „Details kopieren“: nur, was der Administration hilft, keine Inhalte und keine internen Angaben. */
+export function errorDetails(error: ApiError, page: string, now = new Date()): string {
+	return [
+		"EstrichONE Fehlerbericht",
+		`Zeitpunkt: ${now.toISOString()}`,
+		`Status: ${error.status}${error.code ? ` (${error.code})` : ""}`,
+		`Fehlernummer: ${shortRequestId(error.requestId) ?? "nicht vorhanden"}`,
+		`Seite: ${page}`,
+		`Meldung: ${error.message}`,
+	].join("\n");
+}
+
 /** Verständliche Meldung zu jedem Fehler (für MessageBox und Formulare). */
 export function problemMessage(error: unknown): string {
 	if (error instanceof ApiError) {
+		return error.message;
+	}
+	if (error instanceof TimeoutError) {
 		return error.message;
 	}
 	if (error instanceof NetworkError || (error instanceof TypeError && /fetch|network|load failed/i.test(error.message))) {
@@ -146,14 +205,15 @@ async function toError(response: Response): Promise<ApiError> {
 	} catch {
 		problem = undefined;
 	}
+	const requestId = (typeof problem?.traceId === "string" && problem.traceId) || response.headers?.get?.("X-Request-Id") || undefined;
 	if (isForeignProblem(response.status, problem)) {
-		return new ApiError(response.status, undefined, statusMessage(response.status), undefined);
+		return new ApiError(response.status, undefined, statusMessage(response.status), undefined, requestId);
 	}
 	const firstValidation = problem?.errors ? Object.values(problem.errors).flat()[0] : undefined;
 	// Standardtitel von ASP.NET („Not Found“ …) ohne eigene Meldung: deutscher Text statt englischem Statusnamen.
 	const title = problem?.title && !englishTitles.has(problem.title) ? problem.title : undefined;
 	const message = firstValidation ?? problem?.detail ?? title ?? statusMessage(response.status);
-	return new ApiError(response.status, problem?.code, message, problem);
+	return new ApiError(response.status, problem?.code, message, problem, requestId);
 }
 
 /**
@@ -225,10 +285,12 @@ export function apiUrl(path: string, query: Query = {}): string {
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
 	const method = options.method ?? "GET";
 	const url = apiUrl(path, options.query);
+	const limit = method === "GET" || method === "HEAD" ? timeouts.read : timeouts.write;
 	const send = () =>
 		fetch(url, {
 			method,
 			credentials: "same-origin",
+			signal: AbortSignal.timeout(limit),
 			headers: {
 				Accept: "application/json",
 				...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
@@ -237,8 +299,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 				...options.headers,
 			},
 			body: options.raw ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
-		}).catch(() => {
-			throw new NetworkError();
+		}).catch((error: unknown) => {
+			throw (error as { name?: string } | null)?.name === "TimeoutError" ? new TimeoutError() : new NetworkError();
 		});
 
 	let response: Response;

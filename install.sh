@@ -309,6 +309,23 @@ $1 {
 		max_size 600MB
 	}
 	reverse_proxy 127.0.0.1:$2
+	# EstrichONE nicht erreichbar (Container neu gestartet, Update): API-Aufrufe bekommen Problem-JSON, Seiten die
+	# Störungsseite (legt der Installer bei jedem Update nach $DIR/oeffentlich), die selbst zurückkehrt.
+	handle_errors 502 503 504 {
+		@api path /api/* /health/*
+		handle @api {
+			header Content-Type "application/problem+json; charset=utf-8"
+			header Cache-Control no-store
+			respond \`{"type":"about:blank","title":"Server nicht erreichbar","status":{err.status_code},"detail":"EstrichONE ist gerade nicht erreichbar. Bitte in Kürze erneut versuchen.","code":"SERVER_UNAVAILABLE"}\` {err.status_code}
+		}
+		handle {
+			root * $DIR/oeffentlich
+			rewrite * /stoerung.html
+			header Cache-Control no-store
+			header Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			file_server
+		}
+	}
 }
 $end
 EOF

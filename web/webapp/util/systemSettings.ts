@@ -41,8 +41,8 @@ export interface SystemSettings {
 	appearance: { defaultTheme: string; density: "compact" | "cozy"; showCompanyLogo: boolean };
 	pdf: {
 		showCompanyLogo: boolean; showEstrichOneLogo: boolean; accentColor: string; footerText: string | null; photosPerRow: number;
-		/** Briefbogen: Logo rechts oben, Absenderzeile, Fußzeilenspalten Kontakt, Steuerdaten und Bankverbindung (leer: Spalte entfällt). */
-		logoRight?: boolean; showSenderLine?: boolean; fax?: string | null; vatId?: string | null; taxNumber?: string | null;
+		/** Briefbogen: Absenderzeile, Fußzeilenspalten Kontakt, Steuerdaten und Bankverbindung (leer: Spalte entfällt). */
+		showSenderLine?: boolean; fax?: string | null; vatId?: string | null; taxNumber?: string | null;
 		registerCourt?: string | null; registerNumber?: string | null; managingDirectors?: string | null;
 		bankName?: string | null; iban?: string | null; bic?: string | null;
 	};

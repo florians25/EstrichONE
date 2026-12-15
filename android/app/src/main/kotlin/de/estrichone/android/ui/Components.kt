@@ -67,9 +67,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
 import de.estrichone.core.ApiException
+import de.estrichone.core.ServerProblem
 import de.estrichone.core.BauaktePhase
 import de.estrichone.core.BauakteStatus
 import de.estrichone.core.ChatLimits
+import de.estrichone.core.SyncOutcome
 import de.estrichone.core.SyncState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -493,9 +495,14 @@ fun OfflineBanner(session: Session) {
         Banner("Wartung: $it Erfasstes bleibt auf dem Gerät.", Icons.Filled.ErrorOutline, tones.warning, tones.warningSoft, Modifier.padding(bottom = Space.s))
         return
     }
-    if (status.offline) {
-        Banner("Keine Verbindung. Änderungen werden gespeichert und später übertragen.", Icons.Filled.CloudOff, tones.textSecondary, tones.fill,
-            Modifier.padding(bottom = Space.s))
+    // Server nicht erreichbar bzw. gestört: ruhige Leiste, Gespeichertes bleibt nutzbar, Erfasstes wartet in der Outbox.
+    val problem = when (val outcome = status.outcome) {
+        SyncOutcome.Offline -> ServerProblem.unreachable()
+        is SyncOutcome.Failed -> ServerProblem.of(outcome.error)?.takeIf { it.keepsLocalDataUsable }
+        else -> null
+    }
+    if (problem != null) {
+        ServerStateBanner(problem, Modifier.padding(bottom = Space.s), onRetry = { session.synchronizeNow() })
     }
 }
 
@@ -522,13 +529,14 @@ fun appendDictation(current: String, spoken: String) = ChatLimits.appendDictatio
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Done<T>(val value: T) : Load<T>
-    data class Failed(val message: String) : Load<Nothing>
+    /** [problem]: Server nicht erreichbar, Zeitüberschreitung, Wartung, 5xx, abgelaufen, keine Berechtigung, nicht gefunden. */
+    data class Failed(val message: String, val problem: ServerProblem? = null) : Load<Nothing>
 }
 
 suspend fun <T> attempt(fetch: suspend () -> T): Load<T> = try {
     Load.Done(withContext(Dispatchers.IO) { fetch() })
 } catch (e: ApiException) {
-    Load.Failed(e.message ?: "Fehler")
+    Load.Failed(e.message ?: "Fehler", ServerProblem.of(e))
 }
 
 /** Lädt bei Änderung von [key] neu; Fehler der API werden als Text angezeigt. */
@@ -592,14 +600,20 @@ fun SkeletonRows(rows: Int = 5, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Laden, Fehler, Inhalt. Fehler des Servers erscheinen als einheitlicher Zustand ([ServerStateView]): mit [onRetry]
+ * versucht die Seite es selbst erneut und bietet „Erneut versuchen“; Fehlernummer bei Serverfehlern.
+ */
 @Composable
-fun LoadView(load: Load<*>, content: @Composable () -> Unit) {
+fun LoadView(load: Load<*>, onRetry: (() -> Unit)? = null, screen: String = "", content: @Composable () -> Unit) {
     when (load) {
         Load.Loading -> SkeletonRows()
-        is Load.Failed -> EmptyState(Icons.Filled.CloudOff, "Nicht verfügbar", load.message)
+        is Load.Failed -> load.problem?.let { ServerStateView(it, screen = screen, onRetry = onRetry) }
+            ?: EmptyState(Icons.Filled.CloudOff, "Nicht verfügbar", load.message)
         is Load.Done<*> -> content()
     }
 }
+
 
 @Composable
 fun Secondary(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {

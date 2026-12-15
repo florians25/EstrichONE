@@ -63,7 +63,7 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         System.Text.Encoding.ASCII.GetString(pdf, 0, 5).ShouldBe("%PDF-");
         using var document = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
         document.PageCount.ShouldBeGreaterThanOrEqualTo(3); // Deckblatt, Übersicht …, Fotodokumentation
-        pdf.Length.ShouldBeGreaterThan(30_000); // Schrift, Logo und Foto eingebettet
+        pdf.Length.ShouldBeGreaterThan(30_000); // Schrift und Foto eingebettet
 
         using var other = await _factory.CreateClientAsAsync("fremd", StandardRoles.SiteWorkerId);
         // Alle mit Bauakten-Zugriff sehen alle Bauakten – auch den Bericht; ohne Rolle nicht.
@@ -75,11 +75,11 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
 
     /// <summary>
     /// Kundenmeldung 1.0.42: falsches Logo und Bauakten-Fotos falsch im PDF. Geprüft wird an den Bildobjekten des PDFs:
-    /// Firmenlogo eingebettet (ohne Logo gar kein Logo), Hochformatfoto mit EXIF 6 aufrecht, Querformat quer, Video als Hinweis.
+    /// kein Logo (die Formulare zeigen den Firmennamen fett, auch mit hinterlegtem Firmenlogo), Hochformatfoto mit EXIF 6 aufrecht, Querformat quer, Video als Hinweis.
     /// Mit ESTRICHONE_SAMPLE_PDF_DIR werden die Berichte als Beispiel abgelegt.
     /// </summary>
     [Fact]
-    public async Task Report_EmbedsCompanyLogo_AndUprightPhotos_WithoutForeignLogo()
+    public async Task Report_ShowsNoLogo_AndUprightPhotos()
     {
         using var admin = await _factory.CreateClientAsAsync("chefin", StandardRoles.AdministratorId);
         using var office = await _factory.CreateClientAsAsync("buero.bericht", StandardRoles.OfficeId);
@@ -112,7 +112,7 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         plainImages.ShouldContain(i => i.Height > i.Width); // Hochformat aufrecht
         plainImages.ShouldContain(i => i.Width > i.Height);
 
-        // Mit Firmenlogo (transparentes PNG 3:1): im Kopf von Seite 1, unverzerrt (Folgeseiten ohne Logo).
+        // Mit hinterlegtem Firmenlogo (transparentes PNG 3:1): weiterhin kein Logo im PDF, nur die Fotos.
         using var logoImage = LogoPng();
         using (var content = new ByteArrayContent(logoImage.PngsaveBuffer()))
         {
@@ -123,10 +123,10 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         var branded = await ReportAsync(office, bauakte.Id);
         await SampleAsync("bauakte-mit-logo.pdf", branded);
         var images = PdfImagesTests.PdfImageObjects(branded);
-        images.ShouldContain((900, 300));
-        images.Count(i => i is not (900, 300)).ShouldBe(2);
+        images.ShouldNotContain((900, 300));
+        images.Count.ShouldBe(2, string.Join(", ", images));
 
-        // Logo gewechselt: der nächste Bericht zeigt sofort das neue Logo (kein Zwischenspeicher).
+        // Logo gewechselt: auch dann kein Logo im Bericht; das Logo selbst wird nicht zwischengespeichert.
         using var second = Image.Black(400, 400, bands: 3) + new[] { 20.0, 120.0, 60.0 };
         using (var content = new ByteArrayContent(second.Cast(Enums.BandFormat.Uchar).PngsaveBuffer()))
         {
@@ -135,12 +135,12 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         }
 
         var changed = PdfImagesTests.PdfImageObjects(await ReportAsync(office, bauakte.Id));
-        changed.ShouldContain((400, 400));
-        changed.ShouldNotContain((900, 300));
+        changed.ShouldNotContain((400, 400));
+        changed.Count.ShouldBe(2, string.Join(", ", changed));
         using var logoResponse = await _factory.CreateClient().GetAsync(new Uri("/api/v1/company/logo", UriKind.Relative), Ct);
         logoResponse.Headers.CacheControl!.NoCache.ShouldBeTrue();
 
-        // Abnahmeprotokoll mit denselben Fotos: ebenfalls Firmenlogo und aufrechte Fotos.
+        // Abnahmeprotokoll mit denselben Fotos: ebenfalls ohne Logo, Fotos aufrecht.
         using var signatureImage = (Image.Black(300, 100, bands: 3) + new[] { 40.0, 40.0, 40.0 }).Cast(Enums.BandFormat.Uchar);
         var signature = Convert.ToBase64String(signatureImage.PngsaveBuffer());
         (await office.PushAsync(SyncClient.Op("acceptance.create", Guid.CreateVersion7(), new
@@ -154,8 +154,8 @@ public sealed class BauakteReportTests(PostgresFixture postgres) : IAsyncLifetim
         var acceptancePdf = await form.Content.ReadAsByteArrayAsync(Ct);
         await SampleAsync("abnahme-mit-logo.pdf", acceptancePdf);
         var acceptanceImages = PdfImagesTests.PdfImageObjects(acceptancePdf).Where(i => i is not (300, 100)).ToList();
-        acceptanceImages.ShouldContain((400, 400));
-        acceptanceImages.Count(i => i is not (400, 400)).ShouldBe(2, string.Join(", ", acceptanceImages));
+        acceptanceImages.ShouldNotContain((400, 400));
+        acceptanceImages.Count.ShouldBe(2, string.Join(", ", acceptanceImages));
         acceptanceImages.ShouldContain(i => i.Height > i.Width);
     }
 

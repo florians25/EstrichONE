@@ -38,12 +38,16 @@ public static partial class CommandLine
 
         var pending = (await db.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
         LogPendingMigrations(logger, pending.Count, pending);
-        await db.Database.MigrateAsync(cancellationToken);
-
-        foreach (var initializer in scope.ServiceProvider.GetServices<IDataInitializer>().OrderBy(i => i.Order))
+        // Stand für die Störungsseite (Update läuft bzw. fehlgeschlagen), solange die API noch nicht lauscht.
+        await MigrationStatus.From(services, logger).TrackAsync(pending.Count, async () =>
         {
-            await initializer.InitializeAsync(cancellationToken);
-        }
+            await db.Database.MigrateAsync(cancellationToken);
+
+            foreach (var initializer in scope.ServiceProvider.GetServices<IDataInitializer>().OrderBy(i => i.Order))
+            {
+                await initializer.InitializeAsync(cancellationToken);
+            }
+        });
 
         LogDatabaseUpToDate(logger);
     }

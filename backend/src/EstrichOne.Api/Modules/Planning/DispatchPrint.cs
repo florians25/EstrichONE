@@ -7,7 +7,7 @@ using static EstrichOne.Api.Infrastructure.Pdf.PdfReport;
 
 namespace EstrichOne.Api.Modules.Planning;
 
-/// <summary>„Wer fährt wohin“ als PDF, nach Kolonnen: Kolonne → Baustelle mit Adresse und Baustellenbedingungen, Beginn, Ansprechpartner, Fahrzeug und Tätigkeit.</summary>
+/// <summary>„Wer fährt wohin“ als PDF im ERP-Formularstil (Querformat), nach Kolonnen: Kolonne, Baustelle mit Adresse und Baustellenbedingungen, Beginn, Ansprechpartner, Fahrzeug und Tätigkeit.</summary>
 internal static class DispatchPrint
 {
     public static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CreateAsync(
@@ -21,24 +21,24 @@ internal static class DispatchPrint
 
         var board = await service.BoardAsync(date, cancellationToken);
         var company = await branding.GetAsync(cancellationToken);
-        var title = $"Wer fährt wohin: {date.ToString("dddd, dd.MM.yyyy", German)}";
-        var (document, section) = Create(title, "Planung", company, landscape: true);
-        Head(section, $"Wer fährt wohin, {date.ToString("dddd, dd.MM.yyyy", German)}",
-        [
-            ("Baustellen", board.Sites.Count.ToString(German)),
-            ("Stand", PdfReport.DateTime(clock.GetUtcNow())),
-        ]);
+        var dayText = date.ToString("dddd, dd.MM.yyyy", German);
+        var now = clock.GetUtcNow();
+        var (document, section) = PdfErp.Create($"Wer fährt wohin: {dayText}", "Planung", company, landscape: true, printedAt: now);
+        PdfErp.Head(section, company, "Wer fährt wohin",
+            [new("Erstellt am", PdfReport.DateTime(now)), new("Baustellen", board.Sites.Count.ToString(German)),
+                new("Kolonnen", board.Crews.Count(c => c.SiteIds.Count > 0).ToString(German))],
+            [new("Tag", dayText, Highlight: true)]);
 
+        // Gegliedert nach Kolonnen: Kolonne, Baustelle mit Adresse, Beginn, Ansprechpartner, Fahrzeug, Tätigkeit.
+        var table = PdfErp.Box(section, null, new PdfErp.Column("Kolonne", 4.6), new PdfErp.Column("Beginn", 1.6),
+            new PdfErp.Column("Baustelle", 8.1), new PdfErp.Column("Ansprechpartner vor Ort", 4.4),
+            new PdfErp.Column("Fahrzeug", 3.6), new PdfErp.Column("Tätigkeit", 5.0));
         if (board.Sites.Count == 0)
         {
-            section.AddParagraph("Für diesen Tag sind keine Baustellen eingeplant.").Style = "Muted";
+            PdfErp.Note(table, "Für diesen Tag sind keine Baustellen eingeplant.");
         }
         else
         {
-            // Gegliedert nach Kolonnen: Kolonne → Baustelle mit Adresse, Beginn, Ansprechpartner, Fahrzeug, Tätigkeit.
-            var table = AddTable(section, ("Kolonne", 4.6, ParagraphAlignment.Left), ("Beginn", 1.6, ParagraphAlignment.Left),
-                ("Baustelle", 7.6, ParagraphAlignment.Left), ("Ansprechpartner vor Ort", 4.4, ParagraphAlignment.Left),
-                ("Fahrzeug", 3.6, ParagraphAlignment.Left), ("Tätigkeit", 4.9, ParagraphAlignment.Left));
             var sites = board.Sites.ToDictionary(s => s.BauakteId);
             foreach (var crew in board.Crews.Where(c => c.SiteIds.Count > 0))
             {
@@ -49,8 +49,8 @@ internal static class DispatchPrint
                         crew.AbsentMembers.Count > 0 ? "Fehlt: " + string.Join(", ", crew.AbsentMembers.Select(a => $"{a.Name} ({a.Note})")) : null }
                         .Where(v => v is not null));
                     var vehicles = site.Crews.Count == 1 && site.Vehicles.Count > 0 ? site.Vehicles.Select(v => v.Name) : crew.Vehicles.Select(v => v.Name);
-                    var row = AddRow(table, who, job.StartTime is { } start ? $"{start:HH\\:mm}" : "–", SiteText(site), Contact(site),
-                        string.Join("\n", vehicles.DefaultIfEmpty("–")), job.Activity);
+                    var row = PdfErp.Line(table, who, job.StartTime is { } start ? $"{start:HH\\:mm}" : null, SiteText(site), Contact(site),
+                        string.Join("\n", vehicles), job.Activity);
                     row.Cells[0].Format.Font.Bold = true;
                     AddConditions(row.Cells[2], site.Conditions);
                     if (crew.SiteIds.Count > 1)
@@ -66,33 +66,45 @@ internal static class DispatchPrint
                 var jobs = site.Jobs.Where(j => j.CrewId is null).ToList();
                 var crewMembers = board.People.Where(p => p.CrewId is not null && site.Crews.Any(c => c.Id == p.CrewId)).Select(p => p.Id).ToHashSet();
                 var people = site.People.Where(p => !crewMembers.Contains(p.Id)).Select(p => p.Name).ToList();
-                var single = AddRow(table, people.Count > 0 ? "Ohne Kolonne:\n" + string.Join("\n", people) : "Ohne Kolonne",
-                    jobs.Min(j => j.StartTime) is { } start ? $"{start:HH\\:mm}" : "–", SiteText(site), Contact(site),
-                    site.Crews.Count == 0 && site.Vehicles.Count > 0 ? string.Join("\n", site.Vehicles.Select(v => v.Name)) : "–",
+                var single = PdfErp.Line(table, people.Count > 0 ? "Ohne Kolonne:\n" + string.Join("\n", people) : "Ohne Kolonne",
+                    jobs.Min(j => j.StartTime) is { } start ? $"{start:HH\\:mm}" : null, SiteText(site), Contact(site),
+                    site.Crews.Count == 0 && site.Vehicles.Count > 0 ? string.Join("\n", site.Vehicles.Select(v => v.Name)) : null,
                     string.Join("\n", jobs.Select(j => $"{Time(j)} {j.Activity}".Trim())));
                 AddConditions(single.Cells[2], site.Conditions);
             }
         }
 
-        AddList(section, "Kolonnen ohne Einsatz", board.Crews.Where(c => c.SiteIds.Count == 0).Select(c => c.Name).ToList());
+        PdfErp.Close(section, table);
+
+        var lists = new List<PdfErp.Meta>();
+        void AddList(string heading, List<string> names)
+        {
+            if (names.Count > 0)
+            {
+                lists.Add(new(heading, string.Join(", ", names)));
+            }
+        }
+
+        AddList("Kolonnen ohne Einsatz", board.Crews.Where(c => c.SiteIds.Count == 0).Select(c => c.Name).ToList());
         var free = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is null).Select(p => p.Name).ToList();
         var away = board.People.Where(p => p.SiteIds.Count == 0 && p.Note is not null).Select(p => $"{p.Name} ({p.Note})").ToList();
         var idle = board.Vehicles.Where(v => v.SiteIds.Count == 0).Select(v => v.Name).ToList();
-        AddList(section, "Noch nicht eingeteilt", free);
-        AddList(section, "Abwesend / Termine", away);
-        AddList(section, "Freie Fahrzeuge und Geräte", idle);
+        AddList("Noch nicht eingeteilt", free);
+        AddList("Abwesend oder Termine", away);
+        AddList("Freie Fahrzeuge und Geräte", idle);
+        if (lists.Count > 0)
+        {
+            PdfErp.Fields(section, "Ohne Einsatz", lists, columns: 1);
+        }
 
-        return TypedResults.File(Render(document), "application/pdf", $"Wer fährt wohin {date:yyyy-MM-dd}.pdf");
+        return TypedResults.File(PdfReport.Render(document), "application/pdf", $"Wer fährt wohin {date:yyyy-MM-dd}.pdf");
     }
 
     private static string SiteText(DispatchSite site) =>
         string.Join("\n", new[] { $"{site.Number} {site.Title}".Trim(), site.Address }.Where(v => !string.IsNullOrWhiteSpace(v)));
 
-    private static string Contact(DispatchSite site)
-    {
-        var contact = string.Join("\n", new[] { site.SiteContactName, site.SiteContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)));
-        return contact.Length > 0 ? contact : "–";
-    }
+    private static string Contact(DispatchSite site) =>
+        string.Join("\n", new[] { site.SiteContactName, site.SiteContactPhone }.Where(v => !string.IsNullOrWhiteSpace(v)));
 
     /// <summary>Baustellenbedingungen klein unter der Baustelle: Zugang und Sattelzug für die Anlieferung, Wasser und Strom für die Kolonne.</summary>
     internal static void AddConditions(Cell cell, IReadOnlyList<Bauakten.Exports.SiteCondition>? conditions)
@@ -110,23 +122,10 @@ internal static class DispatchPrint
     private static void Warn(Row row, string text)
     {
         var warning = row.Cells[5].AddParagraph("Hinweis: " + text);
-        warning.Format.Font.Color = Color.FromRgb(0xAA, 0x08, 0x08);
+        warning.Format.Font.Bold = true;
         warning.Format.Font.Size = 7;
     }
 
     private static string Time(DispatchJob job) =>
         job.StartTime is { } s ? $"{s:HH\\:mm}{(job.EndTime is { } e ? $" bis {e:HH\\:mm}" : string.Empty)}" : string.Empty;
-
-    private static void AddList(Section section, string heading, List<string> names)
-    {
-        if (names.Count == 0)
-        {
-            return;
-        }
-
-        var paragraph = section.AddParagraph();
-        paragraph.Format.SpaceBefore = Unit.FromPoint(8);
-        paragraph.AddFormattedText($"{heading}: ", TextFormat.Bold);
-        paragraph.AddText(string.Join(", ", names));
-    }
 }

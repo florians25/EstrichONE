@@ -12958,7 +12958,7 @@
         "tags": [
           "Planung"
         ],
-        "summary": "Wochenplan als Zeitstrahl: from (Tag bzw. ein Tag der Woche, Standard heute), days=1|5|6|7 (je Tag eine Seite; ab 5 Tagen ab Montag mit Wochenübersicht), hours=6-20 (Zeitstrahl, Standard 06 bis 20 Uhr), group=crews (nach Kolonne gruppiert), sort=name|start, crewId (nur eine Kolonne), format=a4 (hoch, Standard)|a4q (quer)|a3 (quer)",
+        "summary": "Wochenplan als Zeitstrahl: from (Tag bzw. ein Tag der Woche, Standard heute), days=1|5|6|7 (je Tag eine Seite, ab 5 Tagen ab Montag), hours=6-22 (Zeitstrahl, Standard 06 bis 22 Uhr, erweitert um frühere oder spätere Einsätze), group=crews (nach Kolonne gruppiert), sort=name|start, crewId (nur eine Kolonne), format=a4 (hoch, Standard)|a4q (quer)|a3 (quer)",
         "operationId": "PlanningTimelinePdf",
         "parameters": [
           {
@@ -61062,9 +61062,6 @@
           "photosPerRow": {
             "type": "integer",
             "format": "int32"
-          },
-          "logoRight": {
-            "type": "boolean"
           },
           "showSenderLine": {
             "type": "boolean"

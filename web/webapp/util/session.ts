@@ -4,7 +4,7 @@
  */
 import { valueLists } from "./valueLists";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import { api, ApiError, get, post } from "./api";
+import { api, ApiError, get, isUnreachable, post } from "./api";
 import { loadSystemSettings } from "./systemSettings";
 import { allPhases, phaseEnabled, setEnabledPhases } from "./labels";
 import { disabledModuleOfPath, filterPermissions, materialMasterHidden, moduleOn, navHidden, pathEnabled, type ModuleStates } from "./modules";
@@ -121,11 +121,16 @@ class Session {
 	}
 
 	/** Beim Start: angemeldet? (stille Prüfung, ohne „Sitzung abgelaufen“). */
+	/** Beim Start war der Server nicht erreichbar (kein Netz, 502/503/504, Zeitüberschreitung): Störungsseite statt Anmeldung. */
+	unreachableAtStart = false;
+
 	async restore(): Promise<void> {
+		this.unreachableAtStart = false;
 		try {
 			this.model.setProperty("/user", await api<UserSummary>("auth/me", { quiet: true }));
 			await this.loadPermissions();
-		} catch {
+		} catch (error) {
+			this.unreachableAtStart = isUnreachable(error);
 			this.clear();
 		} finally {
 			this.model.setProperty("/ready", true);

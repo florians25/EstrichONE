@@ -291,7 +291,7 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
 | **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer (ab Werk **Systemeinstellung folgen** mit Quartz hell oder dunkel; Horizon und alle übrigen Themes wählbar, eigene Auswahl der Benutzer bleibt erhalten), Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
-| **PDF-Layout** | Firmenlogo im Kopf von Seite 1, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Logo rechts oben, Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN, BIC, Registergericht, Registernummer und Geschäftsführung |
+| **PDF-Layout** | Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN, BIC, Registergericht, Registernummer und Geschäftsführung |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
@@ -309,15 +309,15 @@ Ermittlung ausgeschaltet, bleiben vorhandene Standorte erhalten und neue setzen 
 zusätzlich die Servereinstellungen `EstrichOne:Geocoding:MinIntervalMs` (Mindestabstand der Anfragen in Millisekunden,
 ab Werk 1100; nur für eigene Dienste verringern) und `EstrichOne:Geocoding:BatchSize` (Bauakten je Durchlauf, ab Werk 25).
 
-**Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Protokolle, Stundenzettel, Listen, Bestellung und Schreiben) tragen
-das Firmenlogo nur auf Seite 1. Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Kopf, Fußzeile
-und Tabellen folgen dem ERP-Stil (siehe unten). Die Einstellung **Logo rechts oben** wirkt auf diese Formulare nicht; das
-Logo steht im Belegkopf immer links.
+**Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Protokolle, Stundenzettel, Listen, Bestellung und Schreiben) zeigen
+kein Firmenlogo: im Kopf von Seite 1 steht der Firmenname fett mit Anschrift und Telefon, ohne E-Mail-Adresse und Website.
+Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Kopf, Fußzeile und Tabellen folgen dem
+ERP-Stil (siehe unten).
 
 **Formulare im ERP-Stil.** Bauakte-PDF, Anlageprotokoll, Erstbegehungsprotokoll, Bautagebuch-Bericht,
-Behinderungsprotokoll, Stundenzettel und Lohnunterlagen, Tankliste, Notfallblatt, Bestätigungsnachweis, Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung
-und die Briefe an Externe verwenden die Formularschrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten und
-Ränder von 12 mm. Ihre Fußzeile steht im Satzspiegel des Inhalts unter einer dünnen Linie: links die Angaben aus den
+Behinderungsprotokoll, Stundenzettel und Lohnunterlagen, Tankliste, Notfallblatt, Bestätigungsnachweis, Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung,
+Plantafel und Arbeitsplan, „Wer fährt wohin“, Teamkalender, Urlaubskonten und die Briefe an Externe verwenden die Formularschrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten und
+Ränder von 12 mm. Der Wochenplan als Zeitstrahl ist bewusst schlicht schwarz auf weiß gehalten (siehe Planung). Ihre Fußzeile steht im Satzspiegel des Inhalts unter einer dünnen Linie: links die Angaben aus den
 Stammdaten (Firmenname fett mit Anschrift, Kontakt, Steuerdaten, Bankverbindung, **Handelsregister** und
 **Geschäftsführung**), rechts bündig das Druckdatum und ab Seite 2 „Seite x von y“. Nicht hinterlegte Angaben entfallen.
 
@@ -869,6 +869,32 @@ der Startseite und als Pushnachricht an die Administratoren.
 
 Während der Wartung sehen Benutzer die Seite „Wartungsarbeiten“. Sie prüft alle 30 Sekunden, ob es weitergeht.
 Hinweise des Betreibers (bei gehosteten Instanzen aus der Hosting-Konsole) erscheinen hier zusätzlich zum Lesen.
+
+### Störungsseite und Wartungsmodus auf dem Server {#stoerungsseite}
+
+Ist EstrichONE selbst nicht erreichbar (Neustart, Update, Fehler beim Start), sehen Benutzer im Browser die Seite
+„EstrichONE ist gerade nicht erreichbar“ statt einer leeren Fehlerseite. Während eines Updates heißt sie „Update wird
+eingespielt, bitte einen Moment Geduld“, nach einem fehlgeschlagenen Update „Update konnte nicht abgeschlossen werden“.
+Die Seite prüft regelmäßig und öffnet EstrichONE von selbst wieder; technische Einzelheiten zeigt sie nicht, die
+stehen im Server-Protokoll (`docker compose logs api`). Die Apps zeigen in diesen Fällen „Server nicht erreichbar“:
+Gespeichertes bleibt auf dem Gerät nutzbar und wird später übertragen.
+
+Für Arbeiten am Server, bei denen EstrichONE ganz gesperrt sein soll (Umzug, Arbeiten an der Datenbank), gibt es den
+**Wartungsmodus auf dem Server**:
+
+```bash
+sudo /opt/estrichone/update.sh --wartung-an "Umzug auf neue Hardware, bis etwa 14 Uhr"
+sudo /opt/estrichone/update.sh --wartung-aus
+```
+
+Alle sehen dann die Seite „Wartungsarbeiten“ mit Ihrem Text; die Apps behalten Eingaben, bis die Wartung endet.
+Installation aus dem Quellcode: Datei `data/backup-status/wartung.json` anlegen bzw. löschen (Einzelheiten in
+deploy/README.md, „Störungsseite und Wartungsmodus“).
+
+Fehlerseiten in der Weboberfläche: Eine unbekannte Adresse zeigt „Seite nicht gefunden“ mit dem Weg zur Startseite,
+eine Seite ohne passende Rechte „Keine Berechtigung“. Bei Serverfehlern nennt die Meldung eine **Fehlernummer**;
+„Details kopieren“ legt Zeitpunkt, Fehlernummer und Seite in die Zwischenablage. Mit dieser Nummer findet die
+Administration den Eintrag im Server-Protokoll (`docker compose logs api | grep <Fehlernummer>`).
 
 ## Updates und Sicherheitsupdates {#updates}
 

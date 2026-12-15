@@ -1,0 +1,11 @@
+<mvc:View controllerName="estrichone.controller.StatusPage" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" height="100%">
+	<Page id="statusPage" showHeader="false" class="eoStatusPage">
+		<IllustratedMessage id="statusMessage" illustrationType="{view>/illustration}" illustrationSize="Scene"
+			title="{view>/title}" description="{view>/text}" enableDefaultTitleAndDescription="false">
+			<additionalContent>
+				<Button id="statusHome" text="Zur Startseite" icon="sap-icon://home" type="Emphasized" press=".onHome"/>
+				<Button id="statusBack" text="Zurück" icon="sap-icon://nav-back" press=".onBack" visible="{view>/canGoBack}"/>
+			</additionalContent>
+		</IllustratedMessage>
+	</Page>
+</mvc:View>

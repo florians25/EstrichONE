@@ -1040,6 +1040,26 @@ abstract class ScreenshotBase(private val device: String, private val appearance
             WhatsNewContent(notes) {}
         }
     }
+
+    /** Einheitlicher Zustand bei Serverproblemen (ServerStateView), wie ihn jede online ladende Seite zeigt. */
+    private fun serverState(name: String, problem: de.estrichone.core.ServerProblem) = shot("serverzustand-$name") {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(de.estrichone.android.ui.tones.canvas)) {
+            de.estrichone.android.ui.ServerStateView(problem, screen = "Bauakte", onRetry = {}, onSignIn = {})
+        }
+    }
+
+    @Test
+    fun serverNichtErreichbar() = serverState("nicht-erreichbar", de.estrichone.core.ServerProblem.unreachable())
+
+    @Test
+    fun serverFehler() = serverState("fehler",
+        de.estrichone.core.ServerProblem.serverError(500, "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))
+
+    @Test
+    fun serverUpdate() = serverState("update", de.estrichone.core.ServerProblem.update(null))
+
+    @Test
+    fun serverNichtGefunden() = serverState("nicht-gefunden", de.estrichone.core.ServerProblem.notFound())
 }
 
 /** Demokunde mit Verknüpfung zu Lexware Office (Familie Schneider). */

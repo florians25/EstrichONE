@@ -29,7 +29,7 @@ function unwanted(path) {
 }
 
 rmSync(target, { recursive: true, force: true });
-// Einstiegsseiten (nie zwischengespeichert): App und Störungs-/Update-Seite (stoerung.html, fallback/main.ts).
+// Einstiegsseiten (nie zwischengespeichert): App und eigenständige Störungs-, Wartungs- und Update-Seite (stoerung.html).
 const pages = ['index.html', 'stoerung.html'];
 const files = walk(source).filter((f) => !unwanted(f) && !pages.includes(relative(source, f)));
 const hash = createHash('sha256');

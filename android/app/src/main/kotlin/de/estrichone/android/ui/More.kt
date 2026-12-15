@@ -395,7 +395,8 @@ fun SecurityScreen() {
     var enabled by remember { mutableStateOf(prefs.lockEnabled) }
     var biometric by remember { mutableStateOf(prefs.biometricUnlock) }
     var delay by remember { mutableStateOf(LockDelay.entries.firstOrNull { it.seconds == prefs.lockDelaySeconds } ?: LockDelay.FifteenMinutes) }
-    val sessions by rememberLoad(Unit) { session.api.sessions() }
+    val sessionsState = rememberLoad(Unit) { session.api.sessions() }
+    val sessions by sessionsState
     var changing by remember { mutableStateOf(false) }
     fun save() = model.setLock(enabled, delay, biometric)
     ScreenScaffold("Sicherheit und Sperre") { padding ->
@@ -438,7 +439,7 @@ fun SecurityScreen() {
             }
             item { GroupLabel("Angemeldete Geräte und Browser") }
             item {
-                LoadView(sessions) {
+                LoadView(sessions, onRetry = { sessionsState.value = Load.Loading }, screen = "Sicherheit") {
                     SectionCard {
                         (sessions as Load.Done).value.forEachIndexed { index, s ->
                             if (index > 0) RowDivider()
@@ -490,7 +491,7 @@ fun NotificationSettingsScreen() {
     var prefs by remember { mutableStateOf<Load<de.estrichone.core.NotificationPreferences>>(Load.Loading) }
     LaunchedEffect(Unit) { prefs = attempt { session.api.notificationPreferences() } }
     ScreenScaffold("Mitteilungen") { padding ->
-        LoadView(prefs) {
+        LoadView(prefs, onRetry = { scope.launch { prefs = attempt { session.api.notificationPreferences() } } }, screen = "Mitteilungen") {
             val items = (prefs as Load.Done).value.items
             LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {
                 item {

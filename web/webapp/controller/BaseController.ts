@@ -5,7 +5,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import MessageBox from "sap/m/MessageBox";
 import { showToast, type ToastOptions } from "../util/toast";
-import { problemMessage } from "../util/api";
+import { showProblem } from "../util/errorDialog";
 import { navTo, setQuery } from "../util/navigation";
 import type { RouteMatch } from "../util/router";
 import { session } from "../util/session";
@@ -78,7 +78,7 @@ export default class BaseController extends Controller {
 	}
 
 	protected showError(error: unknown, title?: string): void {
-		MessageBox.error(problemMessage(error), { title: title ?? this.t("common.error") });
+		showProblem(error, title ?? this.t("common.error"));
 	}
 
 	/** Sicherheitsabfrage; `danger` für Löschen und Stornieren. */

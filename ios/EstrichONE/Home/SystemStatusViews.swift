@@ -22,7 +22,9 @@ struct SystemStatusStrip: View {
         let banners = sync.healthBanners
         let longOffline = sync.connection.isLongOffline(at: .now)
         let notices = urgentNotices
-        if !banners.isEmpty || sync.isReadOnly || longOffline || !notices.isEmpty {
+        // Server gerade weg oder gestört (vor „Nur Ansicht“ nach 5 Minuten): Gespeichertes bleibt nutzbar, erneut versuchen.
+        let problem = sync.isReadOnly || longOffline || sync.isMaintenanceLocked ? nil : ServerProblem.current(sync.lastOutcome)
+        if !banners.isEmpty || sync.isReadOnly || longOffline || !notices.isEmpty || problem != nil {
             VStack(spacing: 0) {
                 ForEach(notices) { item in
                     StripRow(tone: item.tone == .error ? .danger : .warning, symbol: item.symbol,
@@ -35,6 +37,13 @@ struct SystemStatusStrip: View {
                              symbol: banner.level == .critical ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill",
                              text: banner.text)
                         .accessibilityIdentifier(banner.level == .critical ? "backupBanner" : "archiveBanner")
+                }
+                if let problem {
+                    StripRow(tone: problem.kind == .serverError ? .danger : .neutral, symbol: ServerStateView.symbol(problem.kind),
+                             text: "\(problem.title). Gespeichertes bleibt nutzbar.", actionTitle: "Erneut versuchen") {
+                        Task { await sync.run() }
+                    }
+                    .accessibilityIdentifier("serverProblemStrip")
                 }
                 if sync.isReadOnly || longOffline {
                     TimelineView(.periodic(from: .now, by: 30)) { context in

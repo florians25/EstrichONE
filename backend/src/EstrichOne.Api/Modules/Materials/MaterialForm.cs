@@ -74,7 +74,7 @@ internal static class MaterialForm
     }
 
     /// <summary>
-    /// Belegkopf im ERP-Formularstil (<see cref="PdfErp.Head"/>): links Firmenlogo (ohne Logo der Firmenname) mit Anschrift, Mitte der Zweck des
+    /// Belegkopf im ERP-Formularstil (<see cref="PdfErp.Head"/>): links der Firmenname fett mit Anschrift, Mitte der Zweck des
     /// Formulars, rechts der Titel groß und kräftig mit „Blatt x von y“.
     /// </summary>
     public static void Head(Section section, PdfCompany company, string title, string subtitle, IReadOnlyList<PdfErp.Meta>? right = null) =>

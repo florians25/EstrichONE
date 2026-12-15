@@ -38,6 +38,21 @@
 	}
 }
 
+# Störungsseite (web/webapp/stoerung.html): in sich geschlossen, Stile und Skript eingebettet, lädt nichts nach. Die CSP erlaubt
+# genau das und sonst nichts (keine fremden Quellen, Abfragen nur an diesen Server).
+(stoerungsseite) {
+	root * /srv
+	rewrite * /stoerung.html
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Cache-Control no-store
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+}
+
 (app) {
 	# Echtzeit von Chat und Kalender (Server-Sent Events) nie komprimieren, sonst puffert die Kompression den Strom.
 	# Das Android-Paket (APK) ist bereits komprimiert und wird fortsetzbar (Range) geladen.
@@ -112,8 +127,40 @@
 		reverse_proxy api:8080
 	}
 
+	# Geplante Wartung (docs/installation.md, „Wartungsmodus“): Liegt data/backup-status/wartung.json vor (sudo update.sh --wartung-an),
+	# bekommen API-Aufrufe 503 MAINTENANCE (Apps behalten ihre Outbox) und Seiten die Störungsseite im Wartungsmodus. Erreichbar
+	# bleiben /health/* (Überwachung) und die Statusdateien, die die Störungsseite abfragt.
+	@wartungApi {
+		file {
+			root /status
+			try_files /wartung.json
+		}
+		path /api/*
+	}
+	@wartungSeite {
+		file {
+			root /status
+			try_files /wartung.json
+		}
+		not path /api/* /health/* /wartung-status.json /update-status.json /migration-status.json
+	}
+	rewrite @wartungApi /__wartung/api
+	rewrite @wartungSeite /__wartung/seite
+	handle /__wartung/api {
+		header Content-Type "application/problem+json; charset=utf-8"
+		header Retry-After 120
+		header Cache-Control no-store
+		respond `{"type":"about:blank","title":"Wartungsarbeiten","status":503,"detail":"EstrichONE wird gerade gewartet. Bitte später erneut versuchen.","code":"MAINTENANCE","reason":"planned"}` 503
+	}
+	handle /__wartung/seite {
+		import stoerungsseite
+		file_server {
+			status 503
+		}
+	}
+
 	# Server nicht erreichbar (Neustart, Absturz, Update): API-Aufrufe bekommen Problem-JSON, Seiten die Störungsseite
-	# (/stoerung.html, OpenUI5 aus web/webapp, docs/backup.md). Antworten der API selbst – auch 503 MAINTENANCE – reicht Caddy unverändert durch.
+	# (/stoerung.html, eigenständige Seite aus web/webapp, docs/backup.md). Antworten der API selbst – auch 503 MAINTENANCE – reicht Caddy unverändert durch.
 	# Rate-Limit überschritten: Problem-JSON wie die API (Retry-After setzt das Plugin).
 	handle_errors 429 {
 		header -Server
@@ -132,9 +179,7 @@
 			respond `{"type":"about:blank","title":"Server nicht erreichbar","status":{err.status_code},"detail":"EstrichONE ist gerade nicht erreichbar. Bitte in Kürze erneut versuchen.","code":"SERVER_UNAVAILABLE"}` {err.status_code}
 		}
 		handle {
-			root * /srv
-			header Cache-Control no-store
-			rewrite * /stoerung.html
+			import stoerungsseite
 			file_server
 		}
 	}
@@ -150,6 +195,28 @@
 		rewrite * /update-maintenance.json
 		header Cache-Control no-store
 		header Content-Type "application/json; charset=utf-8"
+		file_server
+	}
+
+	# Schema-Update beim Start der API (läuft bzw. fehlgeschlagen, ohne Einzelheiten) und geplante Wartung: für die Störungsseite.
+	# Ohne Datei 404.
+	handle /migration-status.json {
+		root * /status
+		header Cache-Control no-store
+		header Content-Type "application/json; charset=utf-8"
+		file_server
+	}
+	handle /wartung-status.json {
+		root * /status
+		rewrite * /wartung.json
+		header Cache-Control no-store
+		header Content-Type "application/json; charset=utf-8"
+		file_server
+	}
+
+	# Störungsseite direkt (Service Worker legt sie für Seitenaufrufe ohne Verbindung ab): eigene, engere CSP mit eingebettetem Skript.
+	handle /stoerung.html {
+		import stoerungsseite
 		file_server
 	}
 

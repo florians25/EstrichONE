@@ -833,9 +833,6 @@ public sealed record PdfSettings
     public string? FooterText { get; init; }
     public int PhotosPerRow { get; init; } = 2;
 
-    /// <summary>Firmenlogo auf Seite 1 rechts statt links (Briefbogen mit Logo rechts oben).</summary>
-    public bool LogoRight { get; init; }
-
     /// <summary>Absenderzeile über der Anschrift in Briefen und Bestellungen (Rücksendeangabe).</summary>
     public bool ShowSenderLine { get; init; } = true;
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, NetworkError, onPasswordChangeRequired, onSessionEnded, problemMessage, setRetryDelay } from '../webapp/util/api';
+import { api, ApiError, errorDetails, isUnreachable, NetworkError, onPasswordChangeRequired, onSessionEnded, outagePage, problemMessage, setRetryDelay, setTimeouts, shortRequestId, TimeoutError } from '../webapp/util/api';
 import { uploadError } from '../webapp/util/upload';
 
 setRetryDelay(1);
@@ -145,5 +145,44 @@ describe('api', () => {
     expect(uploadError(0, {}).message).toContain('unterbrochen');
     expect(uploadError(0, { code: 'TIMEOUT' }).message).toContain('Zeitüberschreitung');
     expect(uploadError(422, { detail: 'Dateityp nicht erlaubt.' }).message).toBe('Dateityp nicht erlaubt.');
+  });
+});
+
+describe('Störungen und Fehlernummern', () => {
+  it('Serverfehler tragen die Fehlernummer (traceId bzw. X-Request-Id), Details ohne Interna', async () => {
+    const trace = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(problem(500, { title: 'Fehler', code: 'INTERNAL_ERROR', traceId: trace })));
+    const error = (await api('bauakten', { method: 'POST', body: {} }).catch((e: unknown) => e)) as ApiError;
+    expect(error.requestId).toBe(trace);
+    expect(shortRequestId(error.requestId)).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
+    const details = errorDetails(error, '/bauakten', new Date('2026-12-15T08:00:00Z'));
+    expect(details).toContain('Fehlernummer: 4bf92f3577b34da6a3ce929d0e0e4736');
+    expect(details).toContain('Status: 500 (INTERNAL_ERROR)');
+    expect(details).toContain('Seite: /bauakten');
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'abc' } })));
+    expect(((await api('x', { method: 'POST' }).catch((e: unknown) => e)) as ApiError).requestId).toBe('abc');
+  });
+
+  it('Zeitüberschreitung: eigene, ruhige Meldung statt Hängen', async () => {
+    setTimeouts(20, 20);
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+    })));
+    const error = await api('bauakten', { method: 'POST', body: {} }).catch((e: unknown) => e);
+    setTimeouts(45_000, 180_000);
+    expect(error).toBeInstanceOf(TimeoutError);
+    expect(problemMessage(error)).toMatch(/^Der Server hat nicht rechtzeitig geantwortet/);
+    expect(isUnreachable(error)).toBe(true);
+  });
+
+  it('Nicht erreichbar heißt: kein Netz, 502, 504 oder 503 ohne Wartung; Wartung und Fachfehler nicht', () => {
+    expect(isUnreachable(new NetworkError())).toBe(true);
+    expect(isUnreachable(new ApiError(502, 'SERVER_UNAVAILABLE', 'x'))).toBe(true);
+    expect(isUnreachable(new ApiError(503, undefined, 'x'))).toBe(true);
+    expect(isUnreachable(new ApiError(503, 'MAINTENANCE', 'x'))).toBe(false);
+    expect(isUnreachable(new ApiError(401, 'UNAUTHORIZED', 'x'))).toBe(false);
+    expect(isUnreachable(new ApiError(500, 'INTERNAL_ERROR', 'x'))).toBe(false);
+    expect(outagePage('/bauakten/1?x=2')).toBe('/stoerung.html?zurueck=%2Fbauakten%2F1%3Fx%3D2');
   });
 });
