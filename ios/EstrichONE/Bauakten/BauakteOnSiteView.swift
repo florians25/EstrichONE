@@ -379,22 +379,25 @@ struct BauakteOnSiteView: View {
                     .foregroundStyle(tint)
                     .frame(width: 32)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                // Ohne feste Höhe: Titel und Status wachsen mit, die Zeile wird so hoch wie ihr Inhalt.
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(todo.title)
                         .font(Typo.body)
                         .foregroundStyle(Theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text(todo.status)
                         .font(Typo.subhead)
                         .foregroundStyle(todo.state == .attention ? Theme.warning : Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .layoutPriority(1)
                 Chevron()
             }
             .padding(.horizontal, Space.l)
-            .padding(.vertical, Space.s)
-            .frame(minHeight: Size.row)
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(RowButtonStyle())
@@ -423,11 +426,14 @@ struct BauakteOnSiteView: View {
                 Text(title)
                     .font(Typo.body)
                     .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
                 Chevron()
             }
             .padding(.horizontal, Space.l)
-            .frame(minHeight: Size.row)
+            .padding(.vertical, Space.m)
+            .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(RowButtonStyle())
