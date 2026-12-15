@@ -23,7 +23,7 @@ internal sealed record MaterialListSheet(
     string? DeliveryDate, string? DeliveryAddress, string? SiteContact, string? Notes, string? Conditions = null);
 
 /// <summary>
-/// Materialliste als Formular (A4 hoch, durchgehend IBM Plex Mono): Kopf mit Titel und Firmenlogo, Kopffelder mit Schreiblinien, darunter
+/// Materialliste als Formular (A4 hoch, ERP-Formularstil, Liberation Sans): Kopf mit Titel und Firmenlogo, Kopffelder mit Schreiblinien, darunter
 /// „Anlieferung und Baustelle“ (Sattelzug, Zugang, Mischplatz, Restsand; nur wenn erfasst), Materialtabelle
 /// mit Ankreuzspalten „Bestellt“ und „Geliefert“, aufgefüllt mit leeren Zeilen bis die Seite voll ist, darunter Liefertermin, Lieferadresse,
 /// Ansprechpartner, Hinweise und zwei Unterschriftslinien. Bei vielen Positionen folgen Seiten mit wiederholtem Tabellenkopf; Hinweise und

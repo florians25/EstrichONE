@@ -177,6 +177,36 @@ public sealed class PdfErpSheet
         return table;
     }
 
+    /// <summary>
+    /// Angaben als zweispaltige Liste im laufenden Block: Bezeichnung fett links mit fester Breite, Wert rechts daneben (mehrzeilig mit „\n“,
+    /// lange Wörter wie Prüfsummen umbrechbar), Zeilen im Wechsel hellgrau. Für lange Werte, die im Feldraster zu eng stünden. Leere Angaben entfallen.
+    /// </summary>
+    public Table? Facts(IEnumerable<PdfErp.Meta> facts, double labelWidth = 4.6)
+    {
+        var list = facts.Where(f => !string.IsNullOrWhiteSpace(f.Value)).ToList();
+        if (list.Count == 0)
+        {
+            return null;
+        }
+
+        var (table, top) = Begin([new PdfErp.Column(string.Empty, labelWidth), new PdfErp.Column(string.Empty, Width - labelWidth)]);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var row = PdfErp.Line(table, list[i].Label, list[i].Value);
+            PdfErp.FrameRow(row, 2, top && i == 0);
+            row.Cells[0].Format.Font.Bold = true;
+            row.Cells[1].Borders.Left.Width = PdfErp.Hair;
+            row.Cells[1].Borders.Left.Color = PdfErp.Grid;
+            if (list[i].Highlight)
+            {
+                row.Cells[1].Format.Font.Bold = true;
+            }
+        }
+
+        CloseRows(table);
+        return table;
+    }
+
     /// <summary>Tabelle mit Spaltenkopf im laufenden Block; Zeilen mit <see cref="PdfErp.Line"/> und <see cref="PdfErp.Total"/>, Abschluss mit <see cref="Close"/>.</summary>
     public Table Table(params PdfErp.Column[] columns) => Begin(columns, columnHead: true).Table;
 

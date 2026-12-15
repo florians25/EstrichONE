@@ -449,7 +449,8 @@ er einen Grund oder eine Rückfrage. Danach:
   **widerrufen**, **Ungültig**).
 - Unter der Dokumentliste stehen alle Bestätigungen der Bauakte mit Empfänger, Zeitpunkt und Kommentar.
 - Der **Bestätigungsnachweis** liegt als PDF unter **Protokolle**, Ordner **Bestätigungen**: Dokument mit Prüfsumme,
-  Name, E-Mail-Adresse, Zeitpunkt, IP-Adresse, Browser und Protokoll der Zugriffe.
+  Name, E-Mail-Adresse, Zeitpunkt, IP-Adresse, Browser und Protokoll der Zugriffe. Der Nachweis ist im ERP-Formularstil
+  gesetzt; die Prüfsumme (SHA-256) bindet ihn an genau das bestätigte Dokument.
 - Sie erhalten eine Benachrichtigung, der **Verlauf** nennt jeden Schritt.
 
 **Widerrufen** macht den Link sofort ungültig. **Erneut senden** schickt einen neuen Link (der alte gilt dann nicht mehr),

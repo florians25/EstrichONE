@@ -63,8 +63,8 @@ Jeder mit dem Recht **Material anfordern** ergänzt die Liste; Lieferant und Lag
 Büro eine Zeile in eine Bestellung übernommen hat, ist sie gesperrt (Hinweis „In Bestellung …, Änderungen nur durch das
 Büro“); ihr Stand folgt dann dem Wareneingang.
 
-**Materialliste (PDF)** erstellt den Materialbedarf als Formular zum Ausdrucken (A4 hoch, in IBM Plex Mono, der gleich breiten
-Schrift zur Hausschrift IBM Plex Sans aller Ausdrucke): oben **MATERIALLISTE** mit Ihrem Firmenlogo (ohne Logo der Firmenname), darunter die Felder Betrieb, Bauvorhaben,
+**Materialliste (PDF)** erstellt den Materialbedarf als Formular zum Ausdrucken (A4 hoch, im ERP-Formularstil mit der
+Formularschrift Liberation Sans): oben **MATERIALLISTE** mit Ihrem Firmenlogo (ohne Logo der Firmenname), darunter die Felder Betrieb, Bauvorhaben,
 Listen-Nr., Gewerk / Abschnitt, Datum und Erstellt von. Die Tabelle **Material** zeigt je Zeile Nr., Bezeichnung (darunter klein
 Bemerkung, Bestellung oder Lager), Art.-Nr. und Lieferant (aus der Zeile, der Bestellung oder dem Materialstamm), Menge und Einheit
 sowie ein Kreuz in **Bestellt** bzw. **Geliefert** je nach Stand. Unter den Kopffeldern steht **Anlieferung und Baustelle**

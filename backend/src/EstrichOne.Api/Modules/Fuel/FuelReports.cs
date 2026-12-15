@@ -333,17 +333,25 @@ internal static class FuelReports
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(text.ToString())];
     }
 
+    /// <summary>
+    /// Tankliste als PDF im ERP-Formularstil (<see cref="PdfErp"/>, Querformat): Belegkopf mit Zeitraum und Summen, Kasten „Summen je
+    /// Mitarbeiter und Monat“ (höchstens acht Monate je Tabelle) und Kasten „Belege“, Fußzeile mit den Firmendaten.
+    /// </summary>
     internal static byte[] BuildPdf(ListData data, PdfCompany company)
     {
-        var (document, section) = PdfReport.Create("Tankliste", "Tankbelege", company, landscape: true);
+        var (document, section) = PdfErp.Create("Tankliste", "Tankbelege", company, landscape: true);
         var summary = Summarize(data);
-        PdfReport.Head(section, $"Tankliste {PdfReport.Date(data.From)} bis {PdfReport.Date(data.To)}",
+        PdfErp.Head(section, company, "Tankliste",
         [
-            ("Belege", summary.Receipts.ToString(German)),
-            ("Liter", $"{PdfReport.Number(summary.Liters)} l"), ("Summe", $"{PdfReport.Number(summary.Total)} €"),
+            new("Zeitraum", $"{PdfReport.Date(data.From)} bis {PdfReport.Date(data.To)}"), new("Erstellt am", PdfReport.DateTime(DateTimeOffset.UtcNow)),
+        ],
+        [
+            new("Summe", $"{PdfReport.Number(summary.Total)} €", Highlight: true), new("Belege", summary.Receipts.ToString(German)),
+            new("Liter", $"{PdfReport.Number(summary.Liters)} l"),
         ]);
 
-        section.AddParagraph("Summen je Mitarbeiter und Monat", StyleNames.Heading2);
+        var sheet = new PdfErpSheet(section);
+        sheet.Block("Summen je Mitarbeiter und Monat");
         // Höchstens acht Monate je Tabelle, damit die Tabelle auf die Seite passt.
         foreach (var chunk in data.Months.Select((m, i) => (m, i)).Chunk(8))
         {
@@ -355,7 +363,7 @@ internal static class FuelReports
                 columns.Add(("Gesamt", 2.6, ParagraphAlignment.Right));
             }
 
-            var table = PdfReport.AddTable(section, [.. columns]);
+            var table = sheet.Table(sheet.Columns([.. columns]));
             foreach (var person in summary.Rows)
             {
                 var values = new List<string?> { person.UserName };
@@ -365,7 +373,7 @@ internal static class FuelReports
                     values.Add(Money(person.Total));
                 }
 
-                PdfReport.AddRow(table, [.. values]);
+                PdfErp.Line(table, [.. values]);
             }
 
             var totals = new List<string?> { "Summe" };
@@ -375,15 +383,14 @@ internal static class FuelReports
                 totals.Add(Money(summary.Total));
             }
 
-            PdfReport.AddRow(table, [.. totals]).Format.Font.Bold = true;
-            section.AddParagraph().Format.SpaceAfter = Unit.FromPoint(6);
+            PdfErp.Total(table, [.. totals]);
+            sheet.Close(table);
         }
 
-        section.AddParagraph("Belege", StyleNames.Heading2);
-        var list = PdfReport.AddTable(section, ("Datum", 2.0, ParagraphAlignment.Left), ("Zeit", 1.2, ParagraphAlignment.Left), ("Name", 3.4, ParagraphAlignment.Left),
+        sheet.Block("Belege");
+        var list = sheet.Table(sheet.Columns(("Datum", 2.0, ParagraphAlignment.Left), ("Zeit", 1.2, ParagraphAlignment.Left), ("Name", 3.4, ParagraphAlignment.Left),
             ("Positionen", 6.8, ParagraphAlignment.Left), ("Ort", 3.8, ParagraphAlignment.Left), ("Kilometerstand", 2.4, ParagraphAlignment.Right),
-            ("Fahrzeug", 3.6, ParagraphAlignment.Left), ("Summe", 2.4, ParagraphAlignment.Right));
-        list.Format.Font.Size = 8.5;
+            ("Fahrzeug", 3.6, ParagraphAlignment.Left), ("Summe", 2.4, ParagraphAlignment.Right)));
         foreach (var line in Lines(data))
         {
             var r = line.Receipt;
@@ -391,10 +398,13 @@ internal static class FuelReports
                 ? $"Wäsche {Money(i.Amount)}"
                 : $"{(i.Liters is { } l ? l.ToString("0.00", German) + " l " : string.Empty)}{FuelTexts.Kind(i.Kind)}{(i.Use == FuelItemUse.Canister ? " (Kanister)" : string.Empty)} {Money(i.Amount)}"
                     + (i.PricePerLiter is { } p ? $", {p.ToString("0.000", German)} €/l" : string.Empty)));
-            PdfReport.AddRow(list, PdfReport.Date(r.Date), r.Time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty, line.Name, positions,
+            PdfErp.Line(list, PdfReport.Date(r.Date), r.Time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty, line.Name, positions,
                 r.Station ?? string.Empty, r.OdometerKm?.ToString("N0", German) ?? string.Empty, line.Vehicle, Money(r.AmountGross));
         }
 
+        sheet.Close(list);
+        sheet.End();
+        PdfErp.UseFormFont(document);
         return PdfReport.Render(document);
     }
 

@@ -469,7 +469,7 @@ public static class PdfErp
         var label = p.AddFormattedText(meta.Label + ":");
         label.Font.Bold = meta.Highlight;
         p.AddTab();
-        var room = inner - PdfReport.Measure(meta.Label + ": ", Font, Body + 1, meta.Highlight) - 4;
+        var room = inner - PdfReport.Measure(meta.Label + ": ", Font, Body + 1, meta.Highlight) - 10;
         var value = p.AddFormattedText(PdfReport.Ellipsis(meta.Value, room, Font, Body + 1, meta.Highlight));
         value.Font.Bold = meta.Highlight;
         if (meta.Highlight)
