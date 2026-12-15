@@ -121,18 +121,20 @@ struct CalendarView: View {
     private var planningOutbox: PlanningOutbox? { model.active?.sync.map { PlanningOutbox(store: $0.store) } }
 
     var body: some View {
+        VStack(spacing: 0) {
+        // iPad: Kopfzeile über die volle Breite, darunter Seitenleiste und Kalender.
+        if sizeClass == .regular {
+            regularHeader
+            Divider()
+        }
         HStack(spacing: 0) {
             if showsSidebar {
                 sidebar
-                    .frame(width: 300)
-                    .transition(.move(edge: .leading))
+                    .frame(width: 280)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
                 Divider()
             }
             VStack(spacing: 0) {
-                if sizeClass == .regular {
-                    regularHeader
-                    Divider()
-                }
                 if showsMonths, !showsSidebar {
                     CalendarMiniMonth(selected: focus, marked: markedDays, calendar: calendar) { pick($0) }
                         .padding(.horizontal, Space.m)
@@ -158,6 +160,7 @@ struct CalendarView: View {
                     }
                     .clipped()
             }
+        }
         }
         .background(Theme.canvas)
         .navigationTitle("Kalender")
@@ -412,15 +415,10 @@ struct CalendarView: View {
 
     /// Seitenleiste (iPad): Monatsübersicht, darunter Kalender, Kategorien und Ebenen zum Ein- und Ausblenden.
     private var sidebar: some View {
-        VStack(spacing: 0) {
-            CalendarMiniMonth(selected: focus, marked: markedDays, calendar: calendar) { pick($0) }
-                .padding(Space.m)
-            Divider()
-            CalendarFilterView(snapshot: snapshot, embedded: true) { key, hidden in
-                Task { await setHidden(hidden, key: key) }
-            } setFilter: { filter in
-                Task { await setFilter(filter) }
-            }
+        CalendarSidebar(snapshot: snapshot, selected: focus, marked: markedDays, calendar: calendar) { pick($0) } setHidden: { key, hidden in
+            Task { await setHidden(hidden, key: key) }
+        } setFilter: { filter in
+            Task { await setFilter(filter) }
         }
         .background(Theme.surface)
         .accessibilityIdentifier("calendarSidebar")

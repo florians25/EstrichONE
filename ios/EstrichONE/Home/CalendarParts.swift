@@ -278,3 +278,163 @@ struct CalendarQuickCreateView: View {
         save(draft)
     }
 }
+
+// MARK: Seitenleiste (iPad)
+
+/// Seitenleiste auf dem iPad: kleiner Monat, darunter Kalender, Kategorien und Ebenen als kompakte Zeilen mit farbigem
+/// Kästchen (aufklappbar), unten „Kalender abonnieren“. Keine Liste mit Gruppenrahmen, damit sie ruhig neben dem Raster steht.
+struct CalendarSidebar: View {
+    let snapshot: CalendarAgenda.Snapshot?
+    let selected: Date
+    let marked: Set<Date>
+    let calendar: Calendar
+    let pick: (Date) -> Void
+    let setHidden: (String, Bool) -> Void
+    let setFilter: (String) -> Void
+    @State private var hidden: [String: Bool] = [:]
+    @State private var collapsed: Set<String> = []
+    @State private var filter = "mine"
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                CalendarMiniMonth(selected: selected, marked: marked, calendar: calendar, pick: pick)
+                if let snapshot {
+                    section("Meine Kalender") {
+                        ForEach(snapshot.calendars) { info in
+                            let key = info.id.uuidString.lowercased()
+                            row(info.name, color: info.shownColor, hidden: hidden[key] ?? info.isHidden,
+                                isPrivate: info.isPrivateCalendar) { toggle(key, hidden[key] ?? info.isHidden) }
+                                .accessibilityIdentifier("calendarToggle")
+                        }
+                    }
+                    let categories = snapshot.categories.filter(\.active)
+                    if !categories.isEmpty {
+                        section("Kategorien") {
+                            ForEach(categories) { category in
+                                row(category.name, color: category.color, hidden: hidden[category.preferenceKey] ?? category.isHidden) {
+                                    toggle(category.preferenceKey, hidden[category.preferenceKey] ?? category.isHidden)
+                                }
+                                .accessibilityIdentifier("calendarCategoryToggle")
+                            }
+                        }
+                    }
+                    let layers = snapshot.layers.filter(\.available)
+                    if !layers.isEmpty {
+                        section("Ebenen") {
+                            ForEach(layers) { layer in
+                                let isHidden = hidden[layer.preferenceKey] ?? layer.hidden
+                                row(layer.name, color: layer.color, hidden: isHidden) { toggle(layer.preferenceKey, isHidden) }
+                                    .accessibilityIdentifier(layer.key == "planning" ? "calendarLayerPlanning" : "calendarLayerAbsences")
+                                if layer.key == "planning", layer.canSeeAll, !isHidden {
+                                    Picker("Einsätze", selection: Binding(get: { filter }, set: { value in
+                                        filter = value
+                                        setFilter(value)
+                                    })) {
+                                        Text("Meine").tag("mine")
+                                        Text("Alle").tag("all")
+                                    }
+                                    .pickerStyle(.segmented)
+                                    .padding(.leading, 32)
+                                    .padding(.vertical, Space.xs)
+                                }
+                            }
+                        }
+                    }
+                    NavigationLink {
+                        CalendarFeedsView(calendars: snapshot.calendars, planningAvailable: snapshot.layer("planning")?.available == true)
+                    } label: {
+                        Label("Kalender abonnieren", systemImage: "link")
+                            .font(Typo.subhead)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, Space.s)
+                            .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityIdentifier("calendarFeedsLink")
+                }
+            }
+            .padding(.horizontal, Space.l)
+            .padding(.vertical, Space.m)
+        }
+        .scrollIndicators(.hidden)
+        .onAppear {
+            let current = snapshot?.layer("planning")?.filter ?? "mine"
+            filter = current.hasPrefix("crew:") ? "all" : current
+        }
+    }
+
+    private func toggle(_ key: String, _ isHidden: Bool) {
+        hidden[key] = !isHidden
+        setHidden(key, !isHidden)
+    }
+
+    /// Abschnitt mit Überschrift zum Auf- und Zuklappen.
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        let open = !collapsed.contains(title)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.snappy) {
+                    if open { collapsed.insert(title) } else { collapsed.remove(title) }
+                }
+            } label: {
+                HStack {
+                    Text(title)
+                        .font(Typo.subheadStrong)
+                        .foregroundStyle(Theme.textPrimary)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .rotationEffect(.degrees(open ? 0 : -90))
+                }
+                .padding(.vertical, Space.xs)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(open ? "aufgeklappt" : "zugeklappt")
+            if open {
+                VStack(alignment: .leading, spacing: 0) { content() }
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// Zeile: farbiges Kästchen (gefüllt mit Haken, wenn sichtbar), Name, Schloss für private Kalender.
+    private func row(_ name: String, color: String?, hidden isHidden: Bool, isPrivate: Bool = false, action: @escaping () -> Void) -> some View {
+        let tint = Color(hexString: color) ?? Theme.accent
+        return Button(action: action) {
+            HStack(spacing: Space.m) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(isHidden ? Color.clear : tint)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(tint, lineWidth: 2)
+                    if !isHidden {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 20, height: 20)
+                Text(name)
+                    .font(Typo.subhead)
+                    .foregroundStyle(Theme.textPrimary)
+                    .lineLimit(2)
+                if isPrivate {
+                    Image(systemName: "lock.fill")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.textSecondary)
+                        .accessibilityLabel("Privat, nur für Sie sichtbar")
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isHidden ? [] : .isSelected)
+        .accessibilityHint("Ein- oder ausblenden")
+    }
+}
