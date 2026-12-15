@@ -4,7 +4,7 @@ import { get } from "../../util/api";
 import { download } from "../../util/planningModels";
 import { addDays, isoDay } from "../../util/days";
 import { longDay, timeRange } from "../../util/format";
-import { absenceKinds, assignmentKinds } from "../../util/labels";
+import { absenceLabel, assignmentKinds } from "../../util/labels";
 import { planningLookups } from "../../util/assignmentDialog";
 import type { AssignmentView, PlanningRange } from "../../util/models";
 
@@ -58,7 +58,7 @@ export default class WorkPlan extends BaseController {
 			return {
 				day: d, title: longDay(d), today: d === today,
 				countText: `${own.length} ${own.length === 1 ? "Einsatz" : "Einsätze"}`,
-				absences: (this.data?.absences ?? []).filter((a) => a.from <= d && d <= a.to).map((a) => ({ text: `${a.userName}, ${absenceKinds[a.kind] ?? a.kind}` })),
+				absences: (this.data?.absences ?? []).filter((a) => a.from <= d && d <= a.to).map((a) => ({ text: `${a.userName}, ${absenceLabel(a)}` })),
 				items: own.map((a) => ({
 					...a,
 					icon: assignmentKinds[a.kind]?.icon ?? "sap-icon://appointment-2",

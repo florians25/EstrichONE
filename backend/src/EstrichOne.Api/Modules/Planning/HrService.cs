@@ -29,13 +29,37 @@ public sealed class HrService(EstrichOneDbContext db, IUserPermissions permissio
 
     public static Guid TypeOf(AbsenceRequest r) => r.TypeId ?? StandardAbsenceTypes.ForKind(r.Kind);
 
-    /// <summary>Krankmeldungen sieht nur die Personalverwaltung; alle anderen sehen „abwesend“.</summary>
-    public Task<bool> MaySeeSicknessAsync(CancellationToken cancellationToken) => permissions.HasAsync(Permissions.HrManage, cancellationToken);
+    private AbsenceVisibility? _visibility;
 
-    public static AbsenceKind Mask(AbsenceKind kind, bool maySeeSickness) => kind == AbsenceKind.Sick && !maySeeSickness ? AbsenceKind.Other : kind;
+    /// <summary>
+    /// Was der angemeldete Benutzer von Abwesenheiten anderer sehen darf (Datenschutz): Art und Bemerkung nur mit „Abwesenheitsgründe sehen“
+    /// oder „Personal verwalten“, Krankheit nur mit „Personal verwalten“, die eigene immer. Ohne angemeldeten Benutzer (Abonnement, Hintergrund) neutral.
+    /// </summary>
+    public async Task<AbsenceVisibility> VisibilityAsync(CancellationToken cancellationToken)
+    {
+        if (_visibility is not null)
+        {
+            return _visibility;
+        }
 
-    /// <summary>Art für die Anzeige: Krankheitsarten ohne Recht als „Sonstige Abwesenheit“.</summary>
-    public static Guid MaskType(Guid typeId, AbsenceKind kind, bool maySeeSickness) => kind == AbsenceKind.Sick && !maySeeSickness ? StandardAbsenceTypes.Other : typeId;
+        Guid viewer;
+        try
+        {
+            viewer = currentUser.UserId;
+        }
+        catch (InvalidOperationException)
+        {
+            return _visibility = AbsenceVisibility.Neutral;
+        }
+
+        var granted = await permissions.GetAsync(cancellationToken);
+        var sickness = granted.Contains(Permissions.HrManage);
+        return _visibility = new AbsenceVisibility(viewer, sickness || granted.Contains(Permissions.AbsenceReasons), sickness);
+    }
+
+    /// <summary>Urlaubskonto ohne Tage je Abwesenheitsart, wenn der Betrachter die Gründe dieser Person nicht sehen darf.</summary>
+    public static VacationSummary Neutralize(VacationSummary summary, Guid? ownerUserId, AbsenceVisibility visibility) =>
+        visibility.Reasons || (ownerUserId is { } owner && owner == visibility.ViewerId) ? summary : summary with { ByType = null, SickDays = 0 };
 
     /// <summary>Urlaubskonten mehrerer Mitarbeiter für ein Jahr (eine Abfrage je Tabelle).</summary>
     public async Task<Dictionary<Guid, VacationSummary>> AccountsAsync(IReadOnlyCollection<Employee> employees, int year, bool includeSick,
@@ -148,4 +172,33 @@ public sealed class HrService(EstrichOneDbContext db, IUserPermissions permissio
         var crews = await db.Set<Crew>().AsNoTracking().Where(c => c.IsActive && c.LeaderUserId == currentUser.UserId).ToListAsync(cancellationToken);
         return crews.SelectMany(c => c.MemberUserIds).Where(id => id != currentUser.UserId).Distinct().ToList();
     }
+}
+
+/// <summary>
+/// Sichtbarkeit von Abwesenheitsgründen für einen Betrachter. Unberechtigte sehen fremde Abwesenheiten nur als „Abwesend“: Grundart
+/// <see cref="AbsenceKind.Other"/>, ohne Art, Bemerkung und Farbe der Art (grau).
+/// </summary>
+/// <param name="ViewerId">Angemeldeter Benutzer (eigene Abwesenheiten immer vollständig); leer ohne Anmeldung.</param>
+/// <param name="Reasons">Art und Bemerkung fremder Abwesenheiten (außer Krankheit).</param>
+/// <param name="Sickness">Krankheitsarten fremder Abwesenheiten.</param>
+public sealed record AbsenceVisibility(Guid? ViewerId, bool Reasons, bool Sickness)
+{
+    /// <summary>Bezeichnung einer neutralisierten Abwesenheit.</summary>
+    public const string NeutralLabel = "Abwesend";
+
+    /// <summary>Farbe einer neutralisierten Abwesenheit (grau).</summary>
+    public const string NeutralColor = "#9E9E9E";
+
+    /// <summary>Alles sichtbar (z. B. Personalverwaltung).</summary>
+    public static AbsenceVisibility Full { get; } = new(null, true, true);
+
+    /// <summary>Nichts sichtbar (Hintergrund, Abonnement ohne Anmeldung).</summary>
+    public static AbsenceVisibility Neutral { get; } = new(null, false, false);
+
+    /// <summary>Darf der Betrachter die Art einer Abwesenheit dieser Person sehen?</summary>
+    public bool MaySee(Guid ownerUserId, AbsenceKind kind) =>
+        (ViewerId is { } viewer && viewer == ownerUserId) || (kind == AbsenceKind.Sick ? Sickness : Reasons);
+
+    /// <summary>Grundart für die Anzeige (ohne Recht <see cref="AbsenceKind.Other"/>).</summary>
+    public AbsenceKind Kind(Guid ownerUserId, AbsenceKind kind) => MaySee(ownerUserId, kind) ? kind : AbsenceKind.Other;
 }

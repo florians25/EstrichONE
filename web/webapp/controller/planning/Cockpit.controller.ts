@@ -470,7 +470,8 @@ export default class CockpitController extends BaseController {
 
 	/** Abwesenheit als kurzer Text (Krankheit heißt in der Planung „abwesend“). */
 	private absenceText(a: AbsenceView): string {
-		const label = (a as AbsenceView & { label?: string | null }).label;
+		if (a.masked) return "abwesend";
+		const label = a.label;
 		return label && a.kind !== "sick" ? label : absenceKinds[a.kind] && a.kind !== "sick" ? absenceKinds[a.kind] : "abwesend";
 	}
 

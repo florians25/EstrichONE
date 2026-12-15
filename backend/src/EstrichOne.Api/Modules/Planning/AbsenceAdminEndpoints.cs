@@ -266,13 +266,14 @@ internal static class AbsenceAdminEndpoints
         var employees = await db.Set<Employee>().AsNoTracking().Where(e => (e.ExitDate == null || e.ExitDate >= start) && (e.EntryDate == null || e.EntryDate <= end))
             .ToListAsync(cancellationToken);
         var sick = await permissions.HasAsync(Permissions.HrManage, cancellationToken);
+        var seen = await hr.VisibilityAsync(cancellationToken);
         var summaries = await hr.AccountsAsync(employees, year, sick, cancellationToken);
         var ids = employees.Select(e => e.Id).ToList();
         var accounts = await db.Set<VacationAccount>().AsNoTracking().Where(a => ids.Contains(a.EmployeeId) && a.Year == year).ToDictionaryAsync(a => a.EmployeeId, cancellationToken);
         var crews = await db.Set<Crew>().AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(cancellationToken);
         return employees.Select(e => new VacationAccountRow(e.Id, e.UserId, e.DisplayName, e.PersonnelNumber,
                 e.UserId is { } u ? crews.Where(c => c.MemberUserIds.Contains(u)).Select(c => new CrewRef(c.Id, c.Name, c.Color)).ToList() : [],
-                e.EntryDate, e.ExitDate, summaries[e.Id],
+                e.EntryDate, e.ExitDate, HrService.Neutralize(summaries[e.Id], e.UserId, seen),
                 accounts.GetValueOrDefault(e.Id) is { } a ? new VacationAccountValues(a.Entitlement, a.CarryOver, a.CarryOverExpiresOn, a.Adjustment, a.Note, a.Version) : null))
             .OrderBy(r => r.Name, StringComparer.CurrentCulture).ToList();
     }

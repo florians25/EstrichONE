@@ -30,9 +30,10 @@ public sealed record SaveHrSettingsRequest([property: Required, StringLength(2, 
     bool? ProrateEntitlement = null, int? AccountingStartYear = null, bool? CrewLeadersApprove = null);
 
 /// <param name="Status">approved (Abwesenheit) oder pending (offener Antrag).</param>
-/// <param name="TypeId">Abwesenheitsart (Krankheitsarten ohne Recht als „Sonstige Abwesenheit“).</param>
+/// <param name="TypeId">Abwesenheitsart; leer, wenn der Betrachter die Art nicht sehen darf.</param>
+/// <param name="Masked">Art und Bemerkung ausgeblendet (Datenschutz): grauer Balken „Abwesend“.</param>
 public sealed record VacationPlanEntry(DateOnly From, DateOnly To, AbsenceKind Kind, string Status, Guid? AbsenceId, Guid? RequestId, string? Note,
-    Guid? TypeId = null, bool HalfDayStart = false, bool HalfDayEnd = false, Guid? ClosureId = null);
+    Guid? TypeId = null, bool HalfDayStart = false, bool HalfDayEnd = false, Guid? ClosureId = null, bool Masked = false);
 
 public sealed record VacationPlanRow(
     Guid? EmployeeId, Guid UserId, string Name, IReadOnlyList<CrewRef> Crews, IReadOnlyList<VacationPlanEntry> Entries, decimal? VacationRemaining);
@@ -215,7 +216,7 @@ internal static class HrEndpoints
     internal static async Task<VacationPlan> BuildPlanAsync(DateOnly from, DateOnly to, EstrichOneDbContext db, HrService hr, CancellationToken cancellationToken)
     {
         var settings = await hr.SettingsAsync(cancellationToken);
-        var sick = await hr.MaySeeSicknessAsync(cancellationToken);
+        var seen = await hr.VisibilityAsync(cancellationToken);
         var holidays = Enumerable.Range(from.Year, to.Year - from.Year + 1).SelectMany(y => GermanHolidays.For(y, settings.State))
             .Where(h => h.Date >= from && h.Date <= to).ToList();
         var today = hr.Today;
@@ -235,10 +236,12 @@ internal static class HrEndpoints
         {
             var e = byUser.GetValueOrDefault(u.Id);
             var entries = absences.Where(a => a.UserId == u.Id)
-                .Select(a => new VacationPlanEntry(a.From, a.To, HrService.Mask(a.Kind, sick), "approved", a.Id, a.RequestId, a.Kind == AbsenceKind.Sick && !sick ? null : a.Note,
-                    HrService.MaskType(HrService.TypeOf(a), a.Kind, sick), a.HalfDayStart, a.HalfDayEnd, a.ClosureId))
-                .Concat(pending.Where(r => r.UserId == u.Id).Select(r => new VacationPlanEntry(r.From, r.To, r.Kind, "pending", null, r.Id, r.Note,
-                    HrService.TypeOf(r), r.HalfDayStart, r.HalfDayEnd)))
+                .Select(a => seen.MaySee(a.UserId, a.Kind) || a.ClosureId is not null
+                    ? new VacationPlanEntry(a.From, a.To, a.Kind, "approved", a.Id, a.RequestId, a.Note, HrService.TypeOf(a), a.HalfDayStart, a.HalfDayEnd, a.ClosureId)
+                    : new VacationPlanEntry(a.From, a.To, AbsenceKind.Other, "approved", a.Id, null, null, null, a.HalfDayStart, a.HalfDayEnd, null, Masked: true))
+                .Concat(pending.Where(r => r.UserId == u.Id).Select(r => seen.MaySee(r.UserId, r.Kind)
+                    ? new VacationPlanEntry(r.From, r.To, r.Kind, "pending", null, r.Id, r.Note, HrService.TypeOf(r), r.HalfDayStart, r.HalfDayEnd)
+                    : new VacationPlanEntry(r.From, r.To, AbsenceKind.Other, "pending", null, null, null, null, r.HalfDayStart, r.HalfDayEnd, Masked: true)))
                 .OrderBy(x => x.From).ToList();
             return new VacationPlanRow(e?.Id, u.Id, e?.DisplayName is { Length: > 0 } n ? n : u.DisplayName,
                 crews.Where(c => c.MemberUserIds.Contains(u.Id)).Select(c => new CrewRef(c.Id, c.Name, c.Color)).ToList(), entries,
@@ -276,6 +279,7 @@ internal static class HrEndpoints
 
         var settings = await hr.SettingsAsync(cancellationToken);
         var types = await hr.TypesAsync(cancellationToken);
+        var seen = await hr.VisibilityAsync(cancellationToken);
         var userIds = requests.SelectMany(r => new[] { r.UserId, r.RequestedByUserId, r.DecidedByUserId ?? Guid.Empty, r.SubstituteUserId ?? Guid.Empty }).Distinct().ToList();
         var names = await db.Set<User>().AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
         var employees = await db.Set<Employee>().AsNoTracking().Where(e => e.UserId != null && userIds.Contains(e.UserId.Value))
@@ -326,14 +330,20 @@ internal static class HrEndpoints
             var own = r.UserId == currentUser.UserId || r.RequestedByUserId == currentUser.UserId;
             var decide = mayDecide[r.UserId];
             var started = r.From <= hr.Today;
-            result.Add(new AbsenceRequestView(r.Id, r.UserId, employee?.DisplayName is { Length: > 0 } n ? n : names.GetValueOrDefault(r.UserId) ?? "Unbekannt",
+            var view = new AbsenceRequestView(r.Id, r.UserId, employee?.DisplayName is { Length: > 0 } n ? n : names.GetValueOrDefault(r.UserId) ?? "Unbekannt",
                 r.From, r.To, r.Kind, r.Note, r.Status, days, r.RequestedByUserId, names.GetValueOrDefault(r.RequestedByUserId), r.RequestedAt, r.DecidedByUserId,
                 r.DecidedByUserId is { } d ? names.GetValueOrDefault(d) : null, r.DecidedAt, r.DecisionComment, warnings, remaining,
                 decide && r.Status == AbsenceRequestStatus.Pending,
                 (r.Status == AbsenceRequestStatus.Pending && (own || decide)) || (r.Status == AbsenceRequestStatus.Approved && ((own && !started) || decide)),
                 r.Version, type?.Id, type?.Name, type?.Color, r.HalfDayStart, r.HalfDayEnd, r.SubstituteUserId,
                 r.SubstituteUserId is { } s ? names.GetValueOrDefault(s) : null, r.ReplacesRequestId,
-                r.Status == AbsenceRequestStatus.Approved && (own || decide) && (!started || decide) && r.AbsenceId is not null, type?.CountsAsVacation == true));
+                r.Status == AbsenceRequestStatus.Approved && (own || decide) && (!started || decide) && r.AbsenceId is not null, type?.CountsAsVacation == true);
+            // Wer über den Antrag entscheidet, braucht die Art; alle anderen sehen fremde Anträge nur als „Abwesend“.
+            result.Add(own || decide || seen.MaySee(r.UserId, r.Kind) ? view : view with
+            {
+                Kind = AbsenceKind.Other, Note = null, TypeId = null, TypeName = AbsenceVisibility.NeutralLabel, TypeColor = AbsenceVisibility.NeutralColor,
+                CountsAsVacation = false, RemainingAfter = null, Warnings = [], DecisionComment = null,
+            });
         }
 
         return result;

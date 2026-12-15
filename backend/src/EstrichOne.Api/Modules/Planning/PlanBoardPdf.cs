@@ -30,10 +30,11 @@ internal sealed record PlanBoardAbsence(DateOnly From, DateOnly To, string Name,
 /// <param name="Absences">Abwesenheiten als Fußzeile je Tag (nur Kolonnenansicht; in der Mitarbeiteransicht in der Zeile).</param>
 /// <param name="People">Personenkürzel für die Legende (Kürzel, Name).</param>
 /// <param name="Info">Angaben im Kopf (Bezeichnung, Wert).</param>
+/// <param name="ShowAbsenceReasons">Legende mit allen Abwesenheitsarten; ohne Recht „Abwesenheitsgründe sehen“ nur „A abwesend“ (Datenschutz).</param>
 internal sealed record PlanBoard(
     string Title, string Subject, string LaneCaption, IReadOnlyList<DateOnly> Days, IReadOnlyList<PlanBoardLane> Lanes,
     IReadOnlyDictionary<DateOnly, string> Holidays, IReadOnlyList<PlanBoardAbsence>? Absences, IReadOnlyList<(string Code, string Name)> People,
-    IReadOnlyList<(string Label, string? Value)> Info, DateTimeOffset PrintedAt, bool A3 = false, bool AllDays = false);
+    IReadOnlyList<(string Label, string? Value)> Info, DateTimeOffset PrintedAt, bool A3 = false, bool AllDays = false, bool ShowAbsenceReasons = true);
 
 /// <summary>
 /// Plantafel als PDF: ein Raster für alle Planungsausdrucke (Kolonnenplan, Mitarbeiteransicht, Tageseinteilung, Arbeitsplan). Zeilen sind
@@ -669,7 +670,8 @@ internal static class PlanBoardPdf
             + "… gekürzt (vollständig in der Tageseinteilung), grau hinterlegt: Feiertag bzw. abwesend, letzte Zeile kursiv: Sattelzug, Wasser und Strom "
             + "der Baustelle (alle Baustellenbedingungen in der Tageseinteilung). ");
         signs.AddFormattedText("Abwesenheiten: ", TextFormat.Bold);
-        signs.AddText(string.Join(", ", AbsenceCodes.Values.DistinctBy(a => a.Code).Select(a => $"{a.Code} {a.Name}")) + ", ½ halber Tag.");
+        var absenceCodes = board.ShowAbsenceReasons ? AbsenceCodes.Values : [AbsenceCodes[AbsenceKind.Other]];
+        signs.AddText(string.Join(", ", absenceCodes.DistinctBy(a => a.Code).Select(a => $"{a.Code} {a.Name}")) + ", ½ halber Tag.");
 
         if (codes && board.People.Count > 0)
         {

@@ -13264,6 +13264,7 @@
         "tags": [
           "Planung"
         ],
+        "summary": "Abwesenheit eintragen oder ändern; eine fremde Abwesenheit, deren Art der Benutzer nicht sehen darf, nur mit dem Recht dazu",
         "operationId": "SaveAbsence",
         "parameters": [
           {
@@ -13293,6 +13294,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AbsenceView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -13336,6 +13347,16 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not Found",
@@ -38162,6 +38183,10 @@
             "default": false
           },
           "halfDayEnd": {
+            "type": "boolean",
+            "default": false
+          },
+          "masked": {
             "type": "boolean",
             "default": false
           }
@@ -76523,6 +76548,10 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "masked": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

@@ -13,7 +13,7 @@ import { showToast } from "../../util/toast";
 import type { RouteMatch } from "../../util/router";
 import { get, post } from "../../util/api";
 import { addDays, isoDay, mondayOf, parseDay } from "../../util/days";
-import { absenceKinds, assignmentKinds, offeredAssignmentKinds } from "../../util/labels";
+import { absenceLabel, absentColor, assignmentKinds, offeredAssignmentKinds } from "../../util/labels";
 import { draftOf, newDraft, openAssignment, planningChanged, planningLookups } from "../../util/assignmentDialog";
 import { askScope, openEventDialog } from "../../util/calendarDialog";
 import { session } from "../../util/session";
@@ -167,10 +167,10 @@ export default class TeamPlanner extends BaseController {
 	}
 
 	private absenceAppt(a: AbsenceView, withName: boolean): Appt {
-		const text = `${withName ? `${a.userName}: ` : ""}${absenceKinds[a.kind] ?? a.kind}`;
+		const text = `${withName ? `${a.userName}: ` : ""}${absenceLabel(a)}`;
 		return {
 			key: `x:${a.id}`, start: parseDay(a.from), end: parseDay(addDays(a.to, 1)), title: text, text: a.note ?? "", icon: "sap-icon://general-leave-request",
-			color: a.kind === "sick" ? "#AA0808" : "#8D6E00", tooltip: [text, a.note].filter(Boolean).join("\n"), tentative: false,
+			color: a.masked ? absentColor : a.kind === "sick" ? "#AA0808" : "#8D6E00", tooltip: [text, a.note].filter(Boolean).join("\n"), tentative: false,
 		};
 	}
 

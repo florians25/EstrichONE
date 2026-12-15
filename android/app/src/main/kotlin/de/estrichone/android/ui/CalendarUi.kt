@@ -17,7 +17,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Construction
-import androidx.compose.material.icons.filled.BeachAccess
+import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Palette
@@ -247,7 +247,7 @@ internal fun CalendarAgendaCard(entry: CalendarEntry, day: LocalDate, isPrivate:
         .semantics(mergeDescendants = true) {}) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (entry.isOverlay) {
-                Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.BeachAccess,
+                Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.PersonOff,
                     if (entry.overlay?.layer == "planning") "Einsatz" else "Abwesenheit", tint = text, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(Space.xs))
             }
@@ -438,7 +438,7 @@ internal fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, o
         .padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (entry.isOverlay) {
-                Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.BeachAccess, null,
+                Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.PersonOff, null,
                     tint = if (invited) tint else entry.textOnTint(), modifier = Modifier.size(10.dp))
                 Spacer(Modifier.width(2.dp))
             }

@@ -94,7 +94,8 @@ public sealed class HrTests(PostgresFixture postgres) : IAsyncLifetime
 
         // Planung kennt die Abwesenheit, der Urlaubsplan zeigt sie.
         var range = await office.GetFromJsonAsync<PlanningRange>($"/api/v1/planning/range?from={monday:yyyy-MM-dd}&to={monday.AddDays(6):yyyy-MM-dd}", TestJson.Options, Ct);
-        range!.Absences.Count(a => a.Kind == AbsenceKind.Vacation).ShouldBe(2);
+        // Datenschutz: Das Büro hat kein Recht „Abwesenheitsgründe sehen“ und sieht nur „Abwesend“.
+        range!.Absences.Count(a => a.Kind == AbsenceKind.Other && a.Masked && a.Label == "Abwesend").ShouldBe(2);
         range.Holidays.ShouldNotBeNull().ShouldContain(h => h.Name == "Fronleichnam");
         var plan = await office.GetFromJsonAsync<VacationPlan>($"/api/v1/hr/vacation-plan?from={year}-01-01&to={year}-12-31", TestJson.Options, Ct);
         plan!.Rows.Single(r => r.UserId == anna.Id).Entries.ShouldHaveSingleItem().Status.ShouldBe("approved");

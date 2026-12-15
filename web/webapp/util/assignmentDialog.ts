@@ -64,7 +64,7 @@ export function staffStatus(day: string, range: PlanningRange | null, exceptId?:
 		for (const p of a.people) status.set(p.id, `eingeteilt: ${a.crewName ?? a.bauakteTitle}`);
 	}
 	for (const a of range?.absences ?? []) {
-		if (a.from <= day && day <= a.to) status.set(a.userId, a.kind === "sick" ? "abwesend" : absenceKinds[a.kind] ?? "abwesend");
+		if (a.from <= day && day <= a.to) status.set(a.userId, a.kind === "sick" || a.masked ? "abwesend" : absenceKinds[a.kind] ?? "abwesend");
 	}
 	return status;
 }

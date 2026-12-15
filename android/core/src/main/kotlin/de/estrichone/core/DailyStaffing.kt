@@ -207,7 +207,10 @@ object DailyStaffing {
                     Kind.Free -> "Frei"
                     Kind.Assigned -> assigned ?: "Eingeteilt"
                     Kind.Absent -> {
-                        val note = absence.orEmpty().let { if (it.isEmpty()) "Abwesend" else if (it.startsWith("Termin")) it else "Abwesend: $it" }
+                        // Ohne Recht „Abwesenheitsgründe sehen“ liefert der Server nur „Abwesend“ (keine Art).
+                        val note = absence.orEmpty().let {
+                            if (it.isEmpty() || it.equals("Abwesend", ignoreCase = true)) "Abwesend" else if (it.startsWith("Termin")) it else "Abwesend: $it"
+                        }
                         listOfNotNull(note, assigned).joinToString(", ")
                     }
                 }

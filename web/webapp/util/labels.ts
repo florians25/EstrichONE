@@ -281,6 +281,23 @@ export function offeredAssignmentKinds(moduleOn: (key: string) => boolean, keep?
 export const absenceKinds: Record<string, string> = {
 	vacation: "Urlaub", sick: "Krank", training: "Schulung", other: "Sonstiges", specialLeave: "Sonderurlaub", school: "Berufsschule",
 };
+
+/** Bezeichnung und Farbe einer neutralen Abwesenheit (Art ausgeblendet, Datenschutz). */
+export const absentText = "Abwesend";
+export const absentColor = "#9E9E9E";
+
+/**
+ * Bezeichnung einer Abwesenheit: Ohne Recht „Abwesenheitsgründe sehen“ liefert der Server fremde Abwesenheiten neutral („masked“),
+ * dann immer „Abwesend“; sonst die Grundart.
+ */
+export function absenceLabel(a: { kind: string; masked?: boolean | null }): string {
+	return a.masked ? absentText : absenceKinds[a.kind] ?? a.kind;
+}
+
+/** CSS-Klasse einer Abwesenheit: neutrale Abwesenheiten grau (eoAbs-masked), sonst je Grundart. */
+export function absenceClass(a: { kind: string; masked?: boolean | null }): string {
+	return a.masked ? "eoAbs-masked" : `eoAbs-${a.kind}`;
+}
 export const resourceKinds: Record<string, string> = { vehicle: "Fahrzeug", pump: "Pumpe", machine: "Maschine" };
 
 export const checkTitles: Record<string, string> = {

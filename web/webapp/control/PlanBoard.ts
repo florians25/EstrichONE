@@ -4,7 +4,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import type { MetadataOptions } from "sap/ui/core/Element";
 import IconPool from "sap/ui/core/IconPool";
 import Element from "sap/ui/core/Element";
-import { assignmentKinds, absenceKinds } from "../util/labels";
+import { assignmentKinds, absenceClass, absenceLabel } from "../util/labels";
 import { timeRange } from "../util/format";
 import { parseDay } from "../util/days";
 import type { AbsenceView, AssignmentView } from "../util/models";
@@ -254,7 +254,7 @@ export default class PlanBoard extends Control {
 			for (const d of data.days) {
 				const c = el("div", "eoPlanCell");
 				c.setAttribute("role", "cell");
-				for (const a of this.absentOn(data, d)) c.append(el("span", `eoPlanAbsence eoAbs-${a.kind}`, `${a.userName}, ${absenceKinds[a.kind] ?? a.kind}`));
+				for (const a of this.absentOn(data, d)) c.append(el("span", `eoPlanAbsence ${absenceClass(a)}`, `${a.userName}, ${absenceLabel(a)}`));
 				row.append(c);
 			}
 			table.append(row);
@@ -287,7 +287,7 @@ export default class PlanBoard extends Control {
 				const absent = lane.id ? this.absentOn(data, d, lane.dayUserIds?.[d] ?? lane.userIds) : [];
 				if (data.rows === "people" && absent.length) {
 					cell.classList.add("eoPlanAbsent");
-					cell.append(el("span", `eoPlanAbsence eoAbs-${absent[0].kind}`, absenceKinds[absent[0].kind] ?? absent[0].kind));
+					cell.append(el("span", `eoPlanAbsence ${absenceClass(absent[0])}`, absenceLabel(absent[0])));
 				}
 				const items = this.inCell(data, lane, d);
 				if (data.rows === "people" && items.length > 1) cell.classList.add("eoPlanConflict");

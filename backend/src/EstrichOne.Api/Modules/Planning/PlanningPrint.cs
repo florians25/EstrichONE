@@ -44,7 +44,7 @@ internal static class PlanningPrint
     /// Kolonne sowie alle, die im Zeitraum eingeteilt oder abwesend sind; mit Kolonne nur deren Stammbesetzung und die dort Eingeteilten.
     /// </summary>
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> TimelineAsync(
-        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, ICurrentUser currentUser, TimeProvider clock, CancellationToken cancellationToken,
+        PlanningService service, HrService hr, EstrichOneDbContext db, IPdfBranding branding, ICurrentUser currentUser, TimeProvider clock, CancellationToken cancellationToken,
         [FromQuery] DateOnly? from = null, [FromQuery] int? days = null, [FromQuery] string? hours = null, [FromQuery] string? group = null,
         [FromQuery] string? sort = null, [FromQuery] Guid? crewId = null, [FromQuery] string? format = null)
     {
@@ -76,6 +76,7 @@ internal static class PlanningPrint
         var weekStart = printed[0].AddDays(-(((int)printed[0].DayOfWeek + 6) % 7));
         var weekEnd = printed[^1].AddDays(6 - (((int)printed[^1].DayOfWeek + 6) % 7));
         var week = Enumerable.Range(0, weekEnd.DayNumber - weekStart.DayNumber + 1).Select(weekStart.AddDays).ToList();
+        // Datenschutz: RangeAsync liefert fremde Abwesenheiten ohne Recht „Abwesenheitsgründe sehen“ bereits neutral („abwesend“, Kürzel ABW).
         var range = await service.RangeAsync(weekStart, weekEnd, null, cancellationToken);
         var crews = await db.Set<Crew>().AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(cancellationToken);
         var crew = crewId is null ? null : crews.FirstOrDefault(c => c.Id == crewId);
@@ -155,7 +156,8 @@ internal static class PlanningPrint
         var me = await db.Set<User>().AsNoTracking().Where(u => u.Id == currentUser.UserId).Select(u => u.DisplayName).FirstOrDefaultAsync(cancellationToken);
         var plan = new TimelinePlan(printed, week, people, holidays, fromHour, Math.Min(24, toHour),
             Grouped: string.Equals(group, "crews", StringComparison.OrdinalIgnoreCase), SortByStart: string.Equals(sort, "start", StringComparison.OrdinalIgnoreCase),
-            Scope: crew?.Name ?? "Gesamtbetrieb", clock.GetUtcNow(), me, FormatOf(format));
+            Scope: crew?.Name ?? "Gesamtbetrieb", clock.GetUtcNow(), me, FormatOf(format),
+            ShowAbsenceReason: (await hr.VisibilityAsync(cancellationToken)).Reasons);
         var company = await branding.GetAsync(cancellationToken);
         var name = count == 1 ? $"Wochenplan {printed[0]:yyyy-MM-dd}.pdf" : $"Wochenplan KW {System.Globalization.ISOWeek.GetWeekOfYear(printed[0].ToDateTime(TimeOnly.MinValue))} {printed[0]:yyyy-MM-dd}.pdf";
         return TypedResults.File(PlanTimelinePdf.Render(plan, company), "application/pdf", name);
@@ -174,7 +176,7 @@ internal static class PlanningPrint
 
     /// <summary>Arbeitsplan: je Kalenderwoche ein Raster; mit Kolonne nur deren Zeile, mit „mine“ nur die eigene Zeile.</summary>
     private static async Task<FileContentHttpResult> WorkPlanAsync(
-        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, ICurrentUser currentUser, IBauakteSiteConditions siteConditions,
+        PlanningService service, HrService hr, EstrichOneDbContext db, IPdfBranding branding, ICurrentUser currentUser, IBauakteSiteConditions siteConditions,
         TimeProvider clock, CancellationToken cancellationToken,
         [FromQuery] DateOnly? from = null, [FromQuery] int? days = null, [FromQuery] Guid? crewId = null, [FromQuery] bool mine = false,
         [FromQuery] string? format = null)
@@ -186,13 +188,13 @@ internal static class PlanningPrint
         var range = await service.RangeAsync(start, end, me, cancellationToken);
         var board = await BuildAsync(db, siteConditions, range, [.. Enumerable.Range(0, count).Select(start.AddDays)], "Arbeitsplan",
             count == 1 ? start.ToString("dddd, dd.MM.yyyy", German) : $"{start:dd.MM.} bis {end:dd.MM.yyyy}", people: me is not null, crewId, me,
-            allDays: false, format, clock, cancellationToken);
+            allDays: false, format, me is not null || (await hr.VisibilityAsync(cancellationToken)).Reasons, clock, cancellationToken);
         var company = await branding.GetAsync(cancellationToken);
         return TypedResults.File(PlanBoardPdf.Render(board, company), "application/pdf", $"Arbeitsplan {start:yyyy-MM-dd}.pdf");
     }
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> CreateAsync(
-        PlanningService service, EstrichOneDbContext db, IPdfBranding branding, IBauakteSiteConditions siteConditions, ICurrentUser currentUser,
+        PlanningService service, HrService hr, EstrichOneDbContext db, IPdfBranding branding, IBauakteSiteConditions siteConditions, ICurrentUser currentUser,
         TimeProvider clock, CancellationToken cancellationToken, [FromQuery] DateOnly? from = null, [FromQuery] string? mode = null, [FromQuery] string? rows = null, [FromQuery] bool weekend = false,
         [FromQuery] string? format = null)
     {
@@ -215,7 +217,8 @@ internal static class PlanningPrint
         var byPeople = rows?.ToLowerInvariant() == "people";
         var title = day ? "Tageseinteilung" : $"Plantafel KW {System.Globalization.ISOWeek.GetWeekOfYear(days[0].ToDateTime(TimeOnly.MinValue))}";
         var subject = day ? days[0].ToString("dddd, dd.MM.yyyy", German) : $"{days[0]:dd.MM.} bis {days[4]:dd.MM.yyyy}";
-        var board = await BuildAsync(db, siteConditions, range, days, title, subject, byPeople, null, null, allDays: day, format, clock, cancellationToken);
+        var board = await BuildAsync(db, siteConditions, range, days, title, subject, byPeople, null, null, allDays: day, format,
+            (await hr.VisibilityAsync(cancellationToken)).Reasons, clock, cancellationToken);
         var company = await branding.GetAsync(cancellationToken);
         var fileName = day ? $"Tageseinteilung {days[0]:yyyy-MM-dd}.pdf" : $"Kolonnenplan {days[0]:yyyy-MM-dd}.pdf";
         return TypedResults.File(PlanBoardPdf.Render(board, company), "application/pdf", fileName);
@@ -255,7 +258,7 @@ internal static class PlanningPrint
 
     /// <summary>Plantafel aus dem Planungszeitraum: Zeilen, Karten (Einsätze und Vorbesetzungen), Abwesenheiten, Feiertage und Kürzel.</summary>
     private static async Task<PlanBoard> BuildAsync(EstrichOneDbContext db, IBauakteSiteConditions siteConditions, PlanningRange range, List<DateOnly> days, string title, string subject, bool people,
-        Guid? crewId, Guid? onlyUser, bool allDays, string? format, TimeProvider clock, CancellationToken cancellationToken)
+        Guid? crewId, Guid? onlyUser, bool allDays, string? format, bool showReasons, TimeProvider clock, CancellationToken cancellationToken)
     {
         var from = days[0];
         var to = days[^1];
@@ -345,7 +348,7 @@ internal static class PlanningPrint
         };
         return new PlanBoard(title, subject, people ? "Mitarbeiter" : "Kolonne", days, lanes,
             (range.Holidays ?? []).ToDictionary(h => h.Date, h => h.Name), absent, legend, info, clock.GetUtcNow(),
-            A3: string.Equals(format, "a3", StringComparison.OrdinalIgnoreCase), AllDays: allDays);
+            A3: string.Equals(format, "a3", StringComparison.OrdinalIgnoreCase), AllDays: allDays, ShowAbsenceReasons: showReasons);
     }
 
     private static ProblemHttpResult Invalid(string code, string detail) => TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest,

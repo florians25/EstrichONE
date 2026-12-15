@@ -12,7 +12,7 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <summary>Arten der Warnungen bei Krankmeldungen und Abwesenheiten.</summary>
 public static class AbsenceWarningKinds
 {
-    /// <summary>Abwesenheit betrifft geplante Einsätze (Disposition und Personal; Grund immer „abwesend“ bzw. „im Urlaub“).</summary>
+    /// <summary>Abwesenheit betrifft geplante Einsätze (Disposition und Personal; Grund immer „abwesend“).</summary>
     public const string PlanningImpact = "planning_impact";
 
     /// <summary>AU-Bescheinigung fehlt bzw. eAU nicht abgerufen (nur Personal).</summary>
@@ -424,14 +424,11 @@ public static class AbsenceWarningRules
 /// <summary>Lädt die Daten für die Warnungen und wendet die Regeln an.</summary>
 public sealed class AbsenceWarningService(EstrichOneDbContext db, HrService hr)
 {
-    private static readonly Dictionary<AbsenceKind, string> Labels = new()
-    {
-        [AbsenceKind.Vacation] = "im Urlaub", [AbsenceKind.Sick] = "abwesend", [AbsenceKind.Training] = "auf Schulung",
-        [AbsenceKind.Other] = "abwesend", [AbsenceKind.SpecialLeave] = "im Sonderurlaub", [AbsenceKind.School] = "in der Berufsschule",
-    };
-
-    /// <summary>Bezeichnung für die Planung: Krankheit heißt immer „abwesend“ (wie in Einsatzplan und Cockpit).</summary>
-    public static string PlanningLabel(AbsenceKind kind) => Labels[HrService.Mask(kind, false)];
+    /// <summary>
+    /// Bezeichnung für die Planung: immer „abwesend“ (Datenschutz). Die Warnung geht an Disposition und Kolonnenführer und erscheint als
+    /// Pushnachricht; die Art der Abwesenheit sehen nur Berechtigte in Teamkalender und Plantafel.
+    /// </summary>
+    public const string PlanningLabel = "abwesend";
 
     public async Task<AbsenceWarningInput> InputAsync(CancellationToken cancellationToken)
     {
@@ -467,7 +464,7 @@ public sealed class AbsenceWarningService(EstrichOneDbContext db, HrService hr)
                     crew?.MinimumStaff, a.People);
             }).ToList();
             planned = (await db.Set<Absence>().AsNoTracking().Where(a => a.From <= horizon && a.To >= today).ToListAsync(cancellationToken))
-                .Select(a => new PlannedAbsence(a.Id, a.UserId, a.From, a.To, PlanningLabel(a.Kind), a.HalfDayStart, a.HalfDayEnd)).ToList();
+                .Select(a => new PlannedAbsence(a.Id, a.UserId, a.From, a.To, PlanningLabel, a.HalfDayStart, a.HalfDayEnd)).ToList();
         }
 
         var userIds = sickUsers.Concat(planned.Select(a => a.UserId)).Distinct().ToList();

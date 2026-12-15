@@ -37,6 +37,12 @@ public static class Permissions
     public const string HrManage = "hr.manage";
     public const string AbsenceRequest = "absence.request";
     public const string AbsenceApprove = "absence.approve";
+
+    /// <summary>
+    /// Art und Bemerkung fremder Abwesenheiten sehen (Urlaub, Sonderurlaub, Berufsschule …). Ohne dieses Recht erscheint jede fremde
+    /// Abwesenheit nur als „Abwesend“. Krankheitsarten zusätzlich nur mit <see cref="HrManage"/>; die eigene Abwesenheit sieht jeder.
+    /// </summary>
+    public const string AbsenceReasons = "absence.reasons";
     public const string MaterialsRead = "materials.read";
     public const string MaterialsManage = "materials.manage";
 
@@ -156,6 +162,7 @@ public static class Permissions
         new(HrManage, "Personal", "Personalstamm pflegen, Stundensätze, Mitarbeiterakte und Krankmeldungen (Datenschutz: nur Personalverwaltung)", "Personal verwalten"),
         new(AbsenceRequest, "Personal", "Eigenen Urlaub beantragen", "Urlaub beantragen"),
         new(AbsenceApprove, "Personal", "Urlaubsanträge genehmigen oder ablehnen und für andere beantragen", "Urlaub genehmigen"),
+        new(AbsenceReasons, "Personal", "Art und Bemerkung der Abwesenheiten von Kollegen sehen (Urlaub, Sonderurlaub, Berufsschule usw.) in Teamkalender, Plantafel, Kalender, Heute und Ausdrucken. Ohne dieses Recht erscheinen fremde Abwesenheiten nur als „Abwesend“. Krankheit zusätzlich nur mit „Personal verwalten“ (Datenschutz)", "Abwesenheitsgründe sehen"),
         new(TimesheetsOwn, "Stundenzettel", "Eigene Stundenzettel ansehen und als PDF laden (Web und Apps)", "Eigene Stundenzettel"),
         new(TimesheetsEdit, "Stundenzettel", "Stundenzettel erfassen und pflegen (Zeiten, Baustellen, Abwesenheiten, Lohnarten, Stundenlöhne) und an die Akkordpflege übergeben", "Stundenzettel pflegen"),
         new(TimesheetsPiecework, "Stundenzettel", "Akkord pflegen: in übergebenen Stundenzetteln nur die Spalten Akkord, Anzahl Arbeiter und m² bearbeiten und zurück ans Büro geben", "Akkord pflegen"),

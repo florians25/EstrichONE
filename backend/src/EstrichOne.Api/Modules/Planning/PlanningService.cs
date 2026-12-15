@@ -24,21 +24,31 @@ public sealed record AssignmentView(
 /// <param name="OtherAssignmentId">Bei „double“: der andere Einsatz.</param>
 public sealed record StaffingConflict(Guid UserId, string Kind, string Text, Guid? OtherAssignmentId = null);
 
-/// <param name="TypeId">Abwesenheitsart (Krankheitsarten ohne Recht als „Sonstige Abwesenheit“).</param>
-/// <param name="Label">Bezeichnung der Art für die Anzeige (Krankheit ohne Recht: „Abwesend“).</param>
+/// <param name="TypeId">Abwesenheitsart; leer, wenn der Betrachter die Art nicht sehen darf.</param>
+/// <param name="Label">Bezeichnung der Art für die Anzeige (ohne Recht: „Abwesend“).</param>
+/// <param name="Masked">Art, Bemerkung und Farbe der Art sind für den Betrachter ausgeblendet (Datenschutz): grauer Balken „Abwesend“.</param>
 public sealed record AbsenceView(Guid Id, Guid UserId, string UserName, DateOnly From, DateOnly To, AbsenceKind Kind, string? Note,
-    Guid? TypeId = null, string? Label = null, string? Color = null, bool HalfDayStart = false, bool HalfDayEnd = false)
+    Guid? TypeId = null, string? Label = null, string? Color = null, bool HalfDayStart = false, bool HalfDayEnd = false, bool Masked = false)
 {
     /// <summary>Am Tag nur halb abwesend (erster/letzter Tag).</summary>
     public bool IsHalf(DateOnly day) => (day == From && HalfDayStart) || (day == To && HalfDayEnd);
 
-    public static AbsenceView Of(Absence a, string userName, bool maySeeSickness, IReadOnlyDictionary<Guid, AbsenceType> types)
+    public static AbsenceView Of(Absence a, string userName, AbsenceVisibility visibility, IReadOnlyDictionary<Guid, AbsenceType> types)
     {
-        var typeId = HrService.MaskType(HrService.TypeOf(a), a.Kind, maySeeSickness);
+        // Betriebsferien gelten für alle und sind kein persönlicher Grund.
+        if (!visibility.MaySee(a.UserId, a.Kind) && a.ClosureId is null)
+        {
+            return Neutral(a.Id, a.UserId, userName, a.From, a.To, a.HalfDayStart, a.HalfDayEnd);
+        }
+
+        var typeId = HrService.TypeOf(a);
         var type = types.GetValueOrDefault(typeId);
-        return new AbsenceView(a.Id, a.UserId, userName, a.From, a.To, HrService.Mask(a.Kind, maySeeSickness), a.Kind == AbsenceKind.Sick && !maySeeSickness ? null : a.Note,
-            typeId, a.Kind == AbsenceKind.Sick && !maySeeSickness ? "Abwesend" : type?.Name, type?.Color, a.HalfDayStart, a.HalfDayEnd);
+        return new AbsenceView(a.Id, a.UserId, userName, a.From, a.To, a.Kind, a.Note, typeId, type?.Name, type?.Color, a.HalfDayStart, a.HalfDayEnd);
     }
+
+    /// <summary>Neutrale Abwesenheit ohne Art, Bemerkung und Farbe der Art.</summary>
+    public static AbsenceView Neutral(Guid id, Guid userId, string userName, DateOnly from, DateOnly to, bool halfDayStart, bool halfDayEnd) =>
+        new(id, userId, userName, from, to, AbsenceKind.Other, null, null, AbsenceVisibility.NeutralLabel, AbsenceVisibility.NeutralColor, halfDayStart, halfDayEnd, true);
 }
 
 /// <param name="Appointments">Termine aus den Kalendern mit Teilnehmern oder Kolonnen (Termine ohne Bauvorhaben im Plan).</param>
@@ -60,7 +70,9 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
     /// „Erstbegehung“ aus ist (sie bleiben gespeichert und erscheinen nach dem Einschalten wieder); Konflikte berücksichtigen sie
     /// weiterhin. <paramref name="includeHidden"/>: auch diese (Antwort auf eine Änderung genau dieses Einsatzes).
     /// </summary>
-    public async Task<PlanningRange> RangeAsync(DateOnly from, DateOnly to, Guid? onlyForUser, CancellationToken cancellationToken, bool includeHidden = false)
+    /// <param name="visibility">Sichtbarkeit der Abwesenheitsgründe; leer = die des angemeldeten Benutzers.</param>
+    public async Task<PlanningRange> RangeAsync(DateOnly from, DateOnly to, Guid? onlyForUser, CancellationToken cancellationToken, bool includeHidden = false,
+        AbsenceVisibility? visibility = null)
     {
         var hideInitialInspections = !includeHidden && !(await systemSettings.GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Inspections);
         var assignments = await db.Set<Assignment>().AsNoTracking().Where(a => a.Day >= from && a.Day <= to).ToListAsync(cancellationToken);
@@ -94,8 +106,9 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
             shown = shown.Where(o => o.People.Any(p => p.Id == me)).ToList();
         }
 
-        // Datenschutz: In der Planung heißt jede Krankheit „abwesend“ – Einzelheiten nur in der HR-Ansicht (Personal).
-        const bool maySeeSickness = false;
+        // Datenschutz: Art und Bemerkung fremder Abwesenheiten nur mit „Abwesenheitsgründe sehen“, sonst „abwesend“. Krankheit anderer
+        // heißt in der Planung immer „abwesend“ (Einzelheiten nur in der Personalverwaltung); die eigene Abwesenheit sieht jeder.
+        var seen = (visibility ?? await hr.VisibilityAsync(cancellationToken)) with { Sickness = false };
         var settings = await hr.SettingsAsync(cancellationToken);
         var types = await hr.TypesAsync(cancellationToken);
         var holidays = Enumerable.Range(from.Year, to.Year - from.Year + 1).SelectMany(y => GermanHolidays.For(y, settings.State))
@@ -151,7 +164,7 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
                 if (allAbsences.FirstOrDefault(abs => abs.UserId == person && abs.Covers(a.Day)) is { } absence)
                 {
                     var half = (a.Day == absence.From && absence.HalfDayStart) || (a.Day == absence.To && absence.HalfDayEnd);
-                    var text = $"{Name(person)} ist {AbsenceNames[HrService.Mask(absence.Kind, maySeeSickness)]}{(half ? " (halber Tag)" : string.Empty)}.";
+                    var text = $"{Name(person)} ist {AbsenceNames[seen.Kind(absence.UserId, absence.Kind)]}{(half ? " (halber Tag)" : string.Empty)}.";
                     warnings.Add(text);
                     conflicts.Add(new StaffingConflict(person, "absence", text));
                 }
@@ -188,7 +201,7 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         }).ToList();
 
         return new PlanningRange(from, to, views,
-            absences.OrderBy(a => a.From).Select(a => AbsenceView.Of(a, Name(a.UserId), maySeeSickness, types)).ToList(), shown, holidays);
+            absences.OrderBy(a => a.From).Select(a => AbsenceView.Of(a, Name(a.UserId), seen, types)).ToList(), shown, holidays);
     }
 
     public static bool TryParseDay(string? value, out DateOnly day) =>

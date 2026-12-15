@@ -70,7 +70,7 @@ public sealed class CockpitTests(PostgresFixture postgres) : IAsyncLifetime
         // Konfliktprüfung ohne Speichern: Anna hat Urlaub.
         await SendAsync<AbsenceView>(office, HttpMethod.Put, $"/api/v1/planning/absences/{Guid.CreateVersion7()}", new { userId = anna.Id, from = Day, to = Day, kind = "vacation" });
         var check = await SendAsync<PlanCheckResult>(office, HttpMethod.Post, "/api/v1/planning/check", Job(halle, nord, "Estrich einbringen EG", "07:00:00"));
-        check.Warnings.ShouldContain("Anna Kraus ist im Urlaub.");
+        check.Warnings.ShouldContain("Anna Kraus ist abwesend.", "Ohne „Abwesenheitsgründe sehen“ ohne Art.");
         (await office.GetFromJsonAsync<PlanningRange>($"/api/v1/planning/range?from={Day}&to={Day}", TestJson.Options, Ct))!.Assignments.ShouldBeEmpty();
 
         // Zwei Baustellen für Kolonne Nord in einem Schritt (Ziehen aus dem Vorrat, Kopieren).

@@ -222,7 +222,7 @@ struct CalendarAgendaCard: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: Space.xs) {
                 if entry.isOverlay {
-                    Image(systemName: entry.overlayItem?.layer == "absences" ? "sun.max" : "hammer.fill")
+                    Image(systemName: entry.overlayItem?.layer == "absences" ? "person.crop.circle.badge.xmark" : "hammer.fill")
                         .font(Typo.meta)
                         .accessibilityLabel(entry.isAssignment ? "Einsatz" : "Abwesenheit")
                 }
@@ -287,7 +287,7 @@ struct CalendarEntryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Space.xs) {
                     if entry.isOverlay {
-                        Image(systemName: entry.overlayItem?.layer == "absences" ? "sun.max" : "hammer")
+                        Image(systemName: entry.overlayItem?.layer == "absences" ? "person.crop.circle.badge.xmark" : "hammer")
                             .font(Typo.meta)
                             .foregroundStyle(entry.tint)
                     }

@@ -33,6 +33,7 @@ internal static class HrPrint
         var from = new DateOnly(y, months[0], 1);
         var to = new DateOnly(y, months[^1], System.DateTime.DaysInMonth(y, months[^1]));
         var plan = await HrEndpoints.BuildPlanAsync(from, to, db, hr, cancellationToken);
+        var seen = await hr.VisibilityAsync(cancellationToken);
         var holidays = plan.Holidays.ToDictionary(h => h.Date, h => h.Name);
         var types = (plan.Types ?? []).ToDictionary(t => t.Id);
         var company = await branding.GetAsync(cancellationToken);
@@ -112,8 +113,15 @@ internal static class HrPrint
             PdfErp.Close(section, table, 4);
 
             var monthHolidays = plan.Holidays.Where(h => h.Date.Month == months[index]).ToList();
-            var legend = section.AddParagraph(string.Join(", ", types.Values.Where(t => t.IsActive && (!t.IsSickness || plan.Rows.Any(r => r.Entries.Any(e => e.TypeId == t.Id))))
-                    .Select(t => $"{t.Code} {t.Name}")) + ", ½ halber Tag, ? beantragt, grau: Wochenende oder Feiertag"
+            // Legende nur mit den Arten, die im Ausdruck vorkommen dürfen; ohne Recht nur „A Abwesend“ (Datenschutz).
+            var shown = types.Values.Where(t => t.IsActive && (seen.Reasons || plan.Rows.Any(r => r.Entries.Any(e => e.TypeId == t.Id)))
+                && (!t.IsSickness || plan.Rows.Any(r => r.Entries.Any(e => e.TypeId == t.Id)))).Select(t => $"{t.Code} {t.Name}").ToList();
+            if (plan.Rows.Any(r => r.Entries.Any(e => e.Masked)))
+            {
+                shown.Add($"{Kinds[AbsenceKind.Other].Code} {AbsenceVisibility.NeutralLabel}");
+            }
+
+            var legend = section.AddParagraph(string.Join(", ", shown.Append("½ halber Tag, ? beantragt, grau: Wochenende oder Feiertag"))
                 + (monthHolidays.Count > 0 ? $", Feiertage: {string.Join(", ", monthHolidays.Select(h => $"{h.Date:dd.MM.} {h.Name}"))}" : string.Empty));
             legend.Format.Font.Size = PdfErp.Small;
         }

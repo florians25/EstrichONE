@@ -179,7 +179,7 @@ internal static class StaffEndpoints
     {
         var today = Today(clock);
         var holidays = await hr.HolidaysAsync(new DateOnly(today.Year, 1, 1), new DateOnly(today.Year, 12, 31), cancellationToken);
-        var maySeeSickness = await hr.MaySeeSicknessAsync(cancellationToken);
+        var seen = await hr.VisibilityAsync(cancellationToken);
         var query = db.Set<Employee>().AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -216,7 +216,7 @@ internal static class StaffEndpoints
                 e.Email, e.City, e.UserId, e.UserId is { } u ? users.GetValueOrDefault(u) : null, e.IsActiveOn(today), e.EntryDate, e.ExitDate,
                 e.UserId is { } member ? crews.Where(c => c.MemberUserIds.Contains(member)).Select(c => new CrewRef(c.Id, c.Name, c.Color)).ToList() : [],
                 showRate ? e.HourlyRate : null, accounts[e.Id].Remaining,
-                own.FirstOrDefault(a => a.Covers(today)) is { } away ? HrService.Mask(away.Kind, maySeeSickness) : null, expiring.Count,
+                own.FirstOrDefault(a => a.Covers(today)) is { } away ? away.ClosureId is null ? seen.Kind(away.UserId, away.Kind) : away.Kind : null, expiring.Count,
                 expiring.Select(q => q.ExpiresOn).Min(), e.Version);
         }).ToList());
     }
@@ -236,6 +236,7 @@ internal static class StaffEndpoints
         var today = Today(clock);
         var holidays = await hr.HolidaysAsync(new DateOnly(today.Year, 1, 1), new DateOnly(today.Year, 12, 31), cancellationToken);
         var manage = await permissions.HasAsync(Permissions.HrManage, cancellationToken);
+        var seen = await hr.VisibilityAsync(cancellationToken);
         var types = await hr.TypesAsync(cancellationToken);
         var user = e.UserId is { } uid ? await db.Set<User>().AsNoTracking().SingleOrDefaultAsync(u => u.Id == uid, cancellationToken) : null;
         var crews = e.UserId is { } member
@@ -262,8 +263,8 @@ internal static class StaffEndpoints
             equipment.Select(q => new EquipmentView(q.Id, q.ResourceId, q.Name, q.SerialNumber, q.IssuedOn, q.ReturnedOn, q.Notes)).ToList(),
             documents.Select(d => new EmployeeDocumentView(d.Id, d.FileId, d.Category, d.Title, info.GetValueOrDefault(d.FileId)?.OriginalName,
                 info.GetValueOrDefault(d.FileId)?.ContentType, info.GetValueOrDefault(d.FileId)?.SizeBytes ?? 0, d.ValidUntil, d.AddedAt)).ToList(),
-            absences.Select(a => AbsenceView.Of(a, e.DisplayName, manage, types)).ToList(),
-            await hr.AccountAsync(e, today.Year, manage, cancellationToken), manage, e.ProbationEnd, e.Version);
+            absences.Select(a => AbsenceView.Of(a, e.DisplayName, seen, types)).ToList(),
+            HrService.Neutralize(await hr.AccountAsync(e, today.Year, manage, cancellationToken), e.UserId, seen), manage, e.ProbationEnd, e.Version);
     }
 
     private static async Task<Results<Ok<EmployeeDetail>, ProblemHttpResult>> SaveAsync(

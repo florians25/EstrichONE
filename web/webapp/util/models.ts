@@ -601,6 +601,13 @@ export interface AbsenceView {
   to: string;
   kind: AbsenceKind;
   note: string | null;
+  typeId?: string | null;
+  label?: string | null;
+  color?: string | null;
+  halfDayStart?: boolean;
+  halfDayEnd?: boolean;
+  /** Art, Bemerkung und Farbe ausgeblendet (ohne Recht „Abwesenheitsgründe sehen“): grauer Balken „Abwesend“. */
+  masked?: boolean;
 }
 
 export interface PlanningRange {

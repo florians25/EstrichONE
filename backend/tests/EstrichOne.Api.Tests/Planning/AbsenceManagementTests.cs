@@ -408,7 +408,10 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
         closure.WorkingDays.ShouldBe(closureDays);
         (await SendAsync<List<ClosureView>>(office, HttpMethod.Get, $"/api/v1/hr/closures?year={year}")).ShouldHaveSingleItem();
 
-        var accounts = await SendAsync<List<VacationAccountRow>>(office, HttpMethod.Get, $"/api/v1/hr/vacation-accounts?year={year}");
+        // Ohne „Abwesenheitsgründe sehen“ keine Tage je Art (Datenschutz).
+        (await SendAsync<List<VacationAccountRow>>(office, HttpMethod.Get, $"/api/v1/hr/vacation-accounts?year={year}"))
+            .Single(a => a.EmployeeId == employee.Id).Vacation.ByType.ShouldBeNull();
+        var accounts = await SendAsync<List<VacationAccountRow>>(admin, HttpMethod.Get, $"/api/v1/hr/vacation-accounts?year={year}");
         var row = accounts.Single(a => a.EmployeeId == employee.Id);
         row.Vacation.Entitlement.ShouldBe(18m, "April bis Dezember = 9/12 von 24");
         row.Vacation.Planned.ShouldBe(closureDays);

@@ -4,7 +4,7 @@ import type Control from "sap/ui/core/Control";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { del, get, put } from "../../util/api";
-import { absenceKinds } from "../../util/labels";
+import { absenceKinds, absenceLabel } from "../../util/labels";
 import { date } from "../../util/format";
 import { openForm } from "../../util/forms";
 import { uuidv7 } from "../../util/ids";
@@ -79,8 +79,8 @@ export default class Employee extends BaseController {
 		m.setProperty("/headline", [e.jobTitle, employmentTypes[e.employmentType], e.personnelNumber ? `Nr. ${e.personnelNumber}` : null].filter(Boolean).join(", "));
 		const away = e.absences.find((a) => a.from <= today && today <= a.to);
 		m.setProperty("/statusText", !e.isActive ? (e.exitDate && e.exitDate < today ? `Ausgetreten am ${date(e.exitDate)}` : `Eintritt am ${date(e.entryDate)}`)
-			: away ? `${absenceKinds[away.kind] ?? "Abwesend"} bis ${date(away.to)}` : "Aktiv");
-		m.setProperty("/statusState", !e.isActive ? "None" : away ? (away.kind === "sick" ? "Error" : "Warning") : "Success");
+			: away ? `${absenceLabel(away)} bis ${date(away.to)}` : "Aktiv");
+		m.setProperty("/statusState", !e.isActive ? "None" : away ? (away.masked ? "None" : away.kind === "sick" ? "Error" : "Warning") : "Success");
 		m.setProperty("/crewText", e.crews.map((c) => c.name).join(", ") || "–");
 		m.setProperty("/address", [e.street, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "–");
 		m.setProperty("/employmentText", employmentTypes[e.employmentType] ?? e.employmentType);
@@ -104,7 +104,7 @@ export default class Employee extends BaseController {
 			}
 			return n;
 		};
-		m.setProperty("/absences", e.absences.map((a) => ({ ...a, kindText: absenceKinds[a.kind] ?? a.kind, rangeText: `${date(a.from)} bis ${date(a.to)}`, days: workdays(a.from, a.to) })));
+		m.setProperty("/absences", e.absences.map((a) => ({ ...a, kindText: absenceLabel(a), rangeText: `${date(a.from)} bis ${date(a.to)}`, days: workdays(a.from, a.to) })));
 		m.setProperty("/equipment", e.equipment);
 		m.setProperty("/documents", e.documents.map((d) => ({
 			...d, categoryText: documentCategoriesStaff[d.category] ?? d.category,

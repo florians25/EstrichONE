@@ -98,7 +98,7 @@ public sealed class PlanningTests(PostgresFixture postgres) : IAsyncLifetime
         {
             bauakteId = efh, day = "2026-11-03", activity = "Estrich einbringen", crewId,
         });
-        absent.Warnings.ShouldContain("Max Huber ist im Urlaub.");
+        absent.Warnings.ShouldContain("Max Huber ist abwesend.", "Ohne „Abwesenheitsgründe sehen“ ohne Art.");
 
         var week = await office.GetFromJsonAsync<PlanningRange>("/api/v1/planning/range?from=2026-11-02&to=2026-11-08", TestJson.Options, Ct);
         week!.Assignments.Count.ShouldBe(3);

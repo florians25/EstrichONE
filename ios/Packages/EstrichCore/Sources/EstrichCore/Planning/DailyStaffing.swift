@@ -319,7 +319,8 @@ public enum DailyStaffing {
             case .free: return "Frei"
             case .assigned: return assigned ?? "Eingeteilt"
             case .absent:
-                let note = absence.map { $0.isEmpty ? "Abwesend" : ($0.hasPrefix("Termin") ? $0 : "Abwesend: \($0)") } ?? "Abwesend"
+                // Ohne Recht „Abwesenheitsgründe sehen“ liefert der Server nur „Abwesend“ (keine Art).
+                let note = absence.map { $0.isEmpty || $0.lowercased() == "abwesend" ? "Abwesend" : ($0.hasPrefix("Termin") ? $0 : "Abwesend: \($0)") } ?? "Abwesend"
                 return [note, assigned].compactMap { $0 }.joined(separator: ", ")
             }
         }

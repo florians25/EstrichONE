@@ -81,9 +81,10 @@ internal static class PlanningEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.PlanningManage);
 
         planning.MapPut("/absences/{id:guid}", SaveAbsenceAsync).WithName("SaveAbsence")
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.PlanningManage);
+            .WithSummary("Abwesenheit eintragen oder ändern; eine fremde Abwesenheit, deren Art der Benutzer nicht sehen darf, nur mit dem Recht dazu")
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.PlanningManage);
         planning.MapDelete("/absences/{id:guid}", DeleteAbsenceAsync).WithName("DeleteAbsence")
-            .ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.PlanningManage);
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).RequirePermission(Permissions.PlanningManage);
 
         planning.MapGet("/range", RangeAsync).WithName("GetPlanningRange")
             .WithSummary("Einsätze und Abwesenheiten von–bis (höchstens 62 Tage), mit Konflikthinweisen")
@@ -199,8 +200,15 @@ internal static class PlanningEndpoints
         }
     }
 
+    /// <summary>
+    /// Eine fremde Abwesenheit, deren Art der Benutzer nicht sehen darf, darf er weder ändern noch löschen: Er sähe nur „Abwesend“ und würde
+    /// die tatsächliche Art beim Speichern überschreiben.
+    /// </summary>
+    private static ProblemHttpResult HiddenReason() => TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Keine Berechtigung",
+        detail: "Diese Abwesenheit kann nur ändern, wer die Abwesenheitsgründe sehen darf.", extensions: new Dictionary<string, object?> { ["code"] = "ABSENCE_REASON_HIDDEN" });
+
     private static async Task<Results<Ok<AbsenceView>, ProblemHttpResult>> SaveAbsenceAsync(
-        Guid id, SaveAbsenceRequest request, EstrichOneDbContext db, CancellationToken cancellationToken)
+        Guid id, SaveAbsenceRequest request, EstrichOneDbContext db, HrService hr, CancellationToken cancellationToken)
     {
         var user = await db.Set<User>().AsNoTracking().SingleOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
         if (user is null)
@@ -221,6 +229,11 @@ internal static class PlanningEndpoints
             var existing = await db.Set<Absence>().SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
             if (existing is not null)
             {
+                if (!(await hr.VisibilityAsync(cancellationToken)).MaySee(existing.UserId, existing.Kind))
+                {
+                    return HiddenReason();
+                }
+
                 db.Remove(existing);
             }
 
@@ -235,8 +248,14 @@ internal static class PlanningEndpoints
         }
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAbsenceAsync(Guid id, EstrichOneDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAbsenceAsync(Guid id, EstrichOneDbContext db, HrService hr, CancellationToken cancellationToken)
     {
+        if (await db.Set<Absence>().AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, cancellationToken) is { } existing
+            && !(await hr.VisibilityAsync(cancellationToken)).MaySee(existing.UserId, existing.Kind))
+        {
+            return HiddenReason();
+        }
+
         var deleted = await db.Set<Absence>().Where(a => a.Id == id).ExecuteDeleteAsync(cancellationToken);
         return deleted == 0 ? NotFound("Abwesenheit nicht gefunden") : TypedResults.NoContent();
     }
