@@ -115,7 +115,14 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
 
         using var report = await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/diary/report.pdf?from=2026-12-08&to=2026-12-08&store=true", UriKind.Relative), Ct);
         report.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var text = PdfText.Of(await report.Content.ReadAsByteArrayAsync(Ct), "bautagebuch-tag");
+        var reportPdf = await report.Content.ReadAsByteArrayAsync(Ct);
+        var text = PdfText.Of(reportPdf, "bautagebuch-tag");
+        // ERP-Formularstil wie das Bauakte-PDF: durchgehend die Formularschrift Liberation Sans.
+        using (var layout = UglyToad.PdfPig.PdfDocument.Open(reportPdf))
+        {
+            layout.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation Sans", StringComparison.Ordinal));
+        }
+
         text.ShouldContain("Bautagebuch");
         text.ShouldContain("Personal vor Ort");
         text.ShouldContain("Ausgeführte Leistungen");

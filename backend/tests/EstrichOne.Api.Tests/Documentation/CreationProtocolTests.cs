@@ -121,12 +121,7 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         put.StatusCode.ShouldBe(HttpStatusCode.OK, await put.Content.ReadAsStringAsync(Ct));
     }
 
-    private static string Text(byte[] pdf)
-    {
-        using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        return System.Text.RegularExpressions.Regex.Replace(string.Join(' ', document.GetPages().Select(p =>
-            UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(p))).Replace("­", string.Empty, StringComparison.Ordinal), @"\s+", " ");
-    }
+    private static string Text(byte[] pdf) => PdfText.Flow(pdf);
 
     private static int Images(byte[] pdf)
     {
@@ -260,6 +255,11 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         text.LastIndexOf("Fotos zum Mischplatz", StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf("Bemerkungen", StringComparison.Ordinal));
         text.ShouldNotContain("Erfassung");
         Images(pdf).ShouldBeGreaterThan(0);
+
+        // ERP-Formularstil wie das Bauakte-PDF: Belegkopf mit Titel, Seitenzahl und hervorgehobener Nummer, durchgehend Liberation Sans.
+        text.ShouldContain("Anlageprotokoll Seite 1 von");
+        text.ShouldContain("Bauvorhaben EFH Beispiel, Neubau mit Garage Angaben, die bei der Anlage der Bauakte erfasst wurden.");
+        document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation Sans", StringComparison.Ordinal));
     }
 
     [Fact]

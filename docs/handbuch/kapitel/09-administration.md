@@ -318,7 +318,8 @@ Seite beginnt mit einer feinen Linie und einem kleinen Quadrat in der Akzentfarb
 Mit **Logo rechts oben** steht das Logo wie auf einem Briefbogen rechts; im Kopf der Bauakte rückt der Informationsblock
 dann nach links.
 
-**Formulare im ERP-Stil.** Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung
+**Formulare im ERP-Stil.** Bauakte-PDF, Anlageprotokoll, Erstbegehungsprotokoll, Bautagebuch-Bericht und
+Behinderungsprotokoll, Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung
 und die Briefe an Externe verwenden die Formularschrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten und
 Ränder von 12 mm. Ihre Fußzeile steht im Satzspiegel des Inhalts unter einer dünnen Linie: links die Angaben aus den
 Stammdaten (Firmenname fett mit Anschrift, Kontakt, Steuerdaten, Bankverbindung, **Handelsregister** und

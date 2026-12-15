@@ -13,7 +13,7 @@ namespace EstrichOne.Api.Tests.Documentation;
 
 /// <summary>
 /// Ausdrucke im ERP-Stil: Kundenschreiben, Erstbegehungsprotokoll, Arbeitsplan, Abnahmeprotokoll und Onboarding-Unterlagen mit Belegtitel,
-/// Inhalt und durchgehend der eingebetteten Hausschrift (IBM Plex Sans; IBM Plex Mono nur für Zugangsdaten), Formulare in Liberation Sans.
+/// Inhalt und durchgehend der Formularschrift Liberation Sans (IBM Plex Mono nur für Zugangsdaten).
 /// </summary>
 public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
 {
@@ -68,7 +68,7 @@ public sealed class PrintoutTests(PostgresFixture postgres) : IAsyncLifetime
             bauakteId = bauakte, kind = "initialInspection", checks = new Dictionary<string, string> { ["substrate"] = "ok", ["edgeInsulation"] = "notOk" },
             remarks = "Randdämmstreifen fehlen im Bad.",
         }))).Results.ShouldHaveSingleItem().Status.ShouldBe(SyncOperationStatus.Applied);
-        var inspection = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/bauakten/{bauakte}/initial-inspection.pdf", UriKind.Relative), Ct), "erstbegehung");
+        var inspection = Text(await office.GetByteArrayAsync(new Uri($"/api/v1/bauakten/{bauakte}/initial-inspection.pdf", UriKind.Relative), Ct), "erstbegehung", form: true);
         foreach (var expected in new[] { "Erstbegehung", "Prüfpunkt", "in Ordnung", "Mangel", "Randdämmstreifen fehlen im Bad." })
         {
             inspection.ShouldContain(expected);

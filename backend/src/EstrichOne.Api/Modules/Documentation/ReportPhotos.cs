@@ -120,45 +120,58 @@ public sealed partial class ReportPhotos
         : $"{seconds / 60}:{seconds % 60:00}";
 
     /// <summary>
-    /// Raster mit 1 bis 3 Spalten wie ein Kontaktbogen: je Fotozeile eine Bildzeile (Bilder unten bündig auf einer gemeinsamen Linie, links
-    /// in ihrer Spalte) und darunter eine Zeile mit den Bildunterschriften, die so über die ganze Reihe auf gleicher Höhe beginnen. Bild- und
-    /// Unterschriftszeile bleiben zusammen; MigraDoc teilt keine Tabellenzeile über einen Seitenumbruch, und die Bildhöhe ist so begrenzt,
-    /// dass zwei Reihen auf eine Seite passen.
+    /// Fotoraster im ERP-Formularstil als Kasten des laufenden Blocks (<paramref name="sheet"/>, Titelleiste des Blocks darüber): 1 bis 3
+    /// Spalten, durch Linien getrennt; je Fotozeile eine Bildzeile (Bilder unten bündig auf einer gemeinsamen Linie) und darunter die
+    /// Bildunterschriften (Titel fett, Angaben darunter), die so über die ganze Reihe auf gleicher Höhe beginnen. Bild- und Unterschriftszeile
+    /// bleiben zusammen; die Bildhöhe ist so begrenzt, dass zwei Reihen auf eine Seite passen. Nicht lesbare Fotos und Videos als Hinweisfeld.
     /// </summary>
-    public static void AddGrid(Section section, double width, int columns, IReadOnlyList<ReportPhoto> photos)
+    public static void AddGrid(PdfErpSheet sheet, int columns, IReadOnlyList<ReportPhoto> photos)
     {
-        columns = Math.Clamp(columns, 1, 3);
-        const double gap = 0.5;
-        var column = (width - gap * (columns - 1)) / columns;
-        var maxHeight = columns switch { 1 => 12.0, 2 => 8.4, _ => 5.6 };
-        var grid = section.AddTable();
-        grid.Borders.Visible = false;
-        grid.LeftPadding = 0;
-        grid.RightPadding = 0;
-        for (var i = 0; i < columns; i++)
+        if (photos.Count == 0)
         {
-            if (i > 0)
-            {
-                grid.AddColumn(Unit.FromCentimeter(gap));
-            }
-
-            grid.AddColumn(Unit.FromCentimeter(column));
+            return;
         }
 
+        columns = Math.Clamp(columns, 1, 3);
+        const double padding = 0.2;
+        var column = sheet.Width / columns;
+        var inner = column - (2 * padding);
+        var maxHeight = columns switch { 1 => 11.5, 2 => 8.0, _ => 5.4 };
+        var (grid, top) = sheet.Begin([.. Enumerable.Range(0, columns).Select(_ => new PdfErp.Column(string.Empty, column))]);
+        grid.LeftPadding = Unit.FromCentimeter(padding);
+        grid.RightPadding = Unit.FromCentimeter(padding);
         for (var start = 0; start < photos.Count; start += columns)
         {
             var pictures = grid.AddRow();
-            pictures.TopPadding = Unit.FromPoint(start == 0 ? 2 : 14);
+            pictures.TopPadding = Unit.FromCentimeter(padding);
             pictures.BottomPadding = 0;
             pictures.VerticalAlignment = VerticalAlignment.Bottom;
             pictures.KeepWith = 1;
+            PdfErp.FrameRow(pictures, columns, top && start == 0);
+            if (start > 0)
+            {
+                pictures.Borders.Top.Width = PdfErp.Hair;
+                pictures.Borders.Top.Color = PdfErp.Grid;
+            }
+
             var captions = grid.AddRow();
-            captions.TopPadding = Unit.FromPoint(5);
-            captions.BottomPadding = 0;
+            captions.TopPadding = Unit.FromPoint(4);
+            captions.BottomPadding = Unit.FromCentimeter(padding);
             captions.VerticalAlignment = VerticalAlignment.Top;
+            PdfErp.FrameRow(captions, columns);
+            // Trennlinien nur zwischen belegten Spalten; eine angefangene letzte Reihe bleibt rechts offen.
+            for (var c = 1; c < Math.Min(columns, photos.Count - start); c++)
+            {
+                foreach (var row in new[] { pictures, captions })
+                {
+                    row.Cells[c].Borders.Left.Width = PdfErp.Frame;
+                    row.Cells[c].Borders.Left.Color = PdfErp.Ink;
+                }
+            }
+
             for (var index = start; index < Math.Min(start + columns, photos.Count); index++)
             {
-                var at = (index - start) * 2;
+                var at = index - start;
                 var photo = photos[index];
                 if (photo.Image.Image is { } image)
                 {
@@ -167,16 +180,16 @@ public sealed partial class ReportPhotos
                     holder.Format.SpaceBefore = 0;
                     holder.Format.SpaceAfter = 0;
                     holder.Format.LineSpacingRule = LineSpacingRule.Single;
-                    PdfImages.Add(holder, image, column, maxHeight);
+                    PdfImages.Add(holder, image, inner, maxHeight);
                 }
                 else
                 {
-                    AddPlaceholder(pictures.Cells[at], column, Math.Min(maxHeight, column * 0.75), photo.Image.Hint ?? PdfImages.UnreadableHint);
+                    AddPlaceholder(pictures.Cells[at], inner, Math.Min(maxHeight, inner * 0.75), photo.Image.Hint ?? PdfImages.UnreadableHint);
                 }
 
                 var cell = captions.Cells[at];
                 var title = cell.AddParagraph(photo.Title);
-                title.Format.Font.Size = PdfForm.Body;
+                title.Format.Font.Size = PdfErp.Body;
                 title.Format.Font.Bold = true;
                 title.Format.SpaceAfter = Unit.FromPoint(1);
                 title.Format.LineSpacingRule = LineSpacingRule.Single;
@@ -184,8 +197,7 @@ public sealed partial class ReportPhotos
                 if (lines.Count > 0)
                 {
                     var details = cell.AddParagraph();
-                    details.Format.Font.Size = PdfForm.Small;
-                    details.Format.Font.Color = PdfReport.Muted;
+                    details.Format.Font.Size = PdfErp.Small + 0.5;
                     details.Format.SpaceAfter = 0;
                     for (var i = 0; i < lines.Count; i++)
                     {
@@ -194,30 +206,33 @@ public sealed partial class ReportPhotos
                             details.AddLineBreak();
                         }
 
-                        details.AddText(PdfReport.Breakable(lines[i], column));
+                        details.AddText(PdfReport.Breakable(lines[i], inner));
                     }
                 }
             }
         }
+
+        var last = grid.Rows[grid.Rows.Count - 1];
+        last.Borders.Bottom.Width = PdfErp.Frame;
+        last.Borders.Bottom.Color = PdfErp.Ink;
     }
 
-    /// <summary>Graues Hinweisfeld in Bildgröße (MigraDoc kann keine Tabellen in Zellen, daher ein Textrahmen).</summary>
+    /// <summary>Hellgraues Hinweisfeld in Bildgröße mit feinem Rahmen (MigraDoc kann keine Tabellen in Zellen, daher ein Textrahmen).</summary>
     private static void AddPlaceholder(Cell cell, double width, double height, string hint)
     {
         var frame = cell.AddTextFrame();
         frame.Width = Unit.FromCentimeter(width);
         frame.Height = Unit.FromCentimeter(height);
-        frame.FillFormat.Color = PdfReport.Shade;
-        frame.LineFormat.Color = PdfReport.Line;
-        frame.LineFormat.Width = 0.5;
+        frame.FillFormat.Color = PdfErp.Zebra;
+        frame.LineFormat.Color = PdfErp.Grid;
+        frame.LineFormat.Width = PdfErp.Hair;
         frame.MarginLeft = Unit.FromCentimeter(0.5);
         frame.MarginRight = Unit.FromCentimeter(0.5);
         frame.MarginTop = Unit.FromCentimeter(Math.Max(0.3, height / 2 - 0.7));
         frame.WrapFormat.Style = MigraDoc.DocumentObjectModel.Shapes.WrapStyle.TopBottom;
         var text = frame.AddParagraph(hint);
         text.Format.Alignment = ParagraphAlignment.Center;
-        text.Format.Font.Size = PdfForm.Small;
-        text.Format.Font.Color = PdfReport.Muted;
+        text.Format.Font.Size = PdfErp.Small + 0.5;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Foto {FileId} für das PDF nicht verfügbar: {Reason}")]

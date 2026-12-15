@@ -13,15 +13,18 @@ using MigraDoc.DocumentObjectModel;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using static EstrichOne.Api.Infrastructure.Pdf.PdfForm;
 using static EstrichOne.Api.Infrastructure.Pdf.PdfReport;
+using Column = EstrichOne.Api.Infrastructure.Pdf.PdfErp.Column;
+using Field = EstrichOne.Api.Infrastructure.Pdf.PdfErp.Meta;
+using R = MigraDoc.DocumentObjectModel.ParagraphAlignment;
 
 namespace EstrichOne.Api.Modules.Documentation;
 
 /// <summary>
-/// Bauakte als PDF (Server, MigraDoc) im Belegstil: erste Seite mit Titel, Informationsblock und dem Block „Basisdaten“ (alle Stammdaten der
-/// Bauakte, die der Benutzer sehen darf), danach Räume und Flächen, Bautagebuch,
-/// Prüfungen (Erstbegehung, CM-Messung/Belegreife), Aufgaben und Mängel sowie Fotodokumentation mit Beschriftung.
+/// Bauakte als PDF (Server, MigraDoc) im ERP-Formularstil (<see cref="PdfErp"/>, <see cref="PdfErpSheet"/>): Belegkopf mit Logo und Angaben,
+/// auf Seite 1 die Basisdaten (alle Stammdaten der Bauakte, die der Benutzer sehen darf) mit Steckbrief und direkt darunter den Kennwerten,
+/// danach Räume und Flächen, Bautagebuch, Prüfungen (Erstbegehung, CM-Messung/Belegreife), Aufgaben und Mängel sowie Fotodokumentation mit
+/// Beschriftung. Jeder Abschnitt ist ein gerahmter Kasten mit grauer Titelleiste; Fußzeile mit den Firmendaten aus den Einstellungen.
 /// </summary>
 internal static class BauakteReportEndpoints
 {
@@ -95,9 +98,16 @@ internal sealed class BauakteReportBuilder(
         var label = inspectionId is null
             ? $"Bauakte {info.Number ?? "(ohne Nummer)"}: {info.Title}"
             : $"Erstbegehungsprotokoll {info.Number ?? ""}: {info.Title}";
-        var (document, section) = Create(label, title, pdfCompany);
-        DecorateSheet(section, pdfCompany, title, [("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer"), ("Datum", Date(Today(clock)))]);
-        var width = Usable(section);
+        var printed = clock.GetUtcNow();
+        var (document, section) = PdfErp.Create(label, title, pdfCompany, printedAt: printed);
+        PdfErp.Head(section, pdfCompany, title,
+        [
+            new("Erstellt am", PdfReport.DateTime(printed)),
+            new("Umfang", inspectionId is not null ? null : parts.SetEquals(AllParts) && from is null && to is null ? "vollständig" : "Auszug"),
+        ],
+        [new("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer", Highlight: true), new("Datum", Date(Today(clock)))],
+        [new("Bauvorhaben", info.Title)]);
+        var sheet = new PdfErpSheet(section);
 
         var diary = parts.Contains("tagebuch")
             ? await db.Set<DiaryEntry>().AsNoTracking().Where(d => d.BauakteId == bauakteId && (from == null || d.Day >= from) && (to == null || d.Day <= to)).OrderBy(d => d.Day).ThenBy(d => d.CreatedAt).ToListAsync(cancellationToken)
@@ -134,14 +144,14 @@ internal sealed class BauakteReportBuilder(
         var content = string.Join("\n",
             diary.Count == 1 ? "1 Tagesbericht" : $"{diary.Count} Tagesberichte", inspections.Count == 1 ? "1 Prüfung" : $"{inspections.Count} Prüfungen",
             $"{workCount} Aufgaben und Mängel", photoCount == 1 ? "1 Foto" : $"{photoCount} Fotos") + (videoCount > 0 ? $"\n{videoCount} {(videoCount == 1 ? "Video" : "Videos")}" : string.Empty);
-        PdfForm.Title(section, width, info.Title);
         if (baseData)
         {
-            (await BaseDataAsync(info, cancellationToken)).Render(section, width, content);
+            (await BaseDataAsync(info, cancellationToken)).Render(sheet, content);
         }
         else
         {
-            AddFields(section, width,
+            sheet.Block("Eckdaten");
+            sheet.Fields(
             [
                 new("Status", BauaktePhases.Name(info.Phase)), new("Zuständig", info.ResponsibleName),
                 new("Baustelle", Address(info.Street, info.PostalCode, info.City, "\n")),
@@ -154,47 +164,44 @@ internal sealed class BauakteReportBuilder(
         if (baseData && parts.Overlaps(["raeume", "tagebuch", "pruefungen", "maengel"]))
         {
             // Klare Trennung: die Dokumentation beginnt auf einer neuen Seite.
+            sheet.End();
             section.AddPageBreak();
-            var heading = section.AddParagraph("Dokumentation der Bauakte", StyleNames.Heading1);
-            heading.Format.Font.Size = PdfForm.Large;
-            heading.Format.Borders.Bottom.Visible = false;
-            heading.Format.SpaceBefore = 0;
-            heading.Format.SpaceAfter = 0;
+            sheet.Heading("Dokumentation der Bauakte");
         }
 
         if (parts.Contains("raeume"))
         {
-            SectionHead(section, "Räume und Flächen");
+            sheet.Block("Räume und Flächen");
             if (info.Rooms.Count == 0)
             {
-                Note(section, "Keine Räume erfasst.");
+                sheet.Note("Keine Räume erfasst.");
             }
             else
             {
-                var table = AddPositions(section, new("Raum", 3.9), new("Geschoss", 1.4), new("Fläche", 2.5, true), new("Estrich", 2.7),
-                    new("Dicke", 1.3, true), new("Dämmung", 1.6, true), new("Heizung", 1.6), new("Status", 1.5));
+                var table = sheet.Table(sheet.Columns(("Raum", 3.9, R.Left), ("Geschoss", 1.5, R.Left), ("Fläche", 2.3, R.Right), ("Estrich", 2.7, R.Left),
+                    ("Dicke", 1.4, R.Right), ("Dämmung", 1.7, R.Right), ("Heizung", 1.5, R.Left), ("Status", 1.5, R.Left)));
                 foreach (var r in info.Rooms)
                 {
-                    AddPosition(table, r.Name, r.Floor, r.AreaSquareMeters is { } a ? $"{Number(a)} m²" : null, r.ScreedType,
+                    PdfErp.Line(table, r.Name, r.Floor, r.AreaSquareMeters is { } a ? $"{Number(a)} m²" : null, r.ScreedType,
                         r.ThicknessMillimeters is { } t ? $"{t} mm" : null, r.InsulationMillimeters is { } i ? $"{i} mm" : null,
                         r.UnderfloorHeating ? "ja" : "nein", r.Status);
                 }
 
-                AddSum(table, $"Summe ({info.Rooms.Count} {(info.Rooms.Count == 1 ? "Raum" : "Räume")})", null, $"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m²");
-                Space(section, 2);
+                PdfErp.Total(table, $"Summe ({info.Rooms.Count} {(info.Rooms.Count == 1 ? "Raum" : "Räume")})", null, $"{Number(info.Rooms.Sum(r => r.AreaSquareMeters ?? 0))} m²");
+                sheet.Close(table);
             }
         }
 
         if (parts.Contains("tagebuch"))
         {
-            SectionHead(section, "Bautagebuch");
+            sheet.Block("Bautagebuch");
             if (diary.Count == 0)
             {
-                Note(section, "Keine Einträge.");
+                sheet.Note("Keine Einträge.");
             }
             else
             {
-                var table = AddPositions(section, new("Datum", 2.8), new("Angaben", 3.6), new("Eintrag", 10.1));
+                var table = sheet.Table(sheet.Columns(("Datum", 2.8, R.Left), ("Angaben", 3.6, R.Left), ("Eintrag", 10.1, R.Left)));
                 foreach (var entry in diary)
                 {
                     var details = string.Join("\n", new[]
@@ -205,44 +212,44 @@ internal sealed class BauakteReportBuilder(
                         entry.WorkersPresent is { } n ? $"{n} anwesend" : null,
                         entry.Crew, names.GetValueOrDefault(entry.AuthorUserId),
                     }.Where(v => !string.IsNullOrWhiteSpace(v)));
-                    var row = AddPosition(table, entry.Day.ToString("ddd dd.MM.yyyy", German), details, entry.Text);
-                    await AddDiaryMediaAsync(row.Cells[2], table.Columns[2].Width.Centimeter - 0.2, entry, diaryMedia, cancellationToken);
+                    var row = PdfErp.Line(table, entry.Day.ToString("ddd dd.MM.yyyy", German), details, entry.Text);
+                    await AddDiaryMediaAsync(row.Cells[2], table.Columns[2].Width.Centimeter - 0.25, entry, diaryMedia, cancellationToken);
                 }
 
-                Close(section, table);
+                sheet.Close(table);
             }
         }
 
         if (parts.Contains("pruefungen"))
         {
-            SectionHead(section, "Prüfungen");
+            sheet.Block("Prüfungen");
             var initial = inspections.Where(i => i.Kind == InspectionKind.InitialInspection).ToList();
             var cm = inspections.Where(i => i.Kind == InspectionKind.CmMeasurement).ToList();
             if (info.InitialInspectionWaiver is { } waiver && initial.Count == 0)
             {
-                AddFields(section, width,
+                sheet.Fields(
                 [
                     new("Erstbegehung", "nicht erforderlich"), new("Vermerkt", string.Join(", ", new[] { waiver.ByName, waiver.At is { } at ? PdfReport.DateTime(at) : null }
                         .Where(v => !string.IsNullOrWhiteSpace(v)))),
                     new("Begründung", waiver.Reason),
-                ], columns: 1);
+                ]);
             }
             else if (inspections.Count == 0)
             {
-                Note(section, "Keine Prüfungen erfasst.");
+                sheet.Note("Keine Prüfungen erfasst.");
             }
 
             foreach (var i in initial)
             {
-                SubHead(section, $"Erstbegehung am {PdfReport.DateTime(i.PerformedAt)}, {names.GetValueOrDefault(i.PerformedByUserId) ?? "?"}"
+                sheet.Sub($"Erstbegehung am {PdfReport.DateTime(i.PerformedAt)}, {names.GetValueOrDefault(i.PerformedByUserId) ?? "?"}"
                     + (i.CorrectsInspectionId is null ? string.Empty : ", Korrektur"));
                 if (i.NotRequired)
                 {
-                    AddFields(section, width, [new("Nicht notwendig", i.Remarks ?? "ja"), new("Notizen", i.Notes)], columns: 1);
+                    sheet.Fields([new("Nicht notwendig", i.Remarks ?? "ja"), new("Notizen", i.Notes)], columns: 1);
                     continue;
                 }
 
-                var table = AddPositions(section, new("Prüfpunkt", 7.6), new("Ergebnis", 2.4), new("Bemerkung", 6.5));
+                var table = sheet.Table(sheet.Columns(("Prüfpunkt", 7.6, R.Left), ("Ergebnis", 2.4, R.Left), ("Bemerkung", 6.5, R.Left)));
                 // Prüfpunkte in der Reihenfolge des Formulars (Stammdaten), ältere Punkte mit ihren festen Bezeichnungen.
                 var schemaFields = await forms.FieldsAsync(FormSchemaKeys.Erstbegehung, cancellationToken);
                 var titles = schemaFields.Where(f => f.Type == "check").Select(f => (f.Key, f.Label))
@@ -251,7 +258,7 @@ internal sealed class BauakteReportBuilder(
                 {
                     if (i.Checks.TryGetValue(key, out var result))
                     {
-                        var row = AddPosition(table, text, result switch { CheckResult.Ok => "in Ordnung", CheckResult.NotOk => "Mangel", _ => "entfällt" },
+                        var row = PdfErp.Line(table, text, result switch { CheckResult.Ok => "in Ordnung", CheckResult.NotOk => "Mangel", _ => "entfällt" },
                             i.CheckRemarks.GetValueOrDefault(key));
                         if (result == CheckResult.NotOk)
                         {
@@ -260,11 +267,11 @@ internal sealed class BauakteReportBuilder(
                     }
                 }
 
-                Close(section, table);
+                sheet.Close(table);
                 if (i.Values.Count > 0)
                 {
                     var lists = await valueLists.GetAllAsync(cancellationToken);
-                    var values = AddPositions(section, new("Angabe", 7.6), new("Wert", 8.9));
+                    var values = sheet.Table(sheet.Columns(("Angabe", 7.6, R.Left), ("Wert", 8.9, R.Left)));
                     foreach (var f in schemaFields.Where(f => f.Type != "check" && i.Values.ContainsKey(f.Key))
                         .Concat(i.Values.Keys.Where(k => schemaFields.All(f => f.Key != k)).Select(k => new FormFieldInfo(k, k, "text", null, null))))
                     {
@@ -276,23 +283,23 @@ internal sealed class BauakteReportBuilder(
                             System.Text.Json.JsonValueKind.Number => $"{v.GetDecimal().ToString("0.##", PdfReport.German)}{(f.Unit is null ? "" : $" {f.Unit}")}",
                             _ => f.List is not null && lists.TryGetValue(f.List, out var l) ? l.FirstOrDefault(e => e.Key == v.GetString())?.Label ?? v.GetString() ?? "" : v.GetString() ?? "",
                         };
-                        AddPosition(values, f.Label, text);
+                        PdfErp.Line(values, f.Label, text);
                     }
 
-                    Close(section, values);
+                    sheet.Close(values);
                 }
 
-                AddFields(section, width, [new("Bemerkungen", i.Remarks), new("Notizen", i.Notes)], columns: 1);
+                sheet.Fields([new("Bemerkungen", i.Remarks), new("Notizen", i.Notes)], columns: 1);
             }
 
             if (cm.Count > 0)
             {
-                SubHead(section, "CM-Messungen (Belegreife)");
-                var table = AddPositions(section, new("Datum", 3.4), new("Messort", 2.5), new("Estrich", 3.6), new("Messwert", 2.0, true),
-                    new("Grenzwert", 2.0, true), new("Ergebnis", 3.0));
+                sheet.Sub("CM-Messungen (Belegreife)");
+                var table = sheet.Table(sheet.Columns(("Datum", 3.4, R.Left), ("Messort", 2.5, R.Left), ("Estrich", 3.6, R.Left), ("Messwert", 2.0, R.Right),
+                    ("Grenzwert", 2.0, R.Right), ("Ergebnis", 3.0, R.Left)));
                 foreach (var i in cm)
                 {
-                    var row = AddPosition(table, PdfReport.DateTime(i.PerformedAt), i.Location,
+                    var row = PdfErp.Line(table, PdfReport.DateTime(i.PerformedAt), i.Location,
                         string.Join("\n", new[]
                         {
                             i.Binder == ScreedBinderKind.Cement ? "Zement (CT)" : "Calciumsulfat (CA)",
@@ -303,39 +310,40 @@ internal sealed class BauakteReportBuilder(
                     row.Cells[5].Format.Font.Bold = true;
                 }
 
-                Close(section, table);
+                sheet.Close(table);
             }
         }
 
         if (parts.Contains("maengel"))
         {
-            SectionHead(section, "Aufgaben und Mängel");
+            sheet.Block("Aufgaben und Mängel");
             if (workItems.Count == 0)
             {
-                Note(section, "Keine Aufgaben oder Mängel.");
+                sheet.Note("Keine Aufgaben oder Mängel.");
             }
             else
             {
-                var table = AddPositions(section, new("Art", 1.7), new("Bezeichnung", 7.2), new("Fällig", 2.2), new("Zuständig", 3.0), new("Status", 2.4));
+                var table = sheet.Table(sheet.Columns(("Art", 1.7, R.Left), ("Bezeichnung", 7.2, R.Left), ("Fällig", 2.2, R.Left), ("Zuständig", 3.0, R.Left),
+                    ("Status", 2.4, R.Left)));
                 foreach (var w in workItems)
                 {
-                    AddPosition(table, w.IsDefect ? "Mangel" : "Aufgabe", string.IsNullOrWhiteSpace(w.Description) ? w.Title : $"{w.Title}\n{w.Description}",
+                    PdfErp.Line(table, w.IsDefect ? "Mangel" : "Aufgabe", string.IsNullOrWhiteSpace(w.Description) ? w.Title : $"{w.Title}\n{w.Description}",
                         w.DueDate is null ? null : Date(w.DueDate), w.AssigneeName,
                         w.CompletedAt is { } done ? $"{w.Status}\n{PdfReport.Date(DateOnly.FromDateTime(done.Date))}" : w.Status);
                 }
 
                 var defects = workItems.Count(w => w.IsDefect);
-                AddSum(table, "Summe", $"{defects} {(defects == 1 ? "Mangel" : "Mängel")}, {workItems.Count - defects} {(workItems.Count - defects == 1 ? "Aufgabe" : "Aufgaben")}, "
+                PdfErp.Total(table, "Summe", $"{defects} {(defects == 1 ? "Mangel" : "Mängel")}, {workItems.Count - defects} {(workItems.Count - defects == 1 ? "Aufgabe" : "Aufgaben")}, "
                     + $"davon {workItems.Count(w => w.IsOpen)} offen");
-                Space(section, 2);
+                sheet.Close(table);
             }
         }
 
         if (parts.Contains("fotos") && photos.Count > 0)
         {
+            sheet.End();
             section.AddPageBreak();
-            var head = SectionHead(section, "Fotodokumentation");
-            head.Format.SpaceBefore = 0;
+            sheet.Block("Fotodokumentation");
             var entries = new List<ReportPhoto>(photos.Count);
             for (var index = 0; index < photos.Count; index++)
             {
@@ -352,8 +360,10 @@ internal sealed class BauakteReportBuilder(
                     ]));
             }
 
-            ReportPhotos.AddGrid(section, width, (await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow, entries);
+            ReportPhotos.AddGrid(sheet, (await settings.GetAsync(cancellationToken)).Pdf.PhotosPerRow, entries);
         }
+
+        sheet.End();
 
         if (inspectionId is null)
         {
@@ -362,14 +372,15 @@ internal sealed class BauakteReportBuilder(
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        PdfErp.UseFormFont(document);
         var pdf = Render(document);
         var name = SafeName($"Bauakte {info.Number ?? string.Empty} {info.Title}".Trim());
         return (pdf, $"{name} ({clock.GetUtcNow():yyyy-MM-dd}).pdf");
     }
 
     /// <summary>
-    /// Anlageprotokoll (<see cref="CreationProtocolJob"/>): die bei der Anlage erfassten Angaben im Stil des Bauakte-PDFs, mit Briefkopf und
-    /// Logo auf Seite 1. Unabhängig vom angemeldeten Benutzer, daher auch im Hintergrund nutzbar; ohne Protokolleintrag „Bericht gedruckt“.
+    /// Anlageprotokoll (<see cref="CreationProtocolJob"/>): die bei der Anlage erfassten Angaben im ERP-Formularstil wie das Bauakte-PDF, mit
+    /// Belegkopf und Logo auf Seite 1. Unabhängig vom angemeldeten Benutzer, daher auch im Hintergrund nutzbar; ohne Protokolleintrag „Bericht gedruckt“.
     /// </summary>
     /// <returns><c>null</c>, wenn die Bauakte nicht (mehr) existiert; sonst PDF, Dateiname und die eingeflossenen Fotos zum Mischplatz.</returns>
     public async Task<(byte[] Pdf, string FileName, IReadOnlyList<Guid> PhotoIds)?> BuildCreationProtocolAsync(Guid bauakteId, CancellationToken cancellationToken)
@@ -383,13 +394,19 @@ internal sealed class BauakteReportBuilder(
         const string title = "Anlageprotokoll";
         var created = TimeZoneInfo.ConvertTime(info.CreatedAt, Berlin);
         var pdfCompany = await branding.GetAsync(cancellationToken);
-        var (document, section) = Create($"{title} {info.Number ?? string.Empty}: {info.Title}", title, pdfCompany);
-        DecorateSheet(section, pdfCompany, title, [("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer"), ("Angelegt am", Date(DateOnly.FromDateTime(created.DateTime)))]);
-        var width = Usable(section);
-        PdfForm.Title(section, width, info.Title);
-        Note(section, $"Angaben, die bei der Anlage der Bauakte erfasst wurden. Protokoll erstellt am {PdfReport.DateTime(clock.GetUtcNow())} Uhr.");
+        var printed = clock.GetUtcNow();
+        var (document, section) = PdfErp.Create($"{title} {info.Number ?? string.Empty}: {info.Title}", title, pdfCompany, printedAt: printed);
+        PdfErp.Head(section, pdfCompany, title,
+        [new("Erstellt am", PdfReport.DateTime(printed)), new("Angelegt von", info.CreatedByName)],
+        [new("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer", Highlight: true), new("Angelegt am", Date(DateOnly.FromDateTime(created.DateTime)))],
+        [new("Bauvorhaben", info.Title)]);
+        var note = section.AddParagraph($"Angaben, die bei der Anlage der Bauakte erfasst wurden. Protokoll erstellt am {PdfReport.DateTime(printed)} Uhr.");
+        note.Format.SpaceAfter = Unit.FromPoint(8);
+        var sheet = new PdfErpSheet(section);
         var (render, photoIds) = await BaseDataAsync(info, cancellationToken, creation: true);
-        render(section, width, null);
+        render(sheet, null);
+        sheet.End();
+        PdfErp.UseFormFont(document);
         var day = created.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         return (Render(document), SafeName($"{title} {info.Number ?? string.Empty} {day}".Replace("  ", " ", StringComparison.Ordinal)) + ".pdf", photoIds);
     }
@@ -461,7 +478,7 @@ internal sealed class BauakteReportBuilder(
         {
             var note = cell.AddParagraph();
             note.Format.SpaceBefore = Unit.FromPoint(shown > 0 ? 2 : 4);
-            note.Format.Font.Size = Small;
+            note.Format.Font.Size = PdfErp.Small;
             for (var i = 0; i < lines.Count; i++)
             {
                 if (i > 0)
@@ -491,7 +508,7 @@ internal sealed class BauakteReportBuilder(
     /// im Steckbrief, Bemerkungen nur mit Inhalt, die Fotos zum Mischplatz erscheinen zum Schluss groß mit Beschriftung.
     /// </param>
     /// <returns>Ausgabe und die IDs der vollständig hochgeladenen Fotos zum Mischplatz, die eingeflossen sind.</returns>
-    private async Task<(Action<Section, double, string?> Render, IReadOnlyList<Guid> MixingPhotoIds)> BaseDataAsync(BauakteReportInfo info,
+    private async Task<(Action<PdfErpSheet, string?> Render, IReadOnlyList<Guid> MixingPhotoIds)> BaseDataAsync(BauakteReportInfo info,
         CancellationToken cancellationToken, bool creation = false)
     {
         const string Missing = "nicht erfasst";
@@ -777,59 +794,58 @@ internal sealed class BauakteReportBuilder(
 
         // Reihenfolge, wie ein Estrichleger liest: Steckbrief, Kennwerte (Aufbau laut Formular, Flächen), Termine, Baustellenbedingungen,
         // Kunde und Beteiligte, übrige Basisdaten, Bemerkungen; im Anlageprotokoll zuletzt die Fotos zum Mischplatz.
-        void Render(Section section, double width, string? content)
+        void Render(PdfErpSheet sheet, string? content)
         {
-            SectionHead(section, "Steckbrief");
-            AddFields(section, width, profile);
+            sheet.Block("Steckbrief");
+            sheet.Fields(profile);
 
             if (Filled(leading).Count > 0 || figures.Any(f => Filled(f.Items).Count > 0))
             {
-                SectionHead(section, "Kennwerte");
-                AddFields(section, width, leading);
-                var first = Filled(leading).Count == 0;
+                sheet.Block("Kennwerte");
+                sheet.Fields(leading);
                 foreach (var (group, items) in figures.Where(f => Filled(f.Items).Count > 0))
                 {
-                    var sub = SubHead(section, group);
-                    if (first)
-                    {
-                        sub.Format.SpaceBefore = Unit.FromPoint(2);
-                        first = false;
-                    }
-
-                    AddFields(section, width, items);
+                    sheet.Sub(group);
+                    sheet.Fields(items);
                 }
             }
 
             if (floors.Count > 0)
             {
-                SectionHead(section, "Flächen nach Geschoss");
-                var table = AddPositions(section, new("Geschoss", 2.6), new("Estrich", 4.4), new("Räume", 2.0, true), new("Fläche", 3.5, true),
-                    new("davon Heizestrich", 4.0, true));
+                sheet.Block("Flächen nach Geschoss");
+                var table = sheet.Table(sheet.Columns(("Geschoss", 2.6, R.Left), ("Estrich", 4.4, R.Left), ("Räume", 2.0, R.Right), ("Fläche", 3.5, R.Right),
+                    ("davon Heizestrich", 4.0, R.Right)));
                 foreach (var f in floors)
                 {
-                    AddPosition(table, f.Floor, f.Screed, f.Count.ToString(German), $"{Number(f.Area)} m²", f.Heated > 0 ? $"{Number(f.Heated)} m²" : null);
+                    PdfErp.Line(table, f.Floor, f.Screed, f.Count.ToString(German), $"{Number(f.Area)} m²", f.Heated > 0 ? $"{Number(f.Heated)} m²" : null);
                 }
 
-                AddSum(table, "Summe", null, rooms.Count.ToString(German), $"{Number(floors.Sum(f => f.Area))} m²", $"{Number(floors.Sum(f => f.Heated))} m²");
-                Space(section, 2);
-                AddFields(section, width, roomFacts);
+                PdfErp.Total(table, "Summe", null, rooms.Count.ToString(German), $"{Number(floors.Sum(f => f.Area))} m²", $"{Number(floors.Sum(f => f.Heated))} m²");
+                sheet.Close(table);
+                sheet.Fields(roomFacts);
             }
 
             Block(creation ? "Termine" : "Termine und Prüfungen", dates);
 
             if (conditions.Count > 0 || mixingPhotos.Count > 0)
             {
-                SectionHead(section, "Baustellenbedingungen");
-                AddFields(section, width, conditions);
+                sheet.Block("Baustellenbedingungen");
+                sheet.Fields(conditions);
                 if (mixingPhotos.Count > 0)
                 {
                     // Kleine Vorschaubilder in einer Reihe (wie im Bautagebuch); die großen Fotos stehen unter „Fotos“.
-                    SubHead(section, "Fotos zum Mischplatz");
+                    sheet.Sub("Fotos zum Mischplatz");
                     const double size = 2.6;
-                    var holder = section.AddParagraph();
-                    holder.Format.SpaceBefore = Unit.FromPoint(3);
+                    var (strip, top) = sheet.Begin([new Column(string.Empty, sheet.Width)]);
+                    var row = strip.AddRow();
+                    PdfErp.FrameRow(row, 1, top);
+                    row.TopPadding = Unit.FromPoint(4);
+                    row.BottomPadding = Unit.FromPoint(4);
+                    row.Borders.Bottom.Width = PdfErp.Frame;
+                    row.Borders.Bottom.Color = PdfErp.Ink;
+                    var holder = row.Cells[0].AddParagraph();
                     holder.Format.LineSpacingRule = LineSpacingRule.Single;
-                    var perLine = Math.Max(1, (int)Math.Floor(width / (size + 0.2)));
+                    var perLine = Math.Max(1, (int)Math.Floor((sheet.Width - 0.3) / (size + 0.2)));
                     for (var i = 0; i < mixingPhotos.Count; i++)
                     {
                         if (i > 0)
@@ -852,33 +868,33 @@ internal sealed class BauakteReportBuilder(
             Block("Baustelle", site);
             if (customer.Count > 0 || persons.Count > 0)
             {
-                SectionHead(section, "Kunde");
-                AddFields(section, width, customer);
+                sheet.Block("Kunde");
+                sheet.Fields(customer);
                 if (persons.Count > 0)
                 {
-                    SubHead(section, "Ansprechpartner beim Kunden");
-                    var table = AddPositions(section, new("Name", 4.6), new("Funktion", 3.4), new("Telefon", 3.4), new("E-Mail", 5.1));
+                    sheet.Sub("Ansprechpartner beim Kunden");
+                    var table = sheet.Table(sheet.Columns(("Name", 4.6, R.Left), ("Funktion", 3.4, R.Left), ("Telefon", 3.4, R.Left), ("E-Mail", 5.1, R.Left)));
                     foreach (var p in persons)
                     {
-                        AddPosition(table, p.Name, p.Function, p.Phone, p.Email);
+                        PdfErp.Line(table, p.Name, p.Function, p.Phone, p.Email);
                     }
 
-                    Close(section, table);
+                    sheet.Close(table);
                 }
             }
 
             var parties = data?.Parties ?? [];
             if (parties.Count > 0)
             {
-                SectionHead(section, "Beteiligte und Kontakte");
-                var table = AddPositions(section, new("Rolle", 3.2), new("Name und Anschrift", 5.8), new("Telefon", 3.3), new("E-Mail", 4.2));
+                sheet.Block("Beteiligte und Kontakte");
+                var table = sheet.Table(sheet.Columns(("Rolle", 3.2, R.Left), ("Name und Anschrift", 5.8, R.Left), ("Telefon", 3.3, R.Left), ("E-Mail", 4.2, R.Left)));
                 foreach (var p in parties)
                 {
-                    AddPosition(table, p.IsPrimary ? $"{p.Role}\n(Hauptkontakt)" : p.Role, Join("\n", p.Name, p.Company, p.Address, p.Note),
+                    PdfErp.Line(table, p.IsPrimary ? $"{p.Role}\n(Hauptkontakt)" : p.Role, Join("\n", p.Name, p.Company, p.Address, p.Note),
                         string.Join("\n", p.Phones), string.Join("\n", p.Emails));
                 }
 
-                Close(section, table);
+                sheet.Close(table);
             }
 
             Block("Bauvorhaben", project);
@@ -886,35 +902,35 @@ internal sealed class BauakteReportBuilder(
             // Bemerkungen: im Bauakte-Bericht immer als eigener Block (auch leer), im Anlageprotokoll nur mit Inhalt.
             if (!creation || Filled(remarks).Count > 0)
             {
-                SectionHead(section, "Bemerkungen");
+                sheet.Block("Bemerkungen");
                 if (Filled(remarks).Count == 0)
                 {
-                    Note(section, "Keine Bemerkungen");
+                    sheet.Note("Keine Bemerkungen");
                 }
                 else
                 {
-                    AddFields(section, width, remarks, columns: 1);
+                    sheet.Fields(remarks, columns: 1);
                 }
             }
 
             if (lexware is not null)
             {
-                SectionHead(section, "Lexware Office");
-                AddFields(section, width, [new("Kontakt in Lexware", info.Customer is null ? null
+                sheet.Block("Lexware Office");
+                sheet.Fields([new("Kontakt in Lexware", info.Customer is null ? null
                     : Join(", ", lexware.ContactName, lexware.ContactNumber is null ? null : $"Kundennummer {lexware.ContactNumber}") ?? "nicht verknüpft")], columns: 1);
                 if (lexware.Vouchers.Count > 0)
                 {
-                    var table = AddPositions(section, new("Beleg", 6.0), new("Nummer", 5.5), new("Belegdatum", 5.0));
+                    var table = sheet.Table(sheet.Columns(("Beleg", 6.0, R.Left), ("Nummer", 5.5, R.Left), ("Belegdatum", 5.0, R.Left)));
                     foreach (var v in lexware.Vouchers)
                     {
-                        AddPosition(table, v.Type, v.Number ?? "Entwurf ohne Nummer", v.Date is null ? null : Date(v.Date));
+                        PdfErp.Line(table, v.Type, v.Number ?? "Entwurf ohne Nummer", v.Date is null ? null : Date(v.Date));
                     }
 
-                    Close(section, table);
+                    sheet.Close(table);
                 }
                 else if (info.Customer is null)
                 {
-                    Note(section, "Keine Belege verknüpft.");
+                    sheet.Note("Keine Belege verknüpft.");
                 }
             }
 
@@ -923,8 +939,8 @@ internal sealed class BauakteReportBuilder(
             {
                 if (mixingLarge.Count > 0)
                 {
-                    SectionHead(section, "Fotos zum Mischplatz");
-                    ReportPhotos.AddGrid(section, width, systemSettings.Pdf.PhotosPerRow, mixingLarge);
+                    sheet.Block("Fotos zum Mischplatz");
+                    ReportPhotos.AddGrid(sheet, systemSettings.Pdf.PhotosPerRow, mixingLarge);
                 }
             }
             else
@@ -937,6 +953,8 @@ internal sealed class BauakteReportBuilder(
                 ]);
             }
 
+            sheet.End();
+
             void Block(string title, List<Field> fields)
             {
                 if (Filled(fields).Count == 0)
@@ -944,13 +962,16 @@ internal sealed class BauakteReportBuilder(
                     return;
                 }
 
-                SectionHead(section, title);
-                AddFields(section, width, fields);
+                sheet.Block(title);
+                sheet.Fields(fields);
             }
         }
 
         return (Render, mixingStored);
     }
+
+    /// <summary>Angaben mit Wert.</summary>
+    private static List<Field> Filled(IEnumerable<Field> fields) => [.. fields.Where(f => !string.IsNullOrWhiteSpace(f.Value))];
 
     private static string RoomCount(int count) => count == 1 ? "1 Raum" : $"{count} Räumen";
 

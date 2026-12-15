@@ -25,6 +25,9 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
 
     private static readonly string[] ChosenKeyFields = ["priority", "objectType"];
 
+    /// <summary>Schriftgrößen des ERP-Formularstils in Punkt.</summary>
+    private static readonly double[] FormSizes = [6.5, 8.0, 9.0, 9.5, 10.0, 11.0, 12.0, 14.0];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
@@ -70,8 +73,9 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         var day = (int offset) => today.AddDays(offset).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
         string[] expected =
         [
-            // Kopf auf jeder Seite: Firma, Dokumenttitel, Nummer, Datum, Seite x von y
-            $"Bauakte Bauvorhaben-Nr. {bauakte.Number} Datum {day(0)} Seite 1 von {document.NumberOfPages}", "MFH Am Sonnenhang Steckbrief",
+            // Belegkopf im Formularstil: Erstellung, Dokumenttitel, Seite x von y, Nummer (hervorgehoben), Datum, Bauvorhaben über die volle Breite
+            "Erstellt am 15.12.2026", "Umfang vollständig",
+            $"Bauakte Seite 1 von {document.NumberOfPages} Bauvorhaben-Nr. {bauakte.Number} Datum {day(0)} Bauvorhaben MFH Am Sonnenhang Steckbrief",
             // Steckbrief (zweispaltig: Bezeichnung, Wert)
             // Steckbrief: zuerst die Wichtigsten Angaben (Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung)
             "Steckbrief Estrichart Zementestrich (CT)", "Nenndicke 65 mm", "Gesamtfläche 412,5 m²",
@@ -127,10 +131,11 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             PageText(document.GetPage(n)).ShouldContain($"Seite {n} von {document.NumberOfPages}");
         }
 
-        // Vier Schriftgrößen im Inhalt (Titel, Abschnittsköpfe, Werte und Text, Bezeichnungen und Tabellenköpfe), eine Schrift (IBM Plex Sans)
+        // ERP-Formularstil: durchgehend die Formularschrift Liberation Sans in den Größen der Formulare (Fußzeile 6,5 pt, Bezeichnungen 8 pt,
+        // Text 9 pt, Spaltenköpfe 9,5 pt, Kopf und Titelleisten 10 pt, Firmenname ohne Logo 11 pt, Überschrift 12 pt, Belegtitel 14 pt).
         var sizes = document.GetPages().SelectMany(p => p.Letters).Select(l => Math.Round(l.PointSize, 1)).Distinct().Order().ToList();
-        sizes.Count.ShouldBeLessThanOrEqualTo(4, string.Join(", ", sizes));
-        document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("IBM Plex Sans", StringComparison.Ordinal));
+        sizes.ShouldBeSubsetOf(FormSizes, string.Join(", ", sizes));
+        document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation Sans", StringComparison.Ordinal));
         // Keine Gedankenstriche als Platzhalter
         text.ShouldNotContain("\u2013");
 
@@ -251,19 +256,18 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         // Summenzeile am Ende der Raumtabelle
         string.Join(' ', pages).ShouldContain("Summe");
 
-        // Kein Abschnittskopf allein am Seitenende: unter jedem Abschnittskopf (kräftig, 10,5 pt) folgt auf derselben Seite Inhalt
-        // im normalen Schnitt.
+        // Keine Titelleiste allein am Seitenende: unter jeder Titelleiste (fett, 10 pt) folgt auf derselben Seite Inhalt im normalen Schnitt.
         var heads = 0;
         foreach (var page in document.GetPages())
         {
-            var headLines = page.Letters.Where(l => (l.FontName ?? string.Empty).Contains("IBM Plex Sans SmBld", StringComparison.Ordinal) && Math.Abs(l.PointSize - 10.5) < 0.2)
+            var headLines = page.Letters.Where(l => (l.FontName ?? string.Empty).Contains("Liberation Sans,Bold", StringComparison.Ordinal) && Math.Abs(l.PointSize - 10) < 0.2)
                 .Select(l => Math.Round(l.StartBaseLine.Y)).Distinct().ToList();
             foreach (var y in headLines)
             {
                 heads++;
-                page.Letters.ShouldContain(l => (l.FontName ?? string.Empty).Contains("IBM Plex Sans", StringComparison.Ordinal)
-                        && !(l.FontName ?? string.Empty).Contains("SmBld", StringComparison.Ordinal) && Math.Abs(l.PointSize - 8.5) < 0.2 && l.StartBaseLine.Y < y - 4,
-                    $"Abschnittskopf allein am Ende von Seite {page.Number}");
+                page.Letters.ShouldContain(l => (l.FontName ?? string.Empty).Contains("Liberation Sans", StringComparison.Ordinal)
+                        && !(l.FontName ?? string.Empty).Contains("Bold", StringComparison.Ordinal) && Math.Abs(l.PointSize - 9) < 0.2 && l.StartBaseLine.Y < y - 4,
+                    $"Titelleiste allein am Ende von Seite {page.Number}");
             }
         }
 
@@ -435,7 +439,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         _ = PdfText.Of(pdf, sample);
         using var document = UglyToad.PdfPig.PdfDocument.Open(pdf);
         var text = string.Join(' ', document.GetPages().Select(p => UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(p)));
-        var result = System.Text.RegularExpressions.Regex.Replace(text.Replace("\u00AD", string.Empty, StringComparison.Ordinal), @"\s+", " ");
+        var result = PdfText.Labels(text);
         if (sample is not null && Environment.GetEnvironmentVariable("ESTRICHONE_PDF_SAMPLES") is { Length: > 0 } folder)
         {
             File.WriteAllText(Path.Combine(folder, sample + ".txt"), result);
@@ -444,8 +448,8 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         return result;
     }
 
-    private static string PageText(UglyToad.PdfPig.Content.Page page) => System.Text.RegularExpressions.Regex.Replace(
-        UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(page).Replace("\u00AD", string.Empty, StringComparison.Ordinal), @"\s+", " ");
+    private static string PageText(UglyToad.PdfPig.Content.Page page) =>
+        PdfText.Labels(UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor.ContentOrderTextExtractor.GetText(page));
 
     private static async Task<byte[]> ReportAsync(HttpClient client, Guid bauakte)
     {
