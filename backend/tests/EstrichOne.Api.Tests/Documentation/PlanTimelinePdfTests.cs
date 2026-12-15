@@ -130,8 +130,10 @@ public sealed class PlanTimelinePdfTests
 
         // Ohne Einsatz: Nullzeile wie in der Vorlage; Abwesenheiten als Kurzzeichen; Lücke zwischen zwei Einsätzen als Pause.
         text.ShouldContain("00:00 00:00 0:00 0:00");
-        text.ShouldContain("URL");
-        text.ShouldContain("KRANK");
+        text.ShouldContain("Abwesend");
+        text.ShouldNotContain("Krank");
+        text.ShouldNotContain("Urlaub");
+        PdfText.Of(PlanTimelinePdf.Render(plan with { ShowAbsenceReason = true }, Company)).ShouldContain("Abwesend (Krank)");
         text.ShouldContain("PAUSE");
         text.ShouldNotContain("Besetzung");
     }
@@ -231,7 +233,7 @@ public sealed class PlanTimelinePdfTests
         {
             "Wochenplan", "11.12.2026 15:05", "Seite 001 von 001", "Betrieb:", "Estrichbau Beispiel GmbH", "KW Woche: 51 / Jahr: 2026",
             "Gesamtbetrieb", "Mo 14.12.2026", "von", "bis", "Pa.", "Std.", "06", "19", "22", "Ahorn,Anton",
-            "URL", "00:00", "Soll-Std./Tag:", "Plan-Std./Tag:", "Plan - Soll Std./Tag:", "Soll-Std./Woche:", "Plan-Std./Woche:", "Plan - Soll Std./Woche:",
+            "Abwesend", "00:00", "Soll-Std./Tag:", "Plan-Std./Tag:", "Plan - Soll Std./Tag:", "Soll-Std./Woche:", "Plan-Std./Woche:", "Plan - Soll Std./Woche:",
             "06:30", "16:45", "1:30", "PAUSE", "EFH Muster",
         })
         {
@@ -313,6 +315,16 @@ public sealed class PlanTimelinePdfTests
         using var document = PdfDocument.Open(pdf);
         document.NumberOfPages.ShouldBe(5);
         document.GetPage(1).Width.ShouldBeGreaterThan(document.GetPage(1).Height);
+    }
+
+    [Fact]
+    public void AbsenceText_NamesTheKind_OnlyWhenAllowed()
+    {
+        PlanTimelinePdf.AbsenceText("Krank", false, showReason: false).ShouldBe("Abwesend");
+        PlanTimelinePdf.AbsenceText("Krank", true, showReason: false).ShouldBe("Abwesend (halber Tag)");
+        PlanTimelinePdf.AbsenceText("Urlaub", false, showReason: true).ShouldBe("Abwesend (Urlaub)");
+        PlanTimelinePdf.AbsenceText("abwesend", false, showReason: true).ShouldBe("Abwesend");
+        PlanTimelinePdf.AbsenceText("Schulung", true, showReason: true).ShouldBe("Abwesend (Schulung, halber Tag)");
     }
 
     [Fact]

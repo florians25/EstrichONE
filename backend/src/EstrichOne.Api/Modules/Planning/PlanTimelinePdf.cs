@@ -12,7 +12,10 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <param name="Code">Kennung der Art (z. B. EST), erscheint in der Mitte des Balkens, wenn keine Bezeichnung vorliegt.</param>
 internal sealed record TimelineBar(TimeOnly From, TimeOnly To, string Label, string? Code, bool Estimated = false, AssignmentKind Kind = AssignmentKind.Screed);
 
-/// <summary>Tag einer Person: Einsätze und optional eine Abwesenheit (Bezeichnung, halber Tag, Kurzzeichen wie URL).</summary>
+/// <summary>
+/// Tag einer Person: Einsätze und optional eine Abwesenheit (Bezeichnung der Art wie „Urlaub“, halber Tag). <paramref name="AbsenceCode"/>
+/// wird im Druck nicht mehr verwendet.
+/// </summary>
 internal sealed record TimelineDay(IReadOnlyList<TimelineBar> Bars, string? Absence = null, bool HalfAbsence = false, string? AbsenceCode = null)
 {
     public static readonly TimelineDay Empty = new([]);
@@ -39,10 +42,13 @@ internal enum TimelineFormat
 /// <param name="SortByStart">Je Tag nach Beginn sortieren (sonst nach Namen).</param>
 /// <param name="Scope">Bereich im Kopf, z. B. „Gesamtbetrieb“ oder der Name einer Kolonne.</param>
 /// <param name="Company">Betrieb in der Angabenzeile (Kurzname aus den Einstellungen).</param>
+/// <param name="ShowAbsenceReason">
+/// Art der Abwesenheit im grauen Balken zeigen („Abwesend (Krank)“). Standard false: nur „Abwesend“; nur für Berechtigte auf true setzen.
+/// </param>
 internal sealed record TimelinePlan(
     IReadOnlyList<DateOnly> Days, IReadOnlyList<DateOnly> Week, IReadOnlyList<TimelinePerson> People, IReadOnlyDictionary<DateOnly, string> Holidays,
     int FromHour, int ToHour, bool Grouped, bool SortByStart, string Scope, DateTimeOffset PrintedAt, string? CreatedBy,
-    TimelineFormat Format = TimelineFormat.A4Portrait, string? Company = null);
+    TimelineFormat Format = TimelineFormat.A4Portrait, string? Company = null, bool ShowAbsenceReason = false);
 
 /// <summary>Kennzahlen einer Person an einem Tag (Beginn, Ende, Pause, Stunden).</summary>
 internal readonly record struct TimelineFigures(TimeOnly? Begin, TimeOnly? End, int PauseMinutes, int Minutes, bool Estimated);
@@ -55,9 +61,9 @@ internal readonly record struct TimelineFigures(TimeOnly? Begin, TimeOnly? End, 
 /// (bei vielen Personen Folgeseiten mit wiederholtem Tabellenkopf): Tabellenkopf ohne senkrechte Linien mit Wochentag und Datum, von, bis,
 /// Pa., Std. und den Stunden (Standard 06 bis 22 Uhr) mittig über den Stundenlinien. Jede Person eine Zeile, auch ohne Einsatz
 /// (00:00 00:00 0:00 0:00), von und bis in einem gemeinsamen Feld. Das Stundenraster beginnt eine halbe Stunde vor der ersten Stunde, die
-/// Zeilenlinien laufen zwei Stunden über die letzte Stundenlinie hinaus. Jeder Einsatz ist ein gerahmtes Kästchen mit Beginn links,
-/// Bauvorhaben in der Mitte und Ende rechts; Lücken zwischen Einsätzen als eigenes Kästchen „PAUSE“, Abwesenheiten als Kästchen mit
-/// Kurzzeichen (URL, KRANK). Unter der letzten Zeile die Summen des Tages, nach dem letzten gedruckten Tag einer Woche zusätzlich die der
+/// letzte Stundenlinie ist die rechte Tabellenkante. Jeder Einsatz ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und
+/// Ende rechts; Lücken zwischen Einsätzen als eigenes Kästchen „PAUSE“, Abwesenheiten als hellgrauer Balken über das ganze Raster mit
+/// „Abwesend“ (die Art nur mit <see cref="TimelinePlan.ShowAbsenceReason"/>). Unter der letzten Zeile die Summen des Tages, nach dem letzten gedruckten Tag einer Woche zusätzlich die der
 /// Woche (Soll nur mit Arbeitszeitmodell). Pause nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die
 /// Lücke zwischen den Einsätzen, wenn sie länger ist.
 /// </summary>
@@ -77,9 +83,8 @@ internal static class PlanTimelinePdf
     private const string Font = PdfErp.Font;
     private const int Slots = 4;
 
-    /// <summary>Viertelstunden vor der ersten Stundenlinie (eine halbe Stunde) und leere Viertelstunden nach der letzten (zwei Stunden).</summary>
+    /// <summary>Viertelstunden vor der ersten Stundenlinie (eine halbe Stunde); die letzte Stundenlinie ist die rechte Tabellenkante.</summary>
     private const int Lead = 2;
-    private const int Tail = 8;
 
     // Maße nach Vorlage (in cm bzw. pt): Ränder 7 mm, Druckdatum und Seitenzahl 12 pt mit Grundlinie 13 mm unter der Blattkante, Titel 18 pt
     // fett auf 25 mm, Angabenzeile 9 pt auf 30 mm mit Linie darunter, Tabellenkopf 5,3 mm, Zeilen 4,4 mm zuzüglich Linie, Schrift 7,5 pt, Kästchen 6 pt.
@@ -104,6 +109,9 @@ internal static class PlanTimelinePdf
     private const double HourRule = 0.4;
     private const double BarRule = 0.6;
     private static readonly Color Ink = Colors.Black;
+
+    /// <summary>Hellgrau der Abwesenheit wie in der Plantafel.</summary>
+    private static readonly Color AbsenceShade = Color.FromRgb(0xEC, 0xEC, 0xEC);
 
     public static byte[] Render(TimelinePlan plan, PdfCompany company)
     {
@@ -140,7 +148,11 @@ internal static class PlanTimelinePdf
 
         var printed = PdfReport.DateTime(plan.PrintedAt).Replace(",", string.Empty, StringComparison.Ordinal);
         var info = new[] { $"Betrieb: {plan.Company ?? company.Name}", $"KW Woche: {week} / Jahr: {year}", plan.Scope };
-        return PdfReport.Render(document, pdf => Head(pdf, printed, info));
+        var (fixedWidths, slot) = Widths(plan, usable);
+        var origin = Edge + fixedWidths.Sum() + (Lead * slot);
+        var hourMarks = Enumerable.Range(0, plan.ToHour - plan.FromHour + 1)
+            .Select(h => (origin + (h * Slots * slot), $"{plan.FromHour + h:00}")).ToList();
+        return PdfReport.Render(document, pdf => Head(pdf, printed, info, hourMarks));
     }
 
     private static int WeekOf(DateOnly day) => ISOWeek.GetWeekOfYear(day.ToDateTime(TimeOnly.MinValue));
@@ -148,10 +160,12 @@ internal static class PlanTimelinePdf
     /// <summary>
     /// Kopf jeder Seite, auf die fertigen Seiten gezeichnet, weil die dreistelligen Seitenzahlen erst nach dem Satz bekannt sind: Druckdatum
     /// links und „Seite 001 von 006“ rechts, darunter der Titel „Wochenplan“ fett, mittig über dem Bereich bis zur Seitenzahl, darunter
-    /// linksbündig Betrieb, KW, Jahr und Bereich mit einer durchgehenden Linie, auf der der Tabellenkopf beginnt.
+    /// linksbündig Betrieb, KW, Jahr und Bereich mit einer durchgehenden Linie, auf der der Tabellenkopf beginnt, und im Tabellenkopf die
+    /// Stundenzahlen mittig über den Rasterlinien (auf jeder Seite an derselben Stelle, weil der Tabellenkopf oben wiederholt wird).
     /// </summary>
-    private static void Head(PdfSharp.Pdf.PdfDocument pdf, string printed, string[] info)
+    private static void Head(PdfSharp.Pdf.PdfDocument pdf, string printed, string[] info, List<(double X, string Text)> hourMarks)
     {
+        var hourFont = new XFont(Font, HeadSize, XFontStyleEx.Bold);
         var printFont = new XFont(Font, PrintSize, XFontStyleEx.Regular);
         var titleFont = new XFont(Font, TitleSize, XFontStyleEx.Bold);
         var infoFont = new XFont(Font, InfoSize, XFontStyleEx.Regular);
@@ -183,6 +197,13 @@ internal static class PlanTimelinePdf
             }
 
             gfx.DrawLine(pen, left, Cm(Top), right, Cm(Top));
+
+            // Stundenzahlen auf der Grundlinie des Tabellenkopfs, jeweils genau mittig über ihrer Rasterlinie.
+            var hourBaseline = Cm(Top + HeadHeight) - 3.4;
+            foreach (var (mark, hour) in hourMarks)
+            {
+                gfx.DrawString(hour, hourFont, XBrushes.Black, new XPoint(Cm(mark), hourBaseline), XStringFormats.BaseLineCenter);
+            }
         }
     }
 
@@ -241,8 +262,8 @@ internal static class PlanTimelinePdf
     private static string Short(TimeOnly time) => time.ToString("H:mm", German);
 
     /// <summary>
-    /// Spaltenbreiten in cm: Name, von, bis, Pa., Std., danach Viertelstunden (eine halbe Stunde Vorlauf, das Stundenraster und zwei Stunden
-    /// Auslauf). Hochformat in den Verhältnissen der Vorlage.
+    /// Spaltenbreiten in cm: Name, von, bis, Pa., Std., danach Viertelstunden (eine halbe Stunde Vorlauf und das Stundenraster bis zur
+    /// letzten Stunde als rechte Kante). Hochformat in den Verhältnissen der Vorlage.
     /// </summary>
     private static (double[] Fixed, double Slot) Widths(TimelinePlan plan, double usable)
     {
@@ -253,7 +274,7 @@ internal static class PlanTimelinePdf
             _ => [3.1, 0.94, 0.94, 0.94, 0.94],
         };
         var hours = plan.ToHour - plan.FromHour;
-        return (fixedWidths, (usable - fixedWidths.Sum()) / ((hours * Slots) + Lead + Tail));
+        return (fixedWidths, (usable - fixedWidths.Sum()) / ((hours * Slots) + Lead));
     }
 
     /// <summary>Spalte der Viertelstunde <paramref name="slot"/> (0 = erste Stunde des Rasters).</summary>
@@ -291,7 +312,7 @@ internal static class PlanTimelinePdf
         }
 
         table.Columns[0].LeftPadding = Unit.FromCentimeter(0.2);
-        for (var s = 0; s < total + Lead + Tail; s++)
+        for (var s = 0; s < total + Lead; s++)
         {
             var column = table.AddColumn(Unit.FromCentimeter(slot));
             column.LeftPadding = 0;
@@ -303,8 +324,8 @@ internal static class PlanTimelinePdf
             table.Columns[c].Format.Alignment = ParagraphAlignment.Center;
         }
 
-        // Tabellenkopf (auf Folgeseiten wiederholt) ohne senkrechte Linien, Schrift unten: Wochentag und Datum, von, bis, Pa., Std. und die
-        // Stunden mittig über den Stundenlinien; darunter eine kräftige Linie.
+        // Tabellenkopf (auf Folgeseiten wiederholt) ohne senkrechte Linien, Schrift unten: Wochentag und Datum, von, bis, Pa., Std.; die
+        // Stunden zeichnet Head genau mittig über die Stundenlinien. Darunter eine kräftige Linie.
         var head = AddRow(table, HeadHeight);
         head.HeadingFormat = true;
         head.VerticalAlignment = VerticalAlignment.Bottom;
@@ -320,13 +341,6 @@ internal static class PlanTimelinePdf
             head.Cells[c + 1].AddParagraph(titles[c]);
         }
 
-        for (var h = 0; h <= hours; h++)
-        {
-            var cell = head.Cells[Column(first, (h * Slots) - (Slots / 2))];
-            cell.MergeRight = Slots - 1;
-            var p = cell.AddParagraph($"{plan.FromHour + h:00}");
-            p.Format.Alignment = ParagraphAlignment.Center;
-        }
 
         var holiday = plan.Holidays.GetValueOrDefault(day);
         if (holiday is not null)
@@ -370,8 +384,8 @@ internal static class PlanTimelinePdf
     }
 
     /// <summary>
-    /// Raster einer Zeile wie in der Vorlage: Linie unten über die ganze Breite, kein Rahmen außen, kräftige Linien zwischen Name, von und bis
-    /// (gemeinsames Feld), Pa., Std. und dem Raster, dünne Linien je Stunde von der ersten bis zur letzten Stunde, danach keine.
+    /// Raster einer Zeile wie in der Vorlage: Linie unten über die ganze Breite, links kein Rahmen, kräftige Linien zwischen Name, von und bis
+    /// (gemeinsames Feld), Pa., Std. und dem Raster, dünne Linien je Stunde von der ersten bis zur letzten Stunde (rechte Kante).
     /// </summary>
     private static void Grid(Row row, int first, int hours)
     {
@@ -388,12 +402,16 @@ internal static class PlanTimelinePdf
             row.Cells[c].Borders.Left.Color = Ink;
         }
 
-        for (var h = 0; h <= hours; h++)
+        for (var h = 0; h < hours; h++)
         {
             var border = row.Cells[Column(first, h * Slots)].Borders.Left;
             border.Width = HourRule;
             border.Color = Ink;
         }
+
+        var edge = row.Cells[row.Table!.Columns.Count - 1].Borders.Right;
+        edge.Width = HourRule;
+        edge.Color = Ink;
     }
 
     /// <summary>Personen in der Reihenfolge des Tages: nach Kolonne gruppiert (optional), darin nach Beginn oder Namen.</summary>
@@ -463,37 +481,33 @@ internal static class PlanTimelinePdf
 
         if (entry.Absence is { } absence)
         {
-            // Abwesenheit als Kästchen mit Kurzzeichen über die übliche Arbeitszeit (halber Tag: Vormittag).
+            // Abwesenheit als hellgrauer Balken über das ganze Raster wie die Abwesenheit in der Plantafel, mittig „Abwesend“ bzw. mit Art.
             var row = rows[entry.Bars.Count > 0 ? count - 1 : 0];
-            var from = SlotOf(plan, AllDayFrom, false);
-            var to = SlotOf(plan, entry.HalfAbsence ? new TimeOnly(11, 0) : AllDayTo, true);
-            var code = entry.AbsenceCode ?? CodeOf(absence);
-            if (to > from)
-            {
-                Box(row.Cells[Column(first, from)], to - from, slot, null, entry.HalfAbsence ? $"½ {code}" : code, null, false);
-            }
+            var total = hours * Slots;
+            Box(row.Cells[Column(first, 0)], total, slot, null, AbsenceText(absence, entry.HalfAbsence, plan.ShowAbsenceReason), null, false, AbsenceShade);
         }
+    }
+
+    /// <summary>„Abwesend“, mit <paramref name="showReason"/> „Abwesend (Urlaub)“; halber Tag als Zusatz.</summary>
+    internal static string AbsenceText(string absence, bool half, bool showReason)
+    {
+        var kind = showReason ? absence.Trim() : string.Empty;
+        var parts = new List<string>();
+        if (kind.Length > 0 && !kind.Equals("abwesend", StringComparison.OrdinalIgnoreCase))
+        {
+            parts.Add(kind);
+        }
+
+        if (half)
+        {
+            parts.Add("halber Tag");
+        }
+
+        return parts.Count == 0 ? "Abwesend" : $"Abwesend ({string.Join(", ", parts)})";
     }
 
     /// <summary>„Nachname, Vorname“ wie in der Vorlage ohne Leerzeichen nach dem Komma.</summary>
     internal static string Compact(string name) => name.Replace(", ", ",", StringComparison.Ordinal);
-
-    /// <summary>Kurzzeichen einer Abwesenheit ohne vorgegebenes Kürzel: erste Buchstaben in Großbuchstaben.</summary>
-    private static string CodeOf(string absence)
-    {
-        if (absence.StartsWith("Urlaub", StringComparison.OrdinalIgnoreCase))
-        {
-            return "URL";
-        }
-
-        if (absence.StartsWith("Krank", StringComparison.OrdinalIgnoreCase))
-        {
-            return "KRANK";
-        }
-
-        var letters = new string([.. absence.Where(char.IsLetter)]).ToUpper(German);
-        return letters.Length <= 5 ? letters : letters[..5];
-    }
 
     /// <summary>Kästchen einer Zeile: Einsätze und dazwischen die Lücken als „PAUSE“.</summary>
     private static void Lane(Row row, TimelinePlan plan, List<TimelineBar> bars, int first, double slot)
@@ -538,7 +552,7 @@ internal static class PlanTimelinePdf
     /// Gerahmtes Kästchen über <paramref name="span"/> Viertelstunden, fast zeilenhoch wie in der Vorlage, weiß mit schwarzem Rahmen: Beginn
     /// links, Bezeichnung mittig (gekürzt), Ende rechts; gestrichelt bei geschätzter Uhrzeit.
     /// </summary>
-    private static void Box(Cell cell, int span, double slot, string? left, string? center, string? right, bool estimated)
+    private static void Box(Cell cell, int span, double slot, string? left, string? center, string? right, bool estimated, Color? shade = null)
     {
         cell.MergeRight = span - 1;
         const double inset = 0.6;
@@ -558,6 +572,10 @@ internal static class PlanTimelinePdf
         p.Format.Borders.DistanceFromRight = Unit.FromPoint(1);
         p.Format.Borders.DistanceFromTop = Unit.FromPoint(1.3);
         p.Format.Borders.DistanceFromBottom = Unit.FromPoint(0.6);
+        if (shade is { } fill)
+        {
+            p.Format.Shading.Color = fill;
+        }
 
         if (left is null && right is null)
         {

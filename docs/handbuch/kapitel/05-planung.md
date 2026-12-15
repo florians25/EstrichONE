@@ -177,12 +177,12 @@ Personaleinsatz als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne, schw
   00:00 00:00 0:00 0:00). Die erste Kopfzelle nennt Wochentag und Datum, daneben die Spalten **von**, **bis**, **Pa.**
   (Pause) und **Std.** in Stunden und Minuten (z. B. „8:30“), danach das **Stundenraster** von 06 bis 22 Uhr (früher
   oder später geplante Einsätze erweitern es) mit einer Linie je Stunde; die Stundenzahlen stehen mittig über den
-  Linien.
+  Linien, die letzte Stundenlinie ist die rechte Kante.
 - Jeder **Einsatz** ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und Ende rechts. Mehrere
   Einsätze am Tag stehen nebeneinander, die Lücke dazwischen als Kästchen **PAUSE**; überlappende Einsätze stehen in
   einer weiteren Zeile. Ein Einsatz ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
-- **Abwesenheiten** erscheinen als Kästchen mit Kurzzeichen, z. B. **URL** (Urlaub), **SCHUL** (Schulung), **BS**
-  (Berufsschule) oder **ABW** (abwesend; Krankheit zeigt die Planung nur als abwesend).
+- **Abwesenheiten** erscheinen als hellgrauer Balken über das ganze Stundenraster mit **Abwesend**; die Art (z. B.
+  „Abwesend (Urlaub)“) steht nur im Druck für Berechtigte.
 - **Pause**: nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die Lücke zwischen zwei
   Einsätzen, wenn sie länger ist; ohne Einsatz 0:00.
 - Unter der letzten Zeile stehen fett **Soll-Std./Tag**, **Plan-Std./Tag** und **Plan - Soll Std./Tag**, auf der Seite
