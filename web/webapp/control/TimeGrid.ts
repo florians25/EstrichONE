@@ -265,7 +265,8 @@ export default class TimeGrid extends Control {
 				el.style.height = `${height}px`;
 				el.style.left = `${p.left * width + 1}px`;
 				el.style.width = `${Math.max(4, tileWidth)}px`;
-				el.style.zIndex = String(1 + p.depth * 10 + index);
+				// „+N“ bleibt über eingerückten Terminen erreichbar.
+				el.style.zIndex = String(p.more.length ? 500 : 1 + p.depth * 10 + index);
 				if (p.more.length) return;
 				el.classList.toggle("eoTgCascade", p.depth > 0);
 				const item = items.get(p.key);

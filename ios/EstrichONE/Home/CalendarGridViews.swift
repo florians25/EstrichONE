@@ -588,7 +588,8 @@ struct CalendarTimeGrid: View {
                     }
                     .frame(width: tileWidth, height: height)
                     .offset(x: placement.leadingFraction * width + 1, y: CGFloat(placement.startMinute) / 60 * hourHeight)
-                    .zIndex(Double(placement.depth))
+                    // „+N“ bleibt über eingerückten Terminen erreichbar.
+                    .zIndex(placement.isMore ? 100 : Double(placement.depth))
                 }
             }
         }

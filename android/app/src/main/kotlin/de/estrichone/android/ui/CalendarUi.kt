@@ -115,6 +115,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -692,7 +693,8 @@ private fun CalendarTimeGrid(days: List<LocalDate>, entries: List<CalendarEntry>
                             .width(width * placement.widthFraction - 1.dp).height(height)
                         if (placement.isMore) {
                             val hidden = placement.more.mapNotNull { byId[it] }
-                            CalendarMoreBlock(hidden, place) { onMore(day) }
+                            // „+N“ bleibt über eingerückten Terminen erreichbar.
+                            CalendarMoreBlock(hidden, place.zIndex(100f)) { onMore(day) }
                         } else {
                             val entry = byId[placement.id] ?: return@forEach
                             CalendarBlock(entry, day, placement.endMinute - placement.startMinute, cascaded = placement.depth > 0, modifier = place) { onOpen(entry) }
