@@ -135,6 +135,58 @@ final class DemoCalendar {
 
     func eventList() -> [[String: Any]] { events }
 
+    // MARK: Abo-Adressen (iCal)
+
+    private var feeds: [[String: Any]] = []
+
+    /// Wie der Server: die Adresse nur in der Antwort auf Erzeugen und Neuerzeugen, in der Liste nie.
+    func feedList() -> [[String: Any]] {
+        feeds.map { feed in
+            var listed = feed
+            listed["url"] = NSNull()
+            listed["webcalUrl"] = NSNull()
+            return listed
+        }
+    }
+
+    private func address() -> (url: String, webcal: String) {
+        counter += 1
+        let token = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").prefix(43)
+        let path = "estrichone.example/api/v1/public/calendar-feeds/\(token).ics"
+        return ("https://\(path)", "webcal://\(path)")
+    }
+
+    func createFeed(_ body: [String: Any]) -> [String: Any] {
+        let ids = (body["calendarIds"] as? [String] ?? []).map { $0.lowercased() }
+        let planning = body["includePlanning"] as? Bool ?? false
+        let names = calendars.filter { ids.contains($0.id) }.map(\.name)
+        let label = (body["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let (url, webcal) = address()
+        let feed: [String: Any] = [
+            "id": Self.id(9000 + counter), "calendarId": Self.value(ids.first), "layer": NSNull(),
+            "name": label ?? (names + (planning ? ["Meine Einsätze"] : [])).joined(separator: ", "),
+            "createdAt": APIDate.format(Date()), "lastAccessAt": NSNull(), "url": url, "webcalUrl": webcal, "calendarIds": ids,
+            "includePlanning": planning, "label": Self.value(label), "calendarNames": names,
+        ]
+        feeds.append(feed)
+        return feed
+    }
+
+    func rotateFeed(_ id: String) -> [String: Any]? {
+        guard let index = feeds.firstIndex(where: { $0["id"] as? String == id }) else { return nil }
+        let (url, webcal) = address()
+        feeds[index]["url"] = url
+        feeds[index]["webcalUrl"] = webcal
+        feeds[index]["lastAccessAt"] = NSNull()
+        return feeds[index]
+    }
+
+    func revokeFeed(_ id: String) -> Bool {
+        guard let index = feeds.firstIndex(where: { $0["id"] as? String == id }) else { return false }
+        feeds.remove(at: index)
+        return true
+    }
+
     /// `GET calendar/search?q=`: Titel oder Ort enthält den Begriff, ohne Serientermine, nach Beginn.
     func search(_ query: String) -> [[String: Any]] {
         let needle = query.trimmingCharacters(in: .whitespaces).lowercased()

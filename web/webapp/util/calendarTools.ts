@@ -1,15 +1,15 @@
 /**
- * Werkzeuge des Kalenders: Freigaben, Import einer iCalendar-Datei (z. B. Export aus Google Kalender) mit Vorschau,
- * Abonnement-Adressen (ICS) und die Verbindung zu Google Kalender je Benutzer.
+ * Werkzeuge des Kalenders: Freigaben, einmaliger Import (.ics-Datei oder einmal abgerufene Adresse) mit Vorschau und
+ * Abo-Adressen (iCal) für andere Kalender-Apps.
  */
 import Dialog from "sap/m/Dialog";
 import Button from "sap/m/Button";
 import Label from "sap/m/Label";
 import Text from "sap/m/Text";
-import Title from "sap/m/Title";
 import Input from "sap/m/Input";
 import Select from "sap/m/Select";
 import CheckBox from "sap/m/CheckBox";
+import MultiComboBox from "sap/m/MultiComboBox";
 import MessageStrip from "sap/m/MessageStrip";
 import MessageBox from "sap/m/MessageBox";
 import VBox from "sap/m/VBox";
@@ -17,7 +17,6 @@ import HBox from "sap/m/HBox";
 import List from "sap/m/List";
 import CustomListItem from "sap/m/CustomListItem";
 import StandardListItem from "sap/m/StandardListItem";
-import ObjectStatus from "sap/m/ObjectStatus";
 import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import { del, get, post, problemMessage, put } from "./api";
@@ -26,8 +25,7 @@ import { session } from "./session";
 import { calendarChanged, calendarKindText } from "./calendarDialog";
 import type { CrewResponse } from "./models";
 import type {
-	CalendarAccess, CalendarFeed, CalendarImportPreview, CalendarImportResult, CalendarResponse, CalendarShareEntry, GoogleCalendarEntry,
-	GoogleCalendarStatus, GoogleSyncMode,
+	CalendarAccess, CalendarFeed, CalendarImportFetch, CalendarImportPreview, CalendarImportResult, CalendarResponse, CalendarShareEntry,
 } from "./planningModels";
 
 const accessText: Record<CalendarAccess, string> = { none: "Kein Zugriff", read: "Lesen", edit: "Bearbeiten", manage: "Verwalten" };
@@ -148,12 +146,13 @@ export async function openSharesDialog(calendar: CalendarResponse): Promise<bool
 
 const importStatus: Record<string, { text: string; state: "Success" | "Information" | "None" | "Warning" }> = {
 	new: { text: "Neu", state: "Success" }, update: { text: "Wird aktualisiert", state: "Information" },
-	unchanged: { text: "Unverändert", state: "None" }, skipped: { text: "Übersprungen", state: "Warning" },
+	unchanged: { text: "Schon vorhanden", state: "None" }, skipped: { text: "Übersprungen", state: "Warning" },
 };
 
 /**
- * iCalendar-Datei (.ics) importieren, z. B. den Export aus Google Kalender (Einstellungen › Importieren und exportieren).
- * Vorschau mit Dubletten über die UID: bereits importierte Termine werden aktualisiert statt doppelt angelegt.
+ * Termine aus einem anderen Kalender einmalig übernehmen: iCalendar-Datei (.ics) hochladen oder eine .ics-Adresse einmal
+ * abrufen. Es entsteht keine Verbindung zur Quelle. Vorschau mit Anzahl; Dubletten erkennt die UID (überspringen oder
+ * aktualisieren).
  */
 export async function openImportDialog(all: CalendarResponse[], preselect?: string): Promise<boolean> {
 	const writable = all.filter((c) => c.canEdit && c.isActive);
@@ -164,53 +163,84 @@ export async function openImportDialog(all: CalendarResponse[], preselect?: stri
 	const target = new Select({ width: "100%" });
 	for (const c of writable) target.addItem(new ListItem({ key: c.id, text: c.name, additionalText: calendarKindText(c) }));
 	target.setSelectedKey(preselect && writable.some((c) => c.id === preselect) ? preselect : writable.find((c) => c.kind === "personal")?.id ?? writable[0].id);
-	const updateExisting = new CheckBox({ text: "Bereits importierte Termine aktualisieren", selected: true });
+	const updateExisting = new CheckBox({ text: "Schon vorhandene Termine (gleiche UID) mit der Quelle aktualisieren", selected: true });
 	const fileText = new Text({ text: "Noch keine Datei gewählt." });
+	const address = new Input({ width: "100%", type: "Url", placeholder: "https://… oder webcal://… (.ics)" });
 	const summary = new MessageStrip({ type: "Information", showIcon: true, visible: false });
 	const error = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 	const list = new List({ growing: true, growingThreshold: 50, visible: false, headerText: "Vorschau" });
 	let content: string | null = null;
 	let imported = false;
+	const fail = (e: unknown) => {
+		error.setText(typeof e === "string" ? e : problemMessage(e));
+		error.setVisible(true);
+	};
 	const preview = async () => {
 		if (!content) return;
 		error.setVisible(false);
 		dialog.setBusy(true);
 		try {
 			const p = await post<CalendarImportPreview>(`calendar/calendars/${target.getSelectedKey()}/import/preview`, { content });
-			summary.setText(`${p.name ? `Kalender in der Datei: ${p.name}. ` : ""}${p.new} neu, ${p.update} zu aktualisieren, ${p.unchanged} unverändert, ${p.skipped} übersprungen.`
+			const total = p.new + p.update + p.unchanged + p.skipped;
+			summary.setText(`${p.name ? `Kalender „${p.name}“: ` : ""}${total} ${total === 1 ? "Termin" : "Termine"}, davon ${p.new} neu, ${p.update} zu aktualisieren, `
+				+ `${p.unchanged} schon vorhanden (werden übersprungen), ${p.skipped} übersprungen.`
 				+ (p.warnings.length ? ` Hinweise: ${p.warnings.slice(0, 3).join(" ")}` : ""));
-			summary.setType(p.warnings.length ? "Warning" : "Information");
+			summary.setType(p.warnings.length || p.items.some((i) => i.warning) ? "Warning" : "Information");
 			summary.setVisible(true);
 			list.destroyItems();
 			for (const i of p.items.slice(0, 500)) {
 				const when = new Date(i.start).toLocaleString("de-DE", i.allDay ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" });
 				list.addItem(new StandardListItem({
-					title: i.title, description: [when, i.recurrence, i.location, i.warning].filter(Boolean).join(", "),
+					title: i.title, description: [i.allDay ? `${when}, ganztägig` : when, i.recurrence, i.location, i.warning].filter(Boolean).join(", "),
 					info: importStatus[i.status]?.text, infoState: importStatus[i.status]?.state ?? "None", wrapping: true,
 				}));
 			}
 			list.setVisible(true);
-			apply.setEnabled(p.new + p.update > 0);
+			const count = p.new + (updateExisting.getSelected() ? p.update : 0);
+			apply.setText(count ? `${count} ${count === 1 ? "Termin" : "Termine"} importieren` : "Importieren");
+			apply.setEnabled(count > 0);
 		} catch (e) {
-			error.setText(problemMessage(e));
-			error.setVisible(true);
+			fail(e);
 		} finally {
 			dialog.setBusy(false);
 		}
 	};
 	target.attachChange(() => void preview());
+	updateExisting.attachSelect(() => void preview());
 	const choose = new Button({
 		text: "Datei wählen", icon: "sap-icon://upload",
 		press: async () => {
 			const file = await pickText(".ics,text/calendar");
 			if (!file) return;
 			if (!file.text.includes("BEGIN:VCALENDAR")) {
-				error.setText("Das ist keine iCalendar-Datei (.ics).");
-				error.setVisible(true);
+				fail("Das ist keine iCalendar-Datei (.ics).");
 				return;
 			}
 			content = file.text;
 			fileText.setText(file.name);
+			await preview();
+		},
+	});
+	const fetchButton = new Button({
+		text: "Einmal abrufen", icon: "sap-icon://download",
+		press: async () => {
+			const url = address.getValue().trim();
+			if (!url) {
+				fail("Bitte die Adresse einer .ics-Datei eingeben.");
+				return;
+			}
+			error.setVisible(false);
+			dialog.setBusy(true);
+			try {
+				const r = await post<CalendarImportFetch>("calendar/import/fetch", { url });
+				content = r.content;
+				fileText.setText(`Abgerufen: ${r.events} ${r.events === 1 ? "Termin" : "Termine"}${r.name ? ` aus „${r.name}“` : ""}`);
+			} catch (e) {
+				fail(e);
+				return;
+			} finally {
+				dialog.setBusy(false);
+			}
 			await preview();
 		},
 	});
@@ -223,21 +253,27 @@ export async function openImportDialog(all: CalendarResponse[], preselect?: stri
 				const r = await post<CalendarImportResult>(`calendar/calendars/${target.getSelectedKey()}/import`, { content, updateExisting: updateExisting.getSelected() });
 				imported = true;
 				calendarChanged();
-				showToast(`${r.created} Termine importiert, ${r.updated} aktualisiert`);
+				showToast(`${r.created} ${r.created === 1 ? "Termin" : "Termine"} importiert, ${r.updated} aktualisiert, ${r.unchanged} schon vorhanden`);
 				dialog.close();
 			} catch (e) {
-				error.setText(problemMessage(e));
-				error.setVisible(true);
+				fail(e);
 			} finally {
 				dialog.setBusy(false);
 			}
 		},
 	});
-	const dialog = dialogShell("Termine importieren", "44rem", [
+	const dialog = dialogShell("Termine importieren", "46rem", [
 		error,
-		new Text({ text: "iCalendar-Datei (.ics) wählen, z. B. aus Google Kalender: Einstellungen, Importieren und exportieren, Exportieren (ZIP entpacken). Termine mit derselben UID werden nicht doppelt angelegt." }),
-		new VBox({ items: [new Label({ text: "In Kalender", labelFor: target }), target, updateExisting,
-			new HBox({ alignItems: "Center", items: [choose, fileText.addStyleClass("sapUiSmallMarginBegin")] })] }).addStyleClass("sapUiSmallMarginTopBottom"),
+		new Text({ text: "Übernimmt Termine einmalig aus einem anderen Kalender, z. B. aus dem Export von Outlook, Apple Kalender oder einer anderen Kalender-App. "
+			+ "Es entsteht keine Verbindung: Spätere Änderungen in der Quelle kommen nicht automatisch nach. Termine mit derselben UID werden nicht doppelt angelegt." }),
+		new VBox({ items: [
+			new Label({ text: "In Kalender", labelFor: target }), target,
+			new Label({ text: "Datei hochladen" }).addStyleClass("sapUiSmallMarginTop"),
+			new HBox({ alignItems: "Center", items: [choose, fileText.addStyleClass("sapUiSmallMarginBegin")] }),
+			new Label({ text: "Oder Adresse einer .ics-Datei einmalig abrufen", labelFor: address }).addStyleClass("sapUiSmallMarginTop"),
+			new HBox({ alignItems: "Center", width: "100%", items: [new VBox({ width: "100%", items: [address] }), fetchButton.addStyleClass("sapUiTinyMarginBegin")] }),
+			updateExisting,
+		] }).addStyleClass("sapUiSmallMarginTopBottom"),
 		summary, list,
 	], [apply]);
 	return new Promise((resolve) => {
@@ -248,39 +284,86 @@ export async function openImportDialog(all: CalendarResponse[], preselect?: stri
 
 // ---- Abonnements ---------------------------------------------------------------------------------------------------
 
+/** Neue Adresse anzeigen: nur jetzt sichtbar, kopieren oder direkt in der Kalender-App öffnen (webcal). */
+function showFeedAddress(target: VBox, feed: CalendarFeed): void {
+	target.destroyItems();
+	if (!feed.url) return;
+	target.addItem(new MessageStrip({
+		type: "Success", showIcon: true,
+		text: `Abo-Adresse für „${feed.name}“. Sie ist nur jetzt sichtbar: bitte kopieren und in der Kalender-App unter „Kalender abonnieren“ bzw. „Aus dem Internet“ eintragen.`,
+	}));
+	target.addItem(copyField(feed.url).addStyleClass("sapUiTinyMarginTop eoFeedUrl"));
+	target.addItem(new HBox({ items: [
+		new Button({ text: "Kopieren", icon: "sap-icon://copy", press: () => void navigator.clipboard?.writeText(feed.url ?? "").then(() => showToast("Adresse kopiert")) }),
+		new Button({ text: "In Kalender-App öffnen", icon: "sap-icon://appointment", type: "Transparent", press: () => { if (feed.webcalUrl) window.location.href = feed.webcalUrl; } })
+			.addStyleClass("sapUiTinyMarginBegin"),
+	] }).addStyleClass("sapUiTinyMarginTop"));
+}
+
+const confirmAction = (text: string, action: string) => new Promise<boolean>((done) => MessageBox.confirm(text, {
+	actions: [action, MessageBox.Action.CANCEL], emphasizedAction: action, onClose: (a: string) => done(a === action),
+}));
+
 /**
- * Abonnierbare Adressen (ICS) für andere Kalender-Apps (Apple Kalender, Google Kalender, Outlook): je Kalender oder
- * „Meine Einsätze“. Die Adresse ist geheim und jederzeit widerrufbar.
+ * Kalender abonnieren (iCal): geheime Adresse für einen oder mehrere sichtbare Kalender und auf Wunsch die eigenen
+ * Einsätze. Andere Kalender-Apps (Outlook, Apple Kalender, Android) zeigen die Termine nur lesend und mit etwas Verzögerung.
+ * Die Adresse ist nur nach dem Erzeugen sichtbar und lässt sich jederzeit neu erzeugen oder widerrufen.
  */
-export async function openFeedsDialog(all: CalendarResponse[]): Promise<void> {
+export async function openFeedsDialog(all: CalendarResponse[], preselect?: string): Promise<void> {
 	const error = new MessageStrip({ type: "Error", showIcon: true, visible: false });
-	const fresh = new MessageStrip({ type: "Success", showIcon: true, visible: false });
-	const list = new List({ noDataText: "Noch keine Adresse angelegt." });
-	const source = new Select({ width: "100%" });
-	source.addItem(new ListItem({ key: "layer:planning", text: "Meine Einsätze (Baustellenplanung)" }));
-	for (const c of all.filter((x) => x.isActive)) source.addItem(new ListItem({ key: c.id, text: c.name, additionalText: calendarKindText(c) }));
+	const fresh = new VBox();
+	const list = new List({ noDataText: "Noch keine Abo-Adresse angelegt.", headerText: "Ihre Abo-Adressen" });
+	const visible = all.filter((x) => x.isActive);
+	const calendarsBox = new MultiComboBox({ width: "100%", placeholder: "Kalender wählen" });
+	for (const c of visible) calendarsBox.addItem(new Item({ key: c.id, text: `${c.name} (${calendarKindText(c)})` }));
+	calendarsBox.setSelectedKeys(preselect && visible.some((c) => c.id === preselect) ? [preselect]
+		: visible.filter((c) => c.kind === "personal" && c.access === "manage").map((c) => c.id).slice(0, 1));
+	const planning = new CheckBox({ text: "Meine Einsätze (Baustellenplanung)", selected: false, visible: session.has("planning.read") });
+	const label = new Input({ width: "100%", maxLength: 100, placeholder: "z. B. Handy oder Outlook (optional)" });
+	const fail = (e: unknown) => {
+		error.setText(problemMessage(e));
+		error.setVisible(true);
+	};
 	const load = async () => {
 		const feeds = await get<CalendarFeed[]>("calendar/feeds");
 		list.destroyItems();
 		for (const f of feeds) {
+			const details = [f.label ? [...f.calendarNames, ...(f.includePlanning ? ["Meine Einsätze"] : [])].join(", ") : null,
+				`Angelegt ${dateTime(f.createdAt)}`, `zuletzt abgerufen ${dateTime(f.lastAccessAt)}`].filter(Boolean).join(", ");
 			list.addItem(new CustomListItem({
 				content: [new HBox({
-					alignItems: "Center", justifyContent: "SpaceBetween", width: "100%",
+					alignItems: "Center", justifyContent: "SpaceBetween", width: "100%", wrap: "Wrap",
 					items: [
-						new VBox({ items: [new Text({ text: f.name }), new Text({ text: `Angelegt ${dateTime(f.createdAt)}, zuletzt abgerufen ${dateTime(f.lastAccessAt)}` }).addStyleClass("eoMuted")] }),
-						new Button({
-							text: "Widerrufen", type: "Reject",
-							press: async () => {
-								try {
-									await del(`calendar/feeds/${f.id}`);
-									showToast("Adresse widerrufen");
-									await load();
-								} catch (e) {
-									error.setText(problemMessage(e));
-									error.setVisible(true);
-								}
-							},
-						}),
+						new VBox({ items: [new Text({ text: f.name }), new Text({ text: details }).addStyleClass("eoMuted")] }),
+						new HBox({ items: [
+							new Button({
+								text: "Neue Adresse", icon: "sap-icon://refresh", type: "Transparent",
+								tooltip: "Neue Adresse erzeugen; die bisherige gilt danach nicht mehr",
+								press: async () => {
+									if (!await confirmAction(`Neue Adresse für „${f.name}“ erzeugen? Die bisherige Adresse gilt sofort nicht mehr; Abonnements müssen mit der neuen Adresse neu eingerichtet werden.`, "Neu erzeugen")) return;
+									try {
+										showFeedAddress(fresh, await post<CalendarFeed>(`calendar/feeds/${f.id}/rotate`));
+										await load();
+									} catch (e) {
+										fail(e);
+									}
+								},
+							}),
+							new Button({
+								text: "Widerrufen", type: "Reject",
+								press: async () => {
+									if (!await confirmAction(`Adresse für „${f.name}“ widerrufen? Abonnements erhalten danach keine Termine mehr.`, "Widerrufen")) return;
+									try {
+										await del(`calendar/feeds/${f.id}`);
+										fresh.destroyItems();
+										showToast("Adresse widerrufen");
+										await load();
+									} catch (e) {
+										fail(e);
+									}
+								},
+							}).addStyleClass("sapUiTinyMarginBegin"),
+						] }),
 					],
 				}).addStyleClass("sapUiTinyMarginTopBottom sapUiSmallMarginBeginEnd")],
 			}));
@@ -289,133 +372,36 @@ export async function openFeedsDialog(all: CalendarResponse[]): Promise<void> {
 	const create = new Button({
 		text: "Adresse erzeugen", icon: "sap-icon://chain-link", type: "Emphasized",
 		press: async () => {
-			const key = source.getSelectedKey();
+			error.setVisible(false);
+			const calendarIds = calendarsBox.getSelectedKeys();
+			if (!calendarIds.length && !planning.getSelected()) {
+				error.setText("Bitte mindestens einen Kalender oder die eigenen Einsätze wählen.");
+				error.setVisible(true);
+				return;
+			}
 			try {
-				const feed = await post<CalendarFeed>("calendar/feeds", key === "layer:planning" ? { layer: "planning" } : { calendarId: key });
-				fresh.setText(`Neue Adresse (nur jetzt sichtbar, bitte kopieren): ${feed.url ?? ""}`);
-				fresh.setVisible(true);
+				const feed = await post<CalendarFeed>("calendar/feeds", { calendarIds, includePlanning: planning.getSelected(), name: label.getValue().trim() || null });
+				showFeedAddress(fresh, feed);
 				if (feed.url) await navigator.clipboard?.writeText(feed.url).then(() => showToast("Adresse kopiert")).catch(() => undefined);
+				label.setValue("");
 				await load();
 			} catch (e) {
-				error.setText(problemMessage(e));
-				error.setVisible(true);
+				fail(e);
 			}
 		},
 	});
-	await load().catch((e: unknown) => { error.setText(problemMessage(e)); error.setVisible(true); });
-	dialogShell("Kalender abonnieren", "44rem", [
+	await load().catch(fail);
+	dialogShell("Kalender abonnieren", "46rem", [
 		error,
-		new Text({ text: "Mit der Adresse zeigen andere Kalender-Apps (iPhone, Android, Google Kalender, Outlook) die Termine an, nur lesend und mit etwas Verzögerung. Wer die Adresse kennt, sieht die Termine: nicht weitergeben, bei Bedarf widerrufen." }),
-		new HBox({ alignItems: "End", items: [new VBox({ width: "100%", items: [new Label({ text: "Kalender", labelFor: source }), source] }), create.addStyleClass("sapUiSmallMarginBegin")] }).addStyleClass("sapUiSmallMarginTopBottom"),
+		new Text({ text: "Mit einer Abo-Adresse (iCal) zeigen andere Kalender-Apps wie Outlook, Apple Kalender oder der Kalender auf dem Handy Ihre Termine an: nur lesend, "
+			+ "mit etwas Verzögerung, drei Monate zurück und zwölf Monate voraus. Wer die Adresse kennt, sieht die Termine. Bitte nicht weitergeben und bei Bedarf neu erzeugen oder widerrufen." }),
+		new VBox({ items: [
+			new Label({ text: "Kalender", labelFor: calendarsBox }), calendarsBox, planning,
+			new Label({ text: "Bezeichnung", labelFor: label }), label,
+			new HBox({ justifyContent: "End", items: [create] }).addStyleClass("sapUiTinyMarginTop"),
+		] }).addStyleClass("sapUiSmallMarginTopBottom"),
 		fresh, list,
 	], []).open();
-}
-
-// ---- Google Kalender ------------------------------------------------------------------------------------------------
-
-/**
- * Google Kalender verbinden (OAuth beim Benutzer), Kalender auswählen und als Import (nur lesen) oder in beide
- * Richtungen abgleichen. Der Administrator richtet die Verbindung unter Verwaltung › Google Kalender ein.
- */
-export async function openGoogleDialog(all: CalendarResponse[]): Promise<void> {
-	const error = new MessageStrip({ type: "Error", showIcon: true, visible: false });
-	const body = new VBox();
-	const buttons: Button[] = [];
-	const dialog = dialogShell("Google Kalender", "46rem", [error, body], buttons, () => calendarChanged());
-	const fail = (e: unknown) => {
-		error.setText(problemMessage(e));
-		error.setVisible(true);
-	};
-	const render = async () => {
-		body.destroyItems();
-		const status = await get<GoogleCalendarStatus>("calendar/google/status");
-		if (!status.available) {
-			body.addItem(new MessageStrip({
-				type: "Information", showIcon: true,
-				text: session.has("calendar.admin")
-					? "Die Verbindung zu Google ist noch nicht eingerichtet. Unter Verwaltung, Google Kalender die OAuth-Zugangsdaten eintragen. Bis dahin: Termine als .ics importieren."
-					: "Die Verbindung zu Google ist noch nicht eingerichtet (Verwaltung). Bis dahin können Sie Termine als .ics-Datei importieren.",
-			}));
-			return;
-		}
-		if (!status.connected) {
-			body.addItem(new Text({ text: "Melden Sie sich bei Google an und erlauben Sie EstrichONE den Zugriff auf Ihre Kalender. Danach wählen Sie, welche Kalender übernommen werden." }));
-			body.addItem(new Button({
-				text: "Google Kalender verbinden", type: "Emphasized", icon: "sap-icon://connected",
-				press: async () => {
-					try {
-						const r = await post<{ authorizationUrl: string }>("calendar/google/connect");
-						window.location.assign(r.authorizationUrl);
-					} catch (e) {
-						fail(e);
-					}
-				},
-			}).addStyleClass("sapUiSmallMarginTop"));
-			return;
-		}
-		body.addItem(new Title({ text: `Verbunden mit ${status.email ?? "Google"}`, level: "H3" }));
-		body.addItem(new Text({ text: `Letzter Abgleich: ${dateTime(status.lastSyncAt)}${status.lastError ? `. Fehler: ${status.lastError}` : ""}` }).addStyleClass("eoMuted"));
-		const entries = await get<GoogleCalendarEntry[]>("calendar/google/calendars").catch((e: unknown) => { fail(e); return [] as GoogleCalendarEntry[]; });
-		const writable = all.filter((c) => c.canEdit && c.isActive);
-		const rows = entries.map((g) => {
-			const link = status.links.find((l) => l.googleCalendarId === g.id);
-			const on = new CheckBox({ selected: !!link, text: g.name + (g.primary ? " (Hauptkalender)" : "") });
-			const mode = new Select({ width: "14rem", selectedKey: link?.mode ?? "import", items: [
-				new Item({ key: "import", text: "Nur übernehmen" }), new Item({ key: "twoWay", text: "In beide Richtungen", enabled: g.writable }),
-			] });
-			const targetSelect = new Select({ width: "16rem", forceSelection: false });
-			targetSelect.addItem(new ListItem({ key: "", text: `Neu: „Google: ${g.name}“` }));
-			for (const c of writable) targetSelect.addItem(new ListItem({ key: c.id, text: c.name, additionalText: calendarKindText(c) }));
-			targetSelect.setSelectedKey(link?.targetCalendarId ?? "");
-			const info = link ? new ObjectStatus({ text: `${link.imported} übernommen, ${link.exported} gesendet${link.lastError ? `, Fehler: ${link.lastError}` : ""}`, state: link.lastError ? "Error" : "None" }) : null;
-			body.addItem(new VBox({ items: [on, new HBox({ wrap: "Wrap", items: [mode, targetSelect.addStyleClass("sapUiSmallMarginBegin")] }), ...(info ? [info] : [])] }).addStyleClass("sapUiSmallMarginTop eoGoogleRow"));
-			return { g, on, mode, targetSelect };
-		});
-		if (!entries.length) body.addItem(new Text({ text: "Im Google-Konto wurden keine Kalender gefunden." }));
-		buttons.length = 0;
-		dialog.removeAllButtons();
-		dialog.addButton(new Button({
-			text: "Übernehmen und abgleichen", type: "Emphasized",
-			press: async () => {
-				dialog.setBusy(true);
-				try {
-					await put("calendar/google/links", { links: rows.filter((r) => r.on.getSelected()).map((r) => ({
-						googleCalendarId: r.g.id, name: r.g.name, targetCalendarId: r.targetSelect.getSelectedKey() || null,
-						mode: r.mode.getSelectedKey() as GoogleSyncMode, color: r.g.color,
-					})) });
-					await post("calendar/google/sync");
-					showToast("Google Kalender abgeglichen");
-					calendarChanged();
-					await render();
-				} catch (e) {
-					fail(e);
-				} finally {
-					dialog.setBusy(false);
-				}
-			},
-		}));
-		dialog.addButton(new Button({
-			text: "Verbindung trennen", type: "Reject",
-			press: async () => {
-				const ok = await new Promise<boolean>((done) => MessageBox.confirm("Verbindung zu Google trennen? Bereits übernommene Termine bleiben erhalten.", {
-					actions: ["Trennen", MessageBox.Action.CANCEL], emphasizedAction: "Trennen", onClose: (a: string) => done(a === "Trennen"),
-				}));
-				if (!ok) return;
-				try {
-					await del("calendar/google/connection");
-					showToast("Verbindung getrennt");
-					await render();
-				} catch (e) {
-					fail(e);
-				}
-			},
-		}));
-		dialog.addButton(new Button({ text: "Schließen", press: () => dialog.close() }));
-	};
-	dialog.open();
-	dialog.setBusy(true);
-	await render().catch(fail);
-	dialog.setBusy(false);
 }
 
 /** Eingabefeld mit Kopierknopf (z. B. Weiterleitungs-URI). */

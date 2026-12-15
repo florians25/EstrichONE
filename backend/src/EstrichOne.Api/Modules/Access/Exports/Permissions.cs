@@ -151,7 +151,7 @@ public static class Permissions
         new(PlanningManage, "Planung", "Einsätze planen", "Einsätze planen"),
         new(CalendarRead, "Kalender", "Kalender nutzen: eigener Kalender, gemeinsame und freigegebene Kalender sehen, Einladungen beantworten, Baustellenplanung einblenden (alle Einsätze zusätzlich mit „Planung sehen“)", "Kalender nutzen"),
         new(CalendarEdit, "Kalender", "Termine in gemeinsamen Kalendern (Firma, Kolonnen, Fahrzeuge) anlegen, ändern und löschen", "Gemeinsame Termine bearbeiten"),
-        new(CalendarAdmin, "Kalender", "Gemeinsame Kalender anlegen, Freigaben verwalten und Google Kalender für alle einrichten (OAuth-Zugang)", "Kalender verwalten"),
+        new(CalendarAdmin, "Kalender", "Gemeinsame Kalender anlegen, Freigaben verwalten und Kategorien pflegen", "Kalender verwalten"),
         new(HrRead, "Personal", "Personalstamm, Urlaubsplan und Fristen sehen (ohne Stundensätze und Personalakte)", "Personal sehen"),
         new(HrManage, "Personal", "Personalstamm pflegen, Stundensätze, Mitarbeiterakte und Krankmeldungen (Datenschutz: nur Personalverwaltung)", "Personal verwalten"),
         new(AbsenceRequest, "Personal", "Eigenen Urlaub beantragen", "Urlaub beantragen"),

@@ -157,22 +157,6 @@ public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser c
         }
     }
 
-    /// <summary>Vor dem Löschen: beidseitig mit Google abgeglichene Termine auch dort löschen (beim nächsten Abgleich).</summary>
-    public async Task BeforeDeleteAsync(CalendarEvent item, CancellationToken cancellationToken)
-    {
-        if (item.GoogleEventId is not { } googleId)
-        {
-            return;
-        }
-
-        var links = await db.Set<GoogleCalendarLink>().AsNoTracking()
-            .Where(l => l.TargetCalendarId == item.CalendarId && l.Mode == GoogleSyncMode.TwoWay).Select(l => l.Id).ToListAsync(cancellationToken);
-        foreach (var link in links)
-        {
-            db.Add(new GoogleCalendarDeletion { Id = Guid.CreateVersion7(), LinkId = link, GoogleEventId = googleId, CreatedAt = clock.GetUtcNow() });
-        }
-    }
-
     public async Task CancelledAsync(CalendarEvent item, CancellationToken cancellationToken)
     {
         if (item.ParticipantUserIds.Count > 0)

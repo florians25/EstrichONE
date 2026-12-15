@@ -83,7 +83,12 @@ export interface CalendarOverlay {
 export type CalendarPrincipalType = "user" | "role" | "crew";
 export interface CalendarShareEntry { principalType: CalendarPrincipalType; principalId: string; access: CalendarAccess; name?: string | null }
 
-export interface CalendarFeed { id: string; calendarId: string | null; layer: string | null; name: string; createdAt: string; lastAccessAt: string | null; url: string | null }
+/** Abonnement-Adresse (iCal); `url` und `webcalUrl` nur direkt nach dem Erzeugen bzw. Neuerzeugen. */
+export interface CalendarFeed {
+	id: string; calendarId: string | null; layer: string | null; name: string; createdAt: string; lastAccessAt: string | null; url: string | null;
+	calendarIds: string[]; includePlanning: boolean; webcalUrl: string | null; label: string | null; calendarNames: string[];
+}
+export interface CalendarImportFetch { content: string; name: string | null; events: number }
 
 export type CalendarImportStatus = "new" | "update" | "unchanged" | "skipped";
 export interface CalendarImportItem {
@@ -92,18 +97,6 @@ export interface CalendarImportItem {
 }
 export interface CalendarImportPreview { name: string | null; new: number; update: number; unchanged: number; skipped: number; items: CalendarImportItem[]; warnings: string[] }
 export interface CalendarImportResult { created: number; updated: number; unchanged: number; skipped: number; warnings: string[] }
-
-export type GoogleSyncMode = "import" | "twoWay";
-export interface GoogleCalendarLink {
-	id: string; googleCalendarId: string; name: string; targetCalendarId: string; targetCalendarName: string | null; mode: GoogleSyncMode;
-	lastSyncAt: string | null; lastError: string | null; imported: number; exported: number;
-}
-export interface GoogleCalendarStatus {
-	available: boolean; connected: boolean; email: string | null; connectedAt: string | null; lastSyncAt: string | null; lastError: string | null;
-	links: GoogleCalendarLink[];
-}
-export interface GoogleCalendarEntry { id: string; name: string; color: string | null; primary: boolean; writable: boolean; linkedCalendarId: string | null; mode: GoogleSyncMode | null }
-export interface GoogleCalendarSettings { configured: boolean; enabled: boolean; clientId: string | null; secretSet: boolean; redirectUri: string; connectedUsers: number }
 
 /** Antworten auf Einladungen. */
 export const attendeeResponses: Record<AttendeeResponse, { text: string; icon: string; state: "None" | "Success" | "Warning" | "Error" }> = {

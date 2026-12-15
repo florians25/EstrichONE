@@ -96,8 +96,9 @@ public sealed class CalendarEventResponse
 }
 
 /// <summary>
-/// Abonnierbare Kalenderadresse (iCalendar) für Google Kalender, Apple Kalender oder Outlook. Gespeichert ist nur der
-/// SHA-256 des geheimen Schlüssels; die Adresse wird bei der Erzeugung einmal angezeigt und kann jederzeit widerrufen werden.
+/// Abonnierbare Kalenderadresse (iCalendar, nur lesen) für Kalender-Apps wie Outlook oder Apple Kalender: ein oder mehrere
+/// Kalender und auf Wunsch die eigenen Einsätze. Gespeichert ist nur der SHA-256 des geheimen Schlüssels; die Adresse
+/// wird beim Erzeugen einmal angezeigt, kann jederzeit neu erzeugt (alte Adresse ungültig) oder widerrufen werden.
 /// </summary>
 public sealed class CalendarFeed
 {
@@ -106,24 +107,48 @@ public sealed class CalendarFeed
     public Guid Id { get; private set; }
     public Guid UserId { get; private set; }
 
-    /// <summary>Kalender des Abonnements oder leer bei einer Ebene (<see cref="Layer"/>).</summary>
+    /// <summary>Ältere Adressen: genau ein Kalender. Neue Adressen nutzen <see cref="CalendarIds"/>.</summary>
     public Guid? CalendarId { get; private set; }
 
-    /// <summary><c>planning</c>: eigene Einsätze aus der Baustellenplanung.</summary>
+    /// <summary>Ältere Adressen: <c>planning</c> für die eigenen Einsätze. Neue Adressen nutzen <see cref="IncludePlanning"/>.</summary>
     public string? Layer { get; private set; }
+
+    /// <summary>Kalender des Abonnements (Rechte werden bei jedem Abruf neu geprüft).</summary>
+    public List<Guid> CalendarIds { get; private set; } = [];
+
+    /// <summary>Eigene Einsätze aus der Baustellenplanung einschließen.</summary>
+    public bool IncludePlanning { get; private set; }
+
+    /// <summary>Eigene Bezeichnung (z. B. „Handy“); ohne Angabe die Namen der Kalender.</summary>
+    public string? Name { get; private set; }
+
     public string TokenHash { get; private set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? LastAccessAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
 
+    /// <summary>Alle Kalender, auch aus älteren Adressen.</summary>
+    public IReadOnlyList<Guid> AllCalendarIds => CalendarId is { } legacy && !CalendarIds.Contains(legacy) ? [legacy, .. CalendarIds] : CalendarIds;
+
+    public bool Planning => IncludePlanning || Layer == PlanningLayer;
+
     private CalendarFeed()
     {
     }
 
-    public static CalendarFeed Create(Guid userId, Guid? calendarId, string? layer, string tokenHash, DateTimeOffset now) => new()
+    public static CalendarFeed Create(Guid userId, IReadOnlyCollection<Guid> calendarIds, bool includePlanning, string? name, string tokenHash,
+        DateTimeOffset now) => new()
     {
-        Id = Guid.CreateVersion7(), UserId = userId, CalendarId = calendarId, Layer = layer, TokenHash = tokenHash, CreatedAt = now,
+        Id = Guid.CreateVersion7(), UserId = userId, CalendarIds = calendarIds.Distinct().ToList(), IncludePlanning = includePlanning,
+        Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim(), TokenHash = tokenHash, CreatedAt = now,
     };
+
+    /// <summary>Neue Adresse: der alte Schlüssel gilt ab sofort nicht mehr.</summary>
+    public void Rotate(string tokenHash)
+    {
+        TokenHash = tokenHash;
+        LastAccessAt = null;
+    }
 }
 
 /// <summary>Gesendete Erinnerung (je Termin, Vorkommen und Vorlauf genau einmal).</summary>
@@ -191,6 +216,10 @@ internal sealed class CalendarFeedConfiguration : IEntityTypeConfiguration<Calen
         builder.ToTable("calendar_feeds");
         builder.Property(f => f.Id).ValueGeneratedNever();
         builder.Property(f => f.Layer).HasMaxLength(20);
+        builder.Property(f => f.Name).HasMaxLength(100);
+        builder.Property(f => f.CalendarIds).HasColumnType("uuid[]").HasDefaultValueSql("'{}'::uuid[]");
+        builder.Ignore(f => f.AllCalendarIds);
+        builder.Ignore(f => f.Planning);
         builder.Property(f => f.TokenHash).HasMaxLength(64);
         builder.HasIndex(f => f.TokenHash).IsUnique();
         builder.HasIndex(f => f.UserId);

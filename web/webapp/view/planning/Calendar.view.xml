@@ -86,7 +86,6 @@
 				<VBox class="sapUiSmallMarginTop">
 					<Button text="Termine importieren" icon="sap-icon://upload" type="Transparent" press=".onImport" width="100%"/>
 					<Button text="Kalender abonnieren" icon="sap-icon://chain-link" type="Transparent" press=".onFeeds" width="100%"/>
-					<Button text="Google Kalender" icon="sap-icon://connected" type="Transparent" press=".onGoogle" width="100%"/>
 				</VBox>
 			</ScrollContainer>
 			<VBox class="eoGrow eoCalendarMain" height="100%">

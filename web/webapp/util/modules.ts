@@ -54,7 +54,6 @@ const PATH_RULES: PathRule[] = [
 	{ path: "/planung/kolonnen", modules: ["machines"], query: ["reiter", "geraete"] },
 	{ path: "/planung/kalender", modules: ["calendar"] },
 	{ path: "/kalender", modules: ["calendar"] },
-	{ path: "/system/google-kalender", modules: ["calendar"] },
 	{ path: "/planung", modules: ["planning"] },
 	{ path: "/material", modules: ["materials"] },
 	{ path: "/lieferanten", modules: ["materials"] },

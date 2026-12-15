@@ -221,7 +221,7 @@ dem Tag eingeteilt ist; Abwesenheiten erscheinen bei einer Kolonne nur an Tagen,
 
 Termine, die keine Baustelleneinsätze sind (Besprechungen, Kundentermine, Lieferungen, Schulungen, Urlaub, Privates),
 stehen im **Kalender** (eigener Eintrag in der Navigation). Dort lässt sich die Baustellenplanung als Ebene einblenden.
-Alles Weitere, auch der Umzug von Google Kalender, steht im Kapitel **Kalender**.
+Alles Weitere, auch der Import aus anderen Kalendern und das Abonnieren in anderen Kalender-Apps, steht im Kapitel **Kalender**.
 
 ## Arbeitsplan
 

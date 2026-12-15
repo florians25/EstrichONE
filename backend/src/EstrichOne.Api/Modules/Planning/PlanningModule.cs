@@ -18,10 +18,21 @@ public sealed class PlanningModule : IModule
         services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor, PlanningChangeInterceptor>();
         services.AddScoped<ISyncOperationHandler, CalendarSync>();
         services.AddOptions<CalendarOptions>().Bind(configuration.GetSection(CalendarOptions.SectionName));
-        services.AddHttpClient(GoogleCalendarClient.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(60)).RemoveAllLoggers();
-        services.AddScoped<GoogleCalendarClient>();
-        services.AddScoped<GoogleCalendarSync>();
-        services.AddHostedService<GoogleCalendarWorker>();
+        services.AddHttpClient(CalendarUrlImport.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(sp => CalendarUrlImport.Handler(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CalendarOptions>>().Value))
+            .RemoveAllLoggers();
+
+        // Abonnement ohne Anmeldung: je IP-Adresse begrenzt (bremst das Raten von Adressen); Import über eine Adresse je Benutzer.
+        var feedPerMinute = configuration.GetSection(CalendarOptions.SectionName).GetValue(nameof(CalendarOptions.FeedRequestsPerMinute), 30);
+        services.Configure<Microsoft.AspNetCore.RateLimiting.RateLimiterOptions>(limiter =>
+        {
+            limiter.AddPolicy(FeedRateLimitPolicy, http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                http.Connection.RemoteIpAddress?.ToString() ?? "unbekannt",
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = feedPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+            limiter.AddPolicy(ImportFetchRateLimitPolicy, http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "unbekannt",
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        });
         services.AddHostedService<CalendarReminderJob>();
         services.AddScoped<HrService>();
         services.AddScoped<AbsenceWarningService>();
@@ -42,6 +53,9 @@ public sealed class PlanningModule : IModule
         services.AddScoped<IBauakteScheduleSource, PlanningSchedule>();
         services.AddScoped<Notifications.Exports.INotificationAudience, CrewAudience>();
     }
+
+    public const string FeedRateLimitPolicy = "calendar-feed";
+    public const string ImportFetchRateLimitPolicy = "calendar-import-fetch";
 
     public void MapEndpoints(IEndpointRouteBuilder api)
     {

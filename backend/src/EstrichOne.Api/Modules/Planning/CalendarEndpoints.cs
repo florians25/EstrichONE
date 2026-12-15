@@ -155,7 +155,7 @@ internal static partial class CalendarEndpoints
         CalendarCategoryEndpoints.Map(group);
         CalendarFeedEndpoints.Map(api, calendar);
         CalendarImportEndpoints.Map(calendar);
-        GoogleCalendarEndpoints.Map(api, calendar);
+        CalendarUrlImport.Map(calendar);
     }
 
     internal static CalendarResponse ToResponse(Calendar c, CalendarAccess access, CalendarUserSetting? setting = null, string? ownerName = null, int shareCount = 0) =>
@@ -629,7 +629,6 @@ internal static partial class CalendarEndpoints
         if (removed)
         {
             db.Remove(f.Event);
-            await notifications.BeforeDeleteAsync(f.Event, cancellationToken);
         }
 
         notifications.Audit(removed ? "calendar.event.deleted" : "calendar.event.updated", f.Event);

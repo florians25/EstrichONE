@@ -31,7 +31,7 @@ export const adminGroups: AdminGroup[] = [
 	{ key: "groupHelpdesk", title: "IT-Service/Helpdesk", description: "Tickets der IT, Problem melden, Wissensdatenbank, Einstellungen des Helpdesks, Fehler & Wünsche" },
 	{ key: "groupAdminData", title: "Datensicherung & Archiv", description: "Backup Center, Backup-Ziele, revisionssicheres Archiv und Aktenarchiv" },
 	{ key: "groupAdminSystem", title: "System & Betrieb", description: "Überwachung, Speicher, Hinweise und Wartung, Protokoll" },
-	{ key: "groupAdminIntegrations", title: "Integrationen", description: "E-Mail-Versand, Pushnachrichten, Microsoft Teams, Google Kalender und Lexware Office" },
+	{ key: "groupAdminIntegrations", title: "Integrationen", description: "E-Mail-Versand, Pushnachrichten, Microsoft Teams und Lexware Office" },
 ];
 
 export const adminAreas: AdminArea[] = [
@@ -113,10 +113,6 @@ export const adminAreas: AdminArea[] = [
 		permission: "settings.integrations",
 		description: "Unterhaltungen in Teams: App-Registrierung (Entra ID), Konten zuordnen, Kanal oder Gruppenchat je Bauakte, Karten bei Ereignissen, Chat-Modus",
 		keywords: "teams microsoft 365 office entra azure ad app-registrierung graph kanal gruppenchat webhook workflows chat-modus chat archiv" },
-	{ key: "googleCalendarSettings", group: "groupAdminIntegrations", title: "Google Kalender", path: "/system/google-kalender", icon: "sap-icon://calendar",
-		permission: "calendar.admin",
-		description: "Google Kalender verbinden: OAuth-Client aus der Google Cloud Console, damit Benutzer ihre Kalender übernehmen oder abgleichen",
-		keywords: "google kalender calendar oauth client-id synchronisation sync import ics abgleich" },
 	{ key: "lexwareSettings", group: "groupAdminIntegrations", title: "Lexware Office", path: "/system/lexware-office", icon: "sap-icon://receipt",
 		permission: "lexware.settings",
 		description: "Rechnungen und Angebote aus Lexware Office anzeigen: API-Schlüssel, Verbindung testen, Kunden abgleichen mit Dublettenprüfung",

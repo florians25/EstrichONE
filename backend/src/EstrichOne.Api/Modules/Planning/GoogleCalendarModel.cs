@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EstrichOne.Api.Modules.Planning;
 
-/// <summary>
-/// Zugang zur Google Calendar API (OAuth 2.0, Webanwendung) für diesen Server: Client-ID und Client-Secret aus der Google
-/// Cloud Console, eingetragen unter Verwaltung. Das Secret liegt nur verschlüsselt vor (Data Protection). Ohne Eintrag und
-/// ohne Einschalten ist „Google Kalender verbinden“ nicht verfügbar.
-/// </summary>
+// Frühere Anbindung an einen externen Kalenderdienst (OAuth und laufender Abgleich). Sie ist entfernt: Termine kommen nur
+// noch per einmaligem Import (.ics) herein und gehen per Abonnement (iCal) hinaus. Die Tabellen bleiben unverändert im
+// Modell, damit vorhandene Daten erhalten bleiben und keine Migration etwas löscht; der Code liest und schreibt sie nicht mehr.
+
+/// <summary>Nicht mehr verwendet: früherer OAuth-Zugang des Servers (Secret verschlüsselt).</summary>
 public sealed class GoogleCalendarSettings
 {
     public const int SingletonId = 1;
@@ -23,7 +23,7 @@ public sealed class GoogleCalendarSettings
     public bool Configured => !string.IsNullOrWhiteSpace(ClientId) && ProtectedClientSecret is not null;
 }
 
-/// <summary>Verbindung eines Benutzers mit seinem Google-Konto (Refresh-Token verschlüsselt).</summary>
+/// <summary>Nicht mehr verwendet: frühere Verbindung eines Benutzers (Refresh-Token verschlüsselt).</summary>
 public sealed class GoogleCalendarConnection
 {
     public Guid UserId { get; set; }
@@ -43,7 +43,7 @@ public enum GoogleSyncMode
     TwoWay,
 }
 
-/// <summary>Ein Google-Kalender, der mit einem EstrichONE-Kalender abgeglichen wird (mit Sync-Token für Änderungen).</summary>
+/// <summary>Nicht mehr verwendet: früher abgeglichener externer Kalender.</summary>
 public sealed class GoogleCalendarLink
 {
     public Guid Id { get; set; }
@@ -59,7 +59,7 @@ public sealed class GoogleCalendarLink
     public int Exported { get; set; }
 }
 
-/// <summary>In EstrichONE gelöschter Termin, der beim nächsten Abgleich auch in Google gelöscht wird (beidseitiger Abgleich).</summary>
+/// <summary>Nicht mehr verwendet: vorgemerkte Löschung für den früheren beidseitigen Abgleich.</summary>
 public sealed class GoogleCalendarDeletion
 {
     public Guid Id { get; set; }

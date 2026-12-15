@@ -68,6 +68,8 @@ export EstrichOne__Lexware__RetryDelay=00:00:00.200
 # Standortermittlung: kein Hintergrundauftrag (er erhöhte Versionen der Bauakten mitten in anderen Tests und fragte einen
 # externen Dienst); der Test der Standortermittlung nutzt „Standort aus Adresse übernehmen“ mit einem Nominatim-Platzhalter.
 export EstrichOne__Geocoding__Worker=false
+# Kalenderimport über eine Adresse (47-kalender-import-abo.spec.ts): die Quelle läuft im Test auf 127.0.0.1, ab Werk gesperrt.
+export EstrichOne__Calendar__ImportAllowPrivateNetworks=true
 dotnet publish "$ROOT/backend/src/EstrichOne.Api" -c Release -o "$WORK/api" --nologo -v quiet
 dotnet "$WORK/api/EstrichOne.Api.dll" migrate >/dev/null
 dotnet "$WORK/api/EstrichOne.Api.dll" >"$WORK/api.log" 2>&1 &

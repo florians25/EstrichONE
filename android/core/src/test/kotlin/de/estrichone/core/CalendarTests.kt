@@ -284,4 +284,33 @@ class CalendarTests {
         assertEquals("Privat", CalendarInfo(id = "x", name = "Privat Anna", kind = "personal", isPrivate = true).kindText)
         assertEquals("Persönlich", CalendarInfo(id = "x", name = "Anna", kind = "personal").kindText)
     }
+
+    @Test
+    fun `Abo-Adresse erzeugen, nur einmal sichtbar, neu erzeugen und widerrufen`() = runBlocking {
+        val api = EstrichOneApi("https://demo.invalid", MemorySessionStore(), SoftwareDeviceKeys(), DemoServer().client())
+        api.signIn("m.huber", "demo", "Test")
+        assertFalse(CalendarFeedRequest(emptyList(), includePlanning = false, name = null).isValid)
+        val calendars = api.calendars()
+        val own = calendars.first { it.kind == "personal" }
+        val request = CalendarFeedRequest(listOf(own.id), includePlanning = true, name = " ")
+        assertTrue(request.isValid)
+        assertEquals(kotlinx.serialization.json.JsonNull, request.payload()["name"])
+
+        val created = api.createCalendarFeed(request)
+        assertTrue(created.url!!.startsWith("https://") && created.url!!.endsWith(".ics"))
+        assertTrue(created.subscribeUrl!!.startsWith("webcal://"))
+        assertEquals("${own.name}, Meine Einsätze", created.contents)
+
+        val listed = api.calendarFeeds().single()
+        assertNull(listed.url)
+        assertEquals(created.id, listed.id)
+
+        val rotated = api.rotateCalendarFeed(created.id)
+        assertNotNull(rotated.url)
+        assertTrue(rotated.url != created.url)
+        api.revokeCalendarFeed(created.id)
+        assertTrue(api.calendarFeeds().isEmpty())
+        assertThrows<ApiException> { runBlocking { api.rotateCalendarFeed(created.id) } }
+        Unit
+    }
 }

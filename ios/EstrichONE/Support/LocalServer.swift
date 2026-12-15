@@ -448,6 +448,14 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
         case let preferencePath where demo != nil && preferencePath.hasPrefix("/api/v1/calendar/preferences/"):
             calendarDemo.savePreference(String(preferencePath.dropFirst("/api/v1/calendar/preferences/".count)), body: body)
             return (204, "")
+        case "/api/v1/calendar/feeds" where demo != nil:
+            return method == "POST" ? json(200, calendarDemo.createFeed(body)) : json(200, calendarDemo.feedList())
+        case let feedPath where demo != nil && feedPath.hasPrefix("/api/v1/calendar/feeds/"):
+            // /api/v1/calendar/feeds/{id}[/rotate]
+            let parts = feedPath.split(separator: "/").map(String.init)
+            let id = parts.count > 4 ? parts[4].lowercased() : ""
+            if method == "DELETE" { return calendarDemo.revokeFeed(id) ? (204, "") : problem(404, "NOT_FOUND", "Adresse nicht gefunden") }
+            return calendarDemo.rotateFeed(id).map { json(200, $0) } ?? problem(404, "NOT_FOUND", "Adresse nicht gefunden")
         case let eventPath where demo != nil && method == "GET" && eventPath.hasPrefix("/api/v1/calendar/events/"):
             return calendarDemo.detail(String(eventPath.dropFirst("/api/v1/calendar/events/".count)).lowercased()).map { json(200, $0) }
                 ?? problem(404, "NOT_FOUND", "Termin nicht gefunden")

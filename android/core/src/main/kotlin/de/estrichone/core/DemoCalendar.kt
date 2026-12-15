@@ -121,6 +121,23 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         path.startsWith("calendar/events/") && method == "GET" -> detail(path.substringAfterLast('/'))?.let { 200 to it }
             ?: (404 to json("status" to 404, "title" to "Fehler", "detail" to "Termin nicht gefunden", "code" to "NOT_FOUND"))
         path == "calendar/overlay" -> 200 to overlay()
+        path == "calendar/feeds" && method == "GET" -> 200 to feeds.map { it + mapOf("url" to null, "webcalUrl" to null) }
+        path == "calendar/feeds" && method == "POST" -> 200 to createFeed(body)
+        path.startsWith("calendar/feeds/") && method == "DELETE" -> {
+            val id = path.removePrefix("calendar/feeds/")
+            if (feeds.removeAll { it["id"] == id }) 204 to null
+            else 404 to json("status" to 404, "title" to "Fehler", "detail" to "Adresse nicht gefunden", "code" to "NOT_FOUND")
+        }
+        path.startsWith("calendar/feeds/") && path.endsWith("/rotate") && method == "POST" -> {
+            val id = path.removePrefix("calendar/feeds/").removeSuffix("/rotate")
+            val index = feeds.indexOfFirst { it["id"] == id }
+            if (index < 0) {
+                404 to json("status" to 404, "title" to "Fehler", "detail" to "Adresse nicht gefunden", "code" to "NOT_FOUND")
+            } else {
+                feeds[index] = feeds[index] + address() + mapOf("lastAccessAt" to null)
+                200 to feeds[index]
+            }
+        }
         path.startsWith("calendar/preferences/") -> {
             val key = path.substringAfter("calendar/preferences/")
             if (key.startsWith("category:")) {
@@ -135,6 +152,30 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
             204 to null
         }
         else -> null
+    }
+
+    // Abo-Adressen wie der Server: die Adresse nur in der Antwort auf Erzeugen und Neuerzeugen, in der Liste nie.
+    private val feeds = mutableListOf<Map<String, Any?>>()
+
+    private fun address(): Map<String, Any?> {
+        val token = (Ids.v7() + Ids.v7()).replace("-", "").take(43)
+        val path = "estrichone.example/api/v1/public/calendar-feeds/$token.ics"
+        return mapOf("url" to "https://$path", "webcalUrl" to "webcal://$path")
+    }
+
+    private fun createFeed(body: JsonObject): Map<String, Any?> {
+        val ids = body.strings("calendarIds").map { it.lowercase() }
+        val planning = body.bool("includePlanning") == true
+        val names = calendars.filter { it.id in ids }.map { it.name }
+        val label = body.str("name")?.ifBlank { null }
+        val feed = mapOf(
+            "id" to Ids.v7(), "calendarId" to ids.firstOrNull(), "layer" to null,
+            "name" to (label ?: (names + if (planning) listOf("Meine Einsätze") else emptyList()).joinToString(", ")),
+            "createdAt" to ApiDate.format(java.time.Instant.now()), "lastAccessAt" to null, "calendarIds" to ids, "includePlanning" to planning,
+            "label" to label, "calendarNames" to names,
+        ) + address()
+        feeds += feed
+        return feed
     }
 
     private fun detail(id: String): Map<String, Any?>? {

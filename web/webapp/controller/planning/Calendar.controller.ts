@@ -37,7 +37,7 @@ import { askScope, calendarCategories, calendarChanged, calendarKindText, calend
 import { assignmentMove, categoryVisible, eventColor, palette, planningColorModes, planningLegend, type PlanningColorBy } from "../../util/calendarColors";
 import { openCategoriesDialog } from "../../util/calendarCategoriesDialog";
 import ColorDots from "../../control/ColorDots";
-import { openFeedsDialog, openGoogleDialog, openImportDialog, openSharesDialog } from "../../util/calendarTools";
+import { openFeedsDialog, openImportDialog, openSharesDialog } from "../../util/calendarTools";
 import {
 	attendeeResponses, calendarEventKinds, localIso, parseLocal,
 	type CalendarCategory, type CalendarLayer, type CalendarOccurrence, type CalendarOverlay, type CalendarOverlayItem, type CalendarResponse,
@@ -72,7 +72,7 @@ interface Appointment { key: string; title: string; text: string; start: Date; e
 /**
  * Kalender (wie Google Kalender): Tag, 3 Tage, Woche, Mo bis Fr, Monat und Terminübersicht; mehrere Kalender ein- und
  * ausblenden (gilt auf allen Geräten), Baustellenplanung und Abwesenheiten als Ebenen, Suche, Freigaben, Import,
- * Abonnements und Google Kalender. Überschneidende Termine stehen nebeneinander, im Monat „+n weitere“ mit Liste.
+ * Abonnements (iCal). Überschneidende Termine stehen nebeneinander, im Monat „+n weitere“ mit Liste.
  * Änderungen anderer Benutzer erscheinen ohne Neuladen (Ereignisstrom).
  * @namespace estrichone.controller.planning
  */
@@ -136,17 +136,11 @@ export default class Calendar extends BaseController {
 		const next: Mode = mode && modes.includes(mode) ? mode : Device.system.phone ? "agenda" : "woche";
 		m.setProperty("/mode", next);
 		m.setProperty("/startDate", parseDay(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : isoDay(new Date())));
-		const google = match.query.get("google");
-		m.setProperty("/notice", google === "verbunden" ? "Google Kalender ist verbunden. Wählen Sie unter „Google Kalender“, welche Kalender übernommen werden."
-			: google === "fehler" ? "Die Verbindung zu Google ist fehlgeschlagen. Bitte erneut versuchen."
-				: google === "abgelaufen" ? "Die Anmeldung bei Google hat zu lange gedauert. Bitte erneut verbinden."
-					: google === "abgebrochen" ? "Die Anmeldung bei Google wurde abgebrochen." : "");
 		this.applyView(next);
 		this.connect();
 		void this.load().then(() => {
 			const open = match.query.get("termin");
 			if (open && /^[0-9a-f-]{36}$/i.test(open)) void openEventDialog({ eventId: open });
-			if (google === "verbunden") void this.onGoogle();
 		});
 	}
 
@@ -224,7 +218,7 @@ export default class Calendar extends BaseController {
 
 	private go(values: { ansicht?: Mode; datum?: string }): void {
 		this.model().setProperty("/searching", false);
-		navQuery({ ansicht: values.ansicht ?? String(this.model().getProperty("/mode")), datum: values.datum ?? this.anchor(), termin: null, google: null });
+		navQuery({ ansicht: values.ansicht ?? String(this.model().getProperty("/mode")), datum: values.datum ?? this.anchor(), termin: null });
 	}
 
 	onMode(e: Event): void {
@@ -768,7 +762,7 @@ export default class Calendar extends BaseController {
 					new MenuItem({ text: "Freigeben", icon: "sap-icon://share-2", press: () => void openSharesDialog(c) }),
 				] : []),
 				...(c.canEdit ? [new MenuItem({ text: "Termine importieren", icon: "sap-icon://upload", press: () => void openImportDialog(this.allCalendars(), c.id) })] : []),
-				new MenuItem({ text: "Abonnieren", icon: "sap-icon://chain-link", press: () => void openFeedsDialog(this.allCalendars()) }),
+				new MenuItem({ text: "Abonnieren", icon: "sap-icon://chain-link", press: () => void openFeedsDialog(this.allCalendars(), c.id) }),
 			],
 		});
 		this.getView()?.addDependent(this.menu);
@@ -855,5 +849,4 @@ export default class Calendar extends BaseController {
 
 	onImport(): void { void openImportDialog(this.allCalendars()); }
 	onFeeds(): void { void openFeedsDialog(this.allCalendars()); }
-	async onGoogle(): Promise<void> { await openGoogleDialog(this.allCalendars()); }
 }

@@ -1,6 +1,6 @@
 # Kalender
 
-Der **Kalender** ersetzt Google Kalender für die Planung im Betrieb: Besprechungen, Kundentermine, Lieferungen,
+Der **Kalender** ersetzt externe Kalenderdienste für die Planung im Betrieb: Besprechungen, Kundentermine, Lieferungen,
 Werkstatt, Urlaub und private Termine stehen zusammen mit der Baustellenplanung an einem Ort, im Browser und in den
 Apps für iPhone, iPad und Android. Änderungen erscheinen bei allen Beteiligten ohne Neuladen.
 
@@ -13,7 +13,7 @@ Ist es aus, bleiben die Termine erhalten, der Eintrag **Kalender** verschwindet 
 |---|---|
 | **Kalender nutzen** | Kalender sehen, eigene Termine anlegen, Einladungen beantworten, eigene Kalender anlegen und freigeben |
 | **Gemeinsame Termine bearbeiten** | Termine in gemeinsamen Kalendern (Firma, Team, Kolonne, Fahrzeuge) anlegen und ändern |
-| **Kalender verwalten** | gemeinsame Kalender anlegen, umbenennen, freigeben und löschen; Kategorien pflegen; Google Kalender einrichten |
+| **Kalender verwalten** | gemeinsame Kalender anlegen, umbenennen, freigeben und löschen; Kategorien pflegen |
 
 Bei der Umstellung erhalten alle Rollen mit **Planung sehen** das Recht **Kalender nutzen**, alle mit **Planung
 bearbeiten** zusätzlich **Gemeinsame Termine bearbeiten** und **Kalender verwalten**. Die Rollen passen Sie unter
@@ -205,66 +205,74 @@ Unter **Ebenen** blenden Sie zusätzlich ein:
 
 Beide Einstellungen gelten für Sie auf allen Geräten. Wer die Planung nicht sehen darf, sieht nur die eigenen Einsätze.
 
-## Von Google Kalender umziehen
+## Termine aus anderen Kalendern importieren
 
-Es gibt drei Wege, die sich auch kombinieren lassen.
+EstrichONE bindet keine externen Kalender ein und gleicht nicht laufend mit ihnen ab. Termine aus einem anderen Kalender
+übernehmen Sie **einmalig** per Import. Danach besteht keine Verbindung zur Quelle: Übernommene Termine sind normale
+Termine in EstrichONE, spätere Änderungen in der Quelle kommen nicht automatisch nach.
 
-### 1. Einmalig importieren (.ics)
-
-1. In Google Kalender: **Einstellungen** → **Importieren und exportieren** → **Exportieren**. Google lädt eine ZIP-Datei
-   mit einer `.ics`-Datei je Kalender herunter; entpacken Sie sie.
+1. In der bisherigen Kalender-App den Kalender als iCalendar-Datei (`.ics`) exportieren, z. B. in Outlook **Datei** →
+   **Kalender speichern** oder in Apple Kalender **Ablage** → **Exportieren**. Liefert die App eine ZIP-Datei, entpacken
+   Sie sie.
 2. In EstrichONE: **Kalender** → **Termine importieren** (links unten) oder im Menü eines Kalenders.
-3. Zielkalender wählen, **Datei wählen**. Die Vorschau zeigt, wie viele Termine neu sind, aktualisiert werden,
-   unverändert bleiben oder übersprungen werden (z. B. Wiederholungen, die EstrichONE nicht abbilden kann, mit Hinweis).
-4. **Importieren**.
+3. **In Kalender**: den Zielkalender wählen. Angeboten werden nur Kalender, in die Sie Termine eintragen dürfen.
+4. **Datei wählen** oder, falls die Quelle eine Adresse für ihren Kalender anbietet (`https://…` oder `webcal://…`,
+   endet meist auf `.ics`), die Adresse eintragen und **Einmal abrufen**. EstrichONE ruft sie genau einmal ab und
+   speichert sie nicht.
+5. Die **Vorschau** zeigt die Anzahl der Termine und je Termin: **Neu**, **Wird aktualisiert**, **Schon vorhanden**
+   (Dublette, wird übersprungen) oder **Übersprungen** (z. B. abgesagt), dazu Hinweise.
+6. **Termine importieren**.
 
-Termine erkennt EstrichONE an ihrer eindeutigen Kennung (UID): Wer dieselbe Datei später erneut importiert, erhält keine
-doppelten Termine; geänderte Termine werden aktualisiert, wenn **Bereits importierte Termine aktualisieren** angekreuzt
-ist. Zeitzonen rechnet EstrichONE in deutsche Ortszeit um.
+Dubletten erkennt EstrichONE an der eindeutigen Kennung jedes Termins (UID): Wer dieselbe Datei später erneut
+importiert, erhält keine doppelten Termine. Ist **Schon vorhandene Termine (gleiche UID) mit der Quelle aktualisieren**
+angekreuzt, übernimmt EstrichONE geänderte Inhalte, sonst bleiben vorhandene Termine unverändert.
 
-### 2. Google Kalender verbinden (Abgleich)
+| Inhalt der Datei | Ergebnis in EstrichONE |
+|---|---|
+| Zeiten mit Zeitzone (`TZID`, z. B. `America/New_York` oder die Windows-Zeitzone aus Outlook) oder in UTC | in deutsche Ortszeit (Europe/Berlin) umgerechnet, Sommer- und Winterzeit berücksichtigt |
+| Zeiten ohne Zeitzone | unverändert als Ortszeit |
+| Ganztägige Termine (auch über mehrere Tage) | ganztägig, gleicher Zeitraum |
+| Wiederholungen täglich, wöchentlich (auch an mehreren Wochentagen), monatlich, jährlich, mit Ende, Anzahl und Ausnahmen | als Serie |
+| Abweichend geänderte einzelne Termine einer Serie | als eigener Termin, in der Serie ausgelassen |
+| Komplexe Regeln (z. B. „jeden ersten Montag im Monat“, stündlich) | vereinfacht oder nur der erste Termin, mit Hinweis in der Vorschau |
+| Abgesagte Termine | übersprungen |
 
-Einmalig richtet ein Administrator die Verbindung ein (siehe unten). Danach verbindet jeder Benutzer seinen eigenen
-Google-Kalender:
+Adressen im internen Netz (z. B. `localhost` oder `192.168.…`) ruft der Server zum Schutz interner Dienste nicht ab.
+Laden Sie die Datei in diesem Fall herunter und importieren Sie sie über **Datei wählen**. Eine früher eingerichtete
+laufende Verbindung zu einem externen Kalenderdienst gibt es nicht mehr; damit übernommene Termine bleiben unverändert
+erhalten.
 
-1. **Kalender** → **Google Kalender** → **Google Kalender verbinden**.
-2. Bei Google anmelden und den Zugriff erlauben. Google leitet zurück in den Kalender.
-3. Je Google-Kalender wählen: übernehmen ja oder nein, **Nur übernehmen** (Google nach EstrichONE) oder **In beide
-   Richtungen**, und das Ziel in EstrichONE (ein vorhandener Kalender oder ein neuer persönlicher Kalender „Google: Name“).
-4. **Übernehmen und abgleichen**.
+## Kalender abonnieren (iCal)
 
-Danach gleicht EstrichONE alle 15 Minuten ab, nur die Änderungen seit dem letzten Abgleich. Bei **In beide Richtungen**
-gehen neue, geänderte und gelöschte Termine des Zielkalenders auch nach Google; hat jemand denselben Termin auf beiden
-Seiten geändert, gewinnt die jüngere Änderung. **Verbindung trennen** widerruft den Zugriff bei Google; übernommene
-Termine bleiben erhalten.
+Umgekehrt können Sie Ihre Termine aus EstrichONE in einer anderen Kalender-App anzeigen, z. B. in Outlook, Apple
+Kalender oder dem Kalender auf dem Handy. Dafür erzeugt jeder Benutzer eine geheime **Abo-Adresse**:
 
-### 3. Abonnieren (nur lesen)
+1. **Kalender** → **Kalender abonnieren** (links unten) oder **Abonnieren** im Menü eines Kalenders.
+2. Unter **Kalender** einen oder mehrere Kalender wählen, die Sie sehen, und auf Wunsch **Meine Einsätze
+   (Baustellenplanung)** ankreuzen. Eine **Bezeichnung** (z. B. „Handy“) hilft, mehrere Adressen auseinanderzuhalten.
+3. **Adresse erzeugen**. Die Adresse erscheint einmal und wird in die Zwischenablage kopiert. **In Kalender-App öffnen**
+   startet auf vielen Geräten direkt das Abonnieren (`webcal://`).
+4. Die Adresse in der Kalender-App eintragen:
 
-**Kalender abonnieren** erzeugt eine geheime Adresse für einen Kalender oder für **Meine Einsätze**. Diese Adresse tragen
-Sie in einer anderen Kalender-App ein, z. B. in Google Kalender (**Weitere Kalender** → **Per URL**), in Apple Kalender
-(**Ablage** → **Neues Kalenderabonnement**) oder in Outlook. Die App zeigt die Termine dann lesend und aktualisiert sie in
-ihrem eigenen Rhythmus (bei Google mehrere Stunden). Die Adresse wird nur beim Erzeugen angezeigt. Wer sie kennt, sieht
-die Termine: geben Sie sie nicht weiter und **widerrufen** Sie sie, wenn sie nicht mehr gebraucht wird.
+| Kalender-App | Wo |
+|---|---|
+| Outlook | **Kalender hinzufügen** → **Aus dem Internet abonnieren** |
+| Apple Kalender (Mac) | **Ablage** → **Neues Kalenderabonnement** |
+| iPhone und iPad | **Einstellungen** → **Kalender** → **Accounts** → **Account hinzufügen** → **Andere** → **Kalenderabo hinzufügen** |
+| Kalender im Browser | **Weitere Kalender** bzw. **Kalender hinzufügen** → **Per URL** |
 
-## Google Kalender einrichten (Administrator)
+Die Kalender-App zeigt die Termine nur lesend und fragt in ihrem eigenen Rhythmus neu ab (meist stündlich, manche Dienste
+nur alle paar Stunden). Das Abonnement enthält die Termine von drei Monaten zurück bis zwölf Monate voraus.
 
-Die Verbindung braucht einen eigenen OAuth-Client Ihrer Firma bei Google. EstrichONE enthält keine Zugangsdaten; ohne
-Einrichtung bleiben Import und Abonnement möglich.
+Sicherheit: Die Adresse enthält einen zufälligen Schlüssel mit 256 Bit; EstrichONE speichert nur eine Prüfsumme davon und
+kann die Adresse später nicht mehr anzeigen. Bei jedem Abruf gelten Ihre aktuellen Rechte wie in der Kalenderansicht:
+Private Kalender anderer erscheinen nie, und verlieren Sie den Zugriff auf einen Kalender, fehlt er ab dem nächsten
+Abruf. Wer die Adresse kennt, sieht die enthaltenen Termine. Geben Sie sie deshalb nicht weiter. In der Liste **Ihre
+Abo-Adressen** stehen alle Adressen mit dem letzten Abruf:
 
-1. In der **Google Cloud Console** (console.cloud.google.com) ein Projekt anlegen oder wählen.
-2. **APIs und Dienste** → **Bibliothek**: **Google Calendar API** aktivieren.
-3. **OAuth-Zustimmungsbildschirm**: Nutzertyp **Intern**, wenn Ihre Firma Google Workspace nutzt, sonst **Extern** (dann
-   die Benutzer als Testnutzer eintragen oder die App veröffentlichen). Bereiche: `openid`, `email`,
-   `.../auth/calendar.readonly` und `.../auth/calendar.events`.
-4. **Anmeldedaten** → **Anmeldedaten erstellen** → **OAuth-Client-ID**, Anwendungstyp **Webanwendung**. Unter
-   **Autorisierte Weiterleitungs-URIs** die Adresse eintragen, die EstrichONE unter **Verwaltung** → **Google Kalender**
-   anzeigt (endet auf `/api/v1/public/calendar/google/callback`).
-5. In EstrichONE unter **Verwaltung** → **Google Kalender** die **Client-ID** und den **Clientschlüssel** eintragen,
-   **Für Benutzer freigeben** einschalten und **Speichern**. Der Clientschlüssel wird verschlüsselt gespeichert und nicht
-   wieder angezeigt.
-
-Voraussetzung: Der Server ist unter seiner öffentlichen Adresse per HTTPS erreichbar (Systemeinstellungen, öffentliche
-Adresse) und darf `accounts.google.com`, `oauth2.googleapis.com` und `www.googleapis.com` erreichen.
+- **Neue Adresse** erzeugt eine neue Adresse; die bisherige gilt sofort nicht mehr (z. B. nach dem Verlust eines Handys).
+  Die Abonnements müssen mit der neuen Adresse neu eingerichtet werden.
+- **Widerrufen** beendet die Adresse; Abonnements erhalten danach keine Termine mehr.
 
 ## In den Apps
 
@@ -305,6 +313,10 @@ dieselben Kalender, Ebenen und Einstellungen wie die Weboberfläche.
 - **Ohne Netz:** Der zuletzt geladene Monat bleibt auf dem Gerät. Neue und geänderte Termine erscheinen sofort mit dem
   Hinweis **wird übertragen** und gehen an den Server, sobald wieder Verbindung besteht.
 - **Erinnerungen** kommen als Pushnachricht auf alle Geräte der Teilnehmer.
+- **Kalender abonnieren:** im Menü unten unter **In anderen Kalender-Apps**. Kalender und auf Wunsch **Meine Einsätze**
+  wählen, **Adresse erzeugen**; die Abo-Adresse erscheint einmal und lässt sich **Teilen**, **Kopieren** oder direkt **In
+  der Kalender-App abonnieren**. Darunter stehen Ihre Abo-Adressen mit **Neue Adresse** und **Widerrufen** (iPhone:
+  nach links wischen oder lange drücken). Es gelten dieselben Regeln wie in der Weboberfläche.
 - **Einsatz (Baustelle)** (mit dem Recht **Planung bearbeiten**): bei einem neuen Eintrag neben den Terminarten. Die App
   wechselt zu **Einsatz planen**: Baustelle wählen, Tag (vorbelegt aus dem Kalender), Mitarbeiter mit Status des Tages
   (frei, eingeteilt, abwesend), Tätigkeit und Uhrzeit. Es entsteht derselbe Einsatz wie in der Weboberfläche, sichtbar in

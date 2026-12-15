@@ -25,7 +25,7 @@ public enum CalendarImportStatus
 public sealed record CalendarImportItem(string Uid, string Title, DateTime Start, DateTime End, bool AllDay, string? Recurrence, string? Location,
     CalendarImportStatus Status, string? Warning, Guid? ExistingEventId);
 
-/// <param name="Name">Name des Kalenders in der Datei (X-WR-CALNAME), z. B. aus dem Export von Google Kalender.</param>
+/// <param name="Name">Name des Kalenders in der Datei (X-WR-CALNAME).</param>
 public sealed record CalendarImportPreview(string? Name, int New, int Update, int Unchanged, int Skipped, IReadOnlyList<CalendarImportItem> Items,
     IReadOnlyList<string> Warnings);
 
@@ -37,9 +37,10 @@ public sealed record CalendarImportRequest([property: Required] string Content, 
 public sealed record CalendarImportResult(int Created, int Updated, int Unchanged, int Skipped, IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Termine aus iCalendar übernehmen (Export aus Google Kalender, Apple Kalender, Outlook) und für den Abgleich mit Google
-/// Kalender. Dubletten erkennt die UID je Zielkalender; abweichende Vorkommen einer Serie (RECURRENCE-ID) werden als
-/// herausgelöste Termine angelegt und in der Serie ausgelassen.
+/// Termine aus iCalendar einmalig übernehmen (Export aus anderen Kalender-Apps oder einmal abgerufene .ics-Adresse). Es
+/// bleibt keine Verbindung zur Quelle bestehen: übernommene Termine sind normale Termine. Dubletten erkennt die UID je
+/// Zielkalender; abweichende Vorkommen einer Serie (RECURRENCE-ID) werden als herausgelöste Termine angelegt und in der
+/// Serie ausgelassen.
 /// </summary>
 public static class CalendarImporter
 {
@@ -93,10 +94,9 @@ public static class CalendarImporter
     }
 
     /// <summary>Übernimmt Termine in den Kalender (speichert noch nicht). Liefert angelegte und geänderte Termine.</summary>
-    /// <param name="deleteCancelled">Abgesagte Termine (STATUS:CANCELLED) löschen, falls vorhanden (Google-Abgleich).</param>
     public static async Task<(int Created, int Updated, int Unchanged, int Skipped, List<string> Warnings, List<CalendarEvent> Changed)> ApplyAsync(
         EstrichOneDbContext db, Guid calendarId, Guid userId, IReadOnlyList<IcsEvent> events, ISet<string>? only, bool updateExisting,
-        CancellationToken cancellationToken, bool deleteCancelled = false, Func<IcsEvent, CalendarEvent, bool>? keepLocal = null)
+        CancellationToken cancellationToken)
     {
         var keys = events.Select(Key).Distinct().ToList();
         var masterUids = events.Where(e => e.RecurrenceId is not null).Select(e => e.Uid).Distinct().ToList();
@@ -124,21 +124,11 @@ public static class CalendarImporter
                     master.Skip(cancelledDay);
                 }
 
-                if (found is not null && deleteCancelled)
-                {
-                    db.Remove(found);
-                    existing.Remove(key);
-                    updated++;
-                }
-                else
-                {
-                    skipped++;
-                }
-
+                skipped++;
                 continue;
             }
 
-            if (found is not null && (Same(found, e) || !updateExisting || (keepLocal?.Invoke(e, found) ?? false)))
+            if (found is not null && (Same(found, e) || !updateExisting))
             {
                 unchanged++;
                 continue;
@@ -224,7 +214,7 @@ internal static class CalendarImportEndpoints
     public static void Map(RouteGroupBuilder calendar)
     {
         calendar.MapPost("/calendars/{id:guid}/import/preview", PreviewAsync).WithName("PreviewCalendarImport")
-            .WithSummary("iCalendar-Datei (z. B. Export aus Google Kalender) prüfen: neue, geänderte und doppelte Termine (gleiche UID)")
+            .WithSummary("iCalendar-Datei prüfen: neue, geänderte und doppelte Termine (gleiche UID)")
             .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity).RequirePermission(Permissions.CalendarRead);
         calendar.MapPost("/calendars/{id:guid}/import", ImportAsync).WithName("ImportCalendar")

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.CalendarViewMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
@@ -174,6 +175,8 @@ enum class CalendarMode(val title: String) { Agenda("Übersicht"), Day("Tag"), T
 private sealed interface CalendarSheet {
     data object Filter : CalendarSheet
     data object Search : CalendarSheet
+    /** Kalender abonnieren (iCal): Abo-Adresse erzeugen, teilen, neu erzeugen, widerrufen. */
+    data object Feeds : CalendarSheet
     data class Detail(val entry: CalendarEntry) : CalendarSheet
     data class DayList(val day: LocalDate) : CalendarSheet
     data class Editor(val draft: CalendarEventDraft, val editing: Boolean) : CalendarSheet
@@ -466,8 +469,12 @@ fun CalendarScreen(scene: String? = null) {
             if (current != null) {
                 CalendarFilterSheet(current, mode, onMode = { mode = it; sheet = null },
                     onHidden = { key, hidden -> scope.launch { withContext(Dispatchers.IO) { agenda.setHidden(hidden, key) }; snapshot = withContext(Dispatchers.IO) { agenda.withLocalChanges(current) } } },
-                    onFilter = { filter -> scope.launch { withContext(Dispatchers.IO) { agenda.setPlanningFilter(filter) }; snapshot = withContext(Dispatchers.IO) { agenda.withLocalChanges(current) } } })
+                    onFilter = { filter -> scope.launch { withContext(Dispatchers.IO) { agenda.setPlanningFilter(filter) }; snapshot = withContext(Dispatchers.IO) { agenda.withLocalChanges(current) } } },
+                    onFeeds = { sheet = CalendarSheet.Feeds })
             }
+        }
+        CalendarSheet.Feeds -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = sheetState) {
+            CalendarFeedsSheet(current?.calendars.orEmpty(), current?.layer("planning")?.available == true)
         }
         CalendarSheet.Search -> CalendarSearchDialog(scene == "kalender-suche", onClose = { sheet = null },
             search = { query -> withContext(Dispatchers.IO) { agenda.search(query, current) } }) { entry ->
@@ -1023,7 +1030,7 @@ private fun CalendarMonthGrid(anchor: LocalDate, entries: List<CalendarEntry>, s
 
 @Composable
 private fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode, onMode: (CalendarMode) -> Unit, onHidden: (String, Boolean) -> Unit,
-                                onFilter: (String) -> Unit) {
+                                onFilter: (String) -> Unit, onFeeds: () -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = 32.dp)) {
         Text("Ansichten und Kalender", style = MaterialTheme.typography.titleLarge)
         // Ansichten wie im Seitenmenü des Google Kalenders.
@@ -1098,6 +1105,17 @@ private fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode, 
                     RadioButton(selected = filter == "all", onClick = { onFilter("all") })
                     Text("Alle Einsätze", Modifier.clickable { onFilter("all") })
                 }
+            }
+        }
+        HorizontalDivider(Modifier.padding(top = Space.s), color = tones.separator)
+        GroupLabel("In anderen Kalender-Apps", Modifier.padding(start = 0.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onFeeds).padding(vertical = Space.m).testTag("calendarFeedsLink"),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Link, null, tint = tones.textSecondary)
+            Spacer(Modifier.width(Space.l))
+            Column(Modifier.weight(1f)) {
+                Text("Kalender abonnieren", style = MaterialTheme.typography.bodyLarge)
+                Secondary("Abo-Adresse (iCal) für Apple Kalender, Outlook oder den Kalender auf dem Handy, nur lesend")
             }
         }
     }

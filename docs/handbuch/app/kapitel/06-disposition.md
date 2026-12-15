@@ -172,6 +172,21 @@ Auswahl gilt auf allen Geräten. Kategorien anlegen und Farben festlegen sowie p
 Weboberfläche. Persönliche Kalender anderer sind für alle lesbar; ein privater Kalender trägt ein Schloss und erscheint
 nur beim Besitzer.
 
+**Kalender abonnieren.** Ihre Termine zeigt auf Wunsch auch die Kalender-App des Geräts an (Apple Kalender, der
+Kalender auf Android oder Outlook), nur lesend. Im Menü des Kalenders (oben links) steht unten **Kalender abonnieren**:
+
+1. Einen oder mehrere Kalender wählen, auf Wunsch **Meine Einsätze (Baustellenplanung)** und eine Bezeichnung wie
+   „Handy“.
+2. **Adresse erzeugen**. Die Abo-Adresse erscheint nur jetzt.
+3. **In der Kalender-App abonnieren** öffnet direkt das Abonnieren; alternativ **Teilen** (z. B. per E-Mail an sich
+   selbst für Outlook am Rechner) oder **Kopieren**.
+
+Das Abonnement enthält die Termine von drei Monaten zurück bis zwölf Monate voraus. Wer die Adresse kennt, sieht die
+Termine; geben Sie sie nicht weiter. Unter **Ihre Abo-Adressen** erzeugt **Neue Adresse** eine neue Adresse (die alte
+gilt sofort nicht mehr, z. B. nach dem Verlust eines Handys) und **Widerrufen** beendet sie. Auf dem iPhone erreichen
+Sie beides durch Wischen nach links oder langes Drücken. Termine aus anderen Kalendern übernehmen Sie einmalig in der
+Weboberfläche (**Termine importieren**); eine laufende Verbindung zu externen Kalendern gibt es nicht.
+
 ## Plan freigeben
 
 ![Freigabe](bilder/iphone-dispo-freigabe.jpg "Freigabe: freigeben bis, Hinweis und Änderungen seit der Freigabe"){rechts}

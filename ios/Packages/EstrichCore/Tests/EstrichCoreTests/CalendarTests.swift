@@ -384,4 +384,53 @@ struct CalendarTests {
         none.categoryId = nil
         #expect(none.payload()["categoryId"] == JSONValue.null)
     }
+
+    @Test("Abo-Adresse: erzeugen mit mehreren Kalendern und Einsätzen, Adresse nur einmal, neu erzeugen und widerrufen")
+    func feeds() async throws {
+        let transport = RoutingTransport()
+        let feedId = UUID()
+        transport.on("POST", "/api/v1/calendar/feeds") { request in
+            let body = request.jsonBody()
+            #expect((body["calendarIds"] as? [String])?.map { $0.lowercased() } == [self.company.key, self.personal.key])
+            #expect(body["includePlanning"] as? Bool == true)
+            #expect(body["name"] as? String == "Handy")
+            return .json("""
+                {"id":"\(feedId.key)","calendarId":"\(self.company.key)","layer":null,"name":"Handy","createdAt":"2026-12-15T10:00:00+00:00",
+                 "lastAccessAt":null,"url":"https://estrichone.example/api/v1/public/calendar-feeds/abc.ics",
+                 "calendarIds":["\(self.company.key)","\(self.personal.key)"],"includePlanning":true,
+                 "webcalUrl":"webcal://estrichone.example/api/v1/public/calendar-feeds/abc.ics","label":"Handy",
+                 "calendarNames":["Firmenkalender","Mein Kalender"]}
+                """)
+        }
+        transport.on("GET", "/api/v1/calendar/feeds", reply: .json("""
+            [{"id":"\(feedId.key)","calendarId":"\(company.key)","layer":null,"name":"Handy","createdAt":"2026-12-15T10:00:00+00:00",
+              "lastAccessAt":"2026-12-15T11:00:00+00:00","url":null,"calendarIds":["\(company.key)"],"includePlanning":true,"webcalUrl":null,
+              "label":"Handy","calendarNames":["Firmenkalender"]}]
+            """))
+        transport.on("POST", "/api/v1/calendar/feeds/\(feedId.key)/rotate", reply: .json("""
+            {"id":"\(feedId.key)","calendarId":null,"layer":"planning","name":"Meine Einsätze","createdAt":"2026-12-15T10:00:00+00:00",
+             "url":"https://estrichone.example/api/v1/public/calendar-feeds/neu.ics","webcalUrl":"webcal://estrichone.example/api/v1/public/calendar-feeds/neu.ics"}
+            """))
+        transport.on("DELETE", "/api/v1/calendar/feeds/\(feedId.key)", reply: .noContent)
+        let client = makeClient(transport)
+
+        #expect(!CalendarFeedRequest(calendarIds: [], includePlanning: false, name: " ").isValid)
+        let request = CalendarFeedRequest(calendarIds: [company, personal], includePlanning: true, name: " Handy ")
+        #expect(request.isValid)
+        let created = try await client.createCalendarFeed(request)
+        #expect(created.shareURL?.absoluteString == "https://estrichone.example/api/v1/public/calendar-feeds/abc.ics")
+        #expect(created.subscribeURL?.scheme == "webcal")
+        #expect(created.contents == "Firmenkalender, Mein Kalender, Meine Einsätze")
+
+        let listed = try #require(try await client.calendarFeeds().first)
+        #expect(listed.url == nil)
+        #expect(listed.shareURL == nil)
+        #expect(listed.lastAccessAt != nil)
+
+        let rotated = try await client.rotateCalendarFeed(feedId)
+        #expect(rotated.shareURL?.lastPathComponent == "neu.ics")
+        #expect(rotated.contents == "Meine Einsätze")
+        try await client.revokeCalendarFeed(feedId)
+        #expect(transport.requests.contains { $0.httpMethod == "DELETE" })
+    }
 }

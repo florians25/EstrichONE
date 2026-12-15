@@ -185,14 +185,14 @@ public sealed class CalendarEvent : IVersionedEntity
     /// <summary>Erinnerungen in Minuten vor Beginn (Push an die Apps), höchstens fünf.</summary>
     public List<int> ReminderMinutes { get; private set; } = [];
 
-    /// <summary>UID aus iCalendar (Import, Google): erkennt Dubletten beim erneuten Import.</summary>
+    /// <summary>UID aus iCalendar (Import): erkennt Dubletten beim erneuten Import und bleibt im Abonnement erhalten.</summary>
     public string? ICalUid { get; set; }
 
-    /// <summary>Google Kalender: ID und ETag des verknüpften Termins.</summary>
+    /// <summary>Nicht mehr verwendet (früherer Abgleich mit einem externen Kalender); Spalten bleiben für vorhandene Daten.</summary>
     public string? GoogleEventId { get; set; }
     public string? GoogleEtag { get; set; }
 
-    /// <summary>Version, die zuletzt mit Google Kalender abgeglichen wurde (abweichend = lokal geändert).</summary>
+    /// <summary>Nicht mehr verwendet (früherer Abgleich).</summary>
     public long? GoogleSyncedVersion { get; set; }
 
     public long Version { get; set; }

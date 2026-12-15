@@ -634,6 +634,18 @@ struct CalendarFilterView: View {
                     Text("Die Baustellenplanung zeigt die Einsätze aus der Disposition im Kalender, farbig je Baustelle. Mit Planungsrecht planen und verschieben Sie Einsätze direkt hier. Abwesenheiten zeigen Urlaub und Krankheit.")
                 }
             }
+            Section {
+                NavigationLink {
+                    CalendarFeedsView(calendars: snapshot?.calendars ?? [], planningAvailable: snapshot?.layer("planning")?.available == true)
+                } label: {
+                    Label("Kalender abonnieren", systemImage: "link")
+                }
+                .accessibilityIdentifier("calendarFeedsLink")
+            } header: {
+                Text("In anderen Kalender-Apps")
+            } footer: {
+                Text("Abo-Adresse (iCal) für Apple Kalender, Outlook oder den Kalender auf dem Handy: nur lesend, jederzeit neu erzeugen oder widerrufen.")
+            }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Ansichten und Kalender")

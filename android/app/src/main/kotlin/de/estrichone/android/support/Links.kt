@@ -23,6 +23,15 @@ object Links {
 
     fun web(context: Context, url: String) = start(context, Intent(Intent.ACTION_VIEW, Uri.parse(if ("://" in url) url else "https://$url")))
 
+    /** Text teilen (z. B. eine Abo-Adresse) über das Teilen-Menü des Geräts. */
+    fun shareText(context: Context, subject: String, text: String) = start(
+        context,
+        Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text), subject),
+    )
+
+    /** Kalender-Abo (webcal) in der Kalender-App öffnen; ohne passende App false. */
+    fun subscribe(context: Context, url: String) = start(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
     /**
      * Microsoft Teams – immer in die Teams-App: 1. https-Link ausdrücklich an die Teams-App (setPackage), 2. `msteams:`,
      * 3. Google Play „Microsoft Teams installieren“. Kein Browser bzw. Custom Tab als Standard.
