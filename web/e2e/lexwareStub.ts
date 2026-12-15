@@ -104,7 +104,14 @@ export class LexwareStub {
   }
 
   async start(port = 0): Promise<string> {
-    this.server = createServer((request, response) => void this.handle(request, response));
+    // Ein Fehler im Platzhalter beantwortet die Anfrage trotzdem (500): Ohne Antwort wartete die API bis zur Zeitgrenze je
+    // Versuch, und alles hinter dem Abruf (z. B. die Vorschau der Übernahme) bliebe so lange stehen.
+    this.server = createServer((request, response) => {
+      this.handle(request, response).catch((error: unknown) => {
+        if (!response.headersSent) response.writeHead(500, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ status: 500, error: String(error) }));
+      });
+    });
     await new Promise<void>((resolve) => this.server!.listen(port, '127.0.0.1', resolve));
     return this.url;
   }

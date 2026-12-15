@@ -226,7 +226,10 @@ export function openLexwareBulkImportDialog(options: { canLink: boolean }): Prom
 					press: () => void start(true) }),
 				new Button({ text: "{/startText}", type: "Emphasized", icon: "sap-icon://download", enabled: "{= ${/selected} > 0 }",
 					visible: "{= ${/phase} === 'preview' }", press: () => void start() }),
-				new Button({ text: "Vorschau neu laden", visible: "{= ${/phase} === 'done' }", press: () => void load(true) }),
+				// Nach der Übernahme hat sich nur EstrichONE geändert (neue Kunden und Verknüpfungen): Die Vorschau vergleicht die
+				// zuletzt geladene Kontaktliste neu, ohne sie erneut aus Lexware Office zu holen. So wartet sie nicht hinter einem
+				// laufenden Abgleich auf Lexware Office; frisch aus Lexware Office lädt die Schaltfläche in der Kopfzeile.
+				new Button({ text: "Vorschau neu laden", visible: "{= ${/phase} === 'done' }", press: () => void load(false) }),
 				new Button({ text: "Schließen", press: () => dialog.close() }),
 			],
 			afterClose: () => {

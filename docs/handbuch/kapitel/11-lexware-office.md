@@ -319,7 +319,9 @@ Zeilen. **Alle übernehmen** (mit der Anzahl) legt mit einem Klick alle neuen Ku
 und Suche. Mögliche Dubletten bleiben dabei sicherheitshalber stehen und werden weder verknüpft noch angelegt; über sie
 entscheiden Sie einzeln. Beide Schaltflächen starten die Übernahme auf dem Server. Ein Fortschrittsbalken zeigt den Stand; Sie können das Fenster schließen, die Übernahme
 läuft weiter, und beim erneuten Öffnen sehen Sie den Stand. Am Ende nennt EstrichONE, wie viele Kunden angelegt,
-verknüpft und übersprungen wurden, mit dem Grund je übersprungenem Kontakt.
+verknüpft und übersprungen wurden, mit dem Grund je übersprungenem Kontakt. **Vorschau neu laden** vergleicht danach die
+eben geladene Kontaktliste erneut mit Ihren Kunden, ohne Lexware Office noch einmal abzufragen; die Schaltfläche
+**Liste neu aus Lexware Office laden** über der Tabelle holt die Kontakte frisch aus Lexware Office.
 
 Die Übernahme lässt sich gefahrlos wiederholen: EstrichONE erkennt jeden Kontakt an seiner Kennung in Lexware Office.
 Ein bereits verknüpfter Kontakt wird übersprungen, und ein als neu gewählter Kontakt, zu dem es inzwischen einen
