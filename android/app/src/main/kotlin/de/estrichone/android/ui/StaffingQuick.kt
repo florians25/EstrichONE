@@ -61,8 +61,9 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffingQuickSheet(
-    bauakteId: String, title: String, activity: String, initialDay: String?, onDismiss: () -> Unit, onDone: () -> Unit,
+    bauakteId: String, title: String, activity: String, initialDay: String?,
     startTime: String = "07:00:00", heading: String = "Mitarbeiter einplanen", chooseActivity: Boolean = false,
+    onDismiss: () -> Unit, onDone: () -> Unit,
 ) {
     val session = LocalSession.current
     val model = LocalModel.current
@@ -153,7 +154,7 @@ fun StaffingQuickSheet(
             if (chooseActivity) item(key = "activity") { Column {
                 SectionHeader("Tätigkeit")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (listOf(activity) + QuickPlan.activities).distinct().forEach { option ->
+                    QuickPlan.activities(activity).distinct().forEach { option ->
                         FilterChip(selected = task == option, onClick = { task = option }, label = { Text(option, maxLines = 1) },
                             modifier = Modifier.testTag("staffingQuickActivity-$option"))
                     }
