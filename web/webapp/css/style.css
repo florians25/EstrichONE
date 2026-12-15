@@ -1351,3 +1351,6 @@ li[data-dot] { display: flex; align-items: center; }
 	background: var(--sapWarningBackground, #fef7f1);
 	margin: 0.5rem 0 0.75rem;
 }
+
+/* Tagesbericht: Fragen als Beschriftung ohne zusätzlichen Doppelpunkt („Behinderungen?“ statt „Behinderungen?:“). */
+.eoNoColon .sapMLabelColonAndRequired::before { content: none !important; }
