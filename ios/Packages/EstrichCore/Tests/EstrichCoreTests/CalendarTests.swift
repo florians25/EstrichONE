@@ -326,4 +326,62 @@ struct CalendarTests {
         #expect(CalendarReminderOption.text(1440) == "1 Tag vorher")
         #expect(CalendarReminderOption.text(120) == "2 Stunden vorher")
     }
+
+    @Test("Kategorien: Farbe eigene vor Kategorie vor Kalender, Filter auch ohne Verbindung, Kategorie im Entwurf; privater Kalender")
+    func categories() async throws {
+        let store = try makeStore()
+        let agenda = CalendarAgenda(store: store)
+        let meeting = UUID(uuidString: "01a20000-0000-7000-8000-000000000002")!
+        let customer = UUID(uuidString: "01a20000-0000-7000-8000-000000000004")!
+        func occurrence(_ number: Int, _ title: String, category: UUID?, color: String? = nil) -> CalendarOccurrence {
+            var value = CalendarOccurrence(eventId: UUID(uuidString: "0193a1b2-ca00-7000-8000-00000000010\(number)")!, start: "2026-11-04T08:00:00",
+                                           end: "2026-11-04T09:00:00", allDay: false, title: title, calendarId: company, calendarName: "Firmenkalender",
+                                           calendarColor: "#0A6ED1", canEdit: true, color: color)
+            value.categoryId = category
+            value.categoryName = category == nil ? nil : "Kategorie"
+            value.categoryColor = category == meeting ? "#0064D9" : category == customer ? "#E76500" : nil
+            return value
+        }
+        var mine = CalendarInfo(id: personal, name: "Privat Anna", color: "#188918", kind: "personal", canEdit: true)
+        mine.isPrivate = true
+        #expect(mine.kindText == "Privat")
+        let base = CalendarAgenda.Snapshot(
+            calendars: [CalendarInfo(id: company, name: "Firmenkalender", color: "#5D6D7E", kind: "shared", canEdit: true, displayColor: "#1B3B6F"), mine],
+            layers: [],
+            events: [occurrence(1, "Ohne", category: nil), occurrence(2, "Besprechung", category: meeting),
+                     occurrence(3, "Kunde eigene Farbe", category: customer, color: "#C0399F")],
+            overlay: nil, from: "2026-11-01", to: "2026-11-30", loadedAt: Date(), isCurrent: false,
+            categories: [CalendarCategory(id: meeting, name: "Besprechung", color: "#0064D9"),
+                         CalendarCategory(id: customer, name: "Kundentermin", color: "#E76500")])
+        let colors = Dictionary(uniqueKeysWithValues: base.entries(calendar: berlin).map { ($0.title, $0.color) })
+        #expect(colors == ["Ohne": "#1B3B6F", "Besprechung": "#0064D9", "Kunde eigene Farbe": "#C0399F"])
+
+        // Kategorie ausblenden: gilt sofort, auch ohne Verbindung; Termine ohne Kategorie bleiben.
+        await agenda.setHidden(true, key: base.categories[1].preferenceKey, using: nil)
+        let filtered = await agenda.withLocalChanges(base, calendar: berlin)
+        #expect(filtered.categories[1].isHidden)
+        #expect(filtered.entries(calendar: berlin).map(\.title).sorted() == ["Besprechung", "Ohne"])
+        #expect(base.categories[1].preferenceKey == "category:\(customer.key)")
+
+        // Entwurf trägt die Kategorie; offline angelegt zeigt er die Farbe der Kategorie.
+        var draft = CalendarEventDraft(calendarId: company, start: LocalDateTime.date("2026-11-05T10:00:00", calendar: berlin)!,
+                                       end: LocalDateTime.date("2026-11-05T11:00:00", calendar: berlin)!, calendar: berlin)
+        draft.title = "Jour fixe"
+        draft.categoryId = meeting
+        #expect(draft.payload()["categoryId"]?.string == meeting.key)
+        try await agenda.save(draft)
+        let shown = await agenda.withLocalChanges(base, calendar: berlin)
+        let added = try #require(shown.events.first { $0.title == "Jour fixe" })
+        #expect(added.categoryId == meeting)
+        #expect(shown.entries(calendar: berlin).first { $0.title == "Jour fixe" }?.color == "#0064D9")
+
+        var detail = CalendarEventDetail(id: personal, calendarId: company, title: "x", allDay: false, start: "2026-11-02T07:00:00",
+                                         end: "2026-11-02T07:30:00", recurrence: nil, canEdit: true, version: 2)
+        detail.categoryId = customer
+        #expect(CalendarEventDraft(editing: detail, calendar: berlin).categoryId == customer)
+        #expect(CalendarEventDraft(editing: detail, calendar: berlin).payload()["categoryId"]?.string == customer.key)
+        var none = draft
+        none.categoryId = nil
+        #expect(none.payload()["categoryId"] == JSONValue.null)
+    }
 }

@@ -22,6 +22,13 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         Info(id(4), "Kolonne Huber", "#6C32A9", "crew", true),
         Info(id(5), "Estrichpumpe 1", "#7A5B45", "resource", false),
     )
+    private data class Category(val id: String, val name: String, val color: String, var hidden: Boolean = false)
+
+    /** Kategorien wie ab Werk auf dem Server (Name, Farbe). */
+    private val categories = listOf(
+        Category(id(901), "Baustelle", "#188918"), Category(id(902), "Besprechung", "#0064D9"), Category(id(903), "Büro", "#5D6D7E"),
+        Category(id(904), "Kundentermin", "#E76500"), Category(id(905), "Urlaub", "#00838F"), Category(id(906), "Privat", "#7800A4"),
+    )
     private val layerHidden = mutableMapOf("planning" to false, "absences" to true)
     private var planningFilter = "mine"
     private val events = mutableListOf<MutableMap<String, Any?>>()
@@ -62,13 +69,27 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
     private fun add(number: Int, title: String, start: LocalDateTime, end: LocalDateTime, calendar: Int, location: String? = null, allDay: Boolean = false,
                     response: String? = null, recurring: String? = null) {
         val info = calendars[calendar - 1]
-        events += mutableMapOf(
+        // Kategorie nach dem Titel, wie man sie im Büro vergeben würde.
+        val category = when {
+            title.startsWith("Kundentermin") -> categories[3]
+            title.startsWith("Baubesprechung") || title.startsWith("Teambesprechung") -> categories[1]
+            title.startsWith("Zahnarzt") -> categories[5]
+            else -> null
+        }
+        events += categoryFields(category?.id).apply {
+            putAll(mapOf(
             "eventId" to id(1000 + number), "occurrenceDate" to recurring, "start" to LocalTimes.format(start), "end" to LocalTimes.format(end),
             "allDay" to allDay, "title" to title, "location" to location, "description" to null, "kind" to "appointment", "color" to null,
             "calendarId" to info.id, "calendarName" to info.name, "calendarColor" to info.color, "isRecurring" to (recurring != null),
             "canEdit" to info.canEdit, "participants" to emptyList<Any>(), "crews" to emptyList<Any>(), "people" to emptyList<Any>(), "bauakteId" to null,
             "version" to 1, "myResponse" to response, "externalAttendeeCount" to 0, "reminderMinutes" to listOf(15),
-        )
+        )) }
+    }
+
+    /** Kategorie eines Termins (`categoryId`, Name und Farbe) oder leer. */
+    private fun categoryFields(id: String?): MutableMap<String, Any?> {
+        val category = categories.firstOrNull { it.id == id?.lowercase() }
+        return mutableMapOf("categoryId" to category?.id, "categoryName" to category?.name, "categoryColor" to category?.color)
     }
 
     /** `GET calendar/search?q=`: Titel oder Ort enthält den Begriff, ohne Serientermine, nach Beginn. */
@@ -86,6 +107,10 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
                 "ownerUserId" to if (info.kind == "personal") userId else null, "sortOrder" to index, "isActive" to true, "canEdit" to info.canEdit,
                 "version" to 1, "access" to if (info.canEdit) "edit" else "read", "hidden" to info.hidden)
         }
+        path == "calendar/categories" -> 200 to categories.mapIndexed { index, category ->
+            mapOf("id" to category.id, "name" to category.name, "color" to category.color, "sortOrder" to (index + 1) * 10, "isActive" to true,
+                "version" to 1, "hidden" to category.hidden, "usageCount" to 0)
+        }
         path == "calendar/layers" -> 200 to listOf(
             mapOf("key" to "planning", "name" to "Baustellenplanung", "color" to "#E9730C", "hidden" to layerHidden["planning"], "filter" to planningFilter,
                 "available" to true, "canSeeAll" to true, "colorBy" to "bauakte", "canPlan" to true),
@@ -98,7 +123,9 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         path == "calendar/overlay" -> 200 to overlay()
         path.startsWith("calendar/preferences/") -> {
             val key = path.substringAfter("calendar/preferences/")
-            if (key.startsWith("layer:")) {
+            if (key.startsWith("category:")) {
+                body.bool("hidden")?.let { hidden -> categories.firstOrNull { it.id == key.removePrefix("category:").lowercase() }?.hidden = hidden }
+            } else if (key.startsWith("layer:")) {
                 val layer = key.removePrefix("layer:")
                 body.bool("hidden")?.let { layerHidden[layer] = it }
                 if (layer == "planning") body.str("filter")?.let { planningFilter = it }
@@ -155,14 +182,15 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
                 if (series != null && occurrence != null) events.removeAll { it["eventId"] == series && it["occurrenceDate"] == occurrence }
                 val info = calendars.firstOrNull { it.id == payload.str("calendarId")?.lowercase() } ?: calendars[0]
                 counter++
-                events += mutableMapOf(
+                events += categoryFields(payload.str("categoryId")).apply {
+                    putAll(mapOf(
                     "eventId" to id, "occurrenceDate" to null, "start" to payload.str("start"), "end" to payload.str("end"),
                     "allDay" to (payload.bool("allDay") ?: false), "title" to (payload.str("title") ?: "Termin"), "location" to payload.str("location"),
                     "description" to payload.str("description"), "kind" to (payload.str("kind") ?: "appointment"), "color" to null, "calendarId" to info.id,
                     "calendarName" to info.name, "calendarColor" to info.color, "isRecurring" to false, "canEdit" to true, "participants" to emptyList<Any>(),
                     "crews" to emptyList<Any>(), "people" to emptyList<Any>(), "bauakteId" to null, "version" to counter, "myResponse" to null,
                     "externalAttendeeCount" to 0, "reminderMinutes" to payload["reminderMinutes"],
-                )
+                )) }
                 return detail(id)
             }
             "calendarEvent.delete" -> {

@@ -36,12 +36,14 @@ data class CalendarInfo(
     val hidden: Boolean = false,
     val displayColor: String? = null,
     val ownerName: String? = null,
+    /** Nur persönliche Kalender: privat sieht ihn allein der Besitzer, sonst ist er für alle lesbar. */
+    val isPrivate: Boolean = false,
 ) {
     val shownColor: String get() = displayColor ?: color
 
     val kindText: String
         get() = when (kind) {
-            "personal" -> "Persönlich"
+            "personal" -> if (isPrivate) "Privat" else "Persönlich"
             "crew" -> "Kolonne"
             "resource" -> "Ressource"
             else -> "Firma"
@@ -79,7 +81,28 @@ data class CalendarOccurrence(
     val myResponse: String? = null,
     val externalAttendeeCount: Int = 0,
     val reminderMinutes: List<Int>? = null,
+    val categoryId: String? = null,
+    val categoryName: String? = null,
+    val categoryColor: String? = null,
 )
+
+/**
+ * Kategorie eines Termins (`CalendarCategoryResponse`): gilt für alle, gepflegt mit „Kalender verwalten“. Die Farbe der
+ * Kachel ist die eigene Terminfarbe, sonst die der Kategorie, sonst die des Kalenders.
+ */
+@Serializable
+data class CalendarCategory(
+    val id: String,
+    val name: String,
+    val color: String = "#5D6D7E",
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    /** Vom Benutzer ausgeblendet (Filter, gilt auf allen Geräten). */
+    val hidden: Boolean = false,
+) {
+    /** Schlüssel der Einstellung (`category:{id}`). */
+    val preferenceKey: String get() = "category:${id.lowercase()}"
+}
 
 /** Ebene „Baustellenplanung“ bzw. „Abwesenheiten“ (`CalendarLayerResponse`). */
 @Serializable
@@ -181,13 +204,17 @@ data class CalendarEventDetail(
     val externalAttendees: List<String>? = null,
     val reminderMinutes: List<Int>? = null,
     val myResponse: String? = null,
+    val categoryId: String? = null,
+    val categoryName: String? = null,
+    val categoryColor: String? = null,
 ) {
     companion object {
         /** Ersatz für einen noch nicht übertragenen Termin (nur auf dem Gerät). */
         fun of(occurrence: CalendarOccurrence) = CalendarEventDetail(
             occurrence.eventId, occurrence.calendarId, occurrence.title, occurrence.location, occurrence.description, occurrence.kind, occurrence.color,
             occurrence.allDay, occurrence.start, occurrence.end, bauakteId = occurrence.bauakteId, canEdit = occurrence.canEdit,
-            version = occurrence.version, reminderMinutes = occurrence.reminderMinutes,
+            version = occurrence.version, reminderMinutes = occurrence.reminderMinutes, categoryId = occurrence.categoryId,
+            categoryName = occurrence.categoryName, categoryColor = occurrence.categoryColor,
         )
     }
 }
@@ -286,7 +313,8 @@ data class CalendarEntry(
             val end = LocalTimes.parse(occurrence.end) ?: return null
             val subtitle = listOfNotNull(occurrence.location, occurrence.bauakteNumber).filter { it.isNotBlank() }.joinToString(", ")
             return CalendarEntry("e:${occurrence.eventId}:${occurrence.occurrenceDate.orEmpty()}", occurrence.title, subtitle.ifBlank { null }, start,
-                maxOf(start, end), occurrence.allDay, occurrence.color ?: colors[occurrence.calendarId.lowercase()] ?: occurrence.calendarColor, occurrence = occurrence)
+                maxOf(start, end), occurrence.allDay,
+                occurrence.color ?: occurrence.categoryColor ?: colors[occurrence.calendarId.lowercase()] ?: occurrence.calendarColor, occurrence = occurrence)
         }
 
         fun of(item: CalendarOverlayItem): CalendarEntry? {
@@ -485,14 +513,18 @@ data class CalendarSnapshot(
     val to: String,
     val loadedAt: Instant,
     val isCurrent: Boolean,
+    /** Kategorien der Termine (aktive, mit dem Filter des Benutzers). */
+    val categories: List<CalendarCategory> = emptyList(),
 ) {
     fun layer(key: String): CalendarLayer? = layers.firstOrNull { it.key == key }
 
     /** Sichtbare Einträge (ausgeblendete Kalender und Ebenen weggelassen), sortiert. */
     fun entries(): List<CalendarEntry> {
         val hidden = calendars.filter { it.hidden }.map { it.id.lowercase() }.toSet()
+        val hiddenCategories = categories.filter { it.hidden }.map { it.id.lowercase() }.toSet()
         val colors = calendars.associate { it.id.lowercase() to it.shownColor }
-        val result = events.filter { it.calendarId.lowercase() !in hidden }.mapNotNull { CalendarEntry.of(it, colors) }.toMutableList()
+        val result = events.filter { it.calendarId.lowercase() !in hidden && it.categoryId?.lowercase()?.let { id -> id in hiddenCategories } != true }
+            .mapNotNull { CalendarEntry.of(it, colors) }.toMutableList()
         val shown = layers.filter { it.available && !it.hidden }.map { it.key }.toSet()
         val filter = layer("planning")?.filter ?: "mine"
         for (item in overlay?.items.orEmpty()) {
@@ -525,6 +557,8 @@ data class CalendarEventDraft(
     val end: LocalDateTime,
     val kind: String = "appointment",
     val color: String? = null,
+    /** Kategorie (Farbe der Kachel ohne eigene Farbe). */
+    val categoryId: String? = null,
     val reminderMinutes: List<Int> = listOf(15),
     val bauakteId: String? = null,
     val participantUserIds: List<String> = emptyList(),
@@ -548,7 +582,8 @@ data class CalendarEventDraft(
         val (from, to) = if (allDay) start.toLocalDate().atStartOfDay() to end.toLocalDate().plusDays(1).atStartOfDay() else start to end
         val values = mutableMapOf<String, JsonElement>(
             "calendarId" to toJson(calendarId), "title" to JsonPrimitive(title.trim()), "location" to toJson(location.trim().ifBlank { null }),
-            "description" to toJson(notes.trim().ifBlank { null }), "kind" to JsonPrimitive(kind), "color" to toJson(color), "allDay" to JsonPrimitive(allDay),
+            "description" to toJson(notes.trim().ifBlank { null }), "kind" to JsonPrimitive(kind), "color" to toJson(color),
+            "categoryId" to toJson(categoryId), "allDay" to JsonPrimitive(allDay),
             "start" to JsonPrimitive(LocalTimes.format(from)), "end" to JsonPrimitive(LocalTimes.format(to)),
             "participantUserIds" to JsonArray(participantUserIds.map { JsonPrimitive(it) }), "crewIds" to JsonArray(crewIds.map { JsonPrimitive(it) }),
             "bauakteId" to toJson(bauakteId), "externalAttendees" to JsonArray(externalAttendees.map { JsonPrimitive(it) }),
@@ -574,7 +609,7 @@ data class CalendarEventDraft(
             return CalendarEventDraft(
                 id = detail.id, calendarId = detail.calendarId, title = detail.title, location = detail.location.orEmpty(), notes = detail.description.orEmpty(),
                 allDay = detail.allDay, start = start, end = if (detail.allDay) end.minusDays(1) else end, kind = detail.kind, color = detail.color,
-                reminderMinutes = detail.reminderMinutes.orEmpty(), bauakteId = detail.bauakteId, participantUserIds = detail.participantUserIds,
+                categoryId = detail.categoryId, reminderMinutes = detail.reminderMinutes.orEmpty(), bauakteId = detail.bauakteId, participantUserIds = detail.participantUserIds,
                 crewIds = detail.crewIds, externalAttendees = detail.externalAttendees.orEmpty(), recurrence = if (single) null else detail.recurrence,
                 expectedVersion = detail.version, seriesId = if (single) detail.id else null, occurrenceDate = if (single) occurrence?.occurrenceDate else null,
                 scope = if (single) scope else CalendarEditScope.Series,
@@ -591,6 +626,9 @@ suspend fun EstrichOneApi.calendarSearch(query: String): List<CalendarOccurrence
 
 suspend fun EstrichOneApi.calendarEvents(from: String, to: String): List<CalendarOccurrence> =
     send("GET", "calendar/events", null, query = mapOf("from" to from, "to" to to))
+
+/** Aktive Kategorien mit dem Filter des Benutzers. */
+suspend fun EstrichOneApi.calendarCategories(): List<CalendarCategory> = send("GET", "calendar/categories", null)
 
 suspend fun EstrichOneApi.calendarLayers(): List<CalendarLayer> = send("GET", "calendar/layers", null)
 
@@ -613,7 +651,7 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
     @Serializable
     private data class Stored(
         val from: String, val to: String, val calendars: List<CalendarInfo>, val layers: List<CalendarLayer>, val events: List<CalendarOccurrence>,
-        val overlay: CalendarOverlay? = null, val loadedAt: String,
+        val overlay: CalendarOverlay? = null, val loadedAt: String, val categories: List<CalendarCategory> = emptyList(),
     )
 
     @Serializable
@@ -643,11 +681,12 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
                 val calendars = api.calendars()
                 val layers = runCatching { api.calendarLayers() }.getOrDefault(emptyList())
                 val events = api.calendarEvents(fromText, toText)
+                val categories = runCatching { api.calendarCategories() }.getOrDefault(emptyList())
                 val planning = layers.firstOrNull { it.key == "planning" }
                 // Mit „Alle“ laden, wenn erlaubt: Umschalten auf „Meine“ geht dann auch ohne Verbindung.
                 val filter = if (planning?.canSeeAll == true && planning?.filter?.startsWith("crew:") != true) "all" else planning?.filter ?: "mine"
                 val overlay = if (layers.any { it.available }) runCatching { api.calendarOverlay(fromText, toText, filter) }.getOrNull() else null
-                val snapshot = CalendarSnapshot(calendars, layers, events, overlay, fromText, toText, now(), isCurrent = true)
+                val snapshot = CalendarSnapshot(calendars, layers, events, overlay, fromText, toText, now(), isCurrent = true, categories = categories)
                 save(snapshot)
                 return withLocalChanges(snapshot)
             } catch (e: ApiException) {
@@ -677,12 +716,12 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
         }
         return CalendarSnapshot(base.calendars, base.layers, events.values.toList(),
             base.overlay?.copy(items = items.values.toList(), holidays = holidays.values.toList()), from, to,
-            ApiDate.parse(base.loadedAt) ?: now(), isCurrent = false)
+            ApiDate.parse(base.loadedAt) ?: now(), isCurrent = false, categories = base.categories)
     }
 
     // Ein- und Ausblenden
 
-    /** Kalender (`id`) oder Ebene (`layer:planning`) ein- bzw. ausblenden; ohne Verbindung später übertragen. */
+    /** Kalender (`id`), Ebene (`layer:planning`) oder Kategorie (`category:{id}`) ein- bzw. ausblenden; ohne Verbindung später übertragen. */
     suspend fun setHidden(hidden: Boolean, key: String) {
         val preferences = preferences().toMutableMap()
         preferences[key] = (preferences[key] ?: Preference()).copy(hidden = hidden)
@@ -769,6 +808,8 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
             val preference = preferences[layer.preferenceKey] ?: return@map layer
             layer.copy(hidden = preference.hidden ?: layer.hidden, filter = preference.filter ?: layer.filter)
         }
+        val categories = snapshot.categories.map { category -> preferences[category.preferenceKey]?.hidden?.let { category.copy(hidden = it) } ?: category }
+        val categoryById = categories.associateBy { it.id.lowercase() }
         val events = snapshot.events.toMutableList()
         val byId = calendars.associateBy { it.id.lowercase() }
         val operations = backend.outbox().filter { it.entityType == EntityTypes.CALENDAR_EVENT && it.state != OutboxState.Rejected }
@@ -791,6 +832,8 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
                         calendarName = info?.name ?: "Kalender", calendarColor = info?.shownColor ?: "#0A6ED1", canEdit = true,
                         version = payload.long("expectedVersion") ?: 0, bauakteId = payload.str("bauakteId"),
                         reminderMinutes = payload.arr("reminderMinutes")?.mapNotNull { (it as? JsonPrimitive)?.content?.toDoubleOrNull()?.toInt() },
+                        categoryId = payload.str("categoryId"), categoryName = payload.str("categoryId")?.let { categoryById[it.lowercase()]?.name },
+                        categoryColor = payload.str("categoryId")?.let { categoryById[it.lowercase()]?.color },
                     )
                 }
                 "calendarEvent.delete" -> {
@@ -807,7 +850,7 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
                 }
             }
         }
-        return snapshot.copy(calendars = calendars, layers = layers, events = events)
+        return snapshot.copy(calendars = calendars, layers = layers, events = events, categories = categories)
     }
 
     private fun storedRanges(): List<Stored> = backend.meta(SNAPSHOTS)
@@ -816,9 +859,9 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
 
     private fun save(snapshot: CalendarSnapshot) {
         val stored = storedRanges().filterNot { it.from == snapshot.from && it.to == snapshot.to }.toMutableList()
-        stored.add(0, Stored(snapshot.from, snapshot.to, snapshot.calendars, snapshot.layers, snapshot.events, snapshot.overlay, ApiDate.format(snapshot.loadedAt)))
+        stored.add(0, Stored(snapshot.from, snapshot.to, snapshot.calendars, snapshot.layers, snapshot.events, snapshot.overlay, ApiDate.format(snapshot.loadedAt), snapshot.categories))
         // Kalender und Ebenen gelten überall: in allen Zeiträumen der neueste Stand.
-        val kept = stored.take(KEPT_RANGES).map { it.copy(calendars = snapshot.calendars, layers = snapshot.layers) }
+        val kept = stored.take(KEPT_RANGES).map { it.copy(calendars = snapshot.calendars, layers = snapshot.layers, categories = snapshot.categories) }
         backend.transaction { backend.setMeta(SNAPSHOTS, EstrichOneApi.json.encodeToString(ListSerializer(Stored.serializer()), kept)) }
     }
 

@@ -29,6 +29,11 @@ final class DemoCalendar {
         Info(id: id(4), name: "Kolonne Huber", color: "#6C32A9", kind: "crew", canEdit: true),
         Info(id: id(5), name: "Estrichpumpe 1", color: "#7A5B45", kind: "resource", canEdit: false),
     ]
+    /// Kategorien wie ab Werk auf dem Server (Name, Farbe).
+    private var categories: [(id: String, name: String, color: String, hidden: Bool)] = [
+        (id(901), "Baustelle", "#188918", false), (id(902), "Besprechung", "#0064D9", false), (id(903), "Büro", "#5D6D7E", false),
+        (id(904), "Kundentermin", "#E76500", false), (id(905), "Urlaub", "#00838F", false), (id(906), "Privat", "#7800A4", false),
+    ]
     private var layerHidden = ["planning": false, "absences": true]
     private var planningFilter = "mine"
     private var events: [[String: Any]] = []
@@ -82,14 +87,33 @@ final class DemoCalendar {
     private func add(_ number: Int, _ title: String, _ start: Date, _ end: Date, calendar: Int, location: String? = nil, allDay: Bool = false,
                      response: String? = nil, recurring: String? = nil) {
         let info = calendars[calendar - 1]
-        events.append([
+        // Kategorie nach dem Titel, wie man sie im Büro vergeben würde.
+        let category: Int? = title.hasPrefix("Kundentermin") ? 3 : title.hasPrefix("Baubesprechung") || title.hasPrefix("Teambesprechung") ? 1
+            : title.hasPrefix("Zahnarzt") ? 5 : nil
+        events.append(categoryFields(category.map { categories[$0].id }).merging([
             "eventId": Self.id(1000 + number), "occurrenceDate": Self.value(recurring), "start": LocalDateTime.string(start),
             "end": LocalDateTime.string(end), "allDay": allDay, "title": title, "location": Self.value(location), "description": NSNull(),
             "kind": "appointment", "color": NSNull(), "calendarId": info.id, "calendarName": info.name, "calendarColor": info.color,
             "isRecurring": recurring != nil, "canEdit": info.canEdit, "participants": [] as [Any], "crews": [] as [Any], "people": [] as [Any],
             "bauakteId": NSNull(), "bauakteNumber": NSNull(), "bauakteTitle": NSNull(), "version": 1, "myResponse": Self.value(response),
             "externalAttendeeCount": 0, "reminderMinutes": [15],
-        ])
+        ]) { _, new in new })
+    }
+
+    /// Kategorie eines Termins (`categoryId`, Name und Farbe) oder leer.
+    private func categoryFields(_ id: String?) -> [String: Any] {
+        guard let category = categories.first(where: { $0.id == id?.lowercased() }) else {
+            return ["categoryId": NSNull(), "categoryName": NSNull(), "categoryColor": NSNull()]
+        }
+        return ["categoryId": category.id, "categoryName": category.name, "categoryColor": category.color]
+    }
+
+    /// `GET calendar/categories`.
+    func categoryList() -> [[String: Any]] {
+        categories.enumerated().map { index, category in
+            ["id": category.id, "name": category.name, "color": category.color, "sortOrder": (index + 1) * 10, "isActive": true, "version": 1,
+             "hidden": category.hidden, "usageCount": 0]
+        }
     }
 
     func calendarList() -> [[String: Any]] {
@@ -173,7 +197,11 @@ final class DemoCalendar {
 
     /// `PUT calendar/preferences/{key}`.
     func savePreference(_ key: String, body: [String: Any]) {
-        if key.hasPrefix("layer:") {
+        if key.hasPrefix("category:") {
+            if let index = categories.firstIndex(where: { $0.id == key.dropFirst(9).lowercased() }), let hidden = body["hidden"] as? Bool {
+                categories[index].hidden = hidden
+            }
+        } else if key.hasPrefix("layer:") {
             let layer = String(key.dropFirst(6))
             if let hidden = body["hidden"] as? Bool { layerHidden[layer] = hidden }
             if let filter = body["filter"] as? String, layer == "planning" { planningFilter = filter }
@@ -199,6 +227,7 @@ final class DemoCalendar {
                 "participants": [] as [Any], "crews": [] as [Any], "people": [] as [Any], "bauakteId": NSNull(), "bauakteNumber": NSNull(),
                 "bauakteTitle": NSNull(), "myResponse": NSNull(), "externalAttendeeCount": 0, "reminderMinutes": payload["reminderMinutes"] ?? [] as [Any],
             ]
+            event.merge(categoryFields(payload["categoryId"] as? String)) { _, new in new }
             counter += 1
             event["version"] = counter
             events.append(event)

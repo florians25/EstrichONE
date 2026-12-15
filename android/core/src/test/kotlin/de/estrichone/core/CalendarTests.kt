@@ -228,4 +228,60 @@ class CalendarTests {
         val move = PlanChange.Move(item.id, item.title, day = today.plusDays(1).toString(), startTime = "08:00:00", endTime = null, setTime = true)
         assertEquals("\"move\"", move.batchOperations!!.single()["op"].toString())
     }
+
+    @Test
+    fun `Kategorien mit Farbe eigene vor Kategorie vor Kalender, Filter offline, Kategorie im Entwurf, privater Kalender`() = runBlocking {
+        val server = DemoServer()
+        var offline = false
+        val http = OkHttpClient.Builder().addInterceptor { chain -> if (offline) throw IOException("offline") else server.intercept(chain) }.build()
+        val api = EstrichOneApi("https://demo.invalid", MemorySessionStore(), SoftwareDeviceKeys(), http)
+        api.signIn("m.huber", "demo", "Test")
+        val store = LocalStore(MemoryStorage())
+        val agenda = CalendarAgenda(store, api)
+        val today = LocalDate.now(Dates.zone)
+        val (from, to) = CalendarDayLayout.window(today)
+
+        val loaded = agenda.load(from, to)!!
+        assertEquals(listOf("Baustelle", "Besprechung", "Büro", "Kundentermin", "Urlaub", "Privat"), loaded.categories.map { it.name })
+        val customer = loaded.categories.first { it.name == "Kundentermin" }
+        assertEquals("category:${customer.id}", customer.preferenceKey)
+        // Kundentermine-Kalender ist Magenta, die Kategorie Orange: die Kategorie gewinnt.
+        val visit = loaded.entries().first { it.title.startsWith("Kundentermin Musterhaus") }
+        assertEquals(customer.id, visit.occurrence?.categoryId)
+        assertEquals("#E76500", visit.color)
+        // Ohne Kategorie: Farbe des Kalenders.
+        assertEquals("#188918", loaded.entries().first { it.title == "Fachmesse Bodenbau" }.color)
+        // Eigene Farbe vor Kategorie.
+        val own = CalendarEntry.of(visit.occurrence!!.copy(color = "#C0399F"))!!
+        assertEquals("#C0399F", own.color)
+
+        // Kategorie ausblenden, auch ohne Verbindung; Termine ohne Kategorie bleiben.
+        offline = true
+        agenda.setHidden(true, customer.preferenceKey)
+        val filtered = agenda.load(from, to)!!
+        assertTrue(filtered.categories.first { it.id == customer.id }.hidden)
+        assertFalse(filtered.entries().any { it.title.startsWith("Kundentermin") })
+        assertTrue(filtered.entries().any { it.title == "Fachmesse Bodenbau" })
+
+        // Termin mit Kategorie: sofort in der Farbe der Kategorie, nach dem Senden vom Server bestätigt.
+        val meeting = loaded.categories.first { it.name == "Besprechung" }
+        val start = today.atTime(17, 0)
+        val draft = CalendarEventDraft(calendarId = "0193a1b2-ca00-7000-8000-000000000001", title = "Jour fixe", start = start, end = start.plusHours(1),
+            categoryId = meeting.id)
+        assertEquals(meeting.id, draft.payload().str("categoryId"))
+        assertNull(draft.copy(categoryId = null).payload().str("categoryId"))
+        agenda.save(draft)
+        val local = agenda.load(from, to)!!
+        assertEquals("#0064D9", local.entries().first { it.title == "Jour fixe" }.color)
+        offline = false
+        assertEquals(SyncOutcome.Completed, SyncEngine(store, ApiSyncTransport(api), MemoryFileVault()).synchronize())
+        val synced = agenda.load(from, to)!!
+        val saved = synced.events.first { it.title == "Jour fixe" }
+        assertEquals("Besprechung", saved.categoryName)
+        assertEquals(meeting.id, CalendarEventDraft.editing(CalendarEventDetail.of(saved)).categoryId)
+        assertFalse(synced.entries().any { it.title.startsWith("Kundentermin") })
+
+        assertEquals("Privat", CalendarInfo(id = "x", name = "Privat Anna", kind = "personal", isPrivate = true).kindText)
+        assertEquals("Persönlich", CalendarInfo(id = "x", name = "Anna", kind = "personal").kindText)
+    }
 }

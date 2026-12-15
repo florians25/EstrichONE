@@ -107,6 +107,14 @@ struct CalendarEntryDetailView: View {
                     Text(occurrence.calendarName)
                 }
             }
+            if let name = occurrence.categoryName {
+                LabeledContent("Kategorie") {
+                    HStack(spacing: Space.xs) {
+                        Circle().fill(Color(hexString: occurrence.categoryColor ?? "") ?? Theme.accent).frame(width: 10, height: 10)
+                        Text(name)
+                    }
+                }
+            }
             if let location = occurrence.location, !location.isEmpty {
                 LabeledContent("Ort", value: location)
             }
@@ -198,6 +206,8 @@ private extension String {
 struct CalendarEditorView: View {
     let request: CalendarEditorRequest
     let calendars: [CalendarInfo]
+    /// Kategorien zur Auswahl (aktive; eine schon gesetzte inaktive bleibt erhalten).
+    var categories: [CalendarCategory] = []
     /// „Einsatz (Baustelle)“ (nur neu und mit Planungsrecht): wechselt zur Einsatzplanung mit dem gewählten Beginn.
     var planAssignment: ((Date) -> Void)? = nil
     let save: (CalendarEventDraft) -> Void
@@ -206,10 +216,11 @@ struct CalendarEditorView: View {
     @State private var error: String?
     @FocusState private var titleFocused: Bool
 
-    init(request: CalendarEditorRequest, calendars: [CalendarInfo], planAssignment: ((Date) -> Void)? = nil,
+    init(request: CalendarEditorRequest, calendars: [CalendarInfo], categories: [CalendarCategory] = [], planAssignment: ((Date) -> Void)? = nil,
          save: @escaping (CalendarEventDraft) -> Void) {
         self.request = request
         self.calendars = calendars
+        self.categories = categories
         self.planAssignment = planAssignment
         self.save = save
         _draft = State(initialValue: request.draft)
@@ -224,6 +235,11 @@ struct CalendarEditorView: View {
         ("#AA0808", "Rot"), ("#E57373", "Koralle"), ("#E76500", "Orange"), ("#F2C230", "Gelb"), ("#8D6E00", "Ocker"), ("#188918", "Grün"),
         ("#00838F", "Petrol"), ("#0064D9", "Blau"), ("#1B3B6F", "Dunkelblau"), ("#7800A4", "Violett"), ("#C0399F", "Magenta"), ("#5D6D7E", "Graphit"),
     ]
+
+    /// Farbe der gewählten Kategorie (gilt ohne eigene Farbe).
+    private var categoryColor: String? {
+        draft.categoryId.flatMap { id in categories.first { $0.id == id }?.color }
+    }
 
     var body: some View {
         Form {
@@ -330,12 +346,28 @@ struct CalendarEditorView: View {
                 Text("Erinnerungen kommen als Mitteilung auf Ihre Geräte, höchstens fünf je Termin.")
             }
             Section {
+                if !categories.isEmpty {
+                    Picker(selection: $draft.categoryId) {
+                        Text("Keine Kategorie").tag(UUID?.none)
+                        ForEach(categories.filter { $0.active || $0.id == draft.categoryId }) { category in
+                            Label {
+                                Text(category.name)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(Color(hexString: category.color) ?? Theme.accent)
+                            }
+                            .tag(Optional(category.id))
+                        }
+                    } label: {
+                        Label("Kategorie", systemImage: "tag")
+                    }
+                    .accessibilityIdentifier("calendarCategoryPicker")
+                }
                 HStack(spacing: Space.s) {
                     Image(systemName: "paintpalette").foregroundStyle(Theme.textSecondary)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: Space.s) {
                             Button { draft.color = nil } label: {
-                                Text("Kalenderfarbe").font(Typo.meta).padding(.horizontal, Space.s).frame(minHeight: 30)
+                                Text(categoryColor == nil ? "Kalenderfarbe" : "Farbe der Kategorie").font(Typo.meta).padding(.horizontal, Space.s).frame(minHeight: 30)
                                     .overlay { Capsule().strokeBorder(draft.color == nil ? Theme.accent : Theme.separator, lineWidth: draft.color == nil ? 2 : 1) }
                             }
                             .buttonStyle(.plain)
@@ -527,7 +559,13 @@ struct CalendarFilterView: View {
                                 .font(.title3)
                                 .foregroundStyle(Color(hexString: info.shownColor) ?? Theme.accent)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(info.name).foregroundStyle(Theme.textPrimary)
+                                HStack(spacing: Space.xs) {
+                                    Text(info.name).foregroundStyle(Theme.textPrimary)
+                                    if info.isPrivateCalendar {
+                                        Image(systemName: "lock.fill").font(.caption).foregroundStyle(Theme.textSecondary)
+                                            .accessibilityLabel("Privat, nur für Sie sichtbar")
+                                    }
+                                }
                                 Text(info.ownerName.map { "\(info.kindText), \($0)" } ?? info.kindText)
                                     .font(Typo.meta).foregroundStyle(Theme.textSecondary)
                             }
@@ -537,6 +575,30 @@ struct CalendarFilterView: View {
                 }
             } header: {
                 Text("Meine Kalender")
+            }
+            let categories = (snapshot?.categories ?? []).filter(\.active)
+            if !categories.isEmpty {
+                Section {
+                    ForEach(categories) { category in
+                        let isHidden = hidden[category.preferenceKey] ?? category.isHidden
+                        Button {
+                            hidden[category.preferenceKey] = !isHidden
+                            setHidden(category.preferenceKey, !isHidden)
+                        } label: {
+                            HStack(spacing: Space.m) {
+                                Image(systemName: isHidden ? "square" : "checkmark.square.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(Color(hexString: category.color) ?? Theme.accent)
+                                Text(category.name).foregroundStyle(Theme.textPrimary)
+                            }
+                        }
+                        .accessibilityIdentifier("calendarCategoryToggle")
+                    }
+                } header: {
+                    Text("Kategorien")
+                } footer: {
+                    Text("Termine ohne Kategorie bleiben immer sichtbar. Kategorien pflegen Sie in der Weboberfläche.")
+                }
             }
             let layers = (snapshot?.layers ?? []).filter(\.available)
             if !layers.isEmpty {

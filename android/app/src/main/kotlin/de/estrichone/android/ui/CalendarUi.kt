@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
@@ -1055,11 +1056,28 @@ private fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode, 
                 Checkbox(checked = !info.hidden, onCheckedChange = { onHidden(info.id.lowercase(), !it) },
                     colors = CheckboxDefaults.colors(checkedColor = tint, uncheckedColor = tint))
                 Column(Modifier.weight(1f)) {
-                    Text(info.name, style = MaterialTheme.typography.bodyLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(info.name, style = MaterialTheme.typography.bodyLarge)
+                        if (info.isPrivate) {
+                            Spacer(Modifier.width(Space.xs))
+                            Icon(Icons.Filled.Lock, "Privat, nur für Sie sichtbar", Modifier.size(14.dp), tint = tones.textSecondary)
+                        }
+                    }
                     Secondary(info.kindText + if (!info.canEdit) ", nur lesen" else "")
                 }
             }
         }
+        val categories = snapshot.categories.filter { it.isActive }
+        if (categories.isNotEmpty()) GroupLabel("Kategorien", Modifier.padding(start = 0.dp))
+        categories.forEach { category ->
+            val tint = parseColor(category.color) ?: MaterialTheme.colorScheme.primary
+            Row(Modifier.fillMaxWidth().clickable { onHidden(category.preferenceKey, !category.hidden) }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = !category.hidden, onCheckedChange = { onHidden(category.preferenceKey, !it) },
+                    colors = CheckboxDefaults.colors(checkedColor = tint, uncheckedColor = tint))
+                Text(category.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        if (categories.isNotEmpty()) Secondary("Termine ohne Kategorie bleiben immer sichtbar. Kategorien pflegen Sie in der Weboberfläche.")
         if (snapshot.layers.any { it.available }) GroupLabel("Ebenen", Modifier.padding(start = 0.dp))
         snapshot.layers.filter { it.available }.forEach { layer ->
             val tint = parseColor(layer.color) ?: tones.warning
@@ -1105,6 +1123,7 @@ private fun CalendarDetailSheet(
         DetailLine(Icons.Filled.Schedule, "${Dates.long(day)}, ${entry.timeText(if (entry.isBanner) null else day)}" +
             if (entry.isBanner && !entry.allDay) " (${Dates.dayMonth(day)} bis ${Dates.dayMonth(entry.end.toLocalDate())})" else "")
         occurrence?.let { DetailLine(Icons.Filled.Event, it.calendarName) }
+        occurrence?.categoryName?.let { DetailLine(Icons.AutoMirrored.Filled.Label, "Kategorie: $it") }
         occurrence?.location?.let { DetailLine(Icons.Filled.LocationOn, it) }
         if (occurrence?.isRecurring == true) DetailLine(Icons.Filled.Repeat, "Serientermin")
         occurrence?.reminderMinutes?.takeIf { it.isNotEmpty() }?.let { list ->
@@ -1219,6 +1238,7 @@ private fun CalendarEditorSheet(
     var choosingCalendar by remember { mutableStateOf(false) }
     var choosingRepeat by remember { mutableStateOf(false) }
     var choosingReminder by remember { mutableStateOf(false) }
+    var choosingCategory by remember { mutableStateOf(false) }
     var showsMore by remember { mutableStateOf(editing) }
     var pickingDate by remember { mutableStateOf<Boolean?>(null) }
     var pickingTime by remember { mutableStateOf<Boolean?>(null) }
@@ -1335,9 +1355,29 @@ private fun CalendarEditorSheet(
             }
         }
         HorizontalDivider(color = tones.separator)
+        val categories = snapshot?.categories.orEmpty().filter { it.isActive || it.id.equals(draft.categoryId, ignoreCase = true) }
+        val category = categories.firstOrNull { it.id.equals(draft.categoryId, ignoreCase = true) }
+        if (categories.isNotEmpty()) EditorLine(Icons.AutoMirrored.Filled.Label) {
+            Box(Modifier.weight(1f)) {
+                Row(Modifier.clickable { choosingCategory = true }.padding(vertical = Space.s).semantics { contentDescription = "Kategorie" },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    category?.let { Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(it.color) ?: Color.Gray)) }
+                    if (category != null) Spacer(Modifier.width(Space.s))
+                    Text(category?.name ?: "Keine Kategorie", style = MaterialTheme.typography.bodyLarge,
+                        color = if (category == null) tones.textSecondary else MaterialTheme.colorScheme.onSurface)
+                }
+                DropdownMenu(choosingCategory, onDismissRequest = { choosingCategory = false }) {
+                    DropdownMenuItem(text = { Text("Keine Kategorie") }, onClick = { draft = draft.copy(categoryId = null); choosingCategory = false })
+                    categories.forEach { option ->
+                        DropdownMenuItem(text = { Text(option.name) }, onClick = { draft = draft.copy(categoryId = option.id); choosingCategory = false },
+                            leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(option.color) ?: Color.Gray)) })
+                    }
+                }
+            }
+        }
         EditorLine(Icons.Filled.Palette) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = draft.color == null, onClick = { draft = draft.copy(color = null) }, label = { Text("Kalenderfarbe") })
+                FilterChip(selected = draft.color == null, onClick = { draft = draft.copy(color = null) }, label = { Text(if (category == null) "Kalenderfarbe" else "Farbe der Kategorie") })
                 colors.forEach { (hex, name) ->
                     Box(Modifier.size(28.dp).clip(CircleShape).background(parseColor(hex) ?: Color.Gray).clickable { draft = draft.copy(color = hex) }
                         .semantics { contentDescription = "Farbe $name"; selected = draft.color.equals(hex, ignoreCase = true) },

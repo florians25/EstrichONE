@@ -22,14 +22,19 @@ public struct CalendarAgenda: Sendable {
         public var to: String
         public var loadedAt: Date
         public var isCurrent: Bool
+        /// Kategorien der Termine (aktive, mit dem Filter des Benutzers).
+        public var categories: [CalendarCategory] = []
 
         public func layer(_ key: String) -> CalendarLayer? { layers.first { $0.key == key } }
 
         /// Sichtbare Einträge (ausgeblendete Kalender und Ebenen weggelassen), sortiert.
         public func entries(calendar: Calendar = .current) -> [CalendarEntry] {
             let hidden = Set(calendars.filter(\.isHidden).map(\.id))
+            let hiddenCategories = Set(categories.filter(\.isHidden).map(\.id))
             let colors = Dictionary(calendars.map { ($0.id, $0.shownColor) }, uniquingKeysWith: { first, _ in first })
-            var result = events.filter { !hidden.contains($0.calendarId) }.compactMap { CalendarEntry($0, colors: colors, calendar: calendar) }
+            var result = events.filter { event in
+                !hidden.contains(event.calendarId) && !(event.categoryId.map(hiddenCategories.contains) ?? false)
+            }.compactMap { CalendarEntry($0, colors: colors, calendar: calendar) }
             let shownLayers = Set(layers.filter { $0.available && !$0.hidden }.map(\.key))
             let filter = layer("planning")?.filter ?? "mine"
             for item in overlay?.items ?? [] where shownLayers.contains(item.layer) {
@@ -67,6 +72,7 @@ public struct CalendarAgenda: Sendable {
                 let calendars = try await client.calendars()
                 let layers = (try? await client.calendarLayers()) ?? []
                 let events = try await client.calendarEvents(from: fromText, to: toText)
+                let categories = (try? await client.calendarCategories()) ?? []
                 let planning = layers.first { $0.key == "planning" }
                 // Mit „Alle“ laden, wenn erlaubt: Umschalten auf „Meine“ geht dann auch ohne Verbindung.
                 let filter = planning?.canSeeAll == true && planning?.filter?.hasPrefix("crew:") != true ? "all" : planning?.filter ?? "mine"
@@ -75,7 +81,7 @@ public struct CalendarAgenda: Sendable {
                     overlay = try? await client.calendarOverlay(from: fromText, to: toText, planningFilter: filter)
                 }
                 let snapshot = Snapshot(calendars: calendars, layers: layers, events: events, overlay: overlay, from: fromText, to: toText,
-                                        loadedAt: now(), isCurrent: true)
+                                        loadedAt: now(), isCurrent: true, categories: categories)
                 await save(snapshot)
                 return await withLocalChanges(snapshot, calendar: calendar)
             } catch {
@@ -114,13 +120,13 @@ public struct CalendarAgenda: Sendable {
         overlay?.holidays = Array(holidays.values)
         let preferences = await localPreferences()
         return Snapshot(calendars: base.calendars, layers: base.layers, events: Array(events.values), overlay: overlay,
-                        from: from, to: to, loadedAt: base.loadedAt, isCurrent: false)
+                        from: from, to: to, loadedAt: base.loadedAt, isCurrent: false, categories: base.categories ?? [])
             .applyingPreferences(preferences)
     }
 
     // MARK: Ein- und Ausblenden
 
-    /// Kalender (`id`) oder Ebene (`layer:planning`) ein- bzw. ausblenden. Gilt sofort; ohne Verbindung wird es nachgeholt.
+    /// Kalender (`id`), Ebene (`layer:planning`) oder Kategorie (`category:{id}`) ein- bzw. ausblenden. Gilt sofort; ohne Verbindung wird es nachgeholt.
     public func setHidden(_ hidden: Bool, key: String, using client: AuthorizedClient?) async {
         var preferences = await localPreferences()
         preferences[key, default: Preference()].hidden = hidden
@@ -216,6 +222,7 @@ public struct CalendarAgenda: Sendable {
         let operations = ((try? await store.operations()) ?? []).filter { $0.entityType == .calendarEvent && $0.state != .rejected }
         guard !operations.isEmpty else { return result }
         let names = Dictionary(result.calendars.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let categories = Dictionary(result.categories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for operation in operations {
             switch operation.type {
             case "calendarEvent.save":
@@ -237,6 +244,11 @@ public struct CalendarAgenda: Sendable {
                 occurrence.description = payload["description"]?.string
                 occurrence.reminderMinutes = payload["reminderMinutes"]?.array?.compactMap { value in value.number.map { Int($0) } }
                 occurrence.bauakteId = payload["bauakteId"]?.string.flatMap(UUID.init(uuidString:))
+                if let categoryId = payload["categoryId"]?.string.flatMap(UUID.init(uuidString:)) {
+                    occurrence.categoryId = categoryId
+                    occurrence.categoryName = categories[categoryId]?.name
+                    occurrence.categoryColor = categories[categoryId]?.color
+                }
                 result.events.append(occurrence)
             case "calendarEvent.delete":
                 if let occurrence = operation.payload["occurrence"]?.string, operation.payload["scope"]?.string == "occurrence" {
@@ -277,6 +289,7 @@ public struct CalendarAgenda: Sendable {
         let events: [CalendarOccurrence]
         let overlay: CalendarOverlay?
         let loadedAt: Date
+        var categories: [CalendarCategory]? = nil
     }
 
     private func save(_ snapshot: Snapshot) async {
@@ -286,10 +299,11 @@ public struct CalendarAgenda: Sendable {
         }
         stored.removeAll { $0.from == snapshot.from && $0.to == snapshot.to }
         stored.insert(Stored(from: snapshot.from, to: snapshot.to, calendars: snapshot.calendars, layers: snapshot.layers, events: snapshot.events,
-                             overlay: snapshot.overlay, loadedAt: snapshot.loadedAt), at: 0)
+                             overlay: snapshot.overlay, loadedAt: snapshot.loadedAt, categories: snapshot.categories), at: 0)
         // Kalender und Ebenen gelten überall: in allen Zeiträumen den neuesten Stand.
         stored = stored.prefix(Self.keptRanges).map {
-            Stored(from: $0.from, to: $0.to, calendars: snapshot.calendars, layers: snapshot.layers, events: $0.events, overlay: $0.overlay, loadedAt: $0.loadedAt)
+            Stored(from: $0.from, to: $0.to, calendars: snapshot.calendars, layers: snapshot.layers, events: $0.events, overlay: $0.overlay,
+                   loadedAt: $0.loadedAt, categories: snapshot.categories)
         }
         if let data = try? JSONCoding.encoder.encode(stored) {
             try? await store.setMeta(Self.metaKey, String(decoding: data, as: UTF8.self))
@@ -313,6 +327,12 @@ extension CalendarAgenda.Snapshot {
             var changed = CalendarLayer(key: layer.key, name: layer.name, color: layer.color, hidden: preference.hidden ?? layer.hidden,
                                         filter: preference.filter ?? layer.filter, available: layer.available, canSeeAll: layer.canSeeAll)
             changed.hint = layer.hint
+            return changed
+        }
+        copy.categories = categories.map { category in
+            guard let hidden = preferences[category.preferenceKey]?.hidden else { return category }
+            var changed = category
+            changed.hidden = hidden
             return changed
         }
         return copy
@@ -347,6 +367,8 @@ public struct CalendarEventDraft: Equatable, Sendable {
     public var end: Date
     public var kind = "appointment"
     public var color: String?
+    /// Kategorie (Farbe der Kachel ohne eigene Farbe).
+    public var categoryId: UUID?
     public var reminderMinutes: [Int] = [15]
     public var bauakteId: UUID?
     /// Beim Ändern unverändert übernommen.
@@ -381,6 +403,7 @@ public struct CalendarEventDraft: Equatable, Sendable {
         notes = detail.description ?? ""
         kind = detail.kind
         color = detail.color
+        categoryId = detail.categoryId
         reminderMinutes = detail.reminderMinutes ?? []
         bauakteId = detail.bauakteId
         participantUserIds = detail.participantUserIds
@@ -422,7 +445,7 @@ public struct CalendarEventDraft: Equatable, Sendable {
         }
         var payload: [String: JSONValue] = [
             "calendarId": JSONValue(calendarId), "title": .string(title.trimmingCharacters(in: .whitespacesAndNewlines)),
-            "location": text(location), "description": text(notes), "kind": .string(kind), "color": JSONValue(color),
+            "location": text(location), "description": text(notes), "kind": .string(kind), "color": JSONValue(color), "categoryId": JSONValue(categoryId),
             "allDay": .bool(allDay), "start": .string(startText), "end": .string(endText),
             "participantUserIds": .array(participantUserIds.map { JSONValue($0) }), "crewIds": .array(crewIds.map { JSONValue($0) }),
             "bauakteId": JSONValue(bauakteId), "externalAttendees": .array(externalAttendees.map(JSONValue.string)),

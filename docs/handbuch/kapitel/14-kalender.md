@@ -299,6 +299,9 @@ dieselben Kalender, Ebenen und Einstellungen wie die Weboberfläche.
   (zwölf Farbpunkte wie im Web) und Beschreibung. **Speichern** steht oben rechts, das Kreuz links verwirft. Durch Antippen
   ansehen, bearbeiten, löschen und Einladungen zu- oder absagen. Bei Serien fragt die App, ob nur dieser Termin oder die
   ganze Serie gemeint ist. Teilnehmer und Einladungen per E-Mail pflegen Sie in der Weboberfläche.
+- **Kategorien:** Im Termin steht das Feld **Kategorie**; im Menü filtert der Abschnitt **Kategorien** wie in der
+  Weboberfläche. Kategorien pflegen und private Kalender anlegen Sie in der Weboberfläche; private Kalender tragen
+  in den Apps ein Schloss.
 - **Ohne Netz:** Der zuletzt geladene Monat bleibt auf dem Gerät. Neue und geänderte Termine erscheinen sofort mit dem
   Hinweis **wird übertragen** und gehen an den Server, sobald wieder Verbindung besteht.
 - **Erinnerungen** kommen als Pushnachricht auf alle Geräte der Teilnehmer.

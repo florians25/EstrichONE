@@ -41,7 +41,8 @@ public struct CalendarEntry: Equatable, Identifiable, Sendable {
         let subtitle = [occurrence.location, occurrence.bauakteNumber].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", ")
         self.init(id: "e:\(occurrence.eventId.key):\(occurrence.occurrenceDate ?? "")", title: occurrence.title,
                   subtitle: subtitle.isEmpty ? nil : subtitle, start: start, end: end, allDay: occurrence.allDay,
-                  color: occurrence.color ?? colors[occurrence.calendarId] ?? occurrence.calendarColor, source: .event(occurrence))
+                  color: occurrence.color ?? occurrence.categoryColor ?? colors[occurrence.calendarId] ?? occurrence.calendarColor,
+                  source: .event(occurrence))
     }
 
     public init?(_ item: CalendarOverlayItem, calendar: Calendar = .current) {

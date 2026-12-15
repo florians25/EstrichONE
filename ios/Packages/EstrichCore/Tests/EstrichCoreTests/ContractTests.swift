@@ -83,6 +83,7 @@ struct ContractTests {
         try checkResponse("CalendarEventDetail", sample: detail)
         try checkResponse("RecurrenceRule", sample: CalendarRecurrence.none)
         try checkResponse("CalendarAttendee", sample: CalendarAttendee(userId: id, name: "x", response: "accepted"))
+        try checkResponse("CalendarCategoryResponse", sample: CalendarCategory(id: id, name: "Besprechung", color: "#0064D9"))
     }
 
     @Test("Antworttypen")

@@ -173,6 +173,7 @@ struct CalendarView: View {
         .sheet(item: $editor, onDismiss: runAfterSheet) { request in
             NavigationStack {
                 CalendarEditorView(request: request, calendars: snapshot?.writableCalendars ?? [],
+                                   categories: snapshot?.categories ?? [],
                                    planAssignment: canPlan && request.isNew ? { start in
                                        afterSheet = { planAssignment(at: start) }
                                        editor = nil

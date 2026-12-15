@@ -165,6 +165,13 @@ Ein Tippen auf einen Einsatz im Kalender zeigt **Verschieben** (anderer Tag, and
 Tätigkeit bleiben) und **Tagesbesetzung bearbeiten**. Ohne Verbindung werden Einsatz und Verschieben vorgemerkt, im
 Kalender als **wird übertragen** angezeigt und beim nächsten Laden gesendet, wie in der Disposition.
 
+**Kategorien und Sichtbarkeit.** Beim Termin wählen Sie unter der Erinnerung eine **Kategorie** (z. B. Baustelle,
+Besprechung, Kundentermin). Ohne eigene Farbe zeigt der Termin die Farbe der Kategorie, sonst die des Kalenders. Im
+Menü des Kalenders blendet der Abschnitt **Kategorien** Termine einer Kategorie aus oder ein, auch ohne Verbindung; die
+Auswahl gilt auf allen Geräten. Kategorien anlegen und Farben festlegen sowie private Kalender anlegen geschieht in der
+Weboberfläche. Persönliche Kalender anderer sind für alle lesbar; ein privater Kalender trägt ein Schloss und erscheint
+nur beim Besitzer.
+
 ## Plan freigeben
 
 ![Freigabe](bilder/iphone-dispo-freigabe.jpg "Freigabe: freigeben bis, Hinweis und Änderungen seit der Freigabe"){rechts}

@@ -437,6 +437,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
             }
         case "/api/v1/calendar/calendars" where demo != nil:
             return json(200, calendarDemo.calendarList())
+        case "/api/v1/calendar/categories" where demo != nil:
+            return json(200, calendarDemo.categoryList())
         case "/api/v1/calendar/layers" where demo != nil:
             return json(200, calendarDemo.layers())
         case "/api/v1/calendar/events" where demo != nil:

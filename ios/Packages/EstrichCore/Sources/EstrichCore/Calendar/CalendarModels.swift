@@ -19,9 +19,12 @@ public struct CalendarInfo: Codable, Equatable, Identifiable, Sendable {
     public var hidden: Bool? = nil
     public var displayColor: String? = nil
     public var ownerName: String? = nil
+    /// Nur persönliche Kalender: privat sieht ihn allein der Besitzer, sonst ist er für alle lesbar.
+    public var isPrivate: Bool? = nil
 
     public var shownColor: String { displayColor ?? color }
     public var isHidden: Bool { hidden ?? false }
+    public var isPrivateCalendar: Bool { isPrivate ?? false }
 
     public init(id: UUID, name: String, color: String, kind: String, canEdit: Bool, hidden: Bool = false, displayColor: String? = nil) {
         self.id = id
@@ -36,7 +39,7 @@ public struct CalendarInfo: Codable, Equatable, Identifiable, Sendable {
     /// „Persönlich“, „Firma“, „Kolonne“, „Ressource“.
     public var kindText: String {
         switch kind {
-        case "personal": "Persönlich"
+        case "personal": isPrivateCalendar ? "Privat" : "Persönlich"
         case "crew": "Kolonne"
         case "resource": "Ressource"
         default: "Firma"
@@ -83,6 +86,9 @@ public struct CalendarOccurrence: Codable, Equatable, Sendable {
     public var myResponse: String? = nil
     public var externalAttendeeCount: Int? = nil
     public var reminderMinutes: [Int]? = nil
+    public var categoryId: UUID? = nil
+    public var categoryName: String? = nil
+    public var categoryColor: String? = nil
 
     public init(eventId: UUID, occurrenceDate: String? = nil, start: String, end: String, allDay: Bool, title: String, location: String? = nil,
                 calendarId: UUID, calendarName: String, calendarColor: String, canEdit: Bool, color: String? = nil, isRecurring: Bool = false,
@@ -248,6 +254,35 @@ public struct CalendarEventDetail: Codable, Equatable, Sendable {
     public var bauakteNumber: String? = nil
     public var bauakteTitle: String? = nil
     public var notice: String? = nil
+    public var categoryId: UUID? = nil
+    public var categoryName: String? = nil
+    public var categoryColor: String? = nil
+}
+
+/// Kategorie eines Termins (`CalendarCategoryResponse`): gilt für alle, gepflegt mit „Kalender verwalten“. Die Farbe der
+/// Kachel ist die eigene Terminfarbe, sonst die der Kategorie, sonst die des Kalenders.
+public struct CalendarCategory: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let name: String
+    public let color: String
+    public var sortOrder: Int? = nil
+    public var isActive: Bool? = nil
+    /// Vom Benutzer ausgeblendet (Filter, gilt auf allen Geräten).
+    public var hidden: Bool? = nil
+
+    public init(id: UUID, name: String, color: String, sortOrder: Int = 0, isActive: Bool = true, hidden: Bool = false) {
+        self.id = id
+        self.name = name
+        self.color = color
+        self.sortOrder = sortOrder
+        self.isActive = isActive
+        self.hidden = hidden
+    }
+
+    public var isHidden: Bool { hidden ?? false }
+    public var active: Bool { isActive ?? true }
+    /// Schlüssel der Einstellung (`category:{id}`).
+    public var preferenceKey: String { "category:\(id.key)" }
 }
 
 extension CalendarEventDetail {
@@ -256,7 +291,8 @@ extension CalendarEventDetail {
         self.init(id: occurrence.eventId, calendarId: occurrence.calendarId, title: occurrence.title, location: occurrence.location,
                   description: occurrence.description, kind: occurrence.kind, color: occurrence.color, allDay: occurrence.allDay,
                   start: occurrence.start, end: occurrence.end, bauakteId: occurrence.bauakteId, recurrence: nil, canEdit: occurrence.canEdit,
-                  version: occurrence.version, reminderMinutes: occurrence.reminderMinutes)
+                  version: occurrence.version, reminderMinutes: occurrence.reminderMinutes, categoryId: occurrence.categoryId,
+                  categoryName: occurrence.categoryName, categoryColor: occurrence.categoryColor)
     }
 }
 
@@ -314,6 +350,11 @@ extension AuthorizedClient {
     /// Terminsuche (Titel, Ort, Beschreibung) über ein halbes Jahr zurück und ein Jahr voraus.
     public func calendarSearch(_ query: String) async throws(APIError) -> [CalendarOccurrence] {
         try await get("calendar/search", query: [URLQueryItem(name: "q", value: query)])
+    }
+
+    /// Aktive Kategorien mit dem Filter des Benutzers.
+    public func calendarCategories() async throws(APIError) -> [CalendarCategory] {
+        try await get("calendar/categories")
     }
 
     public func calendarLayers() async throws(APIError) -> [CalendarLayer] {
