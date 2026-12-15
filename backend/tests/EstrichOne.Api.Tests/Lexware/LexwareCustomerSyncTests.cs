@@ -14,13 +14,16 @@ namespace EstrichOne.Api.Tests.Lexware;
 
 /// <summary>
 /// Kundenabgleich als Grundeinstellung: Zeitplan (aus, alle 2 Stunden, sofort bei Änderungen), sofortiges Übertragen einer
-/// Änderung, Konfliktregel, Übernahme neuer Kontakte ohne Dubletten und ohne doppeltes Anlegen, nie löschen, Fehler mit
+/// Änderung, Konfliktregel, Übernahme neuer Kontakte ohne Dubletten und ohne doppeltes Anlegen, in Lexware Office nie löschen, der nächtliche Abgleich zu jeder Tageszeit, Fehler mit
 /// erneutem Versuch, „Jetzt abgleichen“ (höchstens einer zugleich) und die lokale Kontaktliste statt Live-Abfragen.
 /// </summary>
 public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncLifetime
 {
     private const string Settings = "/api/v1/settings/integrations/lexware";
     private const string Status = Settings + "/customer-sync";
+
+    /// <summary>11:00 UTC: mittags in Deutschland, im Winter wie im Sommer weit weg vom nächtlichen Abgleich.</summary>
+    private static readonly TimeOnly Midday = new(11, 0);
 
     private readonly FakeLexware _lexware = new();
     private ApiFactory _factory = null!;
@@ -35,6 +38,9 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
             ["EstrichOne:Lexware:MinRequestInterval"] = "00:00:00", ["EstrichOne:Lexware:RetryDelay"] = "00:00:00.020",
             ["EstrichOne:Lexware:BackgroundChangeSync"] = "false",
         }, services => services.AddHttpClient(LexwareClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _lexware));
+        // Feste Tageszeit außerhalb des nächtlichen Abgleichs (02:30 Europe/Berlin plus drei Stunden Nachholzeit): Die Testuhr
+        // startet sonst mit der echten Zeit, und ein Lauf in der Nacht träfe in den Zeitplan-Tests auf den nächtlichen Abgleich.
+        _factory.Clock.AdvanceToUtc(Midday);
         _admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         await SendAsync<JsonObject>(HttpMethod.Put, "/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["lexware"] = true } });
         await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { apiKey = FakeLexware.Key });
@@ -62,8 +68,10 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
         return await query(scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>());
     }
 
-    private Task<LexwareSettingsResponse> ConfigureAsync(string customerSync, bool importNewContacts = false) =>
-        SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { customerSync, importNewContacts });
+    private Task<LexwareSettingsResponse> ConfigureAsync(string customerSync, bool importNewContacts = false, bool? nightlyReconcile = null) =>
+        nightlyReconcile is { } nightly
+            ? SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { customerSync, importNewContacts, nightlyReconcile = nightly })
+            : SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { customerSync, importNewContacts });
 
     /// <summary>Ein Lauf des Hintergrunddienstes (in den Tests von Hand angestoßen).</summary>
     private Task<LexwareChangeSyncRun?> TickAsync() => _factory.Services.GetRequiredService<LexwareChangeSyncJob>().RunOnceAsync(Ct);
@@ -81,6 +89,13 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
     }
 
     private int _logins;
+
+    /// <summary>Uhr auf eine feste Tageszeit (UTC) vorstellen, wie ein Testlauf zu dieser Uhrzeit.</summary>
+    private async Task StartAtAsync(string utc)
+    {
+        _factory.Clock.AdvanceToUtc(ClockExtensions.Utc(utc));
+        await AdvanceAsync(TimeSpan.Zero); // neu anmelden
+    }
 
     /// <summary>Alle Aufrufe an Kontakte (Artikel und Belege laufen unabhängig vom Kundenabgleich).</summary>
     private int ContactCalls => _lexware.Calls.Count(c => c.Path.StartsWith("/v1/contacts", StringComparison.Ordinal));
@@ -138,10 +153,17 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
             .ShouldContain(e => e.Details != null && e.Details.Contains("Interval", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task Interval_RunsFullSyncEveryTwoHours_AndNothingInBetween()
+    // Uhrzeiten eines Testlaufs (UTC): vor, in und nach dem nächtlichen Fenster sowie mittags. Der Zeitplan hängt nicht davon
+    // ab; der nächtliche Abgleich ist hier aus und hat einen eigenen Test (Nightly_RunsOncePerNight_InItsWindowOnly_AlsoWithSyncOff).
+    [Theory]
+    [InlineData("00:28")]
+    [InlineData("02:31")]
+    [InlineData("05:45")]
+    [InlineData("12:00")]
+    public async Task Interval_RunsFullSyncEveryTwoHours_AndNothingInBetween(string start)
     {
-        await ConfigureAsync("interval");
+        await StartAtAsync(start);
+        await ConfigureAsync("interval", nightlyReconcile: false);
         var (customer, lexware) = await LinkedPairAsync();
 
         var first = (await TickAsync()).ShouldNotBeNull();
@@ -165,10 +187,15 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
         Billing(lexware)["street"]!.GetValue<string>().ShouldBe("Neuweg 2");
     }
 
-    [Fact]
-    public async Task Off_DoesNotSync_ButManualRunStillWorks()
+    [Theory]
+    [InlineData("00:28")]
+    [InlineData("02:31")]
+    [InlineData("05:45")]
+    [InlineData("12:00")]
+    public async Task Off_DoesNotSync_ButManualRunStillWorks(string start)
     {
-        await ConfigureAsync("off");
+        await StartAtAsync(start);
+        await ConfigureAsync("off", nightlyReconcile: false);
         var (customer, lexware) = await LinkedPairAsync();
         await EditCustomerAsync(customer, c => c["street"] = "Neuweg 2");
         var calls = ContactCalls;
@@ -181,6 +208,44 @@ public sealed class LexwareCustomerSyncTests(PostgresFixture postgres) : IAsyncL
 
         (await SyncAsync()).Active.ShouldBeTrue();
         Billing(lexware)["street"]!.GetValue<string>().ShouldBe("Neuweg 2");
+    }
+
+    /// <summary>
+    /// Der nächtliche Abgleich hat einen eigenen Schalter und läuft gewollt auch bei „Aus“, aber nur in seinem Fenster
+    /// (02:30 Europe/Berlin, bis drei Stunden nachgeholt) und genau einmal je Nacht, gleich zu welcher Uhrzeit der Server startet.
+    /// </summary>
+    [Theory]
+    [InlineData("00:28")]
+    [InlineData("02:31")]
+    [InlineData("05:45")]
+    [InlineData("12:00")]
+    public async Task Nightly_RunsOncePerNight_InItsWindowOnly_AlsoWithSyncOff(string start)
+    {
+        await StartAtAsync(start);
+        await ConfigureAsync("off");
+        var (customer, lexware) = await LinkedPairAsync();
+        await EditCustomerAsync(customer, c => c["street"] = "Neuweg 2");
+
+        // 24 Stunden in Schritten von 30 Minuten (start bis start + 21 h; mit drei Stunden Nachholzeit genau eine geplante Zeit).
+        var runs = new List<DateTimeOffset>();
+        var calls = ContactCalls;
+        for (var step = 0; step <= 42; step++)
+        {
+            (await TickAsync()).ShouldNotBeNull().Active.ShouldBeFalse();
+            if (ContactCalls != calls)
+            {
+                runs.Add(_factory.Clock.GetUtcNow());
+                calls = ContactCalls;
+            }
+
+            _factory.Clock.Advance(TimeSpan.FromMinutes(30));
+        }
+
+        var berlin = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(runs.ShouldHaveSingleItem(), LexwareNightly.Berlin).DateTime);
+        berlin.IsBetween(new TimeOnly(2, 30), new TimeOnly(5, 30)).ShouldBeTrue($"Nächtlicher Lauf um {berlin} (Europe/Berlin)");
+        // Nur in EstrichONE geänderte Werte gehen in der eingestellten Richtung nach Lexware Office (siehe Handbuch).
+        Billing(lexware)["street"]!.GetValue<string>().ShouldBe("Neuweg 2");
+        (await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().CountAsync(e => e.Action == "lexware.customers_reconciled", Ct))).ShouldBe(1);
     }
 
     [Fact]

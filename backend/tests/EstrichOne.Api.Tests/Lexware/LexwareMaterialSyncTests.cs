@@ -37,6 +37,8 @@ public sealed class LexwareMaterialSyncTests(PostgresFixture postgres) : IAsyncL
             ["EstrichOne:Lexware:MinRequestInterval"] = "00:00:00", ["EstrichOne:Lexware:RetryDelay"] = "00:00:00.020",
             ["EstrichOne:Lexware:BackgroundChangeSync"] = "false",
         }, services => services.AddHttpClient(LexwareClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _lexware));
+        // Feste Tageszeit außerhalb des nächtlichen Kundenabgleichs (läuft im Hintergrunddienst mit, unabhängig von „Aus“).
+        _factory.Clock.AdvanceToUtc(new TimeOnly(11, 0));
         _admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         await SendAsync<JsonObject>(HttpMethod.Put, "/api/v1/settings/modules", new { modules = new Dictionary<string, bool> { ["lexware"] = true } });
         await SendAsync<LexwareSettingsResponse>(HttpMethod.Put, Settings, new { apiKey = FakeLexware.Key, customerSync = "off" });

@@ -37,7 +37,8 @@ public sealed record LexwareCustomerSyncStatus(LexwareCustomerSync Mode, bool Im
 /// Vollständiger Kundenabgleich mit Lexware Office: Kontaktliste neu laden (und lokal ablegen), neue Kontakte als Kunden
 /// übernehmen (nur ohne mögliche Dublette und nur mit „Neue Kontakte übernehmen“), verknüpfte Kunden in beide Richtungen
 /// abgleichen (Dreiwege-Abgleich je Feld, <see cref="LexwareChangeSyncService"/>) und neue Kunden aus EstrichONE in
-/// Lexware Office anlegen (<see cref="LexwareAutoCreateService"/>). Es wird nie ein Kunde oder Kontakt gelöscht oder archiviert.
+/// Lexware Office anlegen (<see cref="LexwareAutoCreateService"/>). In Lexware Office wird nie ein Kontakt gelöscht oder
+/// archiviert; in Lexware Office gelöschte Kunden ohne Bauakte entfernt der Abgleich in EstrichONE.
 /// </summary>
 public sealed class LexwareCustomerSyncService(
     LexwareService lexware, LexwareCustomerImport import, LexwareChangeSyncService changes, LexwareAutoCreateService autoCreate, IAuditLog audit,
