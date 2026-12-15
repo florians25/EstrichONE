@@ -179,12 +179,16 @@ Personaleinsatz als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne, schw
   oder später geplante Einsätze erweitern es) mit einer Linie je Stunde; die Stundenzahlen stehen mittig über den
   Linien, die letzte Stundenlinie ist die rechte Kante.
 - Jeder **Einsatz** ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und Ende rechts. Mehrere
-  Einsätze am Tag stehen nebeneinander, die Lücke dazwischen als Kästchen **PAUSE**; überlappende Einsätze stehen in
+  Einsätze am Tag stehen nebeneinander, die Lücke dazwischen bleibt leer; überlappende Einsätze stehen in
   einer weiteren Zeile. Ein Einsatz ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
 - **Abwesenheiten** erscheinen als hellgrauer Balken über das ganze Stundenraster mit **Abwesend**; die Art (z. B.
   „Abwesend (Urlaub)“) steht nur im Druck für Berechtigte.
-- **Pause**: nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die Lücke zwischen zwei
-  Einsätzen, wenn sie länger ist; ohne Einsatz 0:00.
+- **Pause** (Spalte **Pa.**) wird automatisch nach § 4 Arbeitszeitgesetz berechnet: bei mehr als 6 bis 9 Stunden
+  Arbeitszeit mindestens 0:30, bei mehr als 9 Stunden mindestens 0:45, bis 6 Stunden keine. Maßgeblich ist die
+  Arbeitszeit nach Abzug der Pause, nicht die Anwesenheit: 06:00 bis 12:30 ergibt 0:30 Pause und 6:00 Stunden, 06:00
+  bis 15:30 ergibt 0:30 und 9:00, 06:00 bis 15:45 ergibt 0:45 und 9:00. Pausenabschnitte sind mindestens 15 Minuten
+  lang (06:00 bis 12:10 ergibt 0:15 und 5:55). Lücken zwischen Einsätzen ab 15 Minuten zählen als Pause; ist die Lücke
+  länger als die Mindestpause, gilt die Lücke. **Std.** ist bis minus von minus Pause; ohne Einsatz 0:00.
 - Unter der letzten Zeile stehen fett **Soll-Std./Tag**, **Plan-Std./Tag** und **Plan - Soll Std./Tag**, auf der Seite
   des letzten gedruckten Tags einer Woche zusätzlich dieselben Werte je Woche. Das Soll kommt aus dem Arbeitszeitmodell der Personalakte (Wochenstunden und Arbeitstage); ohne
   Arbeitszeitmodell entfallen Soll und Differenz.
