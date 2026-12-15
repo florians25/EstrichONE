@@ -17,6 +17,7 @@ import SegmentedButtonItem from "sap/m/SegmentedButtonItem";
 import MessageStrip from "sap/m/MessageStrip";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
+import GridData from "sap/ui/layout/GridData";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
 import CoreTitle from "sap/ui/core/Title";
 import Item from "sap/ui/core/Item";
@@ -75,7 +76,9 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 	dialog.setModel(model, "d");
 	dialog.addStyleClass("sapUiContentPadding eoDiaryDialog");
 	const add = (label: string, ...controls: Control[]) => {
-		form.addContent(new Label({ text: label, wrapping: true, labelFor: controls[0] }));
+		const l = new Label({ text: label, wrapping: true, labelFor: controls[0] });
+		if (label.endsWith("?")) l.addStyleClass("eoNoColon");
+		form.addContent(l);
 		for (const c of controls) form.addContent(c);
 	};
 
@@ -84,10 +87,15 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 
 	// 1. Was wurde gemacht? Mit Fotos und Videos direkt darunter.
 	const text = new TextArea("diaryDlgText", { value: "{d>/text}", rows: 4, width: "100%", maxLength: 10000, growing: true, growingMaxLines: 12, required: true,
-		placeholder: "z. B. Estrich im EG eingebracht, Randstreifen im Bad nachgesetzt", valueLiveUpdate: true });
+		placeholder: "z. B. Estrich im EG eingebracht, Randstreifen im Bad nachgesetzt", valueLiveUpdate: true,
+		liveChange: () => { if (text.getValueState() === "Error" && text.getValue().trim()) { text.setValueState("None"); strip.setVisible(false); } } });
 	const mediaField = new MultiComboBox("diaryDlgMedia", { selectedKeys: "{d>/media}", width: "100%", placeholder: "Fotos und Videos der Bauakte verknüpfen",
 		items: o.media.map((x) => new ListItem({ key: x.key, text: x.text, additionalText: x.additionalText })) });
-	add("Was wurde gemacht? *", text, new VBox({ renderType: "Bare", width: "100%", items: [mediaField, ...o.upload(dialog, mediaField)] }));
+	// Fotos und Videos in eigener Zeile direkt unter dem Text.
+	const full = () => new GridData({ span: "XL12 L12 M12 S12" });
+	text.setLayoutData(full());
+	add("Was wurde gemacht?", text, new VBox({ renderType: "Bare", width: "100%", items: [mediaField, ...o.upload(dialog, mediaField)], layoutData: full() })
+		.addStyleClass("sapUiTinyMarginTop"));
 
 	// 2. Was ist noch zu tun? Die nächste Kolonne sieht den Text in der Bauakte und in der App.
 	add("Was ist noch zu tun?", new TextArea("diaryDlgOpenTasks", { value: "{d>/openTasks}", rows: 3, width: "100%", maxLength: 4000, growing: true, growingMaxLines: 8,
@@ -97,6 +105,7 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 	add("Sonstige Anmerkungen", new TextArea("diaryDlgRemarks", { value: "{d>/remarks}", rows: 2, width: "100%", maxLength: 4000, growing: true, growingMaxLines: 8 }));
 
 	// 4. Höchstens drei Kurzfragen aus den Stammdaten.
+	const followUps = new Map<string, Control[]>();
 	if (questions.length) {
 		form.addContent(new CoreTitle({ text: "Kurzfragen" }));
 		for (const q of questions) {
@@ -137,15 +146,19 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 			case "integer":
 				control = numberInput(path, f);
 				break;
-			case "boolean":
-				control = new SegmentedButton({ selectedKey: { path, formatter: (v: unknown) => (v === true ? "ja" : v === false ? "nein" : "") },
+			case "boolean": {
+				// Ohne Antwort „Keine Angabe“ (eigener Schlüssel, sonst wählt die Schaltfläche von selbst „Ja“).
+				const current = model.getProperty(`/values/${f.key}`) as unknown;
+				control = new SegmentedButton({ selectedKey: current === true ? "ja" : current === false ? "nein" : "offen",
 					items: [new SegmentedButtonItem({ key: "ja", text: "Ja", width: "6rem" }), new SegmentedButtonItem({ key: "nein", text: "Nein", width: "6rem" }),
-						new SegmentedButtonItem({ key: "", text: "Keine Angabe" })],
+						new SegmentedButtonItem({ key: "offen", text: "Keine Angabe" })],
 					selectionChange: (ev) => {
 						const key = (ev.getParameter("item") as SegmentedButtonItem).getKey();
 						model.setProperty(`/values/${f.key}`, key === "ja" ? true : key === "nein" ? false : null);
+						refreshFollowUps(f.key);
 					} });
 				break;
+			}
 			case "select":
 				control = new Select({ selectedKey: `{${path}}`, forceSelection: false, width: "100%",
 					items: [new Item({ key: "", text: "" }), ...(o.schema?.lists?.[f.list ?? ""] ?? []).map((x) => new Item({ key: x.key, text: x.label }))] });
@@ -157,19 +170,27 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 				control = new Input({ value: `{${path}}`, width: "100%", maxLength: 500, description: f.unit ?? "", placeholder: f.help ?? "" });
 		}
 		control.addStyleClass(`eoDiaryValue-${f.key}`);
+		// Fragen („Behinderungen?“) ohne zusätzlichen Doppelpunkt.
 		const label = new Label({ text: `${f.label}${f.required ? " *" : ""}`, wrapping: true, labelFor: control });
-		if (parent) {
-			const visible = { path: `d>/values/${parent}`, formatter: (v: unknown) => v === true } as unknown as boolean;
-			label.bindProperty("visible", visible as never);
-			control.bindProperty("visible", visible as never);
-		}
+		if (f.label.trim().endsWith("?")) label.addStyleClass("eoNoColon");
+		const parts: Control[] = [label, control];
 		form.addContent(label);
 		form.addContent(control);
 		if (f.help && f.type !== "text") {
 			const help = new Text({ text: f.help }).addStyleClass("eoMuted");
-			if (parent) help.bindProperty("visible", { path: `d>/values/${parent}`, formatter: (v: unknown) => v === true } as never);
+			parts.push(help);
 			form.addContent(help);
 		}
+		if (parent) {
+			followUps.set(parent, [...(followUps.get(parent) ?? []), ...parts]);
+			refreshFollowUps(parent);
+		}
+	}
+
+	/** Nachfragen nur bei „Ja“ auf ihre Frage. */
+	function refreshFollowUps(parent: string): void {
+		const show = model.getProperty(`/values/${parent}`) === true;
+		for (const c of followUps.get(parent) ?? []) c.setVisible(show);
 	}
 
 	return new Promise((resolve) => {
@@ -192,7 +213,8 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 					.filter((f) => f.required && isEmpty(cleaned[f.key])).map((f) => f.label),
 			];
 			if (missing.length) {
-				strip.setText(`Bitte ausfüllen: ${missing.join(", ")}.`);
+				const list = missing.join(", ");
+				strip.setText(`Bitte ausfüllen: ${list}${list.endsWith("?") ? "" : "."}`);
 				strip.setVisible(true);
 				text.setValueState(d.text.trim() ? "None" : "Error");
 				return;
