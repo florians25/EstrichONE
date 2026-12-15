@@ -83,6 +83,8 @@ export default class Calendar extends BaseController {
 	private crews: CrewResponse[] = [];
 	private resources: ResourceResponse[] = [];
 	private loadSeq = 0;
+	/** Umgeschaltete Kategorien, deren Einstellung noch nicht gespeichert ist (gilt über ein zwischenzeitliches Laden). */
+	private pendingCategories = new Map<string, boolean>();
 	private stream: EventSource | null = null;
 	private streamRetry: ReturnType<typeof setTimeout> | undefined;
 	private reloadTimer: ReturnType<typeof setTimeout> | undefined;
@@ -353,10 +355,17 @@ export default class Calendar extends BaseController {
 	/** Kategorie ein- oder ausblenden (Filter): gilt für den Benutzer auf allen Geräten. */
 	onToggleCategory(e: Event): void {
 		const c = (e.getSource() as Control).getBindingContext("view")?.getObject() as CalendarCategory & { visible: boolean };
+		// Laufendes Laden (z. B. nach einer Live-Aktualisierung) verwerfen: es kennt den neuen Filter noch nicht.
+		this.loadSeq++;
 		this.render();
 		const hidden = !c.visible;
+		this.pendingCategories.set(c.id, hidden);
 		this.prefQueue = this.prefQueue.then(() => put(`calendar/preferences/category:${c.id}`, { hidden }))
-			.then(() => undefined, () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
+			.then(() => undefined, () => { showToast("Die Einstellung konnte nicht gespeichert werden."); })
+			.then(() => {
+				if (this.pendingCategories.get(c.id) === hidden) this.pendingCategories.delete(c.id);
+				return this.load();
+			});
 	}
 
 	/** Kategorien pflegen (Name, Farbe, Reihenfolge, aktiv): mit „Kalender verwalten“. */
@@ -429,7 +438,7 @@ export default class Calendar extends BaseController {
 				...c, visible: !c.hidden, displayColor: c.displayColor ?? c.color, kindText: calendarKindText(c),
 				tooltip: `${c.name} (${calendarKindText(c)})${c.isPrivate ? ", nur für Sie sichtbar" : ""}`,
 			})));
-			m.setProperty("/categories", categoryList.map((c) => ({ ...c, visible: !c.hidden })));
+			m.setProperty("/categories", categoryList.map((c) => ({ ...c, visible: !(this.pendingCategories.get(c.id) ?? c.hidden) })));
 			const filters = [
 				...(planning?.canSeeAll ? [{ key: "all", text: "Alle Einsätze" }] : []),
 				{ key: "mine", text: "Meine Einsätze" },

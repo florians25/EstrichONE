@@ -197,7 +197,7 @@ test('Kolonnenplanung: ohne Bauvorhaben wird ein Termin angelegt (C1) und ersche
   await plan.getByRole('link', { name: /Stattdessen Termin anlegen/ }).click();
   const form = await dialog(page, 'Neuer Termin');
   await form.getByLabel('Titel').fill('Werkstatt: Pumpe warten');
-  await choose(page, form.getByLabel('Terminart'), 'Sonstiges');
+  await choose(page, form.getByLabel('Art', { exact: true }), 'Sonstiges');
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText('Termin gespeichert');
   await expect(page.getByRole('button', { name: /Termin Werkstatt: Pumpe warten/ })).toBeVisible();
