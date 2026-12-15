@@ -51,6 +51,30 @@
 .eoAgendaTime { min-width: 6.5rem; color: var(--sapContent_LabelColor); }
 .eoDateTimePair { gap: 0.5rem; }
 .eoCalendarLayers { gap: 0.25rem; padding-bottom: 0.25rem; }
+/* Kalender verfeinert: Anlegen oben, runde Farbpunkte, Legende der Einsatzfarben. */
+.eoCalendarCreate { gap: 0.5rem; }
+.eoCalendarCreate .sapMBtn { min-width: 0; }
+.eoCalendarSide .sapMTB { padding: 0 0.25rem; }
+.eoCalendarSide .sapMTitle { font-size: var(--sapFontHeader6Size); }
+.eoCalendarList .eoSwatch, .eoCalendarLayers .eoSwatch, .eoCalendarSide > .sapMFlexBox .eoSwatch { width: 0.75rem; height: 0.75rem; border-radius: 50%; }
+.eoCalendarLegend { gap: 0.125rem; padding: 0.25rem 0 0 1.75rem; font-size: var(--sapFontSmallSize); }
+.eoCalendarLegend .sapMText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); max-width: 13rem; }
+.eoCalendarLegend .eoSwatch { width: 0.625rem; height: 0.625rem; border-radius: 50%; }
+.eoColorDots { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.25rem 0; }
+.eoColorDot { box-sizing: border-box; width: 1.75rem; height: 1.75rem; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--sapTextColor) 20%, transparent);
+	background: var(--sapNeutralBorderColor); cursor: pointer; position: relative; }
+.eoColorDot:hover { transform: scale(1.1); }
+.eoColorDot:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; }
+.eoColorDotOn { box-shadow: 0 0 0 2px var(--sapGroup_ContentBackground), 0 0 0 4px var(--sapTextColor); }
+.eoColorDotOn::after { content: ""; position: absolute; left: 0.6rem; top: 0.35rem; width: 0.4rem; height: 0.7rem; border: solid var(--eoDotInk, #fff);
+	border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.eoColorDotNone::before { content: ""; position: absolute; inset: 0.3rem; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--eoDotInk, #fff) 70%, transparent); }
+.eoColorDotOn.eoColorDotNone::before { display: none; }
+.eoColorDotsDisabled .eoColorDot { cursor: default; opacity: 0.6; transform: none; }
+.eoColorDotsSmall { gap: 0.375rem; padding-left: 0.25rem; }
+.eoColorDotsSmall .eoColorDot { width: 1.25rem; height: 1.25rem; }
+.eoColorDotsSmall .eoColorDotOn::after { left: 0.4rem; top: 0.2rem; width: 0.3rem; height: 0.55rem; }
+@media (prefers-reduced-motion: reduce) { .eoColorDot:hover { transform: none; } }
 .eoGoogleRow { gap: 0.25rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--sapGroup_TitleBorderColor); }
 /* Viele gleichzeitige Termine (4 bis 5 nebeneinander): Titel umbrechen statt abschneiden, Zusatztext kleiner. */
 /* Monat: Einträge einzeilig, nie mitten im Wort umbrochen; voller Text im Tooltip. */

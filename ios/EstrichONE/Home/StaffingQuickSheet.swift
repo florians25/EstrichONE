@@ -10,6 +10,10 @@ struct StaffingQuickSheet: View {
     /// Vorbelegte Baustelle; ohne Angabe wird sie im Blatt gewählt.
     var target: QuickPlanSheet.Target?
     var initialDay: Date = .now
+    /// Vorbelegte Uhrzeit (z. B. aus dem Kalender: Tippen ins Raster); ohne Angabe 07:00.
+    var initialTime: Date? = nil
+    /// Titel des Blatts (aus dem Kalender: „Einsatz planen“).
+    var title = "Mitarbeiter einplanen"
     /// Ergebnis als Meldung; `nil` = abgebrochen.
     let done: (BannerMessage?) -> Void
 
@@ -61,7 +65,7 @@ struct StaffingQuickSheet: View {
                 peopleSection
                 jobSection
             }
-            .navigationTitle("Mitarbeiter einplanen")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { done(nil) } }
@@ -74,6 +78,10 @@ struct StaffingQuickSheet: View {
             guard !prepared else { return }
             prepared = true
             start = Calendar.current.startOfDay(for: initialDay)
+            if let initialTime {
+                startTime = initialTime
+                hasTime = true
+            }
             activity = QuickPlan.defaultActivity(for: target?.status)
         }
         .task(id: startText) { await loadStaffing() }

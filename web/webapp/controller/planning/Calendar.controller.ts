@@ -33,7 +33,9 @@ import { uuidv7 } from "../../util/ids";
 import { session } from "../../util/session";
 import { navTo } from "../../util/navigation";
 import { draftOf, openAssignment, planningLookups } from "../../util/assignmentDialog";
-import { askScope, calendarChanged, calendarKindText, calendars, openEventDialog, palette } from "../../util/calendarDialog";
+import { askScope, calendarChanged, calendarKindText, calendars, openEventDialog } from "../../util/calendarDialog";
+import { assignmentMove, palette, planningColorModes, planningLegend, type PlanningColorBy } from "../../util/calendarColors";
+import ColorDots from "../../control/ColorDots";
 import { openFeedsDialog, openGoogleDialog, openImportDialog, openSharesDialog } from "../../util/calendarTools";
 import {
 	attendeeResponses, calendarEventKinds, localIso, parseLocal,
@@ -92,9 +94,10 @@ export default class Calendar extends BaseController {
 			mode: "woche", startDate: new Date(), title: "", gridTitle: "", gridDays: [], gridItems: [], busy: false, error: "", notice: "", appointments: [], agenda: [], calendars: [],
 			colorMode: prefs.colorMode === "kind" ? "kind" : "calendar", fullDay: prefs.fullDay === true,
 			sidebar: !Device.system.phone, query: "", searching: false, agendaEmpty: "",
+			colorModes: planningColorModes,
 			legend: Object.values(calendarEventKinds).map((k) => ({ color: k.color, text: k.text })),
 			layers: {
-				planning: { available: false, visible: false, filter: "all", color: "#0B2D5B", filters: [] },
+				planning: { available: false, visible: false, filter: "all", color: "#0B2D5B", filters: [], colorBy: "bauakte", canPlan: false, legend: [] },
 				absences: { available: false, visible: false, color: "#7A5BA8" },
 			},
 		});
@@ -159,7 +162,7 @@ export default class Calendar extends BaseController {
 			}
 			this.reloadTimer = setTimeout(() => void this.load(), 400);
 		};
-		for (const type of ["event", "calendar", "response"]) source.addEventListener(type, reload);
+		for (const type of ["event", "calendar", "response", "planning"]) source.addEventListener(type, reload);
 		source.onerror = () => {
 			if (source.readyState === EventSource.CLOSED) {
 				this.stream = null;
@@ -305,7 +308,8 @@ export default class Calendar extends BaseController {
 	}
 
 	onGridMove(e: Event): void {
-		void this.move(String(e.getParameter("key" as never)), e.getParameter("start" as never) as Date, e.getParameter("end" as never) as Date);
+		void this.move(String(e.getParameter("key" as never)), e.getParameter("start" as never) as Date, e.getParameter("end" as never) as Date,
+			e.getParameter("resize" as never) === true);
 	}
 
 	/** „+N“ im Raster: alle Termine dieses Zeitabschnitts bzw. Tages als Liste. */
@@ -352,6 +356,30 @@ export default class Calendar extends BaseController {
 			.then(() => this.load(), () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
 	}
 
+	/** Farbe der Einsätze: je Bauakte (Vorgabe), je Kolonne oder eine Farbe für die ganze Ebene. */
+	onPlanningColorBy(): void {
+		const colorBy = this.model().getProperty("/layers/planning/colorBy") as PlanningColorBy;
+		this.prefQueue = this.prefQueue.then(() => put("calendar/preferences/layer:planning", { colorBy }))
+			.then(() => this.load(), () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
+	}
+
+	/** Eine Farbe für die Ebene Baustellenplanung wählen (bei „Eine Farbe“). */
+	onPlanningColor(e: Event): void {
+		const color = String(e.getParameter("key" as never) ?? "");
+		if (!color) return;
+		this.model().setProperty("/layers/planning/color", color);
+		this.prefQueue = this.prefQueue.then(() => put("calendar/preferences/layer:planning", { color, colorBy: "layer" }))
+			.then(() => this.load(), () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
+	}
+
+	/** Einsatz direkt im Kalender planen: der Termin-Dialog mit Art „Einsatz (Baustelle)“. */
+	onNewAssignment(): void {
+		const start = parseDay(this.anchor());
+		if (isoDay(start) === isoDay(new Date())) start.setHours(Math.min(Math.max(new Date().getHours() + 1, 7), 16), 0, 0, 0);
+		else start.setHours(7, 0, 0, 0);
+		void openEventDialog({ defaults: { start, end: new Date(start.getTime() + 8 * 3600_000), assignment: true } });
+	}
+
 	onPlanningFilter(): void {
 		const filter = this.model().getProperty("/layers/planning/filter") as string;
 		void put("calendar/preferences/layer:planning", { filter }).then(() => this.load())
@@ -392,7 +420,8 @@ export default class Calendar extends BaseController {
 			m.setProperty("/layers", {
 				planning: {
 					available: !!planning?.available, visible: !!planning && !planning.hidden, filter: overlay?.planningFilter ?? planning?.filter ?? "mine",
-					color: planning?.color ?? "#0B2D5B", filters,
+					color: planning?.color ?? "#0B2D5B", filters, colorBy: planning?.colorBy ?? "bauakte", canPlan: !!planning?.canPlan,
+					legend: planningLegend(this.overlay, (planning?.colorBy ?? "bauakte") as PlanningColorBy),
 				},
 				absences: { available: !!absences?.available, visible: !!absences && !absences.hidden, color: absences?.color ?? "#7A5BA8" },
 			});
@@ -432,7 +461,7 @@ export default class Calendar extends BaseController {
 		return {
 			key: `o:${i.layer}:${i.id}:${i.day}`, title: i.title, text: i.subtitle ?? "",
 			start: parseLocal(i.start), end: parseLocal(i.end), color: i.color,
-			icon: planning ? "sap-icon://construction" : "sap-icon://general-leave-request",
+			icon: planning ? "sap-icon://building" : "sap-icon://general-leave-request",
 			tooltip: [planning ? "Baustellenplanung" : "Abwesenheit", i.title, i.subtitle, i.address, ...i.warnings].filter(Boolean).join("\n"),
 			tentative: false,
 		};
@@ -464,7 +493,7 @@ export default class Calendar extends BaseController {
 				...this.overlay.map((i) => {
 					const x = this.overlayAppointment(i);
 					return { key: x.key, title: x.title, text: x.text, start: x.start, end: x.end, color: x.color, allDay: i.allDay, tentative: false,
-						tooltip: x.tooltip, editable: false };
+						tooltip: x.tooltip, editable: i.layer === "planning" && i.editable === true };
 				}),
 			];
 			const first = days[0];
@@ -541,7 +570,7 @@ export default class Calendar extends BaseController {
 		void openEventDialog({ eventId: k.id, occurrenceDate: k.occurrence, occurrenceStart: k.start ?? undefined });
 	}
 
-	/** Eintrag der Baustellenplanung bzw. Abwesenheit: nur lesen, mit Sprung in Einsatz oder Bauakte. */
+	/** Eintrag der Baustellenplanung bzw. Abwesenheit: Kurzinfo mit Sprung in Einsatz oder Bauakte. */
 	private openOverlay(item: CalendarOverlayItem, anchor?: Control | HTMLElement): void {
 		const planning = item.layer === "planning";
 		const start = parseLocal(item.start);
@@ -633,15 +662,14 @@ export default class Calendar extends BaseController {
 
 	onResize(e: Event): void {
 		const appointment = e.getParameter("appointment" as never) as CalendarAppointment;
-		void this.move(appointment.getKey(), e.getParameter("startDate" as never) as Date, e.getParameter("endDate" as never) as Date);
+		void this.move(appointment.getKey(), e.getParameter("startDate" as never) as Date, e.getParameter("endDate" as never) as Date, true);
 	}
 
-	private async move(key: string, start: Date, end: Date): Promise<void> {
+	private async move(key: string, start: Date, end: Date, resized = false): Promise<void> {
 		const k = this.parseKey(key);
 		const allDay = start.getHours() === 0 && start.getMinutes() === 0 && end.getHours() === 0 && end.getMinutes() === 0 && end > start;
 		if (k.type === "o") {
-			showToast("Einsätze und Abwesenheiten werden in der Planung geändert.");
-			this.render();
+			await this.moveAssignment(k.layer, k.id, k.occurrence, start, end, resized);
 			return;
 		}
 		const o = this.occurrences.find((x) => x.eventId === k.id && x.start === k.start);
@@ -671,6 +699,24 @@ export default class Calendar extends BaseController {
 		}
 	}
 
+	/** Einsatz im Kalender verschoben: ändert den Einsatz selbst (Bauakte, Wochenplan und Kalender zeigen ihn neu). */
+	private async moveAssignment(layer: string | null, id: string, day: string | null, start: Date, end: Date, resized: boolean): Promise<void> {
+		const item = this.overlay.find((x) => x.id === id && x.day === day && x.layer === layer);
+		if (layer !== "planning" || !item?.editable) {
+			showToast(layer === "planning" ? "Einsätze ändern dürfen nur Personen mit Planungsrecht." : "Abwesenheiten werden in der Planung geändert.");
+			this.render();
+			return;
+		}
+		const body = assignmentMove({ allDay: item.allDay, startTime: item.startTime, endTime: item.endTime }, start, end, resized);
+		const ok = await this.run(() => post(`planning/assignments/${item.id}/move`, body));
+		if (ok) {
+			showToast(`Einsatz „${item.title}“ verschoben`);
+			EventBus.getInstance().publish("estrichone", "planningChanged", {});
+		} else {
+			void this.load();
+		}
+	}
+
 	// ---- Kalender verwalten ---------------------------------------------------------------------------------
 
 	onAddCalendar(): void { void this.editCalendar(null); }
@@ -684,7 +730,7 @@ export default class Calendar extends BaseController {
 			title: c.name,
 			items: [
 				new MenuItem({ text: "Nur diesen Kalender anzeigen", icon: "sap-icon://show", press: () => void this.onlyThis(c) }),
-				new MenuItem({ text: "Eigene Farbe", icon: "sap-icon://palette", press: () => void this.ownColor(c) }),
+				new MenuItem({ text: "Eigene Farbe", icon: "sap-icon://palette", press: () => this.ownColor(c, button) }),
 				...(manage ? [
 					new MenuItem({ text: "Bearbeiten", icon: "sap-icon://edit", press: () => void this.editCalendar(c) }),
 					new MenuItem({ text: "Freigeben", icon: "sap-icon://share-2", press: () => void openSharesDialog(c) }),
@@ -707,15 +753,19 @@ export default class Calendar extends BaseController {
 		await Promise.all(list.map((x) => put(`calendar/preferences/${x.id}`, { hidden: x.id !== c.id }).catch(() => undefined)));
 	}
 
-	private async ownColor(c: CalendarResponse): Promise<void> {
-		const result = await openForm<unknown>({
-			title: `Farbe für ${c.name}`, width: "24rem",
-			intro: "Die Farbe gilt nur für Sie, auf allen Geräten.",
-			initial: { color: c.displayColor ?? c.color },
-			fields: [{ key: "color", label: "Farbe", type: "select", required: true, options: [{ key: c.color, text: "Farbe des Kalenders" }, ...palette.filter((p) => p.key !== c.color)] }],
-			submit: (v) => put(`calendar/preferences/${c.id}`, v.color === c.color ? { resetColor: true } : { color: v.color }),
+	/** Eigene Farbe eines Kalenders: Farbpunkte direkt im Popover, gilt nur für den Benutzer, auf allen Geräten. */
+	private ownColor(c: CalendarResponse, anchor?: Control | HTMLElement): void {
+		const own = (c.displayColor ?? c.color).toUpperCase() !== c.color.toUpperCase() ? (c.displayColor ?? "") : "";
+		const dots = new ColorDots({
+			label: `Farbe für ${c.name}`, selectedKey: own, noneText: "Farbe des Kalenders", noneColor: c.color,
+			change: (e: Event) => {
+				const key = String(e.getParameter("key" as never) ?? "");
+				this.popover?.close();
+				this.prefQueue = this.prefQueue.then(() => put(`calendar/preferences/${c.id}`, key ? { color: key } : { resetColor: true }))
+					.then(() => this.load(), () => { showToast("Die Farbe konnte nicht gespeichert werden."); });
+			},
 		});
-		if (result) void this.load();
+		this.showPopover(`Farbe für ${c.name}`, [new Text({ text: "Gilt nur für Sie, auf allen Geräten." }).addStyleClass("eoMuted sapUiTinyMarginBottom"), dots], anchor);
 	}
 
 	private async editCalendar(c: CalendarResponse | null): Promise<void> {
@@ -737,7 +787,7 @@ export default class Calendar extends BaseController {
 				{ key: "resourceId", label: "Fahrzeug oder Gerät", type: "select", options: [{ key: "", text: "Bitte wählen" }, ...this.resources.filter((x) => x.isActive).map((x) => ({ key: x.id, text: x.name }))],
 					help: "Nur bei Art Fahrzeug oder Gerät.",
 					validate: (v, all) => (all.kind ?? c?.kind) === "resource" && !v ? "Bitte ein Fahrzeug oder Gerät wählen." : null },
-				{ key: "color", label: "Farbe", type: "select", required: true, options: palette },
+				{ key: "color", label: "Farbe", type: "color", required: true, options: palette },
 				{ key: "restricted", label: "Nur für Freigegebene sichtbar", type: "switch", help: "Nicht bei persönlichen Kalendern; diese sehen ohnehin nur Freigegebene." },
 				{ key: "description", label: "Beschreibung", type: "textarea", rows: 2, maxLength: 500 },
 				{ key: "sortOrder", label: "Reihenfolge", type: "integer", min: 0, max: 999 },

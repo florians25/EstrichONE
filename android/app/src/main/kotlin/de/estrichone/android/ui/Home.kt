@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -159,7 +160,14 @@ fun HomeScreen() {
     }
     val approvals = vacation?.takeIf { it.canApprove }?.pendingApprovals ?: 0
 
-    ScreenScaffold("Heute", root = true, subtitle = Dates.long(today), actions = { SyncAction(); NotificationAction(); HomeOverflow() }) { padding ->
+    // Kalender direkt in der Kopfzeile (ein Tipp vom Start); die Tab-Leiste ist mit fünf Bereichen voll.
+    val showsCalendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
+    ScreenScaffold("Heute", root = true, subtitle = Dates.long(today), actions = {
+        SyncAction()
+        if (showsCalendar) IconButton(onClick = { nav.push(Route.Calendar()) }) { Icon(Icons.Outlined.CalendarMonth, "Kalender") }
+        NotificationAction()
+        HomeOverflow()
+    }) { padding ->
         // Nach unten ziehen: abgleichen und Plan, Hinweise und Zähler neu laden.
         PullToRefreshBox(isRefreshing = status.running, onRefresh = { scope.launch { session.synchronize() } }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = padding.content(), modifier = Modifier.readable()) {

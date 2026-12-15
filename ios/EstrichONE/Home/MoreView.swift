@@ -201,6 +201,7 @@ struct MoreView: View {
                 case .approvals: AbsenceOverviewView(opensApprovals: true)
                 case .timesheets: TimesheetListView()
                 case let .staffing(day): StaffingPlanView(initialDay: day)
+                case .calendar: CalendarView()
                 }
             }
             .confirmationDialog("Abmelden?", isPresented: $confirmSignOut, titleVisibility: .visible) {

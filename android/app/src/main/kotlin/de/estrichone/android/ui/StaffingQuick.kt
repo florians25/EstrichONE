@@ -60,7 +60,10 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StaffingQuickSheet(bauakteId: String, title: String, activity: String, initialDay: String?, onDismiss: () -> Unit, onDone: () -> Unit) {
+fun StaffingQuickSheet(
+    bauakteId: String, title: String, activity: String, initialDay: String?, onDismiss: () -> Unit, onDone: () -> Unit,
+    startTime: String = "07:00:00", heading: String = "Mitarbeiter einplanen", chooseActivity: Boolean = false,
+) {
     val session = LocalSession.current
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
@@ -72,6 +75,7 @@ fun StaffingQuickSheet(bauakteId: String, title: String, activity: String, initi
     var loading by remember { mutableStateOf(true) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var saving by remember { mutableStateOf(false) }
+    var task by remember { mutableStateOf(activity) }
 
     LaunchedEffect(date) {
         loading = true
@@ -92,7 +96,7 @@ fun StaffingQuickSheet(bauakteId: String, title: String, activity: String, initi
 
     fun submit() {
         val current = day
-        val change = StaffingQuickPlan.change(bauakteId, title, date.toString(), current, chosen, activity, if (existing == null) "07:00:00" else null, null)
+        val change = StaffingQuickPlan.change(bauakteId, title, date.toString(), current, chosen, task, if (existing == null) startTime else null, null)
         if (change == null) {
             model.message("Die gewählten Personen sind dort bereits eingeteilt.", FeedbackKind.Info)
             onDismiss()
@@ -122,7 +126,7 @@ fun StaffingQuickSheet(bauakteId: String, title: String, activity: String, initi
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onDismiss, modifier = Modifier.width(112.dp)) { Text("Abbrechen", maxLines = 1) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Mitarbeiter einplanen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(heading, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text(title, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(112.dp))
@@ -142,8 +146,17 @@ fun StaffingQuickSheet(bauakteId: String, title: String, activity: String, initi
                     Secondary("Am ${PlanChange.dayText(date.toString())} besteht schon ein Einsatz: ${existing.timeText}, ${existing.activity}" +
                         (existing.crewName?.let { ", $it" } ?: "") + ". Die Personen werden dort ergänzt.", Modifier.padding(top = 4.dp))
                 } else {
-                    Secondary("Neuer Einsatz ab 07:00 Uhr: $activity. Uhrzeit und Kolonne lassen sich in der Disposition ändern.",
+                    Secondary("Neuer Einsatz ab ${startTime.take(5)} Uhr: $task. Uhrzeit und Kolonne lassen sich in der Disposition ändern.",
                         Modifier.padding(top = 4.dp))
+                }
+            } }
+            if (chooseActivity) item(key = "activity") { Column {
+                SectionHeader("Tätigkeit")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf(activity) + QuickPlan.activities).distinct().forEach { option ->
+                        FilterChip(selected = task == option, onClick = { task = option }, label = { Text(option, maxLines = 1) },
+                            modifier = Modifier.testTag("staffingQuickActivity-$option"))
+                    }
                 }
             } }
             item(key = "people-header") {

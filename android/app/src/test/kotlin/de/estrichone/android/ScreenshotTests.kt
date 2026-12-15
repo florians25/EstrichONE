@@ -991,6 +991,10 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun kalenderSuche() = main("kalender-suche", Tab.More, listOf(Route.Calendar("kalender-suche")))
 
+    // Einsatz direkt im Kalender planen: Baustelle gewählt, Tag, Tätigkeit und Mitarbeiter (echter Einsatz der Planung).
+    @Test
+    fun kalenderEinsatz() = main("kalender-einsatz", Tab.More, listOf(Route.Calendar("kalender-einsatz")))
+
     // Tagesbesetzung (Planer im Demomodus): Einsätze nach Kolonne mit Besetzung, Auswahl einer Person, Besetzung übernehmen;
     // Tablet zweispaltig (Einsätze | Personen), dazu eine Person beim Ziehen auf einen Einsatz.
 

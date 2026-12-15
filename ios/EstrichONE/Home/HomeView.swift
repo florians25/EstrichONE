@@ -69,6 +69,11 @@ struct HomeView: View {
     @Environment(\.openURL) private var openURL
 
     /// iPad in voller Breite: zwei Spalten (bei sehr großer Schrift bleibt es bei einer Spalte).
+    /// Kalender in der Kopfzeile: Modul an und „Kalender nutzen“ (bei älteren Rollen „Planung sehen“), wie unter „Mehr“.
+    private var showsCalendar: Bool {
+        modules.isOn(AppModules.calendar) && (permissions.contains("calendar.read") || permissions.contains("planning.read"))
+    }
+
     private var isSplit: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
 
     /// Module der Suite (zuletzt bekannter Stand; ohne Angabe alles an).
@@ -230,8 +235,15 @@ struct HomeView: View {
         .navigationTitle("Heute")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Eine sichtbare Aktion (Benachrichtigungen); Abgleich, Material und Teams im Menü „…“.
+            // Sichtbar: Kalender (ein Tipp vom Start) und Benachrichtigungen; Abgleich, Material und Teams im Menü „…“.
             ToolbarItem(placement: .primaryAction) { moreMenu }
+            if showsCalendar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { show(.calendar) } label: { Image(systemName: "calendar") }
+                        .accessibilityLabel("Kalender")
+                        .accessibilityIdentifier("homeCalendarButton")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 NotificationBell(count: shotScene == "heute-glocke" ? 128 : push.unreadCount) { show(.inbox) }
             }
@@ -284,6 +296,7 @@ struct HomeView: View {
         case .approvals: AbsenceOverviewView(opensApprovals: true)
         case .timesheets: TimesheetListView()
         case let .staffing(day): StaffingPlanView(initialDay: day)
+        case .calendar: CalendarView()
         }
     }
 

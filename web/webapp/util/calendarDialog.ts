@@ -3,6 +3,10 @@
  * Terminart, ganztägig, Beginn/Ende, Wiederholung (täglich, wöchentlich mit Wochentagen, monatlich, jährlich; bis Datum
  * oder Anzahl), Teilnehmer und Kolonnen, Bezug zur Bauakte, Ort, Farbe, Beschreibung. Bei Serien: nur dieser Termin,
  * dieser und alle folgenden oder die ganze Serie.
+ *
+ * Art „Einsatz (Baustelle)“ (Recht „Einsätze planen“): Bauakte, Tag und Zeit, eingeteilte Mitarbeiter, Kolonne, Geräte
+ * und Tätigkeit. Gespeichert wird ein Einsatz der Baustellenplanung (kein Kalendertermin), der sofort in der Bauakte,
+ * im Wochenplan, in der Plantafel und im Kalender steht.
  */
 import Dialog from "sap/m/Dialog";
 import Button from "sap/m/Button";
@@ -28,12 +32,16 @@ import SimpleForm from "sap/ui/layout/form/SimpleForm";
 import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import EventBus from "sap/ui/core/EventBus";
+import type Control from "sap/ui/core/Control";
 import { del, get, post, problemMessage, put } from "./api";
 import { bauakteInput } from "./forms";
+import ColorDots from "../control/ColorDots";
+import { assignmentProblem, assignmentRequest, palette } from "./calendarColors";
+import { absenceKinds, assignmentKinds, offeredAssignmentKinds } from "./labels";
 import { uuidv7 } from "./ids";
 import { navTo } from "./navigation";
 import { session } from "./session";
-import type { CrewResponse } from "./models";
+import type { AssignmentKind, AssignmentView, CrewResponse, PlanningRange, ResourceResponse } from "./models";
 import {
 	attendeeResponses, calendarEventKinds, frequencies, localIso, parseLocal, reminderOptions, weekdayOf, weekdays,
 	type AttendeeResponse, type CalendarEditScope, type CalendarEventDetail, type CalendarEventKind, type CalendarResponse, type RecurrenceFrequency, type Weekday,
@@ -53,12 +61,11 @@ export function calendars(force = false): Promise<CalendarResponse[]> {
 	return calendarCache;
 }
 
-/** Gut unterscheidbare Farben (auch in dunklen und kontrastreichen Themes erkennbar). */
-export const palette = [
-	{ key: "#0064D9", text: "Blau" }, { key: "#188918", text: "Grün" }, { key: "#E76500", text: "Orange" }, { key: "#AA0808", text: "Rot" },
-	{ key: "#7800A4", text: "Violett" }, { key: "#00838F", text: "Petrol" }, { key: "#C0399F", text: "Magenta" }, { key: "#5D6D7E", text: "Grau" },
-	{ key: "#8D6E00", text: "Ocker" }, { key: "#1B3B6F", text: "Dunkelblau" },
-];
+/** Kalenderfarben (zwölf gut unterscheidbare Farben, lesbar nach WCAG), siehe `calendarColors`. */
+export { palette };
+
+/** Art „Einsatz (Baustelle)“ im Termindialog: legt einen Einsatz der Baustellenplanung an. */
+export const ASSIGNMENT_KIND = "assignment";
 
 /** Bei Serien fragen, was gelten soll. `null` = abgebrochen. */
 export function askScope(action: string): Promise<CalendarEditScope | null> {
@@ -84,6 +91,20 @@ export interface EventDefaults {
 	participantUserIds?: string[];
 	crewIds?: string[];
 	bauakte?: { id: string; label: string };
+	/** Mit Art „Einsatz (Baustelle)“ öffnen (nur mit Recht „Einsätze planen“). */
+	assignment?: boolean;
+}
+
+/** Status je Person am Tag: schon eingeteilt (wo) oder abwesend; sonst frei. */
+function dayStatus(day: string, range: PlanningRange | null): Map<string, string> {
+	const status = new Map<string, string>();
+	for (const a of range?.assignments ?? []) {
+		if (a.day === day) for (const p of a.people) status.set(p.id, `eingeteilt: ${a.crewName ?? a.bauakteTitle}`);
+	}
+	for (const a of range?.absences ?? []) {
+		if (a.from <= day && day <= a.to) status.set(a.userId, a.kind === "sick" ? "abwesend" : absenceKinds[a.kind] ?? "abwesend");
+	}
+	return status;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -142,8 +163,11 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	for (const c of (readOnly ? all : writable)) calendar.addItem(new ListItem({ key: c.id, text: c.name, additionalText: calendarKindText(c) }));
 	calendar.setSelectedKey(detail?.calendarId ?? d?.calendarId ?? writable.find((c) => c.kind === "shared")?.id ?? writable[0]?.id ?? "");
 	const kind = new Select(`${id}-kind`, { width: "100%" });
+	// Neuer Eintrag mit Planungsrecht: zuerst die Art „Einsatz (Baustelle)“.
+	const canPlan = !detail && session.has("planning.manage") && session.moduleOn("planning");
+	if (canPlan) kind.addItem(new ListItem({ key: ASSIGNMENT_KIND, text: "Einsatz (Baustelle)", icon: "sap-icon://building" }));
 	for (const [key, k] of Object.entries(calendarEventKinds)) kind.addItem(new ListItem({ key, text: k.text, icon: k.icon }));
-	kind.setSelectedKey(detail?.kind ?? d?.kind ?? "appointment");
+	kind.setSelectedKey(canPlan && d?.assignment ? ASSIGNMENT_KIND : detail?.kind ?? d?.kind ?? "appointment");
 	const allDay = new Switch(`${id}-allday`, { state: allDayInitial, customTextOn: " ", customTextOff: " " });
 	const startDay = new DatePicker(`${id}-startday`, { value: day(start), valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy", width: "100%" });
 	const startTime = new TimePicker(`${id}-starttime`, { value: clock(start), valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
@@ -174,10 +198,9 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	crews.setSelectedKeys(detail?.crewIds ?? d?.crewIds ?? []);
 	const bauakte = bauakteInput(`${id}-bauakte`, detail?.bauakteId ?? d?.bauakte?.id ?? null, d?.bauakte?.label ?? (detail?.bauakteId ? "verknüpfte Bauakte" : undefined));
 	const location = new Input(`${id}-location`, { value: detail?.location ?? "", width: "100%", maxLength: 300, placeholder: "Ort oder Adresse" });
-	const color = new Select(`${id}-color`, { width: "100%" });
-	color.addItem(new Item({ key: "", text: "Farbe des Kalenders / der Terminart" }));
-	for (const c of palette) color.addItem(new Item({ key: c.key, text: c.text }));
-	color.setSelectedKey(detail?.color ?? "");
+	const calendarColor = () => all.find((c) => c.id === calendar.getSelectedKey())?.displayColor ?? all.find((c) => c.id === calendar.getSelectedKey())?.color ?? "";
+	const color = new ColorDots(`${id}-color`, { selectedKey: detail?.color ?? "", noneText: "Farbe des Kalenders", noneColor: calendarColor(), label: "Farbe des Termins" });
+	calendar.attachChange(() => color.setProperty("noneColor", calendarColor()));
 	const reminders = new MultiComboBox(`${id}-reminders`, { width: "100%", placeholder: "Keine Erinnerung" });
 	for (const r of reminderOptions) reminders.addItem(new Item({ key: r.key, text: r.text }));
 	const ownReminders = (detail?.reminderMinutes ?? (detail ? [] : allDayInitial ? [] : [15])).map(String);
@@ -198,6 +221,54 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	const description = new TextArea(`${id}-description`, { value: detail?.description ?? "", rows: 3, width: "100%", maxLength: 4000, growing: true, growingMaxLines: 10 });
 	const error = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 
+	// ---- Einsatz (Baustelle) -------------------------------------------------------------------------------
+	const assignmentId = uuidv7();
+	let assignmentSaved = false;
+	const resources = canPlan ? await get<ResourceResponse[]>("planning/resources").catch(() => [] as ResourceResponse[]) : [];
+	const assignKind = new Select(`${id}-akind`, { width: "100%" });
+	for (const [key, k] of offeredAssignmentKinds((m) => session.moduleOn(m))) assignKind.addItem(new ListItem({ key, text: k.text, icon: k.icon }));
+	assignKind.setSelectedKey("screed");
+	const activity = new Input(`${id}-activity`, { value: assignmentKinds.screed.activity, width: "100%", maxLength: 200, placeholder: "z. B. Estrich einbringen EG",
+		showSuggestion: true, suggestionItems: Object.values(assignmentKinds).filter((k) => k.activity).map((k) => new Item({ key: k.activity, text: k.activity })) });
+	assignKind.attachChange(() => {
+		// Tätigkeit mitführen, solange sie noch der Vorgabe einer Art entspricht.
+		const text = activity.getValue().trim();
+		if (!text || Object.values(assignmentKinds).some((k) => k.activity === text)) activity.setValue(assignmentKinds[assignKind.getSelectedKey() as AssignmentKind]?.activity ?? "");
+	});
+	const crew = new Select(`${id}-crew`, { width: "100%", forceSelection: false });
+	crew.addItem(new Item({ key: "", text: "Keine Kolonne" }));
+	for (const c of crewList.filter((x) => x.isActive)) crew.addItem(new Item({ key: c.id, text: c.name }));
+	crew.setSelectedKey("");
+	const staff = new MultiComboBox(`${id}-staff`, { width: "100%", placeholder: "Mitarbeiter einteilen", showSecondaryValues: true });
+	const vehicles = new MultiComboBox(`${id}-vehicles`, { width: "100%", placeholder: "Fahrzeuge und Geräte" });
+	for (const r of resources.filter((x) => x.isActive)) vehicles.addItem(new Item({ key: r.id, text: r.name }));
+	const assignNotes = new TextArea(`${id}-anotes`, { rows: 2, width: "100%", maxLength: 2000, growing: true, growingMaxLines: 6, placeholder: "Hinweise für die Baustelle" });
+	const assignInfo = new MessageStrip({ type: "Information", showIcon: true,
+		text: "Wird als Einsatz der Baustellenplanung gespeichert und steht sofort in der Bauakte, im Wochenplan, in der Plantafel und im Kalender." });
+	const assignWarnings = new MessageStrip({ type: "Warning", showIcon: true, visible: false });
+	let range: PlanningRange | null = null;
+	let staffDay = "";
+	/** Mitarbeiter mit Status des Tages (frei, eingeteilt, abwesend); gewählte bleiben gewählt. */
+	const loadStaff = async () => {
+		const dayValue = startDay.getValue();
+		if (!canPlan || !dayValue || dayValue === staffDay) return;
+		staffDay = dayValue;
+		range = await get<PlanningRange>("planning/range", { from: dayValue, to: dayValue }).catch(() => null);
+		const status = dayStatus(dayValue, range);
+		const chosen = staff.getSelectedKeys();
+		staff.destroyItems();
+		for (const p of people.filter((x) => x.isActive)) staff.addItem(new ListItem({ key: p.id, text: p.displayName, additionalText: status.get(p.id) ?? "frei" }));
+		staff.setSelectedKeys(chosen);
+	};
+	crew.attachChange(() => {
+		// Noch niemand eingeteilt: Stammbesetzung bzw. Besetzung der Kolonne am Tag vorschlagen.
+		const crewId = crew.getSelectedKey();
+		if (!crewId || staff.getSelectedKeys().length) return;
+		const sameDay = (range?.assignments ?? []).filter((a: AssignmentView) => a.crewId === crewId && a.day === startDay.getValue());
+		staff.setSelectedKeys(sameDay.length ? [...new Set(sameDay.flatMap((a) => a.people.map((x) => x.id)))] : crewList.find((c) => c.id === crewId)?.memberUserIds ?? []);
+	});
+	const isAssignment = () => kind.getSelectedKey() === ASSIGNMENT_KIND;
+
 	const intervalBox = new HBox({ alignItems: "Center", items: [interval] });
 	const intervalLabel = new Label({ text: "Alle", labelFor: interval });
 	const daysLabel = new Label({ text: "An Wochentagen", labelFor: days });
@@ -210,7 +281,21 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		const timed = !allDay.getState();
 		startTime.setVisible(timed);
 		endTime.setVisible(timed);
-		const f = frequency.getSelectedKey() as RecurrenceFrequency;
+		const planning = isAssignment();
+		for (const c of eventRows) c.setVisible(!planning);
+		for (const c of assignmentRows) c.setVisible(planning);
+		attendeeLabel.setVisible(!planning && (detail?.attendees ?? []).length > 0);
+		attendeeText.setVisible(!planning && (detail?.attendees ?? []).length > 0);
+		bauakteLabel.setText(planning ? "Bauakte (BV)" : "Bauakte (optional)");
+		bauakteLabel.setRequired(planning);
+		// Ein Einsatz gilt für einen Tag: Ende nur als Uhrzeit.
+		endDay.setVisible(!planning);
+		endLabel2.setVisible(!planning || timed);
+		endPair.setVisible(!planning || timed);
+		endLabel2.setRequired(!planning);
+		dialogTitle();
+		if (planning) void loadStaff();
+		const f = planning ? "none" : frequency.getSelectedKey() as RecurrenceFrequency;
 		const repeating = f !== "none";
 		for (const c of [intervalBox, intervalLabel, endMode, endLabel]) c.setVisible(repeating);
 		interval.setDescription(unitText[f] ?? "");
@@ -223,51 +308,73 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		countLabel.setVisible(repeating && mode === "count");
 	};
 	allDay.attachChange(refresh);
+	kind.attachChange(refresh);
 	frequency.attachChange(refresh);
 	endMode.attachChange(refresh);
 	startDay.attachChange(() => {
 		// Ende mitziehen, wenn es vor dem Beginn läge.
 		if (endDay.getValue() < startDay.getValue()) endDay.setValue(startDay.getValue());
+		if (isAssignment()) void loadStaff();
 	});
 
 	const pair = (a: DatePicker, b: TimePicker) => new HBox({ items: [a, b], renderType: "Bare", width: "100%" }).addStyleClass("eoDateTimePair");
+	/** Zeilen nur für Termine bzw. nur für Einsätze (Label und Feld werden gemeinsam ein- und ausgeblendet). */
+	const eventRows: (Label | Control)[] = [];
+	const assignmentRows: (Label | Control)[] = [];
+	const row = (list: (Label | Control)[], text: string, control: Control, required = false): (Label | Control)[] => {
+		const label = new Label({ text, labelFor: control, required });
+		list.push(label, control);
+		return [label, control];
+	};
+	const bauakteLabel = new Label({ text: "Bauakte (optional)", labelFor: bauakte.control });
+	const startPair = pair(startDay, startTime);
+	const endLabel2 = new Label({ text: "Ende", labelFor: endDay, required: true });
+	const endPair = pair(endDay, endTime);
 	const form = new SimpleForm({
 		editable: !readOnly, layout: "ResponsiveGridLayout", labelSpanXL: 4, labelSpanL: 4, labelSpanM: 4, labelSpanS: 12, columnsL: 1, columnsM: 1,
 		singleContainerFullSize: true,
 		content: [
-			new Label({ text: "Titel", labelFor: title, required: true }), title,
-			new Label({ text: "Kalender", labelFor: calendar, required: true }), calendar,
-			new Label({ text: "Terminart", labelFor: kind }), kind,
+			new Label({ text: "Art", labelFor: kind }), kind,
+			...row(eventRows, "Titel", title, true),
+			...row(eventRows, "Kalender", calendar, true),
+			bauakteLabel, bauakte.control,
+			...row(assignmentRows, "Einsatzart", assignKind, true),
 			new Label({ text: "Ganztägig", labelFor: allDay }), allDay,
-			new Label({ text: "Beginn", labelFor: startDay, required: true }), pair(startDay, startTime),
-			new Label({ text: "Ende", labelFor: endDay, required: true }), pair(endDay, endTime),
-			new Label({ text: "Wiederholung", labelFor: frequency }), frequency,
+			new Label({ text: "Beginn", labelFor: startDay, required: true }), startPair,
+			endLabel2, endPair,
+			...row(assignmentRows, "Tätigkeit", activity, true),
+			...row(assignmentRows, "Mitarbeiter (wer)", staff),
+			...row(assignmentRows, "Kolonne", crew),
+			...row(assignmentRows, "Fahrzeuge und Geräte", vehicles),
+			...row(assignmentRows, "Hinweise", assignNotes),
+			...row(eventRows, "Wiederholung", frequency),
 			intervalLabel, intervalBox,
 			daysLabel, days,
 			endLabel, endMode,
 			untilLabel, until,
 			countLabel, count,
-			new Label({ text: "Teilnehmer", labelFor: participants }), participants,
-			new Label({ text: "Kolonnen", labelFor: crews }), crews,
+			...row(eventRows, "Teilnehmer", participants),
+			...row(eventRows, "Kolonnen", crews),
 			attendeeLabel, attendeeText,
-			new Label({ text: "Externe Teilnehmer", labelFor: externals }), externals,
+			...row(eventRows, "Externe Teilnehmer", externals),
 			new Label({ text: "", visible: !readOnly }), sendInvitations,
-			new Label({ text: "Erinnerung (Push)", labelFor: reminders }), reminders,
-			new Label({ text: "Bauakte (optional)", labelFor: bauakte.control }), bauakte.control,
-			new Label({ text: "Ort", labelFor: location }), location,
-			new Label({ text: "Farbe", labelFor: color }), color,
-			new Label({ text: "Beschreibung", labelFor: description }), description,
+			...row(eventRows, "Erinnerung (Push)", reminders),
+			...row(eventRows, "Ort", location),
+			...row(eventRows, "Farbe", color),
+			...row(eventRows, "Beschreibung", description),
 		],
 	});
+	eventRows.push(sendInvitations);
 	if (readOnly) {
 		sendInvitations.setVisible(false);
+		color.setProperty("enabled", false);
 		for (const c of [title, calendar, kind, allDay, startDay, startTime, endDay, endTime, frequency, interval, days, endMode, until, count, participants, crews,
-			bauakte.control, location, color, description, externals, reminders]) {
+			bauakte.control, location, description, externals, reminders]) {
 			(c as unknown as { setEnabled?: (v: boolean) => void; setEditable?: (v: boolean) => void }).setEditable?.(false);
 			if (c instanceof Select || c instanceof Switch) c.setEnabled(false);
 		}
 	}
-	refresh();
+	let dialogTitle = () => undefined as void;
 
 	return new Promise<boolean>((resolve) => {
 		let changed = false;
@@ -290,7 +397,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 				externalAttendees: mails, reminderMinutes: reminders.getSelectedKeys().map(Number).sort((a, b) => a - b).slice(0, 5),
 				expectedVersion: detail?.version ?? null, sendInvitations: sendInvitations.getSelected() && mails.length > 0,
 				calendarId: calendar.getSelectedKey(), title: title.getValue().trim(), location: location.getValue().trim() || null,
-				description: description.getValue().trim() || null, kind: kind.getSelectedKey(), color: color.getSelectedKey() || null, allDay: isAllDay,
+				description: description.getValue().trim() || null, kind: kind.getSelectedKey(), color: color.getSelected() || null, allDay: isAllDay,
 				start: localIso(s), end: localIso(e), participantUserIds: participants.getSelectedKeys(), crewIds: crews.getSelectedKeys(),
 				bauakteId: bauakte.read(),
 				recurrence: {
@@ -299,9 +406,50 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 				},
 			};
 		};
+		const saveAssignment = async () => {
+			const input = {
+				bauakteId: bauakte.read(), kind: assignKind.getSelectedKey(), day: startDay.getValue(), allDay: allDay.getState(),
+				startTime: startTime.getValue() || null, endTime: endTime.getValue() || null, activity: activity.getValue(),
+				crewId: crew.getSelectedKey() || null, userIds: staff.getSelectedKeys(), resourceIds: vehicles.getSelectedKeys(), notes: assignNotes.getValue(),
+			};
+			const problem = assignmentProblem(input);
+			if (problem) {
+				error.setText(problem);
+				error.setVisible(true);
+				return;
+			}
+			error.setVisible(false);
+			dialog.setBusy(true);
+			try {
+				// Gleiche ID bei erneutem Speichern: derselbe Einsatz wird geändert, nicht ein zweiter angelegt.
+				const saved = await put<AssignmentView>(`planning/assignments/${assignmentId}`, assignmentRequest(input));
+				assignmentSaved = true;
+				changed = true;
+				calendarChanged();
+				if (saved.warnings.length) {
+					// Hinweise sichtbar lassen (Urlaub, Doppelbelegung); die Planung entscheidet, ob es so bleibt.
+					assignWarnings.setText(`Gespeichert. Hinweise: ${saved.warnings.join(" ")}`);
+					assignWarnings.setVisible(true);
+					cancel.setText("Schließen");
+					showToast("Einsatz gespeichert. Bitte die Hinweise prüfen.");
+				} else {
+					showToast("Einsatz gespeichert");
+					dialog.close();
+				}
+			} catch (e) {
+				error.setText(problemMessage(e));
+				error.setVisible(true);
+			} finally {
+				dialog.setBusy(false);
+			}
+		};
 		const save = new Button({
 			text: "Speichern", type: "Emphasized", visible: !readOnly,
 			press: async () => {
+				if (isAssignment()) {
+					await saveAssignment();
+					return;
+				}
 				let body: ReturnType<typeof values>;
 				try {
 					body = values();
@@ -398,15 +546,22 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 			const when = detail.updatedAt ? new Date(detail.updatedAt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) : "";
 			extra.push(new Text({ text: `Zuletzt geändert von ${who?.name ?? "unbekannt"}${when ? ` am ${when}` : ""}` }).addStyleClass("eoMuted"));
 		}
+		const cancel = new Button({ text: readOnly ? "Schließen" : "Abbrechen", press: () => dialog.close() });
 		const dialog: Dialog = new Dialog({
 			title: detail ? (readOnly ? "Termin" : "Termin bearbeiten") : "Neuer Termin",
 			contentWidth: "40rem", resizable: true, draggable: true,
-			content: [error, form, ...extra.map((l) => l.addStyleClass("sapUiSmallMarginBegin sapUiSmallMarginBottom"))],
-			buttons: [...(detail && !readOnly ? [remove] : []), save, new Button({ text: readOnly ? "Schließen" : "Abbrechen", press: () => dialog.close() })],
-			initialFocus: title,
-			afterClose: () => { dialog.destroy(); resolve(changed); },
+			content: [error, assignWarnings, form, assignInfo, ...extra.map((l) => l.addStyleClass("sapUiSmallMarginBegin sapUiSmallMarginBottom"))],
+			buttons: [...(detail && !readOnly ? [remove] : []), save, cancel],
+			initialFocus: isAssignment() ? bauakte.control : title,
+			afterClose: () => { dialog.destroy(); resolve(changed || assignmentSaved); },
 		});
 		dialog.addStyleClass("sapUiContentPadding");
+		assignInfo.addStyleClass("sapUiSmallMarginBeginEnd sapUiSmallMarginBottom");
+		dialogTitle = () => {
+			if (!detail) dialog.setTitle(isAssignment() ? "Einsatz planen" : "Neuer Termin");
+			assignInfo.setVisible(isAssignment());
+		};
+		refresh();
 		dialog.open();
 	});
 }

@@ -201,4 +201,31 @@ class CalendarTests {
         assertTrue(synced.entries().any { it.overlay?.layer == "absences" })
         assertNotNull(agenda.detail(id))
     }
+
+    @Test
+    fun `Sofort aus dem Speicher öffnen, Einsätze mit Planungsrecht verschiebbar und farbig je Bauakte`() = runBlocking {
+        val server = DemoServer()
+        val http = OkHttpClient.Builder().addInterceptor { chain -> server.intercept(chain) }.build()
+        val api = EstrichOneApi("https://demo.invalid", MemorySessionStore(), SoftwareDeviceKeys(), http)
+        api.signIn("m.huber", "demo", "Test")
+        val agenda = CalendarAgenda(LocalStore(MemoryStorage()), api)
+        val today = LocalDate.now(Dates.zone)
+        val (from, to) = CalendarDayLayout.window(today)
+        // Noch nie geladen: nichts zum sofort Zeigen.
+        assertNull(agenda.instant(from, to))
+
+        val loaded = agenda.load(from, to)!!
+        assertTrue(loaded.layer("planning")!!.canPlan)
+        assertEquals("bauakte", loaded.layer("planning")!!.colorBy)
+
+        // Beim nächsten Öffnen sofort da (ohne Netz), mit allen Angaben zum Verschieben.
+        val instant = agenda.instant(from, to)!!
+        assertFalse(instant.isCurrent)
+        val item = instant.entries().mapNotNull { it.overlay }.first { it.layer == "planning" }
+        assertTrue(item.editable)
+        assertEquals("07:00:00", item.startTime)
+        assertNotNull(item.endTime)
+        val move = PlanChange.Move(item.id, item.title, day = today.plusDays(1).toString(), startTime = "08:00:00", endTime = null, setTime = true)
+        assertEquals("\"move\"", move.batchOperations!!.single()["op"].toString())
+    }
 }

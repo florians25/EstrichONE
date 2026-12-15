@@ -103,7 +103,7 @@ final class DemoCalendar {
     func layers() -> [[String: Any]] {
         [
             ["key": "planning", "name": "Baustellenplanung", "color": "#E9730C", "hidden": layerHidden["planning"] ?? false, "filter": planningFilter,
-             "available": true, "canSeeAll": true, "hint": NSNull()],
+             "available": true, "canSeeAll": true, "hint": NSNull(), "colorBy": "bauakte", "canPlan": true],
             ["key": "absences", "name": "Abwesenheiten", "color": "#8396A8", "hidden": layerHidden["absences"] ?? true, "filter": NSNull(),
              "available": true, "canSeeAll": true, "hint": NSNull()],
         ]
@@ -148,16 +148,16 @@ final class DemoCalendar {
             func time(_ hour: Int) -> String { LocalDateTime.string(calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day) ?? day) }
             items.append(["layer": "planning", "id": Self.id(3000 + offset + 100), "title": "2026-090 Halle Gewerbering",
                           "subtitle": "Kolonne Huber, Fließestrich einbringen", "day": key, "start": time(7), "end": time(15), "allDay": false,
-                          "color": "#E9730C", "bauakteId": "0193a1b2-0000-7000-8000-0000000b0001", "bauakteNumber": "2026-090",
+                          "color": "#0064D9", "bauakteId": "0193a1b2-0000-7000-8000-0000000b0001", "bauakteNumber": "2026-090",
                           "bauakteTitle": "Halle Gewerbering", "address": "Gewerbering 3, 84030 Ergolding", "crewId": NSNull(), "crewName": "Kolonne Huber",
                           "people": [["id": userId, "name": "Max Huber"], ["id": "0193a1b2-0000-7000-8000-00000000bbbb", "name": "Lukas Brandl"]],
                           "resources": ["Sprinter", "Estrichpumpe 1"], "activity": "Fließestrich einbringen", "kind": "screed", "mine": true,
-                          "warnings": [] as [Any], "notes": NSNull()])
+                          "warnings": [] as [Any], "notes": NSNull(), "editable": true, "startTime": "07:00:00", "endTime": "15:00:00"])
             if offset % 2 == 0 {
                 items.append(["layer": "planning", "id": Self.id(4000 + offset + 100), "title": "2026-094 Wohnanlage Am Bach",
                               "subtitle": "Kolonne Maier, Dämmung verlegen", "day": key, "start": time(7), "end": time(12), "allDay": false,
-                              "color": "#E9730C", "bauakteId": NSNull(), "people": [] as [Any], "resources": [] as [Any], "mine": false,
-                              "warnings": [] as [Any]])
+                              "color": "#188918", "bauakteId": NSNull(), "people": [] as [Any], "resources": [] as [Any], "mine": false,
+                              "warnings": [] as [Any], "editable": true, "startTime": "07:00:00", "endTime": "12:00:00"])
             }
             if (0 ... 4).contains(offset) {
                 items.append(["layer": "absences", "id": Self.id(5000 + offset + 100), "title": "Urlaub Lukas Brandl", "day": key,

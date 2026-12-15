@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: Termin ansehen
 
 /// Termin bzw. Eintrag einer Ebene: Zeit, Kalender, Ort, Bauakte, Teilnehmer; Zu- oder Absagen, Bearbeiten, Löschen.
-/// Einsätze der Baustellenplanung sind nur lesend und führen zur Bauakte.
+/// Einsätze der Baustellenplanung führen zur Bauakte; mit Planungsrecht lassen sie sich verschieben und besetzen.
 struct CalendarEntryDetailView: View {
     let entry: CalendarEntry
     let snapshot: CalendarAgenda.Snapshot?
@@ -13,6 +13,10 @@ struct CalendarEntryDetailView: View {
     let onDelete: (CalendarEditScope) -> Void
     let onRespond: (CalendarResponseChoice) -> Void
     let onOpenBauakte: (UUID) -> Void
+    /// Einsatz verschieben (nur mit Planungsrecht).
+    var onMove: ((CalendarOverlayItem) -> Void)? = nil
+    /// Tagesbesetzung des Tages öffnen (nur mit Planungsrecht).
+    var onStaffing: ((String) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var askEditScope = false
     @State private var askDeleteScope = false
@@ -160,7 +164,21 @@ struct CalendarEntryDetailView: View {
                 Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)
             }
         } footer: {
-            Text(item.layer == "absences" ? "Aus Urlaub und Abwesenheit, nur lesend." : "Aus der Baustellenplanung, nur lesend. Ändern in der Disposition.")
+            Text(item.layer == "absences" ? "Aus Urlaub und Abwesenheit, nur lesend."
+                 : onMove != nil ? "Einsatz der Baustellenplanung. Änderungen gelten auch in Bauakte, Wochenplan und Disposition."
+                 : "Aus der Baustellenplanung, nur lesend. Ändern in der Disposition.")
+        }
+        if item.layer == "planning", onMove != nil || onStaffing != nil {
+            Section {
+                if let onMove {
+                    Button { onMove(item) } label: { Label("Verschieben", systemImage: "calendar.badge.clock") }
+                        .accessibilityIdentifier("calendarMoveAssignment")
+                }
+                if let onStaffing {
+                    Button { onStaffing(item.day) } label: { Label("Tagesbesetzung bearbeiten", systemImage: "person.2.badge.gearshape") }
+                        .accessibilityIdentifier("calendarAssignmentStaffing")
+                }
+            }
         }
         if let bauakteId = item.bauakteId {
             Section {
@@ -180,15 +198,19 @@ private extension String {
 struct CalendarEditorView: View {
     let request: CalendarEditorRequest
     let calendars: [CalendarInfo]
+    /// „Einsatz (Baustelle)“ (nur neu und mit Planungsrecht): wechselt zur Einsatzplanung mit dem gewählten Beginn.
+    var planAssignment: ((Date) -> Void)? = nil
     let save: (CalendarEventDraft) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var draft: CalendarEventDraft
     @State private var error: String?
     @FocusState private var titleFocused: Bool
 
-    init(request: CalendarEditorRequest, calendars: [CalendarInfo], save: @escaping (CalendarEventDraft) -> Void) {
+    init(request: CalendarEditorRequest, calendars: [CalendarInfo], planAssignment: ((Date) -> Void)? = nil,
+         save: @escaping (CalendarEventDraft) -> Void) {
         self.request = request
         self.calendars = calendars
+        self.planAssignment = planAssignment
         self.save = save
         _draft = State(initialValue: request.draft)
     }
@@ -197,7 +219,11 @@ struct CalendarEditorView: View {
 
     /// Art des Eintrags als Chips wie im Google Kalender (Termin, Baustelle, Abwesenheit).
     private static let kinds: [(value: String, title: String)] = [("appointment", "Termin"), ("siteVisit", "Baustelle"), ("vacation", "Abwesenheit")]
-    private static let colors = ["#0A6ED1", "#188918", "#C0399F", "#6C32A9", "#E9730C", "#7A5B45", "#D04343", "#0F828F"]
+    /// Zwölf Kalenderfarben wie im Web und auf Android (alle mit heller oder dunkler Schrift nach WCAG AA lesbar).
+    static let colors: [(hex: String, name: String)] = [
+        ("#AA0808", "Rot"), ("#E57373", "Koralle"), ("#E76500", "Orange"), ("#F2C230", "Gelb"), ("#8D6E00", "Ocker"), ("#188918", "Grün"),
+        ("#00838F", "Petrol"), ("#0064D9", "Blau"), ("#1B3B6F", "Dunkelblau"), ("#7800A4", "Violett"), ("#C0399F", "Magenta"), ("#5D6D7E", "Graphit"),
+    ]
 
     var body: some View {
         Form {
@@ -222,6 +248,19 @@ struct CalendarEditorView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(chosen ? .isSelected : [])
+                        }
+                        if let planAssignment {
+                            Button { planAssignment(draft.allDay ? Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: draft.start) ?? draft.start : draft.start) } label: {
+                                Label("Einsatz (Baustelle)", systemImage: "building.2")
+                                    .font(Typo.bodyStrong)
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .padding(.horizontal, Space.m)
+                                    .frame(minHeight: 34)
+                                    .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.separator) }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Echten Einsatz planen: Baustelle, Mitarbeiter und Tätigkeit")
+                            .accessibilityIdentifier("calendarPlanAssignment")
                         }
                     }
                 }
@@ -300,13 +339,20 @@ struct CalendarEditorView: View {
                                     .overlay { Capsule().strokeBorder(draft.color == nil ? Theme.accent : Theme.separator, lineWidth: draft.color == nil ? 2 : 1) }
                             }
                             .buttonStyle(.plain)
-                            ForEach(Self.colors, id: \.self) { hex in
-                                Button { draft.color = hex } label: {
-                                    Circle().fill(Color(hexString: hex) ?? Theme.accent).frame(width: 28, height: 28)
-                                        .overlay { if draft.color?.uppercased() == hex { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white) } }
+                            ForEach(Self.colors, id: \.hex) { color in
+                                let chosen = draft.color?.uppercased() == color.hex
+                                Button { draft.color = color.hex } label: {
+                                    Circle().fill(Color(hexString: color.hex) ?? Theme.accent).frame(width: 28, height: 28)
+                                        .overlay {
+                                            if chosen {
+                                                Image(systemName: "checkmark").font(.caption.bold())
+                                                    .foregroundStyle(CalendarContrast.prefersDarkText(color.hex) ? Color(hex: 0x1D1D1F) : .white)
+                                            }
+                                        }
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel("Farbe \(hex)")
+                                .accessibilityLabel("Farbe \(color.name)")
+                                .accessibilityAddTraits(chosen ? .isSelected : [])
                             }
                         }
                     }
@@ -523,7 +569,7 @@ struct CalendarFilterView: View {
                 } header: {
                     Text("Ebenen")
                 } footer: {
-                    Text("Die Baustellenplanung zeigt die Einsätze aus der Disposition im Kalender, nur lesend. Ein Tippen öffnet die Bauakte. Abwesenheiten zeigen Urlaub und Krankheit.")
+                    Text("Die Baustellenplanung zeigt die Einsätze aus der Disposition im Kalender, farbig je Baustelle. Mit Planungsrecht planen und verschieben Sie Einsätze direkt hier. Abwesenheiten zeigen Urlaub und Krankheit.")
                 }
             }
         }
@@ -534,6 +580,67 @@ struct CalendarFilterView: View {
         .onAppear {
             let current = snapshot?.layer("planning")?.filter ?? "mine"
             filter = current.hasPrefix("crew:") ? "all" : current
+        }
+    }
+}
+
+// MARK: Einsatz verschieben
+
+/// Einsatz der Baustellenplanung im Kalender verschieben: Tag, Beginn und Ende. Ändert den Einsatz selbst (Bauakte,
+/// Wochenplan, Disposition); gesendet über die Outbox der Planung (`PlanChange.move`).
+struct CalendarAssignmentMoveView: View {
+    let item: CalendarOverlayItem
+    let calendar: Calendar
+    let done: (PlanChange) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var day = Date.now
+    @State private var hasTime = true
+    @State private var start = PlanTime.date("07:00:00")
+    @State private var hasEnd = false
+    @State private var end = PlanTime.date("16:00:00")
+    @State private var prepared = false
+
+    var body: some View {
+        Form {
+            Section {
+                Text(item.title).font(Typo.bodyStrong)
+                if let subtitle = item.subtitle { Text(subtitle).font(Typo.meta).foregroundStyle(Theme.textSecondary) }
+            }
+            Section {
+                DatePicker("Tag", selection: $day, displayedComponents: .date)
+                Toggle("Uhrzeit festlegen", isOn: $hasTime.animation())
+                if hasTime {
+                    DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
+                    Toggle("Ende festlegen", isOn: $hasEnd.animation())
+                    if hasEnd { DatePicker("Ende", selection: $end, displayedComponents: .hourAndMinute) }
+                }
+            } footer: {
+                Text("Kolonne, Mitarbeiter und Tätigkeit bleiben. Ohne Verbindung wird das Verschieben vorgemerkt.")
+            }
+        }
+        .navigationTitle("Einsatz verschieben")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Verschieben") {
+                    let target = CalendarDay.string(day, calendar: calendar)
+                    let begin = hasTime ? PlanTime.text(start) : nil
+                    let finish = hasTime && hasEnd ? PlanTime.text(end) : nil
+                    done(.move(id: item.id, title: item.title, day: target, crewId: nil, startTime: begin, endTime: finish, setTime: true))
+                }
+                .disabled(hasTime && hasEnd && PlanTime.text(end) <= PlanTime.text(start))
+                .accessibilityIdentifier("calendarMoveConfirm")
+            }
+        }
+        .onAppear {
+            guard !prepared else { return }
+            prepared = true
+            day = CalendarDay.date(item.day, calendar: calendar) ?? .now
+            hasTime = item.startTime != nil
+            if let startTime = item.startTime { start = PlanTime.date(startTime) }
+            hasEnd = item.endTime != nil
+            if let endTime = item.endTime { end = PlanTime.date(endTime) }
         }
     }
 }

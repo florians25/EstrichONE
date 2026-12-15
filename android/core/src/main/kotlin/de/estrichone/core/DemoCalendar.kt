@@ -88,7 +88,7 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         }
         path == "calendar/layers" -> 200 to listOf(
             mapOf("key" to "planning", "name" to "Baustellenplanung", "color" to "#E9730C", "hidden" to layerHidden["planning"], "filter" to planningFilter,
-                "available" to true, "canSeeAll" to true),
+                "available" to true, "canSeeAll" to true, "colorBy" to "bauakte", "canPlan" to true),
             mapOf("key" to "absences", "name" to "Abwesenheiten", "color" to "#8396A8", "hidden" to layerHidden["absences"], "filter" to null,
                 "available" to true, "canSeeAll" to true),
         )
@@ -126,14 +126,15 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
             fun time(hour: Int) = LocalTimes.format(day.atTime(hour, 0))
             items += mapOf("layer" to "planning", "id" to id(3100 + offset.toInt()), "title" to "2026-090 Halle Gewerbering",
                 "subtitle" to "Kolonne Huber, Fließestrich einbringen", "day" to day.toString(), "start" to time(7), "end" to time(15), "allDay" to false,
-                "color" to "#E9730C", "bauakteId" to DemoData.HALLE, "bauakteNumber" to "2026-090", "bauakteTitle" to "Halle Gewerbering",
+                "color" to "#0064D9", "bauakteId" to DemoData.HALLE, "bauakteNumber" to "2026-090", "bauakteTitle" to "Halle Gewerbering",
                 "address" to "Gewerbering 3, 84030 Ergolding", "crewName" to "Kolonne Huber",
                 "people" to listOf(mapOf("id" to userId, "name" to "Max Huber"), mapOf("id" to "0193a1b2-de00-7000-8000-000000004002", "name" to "Lukas Brandl")),
-                "resources" to listOf("Sprinter", "Estrichpumpe 1"), "activity" to "Fließestrich einbringen", "kind" to "screed", "mine" to true)
+                "resources" to listOf("Sprinter", "Estrichpumpe 1"), "activity" to "Fließestrich einbringen", "kind" to "screed", "mine" to true,
+                "editable" to true, "startTime" to "07:00:00", "endTime" to "15:00:00")
             if (offset % 2 == 0L) {
                 items += mapOf("layer" to "planning", "id" to id(4100 + offset.toInt()), "title" to "2026-094 Wohnanlage Am Bach",
                     "subtitle" to "Kolonne Maier, Dämmung verlegen", "day" to day.toString(), "start" to time(7), "end" to time(12), "allDay" to false,
-                    "color" to "#E9730C", "mine" to false)
+                    "color" to "#188918", "mine" to false, "editable" to true, "startTime" to "07:00:00", "endTime" to "12:00:00")
             }
             if (offset in 0L..4L) {
                 items += mapOf("layer" to "absences", "id" to id(5100 + offset.toInt()), "title" to "Urlaub Lukas Brandl", "day" to day.toString(),

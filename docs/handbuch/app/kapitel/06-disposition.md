@@ -150,6 +150,21 @@ Kolonne zuweisen können. Ohne Verbindung merkt die App die Änderungen vor und 
 Tagesbesetzung bzw. Disposition. Auf dem iPad ziehen Sie Personen in der Tagesbesetzung außerdem direkt auf einen
 Einsatz (Kapitel 10).
 
+## Kalender: Einsatz planen und verschieben
+
+Den **Kalender** öffnen Sie mit dem Kalendersymbol oben rechts auf **Heute**. Er erscheint sofort mit dem zuletzt
+geladenen Stand und aktualisiert sich im Hintergrund. Planer (Recht „Einsätze planen“) planen dort echte Einsätze:
+
+1. **+** unten rechts (oder ein Tippen ins Zeitraster), dann neben den Terminarten **Einsatz (Baustelle)**.
+2. **Einsatz planen**: Baustelle wählen, Tag (aus dem Kalender vorbelegt), Mitarbeiter mit Status des Tages,
+   Tätigkeit und Uhrzeit. Auf Android wählen Sie zuerst die Baustelle, dann Tag, Tätigkeit und Mitarbeiter.
+3. **Einplanen**. Der Einsatz steht sofort in der Bauakte, in der Disposition, in der Tagesbesetzung und im Kalender
+   (Web und Apps).
+
+Ein Tippen auf einen Einsatz im Kalender zeigt **Verschieben** (anderer Tag, andere Uhrzeit; Kolonne, Mitarbeiter und
+Tätigkeit bleiben) und **Tagesbesetzung bearbeiten**. Ohne Verbindung werden Einsatz und Verschieben vorgemerkt, im
+Kalender als **wird übertragen** angezeigt und beim nächsten Laden gesendet, wie in der Disposition.
+
 ## Plan freigeben
 
 ![Freigabe](bilder/iphone-dispo-freigabe.jpg "Freigabe: freigeben bis, Hinweis und Änderungen seit der Freigabe"){rechts}

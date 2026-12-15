@@ -223,6 +223,44 @@ struct CalendarTests {
         #expect(await agenda.localPreferences().isEmpty)
     }
 
+    @Test("Sofort aus dem Speicher öffnen; Einsätze mit Planungsrecht verschiebbar, Farbe je Bauakte")
+    func instantAndPlanning() async throws {
+        let store = try makeStore()
+        let agenda = CalendarAgenda(store: store)
+        let from = LocalDateTime.date("2026-11-01T00:00:00", calendar: berlin)!
+        let to = LocalDateTime.date("2026-11-30T00:00:00", calendar: berlin)!
+        // Noch nie geladen: nichts zum sofort Zeigen (der Kalender zeigt dann kurz den Ladezustand).
+        #expect(await agenda.instant(from: from, to: to, calendar: berlin) == nil)
+
+        let transport = RoutingTransport()
+        let assignment = UUID()
+        transport.on("GET", "/api/v1/calendar/calendars", reply: .json("[]"))
+        transport.on("GET", "/api/v1/calendar/layers", reply: .json("""
+            [{"key":"planning","name":"Baustellenplanung","color":"#0B2D5B","hidden":false,"filter":"all","available":true,"canSeeAll":true,
+              "hint":null,"colorBy":"bauakte","canPlan":true}]
+            """))
+        transport.on("GET", "/api/v1/calendar/events", reply: .json("[]"))
+        transport.on("GET", "/api/v1/calendar/overlay", reply: .json("""
+            {"from":"2026-11-01","to":"2026-11-30","planningFilter":"all","planningAvailable":true,"absencesAvailable":false,
+             "items":[{"layer":"planning","id":"\(assignment.key)","title":"2026-090 Halle","day":"2026-11-04","start":"2026-11-04T07:30:00",
+               "end":"2026-11-04T15:00:00","allDay":false,"color":"#0064D9","people":[],"resources":[],"mine":false,"warnings":[],
+               "editable":true,"startTime":"07:30:00","endTime":"15:00:00"}],"holidays":[]}
+            """))
+        let online = try #require(await agenda.load(from: from, to: to, using: makeClient(transport), calendar: berlin))
+        #expect(online.layer("planning")?.canPlan == true)
+        #expect(online.layer("planning")?.colorBy == "bauakte")
+
+        // Beim nächsten Öffnen sofort da, ohne Netz, als „nicht aktuell“ markiert, mit allen Angaben zum Verschieben.
+        let instant = try #require(await agenda.instant(from: from, to: to, calendar: berlin))
+        #expect(!instant.isCurrent)
+        let item = try #require(instant.entries(calendar: berlin).first?.overlayItem)
+        #expect(item.id == assignment)
+        #expect(item.editable == true)
+        #expect(item.startTime == "07:30:00")
+        #expect(item.endTime == "15:00:00")
+        #expect(item.color == "#0064D9")
+    }
+
     @Test("Anlegen, Antworten und Löschen offline über die Outbox, sofort sichtbar; Serienvorkommen einzeln")
     func outbox() async throws {
         let store = try makeStore()

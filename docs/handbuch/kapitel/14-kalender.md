@@ -31,6 +31,8 @@ bearbeiten** zusätzlich **Gemeinsame Termine bearbeiten** und **Kalender verwal
   einer Liste; **Tagesansicht öffnen** springt in den Tag.
 - **Terminübersicht**: die nächsten 30 Tage als Liste, nach Tagen gruppiert. Auf dem Smartphone ist sie die Startansicht.
 
+![Woche mit Farben](bilder/kalender-woche-farben.png "Woche mit Einsätzen je Bauakte in eigener Farbe, links Mini-Monat, Kalender und Ebenen mit Farbpunkten")
+
 ### Gleichzeitige Termine lesbar halten
 
 Auch an Tagen mit vier oder fünf gleichzeitigen Terminen bleibt der Kalender übersichtlich, im Browser wie in den Apps:
@@ -79,13 +81,44 @@ und Datum, Sie können sie also als Lesezeichen speichern oder weitergeben.
 **Termine suchen** (links oben) findet Termine nach Titel, Ort und Beschreibung in allen Kalendern, die Sie sehen,
 sechs Monate zurück und zwölf Monate voraus.
 
+### Farben
+
+Jeder Kalender hat eine Farbe, jeder Termin kann eine eigene haben. Zur Wahl stehen zwölf gut unterscheidbare Farben
+(Rot, Koralle, Orange, Gelb, Ocker, Grün, Petrol, Blau, Dunkelblau, Violett, Magenta, Graphit) als runde Farbpunkte;
+der gewählte Punkt trägt einen Haken. Im Termin steht zuerst **Farbe des Kalenders**: ohne eigene Farbe übernimmt der
+Termin die Farbe seines Kalenders. Die Schrift auf einer Kachel ist automatisch hell oder dunkel, sodass der Kontrast
+mindestens WCAG AA (4,5 : 1) erreicht. Dieselben zwölf Farben gibt es in den Apps.
+
+## Einsatz im Kalender planen
+
+Wer das Recht **Planung bearbeiten** hat, plant Einsätze direkt im Kalender. Das Ergebnis ist ein echter Einsatz der
+Baustellenplanung, keine Kopie: Er steht sofort in der Bauakte (Abschnitt **Einsätze**), im Planungs-Cockpit, in der
+Kolonnenplanung, im Wochenplan der Mitarbeitenden und im Kalender.
+
+1. **Einsatz planen** (links oben) oder **Neuer Termin** und dort bei **Art** die erste Auswahl **Einsatz (Baustelle)**.
+2. **Bauakte (BV)**: Nummer oder Bauvorhaben eingeben und aus der Liste wählen.
+3. **Einsatzart**, **Ganztägig** oder **Beginn** und **Ende** (Uhrzeit), **Tätigkeit** (z. B. „Estrich einbringen EG“).
+4. **Mitarbeiter (wer)**: Personen der Tagesbesetzung; die Liste zeigt je Person, ob sie an dem Tag frei, schon
+   eingeteilt oder abwesend ist. Alternativ oder zusätzlich eine **Kolonne**, dazu **Fahrzeuge und Geräte** und
+   **Hinweise** für die Baustelle.
+5. **Speichern**.
+
+![Einsatz im Kalender planen](bilder/kalender-einsatz.png "Einsatz (Baustelle) im Kalender: Bauakte, Zeit, Tätigkeit und Mitarbeiter")
+
+Wie in der Plantafel prüft EstrichONE beim Speichern auf Konflikte, z. B. eine Person, die am selben Tag schon
+eingeplant oder abwesend ist. Der Einsatz ist dann gespeichert, das Fenster bleibt mit dem Hinweis offen, bis Sie es
+schließen.
+
+![Einsatz in der Bauakte](bilder/kalender-einsatz-bauakte.png "Der im Kalender geplante Einsatz im Abschnitt Einsätze der Bauakte")
+
 ## Kalender
 
 Links stehen unter **Meine Kalender** alle Kalender, die Sie sehen. Das Häkchen blendet einen Kalender ein oder aus; die
 Einstellung gilt für Sie auf allen Geräten. Über das Menü (drei Punkte) neben einem Kalender:
 
 - **Nur diesen Kalender anzeigen**
-- **Eigene Farbe**: nur für Sie, die anderen sehen weiterhin die Farbe des Kalenders.
+- **Eigene Farbe**: Farbpunkte direkt im Menü, nur für Sie; die anderen sehen weiterhin die Farbe des Kalenders. Der
+  erste Punkt stellt die Farbe des Kalenders wieder her.
 - **Bearbeiten**: Name, Farbe, Beschreibung, Reihenfolge; **Löschen** entfernt den Kalender mit allen Terminen.
 - **Freigeben**: siehe unten.
 - **Termine importieren** und **Abonnieren**: siehe unten.
@@ -114,9 +147,15 @@ Termine eintragen.
 Unter **Ebenen** blenden Sie zusätzlich ein:
 
 - **Baustellenplanung**: die geplanten Einsätze je Tag mit Bauakte, Tätigkeit, Kolonne, Personen, Geräten und Zeit.
-  Darunter wählen Sie **Alle Einsätze**, **Meine Einsätze** oder eine **Kolonne**. Ein Klick auf einen Einsatz zeigt die
-  Einzelheiten mit **Bauakte öffnen** und **Einsatz bearbeiten** (mit dem Recht **Planung bearbeiten**). Einsätze
-  verschieben Sie in der Planung, nicht im Kalender.
+  Darunter wählen Sie **Alle Einsätze**, **Meine Einsätze** oder eine **Kolonne** und die Farbe der Einsätze:
+  **Farbe: Je Bauakte** (Vorgabe; jede Baustelle hat immer dieselbe Farbe aus der Palette), **Farbe: Je Kolonne**
+  (Farbe der Kolonne) oder **Farbe: Eine Farbe** (Farbpunkte zur Wahl). Bei Bauakte und Kolonne steht darunter eine
+  kleine Legende der sichtbaren Baustellen bzw. Kolonnen. Ein Klick auf einen Einsatz zeigt die Einzelheiten mit
+  **Bauakte öffnen** und **Einsatz bearbeiten** (mit dem Recht **Planung bearbeiten**).
+- **Einsätze verschieben** (mit **Planung bearbeiten**): Einsatz mit der Maus auf einen anderen Tag oder eine andere
+  Uhrzeit ziehen, die Dauer am unteren Rand ändern. Das ändert den Einsatz selbst, wie in der Plantafel; Bauakte,
+  Wochenplan und Apps zeigen den neuen Stand sofort. Ein ganztägiger Einsatz bleibt ganztägig, ein Einsatz ohne
+  geplantes Ende behält das offene Ende. Ohne das Recht bleiben Einsätze im Kalender unverändert.
 - **Abwesenheiten**: Urlaub, Krankheit und weitere Abwesenheiten (ab Werk ausgeblendet).
 
 Beide Einstellungen gelten für Sie auf allen Geräten. Wer die Planung nicht sehen darf, sieht nur die eigenen Einsätze.
@@ -184,8 +223,12 @@ Adresse) und darf `accounts.google.com`, `oauth2.googleapis.com` und `www.google
 
 ## In den Apps
 
-Die Apps für iPhone, iPad und Android haben den Bereich **Kalender** unter **Mehr**, Abschnitt **Planung**, mit denselben
-Kalendern, Ebenen und Einstellungen wie die Weboberfläche.
+Die Apps für iPhone, iPad und Android öffnen den **Kalender** mit einem Tipp auf das Kalendersymbol oben rechts auf der
+Seite **Heute**, also direkt nach dem Start der App. Zusätzlich steht er unter **Mehr**, Abschnitt **Planung**. Er zeigt
+dieselben Kalender, Ebenen und Einstellungen wie die Weboberfläche.
+
+- **Schnell da:** Der Kalender öffnet sofort mit dem zuletzt geladenen Stand, ohne Ladebildschirm. Den aktuellen Stand
+  holt die App im Hintergrund; ohne Netz steht oben **Keine Verbindung** mit dem Stand.
 
 - **Kopfzeile:** links das Menü, daneben der Monat mit Pfeil. Ein Tippen auf den Monat klappt eine Leiste mit den
   Monaten auf. Rechts **Suchen** und **Heute** (Symbol mit dem heutigen Tag). Wischen nach links oder rechts blättert.
@@ -206,12 +249,19 @@ Kalendern, Ebenen und Einstellungen wie die Weboberfläche.
 - **Schriftgröße:** Die Apps folgen der eingestellten Schriftgröße des Geräts. Im Zeitraster wächst die Schrift nur bis
   etwa 130 Prozent, damit Kacheln lesbar bleiben; den vollen Text zeigen die Einzelheiten.
 - **Termine:** Mit **+** unten rechts anlegen. Das Titelfeld ist sofort aktiv; darunter Terminart (Termin,
-  Baustelle oder Einsatz, Abwesenheit), **Ganztägig**, Beginn und Ende (Datum links, Uhrzeit rechts), **Weitere
+  Baustelle, Abwesenheit), **Ganztägig**, Beginn und Ende (Datum links, Uhrzeit rechts), **Weitere
   Optionen** (Kalender, Wiederholung, Privat), Ort, Erinnerungen (ab Werk 30 Minuten vorher, weitere hinzufügbar), Farbe
-  und Beschreibung. **Speichern** steht oben rechts, das Kreuz links verwirft. Durch Antippen
+  (zwölf Farbpunkte wie im Web) und Beschreibung. **Speichern** steht oben rechts, das Kreuz links verwirft. Durch Antippen
   ansehen, bearbeiten, löschen und Einladungen zu- oder absagen. Bei Serien fragt die App, ob nur dieser Termin oder die
   ganze Serie gemeint ist. Teilnehmer und Einladungen per E-Mail pflegen Sie in der Weboberfläche.
 - **Ohne Netz:** Der zuletzt geladene Monat bleibt auf dem Gerät. Neue und geänderte Termine erscheinen sofort mit dem
   Hinweis **wird übertragen** und gehen an den Server, sobald wieder Verbindung besteht.
 - **Erinnerungen** kommen als Pushnachricht auf alle Geräte der Teilnehmer.
-- Einsätze der Baustellenplanung sind nur lesend; ein Tippen zeigt Kolonne, Personen und Adresse und öffnet die Bauakte.
+- **Einsatz (Baustelle)** (mit dem Recht **Planung bearbeiten**): bei einem neuen Eintrag neben den Terminarten. Die App
+  wechselt zu **Einsatz planen**: Baustelle wählen, Tag (vorbelegt aus dem Kalender), Mitarbeiter mit Status des Tages
+  (frei, eingeteilt, abwesend), Tätigkeit und Uhrzeit. Es entsteht derselbe Einsatz wie in der Weboberfläche, sichtbar in
+  Bauakte, Disposition, Tagesbesetzung und Kalender. Ohne Netz wird er vorgemerkt, erscheint im Kalender mit dem
+  Hinweis **wird übertragen** und geht beim nächsten Laden an den Server.
+- **Einsätze der Baustellenplanung:** ein Tippen zeigt Kolonne, Personen und Adresse und öffnet die Bauakte. Mit
+  Planungsrecht stehen dort zusätzlich **Verschieben** (Tag, Beginn und Ende) und **Tagesbesetzung bearbeiten**. Die
+  Farben folgen der Einstellung der Weboberfläche (Vorgabe: je Bauakte).

@@ -59,7 +59,7 @@ export default class TimeGrid extends Control {
 		events: {
 			select: { parameters: { key: { type: "string" }, domRef: { type: "object" } } },
 			create: { parameters: { start: { type: "object" }, end: { type: "object" }, allDay: { type: "boolean" } } },
-			move: { parameters: { key: { type: "string" }, start: { type: "object" }, end: { type: "object" } } },
+			move: { parameters: { key: { type: "string" }, start: { type: "object" }, end: { type: "object" }, resize: { type: "boolean" } } },
 			more: { parameters: { day: { type: "object" }, keys: { type: "object" }, domRef: { type: "object" } } },
 			dayPress: { parameters: { day: { type: "object" } } },
 		},
@@ -412,6 +412,6 @@ export default class TimeGrid extends Control {
 		const start = d.resize ? item.start : shift(item.start, minutes, days);
 		const end = shift(item.end, minutes, d.resize ? 0 : days);
 		if (end <= start) return;
-		this.fireEvent("move", { key: item.key, start, end });
+		this.fireEvent("move", { key: item.key, start, end, resize: d.resize });
 	}
 }

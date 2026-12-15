@@ -49,12 +49,21 @@ export interface CalendarAttendee { userId: string; name: string; response: Atte
 /** Ebene im Kalender: Baustellenplanung bzw. Abwesenheiten. */
 export interface CalendarLayer {
 	key: string; name: string; color: string; hidden: boolean; filter: string | null; available: boolean; canSeeAll: boolean; hint: string | null;
+	/** Nur Baustellenplanung: Farbe nach Bauakte (Vorgabe), Kolonne oder eine Farbe. */
+	colorBy?: "bauakte" | "crew" | "layer" | null;
+	/** Einsätze im Kalender anlegen und verschieben („Einsätze planen“). */
+	canPlan?: boolean;
 }
 
 export interface CalendarOverlayItem {
 	layer: "planning" | "absences"; id: string; title: string; subtitle: string | null; day: string; start: string; end: string; allDay: boolean; color: string;
 	bauakteId: string | null; bauakteNumber: string | null; bauakteTitle: string | null; address: string | null; crewId: string | null; crewName: string | null;
 	people: PersonRef[]; resources: string[]; activity: string | null; kind: string | null; mine: boolean; warnings: string[]; notes: string | null;
+	/** Einsatz: im Kalender verschieben und bearbeiten. */
+	editable?: boolean;
+	/** Einsatz: Beginn und Ende wie geplant (HH:mm:ss, leer = ganztägig bzw. ohne Ende). */
+	startTime?: string | null;
+	endTime?: string | null;
 }
 
 export interface CalendarOverlay {

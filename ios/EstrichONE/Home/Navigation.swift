@@ -16,6 +16,8 @@ enum HomeRoute: Hashable {
     case timesheets
     /// Tagesbesetzung planen (Tag `yyyy-MM-dd`).
     case staffing(String)
+    /// Kalender (direkt aus der Kopfzeile von Heute).
+    case calendar
 }
 
 extension NewBauakteView.Next {

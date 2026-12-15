@@ -3,7 +3,11 @@
 	<Page id="page" showHeader="false" enableScrolling="false" class="eoCalendarPage">
 		<FlexBox height="100%" alignItems="Stretch" class="eoCalendarLayout">
 			<ScrollContainer id="sidebar" vertical="true" height="100%" width="18rem" visible="{view>/sidebar}" class="eoCalendarSide">
-				<Button text="Neuer Termin" icon="sap-icon://add" type="Emphasized" press=".onNew" width="100%" class="sapUiSmallMarginBottom"/>
+				<HBox class="eoCalendarCreate sapUiSmallMarginBottom">
+					<Button id="newEvent" text="Neuer Termin" icon="sap-icon://add" type="Emphasized" press=".onNew" class="eoGrow"/>
+					<Button id="newAssignment" text="Einsatz planen" icon="sap-icon://building" press=".onNewAssignment"
+						visible="{view>/layers/planning/canPlan}" tooltip="Einsatz auf einer Baustelle planen: Bauakte, Tag, Mitarbeiter und Tätigkeit"/>
+				</HBox>
 				<SearchField id="search" value="{view>/query}" placeholder="Termine suchen" search=".onSearch" width="100%" class="sapUiTinyMarginBottom"/>
 				<unified:Calendar id="mini" calendarWeekNumbering="ISO_8601" showWeekNumbers="true" select=".onMiniSelect" width="100%" class="eoMiniCalendar"/>
 				<Toolbar style="Clear" class="sapUiTinyMarginTop">
@@ -36,6 +40,16 @@
 						enabled="{view>/layers/planning/visible}" tooltip="Welche Einsätze angezeigt werden">
 						<core:Item key="{view>key}" text="{view>text}"/>
 					</Select>
+					<Select id="planningColorBy" selectedKey="{view>/layers/planning/colorBy}" change=".onPlanningColorBy" width="100%" items="{view>/colorModes}"
+						enabled="{view>/layers/planning/visible}" tooltip="Farbe der Einsätze im Kalender">
+						<core:Item key="{view>key}" text="{= 'Farbe: ' + ${view>text} }"/>
+					</Select>
+					<eo:ColorDots id="planningColor" label="Farbe der Baustellenplanung" selectedKey="{view>/layers/planning/color}" change=".onPlanningColor"
+						visible="{= ${view>/layers/planning/visible} &amp;&amp; ${view>/layers/planning/colorBy} === 'layer' }" class="eoColorDotsSmall"/>
+					<VBox items="{view>/layers/planning/legend}" class="eoCalendarLegend"
+						visible="{= ${view>/layers/planning/visible} &amp;&amp; ${view>/layers/planning/colorBy} !== 'layer' }">
+						<HBox alignItems="Center"><eo:Swatch color="{view>color}"/><Text text="{view>text}" wrapping="false" tooltip="{view>text}"/></HBox>
+					</VBox>
 				</VBox>
 				<HBox alignItems="Center" justifyContent="SpaceBetween" visible="{view>/layers/absences/available}">
 					<CheckBox id="layerAbsences" text="Abwesenheiten" selected="{view>/layers/absences/visible}" select=".onToggleLayer"

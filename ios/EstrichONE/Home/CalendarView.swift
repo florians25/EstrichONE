@@ -5,8 +5,12 @@ import SwiftUI
 /// Zeitraster nebeneinander, die Monatsansicht zeigt je Tag einige Termine und „+n weitere“. Kalender und Ebenen
 /// (Baustellenplanung, Abwesenheiten) lassen sich ein- und ausblenden; das gilt auf allen Geräten des Benutzers.
 ///
+/// Beim Öffnen steht sofort der gespeicherte Stand da (kein Ladebildschirm), der aktuelle Stand kommt im Hintergrund nach.
 /// Offline bleibt der zuletzt geladene Stand sichtbar. Anlegen, Ändern, Löschen und Zu- oder Absagen gehen über die
 /// Synchronisation (`calendarEvent.save`, `.delete`, `.respond`) und erscheinen sofort. Erinnerungen kommen als Mitteilung.
+///
+/// Mit Planungsrecht plant „Einsatz (Baustelle)“ einen echten Einsatz (Baustelle, Tag, Mitarbeiter, Tätigkeit), und
+/// Einsätze lassen sich verschieben; beides geht über die Outbox der Planung, ohne Verbindung vorgemerkt.
 struct CalendarView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case agenda, day, threeDays, week, month
@@ -59,6 +63,13 @@ struct CalendarView: View {
     @State private var openBauakte: UUID?
     /// Nach dem Schließen eines Blatts: Bauakte öffnen bzw. Bearbeiten beginnen.
     @State private var afterSheet: (() -> Void)?
+    /// „Einsatz (Baustelle)“: Beginn für „Mitarbeiter einplanen“.
+    @State private var planAt: IdentifiedDay?
+    /// Einsatz verschieben (Tag und Uhrzeit).
+    @State private var moving: CalendarOverlayItem?
+    /// Vorgemerkte Einsätze (ohne Verbindung geplant), im Kalender als ausstehend.
+    @State private var plannedOffline: [PlanningOutbox.Entry] = []
+    @State private var openStaffing: String?
 
     private var calendar: Calendar { CalendarGrid.calendar }
     private var mode: Mode { chosenMode ?? (sizeClass == .regular ? .week : .agenda) }
@@ -69,8 +80,20 @@ struct CalendarView: View {
         for index in all.indices {
             if let occurrence = all[index].occurrence, pendingIds.contains(occurrence.eventId) { all[index].pending = true }
         }
+        let known = Set(all.compactMap { $0.overlayItem?.id })
+        for entry in plannedOffline where entry.error == nil {
+            guard case let .staffNew(id, _, title, day, activity, startTime, endTime, _, _) = entry.change, !known.contains(id),
+                  var planned = CalendarPlannedEntry.entry(id: id, title: title, day: day, activity: activity, startTime: startTime,
+                                                           endTime: endTime, calendar: calendar) else { continue }
+            planned.pending = true
+            all.append(planned)
+        }
         return all
     }
+
+    /// Einsätze planen und verschieben: Ebene Baustellenplanung mit Planungsrecht.
+    private var canPlan: Bool { snapshot?.layer("planning")?.canPlan == true }
+    private var planningOutbox: PlanningOutbox? { model.active?.sync.map { PlanningOutbox(store: $0.store) } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -96,8 +119,8 @@ struct CalendarView: View {
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottomTrailing) {
             // Schwebender Knopf „Neuer Termin“ wie im Google Kalender.
-            if snapshot?.writableCalendars.isEmpty == false {
-                Button { newEvent(at: nil) } label: {
+            if snapshot?.writableCalendars.isEmpty == false || canPlan {
+                Button { if snapshot?.writableCalendars.isEmpty == false { newEvent(at: nil) } else { planAssignment(at: nil) } } label: {
                     Image(systemName: "plus")
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(Theme.onAccent)
@@ -127,7 +150,11 @@ struct CalendarView: View {
                                         onEdit: { scope in afterSheet = { Task { await edit(entry, scope: scope) } }; selected = nil },
                                         onDelete: { scope in Task { await delete(entry, scope: scope) }; selected = nil },
                                         onRespond: { choice in Task { await respond(entry, choice) } },
-                                        onOpenBauakte: { id in afterSheet = { openBauakte = id }; selected = nil })
+                                        onOpenBauakte: { id in afterSheet = { openBauakte = id }; selected = nil },
+                                        onMove: entry.overlayItem?.editable == true && canPlan
+                                            ? { item in afterSheet = { moving = item }; selected = nil } : nil,
+                                        onStaffing: entry.overlayItem?.editable == true && canPlan
+                                            ? { day in afterSheet = { openStaffing = day }; selected = nil } : nil)
             }
             .presentationDetents([.medium, .large])
         }
@@ -143,14 +170,36 @@ struct CalendarView: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .sheet(item: $editor) { request in
+        .sheet(item: $editor, onDismiss: runAfterSheet) { request in
             NavigationStack {
-                CalendarEditorView(request: request, calendars: snapshot?.writableCalendars ?? []) { draft in
+                CalendarEditorView(request: request, calendars: snapshot?.writableCalendars ?? [],
+                                   planAssignment: canPlan && request.isNew ? { start in
+                                       afterSheet = { planAssignment(at: start) }
+                                       editor = nil
+                                   } : nil) { draft in
                     Task { await save(draft) }
                 }
             }
             .interactiveDismissDisabled()
         }
+        .sheet(item: $planAt) { start in
+            // Echter Einsatz der Baustellenplanung: dieselbe Eingabe wie „Mitarbeiter einplanen“ (Outbox, offline vorgemerkt).
+            StaffingQuickSheet(initialDay: start.date, initialTime: start.date, title: "Einsatz planen") { message in
+                planAt = nil
+                if let message { toast = message }
+                Task { await sync() }
+            }
+        }
+        .sheet(item: $moving) { item in
+            NavigationStack {
+                CalendarAssignmentMoveView(item: item, calendar: calendar) { change in
+                    moving = nil
+                    Task { await apply(change) }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .navigationDestination(item: $openStaffing) { StaffingPlanView(initialDay: $0) }
         .sheet(isPresented: $showsFilter) {
             NavigationStack {
                 CalendarFilterView(snapshot: snapshot, mode: mode, setMode: { item in
@@ -357,6 +406,13 @@ struct CalendarView: View {
         }
         loading = true
         let range = window
+        // Sofort den gespeicherten Stand zeigen (kein Ladebildschirm), dann im Hintergrund aktualisieren.
+        if snapshot == nil || snapshot?.from != CalendarDay.string(range.from, calendar: calendar),
+           let instant = await agenda.instant(from: range.from, to: range.to, calendar: calendar) {
+            snapshot = instant
+            loaded = true
+        }
+        plannedOffline = await planningOutbox?.entries() ?? []
         snapshot = await agenda.load(from: range.from, to: range.to, using: model.active?.client, calendar: calendar) ?? snapshot
         pendingIds = await agenda.pendingEventIds()
         loading = false
@@ -364,10 +420,32 @@ struct CalendarView: View {
         await applyShotScene()
     }
 
-    /// Ausstehende Änderungen senden, dann neu laden.
+    /// Ausstehende Änderungen senden (Termine und vorgemerkte Einsätze), dann neu laden.
     private func sync() async {
         await model.active?.sync?.run()
+        if let client = model.active?.client { _ = await planningOutbox?.flush(using: client) }
         await reload()
+    }
+
+    /// „Einsatz (Baustelle)“: Baustelle, Mitarbeiter und Tätigkeit wählen; Tag und Uhrzeit aus dem Kalender.
+    private func planAssignment(at start: Date?) {
+        planAt = IdentifiedDay(date: start ?? CalendarGrid.nextSlot(on: focus, calendar: calendar))
+    }
+
+    /// Einsatz verschieben: online sofort, ohne Verbindung vorgemerkt und beim nächsten Laden gesendet.
+    private func apply(_ change: PlanChange) async {
+        guard let active = model.active else { return }
+        do throws(APIError) {
+            let result = try await active.client.apply(change)
+            toast = .success("Einsatz verschoben" + (result.warnings.first.map { ". Hinweis: \($0)" } ?? ""))
+        } catch {
+            if error == .offline, let planningOutbox, (try? await planningOutbox.add(change)) != nil {
+                toast = .info("Keine Verbindung. Verschieben vorgemerkt, wird beim nächsten Laden gesendet.")
+            } else {
+                toast = .error(error.serverMessage ?? error.message)
+            }
+        }
+        await sync()
     }
 
     private func newEvent(at start: Date?) {
@@ -476,6 +554,9 @@ struct CalendarView: View {
         case "kalender-neu":
             try? await Task.sleep(for: .milliseconds(400))
             if editor == nil { newEvent(at: CalendarGrid.nextSlot(on: focus, calendar: calendar)) }
+        case "kalender-einsatz":
+            try? await Task.sleep(for: .milliseconds(400))
+            if planAt == nil { planAssignment(at: calendar.date(bySettingHour: 7, minute: 0, second: 0, of: focus)) }
         default: break
         }
     }
@@ -484,6 +565,28 @@ struct CalendarView: View {
 private struct IdentifiedDay: Identifiable {
     let date: Date
     var id: Date { date }
+}
+
+/// Vorgemerkter Einsatz (ohne Verbindung im Kalender geplant) als Eintrag der Ebene Baustellenplanung.
+enum CalendarPlannedEntry {
+    static func entry(id: UUID, title: String, day: String, activity: String, startTime: String?, endTime: String?, calendar: Calendar) -> CalendarEntry? {
+        guard let date = CalendarDay.date(day) else { return nil }
+        let midnight = calendar.startOfDay(for: date)
+        func at(_ time: String) -> Date? {
+            let parts = time.split(separator: ":").compactMap { Int($0) }
+            return calendar.date(bySettingHour: parts.first ?? 0, minute: parts.dropFirst().first ?? 0, second: 0, of: midnight)
+        }
+        let start = startTime.flatMap(at) ?? midnight
+        let end: Date = if let startTime, at(startTime) != nil {
+            endTime.flatMap(at).flatMap { $0 > start ? $0 : nil } ?? start.addingTimeInterval(2 * 3600)
+        } else {
+            calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight
+        }
+        let item = CalendarOverlayItem(layer: "planning", id: id, title: title, subtitle: activity, day: day,
+                                       start: LocalDateTime.string(start, calendar: calendar), end: LocalDateTime.string(end, calendar: calendar),
+                                       allDay: startTime == nil, color: "#5D6D7E")
+        return CalendarEntry(item, calendar: calendar)
+    }
 }
 
 /// Formular zum Anlegen oder Ändern.

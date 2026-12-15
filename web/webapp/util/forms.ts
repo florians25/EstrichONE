@@ -37,10 +37,11 @@ import { largeDialogSize } from "./dialogSize";
 import { parseNumber } from "./format";
 import { uuidv7 } from "./ids";
 import type { BauaktePage, ContactResponse } from "./models";
+import ColorDots from "../control/ColorDots";
 
 export type FieldType =
 	| "text" | "textarea" | "email" | "password" | "number" | "integer" | "date" | "time" | "select" | "combo" | "multi" | "switch"
-	| "checkbox" | "segmented" | "customer" | "bauakte" | "section" | "info" | "phones" | "emails";
+	| "checkbox" | "segmented" | "customer" | "bauakte" | "section" | "info" | "phones" | "emails" | "color";
 
 export interface Option {
 	key: string;
@@ -309,6 +310,14 @@ function build(field: Field, initial: unknown, prefix: string, handle: () => For
 			write(initial);
 			c.attachChange(() => notify(read()));
 			return { field, control: c, read, write };
+		}
+		case "color": {
+			// Farbpunkte wie im Kalender; ohne Pflicht ein erster Punkt „ohne eigene Farbe“ (Text aus placeholder).
+			const c = new ColorDots(id, { selectedKey: (initial as string) ?? "", label: field.label ?? "Farbe",
+				noneText: field.required ? "" : field.placeholder ?? "Ohne eigene Farbe",
+				colors: field.options?.length ? field.options : undefined });
+			c.attachEvent("change", () => notify(c.getSelected() || null));
+			return { field, control: c, read: () => c.getSelected() || null, write: (v) => c.setProperty("selectedKey", (v as string) ?? "") };
 		}
 		case "multi": {
 			const c = new MultiComboBox(id, { width: "100%", placeholder: field.placeholder, showSelectAll: false,

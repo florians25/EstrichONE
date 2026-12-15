@@ -117,6 +117,10 @@ public struct CalendarLayer: Codable, Equatable, Identifiable, Sendable {
     public let available: Bool
     public var canSeeAll: Bool = false
     public var hint: String? = nil
+    /// Nur Baustellenplanung: Farbe der Einsätze nach `bauakte` (Vorgabe), `crew` oder `layer` (eine Farbe).
+    public var colorBy: String? = nil
+    /// Einsätze im Kalender anlegen und verschieben (Recht `planning.manage`).
+    public var canPlan: Bool? = nil
 
     public var id: String { key }
     /// Schlüssel der Einstellung (`layer:planning`).
@@ -133,7 +137,8 @@ public struct CalendarLayer: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-/// Eintrag einer Ebene: Einsatz der Baustellenplanung oder Abwesenheit (`CalendarOverlayItem`), nur lesend.
+/// Eintrag einer Ebene: Einsatz der Baustellenplanung oder Abwesenheit (`CalendarOverlayItem`). Einsätze mit `editable`
+/// lassen sich mit Planungsrecht im Kalender verschieben (über die Outbox der Planung).
 public struct CalendarOverlayItem: Codable, Equatable, Sendable {
     /// `planning` oder `absences`.
     public let layer: String
@@ -158,6 +163,11 @@ public struct CalendarOverlayItem: Codable, Equatable, Sendable {
     public var mine: Bool = false
     public var warnings: [String] = []
     public var notes: String? = nil
+    /// Einsatz: mit Planungsrecht im Kalender verschieben und bearbeiten.
+    public var editable: Bool? = nil
+    /// Einsatz: Beginn und Ende wie geplant (`HH:mm:ss`, leer = ganztägig bzw. ohne Ende).
+    public var startTime: String? = nil
+    public var endTime: String? = nil
 
     public init(layer: String, id: UUID, title: String, subtitle: String? = nil, day: String, start: String, end: String, allDay: Bool,
                 color: String, bauakteId: UUID? = nil, crewName: String? = nil, people: [CalendarPerson] = [], mine: Bool = false) {

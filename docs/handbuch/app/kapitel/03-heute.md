@@ -12,8 +12,8 @@ Die Seite ist eine Liste wie in den Apps von Apple und folgt dem Arbeitstag: obe
 danach alles Weitere. Von oben nach unten:
 
 1. **Datum** und **Begrüßung** („Guten Morgen, Max“) als großer Titel, darunter klein der **Abgleich** („Alles
-   übertragen“, „Offline“, „Bitte prüfen“; ein Tipp öffnet die Synchronisation). Oben rechts stehen die **Glocke**
-   (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
+   übertragen“, „Offline“, „Bitte prüfen“; ein Tipp öffnet die Synchronisation). Oben rechts stehen der **Kalender**
+   (Kalendersymbol, öffnet den Kalender mit einem Tipp), die **Glocke** (Benachrichtigungen) und **Weitere Aktionen** (**…** bzw. **⋮**) mit **Abgleich**, **Material anfordern**,
    **Stundenzettel** (mit dem passenden Recht) und **In Teams öffnen**. Den Chat erreichen Sie direkt über den Tab **Chat**.
 2. **Mitteilungen** in einer Zeile: bei einer Mitteilung deren Titel, bei mehreren „3 Mitteilungen“ mit der
    wichtigsten. Eine **Störung** ist rot hinterlegt. Ein Tipp öffnet die Liste aller Mitteilungen mit **Details**;

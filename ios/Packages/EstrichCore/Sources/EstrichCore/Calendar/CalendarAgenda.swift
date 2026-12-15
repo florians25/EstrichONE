@@ -87,6 +87,14 @@ public struct CalendarAgenda: Sendable {
         return await withLocalChanges(cached, calendar: calendar)
     }
 
+    /// Sofort anzeigbarer Stand ohne Netz: gespeicherter Zeitraum mit ungesendeten Änderungen. Der Kalender zeigt ihn beim
+    /// Öffnen, bevor `load` im Hintergrund den aktuellen Stand holt (kein Ladebildschirm, wenn Daten vorhanden sind).
+    public func instant(from: Date, to: Date, calendar: Calendar = .current) async -> Snapshot? {
+        guard var cached = await cached(from: CalendarDay.string(from, calendar: calendar), to: CalendarDay.string(to, calendar: calendar)) else { return nil }
+        cached.isCurrent = false
+        return await withLocalChanges(cached, calendar: calendar)
+    }
+
     /// Gespeicherter Stand, der den Zeitraum abdeckt (oder der zuletzt geladene, gefiltert).
     public func cached(from: String, to: String) async -> Snapshot? {
         guard let text = (try? await store.meta(Self.metaKey)) ?? nil, let data = text.data(using: .utf8),

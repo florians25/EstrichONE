@@ -94,11 +94,15 @@ data class CalendarLayer(
     val available: Boolean = false,
     val canSeeAll: Boolean = false,
     val hint: String? = null,
+    /** Nur Baustellenplanung: Farbe der Einsätze nach `bauakte` (Vorgabe), `crew` oder `layer` (eine Farbe). */
+    val colorBy: String? = null,
+    /** Einsätze im Kalender anlegen und verschieben (Recht `planning.manage`). */
+    val canPlan: Boolean = false,
 ) {
     val preferenceKey: String get() = "layer:$key"
 }
 
-/** Eintrag einer Ebene (`CalendarOverlayItem`), nur lesend. */
+/** Eintrag einer Ebene (`CalendarOverlayItem`); Einsätze mit [editable] lassen sich mit Planungsrecht im Kalender verschieben. */
 @Serializable
 data class CalendarOverlayItem(
     val layer: String,
@@ -123,6 +127,11 @@ data class CalendarOverlayItem(
     val mine: Boolean = false,
     val warnings: List<String> = emptyList(),
     val notes: String? = null,
+    /** Einsatz: mit Planungsrecht im Kalender verschieben und bearbeiten. */
+    val editable: Boolean = false,
+    /** Einsatz: Beginn und Ende wie geplant (`HH:mm:ss`, leer = ganztägig bzw. ohne Ende). */
+    val startTime: String? = null,
+    val endTime: String? = null,
 )
 
 @Serializable
@@ -647,6 +656,12 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
         }
         return cached(fromText, toText)?.let { withLocalChanges(it) }
     }
+
+    /**
+     * Sofort anzeigbarer Stand ohne Netz: gespeicherter Zeitraum mit ungesendeten Änderungen. Der Kalender zeigt ihn beim
+     * Öffnen, bevor [load] im Hintergrund den aktuellen Stand holt (kein Ladebildschirm, wenn Daten vorhanden sind).
+     */
+    fun instant(from: LocalDate, to: LocalDate): CalendarSnapshot? = cached(from.toString(), to.toString())?.let { withLocalChanges(it) }
 
     fun cached(from: String, to: String): CalendarSnapshot? {
         val stored = storedRanges().ifEmpty { return null }

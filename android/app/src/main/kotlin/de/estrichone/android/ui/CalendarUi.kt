@@ -121,6 +121,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -133,6 +134,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.estrichone.core.Bauakte
 import de.estrichone.core.CalendarAgenda
 import de.estrichone.core.CalendarDayLayout
 import de.estrichone.core.CalendarDraftException
@@ -140,12 +142,19 @@ import de.estrichone.core.CalendarEditScope
 import de.estrichone.core.CalendarEntry
 import de.estrichone.core.CalendarEventDetail
 import de.estrichone.core.CalendarEventDraft
+import de.estrichone.core.CalendarOverlayItem
 import de.estrichone.core.CalendarRecurrence
 import de.estrichone.core.CalendarReminders
 import de.estrichone.core.CalendarResponseChoice
 import de.estrichone.core.CalendarSnapshot
 import de.estrichone.core.Dates
+import de.estrichone.core.DispatchDesk
 import de.estrichone.core.FeedbackKind
+import de.estrichone.core.LocalTimes
+import de.estrichone.core.PlanChange
+import de.estrichone.core.PlanOutcome
+import de.estrichone.core.PlanningOutbox
+import de.estrichone.core.QuickPlan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -167,7 +176,17 @@ private sealed interface CalendarSheet {
     data class Detail(val entry: CalendarEntry) : CalendarSheet
     data class DayList(val day: LocalDate) : CalendarSheet
     data class Editor(val draft: CalendarEventDraft, val editing: Boolean) : CalendarSheet
+    /** „Einsatz (Baustelle)“: zuerst die Baustelle wählen, dann Mitarbeiter, Tätigkeit und Tag. */
+    data class PickSite(val start: LocalDateTime) : CalendarSheet
+    data class PlanStaff(val bauakte: Bauakte, val start: LocalDateTime) : CalendarSheet
+    data class Move(val item: CalendarOverlayItem) : CalendarSheet
 }
+
+/** Zwölf Kalenderfarben wie im Web und auf dem iPhone (alle mit heller oder dunkler Schrift nach WCAG AA lesbar). */
+internal val CalendarPalette = listOf(
+    "#AA0808" to "Rot", "#E57373" to "Koralle", "#E76500" to "Orange", "#F2C230" to "Gelb", "#8D6E00" to "Ocker", "#188918" to "Grün",
+    "#00838F" to "Petrol", "#0064D9" to "Blau", "#1B3B6F" to "Dunkelblau", "#7800A4" to "Violett", "#C0399F" to "Magenta", "#5D6D7E" to "Graphit",
+)
 
 /** Frage bei Serienterminen: was ändern bzw. löschen. */
 private data class SeriesQuestion(val entry: CalendarEntry, val delete: Boolean)
@@ -218,12 +237,38 @@ fun CalendarScreen(scene: String? = null) {
     var showsMonths by remember { mutableStateOf(scene == "kalender-monate") }
     val window = CalendarDayLayout.window(anchor)
 
+    val desk = remember(session) { DispatchDesk(session.api, session.store.backend) }
+    var plannedOffline by remember { mutableStateOf(emptyList<PlanningOutbox.Entry>()) }
+
     LaunchedEffect(window, reload) {
         loading = true
         val (from, to) = window
-        snapshot = withContext(Dispatchers.IO) { agenda.load(from, to) }
+        // Sofort den gespeicherten Stand zeigen (kein Ladebildschirm), dann im Hintergrund aktualisieren.
+        if (snapshot == null || snapshot?.from != from.toString()) {
+            withContext(Dispatchers.IO) { agenda.instant(from, to) }?.let { snapshot = it }
+        }
+        plannedOffline = withContext(Dispatchers.IO) { runCatching { desk.flush() }; desk.outbox.entries() }
+        snapshot = withContext(Dispatchers.IO) { agenda.load(from, to) } ?: snapshot
         pending = withContext(Dispatchers.IO) { agenda.pendingEventIds() }
         loading = false
+    }
+
+    val canPlan = snapshot?.layer("planning")?.canPlan == true
+
+    fun planAssignment(start: LocalDateTime? = null) {
+        sheet = CalendarSheet.PickSite(start ?: anchor.atTime(7, 0))
+    }
+
+    fun moveAssignment(change: PlanChange) {
+        sheet = null
+        scope.launch {
+            when (val outcome = withContext(Dispatchers.IO) { desk.perform(change) }) {
+                is PlanOutcome.Applied -> model.message("Einsatz verschoben" + outcome.warnings.firstOrNull()?.let { ". Hinweis: $it" }.orEmpty())
+                PlanOutcome.Queued -> model.message(DispatchDesk.QUEUED, FeedbackKind.Info)
+                is PlanOutcome.Failed -> model.error(outcome.message)
+            }
+            reload++
+        }
     }
 
     fun refreshLocal() {
@@ -289,6 +334,8 @@ fun CalendarScreen(scene: String? = null) {
             "kalender-termin" -> current.entries().firstOrNull { it.touches(today) && it.occurrence?.myResponse == "needsAction" }
                 ?.let { sheet = CalendarSheet.Detail(it) }
             "kalender-neu" -> newEvent(today.atTime(14, 0))
+            "kalender-einsatz" -> withContext(Dispatchers.IO) { session.service.bauakten() }.firstOrNull { it.number == "2026-090" }
+                ?.let { sheet = CalendarSheet.PlanStaff(it, today.atTime(7, 0)) } ?: planAssignment(today.atTime(7, 0))
             else -> Unit
         }
     }
@@ -321,6 +368,8 @@ fun CalendarScreen(scene: String? = null) {
     }, floating = {
         if (snapshot?.writableCalendars?.isNotEmpty() == true) {
             FloatingActionButton(onClick = { newEvent() }) { Icon(Icons.Filled.Add, "Neuer Termin") }
+        } else if (canPlan) {
+            FloatingActionButton(onClick = { planAssignment() }) { Icon(Icons.Filled.Add, "Einsatz planen") }
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
@@ -378,7 +427,12 @@ fun CalendarScreen(scene: String? = null) {
                 current == null && loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Secondary("Kalender wird geladen") }
                 current == null -> EmptyState(Icons.Filled.Event, "Kalender nicht verfügbar", "Ohne Verbindung liegt noch kein Stand auf dem Gerät.")
                 else -> {
-                    val entries = current.entries().map { if (it.occurrence?.eventId?.lowercase()?.let { id -> id in pending } == true) it.copy(pending = true) else it }
+                    val known = current.entries().mapNotNull { it.overlay?.id?.lowercase() }.toSet()
+                    // Ohne Verbindung geplante Einsätze: sofort sichtbar, als „wird übertragen“ markiert.
+                    val planned = plannedOffline.filter { it.error == null }.mapNotNull { (it.change as? PlanChange.StaffNew)?.takeIf { c -> c.id.lowercase() !in known } }
+                        .mapNotNull { CalendarPlanned.entry(it) }
+                    val entries = (current.entries() + planned)
+                        .map { if (it.occurrence?.eventId?.lowercase()?.let { id -> id in pending } == true) it.copy(pending = true) else it }
                     val open: (CalendarEntry) -> Unit = { sheet = CalendarSheet.Detail(it) }
                     // Wischen nach links oder rechts blättert (wie im Google Kalender), nicht in der Übersicht.
                     Box(Modifier.fillMaxSize().pointerInput(mode, anchor) {
@@ -421,7 +475,10 @@ fun CalendarScreen(scene: String? = null) {
             sheet = CalendarSheet.Detail(entry)
         }
         is CalendarSheet.Detail -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = sheetState) {
+            val editable = canPlan && open.entry.overlay?.editable == true && !open.entry.pending
             CalendarDetailSheet(open.entry,
+                onMove = if (editable) ({ item: CalendarOverlayItem -> sheet = CalendarSheet.Move(item) }) else null,
+                onStaffing = if (editable) ({ day: String -> sheet = null; nav.push(Route.Staffing(day)) }) else null,
                 onBauakte = { id -> sheet = null; nav.push(Route.Bauakte(id)) },
                 onRespond = { choice ->
                     open.entry.occurrence?.let { agenda.respond(it.eventId, choice) }
@@ -454,7 +511,18 @@ fun CalendarScreen(scene: String? = null) {
             }
         }
         is CalendarSheet.Editor -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = sheetState) {
-            CalendarEditorSheet(open.draft, open.editing, current, onCancel = { sheet = null }, onSave = { save(it) })
+            CalendarEditorSheet(open.draft, open.editing, current, onCancel = { sheet = null }, onSave = { save(it) },
+                onPlanAssignment = if (canPlan && !open.editing) ({ start: LocalDateTime -> planAssignment(start) }) else null)
+        }
+        is CalendarSheet.PickSite -> BauakteQuickPicker("Einsatz planen") { picked ->
+            sheet = picked?.let { CalendarSheet.PlanStaff(it, open.start) }
+        }
+        is CalendarSheet.PlanStaff -> StaffingQuickSheet(open.bauakte.id, listOfNotNull(open.bauakte.number, open.bauakte.title).joinToString(", "),
+            QuickPlan.defaultActivity(open.bauakte.status), open.start.toLocalDate().toString(), onDismiss = { sheet = null },
+            onDone = { sheet = null; reload++ }, startTime = String.format(java.util.Locale.ROOT, "%02d:%02d:00", open.start.hour, open.start.minute),
+            heading = "Einsatz planen", chooseActivity = true)
+        is CalendarSheet.Move -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = sheetState) {
+            CalendarMoveSheet(open.item, onCancel = { sheet = null }, onMove = { moveAssignment(it) })
         }
     }
 
@@ -1019,7 +1087,10 @@ private fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarDetailSheet(entry: CalendarEntry, onBauakte: (String) -> Unit, onRespond: (CalendarResponseChoice) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun CalendarDetailSheet(
+    entry: CalendarEntry, onBauakte: (String) -> Unit, onRespond: (CalendarResponseChoice) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+    onMove: ((CalendarOverlayItem) -> Unit)? = null, onStaffing: ((String) -> Unit)? = null,
+) {
     val tint = entry.tint()
     val occurrence = entry.occurrence
     val item = entry.overlay
@@ -1041,7 +1112,11 @@ private fun CalendarDetailSheet(entry: CalendarEntry, onBauakte: (String) -> Uni
         }
         occurrence?.description?.let { Secondary(it) }
         if (item != null) {
-            DetailLine(Icons.Filled.Event, if (item.layer == "planning") "Baustellenplanung (nur lesen)" else "Abwesenheit (nur lesen)")
+            DetailLine(Icons.Filled.Event, when {
+                item.layer != "planning" -> "Abwesenheit (nur lesen)"
+                onMove != null -> "Einsatz der Baustellenplanung"
+                else -> "Baustellenplanung (nur lesen)"
+            })
             item.subtitle?.let { Secondary(it) }
             item.address?.let { DetailLine(Icons.Filled.LocationOn, it) }
             val people = item.people.map { it.name }.filter { it.isNotBlank() }
@@ -1062,6 +1137,12 @@ private fun CalendarDetailSheet(entry: CalendarEntry, onBauakte: (String) -> Uni
             }
         }
         val bauakte = occurrence?.bauakteId ?: item?.bauakteId
+        if (item != null && (onMove != null || onStaffing != null)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(top = Space.s)) {
+                onMove?.let { move -> OutlinedButton(onClick = { move(item) }, modifier = Modifier.testTag("calendarMoveAssignment")) { Text("Verschieben") } }
+                onStaffing?.let { open -> OutlinedButton(onClick = { open(item.day) }) { Text("Tagesbesetzung bearbeiten") } }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(top = Space.s)) {
             if (bauakte != null) Button(onClick = { onBauakte(bauakte) }) { Text("Bauakte öffnen") }
             if (occurrence?.canEdit == true) {
@@ -1130,7 +1211,10 @@ private fun CalendarSearchDialog(demo: Boolean, onClose: () -> Unit, search: sus
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarEditorSheet(initial: CalendarEventDraft, editing: Boolean, snapshot: CalendarSnapshot?, onCancel: () -> Unit, onSave: (CalendarEventDraft) -> Unit) {
+private fun CalendarEditorSheet(
+    initial: CalendarEventDraft, editing: Boolean, snapshot: CalendarSnapshot?, onCancel: () -> Unit, onSave: (CalendarEventDraft) -> Unit,
+    onPlanAssignment: ((LocalDateTime) -> Unit)? = null,
+) {
     var draft by remember(initial) { mutableStateOf(initial) }
     var choosingCalendar by remember { mutableStateOf(false) }
     var choosingRepeat by remember { mutableStateOf(false) }
@@ -1144,7 +1228,7 @@ private fun CalendarEditorSheet(initial: CalendarEventDraft, editing: Boolean, s
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (!editing) runCatching { titleFocus.requestFocus() } }
     val kinds = listOf("appointment" to "Termin", "siteVisit" to "Baustelle", "vacation" to "Abwesenheit")
-    val colors = listOf("#0A6ED1", "#188918", "#C0399F", "#6C32A9", "#E9730C", "#7A5B45", "#D04343", "#0F828F")
+    val colors = CalendarPalette
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(Space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1160,6 +1244,11 @@ private fun CalendarEditorSheet(initial: CalendarEventDraft, editing: Boolean, s
             kinds.forEach { (value, label) ->
                 val selected = draft.kind == value || (value == "appointment" && kinds.none { it.first == draft.kind })
                 FilterChip(selected = selected, onClick = { draft = draft.copy(kind = value) }, label = { Text(label) })
+            }
+            // Echter Einsatz der Baustellenplanung (Baustelle, Mitarbeiter, Tätigkeit) statt eines Termins.
+            onPlanAssignment?.let { plan ->
+                FilterChip(selected = false, onClick = { plan(if (draft.allDay) draft.start.toLocalDate().atTime(7, 0) else draft.start) },
+                    label = { Text("Einsatz (Baustelle)") }, modifier = Modifier.testTag("calendarPlanAssignment"))
             }
         }
         HorizontalDivider(color = tones.separator)
@@ -1249,11 +1338,13 @@ private fun CalendarEditorSheet(initial: CalendarEventDraft, editing: Boolean, s
         EditorLine(Icons.Filled.Palette) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = draft.color == null, onClick = { draft = draft.copy(color = null) }, label = { Text("Kalenderfarbe") })
-                colors.forEach { hex ->
+                colors.forEach { (hex, name) ->
                     Box(Modifier.size(28.dp).clip(CircleShape).background(parseColor(hex) ?: Color.Gray).clickable { draft = draft.copy(color = hex) }
-                        .semantics { contentDescription = "Farbe $hex"; selected = draft.color.equals(hex, ignoreCase = true) },
+                        .semantics { contentDescription = "Farbe $name"; selected = draft.color.equals(hex, ignoreCase = true) },
                         contentAlignment = Alignment.Center) {
-                        if (draft.color.equals(hex, ignoreCase = true)) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        if (draft.color.equals(hex, ignoreCase = true)) {
+                            Icon(Icons.Filled.Check, null, tint = if (CalendarContrast.prefersDarkText(hex)) Color(0xFF1D1D1F) else Color.White, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
@@ -1319,4 +1410,90 @@ private fun repeatText(frequency: String): String = when (frequency) {
     "monthly" -> "Monatlich"
     "yearly" -> "Jährlich"
     else -> "Keine Wiederholung"
+}
+
+/** Ohne Verbindung geplanter Einsatz als Eintrag der Ebene Baustellenplanung (bis der Server ihn bestätigt). */
+internal object CalendarPlanned {
+    fun entry(change: PlanChange.StaffNew): CalendarEntry? {
+        val day = de.estrichone.core.ApiDate.day(change.day) ?: return null
+        val start = change.startTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        val begin = start?.let { day.atTime(it) } ?: day.atStartOfDay()
+        val end = when {
+            start == null -> day.plusDays(1).atStartOfDay()
+            else -> change.endTime?.let { runCatching { day.atTime(LocalTime.parse(it)) }.getOrNull() }?.takeIf { it > begin } ?: begin.plusHours(2)
+        }
+        val item = CalendarOverlayItem(layer = "planning", id = change.id, title = change.title, subtitle = change.activity, day = change.day,
+            start = LocalTimes.format(begin), end = LocalTimes.format(end), allDay = start == null, color = "#5D6D7E")
+        return CalendarEntry.of(item)?.copy(pending = true)
+    }
+}
+
+/** Einsatz verschieben: Tag, Beginn und Ende. Ändert den Einsatz selbst (Bauakte, Wochenplan, Disposition). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarMoveSheet(item: CalendarOverlayItem, onCancel: () -> Unit, onMove: (PlanChange) -> Unit) {
+    var day by remember(item) { mutableStateOf(de.estrichone.core.ApiDate.day(item.day) ?: LocalDate.now(Dates.zone)) }
+    var hasTime by remember(item) { mutableStateOf(item.startTime != null) }
+    var start by remember(item) { mutableStateOf(item.startTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: LocalTime.of(7, 0)) }
+    var end by remember(item) { mutableStateOf(item.endTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }) }
+    var pickingDate by remember { mutableStateOf(false) }
+    var pickingTime by remember { mutableStateOf<Boolean?>(null) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "Abbrechen") }
+            Text("Einsatz verschieben", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Button(onClick = {
+                fun text(time: LocalTime) = String.format(java.util.Locale.ROOT, "%02d:%02d:00", time.hour, time.minute)
+                onMove(PlanChange.Move(item.id, item.title, day = day.toString(), startTime = if (hasTime) text(start) else null,
+                    endTime = if (hasTime) end?.takeIf { it > start }?.let { text(it) } else null, setTime = true))
+            }, modifier = Modifier.testTag("calendarMoveConfirm")) { Text("Verschieben") }
+        }
+        Text(item.title, style = MaterialTheme.typography.titleLarge)
+        item.subtitle?.let { Secondary(it) }
+        EditorLine(Icons.Filled.Event) {
+            Text(day.format(editorDay).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f).clickable { pickingDate = true }.padding(vertical = Space.s)
+                    .semantics { contentDescription = "Tag, " + Dates.long(day) })
+        }
+        EditorLine(Icons.Filled.Schedule) {
+            Text("Uhrzeit festlegen", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Switch(hasTime, { hasTime = it })
+        }
+        if (hasTime) {
+            EditorLine(null) {
+                Text("Beginn", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(start.toString(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clickable { pickingTime = true }.padding(Space.s)
+                    .semantics { contentDescription = "Beginn um $start" })
+            }
+            EditorLine(null) {
+                Text("Ende", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(end?.toString() ?: "offen", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.clickable { pickingTime = false }.padding(Space.s)
+                    .semantics { contentDescription = "Ende um ${end ?: "offen"}" })
+            }
+        }
+        Secondary("Kolonne, Mitarbeiter und Tätigkeit bleiben. Ohne Verbindung wird das Verschieben vorgemerkt.")
+    }
+    if (pickingDate) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = day.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
+        DatePickerDialog(onDismissRequest = { pickingDate = false }, confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { millis -> day = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate() }
+                pickingDate = false
+            }) { Text("Übernehmen") }
+        }, dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Abbrechen") } }) { DatePicker(state) }
+    }
+    pickingTime?.let { isStart ->
+        val value = if (isStart) start else end ?: start.plusHours(8)
+        val state = rememberTimePickerState(value.hour, value.minute, is24Hour = true)
+        AlertDialog(onDismissRequest = { pickingTime = null }, title = { Text(if (isStart) "Beginn" else "Ende") }, text = { TimeInput(state) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val time = LocalTime.of(state.hour, state.minute)
+                    if (isStart) start = time else end = time
+                    pickingTime = null
+                }) { Text("Übernehmen") }
+            },
+            dismissButton = { TextButton(onClick = { pickingTime = null }) { Text("Abbrechen") } })
+    }
 }
