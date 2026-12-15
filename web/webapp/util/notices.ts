@@ -103,6 +103,10 @@ class Notices {
 		onUnreachable(() => void this.checkOutage());
 		onUpdateHint((phase) => this.updateHinted(phase));
 		window.addEventListener("offline", () => void this.checkOutage());
+		// Verbindung zurück: sofort prüfen statt auf den nächsten Neuversuch zu warten.
+		window.addEventListener("online", () => {
+			if (this.model.getProperty("/outage")) void this.retryOutage();
+		});
 		this.showUpdateDone();
 		void this.refresh();
 		setInterval(() => void this.refresh(), 30_000);

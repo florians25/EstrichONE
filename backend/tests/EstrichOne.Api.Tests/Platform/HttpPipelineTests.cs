@@ -51,6 +51,8 @@ public sealed class HttpPipelineTests(PostgresFixture postgres) : IAsyncLifetime
         var problem = await response.ReadProblemAsync();
         problem.Code.ShouldBe("NOT_FOUND");
         problem.TraceId.ShouldNotBeNullOrWhiteSpace();
+        // Dieselbe Kennung als Kopfzeile (Web und Apps: „Details kopieren“, Suche im Server-Log).
+        response.Headers.GetValues("X-Request-Id").ShouldBe([problem.TraceId]);
     }
 
     [Fact]
@@ -61,5 +63,6 @@ public sealed class HttpPipelineTests(PostgresFixture postgres) : IAsyncLifetime
         response.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
         response.Headers.GetValues("X-Frame-Options").ShouldBe(["DENY"]);
         response.Headers.GetValues("Referrer-Policy").ShouldBe(["no-referrer"]);
+        response.Headers.GetValues("X-Request-Id").Single().ShouldNotBeNullOrWhiteSpace();
     }
 }

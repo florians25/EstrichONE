@@ -174,7 +174,7 @@ fun ChatListScreen(root: Boolean = false) {
     }) { padding ->
         val scope = rememberCoroutineScope()
         var refreshing by remember { mutableStateOf(false) }
-        LoadView(conversations) {
+        LoadView(conversations, onRetry = { scope.launch { conversations = attempt { session.api.chatConversations() } } }, screen = "Chat") {
             val all = (conversations as Load.Done).value
             val list = all.filter { search.isBlank() || it.title.contains(search, true) || it.lastMessage?.summary?.contains(search, true) == true }
             // Nach unten ziehen: Unterhaltungen und Zähler sofort neu laden.
@@ -342,13 +342,14 @@ private fun StartChatSheet(onDismiss: () -> Unit, onStarted: (String) -> Unit) {
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
-    val people by rememberLoad(Unit) { session.api.chatContacts() }
+    val peopleState = rememberLoad(Unit) { session.api.chatContacts() }
+    val people by peopleState
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tones.canvas) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text("Neuer Chat", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
             SearchField(search, { search = it }, "Name suchen")
             Spacer(Modifier.height(12.dp))
-            LoadView(people) {
+            LoadView(people, onRetry = { peopleState.value = Load.Loading }, screen = "Chat") {
                 SectionCard {
                     (people as Load.Done).value.filter { it.name.contains(search, true) }.forEachIndexed { index, person ->
                         if (index > 0) RowDivider(72.dp)
@@ -533,7 +534,7 @@ private fun ConversationInfo(id: String, onDismiss: () -> Unit) {
     LaunchedEffect(id) { detail = attempt { session.api.chatConversation(id) } }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = tones.canvas) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
-            LoadView(detail) {
+            LoadView(detail, onRetry = { scope.launch { detail = attempt { session.api.chatConversation(id) } } }, screen = "Chat") {
                 val d = (detail as Load.Done).value
                 Text(d.conversation.title, style = MaterialTheme.typography.headlineSmall)
                 Secondary(listOfNotNull(d.conversation.type.title, d.bauakteTitle?.let { "Bauakte $it" }).joinToString(", "))

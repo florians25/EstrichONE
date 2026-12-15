@@ -23,6 +23,9 @@ public sealed class ProxyConfigTests
         config.ShouldContain("mueller.hosting.de {");
         config.ShouldContain("reverse_proxy estrichone-mueller-caddy-1:8181");
         config.ShouldContain("handle_errors 502 503 504");
+        // API-Aufrufe bekommen bei nicht erreichbarer Instanz Problem-JSON statt der Wartungsseite (Apps zeigen ihren eigenen Zustand).
+        config.ShouldContain("@api path /api/* /health/*");
+        config.ShouldContain("\"code\":\"SERVER_UNAVAILABLE\"");
     }
 
     [Fact]

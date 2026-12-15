@@ -98,9 +98,19 @@ public static class ProxyConfigBuilder
                 builder.AppendLine("\t}");
             }
 
-            // Instanz nicht erreichbar (angehalten, Neustart) oder gesperrt: Wartungsseite statt nackter Fehlermeldung.
+            // Instanz nicht erreichbar (angehalten, Neustart) oder gesperrt: Wartungsseite statt nackter Fehlermeldung. API-Aufrufe
+            // (Web, Apps) bekommen Problem-JSON wie vom Caddy der Instanz, damit die Apps ruhig „Server nicht erreichbar“ zeigen.
             builder.AppendLine("\thandle_errors 502 503 504 {");
-            builder.AppendLine("\t\timport wartung");
+            builder.AppendLine("\t\t@api path /api/* /health/*");
+            builder.AppendLine("\t\thandle @api {");
+            builder.AppendLine("\t\t\theader Content-Type \"application/problem+json; charset=utf-8\"");
+            builder.AppendLine("\t\t\theader Cache-Control \"no-store\"");
+            builder.AppendLine("\t\t\theader Retry-After \"60\"");
+            builder.AppendLine("\t\t\trespond `{\"type\":\"about:blank\",\"title\":\"Server nicht erreichbar\",\"status\":{err.status_code},\"detail\":\"EstrichONE ist gerade nicht erreichbar. Bitte in Kürze erneut versuchen.\",\"code\":\"SERVER_UNAVAILABLE\"}` {err.status_code}");
+            builder.AppendLine("\t\t}");
+            builder.AppendLine("\t\thandle {");
+            builder.AppendLine("\t\t\timport wartung");
+            builder.AppendLine("\t\t}");
             builder.AppendLine("\t}");
             builder.AppendLine("}");
             builder.AppendLine();

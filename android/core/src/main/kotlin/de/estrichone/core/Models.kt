@@ -260,4 +260,4 @@ data class TicketDetail(val summary: TicketSummary)
 
 /** Fehlerantwort nach RFC 9457 mit stabilem `code`. */
 @Serializable
-internal data class Problem(val title: String? = null, val detail: String? = null, val code: String? = null)
+internal data class Problem(val title: String? = null, val detail: String? = null, val code: String? = null, val traceId: String? = null)

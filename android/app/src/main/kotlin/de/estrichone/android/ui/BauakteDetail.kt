@@ -1082,18 +1082,34 @@ private fun OnlineBauakteScreen(id: String, showBack: Boolean) {
     var working by remember { mutableStateOf(false) }
     var tried by remember { mutableStateOf(false) }
     var remote by remember { mutableStateOf<de.estrichone.core.BauakteDetail?>(null) }
-    LaunchedEffect(id) {
+    // Gelöscht (404), keine Berechtigung, Server nicht erreichbar, Zeitüberschreitung: einheitlicher Zustand (ServerStateView).
+    var problem by remember { mutableStateOf<de.estrichone.core.ServerProblem?>(null) }
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(id, attempt) {
         // Erst versuchen, sie aufs Gerät zu laden (eingeplant oder gerade zugeteilt), sonst den Kopf online holen.
+        tried = false
         session.synchronize()
-        if (session.service.bauakte(id) == null) remote = runCatching { withContext(Dispatchers.IO) { session.api.bauakte(id) } }.getOrNull()
+        if (session.service.bauakte(id) == null) {
+            try {
+                remote = withContext(Dispatchers.IO) { session.api.bauakte(id) }
+                problem = null
+            } catch (e: de.estrichone.core.ApiException) {
+                problem = de.estrichone.core.ServerProblem.of(e)
+            }
+        }
         tried = true
     }
     ScreenScaffold(remote?.title ?: "Bauakte", showBack = showBack) { padding ->
         val r = remote
         if (r == null) {
-            EmptyState(Icons.Outlined.Folder, if (tried) "Bauakte nicht verfügbar" else "Bauakte wird geladen …",
-                if (tried) "Ohne Verbindung lässt sie sich nicht laden. Bitte später erneut versuchen." else null, Modifier.padding(padding)) {
-                if (tried) TextButton(onClick = { scope.launch { session.synchronize() } }) { Text("Jetzt abgleichen") }
+            val p = problem
+            if (tried && p != null) {
+                ServerStateView(p, Modifier.padding(padding), screen = "Bauakte", onRetry = { attempt += 1 })
+            } else {
+                EmptyState(Icons.Outlined.Folder, if (tried) "Bauakte nicht verfügbar" else "Bauakte wird geladen …",
+                    if (tried) "Ohne Verbindung lässt sie sich nicht laden. Bitte später erneut versuchen." else null, Modifier.padding(padding)) {
+                    if (tried) TextButton(onClick = { scope.launch { session.synchronize() } }) { Text("Jetzt abgleichen") }
+                }
             }
             return@ScreenScaffold
         }

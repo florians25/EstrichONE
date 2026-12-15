@@ -229,9 +229,11 @@ services:
       - ${ESTRICHONE_DATA_DIR:-./data}/caddy/config:/config
       # Nur lesend: Stand des Update-Ablaufs (/update-status.json), damit die Wartungsseite ohne API weiterläuft
       - ${ESTRICHONE_DATA_DIR:-./data}/backup-status:/status:ro
+    # Caddy startet unabhängig vom Zustand der API: Startet sie nicht (z. B. Schema-Update fehlgeschlagen) oder läuft sie
+    # gerade hoch, liefert Caddy die Störungsseite statt gar nichts (deploy/Caddyfile, handle_errors).
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
     networks: [frontend]
 
 networks:

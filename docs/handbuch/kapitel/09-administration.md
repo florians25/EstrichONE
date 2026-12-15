@@ -870,6 +870,32 @@ der Startseite und als Pushnachricht an die Administratoren.
 Während der Wartung sehen Benutzer die Seite „Wartungsarbeiten“. Sie prüft alle 30 Sekunden, ob es weitergeht.
 Hinweise des Betreibers (bei gehosteten Instanzen aus der Hosting-Konsole) erscheinen hier zusätzlich zum Lesen.
 
+### Störungsseite und Wartungsmodus auf dem Server {#stoerungsseite}
+
+Ist EstrichONE selbst nicht erreichbar (Neustart, Update, Fehler beim Start), sehen Benutzer im Browser die Seite
+„EstrichONE ist gerade nicht erreichbar“ statt einer leeren Fehlerseite. Während eines Updates heißt sie „Update wird
+eingespielt, bitte einen Moment Geduld“, nach einem fehlgeschlagenen Update „Update konnte nicht abgeschlossen werden“.
+Die Seite prüft regelmäßig und öffnet EstrichONE von selbst wieder; technische Einzelheiten zeigt sie nicht, die
+stehen im Server-Protokoll (`docker compose logs api`). Die Apps zeigen in diesen Fällen „Server nicht erreichbar“:
+Gespeichertes bleibt auf dem Gerät nutzbar und wird später übertragen.
+
+Für Arbeiten am Server, bei denen EstrichONE ganz gesperrt sein soll (Umzug, Arbeiten an der Datenbank), gibt es den
+**Wartungsmodus auf dem Server**:
+
+```bash
+sudo /opt/estrichone/update.sh --wartung-an "Umzug auf neue Hardware, bis etwa 14 Uhr"
+sudo /opt/estrichone/update.sh --wartung-aus
+```
+
+Alle sehen dann die Seite „Wartungsarbeiten“ mit Ihrem Text; die Apps behalten Eingaben, bis die Wartung endet.
+Installation aus dem Quellcode: Datei `data/backup-status/wartung.json` anlegen bzw. löschen (Einzelheiten in
+deploy/README.md, „Störungsseite und Wartungsmodus“).
+
+Fehlerseiten in der Weboberfläche: Eine unbekannte Adresse zeigt „Seite nicht gefunden“ mit dem Weg zur Startseite,
+eine Seite ohne passende Rechte „Keine Berechtigung“. Bei Serverfehlern nennt die Meldung eine **Fehlernummer**;
+„Details kopieren“ legt Zeitpunkt, Fehlernummer und Seite in die Zwischenablage. Mit dieser Nummer findet die
+Administration den Eintrag im Server-Protokoll (`docker compose logs api | grep <Fehlernummer>`).
+
 ## Updates und Sicherheitsupdates {#updates}
 
 EstrichONE prüft regelmäßig, ob eine neue Version verfügbar ist. Administratoren (Recht „Backups verwalten“) sehen

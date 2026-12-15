@@ -276,8 +276,8 @@ Installation (andere Version) und der Hosting-Konsole (Einzel- und Massen-Update
 Der Stand liegt in `data/backup-status/update-maintenance.json`. Die API liest ihn bei jeder Anfrage (Kopfzeile
 `X-EstrichONE-Update` auf jeder Antwort, Feld `update` in `/api/v1/system/notices`); Caddy liefert ihn zusätzlich als
 `/update-status.json` aus dem nur lesend eingebundenen Verzeichnis. So bleibt der Wartungsbildschirm im Web auch dann
-stehen, wenn die API gerade getauscht wird (statt „nicht erreichbar“). Die Störungsseite (`/stoerung.html`, OpenUI5 wie die App) zeigt
-Phase und Countdown ebenso.
+stehen, wenn die API gerade getauscht wird (statt „nicht erreichbar“). Die Störungsseite (`/stoerung.html`, siehe
+„Störungsseite und Wartungsmodus“) zeigt Phase und Countdown ebenso.
 
 - **Dauer anpassen** (Sekunden, Umgebung oder `.env`): `ESTRICHONE_UPDATE_ANNOUNCE_SECONDS`, `ESTRICHONE_UPDATE_MIN_SECONDS`,
   `ESTRICHONE_UPDATE_FINISH_SECONDS`: Standard 60 / 60 / 30. Kürzer nur für Tests (CI: `deploy/test-update-ablauf.sh`).
@@ -316,6 +316,72 @@ Aus dem Quellcode:
 docker compose exec backup estrichone-backup run   # vorher sichern
 git pull
 docker compose up -d --build                        # die API aktualisiert das Schema beim Start
+```
+
+### Störungsseite und Wartungsmodus {#stoerungsseite}
+
+Antwortet die API nicht (Neustart, Absturz, fehlgeschlagenes Schema-Update, Container werden getauscht), zeigt Caddy
+statt einer leeren Fehlerseite die eigenständige **Störungsseite** (`web/webapp/stoerung.html`, im Web-Image unter
+`/srv/stoerung.html`). Sie ist in sich geschlossen (Stile und Skript eingebettet, keine weiteren Dateien), hell und
+dunkel, für Telefone, und nennt keine technischen Einzelheiten. Sie prüft alle 15 Sekunden (während eines Updates alle
+10 Sekunden) und öffnet EstrichONE automatisch wieder, sobald `/health/ready` antwortet. API-Aufrufe (`/api/…`,
+`/health/…`) bekommen weiter Problem-JSON (`SERVER_UNAVAILABLE`), damit Web und Apps ihren eigenen Zustand zeigen.
+Startet die Weboberfläche, während die API fehlt, wechselt sie selbst auf diese Seite und kehrt danach zur gewünschten
+Adresse zurück.
+
+Die Seite unterscheidet:
+
+| Zustand | Quelle | Anzeige |
+|---|---|---|
+| Server nicht erreichbar | kein Status, `/health/ready` antwortet nicht | „EstrichONE ist gerade nicht erreichbar“ |
+| Keine Internetverbindung | Browser offline | „Keine Internetverbindung“ |
+| Schema-Update beim Start läuft | `data/backup-status/migration-status.json` (`/migration-status.json`), schreibt die API selbst | „Update wird eingespielt, bitte einen Moment Geduld“ |
+| Schema-Update fehlgeschlagen | dieselbe Datei mit `"phase":"failed"` (ohne Einzelheiten; die Ursache steht in `docker compose logs api`) | „Update konnte nicht abgeschlossen werden“, Bitte an die Administration |
+| Geordnetes Update | `update-maintenance.json` (`/update-status.json`, siehe „Update-Ablauf“) | Phase, Zielversion, Countdown |
+| Geplante Wartung | `data/backup-status/wartung.json` (`/wartung-status.json`) | „Wartungsarbeiten“ mit Text und voraussichtlichem Ende |
+
+**Wartungsmodus (geplant, z. B. Umzug des Servers, Arbeiten an der Datenbank):** Solange die Datei
+`data/backup-status/wartung.json` existiert, liefert Caddy für alle Seiten die Wartungsseite (503) und beantwortet
+API-Aufrufe mit `503 MAINTENANCE`; die Apps zeigen ihren Wartungsbildschirm und behalten alle Eingaben, bis die Wartung
+endet. `/health/…` bleibt für die Überwachung erreichbar. Die Datei wird bei jeder Anfrage geprüft, ein Neustart ist nicht nötig.
+
+```bash
+sudo /opt/estrichone/update.sh --wartung-an "Umzug auf neue Hardware, bis etwa 14 Uhr"   # Docker-Installer
+sudo /opt/estrichone/update.sh --wartung-aus
+
+# Installation aus dem Quellcode (Text und Ende optional; „bis“ als ISO-Zeitpunkt):
+echo '{"nachricht":"Umzug auf neue Hardware","bis":"2026-12-20T14:00:00+01:00"}' > data/backup-status/wartung.json
+rm data/backup-status/wartung.json
+```
+
+Für Wartungen, bei denen EstrichONE weiterläuft (Administratoren arbeiten weiter, Ankündigung vorab), ist
+**Verwaltung › Hinweise & Wartung** in der Weboberfläche der bessere Weg.
+
+**Caddyfile auf dem Server:** Beim Docker-Installer steckt das Caddyfile im Web-Image; jedes Update bringt die
+Störungsseite und die nötigen Regeln mit, am Server ist nichts zu ändern. Bei der Installation aus dem Quellcode ist
+`deploy/Caddyfile` Teil des Checkouts: `git pull` und `docker compose up -d --build` übernehmen es (eigene Änderungen am
+Caddyfile vorher sichern und danach wieder einpflegen). Läuft vor EstrichONE ein **eigener Caddy auf dem Server**
+(Installer-Option „Vorhandener Caddy“), trägt `install.sh` dort die Regel für die Störungsseite ein; der Installer legt
+die Seite bei jedem Update nach `/opt/estrichone/oeffentlich/stoerung.html`. Einträge aus älteren Installationen
+ergänzt man einmal von Hand (Caddy ab 2.8) in `/etc/caddy/Caddyfile` im Block der EstrichONE-Domain, direkt nach `reverse_proxy …`,
+und lädt Caddy neu (`sudo systemctl reload caddy`):
+
+```caddyfile
+	handle_errors 502 503 504 {
+		@api path /api/* /health/*
+		handle @api {
+			header Content-Type "application/problem+json; charset=utf-8"
+			header Cache-Control no-store
+			respond `{"type":"about:blank","title":"Server nicht erreichbar","status":{err.status_code},"detail":"EstrichONE ist gerade nicht erreichbar. Bitte in Kürze erneut versuchen.","code":"SERVER_UNAVAILABLE"}` {err.status_code}
+		}
+		handle {
+			root * /opt/estrichone/oeffentlich
+			rewrite * /stoerung.html
+			header Cache-Control no-store
+			header Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+			file_server
+		}
+	}
 ```
 
 Archivserver und Backup-Ziele auf anderen Rechnern: dort den jeweiligen Installationsbefehl erneut ausführen.

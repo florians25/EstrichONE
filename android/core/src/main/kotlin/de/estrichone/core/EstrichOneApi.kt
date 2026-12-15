@@ -19,10 +19,20 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** Fehler der API mit verständlicher Meldung und stabilem [code]. */
-class ApiException(val status: Int, val code: String?, message: String) : Exception(message) {
-    /** Kein Netz bzw. Server nicht erreichbar. */
+/**
+ * Fehler der API mit verständlicher Meldung und stabilem [code]. [requestId] ist die Fehlerkennung des Servers (traceId,
+ * gleich dem Eintrag im Server-Log) für „Fehlernummer kopieren“; [code] `TIMEOUT` heißt: keine Antwort in der Zeitgrenze.
+ */
+class ApiException(val status: Int, val code: String?, message: String, val requestId: String? = null) : Exception(message) {
+    /** Kein Netz bzw. Server nicht erreichbar (auch Zeitüberschreitung). */
     val isOffline: Boolean get() = status == 0
+
+    /** Der Server hat nicht innerhalb der Zeitgrenze geantwortet. */
+    val isTimeout: Boolean get() = status == 0 && code == TIMEOUT_CODE
+
+    companion object {
+        const val TIMEOUT_CODE = "TIMEOUT"
+    }
 
     /** Wartung des Servers (503 `MAINTENANCE`). */
     val isMaintenance: Boolean get() = status == 503 && code == "MAINTENANCE"
@@ -334,6 +344,11 @@ class EstrichOneApi(
             // Zertifikat ungültig oder nicht vertrauenswürdig: eigene Meldung statt „nicht erreichbar“ (zählt weiter als offline).
             throw ApiException(0, Feedback.CERTIFICATE_CODE,
                 "Das Sicherheitszertifikat des Servers ist ungültig. Die Verbindung wurde aus Sicherheitsgründen abgebrochen.")
+        } catch (exception: java.net.SocketTimeoutException) {
+            throw ApiException(0, ApiException.TIMEOUT_CODE, "Der Server hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.")
+        } catch (exception: java.io.InterruptedIOException) {
+            // Gesamtzeitgrenze des Aufrufs überschritten (OkHttp callTimeout).
+            throw ApiException(0, ApiException.TIMEOUT_CODE, "Der Server hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.")
         } catch (exception: IOException) {
             throw ApiException(0, "NETWORK", "Der Server ist nicht erreichbar. Bitte Netzwerk und Serveradresse prüfen.")
         }
@@ -347,7 +362,8 @@ class EstrichOneApi(
         if (status == 503 && parsed?.code == null) {
             return ApiException(status, "MAINTENANCE", parsed?.detail ?: "Der Server wird gerade gewartet.")
         }
-        val exception = ApiException(status, parsed?.code, parsed?.detail ?: parsed?.title ?: "Der Server meldet einen Fehler ($status).")
+        val exception = ApiException(status, parsed?.code, parsed?.detail ?: parsed?.title ?: "Der Server meldet einen Fehler ($status).",
+            parsed?.traceId)
         if (exception.isUpdateRequired) {
             val minimum = runCatching { (json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject)?.get("minimumVersion")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.getOrNull()
             updateRequired?.invoke(exception, minimum)

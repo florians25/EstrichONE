@@ -143,7 +143,8 @@ fun HelpdeskScreen() {
     var view by rememberSaveable { mutableStateOf("mine") }
     // Bearbeitung: zuerst die mir zugewiesenen Tickets.
     LaunchedEffect(agent) { if (agent && view == "mine") view = "agent:mine" }
-    val tickets by rememberLoad(view) { if (view == "mine") session.api.myTickets() else session.api.agentView(view) }
+    val ticketsState = rememberLoad(view) { if (view == "mine") session.api.myTickets() else session.api.agentView(view) }
+    val tickets by ticketsState
     val pending by session.local { HelpdeskReporter(session.store, session.service).pending() }
     ScreenScaffold(if (agent) "Helpdesk" else "Meine Meldungen", floating = {
         androidx.compose.material3.ExtendedFloatingActionButton(onClick = { nav.push(Route.ReportProblem) }, icon = { Icon(Icons.Outlined.ReportProblem, null) },
@@ -174,7 +175,7 @@ fun HelpdeskScreen() {
                 }
             }
             item {
-                LoadView(tickets) {
+                LoadView(tickets, onRetry = { ticketsState.value = Load.Loading }, screen = "Helpdesk") {
                     val list = (tickets as Load.Done).value
                     if (list.isEmpty()) {
                         EmptyState(Icons.Outlined.SupportAgent, if (view == "mine") "Keine Meldungen" else "Nichts offen",
@@ -243,7 +244,7 @@ fun TicketScreen(id: String) {
         }
     }
     ScreenScaffold(t?.summary?.number ?: "Meldung") { padding ->
-        LoadView(ticket) {
+        LoadView(ticket, onRetry = { scope.launch { ticket = attempt { session.api.ticket(id) } } }, screen = "Meldung") {
             val full = (ticket as? Load.Done)?.value ?: return@LoadView
             LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
                 item {
@@ -619,9 +620,10 @@ private fun TicketAttachment(id: String) {
 @Composable
 fun ArticleScreen(id: String) {
     val session = LocalSession.current
-    val article by rememberLoad(id) { session.api.knowledgeArticle(id) }
+    val articleState = rememberLoad(id) { session.api.knowledgeArticle(id) }
+    val article by articleState
     ScreenScaffold("Anleitung") { padding ->
-        LoadView(article) {
+        LoadView(article, onRetry = { articleState.value = Load.Loading }, screen = "Wissen") {
             val a = (article as Load.Done).value
             Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp).readable(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(a.title, style = MaterialTheme.typography.headlineSmall)

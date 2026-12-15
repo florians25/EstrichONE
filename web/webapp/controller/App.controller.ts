@@ -24,7 +24,7 @@ import List from "sap/m/List";
 import StandardListItem from "sap/m/StandardListItem";
 import type UI5Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
-import { get, onPasswordChangeRequired, onSessionEnded } from "../util/api";
+import { get, onPasswordChangeRequired, onSessionEnded, outagePage } from "../util/api";
 import { relogin } from "../util/relogin";
 import { loadSystemSettings } from "../util/systemSettings";
 import { effectiveChoice, hasOwnChoice, resolve, setCompanyDefault } from "../util/theme";
@@ -473,11 +473,21 @@ export default class AppController extends BaseController {
 	private async show(match: RouteMatch | null, ticket: number): Promise<void> {
 		if (!session.data.ready) {
 			await session.restore();
+			// Server beim Start nicht erreichbar: eigenständige Störungsseite, die selbst prüft und hierher zurückkehrt.
+			if (session.unreachableAtStart) {
+				window.location.replace(outagePage(window.location.pathname + window.location.search));
+				return;
+			}
 		}
 		const user = session.data.user;
 		if (!match) {
-			this.nav(user ? "/start" : "/anmelden", true);
-			return;
+			if (!user || window.location.pathname === "/") {
+				this.nav(user ? "/start" : "/anmelden", true);
+				return;
+			}
+			// Unbekannte Adresse (alter Link, Tippfehler): „Seite nicht gefunden“ mit Weg zurück, die Adresse bleibt stehen.
+			match = { route: { name: "notFound", pattern: "", view: "StatusPage", title: "nav.notFound" }, params: { kind: "notFound" },
+				query: new URLSearchParams(window.location.search), path: window.location.pathname };
 		}
 		let { route } = match;
 		if (route.redirect) {
@@ -513,8 +523,9 @@ export default class AppController extends BaseController {
 				match = { ...match, route: { ...route, view: "ModuleDisabled", bare: false, title: "nav.moduleDisabled" }, params: { ...match.params, module: disabledModule } };
 				route = match.route;
 			} else if ((route.permission && !session.has(route.permission)) || (route.anyPermission && !route.anyPermission.some((p) => session.has(p)))) {
-				this.nav("/start", true);
-				return;
+				// Keine Berechtigung für diese Seite (Lesezeichen, geteilter Link): klare Hinweisseite statt stiller Umleitung.
+				match = { ...match, route: { ...route, view: "StatusPage", bare: false, title: "nav.forbidden" }, params: { ...match.params, kind: "forbidden" } };
+				route = match.route;
 			}
 			this.refreshShell();
 			// Bis zum Pflichtwechsel gibt der Server nichts heraus: keine Verzeichnis-/Hinweisabfragen.

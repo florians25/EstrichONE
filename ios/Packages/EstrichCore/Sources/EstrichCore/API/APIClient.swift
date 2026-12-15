@@ -125,11 +125,20 @@ public struct APIClient: Sendable {
         do {
             (data, response) = try await transport.send(request)
         } catch {
+            // Zeitüberschreitung getrennt merken (Anzeige „Zeitüberschreitung“ statt „nicht erreichbar“), APIError bleibt `.offline`.
+            if (error as? URLError)?.code == .timedOut {
+                RecentServerFailure.shared.record(requestId: nil, timedOut: true)
+            }
             throw APIError.from(error)
         }
 
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONCoding.decoder.decode(Problem.self, from: data)
+            if response.statusCode >= 500 {
+                // Fehlernummer wie im Server-Log (traceId der Problembeschreibung oder Kopfzeile X-Request-Id).
+                RecentServerFailure.shared.record(
+                    requestId: problem?.traceId ?? Self.header("X-Request-Id", in: response), timedOut: false)
+            }
             throw .server(status: response.statusCode, code: problem?.code, message: problem?.detail ?? problem?.title)
         }
 
@@ -147,10 +156,19 @@ public struct APIClient: Sendable {
         }
     }
 
+    /// Kopfzeile ohne Rücksicht auf Groß- und Kleinschreibung (auch unter Linux).
+    static func header(_ name: String, in response: HTTPURLResponse) -> String? {
+        for (key, value) in response.allHeaderFields {
+            if let key = key as? String, key.caseInsensitiveCompare(name) == .orderedSame { return value as? String }
+        }
+        return nil
+    }
+
     private struct Problem: Decodable {
         let title: String?
         let detail: String?
         let code: String?
+        let traceId: String?
     }
 }
 

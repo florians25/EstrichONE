@@ -12,11 +12,19 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
     /// </summary>
     public const string AllowSameOriginFramingKey = "EstrichOne.AllowSameOriginFraming";
 
+    /// <summary>
+    /// Fehlerkennung jeder Antwort (gleich der <c>traceId</c> im Problem-JSON und im Server-Log): Web und Apps bieten sie bei
+    /// Serverfehlern zum Kopieren an („Details kopieren“), damit die Administration den Eintrag im Log findet.
+    /// </summary>
+    public const string RequestIdHeader = "X-Request-Id";
+
     public Task InvokeAsync(HttpContext context)
     {
+        var requestId = System.Diagnostics.Activity.Current?.Id ?? context.TraceIdentifier;
         context.Response.OnStarting(() =>
         {
             var headers = context.Response.Headers;
+            headers[RequestIdHeader] = requestId;
             headers.XContentTypeOptions = "nosniff";
             headers["Referrer-Policy"] = "no-referrer";
             if (context.Items.ContainsKey(AllowSameOriginFramingKey))

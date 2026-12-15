@@ -89,13 +89,14 @@ test('Update: Ankündigung mit Countdown, Wartungsbildschirm auch ohne API, Frei
   await page.unroute('**/api/v1/**');
   await page.unroute('**/update-status.json');
 
-  // Störungsseite (OpenUI5, Caddy bei nicht erreichbarer API) zeigt denselben Wartungsbildschirm.
+  // Eigenständige Störungsseite (Caddy bei nicht erreichbarer API) zeigt den Stand des Updates.
   const fallback = await page.context().newPage();
   await fallback.route('**/update-status.json', (route) => route.fulfill({ json: state('update', 40) }));
+  await fallback.route('**/health/ready', (route) => route.fulfill({ status: 502, contentType: 'application/problem+json', body: '{"code":"SERVER_UNAVAILABLE"}' }));
   await fallback.route('**/api/v1/**', (route) => route.fulfill({ status: 502, contentType: 'application/problem+json', body: '{"code":"SERVER_UNAVAILABLE"}' }));
   await fallback.goto('/stoerung.html');
-  await expect(fallback.locator('.sapMIllustratedMessage').filter({ hasText: 'Update wird eingespielt' })).toBeVisible({ timeout: 20_000 });
-  await expect(fallback.locator('[id$="updatePhase"]')).toContainText('Schritt 2 von 3: Update');
+  await expect(fallback.locator('#title')).toHaveText('Update wird eingespielt', { timeout: 20_000 });
+  await expect(fallback.locator('#phase')).toHaveText('Schritt 2 von 3: Update');
   await expect(fallback.getByText('Server wird gerade getauscht')).toBeVisible();
   await shot(fallback, 'update-stoerungsseite');
   await fallback.close();

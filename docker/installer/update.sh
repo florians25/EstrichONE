@@ -10,6 +10,8 @@
 #        sicherheit = nur Releases mit „Sicherheitsupdate“ in den Versionshinweisen, patch = alle Fehlerbehebungen
 #        derselben Versionslinie (x.y), jeweils nur im Zeitfenster (Standard 02:00-05:00, Serverzeit).
 #   sudo /opt/estrichone/update.sh --wartung-beenden   Wartungsbildschirm nach einem abgebrochenen Update freigeben
+#   sudo /opt/estrichone/update.sh --wartung-an ["TEXT"]   geplante Wartung: alle sehen die Wartungsseite, die API antwortet
+#        503 MAINTENANCE (Apps behalten ihre Eingaben); --wartung-aus beendet sie (data/backup-status/wartung.json).
 #
 # Ablauf (mindestens 2,5 Minuten, update-phases.sh): Version ermitteln, Images laden → 1. Ankündigung (60 s, Countdown für
 # alle Benutzer, Apps gleichen ab) → 2. Update (≥ 60 s: Sitzungen enden, Wartungsbildschirm; Sicherung, Installer der
@@ -28,16 +30,21 @@ TARGET=""
 ACTION=update
 AUTO_MODE=""
 AUTO_WINDOW=""
+MAINTENANCE_TEXT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ohne-sicherung|--no-backup) BACKUP=0 ;;
     --pruefen|--check) ACTION=check ;;
     --automatisch|--auto) ACTION=auto ;;
     --wartung-beenden|--end-maintenance) ACTION=release ;;
+    --wartung-an|--maintenance-on)
+      ACTION=maintenance_on
+      case "${2:-}" in ""|-*) ;; *) MAINTENANCE_TEXT="$2"; shift ;; esac ;;
+    --wartung-aus|--maintenance-off) ACTION=maintenance_off ;;
     --automatik|--auto-setup)
       ACTION=setup; AUTO_MODE="${2:-}"; [ $# -gt 1 ] && shift
       case "${2:-}" in [0-9]*-[0-9]*) AUTO_WINDOW="$2"; shift ;; esac ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     v[0-9]*|[0-9]*) TARGET="${1#v}" ;;
     *) echo "Unbekannte Angabe: $1 (Hilfe: $0 --help)" >&2; exit 2 ;;
   esac
@@ -180,8 +187,24 @@ write_status() { # write_status VERFÜGBAR SICHERHEIT [ERGEBNIS VON NACH MELDUNG
     "${last:-null}" > "$tmp" && chmod 644 "$tmp" && mv "$tmp" "$STATUS_FILE"
 }
 
+# Geplante Wartung (Caddy prüft, ob die Datei da ist): Wartungsseite für alle, API-Aufrufe 503 MAINTENANCE.
+MAINTENANCE_FILE="$DATA/backup-status/wartung.json"
+if [ "$ACTION" = "maintenance_on" ]; then
+  mkdir -p "$DATA/backup-status"
+  printf '{"nachricht":%s,"seit":"%s"}\n' "$( [ -n "$MAINTENANCE_TEXT" ] && json_str "$MAINTENANCE_TEXT" || echo null)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    > "$MAINTENANCE_FILE.tmp" && chmod 644 "$MAINTENANCE_FILE.tmp" && mv "$MAINTENANCE_FILE.tmp" "$MAINTENANCE_FILE"
+  echo "Wartungsmodus an: Alle sehen die Wartungsseite, die Apps behalten ihre Eingaben. Beenden: sudo $SELF --wartung-aus"
+  exit 0
+fi
+if [ "$ACTION" = "maintenance_off" ]; then
+  rm -f "$MAINTENANCE_FILE"
+  echo "Wartungsmodus aus: EstrichONE ist wieder erreichbar."
+  exit 0
+fi
+
 if [ "$ACTION" = "release" ]; then
   phase_clear
+  rm -f "$MAINTENANCE_FILE"
   echo "Wartungsbildschirm beendet – EstrichONE ist wieder freigegeben."
   exit 0
 fi

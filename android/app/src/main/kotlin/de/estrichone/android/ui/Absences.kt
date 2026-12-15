@@ -116,7 +116,7 @@ fun AbsencesScreen() {
             ExtendedFloatingActionButton(onClick = { nav.push(Route.AbsenceRequest()) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Urlaub beantragen") })
         }
     }) { padding ->
-        LoadView(mine.load) {
+        LoadView(mine.load, onRetry = mine::refresh, screen = "Abwesenheiten") {
             val m = data ?: return@LoadView
             PullToRefreshBox(isRefreshing = mine.refreshing && data != null, onRefresh = { mine.refresh(); warnings.refresh() }, modifier = Modifier.fillMaxSize()) {
             LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
@@ -362,7 +362,7 @@ fun AbsenceRequestScreen(changing: AbsenceRequestItem? = null) {
         }
     }
     ScreenScaffold(if (changing != null) "Änderung beantragen" else "Urlaub beantragen") { padding ->
-        LoadView(mine.load) {
+        LoadView(mine.load, onRetry = mine::refresh, screen = "Abwesenheiten") {
             Column(Modifier.readable().verticalScroll(rememberScrollState()).padding(padding.content(extraBottom = 24)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (changing != null) Banner(AbsenceText.changeIntro(changing), Icons.Outlined.EditCalendar, MaterialTheme.colorScheme.primary, tones.infoSoft)
                 ExposedDropdownMenuBox(expanded = typeMenu, onExpandedChange = { typeMenu = it }) {
@@ -507,7 +507,7 @@ fun AbsenceApprovalsScreen() {
         }
     }
     ScreenScaffold("Anträge genehmigen") { padding ->
-        LoadView(items.load) {
+        LoadView(items.load, onRetry = items::refresh, screen = "Abwesenheiten") {
             val list = items.value ?: return@LoadView
             LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
                 if (list.isEmpty()) item { EmptyState(Icons.Outlined.Verified, "Keine offenen Anträge", "Neue Anträge Ihres Teams erscheinen hier.") }
