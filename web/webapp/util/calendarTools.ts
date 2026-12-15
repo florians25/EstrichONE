@@ -313,11 +313,13 @@ export async function openFeedsDialog(all: CalendarResponse[], preselect?: strin
 	const error = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 	const fresh = new VBox();
 	const list = new List({ noDataText: "Noch keine Abo-Adresse angelegt.", headerText: "Ihre Abo-Adressen" });
-	const visible = all.filter((x) => x.isActive);
+	// Kalenderliste der Seite ist eventuell noch nicht geladen: dann selbst holen, damit die Vorauswahl stimmt.
+	const source = all?.length ? all : await get<CalendarResponse[]>("calendar/calendars").catch(() => [] as CalendarResponse[]);
+	const visible = source.filter((x) => x.isActive);
 	const calendarsBox = new MultiComboBox({ width: "100%", placeholder: "Kalender wählen" });
 	for (const c of visible) calendarsBox.addItem(new Item({ key: c.id, text: `${c.name} (${calendarKindText(c)})` }));
 	calendarsBox.setSelectedKeys(preselect && visible.some((c) => c.id === preselect) ? [preselect]
-		: visible.filter((c) => c.kind === "personal" && c.access === "manage").map((c) => c.id).slice(0, 1));
+		: [...visible.filter((c) => c.kind === "personal" && c.access === "manage"), ...visible].map((c) => c.id).slice(0, 1));
 	const planning = new CheckBox({ text: "Meine Einsätze (Baustellenplanung)", selected: false, visible: session.has("planning.read") });
 	const label = new Input({ width: "100%", maxLength: 100, placeholder: "z. B. Handy oder Outlook (optional)" });
 	const fail = (e: unknown) => {

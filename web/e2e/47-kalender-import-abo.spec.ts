@@ -109,8 +109,11 @@ test('Kalender: Abo-Adresse erzeugen, abrufen, neu erzeugen und widerrufen', asy
   await page.getByRole('button', { name: 'Kalender abonnieren' }).click();
   const dialog = page.getByRole('dialog', { name: 'Kalender abonnieren' });
   await expect(dialog).toBeVisible();
+  // Vorauswahl: der eigene Kalender (als Token in der Auswahl).
+  await expect(dialog.locator('.sapMMultiComboBox .sapMToken').first()).toBeVisible();
   await dialog.getByPlaceholder(/Handy/).fill(`Handy ${run}`);
   await dialog.getByRole('button', { name: 'Adresse erzeugen' }).click();
+  await expect(dialog.locator('.sapMMsgStripError')).toBeHidden();
   const address = dialog.locator('.eoFeedUrl input');
   await expect(address).toHaveValue(/\/api\/v1\/public\/calendar-feeds\/[A-Za-z0-9_-]{43}\.ics$/);
   await expect(dialog.getByText(`Handy ${run}`, { exact: true })).toBeVisible();
