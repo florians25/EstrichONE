@@ -2,7 +2,7 @@ import Foundation
 
 /// Fortlaufende Terminübersicht: Zeilen nach Tagen gruppiert, Monatsüberschriften, leere Tage zusammengefasst
 /// („Keine Termine bis 18. Dez.“). Heute steht immer als eigener Tag da, auch ohne Termine.
-public enum CalendarFeed {
+public enum CalendarAgendaFeed {
     public enum Row: Equatable, Identifiable, Sendable {
         /// Überschrift eines Monats (Monatserster).
         case month(Date)

@@ -130,7 +130,7 @@ import de.estrichone.core.CalendarEditScope
 import de.estrichone.core.CalendarEntry
 import de.estrichone.core.CalendarEventDetail
 import de.estrichone.core.CalendarEventDraft
-import de.estrichone.core.CalendarFeed
+import de.estrichone.core.CalendarAgendaFeed
 import de.estrichone.core.CalendarOverlayItem
 import de.estrichone.core.CalendarPaging
 import de.estrichone.core.CalendarSnapshot
@@ -176,7 +176,7 @@ private fun String.capitalized() = replaceFirstChar { it.uppercase() }
 private data class CalendarBuilt(
     val snapshot: CalendarSnapshot? = null,
     val entries: List<CalendarEntry> = emptyList(),
-    val rows: List<CalendarFeed.Row> = emptyList(),
+    val rows: List<CalendarAgendaFeed.Row> = emptyList(),
     val marked: Set<LocalDate> = emptySet(),
 )
 
@@ -336,7 +336,7 @@ fun CalendarScreen(scene: String? = null) {
                 val withPending = if (entry.occurrence?.eventId?.lowercase()?.let { id -> id in pendingIds } == true) entry.copy(pending = true) else entry
                 overrides[entry.id]?.let { (start, end) -> withPending.copy(start = start, end = end) } ?: withPending
             }
-            val rows = span?.let { (from, to) -> CalendarFeed.rows(entries, from, to, today) }.orEmpty()
+            val rows = span?.let { (from, to) -> CalendarAgendaFeed.rows(entries, from, to, today) }.orEmpty()
             CalendarBuilt(merged, entries, rows, entries.map { it.start.toLocalDate() }.toSet())
         }
     }
@@ -777,12 +777,12 @@ private fun modeIcon(mode: CalendarMode) = when (mode) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CalendarAgendaList(rows: List<CalendarFeed.Row>, snapshot: CalendarSnapshot, today: LocalDate, state: LazyListState,
+private fun CalendarAgendaList(rows: List<CalendarAgendaFeed.Row>, snapshot: CalendarSnapshot, today: LocalDate, state: LazyListState,
                                jump: Pair<LocalDate, Long>?, onOpen: (CalendarEntry) -> Unit, onReachStart: () -> Unit, onReachEnd: () -> Unit,
                                onTopDay: (LocalDate) -> Unit, bottom: Dp) {
     // Je Zeile die Listeneinträge (ein Tag hat Überschrift und Termine), für Sprünge und den Monat in der Kopfzeile.
     val itemDays = remember(rows) {
-        rows.flatMap { row -> if (row is CalendarFeed.Row.Day) listOf(row.day, row.day) else listOf(row.day) }
+        rows.flatMap { row -> if (row is CalendarAgendaFeed.Row.Day) listOf(row.day, row.day) else listOf(row.day) }
     }
     val privateCalendars = remember(snapshot) { snapshot.calendars.filter { it.isPrivate }.map { it.id.lowercase() }.toSet() }
     var handled by remember { mutableStateOf<Long?>(null) }
@@ -793,12 +793,12 @@ private fun CalendarAgendaList(rows: List<CalendarFeed.Row>, snapshot: CalendarS
         var index = 0
         for (row in rows) {
             val hit = when (row) {
-                is CalendarFeed.Row.Day -> row.day == day
-                is CalendarFeed.Row.Gap -> !day.isBefore(row.day) && !day.isAfter(row.to)
-                is CalendarFeed.Row.Month -> false
+                is CalendarAgendaFeed.Row.Day -> row.day == day
+                is CalendarAgendaFeed.Row.Gap -> !day.isBefore(row.day) && !day.isAfter(row.to)
+                is CalendarAgendaFeed.Row.Month -> false
             }
             if (hit) return index
-            index += if (row is CalendarFeed.Row.Day) 2 else 1
+            index += if (row is CalendarAgendaFeed.Row.Day) 2 else 1
         }
         return null
     }
@@ -824,15 +824,15 @@ private fun CalendarAgendaList(rows: List<CalendarFeed.Row>, snapshot: CalendarS
     LazyColumn(state = state, modifier = Modifier.fillMaxSize().testTag("calendarAgendaList"), contentPadding = PaddingValues(bottom = bottom + 96.dp)) {
         rows.forEach { row ->
             when (row) {
-                is CalendarFeed.Row.Month -> item(key = row.key, contentType = "month") {
+                is CalendarAgendaFeed.Row.Month -> item(key = row.key, contentType = "month") {
                     Text(row.day.format(monthYear).capitalized(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth().padding(start = Space.l, end = Space.l, top = Space.xl, bottom = Space.s).semantics { heading() })
                 }
-                is CalendarFeed.Row.Gap -> item(key = row.key, contentType = "gap") {
-                    Text(CalendarFeed.gapText(row.day, row.to), style = MaterialTheme.typography.bodyMedium, color = tones.textTertiary,
+                is CalendarAgendaFeed.Row.Gap -> item(key = row.key, contentType = "gap") {
+                    Text(CalendarAgendaFeed.gapText(row.day, row.to), style = MaterialTheme.typography.bodyMedium, color = tones.textTertiary,
                         modifier = Modifier.fillMaxWidth().padding(start = 68.dp, end = Space.l, top = Space.s, bottom = Space.s))
                 }
-                is CalendarFeed.Row.Day -> {
+                is CalendarAgendaFeed.Row.Day -> {
                     stickyHeader(key = row.key, contentType = "header") { CalendarAgendaDayHeader(row.day, today, snapshot.holiday(row.day)) }
                     item(key = row.key + ":e", contentType = "entries") {
                         Column(Modifier.fillMaxWidth().padding(start = 68.dp, end = Space.l, bottom = Space.m), verticalArrangement = Arrangement.spacedBy(6.dp)) {

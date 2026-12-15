@@ -7,7 +7,7 @@ import SwiftUI
 /// hervorgehoben (mit Linie für die aktuelle Uhrzeit), leere Tage sind zusammengefasst („Keine Termine bis 18. Dez.“).
 /// Oben und unten lädt die Liste beim Scrollen den angrenzenden Monat nach; ein leerer Zeitraum ist kein Fehlerzustand.
 struct CalendarAgendaList: View {
-    let rows: [CalendarFeed.Row]
+    let rows: [CalendarAgendaFeed.Row]
     let snapshot: CalendarAgenda.Snapshot?
     let calendar: Calendar
     let jump: CalendarAgendaJump?
@@ -60,7 +60,7 @@ struct CalendarAgendaList: View {
     }
 
     @ViewBuilder
-    private func rowView(_ row: CalendarFeed.Row, privateCalendars: Set<UUID>) -> some View {
+    private func rowView(_ row: CalendarAgendaFeed.Row, privateCalendars: Set<UUID>) -> some View {
         switch row {
         case let .month(month):
             tracked(row) {
@@ -75,7 +75,7 @@ struct CalendarAgendaList: View {
             }
         case let .gap(from, to):
             tracked(row) {
-                Text(CalendarFeed.gapText(from: from, to: to, calendar: calendar))
+                Text(CalendarAgendaFeed.gapText(from: from, to: to, calendar: calendar))
                     .font(Typo.subhead)
                     .foregroundStyle(Theme.textTertiary)
                     .padding(.leading, 64)
@@ -95,7 +95,7 @@ struct CalendarAgendaList: View {
         }
     }
 
-    private func tracked<Content: View>(_ row: CalendarFeed.Row, @ViewBuilder content: () -> Content) -> some View {
+    private func tracked<Content: View>(_ row: CalendarAgendaFeed.Row, @ViewBuilder content: () -> Content) -> some View {
         content()
             .id(row.id)
             .onAppear {

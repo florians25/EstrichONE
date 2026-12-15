@@ -4,10 +4,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Fortlaufende Terminübersicht (wie EstrichCore CalendarFeed): Zeilen nach Tagen gruppiert, Monatsüberschriften, leere Tage
+ * Fortlaufende Terminübersicht (wie EstrichCore CalendarAgendaFeed): Zeilen nach Tagen gruppiert, Monatsüberschriften, leere Tage
  * zusammengefasst („Keine Termine bis 18. Dez.“). Heute steht immer als eigener Tag da, auch ohne Termine.
  */
-object CalendarFeed {
+object CalendarAgendaFeed {
     sealed interface Row {
         val key: String
         val day: LocalDate

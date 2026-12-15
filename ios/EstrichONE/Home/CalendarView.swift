@@ -69,7 +69,7 @@ struct CalendarView: View {
     @State private var markedDays: Set<Date> = []
     /// Monate der Terminübersicht (zusammenhängend) und ihre Zeilen.
     @State private var agendaPages: ClosedRange<Date>?
-    @State private var feedRows: [CalendarFeed.Row] = []
+    @State private var feedRows: [CalendarAgendaFeed.Row] = []
     @State private var agendaJump: CalendarAgendaJump?
     @State private var rebuildGeneration = 0
     @State private var loaded = false
@@ -696,7 +696,7 @@ struct CalendarView: View {
                 item.pending = true
                 list.append(item)
             }
-            let rows = span.map { CalendarFeed.rows(list, from: $0.from, to: $0.to, today: today, calendar: calendar) } ?? []
+            let rows = span.map { CalendarAgendaFeed.rows(list, from: $0.from, to: $0.to, today: today, calendar: calendar) } ?? []
             let marked = Set(list.map { calendar.startOfDay(for: $0.start) })
             return CalendarBuild(snapshot: merged, entries: list, rows: rows, marked: marked)
         }.value
@@ -929,7 +929,7 @@ struct CalendarView: View {
 private struct CalendarBuild: Sendable {
     var snapshot: CalendarAgenda.Snapshot?
     var entries: [CalendarEntry] = []
-    var rows: [CalendarFeed.Row] = []
+    var rows: [CalendarAgendaFeed.Row] = []
     var marked: Set<Date> = []
 }
 

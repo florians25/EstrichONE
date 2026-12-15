@@ -3,7 +3,7 @@ import Testing
 @testable import EstrichCore
 
 @Suite("Kalender: Terminübersicht und Seiten")
-struct CalendarFeedTests {
+struct CalendarAgendaFeedTests {
     private let berlin: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
@@ -34,7 +34,7 @@ struct CalendarFeedTests {
             entry("Freitag", "2026-12-18T10:00:00", "2026-12-18T11:00:00"),
             entry("über Neujahr", "2026-12-31T00:00:00", "2027-01-02T00:00:00", allDay: true),
         ]
-        let rows = CalendarFeed.rows(entries, from: date("2026-12-14T00:00:00"), to: date("2027-01-04T00:00:00"),
+        let rows = CalendarAgendaFeed.rows(entries, from: date("2026-12-14T00:00:00"), to: date("2027-01-04T00:00:00"),
                                      today: date("2026-12-15T12:00:00"), calendar: berlin)
         let kinds = rows.map { row -> String in
             switch row {
@@ -48,7 +48,7 @@ struct CalendarFeedTests {
             "M1", "D1:über Neujahr", "G2-4",
         ])
         // Heute ohne Termine bleibt sichtbar (leerer Tag), sonst fallen leere Tage in die Lücke.
-        let empty = CalendarFeed.rows([], from: date("2026-12-14T00:00:00"), to: date("2026-12-20T00:00:00"), today: date("2026-12-15T09:00:00"), calendar: berlin)
+        let empty = CalendarAgendaFeed.rows([], from: date("2026-12-14T00:00:00"), to: date("2026-12-20T00:00:00"), today: date("2026-12-15T09:00:00"), calendar: berlin)
         #expect(empty.count == 4)
         if case let .day(day, items) = empty[2] {
             #expect(berlin.component(.day, from: day) == 15)
@@ -58,8 +58,8 @@ struct CalendarFeedTests {
         }
         // Eindeutige Kennungen für die Liste.
         #expect(Set(rows.map(\.id)).count == rows.count)
-        #expect(CalendarFeed.gapText(from: date("2026-12-16T00:00:00"), to: date("2026-12-18T00:00:00"), calendar: berlin).hasPrefix("Keine Termine bis 18."))
-        #expect(CalendarFeed.gapText(from: date("2026-12-16T00:00:00"), to: date("2026-12-16T00:00:00"), calendar: berlin).hasPrefix("Keine Termine am 16."))
+        #expect(CalendarAgendaFeed.gapText(from: date("2026-12-16T00:00:00"), to: date("2026-12-18T00:00:00"), calendar: berlin).hasPrefix("Keine Termine bis 18."))
+        #expect(CalendarAgendaFeed.gapText(from: date("2026-12-16T00:00:00"), to: date("2026-12-16T00:00:00"), calendar: berlin).hasPrefix("Keine Termine am 16."))
     }
 
     @Test("Übersicht: Hunderte Termine bleiben schnell und stehen an jedem berührten Tag")
@@ -72,7 +72,7 @@ struct CalendarFeedTests {
                 entries.append(entry("t\(day)-\(hour)", text, end))
             }
         }
-        let rows = CalendarFeed.rows(entries, from: date("2027-02-01T00:00:00"), to: date("2027-02-28T00:00:00"), today: date("2026-12-15T00:00:00"),
+        let rows = CalendarAgendaFeed.rows(entries, from: date("2027-02-01T00:00:00"), to: date("2027-02-28T00:00:00"), today: date("2026-12-15T00:00:00"),
                                      calendar: berlin)
         let days = rows.compactMap { row -> Int? in if case let .day(_, items) = row { items.count } else { nil } }
         #expect(days.count == 28)

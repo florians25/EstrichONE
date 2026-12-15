@@ -11,15 +11,15 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 @DisplayName("Kalender: Terminübersicht und Seiten")
-class CalendarFeedTests {
+class CalendarAgendaFeedTests {
     private fun entry(id: String, start: String, end: String, allDay: Boolean = false) =
         CalendarEntry(id, id, null, LocalDateTime.parse(start), LocalDateTime.parse(end), allDay, "#0A6ED1")
 
-    private fun describe(rows: List<CalendarFeed.Row>) = rows.map { row ->
+    private fun describe(rows: List<CalendarAgendaFeed.Row>) = rows.map { row ->
         when (row) {
-            is CalendarFeed.Row.Month -> "M${row.day.monthValue}"
-            is CalendarFeed.Row.Day -> "D${row.day.dayOfMonth}:${row.entries.joinToString("+") { it.id }}"
-            is CalendarFeed.Row.Gap -> "G${row.day.dayOfMonth}-${row.to.dayOfMonth}"
+            is CalendarAgendaFeed.Row.Month -> "M${row.day.monthValue}"
+            is CalendarAgendaFeed.Row.Day -> "D${row.day.dayOfMonth}:${row.entries.joinToString("+") { it.id }}"
+            is CalendarAgendaFeed.Row.Gap -> "G${row.day.dayOfMonth}-${row.to.dayOfMonth}"
         }
     }
 
@@ -31,21 +31,21 @@ class CalendarFeedTests {
             entry("Freitag", "2026-12-18T10:00", "2026-12-18T11:00"),
             entry("über Neujahr", "2026-12-31T00:00", "2027-01-02T00:00", allDay = true),
         )
-        val rows = CalendarFeed.rows(entries, LocalDate.of(2026, 12, 14), LocalDate.of(2027, 1, 4), LocalDate.of(2026, 12, 15))
+        val rows = CalendarAgendaFeed.rows(entries, LocalDate.of(2026, 12, 14), LocalDate.of(2027, 1, 4), LocalDate.of(2026, 12, 15))
         assertEquals(listOf("M12", "G14-14", "D15:ganztägig+heute früh", "G16-17", "D18:Freitag", "G19-30", "D31:über Neujahr", "M1", "D1:über Neujahr", "G2-4"),
             describe(rows))
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
-        val empty = CalendarFeed.rows(emptyList(), LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 15))
+        val empty = CalendarAgendaFeed.rows(emptyList(), LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 15))
         assertEquals(listOf("M12", "G14-14", "D15:", "G16-20"), describe(empty))
-        assertTrue(CalendarFeed.gapText(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 18)).startsWith("Keine Termine bis 18. Dez"))
-        assertTrue(CalendarFeed.gapText(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 16)).startsWith("Keine Termine am 16. Dez"))
+        assertTrue(CalendarAgendaFeed.gapText(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 18)).startsWith("Keine Termine bis 18. Dez"))
+        assertTrue(CalendarAgendaFeed.gapText(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 16)).startsWith("Keine Termine am 16. Dez"))
     }
 
     @Test
     fun `Hunderte Termine stehen je Tag richtig`() {
         val entries = (1..28).flatMap { day -> (6 until 18).map { hour -> entry("t$day-$hour", "2027-02-%02dT%02d:00".format(day, hour), "2027-02-%02dT%02d:45".format(day, hour)) } }
-        val rows = CalendarFeed.rows(entries, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28), LocalDate.of(2026, 12, 15))
-        val days = rows.filterIsInstance<CalendarFeed.Row.Day>()
+        val rows = CalendarAgendaFeed.rows(entries, LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28), LocalDate.of(2026, 12, 15))
+        val days = rows.filterIsInstance<CalendarAgendaFeed.Row.Day>()
         assertEquals(28, days.size)
         assertTrue(days.all { it.entries.size == 12 })
     }
