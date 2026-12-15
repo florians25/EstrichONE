@@ -52,7 +52,13 @@
 									</HBox>
 								</VBox>
 								<Text text="{ct>empty}" wrapping="true" visible="{= !!${ct>empty} }" class="sapUiTinyMarginBottom"/>
-								<Text text="{ct>note}" visible="{= !!${ct>note} }" wrapping="true" maxLines="4" tooltip="{ct>note}" class="eoPre"/>
+								<VBox visible="{= !!${ct>noteHtml} }" class="eoContactHint" renderType="Bare">
+									<HBox alignItems="Center" class="eoContactHintHead" renderType="Bare">
+										<core:Icon src="{ct>noteIcon}" decorative="true" class="eoContactHintIcon"/>
+										<Title text="{ct>noteTitle}" level="H4" titleStyle="H6" wrapping="true"/>
+									</HBox>
+									<core:HTML content="{ct>noteHtml}" sanitizeContent="false" preferDOM="false"/>
+								</VBox>
 								<OverflowToolbar design="Transparent" style="Clear" class="eoContactActions">
 									<Button icon="sap-icon://call" type="Transparent" tooltip="{= 'Anrufen: ' + ${ct>callText} }" press=".onCall" visible="{= !!${ct>callText} }"/>
 									<Button icon="sap-icon://email" type="Transparent" tooltip="{= 'E-Mail an ' + ${ct>mailText} }" press=".onMail" visible="{= !!${ct>mailText} }"/>

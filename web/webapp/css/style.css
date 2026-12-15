@@ -967,6 +967,26 @@ li[data-dot] { display: flex; align-items: center; }
    stattdessen ruhige Abstände wie in Horizon. */
 .eoContactCard.sapFCard .sapFCardHeader { border-bottom: none; padding-bottom: 0.75rem; }
 .eoContactCard .eoContactBody > .sapMHBox:first-child { row-gap: 0.25rem; }
+/* Kontaktkarten gleich hoch im Raster, Aktionen unten bündig (auch wenn nur eine Karte einen Hinweisblock hat). */
+.eoContactGrid > .eoContactCard.sapFCard { height: 100%; }
+.eoContactCard.sapFCard .sapFCardContent { display: flex; flex-direction: column; flex: 1 1 auto; }
+/* Inhalt mit Rand links und rechts: Breite aus dem Kartenrand statt 100 % plus Rand (sonst ragen Kopieren-Knöpfe und Hinweise hinaus). */
+.eoContactCard .eoContactBody.sapMFlexBox { flex: 1 1 auto; width: auto !important; min-width: 0; }
+.eoContactCard .eoContactBody > :last-child { margin-top: auto; }
+/* Aktionen bündig mit dem Inhalt (ohne zusätzlichen Innenabstand der Leiste), damit „Bearbeiten“ sichtbar bleibt. */
+.eoContactCard .eoContactActions.sapMTB { padding-left: 0; padding-right: 0; }
+/* Hinweisblock einer Kontaktkarte (Hinweise und Zugang, Notiz): abgesetzt, mit Überschrift, je Zeile ein Punkt. */
+.eoContactHint { margin: 0.25rem 0 0.75rem; padding: 0.5rem 0.75rem 0.625rem; border-radius: var(--sapElement_BorderCornerRadius);
+	background: color-mix(in srgb, var(--sapInformativeElementColor) 8%, var(--sapGroup_ContentBackground));
+	border-left: 0.1875rem solid var(--sapInformativeElementColor); color: var(--sapTextColor); }
+.eoContactHintHead { gap: 0.5rem; margin-bottom: 0.25rem; }
+.eoContactHintIcon { color: var(--sapInformativeElementColor); font-size: 1rem; flex: 0 0 auto; }
+.eoContactHint .eoHintList { margin: 0; padding: 0 0 0 1.125rem; font-family: var(--sapFontFamily); font-size: var(--sapFontSize); line-height: 1.45;
+	color: var(--sapTextColor); overflow-wrap: anywhere; }
+.eoContactHint .eoHintList li { margin: 0.125rem 0 0; }
+.eoContactHint .eoHintList li::marker { color: var(--sapContent_LabelColor); }
+.eoContactHint .eoHintSingle { padding-left: 0; }
+.eoContactHint .eoHintList a { color: var(--sapLinkColor); }
 .eoForm .sapUiRespGrid .sapMHBox > .sapMFlexItem, .eoForm .sapUiRespGrid .sapMHBox > * { min-width: 0; max-width: 100%; }
 /* Bereiche, die absichtlich waagerecht scrollen (z. B. Rechtematrix bei vielen Rollen), statt die Seite zu verbreitern. */
 .eoScrollX { overflow-x: auto; max-width: 100%; }

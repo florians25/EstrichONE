@@ -81,6 +81,13 @@ object FreeText {
     }
 
     /**
+     * Kurze Hinweise (z. B. „Wasser im Keller“, „Strom vor Haus“) als einzelne Punkte: eine Zeile je Punkt, Leerzeilen und
+     * vorangestellte Aufzählungszeichen (-, *, •, ·, –) entfallen (wie `notePoints` im Web).
+     */
+    fun points(text: String?): List<String> = text.orEmpty().replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        .map { it.trim().replace(Regex("^[-*•·–]\\s*"), "").trim() }.filter { it.isNotEmpty() }
+
+    /**
      * Hinweise und früheres Feld „Zugang / Besonderheiten“ als ein Text: mit Leerzeile getrennt; steht der Zugang schon
      * wortgleich in den Hinweisen, bleibt es bei den Hinweisen. `null`, wenn beides leer ist.
      */

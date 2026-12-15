@@ -102,3 +102,42 @@ test('Kontakte: „Mitarbeiter zuweisen“ und „Bearbeiten“ auf den Karten �
   await edit.getByRole('button', { name: 'Abbrechen' }).click();
   expect(errors).toEqual([]);
 });
+
+test('Kontakte: Hinweise und Zugang beim Ansprechpartner vor Ort als Punkte mit Überschrift, Aktionen beider Karten auf einer Höhe', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  const customer = await apiCall<{ id: string }>(page, 'POST', '/api/v1/contacts', { id: crypto.randomUUID(), kind: 'company', name: 'Muster Bau GmbH',
+    street: 'Musterstraße 1', postalCode: '84028', city: 'Landshut', phone: '0871 123456', notes: 'Rechnungen bitte per E-Mail' });
+  expect(customer.status).toBe(201);
+  const id = crypto.randomUUID();
+  expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id, title: 'Kontakte mit Hinweisen', customerId: customer.json.id,
+    street: 'Musterstraße 1', postalCode: '84028', city: 'Landshut' })).status).toBe(201);
+  // Ansprechpartner vor Ort und Hinweise wie aus „Bauakte bearbeiten“ (vollständiger Stand mit If-Match).
+  const saved = await page.evaluate(async (bauakteId) => {
+    const xsrf = decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
+    const b = await (await fetch(`/api/v1/bauakten/${bauakteId}`)).json();
+    const response = await fetch(`/api/v1/bauakten/${bauakteId}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf, 'If-Match': `"${b.version}"` },
+      body: JSON.stringify({ ...b, siteContactName: 'Max Mustermann', siteContactPhone: '0171 2233445',
+        siteNotes: 'Wasser im Keller\n- Strom vor Haus\n\nMischplatz vor Garage' }),
+    });
+    return response.status;
+  }, id);
+  expect(saved).toBe(200);
+  await page.goto(`/bauakten/${id}`);
+  await openSection(page, 'Kontakte');
+  const grid = page.locator('[id$="contactGrid"]');
+  const site = grid.locator('.sapFCard').filter({ hasText: 'Max Mustermann' });
+  const hint = site.locator('.eoContactHint');
+  await expect(hint.getByRole('heading', { name: 'Hinweise und Zugang' })).toBeVisible();
+  await expect(hint.locator('li')).toHaveText(['Wasser im Keller', 'Strom vor Haus', 'Mischplatz vor Garage']);
+  // Notiz zum Kunden: eine Zeile als Absatz im eigenen Block.
+  const client = grid.locator('.sapFCard').filter({ hasText: 'Muster Bau GmbH' });
+  await expect(client.locator('.eoContactHint').getByRole('heading', { name: 'Notiz zum Kunden' })).toBeVisible();
+  await expect(client.locator('.eoContactHint .eoHintSingle')).toHaveText('Rechnungen bitte per E-Mail');
+  // Beide Karten in einer Reihe gleich hoch, die Aktionen unten bündig.
+  const a = (await client.boundingBox())!, b = (await site.boundingBox())!;
+  expect(Math.abs(a.height - b.height)).toBeLessThan(2);
+  const ya = (await client.locator('.eoContactActions').boundingBox())!.y, yb = (await site.locator('.eoContactActions').boundingBox())!.y;
+  expect(Math.abs(ya - yb)).toBeLessThan(2);
+  expect((await apiCall(page, 'DELETE', `/api/v1/bauakten/${id}`)).status).toBeLessThan(500);
+});

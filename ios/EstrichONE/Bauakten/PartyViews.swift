@@ -51,7 +51,7 @@ struct PartyCard: View {
                 }
             }
             let phones = party.allPhones
-            if !phones.isEmpty || party.email != nil || party.address != nil || party.note != nil {
+            if !phones.isEmpty || party.email != nil || party.address != nil {
                 VStack(spacing: 0) {
                     ForEach(Array(phones.enumerated()), id: \.offset) { index, phone in
                         if index > 0 { InsetDivider() }
@@ -66,18 +66,13 @@ struct PartyCard: View {
                         if !phones.isEmpty || party.email != nil { InsetDivider() }
                         linkRow(symbol: "map", label: "Anschrift", value: address, url: MapsLink.url(address: address))
                     }
-                    if let note = party.note {
-                        if !phones.isEmpty || party.email != nil || party.address != nil { InsetDivider() }
-                        HStack(alignment: .top, spacing: Space.m) {
-                            Image(systemName: "text.alignleft").foregroundStyle(Theme.textTertiary).frame(width: 22)
-                            Text(note).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.vertical, Space.s + 2)
-                    }
                 }
                 .padding(.horizontal, Space.m)
                 .background(Theme.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            }
+            // Notiz zum Kontakt als eigener Block mit Überschrift, je Zeile ein Punkt.
+            if let note = party.note {
+                HintPointsBlock(title: "Notiz", text: note, symbol: "note.text")
             }
         }
         .padding(.vertical, Space.xs)

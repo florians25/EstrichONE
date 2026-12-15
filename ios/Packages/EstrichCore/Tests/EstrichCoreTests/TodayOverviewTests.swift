@@ -78,6 +78,10 @@ struct TodayOverviewTests {
         #expect(FreeText.clean("  \n ") == nil)
         #expect(FreeText.clean(nil) == nil)
         #expect(FreeText.clean(" Schlüssel beim Nachbarn\r\nHaus 3\n\n\n\nPumpe an der Einfahrt ") == "Schlüssel beim Nachbarn\nHaus 3\n\nPumpe an der Einfahrt")
+        // Hinweise als Punkte (Kontakte der Bauakte): eine Zeile je Punkt, ohne Leerzeilen und Aufzählungszeichen.
+        #expect(FreeText.points("Wasser im Keller\r\n\n- Strom vor Haus\n  • Mischplatz vor Garage  ") == ["Wasser im Keller", "Strom vor Haus", "Mischplatz vor Garage"])
+        #expect(FreeText.points(" \n ").isEmpty)
+        #expect(FreeText.points(nil).isEmpty)
         #expect(!FreeText.isLong("Zufahrt nur bis 7,5 t"))
         #expect(FreeText.isLong((1...8).map { "Zeile \($0)" }.joined(separator: "\n")))
         #expect(FreeText.isLong(String(repeating: "Estrich ", count: 60)))

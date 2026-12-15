@@ -30,7 +30,7 @@ import type ObjectController from "../Object.controller";
 import { isoDay } from "../../../util/days";
 import { teamCardText, teamCards, type TeamCard } from "../../../util/teamCards";
 import type { AssignmentView } from "../../../util/models";
-import { SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "../../../util/freeText";
+import { notePointsHtml, SITE_NOTES_LABEL, SITE_NOTES_MAX, SITE_NOTES_PLACEHOLDER } from "../../../util/freeText";
 
 export type PartyRole = "client" | "siteContact" | "siteManager" | "architect" | "planner" | "generalContractor" | "supplier" | "subcontractor" | "other";
 
@@ -105,6 +105,10 @@ interface Card {
 	customerNumber: string;
 	lines: Line[];
 	note: string | null;
+	/** Hinweisblock der Karte: Überschrift, Symbol und Punkte als sicheres HTML (leer = kein Block). */
+	noteTitle: string;
+	noteIcon: string;
+	noteHtml: string;
 	empty: string | null;
 	removable: boolean;
 	search: string;
@@ -207,8 +211,12 @@ export default class Contacts extends SectionBase {
 		const card: Card = {
 			roleText: partyRoles[base.role].text, subtitle: "", initials: isCompany ? "" : initials(name), avatarIcon: isCompany ? "sap-icon://building" : "",
 			avatarColor: accentOf(name), isCompany, primary: false, linked: false, contactId: null, customerNumber: "", lines: [], note: null,
-			empty: null, removable: false, search: "", callText: "", mailText: "", mapHref: "", ...base,
+			noteTitle: "", noteIcon: "", noteHtml: "", empty: null, removable: false, search: "", callText: "", mailText: "", mapHref: "", ...base,
 		};
+		// Hinweise vor Ort (Baustelle) bzw. Notiz zum Kontakt als eigener Block mit Überschrift, je Zeile ein Punkt.
+		card.noteHtml = notePointsHtml(card.note);
+		card.noteTitle = card.kind === "site" ? SITE_NOTES_LABEL : card.kind === "customer" ? "Notiz zum Kunden" : "Notiz";
+		card.noteIcon = card.kind === "site" ? "sap-icon://hint" : "sap-icon://notes";
 		card.mapHref = card.lines.find((l) => l.kind === "Anschrift")?.href ?? "";
 		card.callText = card.lines.find((l) => l.href?.startsWith("tel:"))?.text ?? "";
 		card.mailText = card.lines.find((l) => l.href?.startsWith("mailto:"))?.text ?? "";

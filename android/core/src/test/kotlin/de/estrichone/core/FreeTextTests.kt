@@ -70,4 +70,13 @@ class FreeTextTests {
         assertEquals(null, akte(" ", null).siteNotesAndAccess)
         assertTrue(FreeText.blocks(akte(null, null), schema).isEmpty())
     }
+
+    @Test
+    @DisplayName("Hinweise als Punkte: eine Zeile je Punkt, ohne Leerzeilen und Aufzählungszeichen")
+    fun points() {
+        assertEquals(listOf("Wasser im Keller", "Strom vor Haus", "Mischplatz vor Garage"),
+            FreeText.points("Wasser im Keller\r\n\n- Strom vor Haus\n  • Mischplatz vor Garage  "))
+        assertTrue(FreeText.points(" \n ").isEmpty())
+        assertTrue(FreeText.points(null).isEmpty())
+    }
 }

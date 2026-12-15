@@ -600,12 +600,12 @@ private fun PartiesStep(bauakteId: String) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         customer?.let { c ->
             PersonCard("Bauherr/Kunde", c.name, listOfNotNull(c.customerNumber, c.addressLine).joinToString(", "), c.phone, c.email,
-                onOpen = { nav.push(Route.Customer(c.id)) }, context = context)
+                onOpen = { nav.push(Route.Customer(c.id)) }, context = context, hintTitle = "Notiz zum Kunden", hint = c.notes)
         }
-        bauakte?.siteContactName?.let { name -> PersonCard("Ansprechpartner vor Ort", name, null, bauakte.siteContactPhone, null, null, context) }
+        bauakte?.let { b -> if (b.siteContactName != null || b.siteNotesAndAccess != null) SiteContactCard(b, context) }
         parties.forEach { p ->
             PersonCard(p.role.label + if (p.isPrimary) ", Hauptansprechpartner" else "", p.name,
-                listOfNotNull(p.company, p.addressLine, p.note).joinToString("\n").ifEmpty { null }, p.bestPhone, p.email, null, context)
+                listOfNotNull(p.company, p.addressLine).joinToString("\n").ifEmpty { null }, p.bestPhone, p.email, null, context, hint = p.note)
         }
         if (customer == null && parties.isEmpty()) Secondary("Noch keine Beteiligten erfasst.")
         Secondary("Beteiligte pflegt das Büro. Änderungen bitte dort melden.")

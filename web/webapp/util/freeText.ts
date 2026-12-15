@@ -86,6 +86,26 @@ export function freeTextHtml(text: string | null | undefined): string {
 	return out.replace(/\n/g, "<br>");
 }
 
+/**
+ * Kurze Hinweise (z. B. „Wasser im Keller“, „Strom vor Haus“) als einzelne Punkte: eine Zeile je Punkt, Leerzeilen
+ * entfallen, vorangestellte Aufzählungszeichen (-, *, •, ·, –) ebenfalls.
+ */
+export function notePoints(text: string | null | undefined): string[] {
+	if (!text) return [];
+	return text.replace(/\r\n?/g, "\n").split("\n").map((l) => l.trim().replace(/^[-*•·–]\s*/, "").trim()).filter(Boolean);
+}
+
+/**
+ * Hinweise als sicheres HTML für core:HTML: mehrere Zeilen als Aufzählung (ul.eoHintList), eine Zeile als Absatz.
+ * Links, E-Mail-Adressen und Telefonnummern bleiben anklickbar. Leer bei leerem Text.
+ */
+export function notePointsHtml(text: string | null | undefined): string {
+	const points = notePoints(text);
+	if (points.length === 0) return "";
+	if (points.length === 1) return `<p class="eoHintList eoHintSingle">${freeTextHtml(points[0])}</p>`;
+	return `<ul class="eoHintList">${points.map((p) => `<li>${freeTextHtml(p)}</li>`).join("")}</ul>`;
+}
+
 export function isLong(text: string | null | undefined): boolean {
 	if (!text) return false;
 	return text.length > LONG_CHARS || text.split(/\r\n?|\n/).length > LONG_LINES;

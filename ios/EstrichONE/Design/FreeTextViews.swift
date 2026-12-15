@@ -51,6 +51,54 @@ struct FreeTextBlock: View {
     }
 }
 
+/// Kurze Hinweise an einem Kontakt der Bauakte (Hinweise und Zugang, Notiz zum Kunden): abgesetzter Block mit
+/// Überschrift und Symbol, jede Zeile als eigener Punkt. Telefonnummern und Links bleiben antippbar.
+struct HintPointsBlock: View {
+    let title: String
+    let text: String
+    var symbol: String = "info.circle"
+    var tint: Color = Theme.accent
+
+    var body: some View {
+        let points = FreeText.points(text)
+        if !points.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: symbol).foregroundStyle(tint)
+                }
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                            if points.count > 1 {
+                                Circle().fill(Theme.textTertiary).frame(width: 5, height: 5)
+                                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                                    .accessibilityHidden(true)
+                            }
+                            Text(FreeTextLinks.attributed(point))
+                                .font(Typo.subhead)
+                                .foregroundStyle(Theme.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                                .tint(Theme.accent)
+                        }
+                    }
+                }
+            }
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("hintPoints")
+        }
+    }
+}
+
 /// Mehrzeiliger Editor für Freitexte: Überschrift über dem Feld, ausreichend hoch (mindestens vier Zeilen), wächst mit
 /// dem Text, Beispiel als Platzhalter. Für Formulare (`Form`/`List`).
 struct FreeTextEditor: View {

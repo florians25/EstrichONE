@@ -137,6 +137,21 @@ public enum FreeText {
         return notes.contains(access) ? notes : notes + "\n\n" + access
     }
 
+    /// Kurze Hinweise (z. B. „Wasser im Keller“, „Strom vor Haus“) als einzelne Punkte: eine Zeile je Punkt, Leerzeilen und
+    /// vorangestellte Aufzählungszeichen (-, *, •, ·, –) entfallen (wie `notePoints` im Web).
+    public static func points(_ text: String?) -> [String] {
+        guard let text else { return [] }
+        let bullets = CharacterSet(charactersIn: "-*•·–")
+        return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            .split(separator: "\n", omittingEmptySubsequences: true)
+            .map { line -> String in
+                var value = line.trimmingCharacters(in: .whitespaces)
+                if let first = value.unicodeScalars.first, bullets.contains(first) { value = String(value.dropFirst()) }
+                return value.trimmingCharacters(in: .whitespaces)
+            }
+            .filter { !$0.isEmpty }
+    }
+
     /// Lang genug für „Mehr anzeigen“: mehr Zeilen als `lines` oder (bei Fließtext) deutlich mehr als `lines` Zeilen à 45 Zeichen.
     public static func isLong(_ text: String, lines: Int = 6) -> Bool {
         let rows = text.split(separator: "\n", omittingEmptySubsequences: false)

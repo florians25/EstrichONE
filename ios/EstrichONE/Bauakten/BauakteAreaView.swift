@@ -609,6 +609,10 @@ struct BauakteAreaView: View {
                     CustomerSummary(contact: customer, showsActions: false)
                 }
                 contactActions(phone: customer.phone, email: customer.email, address: customer.addressLine)
+                if let notes = customer.notes, !FreeText.points(notes).isEmpty {
+                    HintPointsBlock(title: "Notiz zum Kunden", text: notes, symbol: "note.text")
+                        .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
+                }
             } else {
                 EmptyStateView(symbol: "person.crop.circle.badge.plus", title: "Kein Kunde zugeordnet",
                                message: "Der Kunde wird mit der Bauakte übertragen und im Büro verknüpft.",
@@ -631,6 +635,11 @@ struct BauakteAreaView: View {
                             .buttonStyle(IconButtonStyle())
                     }
                 }
+            }
+            // Hinweise und Zugang der Baustelle (z. B. Wasser, Strom, Mischplatz) beim Ansprechpartner vor Ort, je Zeile ein Punkt.
+            if let notes = bauakte.siteNotesAndAccess, !FreeText.points(notes).isEmpty {
+                HintPointsBlock(title: "Hinweise und Zugang", text: notes, symbol: "info.circle")
+                    .listRowInsets(EdgeInsets(top: Space.s, leading: Space.s, bottom: Space.s, trailing: Space.s))
             }
         } header: {
             Text("Vor Ort")

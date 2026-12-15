@@ -1,6 +1,9 @@
 package de.estrichone.android.ui
 
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Close
@@ -762,21 +765,30 @@ private fun ContactsArea(id: String) {
             customer?.let { c ->
                 item {
                     PersonCard("Bauherr/Kunde", c.name, listOfNotNull(c.customerNumber, c.addressLine).joinToString(", "), c.phone, c.email,
-                        onOpen = { nav.push(Route.Customer(c.id)) }, context = context)
+                        onOpen = { nav.push(Route.Customer(c.id)) }, context = context, hintTitle = "Notiz zum Kunden", hint = c.notes)
                 }
             }
-            bauakte?.siteContactName?.let { name -> item { PersonCard("Ansprechpartner vor Ort", name, null, bauakte.siteContactPhone, null, null, context) } }
+            bauakte?.let { b -> if (b.siteContactName != null || b.siteNotesAndAccess != null) item { SiteContactCard(b, context) } }
             items(parties, key = { it.id }) { p ->
                 PersonCard(p.role.label + if (p.isPrimary) ", Hauptansprechpartner" else "", p.name,
-                    listOfNotNull(p.company, p.addressLine, p.note).joinToString("\n").ifEmpty { null }, p.bestPhone, p.email, null, context)
+                    listOfNotNull(p.company, p.addressLine).joinToString("\n").ifEmpty { null }, p.bestPhone, p.email, null, context, hint = p.note)
             }
             if (customer == null && parties.isEmpty()) item { EmptyState(Icons.Outlined.Contacts, "Keine Kontakte", "Beteiligte pflegt das Büro.") }
         }
     }
 }
 
+/** Ansprechpartner vor Ort mit den Hinweisen und dem Zugang der Baustelle (Wasser, Strom, Mischplatz …) als Punkte. */
 @Composable
-internal fun PersonCard(role: String, name: String, detail: String?, phone: String?, email: String?, onOpen: (() -> Unit)?, context: android.content.Context) {
+internal fun SiteContactCard(b: de.estrichone.core.Bauakte, context: android.content.Context) {
+    PersonCard("Ansprechpartner vor Ort", b.siteContactName ?: "Baustelle", if (b.siteContactName == null) b.addressLine else null,
+        b.siteContactPhone, null, null, context, hintTitle = de.estrichone.core.FreeText.SITE_NOTES_LABEL, hint = b.siteNotesAndAccess,
+        hintIcon = Icons.Outlined.Info)
+}
+
+@Composable
+internal fun PersonCard(role: String, name: String, detail: String?, phone: String?, email: String?, onOpen: (() -> Unit)?, context: android.content.Context,
+    hintTitle: String = "Notiz", hint: String? = null, hintIcon: androidx.compose.ui.graphics.vector.ImageVector = Icons.AutoMirrored.Outlined.StickyNote2) {
     SectionCard(Modifier.then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier), padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(de.estrichone.core.initials(name))
@@ -788,6 +800,44 @@ internal fun PersonCard(role: String, name: String, detail: String?, phone: Stri
             }
             if (email != null) IconButton(onClick = { Links.mail(context, email) }) { Icon(Icons.Filled.Email, "E-Mail an $name") }
             if (phone != null) CircleAction(Icons.Filled.Phone, "$name anrufen", { Links.call(context, phone) })
+        }
+        HintPoints(hintTitle, hint, hintIcon, Modifier.padding(top = 12.dp))
+    }
+}
+
+/**
+ * Kurze Hinweise an einem Kontakt (Hinweise und Zugang, Notiz): abgesetzter Block mit Überschrift und Symbol, jede Zeile
+ * als eigener Punkt; Telefonnummern, Links und E-Mail-Adressen bleiben antippbar.
+ */
+@Composable
+internal fun HintPoints(title: String, text: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
+    val points = remember(text) { de.estrichone.core.FreeText.points(text) }
+    if (points.isEmpty()) return
+    val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
+    Column(modifier.fillMaxWidth().background(tones.infoSoft, RoundedCornerShape(12.dp)).padding(12.dp).testTag("hintPoints"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { heading() }) {
+            Icon(icon, null, tint = tones.info, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
+        }
+        points.forEach { point ->
+            val line = remember(point, linkStyle) {
+                androidx.compose.ui.text.buildAnnotatedString {
+                    de.estrichone.core.FreeText.segments(point).forEach { part ->
+                        val target = part.target
+                        if (target == null) append(part.text)
+                        else withLink(androidx.compose.ui.text.LinkAnnotation.Url(target, linkStyle)) { append(part.text) }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                if (points.size > 1) {
+                    Box(Modifier.padding(top = 8.dp, end = 10.dp).size(5.dp).background(tones.textTertiary, CircleShape))
+                }
+                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
         }
     }
 }

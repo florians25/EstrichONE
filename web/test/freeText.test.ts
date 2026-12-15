@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freeTextBlocks, freeTextHtml, isLong, telHref } from '../webapp/util/freeText';
+import { freeTextBlocks, freeTextHtml, isLong, notePoints, notePointsHtml, telHref } from '../webapp/util/freeText';
 import { viewGroups, type FormSchema } from '../webapp/util/formSchema';
 import { chatTeamsUrl, filesViaTeams, FILES_VIA_TEAMS_TEXT } from '../webapp/util/teams';
 
@@ -91,5 +91,19 @@ describe('Dateien und Fotos über Microsoft Teams', () => {
     expect(chatTeamsUrl(status, { teamsWebUrl: 'https://teams.microsoft.com/l/chat/19%3a1/0' })).toBe('https://teams.microsoft.com/l/chat/19%3a1/0');
     expect(chatTeamsUrl({ teamsAvailable: false, teamsWebUrl: null })).toBe('');
     expect(chatTeamsUrl(status, { teamsWebUrl: 'https://boese.example.com' })).toBe('');
+  });
+});
+
+describe('Hinweise als Punkte (Kontaktkarten)', () => {
+  it('eine Zeile je Punkt, ohne Leerzeilen und Aufzählungszeichen', () => {
+    expect(notePoints('Wasser im Keller\r\n\n- Strom vor Haus\n  • Mischplatz vor Garage  ')).toEqual(['Wasser im Keller', 'Strom vor Haus', 'Mischplatz vor Garage']);
+    expect(notePoints('  \n ')).toEqual([]);
+    expect(notePoints(null)).toEqual([]);
+  });
+
+  it('mehrere Zeilen als Liste, eine Zeile als Absatz, sicher escapt und mit Telefonlink', () => {
+    expect(notePointsHtml('Wasser im Keller\nStrom <vor> Haus')).toBe('<ul class="eoHintList"><li>Wasser im Keller</li><li>Strom &lt;vor&gt; Haus</li></ul>');
+    expect(notePointsHtml('Schlüssel bei Frau Muster 0171 2233445')).toBe('<p class="eoHintList eoHintSingle">Schlüssel bei Frau Muster <a href="tel:01712233445">0171 2233445</a></p>');
+    expect(notePointsHtml('')).toBe('');
   });
 });
