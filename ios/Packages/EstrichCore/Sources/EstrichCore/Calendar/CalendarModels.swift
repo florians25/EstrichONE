@@ -139,7 +139,7 @@ public struct CalendarLayer: Codable, Equatable, Identifiable, Sendable {
 
 /// Eintrag einer Ebene: Einsatz der Baustellenplanung oder Abwesenheit (`CalendarOverlayItem`). Einsätze mit `editable`
 /// lassen sich mit Planungsrecht im Kalender verschieben (über die Outbox der Planung).
-public struct CalendarOverlayItem: Codable, Equatable, Sendable {
+public struct CalendarOverlayItem: Codable, Equatable, Sendable, Identifiable {
     /// `planning` oder `absences`.
     public let layer: String
     public let id: UUID
