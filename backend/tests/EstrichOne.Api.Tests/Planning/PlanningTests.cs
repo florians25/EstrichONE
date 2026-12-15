@@ -102,7 +102,7 @@ public sealed class PlanningTests(PostgresFixture postgres) : IAsyncLifetime
 
         var week = await office.GetFromJsonAsync<PlanningRange>("/api/v1/planning/range?from=2026-11-02&to=2026-11-08", TestJson.Options, Ct);
         week!.Assignments.Count.ShouldBe(3);
-        week.Absences.ShouldHaveSingleItem().Kind.ShouldBe(AbsenceKind.Vacation);
+        week.Absences.ShouldHaveSingleItem().Masked.ShouldBeTrue();
 
         using var worker = _factory.CreateClient();
         worker.WithToken((await worker.LoginOkAsync("anna")).AccessToken);

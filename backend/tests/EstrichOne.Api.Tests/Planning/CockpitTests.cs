@@ -96,7 +96,7 @@ public sealed class CockpitTests(PostgresFixture postgres) : IAsyncLifetime
         cell.CapacityMinutes.ShouldBe(CockpitService.DayMinutes);
         cell.AvailableMembers.ShouldBe(1);
         cell.Vehicles.ShouldHaveSingleItem().Name.ShouldBe("Sprinter 1");
-        cell.Warnings.ShouldContain("Anna Kraus: Urlaub.");
+        cell.Warnings.ShouldContain("Anna Kraus: Abwesend.", "Ohne „Abwesenheitsgründe sehen“ ohne Art.");
 
         // Fahrtreihenfolge umdrehen, EFH zuerst um 06:30.
         var plan = await SendAsync<DayPlan>(office, HttpMethod.Put, $"/api/v1/planning/crews/{nord}/days/{Day}/order",

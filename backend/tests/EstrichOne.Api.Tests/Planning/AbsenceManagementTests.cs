@@ -460,12 +460,13 @@ public sealed class AbsenceManagementTests(PostgresFixture postgres) : IAsyncLif
 
         var plan = await SendAsync<VacationPlan>(office, HttpMethod.Get, $"/api/v1/hr/vacation-plan?from={sickDay:yyyy-MM-dd}&to={sickDay:yyyy-MM-dd}");
         var entry = plan.Rows.Single(r => r.UserId == anna.Id).Entries.ShouldHaveSingleItem();
-        entry.TypeId.ShouldBe(StandardAbsenceTypes.Other);
+        entry.TypeId.ShouldBeNull();
         entry.Kind.ShouldBe(AbsenceKind.Other);
+        entry.Masked.ShouldBeTrue();
         var hrPlan = await SendAsync<VacationPlan>(admin, HttpMethod.Get, $"/api/v1/hr/vacation-plan?from={sickDay:yyyy-MM-dd}&to={sickDay:yyyy-MM-dd}");
         hrPlan.Rows.Single(r => r.UserId == anna.Id).Entries.ShouldHaveSingleItem().TypeId.ShouldBe(StandardAbsenceTypes.ChildSick);
         (await SendAsync<List<VacationAccountRow>>(office, HttpMethod.Get, $"/api/v1/hr/vacation-accounts?year={year}")).Single(a => a.EmployeeId == employee.Id)
-            .Vacation.ByType.ShouldNotBeNull().ShouldNotContain(t => t.TypeId == StandardAbsenceTypes.ChildSick);
+            .Vacation.ByType.ShouldBeNull();
 
         // Eigene Art anlegen, Standardart umbenennen; Krankheitsarten nie beantragbar.
         var custom = await SendAsync<AbsenceTypeView>(admin, HttpMethod.Put, $"/api/v1/hr/absence-types/{Guid.CreateVersion7()}", new

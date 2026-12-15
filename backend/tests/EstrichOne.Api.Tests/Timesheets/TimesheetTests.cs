@@ -262,7 +262,7 @@ public sealed class TimesheetTests(PostgresFixture postgres) : IAsyncLifetime
         {
             userId = anna, from = $"{Year}-05-28", to = $"{Year}-05-28", typeId = StandardAbsenceTypes.SickCertified,
         });
-        (await office.DeleteAsync($"/api/v1/planning/absences/{_vacationId}", Ct)).EnsureSuccessStatusCode();
+        (await admin.DeleteAsync($"/api/v1/planning/absences/{_vacationId}", Ct)).EnsureSuccessStatusCode();
 
         // Mit der Art „Krank mit AU“ gilt die AU als vorhanden (keine Warnung „AU fehlt“), „Krankheit“ ohne Nachweis nicht.
         var notes = await SendAsync<List<JsonNode>>(admin, HttpMethod.Get, $"/api/v1/hr/sick-notes?year={Year}");

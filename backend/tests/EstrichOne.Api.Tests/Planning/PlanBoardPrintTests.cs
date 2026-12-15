@@ -209,8 +209,10 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
 
         var persons = await PdfAsync(office, "/api/v1/planning/print.pdf?mode=week&from=2026-12-07&rows=people", "r117-plantafel-personen");
         var personText = PdfText.Of(persons);
-        personText.ShouldContain("Urlaub");
-        personText.ShouldContain("Berufsschule");
+        // Das Büro hat „Abwesenheitsgründe sehen“ nicht: Abwesenheiten erscheinen nur neutral.
+        personText.ShouldContain("Abwesend");
+        personText.ShouldNotContain("Urlaub");
+        personText.ShouldNotContain("Berufsschule");
         personText.ShouldContain("Tanne, Nina");
         PlanBoardAssert.Grid(persons, "r117-plantafel-personen", "Mitarbeiter", ["Mo", "07.12."]);
 
