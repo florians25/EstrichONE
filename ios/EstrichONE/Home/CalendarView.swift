@@ -775,8 +775,8 @@ struct CalendarView: View {
             var draft = CalendarEventDraft(editing: detail, occurrence: occurrence, scope: scope, calendar: calendar)
             draft.start = start
             draft.end = end
-            do {
-                try await agenda.save(draft)
+            do throws(CalendarDraftError) {
+                _ = try await agenda.save(draft)
                 if !isUndo, !occurrence.isRecurring {
                     withAnimation(.snappy) {
                         undo = CalendarUndo(text: "Termin verschoben auf \(start.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") {
