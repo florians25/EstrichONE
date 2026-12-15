@@ -234,15 +234,19 @@ public sealed class PlanBoardPrintTests(PostgresFixture postgres) : IAsyncLifeti
 
         dayText.ShouldNotContain("Legende");
 
-        // Wochenplan als Zeitstrahl: je Tag eine Seite (A4 hoch) und die Wochenübersicht; ungültige Tage und Stunden werden abgewiesen.
+        // Wochenplan als Zeitstrahl: je Tag eine Seite (A4 hoch), dreistellige Seitenzahlen; ungültige Tage und Stunden werden abgewiesen.
         var timeline = await PdfAsync(office, "/api/v1/planning/timeline.pdf?from=2026-12-09&days=5&group=crews", "r137-wochenplan-api");
         using (var document = PdfDocument.Open(timeline))
         {
-            // Viele Personen: ein Tag darf auf eine Folgeseite laufen (Tabellenkopf und Besetzung wiederholen sich).
-            document.NumberOfPages.ShouldBeGreaterThanOrEqualTo(6);
+            // Viele Personen: ein Tag darf auf eine Folgeseite laufen (der Tabellenkopf wiederholt sich).
+            document.NumberOfPages.ShouldBeGreaterThanOrEqualTo(5);
             document.GetPage(1).Height.ShouldBeGreaterThan(document.GetPage(1).Width);
-            document.GetPage(1).Text.ShouldContain("Wochenplan");
-            document.GetPage(document.NumberOfPages).Text.ShouldContain("Wochenübersicht");
+            var first = string.Join(' ', document.GetPage(1).GetWords().Select(w => w.Text));
+            first.ShouldContain("Wochenplan");
+            first.ShouldContain($"Seite 001 von {document.NumberOfPages:000}");
+            first.ShouldContain("Gesamtbetrieb");
+            first.ShouldContain("Mo 07.12.2026");
+            string.Join(' ', document.GetPage(document.NumberOfPages).GetWords().Select(w => w.Text)).ShouldContain("Plan-Std./Woche");
         }
 
         using (var invalid = await office.GetAsync(new Uri("/api/v1/planning/timeline.pdf?days=3", UriKind.Relative), Ct))

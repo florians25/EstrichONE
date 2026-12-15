@@ -10,7 +10,7 @@ namespace EstrichOne.Api.Infrastructure.Pdf;
 /// <summary>Firmendaten für Kopf- und Fußzeile (aus dem Organisationsmodul übergeben).</summary>
 public sealed record PdfCompany(string Name, string? Street, string? PostalCode, string? City, string? Phone, string? Email, string? Website)
 {
-    /// <summary>Firmenlogo aus den Einstellungen (vorbereitet, PNG). Ohne Logo steht der Firmenname als Text im Kopf, nie ein anderes Logo.</summary>
+    /// <summary>Firmenlogo aus den Einstellungen (vorbereitet, PNG). Die PDF-Formulare zeigen kein Logo, sondern den Firmennamen fett im Kopf.</summary>
     public PdfImage? Logo { get; init; }
 
     /// <summary>Hinweis „Erstellt mit EstrichONE“ als kleiner Text in der Fußzeile (kein Logo).</summary>
@@ -21,9 +21,6 @@ public sealed record PdfCompany(string Name, string? Street, string? PostalCode,
 
     /// <summary>Zusätzliche Zeile in der Fußzeile (z. B. Bankverbindung, Registergericht).</summary>
     public string? FooterText { get; init; }
-
-    /// <summary>Firmenlogo auf Seite 1 rechts statt links.</summary>
-    public bool LogoRight { get; init; }
 
     /// <summary>Absenderzeile über der Anschrift (Briefe, Bestellungen).</summary>
     public bool ShowSenderLine { get; init; } = true;
@@ -61,7 +58,7 @@ public sealed record PdfCompany(string Name, string? Street, string? PostalCode,
 public sealed record PdfSignature(string Heading, string Caption, bool Stamp = false, byte[]? Image = null, string? Note = null);
 
 /// <summary>
-/// Gemeinsames Layout aller PDF-Ausdrucke (MigraDoc, MIT) im Stil eines ERP-Belegs: Firmenlogo links oben mit durchgehender Linie darunter,
+/// Gemeinsames Layout aller PDF-Ausdrucke (MigraDoc, MIT) im Stil eines ERP-Belegs: Firmenname fett links oben mit durchgehender Linie darunter (kein Logo),
 /// Belegtitel groß und kräftig rechts mit Informationsblock (Bezeichnung klein, Wert darunter oder daneben), Positionstabellen mit
 /// Linie über und unter dem Kopf und am Ende, Falz- und Lochmarken im Hochformat, schlichte Fußzeile mit Firmendaten und „Seite x von y“.
 /// Schrift: zentral <see cref="Font"/> (IBM Plex Sans, eingebettet, SIL OFL 1.1) für alle Ausdrucke; <see cref="Mono"/> (IBM Plex Mono, dieselbe
@@ -174,7 +171,7 @@ public static class PdfReport
         setup.RightMargin = Unit.FromCentimeter(landscape ? 1.5 : 2.0);
         setup.HeaderDistance = Unit.FromCentimeter(HeaderDistance);
         setup.FooterDistance = Unit.FromCentimeter(landscape ? 0.5 : 0.7);
-        Decorate(section, company, title, Usable(section), 1.25);
+        Decorate(section, company, title, Usable(section));
         return (document, section);
     }
 
@@ -190,18 +187,18 @@ public static class PdfReport
     }
 
     /// <summary>
-    /// Kopf- und Fußzeilen aller Ausdrucke: auf Seite 1 das Firmenlogo links oben (ohne Logo der Firmenname als Text) mit durchgehender Linie
-    /// darunter; Folgeseiten ohne Logo mit ruhiger Kopfzeile (Belegtitel links, „Seite x von y“ rechts, feine Linie auf derselben Höhe); im
+    /// Kopf- und Fußzeilen aller Ausdrucke: auf Seite 1 der Firmenname fett links oben (kein Logo) mit durchgehender Linie
+    /// darunter; Folgeseiten mit ruhiger Kopfzeile (Belegtitel links, „Seite x von y“ rechts, feine Linie auf derselben Höhe); im
     /// Hochformat Falz- und Lochmarken; Fußzeile mit Firmendaten in Spalten, auf Seite 1 mit „Seite x von y“. Breiten in cm.
     /// </summary>
-    public static void Decorate(Section section, PdfCompany company, string documentTitle, double usable, double logoHeight)
+    public static void Decorate(Section section, PdfCompany company, string documentTitle, double usable)
     {
         section.PageSetup.DifferentFirstPageHeaderFooter = true;
         section.Headers.FirstPage.Elements.Clear();
         section.Headers.Primary.Elements.Clear();
         var height = section.PageSetup.Orientation == Orientation.Landscape ? LandscapeHeaderHeight : HeaderHeight;
-        AddHeader(section.Headers.FirstPage, company, null, usable, logoHeight, height);
-        AddHeader(section.Headers.Primary, company, documentTitle, usable, logoHeight, height);
+        AddHeader(section.Headers.FirstPage, company, null, usable, height);
+        AddHeader(section.Headers.Primary, company, documentTitle, usable, height);
         if (section.PageSetup.Orientation != Orientation.Landscape)
         {
             AddMarks(section.Headers.FirstPage);
@@ -215,186 +212,10 @@ public static class PdfReport
     }
 
     /// <summary>
-    /// Kopf und Fuß im Stil eines ERP-Lieferscheins (Hochformat, z. B. Bauakte). Seite 1: links Firmenlogo oder Firmenname, rechts der
-    /// Dokumenttitel und darunter Nummer, Datum und „Seite x von y“ mit fester Bezeichnungsbreite, darunter eine durchgehende Linie. Folgeseiten
-    /// ohne Logo mit ruhiger Kopfzeile: links Dokumenttitel und die erste Angabe (Nummer), rechts die übrigen Angaben und „Seite x von y“ an
-    /// derselben Stelle wie auf Seite 1, darunter eine feine Linie. Fußzeile mit Firmendaten in bis zu vier Spalten. Schriftgrößen: Titel 15 pt,
-    /// Werte 8,5 pt, Bezeichnungen 7,5 pt (grau).
-    /// </summary>
-    public static void DecorateSheet(Section section, PdfCompany company, string title, IReadOnlyList<(string Label, string Value)> info)
-    {
-        var usable = Usable(section);
-        var setup = section.PageSetup;
-        setup.DifferentFirstPageHeaderFooter = true;
-        setup.TopMargin = Unit.FromCentimeter(HeaderDistance + 2.8);
-        section.Headers.FirstPage.Elements.Clear();
-        section.Headers.Primary.Elements.Clear();
-        section.Footers.FirstPage.Elements.Clear();
-        section.Footers.Primary.Elements.Clear();
-
-        SheetFirstHeader(section.Headers.FirstPage, company, title, info, usable);
-        SheetFollowHeader(section.Headers.Primary, company.LogoRight, title, info, usable);
-        AddMarks(section.Headers.FirstPage);
-        AddMarks(section.Headers.Primary);
-        // Nur die drei Schriftgrößen des Berichts: Fußzeile in 7,5 pt wie die Bezeichnungen.
-        Letterhead(section.Footers.FirstPage, company, usable, null, size: 7.5);
-        Letterhead(section.Footers.Primary, company, usable, null, size: 7.5);
-    }
-
-    private const double SheetLabelWidth = 2.6;
-    private const double SheetValueWidth = 3.4;
-
-    /// <summary>Spalten des Kopfes: freie Spalte (Logo, Titel), Bezeichnung und Wert; mit Logo rechts steht der Informationsblock links.</summary>
-    private readonly record struct SheetColumns(int Free, int Label, int Value)
-    {
-        public static SheetColumns For(bool logoRight) => logoRight ? new(2, 0, 1) : new(0, 1, 2);
-    }
-
-    /// <summary>Informationsblock: Tabelle mit freier Spalte und Bezeichnung und Wert (feste Breiten); die freie Spalte steht auf der Seite des Logos.</summary>
-    private static Table SheetTable(HeaderFooter header, double usable, bool logoRight)
-    {
-        var table = header.AddTable();
-        table.Borders.Visible = false;
-        table.LeftPadding = 0;
-        table.RightPadding = 0;
-        table.TopPadding = Unit.FromPoint(0.5);
-        table.BottomPadding = Unit.FromPoint(0.5);
-        var free = usable - SheetLabelWidth - SheetValueWidth;
-        foreach (var width in logoRight ? new[] { SheetLabelWidth, SheetValueWidth, free } : [free, SheetLabelWidth, SheetValueWidth])
-        {
-            table.AddColumn(Unit.FromCentimeter(width));
-        }
-
-        return table;
-    }
-
-    /// <summary>Zeile des Informationsblocks; ohne Wert bei „Seite“ die laufende Seitenzahl.</summary>
-    private static Row SheetInfo(Table table, SheetColumns at, string label, string value)
-    {
-        var row = table.AddRow();
-        var caption = row.Cells[at.Label].AddParagraph(label);
-        caption.Format.Font.Name = Font;
-        caption.Format.Font.Size = 7.5;
-        caption.Format.Font.Color = Muted;
-        caption.Format.SpaceAfter = 0;
-        caption.Format.LineSpacingRule = LineSpacingRule.Single;
-        row.Cells[at.Label].VerticalAlignment = VerticalAlignment.Center;
-        var text = row.Cells[at.Value].AddParagraph();
-        text.Format.Font.Size = 8.5;
-        text.Format.SpaceAfter = 0;
-        text.Format.LineSpacingRule = LineSpacingRule.Single;
-        if (label == "Seite" && value.Length == 0)
-        {
-            text.AddPageField();
-            text.AddText(" von ");
-            text.AddNumPagesField();
-        }
-        else
-        {
-            text.AddText(value);
-        }
-
-        return row;
-    }
-
-    /// <summary>Linie unter dem Kopf über die ganze Breite (an der letzten Zeile).</summary>
-    private static void SheetRule(Table table, double width)
-    {
-        var last = table.Rows[table.Rows.Count - 1];
-        last.BottomPadding = Unit.FromPoint(4);
-        for (var c = 0; c < table.Columns.Count; c++)
-        {
-            last.Cells[c].Borders.Bottom.Width = width;
-            last.Cells[c].Borders.Bottom.Color = Text;
-        }
-    }
-
-    /// <summary>
-    /// Kopf von Seite 1: Logo über die ganze Höhe (unten bündig), daneben Titel und Informationsblock mit Seitenzahl. Standard: Logo links,
-    /// Block rechts; mit „Logo rechts“ (Briefbogen) umgekehrt.
-    /// </summary>
-    private static void SheetFirstHeader(HeaderFooter header, PdfCompany company, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
-    {
-        var at = SheetColumns.For(company.LogoRight);
-        var table = SheetTable(header, usable, company.LogoRight);
-        var titleRow = table.AddRow();
-        titleRow.BottomPadding = Unit.FromPoint(3);
-        var heading = titleRow.Cells[at.Label].AddParagraph(title);
-        titleRow.Cells[at.Label].MergeRight = 1;
-        heading.Format.Font.Name = Font;
-        heading.Format.Font.Size = SheetTitle;
-        heading.Format.Font.Bold = true;
-        heading.Format.SpaceAfter = 0;
-        heading.Format.LineSpacingRule = LineSpacingRule.Single;
-
-        var lines = info.Append(("Seite", string.Empty)).ToList();
-        foreach (var (label, value) in lines)
-        {
-            SheetInfo(table, at, label, value);
-        }
-
-        // Firmenlogo über die ganze Höhe, unten bündig; die Spalte hält Abstand zum Informationsblock.
-        var brand = titleRow.Cells[at.Free];
-        brand.MergeDown = lines.Count;
-        brand.VerticalAlignment = VerticalAlignment.Bottom;
-        var logo = brand.AddParagraph();
-        logo.Format.SpaceAfter = 0;
-        logo.Format.Alignment = company.LogoRight ? ParagraphAlignment.Right : ParagraphAlignment.Left;
-        var room = usable - SheetLabelWidth - SheetValueWidth - 0.5;
-        if (company.Logo is { } image)
-        {
-            PdfImages.Add(logo, image, Math.Min(6.0, room), 1.25);
-        }
-        else
-        {
-            logo.AddFormattedText(Breakable(company.Name, room), new Font { Name = Font, Size = SheetTitle, Bold = true, Color = Accent(company) });
-        }
-
-        SheetRule(table, 0.6);
-        brand.Borders.Bottom.Width = 0.6;
-        brand.Borders.Bottom.Color = Text;
-    }
-
-    /// <summary>
-    /// Kopf der Folgeseiten ohne Logo: links der Dokumenttitel kräftig (15 pt wie auf Seite 1), rechts der Informationsblock mit „Seite x von y“ an derselben Stelle wie auf
-    /// Seite 1, darunter eine feine Linie auf derselben Höhe wie auf Seite 1 (oben eine leere Zeile anstelle des großen Titels).
-    /// </summary>
-    private static void SheetFollowHeader(HeaderFooter header, bool logoRight, string title, IReadOnlyList<(string Label, string Value)> info, double usable)
-    {
-        var at = SheetColumns.For(logoRight);
-        var table = SheetTable(header, usable, logoRight);
-        var spacer = table.AddRow();
-        spacer.Height = Unit.FromPoint(FirstTitleRow);
-        spacer.HeightRule = RowHeightRule.Exactly;
-        foreach (var (label, value) in info.Append(("Seite", string.Empty)))
-        {
-            SheetInfo(table, at, label, value);
-        }
-
-        var left = table.Rows[1].Cells[at.Free];
-        left.MergeDown = table.Rows.Count - 2;
-        left.VerticalAlignment = VerticalAlignment.Bottom;
-        var heading = left.AddParagraph(Breakable(title, usable - SheetLabelWidth - SheetValueWidth - 0.5));
-        heading.Format.Font.Name = Font;
-        heading.Format.Font.Size = SheetTitle;
-        heading.Format.Font.Bold = true;
-        heading.Format.SpaceAfter = Unit.FromPoint(1);
-        heading.Format.Alignment = logoRight ? ParagraphAlignment.Right : ParagraphAlignment.Left;
-        heading.Format.LineSpacingRule = LineSpacingRule.Single;
-        SheetRule(table, 0.6);
-    }
-
-    /// <summary>Höhe der Titelzeile im Kopf von Seite 1 in Punkt (15 pt Titel, Abstände), für die Leerzeile der Folgeseiten.</summary>
-    private const double FirstTitleRow = 22.5;
-
-    /// <summary>Schriftgröße des Dokumenttitels im Kopf (wie <see cref="PdfForm.Large"/>).</summary>
-    private const double SheetTitle = PdfForm.Large;
-
-    /// <summary>
-    /// Kopf einer Seite: Seite 1 mit Firmenlogo (ohne Logo der Firmenname), Folgeseiten (<paramref name="title"/> gesetzt) ohne Logo mit dem
+    /// Kopf einer Seite: Seite 1 mit dem Firmennamen fett, Folgeseiten (<paramref name="title"/> gesetzt) mit dem
     /// Belegtitel links und „Seite x von y“ rechts. Die Linie steht auf allen Seiten auf derselben Höhe.
     /// </summary>
-    private static void AddHeader(HeaderFooter header, PdfCompany company, string? title, double usable, double logoHeight, double height)
+    private static void AddHeader(HeaderFooter header, PdfCompany company, string? title, double usable, double height)
     {
         var table = header.AddTable();
         table.Borders.Visible = false;
@@ -411,19 +232,10 @@ public static class PdfReport
         row.Borders.Bottom.Color = Text;
         if (title is null)
         {
-            // Logo links (Standard) oder rechts oben wie im Briefbogen.
-            var logo = row.Cells[company.LogoRight ? 1 : 0].AddParagraph();
-            logo.Format.SpaceAfter = 0;
-            logo.Format.Alignment = company.LogoRight ? ParagraphAlignment.Right : ParagraphAlignment.Left;
-            if (company.Logo is { } image)
-            {
-                PdfImages.Add(logo, image, Math.Min(6.0, usable * 0.4), Math.Min(logoHeight, height - 0.25));
-            }
-            else
-            {
-                logo.AddFormattedText(company.Name, new Font { Name = Font, Size = 16, Bold = true, Color = Accent(company) });
-            }
-
+            // Seite 1: Firmenname fett statt Logo.
+            var name = row.Cells[0].AddParagraph();
+            name.Format.SpaceAfter = 0;
+            name.AddFormattedText(company.Name, new Font { Name = Font, Size = 16, Bold = true, Color = Text });
             return;
         }
 
@@ -1081,7 +893,10 @@ public static class PdfReport
         }
     }
 
-    public static byte[] Render(Document document)
+    public static byte[] Render(Document document) => Render(document, null);
+
+    /// <summary>PDF erzeugen; <paramref name="finish"/> bearbeitet die fertigen Seiten vor dem Speichern (z. B. Seitenzahlen eigener Form).</summary>
+    public static byte[] Render(Document document, Action<PdfSharp.Pdf.PdfDocument>? finish)
     {
         EnsureFonts();
         Finish(document);
@@ -1089,6 +904,7 @@ public static class PdfReport
         {
             var renderer = new PdfDocumentRenderer { Document = document };
             renderer.RenderDocument();
+            finish?.Invoke(renderer.PdfDocument);
             using var stream = new MemoryStream();
             renderer.PdfDocument.Save(stream, false);
             return stream.ToArray();

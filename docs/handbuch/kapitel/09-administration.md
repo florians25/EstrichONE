@@ -291,7 +291,7 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
 | **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer (ab Werk **Systemeinstellung folgen** mit Quartz hell oder dunkel; Horizon und alle übrigen Themes wählbar, eigene Auswahl der Benutzer bleibt erhalten), Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
-| **PDF-Layout** | Firmenlogo im Kopf von Seite 1, Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Logo rechts oben, Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN, BIC, Registergericht, Registernummer und Geschäftsführung |
+| **PDF-Layout** | Hinweis „Erstellt mit EstrichONE“ in der Fußzeile (Text, ausgeschaltet), Akzentfarbe, zusätzliche Fußzeile (z. B. Registergericht), Fotos je Zeile. Unter **Briefbogen**: Absenderzeile über der Anschrift (ein), Telefax, USt-IdNr., Steuernummer, Bank, IBAN, BIC, Registergericht, Registernummer und Geschäftsführung |
 | **Speicher** | Speicherschonende Ablage von Fotos und PDFs, Belegung, Nachverdichten |
 | **Module** | Alle Fachmodule (Planung, Material, Personal, Urlaub, Anrufe, Protokolle, Abnahmen, Aufgaben, Mängel, Helpdesk, Chat …) ein- und ausschalten; Materialstamm trotz Lexware Office zeigen |
 | **Weitere Bereiche** | Sprungziele zu Sicherung, Backup-Zielen, Archiv, E-Mail und Protokoll |
@@ -309,15 +309,15 @@ Ermittlung ausgeschaltet, bleiben vorhandene Standorte erhalten und neue setzen 
 zusätzlich die Servereinstellungen `EstrichOne:Geocoding:MinIntervalMs` (Mindestabstand der Anfragen in Millisekunden,
 ab Werk 1100; nur für eigene Dienste verringern) und `EstrichOne:Geocoding:BatchSize` (Bauakten je Durchlauf, ab Werk 25).
 
-**Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Protokolle, Stundenzettel, Listen, Bestellung und Schreiben) tragen
-das Firmenlogo nur auf Seite 1. Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Kopf, Fußzeile
-und Tabellen folgen dem ERP-Stil (siehe unten). Die Einstellung **Logo rechts oben** wirkt auf diese Formulare nicht; das
-Logo steht im Belegkopf immer links.
+**Briefbogen.** Alle Ausdrucke (Bauakte, Berichte, Protokolle, Stundenzettel, Listen, Bestellung und Schreiben) zeigen
+kein Firmenlogo: im Kopf von Seite 1 steht der Firmenname fett mit Anschrift und Telefon, ohne E-Mail-Adresse und Website.
+Ab Seite 2 steht eine schmale Kopfzeile mit Belegtitel und „Seite x von y“. Kopf, Fußzeile und Tabellen folgen dem
+ERP-Stil (siehe unten).
 
 **Formulare im ERP-Stil.** Bauakte-PDF, Anlageprotokoll, Erstbegehungsprotokoll, Bautagebuch-Bericht,
-Behinderungsprotokoll, Stundenzettel und Lohnunterlagen, Tankliste, Notfallblatt, Bestätigungsnachweis, Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung
-und die Briefe an Externe verwenden die Formularschrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten und
-Ränder von 12 mm. Ihre Fußzeile steht im Satzspiegel des Inhalts unter einer dünnen Linie: links die Angaben aus den
+Behinderungsprotokoll, Stundenzettel und Lohnunterlagen, Tankliste, Notfallblatt, Bestätigungsnachweis, Materialliste, Kommissionierliste, Bestellung, Abnahmeprotokoll, Tageseinteilung,
+Plantafel und Arbeitsplan, „Wer fährt wohin“, Teamkalender, Urlaubskonten und die Briefe an Externe verwenden die Formularschrift Liberation Sans, dünne schwarze Rahmen, graue Titelleisten und
+Ränder von 12 mm. Der Wochenplan als Zeitstrahl ist bewusst schlicht schwarz auf weiß gehalten (siehe Planung). Ihre Fußzeile steht im Satzspiegel des Inhalts unter einer dünnen Linie: links die Angaben aus den
 Stammdaten (Firmenname fett mit Anschrift, Kontakt, Steuerdaten, Bankverbindung, **Handelsregister** und
 **Geschäftsführung**), rechts bündig das Druckdatum und ab Seite 2 „Seite x von y“. Nicht hinterlegte Angaben entfallen.
 

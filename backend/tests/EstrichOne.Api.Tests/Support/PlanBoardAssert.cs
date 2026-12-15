@@ -13,8 +13,8 @@ public static partial class PlanBoardAssert
     [GeneratedRegex("^(Mo|Di|Mi|Do|Fr|Sa|So)$")]
     private static partial Regex Weekday();
 
-    /// <summary>Rand links und rechts im Querformat (1,5 cm) in Punkt.</summary>
-    private const double Margin = 1.5 / 2.54 * 72;
+    /// <summary>Rand links und rechts im ERP-Formularstil (1,2 cm) in Punkt.</summary>
+    private const double Margin = 1.2 / 2.54 * 72;
 
     /// <summary>Zellenabstand links in Punkt (Abstand der Kopfwörter zur Spaltenlinie).</summary>
     private const double Padding = 2.5;

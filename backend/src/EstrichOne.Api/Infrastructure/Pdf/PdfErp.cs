@@ -8,9 +8,9 @@ namespace EstrichOne.Api.Infrastructure.Pdf;
 /// Abnahmeprotokoll, Wochenplan) nach dem Vorbild klassischer Warenwirtschaftsbelege: Formularschrift <see cref="Font"/> (Liberation Sans,
 /// metrisch wie Arial), Text 9 pt, Spaltenköpfe und Abschnittstitel 9,5 bis 10 pt fett, Belegtitel 14 pt fett, Zeilen etwa 4,5 mm hoch,
 /// dünne schwarze Rahmen 0,5 pt, jede zweite Zeile hellgrau (etwa 10 %), Titelleisten grau (etwa 25 %), Ränder etwa 12 mm.
-/// Belegkopf als gerahmtes Raster in drei Spalten (links Logo und Betrieb, Mitte Angaben zur Erstellung, rechts Titel, Seite und grau
+/// Belegkopf als gerahmtes Raster in drei Spalten (links Firmenname fett mit Anschrift, Mitte Angaben zur Erstellung, rechts Titel, Seite und grau
 /// hinterlegter Stichtag), Abschnitte als gerahmte Tabellen mit grauer Titelleiste, Summenzeile fett mit Linie darüber, kleine Tabellen
-/// nebeneinander in einem Kasten. Logo nur auf Seite 1, Folgeseiten mit schmaler Kopfzeile (Titel links, „Seite x von y“ rechts), Fußzeile mit
+/// nebeneinander in einem Kasten. Kein Logo; Folgeseiten mit schmaler Kopfzeile (Titel links, „Seite x von y“ rechts), Fußzeile mit
 /// den Firmendaten wie alle Ausdrucke. Neutrale Grautöne; die Akzentfarbe erscheint nur im kleinen Quadrat der Fußzeile.
 /// </summary>
 public static class PdfErp
@@ -64,7 +64,7 @@ public static class PdfErp
         string LabelHead = "Vorgang", string ValueHead = "Wert");
 
     /// <summary>
-    /// Neues Dokument im ERP-Formularstil (Formularschrift, Ränder 12 mm): Seite 1 ohne Kopfzeile (Logo und Angaben stehen im Belegkopf
+    /// Neues Dokument im ERP-Formularstil (Formularschrift, Ränder 12 mm): Seite 1 ohne Kopfzeile (Firmenname und Angaben stehen im Belegkopf
     /// <see cref="Head"/>), Folgeseiten mit schmaler Kopfzeile, Fußzeile mit den Firmendaten.
     /// </summary>
     /// <param name="printedAt">Zeitpunkt für „Gedruckt am“ in der Fußzeile (Uhr des Servers, in Tests fest); ohne Angabe jetzt.</param>
@@ -118,6 +118,10 @@ public static class PdfErp
             Walk(section.Elements);
         }
     }
+
+    /// <summary>Beschriftung mit Doppelpunkt; Fragen („Behinderungen?“) und schon abgeschlossene Beschriftungen ohne.</summary>
+    internal static string Caption(string label) =>
+        label.EndsWith('?') || label.EndsWith(':') ? label : label + ":";
 
     private static void Fix(MigraDoc.DocumentObjectModel.Font font)
     {
@@ -338,7 +342,7 @@ public static class PdfErp
     }
 
     /// <summary>
-    /// Belegkopf als gerahmtes Raster in drei Spalten: links Firmenlogo (ohne Logo der Firmenname) mit Anschrift und Kontakt, Mitte die Angaben
+    /// Belegkopf als gerahmtes Raster in drei Spalten: links der Firmenname fett mit Anschrift und Telefon (ohne Logo, E-Mail und Website), Mitte die Angaben
     /// zur Erstellung (<paramref name="middle"/>, Bezeichnung links, Wert rechtsbündig), rechts der Belegtitel 14 pt fett rechtsbündig, darunter
     /// „Seite: x von y“ und die übrigen Angaben (<paramref name="right"/>; hervorgehoben grau hinterlegt und fett, z. B. Stichtag). Darunter
     /// optional eine Zeile über die volle Breite (<paramref name="line"/>, z. B. Betrieb, KW, Jahr, Bereich).
@@ -372,27 +376,17 @@ public static class PdfErp
         row.Cells[2].Borders.Left.Width = Frame;
         row.Cells[2].Borders.Left.Color = Ink;
 
-        // Links: Logo (nur Seite 1) bzw. Firmenname, darunter Anschrift und Kontakt.
+        // Links: Firmenname fett, darunter Anschrift und Telefon (ohne Logo, E-Mail und Website).
         var brand = row.Cells[0];
-        var logo = brand.AddParagraph();
-        logo.Format.SpaceAfter = Unit.FromPoint(1);
-        if (company.Logo is { } image)
-        {
-            PdfImages.Add(logo, image, Math.Min(5.0, widths[0] - 0.3), 1.0);
-        }
-        else
-        {
-            logo.AddFormattedText(PdfReport.Breakable(company.Name, widths[0] - 0.3), new MigraDoc.DocumentObjectModel.Font { Size = 11, Bold = true });
-        }
-
-        var web = string.Join(", ", new[] { company.Email, company.Website }.Where(v => !string.IsNullOrWhiteSpace(v)));
-        var lines = new[] { company.Logo is null ? null : company.Name, company.Street, string.Join(' ', new[] { company.PostalCode, company.City }
-            .Where(v => !string.IsNullOrWhiteSpace(v))), company.Phone is null ? null : $"Tel. {company.Phone}", web };
+        var name = brand.AddParagraph();
+        name.Format.SpaceAfter = Unit.FromPoint(1);
+        name.AddFormattedText(PdfReport.Breakable(company.Name, widths[0] - 0.3), new MigraDoc.DocumentObjectModel.Font { Size = 11, Bold = true });
+        var lines = new[] { company.Street, string.Join(' ', new[] { company.PostalCode, company.City }.Where(v => !string.IsNullOrWhiteSpace(v))),
+            company.Phone is null ? null : $"Tel. {company.Phone}" };
         foreach (var text in lines.Where(v => !string.IsNullOrWhiteSpace(v)))
         {
-            var size = text == web ? Body - 1 : Body + 1;
-            var p = brand.AddParagraph(PdfReport.Ellipsis(text, Unit.FromCentimeter(widths[0] - 0.2).Point - 2, Font, size));
-            p.Format.Font.Size = size;
+            var p = brand.AddParagraph(PdfReport.Ellipsis(text, Unit.FromCentimeter(widths[0] - 0.2).Point - 2, Font, Body + 1));
+            p.Format.Font.Size = Body + 1;
             p.Format.SpaceAfter = 0;
         }
 
@@ -466,7 +460,7 @@ public static class PdfErp
 
         var inner = Unit.FromCentimeter(widthCm).Point - 5;
         p.Format.TabStops.AddTabStop(Unit.FromPoint(inner), TabAlignment.Right);
-        var label = p.AddFormattedText(meta.Label + ":");
+        var label = p.AddFormattedText(Caption(meta.Label));
         label.Font.Bold = meta.Highlight;
         p.AddTab();
         var room = inner - PdfReport.Measure(meta.Label + ": ", Font, Body + 1, meta.Highlight) - 10;
@@ -741,7 +735,7 @@ public static class PdfErp
     /// <summary>Feld im Raster: „Bezeichnung:“ fett und klein, Wert darunter (mehrzeilig mit „\n“), hervorgehoben grau hinterlegt und fett.</summary>
     public static void Field(Cell cell, Meta field, double widthCm)
     {
-        var caption = cell.AddParagraph(field.Label + ":");
+        var caption = cell.AddParagraph(Caption(field.Label));
         caption.Format.Font.Size = Small + 0.5;
         caption.Format.Font.Bold = true;
         caption.Format.SpaceAfter = Unit.FromPoint(0.5);

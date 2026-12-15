@@ -1,4 +1,5 @@
 using EstrichOne.Api.Infrastructure.Pdf;
+using EstrichOne.Api.Tests.Support;
 using NetVips;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
@@ -220,7 +221,7 @@ public sealed class PdfImagesTests
     }
 
     [Fact]
-    public void Report_WithCompanyLogo_EmbedsIt_WithoutLogo_ShowsNoForeignLogo()
+    public void Report_ShowsCompanyNameInsteadOfLogo_AndNoForeignLogo()
     {
         using var upright = Upright();
         using var alpha = Image.Black(600, 200, bands: 1) + 255;
@@ -231,8 +232,10 @@ public sealed class PdfImagesTests
         var withLogo = new PdfCompany("Musterbau GmbH", "Hauptstraße 1", "84028", "Landshut", null, null, null) { Logo = logo };
         var (document, section) = PdfReport.Create("Test", "Test", withLogo);
         section.AddParagraph("Inhalt");
-        var images = PdfImageObjects(PdfReport.Render(document));
-        images.ShouldContain((600, 200));
+        // Formulare zeigen kein Logo, sondern den Firmennamen fett im Kopf.
+        var rendered = PdfReport.Render(document);
+        PdfImageObjects(rendered).ShouldBeEmpty();
+        PdfText.Of(rendered).ShouldContain("Musterbau GmbH");
 
         var withoutLogo = withLogo with { Logo = null };
         var (plain, plainSection) = PdfReport.Create("Test", "Test", withoutLogo);
