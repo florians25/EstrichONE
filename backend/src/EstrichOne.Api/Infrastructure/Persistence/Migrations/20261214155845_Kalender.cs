@@ -47,7 +47,8 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                 name: "external_attendees",
                 table: "calendar_events",
                 type: "text[]",
-                nullable: false);
+                nullable: false,
+                defaultValueSql: "'{}'");
 
             migrationBuilder.AddColumn<string>(
                 name: "google_etag",
@@ -80,7 +81,8 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                 name: "reminder_minutes",
                 table: "calendar_events",
                 type: "integer[]",
-                nullable: false);
+                nullable: false,
+                defaultValueSql: "'{}'");
 
             migrationBuilder.AddColumn<Guid>(
                 name: "updated_by_user_id",
