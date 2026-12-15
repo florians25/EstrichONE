@@ -83,7 +83,7 @@ public sealed class PlanTimelinePdfTests
         {
             var entries = new Dictionary<DateOnly, TimelineDay>();
             var target = i % 5 == 4 ? null : new Dictionary<DateOnly, decimal>();
-            foreach (var day in week.Take(5))
+            foreach (var day in week.Take(6))
             {
                 target?.Add(day, 8);
                 var shift = (i + day.DayNumber) % 5;
@@ -172,12 +172,12 @@ public sealed class PlanTimelinePdfTests
             new DateTimeOffset(2026, 12, 11, 14, 5, 0, TimeSpan.Zero), null);
         var text = PdfText.Of(PlanTimelinePdf.Render(plan, Company));
         // Tag: 8:00 (Pause 0:30) und 4:00 geplant, Soll 3 x 8:00. Woche: zusätzlich 8:00 am Dienstag, Soll 15 x 8:00.
-        text.ShouldContain("Soll-Std./Tag: 24:00");
-        text.ShouldContain("Plan-Std./Tag: 12:00");
-        text.ShouldContain("Plan - Soll Std./Tag: -12:00");
-        text.ShouldContain("Soll-Std./Woche: 120:00");
-        text.ShouldContain("Plan-Std./Woche: 20:00");
-        text.ShouldContain("Plan - Soll Std./Woche: -100:00");
+        text.ShouldContain("Soll-Std./Tag:24:00");
+        text.ShouldContain("Plan-Std./Tag:12:00");
+        text.ShouldContain("Plan - Soll Std./Tag:-12:00");
+        text.ShouldContain("Soll-Std./Woche:120:00");
+        text.ShouldContain("Plan-Std./Woche:20:00");
+        text.ShouldContain("Plan - Soll Std./Woche:-100:00");
         text.ShouldContain("Ahorn,Anton 07:00 15:30 0:30 8:00");
         text.ShouldContain("Birke,Bruno 00:00 00:00 0:00 0:00");
     }
@@ -193,8 +193,8 @@ public sealed class PlanTimelinePdfTests
         var plan = new TimelinePlan([Monday], week, people, new Dictionary<DateOnly, string>(), 6, 22, false, false, "Gesamtbetrieb",
             new DateTimeOffset(2026, 12, 11, 14, 5, 0, TimeSpan.Zero), null);
         var text = PdfText.Of(PlanTimelinePdf.Render(plan, Company));
-        text.ShouldContain("Plan-Std./Tag: 8:00");
-        text.ShouldContain("Plan-Std./Woche: 8:00");
+        text.ShouldContain("Plan-Std./Tag:8:00");
+        text.ShouldContain("Plan-Std./Woche:8:00");
         text.ShouldNotContain("Soll");
     }
 
@@ -264,8 +264,34 @@ public sealed class PlanTimelinePdfTests
             pages[i].ShouldContain("Wochenplan");
             pages[i].ShouldContain($"Seite 00{i + 1} von 005");
             pages[i].ShouldContain(Monday.AddDays(i).ToString("dd.MM.yyyy", PdfReport.German));
-            pages[i].ShouldContain("Plan-Std./Woche");
+            pages[i].ShouldContain("Plan-Std./Tag");
         }
+
+        // Wochensummen nur nach dem letzten gedruckten Tag der Woche.
+        pages.Take(4).ShouldAllBe(p => !p.Contains("Plan-Std./Woche"));
+        pages[4].ShouldContain("Plan-Std./Woche");
+    }
+
+    [Fact]
+    public void Week_WithFortyOneEmployees_HasOnePagePerDay_AndWeekTotalsOnTheLastPage()
+    {
+        var pdf = PlanTimelinePdf.Render(Crowd(41, days: 6), Company);
+        PdfText.Of(pdf, "wochenplan-41-woche");
+        using var document = PdfDocument.Open(pdf);
+        document.NumberOfPages.ShouldBe(6);
+        var pages = document.GetPages().Select(p => string.Join(' ', p.GetWords().Select(w => w.Text))).ToList();
+        for (var i = 0; i < 6; i++)
+        {
+            pages[i].ShouldContain($"Seite 00{i + 1} von 006");
+            pages[i].ShouldContain("KW Woche: 51 / Jahr: 2026");
+            pages[i].ShouldContain("Soll-Std./Tag:");
+            pages[i].ShouldContain("Plan - Soll Std./Tag:");
+        }
+
+        pages.Take(5).ShouldAllBe(p => !p.Contains("Soll-Std./Woche"));
+        pages[5].ShouldContain("Sa 19.12.2026");
+        pages[5].ShouldContain("Soll-Std./Woche:");
+        pages[5].ShouldContain("Plan - Soll Std./Woche:");
     }
 
     [Fact]

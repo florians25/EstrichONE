@@ -170,13 +170,14 @@ Baustellenbedingungen, Geräte und Konflikte stehen bewusst nicht in der Tagesei
 Personaleinsatz als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne, schwarz auf weiß, je Tag eine Seite:
 
 - **Kopf** auf jeder Seite: Druckdatum und Uhrzeit links, „Seite 001 von 006“ rechts (dreistellig über das ganze
-  Dokument), Titel **Wochenplan** zentriert mit Linie darunter, darunter klein Betrieb, KW, Jahr und Bereich
-  (**Gesamtbetrieb** oder die Kolonne). Kein Logo, kein Briefkopf und keine Fußzeile, damit etwa 40 Personen auf eine
-  Seite passen. Mehr Personen laufen auf einer Folgeseite mit wiederholtem Tabellenkopf weiter.
+  Dokument), darunter der Titel **Wochenplan** fett und linksbündig Betrieb, KW, Jahr und Bereich (**Gesamtbetrieb**
+  oder die Kolonne) auf einer durchgehenden Linie. Kein Logo, kein Briefkopf und keine Fußzeile, damit gut 50 Personen
+  auf eine Seite passen. Mehr Personen laufen auf einer Folgeseite mit gleichem Kopf weiter.
 - **Zeilen** sind alle Mitarbeitenden des Bereichs als „Nachname,Vorname“, auch ohne Einsatz (dann
   00:00 00:00 0:00 0:00). Die erste Kopfzelle nennt Wochentag und Datum, daneben die Spalten **von**, **bis**, **Pa.**
   (Pause) und **Std.** in Stunden und Minuten (z. B. „8:30“), danach das **Stundenraster** von 06 bis 22 Uhr (früher
-  oder später geplante Einsätze erweitern es) mit einer Linie je Stunde.
+  oder später geplante Einsätze erweitern es) mit einer Linie je Stunde; die Stundenzahlen stehen mittig über den
+  Linien.
 - Jeder **Einsatz** ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und Ende rechts. Mehrere
   Einsätze am Tag stehen nebeneinander, die Lücke dazwischen als Kästchen **PAUSE**; überlappende Einsätze stehen in
   einer weiteren Zeile. Ein Einsatz ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
@@ -184,8 +185,8 @@ Personaleinsatz als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne, schw
   (Berufsschule) oder **ABW** (abwesend; Krankheit zeigt die Planung nur als abwesend).
 - **Pause**: nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die Lücke zwischen zwei
   Einsätzen, wenn sie länger ist; ohne Einsatz 0:00.
-- Unter der letzten Zeile stehen fett **Soll-Std./Tag**, **Plan-Std./Tag** und **Plan - Soll Std./Tag** sowie dieselben
-  Werte je Woche. Das Soll kommt aus dem Arbeitszeitmodell der Personalakte (Wochenstunden und Arbeitstage); ohne
+- Unter der letzten Zeile stehen fett **Soll-Std./Tag**, **Plan-Std./Tag** und **Plan - Soll Std./Tag**, auf der Seite
+  des letzten gedruckten Tags einer Woche zusätzlich dieselben Werte je Woche. Das Soll kommt aus dem Arbeitszeitmodell der Personalakte (Wochenstunden und Arbeitstage); ohne
   Arbeitszeitmodell entfallen Soll und Differenz.
 - Format: A4 hoch; **Wochenplan Woche A3** im Format A3 quer zum Aushang. Samstag und Sonntag werden mitgedruckt, wenn
   das Wochenende im Cockpit eingeblendet ist.
