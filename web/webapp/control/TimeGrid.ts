@@ -66,6 +66,7 @@ export default class TimeGrid extends Control {
 	};
 
 	private scrolled = false;
+	private keepScroll: number | null = null;
 	private observer: ResizeObserver | null = null;
 	private nowTimer: ReturnType<typeof setInterval> | undefined;
 	private drag: { key: string; el: HTMLElement; x: number; y: number; resize: boolean; moved: boolean; dx: number; dy: number; height: number } | null = null;
@@ -175,6 +176,9 @@ export default class TimeGrid extends Control {
 	items(): GridItem[] { return (this.getProperty("items") as GridItem[] | null) ?? []; }
 
 	onBeforeRendering(): void {
+		// Neu zeichnen (z. B. nach Laden der Termine) behält die Bildlaufposition.
+		const scroll = this.getDomRef()?.querySelector<HTMLElement>(".eoTgScroll");
+		if (scroll && this.scrolled) this.keepScroll = scroll.scrollTop;
 		clearInterval(this.nowTimer);
 		this.observer?.disconnect();
 	}
@@ -189,7 +193,10 @@ export default class TimeGrid extends Control {
 		if (!root) return;
 		this.place(root);
 		const scroll = root.querySelector<HTMLElement>(".eoTgScroll");
-		if (scroll) this.scrollToHour(scroll);
+		if (scroll && this.keepScroll !== null) {
+			scroll.scrollTop = this.keepScroll;
+			this.keepScroll = null;
+		} else if (scroll) this.scrollToHour(scroll);
 		this.nowTimer = setInterval(() => this.placeNow(root), 60_000);
 		root.onclick = (e) => this.onClickGrid(e);
 		root.onkeydown = (e) => this.onKey(e);
