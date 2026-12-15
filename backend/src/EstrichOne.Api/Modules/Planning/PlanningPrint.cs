@@ -31,8 +31,8 @@ internal static class PlanningPrint
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .RequirePermission(Permissions.PlanningRead);
         planning.MapGet("/timeline.pdf", TimelineAsync).WithName("PlanningTimelinePdf")
-            .WithSummary("Wochenplan als Zeitstrahl: from (Tag bzw. ein Tag der Woche, Standard heute), days=1|5|6|7 (je Tag eine Seite; ab 5 Tagen "
-                + "ab Montag mit Wochenübersicht), hours=6-20 (Zeitstrahl, Standard 06 bis 20 Uhr), group=crews (nach Kolonne gruppiert), "
+            .WithSummary("Wochenplan als Zeitstrahl: from (Tag bzw. ein Tag der Woche, Standard heute), days=1|5|6|7 (je Tag eine Seite, ab 5 Tagen "
+                + "ab Montag), hours=6-22 (Zeitstrahl, Standard 06 bis 22 Uhr, erweitert um frühere oder spätere Einsätze), group=crews (nach Kolonne gruppiert), "
                 + "sort=name|start, crewId (nur eine Kolonne), format=a4 (hoch, Standard)|a4q (quer)|a3 (quer)")
             .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
@@ -54,7 +54,7 @@ internal static class PlanningPrint
             return Invalid("TIMELINE_DAYS", "Bitte 1, 5, 6 oder 7 Tage wählen.");
         }
 
-        var (fromHour, toHour) = (6, 20);
+        var (fromHour, toHour) = (PlanTimelinePdf.DefaultFromHour, PlanTimelinePdf.DefaultToHour);
         if (!string.IsNullOrWhiteSpace(hours))
         {
             var parts = hours.Split('-', 2);
@@ -101,11 +101,6 @@ internal static class PlanningPrint
         TimelineBar BarOf(AssignmentView a)
         {
             var label = string.Join(" ", new[] { a.BauakteNumber, a.BauakteTitle }.Where(v => !string.IsNullOrWhiteSpace(v)));
-            if (!string.IsNullOrWhiteSpace(a.Activity))
-            {
-                label += $", {a.Activity}";
-            }
-
             var code = PlanBoardPdf.Kinds[a.Kind].Code;
             return a.StartTime is { } s
                 ? new TimelineBar(s, a.EndTime is { } e && e > s ? e : (PlanTimelinePdf.OpenEnd > s ? PlanTimelinePdf.OpenEnd : s.AddHours(1)), label, code, a.EndTime is null, a.Kind)
@@ -133,7 +128,7 @@ internal static class PlanningPrint
                 var half = absence?.IsHalf(day) == true;
                 if (bars.Count > 0 || text is not null)
                 {
-                    entries[day] = new TimelineDay(bars, text, half);
+                    entries[day] = new TimelineDay(bars, text, half, absence is null ? null : AbsenceCode(absence.Kind));
                 }
 
                 if (target is not null && workDays.Contains(day.DayOfWeek) && !holidays.ContainsKey(day))
@@ -146,14 +141,36 @@ internal static class PlanningPrint
             return new TimelinePerson(PlanBoardPdf.LastFirst(u.DisplayName), home?.Name, home is null ? int.MaxValue : activeCrews.IndexOf(home), entries, target);
         }).ToList();
 
+        if (string.IsNullOrWhiteSpace(hours))
+        {
+            // Ohne Vorgabe 06 bis 22 Uhr, erweitert um Einsätze außerhalb dieses Bereichs.
+            var bars = people.SelectMany(p => printed.SelectMany(d => p.On(d).Bars)).ToList();
+            if (bars.Count > 0)
+            {
+                fromHour = Math.Min(fromHour, bars.Min(b => b.From.Hour));
+                toHour = Math.Max(toHour, bars.Max(b => b.To.Minute > 0 ? b.To.Hour + 1 : b.To.Hour));
+            }
+        }
+
         var me = await db.Set<User>().AsNoTracking().Where(u => u.Id == currentUser.UserId).Select(u => u.DisplayName).FirstOrDefaultAsync(cancellationToken);
-        var plan = new TimelinePlan(printed, week, people, holidays, fromHour, toHour,
+        var plan = new TimelinePlan(printed, week, people, holidays, fromHour, Math.Min(24, toHour),
             Grouped: string.Equals(group, "crews", StringComparison.OrdinalIgnoreCase), SortByStart: string.Equals(sort, "start", StringComparison.OrdinalIgnoreCase),
-            Scope: crew?.Name ?? "alle Mitarbeitenden", clock.GetUtcNow(), me, FormatOf(format));
+            Scope: crew?.Name ?? "Gesamtbetrieb", clock.GetUtcNow(), me, FormatOf(format));
         var company = await branding.GetAsync(cancellationToken);
         var name = count == 1 ? $"Wochenplan {printed[0]:yyyy-MM-dd}.pdf" : $"Wochenplan KW {System.Globalization.ISOWeek.GetWeekOfYear(printed[0].ToDateTime(TimeOnly.MinValue))} {printed[0]:yyyy-MM-dd}.pdf";
         return TypedResults.File(PlanTimelinePdf.Render(plan, company), "application/pdf", name);
     }
+
+    /// <summary>Kurzzeichen einer Abwesenheit im Wochenplan (Krankheit sieht die Planung nur als „abwesend“).</summary>
+    private static string AbsenceCode(AbsenceKind kind) => kind switch
+    {
+        AbsenceKind.Vacation => "URL",
+        AbsenceKind.Sick => "KRANK",
+        AbsenceKind.Training => "SCHUL",
+        AbsenceKind.School => "BS",
+        AbsenceKind.SpecialLeave => "SURL",
+        _ => "ABW",
+    };
 
     /// <summary>Arbeitsplan: je Kalenderwoche ein Raster; mit Kolonne nur deren Zeile, mit „mine“ nur die eigene Zeile.</summary>
     private static async Task<FileContentHttpResult> WorkPlanAsync(

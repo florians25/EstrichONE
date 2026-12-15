@@ -9,9 +9,9 @@ using UglyToad.PdfPig.Content;
 namespace EstrichOne.Api.Tests.Documentation;
 
 /// <summary>
-/// Kundenmeldung: Ab Seite 2 stieß das Firmenlogo an den Informationsblock und die Seitenzahl. Das Logo steht in allen Ausdrucken nur auf
-/// Seite 1; Folgeseiten tragen eine ruhige Kopfzeile (Belegtitel links, Informationsblock mit „Seite x von y“ rechts, feine Linie), ohne dass sich
-/// Angaben überlagern. Geprüft an mehrseitigen Beispielen mit erfundenen Daten (Bauakte, Bericht, Bestellung, Materialliste, Kommissionierliste);
+/// Kopf aller Ausdrucke: kein Firmenlogo, auf Seite 1 der Firmenname fett (ohne E-Mail und Website im Kopf); Folgeseiten tragen eine ruhige
+/// Kopfzeile (Belegtitel links, „Seite x von y“ rechts, feine Linie), ohne dass sich Angaben überlagern. Geprüft an mehrseitigen Beispielen mit
+/// erfundenen Daten (Bericht, Tankliste, Bestellung, Materialliste, Kommissionierliste), auch mit hinterlegtem Logo;
 /// mit ESTRICHONE_PDF_SAMPLES werden die Beispiele zur Sichtprüfung abgelegt.
 /// </summary>
 public sealed class PdfFollowPageTests
@@ -37,16 +37,25 @@ public sealed class PdfFollowPageTests
         return PdfImages.PrepareLogo(srgb.PngsaveBuffer())!;
     }
 
+    /// <summary>Fetter Schnitt (Liberation Sans Bold, IBM Plex Sans SemiBold).</summary>
+    private static bool Bold(string? font) => font is not null && (font.Contains("Bold", StringComparison.Ordinal) || font.Contains("SmBld", StringComparison.Ordinal));
+
     private static string Text(Page page) => string.Join(' ', page.GetWords().Select(w => w.Text));
 
-    /// <summary>Logo nur auf Seite 1, Folgeseiten mit Kopfzeile; keine zwei Wörter im Kopfbereich überlagern sich.</summary>
+    /// <summary>Kein Logo, Firmenname fett auf Seite 1, Folgeseiten mit Kopfzeile; keine zwei Wörter im Kopfbereich überlagern sich.</summary>
     private static void AssertFollowPages(byte[] pdf, string sample, params string[] followHeader)
     {
         PdfText.Of(pdf, sample);
         using var document = PdfDocument.Open(pdf);
         document.NumberOfPages.ShouldBeGreaterThan(1, sample);
         var pages = document.GetPages().ToList();
-        pages[0].GetImages().Count().ShouldBe(1, $"{sample}: Logo auf Seite 1");
+        // Auf keiner Seite ein Logo: der Firmenname steht fett im Kopf von Seite 1, E-Mail und Website nicht im Kopf.
+        pages[0].GetImages().ShouldBeEmpty($"{sample}: kein Logo auf Seite 1");
+        pages[0].GetWords().Where(w => w.Text == "Beispiel").ShouldContain(w => w.Letters.All(l => Bold(l.FontName)),
+            $"{sample}: Firmenname fett");
+        var firstHead = string.Join(' ', pages[0].GetWords().Where(w => w.BoundingBox.Bottom > pages[0].Height - (7 / 2.54 * 72)).Select(w => w.Text));
+        firstHead.ShouldNotContain("buero@", customMessage: $"{sample}: keine E-Mail im Kopf");
+        firstHead.ShouldNotContain("www.", customMessage: $"{sample}: keine Website im Kopf");
         foreach (var page in pages.Skip(1))
         {
             page.GetImages().ShouldBeEmpty($"{sample}: kein Logo auf Seite {page.Number}");
@@ -74,40 +83,7 @@ public sealed class PdfFollowPageTests
     }
 
     [Fact]
-    public void Sheet_LongBauakte_ShowsLogoOnlyOnFirstPage()
-    {
-        var (document, section) = PdfReport.Create("Bauakte 2026-014: Neubau Wohnanlage Beispielpark", "Bauakte", Company);
-        PdfReport.DecorateSheet(section, Company, "Bauakte", [("Bauvorhaben-Nr.", "2026-014"), ("Datum", "08.12.2026")]);
-        var width = PdfReport.Usable(section);
-        PdfForm.Title(section, width, "Neubau Wohnanlage Beispielpark, Haus B", "in Ausführung");
-        PdfForm.SectionHead(section, "Basisdaten");
-        PdfForm.AddFields(section, width,
-        [
-            new("Auftraggeber", "Wohnbau Beispiel GmbH"), new("Baustelle", "Parkallee 12\n84028 Landshut"), new("Bauleitung", "Frau Beispiel"),
-            new("Estrichart", "Zementestrich CT-C25-F4"), new("Fläche", "1.240,50 m²"), new("Beginn", "02.11.2026"),
-        ]);
-        PdfForm.SectionHead(section, "Räume und Flächen");
-        var rooms = PdfForm.AddPositions(section, new PdfForm.Column("Pos.", 1.2), new PdfForm.Column("Raum", 6.0), new PdfForm.Column("Geschoss", 2.5),
-            new PdfForm.Column("Fläche", 2.5, Right: true), new PdfForm.Column("Bemerkung", 4.3));
-        for (var i = 1; i <= 120; i++)
-        {
-            PdfForm.AddPosition(rooms, PdfReport.Position(i), $"Wohnung {(i + 1) / 2}, Raum {i}", i % 3 == 0 ? "OG" : "EG", $"{18 + (i % 9)},50 m²",
-                i % 4 == 0 ? "Fußbodenheizung" : null);
-        }
-
-        PdfForm.Close(section, rooms);
-        var pdf = PdfReport.Render(document);
-        AssertFollowPages(pdf, "r114-bauakte-lang", "Bauakte", "Bauvorhaben-Nr.", "2026-014", "Seite");
-
-        // Auf Folgeseiten wird nur der Tabellenkopf wiederholt, nicht die erste Zeile der Tabelle.
-        using var read = PdfDocument.Open(pdf);
-        Text(read.GetPage(2)).ShouldContain($"2 von {read.NumberOfPages}");
-        Text(read.GetPage(2)).ShouldNotContain("Wohnung 1,");
-        Text(read.GetPage(2)).ShouldContain("Bemerkung");
-    }
-
-    [Fact]
-    public void Report_And_FormLetter_ShowLogoOnlyOnFirstPage()
+    public void Report_And_FormLetter_ShowCompanyNameInsteadOfLogo()
     {
         var (report, reportSection) = PdfReport.Create("Abnahmeprotokoll", "Abnahme 2026-014", Company);
         PdfReport.Head(reportSection, "Abnahmeprotokoll", [("Bauvorhaben-Nr.", "2026-014"), ("Datum", "08.12.2026")], "Neubau Wohnanlage Beispielpark");
@@ -145,7 +121,7 @@ public sealed class PdfFollowPageTests
     }
 
     [Fact]
-    public void MaterialForms_ShowLogoOnlyOnFirstPage()
+    public void MaterialForms_ShowCompanyNameInsteadOfLogo()
     {
         var items = Enumerable.Range(1, 60).Select(i => new MaterialListItem($"Randdämmstreifen 8 mm, Abschnitt {i}", i % 5 == 0 ? "für das Obergeschoss" : null,
             $"RD-{i:000}", $"{i}", "Rolle", "Baustoffhandel Beispiel KG", i % 2 == 0, i % 3 == 0)).ToList();
@@ -206,31 +182,5 @@ public sealed class PdfFollowPageTests
             var first = Text(document.GetPage(1));
             first.Contains("Estrichbau Beispiel GmbH, Industriestraße 4, 84028 Landshut", StringComparison.Ordinal).ShouldBe(company.ShowSenderLine);
         }
-    }
-
-    /// <summary>Logo rechts (Briefbogen): Bauakte mit Informationsblock links, Logo rechts oben auf Seite 1; Folgeseiten ohne Logo.</summary>
-    [Fact]
-    public void LogoRight_PutsLogoTopRight_OnFirstPageOnly()
-    {
-        var company = Company with { LogoRight = true };
-        var (document, section) = PdfReport.Create("Bauakte 2026-014", "Bauakte", company);
-        PdfReport.DecorateSheet(section, company, "Bauakte", [("Bauvorhaben-Nr.", "2026-014"), ("Datum", "08.12.2026")]);
-        var rooms = PdfForm.AddPositions(section, new PdfForm.Column("Pos.", 1.5), new PdfForm.Column("Raum", 15.0));
-        for (var i = 1; i <= 90; i++)
-        {
-            PdfForm.AddPosition(rooms, PdfReport.Position(i), $"Raum {i}");
-        }
-
-        var pdf = PdfReport.Render(document);
-        AssertFollowPages(pdf, "r114-bauakte-logo-rechts", "Bauakte", "Seite");
-        using var read = PdfDocument.Open(pdf);
-        var page = read.GetPage(1);
-        page.GetImages().Single().BoundingBox.Left.ShouldBeGreaterThan(page.Width / 2);
-        page.GetWords().First(w => w.Text == "Bauvorhaben-Nr.").BoundingBox.Left.ShouldBeLessThan(page.Width / 2);
-
-        var (report, reportSection) = PdfReport.Create("Abnahmeprotokoll", "Abnahme", company);
-        reportSection.AddParagraph("Inhalt");
-        using var single = PdfDocument.Open(PdfReport.Render(report));
-        single.GetPage(1).GetImages().Single().BoundingBox.Left.ShouldBeGreaterThan(single.GetPage(1).Width / 2);
     }
 }

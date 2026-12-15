@@ -134,10 +134,10 @@
 	html, body { background: #fff !important; }
 	.eoNoPrint, .eoPrintToolbar, .sapTntToolPageHeaderWrapper, .sapTntToolPageAsideContent, .eoStatusBar, .sapFDynamicPageTitle,
 	.sapUxAPObjectPageHeaderTitle, .sapUxAPAnchorBar, .sapFDynamicPageHeader { display: none !important; }
-	/* Kopf der Bildschirmausdrucke wie bei den PDF-Ausdrucken: Titel groß und fett, Linie darunter, Angaben in Schreibmaschinenschrift. */
-	.eoPrintHead { display: flex !important; flex-direction: column; border-bottom: 1px solid #121416; padding-bottom: 0.35rem; margin-bottom: 0.75rem; }
-	.eoPrintHead .sapMTitle { font-family: "Liberation Sans", Arial, Helvetica, sans-serif; font-size: 16pt; font-weight: 700; color: #121416; }
-	.eoPrintHead .sapMText { font-family: "Courier Prime", "Courier New", Courier, monospace; font-size: 8.5pt; color: #55595e; }
+	/* Kopf der Bildschirmausdrucke im ERP-Formularstil wie die PDF-Formulare: Liberation Sans, Titel 14 pt fett, dünne schwarze Linie, Angaben 9 pt schwarz. */
+	.eoPrintHead { display: flex !important; flex-direction: column; border-bottom: 0.5pt solid #000; padding-bottom: 0.35rem; margin-bottom: 0.75rem; }
+	.eoPrintHead .sapMTitle { font-family: "Liberation Sans", Arial, Helvetica, sans-serif; font-size: 14pt; font-weight: 700; color: #000; }
+	.eoPrintHead .sapMText { font-family: "Liberation Sans", Arial, Helvetica, sans-serif; font-size: 9pt; color: #000; }
 	.sapFCard, .sapMLIB, .sapMList { box-shadow: none !important; }
 	.sapMPage > section, .sapMNav, .sapTntToolPage, .sapTntToolPageMain, .sapTntToolPageContentWrapper, .sapMPageEnableScrolling { overflow: visible !important; height: auto !important; position: static !important; }
 }

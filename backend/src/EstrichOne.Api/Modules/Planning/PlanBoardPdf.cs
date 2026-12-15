@@ -40,7 +40,7 @@ internal sealed record PlanBoard(
 /// Kolonnen oder Mitarbeiter, Spalten die Tage einer Kalenderwoche (Montag bis Freitag, Samstag und Sonntag nur mit Einträgen) mit Datum und
 /// Feiertag. Jede Zelle enthält kompakte Karten (Bauvorhaben-Nr., Kurzname, Ort, Art und Tätigkeit, Uhrzeit, Tagesbesetzung als Kürzel);
 /// einzeilige Angaben werden mit Auslassungszeichen gekürzt, nie abgeschnitten. Dünne Rasterlinien, jede zweite Zeile getönt, Rasterkopf
-/// auf jeder Seite, Legende am Ende. Querformat A4 oder A3, Kopf und Fuß wie alle Ausdrucke (Logo nur auf Seite 1, Firmendaten aus den
+/// auf jeder Seite, Legende am Ende. Querformat A4 oder A3 im ERP-Formularstil (Belegkopf, Rasterkopf grau, Fußzeile mit den Firmendaten aus den
 /// Einstellungen).
 /// </summary>
 internal static class PlanBoardPdf
@@ -69,8 +69,8 @@ internal static class PlanBoardPdf
     };
 
     private static readonly Color RosterColor = Color.FromRgb(0xB0, 0xB7, 0xBD);
-    private static readonly Color Tint = Color.FromRgb(0xF4, 0xF5, 0xF6);
-    private static readonly Color HolidayShade = Color.FromRgb(0xE6, 0xE8, 0xEA);
+    private static readonly Color Tint = PdfErp.Zebra;
+    private static readonly Color HolidayShade = Color.FromRgb(0xD6, 0xD6, 0xD6);
     private static readonly Color AbsenceShade = Color.FromRgb(0xEC, 0xEC, 0xEC);
     private static readonly Color Alert = Color.FromRgb(0xAA, 0x08, 0x08);
 
@@ -87,9 +87,11 @@ internal static class PlanBoardPdf
     public static byte[] Render(PlanBoard board, PdfCompany company)
     {
         var stand = PdfReport.DateTime(board.PrintedAt);
-        // Folgeseiten: Titel, Zeitraum und Stand in der laufenden Kopfzeile.
-        var (document, section) = Create($"{board.Title}, {board.Subject}, Stand {stand}", "Planung", company, landscape: true, a3: board.A3);
-        Head(section, board.Title, [.. board.Info, ("Stand", stand)], board.Subject);
+        // ERP-Formularstil; Folgeseiten: Titel, Zeitraum und Stand in der laufenden Kopfzeile.
+        var (document, section) = PdfErp.Create($"{board.Title}, {board.Subject}, Stand {stand}", "Planung", company, landscape: true, a3: board.A3,
+            printedAt: board.PrintedAt);
+        PdfErp.Head(section, company, board.Title, [new("Stand", stand), .. board.Info.Select(i => new PdfErp.Meta(i.Label, i.Value))],
+            [new("Zeitraum", board.Subject, Highlight: true)]);
         var usable = Usable(section);
         var (_, pageHeight) = PageSize(section);
         // Höchste Zeile in Punkt: Seite ohne Kopf, Fuß und Rasterkopf, mit Reserve. Mehr Karten werden als „+n weitere“ gezählt.
@@ -130,8 +132,8 @@ internal static class PlanBoardPdf
         var dayWidth = (usable - LaneWidthCm) / days.Count;
         var wide = dayWidth >= WideFrom;
         var table = section.AddTable();
-        table.Borders.Width = 0.25;
-        table.Borders.Color = Line;
+        table.Borders.Width = PdfErp.Hair;
+        table.Borders.Color = PdfErp.Grid;
         table.Rows.LeftIndent = 0;
         table.TopPadding = Unit.FromPoint(CellPadding);
         table.BottomPadding = Unit.FromPoint(CellPadding);
@@ -148,15 +150,16 @@ internal static class PlanBoardPdf
         // Rasterkopf: Wochentag und Datum, Feiertag; wiederholt sich auf jeder Seite.
         var head = table.AddRow();
         head.HeadingFormat = true;
-        head.Format.Font.Name = PdfReport.Font;
-        head.Format.Font.Size = 7.5;
+        head.Format.Font.Name = PdfErp.Font;
+        head.Format.Font.Size = 8;
         head.Format.Font.Bold = true;
+        head.Shading.Color = PdfErp.Bar;
         head.Format.LineSpacingRule = LineSpacingRule.Single;
         head.VerticalAlignment = VerticalAlignment.Bottom;
-        head.Borders.Top.Width = 0.75;
-        head.Borders.Top.Color = PdfReport.Text;
-        head.Borders.Bottom.Width = 0.75;
-        head.Borders.Bottom.Color = PdfReport.Text;
+        head.Borders.Top.Width = PdfErp.Frame;
+        head.Borders.Top.Color = PdfErp.Ink;
+        head.Borders.Bottom.Width = PdfErp.Frame;
+        head.Borders.Bottom.Color = PdfErp.Ink;
         head.Cells[0].AddParagraph(board.LaneCaption);
         for (var i = 0; i < days.Count; i++)
         {
@@ -165,7 +168,7 @@ internal static class PlanBoardPdf
             cell.AddParagraph($"{day.ToString("ddd", German)[..2]} {day:dd.MM.}");
             if (board.Holidays.TryGetValue(day, out var holiday))
             {
-                var name = cell.AddParagraph(Ellipsis(holiday, Inner(dayWidth), PdfReport.Font, 6.5));
+                var name = cell.AddParagraph(Ellipsis(holiday, Inner(dayWidth), PdfErp.Font, 6.5));
                 name.Format.Font.Bold = false;
                 name.Format.Font.Size = 6.5;
                 cell.Shading.Color = HolidayShade;
@@ -183,7 +186,7 @@ internal static class PlanBoardPdf
             }
 
             var name = row.Cells[0].AddParagraph(Breakable(lane.Name, LaneWidthCm));
-            name.Format.Font.Name = PdfReport.Font;
+            name.Format.Font.Name = PdfErp.Font;
             name.Format.Font.Size = 7.5;
             name.Format.Font.Bold = true;
             name.Format.LineSpacingRule = LineSpacingRule.Single;
@@ -199,8 +202,8 @@ internal static class PlanBoardPdf
                 if (lane.Absences.TryGetValue(days[i], out var absence))
                 {
                     cell.Shading.Color = AbsenceShade;
-                    var p = cell.AddParagraph(Ellipsis(absence, Inner(dayWidth), PdfReport.Font, 7.5, bold: true));
-                    p.Format.Font.Name = PdfReport.Font;
+                    var p = cell.AddParagraph(Ellipsis(absence, Inner(dayWidth), PdfErp.Font, 7.5, bold: true));
+                    p.Format.Font.Name = PdfErp.Font;
                     p.Format.Font.Size = 7.5;
                     p.Format.Font.Bold = true;
                     p.Format.Font.Italic = true;
@@ -239,9 +242,9 @@ internal static class PlanBoardPdf
             var row = table.AddRow();
             row.VerticalAlignment = VerticalAlignment.Top;
             row.Borders.Top.Width = 0.75;
-            row.Borders.Top.Color = PdfReport.Text;
+            row.Borders.Top.Color = PdfErp.Ink;
             var label = row.Cells[0].AddParagraph("Abwesend");
-            label.Format.Font.Name = PdfReport.Font;
+            label.Format.Font.Name = PdfErp.Font;
             label.Format.Font.Size = 7.5;
             label.Format.Font.Bold = true;
             for (var i = 0; i < days.Count; i++)
@@ -260,7 +263,7 @@ internal static class PlanBoardPdf
                     var p = row.Cells[i + 1].AddParagraph();
                     p.Format.SpaceAfter = 0;
                     var code = $" {away[k].Code}";
-                    p.AddText(Ellipsis(away[k].Name, Inner(dayWidth) - Measure(code, PdfReport.Font, CardSize, bold: true)));
+                    p.AddText(Ellipsis(away[k].Name, Inner(dayWidth) - Measure(code, PdfErp.Font, CardSize, bold: true)));
                     p.AddFormattedText(code, TextFormat.Bold);
                 }
             }
@@ -309,7 +312,7 @@ internal static class PlanBoardPdf
 
         var mark = card.Hints.Count > 0 ? " !" : string.Empty;
         var heading = Heading(card);
-        lines.Add((Ellipsis(heading.Length == 0 ? "ganztags" : heading, width - Measure(mark, PdfReport.Font, CardSize, true), bold: true), true, false, false));
+        lines.Add((Ellipsis(heading.Length == 0 ? "ganztags" : heading, width - Measure(mark, PdfErp.Font, CardSize, true), bold: true), true, false, false));
         lines.Add((Ellipsis(card.Site, width), false, false, false));
         if (!string.IsNullOrWhiteSpace(card.Place))
         {
@@ -376,7 +379,7 @@ internal static class PlanBoardPdf
         for (var shown = codes.Count; shown > 0; shown--)
         {
             var text = string.Join(' ', codes.Take(shown)) + (shown < codes.Count ? $" +{codes.Count - shown}" : string.Empty);
-            if (Measure(text, PdfReport.Font, CardSize, bold: true) <= width)
+            if (Measure(text, PdfErp.Font, CardSize, bold: true) <= width)
             {
                 return text;
             }
@@ -426,7 +429,7 @@ internal static class PlanBoardPdf
         p.Format.KeepTogether = true;
         p.Format.Shading.Color = Colors.White;
         p.Format.Borders.Width = 0.25;
-        p.Format.Borders.Color = Line;
+        p.Format.Borders.Color = PdfErp.Grid;
         p.Format.Borders.Left.Width = BarWidth;
         p.Format.Borders.Left.Color = card.Roster ? RosterColor : Kinds[card.Kind].Color;
         p.Format.Borders.DistanceFromLeft = Unit.FromPoint(BarGap);
@@ -485,8 +488,8 @@ internal static class PlanBoardPdf
     {
         var columns = WideColumns(widthCm);
         var staff = string.Join(", ", card.StaffNames);
-        var staffLines = Math.Max(1, (int)Math.Ceiling(Measure(staff, PdfReport.Font, CardSize) / Math.Max(20, columns[4] - 4) * 1.15));
-        var noteLines = WideNotes(card).Sum(n => Math.Max(1, (int)Math.Ceiling(Measure($"{n.Label}: {n.Text}", PdfReport.Font, CardSize) / columns.Sum() * 1.15)));
+        var staffLines = Math.Max(1, (int)Math.Ceiling(Measure(staff, PdfErp.Font, CardSize) / Math.Max(20, columns[4] - 4) * 1.15));
+        var noteLines = WideNotes(card).Sum(n => Math.Max(1, (int)Math.Ceiling(Measure($"{n.Label}: {n.Text}", PdfErp.Font, CardSize) / columns.Sum() * 1.15)));
         return 9 + 4 + ((Math.Max(2, staffLines) + noteLines) * LineHeight);
     }
 
@@ -529,7 +532,7 @@ internal static class PlanBoardPdf
         foreach (var name in card.StaffNames.Count > 0 ? card.StaffNames : card.Staff)
         {
             var next = current.Length == 0 ? name : $"{current}, {name}";
-            if (current.Length > 0 && Measure(next + ",", PdfReport.Font, CardSize) > staffWidth)
+            if (current.Length > 0 && Measure(next + ",", PdfErp.Font, CardSize) > staffWidth)
             {
                 lines.Add(current + ",");
                 current = name;
@@ -568,7 +571,7 @@ internal static class PlanBoardPdf
         detail.Format.KeepTogether = true;
         detail.Format.Shading.Color = Colors.White;
         detail.Format.Borders.Width = 0.25;
-        detail.Format.Borders.Color = Line;
+        detail.Format.Borders.Color = PdfErp.Grid;
         detail.Format.Borders.Top.Visible = false;
         detail.Format.Borders.Left.Width = BarWidth;
         detail.Format.Borders.Left.Color = card.Roster ? RosterColor : Kinds[card.Kind].Color;
@@ -646,7 +649,7 @@ internal static class PlanBoardPdf
             p.Format.Borders.DistanceFromLeft = Unit.FromPoint(BarGap);
             p.Format.LeftIndent = Unit.FromPoint(BarWidth + BarGap);
             p.AddFormattedText(items[i].Code, TextFormat.Bold);
-            var room = Unit.FromCentimeter(width).Point - 4 - BarWidth - BarGap - Measure(items[i].Code + " ", PdfReport.Font, CardSize, bold: true);
+            var room = Unit.FromCentimeter(width).Point - 4 - BarWidth - BarGap - Measure(items[i].Code + " ", PdfErp.Font, CardSize, bold: true);
             p.AddText(" " + Ellipsis(items[i].Name, room));
         }
 

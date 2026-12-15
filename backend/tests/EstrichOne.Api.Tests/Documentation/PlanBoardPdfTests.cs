@@ -8,7 +8,7 @@ namespace EstrichOne.Api.Tests.Documentation;
 
 /// <summary>
 /// Plantafel (gemeinsames Raster aller Planungsausdrucke) mit erfundenen Daten ohne Datenbank: Kürzungsregel, eindeutige Personenkürzel,
-/// volle Zellen mit „+n weitere“, mehrseitige Tafel mit Rasterkopf auf jeder Seite, Logo nur auf Seite 1, keine Überlagerung und kein Wort über
+/// volle Zellen mit „+n weitere“, mehrseitige Tafel mit Rasterkopf auf jeder Seite im ERP-Formularstil ohne Logo, keine Überlagerung und kein Wort über
 /// einer Spaltenlinie.
 /// </summary>
 public sealed class PlanBoardPdfTests
@@ -103,7 +103,7 @@ public sealed class PlanBoardPdfTests
         PlanBoardAssert.Grid(pdf, "r117-plantafel-tag-bedingungen", "Kolonne", ["Mo", "21.12."]);
     }
 
-    /// <summary>Viele Kolonnen über mehrere Seiten (A4 und A3): Rasterkopf und laufende Kopfzeile mit Stand auf jeder Seite, Logo nur auf Seite 1.</summary>
+    /// <summary>Viele Kolonnen über mehrere Seiten (A4 und A3): Rasterkopf und laufende Kopfzeile mit Stand auf jeder Seite, kein Logo.</summary>
     [Fact]
     public void ManyLanes_RepeatHeaderOnEveryPage()
     {
@@ -119,7 +119,13 @@ public sealed class PlanBoardPdfTests
             using var document = PdfDocument.Open(pdf);
             document.NumberOfPages.ShouldBeGreaterThan(1, sample);
             var pages = document.GetPages().ToList();
-            pages[0].GetImages().Count().ShouldBe(1, sample);
+            // ERP-Formularstil: Belegkopf mit Firmenname statt Logo und Zeitraum, Formularschrift auf allen Seiten.
+            pages[0].GetImages().ShouldBeEmpty(sample);
+            var first = string.Join(' ', pages[0].GetWords().Select(w => w.Text));
+            first.ShouldContain("Estrichbau Beispiel GmbH");
+            first.ShouldContain("Zeitraum:");
+            pages.SelectMany(p => p.Letters).Select(l => l.FontName ?? string.Empty).Distinct()
+                .ShouldAllBe(f => f.Contains("Liberation", StringComparison.Ordinal), sample);
             foreach (var page in pages.Skip(1))
             {
                 page.GetImages().ShouldBeEmpty();

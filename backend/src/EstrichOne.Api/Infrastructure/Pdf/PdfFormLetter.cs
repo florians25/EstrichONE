@@ -8,7 +8,7 @@ namespace EstrichOne.Api.Infrastructure.Pdf;
 /// Geschäftsformular nach DIN 5008, Form B, für Schreiben an Externe (Bestellung, Kundenschreiben, Zugangsbriefe) im ERP-Formularstil
 /// (<see cref="PdfErp"/>, Formularschrift Liberation Sans) und passend für das Fensterkuvert DIN lang mit Fenster links:
 /// <list type="bullet">
-/// <item>Briefkopf (0 bis 45 mm): Mandantenlogo bzw. Firmenname mit Anschrift und Kontakt aus den Stammdaten, rechts der Belegtitel.</item>
+/// <item>Briefkopf (0 bis 45 mm): Firmenname fett mit Anschrift und Telefon aus den Stammdaten (ohne Logo, E-Mail und Website), rechts der Belegtitel.</item>
 /// <item>Anschriftfeld 85 x 45 mm, 20 mm von links und 45 mm von oben: oben die Zusatz- und Vermerkzone (17,7 mm) mit der Rücksendeangabe in
 /// ihrer untersten Zeile, darunter die Anschriftzone (27,3 mm), Text 5 mm eingerückt. Im Fensterbereich steht nichts außer diesen Angaben.</item>
 /// <item>Informationsblock ab 125 mm von links auf Höhe des Anschriftfelds als gerahmtes Raster (Bezeichnung links, Wert rechts, Seite x von y).</item>
@@ -84,22 +84,15 @@ public static class PdfFormLetter
         return (document, section);
     }
 
-    /// <summary>Briefkopf links: Logo (höchstens 70 x 18 mm) oder Firmenname, darunter Anschrift und Kontakt in einer Zeile.</summary>
+    /// <summary>Briefkopf links: Firmenname fett, darunter Anschrift und Telefon (ohne Logo, E-Mail und Website).</summary>
     private static void Brand(HeaderFooter header, PdfCompany company)
     {
         var frame = Frame(header, Left, 12, InfoLeft - Left - 5, 30);
         var top = frame.AddParagraph();
         top.Format.SpaceAfter = Unit.FromPoint(2);
-        if (company.Logo is { } image)
-        {
-            PdfImages.Add(top, image, 7.0, 1.8);
-        }
-        else
-        {
-            top.AddFormattedText(company.Name, new Font { Name = PdfErp.Font, Size = 14, Bold = true, Color = PdfErp.Ink });
-        }
-
-        foreach (var line in new[] { company.Logo is null ? null : company.Name, company.AddressLine, company.ContactLine }.Where(v => !string.IsNullOrWhiteSpace(v)))
+        top.AddFormattedText(company.Name, new Font { Name = PdfErp.Font, Size = 14, Bold = true, Color = PdfErp.Ink });
+        var phone = company.Phone is null ? null : $"Tel. {company.Phone}";
+        foreach (var line in new[] { company.AddressLine, phone }.Where(v => !string.IsNullOrWhiteSpace(v)))
         {
             var p = frame.AddParagraph(PdfReport.Ellipsis(line, Unit.FromMillimeter(InfoLeft - Left - 5).Point, PdfErp.Font, 8));
             p.Format.Font.Name = PdfErp.Font;

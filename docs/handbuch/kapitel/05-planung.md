@@ -140,8 +140,9 @@ Alle Planungsausdrucke (Cockpit, Kolonnenplanung, Teamplaner, Arbeitsplan) haben
 - Der Kopf jeder Seite wiederholt die Tagesspalten; die laufende Kopfzeile ab Seite 2 nennt Titel, Zeitraum und
   **Stand** (Datum und Uhrzeit des Ausdrucks). Am Ende erklärt die **Legende** Farben, Zeichen, Abwesenheitskürzel und
   die Personenkürzel.
-- Format: A4 quer; im Cockpit zusätzlich **A3 quer** für den Aushang. Firmenlogo nur auf Seite 1, Firmendaten in der
-  Fußzeile aus **Verwaltung** → **Systemeinstellungen** → **Firma**.
+- Format: A4 quer; im Cockpit zusätzlich **A3 quer** für den Aushang. Die Plantafel folgt dem ERP-Formularstil
+  (Formularschrift Liberation Sans, Belegkopf mit Firmenname, Zeitraum grau hinterlegt, Rasterkopf grau, dünne Linien);
+  Firmendaten in der Fußzeile aus **Verwaltung** → **Systemeinstellungen** → **Firma**.
 
 ![Plantafel als PDF](bilder/plantafel-pdf.png "Plantafel einer Woche nach Kolonnen (erfundene Beispieldaten)")
 
@@ -166,24 +167,26 @@ Baustellenbedingungen, Geräte und Konflikte stehen bewusst nicht in der Tagesei
 ### Wochenplan als Zeitstrahl
 
 **Drucken** → **Wochenplan Tag**, **Wochenplan Woche** bzw. **Wochenplan Woche A3** im Cockpit druckt den
-Personaleinsatz als Zeitstrahl, je Tag eine Seite:
+Personaleinsatz als Zeitstrahl im Aufbau klassischer Personaleinsatzpläne, schwarz auf weiß, je Tag eine Seite:
 
-- **Kopf** auf jeder Seite: Druckdatum und Uhrzeit links, „Seite x von y“ rechts, Titel **Wochenplan** zentriert
-  (Firmenlogo nur auf Seite 1, falls hinterlegt), darunter Betrieb, KW, Jahr und Bereich über einer Linie. Der
-  Wochenplan hat keine Fußzeile, damit möglichst viele Personen auf eine Seite passen.
-- **Zeilen** sind die Mitarbeitenden, nach Namen sortiert (über die Schnittstelle auch nach Kolonne gruppiert). Die erste
-  Kopfzelle nennt den Tag, daneben die Spalten **von**, **bis**, **Pa.** (Pause) und **Std.** in Stunden und Minuten
-  (z. B. „8:30“), danach das **Stundenraster** von 06 bis 20 Uhr mit den Stunden über den Stundenlinien.
-- Jeder **Einsatz** ist ein gerahmter Balken mit Beginn links, Art und Bauvorhaben in der Mitte und Ende rechts. Mehrere
-  Einsätze am Tag stehen nebeneinander (geteilter Dienst), überlappende Einsätze in einer weiteren Zeile. Ein Einsatz
-  ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
-- **Abwesenheiten** (Urlaub, Schule, abwesend) sind grau mit gepunktetem Rahmen, Personen ohne Einsatz tragen „frei“
-  bzw. „Wochenende“ oder „Feiertag“.
+- **Kopf** auf jeder Seite: Druckdatum und Uhrzeit links, „Seite 001 von 006“ rechts (dreistellig über das ganze
+  Dokument), Titel **Wochenplan** zentriert mit Linie darunter, darunter klein Betrieb, KW, Jahr und Bereich
+  (**Gesamtbetrieb** oder die Kolonne). Kein Logo, kein Briefkopf und keine Fußzeile, damit etwa 40 Personen auf eine
+  Seite passen. Mehr Personen laufen auf einer Folgeseite mit wiederholtem Tabellenkopf weiter.
+- **Zeilen** sind alle Mitarbeitenden des Bereichs als „Nachname,Vorname“, auch ohne Einsatz (dann
+  00:00 00:00 0:00 0:00). Die erste Kopfzelle nennt Wochentag und Datum, daneben die Spalten **von**, **bis**, **Pa.**
+  (Pause) und **Std.** in Stunden und Minuten (z. B. „8:30“), danach das **Stundenraster** von 06 bis 22 Uhr (früher
+  oder später geplante Einsätze erweitern es) mit einer Linie je Stunde.
+- Jeder **Einsatz** ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und Ende rechts. Mehrere
+  Einsätze am Tag stehen nebeneinander, die Lücke dazwischen als Kästchen **PAUSE**; überlappende Einsätze stehen in
+  einer weiteren Zeile. Ein Einsatz ohne Uhrzeit wird gestrichelt als 07:00 bis 15:30 gezeigt, ohne Ende bis 16:00.
+- **Abwesenheiten** erscheinen als Kästchen mit Kurzzeichen, z. B. **URL** (Urlaub), **SCHUL** (Schulung), **BS**
+  (Berufsschule) oder **ABW** (abwesend; Krankheit zeigt die Planung nur als abwesend).
 - **Pause**: nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die Lücke zwischen zwei
-  Einsätzen, wenn sie länger ist.
-- Unter der Tabelle stehen **Plan-Std./Tag** und **Plan-Std./Woche**, bei hinterlegtem Arbeitszeitmodell (Personalakte:
-  Wochenstunden und Arbeitstage) zusätzlich **Soll-Std.** und **Plan - Soll**, jeweils als Zeile mit Linie. Die Woche
-  endet mit einer **Wochenübersicht** je Person und Tag und den Hinweisen zu den Zeichen.
+  Einsätzen, wenn sie länger ist; ohne Einsatz 0:00.
+- Unter der letzten Zeile stehen fett **Soll-Std./Tag**, **Plan-Std./Tag** und **Plan - Soll Std./Tag** sowie dieselben
+  Werte je Woche. Das Soll kommt aus dem Arbeitszeitmodell der Personalakte (Wochenstunden und Arbeitstage); ohne
+  Arbeitszeitmodell entfallen Soll und Differenz.
 - Format: A4 hoch; **Wochenplan Woche A3** im Format A3 quer zum Aushang. Samstag und Sonntag werden mitgedruckt, wenn
   das Wochenende im Cockpit eingeblendet ist.
 
