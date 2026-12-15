@@ -100,7 +100,18 @@ struct CalendarView: View {
 
     private var calendar: Calendar { CalendarGrid.calendar }
     private var mode: Mode {
-        chosenMode ?? (shotScene == nil ? Mode(rawValue: storedMode) : nil) ?? (sizeClass == .regular ? .week : .agenda)
+        chosenMode ?? shotMode ?? (shotScene == nil ? Mode(rawValue: storedMode) : nil) ?? (sizeClass == .regular ? .week : .agenda)
+    }
+    /// Screenshots: Ansicht sofort (nicht erst nach dem Laden).
+    private var shotMode: Mode? {
+        switch shotScene ?? "" {
+        case "kalender-woche": .week
+        case "kalender-tag", "kalender-platzhalter": .day
+        case "kalender-3tage": .threeDays
+        case "kalender-monat": .month
+        case "kalender-liste": .agenda
+        default: nil
+        }
     }
     private var showsSidebar: Bool { sizeClass == .regular && sidebarOn }
     private var agenda: CalendarAgenda? { model.active?.sync.map { CalendarAgenda(store: $0.store) } }
@@ -118,6 +129,10 @@ struct CalendarView: View {
                 Divider()
             }
             VStack(spacing: 0) {
+                if sizeClass == .regular {
+                    regularHeader
+                    Divider()
+                }
                 if showsMonths, !showsSidebar {
                     CalendarMiniMonth(selected: focus, marked: markedDays, calendar: calendar) { pick($0) }
                         .padding(.horizontal, Space.m)
@@ -127,7 +142,7 @@ struct CalendarView: View {
                         .zIndex(1)
                     Divider()
                 }
-                if let snapshot, !snapshot.isCurrent {
+                if let snapshot, !snapshot.isCurrent, refreshing == 0, loadingPages.isEmpty {
                     Label("Keine Verbindung, Stand \(snapshot.loadedAt.shortStamp)", systemImage: "icloud.slash")
                         .font(Typo.meta)
                         .foregroundStyle(Theme.textSecondary)
@@ -273,69 +288,108 @@ struct CalendarView: View {
         ToolbarItem(placement: .principal) {
             Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
-        ToolbarItemGroup(placement: .topBarLeading) {
-            if sizeClass == .regular {
-                Button { withAnimation(.snappy) { sidebarOn.toggle() } } label: { Image(systemName: "sidebar.left") }
-                    .accessibilityLabel(sidebarOn ? "Seitenleiste ausblenden" : "Seitenleiste einblenden")
-                    .accessibilityIdentifier("calendarSidebarButton")
+        // iPad: Die Navigationsleiste teilt sich den Platz mit den Reitern; die Kopfzeile steht dort im Inhalt (regularHeader).
+        if sizeClass != .regular {
+            ToolbarItem(placement: .topBarLeading) { titleButton(font: .headline) }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                searchButton
+                Button { goToday() } label: { Image(systemName: "\(calendar.component(.day, from: .now)).square") }
+                    .accessibilityLabel("Heute")
+                    .accessibilityIdentifier("calendarToday")
+                modeMenu
             }
-            Button {
-                withAnimation(.snappy) {
-                    if showsSidebar { sidebarOn = true } else { showsMonths.toggle() }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(title)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(Theme.textPrimary)
-                    if !showsSidebar {
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .rotationEffect(.degrees(showsMonths ? 180 : 0))
-                    }
-                }
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            }
-            .accessibilityIdentifier("calendarTitle")
-            .accessibilityHint(showsSidebar ? "" : "Monatsübersicht ein- oder ausblenden")
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if sizeClass == .regular {
-                Button { move(-1) } label: { Image(systemName: "chevron.left") }
+    }
+
+    /// Kopfzeile auf dem iPad: Seitenleiste, Zeitraum, Heute, Blättern, Suche und Ansicht in einer Zeile.
+    private var regularHeader: some View {
+        HStack(spacing: Space.m) {
+            Button { withAnimation(.snappy) { sidebarOn.toggle() } } label: {
+                Image(systemName: "sidebar.left").font(.title3)
+            }
+            .accessibilityLabel(sidebarOn ? "Seitenleiste ausblenden" : "Seitenleiste einblenden")
+            .accessibilityIdentifier("calendarSidebarButton")
+            titleButton(font: .title2.weight(.semibold))
+                .layoutPriority(1)
+            Spacer(minLength: Space.s)
+            Button("Heute") { goToday() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("calendarToday")
+            HStack(spacing: Space.xs) {
+                Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 32, height: 32) }
                     .accessibilityLabel("Zurück")
                     .accessibilityIdentifier("calendarPrevious")
-                Button { move(1) } label: { Image(systemName: "chevron.right") }
+                Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 32, height: 32) }
                     .accessibilityLabel("Weiter")
                     .accessibilityIdentifier("calendarNext")
             }
-            Button { showsSearch = true } label: { Image(systemName: "magnifyingglass") }
-                .accessibilityLabel("Termine suchen")
-                .accessibilityIdentifier("calendarSearchButton")
-            Button { goToday() } label: { Image(systemName: "\(calendar.component(.day, from: .now)).square") }
-                .accessibilityLabel("Heute")
-                .accessibilityIdentifier("calendarToday")
-            Menu {
-                Picker("Ansicht", selection: Binding(get: { mode }, set: { setMode($0) })) {
-                    ForEach(Mode.allCases) { item in
-                        Label(item.title, systemImage: item.symbol).tag(item)
-                    }
-                }
+            .font(.title3)
+            searchButton.font(.title3)
+            modeMenu
+                .menuStyle(.button)
+                .buttonStyle(.bordered)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
+        .background(Theme.surface)
+    }
+
+    /// Zeitraum als Titel; antippen öffnet die Monatsübersicht (mit Seitenleiste blendet es diese ein).
+    private func titleButton(font: Font) -> some View {
+        Button {
+            withAnimation(.snappy) {
+                if sizeClass == .regular, !sidebarOn { sidebarOn = true } else if !showsSidebar { showsMonths.toggle() }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(font)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(Theme.textPrimary)
                 if !showsSidebar {
-                    Divider()
-                    Button { showsFilter = true } label: {
-                        Label("Kalender und Kategorien", systemImage: "line.3.horizontal.decrease.circle")
-                    }
-                    .accessibilityIdentifier("calendarFilterButton")
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .rotationEffect(.degrees(showsMonths ? 180 : 0))
                 }
-            } label: {
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+        .accessibilityIdentifier("calendarTitle")
+        .accessibilityHint(showsSidebar ? "" : "Monatsübersicht ein- oder ausblenden")
+    }
+
+    private var searchButton: some View {
+        Button { showsSearch = true } label: { Image(systemName: "magnifyingglass") }
+            .accessibilityLabel("Termine suchen")
+            .accessibilityIdentifier("calendarSearchButton")
+    }
+
+    /// Ansicht wählen (Terminübersicht, Tag, 3 Tage, Woche, Monat), ohne Seitenleiste auch Kalender und Kategorien.
+    private var modeMenu: some View {
+        Menu {
+            Picker("Ansicht", selection: Binding(get: { mode }, set: { setMode($0) })) {
+                ForEach(Mode.allCases) { item in
+                    Label(item.title, systemImage: item.symbol).tag(item)
+                }
+            }
+            if !showsSidebar {
+                Divider()
+                Button { showsFilter = true } label: {
+                    Label("Kalender und Kategorien", systemImage: "line.3.horizontal.decrease.circle")
+                }
+                .accessibilityIdentifier("calendarFilterButton")
+            }
+        } label: {
+            if sizeClass == .regular {
+                Label(mode.title, systemImage: mode.symbol)
+            } else {
                 Image(systemName: mode.symbol)
             }
-            .accessibilityLabel("Ansicht, \(mode.title)")
-            .accessibilityIdentifier("calendarModeMenu")
         }
+        .accessibilityLabel("Ansicht, \(mode.title)")
+        .accessibilityIdentifier("calendarModeMenu")
     }
 
     /// Schwebender Knopf „Neuer Termin“.
@@ -409,7 +463,7 @@ struct CalendarView: View {
 
     @ViewBuilder
     private var content: some View {
-        if loaded, snapshot == nil {
+        if loaded, snapshot == nil, refreshing == 0, loadingPages.isEmpty {
             ContentUnavailableView {
                 Label("Kalender nicht verfügbar", systemImage: "icloud.slash")
             } description: {
@@ -627,10 +681,12 @@ struct CalendarView: View {
         }
         refreshing += 1
         plannedOffline = await planningOutbox?.entries() ?? []
-        for page in list {
+        for (index, page) in list.enumerated() {
             let range = CalendarPaging.range(of: page, calendar: calendar)
             if let fresh = await agenda.load(from: range.from, to: range.to, using: model.active?.client, calendar: calendar) {
                 pages[page] = fresh
+                // Erster Monat da: gleich zeigen, die übrigen kommen dazu.
+                if index == 0, list.count > 1 { await rebuild() }
             }
         }
         pendingIds = await agenda.pendingEventIds()
