@@ -87,7 +87,9 @@ Häkchen **Trotzdem als neuen Kunden anlegen**.
    **Adresse des Kunden übernehmen** füllt die Baustellenanschrift, wenn sie mit der Kundenanschrift übereinstimmt.
    Unter **Zuständig** wählen Sie die Bauleitung im Betrieb.
 5. **Objekt und Estrich:** Objektart, Geschosse, Fläche, Estrichart, Dicke, Fußbodenheizung und die eigenen Felder
-   Ihres Formulars.
+   Ihres Formulars. Steht **Fußbodenheizung** auf **Ja**, erscheint direkt darunter **Art der Fußbodenheizung**
+   (z. B. Warmwasser-Fußbodenheizung, Elektrische Fußbodenheizung, Trockensystem, Kapillarrohrsystem). Wechselt die
+   Antwort später auf **Nein**, bleibt die gewählte Art gespeichert, wird aber weder angezeigt noch gedruckt.
 6. **Baustellenbedingungen:** **Zugang zum Gebäude** (z. B. Schlüssel beim Nachbarn), **Mischplatz** mit
    Beschreibung und einem oder mehreren Fotos, **Anlieferung mit Sattelzug möglich** (Ja oder Nein) mit **Hinweisen
    zur Anlieferung**, **Wasser vor Ort** und **Strom vor Ort** (bei **Ja** erscheint jeweils ein Feld, wo sich der

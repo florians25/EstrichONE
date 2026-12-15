@@ -459,7 +459,7 @@ ihn aus der Bauakte, auch im Büro.
 
 Die **Basisdaten** fassen die Kenndaten des Bauvorhabens zusammen, für Kolonne und Büro auf einen Blick:
 Beschreibung, **Hinweise und Zugang** (z. B. „Zufahrt nur bis 7,5 t“, Schlüssel, Pumpenstandort), **geplanter Zeitraum**, **Objektart**, **Geschosse**, **Gesamtfläche**, **Priorität**, **Estrichart**,
-**Konstruktion**, **Nenndicke**, **Festigkeitsklasse**, **Fußbodenheizung** und **Art der Heizung**, **Dämmung** und
+**Konstruktion**, **Nenndicke**, **Festigkeitsklasse**, **Fußbodenheizung** mit **Art der Fußbodenheizung** (erscheint direkt darunter, sobald Fußbodenheizung auf Ja steht), **Dämmung** und
 **Dämmdicke** sowie **Vor Ort**: **Strom vorhanden** und **Wasser vorhanden**. Die **Geschosse** wählen Sie mit je
 einem Tipp aus (mehrere möglich); sie stehen danach bei Fotos, Räumen und Messungen zuerst zur Auswahl.
 

@@ -4613,13 +4613,23 @@
         ]
       }
     },
-    "/api/v1/forms/bauakte/key-fields": {
+    "/api/v1/forms/{key}/key-fields": {
       "get": {
         "tags": [
           "Stammdaten"
         ],
-        "summary": "Wichtigste Angaben der Bauakte: gewählte Felder in Anzeigereihenfolge (bzw. Vorgabe) und wählbare Felder",
+        "summary": "Gewählte Felder in Anzeigereihenfolge (bzw. Vorgabe) und wählbare Felder: „bauakte“ Wichtigste Angaben (bis 5), „bautagebuch“ Kurzfragen im Tagesbericht (bis 3)",
         "operationId": "GetBauakteKeyFields",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4627,6 +4637,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BauakteKeyFieldsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -4645,8 +4665,18 @@
         "tags": [
           "Stammdaten"
         ],
-        "summary": "Wichtigste Angaben der Bauakte festlegen (bis zu 5 Felder, geordnet; null stellt die Vorgabe wieder her)",
+        "summary": "Wichtigste Angaben der Bauakte (bis zu 5 Felder) bzw. Kurzfragen im Tagesbericht (bis zu 3 Felder) festlegen, geordnet; null stellt die Vorgabe wieder her",
         "operationId": "SaveBauakteKeyFields",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -49416,6 +49446,18 @@
             "type": [
               "null",
               "object"
+            ]
+          },
+          "openTasks": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "remarks": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

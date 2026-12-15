@@ -17,6 +17,18 @@ public static class FormSchemaKeys
 public sealed record FormFieldInfo(string Key, string Label, string Type, string? Unit, string? List, string? Path = null, string? Group = null,
     bool Inactive = false, IReadOnlyList<string>? ObjectTypes = null, string? ShowIf = null);
 
+/// <summary>Bedingung „nur bei Ja“ eines Feldes (z. B. Art der Fußbodenheizung zu Fußbodenheizung).</summary>
+public static class FormFieldVisibility
+{
+    /// <summary>
+    /// Sichtbar, wenn das Feld keine Bedingung hat, das zugehörige Ja/Nein-Feld im Formular fehlt oder auf „ja“ steht. Der Wert eines
+    /// ausgeblendeten Feldes bleibt gespeichert; er wird nur nicht gezeigt und nicht gedruckt.
+    /// </summary>
+    public static bool Shown(FormFieldInfo field, IEnumerable<FormFieldInfo> all, Func<FormFieldInfo, System.Text.Json.JsonElement?> value) =>
+        field.ShowIf is not { } owner || all.FirstOrDefault(f => f.Key == owner) is not { } ownerField
+        || value(ownerField) is { ValueKind: System.Text.Json.JsonValueKind.True };
+}
+
 /// <summary>Formular-Schemas der Stammdaten (Basisdaten, Erstbegehung).</summary>
 public interface IFormSchemas
 {

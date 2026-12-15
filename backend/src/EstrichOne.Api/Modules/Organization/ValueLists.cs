@@ -97,7 +97,7 @@ internal sealed class ValueListSeed(EstrichOneDbContext db) : IDataInitializer
             ("CA-C25-F4", "CA-C25-F4", null), ("CA-C30-F5", "CA-C30-F5", null), ("IC10", "IC10", null), ("IC15", "IC15", null)],
         [ValueLists.Priority] = [("low", "Niedrig", null), ("normal", "Normal", null), ("high", "Hoch", null), ("urgent", "Dringend", null)],
         [ValueLists.HeatingType] = [("water", "Warmwasser-Fußbodenheizung", null), ("electric", "Elektrische Fußbodenheizung", null),
-            ("cooling", "Fußbodenkühlung", null)],
+            ("dry", "Trockensystem", null), ("capillary", "Kapillarrohrsystem", null), ("other", "Sonstige", null)],
         [ValueLists.Insulation] = [("eps", "EPS (Polystyrol)", null), ("xps", "XPS", null), ("pur", "PUR/PIR", null), ("mineral", "Mineralwolle", null),
             ("impact", "Trittschalldämmung", null)],
         [ValueLists.DocumentCategory] = [("offer", "Angebote", null), ("order", "Aufträge", null), ("plan", "Pläne", null), ("protocol", "Protokolle", null),

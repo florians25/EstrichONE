@@ -356,7 +356,7 @@ object DemoData {
             mapOf("key" to "estrich", "label" to "Estrich", "fields" to listOf(
                 field("screedType", "Estrichart", "select", list = "screedType", badge = true), field("construction", "Konstruktion", "select", list = "construction"),
                 field("nominalThicknessMm", "Nenndicke", "integer", unit = "mm", badge = true), field("strengthClass", "Festigkeitsklasse", "select", list = "strengthClass"),
-                field("underfloorHeating", "Fußbodenheizung", "boolean", badge = true), field("heatingType", "Art der Heizung", "select", list = "heatingType"),
+                field("underfloorHeating", "Fußbodenheizung", "boolean", badge = true), field("heatingType", "Art der Fußbodenheizung", "select", list = "heatingType", showIf = "underfloorHeating"),
                 field("insulation", "Dämmung", "text", help = "z. B. EPS 035 DEO"), field("insulationThicknessMm", "Dämmdicke", "integer", unit = "mm"))),
             mapOf("key" to "baustelle", "label" to "Baustelle", "fields" to listOf(
                 field("buildingAccess", "Zugang zum Gebäude", "text", help = "z. B. Schlüssel beim Nachbarn, Zugang über Garage"),
@@ -381,6 +381,8 @@ object DemoData {
                 field("screedType", "Estrichart", "select", list = "screedType", path = "custom.screedType", target = "project.screedType"),
                 field("thickness", "Estrichdicke", "integer", unit = "mm", path = "custom.thickness", target = "project.nominalThicknessMm"),
                 field("underfloorHeating", "Fußbodenheizung", "boolean", path = "custom.underfloorHeating", target = "project.underfloorHeating"),
+                field("heatingType", "Art der Fußbodenheizung", "select", list = "heatingType", path = "custom.heatingType", target = "project.heatingType",
+                    showIf = "underfloorHeating"),
                 field("water", "Wasser vor Ort", "boolean", path = "custom.water", target = "project.waterOnSite"),
                 field("power", "Strom vor Ort", "boolean", path = "custom.power", target = "project.powerOnSite"))),
         )
@@ -426,7 +428,8 @@ object DemoData {
             "strengthClass" to listOf("C20-F3", "C25-F4", "C30-F5", "C35-F5", "CA-C25-F4", "CA-C30-F5").map { Triple(it, it, null) },
             "priority" to listOf(Triple("low", "Niedrig", null), Triple("normal", "Normal", null), Triple("high", "Hoch", null), Triple("urgent", "Dringend", null)),
             "heatingType" to listOf(Triple("water", "Warmwasser-Fußbodenheizung", null), Triple("electric", "Elektrische Fußbodenheizung", null),
-                Triple("cooling", "Fußbodenkühlung", null), Triple("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", null)),
+                Triple("dry", "Trockensystem", null), Triple("capillary", "Kapillarrohrsystem", null),
+                Triple("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", null), Triple("other", "Sonstige", null)),
             "residualSand" to listOf(Triple("container", "Container", null), Triple("bigPack", "BigPack", null), Triple("staysOnSite", "Bleibt vor Ort", null)),
         )
         var counter = 0

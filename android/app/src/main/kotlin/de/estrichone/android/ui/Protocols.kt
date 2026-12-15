@@ -177,6 +177,11 @@ fun InspectionScreen(bauakteId: String, id: String?) {
                     Text(group.label, style = SectionTitle, modifier = Modifier.padding(top = 12.dp))
                     group.fields.forEach { field ->
                         val key = field.path.substringAfterLast('.')
+                        // „Nur bei Ja“ (z. B. Art der Fußbodenheizung): erst zeigen, wenn das Ja/Nein-Feld auf „ja“ steht; der Wert bleibt erhalten.
+                        val shown = schema?.isShownFlat(field) { owner ->
+                            if (readOnly) (existing?.values?.get(owner) as? JsonPrimitive)?.content == "true" else values[owner] == "true"
+                        } ?: true
+                        if (!shown) return@forEach
                         if (field.type == "check") {
                             SectionCard(padding = PaddingValues(14.dp)) {
                                 Text(field.label, style = MaterialTheme.typography.bodyLarge)
