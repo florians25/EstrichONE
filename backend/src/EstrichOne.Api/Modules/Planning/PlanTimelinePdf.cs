@@ -62,10 +62,10 @@ internal readonly record struct TimelineFigures(TimeOnly? Begin, TimeOnly? End, 
 /// Pa., Std. und den Stunden (Standard 06 bis 22 Uhr) mittig über den Stundenlinien. Jede Person eine Zeile, auch ohne Einsatz
 /// (00:00 00:00 0:00 0:00), von und bis in einem gemeinsamen Feld. Das Stundenraster beginnt eine halbe Stunde vor der ersten Stunde, die
 /// letzte Stundenlinie ist die rechte Tabellenkante. Jeder Einsatz ist ein gerahmtes Kästchen mit Beginn links, Bauvorhaben in der Mitte und
-/// Ende rechts; Lücken zwischen Einsätzen als eigenes Kästchen „PAUSE“, Abwesenheiten als hellgrauer Balken über das ganze Raster mit
+/// Ende rechts; Lücken zwischen Einsätzen bleiben leer, Abwesenheiten als hellgrauer Balken über das ganze Raster mit
 /// „Abwesend“ (die Art nur mit <see cref="TimelinePlan.ShowAbsenceReason"/>). Unter der letzten Zeile die Summen des Tages, nach dem letzten gedruckten Tag einer Woche zusätzlich die der
-/// Woche (Soll nur mit Arbeitszeitmodell). Pause nach Arbeitszeitgesetz (über 6 Stunden 30 Minuten, über 9 Stunden 45 Minuten) oder die
-/// Lücke zwischen den Einsätzen, wenn sie länger ist.
+/// Woche (Soll nur mit Arbeitszeitmodell). Pause und Stunden in den Spalten Pa. und Std. rechnet
+/// <see cref="BreakRules"/> nach § 4 Arbeitszeitgesetz.
 /// </summary>
 internal static class PlanTimelinePdf
 {
@@ -220,33 +220,15 @@ internal static class PlanTimelinePdf
         section.Footers.Primary.AddParagraph();
     }
 
-    /// <summary>Beginn, Ende, Pause und Stunden einer Person an einem Tag (ohne Einsätze leer).</summary>
+    /// <summary>Beginn, Ende, Pause und Stunden einer Person an einem Tag nach <see cref="BreakRules"/> (ohne Einsätze leer).</summary>
     public static TimelineFigures Figures(TimelineDay day)
     {
-        if (day.Bars.Count == 0)
+        if (BreakRules.Calculate([.. day.Bars.Select(b => (b.From, b.To))]) is not { } result)
         {
             return new(null, null, 0, 0, false);
         }
 
-        var begin = day.Bars.Min(b => b.From);
-        var end = day.Bars.Max(b => b.To);
-        // Vereinigung der Einsätze: Lücken dazwischen zählen als Pause.
-        var covered = 0;
-        var cursor = TimeOnly.MinValue;
-        foreach (var bar in day.Bars.OrderBy(b => b.From))
-        {
-            var from = bar.From > cursor ? bar.From : cursor;
-            if (bar.To > from)
-            {
-                covered += (int)(bar.To - from).TotalMinutes;
-                cursor = bar.To;
-            }
-        }
-
-        var span = (int)(end - begin).TotalMinutes;
-        var required = covered > 9 * 60 ? 45 : covered > 6 * 60 ? 30 : 0;
-        var pause = Math.Max(span - covered, required);
-        return new(begin, end, pause, Math.Max(0, span - pause), day.Bars.Any(b => b.Estimated));
+        return new(result.Begin, result.End, result.BreakMinutes, result.WorkMinutes, day.Bars.Any(b => b.Estimated));
     }
 
     private static int Minutes(TimeOnly time) => (time.Hour * 60) + time.Minute;
@@ -509,7 +491,7 @@ internal static class PlanTimelinePdf
     /// <summary>„Nachname, Vorname“ wie in der Vorlage ohne Leerzeichen nach dem Komma.</summary>
     internal static string Compact(string name) => name.Replace(", ", ",", StringComparison.Ordinal);
 
-    /// <summary>Kästchen einer Zeile: Einsätze und dazwischen die Lücken als „PAUSE“.</summary>
+    /// <summary>Kästchen einer Zeile: die Einsätze, Lücken bleiben leer (die Pause steht in der Spalte Pa.).</summary>
     private static void Lane(Row row, TimelinePlan plan, List<TimelineBar> bars, int first, double slot)
     {
         var total = (plan.ToHour - plan.FromHour) * Slots;
@@ -527,11 +509,6 @@ internal static class PlanTimelinePdf
             if (to <= from)
             {
                 to = from + 1;
-            }
-
-            if (i > 0 && from > used && bar.From > bars[i - 1].To)
-            {
-                Box(row.Cells[Column(first, used)], from - used, slot, null, "PAUSE", null, false);
             }
 
             var center = string.IsNullOrWhiteSpace(bar.Label) ? bar.Code : bar.Label;

@@ -134,7 +134,7 @@ public sealed class PlanTimelinePdfTests
         text.ShouldNotContain("Krank");
         text.ShouldNotContain("Urlaub");
         PdfText.Of(PlanTimelinePdf.Render(plan with { ShowAbsenceReason = true }, Company)).ShouldContain("Abwesend (Krank)");
-        text.ShouldContain("PAUSE");
+        text.ShouldNotContain("PAUSE");
         text.ShouldNotContain("Besetzung");
     }
 
@@ -234,13 +234,14 @@ public sealed class PlanTimelinePdfTests
             "Wochenplan", "11.12.2026 15:05", "Seite 001 von 001", "Betrieb:", "Estrichbau Beispiel GmbH", "KW Woche: 51 / Jahr: 2026",
             "Gesamtbetrieb", "Mo 14.12.2026", "von", "bis", "Pa.", "Std.", "06", "19", "22", "Ahorn,Anton",
             "Abwesend", "00:00", "Soll-Std./Tag:", "Plan-Std./Tag:", "Plan - Soll Std./Tag:", "Soll-Std./Woche:", "Plan-Std./Woche:", "Plan - Soll Std./Woche:",
-            "06:30", "16:45", "1:30", "PAUSE", "EFH Muster",
+            "06:30", "16:45", "1:30", "EFH Muster",
         })
         {
             text.ShouldContain(expected);
         }
 
         text.ShouldNotContain("Besetzung");
+        text.ShouldNotContain("PAUSE");
         text.ShouldNotContain("Hinweise");
         text.ShouldNotContain("Erstellt von");
         text.ShouldNotContain("–");
