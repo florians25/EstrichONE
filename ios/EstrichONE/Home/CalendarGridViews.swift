@@ -564,7 +564,7 @@ struct CalendarTimeGrid: View {
                         HStack(alignment: .top, spacing: 0) {
                             hourLabels
                             CalendarPager(offset: pagerOffset, width: width) { offset in
-                                gridPage(daysFor(offset), interactive: offset == 0)
+                                AnyView(gridPage(daysFor(offset), interactive: offset == 0))
                             }
                         }
                         .frame(height: hour * 24)
@@ -716,7 +716,7 @@ struct CalendarTimeGrid: View {
                 }
                 HStack(spacing: 0) {
                     ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                        dayColumn(day, index: index, days: days, column: column, interactive: interactive)
+                        AnyView(dayColumn(day, index: index, days: days, column: column, interactive: interactive))
                             .frame(width: column)
                             .overlay(alignment: .leading) { Rectangle().fill(Theme.separator).frame(width: 0.5) }
                             .zIndex(lifted.map { id in entries.contains { $0.id == id && $0.touches(day: day, calendar: calendar) } } == true ? 10 : 0)
@@ -787,8 +787,8 @@ struct CalendarTimeGrid: View {
                             .accessibilityLabel("\(hidden.count) weitere Termine: \(hidden.map(\.title).joined(separator: ", "))")
                             .accessibilityAddTraits(.isButton)
                     } else if let entry = byId[placement.id] {
-                        eventBlock(entry, day: day, index: index, days: days, column: column, minutes: placement.endMinute - placement.startMinute,
-                                   height: height, width: tileWidth, cascaded: placement.depth > 0, interactive: interactive)
+                        AnyView(eventBlock(entry, day: day, index: index, days: days, column: column, minutes: placement.endMinute - placement.startMinute,
+                                           height: height, width: tileWidth, cascaded: placement.depth > 0, interactive: interactive))
                     }
                 }
                 .frame(width: tileWidth, height: height, alignment: .top)

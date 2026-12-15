@@ -135,7 +135,7 @@ struct CalendarView: View {
                         .padding(.vertical, Space.xs)
                         .background(Theme.fill)
                 }
-                content
+                AnyView(content)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) {
                         // Still im Hintergrund aktualisieren: dünner Balken statt Ladekreis über dem Inhalt.
