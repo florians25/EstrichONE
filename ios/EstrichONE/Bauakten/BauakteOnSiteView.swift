@@ -72,17 +72,19 @@ struct BauakteOnSiteView: View {
                 header
                 if !content.viewOnly { stepsRow }
                 if threeColumns {
+                    // Feste Spaltenbreiten: mehrzeilige Zeilen werden mit derselben Breite gemessen und gezeichnet.
+                    let column = (width - Space.l * 4) / 3
                     HStack(alignment: .top, spacing: Space.l) {
                         VStack(alignment: .leading, spacing: Space.xl) {
                             HStack(alignment: .top, spacing: Space.l) {
-                                infoColumn.frame(maxWidth: .infinity, alignment: .topLeading)
-                                workColumn.frame(maxWidth: .infinity, alignment: .topLeading)
+                                infoColumn.frame(width: column, alignment: .topLeading)
+                                workColumn.frame(width: column, alignment: .topLeading)
                             }
                             capturedSection
                         }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .frame(width: column * 2 + Space.l, alignment: .topLeading)
                         documentColumn
-                            .frame(width: max(240, (width - Space.l * 4) / 3))
+                            .frame(width: column, alignment: .topLeading)
                     }
                 } else {
                     workColumn
