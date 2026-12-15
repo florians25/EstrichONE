@@ -79,7 +79,7 @@ struct BauakteDetailView: View {
     /// Blatt „Per E-Mail senden“ (Recht „E-Mails an Kunden senden“, nur online).
     @State private var mailing: CustomerMailTarget?
     /// iPad quer und breite Fenster: „Bauakte vor Ort“ statt der vollständigen Bauakte (Wahl bleibt gemerkt).
-    @AppStorage("bauakte.vorOrt") private var prefersOnSite = true
+    @SwiftUI.AppStorage("bauakte.vorOrt") private var prefersOnSite = true
     /// Breite Darstellung aktiv (für den Umschalter „Vor Ort“ in der Leiste).
     @State private var isWide = false
     /// Arbeitsbeginn und Abschluss von heute (auf dem Gerät gemerkt) und die Rückfrage vor dem Festhalten.
