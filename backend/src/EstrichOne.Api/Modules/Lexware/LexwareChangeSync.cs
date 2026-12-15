@@ -50,6 +50,9 @@ public sealed class LexwareChangeSyncService(
 
     internal const string RemovalReason = "Kontakt in Lexware Office gelöscht oder archiviert";
 
+    /// <summary>Gelöschte Kontakte, deren Bezüge schon geprüft wurden (der kurze Lauf prüft nur neu hinzugekommene).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> Evaluated = new();
+
     /// <summary>Verknüpfungen, die ein Lauf ohne Kontaktliste höchstens einzeln abruft; darüber wird die Liste gelesen.</summary>
     private const int SingleLimit = 25;
 
@@ -320,9 +323,9 @@ public sealed class LexwareChangeSyncService(
     /// die Markierung „In Lexware gelöscht“; würden zu viele entfernt (<see cref="TooManyRemovals"/>), wird nichts entfernt.
     /// </summary>
     /// <param name="onlyNew">
-    /// Kurzer Lauf (alle 30 Sekunden): nur, wenn ein Kontakt neu als gelöscht festgestellt wurde und die Sicherheitsgrenze
-    /// nicht gerade greift. Bereits markierte oder angehaltene Löschungen prüft erst der vollständige Lauf erneut, denn die
-    /// Prüfung der Bezüge kostet je Kontakt mehrere Abfragen.
+    /// Kurzer Lauf (alle 30 Sekunden): nur, wenn ein Kontakt neu als gelöscht festgestellt wurde (noch nicht markiert und
+    /// seit dem letzten Lauf nicht geprüft). Bereits markierte oder angehaltene Löschungen prüft erst der vollständige Lauf
+    /// erneut, denn die Prüfung der Bezüge kostet je Kontakt mehrere Abfragen.
     /// </param>
     private async Task<LexwareRemovalOutcome> RemoveGoneAsync(int total, DateTimeOffset now, bool onlyNew, CancellationToken cancellationToken)
     {
@@ -331,11 +334,23 @@ public sealed class LexwareChangeSyncService(
             .Join(db.Set<Contact>().AsNoTracking().Where(c => c.LexwareSync && c.ArchivedAt == null && c.AnonymizedAt == null && c.DeletedAt == null),
                 l => l.ContactId, c => c.Id, (l, c) => new { l.ContactId, l.RemoteState, l.LexwareName, c.Name, c.LexwareGoneAt })
             .ToListAsync(cancellationToken);
-        if (onlyNew && (gone.All(g => g.LexwareGoneAt is not null)
-            || await db.Set<LexwareSettingsRow>().AsNoTracking().AnyAsync(r => r.DeletionsBlockedAt != null, cancellationToken)))
+        // Wieder vorhandene Kontakte vergessen: Fehlen sie später erneut, gelten sie wieder als neu.
+        var current = gone.Select(g => g.ContactId).ToHashSet();
+        foreach (var id in Evaluated.Keys.Where(id => !current.Contains(id)).ToList())
+        {
+            Evaluated.TryRemove(id, out _);
+        }
+
+        if (onlyNew && !gone.Any(g => g.LexwareGoneAt is null && !Evaluated.ContainsKey(g.ContactId)))
         {
             return LexwareRemovalOutcome.None;
         }
+
+        foreach (var id in current)
+        {
+            Evaluated[id] = 0;
+        }
+
         if (gone.Count == 0)
         {
             await ClearBlockedAsync(cancellationToken);

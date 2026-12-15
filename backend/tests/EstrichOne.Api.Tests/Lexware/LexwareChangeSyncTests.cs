@@ -1125,4 +1125,41 @@ public sealed class LexwareChangeSyncTests(PostgresFixture postgres) : IAsyncLif
         (await SendAsync<LexwareSettingsResponse>(HttpMethod.Get, Settings)).Deletions!.BlockedAt.ShouldBeNull();
         (await DbAsync(db => db.Set<AuditEvent>().AsNoTracking().CountAsync(e => e.Action == "lexware.customers_removed", Ct))).ShouldBe(1);
     }
+
+    [Fact]
+    public async Task Deletions_ShortRunMarksNewlyGoneEvenWhenBlocked_AndSkipsKnownMissingContacts()
+    {
+        var pairs = new List<(Guid Customer, string Lexware)>();
+        foreach (var (name, mail) in new[] { ("Estrich Nord GmbH", "nord"), ("Estrich Sued GmbH", "sued"), ("Estrich Ost GmbH", "ost"), ("Estrich West GmbH", "west") })
+        {
+            pairs.Add(await PairAsync(name, $"info@{mail}.example"));
+        }
+
+        var (kept, keptLexware) = await PairAsync("Bau Mitte AG", "info@bau-mitte.example");
+        await BauakteAsync(kept);
+        await RunAsync(full: true);
+
+        // Drei Kontakte ohne Bauakte fehlen: Die Sicherheitsgrenze hält die Löschungen an.
+        foreach (var (_, lexwareId) in pairs.Take(3))
+        {
+            _lexware.Contacts.TryRemove(lexwareId, out _);
+        }
+
+        (await RunAsync(full: true)).Blocked.ShouldBe(3);
+
+        // Ein weiterer Kontakt mit Bauakte fehlt: Der kurze Lauf markiert ihn sofort, obwohl Löschungen angehalten sind.
+        _lexware.Contacts.TryRemove(keptLexware, out _);
+        await _admin.PostAsync($"/api/v1/lexware/customers/{kept}/sync/run", null, Ct);
+        (await RunAsync(full: false)).Kept.ShouldBe(1);
+        (await StoredAsync(kept)).LexwareGoneAt.ShouldNotBeNull();
+
+        // Bekannt fehlende Kontakte ruft der vollständige Lauf nicht jedes Mal einzeln ab.
+        var before = _lexware.Calls.Count(c => c.Method == "GET" && c.Path.StartsWith("/v1/contacts/", StringComparison.Ordinal));
+        await RunAsync(full: true);
+        _lexware.Calls.Count(c => c.Method == "GET" && c.Path.StartsWith("/v1/contacts/", StringComparison.Ordinal)).ShouldBe(before);
+        foreach (var (customer, _) in pairs)
+        {
+            (await StoredAsync(customer)).DeletedAt.ShouldBeNull();
+        }
+    }
 }
