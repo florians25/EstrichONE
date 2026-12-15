@@ -182,10 +182,11 @@ public struct FormSchema: Equatable, Sendable {
         return Self.value(owner, in: project).bool == true
     }
 
-    /// Angaben „nur bei Ja“ leeren, wenn das Ja/Nein-Feld auf „nein“ steht (wie der Server).
+    /// Freitext „nur bei Ja“ (z. B. Ort Wasseranschluss) leeren, wenn das Ja/Nein-Feld auf „nein“ steht (wie der Server).
+    /// Auswahlwerte (z. B. Art der Fußbodenheizung) bleiben gespeichert und sind dann nur ausgeblendet.
     public func clearingHidden(_ project: [String: JSONValue]) -> [String: JSONValue] {
         var result = project
-        for field in fields where field.showIf != nil {
+        for field in fields where field.showIf != nil && field.type != .select {
             guard let owner = fields.first(where: { $0.key == field.showIf }), Self.value(owner, in: result).bool == false else { continue }
             if !Self.isEmpty(Self.value(field, in: result)) { result = Self.setting(.null, for: field, in: result) }
         }

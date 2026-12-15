@@ -60,7 +60,7 @@ const builtinFields: Record<string, { label: string; type: SchemaFieldType; list
 	plannedStart: { label: "Ausführung von", type: "date" }, plannedEnd: { label: "Ausführung bis", type: "date" },
 	screedType: { label: "Estrichart", type: "select", list: "screedType" }, construction: { label: "Konstruktion", type: "select", list: "construction" },
 	nominalThicknessMm: { label: "Nenndicke", type: "integer", unit: "mm" }, strengthClass: { label: "Festigkeitsklasse", type: "select", list: "strengthClass" },
-	underfloorHeating: { label: "Fußbodenheizung", type: "boolean" }, heatingType: { label: "Art der Heizung", type: "select", list: "heatingType" },
+	underfloorHeating: { label: "Fußbodenheizung", type: "boolean" }, heatingType: { label: "Art der Fußbodenheizung", type: "select", list: "heatingType" },
 	insulation: { label: "Dämmung", type: "text", list: "insulation" }, insulationThicknessMm: { label: "Dämmdicke", type: "integer", unit: "mm" },
 	waterOnSite: { label: "Wasser vor Ort", type: "boolean" },
 	powerOnSite: { label: "Strom vor Ort", type: "boolean" },
@@ -588,7 +588,7 @@ export default class MasterData extends BaseController {
 		const diary = this.diary();
 		const builtins = inspection ? inspectionBuiltins : diary ? diaryBuiltins : builtinFields;
 		const freeBuiltins = diary ? [] : Object.entries(builtins).filter(([k]) => !used.has(k));
-		const yesNo = diary ? fieldsOf(this.schema!).filter((x) => x.type === "boolean" && x.key !== f?.key).map((x) => ({ key: x.key, text: x.label })) : [];
+		const yesNo = diary || inspection ? fieldsOf(this.schema!).filter((x) => x.type === "boolean" && x.key !== f?.key).map((x) => ({ key: x.key, text: x.label })) : [];
 		const lists = [...new Set(this.items.map((i) => i.list))].map((key) => ({ key, text: listTitle(key) }));
 		const result = await openForm<Record<string, unknown>>({
 			title: f ? `Feld „${f.label}“ bearbeiten` : "Feld hinzufügen", width: "34rem", submitText: "Übernehmen",
@@ -614,6 +614,8 @@ export default class MasterData extends BaseController {
 				]),
 				{ key: "help", label: "Hinweis", maxLength: 300 },
 				{ key: "required", label: "Pflichtfeld", type: "switch" as const },
+				...(inspection && f?.type !== "check" && !f?.builtin ? [{ key: "showIf", label: "Nur bei Ja", type: "select" as const, options: yesNo,
+					placeholder: "immer zeigen", help: "Erscheint nur, wenn dieses Ja/Nein-Feld mit Ja beantwortet ist (z. B. „Art der Fußbodenheizung“ bei „Fußbodenheizung“)." }] : []),
 				...(diary ? [
 					...(f?.builtin ? [] : [{ key: "showIf", label: "Nur bei Ja", type: "select" as const, options: yesNo, placeholder: "immer zeigen",
 						help: "Nachfrage: erscheint nur, wenn dieses Ja/Nein-Feld mit Ja beantwortet ist (z. B. „Welche Behinderung?“ bei „Behinderungen?“)." }]),
@@ -627,7 +629,8 @@ export default class MasterData extends BaseController {
 		if (!result) return null;
 		const s = (k: string) => String(result[k] ?? "").trim();
 		const diaryFlags = diary ? { inactive: !result.active, objectTypes: ((result.objectTypes as string[] | undefined) ?? []).length ? result.objectTypes as string[] : null,
-			...(f?.builtin ? {} : { showIf: s("showIf") || null }) } : {};
+			...(f?.builtin ? {} : { showIf: s("showIf") || null }) }
+			: inspection && !f?.builtin ? { showIf: (s("type") || f?.type) === "check" ? null : s("showIf") || null } : {};
 		if (f) {
 			return { label: s("label") || f.label, help: s("help") || null, required: !!result.required, badge: !!result.badge, photos: !!result.photos, ...diaryFlags,
 				...(f.builtin ? {} : { type: (s("type") || f.type) as SchemaFieldType, list: s("list") || null, unit: s("unit") || null, target: s("target") || null }) };

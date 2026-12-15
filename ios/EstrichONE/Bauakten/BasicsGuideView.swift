@@ -284,7 +284,7 @@ struct BasicsGuideView: View {
             .frame(maxWidth: isWide ? 760 : .infinity)
             .frame(maxWidth: .infinity)
             .task(id: shotScene) {
-                // Screenshot-Modus: „basisdaten-heizung“ zeigt die Auswahl mit langen Werten (Art der Heizung).
+                // Screenshot-Modus: „basisdaten-heizung“ zeigt die Auswahl mit langen Werten (Art der Fußbodenheizung).
                 guard shotScene?.hasPrefix("basisdaten-heizung") == true else { return }
                 try? await Task.sleep(for: .milliseconds(700))
                 proxy.scrollTo("heatingType", anchor: .center)

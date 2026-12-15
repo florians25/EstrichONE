@@ -504,10 +504,22 @@ data class FormSchema(val key: String, val version: Long, val groups: List<FormG
         return (valueOf(owner, project) as? JsonPrimitive)?.content == "true"
     }
 
-    /** Angaben „nur bei Ja“ leeren, wenn das Ja/Nein-Feld auf „nein“ steht (wie der Server). */
+    /**
+     * Erstbegehung (flache Werte je Feldschlüssel): Feld sichtbar? Felder mit `showIf` nur, wenn [isYes] für das zugehörige Ja/Nein-Feld
+     * „ja“ meldet (z. B. Art der Fußbodenheizung zu Fußbodenheizung). Fehlt das Ja/Nein-Feld im Formular, gilt die Bedingung nicht.
+     */
+    fun isShownFlat(field: FormField, isYes: (String) -> Boolean): Boolean {
+        val owner = field.showIf?.let { key -> fields.firstOrNull { it.key == key } } ?: return true
+        return isYes(owner.path.substringAfterLast('.'))
+    }
+
+    /**
+     * Freitext „nur bei Ja“ (z. B. Ort Wasseranschluss) leeren, wenn das Ja/Nein-Feld auf „nein“ steht (wie der Server).
+     * Auswahlwerte (z. B. Art der Fußbodenheizung) bleiben gespeichert und sind dann nur ausgeblendet.
+     */
     fun clearingHidden(project: Map<String, JsonElement>): Map<String, JsonElement> {
         val result = project.toMutableMap()
-        for (field in fields.filter { it.showIf != null && !it.projectKey.contains('.') }) {
+        for (field in fields.filter { it.showIf != null && it.type != "select" && !it.projectKey.contains('.') }) {
             val owner = fields.firstOrNull { it.key == field.showIf } ?: continue
             if ((valueOf(owner, result) as? JsonPrimitive)?.content == "false" && result[field.projectKey] != null) result[field.projectKey] = JsonNull
         }

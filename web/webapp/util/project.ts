@@ -62,7 +62,7 @@ export const priorities: Record<string, { text: string; state: string }> = {
 	low: { text: "Niedrig", state: "None" }, normal: { text: "Normal", state: "None" },
 	high: { text: "Hoch", state: "Warning" }, urgent: { text: "Dringend", state: "Error" },
 };
-const heatingTypes = ["Warmwasser-Fußbodenheizung", "Elektrische Fußbodenheizung", "Fußbodenkühlung"];
+const heatingTypes = ["Warmwasser-Fußbodenheizung", "Elektrische Fußbodenheizung", "Trockensystem", "Kapillarrohrsystem", "Sonstige"];
 const strengthClasses = ["C20-F3", "C25-F4", "C30-F5", "C35-F5", "CA-C25-F4", "CA-C30-F5", "IC10", "IC15"];
 
 const opts = (map: Record<string, string>) => Object.entries(map).map(([key, text]) => ({ key, text }));
@@ -81,7 +81,7 @@ export function projectFields(): Field[] {
 		{ key: "nominalThicknessMm", label: "Nenndicke", type: "integer", min: 0, max: 1000, unit: "mm" },
 		{ key: "strengthClass", label: "Festigkeitsklasse", maxLength: 30, suggestions: strengthClasses, placeholder: "z. B. C25-F4" },
 		{ key: "underfloorHeating", label: "Fußbodenheizung", type: "switch" },
-		{ key: "heatingType", label: "Art der Heizung", maxLength: 100, suggestions: heatingTypes },
+		{ key: "heatingType", label: "Art der Fußbodenheizung", maxLength: 100, suggestions: heatingTypes, visibleWhen: "underfloorHeating" },
 		{ key: "insulation", label: "Dämmung", maxLength: 100, placeholder: "z. B. EPS 035 DEO" },
 		{ key: "insulationThicknessMm", label: "Dämmdicke", type: "integer", min: 0, max: 1000, unit: "mm" },
 		{ key: "s2", label: "Baustelle", type: "section" },

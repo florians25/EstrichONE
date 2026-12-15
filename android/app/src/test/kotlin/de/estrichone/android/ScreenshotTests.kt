@@ -619,7 +619,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun basisdatenObjekt() = main("basisdaten-objekt", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Basics(DemoData.EFH, "object")))
 
-    /** Basisdaten erfassen, Art der Heizung: lange Werte als Zeilen untereinander, nichts abgeschnitten. */
+    /** Basisdaten erfassen, Art der Fußbodenheizung: lange Werte als Zeilen untereinander, nichts abgeschnitten. */
     @Test
     fun basisdatenHeizung() = scene("basisdaten-heizung", Tab.Bauakten, {}, act = {
         compose.onNodeWithTag("basicsOption-thinLayer").performScrollTo().performClick()

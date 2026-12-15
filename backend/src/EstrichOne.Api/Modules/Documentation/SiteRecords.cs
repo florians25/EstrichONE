@@ -327,8 +327,13 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
         if (inspection.Kind == InspectionKind.InitialInspection && inspection.Values.Count > 0)
         {
             // Basisdaten aus der Erstbegehung ergänzen (Zuordnung Feld → Basisdaten-Pfad im Formular-Schema).
-            var targets = await services.GetRequiredService<IFormSchemas>().TargetsAsync(FormSchemaKeys.Erstbegehung, cancellationToken);
-            var fill = inspection.Values.Where(v => targets.ContainsKey(v.Key)).ToDictionary(v => targets[v.Key], v => v.Value);
+            var forms = services.GetRequiredService<IFormSchemas>();
+            var targets = await forms.TargetsAsync(FormSchemaKeys.Erstbegehung, cancellationToken);
+            // Angaben „nur bei Ja“ (z. B. Art der Fußbodenheizung) nur übernehmen, wenn das Ja/Nein-Feld der Erstbegehung auf „ja“ steht.
+            var schemaFields = await forms.FieldsAsync(FormSchemaKeys.Erstbegehung, cancellationToken);
+            var hidden = schemaFields.Where(f => !FormFieldVisibility.Shown(f, schemaFields, o => inspection.Values.TryGetValue(o.Key, out var ov) ? ov : null))
+                .Select(f => f.Key).ToHashSet();
+            var fill = inspection.Values.Where(v => targets.ContainsKey(v.Key) && !hidden.Contains(v.Key)).ToDictionary(v => targets[v.Key], v => v.Value);
             if (fill.Count > 0)
             {
                 await services.GetRequiredService<IBauakteDataFill>().ApplyAsync(bauakteId, fill, "Erstbegehung", cancellationToken);
