@@ -150,6 +150,10 @@ public struct DiaryJournal: Equatable, Codable, Sendable {
     public var incidents: String?
     public var instructions: String?
     public var visitors: String?
+    /// „Was ist noch zu tun?“ für den nächsten Tag oder Einsatz.
+    public var openTasks: String?
+    /// „Sonstige Anmerkungen“.
+    public var remarks: String?
     /// Eigene Felder (Schlüssel aus dem Formular).
     public var values: [String: JSONValue] = [:]
 
@@ -175,7 +179,7 @@ public struct DiaryJournal: Equatable, Codable, Sendable {
     public var hasContent: Bool {
         let c = cleaned
         return !c.staff.isEmpty || !c.work.isEmpty || !c.deliveries.isEmpty || !c.equipment.isEmpty || !c.values.isEmpty
-            || [hindrances, concerns, incidents, instructions, visitors].contains { Self.clean($0) != nil } || hindranceNotice
+            || [hindrances, concerns, incidents, instructions, visitors, openTasks, remarks].contains { Self.clean($0) != nil } || hindranceNotice
     }
 
     /// Selbst erfasste Angaben ohne die Vorbelegung aus der Planung (Personal, Geräte): entscheidet, ob ein Entwurf
@@ -183,7 +187,7 @@ public struct DiaryJournal: Equatable, Codable, Sendable {
     public var hasEnteredContent: Bool {
         let c = cleaned
         return !c.work.isEmpty || !c.deliveries.isEmpty || !c.values.isEmpty || hindranceNotice
-            || [hindrances, concerns, incidents, instructions, visitors].contains { Self.clean($0) != nil }
+            || [hindrances, concerns, incidents, instructions, visitors, openTasks, remarks].contains { Self.clean($0) != nil }
     }
 
     /// Summe der Stunden aller Personen.
@@ -211,6 +215,8 @@ public struct DiaryJournal: Equatable, Codable, Sendable {
         if let text = Self.clean(incidents) { result["incidents"] = .string(text) }
         if let text = Self.clean(instructions) { result["instructions"] = .string(text) }
         if let text = Self.clean(visitors) { result["visitors"] = .string(text) }
+        if let text = Self.clean(openTasks) { result["openTasks"] = .string(text) }
+        if let text = Self.clean(remarks) { result["remarks"] = .string(text) }
         if !c.values.isEmpty { result["values"] = .object(c.values) }
         return result
     }
@@ -233,6 +239,8 @@ public struct DiaryJournal: Equatable, Codable, Sendable {
         incidents = data["incidents"]?.string
         instructions = data["instructions"]?.string
         visitors = data["visitors"]?.string
+        openTasks = data["openTasks"]?.string
+        remarks = data["remarks"]?.string
         values = data["values"]?.object ?? [:]
     }
 
@@ -305,9 +313,12 @@ public struct DiaryForm: Equatable, Sendable {
         public let help: String?
         public let list: String?
         public let required: Bool
+        /// Nur bei „Ja“ auf diese Ja/Nein-Frage (Nachfrage).
+        public let showIf: String?
         public var id: String { key }
 
-        public init(key: String, label: String, type: FieldType, unit: String? = nil, help: String? = nil, list: String? = nil, required: Bool = false) {
+        public init(key: String, label: String, type: FieldType, unit: String? = nil, help: String? = nil, list: String? = nil, required: Bool = false,
+                    showIf: String? = nil) {
             self.key = key
             self.label = label
             self.type = type
@@ -315,7 +326,15 @@ public struct DiaryForm: Equatable, Sendable {
             self.help = help
             self.list = list
             self.required = required
+            self.showIf = showIf
         }
+    }
+
+    /// Kurzfrage des Tagesberichts mit den Nachfragen bei „Ja“.
+    public struct Question: Equatable, Sendable, Identifiable {
+        public let field: Field
+        public let followUps: [Field]
+        public var id: String { field.key }
     }
 
     public enum Item: Equatable, Sendable, Identifiable {
@@ -338,9 +357,26 @@ public struct DiaryForm: Equatable, Sendable {
     }
 
     public let groups: [Group]
+    /// Kurzfragen aus den Stammdaten (Schlüssel, höchstens drei).
+    public let quickKeys: [String]
 
-    public init(groups: [Group]) {
+    /// Höchstzahl der Kurzfragen (wie der Server).
+    public static let maxQuestions = 3
+    private static let quickTypes: Set<FieldType> = [.boolean, .number, .integer, .select, .text]
+
+    public init(groups: [Group], quickKeys: [String] = []) {
         self.groups = groups
+        self.quickKeys = quickKeys
+    }
+
+    /// Kurzfragen in der Reihenfolge der Stammdaten: aktive eigene Felder kompakter Typen, höchstens drei, mit Nachfragen.
+    public var questions: [Question] {
+        let all = fields
+        var seen = Set<String>()
+        return quickKeys.filter { seen.insert($0).inserted }
+            .compactMap { key in all.first { $0.key == key && $0.showIf == nil && Self.quickTypes.contains($0.type) } }
+            .prefix(Self.maxQuestions)
+            .map { q in Question(field: q, followUps: all.filter { $0.showIf == q.key }) }
     }
 
     /// Ohne Formular (älterer Server): alle Standardabschnitte, keine eigenen Felder; Materialeingang und Wetter mit geringer Priorität am Ende.
@@ -376,10 +412,11 @@ public struct DiaryForm: Equatable, Sendable {
                 }
                 guard let fieldType = FieldType(rawValue: type) else { return nil }
                 return .field(Field(key: key, label: label, type: fieldType, unit: field["unit"]?.string, help: help, list: field["list"]?.string,
-                                    required: required))
+                                    required: required, showIf: field["showIf"]?.string))
             }
             return items.isEmpty ? nil : Group(key: key, label: group["label"]?.string ?? key, items: items)
         }
+        self.quickKeys = (data["keyFields"]?.array ?? []).compactMap(\.string)
     }
 
     public var items: [Item] { groups.flatMap(\.items) }
@@ -438,5 +475,17 @@ extension BauakteService {
             return form
         }
         return .standard
+    }
+}
+
+extension DiaryEntry {
+    /// „Noch zu tun“ für den nächsten Tag oder Einsatz: aus dem neuesten Tagesbericht der Baustelle, `nil`, wenn dort nichts offen ist
+    /// (wie Web und Android).
+    public static func latestOpenTasks(_ entries: [DiaryEntry]) -> DiaryEntry? {
+        let newest = entries.max { a, b in
+            a.day != b.day ? a.day < b.day : (a.createdAt ?? .distantPast) < (b.createdAt ?? .distantPast)
+        }
+        guard let newest, DiaryJournal.clean(newest.journal.openTasks) != nil else { return nil }
+        return newest
     }
 }

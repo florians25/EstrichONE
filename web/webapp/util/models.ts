@@ -298,6 +298,10 @@ export interface DiaryEntry {
   equipment?: string[] | null;
   work?: import("./diary").DiaryWork[] | null;
   deliveries?: import("./diary").DiaryDelivery[] | null;
+  /** „Was ist noch zu tun?“ (für den nächsten Tag oder Einsatz); fehlt bei älteren Servern. */
+  openTasks?: string | null;
+  /** „Sonstige Anmerkungen“. */
+  remarks?: string | null;
   hindrances?: string | null;
   hindranceNotice?: boolean;
   concerns?: string | null;

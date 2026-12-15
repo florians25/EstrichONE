@@ -1,6 +1,7 @@
 /**
- * Bautagebuch (Tagesdoku) nach VOB/B-Praxis: Abschnitte aus dem Formular „Bautagebuch“ (Verwaltung › Stammdaten), Vorbelegung aus der
- * Tagesbesetzung (Einsatzplanung), Leistungen aus den Räumen, Texte für Liste und Filter, Auswahl der Elemente für den Bericht.
+ * Bautagebuch (Tagesdoku): schneller Tagesbericht mit drei Texten (was wurde gemacht, was ist noch zu tun, sonstige Anmerkungen),
+ * Fotos und Videos sowie höchstens drei Kurzfragen aus dem Formular „Bautagebuch“ (Verwaltung › Stammdaten). Frühere ausführliche
+ * Angaben (Personal, Leistungen, Wetter …) bleiben lesbar. Texte für Liste und Filter, Auswahl der Elemente für den Bericht.
  * Reine Logik ohne UI5, damit sie getestet werden kann.
  */
 import type { FormSchema, SchemaField } from "./formSchema";
@@ -108,8 +109,51 @@ export function workFromRoom(room: RoomLike): DiaryWork {
 	};
 }
 
+/** Höchstzahl der Kurzfragen im Tagesbericht. */
+export const QUICK_QUESTIONS_MAX = 3;
+
+/** Typen, die als Kurzfrage taugen: ja/nein, Zahl, kurze Auswahl, kurzer Text. */
+const QUICK_TYPES = new Set(["boolean", "number", "integer", "select", "text"]);
+
+export interface QuickQuestion {
+	field: SchemaField;
+	/** Nachfragen bei „ja“ (eigene Felder mit „nur bei Ja“ auf diese Frage). */
+	followUps: SchemaField[];
+}
+
+/**
+ * Kurzfragen des Tagesberichts in der Reihenfolge der Stammdaten (keyFields des Formulars „Bautagebuch“): nur aktive eigene Felder
+ * kompakter Typen, die für die Objektart gelten, höchstens drei. Ohne Auswahl (älterer Server) keine Kurzfragen.
+ */
+export function quickQuestions(schema: FormSchema | null | undefined, objectType: string | null | undefined): QuickQuestion[] {
+	if (!schema?.groups?.length) return [];
+	const fields = diaryLayout(schema, objectType).flatMap((g) => g.fields).filter((f) => f.type !== "section" && !f.builtin);
+	const byKey = new Map(fields.map((f) => [f.key, f]));
+	return [...new Set(schema.keyFields ?? [])].map((k) => byKey.get(k)).filter((f): f is SchemaField => !!f && QUICK_TYPES.has(f.type) && !f.showIf)
+		.slice(0, QUICK_QUESTIONS_MAX).map((field) => ({ field, followUps: fields.filter((f) => f.showIf === field.key) }));
+}
+
+/** Eintrag mit Verfasser und Tag (für „Noch zu tun“). */
+export interface OpenTasksSource { day: string; createdAt: string; authorUserId: string; openTasks?: string | null }
+
+/**
+ * „Noch zu tun“ für die nächste Kolonne: der Text des neuesten Tagesberichts der Bauakte. Hat der neueste Bericht keinen solchen Text,
+ * ist nichts mehr offen (die Kolonne hat es erledigt bzw. nichts vermerkt).
+ */
+export function latestOpenTasks<T extends OpenTasksSource>(entries: T[]): T | null {
+	const latest = [...entries].sort((a, b) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt))[0];
+	return latest?.openTasks?.trim() ? latest : null;
+}
+
+/** Hat der Eintrag Angaben der früheren ausführlichen Erfassung (bleiben erhalten, im Bericht sichtbar)? */
+export function hasLegacyDetails(e: DiaryEntryLike & { weather?: string | null; startTime?: string | null; crew?: string | null; hasSignature?: boolean }): boolean {
+	return !!(e.staff?.length || e.work?.length || e.deliveries?.length || e.equipment?.length || e.hindrances || e.hindranceNotice || e.concerns
+		|| e.incidents || e.instructions || e.visitors || e.weather || e.temperatureNoonCelsius != null || e.precipitation || e.wind || e.startTime || e.crew
+		|| e.hasSignature);
+}
+
 export interface DiaryEntryLike {
-	text: string; staff?: DiaryStaff[] | null; work?: DiaryWork[] | null; deliveries?: DiaryDelivery[] | null; equipment?: string[] | null;
+	text: string; openTasks?: string | null; remarks?: string | null; staff?: DiaryStaff[] | null; work?: DiaryWork[] | null; deliveries?: DiaryDelivery[] | null; equipment?: string[] | null;
 	hindrances?: string | null; hindranceNotice?: boolean; concerns?: string | null; incidents?: string | null; instructions?: string | null;
 	visitors?: string | null; workersPresent?: number | null; temperatureNoonCelsius?: number | null; precipitation?: DiaryPrecipitation | null;
 	wind?: DiaryWind | null; values?: Record<string, unknown> | null; hasSignature?: boolean; signedByName?: string | null;
@@ -141,24 +185,24 @@ export function hasHindrance(e: DiaryEntryLike): boolean {
 
 /** Suchtext für die Filterzeile (alle Texte und Namen des Tages). */
 export function diarySearchText(e: DiaryEntryLike): string {
-	return [e.text, e.hindrances, e.concerns, e.incidents, e.instructions, e.visitors, ...(e.staff ?? []).map((s) => s.name),
+	return [e.text, e.openTasks, e.remarks, e.hindrances, e.concerns, e.incidents, e.instructions, e.visitors, ...(e.staff ?? []).map((s) => s.name),
 		...(e.work ?? []).map((w) => w.room), ...(e.deliveries ?? []).map((d) => `${d.material} ${d.deliveryNote ?? ""} ${d.supplier ?? ""}`), ...(e.equipment ?? [])]
 		.filter(Boolean).join(" ").toLowerCase();
 }
 
 /** Elemente des Bautagebuch-Berichts (Schlüssel wie beim Server) mit Beschriftung im Druckdialog. */
 export const REPORT_PARTS: { key: string; label: string }[] = [
-	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
-	{ key: "staff", label: "Personal vor Ort" },
-	{ key: "equipment", label: "Geräte und Fahrzeuge" },
-	{ key: "work", label: "Ausgeführte Leistungen" },
-	{ key: "values", label: "Baustellenwerte (eigene Felder)" },
-	{ key: "text", label: "Tagesbericht" },
-	{ key: "hindrances", label: "Behinderungen und Bedenken" },
-	{ key: "incidents", label: "Besondere Vorkommnisse" },
-	{ key: "instructions", label: "Anordnungen des Auftraggebers" },
-	{ key: "visitors", label: "Besucher" },
+	{ key: "text", label: "Was wurde gemacht, noch zu tun, Anmerkungen" },
+	{ key: "values", label: "Kurzfragen und Baustellenwerte" },
 	{ key: "photos", label: "Fotos und Videos" },
+	{ key: "worktime", label: "Arbeitszeit und Kolonne (frühere Einträge)" },
+	{ key: "staff", label: "Personal vor Ort (frühere Einträge)" },
+	{ key: "equipment", label: "Geräte und Fahrzeuge (frühere Einträge)" },
+	{ key: "work", label: "Ausgeführte Leistungen (frühere Einträge)" },
+	{ key: "hindrances", label: "Behinderungen und Bedenken (frühere Einträge)" },
+	{ key: "incidents", label: "Besondere Vorkommnisse (frühere Einträge)" },
+	{ key: "instructions", label: "Anordnungen des Auftraggebers (frühere Einträge)" },
+	{ key: "visitors", label: "Besucher (frühere Einträge)" },
 	{ key: "signature", label: "Unterschrift Bauleiter" },
 	{ key: "summary", label: "Übersicht mit Summen (bei Zeiträumen)" },
 	{ key: "deliveries", label: "Materialeingang (kompakt)" },
@@ -168,6 +212,7 @@ export const REPORT_PARTS: { key: string; label: string }[] = [
 /** Schnellauswahl im Druckdialog. */
 export const REPORT_PRESETS: Record<string, { label: string; parts: string[] }> = {
 	all: { label: "Alles", parts: REPORT_PARTS.map((p) => p.key) },
+	texts: { label: "Nur Texte und Kurzfragen", parts: ["text", "values", "summary"] },
 	staffWork: { label: "Nur Personal und Leistungen", parts: ["worktime", "staff", "work", "summary"] },
 	noPhotos: { label: "Alles ohne Fotos", parts: REPORT_PARTS.map((p) => p.key).filter((k) => k !== "photos") },
 };

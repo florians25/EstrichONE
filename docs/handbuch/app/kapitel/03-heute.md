@@ -67,6 +67,10 @@ Baustellenbedingungen stehen in der Bauakte (Kapitel 4); ein Tipp auf den Einsat
 nächsten Einsatz stehen außerdem die Hinweise der Disposition und der Hinweis zum Einsatz in voller Länge (höchstens
 zwei Zeilen).
 
+**Noch zu tun:** Hat der letzte Tagesbericht der Baustelle unter „Was ist noch zu tun?“ etwas vermerkt, steht es am
+laufenden bzw. nächsten Einsatz hervorgehoben mit dem Datum des Berichts, z. B. „Bad OG: Folie verlegen“. So weiß die
+Kolonne gleich bei der Ankunft, wo es weitergeht.
+
 Direkt unter dem Einsatz liegen vier gleich breite Schaltflächen, gut mit Handschuhen und mit einer Hand:
 
 | Schaltfläche | Was passiert |

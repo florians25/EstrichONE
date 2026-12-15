@@ -20,14 +20,14 @@ public sealed record DiaryEntryDto(
     IReadOnlyList<DiaryStaff>? Staff = null, IReadOnlyList<string>? Equipment = null, IReadOnlyList<DiaryWork>? Work = null,
     IReadOnlyList<DiaryDelivery>? Deliveries = null, string? Hindrances = null, bool HindranceNotice = false, string? Concerns = null,
     string? Incidents = null, string? Instructions = null, string? Visitors = null, bool HasSignature = false, string? SignedByName = null,
-    DateTimeOffset? SignedAt = null, IReadOnlyDictionary<string, JsonElement>? Values = null)
+    DateTimeOffset? SignedAt = null, IReadOnlyDictionary<string, JsonElement>? Values = null, string? OpenTasks = null, string? Remarks = null)
 {
     public static DiaryEntryDto From(DiaryEntry entry) => new(entry.Id, entry.BauakteId, entry.AuthorUserId, entry.Day, entry.Text,
         entry.Weather, entry.TemperatureCelsius, entry.WorkersPresent, entry.CreatedAt, entry.EditedAt, entry.Version, entry.StartTime,
         entry.EndTime, entry.Crew, entry.PhotoFileIds, entry.VideoFileIds, entry.TemperatureNoonCelsius, entry.Precipitation, entry.Wind,
         entry.Staff, entry.Equipment, entry.Work, entry.Deliveries, entry.Hindrances,
         entry.HindranceNotice, entry.Concerns, entry.Incidents, entry.Instructions, entry.Visitors, entry.SignaturePng is not null,
-        entry.SignedByName, entry.SignedAt, entry.Values);
+        entry.SignedByName, entry.SignedAt, entry.Values, entry.OpenTasks, entry.Remarks);
 }
 
 /// <summary>Angaben des Bautagebuchs nach VOB/B-Praxis aus dem Sync lesen (fehlende Felder behalten den bisherigen Wert).</summary>
@@ -36,7 +36,7 @@ internal static class DiaryPayload
     public static readonly IReadOnlySet<string> JournalFields = new HashSet<string>(
     [
         "temperatureNoonCelsius", "precipitation", "wind", "staff", "equipment", "work", "deliveries",
-        "hindrances", "hindranceNotice", "concerns", "incidents", "instructions", "visitors",
+        "hindrances", "hindranceNotice", "concerns", "incidents", "instructions", "visitors", "openTasks", "remarks",
     ]);
 
     public static DiaryJournal Read(JsonObject p, DiaryJournal current)
@@ -57,6 +57,8 @@ internal static class DiaryPayload
             Incidents = Get("incidents", current.Incidents),
             Instructions = Get("instructions", current.Instructions),
             Visitors = Get("visitors", current.Visitors),
+            OpenTasks = Get("openTasks", current.OpenTasks),
+            Remarks = Get("remarks", current.Remarks),
         };
     }
 

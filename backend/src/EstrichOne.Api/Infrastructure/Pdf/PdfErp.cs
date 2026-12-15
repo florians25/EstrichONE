@@ -119,6 +119,10 @@ public static class PdfErp
         }
     }
 
+    /// <summary>Beschriftung mit Doppelpunkt; Fragen („Behinderungen?“) und schon abgeschlossene Beschriftungen ohne.</summary>
+    internal static string Caption(string label) =>
+        label.EndsWith('?') || label.EndsWith(':') ? label : label + ":";
+
     private static void Fix(MigraDoc.DocumentObjectModel.Font font)
     {
         // Gleich breite Schrift (Zugangsdaten) bleibt erhalten.
@@ -456,7 +460,7 @@ public static class PdfErp
 
         var inner = Unit.FromCentimeter(widthCm).Point - 5;
         p.Format.TabStops.AddTabStop(Unit.FromPoint(inner), TabAlignment.Right);
-        var label = p.AddFormattedText(meta.Label + ":");
+        var label = p.AddFormattedText(Caption(meta.Label));
         label.Font.Bold = meta.Highlight;
         p.AddTab();
         var room = inner - PdfReport.Measure(meta.Label + ": ", Font, Body + 1, meta.Highlight) - 10;
@@ -731,7 +735,7 @@ public static class PdfErp
     /// <summary>Feld im Raster: „Bezeichnung:“ fett und klein, Wert darunter (mehrzeilig mit „\n“), hervorgehoben grau hinterlegt und fett.</summary>
     public static void Field(Cell cell, Meta field, double widthCm)
     {
-        var caption = cell.AddParagraph(field.Label + ":");
+        var caption = cell.AddParagraph(Caption(field.Label));
         caption.Format.Font.Size = Small + 0.5;
         caption.Format.Font.Bold = true;
         caption.Format.SpaceAfter = Unit.FromPoint(0.5);

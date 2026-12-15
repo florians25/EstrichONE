@@ -212,7 +212,13 @@ internal sealed class BauakteReportBuilder(
                         entry.WorkersPresent is { } n ? $"{n} anwesend" : null,
                         entry.Crew, names.GetValueOrDefault(entry.AuthorUserId),
                     }.Where(v => !string.IsNullOrWhiteSpace(v)));
-                    var row = PdfErp.Line(table, entry.Day.ToString("ddd dd.MM.yyyy", German), details, entry.Text);
+                    var text = string.Join("\n", new[]
+                    {
+                        entry.Text.Length > 0 ? entry.Text : null,
+                        entry.OpenTasks is { } open ? $"Noch zu tun: {open}" : null,
+                        entry.Remarks is { } remarks ? $"Anmerkungen: {remarks}" : null,
+                    }.Where(v => v is not null));
+                    var row = PdfErp.Line(table, entry.Day.ToString("ddd dd.MM.yyyy", German), details, text);
                     await AddDiaryMediaAsync(row.Cells[2], table.Columns[2].Width.Centimeter - 0.25, entry, diaryMedia, cancellationToken);
                 }
 

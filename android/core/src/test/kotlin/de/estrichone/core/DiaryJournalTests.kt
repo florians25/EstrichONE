@@ -68,4 +68,29 @@ class DiaryJournalTests {
         assertEquals("Kolonne Nord", prefill.crew)
         assertEquals(JsonObject(DiaryJournal(hindranceNotice = true).payload()), DiaryJournal.from(JsonObject(mapOf("hindranceNotice" to JsonPrimitive(true)))).toJson())
     }
+
+    @Test
+    @DisplayName("Tagesbericht: drei Texte, höchstens drei Kurzfragen mit Nachfrage bei Ja, neuestes Noch zu tun")
+    fun quickReport() {
+        fun field(key: String, type: String, vararg extra: Pair<String, Any?>) = json("key" to key, "label" to key, "type" to type, *extra)
+        val schema = json("key" to "bautagebuch", "keyFields" to listOf("besenrein", "fehlt", "behinderung", "notiz", "menge", "auswahl"), "groups" to listOf(
+            json("key" to "kurzfragen", "label" to "Kurzfragen", "fields" to listOf(field("besenrein", "boolean"), field("behinderung", "boolean"),
+                field("behinderungText", "text", "showIf" to "behinderung"), field("notiz", "textarea"), field("menge", "number"), field("auswahl", "select"))),
+        ))
+        val form = DiaryForm.from(schema, null)
+        assertEquals(listOf("besenrein", "behinderung", "menge"), form.questions.map { it.item.key })
+        assertEquals(listOf("behinderungText"), form.questions[1].followUps.map { it.key })
+        assertTrue(DiaryForm.from(json("groups" to emptyList<Any>()), null).questions.isEmpty())
+
+        val store = LocalStore(MemoryStorage())
+        val service = BauakteService(store, MemoryFileVault()) { "u" }
+        service.addDiary("b1", LocalDate.of(2026, 12, 9), "Estrich EG", null, null, null,
+            journal = DiaryJournal(openTasks = "OG vorbereiten", remarks = "Bauherr vor Ort"))
+        val entry = service.diary("b1").single()
+        assertEquals("OG vorbereiten", entry.journal.openTasks)
+        assertEquals("Bauherr vor Ort", entry.journal.remarks)
+        assertEquals(entry.id, DiaryJournal.latestOpenTasks(service.diary("b1"))?.id)
+        service.addDiary("b1", LocalDate.of(2026, 12, 10), "Estrich OG", null, null, null)
+        assertEquals(null, DiaryJournal.latestOpenTasks(service.diary("b1")))
+    }
 }

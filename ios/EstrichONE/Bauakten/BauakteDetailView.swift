@@ -669,6 +669,13 @@ struct BauakteDetailView: View {
     private func siteNoteItems(_ content: BauakteContent) -> [SiteNote] {
         var list: [SiteNote] = []
         let description = FreeText.clean(content.bauakte.description)
+        // „Noch zu tun“ aus dem neuesten Tagesbericht: Übergabe an den nächsten Tag oder Einsatz, ganz oben.
+        if let entry = DiaryEntry.latestOpenTasks(content.diary), let open = DiaryJournal.clean(entry.journal.openTasks) {
+            let date = CalendarDay.date(entry.day).map { $0.formatted(date: .numeric, time: .omitted) } ?? entry.day
+            let author = entry.authorUserId.flatMap { content.names[$0] }
+            list.append(SiteNote(id: "diaryOpenTasks", title: (["Noch zu tun laut Tagesbericht vom \(date)", author].compactMap { $0 }).joined(separator: ", "),
+                                 text: open, symbol: "checklist", tint: Theme.warning))
+        }
         if let notes = content.bauakte.siteNotesAndAccess {
             list.append(SiteNote(id: "siteNotesAndAccess", title: "Hinweise und Zugang", text: notes, symbol: "exclamationmark.triangle", tint: Theme.warning))
         }

@@ -214,12 +214,13 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
     {
         using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
         var schema = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
-        schema!.Groups[0].Fields.Select(f => f.Key).ShouldBe(["worktime"]);
+        schema!.Groups[0].Key.ShouldBe(DiaryFormFields.QuickGroup);
+        schema.Groups[1].Fields.Select(f => f.Key).ShouldBe(["worktime"]);
         schema.Groups.Single(g => g.Key == "einsatz").Fields.Select(f => f.Key).ShouldBe(["staff", "equipment", "work"]);
         schema.Groups.TakeLast(2).Select(g => (g.Key, g.Fields.Single().Key)).ShouldBe([("material", "deliveries"), ("wetter", "weather")]);
 
         // Frühere Vorgabe: Wetter oben (hier ausgeblendet und umbenannt), Materialeingang in Personal und Leistung. Beides wandert samt Einstellungen ans Ende.
-        var groups = schema.Groups.Where(g => g.Key is not ("wetter" or "material")).Select(g => g.Key switch
+        var groups = schema.Groups.Where(g => g.Key is not ("wetter" or "material" or DiaryFormFields.QuickGroup)).Select(g => g.Key switch
         {
             "tag" => g with { Label = "Tag und Wetter", Fields = [DiaryFormFields.Builtin["weather"] with { Label = "Witterung", Inactive = true }, .. g.Fields] },
             "einsatz" => g with { Fields = [.. g.Fields, DiaryFormFields.Builtin["deliveries"] with { Label = "Lieferscheine" }] },
@@ -257,5 +258,101 @@ public sealed class DiaryJournalTests(PostgresFixture postgres) : IAsyncLifetime
         after!.Groups[^1].Fields.ShouldHaveSingleItem().Label.ShouldBe("Witterung");
         after.Groups[^2].Fields.ShouldHaveSingleItem().Label.ShouldBe("Lieferscheine");
         after.Version.ShouldBeGreaterThan(version);
+    }
+
+    private static readonly string[] QuickDefaults = ["besenrein", "behinderung"];
+    private static readonly string[] FourQuestions = ["besenrein", "behinderung", "fensterEingebaut", "raumluftfeuchte"];
+    private static readonly string[] SectionQuestion = ["weather"];
+    private static readonly string[] ChosenQuestions = ["fensterEingebaut", "besenrein"];
+
+    [Fact]
+    public async Task QuickReport_KeepsThreeTexts_AnswersAndMedia_AndPrintsThemFirst()
+    {
+        using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
+        var bauakte = await CreateBauakteAsync(site);
+        var questions = await site.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
+        questions!.KeyFields.ShouldBe(QuickDefaults);
+        questions.Groups.SelectMany(g => g.Fields).Single(f => f.Key == "behinderungText").ShowIf.ShouldBe("behinderung");
+
+        var entry = Guid.CreateVersion7();
+        var created = Single(await site.PushAsync(SyncClient.Op("diary.create", entry, new
+        {
+            bauakteId = bauakte, day = "2026-12-10", text = "Heizestrich im OG eingebracht, 65 mm.",
+            openTasks = "Bad OG: Randstreifen kürzen, Fenster schließen.", remarks = "Bauherr war vor Ort.",
+            values = new { besenrein = true, behinderung = true, behinderungText = "Zufahrt bis 9 Uhr gesperrt" },
+        })));
+        created.Status.ShouldBe(SyncOperationStatus.Applied, created.Message);
+        var item = (await site.GetFromJsonAsync<List<DiaryEntryDto>>($"/api/v1/bauakten/{bauakte}/diary", TestJson.Options, Ct))!.ShouldHaveSingleItem();
+        item.OpenTasks.ShouldBe("Bad OG: Randstreifen kürzen, Fenster schließen.");
+        item.Remarks.ShouldBe("Bauherr war vor Ort.");
+
+        // Nur „noch zu tun“ ändern: der Rest bleibt; leer entfernt den Text.
+        Single(await site.PushAsync(SyncClient.Op("diary.update", entry, new { changes = new { openTasks = "Nur noch Bad OG." }, @base = new { } })))
+            .Status.ShouldBe(SyncOperationStatus.Applied);
+        item = (await site.GetFromJsonAsync<List<DiaryEntryDto>>($"/api/v1/bauakten/{bauakte}/diary", TestJson.Options, Ct))!.Single();
+        (item.OpenTasks, item.Remarks, item.Text).ShouldBe(("Nur noch Bad OG.", "Bauherr war vor Ort.", "Heizestrich im OG eingebracht, 65 mm."));
+
+        // „Noch zu tun“ allein genügt für einen Eintrag.
+        Single(await site.PushAsync(SyncClient.Op("diary.create", Guid.CreateVersion7(), new { bauakteId = bauakte, day = "2026-12-11", openTasks = "Abnahme vorbereiten." })))
+            .Status.ShouldBe(SyncOperationStatus.Applied);
+
+        using var report = await site.GetAsync(new Uri($"/api/v1/bauakten/{bauakte}/diary/report.pdf?from=2026-12-10&to=2026-12-10", UriKind.Relative), Ct);
+        report.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var text = PdfText.Of(await report.Content.ReadAsByteArrayAsync(Ct), "bautagebuch-schnellbericht");
+        text.ShouldContain("Was wurde gemacht?");
+        text.ShouldContain("Was ist noch zu tun?");
+        text.ShouldContain("Nur noch Bad OG.");
+        text.ShouldContain("Sonstige Anmerkungen");
+        text.ShouldContain("Kurzfragen");
+        text.ShouldContain("Baustelle besenrein hinterlassen?");
+        text.ShouldContain("ja: Zufahrt bis 9 Uhr gesperrt");
+        text.ShouldNotContain("Baustellenwerte");
+        text.IndexOf("Was ist noch zu tun?", StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf("Was wurde gemacht?", StringComparison.Ordinal));
+        text.IndexOf("Kurzfragen", StringComparison.Ordinal).ShouldBeGreaterThan(text.IndexOf("Sonstige Anmerkungen", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task QuickQuestions_AtMostThree_OnlyCompactCustomFields_AndSeededOncePerTenant()
+    {
+        using var admin = await _factory.CreateClientAsAsync("admin", StandardRoles.AdministratorId);
+        var settings = await admin.GetFromJsonAsync<BauakteKeyFieldsResponse>("/api/v1/forms/bautagebuch/key-fields", TestJson.Options, Ct);
+        settings!.MaxCount.ShouldBe(3);
+        settings.KeyFields.ShouldBe(QuickDefaults);
+        settings.Available.Select(a => a.Key).ShouldContain("fensterEingebaut");
+        settings.Available.Select(a => a.Key).ShouldNotContain("behinderungText"); // Nachfrage, keine eigene Frage
+        settings.Available.Select(a => a.Key).ShouldNotContain("staff");
+
+        using var tooMany = await admin.PutAsJsonAsync("/api/v1/forms/bautagebuch/key-fields",
+            new { keyFields = FourQuestions }, Ct);
+        tooMany.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        using var section = await admin.PutAsJsonAsync("/api/v1/forms/bautagebuch/key-fields", new { keyFields = SectionQuestion }, Ct);
+        section.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        using var saved = await admin.PutAsJsonAsync("/api/v1/forms/bautagebuch/key-fields", new { keyFields = ChosenQuestions }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await saved.Content.ReadFromJsonAsync<BauakteKeyFieldsResponse>(TestJson.Options, Ct))!.KeyFields.ShouldBe(["fensterEingebaut", "besenrein"]);
+        (await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct))!.KeyFields.ShouldBe(["fensterEingebaut", "besenrein"]);
+
+        // Mandant mit früherem Formular ohne Kurzfragen: Vorgabe wird einmalig angelegt und gewählt; eine eigene Auswahl bleibt danach unberührt.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>();
+            var stored = await db.Set<FormSchema>().SingleAsync(f => f.Key == FormSchemaKeys.Bautagebuch, Ct);
+            var old = DiaryFormFields.Default().Where(g => g.Key != DiaryFormFields.QuickGroup).ToList();
+            stored.Change(JsonSerializer.Serialize(old, FormSchemaEndpoints.Json));
+            stored.ChangeKeyFields(null);
+            await db.SaveChangesAsync(Ct);
+            await new FormSchemaSeed(db).InitializeAsync(Ct);
+        }
+
+        var seeded = await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct);
+        seeded!.Groups[0].Fields.Select(f => f.Key).ShouldBe(["besenrein", "behinderung", "behinderungText"]);
+        seeded.KeyFields.ShouldBe(QuickDefaults);
+        (await admin.PutAsJsonAsync("/api/v1/forms/bautagebuch/key-fields", new { keyFields = Array.Empty<string>() }, Ct)).EnsureSuccessStatusCode();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await new FormSchemaSeed(scope.ServiceProvider.GetRequiredService<EstrichOneDbContext>()).InitializeAsync(Ct);
+        }
+
+        (await admin.GetFromJsonAsync<FormSchemaResponse>("/api/v1/forms/bautagebuch", TestJson.Options, Ct))!.KeyFields.ShouldBeEmpty();
     }
 }

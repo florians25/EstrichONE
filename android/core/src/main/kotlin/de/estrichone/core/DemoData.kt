@@ -258,7 +258,9 @@ object DemoData {
             "work" to listOf(mapOf("roomId" to null, "room" to "Wohnen EG", "areaSquareMeters" to 38.5, "screedType" to "CT-C25-F4", "thicknessMm" to 65, "note" to null),
                 mapOf("roomId" to null, "room" to "Küche EG", "areaSquareMeters" to 14.2, "screedType" to "CT-C25-F4", "thicknessMm" to 65, "note" to null)),
             "deliveries" to listOf(mapOf("material" to "Estrichsand 0/8", "quantity" to 18, "unit" to "t", "supplier" to "Kieswerk Demo", "deliveryNote" to "LS 4711")),
-            "values" to mapOf("estrichTemperatur" to 14.5, "raumluftfeuchte" to 62, "fensterEingebaut" to true),
+            "values" to mapOf("estrichTemperatur" to 14.5, "raumluftfeuchte" to 62, "fensterEingebaut" to true, "besenrein" to true),
+            "openTasks" to "Bad OG: Randdämmstreifen setzen, Folie verlegen.\nFenster im OG schließen lassen (Zugluft).",
+            "remarks" to "Bauherr war um 10 Uhr vor Ort.",
             "authorUserId" to user, "createdAt" to time(-3600), "version" to 1))
         result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0003", "bauakteId" to PRAXIS, "day" to day(-11),
             "text" to "Fließestrich im Behandlungsbereich eingebracht.", "weather" to "rain", "temperatureCelsius" to 9, "workersPresent" to 3,
@@ -383,9 +385,13 @@ object DemoData {
                 field("power", "Strom vor Ort", "boolean", path = "custom.power", target = "project.powerOnSite"))),
         )
         fun section(key: String, label: String) = mapOf("key" to key, "label" to label, "type" to "section", "path" to "", "required" to false, "builtin" to true)
-        fun value(key: String, label: String, type: String, unit: String? = null, help: String? = null) =
-            mapOf("key" to key, "label" to label, "type" to type, "path" to "", "unit" to unit, "help" to help, "required" to false)
+        fun value(key: String, label: String, type: String, unit: String? = null, help: String? = null, showIf: String? = null) =
+            mapOf("key" to key, "label" to label, "type" to type, "path" to "", "unit" to unit, "help" to help, "required" to false, "showIf" to showIf)
         val diary = listOf(
+            mapOf("key" to "kurzfragen", "label" to "Kurzfragen", "fields" to listOf(
+                value("besenrein", "Baustelle besenrein hinterlassen?", "boolean"),
+                value("behinderung", "Behinderungen?", "boolean", help = "Zum Beispiel Vorgewerk nicht fertig oder Zufahrt gesperrt"),
+                value("behinderungText", "Welche Behinderung?", "text", showIf = "behinderung"))),
             mapOf("key" to "tag", "label" to "Arbeitstag", "fields" to listOf(section("worktime", "Arbeitszeit und Kolonne"))),
             mapOf("key" to "einsatz", "label" to "Personal und Leistung", "fields" to listOf(section("staff", "Personal vor Ort"),
                 section("equipment", "Geräte und Fahrzeuge"), section("work", "Ausgeführte Leistungen"))),
@@ -403,7 +409,8 @@ object DemoData {
         return listOf(
             json("id" to "0193a1b2-de00-7000-8000-0000000f0001", "key" to "bauakte", "version" to 1, "groups" to bauakte, "lists" to null),
             json("id" to "0193a1b2-de00-7000-8000-0000000f0002", "key" to "erstbegehung", "version" to 1, "groups" to inspection, "lists" to null),
-            json("id" to "0193a1b2-de00-7000-8000-0000000f0003", "key" to "bautagebuch", "version" to 1, "groups" to diary, "lists" to null),
+            json("id" to "0193a1b2-de00-7000-8000-0000000f0003", "key" to "bautagebuch", "version" to 1, "groups" to diary, "lists" to null,
+                "keyFields" to listOf("besenrein", "behinderung")),
         )
     }
 

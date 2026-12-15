@@ -145,7 +145,7 @@ Einträge:
 | Gruppe | Inhalt |
 |---|---|
 | **Auswahllisten** | Estricharten, Objektarten, Konstruktionen, Festigkeitsklassen, Heizungsarten, Dämmungen, Prioritäten, Dokumentarten und eigene Listen |
-| **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch und, wenn das Modul eingeschaltet ist, Erstbegehung |
+| **Formulare der Bauakte** | Basisdaten, Wichtigste Angaben, Bautagebuch, Kurzfragen im Tagesbericht und, wenn das Modul eingeschaltet ist, Erstbegehung |
 | **Vorlagen und Texte** | Textbausteine, Ordnervorlagen, Bauakten-Vorlagen |
 | **Stammdaten in anderen Bereichen** | Verweise auf Materialstamm, Lieferanten, Artikel, Kolonnen, Geräte, Status der Bauakte und Module |
 
@@ -175,20 +175,19 @@ lässt sich dort nur ein inaktiver Eintrag.
 - **Formulare**: die Felder der **Basisdaten** (Kennwerte der Bauakte) und der **Erstbegehung** (Prüfpunkte,
   Messwerte). Beschriftungen ändern Sie direkt in der Tabelle, **Feld hinzufügen** und **Gruppe anlegen** ergänzen das
   Formular, Pfeile und Ziehen ändern die Reihenfolge.
-- **Formular Bautagebuch** (wenn das Modul Bautagebuch eingeschaltet ist): Abschnitte und eigene Baustellenwerte der
-  Tagesdoku in Web und Apps, in dieser Reihenfolge. Die **Standardabschnitte** (Arbeitszeit, Personal, Geräte,
-  Leistungen, Tagesbericht, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Medien, Unterschrift, Materialeingang,
-  Wetter) verschieben Sie oder blenden sie mit dem Schalter **Aktiv** aus. Materialeingang und Wetter stehen ab Werk
-  in eigenen Gruppen ganz am Ende und erscheinen in der Erfassung eingeklappt. Bestehende Installationen mit
-  unveränderter früherer Reihenfolge (Wetter oben, Materialeingang bei Personal und Leistung) stellt EstrichONE beim
-  Update einmalig so um; haben Sie die Reihenfolge selbst angepasst, bleibt sie, wie sie ist. Bereits erfasste
-  Lieferungen und Wetterangaben bleiben erhalten. **Feld hinzufügen** → **Eigenes Feld** legt einen
-  Baustellenwert an: Beschriftung, Typ (Text, Zahl mit Einheit, Ja/Nein, Auswahl aus einer Werteliste, Datum, Uhrzeit,
-  Foto), Pflichtfeld, Hinweis, Gruppe und auf Wunsch **Nur für Objektarten** (z. B. nur Mehrfamilienhaus). Ausgeblendete
-  Felder werden nicht mehr abgefragt, erfasste Werte bleiben erhalten. Die Apps erhalten das Formular mit dem Abgleich
-  und zeigen offline genau diese Felder (Zahlen mit Plus und Minus, Ja/Nein als Schalter, Auswahl als Kacheln). Die
-  Werte erscheinen im Bautagebuch-Bericht unter **Baustellenwerte**. Ab Werk enthält die Gruppe Baustellenwerte
-  Estrichtemperatur bei Einbau (°C), Raumluftfeuchte (%) und Fenster eingebaut (Ja/Nein).
+- **Formular Bautagebuch** (wenn das Modul Bautagebuch eingeschaltet ist): die eigenen Felder für den Tagesbericht.
+  Die drei Texte „Was wurde gemacht?“, „Was ist noch zu tun?“ und „Sonstige Anmerkungen“ sowie Fotos und Videos sind
+  fest und erscheinen hier nicht. **Feld hinzufügen** → **Eigenes Feld** legt ein Feld an: Beschriftung, Typ (Text,
+  Zahl mit Einheit, Ja/Nein, Auswahl aus einer Werteliste, Datum, Uhrzeit, Foto), Pflichtfeld, Hinweis, Gruppe, auf
+  Wunsch **Nur für Objektarten** und **Nur bei Ja**: Ein Feld mit „Nur bei Ja“ erscheint im Tagesbericht nur, wenn die
+  gewählte Ja/Nein-Frage mit Ja beantwortet ist (z. B. „Welche Behinderung?“ nach „Behinderungen?“). Ausgeblendete
+  Felder werden nicht mehr abgefragt, erfasste Werte bleiben erhalten.
+- **Kurzfragen im Tagesbericht**: höchstens drei Felder aus dem Formular Bautagebuch, die der Tagesbericht unter den
+  drei Texten abfragt, in Web und Apps in der hier festgelegten Reihenfolge. Wählbar sind eigene Felder der Typen
+  Ja/Nein, Zahl, Auswahl und kurzer Text; Felder mit „Nur bei Ja“ erscheinen automatisch mit ihrer Frage. Ab Werk
+  legt EstrichONE je Mandant einmalig „Baustelle besenrein hinterlassen?“ und „Behinderungen?“ (mit Nachfrage „Welche
+  Behinderung?“) an; **Vorgabe wiederherstellen** kehrt zu dieser Auswahl zurück. Die Antworten stehen im Bericht und
+  im PDF unter **Kurzfragen**; Werte älterer eigener Felder erscheinen weiter unter **Baustellenwerte**.
 - **Wichtigste Angaben**: bis zu fünf Felder der Basisdaten, die jede Bauakte ganz oben zeigt, im Web wie in der
   iPhone- und Android-App, in der hier festgelegten Reihenfolge. **Feld hinzufügen** wählt ein Feld aus dem Formular
   Basisdaten, Pfeile und Ziehen ändern die Reihenfolge, das Kreuz entfernt ein Feld; **Speichern** übernimmt die

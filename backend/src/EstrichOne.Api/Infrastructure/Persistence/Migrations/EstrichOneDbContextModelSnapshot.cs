@@ -2836,6 +2836,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("instructions");
 
+                    b.Property<string>("OpenTasks")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("open_tasks");
+
                     b.PrimitiveCollection<List<Guid>>("PhotoFileIds")
                         .IsRequired()
                         .HasColumnType("uuid[]")
@@ -2845,6 +2850,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("precipitation");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("remarks");
 
                     b.Property<byte[]>("SignaturePng")
                         .HasColumnType("bytea")

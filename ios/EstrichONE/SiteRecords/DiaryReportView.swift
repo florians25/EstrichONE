@@ -36,18 +36,21 @@ struct DiaryReportView: View {
 
     /// Elemente wie beim Server (`parts`) und im Web; Materialeingang und Wetter mit geringer Priorität zuletzt.
     static let parts: [Part] = [
-        Part(key: "worktime", title: "Arbeitszeit und Kolonne"),
-        Part(key: "staff", title: "Personal vor Ort"), Part(key: "equipment", title: "Geräte und Fahrzeuge"),
-        Part(key: "work", title: "Ausgeführte Leistungen"),
-        Part(key: "values", title: "Baustellenwerte"), Part(key: "text", title: "Tagesbericht"),
-        Part(key: "hindrances", title: "Behinderungen und Bedenken"), Part(key: "incidents", title: "Besondere Vorkommnisse"),
-        Part(key: "instructions", title: "Anordnungen des Auftraggebers"), Part(key: "visitors", title: "Besucher"),
-        Part(key: "photos", title: "Fotos"), Part(key: "signature", title: "Unterschrift"), Part(key: "summary", title: "Übersicht mit Summen"),
+        Part(key: "text", title: "Was wurde gemacht, noch zu tun, Anmerkungen"), Part(key: "values", title: "Kurzfragen und Baustellenwerte"),
+        Part(key: "photos", title: "Fotos und Videos"),
+        Part(key: "worktime", title: "Arbeitszeit und Kolonne (frühere Einträge)"),
+        Part(key: "staff", title: "Personal vor Ort (frühere Einträge)"), Part(key: "equipment", title: "Geräte und Fahrzeuge (frühere Einträge)"),
+        Part(key: "work", title: "Ausgeführte Leistungen (frühere Einträge)"),
+        Part(key: "hindrances", title: "Behinderungen und Bedenken (frühere Einträge)"),
+        Part(key: "incidents", title: "Besondere Vorkommnisse (frühere Einträge)"),
+        Part(key: "instructions", title: "Anordnungen des Auftraggebers (frühere Einträge)"), Part(key: "visitors", title: "Besucher (frühere Einträge)"),
+        Part(key: "signature", title: "Unterschrift Bauleiter"), Part(key: "summary", title: "Übersicht mit Summen"),
         Part(key: "deliveries", title: "Materialeingang (kompakt)"),
         Part(key: "weather", title: "Wetter (kompakt in einer Zeile)"),
     ]
     static var allKeys: Set<String> { Set(parts.map { $0.key }) }
     static let staffAndWork: Set<String> = ["worktime", "staff", "work", "summary"]
+    static let textsOnly: Set<String> = ["text", "values", "summary"]
 
     @Environment(AppModel.self) private var model
     @State private var kind = Kind.diary
@@ -89,6 +92,7 @@ struct DiaryReportView: View {
                     Section {
                         ChipFlow(spacing: Space.s) {
                             presetChip("Alles", parts: Self.allKeys)
+                            presetChip("Nur Texte und Kurzfragen", parts: Self.textsOnly)
                             presetChip("Nur Personal und Leistungen", parts: Self.staffAndWork)
                             presetChip("Ohne Fotos", parts: Self.allKeys.subtracting(["photos"]))
                         }

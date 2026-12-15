@@ -63,6 +63,10 @@ data class DiaryJournal(
     val instructions: String? = null,
     val visitors: String? = null,
     val values: Map<String, JsonElement> = emptyMap(),
+    /** Tagesbericht: „Was ist noch zu tun?“ (für den nächsten Tag oder Einsatz). */
+    val openTasks: String? = null,
+    /** Tagesbericht: „Sonstige Anmerkungen“. */
+    val remarks: String? = null,
 ) {
     /** Zeilen ohne Namen und leere Werte entfallen. */
     fun cleaned(): DiaryJournal = copy(
@@ -78,7 +82,7 @@ data class DiaryJournal(
     val hasEnteredContent: Boolean
         get() = cleaned().let { c ->
             c.work.isNotEmpty() || c.deliveries.isNotEmpty() || c.values.isNotEmpty() || hindranceNotice ||
-                listOf(hindrances, concerns, incidents, instructions, visitors).any { it.cleanText() != null }
+                listOf(hindrances, concerns, incidents, instructions, visitors, openTasks, remarks).any { it.cleanText() != null }
         }
 
     val hasHindrance: Boolean get() = hindranceNotice || hindrances.cleanText() != null || concerns.cleanText() != null
@@ -102,6 +106,8 @@ data class DiaryJournal(
         incidents.cleanText()?.let { result["incidents"] = JsonPrimitive(it) }
         instructions.cleanText()?.let { result["instructions"] = JsonPrimitive(it) }
         visitors.cleanText()?.let { result["visitors"] = JsonPrimitive(it) }
+        openTasks.cleanText()?.let { result["openTasks"] = JsonPrimitive(it) }
+        remarks.cleanText()?.let { result["remarks"] = JsonPrimitive(it) }
         if (c.values.isNotEmpty()) result["values"] = JsonObject(c.values)
         return result
     }
@@ -135,7 +141,15 @@ data class DiaryJournal(
             hindrances = d.str("hindrances"), hindranceNotice = d.bool("hindranceNotice") ?: false, concerns = d.str("concerns"),
             incidents = d.str("incidents"), instructions = d.str("instructions"), visitors = d.str("visitors"),
             values = d.obj("values")?.toMap() ?: emptyMap(),
+            openTasks = d.str("openTasks"), remarks = d.str("remarks"),
         )
+
+        /**
+         * „Noch zu tun“ für die nächste Kolonne: der Text des neuesten Tagesberichts (Tag, dann Erfassung). Hat der neueste Bericht
+         * keinen solchen Text, ist nichts mehr offen.
+         */
+        fun latestOpenTasks(entries: List<DiaryEntry>): DiaryEntry? =
+            entries.maxWithOrNull(compareBy<DiaryEntry>({ it.day }, { it.createdAt ?: "" }))?.takeIf { it.journal.openTasks.cleanText() != null }
 
         /**
          * Arbeitsstunden aus Beginn und Ende abzüglich Pause nach ArbZG (über 6 Std. 30 Min., über 9 Std. 45 Min.), auf
@@ -182,16 +196,27 @@ enum class DiarySection(val key: String, val title: String) {
 }
 
 /** Formular „Bautagebuch“ (Verwaltung › Stammdaten): Reihenfolge, Gruppen, ausgeblendete Abschnitte, eigene Felder. */
-data class DiaryForm(val groups: List<Group>) {
+data class DiaryForm(val groups: List<Group>, val quickKeys: List<String> = emptyList()) {
     /** Eintrag einer Gruppe: Standardabschnitt (`section` gesetzt) oder eigenes Feld. */
     data class Item(val key: String, val label: String, val type: String, val section: DiarySection?, val required: Boolean = false,
-                    val unit: String? = null, val help: String? = null, val list: String? = null)
+                    val unit: String? = null, val help: String? = null, val list: String? = null, val showIf: String? = null)
+
+    /** Kurzfrage des Tagesberichts mit Nachfragen bei „Ja“ (eigene Felder mit „nur bei Ja“ auf diese Frage). */
+    data class Question(val item: Item, val followUps: List<Item>)
 
     data class Group(val key: String, val label: String, val items: List<Item>)
 
     val items: List<Item> get() = groups.flatMap { it.items }
     val sections: Set<DiarySection> get() = items.mapNotNull { it.section }.toSet()
     val fields: List<Item> get() = items.filter { it.section == null }
+
+    /** Kurzfragen in der Reihenfolge der Stammdaten: höchstens drei aktive eigene Felder kompakter Typen (ja/nein, Zahl, Auswahl, kurzer Text). */
+    val questions: List<Question>
+        get() {
+            val byKey = fields.associateBy { it.key }
+            return quickKeys.distinct().mapNotNull { byKey[it] }.filter { it.type in QUICK_TYPES && it.showIf == null }.take(MAX_QUESTIONS)
+                .map { q -> Question(q, fields.filter { it.showIf == q.key }) }
+        }
 
     /** Fehlende Pflichtangaben (Beschriftungen) in Anzeigereihenfolge. */
     fun missingRequired(text: String, weather: DiaryWeather?, journal: DiaryJournal, hasSignature: Boolean): List<String> {
@@ -212,6 +237,12 @@ data class DiaryForm(val groups: List<Group>) {
     }
 
     companion object {
+        /** Höchstzahl der Kurzfragen im Tagesbericht (wie der Server). */
+        const val MAX_QUESTIONS = 3
+
+        /** Typen, die als Kurzfrage taugen. */
+        val QUICK_TYPES = setOf("boolean", "number", "integer", "select", "text")
+
         /** Typen eigener Felder, die die App anbietet. */
         val FIELD_TYPES = setOf("text", "textarea", "number", "integer", "boolean", "select", "date", "time", "photo")
 
@@ -238,11 +269,11 @@ data class DiaryForm(val groups: List<Group>) {
                     if (types.isNotEmpty() && (objectType == null || objectType !in types)) return@mapNotNull null
                     val section = if (type == "section") DiarySection.entries.firstOrNull { it.key == key } ?: return@mapNotNull null else null
                     if (section == null && type !in FIELD_TYPES) return@mapNotNull null
-                    Item(key, f.str("label") ?: key, type, section, f.bool("required") ?: false, f.str("unit"), f.str("help"), f.str("list"))
+                    Item(key, f.str("label") ?: key, type, section, f.bool("required") ?: false, f.str("unit"), f.str("help"), f.str("list"), f.str("showIf"))
                 } ?: emptyList()
                 if (items.isEmpty()) null else Group(g.str("key") ?: "", g.str("label") ?: "", items)
             } ?: emptyList()
-            return DiaryForm(groups)
+            return DiaryForm(groups, data.strings("keyFields"))
         }
 
         /** Anzeige eines eigenen Werts („12,5 °C“, „ja“). */

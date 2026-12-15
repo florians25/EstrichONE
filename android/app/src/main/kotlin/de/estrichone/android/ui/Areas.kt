@@ -487,7 +487,7 @@ private fun DiaryArea(id: String) {
         if (entries.isNotEmpty()) TextButton(onClick = { printing = true }, modifier = Modifier.testTag("diaryPrint")) { Text("Bericht") }
     }, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
-            if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Eintrag je Tag: Wetter, Personal, Leistungen, Behinderungen.") }
+            if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Tagesbericht je Einsatz: was gemacht wurde, was noch zu tun ist, Fotos.") }
             items(entries, key = { it.id }) { entry ->
                 SectionCard(padding = PaddingValues(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -501,6 +501,13 @@ private fun DiaryArea(id: String) {
                             style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
                     }
                     if (entry.text.isNotBlank()) Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+                    entry.journal.openTasks?.takeIf { it.isNotBlank() }?.let {
+                        Text("Noch zu tun", style = MaterialTheme.typography.labelLarge, color = tones.warning, modifier = Modifier.padding(top = 6.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    entry.journal.remarks?.takeIf { it.isNotBlank() }?.let {
+                        Secondary("Anmerkungen: $it", Modifier.padding(top = 4.dp))
+                    }
                     entry.journal.work.takeIf { it.isNotEmpty() }?.let { work ->
                         Secondary("Leistungen: " + work.joinToString(", ") { w -> listOfNotNull(w.room, w.areaSquareMeters?.let { "${de.estrichone.core.formatNumber(it)} m²" }).joinToString(" ") },
                             Modifier.padding(top = 4.dp))

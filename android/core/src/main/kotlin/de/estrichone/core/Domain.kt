@@ -333,6 +333,8 @@ data class DiaryEntry(val entity: LocalEntity) {
     val journal: DiaryJournal = DiaryJournal.from(d)
     val hasSignature: Boolean = d.bool("hasSignature") ?: false
     val signedByName: String? = d.str("signedByName")
+    /** Zeitpunkt der Erfassung (Server bzw. lokal), für die Reihenfolge mehrerer Berichte eines Tages. */
+    val createdAt: String? = d.str("createdAt")
     val syncState: SyncState get() = entity.syncState
 
     companion object {

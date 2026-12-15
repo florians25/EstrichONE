@@ -33,7 +33,7 @@ const addTexts: Record<string, string> = {
 const formHints: Record<string, string> = {
 	bauakte: "Der Anlage-Assistent, die Übersicht der Bauakte und die Apps zeigen diese Felder. Eingebaute Felder lassen sich umbenennen und verschieben, eigene Felder kommen hinzu.",
 	erstbegehung: "Prüfpunkte und Angaben der Erstbegehung in Web und Apps. Angaben mit Ziel ergänzen beim Speichern die Basisdaten der Bauakte.",
-	bautagebuch: "Abschnitte und Baustellenwerte der Tagesdoku in Web und Apps, in dieser Reihenfolge. Standardabschnitte (Wetter, Personal, Leistungen …) lassen sich ausblenden und verschieben, eigene Felder kommen hinzu, auf Wunsch nur für bestimmte Objektarten. Die Werte erscheinen im Bautagebuch-Bericht.",
+	bautagebuch: "Eigene Felder der Tagesdoku. Der Tagesbericht fragt drei Texte ab (was wurde gemacht, was ist noch zu tun, sonstige Anmerkungen) und darunter höchstens drei Kurzfragen; welche, legen Sie unter „Kurzfragen im Tagesbericht“ fest. Mit „Nur bei Ja“ wird ein Feld zur Nachfrage, z. B. „Welche Behinderung?“. Früher erfasste Werte bleiben erhalten und erscheinen im Bautagebuch-Bericht.",
 };
 /** Standardabschnitte des Bautagebuchs (fest: Typ „Abschnitt“). */
 const diaryBuiltins: Record<string, { label: string; type: SchemaFieldType }> = Object.fromEntries(
@@ -446,13 +446,16 @@ export default class MasterData extends BaseController {
 	private showForm(): void {
 		const rows: FormRow[] = [];
 		(this.schema?.groups ?? []).forEach((g, gi) => {
-			rows.push({ group: true, gi, fi: -1, label: g.label, typeText: "Gruppe", infoText: `Gruppe mit ${g.fields.length === 1 ? "1 Feld" : `${g.fields.length} Feldern`}`,
+			// Bautagebuch: Standardabschnitte der früheren Erfassung fragt der Tagesbericht nicht mehr ab; sie bleiben gespeichert, aber verborgen.
+			const shown = this.diary() ? g.fields.filter((f) => f.type !== "section") : g.fields;
+			if (this.diary() && !shown.length && g.fields.length) return;
+			rows.push({ group: true, gi, fi: -1, label: g.label, typeText: "Gruppe", infoText: `Gruppe mit ${shown.length === 1 ? "1 Feld" : `${shown.length} Feldern`}`,
 				required: false, badge: false, builtin: false });
-			g.fields.forEach((f, fi) => rows.push({
+			g.fields.forEach((f, fi) => (this.diary() && f.type === "section") || rows.push({
 				group: false, gi, fi, label: f.label, typeText: typeTexts[f.type] ?? f.type,
 				infoText: [f.builtin ? (this.diary() ? "Standardabschnitt" : "eingebaut") : "eigenes Feld", f.list ? listTitle(f.list) : f.unit ?? "",
 					f.target ? `ergänzt ${this.targets.find((t) => t.key === f.target)?.text ?? f.target}` : "",
-					f.inactive ? "ausgeblendet" : "",
+					f.inactive ? "ausgeblendet" : "", f.showIf ? `nur bei Ja: ${fieldsOf(this.schema!).find((x) => x.key === f.showIf)?.label ?? f.showIf}` : "",
 					f.objectTypes?.length ? `nur ${f.objectTypes.map((k) => this.objectTypes().find((o) => o.key === k)?.text ?? k).join(", ")}` : ""].filter(Boolean).join(", "),
 				required: !!f.required, badge: this.inspection() ? !!f.photos : this.diary() ? !f.inactive : !!f.badge, builtin: !!f.builtin,
 			}));
@@ -584,12 +587,13 @@ export default class MasterData extends BaseController {
 		const inspection = this.inspection();
 		const diary = this.diary();
 		const builtins = inspection ? inspectionBuiltins : diary ? diaryBuiltins : builtinFields;
-		const freeBuiltins = Object.entries(builtins).filter(([k]) => !used.has(k));
+		const freeBuiltins = diary ? [] : Object.entries(builtins).filter(([k]) => !used.has(k));
+		const yesNo = diary ? fieldsOf(this.schema!).filter((x) => x.type === "boolean" && x.key !== f?.key).map((x) => ({ key: x.key, text: x.label })) : [];
 		const lists = [...new Set(this.items.map((i) => i.list))].map((key) => ({ key, text: listTitle(key) }));
 		const result = await openForm<Record<string, unknown>>({
 			title: f ? `Feld „${f.label}“ bearbeiten` : "Feld hinzufügen", width: "34rem", submitText: "Übernehmen",
 			initial: f ? { label: f.label, type: f.type, list: f.list ?? "", unit: f.unit ?? "", help: f.help ?? "", required: !!f.required, badge: !!f.badge,
-				photos: !!f.photos, target: f.target ?? "", active: !f.inactive, objectTypes: f.objectTypes ?? [] }
+				photos: !!f.photos, target: f.target ?? "", active: !f.inactive, objectTypes: f.objectTypes ?? [], showIf: f.showIf ?? "" }
 				: { source: freeBuiltins.length ? freeBuiltins[0][0] : "custom", type: inspection ? "check" : "text", group: this.schema!.groups[this.schema!.groups.length - 1].key,
 					active: true, objectTypes: [] },
 			fields: [
@@ -611,6 +615,8 @@ export default class MasterData extends BaseController {
 				{ key: "help", label: "Hinweis", maxLength: 300 },
 				{ key: "required", label: "Pflichtfeld", type: "switch" as const },
 				...(diary ? [
+					...(f?.builtin ? [] : [{ key: "showIf", label: "Nur bei Ja", type: "select" as const, options: yesNo, placeholder: "immer zeigen",
+						help: "Nachfrage: erscheint nur, wenn dieses Ja/Nein-Feld mit Ja beantwortet ist (z. B. „Welche Behinderung?“ bei „Behinderungen?“)." }]),
 					{ key: "active", label: "Aktiv", type: "switch" as const, help: "Ausgeblendete Felder fragen Web und Apps nicht mehr ab; erfasste Werte bleiben erhalten." },
 					{ key: "objectTypes", label: "Nur für Objektarten", type: "multi" as const, options: this.objectTypes(), placeholder: "alle Objektarten",
 						help: "Leer: bei allen Bauakten. Sonst nur bei Bauakten mit dieser Objektart (Basisdaten)." },
@@ -620,7 +626,8 @@ export default class MasterData extends BaseController {
 		});
 		if (!result) return null;
 		const s = (k: string) => String(result[k] ?? "").trim();
-		const diaryFlags = diary ? { inactive: !result.active, objectTypes: ((result.objectTypes as string[] | undefined) ?? []).length ? result.objectTypes as string[] : null } : {};
+		const diaryFlags = diary ? { inactive: !result.active, objectTypes: ((result.objectTypes as string[] | undefined) ?? []).length ? result.objectTypes as string[] : null,
+			...(f?.builtin ? {} : { showIf: s("showIf") || null }) } : {};
 		if (f) {
 			return { label: s("label") || f.label, help: s("help") || null, required: !!result.required, badge: !!result.badge, photos: !!result.photos, ...diaryFlags,
 				...(f.builtin ? {} : { type: (s("type") || f.type) as SchemaFieldType, list: s("list") || null, unit: s("unit") || null, target: s("target") || null }) };
@@ -662,12 +669,24 @@ export default class MasterData extends BaseController {
 	private keyFieldSettings: KeyFieldSettings | null = null;
 	private keyFieldKeys: string[] = [];
 
+	/** Formular der Auswahl: „bauakte“ (Wichtigste Angaben) oder „bautagebuch“ (Kurzfragen im Tagesbericht). */
+	private keyFieldForm(): string {
+		return (this.model().getProperty("/entry") as MasterDataEntry | null)?.form ?? "bauakte";
+	}
+
 	private async loadKeyFields(): Promise<void> {
-		const settings = await get<KeyFieldSettings>("forms/bauakte/key-fields").catch(() => null);
+		const form = this.keyFieldForm();
+		const settings = await get<KeyFieldSettings>(`forms/${form}/key-fields`).catch(() => null);
 		if (!settings) return;
 		this.keyFieldSettings = settings;
 		this.keyFieldKeys = [...settings.keyFields];
 		const m = this.model();
+		const diary = form === "bautagebuch";
+		m.setProperty("/keyFieldsInfo", diary
+			? "Diese Fragen stehen im Tagesbericht unter den drei Texten, in Web und Apps, in dieser Reihenfolge. Höchstens drei, damit der Bericht in unter einer Minute ausgefüllt ist. Wählbar sind aktive eigene Felder des Formulars Bautagebuch (Ja/Nein, Zahl, Auswahl, kurzer Text). Felder mit „Nur bei Ja“ erscheinen als Nachfrage dazu."
+			: "Diese Felder stehen in jeder Bauakte ganz oben, im Web und in den Apps, in dieser Reihenfolge. Alle übrigen stehen unter „Alle Basisdaten“.");
+		m.setProperty("/keyFieldsEmpty", diary ? "Keine Kurzfragen gewählt. Der Tagesbericht fragt nur die drei Texte ab."
+			: "Keine Wichtigsten Angaben gewählt. Alle Felder stehen unter „Alle Basisdaten“.");
 		m.setProperty("/keyFieldsMax", settings.maxCount);
 		m.setProperty("/keyFieldsDefault", settings.isDefault);
 		m.setProperty("/dirty", false);
@@ -720,16 +739,21 @@ export default class MasterData extends BaseController {
 	}
 
 	async onResetKeyFields(): Promise<void> {
-		if (!(await this.confirm("Die Wichtigsten Angaben auf die Vorgabe zurücksetzen (Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Wunschtermin)?", { action: "Zurücksetzen" }))) return;
+		const question = this.keyFieldForm() === "bautagebuch"
+			? "Die Kurzfragen auf die Vorgabe zurücksetzen (Baustelle besenrein hinterlassen, Behinderungen)? Fehlende Felder der Vorgabe legt der Server beim nächsten Start wieder an."
+			: "Die Wichtigsten Angaben auf die Vorgabe zurücksetzen (Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Wunschtermin)?";
+		if (!(await this.confirm(question, { action: "Zurücksetzen" }))) return;
 		await this.saveKeyFields(null);
 	}
 
 	private async saveKeyFields(keys: string[] | null): Promise<void> {
-		const saved = await this.run(() => put<KeyFieldSettings>("forms/bauakte/key-fields", { keyFields: keys }));
+		const form = this.keyFieldForm();
+		const saved = await this.run(() => put<KeyFieldSettings>(`forms/${form}/key-fields`, { keyFields: keys }));
 		if (!saved) return;
-		this.toast("Wichtigste Angaben gespeichert");
-		// Bauakten zeigen die neue Auswahl sofort (Schema neu laden).
-		void bauakteSchema(true);
+		this.toast(form === "bautagebuch" ? "Kurzfragen gespeichert" : "Wichtigste Angaben gespeichert");
+		// Bauakten und Tagesbericht zeigen die neue Auswahl sofort (Schema neu laden).
+		if (form === "bautagebuch") void formSchema("bautagebuch", true);
+		else void bauakteSchema(true);
 		this.keyFieldSettings = saved;
 		this.keyFieldKeys = [...saved.keyFields];
 		this.model().setProperty("/keyFieldsDefault", saved.isDefault);

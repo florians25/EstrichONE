@@ -313,21 +313,14 @@ test('Fotos: Upload, Zeitstrahl, Großansicht mit Vor/Zurück, Beschriftung, Zuo
   expect((await download).suggestedFilename()).toMatch(/\.zip$/);
 });
 
-test('Baustellendokumentation: Tagesbericht mit Arbeitszeit, Kolonne und Fotos, CM-Messung, Baustellenbericht', async ({ page }) => {
+test('Baustellendokumentation: Tagesbericht mit Fotos und Noch zu tun, CM-Messung, Baustellenbericht', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await openAkte(page);
   await openSection(page, 'Dokumentation');
   await page.getByRole('button', { name: 'Tagesbericht erfassen' }).click();
   const diary = page.getByRole('dialog', { name: 'Tagesbericht erfassen' });
-  await diary.locator('#diaryDlgEnd input').fill('15:30');
-  await diary.getByRole('combobox', { name: 'Kolonne' }).fill('Kolonne Nord');
-  // Personal vor Ort: drei Personen mit Stunden aus der Arbeitszeit.
-  for (const name of ['Max Demo', 'Erika Beispiel', 'Paul Muster']) {
-    await diary.locator('#diaryDlgStaff').getByRole('button', { name: 'Person' }).click();
-    await diary.locator('#diaryDlgStaff input[placeholder="Name"]').last().fill(name);
-  }
   await diary.locator('#diaryDlgText textarea').fill('Heizestrich im EG eingebracht, 65 mm');
-  await choose(page, diary.getByLabel('Fotos, Videos und Sprachnotizen'), 'Randdämmung Bad OG');
+  await choose(page, diary.locator('#diaryDlgMedia input'), 'Randdämmung Bad OG');
   // Neues Foto direkt im Tagesbericht hochladen: landet in der Bauakte und ist gleich ausgewählt.
   const chooser = page.waitForEvent('filechooser');
   await diary.getByRole('button', { name: 'Foto oder Video hinzufügen' }).click();
@@ -335,15 +328,14 @@ test('Baustellendokumentation: Tagesbericht mit Arbeitszeit, Kolonne und Fotos, 
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') });
   await expect(diary.locator('.sapMToken').filter({ hasText: 'Bautagebuch' })).toBeVisible({ timeout: 15_000 });
   await diary.locator('.sapMDialogTitle, .sapMTitle').first().click();
+  await diary.locator('#diaryDlgOpenTasks textarea').fill('Bad OG: Randstreifen kürzen');
   await diary.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText('Tagesbericht erfasst');
   const entry = page.locator('#diaryList, [id$=diaryList]').getByRole('listitem').filter({ hasText: 'Heizestrich im EG eingebracht' });
-  await expect(entry).not.toContainText('anwesend');
-  await expect(entry).toContainText('3 Personen, 24 Std.');
-  await expect(entry).toContainText('07:00 bis 15:30');
-  await expect(entry).toContainText('Kolonne Nord');
+  await expect(entry).toContainText('Bad OG: Randstreifen kürzen');
   await expect(entry.getByRole('button', { name: 'Randdämmung Bad OG' })).toBeVisible();
   await expect(entry.getByRole('button', { name: 'Bautagebuch' })).toBeVisible();
+  await expect(page.locator('[id$=diaryOpenTasks]')).toContainText('Bad OG: Randstreifen kürzen');
 
   await page.getByRole('tab', { name: /CM-Messungen/ }).click();
   await page.getByRole('button', { name: 'CM-Messung erfassen' }).click();

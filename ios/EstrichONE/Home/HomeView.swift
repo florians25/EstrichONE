@@ -60,6 +60,8 @@ struct HomeView: View {
     @State private var push = PushCenter.shared
     /// Baustellenbedingungen und Chat der heutigen Baustellen.
     @State private var extras: [UUID: TodaySiteExtras] = [:]
+    /// „Noch zu tun“ aus dem neuesten Tagesbericht der heutigen Baustellen.
+    @State private var openTasks: [UUID: DiaryEntry] = [:]
     /// Offene Urlaubsanträge, über die man entscheiden darf (online).
     @State private var pendingApprovals = 0
     /// Uhr für „Jetzt“/„in 2 Std.“ (minütlich; im Screenshot-Modus fest 9:41).
@@ -521,7 +523,7 @@ struct HomeView: View {
                     jobRow(job)
                     if job.id == focus?.id {
                         TodayJobDetails(job: job, canCapture: bauakten[job.bauakteId] != nil, chatAvailable: chatAvailable, visit: visit(for: job),
-                                        requestsMaterial: requestsMaterial) { action in
+                                        requestsMaterial: requestsMaterial, openTasks: openTasks[job.bauakteId]) { action in
                             perform(action, for: job)
                         }
                     }
@@ -910,6 +912,13 @@ struct HomeView: View {
                                                  .filter { SiteConditions.crewKeys.contains($0.key) })
         }
         extras = siteExtras
+
+        // „Noch zu tun“ für den heutigen Einsatz: was beim letzten Tagesbericht der Baustelle offen geblieben ist.
+        var open: [UUID: DiaryEntry] = [:]
+        for id in Set(jobs.map(\.bauakteId)) {
+            if let entry = DiaryEntry.latestOpenTasks((try? await service.diary(of: id)) ?? []) { open[id] = entry }
+        }
+        openTasks = open
 
         // Offene Materialpositionen der heutigen Baustellen (Serverstand auf dem Gerät mit noch nicht gesendeten Änderungen).
         if requestsMaterial, let store = model.active?.sync?.store {

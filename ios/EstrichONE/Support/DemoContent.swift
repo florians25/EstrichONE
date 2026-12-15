@@ -313,7 +313,9 @@ struct DemoContent: Sendable {
                                   "work": [["roomId": NSNull(), "room": "Wohnen EG", "areaSquareMeters": 38.5, "screedType": "CT-C25-F4", "thicknessMm": 65, "note": NSNull()],
                                            ["roomId": NSNull(), "room": "Küche EG", "areaSquareMeters": 14.2, "screedType": "CT-C25-F4", "thicknessMm": 65, "note": NSNull()]] as [[String: Any]],
                                   "deliveries": [["material": "Estrichsand 0/8", "quantity": 18, "unit": "t", "supplier": "Kieswerk Demo", "deliveryNote": "LS 4711"]] as [[String: Any]],
-                                  "values": ["estrichTemperatur": 14.5, "raumluftfeuchte": 62, "fensterEingebaut": true] as [String: Any],
+                                  "values": ["estrichTemperatur": 14.5, "raumluftfeuchte": 62, "fensterEingebaut": true, "besenrein": true] as [String: Any],
+                                  "openTasks": "Bad OG: Randdämmstreifen setzen, Folie verlegen.\nFenster im OG schließen lassen (Zugluft).",
+                                  "remarks": "Bauherr war um 10 Uhr vor Ort.",
                                   "photoFileIds": [photos[2].id, photos[3].id], "version": 1]),
             change("diaryEntry", ["id": "0193a1b2-de00-7000-8000-0000000e0003", "bauakteId": Self.praxis, "day": day(-11),
                                   "text": "Fließestrich im Behandlungsbereich eingebracht.", "weather": "rainy", "temperatureCelsius": 9,
@@ -448,10 +450,16 @@ struct DemoContent: Sendable {
         func section(_ key: String, _ label: String) -> [String: Any] {
             ["key": key, "label": label, "type": "section", "path": "", "required": false, "builtin": true]
         }
-        func value(_ key: String, _ label: String, _ type: String, unit: String? = nil, help: String? = nil) -> [String: Any] {
-            ["key": key, "label": label, "type": type, "path": "", "unit": unit ?? NSNull(), "help": help ?? NSNull(), "required": false]
+        func value(_ key: String, _ label: String, _ type: String, unit: String? = nil, help: String? = nil, showIf: String? = nil) -> [String: Any] {
+            ["key": key, "label": label, "type": type, "path": "", "unit": unit ?? NSNull(), "help": help ?? NSNull(), "required": false,
+             "showIf": showIf ?? NSNull()]
         }
         let diary: [[String: Any]] = [
+            ["key": "kurzfragen", "label": "Kurzfragen", "fields": [
+                value("besenrein", "Baustelle besenrein hinterlassen?", "boolean"),
+                value("behinderung", "Behinderungen?", "boolean", help: "Zum Beispiel Vorgewerk nicht fertig oder Zufahrt gesperrt"),
+                value("behinderungText", "Welche Behinderung?", "text", showIf: "behinderung"),
+            ]],
             ["key": "tag", "label": "Arbeitstag", "fields": [section("worktime", "Arbeitszeit und Kolonne")]],
             ["key": "einsatz", "label": "Personal und Leistung", "fields": [section("staff", "Personal vor Ort"), section("equipment", "Geräte und Fahrzeuge"),
                                                                            section("work", "Ausgeführte Leistungen")]],
@@ -471,7 +479,8 @@ struct DemoContent: Sendable {
         return [
             ["id": "0193a1b2-de00-7000-8000-0000000f0001", "key": "bauakte", "version": 1, "groups": bauakte, "lists": NSNull()],
             ["id": "0193a1b2-de00-7000-8000-0000000f0002", "key": "erstbegehung", "version": 1, "groups": inspection, "lists": NSNull()],
-            ["id": "0193a1b2-de00-7000-8000-0000000f0003", "key": "bautagebuch", "version": 1, "groups": diary, "lists": NSNull()],
+            ["id": "0193a1b2-de00-7000-8000-0000000f0003", "key": "bautagebuch", "version": 1, "groups": diary, "lists": NSNull(),
+             "keyFields": ["besenrein", "behinderung"]],
         ]
     }
 

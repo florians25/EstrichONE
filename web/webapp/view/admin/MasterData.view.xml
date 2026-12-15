@@ -149,9 +149,8 @@
 
 						<!-- Wichtigste Angaben: bis zu fünf Felder in fester Reihenfolge. -->
 						<VBox id="keyFieldsPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'keyFields' }">
-							<MessageStrip text="Diese Felder stehen in jeder Bauakte ganz oben, im Web und in den Apps, in dieser Reihenfolge. Alle übrigen stehen unter „Alle Basisdaten“."
-								type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
-							<Table id="keyFieldTable" items="{path: 'view>/keyFields', templateShareable: false}" noDataText="Keine Wichtigsten Angaben gewählt. Alle Felder stehen unter „Alle Basisdaten“."
+							<MessageStrip text="{view>/keyFieldsInfo}" type="Information" showIcon="true" class="sapUiTinyMarginBottom"/>
+							<Table id="keyFieldTable" items="{path: 'view>/keyFields', templateShareable: false}" noDataText="{view>/keyFieldsEmpty}"
 								popinLayout="GridSmall" class="eoDenseTable eoMdTable">
 								<headerToolbar>
 									<OverflowToolbar style="Clear">
@@ -162,7 +161,7 @@
 											enabled="{= !${view>/keyFieldsDefault} || ${view>/dirty} }"/>
 										<Button id="keyFieldAdd" text="Feld hinzufügen" icon="sap-icon://add" press=".onAddKeyField" visible="{view>/canManage}"
 											enabled="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} &amp;&amp; ${view>/keyFieldChoices}.length > 0 }"
-											tooltip="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} ? 'Feld zu den Wichtigsten Angaben hinzufügen' : 'Es sind bereits ' + ${view>/keyFieldsMax} + ' Felder gewählt.' }"/>
+											tooltip="{= ${view>/keyFields}.length &lt; ${view>/keyFieldsMax} ? 'Feld hinzufügen' : 'Es sind bereits ' + ${view>/keyFieldsMax} + ' Felder gewählt.' }"/>
 									</OverflowToolbar>
 								</headerToolbar>
 								<dragDropConfig>

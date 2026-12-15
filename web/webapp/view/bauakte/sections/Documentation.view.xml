@@ -1,6 +1,16 @@
 <mvc:View controllerName="estrichone.controller.bauakte.sections.Documentation" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:f="sap.f" xmlns:card="sap.f.cards" xmlns:form="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:l="sap.ui.layout" xmlns:grid="sap.ui.layout.cssgrid" xmlns:eo="estrichone.control"
 	core:require="{fmt: 'estrichone/model/formatter'}">
+	<!-- „Noch zu tun“ aus dem neuesten Tagesbericht: für die nächste Kolonne gut sichtbar über allen Reitern -->
+	<VBox id="diaryOpenTasks" class="eoOpenTasks sapUiSmallMarginBottom" renderType="Bare"
+		visible="{= ${session>/modules/diary} !== false &amp;&amp; !!${dc>/openTasks} }">
+		<HBox alignItems="Center" renderType="Bare">
+			<core:Icon src="sap-icon://task" class="sapUiTinyMarginEnd" size="1.25rem"/>
+			<Title text="Noch zu tun" level="H4"/>
+		</HBox>
+		<Text id="diaryOpenTasksText" text="{dc>/openTasks/text}" class="eoPre sapUiTinyMarginTop"/>
+		<Text text="{dc>/openTasks/meta}" class="eoMuted sapUiTinyMarginTop"/>
+	</VBox>
 	<IconTabBar id="docuTabs" selectedKey="{dc>/tab}" expandable="false" headerMode="Inline" stretchContentHeight="false" applyContentPadding="false"
 		backgroundDesign="Transparent">
 		<items>
@@ -41,8 +51,17 @@
 									<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>common.delete}" press=".onDeleteDiary"/>
 								</HBox>
 							</HBox>
-							<Text text="{dc>factsText}" class="sapUiTinyMarginTop" visible="{= !!${dc>factsText} }"/>
 							<Text text="{dc>text}" class="eoPre sapUiTinyMarginTop" visible="{= !!${dc>text} }"/>
+							<VBox renderType="Bare" class="sapUiTinyMarginTop" visible="{= !!${dc>openTasks} }">
+								<Label text="Noch zu tun" design="Bold"/>
+								<Text text="{dc>openTasks}" class="eoPre"/>
+							</VBox>
+							<VBox renderType="Bare" class="sapUiTinyMarginTop" visible="{= !!${dc>remarks} }">
+								<Label text="Sonstige Anmerkungen" design="Bold"/>
+								<Text text="{dc>remarks}" class="eoPre"/>
+							</VBox>
+							<Text text="{dc>answers}" class="eoPre sapUiTinyMarginTop" visible="{= !!${dc>answers} }"/>
+							<Text text="{dc>factsText}" class="sapUiTinyMarginTop" visible="{= !!${dc>factsText} }"/>
 							<Text text="{dc>details}" class="eoPre eoMuted sapUiTinyMarginTop" visible="{= !!${dc>details} }"/>
 							<HBox items="{path: 'dc>photos', templateShareable: false}" wrap="Wrap" renderType="Bare" class="sapUiTinyMarginTop eoMediaGrid" visible="{= ${dc>photos}.length > 0 }">
 								<eo:MediaThumb src="{dc>thumb}" kind="{dc>kind}" alt="{dc>alt}" press=".onDiaryPhoto"/>

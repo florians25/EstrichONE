@@ -2,11 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { adminPassword, apiCall, openSection, signIn, toast } from './helpers';
 import { fetchPdfText } from './pdfText';
 
-// Bautagebuch nach VOB/B-Praxis: Formular aus den Stammdaten (eigene Baustellenwerte), Personal aus der Tagesbesetzung,
-// Leistungen, Behinderungen mit Kennzeichen, Filter, Druckdialog mit Auswahl der Elemente und Behinderungsprotokoll.
+// Tagesbericht für die Baustelle: drei Texte (gemacht, noch zu tun, Anmerkungen) mit Fotos, darunter höchstens drei Kurzfragen aus den
+// Stammdaten. Frühere ausführliche Einträge (Personal, Leistungen, Wetter …) bleiben lesbar und stehen im Bericht. „Noch zu tun“ steht
+// gut sichtbar in der Bauakte. Druckdialog mit Auswahl der Elemente und Behinderungsprotokoll.
 test.describe.configure({ mode: 'serial' });
 
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+const earlier = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
 const ids = { akte: crypto.randomUUID(), worker: '' };
 const title = 'Wohnhaus Tagebuch E2E';
 
@@ -16,22 +18,31 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `test-results/screenshots/${name}.png` });
 }
 
-test('Stammdaten: Formular Bautagebuch mit Standardabschnitten und eigenen Baustellenwerten', async ({ page }) => {
+test('Stammdaten: Kurzfragen im Tagesbericht (höchstens drei) und eigene Felder des Bautagebuchs', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
-  const schema = await apiCall<{ groups: { key: string; fields: { key: string; type: string; builtin?: boolean }[] }[] }>(page, 'GET', '/api/v1/forms/bautagebuch');
+  const schema = await apiCall<{ keyFields: string[]; groups: { key: string; fields: { key: string; type: string; showIf?: string | null }[] }[] }>(
+    page, 'GET', '/api/v1/forms/bautagebuch');
   expect(schema.status).toBe(200);
-  const keys = schema.json.groups.flatMap((g) => g.fields.map((f) => f.key));
-  expect(keys).toEqual(expect.arrayContaining(['weather', 'staff', 'work', 'hindrances', 'estrichTemperatur', 'raumluftfeuchte', 'fensterEingebaut']));
+  expect(schema.json.keyFields).toEqual(['besenrein', 'behinderung']);
+  const fields = schema.json.groups.flatMap((g) => g.fields);
+  expect(fields.find((f) => f.key === 'behinderungText')?.showIf).toBe('behinderung');
+
+  await page.goto('/verwaltung/stammdaten?bereich=kurzfragen-tagesbericht');
+  const table = page.locator('[id$=keyFieldTable]');
+  await expect(table).toContainText('Baustelle besenrein hinterlassen?');
+  await expect(table).toContainText('Behinderungen?');
+  await expect(table).toContainText('2 von 3 Feldern');
+  await shot(page, 'bautagebuch-kurzfragen-stammdaten');
+
+  // Designer: eigene Felder, keine Standardabschnitte der früheren Erfassung mehr.
   await page.goto('/verwaltung/stammdaten?bereich=formular-bautagebuch');
-  // Beschriftungen stehen in Eingabefeldern (im Designer änderbar), Standardabschnitte sind gekennzeichnet.
-  const table = page.locator('[id$=formTable]');
-  await expect(table.locator('input').and(page.locator('[value="Estrichtemperatur bei Einbau"]'))).toBeVisible();
-  await expect(table.locator('input').and(page.locator('[value="Personal vor Ort"]'))).toBeVisible();
-  await expect(table.getByText('Standardabschnitt').first()).toBeVisible();
-  await shot(page, 'bautagebuch-stammdaten');
+  const form = page.locator('[id$=formTable]');
+  await expect(form.locator('input').and(page.locator('[value="Estrichtemperatur bei Einbau"]'))).toBeVisible();
+  await expect(form.locator('input').and(page.locator('[value="Personal vor Ort"]'))).toHaveCount(0);
+  await expect(form).toContainText('nur bei Ja: Behinderungen?');
 });
 
-test('Tagesbericht: Personal aus der Tagesbesetzung, Leistung, Baustellenwerte, Behinderung', async ({ page }) => {
+test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun in der Bauakte', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   const roles = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/access/roles');
   const site = roles.json.find((r) => r.name === 'Baustelle')!;
@@ -39,62 +50,87 @@ test('Tagesbericht: Personal aus der Tagesbesetzung, Leistung, Baustellenwerte, 
   expect(user.status).toBe(201);
   ids.worker = user.json.user.id;
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: ids.akte, title, street: 'Lindenweg 12', postalCode: '84028', city: 'Landshut' })).status).toBe(201);
-  expect((await apiCall(page, 'PUT', `/api/v1/planning/assignments/${crypto.randomUUID()}`, {
-    bauakteId: ids.akte, day, startTime: '07:00:00', endTime: '16:00:00', activity: 'Estrich einbringen', kind: 'screed', crewId: null,
-    userIds: [], resourceIds: [], staffUserIds: [ids.worker],
-  })).status).toBe(200);
+  // Früherer ausführlicher Eintrag (Personal, Wetter, Lieferung, Behinderung): bleibt erhalten und lesbar.
+  const pushed = await apiCall<{ results: { status: string }[] }>(page, 'POST', '/api/v1/sync/push', { operations: [{
+    opId: crypto.randomUUID(), type: 'diary.create', entityId: crypto.randomUUID(), baseVersion: null, payload: {
+      bauakteId: ids.akte, day: earlier, text: 'Dämmung und Folie im EG verlegt.', weather: 'cloudy', temperatureCelsius: 4, temperatureNoonCelsius: 8,
+      precipitation: 'none', startTime: '07:00:00', endTime: '16:00:00', staff: [{ name: 'Bernd Tagebuch', hours: 8.5 }],
+      deliveries: [{ material: 'Zement CEM II 32,5', quantity: 2, unit: 't', deliveryNote: 'LS 44817' }],
+      hindrances: 'Fenster im OG noch offen, Estricharbeiten im OG nicht möglich.', hindranceNotice: true,
+      values: { estrichTemperatur: 12 },
+    },
+  }] });
+  expect(pushed.json.results.map((r) => r.status)).toEqual(['applied']);
 
   await page.goto(`/bauakten/${ids.akte}`);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await openSection(page, 'Dokumentation');
+  const old = page.locator('[id$=diaryList]').getByRole('listitem').filter({ hasText: 'Dämmung und Folie im EG verlegt' });
+  await expect(old).toContainText('1 Person, 8,5 Std.');
+  await expect(old).toContainText('Behinderungsanzeige');
+  await expect(old).toContainText('Estrichtemperatur bei Einbau: 12 °C');
+  await expect(page.locator('[id$=diaryOpenTasks]')).toBeHidden();
+
+  const started = Date.now();
   await page.getByRole('button', { name: 'Tagesbericht erfassen' }).click();
   const diary = page.getByRole('dialog', { name: 'Tagesbericht erfassen' });
-  await expect(diary.getByText('Aus der Einsatzplanung übernommen')).toBeVisible();
-  await expect(diary.locator('#diaryDlgStaff input[placeholder="Name"]').first()).toHaveValue('Bernd Tagebuch');
-  await diary.locator('#diaryDlgWork').getByRole('button', { name: 'Fläche' }).click();
-  await diary.locator('#diaryDlgWork input[placeholder="z. B. Wohnen EG"]').fill('Wohnen EG');
-  await diary.locator('#diaryDlgWork input').nth(1).fill('CT-C25-F4');
-  await diary.locator('.eoDiaryValue-estrichTemperatur input').fill('12');
-  await diary.locator('.eoDiaryValue-fensterEingebaut').getByRole('option', { name: 'Nein', exact: true }).click();
+  // Nur noch die drei Texte, Fotos und Videos und die Kurzfragen: kein Wetter, kein Personal, kein Materialeingang.
+  await expect(diary.locator('#diaryDlgText textarea')).toBeVisible();
+  for (const legacy of ['#diaryDlgWeatherPanel', '#diaryDlgStaff', '#diaryDlgWork', '#diaryDlgDeliveriesPanel', '#diaryDlgHindrances', '#diaryDlgStart']) {
+    await expect(diary.locator(legacy)).toHaveCount(0);
+  }
+  await expect(diary.getByText('Was wurde gemacht?')).toBeVisible();
+  await expect(diary.getByText('Was ist noch zu tun?')).toBeVisible();
+  await expect(diary.locator('#diaryDlgOpenTasks textarea')).toHaveAttribute('placeholder', 'Für den nächsten Tag oder Einsatz');
+  await expect(diary.getByText('Sonstige Anmerkungen')).toBeVisible();
+  await expect(diary.getByRole('button', { name: 'Foto oder Video hinzufügen' })).toBeVisible();
+
+  // Ohne „Was wurde gemacht?“ kein Speichern.
+  await diary.locator('#diaryDlgSave').click();
+  await expect(diary.getByText('Bitte ausfüllen: Was wurde gemacht?')).toBeVisible();
+
   await diary.locator('#diaryDlgText textarea').fill('Zementestrich im EG eingebracht und abgezogen.');
-  await diary.locator('#diaryDlgHindrances textarea').fill('Fenster im OG noch offen, Estricharbeiten im OG nicht möglich.');
-  await diary.locator('#diaryDlgNotice').click();
-  // Wetter steht am Ende, eingeklappt; leere Zahlenfelder zeigen keine 0.
-  const weather = diary.locator('#diaryDlgWeatherPanel');
-  await expect(weather).toContainText('Keine Angabe, zum Erfassen aufklappen');
-  await expect(diary.locator('#diaryDlgWeather')).toBeHidden();
-  await expect(diary.locator('.eoDiaryValue-raumluftfeuchte input')).toHaveValue('');
+  await diary.locator('#diaryDlgOpenTasks textarea').fill('OG: Randstreifen setzen, Fenster schließen lassen.');
+  await diary.locator('#diaryDlgRemarks textarea').fill('Bauherr war vor Ort.');
+  await diary.locator('.eoDiaryValue-besenrein').getByRole('option', { name: 'Ja', exact: true }).click();
+  const detail = diary.locator('.eoDiaryValue-behinderungText input');
+  await expect(detail).toBeHidden();
+  await diary.locator('.eoDiaryValue-behinderung').getByRole('option', { name: 'Ja', exact: true }).click();
+  await expect(detail).toBeVisible();
+  await detail.fill('Zufahrt bis 9 Uhr gesperrt');
   await shot(page, 'bautagebuch-tagesbericht');
-  // Materialeingang steht ebenfalls am Ende, eingeklappt.
-  const deliveries = diary.locator('#diaryDlgDeliveriesPanel');
-  await expect(deliveries).toContainText('Keine Angabe, zum Erfassen aufklappen');
-  await expect(diary.locator('#diaryDlgDeliveries')).toBeHidden();
-  await deliveries.getByRole('button', { name: /Keine Angabe/ }).click();
-  await diary.locator('#diaryDlgDeliveries').getByRole('button', { name: 'Lieferung' }).click();
-  await diary.locator('#diaryDlgDeliveries input[placeholder="z. B. Zement CEM II"]').fill('Zement CEM II 32,5');
-  await diary.locator('#diaryDlgDeliveries input[placeholder="Nr."]').fill('LS 44817');
-  await expect(deliveries).toContainText('1 Lieferung: Zement CEM II 32,5');
-  await weather.getByRole('button', { name: /Keine Angabe/ }).click();
-  await diary.locator('#diaryDlgWeather').getByRole('option', { name: 'bewölkt', exact: true }).click();
-  await diary.locator('#diaryDlgTempMorning input').fill('4');
-  await diary.locator('#diaryDlgTempNoon input').fill('8');
-  await diary.locator('#diaryDlgPrecipitation').getByRole('option', { name: 'kein', exact: true }).click();
-  await expect(weather).toContainText('bewölkt, 4 °C');
-  await weather.scrollIntoViewIfNeeded();
-  await shot(page, 'bautagebuch-wetter');
   await diary.locator('#diaryDlgSave').click();
   await expect(toast(page)).toContainText('Tagesbericht erfasst');
+  // Unter einer Minute: hier ohnehin, der Test prüft nur, dass nichts Zusätzliches gefragt wird.
+  expect(Date.now() - started).toBeLessThan(60_000);
 
   const entry = page.locator('[id$=diaryList]').getByRole('listitem').filter({ hasText: 'Zementestrich im EG eingebracht' });
-  await expect(entry).toContainText('1 Person, 8,5 Std.');
-  await expect(entry).toContainText('Behinderungsanzeige');
-  await expect(entry).toContainText('Estrichtemperatur bei Einbau: 12 °C');
-  await expect(entry).toContainText('Fenster eingebaut: nein');
-  await expect(entry).not.toContainText('bewölkt');
-  await expect(entry).not.toContainText('Lieferung');
+  await expect(entry).toContainText('OG: Randstreifen setzen, Fenster schließen lassen.');
+  await expect(entry).toContainText('Bauherr war vor Ort.');
+  await expect(entry).toContainText('Baustelle besenrein hinterlassen? ja');
+  await expect(entry).toContainText('Behinderungen? ja');
+  await expect(entry).toContainText('Welche Behinderung? Zufahrt bis 9 Uhr gesperrt');
+  // „Noch zu tun“ des neuesten Berichts steht für die nächste Kolonne über den Reitern.
+  const open = page.locator('[id$=diaryOpenTasks]');
+  await expect(open).toBeVisible();
+  await expect(open).toContainText('Noch zu tun');
+  await expect(open).toContainText('OG: Randstreifen setzen, Fenster schließen lassen.');
+  await shot(page, 'bautagebuch-noch-zu-tun');
+
+  // Früherer Eintrag bearbeiten: Hinweis, dass die übrigen Angaben erhalten bleiben; danach ist alles noch da.
   await page.locator('[id$=diaryHindranceFilter]').click();
-  await expect(entry).toBeVisible();
-  await shot(page, 'bautagebuch-liste');
+  await expect(old).toBeVisible();
+  await expect(entry).toBeHidden();
+  await page.locator('[id$=diaryHindranceFilter]').click();
+  await old.getByRole('button', { name: 'Bearbeiten' }).click();
+  const edit = page.getByRole('dialog', { name: 'Tagesbericht bearbeiten' });
+  await expect(edit.locator('#diaryDlgLegacy')).toContainText('bleiben unverändert erhalten');
+  await edit.locator('#diaryDlgRemarks textarea').fill('Nachgetragen im Büro.');
+  await edit.locator('#diaryDlgSave').click();
+  await expect(toast(page)).toContainText('Tagesbericht gespeichert');
+  await expect(old).toContainText('Nachgetragen im Büro.');
+  await expect(old).toContainText('1 Person, 8,5 Std.');
+  await expect(old).toContainText('Estrichtemperatur bei Einbau: 12 °C');
 });
 
 test('Bautagebuch drucken: Elemente wählen, Behinderungsprotokoll, Ablage in der Bauakte', async ({ page }) => {
@@ -113,14 +149,23 @@ test('Bautagebuch drucken: Elemente wählen, Behinderungsprotokoll, Ablage in de
 
   const text = await fetchPdfText(page, `/api/v1/bauakten/${ids.akte}/diary/report.pdf?from=${day}&to=${day}`);
   expect(text).toContain('Bautagebuch');
-  expect(text).toContain('Personal vor Ort');
-  expect(text).toContain('Bernd Tagebuch');
-  expect(text).toContain('Estrichtemperatur bei Einbau');
-  // Wetter kompakt in einer Zeile als letzter Punkt des Tages.
-  expect(text).toContain('Wetter: bewölkt, morgens 4 °C, mittags 8 °C, kein Niederschlag');
-  expect(text.indexOf('Wetter: bewölkt')).toBeGreaterThan(text.indexOf('Fenster im OG noch offen'));
-  expect(text).toContain('Materialeingang: Zement CEM II 32,5, Lieferschein LS 44817');
-  expect(text.indexOf('Materialeingang:')).toBeLessThan(text.indexOf('Wetter: bewölkt'));
+  expect(text).toContain('Was wurde gemacht?');
+  expect(text).toContain('Was ist noch zu tun?');
+  expect(text).toContain('OG: Randstreifen setzen');
+  expect(text).toContain('Sonstige Anmerkungen');
+  expect(text).toContain('Kurzfragen');
+  expect(text).toContain('ja: Zufahrt bis 9 Uhr gesperrt');
+  expect(text).not.toContain('Personal vor Ort');
+  // Frühere Einträge: ausführliche Angaben weiter im Bericht, Wetter und Materialeingang kompakt am Ende.
+  const older = await fetchPdfText(page, `/api/v1/bauakten/${ids.akte}/diary/report.pdf?from=${earlier}&to=${earlier}`);
+  expect(older).toContain('Personal vor Ort');
+  expect(older).toContain('Bernd Tagebuch');
+  expect(older).toContain('Estrichtemperatur bei Einbau');
+  expect(older).toContain('Nachgetragen im Büro.');
+  expect(older).toContain('Wetter: bewölkt, morgens 4 °C, mittags 8 °C, kein Niederschlag');
+  expect(older.indexOf('Wetter: bewölkt')).toBeGreaterThan(older.indexOf('Fenster im OG noch offen'));
+  expect(older).toContain('Materialeingang: 2 t Zement CEM II 32,5, Lieferschein LS 44817');
+  expect(older.indexOf('Materialeingang:')).toBeLessThan(older.indexOf('Wetter: bewölkt'));
   const hindrances = await fetchPdfText(page, `/api/v1/bauakten/${ids.akte}/diary/report.pdf?kind=behinderungen`);
   expect(hindrances).toContain('Behinderungsprotokoll');
   expect(hindrances).toContain('Fenster im OG noch offen');
