@@ -45,11 +45,11 @@ struct CalendarView: View {
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Zuletzt gewählte Ansicht (bleibt beim nächsten Öffnen).
-    @AppStorage("calendar.mode") private var storedMode = ""
+    @SwiftUI.AppStorage("calendar.mode") private var storedMode = ""
     /// Seitenleiste auf dem iPad.
-    @AppStorage("calendar.sidebar") private var sidebarOn = true
+    @SwiftUI.AppStorage("calendar.sidebar") private var sidebarOn = true
     /// Stundenhöhe im Zeitraster (mit zwei Fingern änderbar, bleibt erhalten).
-    @AppStorage("calendar.hourHeight") private var hourHeight = 56.0
+    @SwiftUI.AppStorage("calendar.hourHeight") private var hourHeight = 56.0
     /// Verschiebung beim Wischen (Zeitraster und Monat folgen dem Finger).
     @State private var pagerOffset: CGFloat = 0
     /// Rückgängig nach dem Verschieben eines Termins.
