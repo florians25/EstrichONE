@@ -278,8 +278,8 @@ public struct CalendarAgenda: Sendable {
 
     static let metaKey = "calendar_snapshots"
     static let preferencesKey = "calendar_preferences"
-    /// Höchstens so viele Zeiträume behalten (etwa ein halbes Jahr in Monaten).
-    static let keptRanges = 6
+    /// Höchstens so viele Zeiträume behalten (etwa ein Jahr in Monaten; die Übersicht lädt monatsweise nach).
+    static let keptRanges = 12
 
     struct Stored: Codable {
         let from: String

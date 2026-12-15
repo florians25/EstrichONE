@@ -868,7 +868,7 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
     companion object {
         const val SNAPSHOTS = "calendar_snapshots"
         const val PREFERENCES = "calendar_preferences"
-        const val KEPT_RANGES = 6
+        const val KEPT_RANGES = 12
     }
 }
 

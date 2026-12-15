@@ -1,13 +1,14 @@
 import EstrichCore
 import SwiftUI
 
-/// Kalender wie der Google Kalender: Terminübersicht, Tag, 3 Tage, Woche und Monat. Überschneidende Termine stehen im
-/// Zeitraster nebeneinander, die Monatsansicht zeigt je Tag einige Termine und „+n weitere“. Kalender und Ebenen
-/// (Baustellenplanung, Abwesenheiten) lassen sich ein- und ausblenden; das gilt auf allen Geräten des Benutzers.
+/// Kalender wie eine gewohnte Kalender-App: Terminübersicht (fortlaufend, nach Tagen gruppiert), Tag, 3 Tage, Woche und
+/// Monat. Eine einzige, kompakte Kopfzeile: Monat mit aufklappbarer Monatsübersicht, Suche, Heute und Ansicht. Auf dem
+/// iPad zusätzlich eine Seitenleiste mit Monatsübersicht und Kalendern.
 ///
-/// Beim Öffnen steht sofort der gespeicherte Stand da (kein Ladebildschirm), der aktuelle Stand kommt im Hintergrund nach.
-/// Offline bleibt der zuletzt geladene Stand sichtbar. Anlegen, Ändern, Löschen und Zu- oder Absagen gehen über die
-/// Synchronisation (`calendarEvent.save`, `.delete`, `.respond`) und erscheinen sofort. Erinnerungen kommen als Mitteilung.
+/// Beim Öffnen steht immer heute da, sofort mit dem gespeicherten Stand (kein Ladebildschirm); der aktuelle Stand kommt
+/// still im Hintergrund nach (dünner Ladebalken). Geladen wird monatsweise, die Terminübersicht lädt beim Scrollen nach.
+/// Die zuletzt gewählte Ansicht bleibt erhalten. Anlegen, Ändern, Löschen und Zu- oder Absagen gehen über die
+/// Synchronisation (`calendarEvent.save`, `.delete`, `.respond`) und erscheinen sofort, auch ohne Verbindung.
 ///
 /// Mit Planungsrecht plant „Einsatz (Baustelle)“ einen echten Einsatz (Baustelle, Tag, Mitarbeiter, Tätigkeit), und
 /// Einsätze lassen sich verschieben; beides geht über die Outbox der Planung, ohne Verbindung vorgemerkt.
@@ -36,25 +37,51 @@ struct CalendarView: View {
             case .month: "square.grid.3x3"
             }
         }
+
+        var isTimeGrid: Bool { self == .day || self == .threeDays || self == .week }
     }
 
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Zuletzt gewählte Ansicht (bleibt beim nächsten Öffnen).
+    @AppStorage("calendar.mode") private var storedMode = ""
+    /// Seitenleiste auf dem iPad.
+    @AppStorage("calendar.sidebar") private var sidebarOn = true
+    /// Stundenhöhe im Zeitraster (mit zwei Fingern änderbar, bleibt erhalten).
+    @AppStorage("calendar.hourHeight") private var hourHeight = 56.0
+    /// Verschiebung beim Wischen (Zeitraster und Monat folgen dem Finger).
+    @State private var pagerOffset: CGFloat = 0
+    /// Rückgängig nach dem Verschieben eines Termins.
+    @State private var undo: CalendarUndo?
     @State private var chosenMode: Mode?
+    /// Angezeigter Tag; beim Öffnen immer heute.
     @State private var focus = CalendarGrid.calendar.startOfDay(for: .now)
+    /// Gewählter Tag in der Monatsansicht (dessen Termine stehen darunter).
+    @State private var selectedDay = CalendarGrid.calendar.startOfDay(for: .now)
 
-    /// Übersicht: im laufenden Monat ab heute (wie im Google Kalender), sonst ab dem Monatsersten.
-    private var agendaStart: Date {
-        calendar.isDate(focus, equalTo: .now, toGranularity: .month)
-            ? calendar.startOfDay(for: .now) : CalendarGrid.firstOfMonth(focus, calendar: calendar)
-    }
+    /// Geladene Monate (Monatserster) mit ihrem Stand.
+    @State private var pages: [Date: CalendarAgenda.Snapshot] = [:]
+    @State private var loadingPages: Set<Date> = []
+    /// Zusammengeführter Stand aller geladenen Monate und daraus die sichtbaren Einträge (abseits des Hauptthreads berechnet).
     @State private var snapshot: CalendarAgenda.Snapshot?
+    @State private var entries: [CalendarEntry] = []
+    @State private var markedDays: Set<Date> = []
+    /// Monate der Terminübersicht (zusammenhängend) und ihre Zeilen.
+    @State private var agendaPages: ClosedRange<Date>?
+    @State private var feedRows: [CalendarFeed.Row] = []
+    @State private var agendaJump: CalendarAgendaJump?
+    @State private var rebuildGeneration = 0
     @State private var loaded = false
-    @State private var loading = false
+    @State private var refreshing = 0
+    @State private var sceneApplied = false
+    @State private var swipeEdge: Edge = .trailing
+
     @State private var selected: CalendarEntry?
     @State private var dayList: Date?
     @State private var editor: CalendarEditorRequest?
+    /// Neuer Termin im kurzen Blatt; der Platzhalter im Raster folgt Beginn und Ende.
+    @State private var quickDraft: CalendarEventDraft?
     @State private var showsFilter = false
     @State private var showsMonths = false
     @State private var showsSearch = false
@@ -72,66 +99,70 @@ struct CalendarView: View {
     @State private var openStaffing: String?
 
     private var calendar: Calendar { CalendarGrid.calendar }
-    private var mode: Mode { chosenMode ?? (sizeClass == .regular ? .week : .agenda) }
-    private var agenda: CalendarAgenda? { model.active?.sync.map { CalendarAgenda(store: $0.store) } }
-    private var window: (from: Date, to: Date) { CalendarGrid.window(around: focus, calendar: calendar) }
-    private var entries: [CalendarEntry] {
-        var all = snapshot?.entries(calendar: calendar) ?? []
-        for index in all.indices {
-            if let occurrence = all[index].occurrence, pendingIds.contains(occurrence.eventId) { all[index].pending = true }
-        }
-        let known = Set(all.compactMap { $0.overlayItem?.id })
-        for entry in plannedOffline where entry.error == nil {
-            guard case let .staffNew(id, _, title, day, activity, startTime, endTime, _, _) = entry.change, !known.contains(id),
-                  var planned = CalendarPlannedEntry.entry(id: id, title: title, day: day, activity: activity, startTime: startTime,
-                                                           endTime: endTime, calendar: calendar) else { continue }
-            planned.pending = true
-            all.append(planned)
-        }
-        return all
+    private var mode: Mode {
+        chosenMode ?? (shotScene == nil ? Mode(rawValue: storedMode) : nil) ?? (sizeClass == .regular ? .week : .agenda)
     }
+    private var showsSidebar: Bool { sizeClass == .regular && sidebarOn }
+    private var agenda: CalendarAgenda? { model.active?.sync.map { CalendarAgenda(store: $0.store) } }
 
     /// Einsätze planen und verschieben: Ebene Baustellenplanung mit Planungsrecht.
     private var canPlan: Bool { snapshot?.layer("planning")?.canPlan == true }
     private var planningOutbox: PlanningOutbox? { model.active?.sync.map { PlanningOutbox(store: $0.store) } }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            if let snapshot, !snapshot.isCurrent {
-                Label("Keine Verbindung, Stand \(snapshot.loadedAt.shortStamp)", systemImage: "icloud.slash")
-                    .font(Typo.meta)
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Space.xs)
-                    .background(Theme.fill)
+        HStack(spacing: 0) {
+            if showsSidebar {
+                sidebar
+                    .frame(width: 300)
+                    .transition(.move(edge: .leading))
+                Divider()
             }
-            content
-                .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
-                    // Wischen blättert wie im Google Kalender (nicht in der Terminübersicht, die selbst scrollt).
-                    guard mode != .agenda, abs(value.translation.width) > 80, abs(value.translation.width) > abs(value.translation.height) * 2 else { return }
-                    withAnimation(.snappy) { move(value.translation.width < 0 ? 1 : -1) }
-                })
+            VStack(spacing: 0) {
+                if showsMonths, !showsSidebar {
+                    CalendarMiniMonth(selected: focus, marked: markedDays, calendar: calendar) { pick($0) }
+                        .padding(.horizontal, Space.m)
+                        .padding(.bottom, Space.s)
+                        .background(Theme.surface)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .zIndex(1)
+                    Divider()
+                }
+                if let snapshot, !snapshot.isCurrent {
+                    Label("Keine Verbindung, Stand \(snapshot.loadedAt.shortStamp)", systemImage: "icloud.slash")
+                        .font(Typo.meta)
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Space.xs)
+                        .background(Theme.fill)
+                }
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .top) {
+                        // Still im Hintergrund aktualisieren: dünner Balken statt Ladekreis über dem Inhalt.
+                        if refreshing > 0, snapshot != nil { CalendarLoadingBar() }
+                    }
+                    .clipped()
+            }
         }
         .background(Theme.canvas)
-        .overlay { if !loaded { ListSkeleton() } }
         .navigationTitle("Kalender")
         .navigationBarTitleDisplayMode(.inline)
-        .overlay(alignment: .bottomTrailing) {
-            // Schwebender Knopf „Neuer Termin“ wie im Google Kalender.
-            if snapshot?.writableCalendars.isEmpty == false || canPlan {
-                Button { if snapshot?.writableCalendars.isEmpty == false { newEvent(at: nil) } else { planAssignment(at: nil) } } label: {
-                    Image(systemName: "plus")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(Theme.onAccent)
-                        .frame(width: 58, height: 58)
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accentFill))
-                        .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+        .toolbar { toolbarContent }
+        .overlay(alignment: .bottomTrailing) { newButton }
+        .overlay(alignment: .bottom) {
+            if let undo {
+                CalendarUndoBar(undo: undo) {
+                    self.undo = nil
+                    undo.action()
                 }
-                .accessibilityLabel("Neuer Termin")
-                .accessibilityIdentifier("calendarNewButton")
-                .padding(Space.l)
+                .padding(.bottom, 84)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        .task(id: undo?.id) {
+            guard undo != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            withAnimation(.snappy) { undo = nil }
         }
         .fullScreenCover(isPresented: $showsSearch) {
             CalendarSearchView(snapshot: snapshot, calendar: calendar) { entry in
@@ -139,9 +170,10 @@ struct CalendarView: View {
             }
         }
         .toast($toast)
-        .task(id: CalendarDay.string(window.from, calendar: calendar)) { await reload() }
+        .task { await start() }
+        .task(id: neededKey) { await ensurePages(neededPages) }
         .task(id: model.active?.sync?.revision ?? 0) {
-            if loaded { await reload() }
+            if loaded { await refresh(relevantPages) }
         }
         .refreshable { await sync() }
         .sheet(item: $selected, onDismiss: runAfterSheet) { entry in
@@ -164,11 +196,26 @@ struct CalendarView: View {
                     afterSheet = { selected = entry }
                     dayList = nil
                 } openDay: {
-                    afterSheet = { focus = day.date; chosenMode = .day }
+                    afterSheet = { focus = day.date; setMode(.day) }
                     dayList = nil
                 }
             }
             .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: Binding(get: { quickDraft != nil }, set: { if !$0 { quickDraft = nil } }), onDismiss: runAfterSheet) {
+            if let draft = Binding($quickDraft) {
+                NavigationStack {
+                    CalendarQuickCreateView(draft: draft, calendars: snapshot?.writableCalendars ?? []) { value in
+                        Task { await save(value) }
+                    } moreOptions: { value in
+                        afterSheet = { editor = CalendarEditorRequest(draft: value, isNew: true) }
+                        quickDraft = nil
+                    }
+                }
+                .presentationDetents([.medium, .large])
+                // Raster dahinter bleibt bedienbar: Platzhalter verschieben, anderes Feld antippen.
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
         }
         .sheet(item: $editor, onDismiss: runAfterSheet) { request in
             NavigationStack {
@@ -204,7 +251,7 @@ struct CalendarView: View {
         .sheet(isPresented: $showsFilter) {
             NavigationStack {
                 CalendarFilterView(snapshot: snapshot, mode: mode, setMode: { item in
-                    chosenMode = item
+                    setMode(item)
                     showsFilter = false
                 }) { key, hidden in
                     Task { await setHidden(hidden, key: key) }
@@ -217,145 +264,145 @@ struct CalendarView: View {
         .navigationDestination(item: $openBauakte) { BauakteDetailView(bauakteId: $0) }
     }
 
-    // MARK: Kopf
+    // MARK: Kopfzeile
 
-    /// Kopf wie im Google Kalender: Menü (Ansichten und Kalender), Monat mit Aufklapp-Pfeil (Monatsleiste), Suche,
-    /// Heute mit Tageszahl. Wischen nach links oder rechts blättert.
-    private var header: some View {
-        VStack(spacing: Space.s) {
-            HStack(spacing: Space.xs) {
-                Button { showsFilter = true } label: {
-                    Image(systemName: "line.3.horizontal").font(.title3).frame(width: 44, height: 44)
+    /// Eine Kopfzeile in der Navigationsleiste: Monat (antippen öffnet die Monatsübersicht), Suche, Heute und Ansicht.
+    /// Der Titel „Kalender“ bleibt für Zurück und VoiceOver erhalten, steht aber nicht doppelt sichtbar da.
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+        }
+        ToolbarItemGroup(placement: .topBarLeading) {
+            if sizeClass == .regular {
+                Button { withAnimation(.snappy) { sidebarOn.toggle() } } label: { Image(systemName: "sidebar.left") }
+                    .accessibilityLabel(sidebarOn ? "Seitenleiste ausblenden" : "Seitenleiste einblenden")
+                    .accessibilityIdentifier("calendarSidebarButton")
+            }
+            Button {
+                withAnimation(.snappy) {
+                    if showsSidebar { sidebarOn = true } else { showsMonths.toggle() }
                 }
-                .accessibilityLabel("Ansichten und Kalender")
-                .accessibilityIdentifier("calendarFilterButton")
-                Button { withAnimation(.snappy) { showsMonths.toggle() } } label: {
-                    HStack(spacing: 4) {
-                        Text(title)
-                            .font(.title3.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .foregroundStyle(Theme.textPrimary)
-                        Image(systemName: showsMonths ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
-                            .font(.caption2)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(title)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(Theme.textPrimary)
+                    if !showsSidebar {
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(Theme.textSecondary)
+                            .rotationEffect(.degrees(showsMonths ? 180 : 0))
                     }
                 }
-                .accessibilityIdentifier("calendarTitle")
-                .accessibilityHint("Monatsauswahl ein- oder ausblenden")
-                Spacer(minLength: Space.xs)
-                if sizeClass == .regular {
-                    Button { move(-1) } label: { Image(systemName: "chevron.left").frame(width: 36, height: 44) }
-                        .accessibilityLabel("Zurück")
-                        .accessibilityIdentifier("calendarPrevious")
-                    Button { move(1) } label: { Image(systemName: "chevron.right").frame(width: 36, height: 44) }
-                        .accessibilityLabel("Weiter")
-                        .accessibilityIdentifier("calendarNext")
-                }
-                Button { showsSearch = true } label: {
-                    Image(systemName: "magnifyingglass").font(.title3).frame(width: 44, height: 44)
-                }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            }
+            .accessibilityIdentifier("calendarTitle")
+            .accessibilityHint(showsSidebar ? "" : "Monatsübersicht ein- oder ausblenden")
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if sizeClass == .regular {
+                Button { move(-1) } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel("Zurück")
+                    .accessibilityIdentifier("calendarPrevious")
+                Button { move(1) } label: { Image(systemName: "chevron.right") }
+                    .accessibilityLabel("Weiter")
+                    .accessibilityIdentifier("calendarNext")
+            }
+            Button { showsSearch = true } label: { Image(systemName: "magnifyingglass") }
                 .accessibilityLabel("Termine suchen")
                 .accessibilityIdentifier("calendarSearchButton")
-                Button { focus = calendar.startOfDay(for: .now) } label: {
-                    Image(systemName: "\(calendar.component(.day, from: .now)).square").font(.title3).frame(width: 44, height: 44)
-                }
+            Button { goToday() } label: { Image(systemName: "\(calendar.component(.day, from: .now)).square") }
                 .accessibilityLabel("Heute")
                 .accessibilityIdentifier("calendarToday")
-            }
-            .padding(.horizontal, Space.s)
-            if showsMonths { monthStrip }
-            if sizeClass == .regular {
-                Picker("Ansicht", selection: Binding(get: { mode }, set: { chosenMode = $0 })) {
-                    ForEach(Mode.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 560)
-                .padding(.horizontal, Space.m)
-            }
-        }
-        .padding(.vertical, Space.xs)
-        .background(Theme.surface)
-        .overlay(alignment: .bottom) { Divider() }
-    }
-
-    /// Monatsleiste: Monate als Chips, vor dem Januar die Jahreszahl; der gewählte Monat gefüllt.
-    private var monthStrip: some View {
-        let first = CalendarGrid.firstOfMonth(focus, calendar: calendar)
-        let months = (-6 ... 17).compactMap { calendar.date(byAdding: .month, value: $0, to: first) }
-        return ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Space.s) {
-                    ForEach(months, id: \.self) { month in
-                        if calendar.component(.month, from: month) == 1 {
-                            Text(month.formatted(.dateTime.year()))
-                                .font(Typo.bodyStrong)
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                        let current = calendar.isDate(month, equalTo: focus, toGranularity: .month)
-                        Button {
-                            focus = calendar.isDate(month, equalTo: .now, toGranularity: .month) ? calendar.startOfDay(for: .now) : month
-                            withAnimation(.snappy) { showsMonths = false }
-                        } label: {
-                            Text(month.formatted(.dateTime.month(.abbreviated)))
-                                .font(Typo.bodyStrong)
-                                .lineLimit(1)
-                                .fixedSize()
-                                .foregroundStyle(current ? Theme.onAccent : Theme.textPrimary)
-                                .padding(.horizontal, Space.m)
-                                .frame(minHeight: 34)
-                                .background { Capsule().fill(current ? Theme.accentFill : Color.clear) }
-                                .overlay { if !current { Capsule().strokeBorder(Theme.separator, lineWidth: 1) } }
-                        }
-                        .buttonStyle(.plain)
-                        .id(month)
+            Menu {
+                Picker("Ansicht", selection: Binding(get: { mode }, set: { setMode($0) })) {
+                    ForEach(Mode.allCases) { item in
+                        Label(item.title, systemImage: item.symbol).tag(item)
                     }
                 }
-                .padding(.horizontal, Space.m)
+                if !showsSidebar {
+                    Divider()
+                    Button { showsFilter = true } label: {
+                        Label("Kalender und Kategorien", systemImage: "line.3.horizontal.decrease.circle")
+                    }
+                    .accessibilityIdentifier("calendarFilterButton")
+                }
+            } label: {
+                Image(systemName: mode.symbol)
             }
-            .onAppear { proxy.scrollTo(first, anchor: .leading) }
+            .accessibilityLabel("Ansicht, \(mode.title)")
+            .accessibilityIdentifier("calendarModeMenu")
         }
-        .accessibilityIdentifier("calendarMonthStrip")
+    }
+
+    /// Schwebender Knopf „Neuer Termin“.
+    @ViewBuilder
+    private var newButton: some View {
+        if snapshot?.writableCalendars.isEmpty == false || canPlan {
+            Button { if snapshot?.writableCalendars.isEmpty == false { newEvent(at: nil) } else { planAssignment(at: nil) } } label: {
+                Image(systemName: "plus")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Theme.onAccent)
+                    .frame(width: 56, height: 56)
+                    .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accentFill))
+                    .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+            }
+            .accessibilityLabel("Neuer Termin")
+            .accessibilityIdentifier("calendarNewButton")
+            .padding(Space.l)
+        }
+    }
+
+    /// Seitenleiste (iPad): Monatsübersicht, darunter Kalender, Kategorien und Ebenen zum Ein- und Ausblenden.
+    private var sidebar: some View {
+        VStack(spacing: 0) {
+            CalendarMiniMonth(selected: focus, marked: markedDays, calendar: calendar) { pick($0) }
+                .padding(Space.m)
+            Divider()
+            CalendarFilterView(snapshot: snapshot, embedded: true) { key, hidden in
+                Task { await setHidden(hidden, key: key) }
+            } setFilter: { filter in
+                Task { await setFilter(filter) }
+            }
+        }
+        .background(Theme.surface)
+        .accessibilityIdentifier("calendarSidebar")
+    }
+
+    private var titleDay: Date {
+        mode.isTimeGrid ? (visibleDays.first ?? focus) : focus
     }
 
     private var title: String {
-        if sizeClass != .regular {
-            return calendar.isDate(focus, equalTo: .now, toGranularity: .year)
-                ? focus.formatted(.dateTime.month(.wide)) : focus.formatted(.dateTime.month(.wide).year())
-        }
-        switch mode {
-        case .day:
-            return focus.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
-        case .threeDays, .week:
-            let days = visibleDays
-            guard let first = days.first, let last = days.last else { return "" }
-            if calendar.isDate(first, equalTo: last, toGranularity: .month) {
-                return "\(first.formatted(.dateTime.day())). bis \(last.formatted(.dateTime.day().month(.wide).year()))"
+        let day = titleDay
+        if sizeClass == .regular {
+            switch mode {
+            case .day:
+                return day.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
+            case .threeDays, .week:
+                guard let first = visibleDays.first, let last = visibleDays.last else { return "" }
+                if calendar.isDate(first, equalTo: last, toGranularity: .month) {
+                    return "\(first.formatted(.dateTime.day())). bis \(last.formatted(.dateTime.day().month(.wide).year()))"
+                }
+                return "\(first.formatted(.dateTime.day().month(.abbreviated))) bis \(last.formatted(.dateTime.day().month(.abbreviated).year()))"
+            case .agenda, .month:
+                break
             }
-            return "\(first.formatted(.dateTime.day().month(.abbreviated))) bis \(last.formatted(.dateTime.day().month(.abbreviated).year()))"
-        case .agenda, .month:
-            return focus.formatted(.dateTime.month(.wide).year())
         }
+        return calendar.isDate(day, equalTo: .now, toGranularity: .year)
+            ? day.formatted(.dateTime.month(.wide)) : day.formatted(.dateTime.month(.wide).year())
     }
 
     private var visibleDays: [Date] {
         switch mode {
         case .day: [focus]
         case .threeDays: (0 ..< 3).compactMap { calendar.date(byAdding: .day, value: $0, to: focus) }
-        case .week:
-            CalendarGrid.week(of: focus, calendar: calendar)
+        case .week: CalendarGrid.week(of: focus, calendar: calendar)
         case .agenda, .month: []
         }
-    }
-
-    private func move(_ direction: Int) {
-        let next: Date? = switch mode {
-        case .day: calendar.date(byAdding: .day, value: direction, to: focus)
-        case .threeDays: calendar.date(byAdding: .day, value: 3 * direction, to: focus)
-        case .week: calendar.date(byAdding: .day, value: 7 * direction, to: focus)
-        case .agenda, .month: calendar.date(byAdding: .month, value: direction, to: CalendarGrid.firstOfMonth(focus, calendar: calendar))
-        }
-        if let next { focus = calendar.startOfDay(for: next) }
     }
 
     // MARK: Inhalt
@@ -368,65 +415,306 @@ struct CalendarView: View {
             } description: {
                 Text("Der Kalender wird geladen, sobald eine Verbindung besteht. Danach bleibt er auch ohne Verbindung auf dem Gerät.")
             } actions: {
-                Button("Erneut laden") { Task { await reload() } }
+                Button("Erneut laden") { Task { await refresh(relevantPages) } }
             }
-            .frame(maxHeight: .infinity)
+        } else if snapshot == nil {
+            // Erster Start ohne gespeicherten Stand: Platzhalter in Form der Liste.
+            ListSkeleton()
+                .frame(maxHeight: .infinity, alignment: .top)
         } else {
             switch mode {
             case .agenda:
-                CalendarAgendaList(from: max(window.from, agendaStart), to: window.to, entries: entries,
-                                   snapshot: snapshot, calendar: calendar) { selected = $0 } loadMore: { move(1) }
-            case .month:
-                CalendarMonthGrid(month: focus, entries: entries, snapshot: snapshot, calendar: calendar) { entry in
+                CalendarAgendaList(rows: feedRows, snapshot: snapshot, calendar: calendar, jump: agendaJump) { entry in
                     selected = entry
-                } openDay: { day in
-                    dayList = day
+                } reachedStart: {
+                    Task { await extendAgenda(by: -1) }
+                } reachedEnd: {
+                    Task { await extendAgenda(by: 1) }
+                } topDay: { day in
+                    if !calendar.isDate(day, equalTo: focus, toGranularity: .month) { focus = day }
                 }
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            case .month:
+                monthView
             case .day, .threeDays, .week:
-                CalendarTimeGrid(days: visibleDays, entries: entries, snapshot: snapshot, calendar: calendar) { entry in
+                CalendarTimeGrid(days: visibleDays, step: mode == .week ? 7 : visibleDays.count, entries: entries, snapshot: snapshot,
+                                 calendar: calendar, hourHeight: $hourHeight, pagerOffset: $pagerOffset, placeholder: placeholder,
+                                 canMove: canMove) { entry in
                     selected = entry
                 } create: { start in
                     newEvent(at: start)
                 } openDay: { day in
                     focus = day
-                    chosenMode = .day
+                    setMode(.day)
                 } showMore: { day in
                     dayList = day
+                } page: { direction in
+                    commitMove(direction)
+                } move: { entry, start, end in
+                    moveEntry(entry, start: start, end: end)
+                } movePlaceholder: { start in
+                    guard var draft = quickDraft else { return }
+                    let duration = draft.end.timeIntervalSince(draft.start)
+                    draft.start = start
+                    draft.end = start.addingTimeInterval(duration)
+                    quickDraft = draft
                 }
             }
         }
     }
 
-    // MARK: Laden und Ändern
+    /// Platzhalter des neuen Termins im Zeitraster (nur mit Uhrzeit).
+    private var placeholder: (start: Date, end: Date)? {
+        guard let quickDraft, !quickDraft.allDay else { return nil }
+        return (quickDraft.start, quickDraft.end)
+    }
 
-    private func reload() async {
+    /// Termine, die sich im Raster ziehen lassen: eigene Rechte, keine ganztägigen, nicht noch unterwegs.
+    private func canMove(_ entry: CalendarEntry) -> Bool {
+        guard let occurrence = entry.occurrence else { return false }
+        return occurrence.canEdit && !entry.isBanner(calendar: calendar) && !entry.pending
+    }
+
+    /// Monat: Raster mit farbigen Einträgen (folgt beim Wischen dem Finger), darunter die Termine des gewählten Tages.
+    private var monthView: some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                CalendarPager(offset: pagerOffset, width: geometry.size.width) { offset in
+                    let month = CalendarPaging.shift(focus, by: offset, calendar: calendar)
+                    CalendarMonthGrid(month: month, entries: entries, snapshot: snapshot, calendar: calendar,
+                                      selectedDay: offset == 0 ? selectedDay : nil) { entry in
+                        selected = entry
+                    } openDay: { day in
+                        withAnimation(.snappy) { selectedDay = day }
+                    }
+                }
+                .modifier(CalendarSwipePaging(offset: $pagerOffset, width: geometry.size.width) { direction in commitMove(direction) })
+                .frame(height: max(300, geometry.size.height * (sizeClass == .regular ? 0.72 : 0.6)))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                Divider()
+                CalendarDayAgenda(day: selectedDay, entries: entries.filter { $0.touches(day: selectedDay, calendar: calendar) },
+                                  snapshot: snapshot, calendar: calendar) { entry in
+                    selected = entry
+                } openDay: {
+                    focus = selectedDay
+                    setMode(.day)
+                }
+            }
+        }
+    }
+
+    private func setMode(_ item: Mode) {
+        withAnimation(.snappy) { chosenMode = item }
+        if shotScene == nil { storedMode = item.rawValue }
+        if item == .month { selectedDay = calendar.isDate(focus, equalTo: .now, toGranularity: .month) ? calendar.startOfDay(for: .now) : focus }
+        if item == .agenda { Task { await showInAgenda(focus) } }
+    }
+
+    /// Pfeile (iPad): wie Wischen, mit Einrasten auf den Nachbarzeitraum.
+    private func move(_ direction: Int) {
+        if mode == .agenda {
+            commitMove(direction)
+        } else {
+            withAnimation(.snappy) { commitMove(direction) }
+        }
+    }
+
+    /// Einen Zeitraum vor oder zurück (nach dem Wischen ohne Animation, der Inhalt steht schon da).
+    private func commitMove(_ direction: Int) {
+        swipeEdge = direction > 0 ? .trailing : .leading
+        let next: Date? = switch mode {
+        case .day: calendar.date(byAdding: .day, value: direction, to: focus)
+        case .threeDays: calendar.date(byAdding: .day, value: 3 * direction, to: focus)
+        case .week: calendar.date(byAdding: .day, value: 7 * direction, to: focus)
+        case .agenda, .month: calendar.date(byAdding: .month, value: direction, to: CalendarGrid.firstOfMonth(focus, calendar: calendar))
+        }
+        guard let next else { return }
+        let day = calendar.startOfDay(for: next)
+        focus = day
+        if mode == .month {
+            selectedDay = calendar.isDate(day, equalTo: .now, toGranularity: .month) ? calendar.startOfDay(for: .now) : day
+        }
+        if mode == .agenda { Task { await showInAgenda(day) } }
+    }
+
+    /// Heute: in jeder Ansicht zurück zu heute.
+    private func goToday() {
+        let today = calendar.startOfDay(for: .now)
+        swipeEdge = focus > today ? .leading : .trailing
+        pick(today)
+    }
+
+    /// Tag aus der Monatsübersicht oder „Heute“: dorthin springen.
+    private func pick(_ day: Date) {
+        let start = calendar.startOfDay(for: day)
+        withAnimation(.snappy) {
+            focus = start
+            selectedDay = start
+            if sizeClass != .regular { showsMonths = false }
+        }
+        if mode == .agenda { Task { await showInAgenda(start) } }
+    }
+
+    // MARK: Laden
+
+    /// Monate, die die aktuelle Ansicht braucht (die Übersicht lädt selbst nach).
+    private var neededPages: [Date] {
+        switch mode {
+        case .agenda: []
+        case .month:
+            // Nachbarmonate gleich mit: beim Wischen steht nichts leer da.
+            [0, 1, -1].map { CalendarPaging.shift(focus, by: $0, calendar: calendar) }
+        case .day, .threeDays, .week:
+            Array(Set(timeGridSpan.map { CalendarPaging.page(containing: $0, calendar: calendar) })).sorted()
+        }
+    }
+
+    /// Erster und letzter Tag der drei gezeichneten Zeiträume (davor, aktuell, danach).
+    private var timeGridSpan: [Date] {
+        let step = mode == .week ? 7 : max(1, visibleDays.count)
+        guard let first = visibleDays.first, let last = visibleDays.last else { return [] }
+        return [calendar.date(byAdding: .day, value: -step, to: first), first, last, calendar.date(byAdding: .day, value: step, to: last)].compactMap { $0 }
+    }
+
+    private var neededKey: String { neededPages.map { CalendarDay.string($0, calendar: calendar) }.joined(separator: ",") }
+
+    /// Beim Aktualisieren: die Monate, die gerade zu sehen sind.
+    private var relevantPages: [Date] {
+        guard mode == .agenda, let agendaPages else { return neededPages }
+        var result: [Date] = []
+        var page = agendaPages.lowerBound
+        while page <= agendaPages.upperBound {
+            result.append(page)
+            page = CalendarPaging.shift(page, by: 1, calendar: calendar)
+        }
+        return result
+    }
+
+    /// Beim Öffnen: Monat von heute, danach Folge- und Vormonat (Übersicht), immer ab heute.
+    private func start() async {
+        // Zurück aus einer Folgeseite: Stand und Position bleiben.
+        guard agendaPages == nil else { return }
+        let today = calendar.startOfDay(for: .now)
+        let initial = CalendarPaging.initialPages(today: today, calendar: calendar)
+        if agendaPages == nil, let first = initial.min(), let last = initial.max() { agendaPages = first ... last }
+        agendaJump = CalendarAgendaJump(day: today)
+        await ensurePages(initial)
+    }
+
+    /// Fehlende Monate: sofort aus dem Speicher, dann still vom Server.
+    private func ensurePages(_ wanted: [Date]) async {
+        let missing = wanted.filter { pages[$0] == nil && !loadingPages.contains($0) }
+        guard !missing.isEmpty else { return }
+        loadingPages.formUnion(missing)
+        await loadInstant(missing)
+        await rebuild()
+        await refresh(missing)
+        loadingPages.subtract(missing)
+    }
+
+    private func loadInstant(_ list: [Date]) async {
+        guard let agenda else { return }
+        for page in list where pages[page] == nil {
+            let range = CalendarPaging.range(of: page, calendar: calendar)
+            if let instant = await agenda.instant(from: range.from, to: range.to, calendar: calendar) { pages[page] = instant }
+        }
+    }
+
+    /// Monate vom Server holen (ohne Verbindung bleibt der gespeicherte Stand).
+    private func refresh(_ list: [Date]) async {
         guard let agenda else {
             loaded = true
             return
         }
-        loading = true
-        let range = window
-        // Sofort den gespeicherten Stand zeigen (kein Ladebildschirm), dann im Hintergrund aktualisieren.
-        if snapshot == nil || snapshot?.from != CalendarDay.string(range.from, calendar: calendar),
-           let instant = await agenda.instant(from: range.from, to: range.to, calendar: calendar) {
-            snapshot = instant
-            loaded = true
-        }
+        refreshing += 1
         plannedOffline = await planningOutbox?.entries() ?? []
-        snapshot = await agenda.load(from: range.from, to: range.to, using: model.active?.client, calendar: calendar) ?? snapshot
+        for page in list {
+            let range = CalendarPaging.range(of: page, calendar: calendar)
+            if let fresh = await agenda.load(from: range.from, to: range.to, using: model.active?.client, calendar: calendar) {
+                pages[page] = fresh
+            }
+        }
         pendingIds = await agenda.pendingEventIds()
-        loading = false
+        refreshing -= 1
         loaded = true
+        await rebuild()
         await applyShotScene()
+    }
+
+    /// Übersicht: angrenzenden Monat laden und anhängen (höchstens zwei Jahre in jede Richtung).
+    private func extendAgenda(by direction: Int) async {
+        guard let range = agendaPages else { return }
+        let page = CalendarPaging.shift(direction < 0 ? range.lowerBound : range.upperBound, by: direction, calendar: calendar)
+        let today = CalendarPaging.page(containing: .now, calendar: calendar)
+        guard !loadingPages.contains(page), abs(calendar.dateComponents([.month], from: today, to: page).month ?? 0) <= 24 else { return }
+        loadingPages.insert(page)
+        await loadInstant([page])
+        if let current = agendaPages { agendaPages = min(current.lowerBound, page) ... max(current.upperBound, page) }
+        await rebuild()
+        await refresh([page])
+        loadingPages.remove(page)
+    }
+
+    /// Übersicht zu einem Tag: Monat davor bis Monat danach laden, dann dorthin scrollen.
+    private func showInAgenda(_ day: Date) async {
+        let page = CalendarPaging.page(containing: day, calendar: calendar)
+        if let range = agendaPages, range.contains(page) {
+            agendaJump = CalendarAgendaJump(day: day)
+            return
+        }
+        let around = [page, CalendarPaging.shift(page, by: 1, calendar: calendar), CalendarPaging.shift(page, by: -1, calendar: calendar)]
+        let missing = around.filter { pages[$0] == nil && !loadingPages.contains($0) }
+        loadingPages.formUnion(missing)
+        await loadInstant(missing)
+        agendaPages = (around.min() ?? page) ... (around.max() ?? page)
+        await rebuild()
+        agendaJump = CalendarAgendaJump(day: day)
+        await refresh(missing)
+        loadingPages.subtract(missing)
+    }
+
+    /// Einträge, Zeilen der Übersicht und markierte Tage abseits des Hauptthreads berechnen.
+    private func rebuild() async {
+        rebuildGeneration += 1
+        let generation = rebuildGeneration
+        let all = Array(pages.values)
+        let pending = pendingIds
+        let planned = plannedOffline
+        let calendar = calendar
+        let span = agendaPages.flatMap { CalendarPaging.span(of: [$0.lowerBound, $0.upperBound], calendar: calendar) }
+        let today = Date.now
+        let result = await Task.detached(priority: .userInitiated) { () -> CalendarBuild in
+            guard let merged = CalendarPaging.merge(all) else { return CalendarBuild() }
+            var list = merged.entries(calendar: calendar)
+            for index in list.indices {
+                if let occurrence = list[index].occurrence, pending.contains(occurrence.eventId) { list[index].pending = true }
+            }
+            let known = Set(list.compactMap { $0.overlayItem?.id })
+            for entry in planned where entry.error == nil {
+                guard case let .staffNew(id, _, title, day, activity, startTime, endTime, _, _) = entry.change, !known.contains(id),
+                      var item = CalendarPlannedEntry.entry(id: id, title: title, day: day, activity: activity, startTime: startTime,
+                                                            endTime: endTime, calendar: calendar) else { continue }
+                item.pending = true
+                list.append(item)
+            }
+            let rows = span.map { CalendarFeed.rows(list, from: $0.from, to: $0.to, today: today, calendar: calendar) } ?? []
+            let marked = Set(list.map { calendar.startOfDay(for: $0.start) })
+            return CalendarBuild(snapshot: merged, entries: list, rows: rows, marked: marked)
+        }.value
+        guard generation == rebuildGeneration else { return }
+        snapshot = result.snapshot
+        entries = result.entries
+        feedRows = result.rows
+        markedDays = result.marked
     }
 
     /// Ausstehende Änderungen senden (Termine und vorgemerkte Einsätze), dann neu laden.
     private func sync() async {
         await model.active?.sync?.run()
         if let client = model.active?.client { _ = await planningOutbox?.flush(using: client) }
-        await reload()
+        await refresh(relevantPages)
     }
+
+    // MARK: Ändern
 
     /// „Einsatz (Baustelle)“: Baustelle, Mitarbeiter und Tätigkeit wählen; Tag und Uhrzeit aus dem Kalender.
     private func planAssignment(at start: Date?) {
@@ -449,14 +737,66 @@ struct CalendarView: View {
         await sync()
     }
 
+    /// Neuer Termin: kurzes Blatt mit Titel, Zeit und Kalender; „Weitere Optionen“ öffnet das volle Formular.
     private func newEvent(at start: Date?) {
         guard let calendarId = snapshot?.writableCalendars.first?.id else { return }
-        let begin = start ?? CalendarGrid.nextSlot(on: focus, calendar: calendar)
+        let begin = start ?? CalendarGrid.nextSlot(on: mode == .month ? selectedDay : focus, calendar: calendar)
         let end = calendar.date(byAdding: .hour, value: 1, to: begin) ?? begin
+        // Blatt schon offen: anderes Feld angetippt, Platzhalter springt dorthin (Eingaben bleiben).
+        if var draft = quickDraft {
+            draft.start = begin
+            draft.end = end
+            quickDraft = draft
+            return
+        }
         var draft = CalendarEventDraft(calendarId: calendarId, start: begin, end: end, calendar: calendar)
-        // Wie im Google Kalender: Erinnerung standardmäßig 30 Minuten vorher.
+        // Erinnerung standardmäßig 30 Minuten vorher.
         draft.reminderMinutes = [30]
-        editor = CalendarEditorRequest(draft: draft, isNew: true)
+        quickDraft = draft
+    }
+
+    /// Termin im Raster verschoben oder in der Dauer geändert: sofort an der neuen Stelle (optimistisch), gespeichert über
+    /// die Outbox. Schlägt es fehl, springt er zurück und eine Meldung erklärt warum; sonst „Rückgängig“.
+    private func moveEntry(_ entry: CalendarEntry, start: Date, end: Date, isUndo: Bool = false) {
+        guard let occurrence = entry.occurrence, let agenda else { return }
+        let original = entry
+        let moved = CalendarEntry(id: entry.id, title: entry.title, subtitle: entry.subtitle, start: start, end: end, allDay: entry.allDay,
+                                  color: entry.color, source: entry.source)
+        if let index = entries.firstIndex(where: { $0.id == entry.id }) { entries[index] = moved }
+        Task {
+            var detail = await agenda.detail(occurrence.eventId, using: model.active?.client)
+            if detail == nil, pendingIds.contains(occurrence.eventId) { detail = CalendarEventDetail(occurrence: occurrence) }
+            guard let detail else {
+                rollback(original)
+                toast = .warning("Ohne Verbindung lässt sich dieser Termin nicht verschieben. Öffnen Sie ihn einmal mit Verbindung.")
+                return
+            }
+            let scope: CalendarEditScope = occurrence.isRecurring ? .occurrence : .series
+            var draft = CalendarEventDraft(editing: detail, occurrence: occurrence, scope: scope, calendar: calendar)
+            draft.start = start
+            draft.end = end
+            do {
+                try await agenda.save(draft)
+                if !isUndo, !occurrence.isRecurring {
+                    withAnimation(.snappy) {
+                        undo = CalendarUndo(text: "Termin verschoben auf \(start.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") {
+                            moveEntry(moved, start: original.start, end: original.end, isUndo: true)
+                        }
+                    }
+                }
+                await reapplyLocal()
+                await sync()
+            } catch {
+                rollback(original)
+                toast = .error(error.message)
+            }
+        }
+    }
+
+    private func rollback(_ entry: CalendarEntry) {
+        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            withAnimation(.snappy) { entries[index] = entry }
+        }
     }
 
     private func edit(_ entry: CalendarEntry, scope: CalendarEditScope) async {
@@ -475,7 +815,9 @@ struct CalendarView: View {
         do {
             try await agenda.save(draft)
             editor = nil
+            quickDraft = nil
             toast = .success(model.active?.sync?.isOffline == true ? "Gespeichert, wird übertragen, sobald eine Verbindung besteht" : "Termin gespeichert")
+            await reapplyLocal()
             await sync()
         } catch {
             toast = .error(error.message)
@@ -487,6 +829,7 @@ struct CalendarView: View {
         do {
             try await agenda.delete(occurrence.eventId, occurrence: occurrence.occurrenceDate, scope: scope)
             toast = .success("Termin gelöscht")
+            await reapplyLocal()
             await sync()
         } catch {
             toast = .error("Der Termin konnte nicht gelöscht werden.")
@@ -498,27 +841,42 @@ struct CalendarView: View {
         do {
             try await agenda.respond(occurrence.eventId, choice)
             toast = .success(choice == .declined ? "Abgesagt" : choice == .accepted ? "Zugesagt" : "Mit Vielleicht geantwortet")
+            await reapplyLocal()
             await sync()
         } catch {
             toast = .error("Die Antwort konnte nicht gespeichert werden.")
         }
     }
 
+    /// Lokale Änderungen sofort zeigen: gespeicherten Stand aller Monate mit den ungesendeten Änderungen neu lesen.
+    private func reapplyLocal() async {
+        guard let agenda else { return }
+        for (page, current) in pages {
+            let range = CalendarPaging.range(of: page, calendar: calendar)
+            if let local = await agenda.instant(from: range.from, to: range.to, calendar: calendar) {
+                var updated = local
+                updated.isCurrent = current.isCurrent
+                pages[page] = updated
+            }
+        }
+        pendingIds = await agenda.pendingEventIds()
+        await rebuild()
+    }
+
     private func setHidden(_ hidden: Bool, key: String) async {
         await agenda?.setHidden(hidden, key: key, using: model.active?.client)
-        await reload()
+        await reapplyLocal()
     }
 
     private func setFilter(_ filter: String) async {
         await agenda?.setPlanningFilter(filter, using: model.active?.client)
-        await reload()
+        await reapplyLocal()
     }
 
     /// Suchtreffer: zum Tag springen und den Termin öffnen.
     private func afterSearch(_ entry: CalendarEntry) {
         showsSearch = false
-        focus = calendar.startOfDay(for: entry.start)
-        if mode == .month { chosenMode = .day }
+        pick(entry.start)
         Task {
             try? await Task.sleep(for: .milliseconds(450))
             selected = entry
@@ -531,9 +889,10 @@ struct CalendarView: View {
         action?()
     }
 
-    /// Screenshot-Modus: Ansicht, Filter, Termin oder Formular.
+    /// Screenshot-Modus: Ansicht, Monatsübersicht, Filter, Termin oder Formular (einmal nach dem ersten Laden).
     private func applyShotScene() async {
-        guard let shotScene, shotScene.hasPrefix("kalender") else { return }
+        guard let shotScene, shotScene.hasPrefix("kalender"), !sceneApplied else { return }
+        sceneApplied = true
         switch shotScene {
         case "kalender-woche": chosenMode = .week
         case "kalender-tag": chosenMode = .day
@@ -544,8 +903,7 @@ struct CalendarView: View {
             try? await Task.sleep(for: .milliseconds(400))
             showsFilter = true
         case "kalender-monate":
-            chosenMode = .month
-            showsMonths = true
+            withAnimation(.snappy) { showsMonths = true }
         case "kalender-suche":
             try? await Task.sleep(for: .milliseconds(400))
             showsSearch = true
@@ -554,13 +912,64 @@ struct CalendarView: View {
             if selected == nil { selected = entries.first { $0.occurrence?.myResponse != nil } ?? entries.first { !$0.allDay } }
         case "kalender-neu":
             try? await Task.sleep(for: .milliseconds(400))
-            if editor == nil { newEvent(at: CalendarGrid.nextSlot(on: focus, calendar: calendar)) }
+            if quickDraft == nil { newEvent(at: CalendarGrid.nextSlot(on: focus, calendar: calendar)) }
+        case "kalender-platzhalter":
+            chosenMode = .day
+            try? await Task.sleep(for: .milliseconds(400))
+            if quickDraft == nil { newEvent(at: calendar.date(bySettingHour: 16, minute: 30, second: 0, of: focus)) }
         case "kalender-einsatz":
             try? await Task.sleep(for: .milliseconds(400))
             if planAt == nil { planAssignment(at: calendar.date(bySettingHour: 7, minute: 0, second: 0, of: focus)) }
         default: break
         }
     }
+}
+
+/// Ergebnis der Berechnung abseits des Hauptthreads.
+private struct CalendarBuild: Sendable {
+    var snapshot: CalendarAgenda.Snapshot?
+    var entries: [CalendarEntry] = []
+    var rows: [CalendarFeed.Row] = []
+    var marked: Set<Date> = []
+}
+
+/// „Rückgängig“ nach dem Verschieben.
+struct CalendarUndo: Identifiable {
+    let id = UUID()
+    let text: String
+    let action: @MainActor () -> Void
+}
+
+/// Leiste unten mit „Rückgängig“ (blendet nach einigen Sekunden aus).
+struct CalendarUndoBar: View {
+    let undo: CalendarUndo
+    let perform: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Text(undo.text)
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Rückgängig", action: perform)
+                .font(Typo.subheadStrong)
+                .tint(Theme.accent)
+                .accessibilityIdentifier("calendarUndoButton")
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .background(Capsule().fill(Theme.surface).shadow(color: .black.opacity(0.2), radius: 10, y: 4))
+        .overlay { Capsule().strokeBorder(Theme.separator, lineWidth: 0.5) }
+        .padding(.horizontal, Space.l)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("calendarUndoBar")
+    }
+}
+
+/// Sprung in der Terminübersicht (jedes Mal neu, auch zum selben Tag).
+struct CalendarAgendaJump: Equatable {
+    let day: Date
+    let token = UUID()
 }
 
 private struct IdentifiedDay: Identifiable {
@@ -621,8 +1030,7 @@ enum CalendarGrid {
 
     /// Sechs Wochen ab dem Montag vor dem Monatsersten (Monatsraster); geladen wird immer dieser Zeitraum.
     static func window(around date: Date, calendar: Calendar) -> (from: Date, to: Date) {
-        let start = startOfWeek(firstOfMonth(date, calendar: calendar), calendar: calendar)
-        return (start, calendar.date(byAdding: .day, value: 41, to: start) ?? start)
+        CalendarPaging.range(of: date, calendar: calendar)
     }
 
     static func monthDays(_ date: Date, calendar: Calendar) -> [Date] {
@@ -656,4 +1064,6 @@ extension CalendarEntry {
     var tint: Color { Color(hexString: color) ?? Theme.accent }
     /// Schrift auf der Kalenderfarbe: dunkel oder weiß, je nachdem, was nach WCAG besser lesbar ist.
     var textOnTint: Color { CalendarContrast.prefersDarkText(color) ? Color(hex: 0x1D1D1F) : .white }
+    /// Einsatz der Baustellenplanung.
+    var isAssignment: Bool { overlayItem?.layer == "planning" }
 }

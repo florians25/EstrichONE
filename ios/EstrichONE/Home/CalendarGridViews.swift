@@ -3,121 +3,195 @@ import SwiftUI
 
 // MARK: Terminübersicht
 
-/// Terminübersicht wie im Google Kalender: links Wochentag und Tageszahl (heute im Kreis), rechts je Termin eine farbige
-/// Karte; ganztägige einzeilig, Zeittermine mit Zeit darunter. Zwischen den Wochen eine dezente Überschrift, heute eine Linie
-/// für die aktuelle Uhrzeit. Leere Tage entfallen; am Ende lädt die Liste von selbst weiter.
+/// Terminübersicht: fortlaufende Liste nach Tagen, die Tagesüberschrift bleibt beim Scrollen oben stehen. Heute ist
+/// hervorgehoben (mit Linie für die aktuelle Uhrzeit), leere Tage sind zusammengefasst („Keine Termine bis 18. Dez.“).
+/// Oben und unten lädt die Liste beim Scrollen den angrenzenden Monat nach; ein leerer Zeitraum ist kein Fehlerzustand.
 struct CalendarAgendaList: View {
-    let from: Date
-    let to: Date
-    let entries: [CalendarEntry]
+    let rows: [CalendarFeed.Row]
     let snapshot: CalendarAgenda.Snapshot?
     let calendar: Calendar
+    let jump: CalendarAgendaJump?
     let select: (CalendarEntry) -> Void
-    let loadMore: () -> Void
+    let reachedStart: () -> Void
+    let reachedEnd: () -> Void
+    /// Oberster sichtbarer Tag (für den Monat in der Kopfzeile).
+    let topDay: (Date) -> Void
 
-    struct DayGroup: Identifiable {
-        let day: Date
-        let entries: [CalendarEntry]
-        /// Erster Tag einer neuen Woche in der Liste: Überschrift „14. bis 20. Dezember“.
-        var weekTitle: String?
-        var id: Date { day }
-    }
-
-    private var days: [DayGroup] {
-        var result: [DayGroup] = []
-        var day = calendar.startOfDay(for: from)
-        var lastWeek: Date?
-        while day <= to {
-            let items = CalendarDayLayout.sortedForDay(entries.filter { $0.touches(day: day, calendar: calendar) })
-            if !items.isEmpty || calendar.isDateInToday(day) {
-                let week = CalendarGrid.startOfWeek(day, calendar: calendar)
-                var group = DayGroup(day: day, entries: items)
-                if week != lastWeek {
-                    group.weekTitle = Self.weekTitle(week, calendar: calendar)
-                    lastWeek = week
-                }
-                result.append(group)
-            }
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-            day = next
-        }
-        return result
-    }
-
-    static func weekTitle(_ monday: Date, calendar: Calendar) -> String {
-        let sunday = calendar.date(byAdding: .day, value: 6, to: monday) ?? monday
-        if calendar.isDate(monday, equalTo: sunday, toGranularity: .month) {
-            return "\(monday.formatted(.dateTime.day())). bis \(sunday.formatted(.dateTime.day().month(.wide)))"
-        }
-        return "\(monday.formatted(.dateTime.day().month(.wide))) bis \(sunday.formatted(.dateTime.day().month(.wide)))"
-    }
+    @State private var visible: Set<String> = []
+    @State private var ready = false
+    @State private var topId: String?
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                let groups = days
-                if groups.isEmpty {
-                    ContentUnavailableView("Keine Termine", systemImage: "calendar", description: Text("In diesem Zeitraum ist nichts eingetragen."))
-                }
-                ForEach(groups) { group in
-                    if let title = group.weekTitle {
-                        Text(title.uppercased())
-                            .font(Typo.label)
-                            .foregroundStyle(Theme.textSecondary)
-                            .padding(.leading, 64)
-                            .padding(.top, Space.l)
-                            .padding(.bottom, Space.xs)
-                            .accessibilityAddTraits(.isHeader)
+        let privateCalendars = Set((snapshot?.calendars ?? []).filter(\.isPrivateCalendar).map(\.id))
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    Color.clear
+                        .frame(height: 1)
+                        .onAppear { if ready { reachedStart() } }
+                    ForEach(rows) { row in
+                        rowView(row, privateCalendars: privateCalendars)
                     }
-                    dayRow(group)
+                    Color.clear
+                        .frame(height: 1)
+                        .onAppear { if ready { reachedEnd() } }
+                    // Platz für den Knopf „Neuer Termin“.
+                    Color.clear.frame(height: 96)
                 }
-                Button("Weitere Termine anzeigen", action: loadMore)
-                    .buttonStyle(.bordered)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Space.l)
-                    .padding(.bottom, 72)
             }
-            .padding(.trailing, Space.m)
+            .background(Theme.canvas)
+            .accessibilityIdentifier("calendarAgendaList")
+            .task {
+                // Erst zum Tag springen, dann das Nachladen an den Rändern zulassen.
+                try? await Task.sleep(for: .milliseconds(60))
+                if let id = target(for: jump?.day ?? .now) { proxy.scrollTo(id, anchor: .top) }
+                try? await Task.sleep(for: .milliseconds(500))
+                ready = true
+            }
+            .onChange(of: jump) { _, new in
+                guard let new, let id = target(for: new.day) else { return }
+                withAnimation(.snappy) { proxy.scrollTo(id, anchor: .top) }
+            }
+            .onChange(of: rows.first?.id) { old, _ in
+                // Vorn angefügter Monat: an der bisherigen Stelle bleiben statt nach oben zu springen.
+                if old != nil, let topId { proxy.scrollTo(topId, anchor: .top) }
+            }
         }
-        .background(Theme.canvas)
     }
 
-    private func dayRow(_ group: DayGroup) -> some View {
-        let today = calendar.isDateInToday(group.day)
-        let nowIndex: Int? = today ? group.entries.firstIndex { !$0.allDay && !$0.isBanner(calendar: calendar) && $0.start > .now } ?? group.entries.count : nil
-        return HStack(alignment: .top, spacing: Space.s) {
-            VStack(spacing: 2) {
-                Text(group.day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                    .font(Typo.label)
-                    .foregroundStyle(today ? Theme.accent : Theme.textSecondary)
-                Text(group.day.formatted(.dateTime.day()))
-                    .font(.title3.monospacedDigit())
-                    .foregroundStyle(today ? Theme.onAccent : Theme.textPrimary)
-                    .frame(width: 38, height: 38)
-                    .background { if today { Circle().fill(Theme.accentFill) } }
-                if let holiday = snapshot?.holiday(on: group.day, calendar: calendar) {
-                    Text(holiday).font(.caption2).foregroundStyle(Theme.danger).lineLimit(2).multilineTextAlignment(.center)
-                }
+    @ViewBuilder
+    private func rowView(_ row: CalendarFeed.Row, privateCalendars: Set<UUID>) -> some View {
+        switch row {
+        case let .month(month):
+            tracked(row) {
+                Text(month.formatted(.dateTime.month(.wide).year()))
+                    .font(Typo.title)
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, Space.l)
+                    .padding(.top, Space.xl)
+                    .padding(.bottom, Space.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .frame(width: 56)
-            .accessibilityElement(children: .combine)
-            VStack(alignment: .leading, spacing: 6) {
-                if group.entries.isEmpty {
-                    Text("Nichts geplant")
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textTertiary)
-                        .padding(.vertical, Space.s)
+        case let .gap(from, to):
+            tracked(row) {
+                Text(CalendarFeed.gapText(from: from, to: to, calendar: calendar))
+                    .font(Typo.subhead)
+                    .foregroundStyle(Theme.textTertiary)
+                    .padding(.leading, 64)
+                    .padding(.trailing, Space.l)
+                    .padding(.vertical, Space.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("calendarAgendaGap")
+            }
+        case let .day(day, items):
+            Section {
+                dayEntries(day, items, privateCalendars: privateCalendars)
+            } header: {
+                tracked(row) {
+                    CalendarAgendaDayHeader(day: day, holiday: snapshot?.holiday(on: day, calendar: calendar), calendar: calendar)
                 }
-                ForEach(Array(group.entries.enumerated()), id: \.element.id) { index, entry in
-                    if index == nowIndex { CalendarNowLine() }
-                    Button { select(entry) } label: { CalendarAgendaCard(entry: entry, day: group.day, calendar: calendar) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("calendarAgendaRow")
-                }
-                if nowIndex == group.entries.count, !group.entries.isEmpty { CalendarNowLine() }
             }
         }
-        .padding(.top, Space.s)
+    }
+
+    private func tracked<Content: View>(_ row: CalendarFeed.Row, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .id(row.id)
+            .onAppear {
+                visible.insert(row.id)
+                updateTop()
+            }
+            .onDisappear {
+                visible.remove(row.id)
+                updateTop()
+            }
+    }
+
+    private func updateTop() {
+        guard let row = rows.first(where: { visible.contains($0.id) }) else { return }
+        topId = row.id
+        topDay(row.day)
+    }
+
+    /// Zeile zu einem Tag: der Tag selbst, sonst die Lücke, in der er liegt.
+    private func target(for day: Date) -> String? {
+        let start = calendar.startOfDay(for: day)
+        for row in rows {
+            switch row {
+            case let .day(date, _) where date == start: return row.id
+            case let .gap(from, to) where from <= start && start <= to: return row.id
+            default: continue
+            }
+        }
+        return rows.last { $0.day <= start }?.id ?? rows.first?.id
+    }
+
+    private func dayEntries(_ day: Date, _ items: [CalendarEntry], privateCalendars: Set<UUID>) -> some View {
+        let today = calendar.isDateInToday(day)
+        let nowIndex: Int? = today ? items.firstIndex { !$0.allDay && !$0.isBanner(calendar: calendar) && $0.start > .now } ?? items.count : nil
+        return VStack(alignment: .leading, spacing: 6) {
+            if items.isEmpty {
+                Text("Heute keine Termine")
+                    .font(Typo.subhead)
+                    .foregroundStyle(Theme.textTertiary)
+                    .padding(.vertical, Space.xs)
+            }
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, entry in
+                if index == nowIndex { CalendarNowLine() }
+                Button { select(entry) } label: {
+                    CalendarAgendaCard(entry: entry, day: day, calendar: calendar,
+                                       isPrivate: entry.occurrence.map { privateCalendars.contains($0.calendarId) } ?? false)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendarAgendaRow")
+            }
+            if nowIndex == items.count, !items.isEmpty { CalendarNowLine() }
+        }
+        .padding(.leading, 64)
+        .padding(.trailing, Space.l)
+        .padding(.bottom, Space.m)
+    }
+}
+
+/// Tagesüberschrift der Übersicht (bleibt beim Scrollen oben): Tageszahl, heute im gefüllten Kreis, Wochentag und Datum.
+struct CalendarAgendaDayHeader: View {
+    let day: Date
+    let holiday: String?
+    let calendar: Calendar
+
+    var body: some View {
+        let today = calendar.isDateInToday(day)
+        let tomorrow = calendar.isDateInTomorrow(day)
+        HStack(spacing: Space.m) {
+            Text(day.formatted(.dateTime.day()))
+                .font(.title3.weight(.semibold).monospacedDigit())
+                .foregroundStyle(today ? Theme.onAccent : Theme.textPrimary)
+                .frame(minWidth: 38, minHeight: 38)
+                .background { Circle().fill(today ? Theme.accentFill : Color.clear) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(today ? "Heute" : tomorrow ? "Morgen" : day.formatted(.dateTime.weekday(.wide)))
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(today ? Theme.accent : Theme.textPrimary)
+                Text(today || tomorrow ? day.formatted(.dateTime.weekday(.wide).day().month(.wide)) : day.formatted(.dateTime.day().month(.wide)))
+                    .font(Typo.meta)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Spacer(minLength: Space.s)
+            if let holiday {
+                Text(holiday)
+                    .font(Typo.label)
+                    .foregroundStyle(Theme.danger)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.canvas)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier(today ? "calendarTodayRow" : "calendarDayHeader")
     }
 }
 
@@ -138,6 +212,8 @@ struct CalendarAgendaCard: View {
     let entry: CalendarEntry
     let day: Date
     let calendar: Calendar
+    /// Termin aus einem privaten Kalender (Schloss).
+    var isPrivate = false
 
     var body: some View {
         let banner = entry.allDay || entry.isBanner(calendar: calendar)
@@ -146,13 +222,17 @@ struct CalendarAgendaCard: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: Space.xs) {
                 if entry.isOverlay {
-                    Image(systemName: entry.overlayItem?.layer == "absences" ? "sun.max" : "hammer").font(Typo.meta)
+                    Image(systemName: entry.overlayItem?.layer == "absences" ? "sun.max" : "hammer.fill")
+                        .font(Typo.meta)
+                        .accessibilityLabel(entry.isAssignment ? "Einsatz" : "Abwesenheit")
                 }
                 Text(entry.title)
                     .font(Typo.bodyStrong)
-                    .lineLimit(banner ? 1 : 2)
+                    .lineLimit(banner ? 2 : 3)
                     .truncationMode(.tail)
                     .strikethrough(declined)
+                Spacer(minLength: 0)
+                if isPrivate { Image(systemName: "lock.fill").font(Typo.meta).accessibilityLabel("Privat") }
                 if entry.pending { Image(systemName: "arrow.up.circle").font(Typo.meta).accessibilityLabel("wird übertragen") }
             }
             if !banner {
@@ -160,7 +240,7 @@ struct CalendarAgendaCard: View {
                     .font(Typo.subhead.monospacedDigit())
                     .opacity(0.9)
                 if let subtitle = entry.subtitle {
-                    Text(subtitle).font(Typo.meta).lineLimit(1).opacity(0.9)
+                    Text(subtitle).font(Typo.meta).lineLimit(2).opacity(0.9)
                 }
             }
             if let response = CalendarResponseChoice.text(entry.occurrence?.myResponse), invited {
@@ -254,6 +334,8 @@ struct CalendarMonthGrid: View {
     let entries: [CalendarEntry]
     let snapshot: CalendarAgenda.Snapshot?
     let calendar: Calendar
+    /// Gewählter Tag (dessen Termine stehen unter dem Raster).
+    var selectedDay: Date? = nil
     let select: (CalendarEntry) -> Void
     let openDay: (Date) -> Void
 
@@ -337,6 +419,7 @@ struct CalendarMonthGrid: View {
     private func dayCell(_ day: Date) -> some View {
         let inMonth = calendar.isDate(day, equalTo: month, toGranularity: .month)
         let today = calendar.isDateInToday(day)
+        let chosen = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
         return Text(day.formatted(.dateTime.day()))
             .font(Typo.labelStrong.monospacedDigit())
             .foregroundStyle(today ? Theme.onAccent : inMonth ? Theme.textPrimary : Theme.textTertiary)
@@ -344,10 +427,12 @@ struct CalendarMonthGrid: View {
             .background { if today { Circle().fill(Theme.accentFill) } }
             .padding(.top, 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background { if chosen { Rectangle().fill(Theme.accentSoft) } }
+            .overlay { if chosen { Rectangle().strokeBorder(Theme.accent, lineWidth: 1.5) } }
             .contentShape(Rectangle())
             .onTapGesture { openDay(day) }
             .accessibilityLabel(CalendarDayTitle.text(day, calendar: calendar))
-            .accessibilityAddTraits(.isButton)
+            .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -357,9 +442,15 @@ struct CalendarChip: View {
 
     var body: some View {
         let invited = entry.occurrence?.myResponse == "needsAction"
-        Text(entry.title)
-            .font(.caption2.weight(.semibold))
-            .lineLimit(1)
+        HStack(spacing: 2) {
+            if entry.isOverlay {
+                Image(systemName: entry.isAssignment ? "hammer.fill" : "sun.max")
+                    .font(.system(size: 8, weight: .bold))
+            }
+            Text(entry.title)
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+        }
             .fixedSize()
             .foregroundStyle(invited ? entry.tint : entry.textOnTint)
             .padding(.horizontal, 4)
@@ -370,7 +461,7 @@ struct CalendarChip: View {
             .overlay { if invited { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(entry.tint, lineWidth: 1) } }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(entry.title)
+            .accessibilityLabel(entry.isAssignment ? "Einsatz, \(entry.title)" : entry.title)
             .accessibilityAddTraits(.isButton)
     }
 }
@@ -403,56 +494,124 @@ struct CalendarDayListView: View {
 
 // MARK: Tag, 3 Tage, Woche
 
-/// Zeitraster wie im Google Kalender: oben Wochentag und Tageszahl, darunter ganztägige und mehrtägige Einträge als
-/// durchgehende Balken, darunter die Stunden. Überschneidende Termine: fast gleichzeitige nebeneinander, spätere eingerückt
-/// darüber, zu viele als „+N“ (siehe `CalendarDayLayout`).
+/// Zeitraster: oben Wochentag und Tageszahl, darunter ganztägige und mehrtägige Einträge als durchgehende Balken (bleiben
+/// beim senkrechten Scrollen oben stehen), darunter die Stunden. Die Zeitspalte bleibt beim Blättern stehen, die Tage
+/// folgen dem Finger und rasten auf den nächsten Zeitraum ein; die Nachbarzeiträume sind schon gezeichnet.
+///
+/// Antippen eines freien Felds legt einen Platzhalter (eine Stunde) an, der sich vor dem Sichern verschieben lässt. Langes
+/// Drücken auf einen Termin hebt ihn an (mit Haptik): Ziehen verschiebt ihn in 15-Minuten-Schritten, in der Woche auch
+/// auf andere Tage; der Griff am unteren Rand ändert die Dauer. Zwei Finger ändern die Stundenhöhe.
+/// Überschneidende Termine: fast gleichzeitige nebeneinander, spätere eingerückt darüber, zu viele als „+N“.
 struct CalendarTimeGrid: View {
     let days: [Date]
+    /// Tage je Zeitraum (1, 3 oder 7): Nachbarzeiträume liegen so weit davor bzw. danach.
+    let step: Int
     let entries: [CalendarEntry]
     let snapshot: CalendarAgenda.Snapshot?
     let calendar: Calendar
+    @Binding var hourHeight: Double
+    @Binding var pagerOffset: CGFloat
+    /// Platzhalter eines neuen Termins (Beginn, Ende).
+    var placeholder: (start: Date, end: Date)?
+    let canMove: (CalendarEntry) -> Bool
     let select: (CalendarEntry) -> Void
     let create: (Date) -> Void
     let openDay: (Date) -> Void
     /// „+N“: alle Termine des Tages zeigen.
     let showMore: (Date) -> Void
+    /// Nach dem Wischen: einen Zeitraum vor (1) oder zurück (-1).
+    let page: (Int) -> Void
+    /// Termin verschoben oder in der Dauer geändert (neuer Beginn, neues Ende).
+    let move: (CalendarEntry, Date, Date) -> Void
+    /// Platzhalter verschoben (neuer Beginn).
+    let movePlaceholder: (Date) -> Void
 
-    private let hourHeight: CGFloat = 56
     private let gutter: CGFloat = 46
     private let laneHeight: CGFloat = 22
     private let laneLimit = 3
+    /// Raster beim Ziehen: 15 Minuten.
+    private let snapMinutes = 15
+
+    /// Angehobener Termin und Verschiebung beim Ziehen.
+    @State private var lifted: String?
+    @State private var liftDelta: CGSize = .zero
+    /// Termin mit Griff für die Dauer (nach dem Anheben).
+    @State private var active: String?
+    @State private var resizeDelta: CGFloat = 0
+    @State private var placeholderDelta: CGFloat = 0
+    @State private var zoomBase: Double?
+
+    private var hour: CGFloat { CGFloat(hourHeight) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            dayHeader
-            banners
-            Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    ZStack(alignment: .topLeading) {
-                        hourLines
-                        HStack(spacing: 0) {
-                            Color.clear.frame(width: gutter)
-                            ForEach(days, id: \.self) { day in
-                                dayColumn(day)
-                                    .overlay(alignment: .leading) { Rectangle().fill(Theme.separator).frame(width: 0.5) }
+        GeometryReader { geometry in
+            let width = max(1, geometry.size.width - gutter)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Color.clear.frame(width: gutter, height: 1)
+                    CalendarPager(offset: pagerOffset, width: width) { offset in
+                        VStack(spacing: 0) {
+                            dayHeader(daysFor(offset))
+                            banners(daysFor(offset))
+                        }
+                        .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                }
+                .frame(height: headerHeight)
+                Divider()
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        HStack(alignment: .top, spacing: 0) {
+                            hourLabels
+                            CalendarPager(offset: pagerOffset, width: width) { offset in
+                                gridPage(daysFor(offset), interactive: offset == 0)
                             }
                         }
-                        nowLine
+                        .frame(height: hour * 24)
                     }
-                    .frame(height: hourHeight * 24)
+                    .accessibilityIdentifier("calendarTimeGrid")
+                    // Heute sichtbar: eine Stunde vor jetzt, sonst ab 7 Uhr.
+                    .onAppear { proxy.scrollTo(startHour, anchor: .top) }
                 }
-                .onAppear { proxy.scrollTo(7, anchor: .top) }
+                .simultaneousGesture(zoom)
             }
+            .modifier(CalendarSwipePaging(offset: $pagerOffset, width: width, enabled: lifted == nil && active == nil, onPage: page))
         }
         .background(Theme.surface)
         // Große Schrift: Raster bleibt lesbar (Text wird gekürzt, nicht mitten im Wort umbrochen); voller Text im Detail und für VoiceOver.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .sensoryFeedback(.impact(weight: .medium), trigger: lifted) { _, new in new != nil }
     }
 
-    private var dayHeader: some View {
+    private func daysFor(_ offset: Int) -> [Date] {
+        guard offset != 0 else { return days }
+        return days.compactMap { calendar.date(byAdding: .day, value: offset * step, to: $0) }
+    }
+
+    private var startHour: Int {
+        guard days.contains(where: { calendar.isDateInToday($0) }) else { return 7 }
+        return max(0, min(16, calendar.component(.hour, from: .now) - 1))
+    }
+
+    /// Kopfhöhe: höchste der drei gezeichneten Zeiträume, damit beim Wischen nichts springt.
+    private var headerHeight: CGFloat {
+        let lanes = (-1 ... 1).map { bannerLanes(daysFor($0)) }.max() ?? 0
+        let holiday = (-1 ... 1).contains { offset in daysFor(offset).contains { snapshot?.holiday(on: $0, calendar: calendar) != nil } }
+        return 62 + (holiday ? 14 : 0) + (lanes > 0 ? CGFloat(lanes) * laneHeight + Space.xs : 0)
+    }
+
+    private var zoom: some Gesture {
+        MagnifyGesture()
+            .onChanged { value in
+                let base = zoomBase ?? hourHeight
+                if zoomBase == nil { zoomBase = base }
+                hourHeight = min(120, max(32, base * value.magnification))
+            }
+            .onEnded { _ in zoomBase = nil }
+    }
+
+    private func dayHeader(_ days: [Date]) -> some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: gutter, height: 1)
             ForEach(days, id: \.self) { day in
                 let today = calendar.isDateInToday(day)
                 Button { openDay(day) } label: {
@@ -478,10 +637,20 @@ struct CalendarTimeGrid: View {
         .padding(.vertical, Space.xs)
     }
 
+    private func headerEntries(_ days: [Date]) -> [CalendarEntry] {
+        entries.filter { entry in entry.inHeader(calendar: calendar) && days.contains { entry.touches(day: $0, calendar: calendar) } }
+    }
+
+    private func bannerLanes(_ days: [Date]) -> Int {
+        let header = headerEntries(days)
+        guard !header.isEmpty else { return 0 }
+        return min(laneLimit, (CalendarDayLayout.bars(header, days: days, calendar: calendar).map(\.lane).max() ?? 0) + 1)
+    }
+
     /// Ganztägige, mehrtägige und Einträge der Ebenen: durchgehende Balken, höchstens drei Zeilen, sonst „+N“ je Tag.
     @ViewBuilder
-    private var banners: some View {
-        let header = entries.filter { entry in entry.inHeader(calendar: calendar) && days.contains { entry.touches(day: $0, calendar: calendar) } }
+    private func banners(_ days: [Date]) -> some View {
+        let header = headerEntries(days)
         if !header.isEmpty {
             let bars = CalendarDayLayout.bars(header, days: days, calendar: calendar)
             let byId = Dictionary(header.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -489,14 +658,14 @@ struct CalendarTimeGrid: View {
             let visible = bars.filter { bar in bar.lane < laneLimit - 1 || (bar.lane == laneLimit - 1 && !(bar.first ... bar.last).contains { overflowing[$0] }) }
             let lanes = min(laneLimit, (bars.map(\.lane).max() ?? 0) + 1)
             GeometryReader { geometry in
-                let width = (geometry.size.width - gutter) / CGFloat(days.count)
+                let width = geometry.size.width / CGFloat(days.count)
                 ZStack(alignment: .topLeading) {
                     ForEach(visible, id: \.id) { bar in
                         if let entry = byId[bar.id] {
                             Button { select(entry) } label: { CalendarChip(entry: entry) }
                                 .buttonStyle(.plain)
                                 .frame(width: width * CGFloat(bar.last - bar.first + 1) - 3, height: laneHeight - 3)
-                                .offset(x: gutter + width * CGFloat(bar.first) + 1.5, y: CGFloat(bar.lane) * laneHeight)
+                                .offset(x: width * CGFloat(bar.first) + 1.5, y: CGFloat(bar.lane) * laneHeight)
                         }
                     }
                     ForEach(Array(days.enumerated()), id: \.offset) { index, day in
@@ -508,7 +677,7 @@ struct CalendarTimeGrid: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(hidden) weitere ganztägige Einträge")
-                            .offset(x: gutter + width * CGFloat(index) + 1.5, y: CGFloat(laneLimit - 1) * laneHeight)
+                            .offset(x: width * CGFloat(index) + 1.5, y: CGFloat(laneLimit - 1) * laneHeight)
                         }
                     }
                 }
@@ -519,81 +688,324 @@ struct CalendarTimeGrid: View {
         }
     }
 
-    private var hourLines: some View {
+    /// Zeitspalte: bleibt beim Blättern stehen.
+    private var hourLabels: some View {
         VStack(spacing: 0) {
             ForEach(0 ..< 24, id: \.self) { hour in
-                HStack(alignment: .top, spacing: 0) {
-                    Text(hour == 0 ? "" : String(format: "%02d:00", hour))
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(Theme.textTertiary)
-                        .frame(width: gutter - 4, alignment: .trailing)
-                        .offset(y: -7)
-                    Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, 4)
+                Text(hour == 0 ? "" : String(format: "%02d:00", hour))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(Theme.textTertiary)
+                    .frame(width: gutter - 6, alignment: .trailing)
+                    .offset(y: -7)
+                    .frame(width: gutter, height: self.hour, alignment: .topLeading)
+                    .id(hour)
+            }
+        }
+        .background(Theme.surface)
+        .zIndex(1)
+    }
+
+    private func gridPage(_ days: [Date], interactive: Bool) -> some View {
+        GeometryReader { geometry in
+            let column = geometry.size.width / CGFloat(max(1, days.count))
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    ForEach(0 ..< 24, id: \.self) { _ in
+                        Rectangle().fill(Theme.separator).frame(height: 0.5).frame(maxHeight: .infinity, alignment: .top)
+                    }
                 }
-                .frame(height: hourHeight, alignment: .top)
-                .id(hour)
+                HStack(spacing: 0) {
+                    ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                        dayColumn(day, index: index, days: days, column: column, interactive: interactive)
+                            .frame(width: column)
+                            .overlay(alignment: .leading) { Rectangle().fill(Theme.separator).frame(width: 0.5) }
+                            .zIndex(lifted.map { id in entries.contains { $0.id == id && $0.touches(day: day, calendar: calendar) } } == true ? 10 : 0)
+                    }
+                }
+                nowLine(days, column: column)
             }
         }
     }
 
     @ViewBuilder
-    private var nowLine: some View {
+    private func nowLine(_ days: [Date], column: CGFloat) -> some View {
         if let today = days.firstIndex(where: { calendar.isDateInToday($0) }) {
             let minutes = calendar.dateComponents([.hour, .minute], from: .now)
-            let offset = CGFloat((minutes.hour ?? 0) * 60 + (minutes.minute ?? 0)) / 60 * hourHeight
-            GeometryReader { geometry in
-                let width = (geometry.size.width - gutter) / CGFloat(days.count)
-                HStack(spacing: 0) {
-                    Circle().fill(Theme.danger).frame(width: 9, height: 9)
-                    Rectangle().fill(Theme.danger).frame(height: 2)
-                }
-                .frame(width: width + 5)
-                .offset(x: gutter + width * CGFloat(today) - 5, y: offset - 4.5)
+            let offset = CGFloat((minutes.hour ?? 0) * 60 + (minutes.minute ?? 0)) / 60 * hour
+            HStack(spacing: 0) {
+                Circle().fill(Theme.danger).frame(width: 9, height: 9)
+                Rectangle().fill(Theme.danger).frame(height: 2)
             }
+            .frame(width: column + 5)
+            .offset(x: column * CGFloat(today) - 5, y: offset - 4.5)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
     }
 
-    private func dayColumn(_ day: Date) -> some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let placements = CalendarDayLayout.layout(entries, day: day, maxColumns: CalendarDayLayout.maxColumns(width: Double(width)),
-                                                      indent: min(0.2, 14 / max(1, Double(width))), calendar: calendar)
-            let byId = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            ZStack(alignment: .topLeading) {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .gesture(SpatialTapGesture().onEnded { value in
-                        let minutes = max(0, min(23 * 60 + 30, Int(value.location.y / hourHeight * 60) / 30 * 30))
-                        if let start = calendar.date(byAdding: .minute, value: minutes, to: calendar.startOfDay(for: day)) { create(start) }
-                    })
-                ForEach(placements, id: \.id) { placement in
-                    let height = max(18, CGFloat(placement.endMinute - placement.startMinute) / 60 * hourHeight - 1)
-                    let tileWidth = max(6, placement.widthFraction * width - 1)
-                    Group {
-                        if placement.isMore {
-                            let hidden = placement.more.compactMap { byId[$0] }
-                            CalendarMoreBlock(count: hidden.count)
-                                .onTapGesture { showMore(day) }
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("\(hidden.count) weitere Termine: \(hidden.map(\.title).joined(separator: ", "))")
-                                .accessibilityAddTraits(.isButton)
-                        } else if let entry = byId[placement.id] {
-                            CalendarEventBlock(entry: entry, day: day, minutes: placement.endMinute - placement.startMinute, height: height,
-                                               width: tileWidth, cascaded: placement.depth > 0, calendar: calendar)
-                                .onTapGesture { select(entry) }
-                                .accessibilityIdentifier("calendarEventBlock")
-                        }
-                    }
-                    .frame(width: tileWidth, height: height)
-                    .offset(x: placement.leadingFraction * width + 1, y: CGFloat(placement.startMinute) / 60 * hourHeight)
-                    // „+N“ bleibt über eingerückten Terminen erreichbar.
-                    .zIndex(placement.isMore ? 100 : Double(placement.depth))
+    private func createAt(_ day: Date, slot: Int) {
+        // Erst den angehobenen Termin loslassen.
+        if active != nil {
+            withAnimation(.snappy) { active = nil }
+            return
+        }
+        if let start = calendar.date(byAdding: .minute, value: slot * 30, to: calendar.startOfDay(for: day)) { create(start) }
+    }
+
+    private func snapped(_ minutes: CGFloat) -> Int {
+        Int((minutes / CGFloat(snapMinutes)).rounded()) * snapMinutes
+    }
+
+    private func minutes(_ points: CGFloat) -> CGFloat { points / hour * 60 }
+
+    private func dayColumn(_ day: Date, index: Int, days: [Date], column: CGFloat, interactive: Bool) -> some View {
+        let width = column
+        let placements = CalendarDayLayout.layout(entries, day: day, maxColumns: CalendarDayLayout.maxColumns(width: Double(width)),
+                                                  indent: min(0.2, 14 / max(1, Double(width))), calendar: calendar)
+        let byId = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ZStack(alignment: .topLeading) {
+            // Halbstündige Felder: Antippen oder lange Drücken legt dort einen Termin an.
+            VStack(spacing: 0) {
+                ForEach(0 ..< 48, id: \.self) { slot in
+                    Color.clear
+                        .frame(height: hour / 2)
+                        .contentShape(Rectangle())
+                        .onTapGesture { createAt(day, slot: slot) }
+                        .onLongPressGesture(minimumDuration: 0.35) { createAt(day, slot: slot) }
+                        .accessibilityHidden(true)
                 }
             }
+            ForEach(placements, id: \.id) { placement in
+                let height = max(18, CGFloat(placement.endMinute - placement.startMinute) / 60 * hour - 1)
+                let tileWidth = max(6, placement.widthFraction * width - 1)
+                Group {
+                    if placement.isMore {
+                        let hidden = placement.more.compactMap { byId[$0] }
+                        CalendarMoreBlock(count: hidden.count)
+                            .onTapGesture { showMore(day) }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(hidden.count) weitere Termine: \(hidden.map(\.title).joined(separator: ", "))")
+                            .accessibilityAddTraits(.isButton)
+                    } else if let entry = byId[placement.id] {
+                        eventBlock(entry, day: day, index: index, days: days, column: column, minutes: placement.endMinute - placement.startMinute,
+                                   height: height, width: tileWidth, cascaded: placement.depth > 0, interactive: interactive)
+                    }
+                }
+                .frame(width: tileWidth, height: height, alignment: .top)
+                .offset(x: placement.leadingFraction * width + 1, y: CGFloat(placement.startMinute) / 60 * hour)
+                // „+N“ bleibt über eingerückten Terminen erreichbar; der angehobene Termin liegt über allem.
+                .zIndex(placement.id == lifted || placement.id == active ? 200 : placement.isMore ? 100 : Double(placement.depth))
+            }
+            if let placeholder, calendar.isDate(placeholder.start, inSameDayAs: day) {
+                placeholderBlock(placeholder, width: width)
+            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Termin mit Antippen (Detail) und, wenn änderbar, Anheben, Ziehen und Griff für die Dauer.
+    @ViewBuilder
+    private func eventBlock(_ entry: CalendarEntry, day: Date, index: Int, days: [Date], column: CGFloat, minutes: Int, height: CGFloat,
+                            width: CGFloat, cascaded: Bool, interactive: Bool) -> some View {
+        let isLifted = lifted == entry.id
+        let isActive = active == entry.id
+        let movable = interactive && canMove(entry)
+        // Verschiebung in Rasterschritten: Minuten senkrecht, Tage waagrecht (nur innerhalb des Zeitraums).
+        let minuteShift = isLifted ? snapped(self.minutes(liftDelta.height)) : 0
+        let dayShift = isLifted ? max(-index, min(days.count - 1 - index, Int((liftDelta.width / max(1, column)).rounded()))) : 0
+        let extra = isActive ? CGFloat(snapped(self.minutes(resizeDelta))) / 60 * hour : 0
+        let block = CalendarEventBlock(entry: entry, day: day, minutes: minutes, height: max(18, height + extra), width: width,
+                                       cascaded: cascaded, calendar: calendar)
+            .frame(height: max(18, height + extra), alignment: .top)
+            .overlay(alignment: .bottom) {
+                if isActive, movable { resizeHandle(entry) }
+            }
+            .scaleEffect(isLifted ? 1.04 : 1, anchor: .top)
+            .shadow(color: .black.opacity(isLifted || isActive ? 0.3 : 0), radius: 8, y: 4)
+            .offset(x: CGFloat(dayShift) * column, y: CGFloat(minuteShift) / 60 * hour)
+            .overlay(alignment: .topLeading) {
+                if isLifted, let start = calendar.date(byAdding: .minute, value: minuteShift, to: entry.start) {
+                    Text(start.formatted(date: .omitted, time: .shortened))
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(entry.tint))
+                        .foregroundStyle(entry.textOnTint)
+                        .offset(x: CGFloat(dayShift) * column, y: CGFloat(minuteShift) / 60 * hour - 20)
+                }
+            }
+            .onTapGesture {
+                if active != nil, active != entry.id { withAnimation(.snappy) { active = nil } }
+                select(entry)
+            }
+            .accessibilityIdentifier("calendarEventBlock")
+        if movable {
+            block
+                .gesture(LongPressGesture(minimumDuration: 0.35)
+                    .sequenced(before: DragGesture(minimumDistance: 0))
+                    .onChanged { value in
+                        switch value {
+                        case .first(true):
+                            if lifted != entry.id {
+                                withAnimation(.snappy(duration: 0.15)) { lifted = entry.id }
+                                liftDelta = .zero
+                            }
+                        case let .second(true, drag):
+                            if lifted != entry.id { withAnimation(.snappy(duration: 0.15)) { lifted = entry.id } }
+                            liftDelta = drag?.translation ?? .zero
+                        default:
+                            break
+                        }
+                    }
+                    .onEnded { value in
+                        var translation = CGSize.zero
+                        if case let .second(true, drag) = value { translation = drag?.translation ?? .zero }
+                        let minuteChange = snapped(self.minutes(translation.height))
+                        let dayChange = max(-index, min(days.count - 1 - index, Int((translation.width / max(1, column)).rounded())))
+                        withAnimation(.snappy) {
+                            lifted = nil
+                            liftDelta = .zero
+                            active = entry.id
+                        }
+                        guard minuteChange != 0 || dayChange != 0,
+                              let start = calendar.date(byAdding: .minute, value: minuteChange + dayChange * 24 * 60, to: entry.start),
+                              let end = calendar.date(byAdding: .minute, value: minuteChange + dayChange * 24 * 60, to: entry.end) else { return }
+                        move(entry, start, end)
+                    })
+                .accessibilityAction(named: "Eine Viertelstunde später") {
+                    if let start = calendar.date(byAdding: .minute, value: snapMinutes, to: entry.start),
+                       let end = calendar.date(byAdding: .minute, value: snapMinutes, to: entry.end) { move(entry, start, end) }
+                }
+                .accessibilityAction(named: "Eine Viertelstunde früher") {
+                    if let start = calendar.date(byAdding: .minute, value: -snapMinutes, to: entry.start),
+                       let end = calendar.date(byAdding: .minute, value: -snapMinutes, to: entry.end) { move(entry, start, end) }
+                }
+        } else {
+            block
+        }
+    }
+
+    /// Griff am unteren Rand: Dauer in 15-Minuten-Schritten ändern (mindestens 15 Minuten).
+    private func resizeHandle(_ entry: CalendarEntry) -> some View {
+        Capsule()
+            .fill(Theme.surface)
+            .overlay { Capsule().strokeBorder(entry.tint, lineWidth: 2) }
+            .frame(width: 26, height: 10)
+            .frame(width: 44, height: 24)
+            .contentShape(Rectangle())
+            .offset(y: 10)
+            .gesture(DragGesture(minimumDistance: 1)
+                .onChanged { value in resizeDelta = value.translation.height }
+                .onEnded { value in
+                    let change = snapped(minutes(value.translation.height))
+                    resizeDelta = 0
+                    guard change != 0, let end = calendar.date(byAdding: .minute, value: change, to: entry.end),
+                          end.timeIntervalSince(entry.start) >= Double(snapMinutes * 60) else { return }
+                    move(entry, entry.start, end)
+                })
+            .accessibilityLabel("Dauer ändern")
+            .accessibilityIdentifier("calendarResizeHandle")
+    }
+
+    /// Platzhalter „Neuer Termin“: sofort sichtbar, senkrecht ziehbar (15-Minuten-Schritte), solange das Blatt offen ist.
+    private func placeholderBlock(_ placeholder: (start: Date, end: Date), width: CGFloat) -> some View {
+        let dayStart = calendar.startOfDay(for: placeholder.start)
+        let startMinute = CGFloat(placeholder.start.timeIntervalSince(dayStart) / 60)
+        let length = max(30, CGFloat(placeholder.end.timeIntervalSince(placeholder.start) / 60))
+        let shift = snapped(minutes(placeholderDelta))
+        let shown = calendar.date(byAdding: .minute, value: shift, to: placeholder.start) ?? placeholder.start
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Neuer Termin").font(.caption.weight(.semibold)).lineLimit(1)
+            Text(shown.formatted(date: .omitted, time: .shortened)).font(.caption2.monospacedDigit()).lineLimit(1)
+        }
+        .foregroundStyle(Theme.onAccent)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 3)
+        .frame(width: width - 2, height: length / 60 * hour - 1, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accentFill))
+        .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+        .offset(x: 1, y: (startMinute + CGFloat(shift)) / 60 * hour)
+        .gesture(DragGesture(minimumDistance: 1)
+            .onChanged { placeholderDelta = $0.translation.height }
+            .onEnded { value in
+                let change = snapped(minutes(value.translation.height))
+                placeholderDelta = 0
+                if change != 0, let start = calendar.date(byAdding: .minute, value: change, to: placeholder.start),
+                   calendar.isDate(start, inSameDayAs: placeholder.start) {
+                    movePlaceholder(start)
+                }
+            })
+        .zIndex(300)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("calendarPlaceholder")
+    }
+}
+
+/// Drei Zeiträume nebeneinander (davor, aktuell, danach), um `offset` verschoben: folgt beim Wischen dem Finger.
+struct CalendarPager<Page: View>: View {
+    let offset: CGFloat
+    let width: CGFloat
+    @ViewBuilder let page: (Int) -> Page
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(-1 ... 1, id: \.self) { index in
+                page(index)
+                    .frame(width: width)
+                    .accessibilityHidden(index != 0)
+                    .allowsHitTesting(index == 0)
+            }
+        }
+        .frame(width: width, alignment: .leading)
+        .offset(x: -width + offset)
+        .frame(width: width, alignment: .leading)
+        .clipped()
+    }
+}
+
+/// Waagrechtes Wischen blättert: der Inhalt folgt dem Finger 1:1 und rastet auf den nächsten Zeitraum ein (oder zurück).
+/// Senkrechtes Scrollen bleibt davon unberührt.
+struct CalendarSwipePaging: ViewModifier {
+    @Binding var offset: CGFloat
+    let width: CGFloat
+    var enabled = true
+    let onPage: (Int) -> Void
+    @State private var horizontal: Bool?
+
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
+            DragGesture(minimumDistance: 14)
+                .onChanged { value in
+                    guard enabled else { return }
+                    if horizontal == nil { horizontal = abs(value.translation.width) > abs(value.translation.height) * 1.2 }
+                    if horizontal == true { offset = value.translation.width }
+                }
+                .onEnded { value in
+                    let wasHorizontal = horizontal == true
+                    horizontal = nil
+                    guard wasHorizontal, width > 0 else { return }
+                    let moved = value.translation.width
+                    let predicted = value.predictedEndTranslation.width
+                    let direction = moved < -width * 0.2 || predicted < -width * 0.45 ? 1 : (moved > width * 0.2 || predicted > width * 0.45 ? -1 : 0)
+                    CalendarSwipePaging.settle(offset: $offset, width: width, direction: direction, onPage: onPage)
+                }
+        )
+    }
+
+    /// Auf den Nachbarzeitraum einrasten und danach ohne Animation umschalten (nichts springt, nichts blitzt leer auf).
+    @MainActor
+    static func settle(offset: Binding<CGFloat>, width: CGFloat, direction: Int, onPage: @escaping (Int) -> Void) {
+        withAnimation(.snappy(duration: 0.24)) {
+            offset.wrappedValue = CGFloat(-direction) * width
+        } completion: {
+            guard direction != 0 else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                onPage(direction)
+                offset.wrappedValue = 0
+            }
+        }
     }
 }
 

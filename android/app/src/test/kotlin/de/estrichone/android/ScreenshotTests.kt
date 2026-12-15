@@ -930,9 +930,9 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun dispositionFreigabe() = main("dispo-freigabe", Tab.More, listOf(Route.Dispatch(scene = "freigabe")))
 
-    // Kalender: Telefon startet in der Übersicht, Tablet in der Woche (heute fünf gleichzeitige Termine nebeneinander);
-    // Monat mit „+n weitere“, Kalender und Ebenen ein- und ausblenden, Termin mit Einladung, neuer Termin; dazu Liste, Tag und
-    // 3 Tage mit überlappenden Terminen (Kaskade), Monatsleiste, Seitenmenü und Suche.
+    // Kalender: Telefon startet in der fortlaufenden Terminübersicht (heute oben, leere Tage zusammengefasst), Tablet in der
+    // Woche mit Seitenleiste (kleiner Monat, Kalender); Monat mit Tagesliste darunter, Kalender und Kategorien, Termin mit
+    // Einladung, kurzes Anlegen; dazu Tag und 3 Tage mit überlappenden Terminen, aufgeklappte Monatsübersicht, Menü und Suche.
 
     @Test
     fun kalender() = main("kalender", Tab.More, listOf(Route.Calendar("kalender")))
@@ -969,6 +969,10 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     @Test
     fun kalenderSuche() = main("kalender-suche", Tab.More, listOf(Route.Calendar("kalender-suche")))
+
+    // Freies Feld im Tag angetippt: Platzhalter im Raster, darunter kurzes Anlegen (Titel, Zeit, Kalender, Sichern).
+    @Test
+    fun kalenderPlatzhalter() = main("kalender-platzhalter", Tab.More, listOf(Route.Calendar("kalender-platzhalter")))
 
     // Einsatz direkt im Kalender planen: Baustelle gewählt, Tag, Tätigkeit und Mitarbeiter (echter Einsatz der Planung).
     @Test

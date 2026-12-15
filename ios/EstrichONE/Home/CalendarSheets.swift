@@ -524,6 +524,8 @@ struct CalendarFilterView: View {
     let snapshot: CalendarAgenda.Snapshot?
     var mode: CalendarView.Mode = .agenda
     var setMode: (CalendarView.Mode) -> Void = { _ in }
+    /// In der Seitenleiste (iPad): ohne Ansichten, Titel und „Fertig“.
+    var embedded = false
     let setHidden: (String, Bool) -> Void
     let setFilter: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -531,7 +533,22 @@ struct CalendarFilterView: View {
     @State private var filter = "mine"
 
     var body: some View {
+        if embedded {
+            list
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
+        } else {
+            list
+                .listStyle(.insetGrouped)
+                .navigationTitle("Ansichten und Kalender")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+        }
+    }
+
+    private var list: some View {
         List {
+            if !embedded {
             Section {
                 ForEach(CalendarView.Mode.allCases) { item in
                     Button { setMode(item) } label: {
@@ -545,6 +562,7 @@ struct CalendarFilterView: View {
                 }
             } header: {
                 Text("Ansicht")
+            }
             }
             Section {
                 ForEach(snapshot?.calendars ?? []) { info in
@@ -647,10 +665,6 @@ struct CalendarFilterView: View {
                 Text("Abo-Adresse (iCal) für Apple Kalender, Outlook oder den Kalender auf dem Handy: nur lesend, jederzeit neu erzeugen oder widerrufen.")
             }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Ansichten und Kalender")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         .onAppear {
             let current = snapshot?.layer("planning")?.filter ?? "mine"
             filter = current.hasPrefix("crew:") ? "all" : current

@@ -66,6 +66,8 @@ fun ScreenScaffold(
     titleLeading: (@Composable () -> Unit)? = null,
     /** Tippen auf den Titel (Chat: Info zur Unterhaltung). */
     onTitleClick: (() -> Unit)? = null,
+    /** Hinter dem Titel, z. B. ein Pfeil für eine aufklappbare Auswahl (Kalender: Monatsübersicht). */
+    titleTrailing: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
@@ -93,6 +95,7 @@ fun ScreenScaffold(
                                 fontWeight = if (root || titleLeading != null) FontWeight.SemiBold else FontWeight.Normal)
                             if (subtitle != null) Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
                         }
+                        titleTrailing?.invoke()
                     }
                 },
                 navigationIcon = navigation,
