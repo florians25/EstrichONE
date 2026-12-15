@@ -101,6 +101,10 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
       start: `${thursday}T${from}:00`, end: `${thursday}T${to}:00`, participantUserIds: [], crewIds: [], reminderMinutes: [],
     })).status).toBe(200);
   }
+  // Nur die eigenen Termine prüfen: Einsätze anderer Tests (z. B. Tagesbesetzung mit 08:30 am Folgetag, wenn der Lauf nach
+  // Mitternacht deutscher Zeit startet) würden sonst zu Recht nebeneinander statt eingerückt stehen.
+  const planningLayer = (hidden: boolean) => apiCall(page, 'PUT', '/api/v1/calendar/preferences/layer:planning', { hidden });
+  expect((await planningLayer(true)).status).toBe(204);
   await page.goto(`/kalender?ansicht=dreitage&datum=${day}`);
   const fahrt = page.locator('.eoTgTile[aria-label^="Fahrt Baustelle Nordring"]');
   const abnahme = page.locator('.eoTgTile[aria-label^="Estrichabnahme Bürogebäude Nordring"]');
@@ -119,6 +123,7 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   await page.locator('.eoTgScroll').evaluate((el) => { el.scrollTop = 7 * 48; });
   await shot(page, 'web-kalender-verschachtelt-dunkel');
   await page.emulateMedia({ colorScheme: 'light' });
+  expect((await planningLayer(false)).status).toBe(204);
 
   // Monat: zu viele Einträge am Mittwoch, „weitere“ öffnet die Liste des Tages.
   await page.goto(`/kalender?ansicht=monat&datum=${day}`);
