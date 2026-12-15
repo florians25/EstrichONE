@@ -38,11 +38,15 @@ bearbeiten** zusätzlich **Gemeinsame Termine bearbeiten** und **Kalender verwal
 Auch an Tagen mit vier oder fünf gleichzeitigen Terminen bleibt der Kalender übersichtlich, im Browser wie in den Apps:
 
 - **Nebeneinander:** Termine, die etwa zur selben Zeit beginnen (weniger als 45 Minuten Abstand), teilen sich die Breite
-  in Spalten.
+  in Spalten. Im Browser überlappen sich diese Kacheln: Jede ist etwa anderthalbmal so breit wie ihr Anteil, die weiter
+  rechts liegende liegt oben und ist durch einen hellen Rand abgegrenzt. Titel und Uhrzeit stehen im sichtbaren linken
+  Teil. Zeigt die Maus auf eine Kachel oder hat sie den Fokus, kommt sie ganz nach vorn. So passen in Woche, 3 Tage und
+  Tag deutlich mehr gleichzeitige Termine nebeneinander. In den Apps stehen die Spalten ohne Überlappung.
 - **Verschachtelt:** Beginnt ein Termin deutlich später innerhalb eines längeren (z. B. ein kurzer Rückruf während einer
   Fahrt von 08:09 bis 13:46), liegt er leicht eingerückt über dem langen Termin und erhält die restliche Breite. Ein
   schmaler Rand in der Hintergrundfarbe trennt die beiden Kacheln; der lange Termin bleibt dahinter sichtbar.
-- **+N:** Passen nicht alle Spalten in die Breite (bei schmalen Spalten ab etwa vier), fasst eine Kachel **+N** die
+- **+N:** Passen nicht alle Spalten in die Breite (im Browser, wenn der sichtbare Teil schmaler als etwa 28 Punkt würde;
+  in den Apps bei schmalen Spalten ab etwa vier), fasst eine Kachel **+N** die
   übrigen Termine zusammen. Ein Klick zeigt alle Termine dieses Tages.
 - **Text:** Der Titel steht fett und bricht nur zwischen Wörtern um, nie mitten im Wort; was nicht passt, endet mit
   „…“. Kurze Termine stehen einzeilig als „Titel, 09:00“, längere zweizeilig mit „08:00 bis 09:50“, sehr lange
@@ -53,6 +57,8 @@ Auch an Tagen mit vier oder fünf gleichzeitigen Terminen bleibt der Kalender ü
   dunkel, damit der Kontrast mindestens WCAG AA erreicht.
 - **Tastatur (Browser):** Mit Tab erreichen Sie jede Kachel, Eingabe oder Leertaste öffnet den Termin. Termine ziehen
   Sie mit der Maus in 15-Minuten-Schritten, auch auf einen anderen Tag; der Griff am unteren Rand ändert die Dauer.
+
+![Gleichzeitige Termine überlappend](bilder/kalender-parallel.png "Woche mit sechs bzw. vier gleichzeitigen Terminen, überlappend; weitere hinter +N")
 
 **Heute**, die Pfeile und der kleine Monatskalender links wechseln den Zeitraum. Die Adresse der Seite enthält Ansicht
 und Datum, Sie können sie also als Lesezeichen speichern oder weitergeben.

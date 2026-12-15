@@ -596,6 +596,12 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoTgTile:focus-visible, .eoTgBar:focus-visible, .eoTgMore:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
 /* Eingerückt darübergelegt: dünner Rand in Hintergrundfarbe, damit sich die Kacheln abheben. */
 .eoTgCascade { border-color: var(--sapList_Background); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+/* Überlappend (gleichzeitige Termine): heller Rand in Hintergrundfarbe grenzt die darüberliegende Kachel ab. */
+.eoTgOverlap { border-color: var(--sapList_Background); }
+.eoTgOverlap.eoTgNarrow { padding-left: 4px; }
+/* Zeigen oder Fokus holt eine Kachel ganz nach vorn (über die Nachbarn, unter „+N“). */
+.eoTgTile:hover, .eoTgTile:focus, .eoTgTile:focus-within { z-index: 450 !important; }
+.eoTgTile.eoTgOverlap:hover, .eoTgTile.eoTgOverlap:focus { padding-right: 6px !important; }
 .eoTgTentative { border-style: dashed; border-width: 1.5px; }
 .eoTgMore { background: var(--sapButton_Background); color: var(--sapButton_TextColor); border-color: var(--sapButton_BorderColor); font-weight: 600; text-align: center; font-family: inherit; }
 .eoTgOne { display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

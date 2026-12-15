@@ -4,6 +4,9 @@
  * - Ein deutlich später beginnender, überlappender Termin wird leicht eingerückt darübergelegt (Kaskade): Der Titel des
  *   unteren Termins bleibt oben sichtbar, der spätere bleibt breit und lesbar.
  * - Mehr Spalten, als lesbar breit bleiben, werden zu „+N“ zusammengefasst.
+ * - Optional (Web, breite Spalten): gleichzeitige Termine überlappen sich wie bei Google. Jede Kachel ist etwa 1,6-mal so
+ *   breit wie ihr Spaltenanteil (höchstens bis zum rechten Rand), weiter rechts liegende Kacheln liegen oben. Sichtbar bleibt
+ *   mindestens der Spaltenanteil (`visible`), so passen deutlich mehr gleichzeitige Termine hin, bevor „+N“ erscheint.
  */
 
 export interface LayoutInput { key: string; start: Date; end: Date }
@@ -18,6 +21,8 @@ export interface Placement {
 	/** Lage in der Tagesspalte als Anteil der Breite. */
 	left: number;
 	width: number;
+	/** Sichtbarer linker Teil (Spaltenanteil); ohne Überlappung gleich `width`. */
+	visible: number;
 	/** Kaskadenebene: höhere Ebenen liegen darüber. */
 	depth: number;
 	/** Nicht leer: Sammelkachel „+N“. */
@@ -30,11 +35,16 @@ export const COLOR_ONLY_WIDTH = 24;
 export const MAXIMUM_COLUMNS = 4;
 export const CASCADE_MINUTES = 45;
 export const CASCADE_INDENT = 0.12;
+/** Überlappung im Web: Kachelbreite als Vielfaches des Spaltenanteils. */
+export const OVERLAP_FACTOR = 1.6;
+/** Überlappung: kleinste sichtbare Breite einer Kachel (px), darunter „+N“. */
+export const OVERLAP_TILE_WIDTH = 28;
+export const OVERLAP_MAX_COLUMNS = 8;
 const MAXIMUM_INDENT = 0.5;
 
 /** Spalten, die in eine Tagesspalte der Breite `width` (px) lesbar passen (mindestens 2: eine Kachel und „+N“). */
-export function maxColumns(width: number): number {
-	return Math.min(MAXIMUM_COLUMNS, Math.max(2, Math.floor(width / MINIMUM_TILE_WIDTH)));
+export function maxColumns(width: number, minimum = MINIMUM_TILE_WIDTH, maximum = MAXIMUM_COLUMNS): number {
+	return Math.min(maximum, Math.max(2, Math.floor(width / minimum)));
 }
 
 /** Textzeilen nach Dauer: unter 45 Minuten eine Zeile („Titel, 9:00“), bis 90 Minuten Titel und Zeit, sonst auch der Ort. */
@@ -61,8 +71,11 @@ class Group {
 	}
 }
 
-/** Termine eines Tages (`day` = Tagesbeginn) anordnen; Ergebnis in Zeichenreihenfolge (Kaskaden zuletzt, also oben). */
-export function layoutDay(entries: LayoutInput[], day: Date, limit = Number.POSITIVE_INFINITY, indent = CASCADE_INDENT): Placement[] {
+/**
+ * Termine eines Tages (`day` = Tagesbeginn) anordnen; Ergebnis in Zeichenreihenfolge (Kaskaden zuletzt, also oben; innerhalb
+ * einer Ebene weiter rechts liegende Spalten später). `overlap` > 1 lässt gleichzeitige Termine überlappen (siehe oben).
+ */
+export function layoutDay(entries: LayoutInput[], day: Date, limit = Number.POSITIVE_INFINITY, indent = CASCADE_INDENT, overlap = 1): Placement[] {
 	const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
 	const dayEnd = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
 	const items: Item[] = entries
@@ -120,16 +133,19 @@ export function layoutDay(entries: LayoutInput[], day: Date, limit = Number.POSI
 				if (blocked) break;
 				span++;
 			}
+			const left = group.left + column * unit;
+			const visible = span * unit;
+			const width = overlap > 1 ? Math.max(visible, Math.min(visible * overlap, 1 - left)) : visible;
 			result.push({ key: item.key, startMinute: item.start, endMinute: item.visualEnd, column, columns, span,
-				left: group.left + column * unit, width: span * unit, depth: group.depth, more: [] });
+				left, width, visible, depth: group.depth, more: [] });
 		}
 		moreGroups.forEach((list, index) => {
 			const [from, to] = ranges[index];
 			result.push({ key: `more:${dayStart}:${from}`, startMinute: from, endMinute: to, column: visibleColumns, columns, span: 1,
-				left: group.left + visibleColumns * unit, width: unit, depth: group.depth, more: list.map((x) => x.key) });
+				left: group.left + visibleColumns * unit, width: unit, visible: unit, depth: group.depth, more: list.map((x) => x.key) });
 		});
 	}
-	return result.sort((a, b) => a.depth - b.depth || a.startMinute - b.startMinute);
+	return result.sort((a, b) => a.depth - b.depth || (overlap > 1 ? a.column - b.column : 0) || a.startMinute - b.startMinute);
 }
 
 export interface Bar { key: string; first: number; last: number; lane: number }

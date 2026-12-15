@@ -1,7 +1,7 @@
 import Control from "sap/ui/core/Control";
 import type RenderManager from "sap/ui/core/RenderManager";
 import type { MetadataOptions } from "sap/ui/core/Element";
-import { bars, COLOR_ONLY_WIDTH, layoutDay, maxColumns, textColorOn, textLines } from "../util/calendarLayout";
+import { bars, COLOR_ONLY_WIDTH, layoutDay, maxColumns, OVERLAP_FACTOR, OVERLAP_MAX_COLUMNS, OVERLAP_TILE_WIDTH, textColorOn, textLines } from "../util/calendarLayout";
 
 /** Eintrag im Raster (Termin oder Eintrag einer Ebene). */
 export interface GridItem {
@@ -245,7 +245,8 @@ export default class TimeGrid extends Control {
 			col.querySelectorAll(".eoTgMore").forEach((el) => el.remove());
 			const tiles = new Map(Array.from(col.querySelectorAll<HTMLElement>(".eoTgTile")).map((el) => [el.dataset.key ?? "", el]));
 			const entries = Array.from(tiles.keys()).map((key) => items.get(key)).filter((i): i is GridItem => !!i);
-			const placements = layoutDay(entries, day, maxColumns(width), Math.min(0.2, 14 / width));
+			// Gleichzeitige Termine überlappen wie bei Google: mehr passen nebeneinander, bevor „+N“ erscheint.
+			const placements = layoutDay(entries, day, maxColumns(width, OVERLAP_TILE_WIDTH, OVERLAP_MAX_COLUMNS), Math.min(0.2, 14 / width), OVERLAP_FACTOR);
 			// Termine im „+N“ bleiben unsichtbar (vollständig in der Liste hinter „+N“).
 			const placed = new Set(placements.filter((p) => !p.more.length).map((p) => p.key));
 			tiles.forEach((el, key) => { el.style.display = placed.has(key) ? "" : "none"; });
@@ -253,6 +254,8 @@ export default class TimeGrid extends Control {
 				const top = (p.startMinute / 60) * HOUR;
 				const height = Math.max(18, ((p.endMinute - p.startMinute) / 60) * HOUR - 1);
 				const tileWidth = p.width * width - 2;
+				// Text nur im sichtbaren linken Teil, den die rechts darüberliegende Kachel nicht verdeckt.
+				const visibleWidth = Math.min(tileWidth, p.visible * width - 2);
 				let el = tiles.get(p.key);
 				if (p.more.length) {
 					const titles = p.more.map((k) => items.get(k)?.title ?? "").filter(Boolean);
@@ -273,21 +276,24 @@ export default class TimeGrid extends Control {
 				el.style.left = `${p.left * width + 1}px`;
 				el.style.width = `${Math.max(4, tileWidth)}px`;
 				// „+N“ bleibt über eingerückten Terminen erreichbar.
-				el.style.zIndex = String(p.more.length ? 500 : 1 + p.depth * 10 + index);
+				el.style.zIndex = String(p.more.length ? 500 : 1 + index);
 				if (p.more.length) return;
 				el.classList.toggle("eoTgCascade", p.depth > 0);
+				const covered = tileWidth - visibleWidth > 1;
+				el.classList.toggle("eoTgOverlap", p.columns > 1);
+				el.style.paddingRight = covered ? `${Math.round(tileWidth - visibleWidth + 2)}px` : "";
 				const item = items.get(p.key);
 				if (item) this.paint(el, item.color, item.tentative);
 				// Textform nach Höhe und Breite: nur Farbe, eine Zeile oder Titel mit Zeit (und Ort).
 				const rows = Math.floor((height - 4) / 15);
 				const single = textLines(p.endMinute - p.startMinute) === 1 || rows < 2;
-				el.classList.toggle("eoTgColorOnly", tileWidth < COLOR_ONLY_WIDTH);
+				el.classList.toggle("eoTgColorOnly", visibleWidth < COLOR_ONLY_WIDTH);
 				el.classList.toggle("eoTgSingle", single);
-				el.classList.toggle("eoTgNarrow", tileWidth < 70);
+				el.classList.toggle("eoTgNarrow", visibleWidth < 70);
 				const title = el.querySelector<HTMLElement>(".eoTgTitle");
 				const time = el.querySelector<HTMLElement>(".eoTgTime");
 				const text = el.querySelector<HTMLElement>(".eoTgText");
-				const showTime = !single && tileWidth >= 44;
+				const showTime = !single && visibleWidth >= 44;
 				const showText = showTime && !!text && rows >= 4;
 				if (time) time.hidden = !showTime;
 				if (text) text.hidden = !showText;

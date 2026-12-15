@@ -71,7 +71,7 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   // Jeder Titel ist erreichbar: als Kachel oder in der Sammelkachel „+N“ (zu viele parallele Termine), immer mit vollem Text.
   for (const title of titles) await expect(page.locator(`.eoTg [aria-label*="${title}"]:visible`).first()).toBeVisible();
   // Kein Titel wird mitten im Wort umbrochen: jedes Wort steht in einem eigenen, nicht umbrechenden Block.
-  const words = page.locator('.eoTgTile:not(.eoTgSingle) .eoTgWord');
+  const words = page.locator('.eoTgTile:not(.eoTgSingle):visible .eoTgWord');
   await expect(words.first()).toBeVisible();
   expect(await words.evaluateAll((els) => els.every((e) => getComputedStyle(e).whiteSpace === 'nowrap'))).toBe(true);
   await shot(page, 'web-kalender-woche');
@@ -170,4 +170,60 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
     await expect(toast(page)).toContainText('Antwort gespeichert');
   }
   await edit.getByRole('button', { name: 'Abbrechen' }).click();
+});
+
+test('Kalender: gleichzeitige Termine überlappen wie bei Google, rechte Kachel oben, Zeigen holt nach vorn, Klick trifft die sichtbare', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  // Freitag in drei Wochen: frei von Terminen anderer Tests.
+  const friday = new Date();
+  friday.setDate(friday.getDate() - ((friday.getDay() + 6) % 7) + 21 + 4);
+  const day = iso(friday);
+  const calendars = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/calendar/calendars');
+  const firm = calendars.json.find((c) => c.name === 'Firmenkalender')!;
+  expect((await apiCall(page, 'PUT', `/api/v1/calendar/preferences/${firm.id}`, { hidden: false })).status).toBe(204);
+  // Reste früherer Läufe gegen dieselbe Datenbank entfernen.
+  const old = await apiCall<{ eventId: string; title: string }[]>(page, 'GET', `/api/v1/calendar/events?from=${day}&to=${day}`);
+  for (const e of old.json.filter((x) => x.title.startsWith('Überlappung'))) await apiCall(page, 'DELETE', `/api/v1/calendar/events/${e.eventId}`);
+  // Eindeutig je Lauf (wiederholte Läufe gegen dieselbe Datenbank).
+  const run = Date.now().toString(36).slice(-4);
+  const titles = ['Baubesprechung', 'Aufmaß', 'Lieferung'].map((t) => `Überlappung ${t} ${run}`);
+  for (const [i, title] of titles.entries()) {
+    expect((await apiCall(page, 'PUT', `/api/v1/calendar/events/${crypto.randomUUID()}`, {
+      calendarId: firm.id, title, location: null, description: null, kind: 'appointment', color: null, allDay: false,
+      start: `${day}T08:${pad(i * 10)}:00`, end: `${day}T10:00:00`, participantUserIds: [], crewIds: [], reminderMinutes: [],
+    })).status).toBe(200);
+  }
+  await page.goto(`/kalender?ansicht=woche&datum=${day}`);
+  const tiles = titles.map((t) => page.locator(`.eoTgTile[aria-label^="${t}"]`));
+  for (const tile of tiles) await expect(tile).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.eoTgMore:visible')).toHaveCount(0);
+  const boxes = await Promise.all(tiles.map((t) => t.boundingBox()));
+  const column = (await page.locator('.eoTgCol').nth(4).boundingBox())!;
+  // Nebeneinander versetzt, aber breiter als ein Drittel der Spalte: die linke reicht unter die rechte.
+  expect(boxes[1]!.x).toBeGreaterThan(boxes[0]!.x + 10);
+  expect(boxes[2]!.x).toBeGreaterThan(boxes[1]!.x + 10);
+  expect(boxes[0]!.width).toBeGreaterThan(column.width / 3 + 8);
+  expect(boxes[0]!.x + boxes[0]!.width).toBeGreaterThan(boxes[1]!.x + 8);
+  expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(column.x + column.width + 1);
+  // Weiter rechts liegt oben, heller Rand zur Abgrenzung.
+  const z = await Promise.all(tiles.map((t) => t.evaluate((el) => Number(getComputedStyle(el).zIndex))));
+  expect(z[0]).toBeLessThan(z[1]);
+  expect(z[1]).toBeLessThan(z[2]);
+  await expect(tiles[1]).toHaveClass(/eoTgOverlap/);
+  // Ein Klick in den sichtbaren Teil trifft die sichtbare Kachel (hier die linke, nicht die darüberliegende).
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.eoTgTile')?.getAttribute('aria-label') ?? '',
+    [boxes[0]!.x + 6, boxes[0]!.y + 20]);
+  expect(hit).toContain(titles[0]);
+  // Zeigen holt die Kachel nach vorn.
+  await page.mouse.move(boxes[0]!.x + 6, boxes[0]!.y + 20);
+  await expect.poll(() => tiles[0].evaluate((el) => Number(getComputedStyle(el).zIndex))).toBeGreaterThan(z[2]);
+  await page.mouse.click(boxes[0]!.x + 6, boxes[0]!.y + 20);
+  const edit = await dialog(page, 'Termin bearbeiten');
+  await expect(edit.getByRole('textbox', { name: 'Titel' })).toHaveValue(titles[0]);
+  await edit.getByRole('button', { name: 'Abbrechen' }).click();
+  // Tagesansicht: dieselbe Überlappung.
+  await page.goto(`/kalender?ansicht=tag&datum=${day}`);
+  await expect(tiles[2]).toBeVisible({ timeout: 30_000 });
+  const wide = await Promise.all(tiles.map((t) => t.boundingBox()));
+  expect(wide[0]!.x + wide[0]!.width).toBeGreaterThan(wide[1]!.x + 8);
 });

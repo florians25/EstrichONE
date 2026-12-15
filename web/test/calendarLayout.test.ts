@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bars, CASCADE_INDENT, contrastRatio, layoutDay, maxColumns, textColorOn, textLines } from "../webapp/util/calendarLayout";
+import { bars, CASCADE_INDENT, contrastRatio, layoutDay, maxColumns, OVERLAP_FACTOR, OVERLAP_MAX_COLUMNS, OVERLAP_TILE_WIDTH, textColorOn, textLines } from "../webapp/util/calendarLayout";
 
 const day = new Date(2026, 11, 14);
 const at = (h: number, m = 0, d = 14) => new Date(2026, 11, d, h, m);
@@ -39,6 +39,36 @@ describe("Kalender: Anordnung im Zeitraster wie im Google Kalender", () => {
 		expect(maxColumns(30)).toBe(2);
 		expect(textLines(30)).toBe(1);
 		expect(textLines(120)).toBe(3);
+	});
+
+	it("legt gleichzeitige Termine überlappend wie bei Google: breiter als der Anteil, rechte oben, mehr Platz vor „+N“", () => {
+		const five = [1, 2, 3, 4, 5].map((i) => e(`t${i}`, at(9, i * 5), at(11)));
+		// Wochenspalte von 150 px: bisher drei Spalten (eine davon „+N“), überlappend fünf sichtbare Kacheln.
+		expect(maxColumns(150)).toBe(3);
+		const limit = maxColumns(150, OVERLAP_TILE_WIDTH, OVERLAP_MAX_COLUMNS);
+		expect(limit).toBe(5);
+		const placements = layoutDay(five, day, limit, CASCADE_INDENT, OVERLAP_FACTOR);
+		expect(placements.filter((p) => p.more.length)).toHaveLength(0);
+		const byKey = new Map(placements.map((p) => [p.key, p]));
+		const unit = 1 / 5;
+		for (const [index, key] of ["t1", "t2", "t3", "t4", "t5"].entries()) {
+			const p = byKey.get(key)!;
+			expect(p.column).toBe(index);
+			expect(p.left).toBeCloseTo(index * unit);
+			// Sichtbarer Teil ist der Spaltenanteil, die Kachel selbst etwa 1,6-mal so breit, höchstens bis zum rechten Rand.
+			expect(p.visible).toBeCloseTo(unit);
+			expect(p.width).toBeCloseTo(Math.min(unit * OVERLAP_FACTOR, 1 - index * unit));
+			expect(p.left + p.width).toBeLessThanOrEqual(1 + 1e-9);
+		}
+		// Zeichenreihenfolge: weiter rechts liegende Kacheln zuletzt, also oben.
+		expect(placements.map((p) => p.key)).toEqual(["t1", "t2", "t3", "t4", "t5"]);
+		// Ohne Überlappung (Apps, Telefon) bleibt alles wie bisher: Breite gleich Spaltenanteil.
+		expect(layoutDay(five, day).every((p) => p.width === p.visible)).toBe(true);
+		// Sehr viele gleichzeitige Termine: erst unter rund 28 px sichtbarer Breite wird zu „+N“ zusammengefasst.
+		const twelve = Array.from({ length: 12 }, (_, i) => e(`m${i}`, at(9), at(10)));
+		const crowded = layoutDay(twelve, day, maxColumns(150, OVERLAP_TILE_WIDTH, OVERLAP_MAX_COLUMNS), CASCADE_INDENT, OVERLAP_FACTOR);
+		expect(crowded.filter((p) => !p.more.length)).toHaveLength(4);
+		expect(crowded.find((p) => p.more.length)?.more).toHaveLength(8);
 	});
 
 	it("lässt mehrtägige Balken durchlaufen und wählt Schrift mit Kontrast", () => {
