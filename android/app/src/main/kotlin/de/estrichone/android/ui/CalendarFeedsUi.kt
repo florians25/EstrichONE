@@ -113,7 +113,7 @@ internal fun CalendarFeedsSheet(calendars: List<CalendarInfo>, planningAvailable
                     }
                     Secondary("Die Adresse ist nur jetzt sichtbar. Bitte teilen oder kopieren und nicht an andere weitergeben.")
                     Row(Modifier.padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        Button(onClick = { Links.shareText(context, "Kalender-Abo", url) }, Modifier.testTag("calendarFeedShare")) {
+                        Button(onClick = { Links.shareText(context, url, "Kalender-Abo") }, Modifier.testTag("calendarFeedShare")) {
                             Icon(Icons.Filled.Share, null)
                             Spacer(Modifier.width(Space.xs))
                             Text("Teilen")
