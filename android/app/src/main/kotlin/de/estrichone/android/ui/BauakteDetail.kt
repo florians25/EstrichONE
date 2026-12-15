@@ -255,9 +255,10 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
         }
     }, actions = {
         // Offline: Die Bauakte liegt auf dem Gerät; das Symbol zeigt den Stand der Dokumente, Antippen die Einzelheiten.
-        if (tablet) {
-            TextButton(onClick = { setOnSite(!onSite) }, modifier = Modifier.heightIn(min = 48.dp).testTag("bauakteOnSiteToggle")) {
-                Text(if (onSite) "Alle Details" else "Vor Ort")
+        // Vollständige Bauakte auf dem Tablet: zurück zur Ansicht „Vor Ort“ („Alle Details“ steht in der Ansicht selbst).
+        if (tablet && !onSite) {
+            TextButton(onClick = { setOnSite(true) }, modifier = Modifier.heightIn(min = 48.dp).testTag("bauakteOnSiteToggle")) {
+                Text("Vor Ort")
             }
         }
         if (!viewOnly) OfflineAvailability(b.id)
