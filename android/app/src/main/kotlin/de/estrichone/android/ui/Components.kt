@@ -91,6 +91,10 @@ object Live {
     @Volatile
     var holdsMessages = false
 
+    /** Tablet: „Bauakte vor Ort“ als Vorgabe, solange nichts gewählt ist (Screenshots schalten es für die übrigen Szenen ab). */
+    @Volatile
+    var onSiteDefault = true
+
     /** Uhrzeit für „Jetzt“/„in 2 Std.“ auf Heute. */
     fun clock(): java.time.LocalTime = fixedTime ?: java.time.LocalTime.now(de.estrichone.core.Dates.zone)
 }

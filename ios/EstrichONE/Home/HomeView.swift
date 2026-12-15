@@ -601,18 +601,9 @@ struct HomeView: View {
 
     /// Ankunft bzw. Abschluss: Eintrag im Bautagebuch anlegen (zuerst auf dem Gerät) und die Uhrzeit für „Heute“ merken.
     private func log(_ proposal: VisitProposal) async {
-        guard let service = model.active?.service, let store = model.active?.sync?.store else { return }
-        do throws(SiteRecordError) {
-            try await service.addDiaryEntry(NewDiaryEntry(day: CalendarDay.string(proposal.time), text: proposal.text), to: proposal.bauakteId)
-        } catch {
-            toast = .error(error.message)
-            return
-        }
-        let visitStore = SiteVisitStore(store: store)
-        visits[proposal.bauakteId] = proposal.isArrival ? await visitStore.markArrived(proposal.bauakteId, at: proposal.time)
-                                                        : await visitStore.markFinished(proposal.bauakteId, at: proposal.time)
-        model.active?.sync?.localChangeMade()
-        toast = "Im Bautagebuch festgehalten"
+        let result = await SiteVisitRecorder.record(proposal, model: model)
+        if let visit = result.visit { visits[proposal.bauakteId] = visit }
+        if let banner = result.banner { toast = banner }
     }
 
     // MARK: Hinweise, Planung

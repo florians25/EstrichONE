@@ -78,6 +78,21 @@ struct BauakteDetailView: View {
     @State private var permissions: Set<String> = []
     /// Blatt „Per E-Mail senden“ (Recht „E-Mails an Kunden senden“, nur online).
     @State private var mailing: CustomerMailTarget?
+    /// iPad quer und breite Fenster: „Bauakte vor Ort“ statt der vollständigen Bauakte (Wahl bleibt gemerkt).
+    @AppStorage("bauakte.vorOrt") private var prefersOnSite = true
+    /// Breite Darstellung aktiv (für den Umschalter „Vor Ort“ in der Leiste).
+    @State private var isWide = false
+    /// Arbeitsbeginn und Abschluss von heute (auf dem Gerät gemerkt) und die Rückfrage vor dem Festhalten.
+    @State private var visit = SiteVisit(day: "")
+    @State private var visitProposal: VisitProposal?
+
+    /// „Bauakte vor Ort“ zeigen? Im Screenshot-Modus nur in der Szene „bauakte-vor-ort“, damit die übrigen Szenen gleich bleiben.
+    private var showsOnSite: Bool {
+        // Nur auf dem iPad; das iPhone quer behält die bisherige Bauakte.
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return false }
+        if let shotScene { return shotScene == "bauakte-vor-ort" }
+        return prefersOnSite
+    }
 
     /// Materialbedarf: Modul „Bestellungen“ und Recht; in einer stornierten Bauakte nur Ansicht.
     private var material: MaterialAccess {
@@ -94,17 +109,32 @@ struct BauakteDetailView: View {
             if let content {
                 GeometryReader { proxy in
                     if proxy.size.width >= 780 {
-                        HStack(spacing: 0) {
-                            overview(content, wide: true)
-                                .frame(width: min(460, proxy.size.width * 0.46))
-                            Divider()
-                            BauakteAreaView(area: wideArea, content: content, schema: schema, lists: lists, embedded: true) { await reload() }
-                                .id(wideArea)
+                        Group {
+                            if showsOnSite {
+                                // Tablet vor Ort: Arbeitsschritte, Information, Bearbeitung, Dokumentieren; „Alle Details“ führt zurück.
+                                BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), visit: visit,
+                                                  chatOn: model.active?.sync?.chat?.isAvailable == true, showsMaterial: material.canSee,
+                                                  width: proxy.size.width) { onSite($0) }
+                            } else {
+                                HStack(spacing: 0) {
+                                    overview(content, wide: true)
+                                        .frame(width: min(460, proxy.size.width * 0.46))
+                                    Divider()
+                                    BauakteAreaView(area: wideArea, content: content, schema: schema, lists: lists, embedded: true) { await reload() }
+                                        .id(wideArea)
+                                }
+                            }
                         }
-                        .onAppear { applyInitialArea(wide: true) }
+                        .onAppear {
+                            isWide = true
+                            applyInitialArea(wide: !showsOnSite)
+                        }
                     } else {
                         overview(content, wide: false)
-                            .onAppear { applyInitialArea(wide: false) }
+                            .onAppear {
+                                isWide = false
+                                applyInitialArea(wide: false)
+                            }
                     }
                 }
                 .bauakteActions(content.bauakte, customerName: content.customer?.name, schema: schema, lists: lists, action: $action) { message in
@@ -158,6 +188,14 @@ struct BauakteDetailView: View {
                         }
                     }
                     ToolbarItem(placement: .primaryAction) { moreMenu(content.bauakte) }
+                    // Breite Darstellung mit vollständiger Bauakte: zurück zur Ansicht „Vor Ort“.
+                    if isWide && !showsOnSite {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { prefersOnSite = true } label: { Label("Vor Ort", systemImage: "square.grid.3x1.below.line.grid.1x2") }
+                                .accessibilityHint("Große Knöpfe für Arbeitsschritte, offene Punkte und Dokumentieren")
+                                .accessibilityIdentifier("bauakteOnSiteToggle")
+                        }
+                    }
                 }
                 .sheet(isPresented: $capturing) {
                     BauakteCaptureSheet(bauakte: content.bauakte, pick: { startCapture($0) }) { capturing = false }
@@ -174,6 +212,16 @@ struct BauakteDetailView: View {
                 }
                 // Eigener Auslöser: Die Module kommen nach dem Start vom Server und können beim ersten Laden noch fehlen.
                 .task(id: "\(bauakteId.uuidString)|\(modules.lexwareOn)") { await loadLexware() }
+                .confirmationDialog(visitProposal?.title ?? "", isPresented: Binding(get: { visitProposal != nil }, set: { if !$0 { visitProposal = nil } }),
+                                    titleVisibility: .visible, presenting: visitProposal) { proposal in
+                    Button("Im Bautagebuch festhalten") { Task { await recordVisit(proposal, thenReport: false) } }
+                        .accessibilityIdentifier("confirmOnSiteVisitButton")
+                    // Beim Abschluss gleich den Tagesbericht schreiben, wenn heute noch keiner erfasst ist.
+                    if !proposal.isArrival, modules.isOn(AppModules.diary), !hasReportToday(content) {
+                        Button("Festhalten und Tagesbericht schreiben") { Task { await recordVisit(proposal, thenReport: true) } }
+                    }
+                    Button("Abbrechen", role: .cancel) {}
+                }
                 .alert("Bauakte stornieren?", isPresented: $cancelling) {
                     TextField("Grund (Pflicht)", text: $cancelReason)
                         .accessibilityIdentifier("cancelReasonField")
@@ -1275,6 +1323,53 @@ struct BauakteDetailView: View {
         .accessibilityIdentifier("bauakteMoreMenu")
     }
 
+    // MARK: Bauakte vor Ort
+
+    /// Befehle der Ansicht „Bauakte vor Ort“ mit den bestehenden Editoren, Bereichen und Blättern ausführen.
+    private func onSite(_ command: BauakteOnSiteCommand) {
+        switch command {
+        case .capture(let item): action = item
+        case .captureSheet: capturing = true
+        case .area(let target): area = target
+        case .arrival: proposeVisit(arrival: true)
+        case .finish: proposeVisit(arrival: false)
+        case .chat: openChat()
+        case .preview(let file):
+            if file.isVideo { playing = file } else { viewing = file }
+        case .allDetails: prefersOnSite = false
+        }
+    }
+
+    /// Heute schon ein Tagesbericht im Bautagebuch (mehr als die Vermerke zu Ankunft und Abschluss)?
+    private func hasReportToday(_ content: BauakteContent) -> Bool {
+        let today = CalendarDay.string(.now)
+        let texts: [String] = content.diary.filter { $0.day == today }.map(\.text)
+        return OnSiteBoard.hasReport(OnSiteBoard.Input(today: today, todayDiaryTexts: texts))
+    }
+
+    /// Rückfrage vor dem Festhalten von Arbeitsbeginn bzw. Abschluss (wie auf „Heute“).
+    private func proposeVisit(arrival: Bool) {
+        guard let bauakte = content?.bauakte else { return }
+        if model.active?.sync?.isReadOnly == true {
+            toast = .warning("Nur Ansicht: Erfassen ist gerade gesperrt.")
+            return
+        }
+        let time = Date.now
+        let text = arrival ? SiteVisitLog.arrivalText(at: time) : SiteVisitLog.finishText(at: time, arrivedAt: visit.arrivedAt)
+        visitProposal = VisitProposal(bauakteId: bauakte.id, siteTitle: bauakte.title, isArrival: arrival, time: time, text: text)
+    }
+
+    private func recordVisit(_ proposal: VisitProposal, thenReport: Bool) async {
+        let result = await SiteVisitRecorder.record(proposal, model: model)
+        if let saved = result.visit { visit = saved }
+        if let banner = result.banner { toast = banner }
+        await reload()
+        if thenReport, result.visit != nil {
+            try? await Task.sleep(for: .milliseconds(450))
+            action = .diary
+        }
+    }
+
     /// Aus dem Blatt „Erfassen“: erst schließen, dann Kamera bzw. Formular öffnen.
     private func startCapture(_ item: BauakteAction) {
         capturing = false
@@ -1332,6 +1427,9 @@ struct BauakteDetailView: View {
             mailing = CustomerMailTarget(attachment: "report:bauakte")
         }
         let fresh = await BauakteContent.load(bauakteId, model: model)
+        if let store = model.active?.sync?.store {
+            visit = await SiteVisitStore(store: store).visit(of: bauakteId, day: CalendarDay.string(.now))
+        }
         // Ein vorübergehender Lesefehler (etwa während die Synchronisation schreibt) blendet die geöffnete Bauakte nicht
         // aus: Sonst verschwänden mit ihr die darüber geöffnete Kamera und alle Formulare, die Kamera schlösse sofort.
         if fresh != nil || content == nil {

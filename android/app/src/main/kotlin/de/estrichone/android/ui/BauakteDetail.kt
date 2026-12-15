@@ -239,18 +239,27 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     LaunchedEffect(id, modules.lexwareOn, permissions, lexwareReloads) {
         lexware = if (Lexware.visible(modules, permissions)) runCatching { withContext(Dispatchers.IO) { session.api.bauakteLexware(id) } }.getOrNull() else null
     }
+    // Tablet quer: „Bauakte vor Ort“ (Arbeitsschritte, drei Spalten); „Alle Details“ zeigt die vollständige Bauakte. Telefone unverändert.
+    val tablet = onSiteAvailable()
+    val (onSitePreferred, setOnSite) = rememberOnSitePreference(session)
+    val onSite = tablet && onSitePreferred
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Titel oben erst nach dem Kopf; „Erfassen“ klappt beim Scrollen nach unten auf das Symbol ein.
     val scrolled by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     // Titelleiste nie leer: oben die Nummer, nach dem Scrollen das Bauvorhaben mit der Nummer darunter.
     ScreenScaffold(if (scrolled) b.title else b.numberText, showBack = showBack, subtitle = if (scrolled) b.numberText else null, floating = {
-        if (!viewOnly) {
+        if (!viewOnly && !onSite) {
             ExtendedFloatingActionButton(onClick = { nav.captureOpenFor = id }, expanded = fabExpanded,
                 icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Erfassen") }, modifier = Modifier.testTag("bauakteCapture"))
         }
     }, actions = {
         // Offline: Die Bauakte liegt auf dem Gerät; das Symbol zeigt den Stand der Dokumente, Antippen die Einzelheiten.
+        if (tablet) {
+            TextButton(onClick = { setOnSite(!onSite) }, modifier = Modifier.heightIn(min = 48.dp).testTag("bauakteOnSiteToggle")) {
+                Text(if (onSite) "Alle Details" else "Vor Ort")
+            }
+        }
         if (!viewOnly) OfflineAvailability(b.id)
         IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Weitere Aktionen") }
         DropdownMenu(menu, { menu = false }) {
@@ -306,7 +315,11 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             }
         }
     }) { padding ->
-        androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly) {
+        if (onSite) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly) {
+                BauakteOnSite(b, session, viewOnly, padding) { setOnSite(false) }
+            }
+        } else androidx.compose.runtime.CompositionLocalProvider(LocalViewOnly provides viewOnly) {
         LazyColumn(state = listState, contentPadding = padding.content(), modifier = Modifier.readable().testTag("bauakteDetailList")) {
             if (viewOnly) {
                 item(key = "viewOnly") {

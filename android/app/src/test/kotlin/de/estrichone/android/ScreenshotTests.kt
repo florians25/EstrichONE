@@ -77,6 +77,8 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         de.estrichone.android.ui.Live.polling = false
         // Heute: „Jetzt“ beim ersten Einsatz wie auf iOS (9:41).
         de.estrichone.android.ui.Live.fixedTime = java.time.LocalTime.of(9, 41)
+        // Tablet: die übrigen Szenen zeigen die vollständige Bauakte; „bauakte-vor-ort“ schaltet die Ansicht vor Ort ein.
+        de.estrichone.android.ui.Live.onSiteDefault = false
     }
 
     private fun demo(): AppModel {
@@ -285,6 +287,22 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     fun bauakte() = main("bauakte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH)))
 
     /** Baustellenbedingungen der Bauakte: Bezeichnung über Wert, lange Hinweise linksbündig umbrochen. */
+    /** Tablet quer: Bauakte vor Ort (Arbeitsschritte, Information, Bearbeitung, Dokumentieren), Arbeitsbeginn heute schon gemerkt. */
+    @Test
+    fun bauakteVorOrt() {
+        org.junit.Assume.assumeTrue(device == "tablet")
+        scene("bauakte-vor-ort", Tab.Bauakten, { model ->
+            de.estrichone.android.ui.Live.onSiteDefault = true
+            val session = model.session.value!!
+            val today = java.time.LocalDate.now(de.estrichone.core.Dates.zone).toString()
+            val jobs = kotlinx.coroutines.runBlocking { session.weekPlan() }?.assignments.orEmpty()
+                .filter { it.day == today && it.bauakteId.equals(DemoData.EFH, ignoreCase = true) }
+            (jobs.map { it.id } + "bauakte-${DemoData.EFH.lowercase()}").forEach {
+                de.estrichone.core.SiteVisit.save(session.store.backend, it, today, de.estrichone.core.SiteVisit(arrived = "07:05"))
+            }
+        }) { listOf(Route.Bauakte(DemoData.EFH)) }
+    }
+
     @Test
     fun bauakteBedingungen() = scene("bauakte-bedingungen", Tab.Bauakten, {}, act = {
         compose.onNodeWithTag("bauakteDetailList").performScrollToKey("conditions")
