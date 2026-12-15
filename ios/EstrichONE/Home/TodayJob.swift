@@ -111,8 +111,6 @@ struct TodayJobMenu: View {
     var canCapture = true
     var chatAvailable = true
     var requestsMaterial = false
-    /// Neuester Tagesbericht der Baustelle mit „Noch zu tun“ (Übergabe an diesen Einsatz).
-    var openTasks: DiaryEntry?
     let perform: (TodayJobAction) -> Void
 
     var body: some View {
@@ -363,6 +361,8 @@ struct TodayJobDetails: View {
     /// Heute festgehaltene Ankunft und Abschluss; `nil` blendet die beiden Schaltflächen aus (z. B. ohne Bautagebuch).
     var visit: SiteVisit?
     var requestsMaterial = false
+    /// Neuester Tagesbericht der Baustelle mit „Noch zu tun“ (Übergabe an diesen Einsatz).
+    var openTasks: DiaryEntry?
     let perform: (TodayJobAction) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
