@@ -32,7 +32,7 @@ public sealed class CalendarTests(PostgresFixture postgres) : IAsyncLifetime
         client.GetFromJsonAsync<List<CalendarOccurrence>>($"/api/v1/calendar/events?from={from}&to={to}", TestJson.Options, Ct)!;
 
     [Fact]
-    public async Task Calendars_SharedSeededAndPersonalCreatedOnFirstUse_PersonalIsPrivate()
+    public async Task Calendars_SharedSeededAndPersonalCreatedOnFirstUse_PersonalVisibleToAllReadOnly()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         using var worker = await _factory.CreateClientAsAsync("lukas", StandardRoles.SiteWorkerId);
@@ -41,16 +41,21 @@ public sealed class CalendarTests(PostgresFixture postgres) : IAsyncLifetime
         calendars.Where(c => c.Kind == CalendarKind.Shared).Select(c => c.Name).ShouldBe(["Firmenkalender", "Kundentermine"]);
         calendars.ShouldContain(c => c.Kind == CalendarKind.Personal && c.Name == "Mein Kalender" && c.CanEdit);
         calendars.Where(c => c.Kind == CalendarKind.Shared).ShouldAllBe(c => c.CanEdit);
-        var personal = calendars.Single(c => c.Kind == CalendarKind.Personal);
+        var personal = calendars.Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);
 
         var workerCalendars = (await worker.GetFromJsonAsync<List<CalendarResponse>>("/api/v1/calendar/calendars", TestJson.Options, Ct))!;
-        workerCalendars.ShouldNotContain(c => c.Id == personal.Id);
+        // Persönliche Kalender sehen alle (nur lesen, zunächst ausgeblendet); privat ist nur, wer es ausdrücklich wählt.
+        var colleague = workerCalendars.Single(c => c.Id == personal.Id);
+        colleague.Access.ShouldBe(CalendarAccess.Read);
+        colleague.CanEdit.ShouldBeFalse();
+        colleague.Hidden.ShouldBeTrue();
+        colleague.IsPrivate.ShouldBeFalse();
         workerCalendars.Where(c => c.Kind == CalendarKind.Shared).ShouldAllBe(c => !c.CanEdit);
 
         // Ein Monteur legt keinen gemeinsamen Kalender an, aber Termine im eigenen.
         using var shared = await worker.PutAsJsonAsync($"/api/v1/calendar/calendars/{Guid.CreateVersion7()}", new { name = "Baustelle", color = "#AA0808" }, Ct);
         shared.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        var own = workerCalendars.Single(c => c.Kind == CalendarKind.Personal);
+        var own = workerCalendars.Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);
         await SendAsync<CalendarEventDetail>(worker, HttpMethod.Put, $"/api/v1/calendar/events/{Guid.CreateVersion7()}", new
         {
             calendarId = own.Id, title = "Zahnarzt", kind = "private", allDay = false, start = "2026-11-04T15:00:00", end = "2026-11-04T16:00:00",
@@ -61,7 +66,7 @@ public sealed class CalendarTests(PostgresFixture postgres) : IAsyncLifetime
         }, Ct);
         foreign.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
-        (await EventsAsync(office, "2026-11-01", "2026-11-30")).ShouldNotContain(o => o.Title == "Zahnarzt");
+        (await EventsAsync(office, "2026-11-01", "2026-11-30")).ShouldHaveSingleItem().CanEdit.ShouldBeFalse();
         (await EventsAsync(worker, "2026-11-01", "2026-11-30")).ShouldHaveSingleItem().Title.ShouldBe("Zahnarzt");
     }
 
@@ -142,7 +147,7 @@ public sealed class CalendarTests(PostgresFixture postgres) : IAsyncLifetime
         var bauakte = (await created.Content.ReadFromJsonAsync<BauakteDetail>(TestJson.Options, Ct))!.Id;
 
         var personal = (await office.GetFromJsonAsync<List<CalendarResponse>>("/api/v1/calendar/calendars", TestJson.Options, Ct))!
-            .Single(c => c.Kind == CalendarKind.Personal);
+            .Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);
         await SendAsync<CalendarEventDetail>(office, HttpMethod.Put, $"/api/v1/calendar/events/{Guid.CreateVersion7()}", new
         {
             calendarId = personal.Id, title = "Staplerschulung", kind = "training", allDay = false, start = "2026-11-04T08:00:00", end = "2026-11-04T12:00:00",

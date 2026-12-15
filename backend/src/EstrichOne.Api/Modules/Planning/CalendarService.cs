@@ -22,7 +22,8 @@ public sealed record CalendarOccurrence(
     CalendarEventKind Kind, string? Color, Guid CalendarId, string CalendarName, string CalendarColor, bool IsRecurring, bool CanEdit,
     IReadOnlyList<PersonRef> Participants, IReadOnlyList<CrewRef> Crews, IReadOnlyList<PersonRef> People,
     Guid? BauakteId, string? BauakteNumber, string? BauakteTitle, long Version,
-    AttendeeResponse? MyResponse = null, int ExternalAttendeeCount = 0, IReadOnlyList<int>? ReminderMinutes = null);
+    AttendeeResponse? MyResponse = null, int ExternalAttendeeCount = 0, IReadOnlyList<int>? ReminderMinutes = null,
+    Guid? CategoryId = null, string? CategoryName = null, string? CategoryColor = null);
 
 /// <summary>Rechte des Benutzers im Kalender (einmal je Anfrage ermittelt).</summary>
 /// <param name="Read">„Kalender nutzen“ (oder bei älteren Rollen „Planung sehen“).</param>
@@ -90,8 +91,8 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
     public void Reset() => _shares = null;
 
     /// <summary>
-    /// Zugriff auf einen Kalender. Persönlich: Besitzer verwaltet, sonst nur Freigaben (auch Administratoren sehen fremde
-    /// persönliche Kalender nicht). Gemeinsam, Kolonne, Ressource: „Kalender verwalten“ verwaltet; sonst lesen alle mit
+    /// Zugriff auf einen Kalender. Persönlich: Besitzer verwaltet; alle mit „Kalender nutzen“ lesen, Freigaben heben an.
+    /// Privat (<see cref="Calendar.IsPrivate"/>): ausschließlich der Besitzer, auch Administratoren und Freigaben nicht. Gemeinsam, Kolonne, Ressource: „Kalender verwalten“ verwaltet; sonst lesen alle mit
     /// „Kalender nutzen“ (außer bei <see cref="Calendar.Restricted"/>), bearbeiten mit „Gemeinsame Termine bearbeiten“;
     /// Mitglieder einer Kolonne sehen deren Kalender immer; Freigaben heben den Zugriff an.
     /// </summary>
@@ -104,7 +105,17 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
             .Select(s => s.Access).DefaultIfEmpty(CalendarAccess.None).Max();
         if (calendar.Kind == CalendarKind.Personal)
         {
-            return calendar.OwnerUserId == rights.UserId && rights.UserId != Guid.Empty ? CalendarAccess.Manage : shared;
+            if (calendar.OwnerUserId == rights.UserId && rights.UserId != Guid.Empty)
+            {
+                return CalendarAccess.Manage;
+            }
+
+            if (calendar.IsPrivate)
+            {
+                return CalendarAccess.None;
+            }
+
+            return (CalendarAccess)Math.Max((int)(rights.Read ? CalendarAccess.Read : CalendarAccess.None), (int)shared);
         }
 
         if (rights.Admin)
@@ -238,6 +249,7 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
         var responses = invited.Count == 0 ? new Dictionary<Guid, AttendeeResponse>()
             : await db.Set<CalendarEventResponse>().AsNoTracking().Where(r => r.UserId == userId && invited.Contains(r.EventId))
                 .ToDictionaryAsync(r => r.EventId, r => r.Status, cancellationToken);
+        var categories = await db.Set<CalendarCategory>().AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
         var colors = userId == Guid.Empty ? new Dictionary<string, string?>()
             : await db.Set<CalendarUserSetting>().AsNoTracking().Where(s => s.UserId == userId && s.Color != null)
                 .ToDictionaryAsync(s => s.Key, s => s.Color, cancellationToken);
@@ -255,12 +267,19 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
             (string? Number, string Title)? bauakte = e.BauakteId is { } bid && visible.TryGetValue(bid, out var b) ? b : null;
             AttendeeResponse? mine = e.ParticipantUserIds.Contains(userId) ? responses.GetValueOrDefault(e.Id, AttendeeResponse.NeedsAction) : null;
             var color = colors.GetValueOrDefault(calendar.Id.ToString()) ?? calendar.Color;
+            var category = e.CategoryId is { } cid ? categories.GetValueOrDefault(cid) : null;
+            // Nur für die Konfliktprüfung (all): Termine aus Kalendern, die der Benutzer nicht sieht (z. B. privat), ohne Inhalte.
+            var hiddenContent = access[calendar.Id] == CalendarAccess.None && !e.ParticipantUserIds.Contains(userId) && !e.CrewIds.Any(rights.CrewIds.Contains);
             foreach (var start in e.Occurrences(from, to))
             {
-                result.Add(new CalendarOccurrence(e.Id, e.IsRecurring ? DateOnly.FromDateTime(start) : null, start, start + e.Duration, e.AllDay,
-                    e.Title, e.Location, e.Description, e.Kind, e.Color, calendar.Id, calendar.Name, color, e.IsRecurring, canEdit,
-                    participants, crewRefs, people, e.BauakteId, bauakte?.Number, bauakte?.Title, e.Version, mine, e.ExternalAttendees.Count,
-                    e.ReminderMinutes));
+                result.Add(hiddenContent
+                    ? new CalendarOccurrence(e.Id, e.IsRecurring ? DateOnly.FromDateTime(start) : null, start, start + e.Duration, e.AllDay,
+                        "Belegt", null, null, CalendarEventKind.Other, null, Guid.Empty, string.Empty, CalendarService.DefaultPersonalColor, e.IsRecurring, false,
+                        [], [], people, null, null, null, 0)
+                    : new CalendarOccurrence(e.Id, e.IsRecurring ? DateOnly.FromDateTime(start) : null, start, start + e.Duration, e.AllDay,
+                        e.Title, e.Location, e.Description, e.Kind, e.Color, calendar.Id, calendar.Name, color, e.IsRecurring, canEdit,
+                        participants, crewRefs, people, e.BauakteId, bauakte?.Number, bauakte?.Title, e.Version, mine, e.ExternalAttendees.Count,
+                        e.ReminderMinutes, category?.Id, category?.Name, category?.Color));
             }
         }
 

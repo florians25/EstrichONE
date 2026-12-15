@@ -156,7 +156,9 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
 
                 if (busy.FirstOrDefault(o => o.Start < dayEnd && dayStart < o.End && o.People.Any(p => p.Id == person)) is { } appointment)
                 {
-                    var text = $"{Name(person)} hat zur selben Zeit den Termin „{appointment.Title}“.";
+                    var text = appointment.CalendarId == Guid.Empty
+                        ? $"{Name(person)} hat zur selben Zeit einen privaten Termin."
+                        : $"{Name(person)} hat zur selben Zeit den Termin „{appointment.Title}“.";
                     warnings.Add(text);
                     conflicts.Add(new StaffingConflict(person, "appointment", text));
                 }

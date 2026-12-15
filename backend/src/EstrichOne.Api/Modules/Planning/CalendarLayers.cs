@@ -141,7 +141,21 @@ internal static partial class CalendarEndpoints
             key = $"layer:{key}";
         }
 
-        if (key is not (PlanningKey or AbsencesKey))
+        if (key.StartsWith(CalendarCategoryEndpoints.PreferencePrefix, StringComparison.Ordinal))
+        {
+            var categoryId = Guid.TryParse(key[CalendarCategoryEndpoints.PreferencePrefix.Length..], out var cid) ? cid : Guid.Empty;
+            if (!await db.Set<CalendarCategory>().AnyAsync(c => c.Id == categoryId, cancellationToken))
+            {
+                return NotFound("Kategorie nicht gefunden");
+            }
+
+            key = CalendarCategoryEndpoints.PreferencePrefix + categoryId;
+            if (request.Color is not null || request.Filter is not null || request.ColorBy is not null)
+            {
+                return Validation("Kategorien lassen sich nur ein- und ausblenden.");
+            }
+        }
+        else if (key is not (PlanningKey or AbsencesKey))
         {
             var calendar = Guid.TryParse(key, out var id) ? await db.Set<Calendar>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken) : null;
             if (calendar is null || await service.AccessAsync(calendar, cancellationToken) == CalendarAccess.None)
@@ -263,6 +277,11 @@ internal static partial class CalendarEndpoints
             || roleIds.Any(r => !roleNames.ContainsKey(r)))
         {
             return Validation("Unbekannte Benutzer, Rollen oder Kolonnen.");
+        }
+
+        if (calendar.IsPrivate && entries.Count > 0)
+        {
+            return Validation("Ein privater Kalender lässt sich nicht freigeben. Stellen Sie ihn zuerst auf „für alle sichtbar“.");
         }
 
         if (calendar.Kind == CalendarKind.Personal && userIds.Contains(calendar.OwnerUserId ?? Guid.Empty))

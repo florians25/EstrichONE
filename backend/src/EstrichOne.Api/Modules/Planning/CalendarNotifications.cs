@@ -43,40 +43,37 @@ public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser c
 
     public static string Link(CalendarEvent item) => $"/kalender?datum={item.Start:yyyy-MM-dd}&termin={item.Id}";
 
-    /// <summary>Wer offene Kalender neu laden soll: bei persönlichen Kalendern nur Beteiligte, sonst alle verbundenen.</summary>
+    /// <summary>
+    /// Wer offene Kalender neu laden soll: bei privaten Kalendern nur der Besitzer und eingeladene Teilnehmer bzw. Mitglieder
+    /// eingeladener Kolonnen (nie andere), sonst alle verbundenen (nur IDs, keine Inhalte).
+    /// </summary>
     private async Task<List<Guid>?> AudienceAsync(Calendar calendar, CalendarEvent? item, CancellationToken cancellationToken)
     {
-        if (calendar.Kind != CalendarKind.Personal)
+        if (!calendar.IsPrivate)
         {
             return null;
         }
 
-        var shares = await db.Set<CalendarShare>().AsNoTracking().Where(s => s.CalendarId == calendar.Id).ToListAsync(cancellationToken);
-        if (shares.Any(s => s.PrincipalType != CalendarPrincipalType.User))
-        {
-            return null;
-        }
-
-        var result = shares.Select(s => s.PrincipalId).Append(calendar.OwnerUserId ?? Guid.Empty).ToList();
+        var result = new List<Guid> { calendar.OwnerUserId ?? Guid.Empty };
         if (item is not null)
         {
             result.AddRange(item.ParticipantUserIds);
             if (item.CrewIds.Count > 0)
             {
-                return null;
+                var crewIds = item.CrewIds.ToList();
+                var crews = await db.Set<Crew>().AsNoTracking().Where(c => crewIds.Contains(c.Id)).ToListAsync(cancellationToken);
+                result.AddRange(crews.SelectMany(c => c.MemberUserIds));
             }
         }
 
-        return result;
+        return result.Distinct().ToList();
     }
 
     public void Publish(CalendarEvent item, Calendar calendar)
     {
-        // Ohne Datenbankzugriff: Freigaben sind bei persönlichen Kalendern selten, dann an alle (nur IDs, keine Inhalte).
+        // Private Kalender: nur Besitzer und Teilnehmer (Kolonnen ohne Datenbankzugriff: Besitzer und Teilnehmer genügen).
         hub.Publish(new CalendarChange("event", calendar.Id, item.Id),
-            calendar.Kind == CalendarKind.Personal && item.CrewIds.Count == 0 && !db.Set<CalendarShare>().AsNoTracking().Any(s => s.CalendarId == calendar.Id)
-                ? item.ParticipantUserIds.Append(calendar.OwnerUserId ?? Guid.Empty).ToList()
-                : null);
+            calendar.IsPrivate ? item.ParticipantUserIds.Append(calendar.OwnerUserId ?? Guid.Empty).Distinct().ToList() : null);
     }
 
     /// <summary>Nach dem Speichern: Echtzeit, Einladungen und Verschiebungen; liefert einen Hinweis zum E-Mail-Versand.</summary>

@@ -1,4 +1,5 @@
 import Control from "sap/ui/core/Control";
+import type { $ControlSettings } from "sap/ui/core/Control";
 import type RenderManager from "sap/ui/core/RenderManager";
 import type { MetadataOptions } from "sap/ui/core/Element";
 
@@ -8,6 +9,10 @@ import type { MetadataOptions } from "sap/ui/core/Element";
  * @namespace estrichone.control
  */
 export default class Swatch extends Control {
+	constructor(settings?: { color?: string; shape?: string }) {
+		super(settings as $ControlSettings);
+	}
+
 	static readonly metadata: MetadataOptions = {
 		properties: {
 			color: { type: "string", defaultValue: "" },

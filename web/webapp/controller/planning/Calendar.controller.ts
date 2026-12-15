@@ -33,13 +33,14 @@ import { uuidv7 } from "../../util/ids";
 import { session } from "../../util/session";
 import { navTo } from "../../util/navigation";
 import { draftOf, openAssignment, planningLookups } from "../../util/assignmentDialog";
-import { askScope, calendarChanged, calendarKindText, calendars, openEventDialog } from "../../util/calendarDialog";
-import { assignmentMove, palette, planningColorModes, planningLegend, type PlanningColorBy } from "../../util/calendarColors";
+import { askScope, calendarCategories, calendarChanged, calendarKindText, calendars, openEventDialog } from "../../util/calendarDialog";
+import { assignmentMove, categoryVisible, eventColor, palette, planningColorModes, planningLegend, type PlanningColorBy } from "../../util/calendarColors";
+import { openCategoriesDialog } from "../../util/calendarCategoriesDialog";
 import ColorDots from "../../control/ColorDots";
 import { openFeedsDialog, openGoogleDialog, openImportDialog, openSharesDialog } from "../../util/calendarTools";
 import {
 	attendeeResponses, calendarEventKinds, localIso, parseLocal,
-	type CalendarLayer, type CalendarOccurrence, type CalendarOverlay, type CalendarOverlayItem, type CalendarResponse,
+	type CalendarCategory, type CalendarLayer, type CalendarOccurrence, type CalendarOverlay, type CalendarOverlayItem, type CalendarResponse,
 } from "../../util/planningModels";
 import { navQuery } from "../../util/planningModels";
 import type { CrewResponse, PlanningRange, ResourceResponse } from "../../util/models";
@@ -94,7 +95,7 @@ export default class Calendar extends BaseController {
 			mode: "woche", startDate: new Date(), title: "", gridTitle: "", gridDays: [], gridItems: [], busy: false, error: "", notice: "", appointments: [], agenda: [], calendars: [],
 			colorMode: prefs.colorMode === "kind" ? "kind" : "calendar", fullDay: prefs.fullDay === true,
 			sidebar: !Device.system.phone, query: "", searching: false, agendaEmpty: "",
-			colorModes: planningColorModes,
+			colorModes: planningColorModes, categories: [], canManageCategories: session.has("calendar.admin"),
 			legend: Object.values(calendarEventKinds).map((k) => ({ color: k.color, text: k.text })),
 			layers: {
 				planning: { available: false, visible: false, filter: "all", color: "#0B2D5B", filters: [], colorBy: "bauakte", canPlan: false, legend: [] },
@@ -349,6 +350,20 @@ export default class Calendar extends BaseController {
 			.then(() => undefined, () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
 	}
 
+	/** Kategorie ein- oder ausblenden (Filter): gilt für den Benutzer auf allen Geräten. */
+	onToggleCategory(e: Event): void {
+		const c = (e.getSource() as Control).getBindingContext("view")?.getObject() as CalendarCategory & { visible: boolean };
+		this.render();
+		const hidden = !c.visible;
+		this.prefQueue = this.prefQueue.then(() => put(`calendar/preferences/category:${c.id}`, { hidden }))
+			.then(() => undefined, () => { showToast("Die Einstellung konnte nicht gespeichert werden."); });
+	}
+
+	/** Kategorien pflegen (Name, Farbe, Reihenfolge, aktiv): mit „Kalender verwalten“. */
+	async onManageCategories(): Promise<void> {
+		if (await openCategoriesDialog()) await this.load();
+	}
+
 	onToggleLayer(e: Event): void {
 		const planning = (e.getSource() as Control).getId().endsWith("layerPlanning");
 		const visible = this.model().getProperty(planning ? "/layers/planning/visible" : "/layers/absences/visible") as boolean;
@@ -395,10 +410,11 @@ export default class Calendar extends BaseController {
 		m.setProperty("/busy", true);
 		m.setProperty("/error", "");
 		try {
-			const [all, occurrences, layers, lookups] = await Promise.all([
+			const [all, occurrences, layers, lookups, categoryList] = await Promise.all([
 				calendars(true), get<CalendarOccurrence[]>("calendar/events", { from, to }),
 				get<CalendarLayer[]>("calendar/layers").catch(() => [] as CalendarLayer[]),
 				planningLookups().catch(() => ({ crews: [] as CrewResponse[], resources: [] as ResourceResponse[] })),
+				calendarCategories(true),
 			]);
 			const planning = layers.find((l) => l.key === "planning" || l.key === "layer:planning");
 			const absences = layers.find((l) => l.key === "absences" || l.key === "layer:absences");
@@ -411,7 +427,9 @@ export default class Calendar extends BaseController {
 			this.resources = lookups.resources;
 			m.setProperty("/calendars", all.filter((c) => c.isActive).map((c) => ({
 				...c, visible: !c.hidden, displayColor: c.displayColor ?? c.color, kindText: calendarKindText(c),
+				tooltip: `${c.name} (${calendarKindText(c)})${c.isPrivate ? ", nur für Sie sichtbar" : ""}`,
 			})));
+			m.setProperty("/categories", categoryList.map((c) => ({ ...c, visible: !c.hidden })));
 			const filters = [
 				...(planning?.canSeeAll ? [{ key: "all", text: "Alle Einsätze" }] : []),
 				{ key: "mine", text: "Meine Einsätze" },
@@ -439,8 +457,9 @@ export default class Calendar extends BaseController {
 	}
 
 	private colorOf(o: CalendarOccurrence, calendarColor: string): string {
-		if (o.color) return o.color;
-		return this.model().getProperty("/colorMode") === "kind" ? calendarEventKinds[o.kind]?.color ?? calendarColor : calendarColor;
+		return this.model().getProperty("/colorMode") === "kind"
+			? eventColor(o, calendarColor, calendarEventKinds[o.kind]?.color ?? null)
+			: eventColor(o, calendarColor);
 	}
 
 	private appointmentOf(o: CalendarOccurrence, colors: Map<string, string>): Appointment {
@@ -451,7 +470,8 @@ export default class Calendar extends BaseController {
 			text: [o.location, o.people.length ? o.people.map((p) => p.name).join(", ") : null, o.bauakteTitle].filter(Boolean).join(", "),
 			start: parseLocal(o.start), end: parseLocal(o.end), color: this.colorOf(o, colors.get(o.calendarId) ?? o.calendarColor),
 			icon: o.isRecurring ? "sap-icon://repost" : kind?.icon ?? "",
-			tooltip: [o.title, o.calendarName, kind?.text, o.location, response ? `Ihre Antwort: ${response}` : null, o.description].filter(Boolean).join("\n"),
+			tooltip: [o.title, o.calendarName, o.categoryName ? `Kategorie: ${o.categoryName}` : null, kind?.text, o.location,
+				response ? `Ihre Antwort: ${response}` : null, o.description].filter(Boolean).join("\n"),
 			tentative: o.myResponse === "needsAction" || o.myResponse === "tentative",
 		};
 	}
@@ -472,8 +492,11 @@ export default class Calendar extends BaseController {
 		const list = m.getProperty("/calendars") as (CalendarResponse & { visible: boolean; displayColor: string })[];
 		const visible = new Set(list.filter((c) => c.visible).map((c) => c.id));
 		const colors = new Map(list.map((c) => [c.id, c.displayColor]));
+		const hiddenCategories = new Set(((m.getProperty("/categories") ?? []) as (CalendarCategory & { visible: boolean })[])
+			.filter((c) => !c.visible).map((c) => c.id));
+		const shown = (o: CalendarOccurrence) => visible.has(o.calendarId) && categoryVisible(o, hiddenCategories);
 		const appointments = [
-			...this.occurrences.filter((o) => visible.has(o.calendarId)).map((o) => this.appointmentOf(o, colors)),
+			...this.occurrences.filter(shown).map((o) => this.appointmentOf(o, colors)),
 			...this.overlay.map((i) => this.overlayAppointment(i)),
 		];
 		m.setProperty("/appointments", appointments);
@@ -485,7 +508,7 @@ export default class Calendar extends BaseController {
 			const count = mode === "tag" ? 1 : mode === "dreitage" ? 3 : mode === "arbeitswoche" ? 5 : 7;
 			const days = Array.from({ length: count }, (_, i) => parseDay(addDays(from, i)));
 			const items: GridItem[] = [
-				...this.occurrences.filter((o) => visible.has(o.calendarId)).map((o) => {
+				...this.occurrences.filter(shown).map((o) => {
 					const x = this.appointmentOf(o, colors);
 					return { key: x.key, title: x.title, text: x.text, start: x.start, end: x.end, color: x.color, allDay: o.allDay, tentative: x.tentative,
 						tooltip: x.tooltip, editable: o.canEdit };
@@ -776,8 +799,9 @@ export default class Calendar extends BaseController {
 		];
 		const result = await openForm<CalendarResponse>({
 			title: c ? "Kalender bearbeiten" : "Kalender hinzufügen", width: "32rem",
-			initial: c ? { ...c, crewId: c.crewId ?? "", resourceId: c.resourceId ?? "", restricted: !!c.restricted }
-				: { kind: "personal", color: palette[Math.floor(Math.random() * palette.length)].key, sortOrder: 0, crewId: "", resourceId: "", restricted: false },
+			initial: c ? { ...c, crewId: c.crewId ?? "", resourceId: c.resourceId ?? "", restricted: !!c.restricted, isPrivate: !!c.isPrivate }
+				: { kind: "personal", color: palette[Math.floor(Math.random() * palette.length)].key, sortOrder: 0, crewId: "", resourceId: "", restricted: false,
+					isPrivate: false },
 			fields: [
 				{ key: "name", label: "Name", required: true, maxLength: 100, placeholder: "z. B. Büro, Fahrzeuge, Termine Kunden" },
 				...(c ? [] : [{ key: "kind", label: "Art", type: "select" as const, required: true, options: kinds }]),
@@ -788,7 +812,9 @@ export default class Calendar extends BaseController {
 					help: "Nur bei Art Fahrzeug oder Gerät.",
 					validate: (v, all) => (all.kind ?? c?.kind) === "resource" && !v ? "Bitte ein Fahrzeug oder Gerät wählen." : null },
 				{ key: "color", label: "Farbe", type: "color", required: true, options: palette },
-				{ key: "restricted", label: "Nur für Freigegebene sichtbar", type: "switch", help: "Nicht bei persönlichen Kalendern; diese sehen ohnehin nur Freigegebene." },
+				{ key: "isPrivate", label: "Privat", type: "switch",
+					help: "Nur bei persönlichen Kalendern: Privat sehen nur Sie. Sonst ist der Kalender für alle sichtbar (lesen); bearbeiten nur Sie und Freigegebene." },
+				{ key: "restricted", label: "Nur für Freigegebene sichtbar", type: "switch", help: "Nur bei gemeinsamen Kalendern, Kolonnen und Fahrzeugen." },
 				{ key: "description", label: "Beschreibung", type: "textarea", rows: 2, maxLength: 500 },
 				{ key: "sortOrder", label: "Reihenfolge", type: "integer", min: 0, max: 999 },
 			],
@@ -808,7 +834,7 @@ export default class Calendar extends BaseController {
 				return put<CalendarResponse>(`calendar/calendars/${c?.id ?? uuidv7()}`, {
 					name: v.name, description: v.description || null, color: v.color, kind, sortOrder: v.sortOrder ?? 0, isActive: true,
 					crewId: kind === "crew" ? v.crewId || null : null, resourceId: kind === "resource" ? v.resourceId || null : null,
-					restricted: kind !== "personal" && v.restricted === true,
+					restricted: kind !== "personal" && v.restricted === true, isPrivate: kind === "personal" && v.isPrivate === true,
 				});
 			},
 		});

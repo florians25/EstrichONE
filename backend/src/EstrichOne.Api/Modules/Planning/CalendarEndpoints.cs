@@ -19,17 +19,20 @@ namespace EstrichOne.Api.Modules.Planning;
 /// <param name="OwnerName">Besitzer bei persönlichen Kalendern.</param>
 /// <param name="Restricted">Nur für Freigegebene sichtbar.</param>
 /// <param name="ShareCount">Anzahl der Freigaben.</param>
+/// <param name="IsPrivate">Privat: nur der Besitzer sieht den Kalender. Sonst sehen ihn alle (persönliche Kalender nur lesen).</param>
 public sealed record CalendarResponse(
     Guid Id, string Name, string? Description, string Color, CalendarKind Kind, Guid? OwnerUserId, int SortOrder, bool IsActive, bool CanEdit, long Version,
     CalendarAccess Access = CalendarAccess.Read, bool Hidden = false, string? DisplayColor = null, string? OwnerName = null, Guid? CrewId = null,
-    Guid? ResourceId = null, bool Restricted = false, int ShareCount = 0);
+    Guid? ResourceId = null, bool Restricted = false, int ShareCount = 0, bool IsPrivate = false);
 
 /// <param name="CrewId">Nur bei Art <c>crew</c>: die Kolonne.</param>
 /// <param name="ResourceId">Nur bei Art <c>resource</c>: Fahrzeug oder Gerät.</param>
 /// <param name="Restricted">Gemeinsame Kalender nur für Freigegebene sichtbar.</param>
+/// <param name="IsPrivate">Nur bei persönlichen Kalendern: privat, nur der Besitzer sieht ihn (Vorgabe: für alle sichtbar).</param>
 public sealed record SaveCalendarRequest(
     [property: Required, MaxLength(100)] string Name, [property: MaxLength(500)] string? Description, [property: Required, MaxLength(7)] string Color,
-    CalendarKind Kind = CalendarKind.Shared, int SortOrder = 0, bool IsActive = true, Guid? CrewId = null, Guid? ResourceId = null, bool Restricted = false);
+    CalendarKind Kind = CalendarKind.Shared, int SortOrder = 0, bool IsActive = true, Guid? CrewId = null, Guid? ResourceId = null, bool Restricted = false,
+    bool IsPrivate = false);
 
 /// <param name="Weekdays">Nur bei wöchentlich; leer = Wochentag des ersten Termins.</param>
 /// <param name="Until">Letzter möglicher Tag (einschließlich) oder leer.</param>
@@ -56,12 +59,14 @@ public enum CalendarEditScope
 /// <param name="ReminderMinutes">Erinnerungen in Minuten vor Beginn (Push an die Apps), höchstens fünf. Leer (null) = unverändert bzw. keine.</param>
 /// <param name="ExpectedVersion">Bekannte Version beim Ändern: weicht sie ab, antwortet der Server mit 409 VERSION_CONFLICT (parallel geändert).</param>
 /// <param name="SendInvitations">Einladung mit iCalendar-Anhang an die externen Teilnehmer senden (ausdrücklich, über das E-Mail-Konto der Firma).</param>
+/// <param name="CategoryId">Kategorie mit Farbe (leer: keine).</param>
 public sealed record SaveCalendarEventRequest(
     Guid CalendarId, [property: Required, MaxLength(200)] string Title, [property: MaxLength(300)] string? Location,
     [property: MaxLength(4000)] string? Description, CalendarEventKind Kind, [property: MaxLength(7)] string? Color, bool AllDay,
     DateTime Start, DateTime End, IReadOnlyList<Guid>? ParticipantUserIds = null, IReadOnlyList<Guid>? CrewIds = null, Guid? BauakteId = null,
     RecurrenceRule? Recurrence = null, Guid? SeriesId = null, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series,
-    IReadOnlyList<string>? ExternalAttendees = null, IReadOnlyList<int>? ReminderMinutes = null, long? ExpectedVersion = null, bool SendInvitations = false);
+    IReadOnlyList<string>? ExternalAttendees = null, IReadOnlyList<int>? ReminderMinutes = null, long? ExpectedVersion = null, bool SendInvitations = false,
+    Guid? CategoryId = null);
 
 /// <summary>Termin verschieben oder Dauer ändern (Ziehen im Kalender).</summary>
 public sealed record MoveCalendarEventRequest(DateTime Start, DateTime End, bool AllDay, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series,
@@ -80,7 +85,7 @@ public sealed record CalendarEventDetail(
     IReadOnlyList<CalendarAttendee>? Attendees = null, IReadOnlyList<string>? ExternalAttendees = null, IReadOnlyList<int>? ReminderMinutes = null,
     AttendeeResponse? MyResponse = null, PersonRef? CreatedBy = null, PersonRef? UpdatedBy = null, DateTimeOffset? UpdatedAt = null,
     string? CalendarName = null, string? CalendarColor = null, string? BauakteNumber = null, string? BauakteTitle = null, string? Notice = null,
-    string? ICalUid = null);
+    string? ICalUid = null, Guid? CategoryId = null, string? CategoryName = null, string? CategoryColor = null);
 
 public sealed record RespondCalendarEventRequest(AttendeeResponse Response, [property: MaxLength(300)] string? Comment = null);
 
@@ -147,6 +152,7 @@ internal static partial class CalendarEndpoints
             .WithSummary("Echtzeit (Server-Sent Events): Änderungen mit IDs, Herzschlag alle 20 s, Ende nach 15 min (Client verbindet neu)")
             .Produces(StatusCodes.Status200OK, contentType: "text/event-stream").RequirePermission(Permissions.CalendarRead);
 
+        CalendarCategoryEndpoints.Map(group);
         CalendarFeedEndpoints.Map(api, calendar);
         CalendarImportEndpoints.Map(calendar);
         GoogleCalendarEndpoints.Map(api, calendar);
@@ -154,7 +160,7 @@ internal static partial class CalendarEndpoints
 
     internal static CalendarResponse ToResponse(Calendar c, CalendarAccess access, CalendarUserSetting? setting = null, string? ownerName = null, int shareCount = 0) =>
         new(c.Id, c.Name, c.Description, c.Color, c.Kind, c.OwnerUserId, c.SortOrder, c.IsActive, access >= CalendarAccess.Edit, c.Version,
-            access, setting?.Hidden ?? false, setting?.Color ?? c.Color, ownerName, c.CrewId, c.ResourceId, c.Restricted, shareCount);
+            access, setting?.Hidden ?? false, setting?.Color ?? c.Color, ownerName, c.CrewId, c.ResourceId, c.Restricted, shareCount, c.IsPrivate);
 
     internal static RecurrenceRule RuleOf(CalendarEvent e) => new(e.Frequency, e.Interval, e.WeekdayList, e.Until, e.Count);
 
@@ -167,6 +173,9 @@ internal static partial class CalendarEndpoints
         var attendees = e.ParticipantUserIds.Select(id => new CalendarAttendee(id, names.GetValueOrDefault(id) ?? "Unbekannt",
                 responses.TryGetValue(id, out var r) ? r.Status : AttendeeResponse.NeedsAction, responses.GetValueOrDefault(id)?.RespondedAt))
             .OrderBy(a => a.Name, StringComparer.CurrentCulture).ToList();
+        var category = e.CategoryId is { } cid
+            ? await db.Set<CalendarCategory>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == cid, cancellationToken)
+            : null;
         var bauakte = e.BauakteId is { } bid
             ? await db.Set<Bauakte>().AsNoTracking().Where(b => b.Id == bid).Select(b => new { b.Number, b.Title }).SingleOrDefaultAsync(cancellationToken)
             : null;
@@ -175,7 +184,7 @@ internal static partial class CalendarEndpoints
         return new CalendarEventDetail(e.Id, e.CalendarId, e.Title, e.Location, e.Description, e.Kind, e.Color, e.AllDay, e.Start, e.End,
             e.ParticipantUserIds, e.CrewIds, e.BauakteId, RuleOf(e), e.ExceptionDates.Order().ToList(), e.SeriesId, access >= CalendarAccess.Edit,
             e.Version, attendees, e.ExternalAttendees, e.ReminderMinutes, mine, Person(e.CreatedByUserId), Person(e.UpdatedByUserId), e.UpdatedAt,
-            calendar.Name, calendar.Color, bauakte?.Number, bauakte?.Title, notice, e.ICalUid);
+            calendar.Name, calendar.Color, bauakte?.Number, bauakte?.Title, notice, e.ICalUid, category?.Id, category?.Name, category?.Color);
     }
 
     private static async Task<Ok<List<CalendarResponse>>> ListCalendarsAsync(CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken)
@@ -188,8 +197,18 @@ internal static partial class CalendarEndpoints
         var ids = calendars.Select(c => c.Calendar.Id).ToList();
         var shareCounts = await db.Set<CalendarShare>().AsNoTracking().Where(s => ids.Contains(s.CalendarId)).GroupBy(s => s.CalendarId)
             .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
-        return TypedResults.Ok(calendars.Select(c => ToResponse(c.Calendar, c.Access, settings.GetValueOrDefault(c.Calendar.Id.ToString()),
+        // Persönliche Kalender anderer sind für alle sichtbar, aber zunächst ausgeblendet (einblenden per Haken).
+        return TypedResults.Ok(calendars.Select(c => ToResponse(c.Calendar, c.Access,
+            settings.GetValueOrDefault(c.Calendar.Id.ToString()) ?? (c.Calendar.Kind == CalendarKind.Personal && c.Calendar.OwnerUserId != userId
+                ? ForeignDefault(userId, c.Calendar.Id) : null),
             c.Calendar.OwnerUserId is { } o ? names.GetValueOrDefault(o) : null, shareCounts.GetValueOrDefault(c.Calendar.Id))).ToList());
+    }
+
+    private static CalendarUserSetting ForeignDefault(Guid userId, Guid calendarId)
+    {
+        var setting = CalendarUserSetting.Create(userId, calendarId.ToString());
+        setting.Hidden = true;
+        return setting;
     }
 
     private static async Task<Results<Ok<CalendarResponse>, ProblemHttpResult>> SaveCalendarAsync(
@@ -227,12 +246,20 @@ internal static partial class CalendarEndpoints
             }
 
             calendar.Update(request.Name, request.Description, request.Color, request.SortOrder, request.IsActive);
+            calendar.SetPrivate(calendar.Kind == CalendarKind.Personal && request.IsPrivate);
+            if (calendar.IsPrivate && !created)
+            {
+                // Privat: bestehende Freigaben entfallen, niemand sonst sieht den Kalender.
+                await db.Set<CalendarShare>().Where(s => s.CalendarId == calendar.Id).ExecuteDeleteAsync(cancellationToken);
+                service.Reset();
+            }
+
             calendar.Link(created ? request.CrewId : request.CrewId ?? calendar.CrewId, created ? request.ResourceId : request.ResourceId ?? calendar.ResourceId,
                 request.Restricted);
             audit.Record(created ? "calendar.created" : "calendar.updated", service.UserId, "calendar", calendar.Id.ToString(),
                 new Dictionary<string, string?> { ["name"] = calendar.Name, ["kind"] = calendar.Kind.ToString() });
             await db.SaveChangesAsync(cancellationToken);
-            hub.Publish(new CalendarChange("calendar", calendar.Id), calendar.Kind == CalendarKind.Personal ? [service.UserId] : null);
+            hub.Publish(new CalendarChange("calendar", calendar.Id), calendar.IsPrivate ? [service.UserId] : null);
             return TypedResults.Ok(ToResponse(calendar, await service.AccessAsync(calendar, cancellationToken)));
         }
         catch (ArgumentException exception)
@@ -368,6 +395,11 @@ internal static partial class CalendarEndpoints
             return Validation("Unbekannte Teilnehmer oder Kolonnen.");
         }
 
+        if (request.CategoryId is { } categoryId && !await db.Set<CalendarCategory>().AnyAsync(c => c.Id == categoryId, cancellationToken))
+        {
+            return Validation("Die Kategorie gibt es nicht.");
+        }
+
         try
         {
             var item = await db.Set<CalendarEvent>().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
@@ -410,6 +442,7 @@ internal static partial class CalendarEndpoints
                 var rule = request.Scope == CalendarEditScope.Following ? request.Recurrence ?? RuleOf(series.Event) : new RecurrenceRule(RecurrenceFrequency.None);
                 item.Repeat(rule.Frequency, rule.Interval, rule.Weekdays ?? [], rule.Until, rule.Count);
                 item.Extras(request.ExternalAttendees ?? series.Event.ExternalAttendees, request.ReminderMinutes ?? series.Event.ReminderMinutes);
+                item.SetCategory(request.CategoryId);
                 item.ICalUid = series.Event.ICalUid is { } uid ? $"{uid}#{occurrence:yyyyMMdd}" : null;
             }
             else
@@ -440,6 +473,7 @@ internal static partial class CalendarEndpoints
                 var rule = request.Recurrence ?? new RecurrenceRule(RecurrenceFrequency.None);
                 item.Repeat(rule.Frequency, rule.Interval, rule.Weekdays ?? [], rule.Until, rule.Count);
                 item.Extras(request.ExternalAttendees ?? (created ? [] : item.ExternalAttendees), request.ReminderMinutes ?? (created ? [] : item.ReminderMinutes));
+                item.SetCategory(request.CategoryId);
             }
 
             item.UpdatedByUserId = service.UserId;
@@ -517,6 +551,7 @@ internal static partial class CalendarEndpoints
             copy.Update(item.CalendarId, item.Title, item.Location, item.Description, item.Kind, item.Color, request.AllDay, request.Start, request.End,
                 item.ParticipantUserIds, item.CrewIds, item.BauakteId);
             copy.Extras(item.ExternalAttendees, item.ReminderMinutes);
+            copy.SetCategory(item.CategoryId);
             copy.DetachFrom(item.Id);
             copy.UpdatedByUserId = service.UserId;
             if (request.Scope == CalendarEditScope.Occurrence)

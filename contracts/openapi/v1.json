@@ -14223,6 +14223,149 @@
         ]
       }
     },
+    "/api/v1/calendar/categories": {
+      "get": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Kategorien mit Farbe (aktive; mit all=true auch inaktive) und eigener Sichtbarkeit (Filter)",
+        "operationId": "ListCalendarCategories",
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarCategoryResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/categories/{id}": {
+      "put": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Kategorie anlegen oder ändern: Name, Farbe aus der Palette, Reihenfolge, aktiv",
+        "operationId": "SaveCalendarCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCalendarCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarCategoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Kalender"
+        ],
+        "summary": "Kategorie löschen; Termine behalten ihre Daten und verlieren nur die Kategorie",
+        "operationId": "DeleteCalendarCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/calendar/events/{id}/response": {
       "post": {
         "tags": [
@@ -42928,6 +43071,49 @@
           }
         }
       },
+      "CalendarCategoryResponse": {
+        "required": [
+          "id",
+          "name",
+          "color",
+          "sortOrder",
+          "isActive",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false
+          },
+          "usageCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          }
+        }
+      },
       "CalendarEditScope": {
         "enum": [
           "series",
@@ -43143,6 +43329,25 @@
             ]
           },
           "iCalUid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryColor": {
             "type": [
               "null",
               "string"
@@ -43606,6 +43811,25 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryColor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -43913,6 +44137,10 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "isPrivate": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -66019,6 +66247,32 @@
           }
         }
       },
+      "SaveCalendarCategoryRequest": {
+        "required": [
+          "name",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "color": {
+            "maxLength": 7,
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "SaveCalendarEventRequest": {
         "required": [
           "calendarId",
@@ -66159,6 +66413,13 @@
           "sendInvitations": {
             "type": "boolean",
             "default": false
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -66248,6 +66509,10 @@
             "format": "uuid"
           },
           "restricted": {
+            "type": "boolean",
+            "default": false
+          },
+          "isPrivate": {
             "type": "boolean",
             "default": false
           }

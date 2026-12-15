@@ -36,7 +36,7 @@ import type Control from "sap/ui/core/Control";
 import { del, get, post, problemMessage, put } from "./api";
 import { bauakteInput } from "./forms";
 import ColorDots from "../control/ColorDots";
-import { assignmentProblem, assignmentRequest, palette } from "./calendarColors";
+import { assignmentProblem, assignmentRequest, colorName, palette } from "./calendarColors";
 import { absenceKinds, assignmentKinds, offeredAssignmentKinds } from "./labels";
 import { uuidv7 } from "./ids";
 import { navTo } from "./navigation";
@@ -44,7 +44,8 @@ import { session } from "./session";
 import type { AssignmentKind, AssignmentView, CrewResponse, PlanningRange, ResourceResponse } from "./models";
 import {
 	attendeeResponses, calendarEventKinds, frequencies, localIso, parseLocal, reminderOptions, weekdayOf, weekdays,
-	type AttendeeResponse, type CalendarEditScope, type CalendarEventDetail, type CalendarEventKind, type CalendarResponse, type RecurrenceFrequency, type Weekday,
+	type AttendeeResponse, type CalendarCategory, type CalendarEditScope, type CalendarEventDetail, type CalendarEventKind, type CalendarResponse,
+	type RecurrenceFrequency, type Weekday,
 } from "./planningModels";
 
 export const calendarChanged = () => {
@@ -59,6 +60,15 @@ export function calendars(force = false): Promise<CalendarResponse[]> {
 		calendarCache.catch(() => { calendarCache = null; });
 	}
 	return calendarCache;
+}
+
+let categoryCache: Promise<CalendarCategory[]> | null = null;
+/** Kategorien mit Farbe (aktive; mit `all` auch inaktive, für die Pflege). */
+export function calendarCategories(force = false): Promise<CalendarCategory[]> {
+	if (force || !categoryCache) {
+		categoryCache = get<CalendarCategory[]>("calendar/categories").catch(() => [] as CalendarCategory[]);
+	}
+	return categoryCache;
 }
 
 /** Kalenderfarben (zwölf gut unterscheidbare Farben, lesbar nach WCAG), siehe `calendarColors`. */
@@ -88,6 +98,7 @@ export interface EventDefaults {
 	calendarId?: string;
 	title?: string;
 	kind?: CalendarEventKind;
+	categoryId?: string;
 	participantUserIds?: string[];
 	crewIds?: string[];
 	bauakte?: { id: string; label: string };
@@ -112,7 +123,8 @@ const day = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 const clock = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
 /** Art des Kalenders als Zusatztext in Auswahllisten. */
 export const calendarKindText = (c: CalendarResponse): string =>
-	c.kind === "personal" ? (c.ownerName ? `persönlich, ${c.ownerName}` : "persönlich") : c.kind === "crew" ? "Kolonne" : c.kind === "resource" ? "Fahrzeug oder Gerät" : "gemeinsam";
+	c.kind === "personal" ? `${c.isPrivate ? "privat" : "persönlich"}${c.ownerName ? `, ${c.ownerName}` : ""}`
+		: c.kind === "crew" ? "Kolonne" : c.kind === "resource" ? "Fahrzeug oder Gerät" : "gemeinsam";
 
 /** Externe Teilnehmer: E-Mail-Adressen, getrennt durch Komma, Semikolon oder Zeilenumbruch. */
 export function parseEmails(text: string): string[] {
@@ -127,7 +139,8 @@ const combine = (dayValue: string, timeValue: string | null) => parseLocal(`${da
  * Liefert true, wenn gespeichert oder gelöscht wurde.
  */
 export async function openEventDialog(options: { eventId?: string; occurrenceDate?: string | null; occurrenceStart?: string; defaults?: EventDefaults }): Promise<boolean> {
-	const [all, crewList, people] = await Promise.all([calendars(), get<CrewResponse[]>("planning/crews").catch(() => [] as CrewResponse[]), session.people()]);
+	const [all, crewList, people, categoryList] = await Promise.all([calendars(), get<CrewResponse[]>("planning/crews").catch(() => [] as CrewResponse[]),
+		session.people(), calendarCategories()]);
 	const writable = all.filter((c) => c.canEdit && c.isActive);
 	let detail: CalendarEventDetail | null = null;
 	if (options.eventId) {
@@ -198,9 +211,22 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	crews.setSelectedKeys(detail?.crewIds ?? d?.crewIds ?? []);
 	const bauakte = bauakteInput(`${id}-bauakte`, detail?.bauakteId ?? d?.bauakte?.id ?? null, d?.bauakte?.label ?? (detail?.bauakteId ? "verknüpfte Bauakte" : undefined));
 	const location = new Input(`${id}-location`, { value: detail?.location ?? "", width: "100%", maxLength: 300, placeholder: "Ort oder Adresse" });
+	// Kategorie mit Farbe: Farbe der Kachel ist die eigene Terminfarbe, sonst die Kategoriefarbe, sonst die Kalenderfarbe.
+	const category = new Select(`${id}-category`, { width: "100%", forceSelection: false, showSecondaryValues: true });
+	category.addItem(new ListItem({ key: "", text: "Keine Kategorie" }));
+	const categoryOptions = [...categoryList];
+	if (detail?.categoryId && !categoryOptions.some((c) => c.id === detail?.categoryId)) {
+		categoryOptions.push({ id: detail.categoryId, name: detail.categoryName ?? "Kategorie", color: detail.categoryColor ?? "#5D6D7E", sortOrder: 9999, isActive: false, version: 0 });
+	}
+	for (const c of categoryOptions) category.addItem(new ListItem({ key: c.id, text: c.name, additionalText: colorName(c.color) }));
+	category.setSelectedKey(detail?.categoryId ?? d?.categoryId ?? "");
 	const calendarColor = () => all.find((c) => c.id === calendar.getSelectedKey())?.displayColor ?? all.find((c) => c.id === calendar.getSelectedKey())?.color ?? "";
-	const color = new ColorDots(`${id}-color`, { selectedKey: detail?.color ?? "", noneText: "Farbe des Kalenders", noneColor: calendarColor(), label: "Farbe des Termins" });
-	calendar.attachChange(() => color.setProperty("noneColor", calendarColor()));
+	const categoryColor = () => categoryOptions.find((c) => c.id === category.getSelectedKey())?.color ?? null;
+	const noneText = () => categoryColor() ? "Farbe der Kategorie" : "Farbe des Kalenders";
+	const color = new ColorDots(`${id}-color`, { selectedKey: detail?.color ?? "", noneText: noneText(), noneColor: categoryColor() ?? calendarColor(), label: "Farbe des Termins" });
+	const syncNone = () => { color.setProperty("noneColor", categoryColor() ?? calendarColor()); color.setProperty("noneText", noneText()); };
+	calendar.attachChange(syncNone);
+	category.attachChange(syncNone);
 	const reminders = new MultiComboBox(`${id}-reminders`, { width: "100%", placeholder: "Keine Erinnerung" });
 	for (const r of reminderOptions) reminders.addItem(new Item({ key: r.key, text: r.text }));
 	const ownReminders = (detail?.reminderMinutes ?? (detail ? [] : allDayInitial ? [] : [15])).map(String);
@@ -360,6 +386,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 			new Label({ text: "", visible: !readOnly }), sendInvitations,
 			...row(eventRows, "Erinnerung (Push)", reminders),
 			...row(eventRows, "Ort", location),
+			...row(eventRows, "Kategorie", category),
 			...row(eventRows, "Farbe", color),
 			...row(eventRows, "Beschreibung", description),
 		],
@@ -369,7 +396,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		sendInvitations.setVisible(false);
 		color.setProperty("enabled", false);
 		for (const c of [title, calendar, kind, allDay, startDay, startTime, endDay, endTime, frequency, interval, days, endMode, until, count, participants, crews,
-			bauakte.control, location, description, externals, reminders]) {
+			bauakte.control, location, description, externals, reminders, category]) {
 			(c as unknown as { setEnabled?: (v: boolean) => void; setEditable?: (v: boolean) => void }).setEditable?.(false);
 			if (c instanceof Select || c instanceof Switch) c.setEnabled(false);
 		}
@@ -398,6 +425,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 				expectedVersion: detail?.version ?? null, sendInvitations: sendInvitations.getSelected() && mails.length > 0,
 				calendarId: calendar.getSelectedKey(), title: title.getValue().trim(), location: location.getValue().trim() || null,
 				description: description.getValue().trim() || null, kind: kind.getSelectedKey(), color: color.getSelected() || null, allDay: isAllDay,
+				categoryId: category.getSelectedKey() || null,
 				start: localIso(s), end: localIso(e), participantUserIds: participants.getSelectedKeys(), crewIds: crews.getSelectedKeys(),
 				bauakteId: bauakte.read(),
 				recurrence: {

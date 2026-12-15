@@ -19,11 +19,28 @@
 					<CustomListItem>
 						<HBox alignItems="Center" justifyContent="SpaceBetween">
 							<CheckBox selected="{view>visible}" select=".onToggleCalendar" text="{view>name}" wrapping="true"
-								tooltip="{= ${view>visible} ? ${view>name} + ' ausblenden' : ${view>name} + ' einblenden' }"/>
+								tooltip="{view>tooltip}"/>
 							<HBox alignItems="Center">
+								<core:Icon src="sap-icon://locked" visible="{= !!${view>isPrivate} }" tooltip="Privat: nur Sie sehen diesen Kalender"
+									class="sapUiTinyMarginEnd eoMuted"/>
 								<eo:Swatch color="{view>displayColor}"/>
 								<Button icon="sap-icon://overflow" type="Transparent" press=".onCalendarMenu" tooltip="{= 'Optionen für ' + ${view>name} }"/>
 							</HBox>
+						</HBox>
+					</CustomListItem>
+				</List>
+				<Toolbar style="Clear" class="sapUiTinyMarginTop" visible="{= ${view>/categories}.length > 0 || ${view>/canManageCategories} }">
+					<Title text="Kategorien" level="H3"/>
+					<ToolbarSpacer/>
+					<Button id="manageCategories" icon="sap-icon://action-settings" type="Transparent" tooltip="Kategorien verwalten" press=".onManageCategories"
+						visible="{view>/canManageCategories}"/>
+				</Toolbar>
+				<List id="categoryList" items="{view>/categories}" showSeparators="None" mode="None" class="eoCalendarList">
+					<CustomListItem>
+						<HBox alignItems="Center" justifyContent="SpaceBetween">
+							<CheckBox selected="{view>visible}" select=".onToggleCategory" text="{view>name}" wrapping="true"
+								tooltip="{= ${view>visible} ? 'Termine der Kategorie ' + ${view>name} + ' ausblenden' : 'Termine der Kategorie ' + ${view>name} + ' einblenden' }"/>
+							<eo:Swatch color="{view>color}" class="sapUiTinyMarginEnd"/>
 						</HBox>
 					</CustomListItem>
 				</List>

@@ -104,20 +104,20 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
         var shares = (await office.GetFromJsonAsync<List<CalendarShareEntry>>($"/api/v1/calendar/calendars/{id}/shares", TestJson.Options, Ct))!;
         shares.ShouldHaveSingleItem().Name.ShouldBe(lukas.DisplayName);
 
-        // Persönlicher Kalender des Monteurs, für das Büro lesbar freigegeben.
-        var own = (await CalendarsAsync(worker)).Single(c => c.Kind == CalendarKind.Personal);
+        // Persönlicher Kalender des Monteurs: für alle lesbar, die Freigabe „bearbeiten“ hebt das Büro an.
+        var own = (await CalendarsAsync(worker)).Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);
         await SendAsync<CalendarEventDetail>(worker, HttpMethod.Put, $"/api/v1/calendar/events/{Guid.CreateVersion7()}", new
         {
             calendarId = own.Id, title = "Arzttermin", kind = "private", allDay = false, start = "2026-11-05T15:00:00", end = "2026-11-05T16:00:00",
         });
-        (await EventsAsync(office, "2026-11-05", "2026-11-05")).ShouldNotContain(o => o.Title == "Arzttermin");
-        var buero = (await CalendarsAsync(office)).Single(c => c.Kind == CalendarKind.Personal).OwnerUserId!.Value;
+        (await EventsAsync(office, "2026-11-05", "2026-11-05")).Single(o => o.Title == "Arzttermin").CanEdit.ShouldBeFalse();
+        var buero = (await CalendarsAsync(office)).Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage).OwnerUserId!.Value;
         await SendAsync<List<CalendarShareEntry>>(worker, HttpMethod.Put, $"/api/v1/calendar/calendars/{own.Id}/shares", new
         {
-            shares = new[] { new { principalType = "user", principalId = buero, access = "read" } },
+            shares = new[] { new { principalType = "user", principalId = buero, access = "edit" } },
         });
         var visible = (await EventsAsync(office, "2026-11-05", "2026-11-05")).Single(o => o.Title == "Arzttermin");
-        visible.CanEdit.ShouldBeFalse();
+        visible.CanEdit.ShouldBeTrue();
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
     public async Task IcsImport_PreviewThenImport_DuplicatesByUid_FeedServesIcsUntilRevoked()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
-        var personal = (await CalendarsAsync(office)).Single(c => c.Kind == CalendarKind.Personal);
+        var personal = (await CalendarsAsync(office)).Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);
         var content = GoogleExport.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
 
         var preview = await SendAsync<CalendarImportPreview>(office, HttpMethod.Post, $"/api/v1/calendar/calendars/{personal.Id}/import/preview", new { content });
@@ -356,7 +356,7 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
         var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
         using var worker = await LoginAsync("lukas");
-        var own = (await CalendarsAsync(worker)).Single(c => c.Kind == CalendarKind.Personal);
+        var own = (await CalendarsAsync(worker)).Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);
         var firm = (await CalendarsAsync(worker)).First(c => c.Name == "Firmenkalender");
         var id = Guid.CreateVersion7();
 

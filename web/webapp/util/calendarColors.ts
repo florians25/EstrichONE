@@ -22,6 +22,21 @@ export function colorName(hex: string | null | undefined): string {
 	return palette.find((p) => p.key.toUpperCase() === hex.toUpperCase())?.text ?? hex.toUpperCase();
 }
 
+/**
+ * Farbe einer Terminkachel: eigene Terminfarbe vor Kategoriefarbe vor Kalenderfarbe. Bei „Farben nach Terminart“ ersetzt die
+ * Farbe der Terminart Kategorie und Kalender; die eigene Terminfarbe gilt immer.
+ */
+export function eventColor(o: { color?: string | null; categoryColor?: string | null }, calendarColor: string, kindColor?: string | null): string {
+	if (o.color) return o.color;
+	if (kindColor !== undefined) return kindColor ?? calendarColor;
+	return o.categoryColor || calendarColor;
+}
+
+/** Filter der Kategorien: Termine ausgeblendeter Kategorien entfallen, Termine ohne Kategorie bleiben. */
+export function categoryVisible(o: { categoryId?: string | null }, hidden: ReadonlySet<string>): boolean {
+	return !o.categoryId || !hidden.has(o.categoryId);
+}
+
 /** Kontrast der lesbaren Schrift auf der Farbe (für Tests und Hinweise). */
 export function readableContrast(hex: string): number {
 	return contrastRatio(hex, textColorOn(hex));

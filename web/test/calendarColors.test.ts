@@ -75,3 +75,18 @@ describe("Kalender: Legende der Einsatzfarben", () => {
 		expect(planningLegend(items, "layer")).toEqual([]);
 	});
 });
+
+describe("Kalender: Farbe aus Termin, Kategorie und Kalender", () => {
+	it("eigene Terminfarbe vor Kategorie vor Kalender, Terminart ersetzt Kategorie und Kalender", async () => {
+		const { eventColor, categoryVisible } = await import("../webapp/util/calendarColors");
+		expect(eventColor({ color: "#AA0808", categoryColor: "#188918" }, "#0064D9")).toBe("#AA0808");
+		expect(eventColor({ color: null, categoryColor: "#188918" }, "#0064D9")).toBe("#188918");
+		expect(eventColor({ color: null, categoryColor: null }, "#0064D9")).toBe("#0064D9");
+		expect(eventColor({ color: null, categoryColor: "#188918" }, "#0064D9", "#7800A4")).toBe("#7800A4");
+		expect(eventColor({ color: "#AA0808" }, "#0064D9", "#7800A4")).toBe("#AA0808");
+		const hidden = new Set(["k1"]);
+		expect(categoryVisible({ categoryId: "k1" }, hidden)).toBe(false);
+		expect(categoryVisible({ categoryId: "k2" }, hidden)).toBe(true);
+		expect(categoryVisible({ categoryId: null }, hidden)).toBe(true);
+	});
+});

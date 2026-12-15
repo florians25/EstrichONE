@@ -45,6 +45,12 @@ public sealed class Calendar : IVersionedEntity
     /// </summary>
     public bool Restricted { get; private set; }
 
+    /// <summary>
+    /// Persönlicher Kalender, den nur der Besitzer sieht (ausdrücklich „Privat“ gewählt). Ohne dieses Kennzeichen sehen alle mit
+    /// „Kalender nutzen“ einen persönlichen Kalender (nur lesen); bearbeiten nur Besitzer und Freigegebene.
+    /// </summary>
+    public bool IsPrivate { get; private set; }
+
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -90,6 +96,17 @@ public sealed class Calendar : IVersionedEntity
         }
 
         Restricted = Kind != CalendarKind.Personal && restricted;
+    }
+
+    /// <summary>Privat (nur der Besitzer sieht ihn): nur bei persönlichen Kalendern.</summary>
+    public void SetPrivate(bool isPrivate)
+    {
+        if (isPrivate && Kind != CalendarKind.Personal)
+        {
+            throw new ArgumentException("Privat sind nur persönliche Kalender.", nameof(isPrivate));
+        }
+
+        IsPrivate = isPrivate;
     }
 }
 
@@ -154,6 +171,9 @@ public sealed class CalendarEvent : IVersionedEntity
     public List<Guid> ParticipantUserIds { get; private set; } = [];
     public List<Guid> CrewIds { get; private set; } = [];
     public Guid? BauakteId { get; private set; }
+
+    /// <summary>Kategorie mit Farbe (Farbe der Kachel: eigene Farbe, sonst Kategorie, sonst Kalender).</summary>
+    public Guid? CategoryId { get; private set; }
     public Guid CreatedByUserId { get; private set; }
 
     /// <summary>Zuletzt geändert von (für den Verlauf in der Detailansicht).</summary>
@@ -209,6 +229,8 @@ public sealed class CalendarEvent : IVersionedEntity
         CrewIds = crewIds.Distinct().ToList();
         BauakteId = bauakteId;
     }
+
+    public void SetCategory(Guid? categoryId) => CategoryId = categoryId;
 
     public const int MaxReminders = 5;
 
@@ -473,6 +495,8 @@ internal sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Cale
         builder.Ignore(e => e.WeekdayList);
         builder.HasOne<Calendar>().WithMany().HasForeignKey(e => e.CalendarId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Bauakte>().WithMany().HasForeignKey(e => e.BauakteId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<CalendarCategory>().WithMany().HasForeignKey(e => e.CategoryId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(e => e.CategoryId);
         builder.HasIndex(e => new { e.CalendarId, e.Start });
         builder.HasIndex(e => e.BauakteId);
         builder.HasIndex(e => e.ParticipantUserIds).HasMethod("gin");

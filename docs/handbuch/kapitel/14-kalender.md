@@ -13,7 +13,7 @@ Ist es aus, bleiben die Termine erhalten, der Eintrag **Kalender** verschwindet 
 |---|---|
 | **Kalender nutzen** | Kalender sehen, eigene Termine anlegen, Einladungen beantworten, eigene Kalender anlegen und freigeben |
 | **Gemeinsame Termine bearbeiten** | Termine in gemeinsamen Kalendern (Firma, Team, Kolonne, Fahrzeuge) anlegen und ändern |
-| **Kalender verwalten** | gemeinsame Kalender anlegen, umbenennen, freigeben und löschen; Google Kalender einrichten |
+| **Kalender verwalten** | gemeinsame Kalender anlegen, umbenennen, freigeben und löschen; Kategorien pflegen; Google Kalender einrichten |
 
 Bei der Umstellung erhalten alle Rollen mit **Planung sehen** das Recht **Kalender nutzen**, alle mit **Planung
 bearbeiten** zusätzlich **Gemeinsame Termine bearbeiten** und **Kalender verwalten**. Die Rollen passen Sie unter
@@ -95,6 +95,28 @@ der gewählte Punkt trägt einen Haken. Im Termin steht zuerst **Farbe des Kalen
 Termin die Farbe seines Kalenders. Die Schrift auf einer Kachel ist automatisch hell oder dunkel, sodass der Kontrast
 mindestens WCAG AA (4,5 : 1) erreicht. Dieselben zwölf Farben gibt es in den Apps.
 
+Welche Farbe eine Kachel trägt, entscheidet diese Reihenfolge: eigene Farbe des Termins, sonst Farbe der Kategorie,
+sonst Farbe des Kalenders.
+
+### Kategorien
+
+Kategorien ordnen Termine über alle Kalender hinweg, z. B. **Baustelle**, **Besprechung**, **Büro**,
+**Kundentermin**, **Urlaub** und **Privat** (diese sechs sind ab Werk angelegt). Jede Kategorie hat eine der zwölf
+Farben.
+
+- **Im Termin:** Feld **Kategorie** über der Farbe. Ohne eigene Farbe zeigt der Termin die Farbe der Kategorie.
+- **Filtern:** In der Seitenleiste stehen unter **Kategorien** alle aktiven Kategorien mit Farbpunkt. Das Häkchen
+  blendet Termine dieser Kategorie aus oder ein; Termine ohne Kategorie bleiben immer sichtbar. Die Auswahl gilt nur für
+  Sie, auf allen Geräten.
+- **Pflegen** (Recht **Kalender verwalten**): Zahnradsymbol neben **Kategorien** öffnet **Kategorien verwalten**. Dort
+  stehen alle Kategorien mit Farbe und der Zahl ihrer Termine. **Neue Kategorie** oder ein Eintrag öffnet Name,
+  Farbe, Reihenfolge und **Aktiv**. Inaktive Kategorien stehen nicht mehr zur Auswahl, bestehende Termine behalten sie.
+  **Löschen** entfernt die Kategorie; ihre Termine bleiben ohne Kategorie erhalten.
+
+![Kategorien verwalten](bilder/kalender-kategorien.png "Kategorien verwalten: Name, Farbe und Zahl der Termine")
+
+![Termin mit Kategorie](bilder/kalender-termin-kategorie.png "Termin mit Kategorie: ohne eigene Farbe übernimmt er die Farbe der Kategorie")
+
 ## Einsatz im Kalender planen
 
 Wer das Recht **Planung bearbeiten** hat, plant Einsätze direkt im Kalender. Das Ergebnis ist ein echter Einsatz der
@@ -133,13 +155,30 @@ Mit **+** legen Sie einen Kalender an. Arten:
 
 | Art | Sichtbar für |
 |---|---|
-| **Persönlich** | nur Sie und die Personen, Rollen oder Kolonnen, für die Sie ihn freigeben |
+| **Persönlich** | alle mit **Kalender nutzen** lesend; bearbeiten nur Sie und Freigegebene. Mit **Privat** nur Sie |
 | **Firma oder Team** | alle mit **Kalender nutzen**; mit **Nur für Freigegebene sichtbar** nur die Freigegebenen (z. B. Geschäftsleitung) |
 | **Kolonne** | alle mit **Kalender nutzen**; die Mitglieder der Kolonne sehen ihn immer |
 | **Fahrzeug oder Gerät** | alle mit **Kalender nutzen**, z. B. Werkstatttermine, TÜV, Verleih |
 
 Beispiele: **Büro**, **Fahrzeuge**, **Termine Kunden**, **Kolonne Nord**. Gemeinsame Kalender legt an, wer **Kalender
 verwalten** darf.
+
+### Sichtbarkeit und private Kalender
+
+Kalender sind grundsätzlich für alle sichtbar, damit jeder sieht, wer wann unterwegs ist. Persönliche Kalender anderer
+erscheinen in Ihrer Liste zunächst ausgeblendet; ein Häkchen blendet sie ein. Sie lesen sie, ändern können Sie nur,
+was Ihnen freigegeben ist.
+
+Soll ein persönlicher Kalender niemand sonst sehen, schalten Sie beim Anlegen oder unter **Bearbeiten** **Privat**
+ein. Ein privater Kalender trägt ein Schlosssymbol. Er und seine Termine erscheinen bei niemandem sonst: nicht in der
+Liste, nicht in der Suche, nicht im Export, nicht in Abonnements und nicht in Live-Aktualisierungen; auch
+Administratoren sehen ihn nicht. Personen, die Sie zu einem Termin einladen, sehen diesen einen Termin. Ein privater
+Kalender lässt sich nicht freigeben; vorhandene Freigaben entfallen beim Umstellen auf privat. Bei der Prüfung auf
+Konflikte in der Planung erscheint ein privater Termin nur als „hat zur selben Zeit einen privaten Termin“.
+
+Bestehende Kalender wurden bei der Umstellung auf **für alle sichtbar** gesetzt.
+
+![Privaten Kalender anlegen](bilder/kalender-privat.png "Neuer Kalender mit dem Schalter Privat: nur der Besitzer sieht ihn")
 
 ### Freigeben
 

@@ -23,6 +23,13 @@ export interface CalendarResponse {
 	sortOrder: number; isActive: boolean; canEdit: boolean; version: number;
 	access?: CalendarAccess; hidden?: boolean; displayColor?: string | null; ownerName?: string | null; crewId?: string | null;
 	resourceId?: string | null; restricted?: boolean; shareCount?: number;
+	/** Privat: nur der Besitzer sieht den Kalender (sonst sehen ihn alle, persönliche nur lesend). */
+	isPrivate?: boolean;
+}
+
+/** Kategorie eines Termins mit Farbe (firmenweit gepflegt). */
+export interface CalendarCategory {
+	id: string; name: string; color: string; sortOrder: number; isActive: boolean; version: number; hidden?: boolean; usageCount?: number;
 }
 
 export interface RecurrenceRule { frequency: RecurrenceFrequency; interval: number; weekdays: Weekday[] | null; until: string | null; count: number | null }
@@ -33,6 +40,7 @@ export interface CalendarOccurrence {
 	isRecurring: boolean; canEdit: boolean; participants: PersonRef[]; crews: CrewRef[]; people: PersonRef[];
 	bauakteId: string | null; bauakteNumber: string | null; bauakteTitle: string | null; version: number;
 	myResponse?: AttendeeResponse | null; externalAttendeeCount?: number; reminderMinutes?: number[] | null;
+	categoryId?: string | null; categoryName?: string | null; categoryColor?: string | null;
 }
 
 export interface CalendarEventDetail {
@@ -42,6 +50,7 @@ export interface CalendarEventDetail {
 	attendees?: CalendarAttendee[] | null; externalAttendees?: string[] | null; reminderMinutes?: number[] | null; myResponse?: AttendeeResponse | null;
 	createdBy?: PersonRef | null; updatedBy?: PersonRef | null; updatedAt?: string | null; calendarName?: string | null; calendarColor?: string | null;
 	bauakteNumber?: string | null; bauakteTitle?: string | null; notice?: string | null; iCalUid?: string | null;
+	categoryId?: string | null; categoryName?: string | null; categoryColor?: string | null;
 }
 
 export interface CalendarAttendee { userId: string; name: string; response: AttendeeResponse; respondedAt: string | null }
