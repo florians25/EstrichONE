@@ -164,7 +164,10 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   await page.goto(`/kalender?ansicht=agenda&datum=${day}`);
   await page.locator('.eoAgenda').getByText('Baubesprechung Rohbau', { exact: true }).click();
   const edit = await dialog(page, 'Termin bearbeiten');
-  await edit.getByRole('option', { name: /Zugesagt/ }).or(edit.getByRole('button', { name: /Zugesagt/ })).first().click();
-  await expect(toast(page)).toContainText('Antwort gespeichert');
+  // Wer den Termin selbst angelegt hat, ist bereits zugesagt: erst „Vielleicht“, dann wieder „Zugesagt“.
+  for (const answer of [/Vielleicht/, /Zugesagt/]) {
+    await edit.getByRole('option', { name: answer }).or(edit.getByRole('button', { name: answer })).first().click();
+    await expect(toast(page)).toContainText('Antwort gespeichert');
+  }
   await edit.getByRole('button', { name: 'Abbrechen' }).click();
 });
