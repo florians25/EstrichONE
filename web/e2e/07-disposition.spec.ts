@@ -152,7 +152,7 @@ test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kale
   const form = await dialog(page, 'Neuer Termin');
   await form.getByLabel('Titel').fill('Baubesprechung Büro');
   await choose(page, form.getByLabel('Wiederholung'), 'Wöchentlich');
-  await choose(page, form.getByLabel('Teilnehmer'), 'Anna Admin');
+  await choose(page, form.getByRole('combobox', { name: 'Teilnehmer', exact: true }), 'Anna Admin');
   await form.getByRole('heading', { name: 'Neuer Termin' }).click();
   await form.getByLabel('Ort').fill('Besprechungsraum');
   await form.getByRole('button', { name: 'Speichern' }).click();
@@ -169,8 +169,8 @@ test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kale
   // Ein Vorkommen löschen („Nur dieser Termin“).
   const before = await items.count();
   await items.nth(1).click();
-  const edit = await dialog(page, 'Termin bearbeiten');
-  await edit.getByRole('button', { name: 'Löschen' }).click();
+  // Das Detail neben dem Termin bietet Löschen direkt an.
+  await page.locator('.eoEventPopover').getByRole('button', { name: 'Löschen' }).click();
   await page.getByRole('button', { name: 'Nur dieser Termin' }).click();
   await expect(toast(page)).toContainText('Termin gelöscht');
   await expect(items).toHaveCount(before - 1);

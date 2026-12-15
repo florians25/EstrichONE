@@ -138,7 +138,7 @@
 						</SegmentedButton>
 						<ToggleButton icon="sap-icon://menu2" pressed="{view>/sidebar}" tooltip="Kalenderliste ein-/ausblenden"/>
 					</Toolbar>
-					<eo:TimeGrid id="grid" days="{view>/gridDays}" items="{view>/gridItems}" select=".onGridSelect" create=".onGridCreate"
+					<eo:TimeGrid id="grid" days="{view>/gridDays}" items="{view>/gridItems}" select=".onGridSelect" create=".onGridCreate" contextMenu=".onGridContextMenu"
 						move=".onGridMove" more=".onGridMore" dayPress=".onGridDay"/>
 				</VBox>
 				<VBox visible="{= ${view>/mode} === 'agenda' || ${view>/searching} }" height="100%" class="eoAgenda">

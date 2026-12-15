@@ -23,8 +23,13 @@ import SegmentedButton from "sap/m/SegmentedButton";
 import SegmentedButtonItem from "sap/m/SegmentedButtonItem";
 import Text from "sap/m/Text";
 import StepInput from "sap/m/StepInput";
+import FlexItemData from "sap/m/FlexItemData";
 import HBox from "sap/m/HBox";
 import Link from "sap/m/Link";
+import VBox from "sap/m/VBox";
+import Menu from "sap/m/Menu";
+import MenuItem from "sap/m/MenuItem";
+import Title from "sap/ui/core/Title";
 import MessageStrip from "sap/m/MessageStrip";
 import MessageBox from "sap/m/MessageBox";
 import { showToast } from "./toast";
@@ -41,11 +46,14 @@ import { absenceKinds, assignmentKinds, offeredAssignmentKinds } from "./labels"
 import { uuidv7 } from "./ids";
 import { navTo } from "./navigation";
 import { session } from "./session";
+import { richTextField } from "./calendarRichText";
+import { attachmentsField } from "./calendarAttachments";
+import { eventTimeText, plainText, presetOf, recurrencePresets, recurrenceText, reminderText, type RecurrencePreset } from "./calendarEventText";
 import type { AssignmentKind, AssignmentView, CrewResponse, PlanningRange, ResourceResponse } from "./models";
 import {
 	attendeeResponses, calendarEventKinds, frequencies, localIso, parseLocal, reminderOptions, weekdayOf, weekdays,
 	type AttendeeResponse, type CalendarCategory, type CalendarEditScope, type CalendarEventDetail, type CalendarEventKind, type CalendarResponse,
-	type RecurrenceFrequency, type Weekday,
+	type RecurrenceFrequency, type Weekday, type CalendarAttachment, type CalendarShowAs, type CalendarVisibility, type RecurrenceRule,
 } from "./planningModels";
 
 export const calendarChanged = () => {
@@ -84,7 +92,7 @@ export function askScope(action: string): Promise<CalendarEditScope | null> {
 	const series = "Ganze Serie";
 	return new Promise((resolve) => {
 		MessageBox.show(`${action}: Für welche Termine der Serie?`, {
-			title: "Wiederkehrender Termin", icon: MessageBox.Icon.QUESTION,
+			title: "Wiederkehrender Termin", icon: MessageBox.Icon.QUESTION, contentWidth: "36rem",
 			actions: [only, following, series, MessageBox.Action.CANCEL], emphasizedAction: only,
 			onClose: (choice: string | null) => resolve(choice === only ? "occurrence" : choice === following ? "following" : choice === series ? "series" : null),
 		});
@@ -104,6 +112,17 @@ export interface EventDefaults {
 	bauakte?: { id: string; label: string };
 	/** Mit Art „Einsatz (Baustelle)“ öffnen (nur mit Recht „Einsätze planen“). */
 	assignment?: boolean;
+	/** Aus der Schnellerfassung bzw. beim Duplizieren übernommen. */
+	location?: string | null;
+	description?: string | null;
+	descriptionHtml?: string | null;
+	color?: string | null;
+	reminderMinutes?: number[];
+	attachments?: CalendarAttachment[];
+	showAs?: CalendarShowAs;
+	visibility?: CalendarVisibility;
+	recurrence?: RecurrenceRule;
+	externalAttendees?: string[];
 }
 
 /** Status je Person am Tag: schon eingeteilt (wo) oder abwesend; sonst frei. */
@@ -187,7 +206,16 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	const endDay = new DatePicker(`${id}-endday`, { value: day(end), valueFormat: "yyyy-MM-dd", displayFormat: "dd.MM.yyyy", width: "100%" });
 	const endTime = new TimePicker(`${id}-endtime`, { value: clock(end), valueFormat: "HH:mm:ss", displayFormat: "HH:mm", minutesStep: 5, width: "100%", support2400: false });
 
-	const rule = detail?.recurrence ?? { frequency: "none" as RecurrenceFrequency, interval: 1, weekdays: null, until: null, count: null };
+	const rule = detail?.recurrence ?? d?.recurrence ?? { frequency: "none" as RecurrenceFrequency, interval: 1, weekdays: null, until: null, count: null };
+	// Wiederholung als Vorlage (Einmalig, Täglich, Wöchentlich am …, Jeden Werktag …); „Benutzerdefiniert“ zeigt alle Angaben.
+	const preset = new Select(`${id}-repeat`, { width: "100%" });
+	const fillPresets = () => {
+		const chosen = preset.getSelectedKey();
+		const startValue = startDay.getValue() ? parseLocal(`${startDay.getValue()}T00:00:00`) : start;
+		preset.destroyItems();
+		for (const p of recurrencePresets(startValue)) preset.addItem(new Item({ key: p.key, text: p.text }));
+		preset.setSelectedKey(chosen || presetOf(rule, start));
+	};
 	const frequency = new Select(`${id}-freq`, { width: "100%" });
 	for (const [key, text] of Object.entries(frequencies)) frequency.addItem(new Item({ key, text }));
 	frequency.setSelectedKey(rule.frequency);
@@ -210,7 +238,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	for (const c of crewList.filter((x) => x.isActive)) crews.addItem(new Item({ key: c.id, text: c.name }));
 	crews.setSelectedKeys(detail?.crewIds ?? d?.crewIds ?? []);
 	const bauakte = bauakteInput(`${id}-bauakte`, detail?.bauakteId ?? d?.bauakte?.id ?? null, d?.bauakte?.label ?? (detail?.bauakteId ? "verknüpfte Bauakte" : undefined));
-	const location = new Input(`${id}-location`, { value: detail?.location ?? "", width: "100%", maxLength: 300, placeholder: "Ort oder Adresse" });
+	const location = new Input(`${id}-location`, { value: detail?.location ?? d?.location ?? "", width: "100%", maxLength: 300, placeholder: "Ort oder Adresse" });
 	// Kategorie mit Farbe: Farbe der Kachel ist die eigene Terminfarbe, sonst die Kategoriefarbe, sonst die Kalenderfarbe.
 	const category = new Select(`${id}-category`, { width: "100%", forceSelection: false, showSecondaryValues: true });
 	category.addItem(new ListItem({ key: "", text: "Keine Kategorie" }));
@@ -223,19 +251,43 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	const calendarColor = () => all.find((c) => c.id === calendar.getSelectedKey())?.displayColor ?? all.find((c) => c.id === calendar.getSelectedKey())?.color ?? "";
 	const categoryColor = () => categoryOptions.find((c) => c.id === category.getSelectedKey())?.color ?? null;
 	const noneText = () => categoryColor() ? "Farbe der Kategorie" : "Farbe des Kalenders";
-	const color = new ColorDots(`${id}-color`, { selectedKey: detail?.color ?? "", noneText: noneText(), noneColor: categoryColor() ?? calendarColor(), label: "Farbe des Termins" });
+	const color = new ColorDots(`${id}-color`, { selectedKey: detail?.color ?? d?.color ?? "", noneText: noneText(), noneColor: categoryColor() ?? calendarColor(), label: "Farbe des Termins" });
 	const syncNone = () => { color.setProperty("noneColor", categoryColor() ?? calendarColor()); color.setProperty("noneText", noneText()); };
 	calendar.attachChange(syncNone);
 	category.attachChange(syncNone);
-	const reminders = new MultiComboBox(`${id}-reminders`, { width: "100%", placeholder: "Keine Erinnerung" });
-	for (const r of reminderOptions) reminders.addItem(new Item({ key: r.key, text: r.text }));
-	const ownReminders = (detail?.reminderMinutes ?? (detail ? [] : allDayInitial ? [] : [15])).map(String);
-	for (const extra of ownReminders.filter((k) => !reminderOptions.some((r) => r.key === k))) {
-		reminders.addItem(new Item({ key: extra, text: `${extra} Minuten vorher` }));
-	}
-	reminders.setSelectedKeys(ownReminders);
+	// Mehrere Erinnerungen: je Zeile eine Auswahl, hinzufügen und entfernen (höchstens fünf).
+	const reminderBox = new VBox(`${id}-reminders`, { width: "100%" });
+	const reminderSelects: Select[] = [];
+	const addReminder = (minutes: number) => {
+		const select = new Select({ width: "100%", layoutData: new FlexItemData({ growFactor: 1, minWidth: "0px" }) });
+		for (const r of reminderOptions) select.addItem(new Item({ key: r.key, text: r.text }));
+		if (!reminderOptions.some((r) => r.key === String(minutes))) select.addItem(new Item({ key: String(minutes), text: reminderText(minutes) }));
+		select.setSelectedKey(String(minutes));
+		reminderSelects.push(select);
+		const row: HBox = new HBox({
+			alignItems: "Center", width: "100%",
+			items: [select, new Button({
+				icon: "sap-icon://decline", type: "Transparent", tooltip: "Erinnerung entfernen", visible: !readOnly,
+				press: () => { reminderSelects.splice(reminderSelects.indexOf(select), 1); row.destroy(); addReminderButton.setVisible(!readOnly); },
+			})],
+		}).addStyleClass("eoReminderRow");
+		reminderBox.insertItem(row, reminderBox.getItems().length - 1);
+		addReminderButton.setVisible(!readOnly && reminderSelects.length < 5);
+	};
+	const addReminderButton = new Button({
+		text: "Erinnerung hinzufügen", icon: "sap-icon://add", type: "Transparent", visible: !readOnly,
+		press: () => addReminder(reminderSelects.length ? 60 : 15),
+	});
+	reminderBox.addItem(addReminderButton);
+	for (const m of detail?.reminderMinutes ?? d?.reminderMinutes ?? (detail ? [] : allDayInitial ? [] : [15])) addReminder(m);
+	const showAs = new Select(`${id}-showas`, { width: "100%", items: [new Item({ key: "busy", text: "Beschäftigt" }), new Item({ key: "free", text: "Frei" })] });
+	showAs.setSelectedKey(detail?.showAs ?? d?.showAs ?? "busy");
+	const visibility = new Select(`${id}-visibility`, {
+		width: "100%", items: [new Item({ key: "default", text: "Standardsichtbarkeit" }), new Item({ key: "private", text: "Privat (andere sehen nur „Beschäftigt“)" })],
+	});
+	visibility.setSelectedKey(detail?.visibility ?? d?.visibility ?? "default");
 	const externals = new TextArea(`${id}-externals`, {
-		value: (detail?.externalAttendees ?? []).join(", "), rows: 1, growing: true, growingMaxLines: 4, width: "100%",
+		value: (detail?.externalAttendees ?? d?.externalAttendees ?? []).join(", "), rows: 1, growing: true, growingMaxLines: 4, width: "100%",
 		placeholder: "E-Mail-Adressen, durch Komma getrennt",
 	});
 	const sendInvitations = new CheckBox(`${id}-invite`, { text: "Einladung per E-Mail senden (mit Kalenderdatei)", selected: false });
@@ -244,7 +296,12 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		visible: (detail?.attendees ?? []).length > 0,
 	});
 	const attendeeLabel = new Label({ text: "Antworten", visible: (detail?.attendees ?? []).length > 0 });
-	const description = new TextArea(`${id}-description`, { value: detail?.description ?? "", rows: 3, width: "100%", maxLength: 4000, growing: true, growingMaxLines: 10 });
+	const description = richTextField(`${id}-description`, detail ? detail.descriptionHtml : d?.descriptionHtml, detail ? detail.description : d?.description);
+	let closeDialog = () => undefined as void;
+	const attachments = attachmentsField({
+		initial: detail?.attachments ?? d?.attachments ?? [], editable: !readOnly, bauakteId: () => bauakte.read() ?? detail?.bauakteId ?? null,
+		beforeNavigate: () => closeDialog(),
+	});
 	const error = new MessageStrip({ type: "Error", showIcon: true, visible: false });
 
 	// ---- Einsatz (Baustelle) -------------------------------------------------------------------------------
@@ -309,6 +366,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		endTime.setVisible(timed);
 		const planning = isAssignment();
 		for (const c of eventRows) c.setVisible(!planning);
+		form.setVisible(!planning);
 		for (const c of assignmentRows) c.setVisible(planning);
 		attendeeLabel.setVisible(!planning && (detail?.attendees ?? []).length > 0);
 		attendeeText.setVisible(!planning && (detail?.attendees ?? []).length > 0);
@@ -321,7 +379,10 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		endLabel2.setRequired(!planning);
 		dialogTitle();
 		if (planning) void loadStaff();
-		const f = planning ? "none" : frequency.getSelectedKey() as RecurrenceFrequency;
+		const custom = !planning && preset.getSelectedKey() === "custom";
+		frequencyLabel.setVisible(custom);
+		frequency.setVisible(custom);
+		const f = custom ? frequency.getSelectedKey() as RecurrenceFrequency : "none";
 		const repeating = f !== "none";
 		for (const c of [intervalBox, intervalLabel, endMode, endLabel]) c.setVisible(repeating);
 		interval.setDescription(unitText[f] ?? "");
@@ -336,10 +397,16 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	allDay.attachChange(refresh);
 	kind.attachChange(refresh);
 	frequency.attachChange(refresh);
+	preset.attachChange(() => {
+		// Benutzerdefiniert: mit der zuletzt gewählten Vorlage beginnen.
+		if (preset.getSelectedKey() === "custom" && frequency.getSelectedKey() === "none") frequency.setSelectedKey("weekly");
+		refresh();
+	});
 	endMode.attachChange(refresh);
 	startDay.attachChange(() => {
 		// Ende mitziehen, wenn es vor dem Beginn läge.
 		if (endDay.getValue() < startDay.getValue()) endDay.setValue(startDay.getValue());
+		fillPresets();
 		if (isAssignment()) void loadStaff();
 	});
 
@@ -356,13 +423,16 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 	const startPair = pair(startDay, startTime);
 	const endLabel2 = new Label({ text: "Ende", labelFor: endDay, required: true });
 	const endPair = pair(endDay, endTime);
-	const form = new SimpleForm({
-		editable: !readOnly, layout: "ResponsiveGridLayout", labelSpanXL: 4, labelSpanL: 4, labelSpanM: 4, labelSpanS: 12, columnsL: 1, columnsM: 1,
+	const frequencyLabel = new Label({ text: "Wiederholt sich", labelFor: frequency });
+	fillPresets();
+	if (preset.getSelectedKey() === "custom") frequency.setSelectedKey(rule.frequency);
+	// Oben: Art, Titel, Zeit, Ganztägig und Wiederholung; darunter links die Angaben zum Termin, rechts die Teilnehmer.
+	const topForm = new SimpleForm({
+		editable: !readOnly, layout: "ResponsiveGridLayout", labelSpanXL: 2, labelSpanL: 2, labelSpanM: 3, labelSpanS: 12, columnsL: 1, columnsM: 1,
 		singleContainerFullSize: true,
 		content: [
 			new Label({ text: "Art", labelFor: kind }), kind,
 			...row(eventRows, "Titel", title, true),
-			...row(eventRows, "Kalender", calendar, true),
 			bauakteLabel, bauakte.control,
 			...row(assignmentRows, "Einsatzart", assignKind, true),
 			new Label({ text: "Ganztägig", labelFor: allDay }), allDay,
@@ -373,30 +443,46 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 			...row(assignmentRows, "Kolonne", crew),
 			...row(assignmentRows, "Fahrzeuge und Geräte", vehicles),
 			...row(assignmentRows, "Hinweise", assignNotes),
-			...row(eventRows, "Wiederholung", frequency),
+			...row(eventRows, "Wiederholung", preset),
+			frequencyLabel, frequency,
 			intervalLabel, intervalBox,
 			daysLabel, days,
 			endLabel, endMode,
 			untilLabel, until,
 			countLabel, count,
+		],
+	}).addStyleClass("eoEventTop");
+	const detailsTitle = new Title({ text: "Details" });
+	const peopleTitle = new Title({ text: "Teilnehmer" });
+	const form = new SimpleForm({
+		editable: !readOnly, layout: "ResponsiveGridLayout", labelSpanXL: 4, labelSpanL: 4, labelSpanM: 4, labelSpanS: 12,
+		columnsXL: 2, columnsL: 2, columnsM: 2, emptySpanL: 0, emptySpanXL: 0,
+		content: [
+			detailsTitle,
+			...row(eventRows, "Ort", location),
+			...row(eventRows, "Erinnerungen (Push)", reminderBox),
+			...row(eventRows, "Kalender", calendar, true),
+			...row(eventRows, "Farbe", color),
+			...row(eventRows, "Kategorie", category),
+			...row(eventRows, "Anzeigen als", showAs),
+			...row(eventRows, "Sichtbarkeit", visibility),
+			...row(eventRows, "Beschreibung", description.control),
+			...row(eventRows, "Anhänge", attachments.control),
+			peopleTitle,
 			...row(eventRows, "Teilnehmer", participants),
 			...row(eventRows, "Kolonnen", crews),
 			attendeeLabel, attendeeText,
 			...row(eventRows, "Externe Teilnehmer", externals),
 			new Label({ text: "", visible: !readOnly }), sendInvitations,
-			...row(eventRows, "Erinnerung (Push)", reminders),
-			...row(eventRows, "Ort", location),
-			...row(eventRows, "Kategorie", category),
-			...row(eventRows, "Farbe", color),
-			...row(eventRows, "Beschreibung", description),
 		],
-	});
+	}).addStyleClass("eoEventMain");
 	eventRows.push(sendInvitations);
 	if (readOnly) {
 		sendInvitations.setVisible(false);
 		color.setProperty("enabled", false);
-		for (const c of [title, calendar, kind, allDay, startDay, startTime, endDay, endTime, frequency, interval, days, endMode, until, count, participants, crews,
-			bauakte.control, location, description, externals, reminders, category]) {
+		description.setEnabled(false);
+		for (const c of [title, calendar, kind, allDay, startDay, startTime, endDay, endTime, preset, frequency, interval, days, endMode, until, count, participants, crews,
+			bauakte.control, location, externals, category, showAs, visibility, ...reminderSelects]) {
 			(c as unknown as { setEnabled?: (v: boolean) => void; setEditable?: (v: boolean) => void }).setEditable?.(false);
 			if (c instanceof Select || c instanceof Switch) c.setEnabled(false);
 		}
@@ -413,22 +499,28 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 			if (!startDay.getValue() || !endDay.getValue()) throw new Error("Bitte Beginn und Ende angeben.");
 			if (!isAllDay && e <= s) throw new Error("Das Ende muss nach dem Beginn liegen.");
 			if (!title.getValue().trim()) throw new Error("Bitte einen Titel angeben.");
-			const f = frequency.getSelectedKey() as RecurrenceFrequency;
-			const mode = endMode.getSelectedKey();
+			const chosen = preset.getSelectedKey() as RecurrencePreset;
+			const custom = chosen === "custom";
+			const presetRule = custom ? null : recurrencePresets(s).find((p) => p.key === chosen)?.rule ?? null;
+			const f = custom ? frequency.getSelectedKey() as RecurrenceFrequency : presetRule?.frequency ?? "none";
+			const mode = custom ? endMode.getSelectedKey() : "never";
 			if (f !== "none" && mode === "until" && !until.getValue()) throw new Error("Bitte den letzten Tag der Wiederholung angeben.");
+			if (attachments.busy()) throw new Error("Bitte warten, bis die Anhänge hochgeladen sind.");
 			s = new Date(s);
+			const html = description.html();
 			const mails = parseEmails(externals.getValue());
 			const invalid = mails.find((m) => !emailPattern.test(m));
 			if (invalid) throw new Error(`„${invalid}“ ist keine gültige E-Mail-Adresse.`);
 			return {
-				externalAttendees: mails, reminderMinutes: reminders.getSelectedKeys().map(Number).sort((a, b) => a - b).slice(0, 5),
+				externalAttendees: mails, reminderMinutes: [...new Set(reminderSelects.map((r) => Number(r.getSelectedKey())))].sort((a, b) => a - b).slice(0, 5),
 				expectedVersion: detail?.version ?? null, sendInvitations: sendInvitations.getSelected() && mails.length > 0,
 				calendarId: calendar.getSelectedKey(), title: title.getValue().trim(), location: location.getValue().trim() || null,
-				description: description.getValue().trim() || null, kind: kind.getSelectedKey(), color: color.getSelected() || null, allDay: isAllDay,
+				description: plainText(html).slice(0, 4000) || null, descriptionHtml: html ?? "", kind: kind.getSelectedKey(), color: color.getSelected() || null, allDay: isAllDay,
+				attachmentFileIds: attachments.ids(), showAs: showAs.getSelectedKey() as CalendarShowAs, visibility: visibility.getSelectedKey() as CalendarVisibility,
 				categoryId: category.getSelectedKey() || null,
 				start: localIso(s), end: localIso(e), participantUserIds: participants.getSelectedKeys(), crewIds: crews.getSelectedKeys(),
 				bauakteId: bauakte.read(),
-				recurrence: {
+				recurrence: presetRule ?? {
 					frequency: f, interval: Math.round(interval.getValue()) || 1, weekdays: f === "weekly" ? (days.getSelectedKeys() as Weekday[]) : null,
 					until: f !== "none" && mode === "until" ? until.getValue() : null, count: f !== "none" && mode === "count" ? Math.round(count.getValue()) : null,
 				},
@@ -509,7 +601,18 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 					}
 					changed = true;
 					calendarChanged();
-					showToast(saved?.notice ? `Termin gespeichert. ${saved.notice}` : "Termin gespeichert");
+					// Rückgängig: neuer Termin wird wieder gelöscht, ein geänderter erhält den vorherigen Stand.
+					const before = detail;
+					const undo = saved && !before ? async () => { await del(`calendar/events/${saved?.id}`); }
+						: saved && before && !recurringOccurrence ? async () => { await put(`calendar/events/${before.id}`, { ...requestOf(before), expectedVersion: saved?.version }); }
+						: null;
+					showToast(saved?.notice ? `Termin gespeichert. ${saved.notice}` : "Termin gespeichert", undo ? {
+						action: {
+							text: "Rückgängig",
+							press: () => void undo().then(() => { calendarChanged(); showToast("Änderung rückgängig gemacht"); })
+								.catch((e) => MessageBox.error(problemMessage(e))),
+						},
+					} : {});
 					dialog.close();
 				} catch (e) {
 					error.setText(problemMessage(e));
@@ -519,8 +622,7 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 				}
 			},
 		});
-		const remove = new Button({
-			text: "Löschen", type: "Reject", icon: "sap-icon://delete", visible: !!detail && !readOnly,
+		const remove = {
 			press: async () => {
 				if (!detail) return;
 				let query = "";
@@ -545,7 +647,57 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 					error.setVisible(true);
 				}
 			},
+		};
+		// Weitere Aktionen: Drucken, Duplizieren (als neuer Termin mit allen Angaben), Löschen.
+		const moreMenu: Menu = new Menu({
+				items: [
+					new MenuItem({ text: "Drucken", icon: "sap-icon://print", press: () => printEvent(currentText()) }),
+					...(writable.length ? [new MenuItem({
+						text: "Duplizieren", icon: "sap-icon://copy",
+						press: () => {
+							let body: ReturnType<typeof values>;
+							try {
+								body = values();
+							} catch (e) {
+								error.setText((e as Error).message);
+								error.setVisible(true);
+								return;
+							}
+							dialog.close();
+							void openEventDialog({ defaults: {
+								start: parseLocal(body.start), end: parseLocal(body.end), allDay: body.allDay, title: body.title, calendarId: body.calendarId,
+								kind: body.kind as CalendarEventKind, categoryId: body.categoryId ?? undefined, participantUserIds: body.participantUserIds,
+								crewIds: body.crewIds, location: body.location, description: body.description, descriptionHtml: body.descriptionHtml || null,
+								color: body.color, reminderMinutes: body.reminderMinutes, showAs: body.showAs, visibility: body.visibility,
+								recurrence: body.recurrence as RecurrenceRule, externalAttendees: body.externalAttendees,
+								bauakte: body.bauakteId ? { id: body.bauakteId, label: detail?.bauakteNumber ?? "verknüpfte Bauakte" } : undefined,
+								attachments: (detail?.attachments ?? []).filter((a) => body.attachmentFileIds.includes(a.id)),
+							} });
+						},
+					})] : []),
+					...(detail && !readOnly ? [new MenuItem({ text: "Löschen", icon: "sap-icon://delete", press: () => void remove.press() })] : []),
+				],
 		});
+		const more: Button = new Button({ text: "Weitere Aktionen", icon: "sap-icon://overflow", type: "Transparent", press: () => moreMenu.openBy(more, false) });
+		/** Angaben für den Ausdruck (aktueller Stand im Editor). */
+		const currentText = (): PrintableEvent => {
+			const isAllDay = allDay.getState();
+			const s = combine(startDay.getValue(), isAllDay ? null : startTime.getValue());
+			let e = combine(endDay.getValue(), isAllDay ? null : endTime.getValue());
+			if (isAllDay) e = new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1);
+			const chosen = preset.getSelectedKey() as RecurrencePreset;
+			const repeat = chosen === "custom" ? frequencyText() : recurrencePresets(s).find((p) => p.key === chosen && p.key !== "none")?.text ?? "";
+			return {
+				title: title.getValue().trim() || "(Kein Titel)", time: eventTimeText(s, e, isAllDay), repeat, location: location.getValue().trim(),
+				calendar: all.find((c) => c.id === calendar.getSelectedKey())?.name ?? "", html: description.html() ?? "",
+				people: participants.getSelectedItems().map((i) => i.getText()), attachments: (detail?.attachments ?? []).map((a) => a.fileName),
+			};
+		};
+		const frequencyText = () => recurrenceText({
+			frequency: frequency.getSelectedKey() as RecurrenceFrequency, interval: Math.round(interval.getValue()) || 1,
+			weekdays: days.getSelectedKeys() as Weekday[], until: endMode.getSelectedKey() === "until" ? until.getValue() : null,
+			count: endMode.getSelectedKey() === "count" ? Math.round(count.getValue()) : null,
+		}, combine(startDay.getValue(), null));
 		const extra: (Link | HBox | Text)[] = detail?.bauakteId
 			? [new Link({ text: `Bauakte öffnen${detail.bauakteNumber ? ` (${detail.bauakteNumber})` : ""}`, press: () => { dialog.close(); navTo(`/bauakten/${detail?.bauakteId}`); } })]
 			: [];
@@ -577,11 +729,12 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		const cancel = new Button({ text: readOnly ? "Schließen" : "Abbrechen", press: () => dialog.close() });
 		const dialog: Dialog = new Dialog({
 			title: detail ? (readOnly ? "Termin" : "Termin bearbeiten") : "Neuer Termin",
-			contentWidth: "40rem", resizable: true, draggable: true,
-			content: [error, assignWarnings, form, assignInfo, ...extra.map((l) => l.addStyleClass("sapUiSmallMarginBegin sapUiSmallMarginBottom"))],
-			buttons: [...(detail && !readOnly ? [remove] : []), save, cancel],
+			contentWidth: "62rem", resizable: true, draggable: true,
+			content: [error, assignWarnings, topForm, form, assignInfo, ...extra.map((l) => l.addStyleClass("sapUiSmallMarginBegin sapUiSmallMarginBottom"))],
+			buttons: [more, save, cancel],
 			initialFocus: isAssignment() ? bauakte.control : title,
-			afterClose: () => { dialog.destroy(); resolve(changed || assignmentSaved); },
+			afterClose: () => { moreMenu.destroy(); dialog.destroy(); resolve(changed || assignmentSaved); },
+			afterOpen: () => { closeDialog = () => dialog.close(); },
 		});
 		dialog.addStyleClass("sapUiContentPadding");
 		assignInfo.addStyleClass("sapUiSmallMarginBeginEnd sapUiSmallMarginBottom");
@@ -592,4 +745,35 @@ export async function openEventDialog(options: { eventId?: string; occurrenceDat
 		refresh();
 		dialog.open();
 	});
+}
+
+/** Anfrage aus einem gespeicherten Termin (für „Rückgängig“). */
+export function requestOf(d: CalendarEventDetail): Record<string, unknown> {
+	return {
+		calendarId: d.calendarId, title: d.title, location: d.location, description: d.description, descriptionHtml: d.descriptionHtml ?? null, kind: d.kind,
+		color: d.color, allDay: d.allDay, start: d.start, end: d.end, participantUserIds: d.participantUserIds, crewIds: d.crewIds, bauakteId: d.bauakteId,
+		recurrence: d.recurrence, externalAttendees: d.externalAttendees ?? [], reminderMinutes: d.reminderMinutes ?? [], categoryId: d.categoryId ?? null,
+		attachmentFileIds: (d.attachments ?? []).map((a) => a.id), showAs: d.showAs ?? "busy", visibility: d.visibility ?? "default",
+	};
+}
+
+export interface PrintableEvent { title: string; time: string; repeat: string; location: string; calendar: string; html: string; people: string[]; attachments: string[] }
+
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Termin drucken: schlichte Seite in einem eigenen Fenster (Beschreibung nur als Text). */
+export function printEvent(e: PrintableEvent): void {
+	const rows = ([["Zeit", e.time], ["Wiederholung", e.repeat], ["Ort", e.location], ["Kalender", e.calendar], ["Teilnehmer", e.people.join(", ")],
+		["Anhänge", e.attachments.join(", ")]] as [string, string][]).filter(([, v]) => v);
+	const text = plainText(e.html);
+	const page = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${escapeHtml(e.title)}</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;color:#1d2d3e}h1{font-size:1.4rem}td{padding:.25rem 1rem .25rem 0;vertical-align:top}
+td:first-child{color:#556b82;white-space:nowrap}p{white-space:pre-wrap}</style></head><body><h1>${escapeHtml(e.title)}</h1><table>
+${rows.map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join("")}</table>${text ? `<p>${escapeHtml(text)}</p>` : ""}</body></html>`;
+	const win = window.open("", "_blank", "noopener=no,width=720,height=640");
+	if (!win) return;
+	win.document.write(page);
+	win.document.close();
+	win.focus();
+	win.print();
 }

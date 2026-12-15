@@ -89,6 +89,14 @@ public struct CalendarOccurrence: Codable, Equatable, Sendable {
     public var categoryId: UUID? = nil
     public var categoryName: String? = nil
     public var categoryColor: String? = nil
+    /// „Busy“ oder „Free“ (fehlt bei älteren Servern).
+    public var showAs: String? = nil
+    /// „Default“ oder „Private“.
+    public var visibility: String? = nil
+    /// Anzahl der Anhänge; die Anhänge selbst stehen im Termin (`CalendarEventDetail`).
+    public var attachmentCount: Int? = nil
+    /// Privater Termin eines anderen: nur „Beschäftigt“.
+    public var masked: Bool? = nil
 
     public init(eventId: UUID, occurrenceDate: String? = nil, start: String, end: String, allDay: Bool, title: String, location: String? = nil,
                 calendarId: UUID, calendarName: String, calendarColor: String, canEdit: Bool, color: String? = nil, isRecurring: Bool = false,
@@ -257,6 +265,37 @@ public struct CalendarEventDetail: Codable, Equatable, Sendable {
     public var categoryId: UUID? = nil
     public var categoryName: String? = nil
     public var categoryColor: String? = nil
+    /// Beschreibung mit einfacher Formatierung (vom Server bereinigt); `description` ist derselbe Text ohne Formatierung.
+    public var descriptionHtml: String? = nil
+    /// Bis zu drei Anhänge (`CalendarEventDetail.Attachments`), Inhalt über `files/{id}/content`.
+    public var attachments: [CalendarAttachment]? = nil
+    /// „Busy“ oder „Free“.
+    public var showAs: String? = nil
+    /// „Default“ oder „Private“.
+    public var visibility: String? = nil
+    /// Privater Termin eines anderen: nur „Beschäftigt“, ohne Inhalt.
+    public var masked: Bool? = nil
+}
+
+/// Anhang eines Termins (höchstens drei, ``CalendarAttachment/maximum``). Weitere Dokumente gehören in die Bauakte.
+public struct CalendarAttachment: Codable, Equatable, Identifiable, Sendable {
+    public static let maximum = 3
+    public let id: UUID
+    public let fileName: String
+    public let contentType: String
+    public let sizeBytes: Int64
+
+    public init(id: UUID, fileName: String, contentType: String, sizeBytes: Int64) {
+        self.id = id
+        self.fileName = fileName
+        self.contentType = contentType
+        self.sizeBytes = sizeBytes
+    }
+
+    /// Pfad zum Laden des Inhalts (Datei-API, Rechte prüft der Server).
+    public var contentPath: String { "files/\(id.uuidString.lowercased())/content" }
+    /// Größe für die Anzeige, z. B. „1,2 MB“.
+    public var sizeText: String { ByteCountFormatter.string(fromByteCount: sizeBytes, countStyle: .file) }
 }
 
 /// Kategorie eines Termins (`CalendarCategoryResponse`): gilt für alle, gepflegt mit „Kalender verwalten“. Die Farbe der

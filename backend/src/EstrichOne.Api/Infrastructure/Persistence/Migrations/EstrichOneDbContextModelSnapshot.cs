@@ -8792,6 +8792,13 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("all_day");
 
+                    b.PrimitiveCollection<List<Guid>>("AttachmentFileIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("attachment_file_ids")
+                        .HasDefaultValueSql("'{}'::uuid[]");
+
                     b.Property<Guid?>("BauakteId")
                         .HasColumnType("uuid")
                         .HasColumnName("bauakte_id");
@@ -8830,6 +8837,11 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("description");
+
+                    b.Property<string>("DescriptionHtml")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("description_html");
 
                     b.Property<DateTime>("End")
                         .HasColumnType("timestamp without time zone")
@@ -8899,6 +8911,14 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("series_id");
 
+                    b.Property<string>("ShowAs")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Busy")
+                        .HasColumnName("show_as");
+
                     b.Property<DateTime>("Start")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("start");
@@ -8926,12 +8946,25 @@ namespace EstrichOne.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Default")
+                        .HasColumnName("visibility");
+
                     b.Property<int>("Weekdays")
                         .HasColumnType("integer")
                         .HasColumnName("weekdays");
 
                     b.HasKey("Id")
                         .HasName("pk_calendar_events");
+
+                    b.HasIndex("AttachmentFileIds")
+                        .HasDatabaseName("ix_calendar_events_attachment_file_ids");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("AttachmentFileIds"), "gin");
 
                     b.HasIndex("BauakteId")
                         .HasDatabaseName("ix_calendar_events_bauakte_id");

@@ -209,11 +209,14 @@ internal static class CalendarFeedEndpoints
         // Rechte wie in der Kalenderansicht, bei jedem Abruf neu: private Kalender anderer und Kalender ohne Zugriff fallen weg.
         var wanted = feed.AllCalendarIds;
         var calendars = new List<Calendar>();
+        var access = new Dictionary<Guid, CalendarAccess>();
         foreach (var calendar in await db.Set<Calendar>().AsNoTracking().Where(c => wanted.Contains(c.Id) && c.IsActive).ToListAsync(cancellationToken))
         {
-            if (await service.AccessAsync(calendar, cancellationToken) > CalendarAccess.None)
+            var level = await service.AccessAsync(calendar, cancellationToken);
+            if (level > CalendarAccess.None)
             {
                 calendars.Add(calendar);
+                access[calendar.Id] = level;
             }
         }
 
@@ -239,6 +242,12 @@ internal static class CalendarFeedEndpoints
         foreach (var e in events)
         {
             var item = ToIcs(e, null);
+            if (CalendarEndpoints.IsMasked(e, access[e.CalendarId], feed.UserId))
+            {
+                // Privater Termin anderer: nur „Beschäftigt“ ohne Ort, Beschreibung, Teilnehmer oder Erinnerungen.
+                item = item with { Title = CalendarEndpoints.PrivateTitle, Description = null, Location = null, ReminderMinutes = [], Attendees = [] };
+            }
+
             output.Add(uids.Add(item.Uid) ? item : item with { Uid = $"{e.Id:N}@estrichone" });
         }
 

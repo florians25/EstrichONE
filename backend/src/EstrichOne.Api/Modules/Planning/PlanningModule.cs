@@ -47,6 +47,7 @@ public sealed class PlanningModule : IModule
         services.AddScoped<Exports.IStaffContactCards, StaffContactCards>();
         services.AddScoped<IFileReadGrant, EmployeeDocumentGrant>();
         services.AddScoped<IFileReadGrant, ResourceFileGrant>();
+        services.AddScoped<IFileReadGrant, CalendarAttachmentGrant>();
         services.AddScoped<IDataInitializer, CalendarSeed>();
         services.AddScoped<IBauakteHintSource, PlanningHints>();
         services.AddScoped<IBauakteVisibilitySource, PlanningVisibility>();

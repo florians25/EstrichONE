@@ -124,6 +124,20 @@ public enum CalendarEventKind
     Other,
 }
 
+/// <summary>Beschäftigt oder frei: freie Termine zählen nicht als Belegung (Konfliktprüfung, Verfügbarkeit).</summary>
+public enum CalendarShowAs
+{
+    Busy,
+    Free,
+}
+
+/// <summary>Sichtbarkeit eines Termins: privat zeigt allen ohne Bearbeitungsrecht nur „Beschäftigt“ ohne Inhalte.</summary>
+public enum CalendarVisibility
+{
+    Default,
+    Private,
+}
+
 public enum RecurrenceFrequency
 {
     None,
@@ -185,6 +199,21 @@ public sealed class CalendarEvent : IVersionedEntity
     /// <summary>Erinnerungen in Minuten vor Beginn (Push an die Apps), höchstens fünf.</summary>
     public List<int> ReminderMinutes { get; private set; } = [];
 
+    /// <summary>
+    /// Beschreibung mit einfacher Formatierung (fett, kursiv, unterstrichen, Listen, Links), serverseitig bereinigt.
+    /// <see cref="Description"/> enthält immer denselben Inhalt als reinen Text (Suche, Abo, Apps).
+    /// </summary>
+    public string? DescriptionHtml { get; private set; }
+
+    /// <summary>Anhänge (Dateien ohne Bauakte), höchstens <see cref="MaxAttachments"/>. Nie Teil von Abo oder Import.</summary>
+    public List<Guid> AttachmentFileIds { get; private set; } = [];
+
+    public CalendarShowAs ShowAs { get; private set; } = CalendarShowAs.Busy;
+    public CalendarVisibility Visibility { get; private set; } = CalendarVisibility.Default;
+
+    public const int MaxAttachments = 3;
+    public const string TooManyAttachments = "Maximal 3 Anhänge pro Termin. Weitere Dokumente bitte in der Bauakte ablegen.";
+
     /// <summary>UID aus iCalendar (Import): erkennt Dubletten beim erneuten Import und bleibt im Abonnement erhalten.</summary>
     public string? ICalUid { get; set; }
 
@@ -231,6 +260,49 @@ public sealed class CalendarEvent : IVersionedEntity
     }
 
     public void SetCategory(Guid? categoryId) => CategoryId = categoryId;
+
+    /// <summary>
+    /// Formatierte Beschreibung setzen (wird bereinigt); der reine Text ersetzt <see cref="Description"/>. Leer entfernt beides.
+    /// </summary>
+    public void Describe(string? html)
+    {
+        var clean = CalendarHtml.Clean(html);
+        if (clean is null)
+        {
+            DescriptionHtml = null;
+            Description = null;
+            return;
+        }
+
+        if (clean.Length > 8000)
+        {
+            throw new ArgumentException("Die Beschreibung ist zu lang.", nameof(html));
+        }
+
+        var text = CalendarHtml.ToText(clean);
+        DescriptionHtml = CalendarHtml.HasFormatting(clean) ? clean : null;
+        Description = text is null ? null : text.Length > 4000 ? text[..4000] : text;
+    }
+
+    /// <summary>Formatierte Beschreibung verwerfen (z. B. wenn nur der reine Text geändert wurde).</summary>
+    public void ClearFormatting() => DescriptionHtml = null;
+
+    public void Attach(IReadOnlyCollection<Guid> fileIds)
+    {
+        var ids = fileIds.Distinct().ToList();
+        if (ids.Count > MaxAttachments)
+        {
+            throw new ArgumentException(TooManyAttachments, nameof(fileIds));
+        }
+
+        AttachmentFileIds = ids;
+    }
+
+    public void Availability(CalendarShowAs showAs, CalendarVisibility visibility)
+    {
+        ShowAs = showAs;
+        Visibility = visibility;
+    }
 
     public const int MaxReminders = 5;
 
@@ -487,6 +559,12 @@ internal sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Cale
         builder.Property(e => e.CrewIds).HasColumnType("uuid[]");
         builder.Property(e => e.ExternalAttendees).HasColumnType("text[]");
         builder.Property(e => e.ReminderMinutes).HasColumnType("integer[]");
+        builder.Property(e => e.DescriptionHtml).HasMaxLength(8000);
+        builder.Property(e => e.AttachmentFileIds).HasColumnType("uuid[]").HasDefaultValueSql("'{}'::uuid[]");
+        builder.Property(e => e.ShowAs).HasConversion<string>().HasMaxLength(10).HasDefaultValue(CalendarShowAs.Busy).HasSentinel((CalendarShowAs)(-1));
+        builder.Property(e => e.Visibility).HasConversion<string>().HasMaxLength(10).HasDefaultValue(CalendarVisibility.Default)
+            .HasSentinel((CalendarVisibility)(-1));
+        builder.HasIndex(e => e.AttachmentFileIds).HasMethod("gin");
         builder.Property(e => e.ICalUid).HasMaxLength(300);
         builder.Property(e => e.GoogleEventId).HasMaxLength(300);
         builder.Property(e => e.GoogleEtag).HasMaxLength(100);

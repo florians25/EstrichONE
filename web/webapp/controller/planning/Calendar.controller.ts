@@ -38,6 +38,8 @@ import { assignmentMove, categoryVisible, eventColor, palette, planningColorMode
 import { openCategoriesDialog } from "../../util/calendarCategoriesDialog";
 import ColorDots from "../../control/ColorDots";
 import { openFeedsDialog, openImportDialog, openSharesDialog } from "../../util/calendarTools";
+import { openEventContextMenu, openEventDetails, openQuickCreate } from "../../util/calendarPopovers";
+import type TimeGrid from "../../control/TimeGrid";
 import {
 	attendeeResponses, calendarEventKinds, localIso, parseLocal,
 	type CalendarCategory, type CalendarLayer, type CalendarOccurrence, type CalendarOverlay, type CalendarOverlayItem, type CalendarResponse,
@@ -317,8 +319,18 @@ export default class Calendar extends BaseController {
 	}
 
 	onGridCreate(e: Event): void {
-		void openEventDialog({ defaults: { start: e.getParameter("start" as never) as Date, end: e.getParameter("end" as never) as Date,
-			allDay: e.getParameter("allDay" as never) as boolean } });
+		// Schnellerfassung neben dem Platzhalter „(Kein Titel)“; beim Schließen verschwindet der Platzhalter.
+		const grid = e.getSource() as TimeGrid;
+		const anchor = (e.getParameter("domRef" as never) as HTMLElement | null) ?? grid;
+		void openQuickCreate({ start: e.getParameter("start" as never) as Date, end: e.getParameter("end" as never) as Date,
+			allDay: e.getParameter("allDay" as never) as boolean, anchor, onClose: () => grid.clearDraft() });
+	}
+
+	/** Rechtsklick auf einen Termin im Raster: Löschen und Farbe. */
+	onGridContextMenu(e: Event): void {
+		const k = this.parseKey(String(e.getParameter("key" as never)));
+		if (k.type === "o") return;
+		void openEventContextMenu({ eventId: k.id, occurrenceDate: k.occurrence, anchor: e.getParameter("domRef" as never) as HTMLElement });
 	}
 
 	onGridMove(e: Event): void {
@@ -610,7 +622,8 @@ export default class Calendar extends BaseController {
 			if (item) this.openOverlay(item, anchor);
 			return;
 		}
-		void openEventDialog({ eventId: k.id, occurrenceDate: k.occurrence, occurrenceStart: k.start ?? undefined });
+		if (anchor) void openEventDetails({ eventId: k.id, occurrenceDate: k.occurrence, occurrenceStart: k.start ?? undefined, anchor });
+		else void openEventDialog({ eventId: k.id, occurrenceDate: k.occurrence, occurrenceStart: k.start ?? undefined });
 	}
 
 	/** Eintrag der Baustellenplanung bzw. Abwesenheit: Kurzinfo mit Sprung in Einsatz oder Bauakte. */
@@ -688,14 +701,14 @@ export default class Calendar extends BaseController {
 		const end = e.getParameter("endDate" as never) as Date;
 		const mode = this.model().getProperty("/mode") as Mode;
 		const allDay = mode === "monat" || (start.getHours() === 0 && start.getMinutes() === 0 && end.getHours() === 0 && end.getMinutes() === 0 && end > start);
-		void openEventDialog({ defaults: { start, end, allDay } });
+		void openQuickCreate({ start, end, allDay, anchor: this.byId("spc") as Control });
 	}
 
 	onCell(e: Event): void {
 		// Monatsansicht: Klick in einen leeren Tag legt einen ganztägigen Termin an.
 		if (this.model().getProperty("/mode") !== "monat") return;
 		const start = e.getParameter("startDate" as never) as Date;
-		if (start) void openEventDialog({ defaults: { start, end: new Date(start.getTime() + 86400_000), allDay: true } });
+		if (start) void openQuickCreate({ start, end: new Date(start.getTime() + 86400_000), allDay: true, anchor: this.byId("spc") as Control });
 	}
 
 	onDrop(e: Event): void {

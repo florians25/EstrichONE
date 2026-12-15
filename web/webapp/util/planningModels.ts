@@ -41,7 +41,18 @@ export interface CalendarOccurrence {
 	bauakteId: string | null; bauakteNumber: string | null; bauakteTitle: string | null; version: number;
 	myResponse?: AttendeeResponse | null; externalAttendeeCount?: number; reminderMinutes?: number[] | null;
 	categoryId?: string | null; categoryName?: string | null; categoryColor?: string | null;
+	showAs?: CalendarShowAs; visibility?: CalendarVisibility; attachmentCount?: number; masked?: boolean;
 }
+
+/** Beschäftigt oder frei (freie Termine belegen niemanden). */
+export type CalendarShowAs = "busy" | "free";
+/** Privat: andere ohne Bearbeitungsrecht sehen nur „Beschäftigt“. */
+export type CalendarVisibility = "default" | "private";
+/** Anhang eines Termins (höchstens drei). */
+export interface CalendarAttachment { id: string; fileName: string; contentType: string; sizeBytes: number }
+/** Höchstens so viele Anhänge je Termin (der Server prüft das ebenso). */
+export const MAX_EVENT_ATTACHMENTS = 3;
+export const TOO_MANY_ATTACHMENTS = "Maximal 3 Anhänge pro Termin. Weitere Dokumente bitte in der Bauakte ablegen.";
 
 export interface CalendarEventDetail {
 	id: string; calendarId: string; title: string; location: string | null; description: string | null; kind: CalendarEventKind; color: string | null;
@@ -51,6 +62,7 @@ export interface CalendarEventDetail {
 	createdBy?: PersonRef | null; updatedBy?: PersonRef | null; updatedAt?: string | null; calendarName?: string | null; calendarColor?: string | null;
 	bauakteNumber?: string | null; bauakteTitle?: string | null; notice?: string | null; iCalUid?: string | null;
 	categoryId?: string | null; categoryName?: string | null; categoryColor?: string | null;
+	descriptionHtml?: string | null; attachments?: CalendarAttachment[] | null; showAs?: CalendarShowAs; visibility?: CalendarVisibility; masked?: boolean;
 }
 
 export interface CalendarAttendee { userId: string; name: string; response: AttendeeResponse; respondedAt: string | null }

@@ -313,4 +313,27 @@ class CalendarTests {
         assertThrows<ApiException> { runBlocking { api.rotateCalendarFeed(created.id) } }
         Unit
     }
+
+    @Test
+    @DisplayName("Termin mit Anhängen, Sichtbarkeit und formatierter Beschreibung: Felder kommen an, Pfad zum Inhalt stimmt")
+    fun eventAttachments() {
+        val detail = EstrichOneApi.json.decodeFromString(CalendarEventDetail.serializer(), """
+            {"id":"e1","calendarId":"c1","title":"Baubesprechung","start":"2026-11-04T08:00:00","end":"2026-11-04T09:00:00",
+             "description":"Bitte Schlüssel mitbringen","descriptionHtml":"Bitte <b>Schlüssel</b> mitbringen","showAs":"Free",
+             "visibility":"Private","masked":false,
+             "attachments":[{"id":"0193A1B2-CA00-7000-8000-0000000000F1","fileName":"Plan EG.pdf","contentType":"application/pdf","sizeBytes":2048}]}
+        """.trimIndent())
+        assertEquals(1, detail.attachments.size)
+        assertEquals("files/0193a1b2-ca00-7000-8000-0000000000f1/content", detail.attachments[0].contentPath)
+        assertEquals("2 KB", detail.attachments[0].sizeText)
+        assertEquals("1,5 MB", CalendarAttachment("x", sizeBytes = 1_572_864).sizeText)
+        assertEquals("Free", detail.showAs)
+        assertEquals(3, CalendarAttachment.MAXIMUM)
+        val older = EstrichOneApi.json.decodeFromString(CalendarOccurrence.serializer(), """
+            {"eventId":"e1","start":"2026-11-04T08:00:00","end":"2026-11-04T09:00:00","calendarId":"c1","attachmentCount":2}
+        """.trimIndent())
+        assertEquals(2, older.attachmentCount)
+        assertNull(older.showAs)
+        assertFalse(older.masked)
+    }
 }

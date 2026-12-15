@@ -60,13 +60,23 @@ public enum CalendarEditScope
 /// <param name="ExpectedVersion">Bekannte Version beim Ändern: weicht sie ab, antwortet der Server mit 409 VERSION_CONFLICT (parallel geändert).</param>
 /// <param name="SendInvitations">Einladung mit iCalendar-Anhang an die externen Teilnehmer senden (ausdrücklich, über das E-Mail-Konto der Firma).</param>
 /// <param name="CategoryId">Kategorie mit Farbe (leer: keine).</param>
+/// <param name="DescriptionHtml">Beschreibung mit einfacher Formatierung (wird bereinigt); ersetzt dann <paramref name="Description"/>.
+/// Leer (null): <paramref name="Description"/> gilt als reiner Text; ist er unverändert, bleibt die Formatierung erhalten.</param>
+/// <param name="AttachmentFileIds">Anhänge (höchstens drei): eigene, vorher hochgeladene Dateien ohne Bauakte (POST /files) oder schon
+/// angehängte Dateien. Leer (null) = unverändert.</param>
+/// <param name="ShowAs">Beschäftigt oder frei (null = unverändert, neu: beschäftigt).</param>
+/// <param name="Visibility">Privat: andere ohne Bearbeitungsrecht sehen nur „Beschäftigt“ (null = unverändert, neu: Standard).</param>
 public sealed record SaveCalendarEventRequest(
     Guid CalendarId, [property: Required, MaxLength(200)] string Title, [property: MaxLength(300)] string? Location,
     [property: MaxLength(4000)] string? Description, CalendarEventKind Kind, [property: MaxLength(7)] string? Color, bool AllDay,
     DateTime Start, DateTime End, IReadOnlyList<Guid>? ParticipantUserIds = null, IReadOnlyList<Guid>? CrewIds = null, Guid? BauakteId = null,
     RecurrenceRule? Recurrence = null, Guid? SeriesId = null, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series,
     IReadOnlyList<string>? ExternalAttendees = null, IReadOnlyList<int>? ReminderMinutes = null, long? ExpectedVersion = null, bool SendInvitations = false,
-    Guid? CategoryId = null);
+    Guid? CategoryId = null, [property: MaxLength(16000)] string? DescriptionHtml = null, IReadOnlyList<Guid>? AttachmentFileIds = null,
+    CalendarShowAs? ShowAs = null, CalendarVisibility? Visibility = null);
+
+/// <summary>Anhang eines Termins (Inhalt über <c>GET /files/{id}/content</c>).</summary>
+public sealed record CalendarAttachment(Guid Id, string FileName, string ContentType, long SizeBytes);
 
 /// <summary>Termin verschieben oder Dauer ändern (Ziehen im Kalender).</summary>
 public sealed record MoveCalendarEventRequest(DateTime Start, DateTime End, bool AllDay, DateOnly? OccurrenceDate = null, CalendarEditScope Scope = CalendarEditScope.Series,
@@ -85,7 +95,9 @@ public sealed record CalendarEventDetail(
     IReadOnlyList<CalendarAttendee>? Attendees = null, IReadOnlyList<string>? ExternalAttendees = null, IReadOnlyList<int>? ReminderMinutes = null,
     AttendeeResponse? MyResponse = null, PersonRef? CreatedBy = null, PersonRef? UpdatedBy = null, DateTimeOffset? UpdatedAt = null,
     string? CalendarName = null, string? CalendarColor = null, string? BauakteNumber = null, string? BauakteTitle = null, string? Notice = null,
-    string? ICalUid = null, Guid? CategoryId = null, string? CategoryName = null, string? CategoryColor = null);
+    string? ICalUid = null, Guid? CategoryId = null, string? CategoryName = null, string? CategoryColor = null,
+    string? DescriptionHtml = null, IReadOnlyList<CalendarAttachment>? Attachments = null, CalendarShowAs ShowAs = CalendarShowAs.Busy,
+    CalendarVisibility Visibility = CalendarVisibility.Default, bool Masked = false);
 
 public sealed record RespondCalendarEventRequest(AttendeeResponse Response, [property: MaxLength(300)] string? Comment = null);
 
@@ -167,6 +179,15 @@ internal static partial class CalendarEndpoints
     private static async Task<CalendarEventDetail> DetailAsync(CalendarEvent e, Calendar calendar, CalendarAccess access, EstrichOneDbContext db,
         Guid userId, CancellationToken cancellationToken, string? notice = null)
     {
+        if (IsMasked(e, access, userId))
+        {
+            // Privater Termin: nur Zeit und „Beschäftigt“, keine Inhalte, Teilnehmer oder Anhänge.
+            return new CalendarEventDetail(e.Id, e.CalendarId, PrivateTitle, null, null, CalendarEventKind.Other, null, e.AllDay, e.Start, e.End,
+                [], [], null, RuleOf(e), e.ExceptionDates.Order().ToList(), e.SeriesId, false, e.Version, CalendarName: calendar.Name,
+                CalendarColor: calendar.Color, ShowAs: e.ShowAs, Visibility: e.Visibility, Masked: true);
+        }
+
+        var attachments = await AttachmentsAsync(db, e.AttachmentFileIds, cancellationToken);
         var ids = e.ParticipantUserIds.Append(e.CreatedByUserId).Concat(e.UpdatedByUserId is { } u ? [u] : []).Distinct().ToList();
         var names = await db.Set<User>().AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken);
         var responses = await db.Set<CalendarEventResponse>().AsNoTracking().Where(r => r.EventId == e.Id).ToDictionaryAsync(r => r.UserId, cancellationToken);
@@ -184,7 +205,84 @@ internal static partial class CalendarEndpoints
         return new CalendarEventDetail(e.Id, e.CalendarId, e.Title, e.Location, e.Description, e.Kind, e.Color, e.AllDay, e.Start, e.End,
             e.ParticipantUserIds, e.CrewIds, e.BauakteId, RuleOf(e), e.ExceptionDates.Order().ToList(), e.SeriesId, access >= CalendarAccess.Edit,
             e.Version, attendees, e.ExternalAttendees, e.ReminderMinutes, mine, Person(e.CreatedByUserId), Person(e.UpdatedByUserId), e.UpdatedAt,
-            calendar.Name, calendar.Color, bauakte?.Number, bauakte?.Title, notice, e.ICalUid, category?.Id, category?.Name, category?.Color);
+            calendar.Name, calendar.Color, bauakte?.Number, bauakte?.Title, notice, e.ICalUid, category?.Id, category?.Name, category?.Color,
+            e.DescriptionHtml, attachments, e.ShowAs, e.Visibility);
+    }
+
+    /// <summary>Titel privater Termine für alle ohne Bearbeitungsrecht.</summary>
+    internal const string PrivateTitle = "Beschäftigt";
+
+    /// <summary>Privater Termin, den der Benutzer nur als „Beschäftigt“ sieht (kein Bearbeitungsrecht, nicht eingeladen).</summary>
+    internal static bool IsMasked(CalendarEvent e, CalendarAccess access, Guid userId) =>
+        e.Visibility == CalendarVisibility.Private && access < CalendarAccess.Edit && !e.ParticipantUserIds.Contains(userId);
+
+    private sealed record AttachmentRow(Guid Id, string FileName, string ContentType, long SizeBytes);
+
+    /// <summary>Anhänge in der gespeicherten Reihenfolge; gelöschte Dateien fallen weg.</summary>
+    private static async Task<List<CalendarAttachment>> AttachmentsAsync(EstrichOneDbContext db, List<Guid> fileIds, CancellationToken cancellationToken)
+    {
+        if (fileIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = fileIds.ToArray();
+        var rows = await db.Database.SqlQuery<AttachmentRow>($"""
+            SELECT id, original_name AS file_name, content_type, size_bytes
+            FROM files WHERE id = ANY({ids}) AND deleted_at IS NULL
+            """).ToDictionaryAsync(r => r.Id, cancellationToken);
+        return ids.Where(rows.ContainsKey).Select(id => new CalendarAttachment(id, rows[id].FileName, rows[id].ContentType, rows[id].SizeBytes)).ToList();
+    }
+
+    /// <summary>
+    /// Anhänge prüfen: höchstens drei; neu hinzugefügte Dateien müssen eigene Dateien ohne Bauakte sein. Schon am Termin (bzw. an
+    /// der Serie) hängende oder an einem für den Benutzer lesbaren Termin hängende Dateien dürfen bleiben bzw. übernommen werden (Duplizieren).
+    /// </summary>
+    private static async Task<string?> AttachmentProblemAsync(IReadOnlyList<Guid> wanted, IReadOnlyCollection<Guid> existing, CalendarService service,
+        EstrichOneDbContext db, CancellationToken cancellationToken)
+    {
+        var ids = wanted.Distinct().ToList();
+        if (ids.Count > CalendarEvent.MaxAttachments)
+        {
+            return CalendarEvent.TooManyAttachments;
+        }
+
+        var added = ids.Except(existing).ToArray();
+        if (added.Length == 0)
+        {
+            return null;
+        }
+
+        var userId = service.UserId;
+        var own = await db.Database.SqlQuery<Guid>($"""
+            SELECT id AS "Value" FROM files WHERE id = ANY({added}) AND bauakte_id IS NULL AND uploaded_by_user_id = {userId} AND deleted_at IS NULL
+            """).ToListAsync(cancellationToken);
+        var foreign = added.Except(own).ToList();
+        foreach (var fileId in foreign)
+        {
+            if (!await CanReadAttachmentAsync(fileId, service, db, cancellationToken))
+            {
+                return "Anhänge müssen eigene Dateien ohne Bauakte sein.";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Datei hängt an einem Termin, den der Benutzer mit Inhalt sehen darf (Kalenderrechte, privat, privater Termin).</summary>
+    internal static async Task<bool> CanReadAttachmentAsync(Guid fileId, CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken)
+    {
+        var eventIds = await db.Set<CalendarEvent>().AsNoTracking().Where(e => e.AttachmentFileIds.Contains(fileId)).Select(e => e.Id).Take(20)
+            .ToListAsync(cancellationToken);
+        foreach (var eventId in eventIds)
+        {
+            if (await service.FindReadableAsync(eventId, false, cancellationToken) is { } found && !IsMasked(found.Event, found.Access, service.UserId))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static async Task<Ok<List<CalendarResponse>>> ListCalendarsAsync(CalendarService service, EstrichOneDbContext db, CancellationToken cancellationToken)
@@ -444,6 +542,10 @@ internal static partial class CalendarEndpoints
                 item.Extras(request.ExternalAttendees ?? series.Event.ExternalAttendees, request.ReminderMinutes ?? series.Event.ReminderMinutes);
                 item.SetCategory(request.CategoryId);
                 item.ICalUid = series.Event.ICalUid is { } uid ? $"{uid}#{occurrence:yyyyMMdd}" : null;
+                if (await ContentAsync(item, request, series.Event, service, db, cancellationToken) is { } problem)
+                {
+                    return Validation(problem);
+                }
             }
             else
             {
@@ -468,12 +570,17 @@ internal static partial class CalendarEndpoints
                     before = Snapshot(item);
                 }
 
+                var previous = created ? null : Snapshot(item);
                 item.Update(request.CalendarId, request.Title, request.Location, request.Description, request.Kind, request.Color, request.AllDay,
                     request.Start, request.End, users, crews, request.BauakteId);
                 var rule = request.Recurrence ?? new RecurrenceRule(RecurrenceFrequency.None);
                 item.Repeat(rule.Frequency, rule.Interval, rule.Weekdays ?? [], rule.Until, rule.Count);
                 item.Extras(request.ExternalAttendees ?? (created ? [] : item.ExternalAttendees), request.ReminderMinutes ?? (created ? [] : item.ReminderMinutes));
                 item.SetCategory(request.CategoryId);
+                if (await ContentAsync(item, request, previous, service, db, cancellationToken) is { } problem)
+                {
+                    return Validation(problem);
+                }
             }
 
             item.UpdatedByUserId = service.UserId;
@@ -498,7 +605,54 @@ internal static partial class CalendarEndpoints
         var copy = CalendarEvent.Create(item.Id, item.CalendarId, item.CreatedByUserId);
         copy.Update(item.CalendarId, item.Title, item.Location, item.Description, item.Kind, item.Color, item.AllDay, item.Start, item.End,
             item.ParticipantUserIds.ToList(), item.CrewIds.ToList(), item.BauakteId);
+        if (item.DescriptionHtml is { } html)
+        {
+            copy.Describe(html);
+        }
+
+        copy.Attach(item.AttachmentFileIds);
+        copy.Availability(item.ShowAs, item.Visibility);
         return copy;
+    }
+
+    /// <summary>
+    /// Formatierte Beschreibung, Anhänge sowie „Beschäftigt/Frei“ und Sichtbarkeit übernehmen. <paramref name="previous"/>: bisheriger Stand
+    /// (bzw. die Serie beim Herauslösen eines Vorkommens), leer bei neuen Terminen. Liefert eine Fehlermeldung oder <c>null</c>.
+    /// </summary>
+    private static async Task<string?> ContentAsync(CalendarEvent item, SaveCalendarEventRequest request, CalendarEvent? previous, CalendarService service,
+        EstrichOneDbContext db, CancellationToken cancellationToken)
+    {
+        if (request.DescriptionHtml is not null)
+        {
+            item.Describe(request.DescriptionHtml);
+        }
+        else if (previous?.DescriptionHtml is { } html && string.Equals(previous.Description, item.Description, StringComparison.Ordinal))
+        {
+            // Nur reiner Text geschickt (z. B. aus der App), aber unverändert: Formatierung bleibt erhalten.
+            item.Describe(html);
+        }
+        else
+        {
+            item.ClearFormatting();
+        }
+
+        var existing = previous?.AttachmentFileIds ?? [];
+        if (request.AttachmentFileIds is { } wanted)
+        {
+            if (await AttachmentProblemAsync(wanted, existing, service, db, cancellationToken) is { } problem)
+            {
+                return problem;
+            }
+
+            item.Attach(wanted);
+        }
+        else
+        {
+            item.Attach(existing);
+        }
+
+        item.Availability(request.ShowAs ?? previous?.ShowAs ?? CalendarShowAs.Busy, request.Visibility ?? previous?.Visibility ?? CalendarVisibility.Default);
+        return null;
     }
 
     private static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> MoveEventAsync(
@@ -552,6 +706,13 @@ internal static partial class CalendarEndpoints
                 item.ParticipantUserIds, item.CrewIds, item.BauakteId);
             copy.Extras(item.ExternalAttendees, item.ReminderMinutes);
             copy.SetCategory(item.CategoryId);
+            if (item.DescriptionHtml is { } html)
+            {
+                copy.Describe(html);
+            }
+
+            copy.Attach(item.AttachmentFileIds);
+            copy.Availability(item.ShowAs, item.Visibility);
             copy.DetachFrom(item.Id);
             copy.UpdatedByUserId = service.UserId;
             if (request.Scope == CalendarEditScope.Occurrence)

@@ -23,7 +23,8 @@ public sealed record CalendarOccurrence(
     IReadOnlyList<PersonRef> Participants, IReadOnlyList<CrewRef> Crews, IReadOnlyList<PersonRef> People,
     Guid? BauakteId, string? BauakteNumber, string? BauakteTitle, long Version,
     AttendeeResponse? MyResponse = null, int ExternalAttendeeCount = 0, IReadOnlyList<int>? ReminderMinutes = null,
-    Guid? CategoryId = null, string? CategoryName = null, string? CategoryColor = null);
+    Guid? CategoryId = null, string? CategoryName = null, string? CategoryColor = null, CalendarShowAs ShowAs = CalendarShowAs.Busy,
+    CalendarVisibility Visibility = CalendarVisibility.Default, int AttachmentCount = 0, bool Masked = false);
 
 /// <summary>Rechte des Benutzers im Kalender (einmal je Anfrage ermittelt).</summary>
 /// <param name="Read">„Kalender nutzen“ (oder bei älteren Rollen „Planung sehen“).</param>
@@ -270,8 +271,24 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
             var category = e.CategoryId is { } cid ? categories.GetValueOrDefault(cid) : null;
             // Nur für die Konfliktprüfung (all): Termine aus Kalendern, die der Benutzer nicht sieht (z. B. privat), ohne Inhalte.
             var hiddenContent = access[calendar.Id] == CalendarAccess.None && !e.ParticipantUserIds.Contains(userId) && !e.CrewIds.Any(rights.CrewIds.Contains);
+            // Privater Termin: andere ohne Bearbeitungsrecht sehen nur „Beschäftigt“ im Kalender.
+            var masked = !hiddenContent && CalendarEndpoints.IsMasked(e, access[calendar.Id], userId);
             foreach (var start in e.Occurrences(from, to))
             {
+                if (masked && search is not null)
+                {
+                    // Suche findet private Termine anderer nicht (sonst verriete der Treffer den Inhalt).
+                    break;
+                }
+
+                if (masked)
+                {
+                    result.Add(new CalendarOccurrence(e.Id, e.IsRecurring ? DateOnly.FromDateTime(start) : null, start, start + e.Duration, e.AllDay,
+                        CalendarEndpoints.PrivateTitle, null, null, CalendarEventKind.Other, null, calendar.Id, calendar.Name, color, e.IsRecurring, false,
+                        [], [], [], null, null, null, e.Version, ShowAs: e.ShowAs, Visibility: e.Visibility, Masked: true));
+                    continue;
+                }
+
                 result.Add(hiddenContent
                     ? new CalendarOccurrence(e.Id, e.IsRecurring ? DateOnly.FromDateTime(start) : null, start, start + e.Duration, e.AllDay,
                         "Belegt", null, null, CalendarEventKind.Other, null, Guid.Empty, string.Empty, CalendarService.DefaultPersonalColor, e.IsRecurring, false,
@@ -279,7 +296,7 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
                     : new CalendarOccurrence(e.Id, e.IsRecurring ? DateOnly.FromDateTime(start) : null, start, start + e.Duration, e.AllDay,
                         e.Title, e.Location, e.Description, e.Kind, e.Color, calendar.Id, calendar.Name, color, e.IsRecurring, canEdit,
                         participants, crewRefs, people, e.BauakteId, bauakte?.Number, bauakte?.Title, e.Version, mine, e.ExternalAttendees.Count,
-                        e.ReminderMinutes, category?.Id, category?.Name, category?.Color));
+                        e.ReminderMinutes, category?.Id, category?.Name, category?.Color, e.ShowAs, e.Visibility, e.AttachmentFileIds.Count));
             }
         }
 

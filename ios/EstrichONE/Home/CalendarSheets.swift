@@ -130,12 +130,21 @@ struct CalendarEntryDetailView: View {
             if let count = occurrence.externalAttendeeCount, count > 0 {
                 LabeledContent("Externe Teilnehmer", value: "\(count)")
             }
+            if occurrence.showAs == "Free" {
+                LabeledContent("Anzeigen als", value: "Frei")
+            }
+            if occurrence.visibility == "Private" {
+                LabeledContent("Sichtbarkeit", value: occurrence.masked == true ? "Privater Termin" : "Privat, andere sehen nur „Beschäftigt“")
+            }
             if entry.pending {
                 Label("Noch nicht übertragen", systemImage: "arrow.up.circle").foregroundStyle(Theme.textSecondary)
             }
         }
         if let description = occurrence.description, !description.isEmpty {
             Section("Notizen") { Text(description).font(Typo.body) }
+        }
+        if let count = occurrence.attachmentCount, count > 0 {
+            CalendarAttachmentsSection(eventId: occurrence.eventId)
         }
         if let bauakteId = occurrence.bauakteId {
             Section {

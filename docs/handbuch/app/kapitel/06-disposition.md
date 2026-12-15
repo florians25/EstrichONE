@@ -165,6 +165,11 @@ Ein Tippen auf einen Einsatz im Kalender zeigt **Verschieben** (anderer Tag, and
 Tätigkeit bleiben) und **Tagesbesetzung bearbeiten**. Ohne Verbindung werden Einsatz und Verschieben vorgemerkt, im
 Kalender als **wird übertragen** angezeigt und beim nächsten Laden gesendet, wie in der Disposition.
 
+**Termin ansehen.** Ein Tippen auf einen Termin zeigt Kalender, Kategorie, Ort, Wiederholung, Erinnerungen,
+Teilnehmer und Beschreibung. Ist der Termin als **Frei** oder **Privat** markiert, steht das dabei. Hat er **Anhänge**
+(höchstens drei, z. B. ein Plan), stehen sie darunter: ein Tippen lädt die Datei und öffnet sie, dort lässt sie sich
+sichern oder teilen. Anhänge brauchen eine Verbindung; hinzufügen und entfernen geschieht in der Weboberfläche.
+
 **Kategorien und Sichtbarkeit.** Beim Termin wählen Sie unter der Erinnerung eine **Kategorie** (z. B. Baustelle,
 Besprechung, Kundentermin). Ohne eigene Farbe zeigt der Termin die Farbe der Kategorie, sonst die des Kalenders. Im
 Menü des Kalenders blendet der Abschnitt **Kategorien** Termine einer Kategorie aus oder ein, auch ohne Verbindung; die

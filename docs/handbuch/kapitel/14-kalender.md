@@ -65,12 +65,84 @@ und Datum, Sie können sie also als Lesezeichen speichern oder weitergeben.
 
 ## Termine
 
-- **Neuer Termin** oder ein Klick bzw. Ziehen im freien Raster legt einen Termin an: Titel, Kalender, Terminart,
-  ganztägig oder mit Uhrzeit, Beginn und Ende (auch über mehrere Tage), Wiederholung, Teilnehmer, Kolonnen, Bauakte,
-  Ort, Farbe und Beschreibung.
-- **Wiederholung**: täglich, wöchentlich (mit Wochentagen), monatlich oder jährlich, alle n Tage, Wochen, Monate oder
-  Jahre, ohne Ende, bis zu einem Datum oder nach einer Anzahl. Beim Ändern oder Löschen fragt EstrichONE, ob nur dieser
-  Termin, dieser und alle folgenden oder die ganze Serie gemeint ist.
+### Schnell anlegen
+
+Ein Klick in das freie Raster (Tag, 3 Tage, Woche) legt einen Termin von einer Stunde an, Ziehen mit gedrückter
+Maustaste wählt Beginn und Ende in Viertelstunden. Im Raster erscheint sofort ein Platzhalter **(Kein Titel)**, daneben
+ein kleines Fenster:
+
+- **Titel** (der Cursor steht schon darin), darunter **Termin** oder **Einsatz** (Einsatz nur mit dem Recht
+  **Planung bearbeiten**, siehe unten).
+- Datum, **von** und **bis**, **Ganztägig**.
+- **Ort**, **Beschreibung**, **Kalender** und **Farbe**.
+- **Speichern** legt den Termin an; die Meldung **Termin gespeichert** bietet **Rückgängig**.
+- **Weitere Optionen** öffnet den vollständigen Termin; alles bereits Eingegebene bleibt erhalten.
+
+Escape oder ein Klick daneben verwirft den Platzhalter. In der Monatsansicht öffnet ein Klick auf einen Tag dasselbe
+Fenster für einen ganztägigen Termin. **Neuer Termin** oben links öffnet direkt den vollständigen Termin.
+
+### Termin ansehen
+
+Ein Klick auf einen Termin zeigt die Einzelheiten in einem Fenster neben dem Termin. Oben stehen **Bearbeiten**,
+**Löschen**, **Weitere Aktionen** (Öffnen, Drucken) und **Schließen** (immer sichtbar). Darunter Farbe und Titel,
+Datum und Uhrzeit, die Wiederholung, Ort, Erinnerungen, Kalender, Kategorie, Bauakte, Teilnehmer mit ihrer Antwort,
+die Beschreibung mit Formatierung und die Anhänge als Links. Eingeladene antworten direkt dort mit **Zusagen**,
+**Vielleicht** oder **Absagen**.
+
+Ein **Rechtsklick** auf einen Termin öffnet ein kurzes Menü mit **Löschen** und den zwölf Farben sowie **Standard**
+(Farbe der Kategorie bzw. des Kalenders). Bei Serien gilt die Farbe für die ganze Serie.
+
+### Termin bearbeiten
+
+Der vollständige Termin öffnet sich als großes Fenster. Oben stehen Titel, Bauakte, **Ganztägig**, Beginn und Ende
+sowie die **Wiederholung** als Auswahl:
+
+| Auswahl | Bedeutung (Beispiel für einen Termin am Dienstag, 15. Dezember) |
+|---|---|
+| Einmalig | keine Wiederholung |
+| Täglich | jeden Tag |
+| Wöchentlich am Dienstag | jede Woche am Wochentag des Beginns |
+| Monatlich am 15. | jeden Monat am selben Tag |
+| Jährlich am 15. Dezember | jedes Jahr am selben Datum |
+| Jeden Werktag (Mo bis Fr) | Montag bis Freitag |
+| Benutzerdefiniert | Häufigkeit, Abstand (alle n Tage, Wochen, Monate oder Jahre), Wochentage und Ende (nie, bis zu einem Datum oder nach einer Anzahl) |
+
+Darunter links **Details**: Ort, **Erinnerungen (Push)** (mehrere, **Erinnerung hinzufügen** bzw. das Kreuz entfernt
+eine), Kalender und Farbe, Kategorie, **Anzeigen als** (**Beschäftigt** oder **Frei**), **Sichtbarkeit**, die
+**Beschreibung** und die **Anhänge**. Rechts **Teilnehmer**: Mitarbeiter, Kolonnen, externe Teilnehmer per E-Mail und
+die Antworten.
+
+- **Beschreibung mit Formatierung:** fett, kursiv, unterstrichen, Aufzählung, Nummerierung und Links über die Leiste
+  über dem Textfeld; **Formatierung entfernen** macht daraus wieder einfachen Text. Eingefügter Text kommt ohne fremde
+  Formatierung an. Der Server lässt nur diese Formatierungen zu und entfernt alles andere (z. B. Skripte, Bilder,
+  fremde Stile). Die Apps zeigen die Beschreibung als einfachen Text.
+- **Anzeigen als Frei:** Der Termin steht im Kalender, zählt aber in der Planung nicht als belegt (z. B. eine
+  Erinnerung an einen Rückruf).
+- **Sichtbarkeit Privat:** Wer den Kalender nur lesen darf und nicht eingeladen ist, sieht zur selben Zeit nur
+  **Beschäftigt**, ohne Titel, Ort, Beschreibung, Teilnehmer und Anhänge. Das gilt auch in der Suche, in den Apps und
+  im Kalenderabo. Wer den Kalender bearbeiten darf und die Teilnehmer sehen den Termin vollständig.
+- **Weitere Aktionen** unten: **Drucken** (Termin als Seite mit allen Angaben), **Duplizieren** (neuer Termin mit
+  denselben Angaben) und **Löschen**.
+- Nach dem Speichern erscheint **Termin gespeichert** mit **Rückgängig**. Rückgängig löscht einen neuen Termin wieder
+  bzw. stellt bei einer Änderung den vorherigen Stand her.
+
+### Anhänge
+
+Ein Termin hat **höchstens drei Anhänge**, z. B. einen Plan oder eine Anfahrtsskizze. **Anhang hinzufügen (n von 3)**
+lädt Dateien hoch; es gelten dieselben Dateitypen und Größen wie bei anderen Dokumenten. Ein Klick auf den Namen öffnet
+die Datei, das Kreuz entfernt sie aus dem Termin.
+
+Bei einer vierten Datei nimmt EstrichONE sie nicht an und zeigt **Maximal 3 Anhänge pro Termin. Weitere Dokumente
+bitte in der Bauakte ablegen.** Ist der Termin mit einer Bauakte verknüpft, öffnet **Dokumente der Bauakte öffnen** dort
+direkt die Dokumente. Die Grenze prüft auch der Server.
+
+Anhänge sieht, wer den Termin sehen darf; bei privaten Kalendern und privaten Terminen nur, wer ihn vollständig sieht.
+Anhänge gehen nie in das Kalenderabo und nie in Importe.
+
+### Weitere Regeln
+
+- Beim Ändern oder Löschen einer Serie fragt EstrichONE, ob nur dieser Termin, dieser und alle folgenden oder die
+  ganze Serie gemeint ist.
 - **Verschieben**: Termin mit der Maus ziehen, die Dauer am unteren Rand ändern.
 - **Erinnerung (Push)**: bis zu fünf Erinnerungen, z. B. 15 Minuten oder einen Tag vorher. Sie erscheinen als
   Pushnachricht in den Apps und im Posteingang, für alle Teilnehmer, die nicht abgesagt haben.
@@ -307,6 +379,9 @@ dieselben Kalender, Ebenen und Einstellungen wie die Weboberfläche.
   (zwölf Farbpunkte wie im Web) und Beschreibung. **Speichern** steht oben rechts, das Kreuz links verwirft. Durch Antippen
   ansehen, bearbeiten, löschen und Einladungen zu- oder absagen. Bei Serien fragt die App, ob nur dieser Termin oder die
   ganze Serie gemeint ist. Teilnehmer und Einladungen per E-Mail pflegen Sie in der Weboberfläche.
+- **Einzelheiten eines Termins:** wie in der Weboberfläche mit Kalender, Kategorie, Ort, Wiederholung, Erinnerungen,
+  Teilnehmern, Beschreibung, **Frei** bzw. **Privat** und den **Anhängen**. Ein Tippen auf einen Anhang lädt die Datei
+  und öffnet sie; dort lässt sie sich sichern oder teilen. Anhänge hinzufügen und entfernen Sie in der Weboberfläche.
 - **Kategorien:** Im Termin steht das Feld **Kategorie**; im Menü filtert der Abschnitt **Kategorien** wie in der
   Weboberfläche. Kategorien pflegen und private Kalender anlegen Sie in der Weboberfläche; private Kalender tragen
   in den Apps ein Schloss.

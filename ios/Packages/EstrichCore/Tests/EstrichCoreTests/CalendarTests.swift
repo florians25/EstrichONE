@@ -433,4 +433,27 @@ struct CalendarTests {
         try await client.revokeCalendarFeed(feedId)
         #expect(transport.requests.contains { $0.httpMethod == "DELETE" })
     }
+
+    @Test("Termin mit Anhängen, Sichtbarkeit und formatierter Beschreibung: Felder kommen an, Pfad zum Inhalt stimmt")
+    func eventAttachments() throws {
+        let json = """
+        {"id":"0193a1b2-ca00-7000-8000-0000000000a1","calendarId":"0193a1b2-ca00-7000-8000-000000000001","title":"Baubesprechung",
+         "allDay":false,"start":"2026-11-04T08:00:00","end":"2026-11-04T09:00:00","canEdit":true,"version":2,"kind":"appointment",
+         "participantUserIds":[],"crewIds":[],
+         "description":"Bitte Schlüssel mitbringen","descriptionHtml":"Bitte <b>Schlüssel</b> mitbringen","showAs":"Free","visibility":"Private",
+         "masked":false,"attachments":[{"id":"0193A1B2-CA00-7000-8000-0000000000F1","fileName":"Plan EG.pdf","contentType":"application/pdf","sizeBytes":2048}]}
+        """
+        let detail = try JSONCoding.decoder.decode(CalendarEventDetail.self, from: Data(json.utf8))
+        #expect(detail.attachments?.count == 1 && detail.showAs == "Free" && detail.visibility == "Private" && detail.masked == false)
+        #expect(detail.descriptionHtml == "Bitte <b>Schlüssel</b> mitbringen")
+        let attachment = try #require(detail.attachments?.first)
+        #expect(attachment.contentPath == "files/0193a1b2-ca00-7000-8000-0000000000f1/content")
+        #expect(CalendarAttachment.maximum == 3)
+        let older = try JSONCoding.decoder.decode(CalendarOccurrence.self, from: Data("""
+        {"eventId":"0193a1b2-ca00-7000-8000-0000000000a1","start":"2026-11-04T08:00:00","end":"2026-11-04T09:00:00","allDay":false,"title":"x",
+         "calendarId":"0193a1b2-ca00-7000-8000-000000000001","calendarName":"Firma","calendarColor":"#0A6ED1","canEdit":true,"attachmentCount":2,
+         "kind":"appointment","isRecurring":false,"participants":[],"people":[],"version":1}
+        """.utf8))
+        #expect(older.attachmentCount == 2 && older.showAs == nil)
+    }
 }

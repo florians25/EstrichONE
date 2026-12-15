@@ -570,6 +570,9 @@ internal fun CalendarDetailSheet(
             DetailLine(Icons.Filled.Notifications, list.sorted().joinToString(", ") { CalendarReminders.text(it) })
         }
         occurrence?.description?.let { Secondary(it) }
+        if (occurrence?.showAs == "Free") Secondary("Anzeigen als: Frei")
+        if (occurrence?.visibility == "Private") Secondary(if (occurrence.masked) "Privater Termin" else "Privat, andere sehen nur „Beschäftigt“")
+        occurrence?.takeIf { it.attachmentCount > 0 && !entry.pending }?.let { CalendarAttachmentList(it.eventId) }
         if (item != null) {
             DetailLine(Icons.Filled.Event, when {
                 item.layer != "planning" -> "Abwesenheit (nur lesen)"

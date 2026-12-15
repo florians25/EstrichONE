@@ -85,6 +85,8 @@ public sealed class PlanningService(EstrichOneDbContext db, CalendarService cale
         // Termine der Beteiligten (für Konflikte alle, angezeigt nur die sichtbaren mit Teilnehmern/Kolonnen).
         var busy = await calendar.OccurrencesAsync(from.ToDateTime(TimeOnly.MinValue), to.AddDays(1).ToDateTime(TimeOnly.MinValue), null, true,
             cancellationToken, all: true);
+        // „Frei“ markierte Termine belegen niemanden.
+        busy = busy.Where(o => o.ShowAs != CalendarShowAs.Free).ToList();
         var shown = await calendar.OccurrencesAsync(from.ToDateTime(TimeOnly.MinValue), to.AddDays(1).ToDateTime(TimeOnly.MinValue), null, true,
             cancellationToken);
         if (onlyForUser is { } me)

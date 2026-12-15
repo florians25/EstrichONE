@@ -58,7 +58,9 @@ export default class TimeGrid extends Control {
 		},
 		events: {
 			select: { parameters: { key: { type: "string" }, domRef: { type: "object" } } },
-			create: { parameters: { start: { type: "object" }, end: { type: "object" }, allDay: { type: "boolean" } } },
+			create: { parameters: { start: { type: "object" }, end: { type: "object" }, allDay: { type: "boolean" }, domRef: { type: "object" } } },
+			/** Rechtsklick auf einen Termin (Kontextmenü: Löschen, Farbe). */
+			contextMenu: { parameters: { key: { type: "string" }, domRef: { type: "object" } } },
 			move: { parameters: { key: { type: "string" }, start: { type: "object" }, end: { type: "object" }, resize: { type: "boolean" } } },
 			more: { parameters: { day: { type: "object" }, keys: { type: "object" }, domRef: { type: "object" } } },
 			dayPress: { parameters: { day: { type: "object" } } },
@@ -191,6 +193,11 @@ export default class TimeGrid extends Control {
 	onAfterRendering(): void {
 		const root = this.getDomRef() as HTMLElement | null;
 		if (!root) return;
+		if (this.draft) {
+			const col = root.querySelector<HTMLElement>(`.eoTgCol[data-day="${this.draft.day}"]`);
+			if (col) col.appendChild(this.draft.el);
+			else this.draft = null;
+		}
 		this.place(root);
 		const scroll = root.querySelector<HTMLElement>(".eoTgScroll");
 		if (scroll && this.keepScroll !== null) {
@@ -201,6 +208,12 @@ export default class TimeGrid extends Control {
 		root.onclick = (e) => this.onClickGrid(e);
 		root.onkeydown = (e) => this.onKey(e);
 		root.onpointerdown = (e) => this.onPointerDown(e);
+		root.oncontextmenu = (e) => {
+			const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgTile, .eoTgBar");
+			if (!el?.dataset.key) return;
+			e.preventDefault();
+			this.fireEvent("contextMenu", { key: el.dataset.key, domRef: el });
+		};
 		if (typeof ResizeObserver !== "undefined" && scroll) {
 			let last = scroll.clientWidth;
 			this.observer = new ResizeObserver(() => {
@@ -353,14 +366,43 @@ export default class TimeGrid extends Control {
 			this.activate(el);
 			return;
 		}
-		// Freie Stelle: neuer Termin zur halben Stunde, eine Stunde lang.
+		// Freie Stelle: neuer Termin zur halben Stunde, eine Stunde lang; Platzhalter „(Kein Titel)“ bis gespeichert oder verworfen.
 		const col = (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgCol");
 		if (!col) return;
 		const minutes = Math.min(23 * 60 + 30, Math.max(0, Math.floor(((e.clientY - col.getBoundingClientRect().top) / HOUR) * 2) * 30));
 		const day = new Date(Number(col.dataset.day));
 		const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes);
-		this.fireEvent("create", { start, end: new Date(start.getTime() + 3600_000), allDay: false });
+		const end = new Date(start.getTime() + 3600_000);
+		this.fireEvent("create", { start, end, allDay: false, domRef: this.showDraft(col, start, end) });
 	}
+
+	/** Platzhalter für einen neuen Termin in der Spalte (ersetzt einen vorherigen). */
+	private showDraft(col: HTMLElement, start: Date, end: Date): HTMLElement {
+		this.clearDraft();
+		const draft = document.createElement("div");
+		draft.className = "eoTgDraft";
+		const from = start.getHours() * 60 + start.getMinutes();
+		const to = Math.max(from + 15, end.getDate() !== start.getDate() ? 24 * 60 : end.getHours() * 60 + end.getMinutes());
+		draft.style.top = `${(from / 60) * HOUR}px`;
+		draft.style.height = `${Math.max(18, ((to - from) / 60) * HOUR - 1)}px`;
+		const pad = (n: number) => String(n).padStart(2, "0");
+		draft.textContent = `(Kein Titel), ${pad(start.getHours())}:${pad(start.getMinutes())} bis ${pad(end.getHours())}:${pad(end.getMinutes())}`;
+		col.appendChild(draft);
+		this.draft = { el: draft, day: col.dataset.day ?? "" };
+		return draft;
+	}
+
+	/** Platzhalter entfernen (Schnellerfassung geschlossen). */
+	clearDraft(): void {
+		this.draft = null;
+		this.getDomRef()?.querySelectorAll(".eoTgDraft").forEach((el) => el.remove());
+	}
+
+	/**
+	 * Offener Platzhalter: dasselbe Element bleibt erhalten, wenn das Raster neu gezeichnet wird (z. B. neue Termine vom
+	 * Server), sonst verliert die Schnellerfassung ihren Anker und schließt sich.
+	 */
+	private draft: { el: HTMLElement; day: string } | null = null;
 
 	private suppressClick = false;
 
@@ -375,13 +417,46 @@ export default class TimeGrid extends Control {
 	private onPointerDown(e: PointerEvent): void {
 		if (e.button !== 0) return;
 		const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(".eoTgTile.eoTgEditable");
-		if (!el) return;
+		if (!el) {
+			this.selectRange(e);
+			return;
+		}
 		this.drag = { key: el.dataset.key ?? "", el, x: e.clientX, y: e.clientY, resize: !!(e.target as HTMLElement).closest(".eoTgResize"), moved: false, dx: 0, dy: 0, height: el.offsetHeight };
 		const move = (ev: PointerEvent) => this.onPointerMove(ev);
 		const up = (ev: PointerEvent) => {
 			window.removeEventListener("pointermove", move);
 			window.removeEventListener("pointerup", up);
 			this.onPointerUp(ev);
+		};
+		window.addEventListener("pointermove", move);
+		window.addEventListener("pointerup", up);
+	}
+
+	/** Ziehen auf freier Fläche: Zeitraum in Viertelstunden aufziehen, beim Loslassen neuer Termin mit diesem Zeitraum. */
+	private selectRange(e: PointerEvent): void {
+		const target = e.target as HTMLElement | null;
+		const col = target?.closest<HTMLElement>(".eoTgCol");
+		if (!col || target?.closest(".eoTgTile, .eoTgMore")) return;
+		const top = col.getBoundingClientRect().top;
+		const quarter = (y: number) => Math.min(24 * 4, Math.max(0, Math.round(((y - top) / HOUR) * 4)));
+		const anchor = Math.min(24 * 4 - 1, Math.floor(((e.clientY - top) / HOUR) * 4));
+		const day = new Date(Number(col.dataset.day));
+		const at = (q: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, q * 15);
+		let range: [number, number] | null = null;
+		let draft: HTMLElement | null = null;
+		const move = (ev: PointerEvent) => {
+			if (!range && Math.abs(ev.clientY - e.clientY) < 8) return;
+			const current = quarter(ev.clientY);
+			range = current > anchor ? [anchor, current] : [current, anchor + 1];
+			if (range[1] - range[0] < 1) range = [range[0], range[0] + 1];
+			draft = this.showDraft(col, at(range[0]), at(range[1]));
+		};
+		const up = () => {
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+			if (!range || !draft) return;
+			this.suppressClick = true;
+			this.fireEvent("create", { start: at(range[0]), end: at(range[1]), allDay: false, domRef: draft });
 		};
 		window.addEventListener("pointermove", move);
 		window.addEventListener("pointerup", up);

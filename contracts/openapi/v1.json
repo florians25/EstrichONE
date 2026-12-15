@@ -42818,6 +42818,31 @@
         ],
         "default": "read"
       },
+      "CalendarAttachment": {
+        "required": [
+          "id",
+          "fileName",
+          "contentType",
+          "sizeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "CalendarAttendee": {
         "required": [
           "userId",
@@ -43127,6 +43152,31 @@
               "null",
               "string"
             ]
+          },
+          "descriptionHtml": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachments": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CalendarAttachment"
+            }
+          },
+          "showAs": {
+            "$ref": "#/components/schemas/CalendarShowAs"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/CalendarVisibility"
+          },
+          "masked": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -43675,6 +43725,21 @@
               "null",
               "string"
             ]
+          },
+          "showAs": {
+            "$ref": "#/components/schemas/CalendarShowAs"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/CalendarVisibility"
+          },
+          "attachmentCount": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "masked": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -44014,6 +44079,20 @@
             ]
           }
         }
+      },
+      "CalendarShowAs": {
+        "enum": [
+          "busy",
+          "free"
+        ],
+        "default": "busy"
+      },
+      "CalendarVisibility": {
+        "enum": [
+          "default",
+          "private"
+        ],
+        "default": "default"
       },
       "CallDirection": {
         "enum": [
@@ -66005,6 +66084,43 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "descriptionHtml": {
+            "maxLength": 16000,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachmentFileIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "showAs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarShowAs"
+              }
+            ]
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarVisibility"
+              }
+            ]
           }
         }
       },

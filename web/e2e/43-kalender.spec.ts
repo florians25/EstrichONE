@@ -163,6 +163,7 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   // Einladung: zusagen.
   await page.goto(`/kalender?ansicht=agenda&datum=${day}`);
   await page.locator('.eoAgenda').getByText('Baubesprechung Rohbau', { exact: true }).click();
+  await page.locator('.eoEventPopover').getByRole('button', { name: 'Bearbeiten' }).click();
   const edit = await dialog(page, 'Termin bearbeiten');
   // Wer den Termin selbst angelegt hat, ist bereits zugesagt: erst „Vielleicht“, dann wieder „Zugesagt“.
   for (const answer of [/Vielleicht/, /Zugesagt/]) {
@@ -218,6 +219,7 @@ test('Kalender: gleichzeitige Termine überlappen wie bei Google, rechte Kachel 
   await page.mouse.move(boxes[0]!.x + 6, boxes[0]!.y + 20);
   await expect.poll(() => tiles[0].evaluate((el) => Number(getComputedStyle(el).zIndex))).toBeGreaterThan(z[2]);
   await page.mouse.click(boxes[0]!.x + 6, boxes[0]!.y + 20);
+  await page.locator('.eoEventPopover').getByRole('button', { name: 'Bearbeiten' }).click();
   const edit = await dialog(page, 'Termin bearbeiten');
   await expect(edit.getByRole('textbox', { name: 'Titel' })).toHaveValue(titles[0]);
   await edit.getByRole('button', { name: 'Abbrechen' }).click();

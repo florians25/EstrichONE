@@ -84,7 +84,40 @@ data class CalendarOccurrence(
     val categoryId: String? = null,
     val categoryName: String? = null,
     val categoryColor: String? = null,
+    /** `Busy` oder `Free` (fehlt bei älteren Servern). */
+    val showAs: String? = null,
+    /** `Default` oder `Private`. */
+    val visibility: String? = null,
+    /** Anzahl der Anhänge; die Anhänge selbst stehen im Termin ([CalendarEventDetail.attachments]). */
+    val attachmentCount: Int = 0,
+    /** Privater Termin eines anderen: nur „Beschäftigt“, ohne Inhalt. */
+    val masked: Boolean = false,
 )
+
+/**
+ * Anhang eines Termins (höchstens [MAXIMUM]); weitere Dokumente gehören in die Bauakte. Inhalt über [contentPath].
+ */
+@Serializable
+data class CalendarAttachment(
+    val id: String,
+    val fileName: String = "",
+    val contentType: String = "application/octet-stream",
+    val sizeBytes: Long = 0,
+) {
+    /** Pfad zum Laden des Inhalts (Datei-API, Rechte prüft der Server). */
+    val contentPath: String get() = "files/${id.lowercase()}/content"
+
+    /** Größe für die Anzeige, z. B. „1,2 MB“. */
+    val sizeText: String get() = when {
+        sizeBytes < 1024 -> "$sizeBytes Byte"
+        sizeBytes < 1024 * 1024 -> "${(sizeBytes + 1023) / 1024} KB"
+        else -> String.format(java.util.Locale.GERMANY, "%.1f MB", sizeBytes / 1024.0 / 1024.0)
+    }
+
+    companion object {
+        const val MAXIMUM = 3
+    }
+}
 
 /**
  * Kategorie eines Termins (`CalendarCategoryResponse`): gilt für alle, gepflegt mit „Kalender verwalten“. Die Farbe der
@@ -207,6 +240,13 @@ data class CalendarEventDetail(
     val categoryId: String? = null,
     val categoryName: String? = null,
     val categoryColor: String? = null,
+    /** Beschreibung mit einfacher Formatierung (vom Server bereinigt); [description] ist derselbe Text ohne Formatierung. */
+    val descriptionHtml: String? = null,
+    /** Bis zu drei Anhänge. */
+    val attachments: List<CalendarAttachment> = emptyList(),
+    val showAs: String? = null,
+    val visibility: String? = null,
+    val masked: Boolean = false,
 ) {
     companion object {
         /** Ersatz für einen noch nicht übertragenen Termin (nur auf dem Gerät). */
