@@ -727,10 +727,11 @@ private fun KeyData(session: Session, b: Bauakte) {
     quickField?.let { field -> QuickFieldDialog(b.id, field) { quickField = null } }
     fun value(field: de.estrichone.core.FormField): String? =
         field.display(if (field.path.startsWith("project.")) de.estrichone.core.FreeText.projectValue(b, field.path) else b.entity.data[field.path], lists)
-    val keyFields = schema?.keyFieldList().orEmpty()
+    // Wichtigste Angaben „nur bei Ja“ (z. B. Art der Fußbodenheizung) entfallen, solange das Ja/Nein-Feld nicht auf „ja“ steht.
+    val keyFields = schema?.keyFieldList().orEmpty().filter { schema?.isShown(it, b.project) != false }
     val keyKeys = keyFields.map { it.key }.toSet()
     // Mehrzeilige Freitexte stehen als eigene Textblöcke (Hinweise); Wichtigste Angaben nur oben.
-    // Angaben „nur bei Ja“ (Ort Wasser- und Stromanschluss) nur bei „ja“.
+    // Angaben „nur bei Ja“ (Ort Wasser- und Stromanschluss, Art der Fußbodenheizung) nur bei „ja“.
     val all = schema?.fields.orEmpty().filter { it.type != "textarea" && schema?.isShown(it, b.project) != false }
         .mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
     val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to value(it) }

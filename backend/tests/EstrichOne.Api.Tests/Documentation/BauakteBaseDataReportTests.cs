@@ -105,7 +105,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
             "Termine und Prüfungen", "Einsätze 2 insgesamt 1 erledigt, 1 geplant", "Erstbegehung durchgeführt", "CM-Messung 0,4 CM-%",
             // Kennwerte laut Formular mit eigenen Feldern
             "Kennwerte Estrich Konstruktion Schwimmend", "Festigkeitsklasse C25-F4",
-            "Art der Heizung Warmwasser-", "Dämmung EPS (Polystyrol)", "Dämmdicke 40 mm", "Zusatzangaben Kranstellplatz vor Haus 2",
+            "Art der Fußbodenheizung Warmwasser-", "Dämmung EPS (Polystyrol)", "Dämmdicke 40 mm", "Zusatzangaben Kranstellplatz vor Haus 2",
             "Silozufahrt frei ja", "Weitere Angaben altfeld aus Altbestand",
             // Lexware Office (Nummern und Datum)
             "Lexware Office Kontakt in Lexware Bauträger Beispiel GmbH, Kundennummer 10042", "Beleg Nummer Belegdatum", "Angebot AN-1001 01.11.2026",

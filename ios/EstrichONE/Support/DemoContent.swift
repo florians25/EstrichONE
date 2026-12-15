@@ -413,7 +413,7 @@ struct DemoContent: Sendable {
                 field("nominalThicknessMm", "Nenndicke", "integer", unit: "mm", badge: true),
                 field("strengthClass", "Festigkeitsklasse", "select", list: "strengthClass"),
                 field("underfloorHeating", "Fußbodenheizung", "boolean", badge: true),
-                field("heatingType", "Art der Heizung", "select", list: "heatingType"),
+                field("heatingType", "Art der Fußbodenheizung", "select", list: "heatingType", showIf: "underfloorHeating"),
                 field("insulation", "Dämmung", "text", help: "z. B. EPS 035 DEO"),
                 field("insulationThicknessMm", "Dämmdicke", "integer", unit: "mm"),
             ]],
@@ -442,6 +442,8 @@ struct DemoContent: Sendable {
                 field("screedType", "Estrichart", "select", list: "screedType", path: "custom.screedType", target: "project.screedType"),
                 field("thickness", "Estrichdicke", "integer", unit: "mm", path: "custom.thickness", target: "project.nominalThicknessMm"),
                 field("underfloorHeating", "Fußbodenheizung", "boolean", path: "custom.underfloorHeating", target: "project.underfloorHeating"),
+                field("heatingType", "Art der Fußbodenheizung", "select", list: "heatingType", path: "custom.heatingType", target: "project.heatingType",
+                      showIf: "underfloorHeating"),
                 field("water", "Wasser vor Ort", "boolean", path: "custom.water", target: "project.waterOnSite"),
                 field("power", "Strom vor Ort", "boolean", path: "custom.power", target: "project.powerOnSite"),
             ]],
@@ -498,8 +500,8 @@ struct DemoContent: Sendable {
                                ("CA-C25-F4", "CA-C25-F4", nil), ("CA-C30-F5", "CA-C30-F5", nil)]),
             ("priority", [("low", "Niedrig", nil), ("normal", "Normal", nil), ("high", "Hoch", nil), ("urgent", "Dringend", nil)]),
             ("heatingType", [("water", "Warmwasser-Fußbodenheizung", nil), ("electric", "Elektrische Fußbodenheizung", nil),
-                             ("cooling", "Fußbodenkühlung", nil),
-                             ("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", nil)]),
+                             ("dry", "Trockensystem", nil), ("capillary", "Kapillarrohrsystem", nil),
+                             ("thinLayer", "Dünnschichtsystem Klett, Rohr 14 mm", nil), ("other", "Sonstige", nil)]),
             ("residualSand", [("container", "Container", nil), ("bigPack", "BigPack", nil), ("staysOnSite", "Bleibt vor Ort", nil)]),
         ]
         var result: [[String: Any]] = []

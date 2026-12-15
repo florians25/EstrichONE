@@ -187,7 +187,8 @@ internal static class BauakteFormFields
         new FormSchemaField("nominalThicknessMm", "Nenndicke", "integer", "project.nominalThicknessMm", Unit: "mm", Badge: true, Builtin: true),
         new FormSchemaField("strengthClass", "Festigkeitsklasse", "select", "project.strengthClass", ValueLists.StrengthClass, Badge: true, Builtin: true),
         new FormSchemaField("underfloorHeating", "Fußbodenheizung", "boolean", "project.underfloorHeating", Badge: true, Builtin: true),
-        new FormSchemaField("heatingType", "Art der Heizung", "select", "project.heatingType", ValueLists.HeatingType, Builtin: true),
+        new FormSchemaField("heatingType", "Art der Fußbodenheizung", "select", "project.heatingType", ValueLists.HeatingType, Builtin: true,
+            ShowIf: "underfloorHeating"),
         new FormSchemaField("insulation", "Dämmung", "text", "project.insulation", ValueLists.Insulation, Help: "z. B. EPS 035 DEO", Builtin: true),
         new FormSchemaField("insulationThicknessMm", "Dämmdicke", "integer", "project.insulationThicknessMm", Unit: "mm", Builtin: true),
         new FormSchemaField("buildingAccess", "Zugang zum Gebäude", "text", "project.buildingAccess", Help: "z. B. Schlüssel beim Nachbarn, Zugang über Garage",
@@ -248,6 +249,8 @@ internal static class InspectionFormFields
             new FormSchemaField("screedType", "Estrichart", "select", List: ValueLists.ScreedType, Target: "project.screedType"),
             new FormSchemaField("thickness", "Estrichdicke", "integer", Unit: "mm", Target: "project.nominalThicknessMm"),
             new FormSchemaField("underfloorHeating", "Fußbodenheizung", "boolean", Target: "project.underfloorHeating"),
+            new FormSchemaField("heatingType", "Art der Fußbodenheizung", "select", List: ValueLists.HeatingType, Target: "project.heatingType",
+                ShowIf: "underfloorHeating"),
             new FormSchemaField("water", "Wasser vor Ort", "boolean", Target: "project.waterOnSite"),
             new FormSchemaField("power", "Strom vor Ort", "boolean", Target: "project.powerOnSite"),
         ]),
@@ -616,8 +619,11 @@ internal static partial class FormSchemaEndpoints
                         return Problem("INVALID_TARGET", $"Feld „{f.Label}“: unbekanntes Ziel in den Basisdaten ({target}).");
                     }
 
+                    // „Nur bei Ja“: Angabe zu einem Ja/Nein-Feld der Erstbegehung (z. B. Art der Fußbodenheizung zu Fußbodenheizung).
+                    var inspectionShowIf = string.IsNullOrWhiteSpace(f.ShowIf) || f.ShowIf == f.Key || f.Type == "check" || !KeyPattern().IsMatch(f.ShowIf)
+                        ? null : f.ShowIf;
                     fields.Add(new FormSchemaField(f.Key, f.Label.Trim(), f.Type, null, f.Type == "select" ? f.List : null, f.Unit, f.Required, f.Help,
-                        false, false, f.Photos, target));
+                        false, false, f.Photos, target, inspectionShowIf));
                     continue;
                 }
 
@@ -807,7 +813,8 @@ internal sealed class FormSchemaStore(EstrichOneDbContext db) : IFormSchemas
         }
 
         var groups = FormSchemaEndpoints.Groups(schema);
-        var fields = groups.SelectMany(g => g.Fields.Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List, f.Path, g.Label))).ToDictionary(f => f.Key);
+        var fields = groups.SelectMany(g => g.Fields.Select(f => new FormFieldInfo(f.Key, f.Label, f.Type, f.Unit, f.List, f.Path, g.Label, ShowIf: f.ShowIf)))
+            .ToDictionary(f => f.Key);
         return [.. BauakteKeyFields.Effective(schema, groups).Select(k => fields[k])];
     }
 }

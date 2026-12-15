@@ -278,7 +278,9 @@ internal sealed class BauakteReportBuilder(
                 {
                     var lists = await valueLists.GetAllAsync(cancellationToken);
                     var values = sheet.Table(sheet.Columns(("Angabe", 7.6, R.Left), ("Wert", 8.9, R.Left)));
-                    foreach (var f in schemaFields.Where(f => f.Type != "check" && i.Values.ContainsKey(f.Key))
+                    // „Nur bei Ja“ (z. B. Art der Fußbodenheizung): nur, wenn das Ja/Nein-Feld der Erstbegehung auf „ja“ steht.
+                    foreach (var f in schemaFields.Where(f => f.Type != "check" && i.Values.ContainsKey(f.Key)
+                            && FormFieldVisibility.Shown(f, schemaFields, o => i.Values.TryGetValue(o.Key, out var ov) ? ov : null))
                         .Concat(i.Values.Keys.Where(k => schemaFields.All(f => f.Key != k)).Select(k => new FormFieldInfo(k, k, "text", null, null))))
                     {
                         var v = i.Values[f.Key];
@@ -585,9 +587,18 @@ internal sealed class BauakteReportBuilder(
         var keyLists = await valueLists.GetAllAsync(cancellationToken);
         System.Text.Json.JsonElement? projectJson = data is null ? null : System.Text.Json.JsonSerializer.SerializeToElement(data.Project, ProjectJson);
         var period = profile.Single(f => f.Label == "Ausführung");
+        var allFields = await forms.FieldsAsync(FormSchemaKeys.Bauakte, cancellationToken);
+        // Bedingung „nur bei Ja“ (z. B. Art der Fußbodenheizung): nur drucken, wenn das Ja/Nein-Feld auf „ja“ steht; der Wert bleibt gespeichert.
+        System.Text.Json.JsonElement? ProjectValue(FormFieldInfo field) =>
+            field.Path is { } p && p.StartsWith("project.", StringComparison.Ordinal) && projectJson is { } pv ? Read(pv, p["project.".Length..]) : null;
         var key = new List<Field>();
         foreach (var f in keyFields)
         {
+            if (!FormFieldVisibility.Shown(f, allFields, ProjectValue))
+            {
+                continue;
+            }
+
             if (f.Key is "plannedStart" or "plannedEnd")
             {
                 if (!key.Any(k => k.Label == period.Label))
@@ -655,7 +666,8 @@ internal sealed class BauakteReportBuilder(
             {
                 var items = new List<Field>();
                 // Wunschtermin und Baustellenbedingungen stehen im Steckbrief bzw. im eigenen Block.
-                foreach (var f in group.Where(f => !keyKeys.Contains(f.Key) && !(conditionFields.Contains(f.Key) && f.Path == $"project.{f.Key}")))
+                foreach (var f in group.Where(f => !keyKeys.Contains(f.Key) && !(conditionFields.Contains(f.Key) && f.Path == $"project.{f.Key}")
+                    && FormFieldVisibility.Shown(f, fields, ProjectValue)))
                 {
                     if (Read(json, f.Path!["project.".Length..]) is not { } v)
                     {

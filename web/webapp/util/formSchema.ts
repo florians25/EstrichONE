@@ -61,7 +61,9 @@ export function keyFieldKeys(schema: FormSchema): string[] {
 /** Wichtigste Angaben mit lesbaren Werten; leere Felder stehen mit „Keine Angabe“ da, damit die Reihe immer gleich aussieht. */
 export function keyFacts(schema: FormSchema, b: Pick<BauakteDetail, "project" | "plannedStart" | "plannedEnd"> | null): { key: string; label: string; value: string }[] {
 	const byKey = new Map(fieldsOf(schema).map((f) => [f.key, f]));
-	return keyFieldKeys(schema).map((k) => byKey.get(k)!).map((f) => {
+	// Felder „nur bei Ja“ (z. B. Art der Fußbodenheizung) entfallen, solange das Ja/Nein-Feld nicht auf „ja“ steht.
+	const shown = (f: SchemaField) => isShown(schema, f, (key) => readValue(b, byKey.get(key)?.path ?? ""));
+	return keyFieldKeys(schema).map((k) => byKey.get(k)!).filter(shown).map((f) => {
 		const v = readValue(b, f.path);
 		return { key: f.key, label: f.label, value: v === null || v === undefined || v === "" ? "Keine Angabe" : displayValue(schema, f, v) };
 	});
@@ -114,10 +116,12 @@ export function writeValues(schema: FormSchema, values: Record<string, unknown>,
 			out[f.path] = v as string | null;
 		}
 	}
-	// Angaben „nur bei Ja“ entfallen, wenn das Ja/Nein-Feld auf „nein“ steht (wie auf dem Server).
+	// Freitext „nur bei Ja“ (z. B. Ort Wasseranschluss) entfällt, wenn das Ja/Nein-Feld auf „nein“ steht (wie auf dem Server). Auswahlwerte
+	// (z. B. Art der Fußbodenheizung) bleiben gespeichert und sind dann nur ausgeblendet.
 	for (const f of fieldsOf(schema)) {
 		const owner = f.showIf ? fieldsOf(schema).find((x) => x.key === f.showIf) : undefined;
-		if (owner && owner.key in values && values[owner.key] === false && f.path.startsWith("project.") && !f.path.startsWith("project.custom.")) {
+		if (owner && f.type !== "select" && owner.key in values && values[owner.key] === false && f.path.startsWith("project.")
+			&& !f.path.startsWith("project.custom.")) {
 			(project as Record<string, unknown>)[f.path.slice("project.".length)] = null;
 		}
 	}

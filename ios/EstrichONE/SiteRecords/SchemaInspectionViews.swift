@@ -248,7 +248,8 @@ struct SchemaInspectionView: View {
             FormSchema.Field(key: field.key, label: field.label, type: field.type, list: field.list, path: "project.\(field.key)",
                              required: field.required, unit: field.unit,
                              help: [field.help, field.target.map { _ in "wird in die Basisdaten übernommen" }].compactMap { $0 }
-                                .joined(separator: "; ").nilIfEmpty)
+                                .joined(separator: "; ").nilIfEmpty,
+                             showIf: field.showIf)
         }
         return FormSchema(key: "erstbegehung", version: 0, groups: [
             FormSchema.Group(key: group.key, label: separate ? "\(group.label): Werte" : group.label, fields: mapped),
@@ -373,7 +374,8 @@ struct SchemaInspectionResultSections: View {
         let valueFields = schema?.fields.filter { $0.type != .check } ?? []
         if !inspection.values.isEmpty {
             Section("Messwerte und Angaben") {
-                ForEach(valueFields.filter { inspection.values[$0.key] != nil }) { field in
+                // „Nur bei Ja“ (z. B. Art der Fußbodenheizung): nur, wenn das Ja/Nein-Feld der Erstbegehung auf „ja“ steht.
+                ForEach(valueFields.filter { inspection.values[$0.key] != nil && shown($0) }) { field in
                     if let text = FormSchema.display(field, inspection.values[field.key] ?? .null, lists: lists) {
                         LabeledContent(field.label, value: text)
                     }
@@ -384,6 +386,11 @@ struct SchemaInspectionResultSections: View {
                 }
             }
         }
+    }
+
+    private func shown(_ field: FormSchema.Field) -> Bool {
+        guard let owner = field.showIf, schema?.fields.contains(where: { $0.key == owner }) == true else { return true }
+        return inspection.values[owner]?.bool == true
     }
 
     private func row(_ label: String, key: String) -> some View {

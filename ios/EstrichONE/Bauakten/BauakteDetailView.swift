@@ -795,10 +795,22 @@ struct BauakteDetailView: View {
     /// auch ohne Wert; ältere Server ohne Auswahl: Vorgabe. Ohne Schema die ersten fünf Kennwerte.
     private func keyFacts(_ bauakte: Bauakte) -> [InfoItem] {
         guard let schema else { return Array(projectItems(bauakte).prefix(FormSchema.maxKeyFields)) }
-        return schema.keyFields.map { field in
+        return shownKeyFields(schema, bauakte).map { field in
             InfoItem(label: field.label, value: FormSchema.display(field, FormSchema.value(field, in: bauakte.projectData), lists: lists) ?? "",
                      symbol: field.builtinSymbol)
         }
+    }
+
+    /// Wichtigste Angaben ohne Felder „nur bei Ja“, deren Ja/Nein-Feld nicht auf „ja“ steht (z. B. Art der Fußbodenheizung).
+    private func shownKeyFields(_ schema: FormSchema, _ bauakte: Bauakte) -> [FormSchema.Field] {
+        schema.keyFields.filter { schema.isShown($0, in: bauakte.projectData) }
+    }
+
+    /// Feld der Wichtigsten Angabe an dieser Stelle (wie angezeigt, also ohne ausgeblendete Felder „nur bei Ja“).
+    private func editableKeyField(at index: Int, of bauakte: Bauakte) -> FormSchema.Field? {
+        guard let schema else { return nil }
+        let shown = shownKeyFields(schema, bauakte)
+        return index < shown.count ? shown[index] : nil
     }
 
     /// Wichtigste Angaben direkt sichtbar, darunter Räume und „Alle Basisdaten“ (alle Felder als eigener Bereich).
@@ -813,7 +825,7 @@ struct BauakteDetailView: View {
                     .id("keyData")
             } else {
                 ForEach(Array(facts.enumerated()), id: \.element.id) { index, item in
-                    let field = content.viewOnly ? nil : schema.flatMap { index < $0.keyFields.count ? $0.keyFields[index] : nil }
+                    let field = content.viewOnly ? nil : editableKeyField(at: index, of: content.bauakte)
                     Button {
                         quickField = field
                     } label: {
