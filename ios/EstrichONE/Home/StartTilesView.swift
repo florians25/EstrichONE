@@ -46,12 +46,12 @@ private struct StartTileLabel: View {
                 .font(Typo.subheadStrong)
                 .foregroundStyle(Theme.textPrimary)
                 .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.85)
-                .fixedSize(horizontal: false, vertical: true)
+                // Ein Wort („Tagesbericht“) nicht trennen, sondern etwas kleiner setzen; mehrere Wörter dürfen umbrechen.
+                .lineLimit(tile.title.contains(" ") ? 2 : 1)
+                .minimumScaleFactor(0.75)
         }
         .padding(.vertical, Space.l)
-        .padding(.horizontal, Space.s)
+        .padding(.horizontal, Space.xs)
         .frame(maxWidth: .infinity, minHeight: 112)
     }
 }
