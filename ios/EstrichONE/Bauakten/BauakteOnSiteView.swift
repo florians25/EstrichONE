@@ -330,10 +330,10 @@ struct BauakteOnSiteView: View {
     private func infoBlock(_ block: OnSiteBoard.InfoBlock) -> some View {
         switch block {
         case .address:
-            // Standort: Adresse und daneben eine kleine Karte (Tippen startet die Route; „Route starten“ steht oben als Schnellaktion).
+            // Standort: Adresse und darunter eine kleine Karte (Tippen startet die Route; „Route starten“ steht oben als Schnellaktion).
             Card(spacing: Space.s) {
                 blockTitle("Standort", symbol: "mappin.and.ellipse")
-                HStack(alignment: .top, spacing: Space.m) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     Text(bauakte.addressLine ?? "Adresse fehlt")
                         .font(Typo.headline)
                         .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textPrimary)
@@ -346,7 +346,8 @@ struct BauakteOnSiteView: View {
                             Marker(bauakte.title, coordinate: coordinate)
                         }
                         .id("\(latitude),\(longitude)")
-                        .frame(width: typeSize.isAccessibilitySize ? 120 : 150, height: 88)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 84)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
                         .accessibilityLabel("Karte der Baustelle")
                         .accessibilityHint("Startet die Route in Karten")
@@ -657,6 +658,23 @@ struct BauakteOnSiteView: View {
 
     // MARK: Fotos und Videos
 
+    @ViewBuilder
+    private var mediaButtons: some View {
+        if !content.viewOnly {
+            Button { perform(.capture(.photo)) } label: {
+                Label("Foto aufnehmen", systemImage: "camera")
+            }
+            .estrichButton(.secondary, size: .regular, fullWidth: true)
+            .accessibilityIdentifier("onSiteTakePhoto")
+        }
+        Button { perform(.area(.media)) } label: {
+            Label("Alle anzeigen", systemImage: "square.grid.2x2")
+        }
+        .estrichButton(.secondary, size: .regular, fullWidth: true)
+        .accessibilityLabel("Alle Fotos, Videos und Dokumente anzeigen")
+        .accessibilityIdentifier("onSiteMediaAll")
+    }
+
     /// Neueste Fotos und Videos (alle Tage) für die Vorschauleiste.
     private var stripFiles: [FileItem] {
         let items = content.photos.map { file in
@@ -674,15 +692,7 @@ struct BauakteOnSiteView: View {
         let files = stripFiles
         if !files.isEmpty {
             VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .firstTextBaseline) {
-                    columnTitle("Fotos und Videos")
-                    Spacer(minLength: Space.s)
-                    Button("Alle anzeigen") { perform(.area(.media)) }
-                        .font(Typo.subheadStrong)
-                        .frame(minHeight: Size.minTap)
-                        .accessibilityLabel("Alle Fotos, Videos und Dokumente anzeigen")
-                        .accessibilityIdentifier("onSiteMediaAll")
-                }
+                columnTitle("Fotos und Videos")
                 VStack(alignment: .leading, spacing: Space.s) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: Space.s) {
@@ -698,14 +708,12 @@ struct BauakteOnSiteView: View {
                         }
                         .padding(.horizontal, Space.m)
                     }
-                    if !content.viewOnly {
-                        Button { perform(.capture(.photo)) } label: {
-                            Label("Foto aufnehmen", systemImage: "camera")
-                        }
-                        .estrichButton(.secondary, size: .regular, fullWidth: true)
-                        .padding(.horizontal, Space.m)
-                        .accessibilityIdentifier("onSiteTakePhoto")
+                    // Unter der Leiste: Foto aufnehmen und Alle anzeigen (Bereich mit allen Fotos, Videos und Dokumenten).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.s) { mediaButtons }
+                        VStack(spacing: Space.s) { mediaButtons }
                     }
+                    .padding(.horizontal, Space.m)
                 }
                 .padding(.vertical, Space.m)
                 .card()

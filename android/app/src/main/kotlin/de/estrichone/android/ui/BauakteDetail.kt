@@ -455,7 +455,9 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEd
             }
         }
         // Wunsch des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
-        de.estrichone.core.SiteConditionLines.desiredDateText(b.project)?.let {
+        // Steht der Wunschtermin schon bei den Wichtigsten Angaben, nicht noch einmal im Kopf.
+        val desiredInKeyFacts = remember(b.id) { session.service.schema("bauakte")?.keyFieldList().orEmpty().any { it.key == "desiredDate" } }
+        if (!desiredInKeyFacts) de.estrichone.core.SiteConditionLines.desiredDateText(b.project)?.let {
             Secondary("Wunschtermin $it", Modifier.padding(top = 4.dp).testTag("desiredDate"))
         }
         if (b.status == BauakteStatus.Cancelled && b.cancellationReason != null) Secondary("Storniert: ${b.cancellationReason}", Modifier.padding(top = 4.dp))

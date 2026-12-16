@@ -318,7 +318,7 @@ struct BauakteDetailView: View {
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
                 // Baustellenbedingungen mit Überschrift im Bild (nicht unter der Navigationsleiste).
-                proxy.scrollTo(target, anchor: target == "siteConditions" || target == "media" ? UnitPoint(x: 0.5, y: 0.2) : .top)
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "media" ? .center : .top)
             }
         }
     }
@@ -372,7 +372,9 @@ struct BauakteDetailView: View {
             let today = !content.todayAssignments.isEmpty
             let priority = bauakte.project.priority.flatMap { $0 == .high || $0 == .urgent ? $0 : nil }
             // Wunschtermin des Kunden, nur wenn erfasst (die Ausführung ergibt sich aus der Planung).
-            let desired = SiteConditions.desiredDateText(bauakte.project)
+            // Steht der Wunschtermin schon bei den Wichtigsten Angaben, nicht noch einmal im Kopf.
+            let desiredInKeyFacts = schema?.keyFields.contains { $0.key == "desiredDate" } ?? false
+            let desired = desiredInKeyFacts ? nil : SiteConditions.desiredDateText(bauakte.project)
             if today || priority != nil || desired != nil {
                 ChipFlow(spacing: 6) {
                     if today { headerChip("Heute im Einsatz", symbol: "sun.max.fill", tint: Theme.accent, background: Theme.accentSoft) }
@@ -924,11 +926,12 @@ struct BauakteDetailView: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .frame(minHeight: Size.minTap)
+                        .frame(minHeight: 36)
                         .contentShape(Rectangle())
                         .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
                     .disabled(field == nil)
                     .accessibilityHint(field == nil ? "" : "Antippen zum Ändern")
                     .accessibilityIdentifier("keyFact-\(index)")
@@ -952,6 +955,8 @@ struct BauakteDetailView: View {
                 }
             }
         }
+        // Kompakte Zeilen: die Kennwerte stehen ohne Blättern direkt unter dem Kopf.
+        .environment(\.defaultMinListRowHeight, 36)
         .accessibilityIdentifier("keyFactsSection")
     }
 
@@ -1062,7 +1067,7 @@ struct BauakteDetailView: View {
                         .padding(.vertical, Space.s)
                     }
                     .listRowInsets(EdgeInsets())
-                    .id("media")
+                    .id(content.viewOnly ? "media" : "photos")
                 } else {
                     // Nur Dokumente: der Bereich mit Kurzinfo.
                     areaRow(.media, content: content, wide: wide)
@@ -1074,6 +1079,7 @@ struct BauakteDetailView: View {
                             .frame(minHeight: Size.minTap)
                     }
                     .accessibilityIdentifier("mediaTakePhotoButton")
+                    .id(content.photos.isEmpty ? "mediaTakePhoto" : "media")
                 }
             } header: {
                 HStack(alignment: .firstTextBaseline) {

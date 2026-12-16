@@ -529,19 +529,20 @@ private fun MediaSection(files: List<de.estrichone.core.FileItem>, session: Sess
                          onAll: () -> Unit, onCapture: () -> Unit) {
     if (files.isEmpty()) return
     Column(Modifier.testTag("onSiteMedia")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { ColumnTitle("Fotos und Videos") }
-            androidx.compose.material3.TextButton(onClick = onAll, modifier = Modifier.heightIn(min = 48.dp).testTag("onSiteMediaAll")) { Text("Alle anzeigen") }
-        }
+        ColumnTitle("Fotos und Videos")
         SectionCard {
             androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 items(files.size, key = { files[it].id }) { index -> Thumbnail(files[index], session, 88.dp) { onOpen(files[index]) } }
             }
+            // Unter der Leiste: Foto aufnehmen und Alle anzeigen (Bereich mit allen Fotos, Videos und Dokumenten).
             if (canCapture) {
                 RowDivider(16.dp)
                 RowItem("Foto aufnehmen", icon = Icons.Filled.PhotoCamera, titleColor = MaterialTheme.colorScheme.primary, onClick = onCapture,
                     modifier = Modifier.testTag("onSiteTakePhoto"))
             }
+            RowDivider(16.dp)
+            RowItem("Alle anzeigen", icon = Icons.Outlined.Description, titleColor = MaterialTheme.colorScheme.primary, showChevron = true, onClick = onAll,
+                modifier = Modifier.testTag("onSiteMediaAll"))
         }
     }
 }

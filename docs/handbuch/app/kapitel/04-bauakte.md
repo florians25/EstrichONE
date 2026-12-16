@@ -93,7 +93,7 @@ nach unten:
 
 1. **Kopf**: Nummer, **Status** als farbige Kennzeichnung mit Symbol (antippen zum Ändern, Abschnitt 4.16),
    Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute
-   im Einsatz**, Wunschtermin und eine hohe Priorität. Darunter die **Aktionsleiste**: **Route**, **Anrufen** (bei
+   im Einsatz**, eine hohe Priorität und der Wunschtermin, sofern er nicht bei den Wichtigsten Angaben steht. Darunter die **Aktionsleiste**: **Route**, **Anrufen** (bei
    mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere), **Chat** (Chat der Baustelle
    im Tab **Chat**), **Foto**, **Material** (Material anfordern, Abschnitt „Materialbedarf“) und, wenn verknüpft,
    **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne Standort zur Adresse.
