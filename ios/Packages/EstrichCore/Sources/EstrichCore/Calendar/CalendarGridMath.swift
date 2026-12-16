@@ -92,12 +92,14 @@ public enum CalendarGridMath {
         return result == base ? nil : result
     }
 
-    /// Erste sichtbare Stunde: eine Stunde vor jetzt, wenn heute im Zeitraum liegt (höchstens so, dass `visibleHours` Stunden
-    /// bis Mitternacht bleiben), sonst 7 Uhr.
+    /// Erste sichtbare Stunde: ohne heute im Zeitraum 7 Uhr. Mit heute ab 7 Uhr (früh am Morgen eine Stunde vor jetzt), aber
+    /// spät genug, dass die Jetzt-Linie mit zwei Stunden Abstand zum unteren Rand sichtbar bleibt (`visibleHours` Stunden passen).
     public static func startHour(days: [Date], now: Date, calendar: Calendar = .current, visibleHours: Int = 8) -> Int {
         guard days.contains(where: { calendar.isDate($0, inSameDayAs: now) }) else { return 7 }
-        let latest = max(0, 24 - max(1, min(24, visibleHours)))
-        return max(0, min(latest, calendar.component(.hour, from: now) - 1))
+        let visible = max(1, min(24, visibleHours))
+        let hour = calendar.component(.hour, from: now)
+        let preferred = max(min(7, hour - 1), hour - visible + 2)
+        return max(0, min(24 - visible, preferred))
     }
 
     /// Breite einer Tagesspalte; 0 statt NaN oder unendlich.

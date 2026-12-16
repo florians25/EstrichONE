@@ -216,7 +216,10 @@ struct CalendarGridMathTests {
     @Test("Erste Stunde, Spaltenbreite und Textzeilen")
     func startAndSizes() {
         let week = (0 ..< 7).map { berlin.date(byAdding: .day, value: $0, to: date("2026-12-14T00:00:00"))! }
-        #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-16T13:30:00"), calendar: berlin) == 12)
+        #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-16T13:30:00"), calendar: berlin) == 7)
+        #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-16T06:30:00"), calendar: berlin) == 5)
+        #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-16T19:00:00"), calendar: berlin, visibleHours: 10) == 11)
+        #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-16T22:00:00"), calendar: berlin, visibleHours: 30) == 0)
         #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-16T00:20:00"), calendar: berlin) == 0)
         #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-16T23:30:00"), calendar: berlin) == 16)
         #expect(CalendarGridMath.startHour(days: week, now: date("2026-12-22T09:00:00"), calendar: berlin) == 7)
