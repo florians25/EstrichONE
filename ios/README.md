@@ -16,10 +16,13 @@ Schnellaktionen am App-Symbol sowie Kurzbefehle/Siri/Aktionstaste („Foto zur B
 `App/QuickActions.swift`; ab iOS 18 lösen Lautstärketasten bzw. Kamerasteuerung die Serienkamera aus.
 
 **Bauakte vor Ort (iPad):** Im Querformat und in breiten Fenstern zeigt die Bauakte zuerst die Ansicht „Vor Ort“
-(`Bauakten/BauakteOnSiteView.swift`): große runde Knöpfe für Status (öffnet den Statuswechsel), Tagesbericht und Einsatz abschließen
-(ohne Zeiterfassung), darunter „Zur Information“ (Kenndaten direkt nach der Adresse), „Zur Bearbeitung“ (offene Punkte, alle Bereiche der Bauakte) und „Dokumentieren“ sowie „Zusätzlich
-erfasst“. „Alle Details“ führt zur vollständigen Bauakte, „Vor Ort“ in der Leiste zurück (die Wahl bleibt gemerkt). Die
-Zusammenstellung steht in `Field/OnSiteBoard.swift` (getestet in `OnSiteBoardTests`). Auf dem iPhone bleibt die Bauakte unverändert.
+(`Bauakten/BauakteOnSiteView.swift`): große runde Knöpfe für Status (öffnet den Statuswechsel), Tagesbericht (dasselbe
+einfache Formular wie auf dem iPhone) und Erfassen (dasselbe Menü wie oben in der Bauakte), darunter „Zur Information“
+in zwei Spalten (Adresse, Ansprechpartner, heutiger Einsatz; Kenndaten, Hinweise und Zugang, Noch zu tun) und „Zur
+Bearbeitung“ (nur Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Keine Zeiterfassung, kein eigener Ablauf. „Alle
+Details“ führt zur vollständigen Bauakte, „Vor Ort“ in der Leiste zurück (die Wahl bleibt gemerkt). Die Zusammenstellung
+steht in `Field/OnSiteBoard.swift` (getestet in `OnSiteBoardTests`). Auf dem iPhone stehen Kenndaten, Hinweise und
+Zugang, Kontakte und Termin direkt unter dem Kopf der Bauakte.
 
 **Einsatz vor Ort:** Logik in `Packages/EstrichCore/Sources/EstrichCore/Field/` (getestet in `FieldWorkTests`):
 Entwürfe (`DraftStore`), Übertragungsstatus in Worten (`TransferQueue`), Fotoserie (`PhotoSeries`), Offline-Paket

@@ -1,7 +1,6 @@
 package de.estrichone.core
 
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -13,100 +12,62 @@ class OnSiteBoardTests {
     private val today = "2026-12-15"
 
     @Test
-    @DisplayName("Knöpfe oben: Status, Tagesbericht, Abschluss ohne Uhrzeit; alte Vermerke zu Ankunft und Abschluss sind kein Tagesbericht")
+    @DisplayName("Knöpfe oben: Status, Tagesbericht, Erfassen; ohne Zeiterfassung und ohne Ablauf; alte Vermerke sind kein Tagesbericht")
     fun steps() {
         val open = OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "In Ausführung"))
-        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Report, OnSiteBoard.StepKind.Finish), open.map { it.kind })
-        assertTrue(open.all { it.state == OnSiteBoard.State.Open })
-        assertEquals(listOf("Status", "Tagesbericht", "Einsatz abschließen"), open.map { it.title })
+        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Report, OnSiteBoard.StepKind.Capture), open.map { it.kind })
+        assertEquals(listOf("Status", "Tagesbericht", "Erfassen"), open.map { it.title })
         assertEquals("In Ausführung", open[0].detail)
+        assertEquals(OnSiteBoard.State.Open, open[1].state)
+        assertTrue(open.none { it.detail.contains("Uhr") })
 
-        val visitOnly = OnSiteBoard.steps(OnSiteBoard.Input(today, todayDiaryTexts = listOf("Angekommen um 07:42 Uhr.")))
-        assertEquals(OnSiteBoard.State.Open, visitOnly[1].state)
-
-        val done = OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "Trocknung", finished = true,
-            todayDiaryTexts = listOf("Estrich im EG eingebracht.")))
+        assertEquals(OnSiteBoard.State.Open,
+            OnSiteBoard.steps(OnSiteBoard.Input(today, todayDiaryTexts = listOf("Angekommen um 07:42 Uhr.")))[1].state)
+        val done = OnSiteBoard.steps(OnSiteBoard.Input(today, todayDiaryTexts = listOf("Estrich im EG eingebracht.")))
         assertEquals(OnSiteBoard.State.Done, done[1].state)
-        assertEquals(OnSiteBoard.State.Done, done[2].state)
-        assertEquals("Heute abgeschlossen", done[2].detail)
-        assertTrue(done.none { it.detail.contains("Uhr") })
+        assertEquals("Heute erfasst", done[1].detail)
 
-        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Finish),
+        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Capture),
             OnSiteBoard.steps(OnSiteBoard.Input(today, diaryOn = false)).map { it.kind })
         assertEquals(listOf(OnSiteBoard.StepKind.Status),
             OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "Geplant", viewOnly = true)).map { it.kind })
     }
 
     @Test
-    @DisplayName("Einsatz abschließen wird je Bauakte und Tag ohne Uhrzeit gemerkt und lässt „Heute“ unberührt")
-    fun finishMarker() {
-        val backend = MemoryStorage()
-        assertFalse(OnSiteBoard.isFinished(backend, "B1", today))
-        OnSiteBoard.markFinished(backend, "B1", today)
-        assertTrue(OnSiteBoard.isFinished(backend, "b1", today))
-        assertFalse(OnSiteBoard.isFinished(backend, "b1", "2026-12-16"))
-        assertFalse(OnSiteBoard.isFinished(backend, "b2", today))
-        assertEquals(SiteVisit(), SiteVisit.load(backend, "b1", today))
-    }
-
-    @Test
-    @DisplayName("Zur Bearbeitung: Offenes zuerst, Mängel vor Aufgaben nach Fälligkeit, Erledigtes am Ende")
+    @DisplayName("Zur Bearbeitung: nur Aufgaben und Mängel, Mängel zuerst nach Fälligkeit, keine Ablaufschritte")
     fun todos() {
-        val input = OnSiteBoard.Input(today, todayDiaryTexts = listOf("Estrich eingebracht."), stage = OnSiteBoard.Stage.Drying,
-            initialInspection = InitialInspectionStatus.Open,
-            openWork = listOf(
-                OnSiteBoard.WorkPoint("a", "Randstreifen kürzen", isDefect = false, dueDate = "2026-12-20"),
-                OnSiteBoard.WorkPoint("b", "Riss im Flur", isDefect = true, dueDate = "2026-12-10"),
-                OnSiteBoard.WorkPoint("c", "Fenster abkleben", isDefect = false, dueDate = "2026-12-16"),
-            ))
-        val todos = OnSiteBoard.todos(input)
-        assertEquals(listOf("initialInspection", "measurement", "acceptance", "work-b", "work-c", "work-a", "report"), todos.map { it.id })
+        val work = listOf(
+            OnSiteBoard.WorkPoint("a", "Randstreifen kürzen", isDefect = false, dueDate = "2026-12-20"),
+            OnSiteBoard.WorkPoint("b", "Riss im Flur", isDefect = true, dueDate = "2026-12-10"),
+            OnSiteBoard.WorkPoint("c", "Fenster abkleben", isDefect = false, dueDate = "2026-12-14"),
+            OnSiteBoard.WorkPoint("d", "", isDefect = false),
+        )
+        val todos = OnSiteBoard.todos(OnSiteBoard.Input(today, openWork = work))
+        assertEquals(listOf("b", "c", "a", "d"), todos.map { it.id })
+        assertEquals("Mangel, überfällig seit 10.12.", todos[0].status)
         assertEquals(OnSiteBoard.State.Attention, todos[0].state)
-        assertEquals("Mangel, überfällig seit 10.12.", todos[3].status)
-        assertEquals(OnSiteBoard.State.Attention, todos[3].state)
-        assertEquals("Aufgabe, fällig am 16.12.", todos[4].status)
-        assertEquals(OnSiteBoard.State.Open, todos[4].state)
-        assertEquals("Erfasst", todos.last().status)
-        assertEquals(6, OnSiteBoard.openCount(todos))
+        assertEquals("Aufgabe, überfällig seit 14.12.", todos[1].status)
+        assertEquals(OnSiteBoard.State.Attention, todos[1].state)
+        assertEquals("Aufgabe, fällig am 20.12.", todos[2].status)
+        assertEquals(OnSiteBoard.State.Open, todos[2].state)
+        assertEquals("Aufgabe", todos[3].title)
+
+        assertTrue(OnSiteBoard.todos(OnSiteBoard.Input(today)).isEmpty())
+        assertTrue(OnSiteBoard.todos(OnSiteBoard.Input(today, tasksOn = false, openWork = work)).isEmpty())
+        assertTrue(OnSiteBoard.todos(OnSiteBoard.Input(today, openWork = work, viewOnly = true)).isEmpty())
     }
 
     @Test
-    @DisplayName("Zur Bearbeitung: Module aus, vor der Ausführung, nur ansehen")
-    fun todosFiltered() {
-        val before = OnSiteBoard.todos(OnSiteBoard.Input(today, stage = OnSiteBoard.Stage.Before, initialInspection = InitialInspectionStatus.Planned))
-        assertEquals(listOf("report", "initialInspection"), before.map { it.id })
-        assertEquals("Geplant", before[1].status)
-        assertEquals(OnSiteBoard.State.Open, before[1].state)
-
-        val off = OnSiteBoard.todos(OnSiteBoard.Input(today, diaryOn = false, inspectionsOn = false, acceptanceOn = false, tasksOn = false,
-            initialInspection = InitialInspectionStatus.Open, openWork = listOf(OnSiteBoard.WorkPoint("x", "", isDefect = true))))
-        assertTrue(off.isEmpty())
-
-        val accepted = OnSiteBoard.todos(OnSiteBoard.Input(today, initialInspection = InitialInspectionStatus.Done, acceptances = 1))
-        assertEquals(listOf("report", "acceptance"), accepted.map { it.id })
-        assertEquals(OnSiteBoard.State.Done, accepted[1].state)
-
-        assertTrue(OnSiteBoard.todos(OnSiteBoard.Input(today, viewOnly = true)).isEmpty())
-        assertEquals("Mangel", OnSiteBoard.todos(OnSiteBoard.Input(today, diaryOn = false, acceptanceOn = false,
-            openWork = listOf(OnSiteBoard.WorkPoint("x", " ", isDefect = true)))).single().title)
-    }
-
-    @Test
-    @DisplayName("Spalte Zur Information und Kacheln Dokumentieren")
+    @DisplayName("Spalte Zur Information: Reihenfolge und Aufteilung in zwei Spalten")
     fun columns() {
         assertEquals(listOf(OnSiteBoard.InfoBlock.Address), OnSiteBoard.infoBlocks(false, false, false, false, false))
+        val all = OnSiteBoard.infoBlocks(true, true, true, true, true)
         assertEquals(
             listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints,
-                OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks),
-            OnSiteBoard.infoBlocks(true, true, true, true, true))
-        val (place, site) = OnSiteBoard.infoColumns(OnSiteBoard.infoBlocks(true, true, true, true, true))
+                OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks), all)
+        val (place, site) = OnSiteBoard.infoColumns(all)
         assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Today), place)
         assertEquals(listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Hints, OnSiteBoard.InfoBlock.OpenTasks), site)
-        assertEquals(OnSiteBoard.Tile.entries.toList(), OnSiteBoard.tiles(acceptanceOn = true, chatOn = true, viewOnly = false))
-        assertEquals(listOf(OnSiteBoard.Tile.Photo, OnSiteBoard.Tile.Video, OnSiteBoard.Tile.Note, OnSiteBoard.Tile.Document),
-            OnSiteBoard.tiles(acceptanceOn = false, chatOn = false, viewOnly = false))
-        assertEquals(listOf(OnSiteBoard.Tile.Chat), OnSiteBoard.tiles(acceptanceOn = true, chatOn = true, viewOnly = true))
-        assertEquals(OnSiteBoard.Stage.Drying, OnSiteBoard.Stage.of(BauakteStatus.Drying))
     }
 
     @Test

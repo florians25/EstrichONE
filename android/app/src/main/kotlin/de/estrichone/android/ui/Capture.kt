@@ -138,10 +138,10 @@ enum class SiteTask(val title: String, val icon: ImageVector) {
     Video("Video aufnehmen", Icons.Filled.Videocam),
     Scan("Dokument scannen", Icons.Filled.DocumentScanner),
     Upload("Datei hochladen", Icons.Filled.UploadFile),
-    Diary("Bautagebuch", Icons.AutoMirrored.Outlined.MenuBook),
+    Diary("Tagesbericht", Icons.AutoMirrored.Outlined.MenuBook),
     Inspection("Erstbegehung", Icons.AutoMirrored.Outlined.FactCheck),
     Measurement("CM-Messung", Icons.Filled.Thermostat),
-    Acceptance("Abnahme", Icons.Outlined.VerifiedUser),
+    Acceptance("Abnahme mit Unterschrift", Icons.Outlined.VerifiedUser),
     Defect("Mangel melden", Icons.Outlined.ReportProblem),
     Task("Aufgabe anlegen", Icons.AutoMirrored.Outlined.Assignment),
     Note("Notiz schreiben", Icons.AutoMirrored.Outlined.StickyNote2),
@@ -165,7 +165,11 @@ enum class SiteTask(val title: String, val icon: ImageVector) {
 /** [prefill]: Vorgaben für das Formular (z. B. Beginn und Ende des Tagebuchs aus Ankunft und Abschluss). */
 data class CaptureRequest(val task: SiteTask, val bauakteId: String?, val prefill: Map<String, String> = emptyMap())
 
-/** Aktionsblatt „Erfassen“ der Bauakte (Knopf „Erfassen“ unten in der Bauakte); ohne Bauakte wird zuerst die Baustelle gewählt. */
+/**
+ * Aktionsblatt „Erfassen“ der Bauakte (Knopf „Erfassen“ unten in der Bauakte); ohne Bauakte wird zuerst die Baustelle gewählt.
+ * Das Häufigste zuerst (Tagesbericht, Foto, Video, Notiz, Abnahme mit Unterschrift, Dokument scannen), alles Übrige unter
+ * „Weitere“. Große Zeilen mit Text, gleich auf Telefon und Tablet.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CaptureHub(bauakteId: String?, onDismiss: () -> Unit) {
@@ -179,10 +183,9 @@ fun CaptureHub(bauakteId: String?, onDismiss: () -> Unit) {
             Text("Erfassen", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp))
             Secondary(title?.let { "für $it" } ?: "Wird auf dem Gerät gespeichert und beim nächsten Abgleich übertragen.", Modifier.padding(start = 4.dp, bottom = 12.dp))
             listOf(
-                "Fotos und Dokumente" to listOf(SiteTask.Photo, SiteTask.Gallery, SiteTask.Video, SiteTask.Scan, SiteTask.Upload),
-                "Protokolle" to listOf(SiteTask.Diary, SiteTask.Inspection, SiteTask.Measurement, SiteTask.Acceptance),
-                "Aufgaben und Notizen" to listOf(SiteTask.Defect, SiteTask.Task, SiteTask.Note),
-                "Material" to listOf(SiteTask.Material),
+                "Häufig" to listOf(SiteTask.Diary, SiteTask.Photo, SiteTask.Video, SiteTask.Note, SiteTask.Acceptance, SiteTask.Scan),
+                "Weitere" to listOf(SiteTask.Gallery, SiteTask.Upload, SiteTask.Defect, SiteTask.Task, SiteTask.Inspection, SiteTask.Measurement,
+                    SiteTask.Material),
             ).map { (group, tasks) -> group to tasks.filter { it.isAvailable(modules, permissions) } }.filter { it.second.isNotEmpty() }.forEach { (group, tasks) ->
                 GroupLabel(group, Modifier.padding(start = 0.dp))
                 // Listenzeilen wie auf iOS statt großer Kacheln: ruhiger, auch mit langen Beschriftungen lesbar.
@@ -190,7 +193,7 @@ fun CaptureHub(bauakteId: String?, onDismiss: () -> Unit) {
                     tasks.forEachIndexed { index, task ->
                         if (index > 0) RowDivider(52.dp)
                         RowItem(task.title, icon = task.icon, onClick = { onDismiss(); nav.captureTask = task.with(bauakteId) },
-                            modifier = Modifier.testTag("capture${task.name}"))
+                            modifier = Modifier.heightIn(min = 64.dp).testTag("capture${task.name}"))
                     }
                 }
             }

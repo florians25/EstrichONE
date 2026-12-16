@@ -9,18 +9,15 @@ enum BauakteOnSiteCommand {
     case captureSheet
     /// Bereich der Bauakte öffnen (Fotos und Dokumente, Bautagebuch, Kontakte …).
     case area(BauakteArea)
-    /// Einsatz abschließen (ohne Uhrzeit), auf Wunsch mit Tagesbericht.
-    case finish
-    case chat
     case preview(FileItem)
     /// Zur vollständigen Bauakte wechseln.
     case allDetails
 }
 
-/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): oben große runde Knöpfe für Status, Tagesbericht und
-/// Einsatz abschließen (keine Zeiterfassung), darunter drei Spalten „Zur Information“ (nur lesen, Kenndaten direkt nach der
-/// Adresse), „Zur Bearbeitung“ (offene Punkte) und „Dokumentieren“ (große Kacheln), unter den ersten beiden „Zusätzlich
-/// erfasst“. Für die Bedienung mit Handschuhen: große Trefferflächen.
+/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): oben große runde Knöpfe für Status, Tagesbericht
+/// (dasselbe einfache Formular wie auf dem Telefon) und Erfassen (dasselbe Menü wie oben in der Bauakte), darunter
+/// „Zur Information“ (nur lesen, Kenndaten direkt nach der Adresse) und „Zur Bearbeitung“ (nur Aufgaben und Mängel),
+/// unter der Information „Zusätzlich erfasst“. Für die Bedienung mit Handschuhen: große Trefferflächen.
 /// Alles aus der lokalen Ablage, also auch ohne Verbindung; Erfasstes läuft über die bestehende Übertragung.
 /// Zusammenstellung und Reihenfolge: `OnSiteBoard` (EstrichCore).
 struct BauakteOnSiteView: View {
@@ -28,11 +25,8 @@ struct BauakteOnSiteView: View {
     let modules: AppModules
     /// Kenndaten (Wichtigste Angaben der Bauakte wie im Steckbrief).
     let keyFacts: [InfoItem]
-    /// Einsatz heute abgeschlossen (auf dem Gerät gemerkt).
-    let finished: Bool
     /// Inhalt des bestehenden Statusmenüs; `nil`: Status nur anzeigen (nicht berechtigt bzw. nur ansehen).
     let statusMenu: AnyView?
-    let chatOn: Bool
     /// Materialbedarf sichtbar (Modul „Bestellungen“ und Recht).
     let showsMaterial: Bool
     let width: CGFloat
@@ -41,7 +35,6 @@ struct BauakteOnSiteView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @ScaledMetric(relativeTo: .title2) private var stepSize: CGFloat = 64
-    @ScaledMetric(relativeTo: .title3) private var tileHeight: CGFloat = 112
 
     private var bauakte: Bauakte { content.bauakte }
     private var today: String { CalendarDay.string(.now) }
@@ -51,16 +44,9 @@ struct BauakteOnSiteView: View {
         return OnSiteBoard.Input(
             today: today,
             statusTitle: bauakte.phase.title,
-            finished: finished,
             todayDiaryTexts: todayDiary,
-            stage: OnSiteBoard.Stage(bauakte.status),
             diaryOn: modules.isOn(AppModules.diary),
-            inspectionsOn: modules.isOn(AppModules.inspections),
-            acceptanceOn: modules.isOn(AppModules.acceptance),
             tasksOn: modules.anyOn(AppModules.tasks, AppModules.defects),
-            initialInspection: content.initialInspection.status,
-            acceptances: content.acceptances.count,
-            measurements: content.measurements.count,
             openWork: content.openItems.map {
                 OnSiteBoard.WorkPoint(id: $0.id.uuidString, title: $0.title, isDefect: $0.kind == .defect, dueDate: $0.dueDate)
             },
@@ -78,23 +64,19 @@ struct BauakteOnSiteView: View {
                 if threeColumns {
                     // Feste Spaltenbreiten: mehrzeilige Zeilen werden mit derselben Breite gemessen und gezeichnet.
                     let column = (width - Space.l * 4) / 3
-                    // Links „Zur Information“ über zwei Spalten (alles Wichtige ohne Blättern), rechts Bearbeiten und Dokumentieren.
+                    // Links „Zur Information“ über zwei Spalten (alles Wichtige ohne Blättern), rechts Aufgaben und Mängel.
                     HStack(alignment: .top, spacing: Space.l) {
                         VStack(alignment: .leading, spacing: Space.xl) {
                             infoSection(column: column)
                             capturedSection
                         }
                         .frame(width: column * 2 + Space.l, alignment: .topLeading)
-                        VStack(alignment: .leading, spacing: Space.xl) {
-                            workColumn
-                            documentColumn
-                        }
-                        .frame(width: column, alignment: .topLeading)
+                        workColumn
+                            .frame(width: column, alignment: .topLeading)
                     }
                 } else {
                     infoColumn
                     workColumn
-                    documentColumn
                     capturedSection
                 }
             }
@@ -237,7 +219,7 @@ struct BauakteOnSiteView: View {
         switch kind {
         case .status: bauakte.phase.symbol
         case .report: "book.fill"
-        case .finish: "flag.checkered"
+        case .capture: "plus"
         }
     }
 
@@ -245,7 +227,7 @@ struct BauakteOnSiteView: View {
         switch kind {
         case .status: break
         case .report: perform(.capture(.diary))
-        case .finish: perform(.finish)
+        case .capture: perform(.captureSheet)
         }
     }
 
@@ -438,12 +420,11 @@ struct BauakteOnSiteView: View {
 
     private var workColumn: some View {
         let todos = OnSiteBoard.todos(input)
-        let open = OnSiteBoard.openCount(todos)
         return VStack(alignment: .leading, spacing: Space.m) {
-            columnTitle(open == 0 ? "Zur Bearbeitung" : "Zur Bearbeitung (\(open))")
+            columnTitle(todos.isEmpty ? "Zur Bearbeitung" : "Zur Bearbeitung (\(todos.count))")
             VStack(spacing: 0) {
                 if todos.isEmpty {
-                    Text("Nichts offen.")
+                    Text("Keine offenen Aufgaben oder Mängel.")
                         .font(Typo.subhead)
                         .foregroundStyle(Theme.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
@@ -514,15 +495,9 @@ struct BauakteOnSiteView: View {
         .accessibilityIdentifier("onSiteTodo-\(todo.id)")
     }
 
+    /// Aufgabe oder Mangel: im bestehenden Bereich „Aufgaben und Mängel“ öffnen.
     private func open(_ todo: OnSiteBoard.Todo) {
-        let done = todo.state == .done
-        switch todo.kind {
-        case .report: perform(done ? .area(.diary) : .capture(.diary))
-        case .initialInspection: perform(.capture(.inspection))
-        case .measurement: perform(done ? .area(.protocols) : .capture(.measurement))
-        case .acceptance: perform(done ? .area(.protocols) : .capture(.acceptance))
-        case .work: perform(.area(.work))
-        }
+        perform(.area(.work))
     }
 
     private func navigationRow(_ title: String, symbol: String, identifier: String, action: @escaping () -> Void) -> some View {
@@ -548,83 +523,6 @@ struct BauakteOnSiteView: View {
         }
         .buttonStyle(RowButtonStyle())
         .accessibilityIdentifier(identifier)
-    }
-
-    // MARK: Dokumentieren
-
-    private var documentColumn: some View {
-        let tiles = OnSiteBoard.tiles(acceptanceOn: modules.isOn(AppModules.acceptance), chatOn: chatOn, viewOnly: content.viewOnly)
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Space.m), count: typeSize.isAccessibilitySize ? 1 : 2)
-        return VStack(alignment: .leading, spacing: Space.m) {
-            columnTitle("Dokumentieren")
-            LazyVGrid(columns: columns, spacing: Space.m) {
-                ForEach(tiles, id: \.self) { tile in
-                    Button { run(tile) } label: { tileLabel(tile) }
-                        .buttonStyle(TileButtonStyle())
-                        .accessibilityLabel(tileHint(tile))
-                        .accessibilityIdentifier("onSiteTile-\(tile.rawValue)")
-                }
-            }
-            if !content.viewOnly {
-                Button { perform(.captureSheet) } label: {
-                    Label("Weitere Erfassungen", systemImage: "plus.circle")
-                }
-                .estrichButton(.secondary, size: .regular, fullWidth: true)
-                .accessibilityHint("Mangel, Aufgabe, Prüfungen und Material")
-                .accessibilityIdentifier("onSiteMoreCapture")
-            }
-        }
-    }
-
-    private func tileLabel(_ tile: OnSiteBoard.Tile) -> some View {
-        VStack(spacing: Space.s) {
-            Image(systemName: tileSymbol(tile))
-                .font(.system(size: 30, weight: .regular))
-                .foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
-            Text(tile.title)
-                .font(Typo.subheadStrong)
-                .foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(Space.s)
-        .frame(maxWidth: .infinity, minHeight: tileHeight)
-        .card(radius: Radius.l)
-        .contentShape(Rectangle())
-    }
-
-    private func tileSymbol(_ tile: OnSiteBoard.Tile) -> String {
-        switch tile {
-        case .photo: "camera.fill"
-        case .video: "video.fill"
-        case .note: "square.and.pencil"
-        case .signature: "signature"
-        case .document: "doc.viewfinder"
-        case .chat: "bubble.left.and.bubble.right.fill"
-        }
-    }
-
-    private func tileHint(_ tile: OnSiteBoard.Tile) -> String {
-        switch tile {
-        case .photo: "Foto aufnehmen"
-        case .video: "Video aufnehmen"
-        case .note: "Notiz schreiben"
-        case .signature: "Abnahme mit Unterschrift"
-        case .document: "Dokument scannen oder hochladen"
-        case .chat: "Nachricht im Chat der Baustelle"
-        }
-    }
-
-    private func run(_ tile: OnSiteBoard.Tile) {
-        switch tile {
-        case .photo: perform(.capture(.photo))
-        case .video: perform(.capture(.video))
-        case .note: perform(.capture(.note))
-        case .signature: perform(.capture(.acceptance))
-        case .document: perform(.capture(.scan))
-        case .chat: perform(.chat)
-        }
     }
 
     // MARK: Zusätzlich erfasst

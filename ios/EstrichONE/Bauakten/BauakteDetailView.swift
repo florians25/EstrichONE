@@ -82,10 +82,6 @@ struct BauakteDetailView: View {
     @SwiftUI.AppStorage("bauakte.vorOrt") private var prefersOnSite = true
     /// Breite Darstellung aktiv (für den Umschalter „Vor Ort“ in der Leiste).
     @State private var isWide = false
-    /// Einsatz heute abgeschlossen (Ansicht „Vor Ort“, auf dem Gerät gemerkt, ohne Uhrzeit).
-    @State private var finishedToday = false
-    /// Rückfrage „Einsatz abschließen?“ aus der Ansicht „Vor Ort“.
-    @State private var finishing = false
 
     /// „Bauakte vor Ort“ zeigen? Im Screenshot-Modus nur in der Szene „bauakte-vor-ort“, damit die übrigen Szenen gleich bleiben.
     private var showsOnSite: Bool {
@@ -114,9 +110,8 @@ struct BauakteDetailView: View {
                             if showsOnSite {
                                 // Tablet vor Ort: Arbeitsschritte, Information, Bearbeitung, Dokumentieren; „Alle Details“ führt zurück.
                                 BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte),
-                                                  finished: finishedToday,
                                                   statusMenu: content.viewOnly ? nil : AnyView(statusMenuItems(content.bauakte)),
-                                                  chatOn: model.active?.sync?.chat?.isAvailable == true, showsMaterial: material.canSee,
+                                                  showsMaterial: material.canSee,
                                                   width: proxy.size.width) { onSite($0) }
                             } else {
                                 HStack(spacing: 0) {
@@ -215,17 +210,6 @@ struct BauakteDetailView: View {
                 }
                 // Eigener Auslöser: Die Module kommen nach dem Start vom Server und können beim ersten Laden noch fehlen.
                 .task(id: "\(bauakteId.uuidString)|\(modules.lexwareOn)") { await loadLexware() }
-                .confirmationDialog("Einsatz abschließen?", isPresented: $finishing, titleVisibility: .visible) {
-                    Button("Abschließen") { Task { await finish(thenReport: false) } }
-                        .accessibilityIdentifier("confirmOnSiteFinishButton")
-                    // Gleich den Tagesbericht schreiben, wenn heute noch keiner erfasst ist.
-                    if modules.isOn(AppModules.diary), !hasReportToday(content) {
-                        Button("Abschließen und Tagesbericht schreiben") { Task { await finish(thenReport: true) } }
-                    }
-                    Button("Abbrechen", role: .cancel) {}
-                } message: {
-                    Text("Es wird keine Uhrzeit erfasst.")
-                }
                 .alert("Bauakte stornieren?", isPresented: $cancelling) {
                     TextField("Grund (Pflicht)", text: $cancelReason)
                         .accessibilityIdentifier("cancelReasonField")
@@ -297,22 +281,23 @@ struct BauakteDetailView: View {
                         .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.m, trailing: Space.l))
                 }
                 highlights(content)
-                BauakteLocationSection(bauakte: content.bauakte, canEdit: !content.viewOnly) { await locationFromAddress() }
+                // Vor Ort ohne Suchen: Kenndaten, Hinweise und Zugang, Ansprechpartner und Termin direkt unter dem Kopf.
                 keyData(content, wide: wide)
+                siteNotes(content)
+                contacts(content, wide: wide)
+                appointment(content)
+                BauakteLocationSection(bauakte: content.bauakte, canEdit: !content.viewOnly) { await locationFromAddress() }
                 remarks(content)
                 // Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand).
                 SiteConditionsSection(bauakte: content.bauakte, lists: lists, photos: content.photos.filter(\.isPhoto),
                                       canEdit: !content.viewOnly, onPhoto: { viewing = $0 }) { action = .sectionConditions }
-                siteNotes(content)
                 media(content, wide: wide)
                 // Lexware Office nur als Zeile; die Angaben stehen in einem eigenen Blatt.
                 if let lexware, lexware.contact != nil || lexware.canAssign == true {
                     LexwareBauakteEntry(bauakteId: bauakteId, data: lexware, plan: salesPlan, reload: { await loadLexware() },
                                         initiallyOpen: shotScene == "lexware-zuordnen", initiallyAssigning: shotScene == "lexware-zuordnen")
                 }
-                appointment(content)
                 records(content, wide: wide)
-                contacts(content, wide: wide)
                 openPoints(content, wide: wide)
                 // Materialbedarf kompakt (offene Zeilen); „Material anfordern“ öffnet die Vollbild-Ansicht.
                 if modules.isOn(AppModules.orders) {
@@ -1345,35 +1330,9 @@ struct BauakteDetailView: View {
         case .capture(let item): action = item
         case .captureSheet: capturing = true
         case .area(let target): area = target
-        case .finish:
-            if model.active?.sync?.isReadOnly == true {
-                toast = .warning("Nur Ansicht: Erfassen ist gerade gesperrt.")
-            } else {
-                finishing = true
-            }
-        case .chat: openChat()
         case .preview(let file):
             if file.isVideo { playing = file } else { viewing = file }
         case .allDetails: prefersOnSite = false
-        }
-    }
-
-    /// Heute schon ein Tagesbericht im Bautagebuch (mehr als die Vermerke zu Ankunft und Abschluss)?
-    private func hasReportToday(_ content: BauakteContent) -> Bool {
-        let today = CalendarDay.string(.now)
-        let texts: [String] = content.diary.filter { $0.day == today }.map(\.text)
-        return OnSiteBoard.hasReport(OnSiteBoard.Input(today: today, todayDiaryTexts: texts))
-    }
-
-    /// Einsatz heute abschließen: nur auf dem Gerät vermerkt, ohne Uhrzeit und ohne Eintrag im Bautagebuch.
-    private func finish(thenReport: Bool) async {
-        guard let store = model.active?.sync?.store else { return }
-        await OnSiteFinishStore(store: store).markFinished(bauakteId, day: CalendarDay.string(.now))
-        finishedToday = true
-        toast = .success("Einsatz abgeschlossen")
-        if thenReport {
-            try? await Task.sleep(for: .milliseconds(450))
-            action = .diary
         }
     }
 
@@ -1434,9 +1393,6 @@ struct BauakteDetailView: View {
             mailing = CustomerMailTarget(attachment: "report:bauakte")
         }
         let fresh = await BauakteContent.load(bauakteId, model: model)
-        if let store = model.active?.sync?.store {
-            finishedToday = await OnSiteFinishStore(store: store).isFinished(bauakteId, day: CalendarDay.string(.now))
-        }
         // Ein vorübergehender Lesefehler (etwa während die Synchronisation schreibt) blendet die geöffnete Bauakte nicht
         // aus: Sonst verschwänden mit ihr die darüber geöffnete Kamera und alle Formulare, die Kamera schlösse sofort.
         if fresh != nil || content == nil {

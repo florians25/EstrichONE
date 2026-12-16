@@ -332,26 +332,28 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             item(key = "head") {
                 Header(b, session, viewOnly, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
                 ActionBar(b, session, teamsLink, onPlan = if (planner) plan else null)
-                SiteLocationCard(b, session, viewOnly)
             }
+            // Vor Ort ohne Suchen: heutiger Einsatz, Kenndaten, Hinweise und Zugang, Ansprechpartner direkt unter dem Kopf.
             // 2. Heute bzw. nächster Termin
             if (modules.isOn(AppModules.PLANNING)) {
                 item(key = "next") { NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onMove = move) }
             }
-            // 2a. „Noch zu tun“ aus dem neuesten Tagesbericht: Übergabe an den nächsten Tag oder Einsatz
-            item(key = "openTasks") { OpenTasksFromDiary(session, b) }
             // 3. Wichtigste Angaben (Verwaltung › Stammdaten), darunter aufklappbar „Alle Basisdaten“
             item(key = "keyData") { KeyData(session, b) }
-            // 3a. Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
-            item(key = "conditions") { SiteConditionsCard(session, b) }
-            // 4. Bemerkungen: immer sichtbar, auch leer
-            item(key = "remarks") { Remarks(b, viewOnly) }
-            // 5. Hinweise und Zugang, angeheftete Notiz, fehlende Erstbegehung
+            // 4. Hinweise und Zugang, angeheftete Notiz, fehlende Erstbegehung
             item(key = "texts") { DescriptionAndHints(session, b, viewOnly) }
-            // 5. Fotos, Videos und Dokumente
-            item(key = "docs") { Documentation(session, b) }
-            // 6. Kontakte
+            // 5. Kontakte mit Anrufen
             item(key = "contacts") { ContactSection(b, session) }
+            // 6. „Noch zu tun“ aus dem neuesten Tagesbericht: Übergabe an den nächsten Tag oder Einsatz
+            item(key = "openTasks") { OpenTasksFromDiary(session, b) }
+            // 7. Standort mit Karte
+            item(key = "location") { SiteLocationCard(b, session, viewOnly) }
+            // 8. Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
+            item(key = "conditions") { SiteConditionsCard(session, b) }
+            // 9. Bemerkungen: immer sichtbar, auch leer
+            item(key = "remarks") { Remarks(b, viewOnly) }
+            // 10. Fotos, Videos und Dokumente
+            item(key = "docs") { Documentation(session, b) }
             // 7. Offene Aufgaben und Mängel
             if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) item(key = "tasks") { OpenPoints(session, id) }
             // 8. Materialbedarf: offene Zeilen kompakt, „Material anfordern“ öffnet die Vollbild-Ansicht (Modul „Bestellungen“, mit Recht)

@@ -68,12 +68,12 @@ enum BauakteAction: String, Identifiable {
         case .photo: "Foto aufnehmen"
         case .video: "Video aufnehmen"
         case .scan: "Dokument scannen"
-        case .diary: "Bautagebuch-Eintrag"
+        case .diary: "Tagesbericht"
         case .defect: "Mangel melden"
         case .task: "Aufgabe anlegen"
         case .note: "Notiz schreiben"
         case .inspection: "Erstbegehung"
-        case .acceptance: "Abnahme"
+        case .acceptance: "Abnahme mit Unterschrift"
         case .measurement: "CM-Messung"
         case .material: "Material anfordern"
         case .materialList: "Materialbedarf"
@@ -90,12 +90,12 @@ enum BauakteAction: String, Identifiable {
         case .photo: "Serie mit Beschriftung"
         case .video: "Kurze Aufnahme"
         case .scan: "Lieferschein, Plan, Aufmaß"
-        case .diary: "Eintrag für heute"
+        case .diary: "Was gemacht wurde, mit Fotos"
         case .defect: "Mit Frist und Foto"
         case .task: "Für Sie oder andere"
         case .note: "Für alle in der Bauakte"
         case .inspection: "Prüfpunkte vor Ort"
-        case .acceptance: "Mit Unterschrift"
+        case .acceptance: "Kunde unterschreibt vor Ort"
         case .measurement: "Belegreife prüfen"
         case .material, .materialList: "Materialbedarf der Baustelle"
         case .project: "Schritt für Schritt wie die Erstbegehung"
@@ -222,8 +222,9 @@ extension View {
     }
 }
 
-/// „Erfassen“ in der Bauakte: alles, was auf der Baustelle neu entsteht, in drei Gruppen mit kurzer Erläuterung.
-/// Nur hier wird erfasst; abgeschaltete Module (Systemeinstellungen, Module) erscheinen nicht.
+/// „Erfassen“ in der Bauakte: das Häufigste zuerst (Tagesbericht, Foto, Video, Notiz, Abnahme mit Unterschrift, Dokument
+/// scannen), alles Übrige unter „Weitere“. Große Zeilen mit Text. Gleich auf Telefon und Tablet; abgeschaltete Module
+/// (Systemeinstellungen, Module) erscheinen nicht.
 struct BauakteCaptureSheet: View {
     let bauakte: Bauakte
     let pick: (BauakteAction) -> Void
@@ -255,28 +256,25 @@ struct BauakteCaptureSheet: View {
                 } footer: {
                     Text("Wird auch ohne Verbindung gespeichert.")
                 }
-                Section("Fotos und Dokumente") {
+                Section("Häufig") {
+                    if modules.isOn(AppModules.diary) { row(.diary) }
                     row(.photo)
                     row(.video)
+                    row(.note)
+                    if modules.isOn(AppModules.acceptance) { row(.acceptance) }
                     row(.scan)
                 }
-                Section("Festhalten") {
-                    if modules.isOn(AppModules.diary) { row(.diary) }
-                    if modules.isOn(AppModules.defects) { row(.defect) }
-                    if modules.isOn(AppModules.tasks) { row(.task) }
-                    row(.note)
-                }
-                if modules.anyOn(AppModules.inspections, AppModules.acceptance) {
-                    Section("Prüfen") {
+                let more = modules.anyOn(AppModules.defects, AppModules.tasks, AppModules.inspections) || material.offersRequest
+                if more {
+                    Section("Weitere") {
+                        if modules.isOn(AppModules.defects) { row(.defect) }
+                        if modules.isOn(AppModules.tasks) { row(.task) }
                         if modules.isOn(AppModules.inspections) {
                             row(.inspection)
                             row(.measurement)
                         }
-                        if modules.isOn(AppModules.acceptance) { row(.acceptance) }
+                        if material.offersRequest { row(.material) }
                     }
-                }
-                if material.offersRequest {
-                    Section("Material") { row(.material) }
                 }
             }
             .listStyle(.insetGrouped)
@@ -301,7 +299,7 @@ struct BauakteCaptureSheet: View {
             } icon: {
                 Image(systemName: action.symbol).foregroundStyle(Theme.accent)
             }
-            .frame(maxWidth: .infinity, minHeight: Size.minTap, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
