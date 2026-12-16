@@ -1,6 +1,7 @@
 package de.estrichone.core
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -12,25 +13,40 @@ class OnSiteBoardTests {
     private val today = "2026-12-15"
 
     @Test
-    @DisplayName("Arbeitsschritte: offen, dann mit Uhrzeit erledigt; Vermerke zu Ankunft und Abschluss sind kein Tagesbericht")
+    @DisplayName("Knöpfe oben: Status, Tagesbericht, Abschluss ohne Uhrzeit; alte Vermerke zu Ankunft und Abschluss sind kein Tagesbericht")
     fun steps() {
-        val open = OnSiteBoard.steps(OnSiteBoard.Input(today))
-        assertEquals(listOf(OnSiteBoard.StepKind.Arrival, OnSiteBoard.StepKind.Report, OnSiteBoard.StepKind.Finish), open.map { it.kind })
+        val open = OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "In Ausführung"))
+        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Report, OnSiteBoard.StepKind.Finish), open.map { it.kind })
         assertTrue(open.all { it.state == OnSiteBoard.State.Open })
-        assertEquals(listOf("Arbeitsbeginn", "Tagesbericht", "Einsatz abschließen"), open.map { it.title })
+        assertEquals(listOf("Status", "Tagesbericht", "Einsatz abschließen"), open.map { it.title })
+        assertEquals("In Ausführung", open[0].detail)
 
-        val afterArrival = OnSiteBoard.steps(OnSiteBoard.Input(today, arrivedAt = "07:42", todayDiaryTexts = listOf("Angekommen um 07:42 Uhr.")))
-        assertEquals(OnSiteBoard.State.Done, afterArrival[0].state)
-        assertEquals("07:42 Uhr", afterArrival[0].detail)
-        assertEquals(OnSiteBoard.State.Open, afterArrival[1].state)
+        val visitOnly = OnSiteBoard.steps(OnSiteBoard.Input(today, todayDiaryTexts = listOf("Angekommen um 07:42 Uhr.")))
+        assertEquals(OnSiteBoard.State.Open, visitOnly[1].state)
 
-        val done = OnSiteBoard.steps(OnSiteBoard.Input(today, arrivedAt = "07:42", finishedAt = "15:10",
-            todayDiaryTexts = listOf("Angekommen um 07:42 Uhr.", "Estrich im EG eingebracht.")))
-        assertTrue(done.all { it.state == OnSiteBoard.State.Done })
-        assertEquals("Fertig 15:10 Uhr", done[2].detail)
+        val done = OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "Trocknung", finished = true,
+            todayDiaryTexts = listOf("Estrich im EG eingebracht.")))
+        assertEquals(OnSiteBoard.State.Done, done[1].state)
+        assertEquals(OnSiteBoard.State.Done, done[2].state)
+        assertEquals("Heute abgeschlossen", done[2].detail)
+        assertTrue(done.none { it.detail.contains("Uhr") })
 
-        assertEquals(listOf(OnSiteBoard.StepKind.Arrival, OnSiteBoard.StepKind.Finish),
+        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Finish),
             OnSiteBoard.steps(OnSiteBoard.Input(today, diaryOn = false)).map { it.kind })
+        assertEquals(listOf(OnSiteBoard.StepKind.Status),
+            OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "Geplant", viewOnly = true)).map { it.kind })
+    }
+
+    @Test
+    @DisplayName("Einsatz abschließen wird je Bauakte und Tag ohne Uhrzeit gemerkt und lässt „Heute“ unberührt")
+    fun finishMarker() {
+        val backend = MemoryStorage()
+        assertFalse(OnSiteBoard.isFinished(backend, "B1", today))
+        OnSiteBoard.markFinished(backend, "B1", today)
+        assertTrue(OnSiteBoard.isFinished(backend, "b1", today))
+        assertFalse(OnSiteBoard.isFinished(backend, "b1", "2026-12-16"))
+        assertFalse(OnSiteBoard.isFinished(backend, "b2", today))
+        assertEquals(SiteVisit(), SiteVisit.load(backend, "b1", today))
     }
 
     @Test
@@ -79,7 +95,10 @@ class OnSiteBoardTests {
     @DisplayName("Spalte Zur Information und Kacheln Dokumentieren")
     fun columns() {
         assertEquals(listOf(OnSiteBoard.InfoBlock.Address), OnSiteBoard.infoBlocks(false, false, false, false, false))
-        assertEquals(OnSiteBoard.InfoBlock.entries.toList(), OnSiteBoard.infoBlocks(true, true, true, true, true))
+        assertEquals(
+            listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints,
+                OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks),
+            OnSiteBoard.infoBlocks(true, true, true, true, true))
         assertEquals(OnSiteBoard.Tile.entries.toList(), OnSiteBoard.tiles(acceptanceOn = true, chatOn = true, viewOnly = false))
         assertEquals(listOf(OnSiteBoard.Tile.Photo, OnSiteBoard.Tile.Video, OnSiteBoard.Tile.Note, OnSiteBoard.Tile.Document),
             OnSiteBoard.tiles(acceptanceOn = false, chatOn = false, viewOnly = false))

@@ -335,6 +335,19 @@ struct FieldWorkTests {
         #expect(await visits.visit(of: UUID(), day: "2026-11-24").isEmpty)
     }
 
+    @Test("Einsatz abschließen (Vor Ort) wird je Bauakte und Tag ohne Uhrzeit gemerkt und lässt „Heute“ unberührt")
+    func onSiteFinishStore() async throws {
+        let (store, _) = try makeStore()
+        let finish = OnSiteFinishStore(store: store)
+        let bauakte = UUID()
+        #expect(await finish.isFinished(bauakte, day: "2026-12-15") == false)
+        await finish.markFinished(bauakte, day: "2026-12-15")
+        #expect(await OnSiteFinishStore(store: store).isFinished(bauakte, day: "2026-12-15"))
+        #expect(await finish.isFinished(bauakte, day: "2026-12-16") == false)
+        #expect(await finish.isFinished(UUID(), day: "2026-12-15") == false)
+        #expect(await SiteVisitStore(store: store).visit(of: bauakte, day: "2026-12-15").isEmpty)
+    }
+
     // MARK: Schnellzugriffe
 
     @Test("Schnellzugriff führt zum laufenden Einsatz, sonst zum nächsten, sonst zum letzten heute")

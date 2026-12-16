@@ -4,26 +4,29 @@ import Testing
 
 @Suite("Bauakte vor Ort: Arbeitsschritte, offene Punkte, Spalten")
 struct OnSiteBoardTests {
-    @Test("Arbeitsschritte: offen, dann mit Uhrzeit erledigt; Vermerke zu Ankunft und Abschluss sind kein Tagesbericht")
+    @Test("Knöpfe oben: Status, Tagesbericht, Abschluss ohne Uhrzeit; alte Vermerke zu Ankunft und Abschluss sind kein Tagesbericht")
     func steps() {
-        let open = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15"))
-        #expect(open.map(\.kind) == [.arrival, .report, .finish])
+        let open = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", statusTitle: "In Ausführung"))
+        #expect(open.map(\.kind) == [.status, .report, .finish])
         #expect(open.allSatisfy { $0.state == .open })
-        #expect(open.map(\.title) == ["Arbeitsbeginn", "Tagesbericht", "Einsatz abschließen"])
+        #expect(open.map(\.title) == ["Status", "Tagesbericht", "Einsatz abschließen"])
+        #expect(open[0].detail == "In Ausführung")
 
-        let visitOnly = OnSiteBoard.Input(today: "2026-12-15", arrivedAt: "07:42", todayDiaryTexts: ["Angekommen um 07:42 Uhr."])
-        let afterArrival = OnSiteBoard.steps(visitOnly)
-        #expect(afterArrival[0].state == .done)
-        #expect(afterArrival[0].detail == "07:42 Uhr")
-        #expect(afterArrival[1].state == .open)
+        let visitOnly = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", todayDiaryTexts: ["Angekommen um 07:42 Uhr."]))
+        #expect(visitOnly[1].state == .open)
 
-        let done = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", arrivedAt: "07:42", finishedAt: "15:10",
-                                                       todayDiaryTexts: ["Angekommen um 07:42 Uhr.", "Estrich im EG eingebracht."]))
-        #expect(done.allSatisfy { $0.state == .done })
-        #expect(done[2].detail == "Fertig 15:10 Uhr")
+        let done = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", statusTitle: "Trocknung", finished: true,
+                                                       todayDiaryTexts: ["Estrich im EG eingebracht."]))
+        #expect(done[1].state == .done)
+        #expect(done[2].state == .done)
+        #expect(done[2].detail == "Heute abgeschlossen")
+        #expect(done.allSatisfy { !$0.detail.contains("Uhr") })
 
         let noDiary = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", diaryOn: false))
-        #expect(noDiary.map(\.kind) == [.arrival, .finish])
+        #expect(noDiary.map(\.kind) == [.status, .finish])
+
+        let viewOnly = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", statusTitle: "Geplant", viewOnly: true))
+        #expect(viewOnly.map(\.kind) == [.status])
     }
 
     @Test("Zur Bearbeitung: Offenes zuerst, Mängel vor Aufgaben nach Fälligkeit, Erledigtes am Ende")
@@ -68,7 +71,7 @@ struct OnSiteBoardTests {
     func columns() {
         #expect(OnSiteBoard.infoBlocks(hasSiteContact: false, hasHints: false, hasKeyFacts: false, hasToday: false, hasOpenTasks: false) == [.address])
         #expect(OnSiteBoard.infoBlocks(hasSiteContact: true, hasHints: true, hasKeyFacts: true, hasToday: true, hasOpenTasks: true)
-            == [.address, .siteContact, .hints, .keyFacts, .today, .openTasks])
+            == [.address, .keyFacts, .siteContact, .hints, .today, .openTasks])
         #expect(OnSiteBoard.tiles(acceptanceOn: true, chatOn: true, viewOnly: false) == [.photo, .video, .note, .signature, .document, .chat])
         #expect(OnSiteBoard.tiles(acceptanceOn: false, chatOn: false, viewOnly: false) == [.photo, .video, .note, .document])
         #expect(OnSiteBoard.tiles(acceptanceOn: true, chatOn: true, viewOnly: true) == [.chat])

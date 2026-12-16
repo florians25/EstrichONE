@@ -1,6 +1,7 @@
 package de.estrichone.android.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,13 +26,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Videocam
@@ -88,7 +89,6 @@ import de.estrichone.core.InitialInspectionOverview
 import de.estrichone.core.MaterialAccess
 import de.estrichone.core.OnSiteBoard
 import de.estrichone.core.PlannedJob
-import de.estrichone.core.SiteVisit
 import de.estrichone.core.WorkItemKind
 import de.estrichone.core.WorkItemStatus
 import de.estrichone.core.chatBauakteGroup
@@ -119,8 +119,8 @@ fun rememberOnSitePreference(session: Session): Pair<Boolean, (Boolean) -> Unit>
 }
 
 /**
- * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): oben große runde Knöpfe für die Arbeitsschritte des Tages
- * (Arbeitsbeginn, Tagesbericht, Einsatz abschließen), darunter drei Spalten „Zur Information“ (nur lesen), „Zur Bearbeitung“
+ * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): oben große runde Knöpfe für Status (öffnet den
+ * Statuswechsel), Tagesbericht und Einsatz abschließen (keine Zeiterfassung), darunter drei Spalten „Zur Information“ (nur lesen), „Zur Bearbeitung“
  * (offene Punkte, Tippen öffnet den Editor) und „Dokumentieren“ (große Kacheln), unter den ersten beiden „Zusätzlich
  * erfasst“. Große Trefferflächen für die Bedienung mit Handschuhen. Alles aus der lokalen Ablage (offline), Erfasstes über
  * die bestehende Übertragung. Zusammenstellung und Reihenfolge: [OnSiteBoard] (Kern, getestet). Alle übrigen Bereiche
@@ -148,15 +148,14 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
             .filter { it.day == day && it.bauakteId.equals(b.id, ignoreCase = true) }
             .sortedBy { it.startTime ?: "99" }
     }
-    // Ankunft und Abschluss wie auf „Heute“ je Einsatz gemerkt; ohne Einsatz heute je Bauakte.
-    val visitKey = jobs.firstOrNull()?.id ?: "bauakte-${b.id.lowercase()}"
-    var visit by remember(visitKey) { mutableStateOf(SiteVisit.load(session.store.backend, visitKey, day)) }
-    val setVisit: (SiteVisit) -> Unit = { next -> visit = next; SiteVisit.save(session.store.backend, visitKey, day, next) }
+    // Abschluss je Bauakte und Tag gemerkt, ohne Uhrzeit (keine Zeiterfassung).
+    var finished by remember(b.id, day) { mutableStateOf(OnSiteBoard.isFinished(session.store.backend, b.id, day)) }
+    var statusMenu by remember { mutableStateOf(false) }
     val inspection = remember(b, inspections, jobs) { InitialInspectionOverview(b, inspections, jobs, day).status }
     val input = OnSiteBoard.Input(
         today = day,
-        arrivedAt = visit.arrived,
-        finishedAt = visit.finished,
+        statusTitle = b.phase.label,
+        finished = finished,
         todayDiaryTexts = diary.filter { it.day == today }.map { it.text.ifBlank { "Tagesbericht" } },
         stage = OnSiteBoard.Stage.of(b.status),
         diaryOn = modules.isOn(AppModules.DIARY),
@@ -182,25 +181,19 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
     val capture: (SiteTask) -> Unit = { task -> nav.captureTask = task.with(b.id) }
     val area: (AreaKind) -> Unit = { kind -> nav.push(Route.Area(b.id, kind)) }
 
-    // Arbeitsschritte: Arbeitsbeginn merkt die Uhrzeit, Abschluss schlägt wie auf „Heute“ den Tagesbericht mit Beginn und Ende vor.
+    // Knöpfe oben: Status öffnet den bestehenden Statuswechsel, Tagesbericht den Editor; Abschluss merkt nur „heute
+    // abgeschlossen“ (keine Uhrzeit) und öffnet den Tagesbericht, wenn heute noch keiner erfasst ist.
     val runStep: (OnSiteBoard.StepKind) -> Unit = { kind ->
         when (kind) {
-            OnSiteBoard.StepKind.Arrival -> {
-                val next = visit.copy(arrived = SiteVisit.clock(Live.clock()), finished = null)
-                setVisit(next)
-                model.message("Arbeitsbeginn ${next.arrived} Uhr gemerkt.")
-            }
-            OnSiteBoard.StepKind.Report -> {
-                nav.captureTask = CaptureRequest(SiteTask.Diary, b.id, mapOf("start" to (visit.arrived ?: ""), "end" to (visit.finished ?: "")))
-            }
+            OnSiteBoard.StepKind.Status -> if (!viewOnly) statusMenu = true
+            OnSiteBoard.StepKind.Report -> nav.captureTask = CaptureRequest(SiteTask.Diary, b.id)
             OnSiteBoard.StepKind.Finish -> {
-                val next = visit.copy(finished = SiteVisit.clock(Live.clock()))
-                setVisit(next)
+                OnSiteBoard.markFinished(session.store.backend, b.id, day)
+                finished = true
                 if (modules.isOn(AppModules.DIARY) && !OnSiteBoard.hasReport(input)) {
-                    nav.captureTask = CaptureRequest(SiteTask.Diary, b.id,
-                        mapOf("start" to (next.arrived ?: ""), "end" to (next.finished ?: ""), "text" to next.diaryText(jobs.firstOrNull()?.activity)))
+                    nav.captureTask = CaptureRequest(SiteTask.Diary, b.id)
                 } else {
-                    model.message("Abschluss ${next.finished} Uhr gemerkt.")
+                    model.message("Einsatz abgeschlossen.")
                 }
             }
         }
@@ -221,7 +214,9 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
     Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.content(extraBottom = 24)).testTag("bauakteOnSite"),
         verticalArrangement = Arrangement.spacedBy(Space.l)) {
         OnSiteHeader(b, onAllDetails)
-        if (!viewOnly) OnSiteSteps(OnSiteBoard.steps(input), stacked, runStep)
+        OnSiteSteps(OnSiteBoard.steps(input), b, stacked, canChangeStatus = !viewOnly, runStep) {
+            PhaseMenu(statusMenu, { statusMenu = false }, b, session)
+        }
         val info: @Composable () -> Unit = {
             InfoColumn(b, session, customer?.name, customer?.phone, notes.filter { it.isPinned }.mapNotNull { it.text.ifBlank { null } }, jobs, diary)
         }
@@ -291,7 +286,11 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
 private fun OnSiteHeader(b: Bauakte, onAllDetails: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(listOf(b.numberText, b.phase.label).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.numberText, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+                Spacer(Modifier.width(Space.s))
+                PhaseChip(b.phase, Modifier.testTag("onSiteStatusBadge"))
+            }
             Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         }
         OutlinedButton(onClick = onAllDetails, modifier = Modifier.heightIn(min = 48.dp).testTag("onSiteAllDetails")) { Text("Alle Details") }
@@ -300,10 +299,44 @@ private fun OnSiteHeader(b: Bauakte, onAllDetails: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OnSiteSteps(steps: List<OnSiteBoard.Step>, stacked: Boolean, onStep: (OnSiteBoard.StepKind) -> Unit) {
+private fun OnSiteSteps(steps: List<OnSiteBoard.Step>, b: Bauakte, stacked: Boolean, canChangeStatus: Boolean, onStep: (OnSiteBoard.StepKind) -> Unit,
+                        statusMenu: @Composable () -> Unit) {
     SectionCard(padding = PaddingValues(Space.l)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             steps.forEach { step ->
+                if (step.kind == OnSiteBoard.StepKind.Status) {
+                    // Status farbig mit Bezeichnung; Antippen öffnet den Statuswechsel (nur mit Berechtigung).
+                    val color = phaseColor(b.phase)
+                    Box {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(16.dp))
+                                .then(if (canChangeStatus) Modifier.clickable(role = Role.Button, onClickLabel = "Status ändern") { onStep(step.kind) } else Modifier)
+                                .padding(Space.s)
+                                .then(if (stacked) Modifier.fillMaxWidth() else Modifier)
+                                .clearAndSetSemantics {
+                                    contentDescription = if (canChangeStatus) "Status: ${step.detail}. Ändern" else "Status: ${step.detail}"
+                                    if (canChangeStatus) role = Role.Button
+                                }
+                                .testTag("onSiteStep-Status"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(64.dp).background(phaseSoft(b.phase), CircleShape).border(2.dp, color, CircleShape),
+                                contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(22.dp).background(color, CircleShape))
+                            }
+                            Spacer(Modifier.width(Space.m))
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(step.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    if (canChangeStatus) Icon(Icons.Filled.ArrowDropDown, null, tint = tones.textSecondary)
+                                }
+                                Text(step.detail, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = color)
+                            }
+                        }
+                        statusMenu()
+                    }
+                    return@forEach
+                }
                 val done = step.state == OnSiteBoard.State.Done
                 val state = if (done) "erledigt" else "offen"
                 Row(
@@ -329,7 +362,7 @@ private fun OnSiteSteps(steps: List<OnSiteBoard.Step>, stacked: Boolean, onStep:
 }
 
 private fun stepIcon(kind: OnSiteBoard.StepKind): ImageVector = when (kind) {
-    OnSiteBoard.StepKind.Arrival -> Icons.Filled.PlayArrow
+    OnSiteBoard.StepKind.Status -> Icons.Filled.Flag
     OnSiteBoard.StepKind.Report -> Icons.AutoMirrored.Outlined.MenuBook
     OnSiteBoard.StepKind.Finish -> Icons.Filled.Flag
 }
@@ -362,6 +395,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                        diary: List<de.estrichone.core.DiaryEntry>) {
     val context = LocalContext.current
     val facts = remember(b) { session.keyFacts(b) }
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     val dispo = jobs.mapNotNull { it.notes?.trim()?.ifBlank { null } }.distinct()
     val openTasks = remember(diary) { DiaryJournal.latestOpenTasks(diary) }
     val blocks = OnSiteBoard.infoBlocks(
@@ -399,12 +433,23 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                     pinned.forEach { HintPoints("Angeheftete Notiz", it, Icons.Outlined.PushPin) }
                     dispo.forEach { HintPoints("Hinweis der Disposition für heute", it, Icons.Outlined.ChatBubbleOutline) }
                 }
-                OnSiteBoard.InfoBlock.KeyFacts -> InfoCard {
-                    BlockTitle("Material und Kennwerte", Icons.Outlined.Layers)
-                    facts.forEach { (label, value) ->
-                        Column(Modifier.semantics(mergeDescendants = true) {}) {
-                            Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
-                            Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                // Kenndaten kompakt zweispaltig (Bezeichnung, Wert), direkt nach der Adresse; bei großer Schrift untereinander.
+                OnSiteBoard.InfoBlock.KeyFacts -> Box(Modifier.testTag("onSiteKeyFacts")) {
+                    InfoCard {
+                        BlockTitle("Kenndaten", Icons.Outlined.Layers)
+                        facts.forEach { (label, value) ->
+                            if (largeText) {
+                                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                                    Text(label, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                                    Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
+                                    Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.45f))
+                                    Spacer(Modifier.width(Space.m))
+                                    Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.55f))
+                                }
+                            }
                         }
                     }
                 }

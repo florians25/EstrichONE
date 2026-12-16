@@ -377,11 +377,35 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     }
 }
 
+/**
+ * Statusauswahl: alle Phasen in Gruppen (Storno mit Grund über das Menü der Bauakte). Viele Wechsel erledigt der Server
+ * automatisch. Auch für den Knopf „Status“ der Ansicht „Vor Ort“.
+ */
+@Composable
+internal fun PhaseMenu(expanded: Boolean, onDismiss: () -> Unit, b: Bauakte, session: Session) {
+    val enabledPhases by session.enabledPhases.collectAsState()
+    DropdownMenu(expanded, onDismiss) {
+        Text("Viele Wechsel geschehen automatisch.", style = MaterialTheme.typography.labelSmall, color = tones.textSecondary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        de.estrichone.core.PhaseGroup.entries.forEach { group ->
+            Text(group.title, style = MaterialTheme.typography.labelMedium, color = tones.textSecondary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp))
+            // Nur aktivierte Status (Statuskonfiguration); der aktuelle bleibt wählbar sichtbar.
+            BauaktePhase.entries.filter { it.group == group && it != BauaktePhase.Cancelled && (it.enabledIn(enabledPhases) || it == b.phase) }
+                .forEach { phase ->
+                    DropdownMenuItem(text = { PhaseLabel(phase) }, onClick = {
+                        onDismiss()
+                        if (phase != b.phase) session.service.setPhase(b.id, phase)
+                    })
+                }
+        }
+    }
+}
+
 /** Kopf: Nummer, Bauvorhaben, Status (antippen ändert ihn) und Adresse. */
 @Composable
 private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEditAddress: (() -> Unit)? = null) {
     var statusMenu by remember { mutableStateOf(false) }
-    val enabledPhases by session.enabledPhases.collectAsState()
     Column(Modifier.padding(horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
@@ -394,23 +418,7 @@ private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEd
                     .clickable(enabled = !viewOnly, onClickLabel = "Status ändern") { statusMenu = true }
                     .testTag("phaseChip"),
                     dropDown = !viewOnly)
-                // Alle Phasen in Gruppen (Storno mit Grund über das Menü der Bauakte). Viele Wechsel erledigt der Server automatisch.
-                DropdownMenu(statusMenu, { statusMenu = false }) {
-                    Text("Viele Wechsel geschehen automatisch.", style = MaterialTheme.typography.labelSmall, color = tones.textSecondary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                    de.estrichone.core.PhaseGroup.entries.forEach { group ->
-                        Text(group.title, style = MaterialTheme.typography.labelMedium, color = tones.textSecondary,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp))
-                        // Nur aktivierte Status (Statuskonfiguration); der aktuelle bleibt wählbar sichtbar.
-                        BauaktePhase.entries.filter { it.group == group && it != BauaktePhase.Cancelled && (it.enabledIn(enabledPhases) || it == b.phase) }
-                            .forEach { phase ->
-                            DropdownMenuItem(text = { PhaseLabel(phase) }, onClick = {
-                                statusMenu = false
-                                if (phase != b.phase) session.service.setPhase(b.id, phase)
-                            })
-                        }
-                    }
-                }
+                PhaseMenu(statusMenu, { statusMenu = false }, b, session)
             }
         }
         if (onEditAddress == null) {

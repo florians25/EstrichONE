@@ -9,7 +9,7 @@ enum BauakteOnSiteCommand {
     case captureSheet
     /// Bereich der Bauakte öffnen (Fotos und Dokumente, Bautagebuch, Kontakte …).
     case area(BauakteArea)
-    case arrival
+    /// Einsatz abschließen (ohne Uhrzeit), auf Wunsch mit Tagesbericht.
     case finish
     case chat
     case preview(FileItem)
@@ -17,17 +17,21 @@ enum BauakteOnSiteCommand {
     case allDetails
 }
 
-/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): oben große runde Knöpfe für die Arbeitsschritte des
-/// Tages, darunter drei Spalten „Zur Information“ (nur lesen), „Zur Bearbeitung“ (offene Punkte) und „Dokumentieren“
-/// (große Kacheln), unter den ersten beiden „Zusätzlich erfasst“. Für die Bedienung mit Handschuhen: große Trefferflächen.
+/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): oben große runde Knöpfe für Status, Tagesbericht und
+/// Einsatz abschließen (keine Zeiterfassung), darunter drei Spalten „Zur Information“ (nur lesen, Kenndaten direkt nach der
+/// Adresse), „Zur Bearbeitung“ (offene Punkte) und „Dokumentieren“ (große Kacheln), unter den ersten beiden „Zusätzlich
+/// erfasst“. Für die Bedienung mit Handschuhen: große Trefferflächen.
 /// Alles aus der lokalen Ablage, also auch ohne Verbindung; Erfasstes läuft über die bestehende Übertragung.
 /// Zusammenstellung und Reihenfolge: `OnSiteBoard` (EstrichCore).
 struct BauakteOnSiteView: View {
     let content: BauakteContent
     let modules: AppModules
-    /// Material und Kennwerte (Wichtigste Angaben der Bauakte).
+    /// Kenndaten (Wichtigste Angaben der Bauakte wie im Steckbrief).
     let keyFacts: [InfoItem]
-    let visit: SiteVisit
+    /// Einsatz heute abgeschlossen (auf dem Gerät gemerkt).
+    let finished: Bool
+    /// Inhalt des bestehenden Statusmenüs; `nil`: Status nur anzeigen (nicht berechtigt bzw. nur ansehen).
+    let statusMenu: AnyView?
     let chatOn: Bool
     /// Materialbedarf sichtbar (Modul „Bestellungen“ und Recht).
     let showsMaterial: Bool
@@ -46,8 +50,8 @@ struct BauakteOnSiteView: View {
         let todayDiary = content.diary.filter { $0.day == today }.map(\.text)
         return OnSiteBoard.Input(
             today: today,
-            arrivedAt: visit.arrivedAt.map { SiteVisitLog.clock($0) },
-            finishedAt: visit.finishedAt.map { SiteVisitLog.clock($0) },
+            statusTitle: bauakte.phase.title,
+            finished: finished,
             todayDiaryTexts: todayDiary,
             stage: OnSiteBoard.Stage(bauakte.status),
             diaryOn: modules.isOn(AppModules.diary),
@@ -70,7 +74,7 @@ struct BauakteOnSiteView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 header
-                if !content.viewOnly { stepsRow }
+                stepsRow
                 if threeColumns {
                     // Feste Spaltenbreiten: mehrzeilige Zeilen werden mit derselben Breite gemessen und gezeichnet.
                     let column = (width - Space.l * 4) / 3
@@ -104,9 +108,15 @@ struct BauakteOnSiteView: View {
     private var header: some View {
         HStack(alignment: .top, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text([bauakte.number, bauakte.phase.title].compactMap { $0 }.joined(separator: ", "))
-                    .font(Typo.subhead.monospacedDigit())
-                    .foregroundStyle(Theme.textSecondary)
+                HStack(spacing: Space.s) {
+                    if let number = bauakte.number {
+                        Text(number)
+                            .font(Typo.subhead.monospacedDigit())
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    BauaktePhaseBadge(phase: bauakte.phase)
+                        .accessibilityIdentifier("onSiteStatusBadge")
+                }
                 Text(bauakte.title)
                     .font(Typo.title)
                     .foregroundStyle(Theme.textPrimary)
@@ -131,12 +141,16 @@ struct BauakteOnSiteView: View {
                                                   : AnyLayout(HStackLayout(alignment: .top, spacing: Space.xl))
         return layout {
             ForEach(steps) { step in
-                Button { run(step.kind) } label: { stepLabel(step) }
-                    .buttonStyle(TileButtonStyle())
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(step.title), \(step.state == .done ? "erledigt" : "offen"), \(step.detail)")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityIdentifier("onSiteStep-\(step.kind.rawValue)")
+                if step.kind == .status {
+                    statusStep(step)
+                } else {
+                    Button { run(step.kind) } label: { stepLabel(step) }
+                        .buttonStyle(TileButtonStyle())
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(step.title), \(step.state == .done ? "erledigt" : "offen"), \(step.detail)")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("onSiteStep-\(step.kind.rawValue)")
+                }
             }
             Spacer(minLength: 0)
         }
@@ -168,9 +182,59 @@ struct BauakteOnSiteView: View {
         .contentShape(Rectangle())
     }
 
+    /// Status als großer farbiger Knopf; Antippen öffnet das bestehende Statusmenü (nur mit Berechtigung).
+    @ViewBuilder
+    private func statusStep(_ step: OnSiteBoard.Step) -> some View {
+        let phase = bauakte.phase
+        let label = HStack(spacing: Space.m) {
+            ZStack {
+                Circle().fill(phase.softTint)
+                Circle().strokeBorder(phase.tint, lineWidth: 2)
+                Image(systemName: phase.symbol)
+                    .font(.system(size: stepSize * 0.4, weight: .semibold))
+                    .foregroundStyle(phase.tint)
+            }
+            .frame(width: stepSize, height: stepSize)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Space.xs) {
+                    Text(step.title)
+                        .font(Typo.headline)
+                        .foregroundStyle(Theme.textPrimary)
+                    if statusMenu != nil {
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                }
+                Text(step.detail)
+                    .font(Typo.subheadStrong)
+                    .foregroundStyle(phase.tint)
+                    .strikethrough(phase == .cancelled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(minHeight: Size.row)
+        .contentShape(Rectangle())
+        if let statusMenu {
+            Menu { statusMenu } label: { label }
+                .menuStyle(.button)
+                .buttonStyle(TileButtonStyle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Status: \(step.detail). Ändern")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("onSiteStep-status")
+        } else {
+            label
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Status: \(step.detail)")
+                .accessibilityIdentifier("onSiteStep-status")
+        }
+    }
+
     private func symbol(_ kind: OnSiteBoard.StepKind) -> String {
         switch kind {
-        case .arrival: "play.fill"
+        case .status: bauakte.phase.symbol
         case .report: "book.fill"
         case .finish: "flag.checkered"
         }
@@ -178,7 +242,7 @@ struct BauakteOnSiteView: View {
 
     private func run(_ kind: OnSiteBoard.StepKind) {
         switch kind {
-        case .arrival: perform(.arrival)
+        case .status: break
         case .report: perform(.capture(.diary))
         case .finish: perform(.finish)
         }
@@ -256,19 +320,39 @@ struct BauakteOnSiteView: View {
                 }
             }
         case .keyFacts:
+            // Kenndaten kompakt zweispaltig (Bezeichnung, Wert), direkt nach der Adresse.
             Card(spacing: Space.s) {
-                blockTitle("Material und Kennwerte", symbol: "square.stack.3d.up")
+                blockTitle("Kenndaten", symbol: "square.stack.3d.up")
                 if shownFacts.isEmpty, let facts = bauakte.project.keyFactsText {
                     Text(facts).font(Typo.subhead).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
                 }
-                ForEach(shownFacts) { item in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(item.label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
-                        Text(item.value).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                if typeSize.isAccessibilitySize {
+                    ForEach(shownFacts) { item in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.label).font(Typo.meta).foregroundStyle(Theme.textSecondary)
+                            Text(item.value).font(Typo.subheadStrong).foregroundStyle(Theme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
+                } else if !shownFacts.isEmpty {
+                    Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
+                        ForEach(shownFacts) { item in
+                            GridRow {
+                                Text(item.label)
+                                    .font(Typo.subhead)
+                                    .foregroundStyle(Theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(item.value)
+                                    .font(Typo.subheadStrong)
+                                    .foregroundStyle(Theme.textPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
                 }
             }
+            .accessibilityIdentifier("onSiteKeyFacts")
         case .today:
             Card(spacing: Space.s) {
                 blockTitle("Heutiger Einsatz", symbol: "sun.max")
@@ -654,8 +738,8 @@ struct BauakteOnSiteView: View {
     }
 }
 
-/// Arbeitsbeginn bzw. Abschluss im Bautagebuch festhalten (zuerst auf dem Gerät) und die Uhrzeit merken; gemeinsam für
-/// „Heute“ und „Bauakte vor Ort“.
+/// Arbeitsbeginn bzw. Abschluss im Bautagebuch festhalten (zuerst auf dem Gerät) und die Uhrzeit merken; für „Heute“.
+/// Die Ansicht „Bauakte vor Ort“ erfasst keine Zeiten.
 enum SiteVisitRecorder {
     /// Gemerkter Besuch (bei Erfolg) und Rückmeldung; ohne Sitzung beides `nil`.
     @MainActor

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tablet-Ansicht „Bauakte vor Ort“: Arbeitsschritte des Tages (Arbeitsbeginn, Tagesbericht, Einsatz abschließen), die
+/// Tablet-Ansicht „Bauakte vor Ort“: große Knöpfe oben (Status, Tagesbericht, Einsatz abschließen), die
 /// Spalten „Zur Information“, „Zur Bearbeitung“ und „Dokumentieren“ sowie „Zusätzlich erfasst“. Hier steht nur die
 /// Zusammenstellung (was offen ist, in welcher Reihenfolge); die Oberfläche bindet die bestehenden Editoren an.
 /// Gleiche Regeln in Kotlin (`de.estrichone.core.OnSiteBoard`).
@@ -26,8 +26,10 @@ public enum OnSiteBoard {
 
     // MARK: Arbeitsschritte des Tages
 
+    /// Status der Bauakte (Anzeige, Antippen öffnet den Statuswechsel), Tagesbericht, Einsatz abschließen.
+    /// Keine Zeiterfassung: Der Abschluss merkt sich nur, dass der Einsatz heute abgeschlossen ist.
     public enum StepKind: String, CaseIterable, Sendable {
-        case arrival, report, finish
+        case status, report, finish
     }
 
     public struct Step: Equatable, Sendable, Identifiable {
@@ -57,10 +59,11 @@ public enum OnSiteBoard {
     public struct Input: Sendable {
         /// Heutiger Kalendertag `yyyy-MM-dd`.
         public var today: String
-        /// Uhrzeit von Arbeitsbeginn und Abschluss („07:42“), auf dem Gerät gemerkt.
-        public var arrivedAt: String?
-        public var finishedAt: String?
-        /// Texte der heutigen Einträge im Bautagebuch (auch die Vermerke zu Ankunft und Abschluss).
+        /// Bezeichnung des aktuellen Status („In Ausführung“).
+        public var statusTitle: String
+        /// Einsatz heute abgeschlossen (auf dem Gerät gemerkt, ohne Uhrzeit).
+        public var finished: Bool
+        /// Texte der heutigen Einträge im Bautagebuch (auch ältere Vermerke zu Ankunft und Abschluss).
         public var todayDiaryTexts: [String]
         public var stage: Stage
         public var diaryOn: Bool
@@ -74,13 +77,13 @@ public enum OnSiteBoard {
         /// Nur ansehen (nicht zugeteilt): nichts zu bearbeiten.
         public var viewOnly: Bool
 
-        public init(today: String, arrivedAt: String? = nil, finishedAt: String? = nil, todayDiaryTexts: [String] = [],
+        public init(today: String, statusTitle: String = "", finished: Bool = false, todayDiaryTexts: [String] = [],
                     stage: Stage = .execution, diaryOn: Bool = true, inspectionsOn: Bool = true, acceptanceOn: Bool = true,
                     tasksOn: Bool = true, initialInspection: InitialInspectionOverview.Status? = nil, acceptances: Int = 0,
                     measurements: Int = 0, openWork: [WorkPoint] = [], viewOnly: Bool = false) {
             self.today = today
-            self.arrivedAt = arrivedAt
-            self.finishedAt = finishedAt
+            self.statusTitle = statusTitle
+            self.finished = finished
             self.todayDiaryTexts = todayDiaryTexts
             self.stage = stage
             self.diaryOn = diaryOn
@@ -106,19 +109,17 @@ public enum OnSiteBoard {
         input.todayDiaryTexts.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isVisitNote($0) }
     }
 
-    /// Große Knöpfe oben: Arbeitsbeginn, Tagesbericht (nur mit Bautagebuch), Einsatz abschließen.
+    /// Große Knöpfe oben: Status, Tagesbericht (nur mit Bautagebuch), Einsatz abschließen; nur ansehen: nur der Status.
     public static func steps(_ input: Input) -> [Step] {
-        var list: [Step] = []
-        list.append(Step(kind: .arrival, title: "Arbeitsbeginn",
-                         detail: input.arrivedAt.map { "\($0) Uhr" } ?? "Noch offen",
-                         state: input.arrivedAt == nil ? .open : .done))
+        var list: [Step] = [Step(kind: .status, title: "Status", detail: input.statusTitle, state: .open)]
+        guard !input.viewOnly else { return list }
         if input.diaryOn {
             let done = hasReport(input)
             list.append(Step(kind: .report, title: "Tagesbericht", detail: done ? "Heute erfasst" : "Noch offen", state: done ? .done : .open))
         }
         list.append(Step(kind: .finish, title: "Einsatz abschließen",
-                         detail: input.finishedAt.map { "Fertig \($0) Uhr" } ?? "Noch offen",
-                         state: input.finishedAt == nil ? .open : .done))
+                         detail: input.finished ? "Heute abgeschlossen" : "Noch offen",
+                         state: input.finished ? .done : .open))
         return list
     }
 
@@ -206,12 +207,13 @@ public enum OnSiteBoard {
         case address, siteContact, hints, keyFacts, today, openTasks
     }
 
-    /// Blöcke der Spalte „Zur Information“ in fester Reihenfolge; die Adresse steht immer da (sonst „Adresse fehlt“).
+    /// Blöcke der Spalte „Zur Information“ in fester Reihenfolge; die Adresse steht immer da (sonst „Adresse fehlt“),
+    /// die Kenndaten direkt danach, damit sie ohne Blättern sichtbar sind.
     public static func infoBlocks(hasSiteContact: Bool, hasHints: Bool, hasKeyFacts: Bool, hasToday: Bool, hasOpenTasks: Bool) -> [InfoBlock] {
         var list: [InfoBlock] = [.address]
+        if hasKeyFacts { list.append(.keyFacts) }
         if hasSiteContact { list.append(.siteContact) }
         if hasHints { list.append(.hints) }
-        if hasKeyFacts { list.append(.keyFacts) }
         if hasToday { list.append(.today) }
         if hasOpenTasks { list.append(.openTasks) }
         return list
@@ -271,5 +273,27 @@ public enum OnSiteBoard {
         Array(items.filter { calendar.isDate($0.date, inSameDayAs: now) }
             .sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
             .prefix(limit))
+    }
+}
+
+/// Merkt auf dem Gerät, dass der Einsatz einer Bauakte heute abgeschlossen ist (Knopf „Einsatz abschließen“ der Ansicht
+/// „Vor Ort“). Ohne Uhrzeit und getrennt von Ankunft und Abschluss auf „Heute“ (`SiteVisitStore`): keine Zeiterfassung.
+public struct OnSiteFinishStore: Sendable {
+    private let store: LocalStore
+
+    public init(store: LocalStore) {
+        self.store = store
+    }
+
+    static func key(_ bauakteId: UUID, day: String) -> String {
+        "onsite.done.\(bauakteId.uuidString.lowercased()).\(day)"
+    }
+
+    public func isFinished(_ bauakteId: UUID, day: String) async -> Bool {
+        (try? await store.meta(Self.key(bauakteId, day: day))) == "1"
+    }
+
+    public func markFinished(_ bauakteId: UUID, day: String) async {
+        try? await store.setMeta(Self.key(bauakteId, day: day), "1")
     }
 }

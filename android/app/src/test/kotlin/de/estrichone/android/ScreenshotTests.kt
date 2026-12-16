@@ -286,23 +286,14 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun bauakte() = main("bauakte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH)))
 
-    /** Baustellenbedingungen der Bauakte: Bezeichnung über Wert, lange Hinweise linksbündig umbrochen. */
-    /** Tablet quer: Bauakte vor Ort (Arbeitsschritte, Information, Bearbeitung, Dokumentieren), Arbeitsbeginn heute schon gemerkt. */
+    /** Tablet quer: Bauakte vor Ort (Status, Tagesbericht, Abschluss; Information mit Kenndaten, Bearbeitung, Dokumentieren). */
     @Test
     fun bauakteVorOrt() {
         org.junit.Assume.assumeTrue(device == "tablet")
-        scene("bauakte-vor-ort", Tab.Bauakten, { model ->
-            de.estrichone.android.ui.Live.onSiteDefault = true
-            val session = model.session.value!!
-            val today = java.time.LocalDate.now(de.estrichone.core.Dates.zone).toString()
-            val jobs = kotlinx.coroutines.runBlocking { session.weekPlan() }?.assignments.orEmpty()
-                .filter { it.day == today && it.bauakteId.equals(DemoData.EFH, ignoreCase = true) }
-            (jobs.map { it.id } + "bauakte-${DemoData.EFH.lowercase()}").forEach {
-                de.estrichone.core.SiteVisit.save(session.store.backend, it, today, de.estrichone.core.SiteVisit(arrived = "07:05"))
-            }
-        }) { listOf(Route.Bauakte(DemoData.EFH)) }
+        scene("bauakte-vor-ort", Tab.Bauakten, { de.estrichone.android.ui.Live.onSiteDefault = true }) { listOf(Route.Bauakte(DemoData.EFH)) }
     }
 
+    /** Baustellenbedingungen der Bauakte: Bezeichnung über Wert, lange Hinweise linksbündig umbrochen. */
     @Test
     fun bauakteBedingungen() = scene("bauakte-bedingungen", Tab.Bauakten, {}, act = {
         compose.onNodeWithTag("bauakteDetailList").performScrollToKey("conditions")

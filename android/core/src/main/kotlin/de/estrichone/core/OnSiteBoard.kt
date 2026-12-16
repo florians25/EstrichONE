@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Tablet-Ansicht „Bauakte vor Ort“: Arbeitsschritte des Tages (Arbeitsbeginn, Tagesbericht, Einsatz abschließen), die
+ * Tablet-Ansicht „Bauakte vor Ort“: große Knöpfe oben (Status, Tagesbericht, Einsatz abschließen), die
  * Spalten „Zur Information“, „Zur Bearbeitung“ und „Dokumentieren“ sowie „Zusätzlich erfasst“. Hier steht nur die
  * Zusammenstellung (was offen ist, in welcher Reihenfolge); die Oberfläche bindet die bestehenden Editoren an.
  * Gleiche Regeln wie auf iOS (`EstrichCore.OnSiteBoard`).
@@ -28,7 +28,11 @@ object OnSiteBoard {
         }
     }
 
-    enum class StepKind { Arrival, Report, Finish }
+    /**
+     * Status der Bauakte (Anzeige, Antippen öffnet den Statuswechsel), Tagesbericht, Einsatz abschließen.
+     * Keine Zeiterfassung: Der Abschluss merkt sich nur, dass der Einsatz heute abgeschlossen ist.
+     */
+    enum class StepKind { Status, Report, Finish }
 
     data class Step(val kind: StepKind, val title: String, val detail: String, val state: State)
 
@@ -38,10 +42,11 @@ object OnSiteBoard {
     data class Input(
         /** Heutiger Kalendertag `yyyy-MM-dd`. */
         val today: String,
-        /** Uhrzeit von Arbeitsbeginn und Abschluss („07:42“), auf dem Gerät gemerkt. */
-        val arrivedAt: String? = null,
-        val finishedAt: String? = null,
-        /** Texte der heutigen Einträge im Bautagebuch (auch die Vermerke zu Ankunft und Abschluss). */
+        /** Bezeichnung des aktuellen Status („In Ausführung“). */
+        val statusTitle: String = "",
+        /** Einsatz heute abgeschlossen (auf dem Gerät gemerkt, ohne Uhrzeit). */
+        val finished: Boolean = false,
+        /** Texte der heutigen Einträge im Bautagebuch (auch ältere Vermerke zu Ankunft und Abschluss). */
         val todayDiaryTexts: List<String> = emptyList(),
         val stage: Stage = Stage.Execution,
         val diaryOn: Boolean = true,
@@ -65,18 +70,16 @@ object OnSiteBoard {
     /** Ist heute schon ein Tagesbericht erfasst (ein Eintrag, der mehr ist als ein Vermerk zu Ankunft oder Abschluss)? */
     fun hasReport(input: Input): Boolean = input.todayDiaryTexts.any { it.isNotBlank() && !isVisitNote(it) }
 
-    /** Große Knöpfe oben: Arbeitsbeginn, Tagesbericht (nur mit Bautagebuch), Einsatz abschließen. */
+    /** Große Knöpfe oben: Status, Tagesbericht (nur mit Bautagebuch), Einsatz abschließen; nur ansehen: nur der Status. */
     fun steps(input: Input): List<Step> {
-        val list = mutableListOf(
-            Step(StepKind.Arrival, "Arbeitsbeginn", input.arrivedAt?.let { "$it Uhr" } ?: "Noch offen",
-                if (input.arrivedAt == null) State.Open else State.Done),
-        )
+        val list = mutableListOf(Step(StepKind.Status, "Status", input.statusTitle, State.Open))
+        if (input.viewOnly) return list
         if (input.diaryOn) {
             val done = hasReport(input)
             list += Step(StepKind.Report, "Tagesbericht", if (done) "Heute erfasst" else "Noch offen", if (done) State.Done else State.Open)
         }
-        list += Step(StepKind.Finish, "Einsatz abschließen", input.finishedAt?.let { "Fertig $it Uhr" } ?: "Noch offen",
-            if (input.finishedAt == null) State.Open else State.Done)
+        list += Step(StepKind.Finish, "Einsatz abschließen", if (input.finished) "Heute abgeschlossen" else "Noch offen",
+            if (input.finished) State.Done else State.Open)
         return list
     }
 
@@ -161,9 +164,10 @@ object OnSiteBoard {
     fun infoBlocks(hasSiteContact: Boolean, hasHints: Boolean, hasKeyFacts: Boolean, hasToday: Boolean, hasOpenTasks: Boolean): List<InfoBlock> =
         buildList {
             add(InfoBlock.Address)
+            // Kenndaten direkt nach der Adresse, damit sie ohne Blättern sichtbar sind.
+            if (hasKeyFacts) add(InfoBlock.KeyFacts)
             if (hasSiteContact) add(InfoBlock.SiteContact)
             if (hasHints) add(InfoBlock.Hints)
-            if (hasKeyFacts) add(InfoBlock.KeyFacts)
             if (hasToday) add(InfoBlock.Today)
             if (hasOpenTasks) add(InfoBlock.OpenTasks)
         }
@@ -193,4 +197,16 @@ object OnSiteBoard {
         items.filter { it.at.atZone(zone).toLocalDate() == today }
             .sortedWith(compareByDescending<Captured> { it.at }.thenBy { it.id })
             .take(limit)
+
+    private fun finishKey(bauakteId: String, day: String) = "onsite:done:$day:${bauakteId.lowercase()}"
+
+    /**
+     * Einsatz einer Bauakte heute abgeschlossen (Knopf „Einsatz abschließen“)? Auf dem Gerät gemerkt, ohne Uhrzeit und getrennt
+     * von Ankunft und Abschluss auf „Heute“ ([SiteVisit]): keine Zeiterfassung.
+     */
+    fun isFinished(backend: StorageBackend, bauakteId: String, day: String): Boolean = backend.meta(finishKey(bauakteId, day)) == "1"
+
+    fun markFinished(backend: StorageBackend, bauakteId: String, day: String) {
+        backend.transaction { backend.setMeta(finishKey(bauakteId, day), "1") }
+    }
 }

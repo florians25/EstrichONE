@@ -16,8 +16,8 @@ Schnellaktionen am App-Symbol sowie Kurzbefehle/Siri/Aktionstaste („Foto zur B
 `App/QuickActions.swift`; ab iOS 18 lösen Lautstärketasten bzw. Kamerasteuerung die Serienkamera aus.
 
 **Bauakte vor Ort (iPad):** Im Querformat und in breiten Fenstern zeigt die Bauakte zuerst die Ansicht „Vor Ort“
-(`Bauakten/BauakteOnSiteView.swift`): große runde Knöpfe für Arbeitsbeginn, Tagesbericht und Einsatz abschließen, darunter
-„Zur Information“, „Zur Bearbeitung“ (offene Punkte, alle Bereiche der Bauakte) und „Dokumentieren“ sowie „Zusätzlich
+(`Bauakten/BauakteOnSiteView.swift`): große runde Knöpfe für Status (öffnet den Statuswechsel), Tagesbericht und Einsatz abschließen
+(ohne Zeiterfassung), darunter „Zur Information“ (Kenndaten direkt nach der Adresse), „Zur Bearbeitung“ (offene Punkte, alle Bereiche der Bauakte) und „Dokumentieren“ sowie „Zusätzlich
 erfasst“. „Alle Details“ führt zur vollständigen Bauakte, „Vor Ort“ in der Leiste zurück (die Wahl bleibt gemerkt). Die
 Zusammenstellung steht in `Field/OnSiteBoard.swift` (getestet in `OnSiteBoardTests`). Auf dem iPhone bleibt die Bauakte unverändert.
 
