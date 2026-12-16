@@ -354,8 +354,6 @@ struct CalendarView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(Theme.textPrimary)
-                    // Volle Breite für den Monat: in der Navigationsleiste sonst links abgeschnitten.
-                    .fixedSize(horizontal: sizeClass != .regular, vertical: false)
                 if !showsSidebar {
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.bold))
@@ -363,6 +361,9 @@ struct CalendarView: View {
                         .rotationEffect(.degrees(showsMonths ? 180 : 0))
                 }
             }
+            // iPhone: Die Navigationsleiste schneidet den Titel sonst links an („ezember“).
+            .padding(.leading, sizeClass == .regular ? 0 : 6)
+            .fixedSize(horizontal: sizeClass != .regular, vertical: false)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .accessibilityIdentifier("calendarTitle")
