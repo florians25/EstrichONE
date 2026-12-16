@@ -89,7 +89,7 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
     var values by remember(generation) { mutableStateOf(saved?.values ?: emptyMap()) }
     var hindrances by remember(generation) { mutableStateOf(saved?.hindrances ?: "") }
     // Personal als Name und Stunden (Text, damit das Komma beim Tippen erhalten bleibt).
-    var staff by remember(generation) { mutableStateOf(saved?.staff?.map { it.name to (it.hours?.let { h -> formatNumber(h) } ?: "") } ?: emptyList()) }
+    var staff by remember(generation) { mutableStateOf<List<Pair<String, String>>>(saved?.staff?.map { it.name to (it.hours?.let { h -> formatNumber(h) } ?: "") } ?: emptyList()) }
     var weather by remember(generation) { mutableStateOf(DiaryWeather.entries.firstOrNull { it.raw == draft?.get("weather") }) }
     fun journal(v: Map<String, JsonElement>) = DiaryJournal(
         values = v,
