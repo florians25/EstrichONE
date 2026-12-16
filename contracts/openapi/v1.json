@@ -4719,6 +4719,82 @@
         ]
       }
     },
+    "/api/v1/forms/bautagebuch/daily-report": {
+      "get": {
+        "tags": [
+          "Stammdaten"
+        ],
+        "summary": "Tagesbericht: Felder der App-Erfassung, Textbausteine und Zusatzangaben im Web-Bautagebuch (gespeichert oder Vorgabe)",
+        "operationId": "GetDailyReportConfig",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportConfig"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Stammdaten"
+        ],
+        "summary": "Tagesbericht einstellen; ohne Angaben (alle Listen null) gilt wieder die Vorgabe",
+        "operationId": "SaveDailyReportConfig",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDailyReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyReportConfig"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet oder Token abgelaufen"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/contacts": {
       "get": {
         "tags": [
@@ -48714,6 +48790,67 @@
           }
         }
       },
+      "DailyReportConfig": {
+        "required": [
+          "fields",
+          "phrases",
+          "webSections"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyReportField"
+            }
+          },
+          "phrases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "webSections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isDefault": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "DailyReportField": {
+        "required": [
+          "key",
+          "visible",
+          "required",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "placeholder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DayCount": {
         "required": [
           "day",
@@ -49563,6 +49700,27 @@
               "null",
               "string"
             ]
+          },
+          "editedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reviewedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reviewedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -52457,6 +52615,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "dailyReport": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DailyReportConfig"
+              }
+            ]
           }
         }
       },
@@ -66995,6 +67163,43 @@
             "minimum": 1,
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "SaveDailyReportRequest": {
+        "required": [
+          "fields",
+          "phrases",
+          "webSections"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DailyReportField"
+            }
+          },
+          "phrases": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "webSections": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
