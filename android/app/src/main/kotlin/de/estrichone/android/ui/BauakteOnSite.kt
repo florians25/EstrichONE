@@ -218,10 +218,10 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
             PhaseMenu(statusMenu, { statusMenu = false }, b, session)
         }
         val info: @Composable () -> Unit = {
-            InfoColumn(b, session, customer?.name, customer?.phone, notes.filter { it.isPinned }.mapNotNull { it.text.ifBlank { null } }, jobs, diary)
+            InfoColumn(b, session, customer?.name, customer?.phone, notes.filter { it.isPinned }.mapNotNull { it.text.ifBlank { null } }, jobs, diary, split = !stacked)
         }
         val work: @Composable () -> Unit = {
-            WorkColumn(OnSiteBoard.todos(input), modules, material.canSee, openTodo, area) { nav.push(Route.Material(b.id, focus = false)) }
+            WorkColumn(OnSiteBoard.todos(input), material.canSee, openTodo, onAllDetails) { nav.push(Route.Material(b.id, focus = false)) }
         }
         val document: @Composable () -> Unit = {
             DocumentColumn(OnSiteBoard.tiles(modules.isOn(AppModules.ACCEPTANCE), chatOn, viewOnly), viewOnly, onTile = { tile ->
@@ -263,20 +263,21 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
             }
         }
         if (stacked) {
+            info()
             work()
             document()
-            info()
             captured()
         } else {
+            // Links „Zur Information“ über zwei Spalten (alles Wichtige ohne Blättern), rechts Bearbeiten und Dokumentieren.
             Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(Space.l)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.Top) {
-                        Box(Modifier.weight(1f)) { info() }
-                        Box(Modifier.weight(1f)) { work() }
-                    }
+                    info()
                     captured()
                 }
-                Box(Modifier.weight(1f)) { document() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.l)) {
+                    work()
+                    document()
+                }
             }
         }
     }
@@ -392,7 +393,7 @@ private fun InfoCard(content: @Composable ColumnScope.() -> Unit) {
 /** Spalte „Zur Information“ (nur lesen): Adresse mit Karte, Ansprechpartner mit Anrufen, Hinweise, Kennwerte, Einsatz, Noch zu tun. */
 @Composable
 private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, customerPhone: String?, pinned: List<String>, jobs: List<PlannedJob>,
-                       diary: List<de.estrichone.core.DiaryEntry>) {
+                       diary: List<de.estrichone.core.DiaryEntry>, split: Boolean) {
     val context = LocalContext.current
     val facts = remember(b) { session.keyFacts(b) }
     val largeText = LocalDensity.current.fontScale >= 1.5f
@@ -405,19 +406,17 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
         hasToday = jobs.isNotEmpty(),
         hasOpenTasks = openTasks != null,
     )
-    Column(Modifier.testTag("onSiteInfo")) {
-        ColumnTitle("Zur Information")
-        blocks.forEach { block ->
+    val render: @Composable (OnSiteBoard.InfoBlock) -> Unit = { block ->
             when (block) {
                 OnSiteBoard.InfoBlock.Address -> InfoCard {
                     BlockTitle("Adresse", Icons.Outlined.Place)
-                    Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.bodyLarge,
+                    Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         color = if (b.addressLine == null) tones.warning else Color.Unspecified)
                     if (b.addressLine != null || b.hasLocation) {
                         OutlinedButton(onClick = { Links.route(context, b.addressLine, b.latitude, b.longitude) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("onSiteMap")) {
                             Icon(Icons.Outlined.Map, null, Modifier.size(18.dp))
-                            Text("Karte öffnen", Modifier.padding(start = Space.s))
+                            Text("Route und Karte", Modifier.padding(start = Space.s))
                         }
                     }
                 }
@@ -447,7 +446,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
                                     Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.45f))
                                     Spacer(Modifier.width(Space.m))
-                                    Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.55f))
+                                    Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.55f))
                                 }
                             }
                         }
@@ -473,6 +472,18 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                         entry.journal.openTasks, Icons.Outlined.Description, Modifier.padding(bottom = Space.m))
                 }
             }
+    }
+    Column(Modifier.testTag("onSiteInfo")) {
+        ColumnTitle("Zur Information")
+        if (split) {
+            // Breit: links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die Baustelle (Kenndaten, Hinweise, Noch zu tun).
+            val (place, site) = OnSiteBoard.infoColumns(blocks)
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) { place.forEach { render(it) } }
+                Column(Modifier.weight(1f)) { site.forEach { render(it) } }
+            }
+        } else {
+            blocks.forEach { render(it) }
         }
     }
 }
@@ -494,10 +505,10 @@ private fun ContactLine(name: String, role: String, phone: String?) {
     }
 }
 
-/** Spalte „Zur Bearbeitung“: offene Punkte mit Stand, darunter alle Bereiche der Bauakte (nichts fehlt vor Ort). */
+/** Spalte „Zur Bearbeitung“: offene Punkte mit Stand, darunter Materialbedarf und „Alle Bereiche der Bauakte“ (Alle Details). */
 @Composable
-private fun WorkColumn(todos: List<OnSiteBoard.Todo>, modules: AppModules, showsMaterial: Boolean, onTodo: (OnSiteBoard.Todo) -> Unit,
-                       onArea: (AreaKind) -> Unit, onMaterial: () -> Unit) {
+private fun WorkColumn(todos: List<OnSiteBoard.Todo>, showsMaterial: Boolean, onTodo: (OnSiteBoard.Todo) -> Unit, onAllAreas: () -> Unit,
+                       onMaterial: () -> Unit) {
     val open = OnSiteBoard.openCount(todos)
     Column {
         ColumnTitle(if (open == 0) "Zur Bearbeitung" else "Zur Bearbeitung ($open)")
@@ -527,16 +538,14 @@ private fun WorkColumn(todos: List<OnSiteBoard.Todo>, modules: AppModules, shows
                 }
             }
         }
-        GroupLabel("Bereiche der Bauakte", Modifier.padding(start = 0.dp))
-        SectionCard {
-            AreaKind.entries.filter { it.isAvailable(modules) }.forEachIndexed { index, kind ->
-                if (index > 0) RowDivider(64.dp)
-                RowItem(kind.title, icon = kind.icon, showChevron = true, onClick = { onArea(kind) }, modifier = Modifier.testTag("onSiteArea-${kind.name}"))
-            }
+        // Weniger ist mehr: Materialbedarf direkt, alle übrigen Bereiche gesammelt unter „Alle Details“.
+        SectionCard(Modifier.padding(top = Space.m)) {
             if (showsMaterial) {
-                RowDivider(64.dp)
                 RowItem("Materialbedarf", icon = Icons.Outlined.Inventory2, showChevron = true, onClick = onMaterial, modifier = Modifier.testTag("onSiteMaterial"))
+                RowDivider(64.dp)
             }
+            RowItem("Alle Bereiche der Bauakte", icon = Icons.Outlined.Description, showChevron = true, onClick = onAllAreas,
+                modifier = Modifier.testTag("onSiteAllAreas"))
         }
     }
 }

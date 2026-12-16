@@ -99,6 +99,9 @@ class OnSiteBoardTests {
             listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints,
                 OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks),
             OnSiteBoard.infoBlocks(true, true, true, true, true))
+        val (place, site) = OnSiteBoard.infoColumns(OnSiteBoard.infoBlocks(true, true, true, true, true))
+        assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Today), place)
+        assertEquals(listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Hints, OnSiteBoard.InfoBlock.OpenTasks), site)
         assertEquals(OnSiteBoard.Tile.entries.toList(), OnSiteBoard.tiles(acceptanceOn = true, chatOn = true, viewOnly = false))
         assertEquals(listOf(OnSiteBoard.Tile.Photo, OnSiteBoard.Tile.Video, OnSiteBoard.Tile.Note, OnSiteBoard.Tile.Document),
             OnSiteBoard.tiles(acceptanceOn = false, chatOn = false, viewOnly = false))

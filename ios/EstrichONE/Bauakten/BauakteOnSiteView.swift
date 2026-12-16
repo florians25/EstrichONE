@@ -78,22 +78,23 @@ struct BauakteOnSiteView: View {
                 if threeColumns {
                     // Feste Spaltenbreiten: mehrzeilige Zeilen werden mit derselben Breite gemessen und gezeichnet.
                     let column = (width - Space.l * 4) / 3
+                    // Links „Zur Information“ über zwei Spalten (alles Wichtige ohne Blättern), rechts Bearbeiten und Dokumentieren.
                     HStack(alignment: .top, spacing: Space.l) {
                         VStack(alignment: .leading, spacing: Space.xl) {
-                            HStack(alignment: .top, spacing: Space.l) {
-                                infoColumn.frame(width: column, alignment: .topLeading)
-                                workColumn.frame(width: column, alignment: .topLeading)
-                            }
+                            infoSection(column: column)
                             capturedSection
                         }
                         .frame(width: column * 2 + Space.l, alignment: .topLeading)
-                        documentColumn
-                            .frame(width: column, alignment: .topLeading)
+                        VStack(alignment: .leading, spacing: Space.xl) {
+                            workColumn
+                            documentColumn
+                        }
+                        .frame(width: column, alignment: .topLeading)
                     }
                 } else {
+                    infoColumn
                     workColumn
                     documentColumn
-                    infoColumn
                     capturedSection
                 }
             }
@@ -264,13 +265,38 @@ struct BauakteOnSiteView: View {
 
     private var shownFacts: [InfoItem] { keyFacts.filter { !$0.value.isEmpty } }
 
-    private var infoColumn: some View {
-        let blocks = OnSiteBoard.infoBlocks(
+    private var infoBlocks: [OnSiteBoard.InfoBlock] {
+        OnSiteBoard.infoBlocks(
             hasSiteContact: bauakte.siteContactName != nil || bauakte.siteContactPhone != nil || content.customer != nil,
             hasHints: siteNotes != nil || !content.pinnedNotes.isEmpty || !dispositionNotes.isEmpty,
             hasKeyFacts: !shownFacts.isEmpty || bauakte.project.keyFactsText != nil,
             hasToday: !content.todayAssignments.isEmpty,
             hasOpenTasks: openTasksEntry != nil)
+    }
+
+    /// Breit: „Zur Information“ in zwei Spalten, links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die
+    /// Baustelle (Kenndaten, Hinweise und Zugang, Noch zu tun).
+    private func infoSection(column: CGFloat) -> some View {
+        let split = OnSiteBoard.infoColumns(infoBlocks)
+        return VStack(alignment: .leading, spacing: Space.m) {
+            columnTitle("Zur Information")
+            HStack(alignment: .top, spacing: Space.l) {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ForEach(split.place, id: \.self) { infoBlock($0) }
+                }
+                .frame(width: column, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ForEach(split.site, id: \.self) { infoBlock($0) }
+                }
+                .frame(width: column, alignment: .topLeading)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("onSiteInfo")
+    }
+
+    private var infoColumn: some View {
+        let blocks = infoBlocks
         return VStack(alignment: .leading, spacing: Space.m) {
             columnTitle("Zur Information")
             ForEach(blocks, id: \.self) { block in
@@ -288,11 +314,11 @@ struct BauakteOnSiteView: View {
             Card(spacing: Space.s) {
                 blockTitle("Adresse", symbol: "mappin.and.ellipse")
                 Text(bauakte.addressLine ?? "Adresse fehlt")
-                    .font(Typo.body)
+                    .font(Typo.headline)
                     .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let route = MapsLink.url(for: bauakte) {
-                    Button { openURL(route) } label: { Label("Karte öffnen", systemImage: "map") }
+                    Button { openURL(route) } label: { Label("Route und Karte", systemImage: "map") }
                         .estrichButton(.secondary, size: .regular, fullWidth: true)
                         .accessibilityIdentifier("onSiteMap")
                 }
@@ -335,7 +361,8 @@ struct BauakteOnSiteView: View {
                         .accessibilityElement(children: .combine)
                     }
                 } else if !shownFacts.isEmpty {
-                    Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
+                    // Bezeichnung links, Wert rechts groß in ruhigen Zeilen.
+                    Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
                         ForEach(shownFacts) { item in
                             GridRow {
                                 Text(item.label)
@@ -343,7 +370,7 @@ struct BauakteOnSiteView: View {
                                     .foregroundStyle(Theme.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text(item.value)
-                                    .font(Typo.subheadStrong)
+                                    .font(Typo.headline)
                                     .foregroundStyle(Theme.textPrimary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -412,7 +439,6 @@ struct BauakteOnSiteView: View {
     private var workColumn: some View {
         let todos = OnSiteBoard.todos(input)
         let open = OnSiteBoard.openCount(todos)
-        let areas = BauakteArea.allCases.filter { $0.isAvailable(modules) }
         return VStack(alignment: .leading, spacing: Space.m) {
             columnTitle(open == 0 ? "Zur Bearbeitung" : "Zur Bearbeitung (\(open))")
             VStack(spacing: 0) {
@@ -430,16 +456,13 @@ struct BauakteOnSiteView: View {
             }
             .card()
             .accessibilityIdentifier("onSiteTodos")
-            // Alle übrigen Bereiche der Bauakte, damit vor Ort nichts fehlt.
+            // Weniger ist mehr: Materialbedarf direkt, alle übrigen Bereiche gesammelt unter „Alle Details“.
             VStack(spacing: 0) {
-                ForEach(Array(areas.enumerated()), id: \.element.id) { index, area in
-                    if index > 0 { InsetDivider() }
-                    navigationRow(area.title, symbol: area.symbol, identifier: "onSiteArea-\(area.rawValue)") { perform(.area(area)) }
-                }
                 if showsMaterial {
-                    InsetDivider()
                     navigationRow("Materialbedarf", symbol: "shippingbox", identifier: "onSiteMaterial") { perform(.capture(.materialList)) }
+                    InsetDivider()
                 }
+                navigationRow("Alle Bereiche der Bauakte", symbol: "list.bullet.rectangle", identifier: "onSiteAllAreas") { perform(.allDetails) }
             }
             .card()
         }

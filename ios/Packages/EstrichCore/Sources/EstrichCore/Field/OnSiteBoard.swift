@@ -219,6 +219,13 @@ public enum OnSiteBoard {
         return list
     }
 
+    /// Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist.
+    /// Links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die Baustelle (Kenndaten, Hinweise, Noch zu tun).
+    public static func infoColumns(_ blocks: [InfoBlock]) -> (place: [InfoBlock], site: [InfoBlock]) {
+        let place: Set<InfoBlock> = [.address, .siteContact, .today]
+        return (blocks.filter { place.contains($0) }, blocks.filter { !place.contains($0) })
+    }
+
     // MARK: Dokumentieren
 
     public enum Tile: String, CaseIterable, Sendable {

@@ -172,6 +172,15 @@ object OnSiteBoard {
             if (hasOpenTasks) add(InfoBlock.OpenTasks)
         }
 
+    /**
+     * Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist.
+     * Links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die Baustelle (Kenndaten, Hinweise, Noch zu tun).
+     */
+    fun infoColumns(blocks: List<InfoBlock>): Pair<List<InfoBlock>, List<InfoBlock>> {
+        val place = setOf(InfoBlock.Address, InfoBlock.SiteContact, InfoBlock.Today)
+        return blocks.partition { it in place }
+    }
+
     enum class Tile(val title: String) {
         Photo("Foto"), Video("Video"), Note("Notiz"), Signature("Unterschrift"), Document("Dokument"), Chat("Nachricht")
     }
