@@ -47,7 +47,7 @@ struct MainTabView: View {
         if let sync = model.active?.sync { SystemStatusStrip(sync: sync, showsNotices: selection != .today) }
         if let sync = model.active?.sync { TransferStrip(sync: sync) }
         TabView(selection: $selection) {
-            HomeView { conversation in openChat(conversation) }
+            HomeView(openChat: { conversation in openChat(conversation) }, openTab: { selection = $0 })
                 .tabItem { Label("Heute", systemImage: "sun.max") }
                 .tag(Tab.today)
             BauaktenListView()
@@ -261,7 +261,7 @@ enum ShotRoute {
     static func tab(for scene: String) -> MainTabView.Tab {
         let prefix = scene.split(separator: "-").first.map(String.init) ?? scene
         switch prefix {
-        case "baustellen", "bauakte", "archiv", "bereich", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "abschnitt", "protokoll", "kontakt", "rechnungsplan", "lexware": return .bauakten
+        case "baustellen", "bauakte", "archiv", "bereich", "tagesberichte", "neu", "erstbegehung", "abnahme", "foto", "kamera", "raum", "tagebuch", "mangel", "messung", "basisdaten", "abschnitt", "protokoll", "kontakt", "rechnungsplan", "lexware": return .bauakten
         case "kunden", "kundenkarte", "kundenkarte-lexware", "kundenkarte-adresse": return .customers
         case "chat": return .chat
         case "mehr", "sicherheit", "sync", "meldung", "aufgaben", "woche", "abwesenheit", "disposition", "dispo", "besetzung", "postfach", "tankbelege", "tankbeleg", "stundenzettel", "kalender": return .more

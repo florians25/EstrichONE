@@ -15,6 +15,7 @@ struct BauakteAreaView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.shotScene) private var shotScene
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var action: BauakteAction?
     @State private var toast: BannerMessage?
     @State private var viewing: FileItem?
@@ -358,15 +359,22 @@ struct BauakteAreaView: View {
                 Text("Bautagebuch für einen Tag, einen Zeitraum oder die ganze Bauakte, auch nur Personal und Leistungen oder als Behinderungsprotokoll.")
             }
         }
-        ForEach(content.diary) { entry in
-            Section {
-                let linked = Set(entry.photoFileIds + entry.videoFileIds)
-                DiaryRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] },
-                         media: content.photos.filter { linked.contains($0.id) }) { file in
-                    if file.isVideo { playing = file } else { viewing = file }
+        // iPad: Tagesberichte als Liste mit Spalten, Antippen klappt den Bericht auf (DiaryReportTable).
+        if UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular, !content.diary.isEmpty {
+            DiaryReportTable(content: content, expandsNewest: shotScene == "tagesberichte-liste") { file in
+                if file.isVideo { playing = file } else { viewing = file }
+            }
+        } else {
+            ForEach(content.diary) { entry in
+                Section {
+                    let linked = Set(entry.photoFileIds + entry.videoFileIds)
+                    DiaryRow(entry: entry, authorName: entry.authorUserId.flatMap { content.names[$0] },
+                             media: content.photos.filter { linked.contains($0.id) }) { file in
+                        if file.isVideo { playing = file } else { viewing = file }
+                    }
+                } header: {
+                    Text(DiaryRow.dayTitle(entry.day))
                 }
-            } header: {
-                Text(DiaryRow.dayTitle(entry.day))
             }
         }
     }

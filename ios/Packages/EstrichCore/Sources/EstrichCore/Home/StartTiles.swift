@@ -1,0 +1,59 @@
+import Foundation
+
+/// Startfläche auf dem Tablet (Reiter „Heute“ oben): große Kacheln für die Hauptbereiche der App, damit auch vor Ort beim
+/// Kunden alles ohne Suchen erreichbar ist. Es erscheinen nur Bereiche, deren Modul eingeschaltet ist und für die der
+/// Nutzer Rechte hat. Keine Zeiterfassung, kein Wetter (wie Web und Android).
+public enum StartTile: String, CaseIterable, Identifiable, Sendable {
+    case jobs, bauakten, photo, diary, material, calendar, customers, chat
+
+    public var id: String { rawValue }
+
+    /// Beschriftung der Kachel (kurz und eindeutig).
+    public var title: String {
+        switch self {
+        case .jobs: "Meine Einsätze"
+        case .bauakten: "Baustellen"
+        case .photo: "Fotos erfassen"
+        case .diary: "Tagesbericht"
+        case .material: "Material"
+        case .calendar: "Kalender"
+        case .customers: "Kunden"
+        case .chat: "Chat"
+        }
+    }
+
+    /// Zweite Zeile: was sich hinter der Kachel verbirgt.
+    public var detail: String {
+        switch self {
+        case .jobs: "Diese Woche"
+        case .bauakten: "Alle Bauakten"
+        case .photo: "Zur heutigen Baustelle"
+        case .diary: "Für heute schreiben"
+        case .material: "Material anfordern"
+        case .calendar: "Termine und Planung"
+        case .customers: "Adressen und Kontakte"
+        case .chat: "Nachrichten im Team"
+        }
+    }
+
+    /// Text für Bedienungshilfen (Titel und Zweck in einem Satz).
+    public var accessibilityLabel: String { "\(title), \(detail)" }
+
+    /// Kacheln in fester Reihenfolge: zuerst die Arbeit des Tages, dann Nachschlagen und Austausch.
+    /// - Parameters:
+    ///   - modules: Module der Suite (zuletzt bekannter Stand).
+    ///   - permissions: eigene Rechte (zuletzt bekannter Stand).
+    ///   - chatAvailable: Chat eingeschaltet und erlaubt.
+    public static func available(modules: AppModules, permissions: Set<String>, chatAvailable: Bool) -> [StartTile] {
+        allCases.filter { tile in
+            switch tile {
+            case .jobs: modules.isOn(AppModules.planning)
+            case .bauakten, .photo, .customers: true
+            case .diary: modules.isOn(AppModules.diary)
+            case .material: MaterialAccess(modules: modules, permissions: permissions).offersRequest
+            case .calendar: modules.isOn(AppModules.calendar) && (permissions.contains("calendar.read") || permissions.contains("planning.read"))
+            case .chat: chatAvailable
+            }
+        }
+    }
+}

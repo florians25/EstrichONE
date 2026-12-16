@@ -262,6 +262,10 @@ object DemoData {
             "openTasks" to "Bad OG: Randdämmstreifen setzen, Folie verlegen.\nFenster im OG schließen lassen (Zugluft).",
             "remarks" to "Bauherr war um 10 Uhr vor Ort.",
             "authorUserId" to user, "createdAt" to time(-3600), "version" to 1))
+        result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0004", "bauakteId" to EFH, "day" to day(-4),
+            "text" to "Untergrund geprüft, Randdämmstreifen im EG gesetzt.", "values" to mapOf("besenrein" to true),
+            "hasSignature" to true, "signedByName" to USER_NAME, "photoFileIds" to listOf(photos[0].id),
+            "authorUserId" to user, "createdAt" to time(-86_400 * 4), "version" to 1))
         result += change(EntityTypes.DIARY, json("id" to "0193a1b2-de00-7000-8000-0000000e0003", "bauakteId" to PRAXIS, "day" to day(-11),
             "text" to "Fließestrich im Behandlungsbereich eingebracht.", "weather" to "rain", "temperatureCelsius" to 9, "workersPresent" to 3,
             "authorUserId" to user, "createdAt" to time(-86_400 * 11), "version" to 1))

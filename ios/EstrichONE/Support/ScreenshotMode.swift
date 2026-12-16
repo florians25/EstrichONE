@@ -238,7 +238,7 @@ final class ScreenshotDirector {
         // Unterhaltung: Verlauf lädt nach dem Öffnen (sonst stand teils noch die Ladeanzeige im Bild).
         if scene.hasPrefix("chat-verlauf") { return 4200 }
         // Bereiche öffnen sich nach dem Laden der Bauakte per Navigation – die Animation braucht etwas länger.
-        if scene.hasPrefix("bereich-") || scene == "protokoll" || scene.hasPrefix("chat") { return 2800 }
+        if scene.hasPrefix("bereich-") || scene == "protokoll" || scene == "tagesberichte-liste" || scene.hasPrefix("chat") { return 2800 }
         // Bauakte: Inhalt, Formular und Planung laden nacheinander (sonst stand teils noch der Platzhalter im Bild).
         // Blatt „Einplanen“: Kolonnen und Auslastung des Tages laden nach dem Öffnen.
         if scene == "bauakte-einplanen" || scene == "bauakte-mitarbeiter" { return 4200 }

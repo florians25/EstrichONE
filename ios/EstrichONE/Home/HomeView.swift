@@ -14,6 +14,8 @@ import SwiftUI
 struct HomeView: View {
     /// Öffnet den Reiter „Chat“ (mit Unterhaltung bzw. der Liste).
     var openChat: (UUID?) -> Void = { _ in }
+    /// Wechselt den Reiter (Startkacheln auf dem iPad).
+    var openTab: (MainTabView.Tab) -> Void = { _ in }
 
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -260,6 +262,7 @@ struct HomeView: View {
     @ViewBuilder
     private var listContent: some View {
         headerSection
+        startSection
         if modules.isOn(AppModules.planning) {
             jobsSection
             upcomingSection
@@ -272,6 +275,44 @@ struct HomeView: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
             .id("bottom")
+    }
+
+    // MARK: Startkacheln (iPad)
+
+    /// iPad: große Kacheln für die Hauptbereiche (nur mit Modul und Recht); das iPhone bleibt unverändert.
+    private var startTiles: [StartTile] {
+        guard UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular else { return [] }
+        return StartTile.available(modules: modules, permissions: permissions, chatAvailable: chatAvailable)
+    }
+
+    @ViewBuilder
+    private var startSection: some View {
+        let tiles = startTiles
+        if !tiles.isEmpty {
+            Section {
+                StartTilesGrid(tiles: tiles) { openTile($0) }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: Space.xs, leading: 0, bottom: Space.xs, trailing: 0))
+            }
+        }
+    }
+
+    private func openTile(_ tile: StartTile) {
+        switch tile {
+        case .jobs: show(.week)
+        case .bauakten: openTab(.bauakten)
+        case .customers: openTab(.customers)
+        case .chat: openChat(nil)
+        case .calendar: show(.calendar)
+        // Foto und Tagesbericht wie die Schnellaktionen: heutiger Einsatz, sonst zuletzt geöffnete Bauakte, sonst Auswahl.
+        case .photo: QuickActionCenter.shared.pending = .photo
+        case .diary: QuickActionCenter.shared.pending = .diary
+        case .material:
+            Task {
+                materialTodayIds = await TodayContext.bauakteIds(model: model)
+                pickingMaterialSite = true
+            }
+        }
     }
 
     /// iPad, rechte Spalte ohne Auswahl.

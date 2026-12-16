@@ -293,6 +293,25 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         scene("bauakte-vor-ort", Tab.Bauakten, { de.estrichone.android.ui.Live.onSiteDefault = true }) { listOf(Route.Bauakte(DemoData.EFH)) }
     }
 
+    /** Tablet: Startkacheln für die Hauptbereiche oben auf „Heute“, darunter der heutige Einsatz. */
+    @Test
+    fun startKacheln() {
+        org.junit.Assume.assumeTrue(device == "tablet")
+        main("start-kacheln", Tab.Today)
+    }
+
+    /** Tablet: Tagesberichte der Bauakte als Liste mit Spalten, der neueste Bericht aufgeklappt. */
+    @Test
+    fun tagesberichteListe() {
+        org.junit.Assume.assumeTrue(device == "tablet")
+        de.estrichone.android.ui.TabletStart.expandNewestReport = true
+        try {
+            main("tagesberichte-liste", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH), Route.Area(DemoData.EFH, AreaKind.Diary)))
+        } finally {
+            de.estrichone.android.ui.TabletStart.expandNewestReport = false
+        }
+    }
+
     /** Baustellenbedingungen der Bauakte: Bezeichnung über Wert, lange Hinweise linksbündig umbrochen. */
     @Test
     fun bauakteBedingungen() = scene("bauakte-bedingungen", Tab.Bauakten, {}, act = {
