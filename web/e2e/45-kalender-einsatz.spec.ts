@@ -19,6 +19,17 @@ const day = iso(tuesday);
 const wednesday = iso(new Date(tuesday.getTime() + 86400_000));
 const ids = { worker: '', siteA: '', siteB: '', assignment: '' };
 
+/** Index der Kalenderfarbe wie CalendarPalette.For auf dem Server (FNV-1a über Guid.ToByteArray, 12 Farben). */
+function paletteIndex(id: string): number {
+  const hex = id.replace(/-/g, '');
+  const bytes = Array.from({ length: 16 }, (_, i) => parseInt(hex.slice(i * 2, i * 2 + 2), 16));
+  // Guid.ToByteArray: die ersten drei Gruppen in umgekehrter Bytefolge.
+  const ordered = [3, 2, 1, 0, 5, 4, 7, 6, ...Array.from({ length: 8 }, (_, i) => 8 + i)].map((i) => bytes[i]);
+  let hash = 2166136261;
+  for (const b of ordered) hash = Math.imul(hash ^ b, 16777619) >>> 0;
+  return hash % 12;
+}
+
 const shots = process.env['E2E_SHOT_DIR'];
 async function shot(page: Page, name: string) {
   if (!shots) return;
@@ -45,7 +56,8 @@ test('Kalender: Einsatz (Baustelle) anlegen, steht in Bauakte und Wochenplan, Ve
     ids.worker = worker.json.user.id;
   }
   ids.siteA = crypto.randomUUID();
-  ids.siteB = crypto.randomUUID();
+  // Die Farbe je Bauakte folgt aus der ID (12 Farben): zweite Bauakte mit sicher anderer Farbe, sonst schlägt die Farbprüfung zufällig fehl.
+  do ids.siteB = crypto.randomUUID(); while (paletteIndex(ids.siteB) === paletteIndex(ids.siteA));
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: ids.siteA, title: 'Kita Sonnenhang', street: 'Sonnenhang 3', postalCode: '84028', city: 'Landshut' })).status).toBe(201);
   expect((await apiCall(page, 'POST', '/api/v1/bauakten', { id: ids.siteB, title: 'Praxis Am Ring', street: 'Ringstraße 12', postalCode: '84030', city: 'Ergolding' })).status).toBe(201);
   // Zweite Baustelle per API, damit die Woche zwei Bauakten in zwei Farben zeigt.
