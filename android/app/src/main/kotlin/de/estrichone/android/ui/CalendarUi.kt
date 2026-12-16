@@ -452,7 +452,7 @@ internal fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, o
         // Voller Titel, wenn er passt; sonst ohne Bauakten-Nummer (die steht im Detail).
         val full = CalendarSelection.title(entry)
         val short = CalendarSelection.shortTitle(entry)
-        val room = constraints.maxWidth - if (entry.isOverlay) 12.dp.roundToPx() else 0
+        val room = constraints.maxWidth - if (entry.isOverlay) with(LocalDensity.current) { 12.dp.roundToPx() } else 0
         val label = if (short != full && measurer.measure(full, style, maxLines = 1, softWrap = false).size.width > room) short else full
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (entry.isOverlay) {
