@@ -82,6 +82,9 @@ object CalendarGridMath {
     }
 
     /** Kompakte Darstellung (Telefon hochkant, Woche): schmale Tagesspalten (dp). */
+    /** Uhrzeit in den Terminblöcken: in der Woche auf dem Handy nur der Titel (Uhrzeit im Detail, in Tag und 3 Tagen, auf dem Tablet). */
+    fun showsTime(dayCount: Int, phone: Boolean): Boolean = !(phone && dayCount > 3)
+
     fun isCompact(columnWidth: Float): Boolean = columnWidth < 72f
 }
 

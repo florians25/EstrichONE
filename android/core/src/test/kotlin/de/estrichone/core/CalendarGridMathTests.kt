@@ -168,4 +168,13 @@ class CalendarGridMathTests {
         val visit = CalendarEntry.of(occurrence("e1", "2026-12-16T09:00", "2026-12-16T10:00", "2026-041 Abnahme Estrich EG").copy(bauakteNumber = "2026-041"))!!
         assertEquals("Abnahme Estrich EG", CalendarSelection.shortTitle(visit))
     }
+
+    @Test
+    fun `Uhrzeit in den Blöcken nicht in der Woche auf dem Handy`() {
+        assertFalse(CalendarGridMath.showsTime(7, phone = true))
+        assertFalse(CalendarGridMath.showsTime(5, phone = true))
+        assertTrue(CalendarGridMath.showsTime(3, phone = true))
+        assertTrue(CalendarGridMath.showsTime(1, phone = true))
+        assertTrue(CalendarGridMath.showsTime(7, phone = false))
+    }
 }

@@ -121,6 +121,10 @@ public enum CalendarGridMath {
     }
 
     /// Kompakte Darstellung (iPhone hochkant): schmale Tagesspalten.
+    /// Uhrzeit in den Terminblöcken: in der Woche auf dem Handy nur der Titel (die Uhrzeit steht im Detail, in Tag und
+    /// 3 Tagen sowie auf dem Tablet).
+    public static func showsTime(dayCount: Int, phone: Bool) -> Bool { !(phone && dayCount > 3) }
+
     public static func isCompact(columnWidth: Double) -> Bool { columnWidth < 72 }
 }
 
