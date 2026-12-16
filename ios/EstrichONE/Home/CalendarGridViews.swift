@@ -929,6 +929,7 @@ struct CalendarTimeGrid: View {
         let shown = max(18, height + extra)
         let shiftY = CGFloat(CalendarGridMath.points(minutes: Double(minuteShift), hourHeight: Double(hour)))
         let block = CalendarEventBlock(entry: entry, day: day, minutes: minutes, height: shown, width: width, cascaded: cascaded, compact: compact,
+                                       showsTime: CalendarGridMath.showsTime(dayCount: days.count, phone: UIDevice.current.userInterfaceIdiom == .phone),
                                        calendar: calendar)
             .frame(height: shown, alignment: .top)
             .overlay(alignment: .bottom) {
@@ -1215,6 +1216,8 @@ struct CalendarEventBlock: View {
     let width: CGFloat
     var cascaded = false
     var compact = false
+    /// Woche auf dem Handy: nur der Titel, die Uhrzeit steht im Detail.
+    var showsTime = true
     let calendar: Calendar
     @ScaledMetric(relativeTo: .caption) private var lineHeight: CGFloat = 15
 
@@ -1230,7 +1233,7 @@ struct CalendarEventBlock: View {
         let rows = CalendarGridMath.textRows(height: Double(height), lineHeight: Double(line))
         let lines = CalendarDayLayout.textLines(minutes: minutes)
         let single = rows < 2 || (!compact && lines == 1)
-        let showTime = !single && (compact ? rows >= 4 && width >= 40 : width >= 44)
+        let showTime = showsTime && !single && (compact ? rows >= 4 && width >= 40 : width >= 44)
         let showSubtitle = !compact && showTime && lines >= 3 && entry.subtitle != nil && rows >= 4
         let titleRows = max(1, rows - (showTime ? 1 : 0) - (showSubtitle ? 1 : 0))
         Group {
@@ -1239,7 +1242,7 @@ struct CalendarEventBlock: View {
             } else if single, compact {
                 CalendarFittingText(text: shown, declined: declined)
             } else if single {
-                (Text(title).fontWeight(.semibold) + Text(width < 70 || compact ? "" : ", \(start)"))
+                (Text(title).fontWeight(.semibold) + Text(width < 70 || compact || !showsTime ? "" : ", \(start)"))
                     .font(compact ? Font.system(size: 10) : Font.caption)
                     .lineLimit(1)
                     .truncationMode(.tail)

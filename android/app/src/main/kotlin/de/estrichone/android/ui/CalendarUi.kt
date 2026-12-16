@@ -370,7 +370,8 @@ private fun CalendarWordWrap(words: List<String>, maxLines: Int, color: Color, d
  * Der vollständige Text steht im Detail und für TalkBack.
  */
 @Composable
-internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, cascaded: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, cascaded: Boolean, modifier: Modifier, showsTime: Boolean = true,
+                           onClick: () -> Unit) {
     val tint = entry.tint()
     val invited = entry.occurrence?.myResponse == "needsAction"
     val declined = entry.occurrence?.myResponse == "declined"
@@ -399,13 +400,14 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, c
             single -> Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(shown) }
-                    if (width >= 70.dp) append(", ${entry.start.toLocalTime()}")
+                    if (showsTime && width >= 70.dp) append(", ${entry.start.toLocalTime()}")
                 },
                 color = text, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                 textDecoration = decoration, modifier = Modifier.padding(horizontal = padding, vertical = 1.dp),
             )
             else -> Column(Modifier.padding(horizontal = padding, vertical = 2.dp)) {
-                val showTime = width >= 44.dp
+                // Woche auf dem Handy: nur der Titel, die Uhrzeit steht im Detail.
+                val showTime = showsTime && width >= 44.dp
                 val showSubtitle = showTime && CalendarDayLayout.textLines(minutes) >= 3 && entry.subtitle != null && rows >= 4
                 val titleRows = (rows - (if (showTime) 1 else 0) - (if (showSubtitle) 1 else 0)).coerceAtLeast(1)
                 CalendarWordWrap(shown.split(' ').filter { it.isNotBlank() }, titleRows, text, decoration)

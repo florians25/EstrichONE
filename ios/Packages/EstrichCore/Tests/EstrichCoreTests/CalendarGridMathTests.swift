@@ -272,6 +272,15 @@ struct CalendarGridMathTests {
         #expect(CalendarSelection.attachments(nil).isEmpty)
     }
 
+    @Test("Uhrzeit in den Blöcken: nicht in der Woche auf dem Handy")
+    func blockTimes() {
+        #expect(!CalendarGridMath.showsTime(dayCount: 7, phone: true))
+        #expect(!CalendarGridMath.showsTime(dayCount: 5, phone: true))
+        #expect(CalendarGridMath.showsTime(dayCount: 3, phone: true))
+        #expect(CalendarGridMath.showsTime(dayCount: 1, phone: true))
+        #expect(CalendarGridMath.showsTime(dayCount: 7, phone: false))
+    }
+
     @Test("Kurztitel für schmale Spalten: Bauakten-Nummer weglassen, Bezeichnung des Bauvorhabens zeigen")
     func shortTitle() {
         func planning(_ title: String, number: String? = nil, site: String? = nil) -> CalendarEntry {

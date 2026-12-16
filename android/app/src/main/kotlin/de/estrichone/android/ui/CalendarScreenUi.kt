@@ -1265,7 +1265,8 @@ private fun CalendarGridPage(days: List<LocalDate>, entries: List<CalendarEntry>
                                 )
                             }
                             .testTag("calendarEventBlock")) {
-                            CalendarBlock(entry, day, placement.endMinute - placement.startMinute, cascaded = placement.depth > 0, modifier = Modifier.fillMaxSize()) {
+                            CalendarBlock(entry, day, placement.endMinute - placement.startMinute, cascaded = placement.depth > 0, modifier = Modifier.fillMaxSize(),
+                                showsTime = CalendarGridMath.showsTime(days.size, phone = !isTabletLayout())) {
                                 if (active != null && active != entry.id) active = null
                                 onOpen(entry)
                             }
