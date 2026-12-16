@@ -74,7 +74,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         string[] expected =
         [
             // Belegkopf im Formularstil: Erstellung, Dokumenttitel, Seite x von y, Nummer (hervorgehoben), Datum, Bauvorhaben über die volle Breite
-            "Erstellt am 15.12.2026", "Umfang vollständig",
+            $"Erstellt am {day(0)}", "Umfang vollständig",
             $"Bauakte Seite 1 von {document.NumberOfPages} Bauvorhaben-Nr. {bauakte.Number} Datum {day(0)} Bauvorhaben MFH Am Sonnenhang Steckbrief",
             // Steckbrief (zweispaltig: Bezeichnung, Wert)
             // Steckbrief: zuerst die Wichtigsten Angaben (Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung)
