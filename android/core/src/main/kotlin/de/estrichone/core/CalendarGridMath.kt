@@ -70,11 +70,15 @@ object CalendarGridMath {
         return if (result == base) null else result
     }
 
-    /** Erste sichtbare Stunde: eine Stunde vor jetzt, wenn heute im Zeitraum liegt, sonst 7 Uhr. */
+    /**
+     * Erste sichtbare Stunde: ohne heute im Zeitraum 7 Uhr. Mit heute ab 7 Uhr (früh am Morgen eine Stunde vor jetzt), aber spät
+     * genug, dass die Jetzt-Linie mit zwei Stunden Abstand zum unteren Rand sichtbar bleibt ([visibleHours] Stunden passen).
+     */
     fun startHour(days: List<LocalDate>, now: LocalDateTime, visibleHours: Int = 8): Int {
         if (now.toLocalDate() !in days) return 7
-        val latest = (24 - visibleHours.coerceIn(1, 24)).coerceAtLeast(0)
-        return (now.hour - 1).coerceIn(0, latest)
+        val visible = visibleHours.coerceIn(1, 24)
+        val preferred = maxOf(minOf(7, now.hour - 1), now.hour - visible + 2)
+        return preferred.coerceIn(0, 24 - visible)
     }
 
     /** Kompakte Darstellung (Telefon hochkant, Woche): schmale Tagesspalten (dp). */

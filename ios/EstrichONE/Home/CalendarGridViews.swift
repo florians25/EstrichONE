@@ -598,10 +598,10 @@ struct CalendarTimeGrid: View {
                     }
                     .accessibilityIdentifier("calendarTimeGrid")
                     // Heute sichtbar: eine Stunde vor jetzt, sonst ab 7 Uhr. Erst nach dem ersten Layout, sonst bleibt es bei 0 Uhr.
-                    .onAppear { proxy.scrollTo(startHour(geometry.size.height), anchor: .top) }
+                    .onAppear { proxy.scrollTo(startHour(geometry.size.height - headerHeight(metrics)), anchor: .top) }
                     .task {
                         try? await Task.sleep(for: .milliseconds(50))
-                        proxy.scrollTo(startHour(geometry.size.height), anchor: .top)
+                        proxy.scrollTo(startHour(geometry.size.height - headerHeight(metrics)), anchor: .top)
                     }
                 }
                 .simultaneousGesture(zoom)
