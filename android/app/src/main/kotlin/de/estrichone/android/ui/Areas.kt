@@ -487,12 +487,15 @@ private fun DiaryArea(id: String) {
     var printing by remember { mutableStateOf(false) }
     val entries by session.local(id) { session.service.diary(id) }
     val form = remember(id) { session.service.diaryForm((session.service.bauakte(id)?.project?.get("objectType") as? JsonPrimitive)?.content) }
+    val tablet = isTabletLayout()
     ScreenScaffold(AreaKind.Diary.title, actions = {
         if (entries.isNotEmpty()) TextButton(onClick = { printing = true }, modifier = Modifier.testTag("diaryPrint")) { Text("Bericht") }
     }, floating = { AddButton("Eintrag") { adding = true } }) { padding ->
         LazyColumn(contentPadding = padding.content(), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.readable()) {
             if (entries.isEmpty()) item { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, "Noch kein Bautagebuch", "Ein Tagesbericht je Einsatz: was gemacht wurde, was noch zu tun ist, Fotos.") }
-            items(entries, key = { it.id }) { entry ->
+            // Tablet: Tagesberichte als Liste mit Spalten, Antippen klappt den Bericht auf (TabletStart.kt).
+            if (tablet && entries.isNotEmpty()) item(key = "reportTable") { DiaryReportTable(id, entries, form) }
+            else items(entries, key = { it.id }) { entry ->
                 SectionCard(padding = PaddingValues(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.day?.let { Dates.long(it) } ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

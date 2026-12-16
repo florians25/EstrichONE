@@ -36,6 +36,12 @@ Schaltflächen in `Buttons.swift` (`EstrichButtonStyle` primär/sekundär/terti�
 `ChoiceButton`), Bausteine in `Components.swift` (Karte, Zeilen, Kennzahl, Kapsel, Hinweis, Leerzustand) und
 `Feedback.swift` (Platzhalter beim Laden, Fortschritt, Bestätigung). Neue Bildschirme verwenden nur diese Bausteine.
 
+**iPad: Startkacheln und Tagesberichte als Liste:** Oben auf „Heute“ stehen große Kacheln für die Hauptbereiche
+(`Home/StartTilesView.swift`, Auswahl nach Modulen und Rechten in `StartTile`), darunter wie gewohnt der heutige Einsatz.
+Im Bautagebuch der Bauakte zeigt das iPad die Tagesberichte als Liste mit Datum, Erfasst von, Fotos und Videos, Noch zu tun
+und Status; Antippen klappt den Bericht darunter auf (`SiteRecords/DiaryReportTable.swift`, Logik in `DiaryReportList`,
+getestet in `TabletStartTests`). Das iPhone bleibt unverändert.
+
 ## Demomodus und Hinweise für die App-Prüfung (App Review)
 
 Auf dem Startbildschirm führt **„Demo ausprobieren – ohne Server“** ohne Eingaben in eine voll bedienbare App mit

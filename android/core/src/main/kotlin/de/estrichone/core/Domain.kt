@@ -318,6 +318,8 @@ data class DiaryEntry(val entity: LocalEntity) {
     private val d = entity.data
     val id: String get() = entity.id
     val bauakteId: String? = d.str("bauakteId")?.lowercase()
+    /** Wer den Bericht erfasst hat (Spalte „Erfasst von“ auf dem Tablet). */
+    val authorUserId: String? = d.str("authorUserId")?.lowercase()
     val day: LocalDate? = ApiDate.day(d.str("day"))
     val text: String = d.str("text") ?: ""
     val weather: DiaryWeather? = DiaryWeather.entries.firstOrNull { it.raw == d.str("weather") || (it == DiaryWeather.Rain && d.str("weather") == "rainy") }

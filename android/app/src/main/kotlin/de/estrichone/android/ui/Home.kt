@@ -164,6 +164,7 @@ fun HomeScreen() {
 
     // Kalender direkt in der Kopfzeile (ein Tipp vom Start); die Tab-Leiste ist mit fünf Bereichen voll.
     val showsCalendar = modules.isOn(AppModules.CALENDAR) && ("calendar.read" in permissions || "planning.read" in permissions)
+    val tablet = isTabletLayout()
     ScreenScaffold("Heute", root = true, subtitle = Dates.long(today), actions = {
         SyncAction()
         if (showsCalendar) IconButton(onClick = { nav.push(Route.Calendar()) }) { Icon(Icons.Outlined.CalendarMonth, "Kalender") }
@@ -185,6 +186,8 @@ fun HomeScreen() {
                 TransferLine(modifier = Modifier.padding(bottom = Space.s))
                 TeamsRolloutCard()
             }
+            // Tablet: große Kacheln für die Hauptbereiche (TabletStart.kt), darunter „Heute“ wie gewohnt.
+            if (tablet) item(key = "start") { StartTiles() }
             item(key = "notices") { NoticeSummary(session) }
             if (planner) item(key = "dispatch") { DispatchTodayRow(status.outcome) }
             if (planning) {
