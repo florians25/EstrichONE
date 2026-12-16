@@ -110,7 +110,7 @@ object CalendarPaging {
         val items = LinkedHashMap<String, CalendarOverlayItem>()
         val holidays = sortedMapOf<String, CalendarHoliday>()
         for (snapshot in snapshots.sortedBy { it.loadedAt }) {
-            snapshot.events.forEach { events["${it.eventId.lowercase()}|${it.occurrenceDate ?: it.start}"] = it }
+            snapshot.events.forEach { events["${it.eventId.lowercase()}|${it.occurrenceDate.orEmpty()}"] = it }
             snapshot.overlay?.items?.forEach { items["${it.layer}|${it.id.lowercase()}|${it.day}"] = it }
             snapshot.overlay?.holidays?.forEach { holidays[it.date] = it }
         }

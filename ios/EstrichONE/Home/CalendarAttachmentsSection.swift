@@ -62,7 +62,7 @@ struct CalendarAttachmentsSection: View {
     private func load() async {
         let agenda = model.active?.sync.map { CalendarAgenda(store: $0.store) }
         let detail = await agenda?.detail(eventId, using: model.active?.client)
-        attachments = detail?.attachments ?? []
+        attachments = CalendarSelection.attachments(detail?.attachments)
         loaded = true
     }
 

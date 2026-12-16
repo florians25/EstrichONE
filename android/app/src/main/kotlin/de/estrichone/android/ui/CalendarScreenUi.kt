@@ -125,6 +125,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import de.estrichone.core.CalendarAgenda
 import de.estrichone.core.CalendarDayLayout
+import de.estrichone.core.CalendarGridMath
+import de.estrichone.core.uniqueEntries
+import de.estrichone.core.visibleBars
 import de.estrichone.core.CalendarDraftException
 import de.estrichone.core.CalendarEditScope
 import de.estrichone.core.CalendarEntry
@@ -150,7 +153,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 private val monthYear = DateTimeFormatter.ofPattern("LLLL yyyy", Dates.german)
 private val monthName = DateTimeFormatter.ofPattern("LLLL", Dates.german)
@@ -225,7 +227,7 @@ fun CalendarScreen(scene: String? = null) {
         mode = value
         if (scene == null) prefs.edit().putString("mode", value.name).apply()
     }
-    var hourHeight by remember { mutableFloatStateOf(prefs.getFloat("hourHeight", 56f)) }
+    var hourHeight by remember { mutableFloatStateOf(CalendarGridMath.clampedHourHeight(prefs.getFloat("hourHeight", CalendarGridMath.DEFAULT_HOUR_HEIGHT))) }
 
     var anchor by remember { mutableStateOf(today) }
     var selectedDay by remember { mutableStateOf(today) }
@@ -332,7 +334,8 @@ fun CalendarScreen(scene: String? = null) {
             val known = merged.entries().mapNotNull { it.overlay?.id?.lowercase() }.toSet()
             val offline = planned.filter { it.error == null }.mapNotNull { (it.change as? PlanChange.StaffNew)?.takeIf { c -> c.id.lowercase() !in known } }
                 .mapNotNull { CalendarPlanned.entry(it) }
-            val entries = (merged.entries() + offline).map { entry ->
+            // Jede Kennung nur einmal: doppelte Schlüssel lassen die Listen abstürzen.
+            val entries = (merged.entries() + offline).uniqueEntries().map { entry ->
                 val withPending = if (entry.occurrence?.eventId?.lowercase()?.let { id -> id in pendingIds } == true) entry.copy(pending = true) else entry
                 overrides[entry.id]?.let { (start, end) -> withPending.copy(start = start, end = end) } ?: withPending
             }
@@ -988,8 +991,7 @@ private fun CalendarMonthGrid(month: LocalDate, selected: LocalDate?, entries: L
                     val weekEntries = entries.filter { entry -> week.any { entry.touches(it) } }
                     val bars = CalendarDayLayout.bars(weekEntries, week)
                     val byId = weekEntries.associateBy { it.id }
-                    val overflowing = week.indices.map { index -> bars.any { it.first <= index && it.last >= index && it.lane >= capacity } }
-                    val visible = bars.filter { bar -> bar.lane < capacity - 1 || (bar.lane == capacity - 1 && (bar.first..bar.last).none { overflowing[it] }) }
+                    val (visible, hiddenCounts) = CalendarDayLayout.visibleBars(bars, week.size, capacity)
                     Box(Modifier.fillMaxWidth().height(cellHeight)) {
                         Row(Modifier.fillMaxSize()) {
                             week.forEach { day ->
@@ -1019,7 +1021,7 @@ private fun CalendarMonthGrid(month: LocalDate, selected: LocalDate?, entries: L
                                 .width(column * (bar.last - bar.first + 1) - 2.dp).height(lane - 2.dp)) { onOpen(entry) }
                         }
                         week.forEachIndexed { index, day ->
-                            val hidden = bars.count { it.first <= index && it.last >= index } - visible.count { it.first <= index && it.last >= index }
+                            val hidden = hiddenCounts.getOrElse(index) { 0 }
                             if (hidden > 0) {
                                 Text("+$hidden", fontSize = 11.sp, lineHeight = 14.sp, color = tones.textSecondary, fontWeight = FontWeight.SemiBold,
                                     textAlign = TextAlign.Center, maxLines = 1,
@@ -1065,7 +1067,7 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     LaunchedEffect(Unit) {
-        val startHour = if (daysOf(grid.currentPage).contains(today)) (Live.clock().hour - 1).coerceIn(0, 16) else 7
+        val startHour = CalendarGridMath.startHour(daysOf(grid.currentPage), Live.clock())
         scroll.scrollTo(with(density) { (hour * startHour).roundToPx() })
     }
     var lifted by remember { mutableStateOf<String?>(null) }
@@ -1101,7 +1103,7 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
                         if (event.changes.size >= 2) {
                             val factor = event.calculateZoom()
                             if (factor != 1f) {
-                                zoom = (zoom * factor).coerceIn(32f, 120f)
+                                zoom = CalendarGridMath.zoomed(zoom, factor)
                                 onHourHeight(zoom)
                                 event.changes.forEach { it.consume() }
                             }
@@ -1138,8 +1140,7 @@ private fun CalendarBannerRow(days: List<LocalDate>, header: List<CalendarEntry>
     if (header.isEmpty()) return
     val bars = CalendarDayLayout.bars(header, days)
     val byId = header.associateBy { it.id }
-    val overflowing = days.indices.map { index -> bars.any { it.first <= index && it.last >= index && it.lane >= BannerLaneLimit } }
-    val visible = bars.filter { bar -> bar.lane < BannerLaneLimit - 1 || (bar.lane == BannerLaneLimit - 1 && (bar.first..bar.last).none { overflowing[it] }) }
+    val (visible, hiddenCounts) = CalendarDayLayout.visibleBars(bars, days.size, BannerLaneLimit)
     val lanes = minOf(BannerLaneLimit, (bars.maxOfOrNull { it.lane } ?: 0) + 1)
     BoxWithConstraints(Modifier.fillMaxWidth().height(BannerLane * lanes + 4.dp)) {
         val column = maxWidth / days.size
@@ -1149,7 +1150,7 @@ private fun CalendarBannerRow(days: List<LocalDate>, header: List<CalendarEntry>
                 .height(BannerLane - 3.dp)) { onOpen(entry) }
         }
         days.forEachIndexed { index, day ->
-            val hidden = bars.count { it.first <= index && it.last >= index } - visible.count { it.first <= index && it.last >= index }
+            val hidden = hiddenCounts.getOrElse(index) { 0 }
             if (hidden > 0) {
                 Text("+$hidden", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary, textAlign = TextAlign.Center,
                     modifier = Modifier.offset(x = column * index, y = BannerLane * (BannerLaneLimit - 1)).width(column).height(BannerLane - 3.dp)
@@ -1173,7 +1174,7 @@ private fun CalendarGridPage(days: List<LocalDate>, entries: List<CalendarEntry>
     var active by remember { mutableStateOf<String?>(null) }
     var resize by remember { mutableFloatStateOf(0f) }
     var placeholderDelta by remember { mutableFloatStateOf(0f) }
-    fun snapped(px: Float): Int = ((px / hourPx * 60f) / SnapMinutes).roundToInt() * SnapMinutes
+    fun snapped(px: Float): Int = CalendarGridMath.snapped(px, hourPx, SnapMinutes)
 
     BoxWithConstraints(Modifier.fillMaxSize().padding(end = Space.s)) {
         val columnWidth = maxWidth / days.size
@@ -1191,13 +1192,13 @@ private fun CalendarGridPage(days: List<LocalDate>, entries: List<CalendarEntry>
                                 if (active != null) {
                                     active = null
                                 } else {
-                                    val minutes = (offset.y / hourPx * 60).toInt()
+                                    val minutes = CalendarGridMath.minuteAt(offset.y, hourPx)
                                     onCreate(day.atStartOfDay().plusMinutes((minutes / 30 * 30).toLong()))
                                 }
                             },
                             onLongPress = { offset ->
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                val minutes = (offset.y / hourPx * 60).toInt()
+                                val minutes = CalendarGridMath.minuteAt(offset.y, hourPx)
                                 onCreate(day.atStartOfDay().plusMinutes((minutes / 30 * 30).toLong()))
                             },
                         )
@@ -1219,7 +1220,7 @@ private fun CalendarGridPage(days: List<LocalDate>, entries: List<CalendarEntry>
                         val isLifted = lifted == entry.id
                         val isActive = active == entry.id
                         val minuteShift = if (isLifted) snapped(delta.y) else 0
-                        val dayShift = if (isLifted) (delta.x / columnPx).roundToInt().coerceIn(-index, days.size - 1 - index) else 0
+                        val dayShift = if (isLifted) CalendarGridMath.dayShift(delta.x, columnPx, index, days.size) else 0
                         val extra = if (isActive) hour * (snapped(resize) / 60f) else 0.dp
                         val height = maxOf(18.dp, baseHeight + extra)
                         Box(Modifier.offset(x = width * placement.leadingFraction + columnWidth * dayShift, y = top + hour * (minuteShift / 60f))
@@ -1243,15 +1244,12 @@ private fun CalendarGridPage(days: List<LocalDate>, entries: List<CalendarEntry>
                                     },
                                     onDragEnd = {
                                         val minutes = snapped(delta.y)
-                                        val dayChange = (delta.x / columnPx).roundToInt().coerceIn(-index, days.size - 1 - index)
+                                        val dayChange = CalendarGridMath.dayShift(delta.x, columnPx, index, days.size)
                                         lifted = null
                                         delta = Offset.Zero
                                         active = entry.id
                                         onLift(null)
-                                        if (minutes != 0 || dayChange != 0) {
-                                            val shift = minutes.toLong() + dayChange * 24L * 60L
-                                            onMove(entry, entry.start.plusMinutes(shift), entry.end.plusMinutes(shift))
-                                        }
+                                        CalendarGridMath.shifted(entry.start, entry.end, dayChange, minutes)?.let { (start, end) -> onMove(entry, start, end) }
                                     },
                                     onDragCancel = {
                                         lifted = null
@@ -1284,8 +1282,7 @@ private fun CalendarGridPage(days: List<LocalDate>, entries: List<CalendarEntry>
                                             onDragEnd = {
                                                 val change = snapped(resize)
                                                 resize = 0f
-                                                val end = entry.end.plusMinutes(change.toLong())
-                                                if (change != 0 && ChronoUnit.MINUTES.between(entry.start, end) >= SnapMinutes) onMove(entry, entry.start, end)
+                                                CalendarGridMath.resizedEnd(entry.start, entry.end, change, SnapMinutes)?.let { end -> onMove(entry, entry.start, end) }
                                             },
                                             onDragCancel = { resize = 0f },
                                         ) { change, amount ->

@@ -43,7 +43,7 @@ public struct CalendarAgenda: Sendable {
                 if item.layer == "planning", filter.hasPrefix("crew:"), item.crewId?.key != String(filter.dropFirst(5)).lowercased() { continue }
                 if let entry = CalendarEntry(item, calendar: calendar) { result.append(entry) }
             }
-            return CalendarDayLayout.sortedForDay(result)
+            return CalendarDayLayout.sortedForDay(CalendarEntry.unique(result))
         }
 
         public func entries(on day: Date, calendar: Calendar = .current) -> [CalendarEntry] {
@@ -111,7 +111,7 @@ public struct CalendarAgenda: Sendable {
         var items: [String: CalendarOverlayItem] = [:]
         var holidays: [String: CalendarHoliday] = [:]
         for entry in matching {
-            for event in entry.events { events["\(event.eventId.key)|\(event.occurrenceDate ?? event.start)"] = event }
+            for event in entry.events { events["\(event.eventId.key)|\(event.occurrenceDate ?? "")"] = event }
             for item in entry.overlay?.items ?? [] { items["\(item.layer)|\(item.id.key)|\(item.day)"] = item }
             for holiday in entry.overlay?.holidays ?? [] { holidays[holiday.date] = holiday }
         }

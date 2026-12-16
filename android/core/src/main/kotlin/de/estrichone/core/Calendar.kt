@@ -404,7 +404,7 @@ object CalendarDayLayout {
     private const val MAXIMUM_INDENT = 0.5f
 
     /** Spalten, die in eine Tagesspalte der Breite [width] lesbar passen (mindestens 2: eine Kachel und „+N“). */
-    fun maxColumns(width: Float): Int = (width / MINIMUM_TILE_WIDTH).toInt().coerceIn(2, MAXIMUM_COLUMNS)
+    fun maxColumns(width: Float): Int = if (width.isNaN() || width <= 0f) 2 else (width / MINIMUM_TILE_WIDTH).toInt().coerceIn(2, MAXIMUM_COLUMNS)
 
     /** Textzeilen einer Kachel nach Dauer: unter 45 Minuten eine Zeile („Titel, 9:00“), bis 90 Minuten Titel und Zeit, sonst auch der Ort. */
     fun textLines(minutes: Int): Int = when {
@@ -438,9 +438,9 @@ object CalendarDayLayout {
      */
     fun layout(entries: List<CalendarEntry>, day: LocalDate, maxColumns: Int = Int.MAX_VALUE, indent: Float = CASCADE_INDENT): List<Placement> {
         val dayStart = day.atStartOfDay()
-        val items = entries.filter { it.touches(day) && !it.inHeader }.map { entry ->
-            val start = ChronoUnit.MINUTES.between(dayStart, entry.start).toInt().coerceAtLeast(0)
-            val end = ChronoUnit.MINUTES.between(dayStart, entry.end).toInt().coerceIn(start, 24 * 60)
+        val items = entries.uniqueEntries().filter { it.touches(day) && !it.inHeader }.map { entry ->
+            val start = ChronoUnit.MINUTES.between(dayStart, entry.start).coerceIn(0L, 24L * 60L).toInt()
+            val end = ChronoUnit.MINUTES.between(dayStart, entry.end).coerceIn(start.toLong(), 24L * 60L).toInt()
             Item(entry.id, start, end, minOf(24 * 60, maxOf(end, start + MINIMUM_MINUTES)))
         }.sortedWith(compareBy<Item>({ it.start }, { -it.visualEnd }, { it.id }))
 
@@ -460,13 +460,13 @@ object CalendarDayLayout {
         }
 
         val result = mutableListOf<Placement>()
-        for (group in groups) {
+        for ((groupIndex, group) in groups.withIndex()) {
             val groupWidth = 1f - group.left
             val needed = group.columnEnds.size
             val limit = if (maxColumns == Int.MAX_VALUE) Int.MAX_VALUE else maxOf(2, (maxColumns * groupWidth + 0.01f).toInt())
             // Zu viele nebeneinander: die ersten Spalten bleiben lesbar, der Rest wird je Zeitabschnitt zu „+N“.
             val visibleColumns = if (needed > limit) limit - 1 else needed
-            val columns = if (needed > limit) limit else needed
+            val columns = (if (needed > limit) limit else needed).coerceAtLeast(1)
             val shown = group.members.filter { it.second < visibleColumns }
             val hidden = group.members.filter { it.second >= visibleColumns }.map { it.first }.sortedBy { it.start }
             val moreGroups = mutableListOf<MutableList<Item>>()
@@ -489,7 +489,8 @@ object CalendarDayLayout {
             }
             for ((index, list) in moreGroups.withIndex()) {
                 val (from, to) = moreRanges[index]
-                result += Placement("more:$day:$from", from, to, visibleColumns, columns, 1, group.left + visibleColumns * unit, unit,
+                // Eindeutig je Gruppe und Abschnitt: zwei Kaskaden können zur selben Minute „+N“ zeigen.
+                result += Placement("more:$day:$groupIndex:$index:$from", from, to, visibleColumns, columns, 1, group.left + visibleColumns * unit, unit,
                     group.depth, list.map { it.id })
             }
         }
@@ -573,7 +574,7 @@ data class CalendarSnapshot(
             if (item.layer == "planning" && filter.startsWith("crew:") && item.crewId?.lowercase() != filter.drop(5).lowercase()) continue
             CalendarEntry.of(item)?.let { result += it }
         }
-        return CalendarDayLayout.sortedForDay(result)
+        return CalendarDayLayout.sortedForDay(result.uniqueEntries())
     }
 
     fun holiday(day: LocalDate): String? = overlay?.holidays?.firstOrNull { it.date == day.toString() }?.name
@@ -750,7 +751,8 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
         val items = LinkedHashMap<String, CalendarOverlayItem>()
         val holidays = LinkedHashMap<String, CalendarHoliday>()
         for (entry in matching) {
-            entry.events.forEach { events["${it.eventId}|${it.occurrenceDate ?: it.start}"] = it }
+            // Schlüssel wie die Kennung des Eintrags: ein verschobener Termin steht nur einmal da (nicht alte und neue Zeit).
+            entry.events.forEach { events["${it.eventId.lowercase()}|${it.occurrenceDate.orEmpty()}"] = it }
             entry.overlay?.items?.forEach { items["${it.layer}|${it.id}|${it.day}"] = it }
             entry.overlay?.holidays?.forEach { holidays[it.date] = it }
         }

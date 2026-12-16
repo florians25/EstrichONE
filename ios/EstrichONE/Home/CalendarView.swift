@@ -194,7 +194,9 @@ struct CalendarView: View {
             if loaded { await refresh(relevantPages) }
         }
         .refreshable { await sync() }
-        .sheet(item: $selected, onDismiss: runAfterSheet) { entry in
+        .sheet(item: $selected, onDismiss: runAfterSheet) { chosen in
+            // Aktuelle Fassung nach dem Neuladen (gleiche Kennung bzw. Serie und Datum); fehlt sie, bleibt die gewählte.
+            let entry = CalendarSelection.current(chosen, in: entries)
             NavigationStack {
                 CalendarEntryDetailView(entry: entry, snapshot: snapshot, calendar: calendar,
                                         onEdit: { scope in afterSheet = { Task { await edit(entry, scope: scope) } }; selected = nil },
@@ -208,7 +210,7 @@ struct CalendarView: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .sheet(item: Binding(get: { dayList.map(IdentifiedDay.init) }, set: { dayList = $0?.date })) { day in
+        .sheet(item: Binding(get: { dayList.map(IdentifiedDay.init) }, set: { dayList = $0?.date }), onDismiss: runAfterSheet) { day in
             NavigationStack {
                 CalendarDayListView(day: day.date, entries: entries.filter { $0.touches(day: day.date, calendar: calendar) }, calendar: calendar) { entry in
                     afterSheet = { selected = entry }
@@ -221,9 +223,11 @@ struct CalendarView: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: Binding(get: { quickDraft != nil }, set: { if !$0 { quickDraft = nil } }), onDismiss: runAfterSheet) {
-            if let draft = Binding($quickDraft) {
+            // Keine erzwungen entpackte Bindung: Beim Schließen (Sichern, Weitere Optionen) ist der Entwurf schon leer, während
+            // Felder des Blatts ihn noch lesen. Dann gilt der zuletzt gezeigte Stand statt eines Absturzes.
+            if let shown = quickDraft {
                 NavigationStack {
-                    CalendarQuickCreateView(draft: draft, calendars: snapshot?.writableCalendars ?? []) { value in
+                    CalendarQuickCreateView(draft: Binding(get: { quickDraft ?? shown }, set: { value in if quickDraft != nil { quickDraft = value } }), calendars: snapshot?.writableCalendars ?? []) { value in
                         Task { await save(value) }
                     } moreOptions: { value in
                         afterSheet = { editor = CalendarEditorRequest(draft: value, isNew: true) }
@@ -350,6 +354,8 @@ struct CalendarView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .foregroundStyle(Theme.textPrimary)
+                    // Volle Breite für den Monat: in der Navigationsleiste sonst links abgeschnitten.
+                    .fixedSize(horizontal: sizeClass != .regular, vertical: false)
                 if !showsSidebar {
                     Image(systemName: "chevron.down")
                         .font(.caption.weight(.bold))
@@ -477,7 +483,7 @@ struct CalendarView: View {
             switch mode {
             case .agenda:
                 CalendarAgendaList(rows: feedRows, snapshot: snapshot, calendar: calendar, jump: agendaJump) { entry in
-                    selected = entry
+                    open(entry)
                 } reachedStart: {
                     Task { await extendAgenda(by: -1) }
                 } reachedEnd: {
@@ -491,14 +497,14 @@ struct CalendarView: View {
                 CalendarTimeGrid(days: visibleDays, step: mode == .week ? 7 : visibleDays.count, entries: entries, snapshot: snapshot,
                                  calendar: calendar, hourHeight: $hourHeight, pagerOffset: $pagerOffset, placeholder: placeholder,
                                  canMove: canMove) { entry in
-                    selected = entry
+                    open(entry)
                 } create: { start in
                     newEvent(at: start)
                 } openDay: { day in
                     focus = day
                     setMode(.day)
                 } showMore: { day in
-                    dayList = day
+                    showDay(day)
                 } page: { direction in
                     commitMove(direction)
                 } move: { entry, start, end in
@@ -512,6 +518,30 @@ struct CalendarView: View {
                 }
             }
         }
+    }
+
+    /// Termin antippen: Detail öffnen. Ist das Blatt „Neuer Termin“ offen (das Raster bleibt dahinter bedienbar), schließt es
+    /// zuerst; zwei Blätter gleichzeitig lassen sich nicht zeigen. Ein zweites Antippen, während das Detail erscheint, bleibt ohne Wirkung.
+    private func open(_ entry: CalendarEntry) {
+        let current = CalendarSelection.current(entry, in: entries)
+        if quickDraft != nil {
+            afterSheet = { selected = current }
+            quickDraft = nil
+            return
+        }
+        guard selected == nil, dayList == nil, editor == nil else { return }
+        selected = current
+    }
+
+    /// „+N“: alle Termine des Tages (wie beim Antippen erst das Blatt „Neuer Termin“ schließen).
+    private func showDay(_ day: Date) {
+        if quickDraft != nil {
+            afterSheet = { dayList = day }
+            quickDraft = nil
+            return
+        }
+        guard selected == nil, dayList == nil else { return }
+        dayList = day
     }
 
     /// Platzhalter des neuen Termins im Zeitraster (nur mit Uhrzeit).
@@ -534,7 +564,7 @@ struct CalendarView: View {
                     let month = CalendarPaging.shift(focus, by: offset, calendar: calendar)
                     CalendarMonthGrid(month: month, entries: entries, snapshot: snapshot, calendar: calendar,
                                       selectedDay: offset == 0 ? selectedDay : nil) { entry in
-                        selected = entry
+                        open(entry)
                     } openDay: { day in
                         withAnimation(.snappy) { selectedDay = day }
                     }
@@ -545,7 +575,7 @@ struct CalendarView: View {
                 Divider()
                 CalendarDayAgenda(day: selectedDay, entries: entries.filter { $0.touches(day: selectedDay, calendar: calendar) },
                                   snapshot: snapshot, calendar: calendar) { entry in
-                    selected = entry
+                    open(entry)
                 } openDay: {
                     focus = selectedDay
                     setMode(.day)
@@ -750,6 +780,8 @@ struct CalendarView: View {
                 item.pending = true
                 list.append(item)
             }
+            // Jede Kennung nur einmal: doppelte bringen Listen und Raster zum Absturz.
+            list = CalendarEntry.unique(list)
             let rows = span.map { CalendarAgendaFeed.rows(list, from: $0.from, to: $0.to, today: today, calendar: calendar) } ?? []
             let marked = Set(list.map { calendar.startOfDay(for: $0.start) })
             return CalendarBuild(snapshot: merged, entries: list, rows: rows, marked: marked)
@@ -933,7 +965,7 @@ struct CalendarView: View {
         pick(entry.start)
         Task {
             try? await Task.sleep(for: .milliseconds(450))
-            selected = entry
+            open(entry)
         }
     }
 
