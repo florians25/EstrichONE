@@ -156,9 +156,6 @@ für das Mobilfunknetz verkleinert (längste Kante 2560 Pixel). Ausgelöst wird 
 dafür die Bauakte des laufenden bzw. nächsten Einsatzes von heute. Ohne Einsatz wählen Sie die Baustelle. Langes Drücken
 auf einen Einsatz oder eine Baustelle in den Listen bietet Route, Foto, Bautagebuch und Mangel.
 
-**Angekommen und Fertig.** Am Einsatz von heute merkt **Angekommen** die Uhrzeit, **Fertig** ebenso und öffnet das
-Bautagebuch mit Beginn, Ende und einem Textvorschlag. Die Uhrzeiten bleiben auf dem Gerät, bis Sie den Eintrag speichern.
-
 **Bautagebuch erweitert.** Der Eintrag folgt dem Formular **Bautagebuch** der Stammdaten wie auf dem iPhone:
 Personal aus der Einsatzplanung mit Stunden (änderbar, **Person** ergänzt), Geräte als Chips, Leistungen durch
 Antippen der Räume, Behinderungen mit **Behinderungsanzeige gestellt**, eigene Baustellenwerte

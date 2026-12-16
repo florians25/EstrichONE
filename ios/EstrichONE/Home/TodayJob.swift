@@ -350,16 +350,14 @@ private enum SiteSupply {
     }
 }
 
-/// Zeilen unter dem laufenden bzw. nächsten Einsatz, bewusst knapp: Schnellaktionen (Route, Anrufen, Chat, Mehr), Ankunft und
-/// Abschluss sowie Hinweise der Disposition. Besetzung, Leistung, Ansprechpartner, Zugang und Baustellenbedingungen stehen in
+/// Zeilen unter dem laufenden bzw. nächsten Einsatz, bewusst knapp: Schnellaktionen (Route, Anrufen, Chat, Mehr) und
+/// Hinweise der Disposition (keine Zeiterfassung, kein Abschluss des Einsatzes). Besetzung, Leistung, Ansprechpartner, Zugang und Baustellenbedingungen stehen in
 /// der Bauakte (ein Tipp auf den Einsatz).
 struct TodayJobDetails: View {
     let job: TodayJob
     /// Bauakte liegt auf dem Gerät (sonst nur Öffnen, das lädt sie nach).
     var canCapture = true
     var chatAvailable = true
-    /// Heute festgehaltene Ankunft und Abschluss; `nil` blendet die beiden Schaltflächen aus (z. B. ohne Bautagebuch).
-    var visit: SiteVisit?
     var requestsMaterial = false
     /// Neuester Tagesbericht der Baustelle mit „Noch zu tun“ (Übergabe an diesen Einsatz).
     var openTasks: DiaryEntry?
@@ -368,7 +366,6 @@ struct TodayJobDetails: View {
 
     var body: some View {
         actions
-        if let visit { visitRow(visit) }
         ForEach(job.warnings, id: \.self) { warning in
             Label(warning, systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline)
@@ -451,31 +448,6 @@ struct TodayJobDetails: View {
                 .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, minHeight: 44)
-    }
-
-    /// „Angekommen“ und „Fertig“ mit Uhrzeit; nach dem Festhalten mit Haken und Uhrzeit.
-    private func visitRow(_ visit: SiteVisit) -> some View {
-        HStack(spacing: Space.s) {
-            Button { perform(.arrived) } label: {
-                Label(visit.arrivedAt.map { "Angekommen \(SiteVisitLog.clock($0))" } ?? "Angekommen",
-                      systemImage: visit.arrivedAt == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .accessibilityIdentifier("todayJobArrived")
-            Button { perform(.finished) } label: {
-                Label(visit.finishedAt.map { "Fertig \(SiteVisitLog.clock($0))" } ?? "Fertig",
-                      systemImage: visit.finishedAt == nil ? "flag.checkered" : "checkmark.circle.fill")
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .accessibilityIdentifier("todayJobFinished")
-        }
-        .buttonStyle(.bordered)
-        .font(.subheadline.weight(.medium))
-        .padding(.vertical, 2)
     }
 }
 

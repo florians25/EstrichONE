@@ -80,11 +80,8 @@ Direkt unter dem Einsatz liegen vier gleich breite Schaltflächen, gut mit Hands
 | **Chat** | öffnet den Chat der Baustelle im Tab **Chat** (sonst die Liste) |
 | **Mehr** | **Foto aufnehmen**, **Bautagebuch-Eintrag**, **Mangel melden**, **Material anfordern** und **Bauakte öffnen** |
 
-**Angekommen** und **Fertig** liegen direkt darunter. Tippen Sie bei der Ankunft auf **Angekommen** und bestätigen Sie
-**Im Bautagebuch festhalten**: Die App legt den Eintrag „Angekommen um 07:42 Uhr.“ im Bautagebuch der Baustelle an, und
-die Schaltfläche zeigt danach die Uhrzeit. **Fertig** hält den Abschluss fest und schreibt die Dauer vor Ort dazu
-(„Fertig um 15:10 Uhr. Dauer vor Ort: 7 Std. 28 Min.“). Beides funktioniert ohne Netz. Die beiden Schaltflächen
-erscheinen, wenn das Bautagebuch in Ihrem Betrieb eingeschaltet ist.
+Eine Zeiterfassung am Einsatz gibt es hier nicht: Was gemacht wurde, halten Sie im **Tagesbericht** fest (über **Mehr**
+oder in der Bauakte).
 
 **Material anfordern** öffnet den Materialbedarf der Baustelle im Vollbild (Kapitel 4, Abschnitt „Materialbedarf“); für
 eine andere Baustelle wählen Sie oben rechts **Weitere Aktionen** → **Material anfordern** und dann die Baustelle.

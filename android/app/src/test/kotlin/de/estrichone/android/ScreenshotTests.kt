@@ -747,16 +747,6 @@ abstract class ScreenshotBase(private val device: String, private val appearance
         }
     }
 
-    /** Heute: am laufenden Einsatz ist die Ankunft gemerkt, „Fertig“ schließt ab. */
-    @Test
-    fun heuteAngekommen() = scene("heute-angekommen", Tab.Today, { model ->
-        val session = model.session.value!!
-        val today = java.time.LocalDate.now(de.estrichone.core.Dates.zone).toString()
-        kotlinx.coroutines.runBlocking { session.weekPlan() }?.assignments.orEmpty().filter { it.day == today }.forEach {
-            de.estrichone.core.SiteVisit.save(session.store.backend, it.id, it.day, de.estrichone.core.SiteVisit(arrived = "07:05"))
-        }
-    }) { emptyList() }
-
     @Test
     fun benachrichtigungen() = inbox("benachrichtigungen")
 

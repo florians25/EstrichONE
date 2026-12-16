@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import de.estrichone.core.DiaryJournal
-import de.estrichone.core.SiteVisit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +58,6 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.MoreVert
@@ -413,10 +411,6 @@ fun TodayJobCard(
     }
     val open: () -> Unit = { nav.open(de.estrichone.core.NotificationRoute.Bauakte(job.bauakteId)) }
     val running = phase == TodayGlance.Phase.Running
-    // Ankunft und Abschluss dieses Einsatzes (Uhrzeiten auf dem Gerät, Vorschlag für das Bautagebuch).
-    var visit by remember(job.id, job.day) { mutableStateOf(SiteVisit.load(session.store.backend, job.id, job.day)) }
-    val setVisit: (SiteVisit) -> Unit = { next -> visit = next; SiteVisit.save(session.store.backend, job.id, job.day, next) }
-    val isToday = job.day == LocalDate.now(Dates.zone).toString()
     val border = if (running) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(16.dp)) else Modifier
     SectionCard(border, padding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -440,10 +434,6 @@ fun TodayJobCard(
                     if (SiteTask.Material.isAvailable(modules, permissions)) {
                         DropdownMenuItem(text = { Text(SiteTask.Material.title) }, leadingIcon = { Icon(SiteTask.Material.icon, null) },
                             onClick = { menu = false; nav.captureIn(job.bauakteId, SiteTask.Material) })
-                    }
-                    if (visit.arrived != null) {
-                        DropdownMenuItem(text = { Text("Ankunft zurücksetzen") }, leadingIcon = { Icon(Icons.Outlined.Place, null) },
-                            onClick = { menu = false; setVisit(SiteVisit()) })
                     }
                 }
             }
@@ -486,7 +476,6 @@ fun TodayJobCard(
         job.notes?.let { JobLine(Icons.Filled.Info, it, detailLabel = "Hinweis der Disposition") }
         job.warnings.forEach { JobLine(Icons.Filled.Warning, it, color = tones.warning) }
         if (!glance.isEmpty) GlanceChips(glance, Modifier.padding(top = 8.dp, end = 8.dp))
-        if (isToday) VisitActions(job, visit, setVisit, Modifier.padding(top = 12.dp, end = 8.dp))
         HorizontalDivider(Modifier.padding(top = 12.dp, bottom = 4.dp, end = 8.dp), color = tones.separator)
         QuickActionRow(Modifier.padding(end = 8.dp)) {
             QuickAction(Icons.Filled.Directions, "Route", Modifier.weight(1f), enabled = job.bauakteAddress != null) {

@@ -60,7 +60,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Entwürfe für Tagebuch, Mangel, Aufgabe, Notiz, CM-Messung, Erstbegehung, Abnahme | ✅ | `Drafts` im Kern, in der verschlüsselten Datenbank; Unterschriften nur bis zum Neustart |
 | Bildschirm bleibt während Erfassung, Kamera und Kundenansicht an | ✅ | |
 | App-Shortcuts Foto, Tagebuch, Mangel zur Bauakte des laufenden Einsatzes | ✅ | `QuickShortcut` im Kern |
-| Angekommen und Fertig am Einsatz | 🟡 | Uhrzeiten auf dem Gerät, Vorschlag für das Bautagebuch; der Server hat kein Feld dafür |
+| Angekommen und Fertig am Einsatz | entfällt | Bewusst entfernt (iPhone und Android): keine Zeiterfassung und kein Abschluss des Einsatzes auf der Heute-Seite |
 | Kundenansicht: Fotos im Vollbild, Protokoll mit Unterschrift ohne interne Angaben | ✅ | |
 
 ## Mehr

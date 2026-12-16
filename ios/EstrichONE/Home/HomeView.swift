@@ -563,7 +563,7 @@ struct HomeView: View {
                 ForEach(list) { job in
                     jobRow(job)
                     if job.id == focus?.id {
-                        TodayJobDetails(job: job, canCapture: bauakten[job.bauakteId] != nil, chatAvailable: chatAvailable, visit: visit(for: job),
+                        TodayJobDetails(job: job, canCapture: bauakten[job.bauakteId] != nil, chatAvailable: chatAvailable,
                                         requestsMaterial: requestsMaterial, openTasks: openTasks[job.bauakteId]) { action in
                             perform(action, for: job)
                         }
@@ -574,12 +574,6 @@ struct HomeView: View {
             }
             .accessibilityIdentifier("todayAssignments")
         }
-    }
-
-    /// Ankunft und Abschluss werden im Bautagebuch festgehalten: nur mit eingeschaltetem Bautagebuch und Akte auf dem Gerät.
-    private func visit(for job: TodayJob) -> SiteVisit? {
-        guard modules.isOn(AppModules.diary), bauakten[job.bauakteId] != nil else { return nil }
-        return visits[job.bauakteId] ?? SiteVisit(day: CalendarDay.string(.now))
     }
 
     /// Einsatz als Zeile; Tippen öffnet die Bauakte. Wischen nach rechts: Foto, Mangel; nach links: Route, Anrufen.

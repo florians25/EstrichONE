@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Directions
@@ -42,7 +41,6 @@ import androidx.compose.material.icons.outlined.OfflinePin
 import androidx.compose.material.icons.outlined.Downloading
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -50,7 +48,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,7 +71,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.Session
@@ -82,8 +78,6 @@ import de.estrichone.android.support.Links
 import de.estrichone.core.AppModules
 import de.estrichone.core.Dates
 import de.estrichone.core.OfflinePack
-import de.estrichone.core.PlannedJob
-import de.estrichone.core.SiteVisit
 import de.estrichone.core.TransferStatus
 import kotlinx.coroutines.delay
 
@@ -206,52 +200,6 @@ fun OfflineAvailability(bauakteId: String, modifier: Modifier = Modifier) {
             text = { Text(state.detail) },
             confirmButton = { TextButton(onClick = { open = false }) { Text("Schließen") } },
         )
-    }
-}
-
-/**
- * Ankunft und Abschluss am Einsatz: „Angekommen“ merkt die Uhrzeit, „Fertig“ ebenso und schlägt den Eintrag im Bautagebuch
- * mit Beginn und Ende vor. Die Uhrzeiten bleiben auf dem Gerät (der Server hat dafür kein eigenes Feld).
- */
-@Composable
-fun VisitActions(job: PlannedJob, visit: SiteVisit, onChange: (SiteVisit) -> Unit, modifier: Modifier = Modifier) {
-    val session = LocalSession.current
-    val nav = LocalNav.current
-    val model = LocalModel.current
-    val modules by session.modules.collectAsState()
-    val diaryOn = modules.isOn(AppModules.DIARY)
-    fun diary(current: SiteVisit) {
-        nav.captureIn(job.bauakteId, SiteTask.Diary, mapOf(
-            "start" to (current.arrived ?: ""), "end" to (current.finished ?: ""), "text" to current.diaryText(job.activity)))
-    }
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        when {
-            visit.arrived == null -> {
-                OutlinedButton(onClick = {
-                    val next = visit.copy(arrived = SiteVisit.clock(Live.clock()))
-                    onChange(next)
-                    model.message("Ankunft ${next.arrived} Uhr gemerkt.")
-                }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Outlined.Place, null, Modifier.size(18.dp))
-                    Text("Angekommen", Modifier.padding(start = 8.dp))
-                }
-            }
-            visit.finished == null -> {
-                Text(visit.text ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Button(onClick = {
-                    val next = visit.copy(finished = SiteVisit.clock(Live.clock()))
-                    onChange(next)
-                    if (diaryOn) diary(next) else model.message("Abschluss ${next.finished} Uhr gemerkt.")
-                }) {
-                    Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
-                    Text("Fertig", Modifier.padding(start = 8.dp))
-                }
-            }
-            else -> {
-                Text(visit.text ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                if (diaryOn) TextButton(onClick = { diary(visit) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ins Tagebuch") }
-            }
-        }
     }
 }
 
