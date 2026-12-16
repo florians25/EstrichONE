@@ -46,148 +46,180 @@
 		<Text text="{dy>/shownText}" class="eoMuted"/>
 	</FlexBox>
 
-	<FlexBox wrap="Wrap" alignItems="Start" class="eoDiarySplit" renderType="Bare">
-		<Table id="diaryTable" items="{path: 'dy>/shown', templateShareable: false}" mode="SingleSelectMaster" selectionChange=".onSelect"
-			noDataText="Noch kein Tagesbericht. Tagesberichte entstehen in der App vor Ort oder hier über „Tagesbericht erfassen“."
-			popinLayout="GridSmall" growing="true" growingThreshold="50" sticky="ColumnHeaders" class="eoDiaryTable">
-			<layoutData><FlexItemData growFactor="3" baseSize="34rem" minWidth="0"/></layoutData>
-			<columns>
-				<Column width="8.5rem"><Text text="Datum"/></Column>
-				<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Erfasst von"/></Column>
-				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Kolonne und Personal"/></Column>
-				<Column><Text text="Was wurde gemacht"/></Column>
-				<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Noch zu tun"/></Column>
-				<Column width="5.5rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true"><Text text="Fotos und Videos"/></Column>
-				<Column width="9rem"><Text text="Status"/></Column>
-			</columns>
-			<items>
-				<ColumnListItem type="Active" press=".onSelect" highlight="{= ${dy>status} === 'review' ? 'Warning' : 'None' }">
-					<VBox renderType="Bare">
-						<Text text="{path: 'dy>day', formatter: 'fmt.weekdayDate'}" class="eoTabular"/>
-						<ObjectStatus text="{dy>hindranceText}" state="Warning" icon="sap-icon://warning2" visible="{= !!${dy>hindranceText} }"/>
-					</VBox>
-					<Text text="{dy>authorName}"/>
-					<Text text="{dy>crewText}"/>
-					<Text text="{dy>textShort}" maxLines="3"/>
-					<Text text="{dy>openShort}" maxLines="3"/>
-					<Text text="{= ${dy>mediaCount} > 0 ? ${dy>mediaCount} : '' }"/>
-					<ObjectStatus text="{dy>statusText}" state="{dy>statusState}" icon="{dy>statusIcon}"/>
-				</ColumnListItem>
-			</items>
-		</Table>
-
-		<!-- Seitenbereich: alle Angaben des gewählten Tages -->
-		<VBox id="diaryDetail" visible="{= !!${dy>/detail} }" class="eoDiaryDetail" renderType="Bare">
-			<layoutData><FlexItemData growFactor="2" baseSize="26rem" minWidth="0"/></layoutData>
-			<OverflowToolbar style="Clear">
-				<Title id="diaryDetailTitle" text="{path: 'dy>/detail/day', formatter: 'fmt.longDay'}" level="H3"/>
-				<ToolbarSpacer/>
-				<Button id="diaryDetailClose" icon="sap-icon://decline" type="Transparent" tooltip="Tag schließen" press=".onCloseDetail"/>
-			</OverflowToolbar>
-			<HBox wrap="Wrap" renderType="Bare" class="eoEntryRow">
-				<ObjectStatus id="diaryDetailStatus" text="{dy>/detail/statusText}" state="{dy>/detail/statusState}" icon="{dy>/detail/statusIcon}" inverted="true"/>
-				<ObjectStatus text="Behinderungsanzeige" state="Error" icon="sap-icon://warning2" visible="{= ${dy>/detail/hindranceNotice} === true }"/>
-			</HBox>
-			<FlexBox wrap="Wrap" alignItems="Center" renderType="Bare" class="sapUiTinyMarginTop eoWrapBar">
-				<Button id="diaryCompleteButton" text="Ergänzen" icon="sap-icon://edit" type="Emphasized" press=".onComplete" visible="{dy>/detail/canComplete}"
-					tooltip="Personal, Leistungen, Behinderungen und weitere Angaben ergänzen"/>
-				<Button id="diaryEditButton" text="Texte bearbeiten" icon="sap-icon://edit-outside" press=".onEdit" visible="{dy>/detail/own}"/>
-				<Button id="diaryReviewButton" text="{= ${dy>/detail/reviewedAt} ? 'Prüfvermerk aufheben' : 'Als geprüft markieren' }"
-					icon="{= ${dy>/detail/reviewedAt} ? 'sap-icon://undo' : 'sap-icon://accept' }" press=".onReview" visible="{dy>/detail/canReview}"/>
-				<Button id="diaryDayPdf" text="PDF" icon="sap-icon://pdf-attachment" press=".onDayPdf" tooltip="Bautagebuch dieses Tages als PDF"/>
-				<Button text="Löschen" icon="sap-icon://delete" type="Transparent" press=".onDelete" visible="{dy>/detail/own}"/>
-			</FlexBox>
-
-			<grid:CSSGrid gridTemplateColumns="repeat(auto-fit, minmax(min(100%, 10rem), 1fr))" gridGap="0.5rem 1.25rem" class="sapUiSmallMarginTopBottom">
-				<VBox renderType="Bare"><Label text="Erfasst von"/><Text text="{dy>/detail/authorName}"/></VBox>
-				<VBox renderType="Bare"><Label text="Erfasst am"/><Text text="{dy>/detail/createdText}"/></VBox>
-				<VBox renderType="Bare" visible="{= !!${dy>/detail/editedText} }"><Label text="Ergänzt"/><Text text="{dy>/detail/editedText}"/></VBox>
-				<VBox renderType="Bare" visible="{= !!${dy>/detail/reviewedText} }"><Label text="Geprüft"/><Text text="{dy>/detail/reviewedText}"/></VBox>
-				<VBox renderType="Bare" visible="{= !!${dy>/detail/timeText} }"><Label text="Arbeitszeit"/><Text text="{dy>/detail/timeText}"/></VBox>
-				<VBox renderType="Bare" visible="{= !!${dy>/detail/crew} }"><Label text="Kolonne"/><Text text="{dy>/detail/crew}"/></VBox>
-			</grid:CSSGrid>
-
-			<VBox id="diaryDetailTexts" renderType="Bare" items="{path: 'dy>/detail/texts', templateShareable: false}">
-				<VBox renderType="Bare" class="sapUiSmallMarginBottom">
-					<Label text="{dy>label}" design="Bold" wrapping="true" class="eoNoColon"/>
-					<Text text="{dy>text}" class="eoPre"/>
+	<Table id="diaryTable" items="{path: 'dy>/shown', templateShareable: false}"
+		noDataText="Noch kein Tagesbericht. Tagesberichte entstehen in der App vor Ort oder hier über „Tagesbericht erfassen“."
+		popinLayout="GridSmall" growing="true" growingThreshold="50" sticky="ColumnHeaders" class="eoDiaryTable">
+		<columns>
+			<Column width="8.5rem"><Text text="Datum"/></Column>
+			<Column width="10rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Erfasst von"/></Column>
+			<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Kolonne und Personal"/></Column>
+			<Column><Text text="Was wurde gemacht"/></Column>
+			<Column minScreenWidth="Desktop" demandPopin="true"><Text text="Noch zu tun"/></Column>
+			<Column width="5.5rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true"><Text text="Fotos und Videos"/></Column>
+			<Column width="9rem"><Text text="Status"/></Column>
+		</columns>
+		<items>
+			<ColumnListItem type="Active" press=".onSelect" highlight="{= ${dy>status} === 'review' ? 'Warning' : 'None' }">
+				<VBox renderType="Bare">
+					<Text text="{path: 'dy>day', formatter: 'fmt.weekdayDate'}" class="eoTabular"/>
+					<ObjectStatus text="{dy>hindranceText}" state="Warning" icon="sap-icon://warning2" visible="{= !!${dy>hindranceText} }"/>
 				</VBox>
-			</VBox>
+				<Text text="{dy>authorName}"/>
+				<Text text="{dy>crewText}"/>
+				<Text text="{dy>textShort}" maxLines="3"/>
+				<Text text="{dy>openShort}" maxLines="3"/>
+				<Text text="{= ${dy>mediaCount} > 0 ? ${dy>mediaCount} : '' }"/>
+				<ObjectStatus text="{dy>statusText}" state="{dy>statusState}" icon="{dy>statusIcon}"/>
+			</ColumnListItem>
+		</items>
+	</Table>
 
-			<VBox renderType="Bare" visible="{= ${dy>/detail/answers}.length > 0 }" class="sapUiSmallMarginBottom">
-				<Title text="Kurzfragen" level="H4"/>
-				<VBox renderType="Bare" items="{path: 'dy>/detail/answers', templateShareable: false}">
-					<Text text="{dy>text}"/>
-				</VBox>
-			</VBox>
-
-			<VBox renderType="Bare" visible="{= ${dy>/detail/staff}.length > 0 }" class="sapUiSmallMarginBottom">
-				<Title text="Personal und Stunden" level="H4"/>
-				<Table id="diaryDetailStaff" items="{path: 'dy>/detail/staff', templateShareable: false}">
-					<columns>
-						<Column><Text text="Name"/></Column>
-						<Column><Text text="Funktion"/></Column>
-						<Column hAlign="End" width="6rem"><Text text="Stunden"/></Column>
-					</columns>
-					<items>
-						<ColumnListItem>
-							<Text text="{dy>name}"/>
-							<Text text="{dy>role}"/>
-							<Text text="{dy>hoursText}" class="eoTabular"/>
-						</ColumnListItem>
-					</items>
-				</Table>
-				<Text text="{dy>/detail/staffTotal}" class="eoMuted sapUiTinyMarginTop"/>
-			</VBox>
-
-			<VBox renderType="Bare" visible="{= ${dy>/detail/work}.length > 0 }" class="sapUiSmallMarginBottom">
-				<Title text="Leistungen und Tätigkeiten" level="H4"/>
-				<Table id="diaryDetailWork" items="{path: 'dy>/detail/work', templateShareable: false}">
-					<columns>
-						<Column><Text text="Raum oder Tätigkeit"/></Column>
-						<Column hAlign="End" width="6rem"><Text text="Fläche"/></Column>
-					</columns>
-					<items>
-						<ColumnListItem>
-							<VBox renderType="Bare">
-								<Text text="{dy>room}"/>
-								<Text text="{dy>screedText}" visible="{= !!${dy>screedText} }" class="eoMuted"/>
-								<Text text="{dy>note}" visible="{= !!${dy>note} }" class="eoMuted"/>
-							</VBox>
-							<Text text="{dy>areaText}" class="eoTabular"/>
-						</ColumnListItem>
-					</items>
-				</Table>
-			</VBox>
-
-			<VBox renderType="Bare" visible="{= ${dy>/detail/media}.length > 0 }" class="sapUiSmallMarginBottom">
-				<Title text="Fotos und Videos" level="H4"/>
-				<HBox items="{path: 'dy>/detail/media', templateShareable: false}" wrap="Wrap" renderType="Bare" class="sapUiTinyMarginTop eoMediaGrid">
-					<eo:MediaThumb src="{dy>thumb}" kind="{dy>kind}" alt="{dy>alt}" press=".onMedia"/>
+	<mvc:dependents>
+		<!-- Tag im Fenster: alle Angaben des Tages, Ergänzen durch Büro und Bauleitung im selben Fenster -->
+		<Dialog id="diaryDetail" class="eoDiaryDayDialog sapUiContentPadding" contentWidth="960px" ariaLabelledBy="diaryDetailTitle"
+			initialFocus="diaryDetailClose" afterClose=".onDetailClosed">
+			<customHeader>
+				<Bar>
+					<contentLeft>
+						<Title id="diaryDetailTitle" text="{dy>/title}" level="H2" wrapping="true"/>
+					</contentLeft>
+					<contentRight>
+						<Button id="diaryDetailPrev" icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="Vorheriger Tag" press=".onPrevDay"
+							enabled="{= !!${dy>/nav/prev} &amp;&amp; !${dy>/editing} }"/>
+						<Button id="diaryDetailNext" icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="Nächster Tag" press=".onNextDay"
+							enabled="{= !!${dy>/nav/next} &amp;&amp; !${dy>/editing} }"/>
+					</contentRight>
+				</Bar>
+			</customHeader>
+			<content>
+				<HBox wrap="Wrap" renderType="Bare" class="eoEntryRow sapUiTinyMarginBottom">
+					<ObjectStatus id="diaryDetailStatus" text="{dy>/detail/statusText}" state="{dy>/detail/statusState}" icon="{dy>/detail/statusIcon}" inverted="true"/>
+					<ObjectStatus text="Behinderungsanzeige" state="Error" icon="sap-icon://warning2" visible="{= ${dy>/detail/hindranceNotice} === true }"/>
 				</HBox>
-			</VBox>
+				<VBox id="diaryDetailRead" renderType="Bare" visible="{= !${dy>/editing} }">
+					<grid:CSSGrid gridTemplateColumns="repeat(auto-fill, minmax(min(100%, 12rem), 1fr))" gridGap="0.5rem 1.25rem" class="sapUiSmallMarginTopBottom">
+						<VBox renderType="Bare"><Label text="Erfasst von"/><Text text="{dy>/detail/authorName}"/></VBox>
+						<VBox renderType="Bare"><Label text="Erfasst am"/><Text text="{dy>/detail/createdText}"/></VBox>
+						<VBox renderType="Bare" visible="{= !!${dy>/detail/editedText} }"><Label text="Ergänzt"/><Text text="{dy>/detail/editedText}"/></VBox>
+						<VBox renderType="Bare" visible="{= !!${dy>/detail/reviewedText} }"><Label text="Geprüft"/><Text text="{dy>/detail/reviewedText}"/></VBox>
+						<VBox renderType="Bare" visible="{= !!${dy>/detail/timeText} }"><Label text="Arbeitszeit"/><Text text="{dy>/detail/timeText}"/></VBox>
+						<VBox renderType="Bare" visible="{= !!${dy>/detail/crew} }"><Label text="Kolonne"/><Text text="{dy>/detail/crew}"/></VBox>
+					</grid:CSSGrid>
 
-			<VBox renderType="Bare" visible="{= ${dy>/detail/attachments}.length > 0 }" class="sapUiSmallMarginBottom">
-				<Title text="Anhänge" level="H4"/>
-				<List items="{path: 'dy>/detail/attachments', templateShareable: false}" showSeparators="Inner">
-					<StandardListItem title="{dy>originalName}" description="{dy>caption}" icon="sap-icon://attachment" type="Active" press=".onAttachment"/>
-				</List>
-			</VBox>
+					<VBox id="diaryDetailTexts" renderType="Bare" items="{path: 'dy>/detail/texts', templateShareable: false}">
+						<VBox renderType="Bare" class="sapUiSmallMarginBottom">
+							<Label text="{dy>label}" design="Bold" wrapping="true" class="eoNoColon"/>
+							<Text text="{dy>text}" class="eoPre"/>
+						</VBox>
+					</VBox>
 
-			<Panel id="diaryDetailDeliveries" headerText="{= 'Materialeingang und Lieferscheine (' + ${dy>/detail/deliveries}.length + ')' }" expandable="true" expanded="false"
-				visible="{= ${dy>/detail/deliveries}.length > 0 }" class="sapUiTinyMarginBottom">
-				<List items="{path: 'dy>/detail/deliveries', templateShareable: false}" showSeparators="Inner">
-					<StandardListItem title="{dy>title}" description="{dy>description}"/>
-				</List>
-			</Panel>
-			<Panel id="diaryDetailWeather" headerText="Wetter" expandable="true" expanded="false" visible="{= !!${dy>/detail/weatherText} }" class="sapUiTinyMarginBottom">
-				<Text text="{dy>/detail/weatherText}"/>
-			</Panel>
+					<VBox renderType="Bare" visible="{= ${dy>/detail/answers}.length > 0 }" class="sapUiSmallMarginBottom">
+						<Title text="Kurzfragen" level="H4"/>
+						<VBox renderType="Bare" items="{path: 'dy>/detail/answers', templateShareable: false}">
+							<Text text="{dy>text}"/>
+						</VBox>
+					</VBox>
 
-			<VBox renderType="Bare" class="sapUiSmallMarginTop">
-				<Label text="Unterschrift"/>
-				<Text id="diaryDetailSignature" text="{= ${dy>/detail/signedText} || 'Nicht unterschrieben' }"/>
-			</VBox>
-		</VBox>
-	</FlexBox>
+					<VBox renderType="Bare" visible="{= ${dy>/detail/staff}.length > 0 }" class="sapUiSmallMarginBottom">
+						<Title text="Personal und Stunden" level="H4"/>
+						<Table id="diaryDetailStaff" items="{path: 'dy>/detail/staff', templateShareable: false}">
+							<columns>
+								<Column><Text text="Name"/></Column>
+								<Column><Text text="Funktion"/></Column>
+								<Column hAlign="End" width="6rem"><Text text="Stunden"/></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<Text text="{dy>name}"/>
+									<Text text="{dy>role}"/>
+									<Text text="{dy>hoursText}" class="eoTabular"/>
+								</ColumnListItem>
+							</items>
+						</Table>
+						<Text text="{dy>/detail/staffTotal}" class="eoMuted sapUiTinyMarginTop"/>
+					</VBox>
+
+					<VBox renderType="Bare" visible="{= ${dy>/detail/work}.length > 0 }" class="sapUiSmallMarginBottom">
+						<Title text="Leistungen und Tätigkeiten" level="H4"/>
+						<Table id="diaryDetailWork" items="{path: 'dy>/detail/work', templateShareable: false}">
+							<columns>
+								<Column><Text text="Raum oder Tätigkeit"/></Column>
+								<Column hAlign="End" width="6rem"><Text text="Fläche"/></Column>
+							</columns>
+							<items>
+								<ColumnListItem>
+									<VBox renderType="Bare">
+										<Text text="{dy>room}"/>
+										<Text text="{dy>screedText}" visible="{= !!${dy>screedText} }" class="eoMuted"/>
+										<Text text="{dy>note}" visible="{= !!${dy>note} }" class="eoMuted"/>
+									</VBox>
+									<Text text="{dy>areaText}" class="eoTabular"/>
+								</ColumnListItem>
+							</items>
+						</Table>
+					</VBox>
+
+					<VBox renderType="Bare" visible="{= ${dy>/detail/media}.length > 0 }" class="sapUiSmallMarginBottom">
+						<Title text="Fotos und Videos" level="H4"/>
+						<HBox items="{path: 'dy>/detail/media', templateShareable: false}" wrap="Wrap" renderType="Bare" class="sapUiTinyMarginTop eoMediaGrid">
+							<eo:MediaThumb src="{dy>thumb}" kind="{dy>kind}" alt="{dy>alt}" press=".onMedia"/>
+						</HBox>
+					</VBox>
+
+					<VBox renderType="Bare" visible="{= ${dy>/detail/attachments}.length > 0 }" class="sapUiSmallMarginBottom">
+						<Title text="Anhänge" level="H4"/>
+						<List items="{path: 'dy>/detail/attachments', templateShareable: false}" showSeparators="Inner">
+							<StandardListItem title="{dy>originalName}" description="{dy>caption}" icon="sap-icon://attachment" type="Active" press=".onAttachment"/>
+						</List>
+					</VBox>
+
+					<Panel id="diaryDetailDeliveries" headerText="{= 'Materialeingang und Lieferscheine (' + ${dy>/detail/deliveries}.length + ')' }" expandable="true" expanded="false"
+						visible="{= ${dy>/detail/deliveries}.length > 0 }" class="sapUiTinyMarginBottom">
+						<List items="{path: 'dy>/detail/deliveries', templateShareable: false}" showSeparators="Inner">
+							<StandardListItem title="{dy>title}" description="{dy>description}"/>
+						</List>
+					</Panel>
+					<Panel id="diaryDetailWeather" headerText="Wetter" expandable="true" expanded="false" visible="{= !!${dy>/detail/weatherText} }" class="sapUiTinyMarginBottom">
+						<Text text="{dy>/detail/weatherText}"/>
+					</Panel>
+
+					<VBox renderType="Bare" class="sapUiSmallMarginTop">
+						<Label text="Unterschrift"/>
+						<Text id="diaryDetailSignature" text="{= ${dy>/detail/signedText} || 'Nicht unterschrieben' }"/>
+					</VBox>
+				</VBox>
+				<!-- Bearbeitungsbereich „Ergänzen“ (wird beim Bearbeiten eingesetzt) -->
+				<VBox id="diaryDetailEdit" renderType="Bare" visible="{= ${dy>/editing} === true }"/>
+			</content>
+			<footer>
+				<OverflowToolbar>
+					<Button id="diaryDeleteButton" text="Löschen" icon="sap-icon://delete" type="Transparent" press=".onDelete"
+						visible="{= ${dy>/detail/own} === true &amp;&amp; !${dy>/editing} }">
+						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+					</Button>
+					<Button id="diaryEditButton" text="Texte bearbeiten" icon="sap-icon://edit-outside" type="Transparent" press=".onEdit"
+						visible="{= ${dy>/detail/own} === true &amp;&amp; !${dy>/editing} }">
+						<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+					</Button>
+					<ToolbarSpacer/>
+					<Button id="diaryDayPdf" text="Drucken" icon="sap-icon://print" press=".onDayPdf" tooltip="Bautagebuch dieses Tages als PDF" visible="{= !${dy>/editing} }"/>
+					<Button id="diaryReviewButton" text="{= ${dy>/detail/reviewedAt} ? 'Prüfvermerk aufheben' : 'Als geprüft markieren' }"
+						icon="{= ${dy>/detail/reviewedAt} ? 'sap-icon://undo' : 'sap-icon://accept' }" press=".onReview"
+						visible="{= ${dy>/detail/canReview} === true &amp;&amp; !${dy>/editing} }"/>
+					<Button id="diaryCompleteButton" text="Bearbeiten" icon="sap-icon://edit" type="Emphasized" press=".onComplete"
+						visible="{= ${dy>/detail/canComplete} === true &amp;&amp; !${dy>/editing} }"
+						tooltip="Personal, Leistungen, Behinderungen und weitere Angaben ergänzen"/>
+					<Button id="diaryOfficeSave" text="Speichern" type="Emphasized" press=".onCompleteSave" visible="{= ${dy>/editing} === true }">
+						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+					</Button>
+					<Button id="diaryOfficeCancel" text="Abbrechen" press=".onCompleteCancel" visible="{= ${dy>/editing} === true }">
+						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+					</Button>
+					<Button id="diaryDetailClose" text="Schließen" press=".onCloseDetail" visible="{= !${dy>/editing} }">
+						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+					</Button>
+				</OverflowToolbar>
+			</footer>
+		</Dialog>
+	</mvc:dependents>
 </mvc:View>

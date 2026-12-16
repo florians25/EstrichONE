@@ -65,7 +65,7 @@ test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun 
   await page.goto(`/bauakten/${ids.akte}`);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
   await openSection(page, 'Bautagebuch');
-  // Übersicht als Tabelle, Angaben des Tages im Seitenbereich.
+  // Übersicht als Tabelle, Angaben des Tages im Fenster.
   const rows = page.locator('[id$=diaryTable]').getByRole('row');
   const old = rows.filter({ hasText: 'Dämmung und Folie im EG verlegt' });
   await expect(old).toContainText('Bernd Tagebuch');
@@ -122,6 +122,8 @@ test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun 
   await expect(open).toBeVisible();
   await expect(open).toContainText('Noch zu tun');
   await expect(open).toContainText('OG: Randstreifen setzen, Fenster schließen lassen.');
+  await detail.locator('[id$=diaryDetailClose]').click();
+  await expect(detail).toBeHidden();
   await shot(page, 'bautagebuch-noch-zu-tun');
 
   // Früherer Eintrag bearbeiten: Hinweis, dass die übrigen Angaben erhalten bleiben; danach ist alles noch da.

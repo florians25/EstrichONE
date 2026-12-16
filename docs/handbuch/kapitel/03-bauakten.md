@@ -533,18 +533,23 @@ PDF und gehen beim Bearbeiten eines älteren Eintrags nicht verloren; der Dialog
 Vorkommnissen, die noch niemand geprüft hat). Darüber grenzen **Suche**, **Von** und **Bis**, **Alle Personen**, **Alle
 Status** und **Nur Behinderungen** die Liste ein; **Zurücksetzen** hebt alle Filter auf.
 
-**Tag im Detail.** Ein Klick auf eine Zeile öffnet rechts daneben alle Angaben des Tages: Erfassung, Texte, Kurzfragen,
-Personal und Stunden, Leistungen, Fotos und Videos als Miniaturen, Anhänge und die Unterschrift; Materialeingang und
-Wetter stehen eingeklappt darunter. Von hier aus:
+**Tag im Detail.** Ein Klick auf eine Zeile öffnet den Tag in einem eigenen Fenster; die Tabelle behält ihre volle
+Breite. Das Fenster zeigt alle Angaben des Tages: Erfassung, Texte, Kurzfragen, Personal und Stunden, Leistungen, Fotos
+und Videos als Miniaturen (ein Klick öffnet die Großansicht), Anhänge, Unterschrift, Ergänzungen und Prüfvermerk;
+Materialeingang und Wetter stehen eingeklappt darunter. Mit den Pfeilen oben rechts wechseln Sie zum vorherigen bzw.
+nächsten Tag der Liste, <kbd>Esc</kbd> oder **Schließen** schließt das Fenster. Die Adresse enthält den Tag
+(`&tag=JJJJ-MM-TT`), ein solcher Link öffnet das Fenster direkt. In der Fußleiste:
 
-- **Ergänzen** (Büro und Bauleitung, Recht „Alle Bauakten bearbeiten“): Personal mit Stunden je Person, Leistungen und
-  Tätigkeiten, Behinderungen, Bedenken und Mängel, Anordnungen und Besonderheiten, besondere Vorkommnisse und
-  Bemerkungen nachtragen, auch bei Berichten anderer. Wetter und Materialeingang sind optional und eingeklappt. Welche
-  Zusatzangaben erscheinen, legt **Stammdaten** → **Tagesbericht** fest. Der Tag zeigt danach „Ergänzt von“.
-- **Texte bearbeiten** (eigene Berichte) und **Löschen** (nur durch den Verfasser).
+- **Bearbeiten** (Büro und Bauleitung, Recht „Alle Bauakten bearbeiten“, sowie der Verfasser): Personal mit Stunden je
+  Person, Leistungen und Tätigkeiten, Behinderungen, Bedenken und Mängel, Anordnungen und Besonderheiten, besondere
+  Vorkommnisse und Bemerkungen im selben Fenster nachtragen, auch bei Berichten anderer. Wetter und Materialeingang sind
+  optional und eingeklappt. Welche Zusatzangaben erscheinen, legt **Stammdaten** → **Tagesbericht** fest. **Speichern**
+  übernimmt die Angaben, **Abbrechen** verwirft sie; vor dem Verwerfen ungespeicherter Änderungen (auch mit
+  <kbd>Esc</kbd>) fragt EstrichONE nach. Der Tag zeigt danach „Ergänzt“.
 - **Als geprüft markieren** bzw. **Prüfvermerk aufheben** (Büro und Bauleitung). Der Vermerk steht mit Name und Datum im
   Tag und im PDF.
-- **PDF** erstellt den Bericht dieses Tages.
+- **Drucken** erstellt den Bericht dieses Tages als PDF.
+- **Texte bearbeiten** (eigene Berichte) und **Löschen** (nur durch den Verfasser).
 
 ### Bautagebuch drucken
 
