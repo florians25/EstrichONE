@@ -317,8 +317,11 @@ struct BauakteDetailView: View {
                     : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
-                // Baustellenbedingungen mit Überschrift im Bild (nicht unter der Navigationsleiste).
-                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "media" ? .center : .top)
+                // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
+                proxy.scrollTo(target, anchor: .top)
+                guard target == "siteConditions" || target == "media" else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : .center)
             }
         }
     }
@@ -932,7 +935,8 @@ struct BauakteDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
-                    .disabled(field == nil)
+                    // Ohne änderbares Feld kein Tippen, aber auch nicht abgeblendet (gut lesbar).
+                    .allowsHitTesting(field != nil)
                     .accessibilityHint(field == nil ? "" : "Antippen zum Ändern")
                     .accessibilityIdentifier("keyFact-\(index)")
                     .id(index == 0 ? "keyData" : item.id)
