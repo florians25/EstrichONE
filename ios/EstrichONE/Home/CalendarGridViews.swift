@@ -1,5 +1,6 @@
 import EstrichCore
 import SwiftUI
+import UIKit
 
 // MARK: Terminübersicht
 
@@ -1223,12 +1224,22 @@ struct CalendarEventBlock: View {
 
     private var start: String { entry.start.formatted(date: .omitted, time: .shortened) }
 
+    /// Breite des breitesten Worts in Punkten (halbfett).
+    private static func widestWord(_ words: [String], size: CGFloat) -> Double {
+        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+        return words.map { Double(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+    }
+
     var body: some View {
         let declined = entry.occurrence?.myResponse == "declined"
         let invited = entry.occurrence?.myResponse == "needsAction"
         let title = CalendarSelection.title(entry)
         // Schmale Spalte: ohne führende Bauakten-Nummer, damit die Bezeichnung lesbar bleibt.
         let shown = compact ? CalendarSelection.shortTitle(entry) : title
+        let words = shown.split(separator: " ").map(String.init)
+        // Ein Faktor für alle Wörter: das breiteste Wort passt möglichst ganz, die Schrift bleibt im Block einheitlich.
+        let wordSize = compact ? 10 * CGFloat(CalendarGridMath.fittedScale(widestWord: Self.widestWord(words, size: 10),
+                                                                           available: Double(width) - 6)) : 10
         let line = compact ? CGFloat(12.5) : lineHeight
         let rows = CalendarGridMath.textRows(height: Double(height), lineHeight: Double(line))
         let lines = CalendarDayLayout.textLines(minutes: minutes)
@@ -1254,9 +1265,16 @@ struct CalendarEventBlock: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // Nur so hoch wie der Titel: die Uhrzeit steht direkt darunter, nicht am Ende eines langen Blocks.
                     CalendarWordWrap(spacing: compact ? 2 : 3, maxHeight: CGFloat(titleRows) * line) {
-                        ForEach(Array(shown.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                        ForEach(Array(words.enumerated()), id: \.offset) { _, word in
                             if compact {
-                                CalendarFittingText(text: String(word), declined: declined)
+                                // Am Rand abschneiden statt „E…“: der Wortanfang bleibt lesbar.
+                                Text(word)
+                                    .font(.system(size: wordSize, weight: .semibold))
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                    .strikethrough(declined)
+                                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                    .clipped()
                             } else {
                                 Text(word)
                                     .font(.caption.weight(.semibold))

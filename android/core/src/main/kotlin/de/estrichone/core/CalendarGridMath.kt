@@ -82,6 +82,12 @@ object CalendarGridMath {
     }
 
     /** Kompakte Darstellung (Telefon hochkant, Woche): schmale Tagesspalten (dp). */
+    /** Gemeinsamer Schriftfaktor eines Blocks: bis höchstens [minimum] verkleinern, damit das breiteste Wort passt; ungültig ergibt 1. */
+    fun fittedScale(widestWord: Float, available: Float, minimum: Float = 0.8f): Float {
+        if (!widestWord.isFinite() || !available.isFinite() || widestWord <= 0f || available <= 0f) return 1f
+        return (available / widestWord).coerceIn(minimum, 1f)
+    }
+
     /** Uhrzeit in den Terminblöcken: in der Woche auf dem Handy nur der Titel (Uhrzeit im Detail, in Tag und 3 Tagen, auf dem Tablet). */
     fun showsTime(dayCount: Int, phone: Boolean): Boolean = !(phone && dayCount > 3)
 

@@ -177,4 +177,14 @@ class CalendarGridMathTests {
         assertTrue(CalendarGridMath.showsTime(1, phone = true))
         assertTrue(CalendarGridMath.showsTime(7, phone = false))
     }
+
+    @Test
+    fun `Gemeinsamer Schriftfaktor bis 80 Prozent, ungültige Werte ergeben 1`() {
+        assertEquals(1f, CalendarGridMath.fittedScale(40f, 60f))
+        assertEquals(0.9f, CalendarGridMath.fittedScale(50f, 45f))
+        assertEquals(0.8f, CalendarGridMath.fittedScale(100f, 40f))
+        assertEquals(1f, CalendarGridMath.fittedScale(0f, 40f))
+        assertEquals(1f, CalendarGridMath.fittedScale(Float.NaN, 40f))
+        assertEquals(1f, CalendarGridMath.fittedScale(50f, 0f))
+    }
 }
