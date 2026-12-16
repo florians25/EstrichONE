@@ -64,20 +64,38 @@ class OnSiteBoardTests {
     }
 
     @Test
-    @DisplayName("Spalte Zur Information: Reihenfolge und Aufteilung in zwei Spalten")
+    @DisplayName("Spalte Zur Information: Kenndaten, Standort, Baustellenbedingungen und Bemerkungen zuerst, Aufteilung in zwei Spalten")
     fun columns() {
         assertEquals(listOf(OnSiteBoard.InfoBlock.Address), OnSiteBoard.infoBlocks(false, false, false, false, false))
-        val all = OnSiteBoard.infoBlocks(true, true, true, true, true)
+        val all = OnSiteBoard.infoBlocks(true, true, true, true, true, hasConditions = true, hasRemarks = true)
         assertEquals(
-            listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints,
-                OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks), all)
+            listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.Conditions, OnSiteBoard.InfoBlock.Remarks,
+                OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints, OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks), all)
         val (place, site) = OnSiteBoard.infoColumns(all)
-        assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Today), place)
-        assertEquals(listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Hints, OnSiteBoard.InfoBlock.OpenTasks), site)
+        assertEquals(listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Conditions), place)
+        assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.Remarks, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints,
+            OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks), site)
+        assertTrue(OnSiteBoard.infoColumns(listOf(OnSiteBoard.InfoBlock.Address)).first.isEmpty())
+        // Leere Bemerkungen entfallen, die Bedingungen bleiben direkt unter dem Standort.
+        assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.Conditions, OnSiteBoard.InfoBlock.SiteContact),
+            OnSiteBoard.infoBlocks(true, false, false, false, false, hasConditions = true))
     }
 
     @Test
-    @DisplayName("Zusätzlich erfasst: nur heute, neueste zuerst, begrenzt")
+    @DisplayName("Baustellenbedingungen als Punkte: Hinweise und Zugang zuerst, dann die Angaben mit Bezeichnung, nichts doppelt")
+    fun conditionPoints() {
+        val lines = listOf(SiteCondition("buildingAccess", "Zugang zum Gebäude", "Über den Hof"),
+            SiteCondition("water", "Wasser vor Ort", SiteConditionLines.NOT_RECORDED))
+        val points = OnSiteBoard.conditionPoints("- Schlüssel beim Nachbarn\n\nSchlüssel beim Nachbarn\n• Pumpe vor der Garage", lines)
+        assertEquals(listOf("Schlüssel beim Nachbarn", "Pumpe vor der Garage", "Über den Hof", "Nicht erfasst"), points.map { it.text })
+        assertEquals(listOf(null, null, "Zugang zum Gebäude", "Wasser vor Ort"), points.map { it.label })
+        assertEquals(listOf(false, false, false, true), points.map { it.missing })
+        assertEquals(points.size, points.map { it.id }.toSet().size)
+        assertTrue(OnSiteBoard.conditionPoints(null, emptyList()).isEmpty())
+    }
+
+    @Test
+    @DisplayName("Fotos und Videos: neueste zuerst über alle Tage; Zusätzlich erfasst nur heute und ohne Fotos und Videos")
     fun captured() {
         val zone = ZoneId.of("Europe/Berlin")
         val noon = ZonedDateTime.of(2026, 12, 15, 12, 0, 0, 0, zone).toInstant()
@@ -85,9 +103,13 @@ class OnSiteBoardTests {
             OnSiteBoard.Captured("1", OnSiteBoard.CapturedKind.Photo, "Foto", noon.minusSeconds(3600)),
             OnSiteBoard.Captured("2", OnSiteBoard.CapturedKind.Note, "Notiz", noon.minusSeconds(60)),
             OnSiteBoard.Captured("3", OnSiteBoard.CapturedKind.Document, "Lieferschein", noon.minusSeconds(86_400)),
+            OnSiteBoard.Captured("4", OnSiteBoard.CapturedKind.Video, "Video", noon.minusSeconds(172_800)),
+            OnSiteBoard.Captured("5", OnSiteBoard.CapturedKind.Diary, "Bautagebuch", noon.minusSeconds(120)),
         )
+        assertEquals(listOf("1", "4"), OnSiteBoard.mediaStrip(items).map { it.id })
+        assertEquals(listOf("1"), OnSiteBoard.mediaStrip(items, limit = 1).map { it.id })
         val day = LocalDate.of(2026, 12, 15)
-        assertEquals(listOf("2", "1"), OnSiteBoard.capturedToday(items, day, zone).map { it.id })
+        assertEquals(listOf("2", "5"), OnSiteBoard.capturedToday(items, day, zone).map { it.id })
         assertEquals(listOf("2"), OnSiteBoard.capturedToday(items, day, zone, limit = 1).map { it.id })
     }
 }

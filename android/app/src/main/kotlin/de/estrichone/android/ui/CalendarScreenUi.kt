@@ -1067,7 +1067,7 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     LaunchedEffect(Unit) {
-        val startHour = CalendarGridMath.startHour(daysOf(grid.currentPage), Live.clock())
+        val startHour = CalendarGridMath.startHour(daysOf(grid.currentPage), today.atTime(Live.clock()))
         scroll.scrollTo(with(density) { (hour * startHour).roundToPx() })
     }
     var lifted by remember { mutableStateOf<String?>(null) }

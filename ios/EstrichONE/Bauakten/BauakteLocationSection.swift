@@ -26,7 +26,7 @@ struct BauakteLocationSection: View {
                         Marker(bauakte.title, coordinate: coordinate)
                     }
                     .id("\(latitude),\(longitude)")
-                    .frame(height: 160)
+                    .frame(height: 120)
                     .listRowInsets(EdgeInsets())
                     .accessibilityLabel("Karte der Baustelle")
                     .accessibilityHint("Startet die Route in Karten")

@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Videocam
@@ -89,6 +90,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.estrichone.android.support.Links
 import de.estrichone.core.CheckResult
@@ -841,6 +843,51 @@ internal fun HintPoints(title: String, text: String?, icon: androidx.compose.ui.
                     Box(Modifier.padding(top = 8.dp, end = 10.dp).size(5.dp).background(tones.textTertiary, CircleShape))
                 }
                 Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * Baustellenbedingungen als Hinweisblock mit Punkten (Telefon und Tablet, [de.estrichone.core.OnSiteBoard.conditionPoints]):
+ * Hinweise und Zugang ohne Bezeichnung, die Angaben mit Bezeichnung („Wasser vor Ort: Ja, Außenhahn“), „Nicht erfasst“
+ * zurückhaltend. Gleich wie `ConditionPointsBlock` auf iOS.
+ */
+@Composable
+internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.ConditionPoint>, modifier: Modifier = Modifier, title: String? = null) {
+    if (points.isEmpty()) return
+    val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
+    val muted = tones.textTertiary
+    Column(modifier.fillMaxWidth().background(tones.warningSoft, RoundedCornerShape(16.dp)).padding(16.dp).testTag("conditionPoints"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (title != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { heading() }) {
+                Icon(Icons.Filled.Warning, null, tint = tones.warning, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
+            }
+        }
+        points.forEach { point ->
+            val line = remember(point, linkStyle, muted) {
+                androidx.compose.ui.text.buildAnnotatedString {
+                    point.label?.let { label ->
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)) { append("$label: ") }
+                    }
+                    if (point.missing) {
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = muted)) { append(point.text) }
+                    } else {
+                        de.estrichone.core.FreeText.segments(point.text).forEach { part ->
+                            val target = part.target
+                            if (target == null) append(part.text)
+                            else withLink(androidx.compose.ui.text.LinkAnnotation.Url(target, linkStyle)) { append(part.text) }
+                        }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.testTag("conditionPoint-${point.id}")) {
+                Box(Modifier.padding(top = 9.dp, end = 12.dp).size(6.dp).background(tones.warning, CircleShape))
+                Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             }
         }
     }

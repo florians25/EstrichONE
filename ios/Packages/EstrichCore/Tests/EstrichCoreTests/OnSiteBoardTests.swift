@@ -54,18 +54,34 @@ struct OnSiteBoardTests {
         #expect(OnSiteBoard.todos(OnSiteBoard.Input(today: "2026-12-15", openWork: input.openWork, viewOnly: true)).isEmpty)
     }
 
-    @Test("Spalte Zur Information: Reihenfolge und Aufteilung in zwei Spalten")
+    @Test("Spalte Zur Information: Kenndaten, Standort, Baustellenbedingungen und Bemerkungen zuerst, Aufteilung in zwei Spalten")
     func columns() {
         #expect(OnSiteBoard.infoBlocks(hasSiteContact: false, hasHints: false, hasKeyFacts: false, hasToday: false, hasOpenTasks: false) == [.address])
-        let all = OnSiteBoard.infoBlocks(hasSiteContact: true, hasHints: true, hasKeyFacts: true, hasToday: true, hasOpenTasks: true)
-        #expect(all == [.address, .keyFacts, .siteContact, .hints, .today, .openTasks])
+        let all = OnSiteBoard.infoBlocks(hasSiteContact: true, hasHints: true, hasKeyFacts: true, hasToday: true, hasOpenTasks: true,
+                                         hasConditions: true, hasRemarks: true)
+        #expect(all == [.keyFacts, .address, .conditions, .remarks, .siteContact, .hints, .today, .openTasks])
         let split = OnSiteBoard.infoColumns(all)
-        #expect(split.place == [.address, .siteContact, .today])
-        #expect(split.site == [.keyFacts, .hints, .openTasks])
-        #expect(OnSiteBoard.infoColumns([.address]).site.isEmpty)
+        #expect(split.place == [.keyFacts, .conditions])
+        #expect(split.site == [.address, .remarks, .siteContact, .hints, .today, .openTasks])
+        #expect(OnSiteBoard.infoColumns([.address]).place.isEmpty)
+        // Leere Bemerkungen entfallen, die Bedingungen bleiben direkt unter dem Standort.
+        #expect(OnSiteBoard.infoBlocks(hasSiteContact: true, hasHints: false, hasKeyFacts: false, hasToday: false, hasOpenTasks: false,
+                                       hasConditions: true) == [.address, .conditions, .siteContact])
     }
 
-    @Test("Zusätzlich erfasst: nur heute, neueste zuerst, begrenzt")
+    @Test("Baustellenbedingungen als Punkte: Hinweise und Zugang zuerst, dann die Angaben mit Bezeichnung, nichts doppelt")
+    func conditionPoints() {
+        let lines = [SiteCondition(key: .buildingAccess, label: "Zugang zum Gebäude", value: "Über den Hof"),
+                     SiteCondition(key: .water, label: "Wasser vor Ort", value: SiteConditions.notRecorded)]
+        let points = OnSiteBoard.conditionPoints(siteNotes: "- Schlüssel beim Nachbarn\n\nSchlüssel beim Nachbarn\n• Pumpe vor der Garage", lines: lines)
+        #expect(points.map(\.text) == ["Schlüssel beim Nachbarn", "Pumpe vor der Garage", "Über den Hof", "Nicht erfasst"])
+        #expect(points.map(\.label) == [nil, nil, "Zugang zum Gebäude", "Wasser vor Ort"])
+        #expect(points.map(\.missing) == [false, false, false, true])
+        #expect(Set(points.map(\.id)).count == points.count)
+        #expect(OnSiteBoard.conditionPoints(siteNotes: nil, lines: []).isEmpty)
+    }
+
+    @Test("Fotos und Videos: neueste zuerst über alle Tage; Zusätzlich erfasst nur heute und ohne Fotos und Videos")
     func captured() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
@@ -74,9 +90,13 @@ struct OnSiteBoardTests {
             OnSiteBoard.Captured(id: "1", kind: .photo, title: "Foto", date: now.addingTimeInterval(-3600)),
             OnSiteBoard.Captured(id: "2", kind: .note, title: "Notiz", date: now.addingTimeInterval(-60)),
             OnSiteBoard.Captured(id: "3", kind: .document, title: "Lieferschein", date: now.addingTimeInterval(-86_400)),
+            OnSiteBoard.Captured(id: "4", kind: .video, title: "Video", date: now.addingTimeInterval(-172_800)),
+            OnSiteBoard.Captured(id: "5", kind: .diary, title: "Bautagebuch", date: now.addingTimeInterval(-120)),
         ]
+        #expect(OnSiteBoard.mediaStrip(items).map(\.id) == ["1", "4"])
+        #expect(OnSiteBoard.mediaStrip(items, limit: 1).map(\.id) == ["1"])
         let today = OnSiteBoard.capturedToday(items, now: now, calendar: calendar)
-        #expect(today.map(\.id) == ["2", "1"])
+        #expect(today.map(\.id) == ["2", "5"])
         #expect(OnSiteBoard.capturedToday(items, now: now, calendar: calendar, limit: 1).map(\.id) == ["2"])
     }
 }

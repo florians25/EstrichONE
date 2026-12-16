@@ -37,24 +37,29 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
    **Chat** der Baustelle, für Planer **Einplanen** und **Teams**, wenn die Bauakte mit Microsoft Teams verknüpft ist.
    Neben der Adresse öffnet der Stift **Baustellenadresse** (Straße, PLZ und Ort, mit dem Recht **Bauakten bearbeiten**);
    nach dem Sichern ermittelt der Server den Standort aus der Adresse, ein von Hand gesetzter bleibt.
-   Darunter die Karte **Standort**: Herkunft des Standorts (aus der Baustellenadresse ermittelt oder von Hand festgelegt),
-   Antippen zeigt ihn in der Karten-App; Hinweise und **Standort aus Adresse übernehmen** wie unter iOS.
-2. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit, Kolonne mit Besetzung, Fahrzeuge.
+2. **Wichtigste Angaben**: die Kennwerte kompakt, Bezeichnung links und Wert rechts (ohne Eintrag „Keine Angabe“),
+   dazu die Räume mit Gesamtfläche; **Alle Basisdaten** klappt die übrigen Felder auf, **Bearbeiten** öffnet ein Blatt
+   nur mit den Wichtigsten Angaben, ein Tipp auf eine Zeile ändert genau diese Angabe.
+3. **Standort**: Herkunft des Standorts, Antippen zeigt ihn in der Karten-App; Hinweise und **Standort aus Adresse
+   übernehmen** wie unter iOS.
+4. **Baustellenbedingungen** als Hinweisblock mit Punkten: **Hinweise und Zugang**, Zugang zum Gebäude, Anlieferung,
+   Mischplatz (mit Fotos), Wasser, Strom und Restsand. **Bearbeiten** fragt, welcher Teil geändert wird.
+5. **Bemerkungen**; **Bearbeiten** öffnet ein Blatt nur mit den Bemerkungen.
+6. **Fotos und Videos**: die neuesten Aufnahmen als Leiste, **Alle anzeigen** und **Foto aufnehmen**.
+7. **Hinweise**: weitere mehrzeilige Felder, **angeheftete Notizen**, **Noch zu tun** aus dem letzten Tagesbericht, bei
+   Bedarf der Hinweis auf eine fehlende Erstbegehung.
+8. **Kontakte**: eingeklappt eine Zeile mit allen Namen, aufgeklappt je Kontakt Rolle, Telefonnummer und Anruf.
+9. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit, Kolonne mit Besetzung, Fahrzeuge.
    Planer sehen den nächsten Einsatz jeder Kolonne und darunter **Einplanen** und **Verschieben**.
-3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt, in dieser Reihenfolge
-   (ohne Eintrag „Keine Angabe“), dazu die Räume mit Gesamtfläche; **Alle Basisdaten** klappt die übrigen Felder auf,
-   **Bearbeiten** öffnet ein Blatt nur mit den Wichtigsten Angaben, ein Tipp auf eine Zeile ändert genau diese Angabe.
-4. **Bemerkungen**: immer sichtbar, ohne Eintrag „Keine Bemerkungen“; **Hinzufügen** bzw. **Bearbeiten** öffnet ein
-   Blatt nur mit den Bemerkungen (ebenso **Hinweise und Zugang** und **Baustellenbedingungen**). Darunter die **Hinweise**: **Hinweise und Zugang**, weitere mehrzeilige
-   Felder und **angeheftete Notizen**, bei Bedarf der Hinweis auf eine fehlende Erstbegehung.
-5. **Offene Aufgaben und Mängel**, Mängel zuerst; der Kreis hakt einen Punkt ab.
-6. **Fotos und Dokumentation**: neueste Fotos, darunter Fotos und Videos, Dokumente, Bautagebuch, Notizen, Protokolle,
-   Erstbegehung und Räume mit Anzahl.
-7. **Kontakte**: eingeklappt eine Zeile mit allen Namen, aufgeklappt je Kontakt Rolle, Telefonnummer und Anruf.
-8. **Verlauf** (neueste Einträge im Bautagebuch).
+10. **Offene Aufgaben und Mängel**, Mängel zuerst; der Kreis hakt einen Punkt ab.
+11. **Dokumente und Bereiche**: Dokumente, Bautagebuch, Notizen, Protokolle, Erstbegehung und Räume mit Anzahl.
+12. **Verlauf** (neueste Einträge im Bautagebuch).
+
+Abschnitte ohne Inhalt entfallen; fehlende Bemerkungen oder Baustellenbedingungen erfassen Sie über **⋮** mit
+**Bemerkungen hinzufügen** bzw. **Baustellenbedingungen erfassen**.
 
 Einen eigenen Abschnitt zum Ablauf gibt es nicht mehr. Erstbegehung, CM-Messung und Abnahme erfassen Sie über
-**Erfassen** unten rechts oder unter **Fotos und Dokumentation**.
+**Erfassen** unten rechts oder unter **Dokumente und Bereiche**.
 
 Ganz oben rechts steht neben **⋮** ein kleines Symbol zur Verfügbarkeit ohne Netz: grün bedeutet, die Bauakte liegt
 vollständig auf dem Gerät; sonst werden Dokumente noch geladen oder es liegen nur die Daten vor. Antippen zeigt die
