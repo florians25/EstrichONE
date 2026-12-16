@@ -272,6 +272,31 @@ struct CalendarGridMathTests {
         #expect(CalendarSelection.attachments(nil).isEmpty)
     }
 
+    @Test("Kurztitel für schmale Spalten: Bauakten-Nummer weglassen, Bezeichnung des Bauvorhabens zeigen")
+    func shortTitle() {
+        func planning(_ title: String, number: String? = nil, site: String? = nil) -> CalendarEntry {
+            var item = CalendarOverlayItem(layer: "planning", id: UUID(), title: title, day: "2026-12-16", start: "2026-12-16T00:00:00",
+                                           end: "2026-12-17T00:00:00", allDay: true, color: "#0064D9")
+            item.bauakteNumber = number
+            item.bauakteTitle = site
+            return CalendarEntry(item, calendar: berlin)!
+        }
+        #expect(CalendarSelection.shortTitle(planning("2026-090 Halle Gewerbering", number: "2026-090")) == "Halle Gewerbering")
+        #expect(CalendarSelection.shortTitle(planning("2026-090: Halle Gewerbering", number: "2026-090")) == "Halle Gewerbering")
+        // Ohne Nummer in den Daten: führende Nummer im Titel erkennen.
+        #expect(CalendarSelection.shortTitle(planning("2026-094 Wohnanlage Am Bach")) == "Wohnanlage Am Bach")
+        // Nur die Nummer: Bezeichnung aus der Bauakte, sonst der volle Titel.
+        #expect(CalendarSelection.shortTitle(planning("2026-090", number: "2026-090", site: "Halle Gewerbering")) == "Halle Gewerbering")
+        #expect(CalendarSelection.shortTitle(planning("2026-090", number: "2026-090")) == "2026-090")
+        // Titel ohne Nummer bleibt unverändert, ebenso leere Titel und normale Termine mit Zahlen.
+        #expect(CalendarSelection.shortTitle(planning("Halle Gewerbering", number: "2026-090")) == "Halle Gewerbering")
+        #expect(CalendarSelection.shortTitle(planning("  ", number: "2026-090")) == "Termin")
+        #expect(CalendarSelection.shortTitle(entry("2026-12 Jahresabschluss", "2026-12-16T09:00:00", "2026-12-16T10:00:00")) == "2026-12 Jahresabschluss")
+        var visit = occurrence("2026-12-16T09:00:00", "2026-12-16T10:00:00", title: "2026-041 Abnahme Estrich EG")
+        visit.bauakteNumber = "2026-041"
+        #expect(CalendarSelection.shortTitle(CalendarEntry(visit, calendar: berlin)!) == "Abnahme Estrich EG")
+    }
+
     @Test("Doppelte Kennungen: verschobener Termin in zwei Seiten, doppelte Einträge im Stand")
     func duplicates() {
         let id = UUID()

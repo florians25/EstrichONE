@@ -141,6 +141,12 @@ import androidx.compose.ui.unit.sp
 import de.estrichone.core.Bauakte
 import de.estrichone.core.CalendarAgenda
 import de.estrichone.core.CalendarDayLayout
+import de.estrichone.core.CalendarGridMath
+import de.estrichone.core.CalendarSelection
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import de.estrichone.core.uniqueEntries
 import de.estrichone.core.CalendarDraftException
 import de.estrichone.core.CalendarEditScope
@@ -310,9 +316,11 @@ internal fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Mo
 @Composable
 private fun CalendarWordWrap(words: List<String>, maxLines: Int, color: Color, decoration: TextDecoration?) {
     Layout(content = {
+        // Erst bis auf 80 % verkleinern, dann am Rand abschneiden: das erste Wort bleibt möglichst vollständig lesbar.
         words.forEach {
-            Text(it, color = color, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                overflow = TextOverflow.Ellipsis, textDecoration = decoration)
+            BasicText(it, style = TextStyle(color = color, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, textDecoration = decoration),
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.6.sp, maxFontSize = 12.sp, stepSize = 0.4.sp))
         }
     }) { measurables, constraints ->
         val maxWidth = constraints.maxWidth
@@ -383,12 +391,14 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, c
         val width = maxWidth
         val rows = ((maxHeight - 4.dp) / lineHeight).toInt().coerceAtLeast(1)
         val single = CalendarDayLayout.textLines(minutes) == 1 || rows < 2
+        // Schmale Spalte: ohne führende Bauakten-Nummer, damit die Bezeichnung lesbar bleibt.
+        val shown = if (CalendarGridMath.isCompact(width.value)) CalendarSelection.shortTitle(entry) else CalendarSelection.title(entry)
         val padding = if (width < 50.dp) 3.dp else 5.dp
         when {
             width < CalendarDayLayout.COLOR_ONLY_WIDTH.dp -> Unit
             single -> Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(entry.title) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(shown) }
                     if (width >= 70.dp) append(", ${entry.start.toLocalTime()}")
                 },
                 color = text, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
@@ -398,7 +408,7 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, c
                 val showTime = width >= 44.dp
                 val showSubtitle = showTime && CalendarDayLayout.textLines(minutes) >= 3 && entry.subtitle != null && rows >= 4
                 val titleRows = (rows - (if (showTime) 1 else 0) - (if (showSubtitle) 1 else 0)).coerceAtLeast(1)
-                CalendarWordWrap(entry.title.split(' ').filter { it.isNotBlank() }, titleRows, text, decoration)
+                CalendarWordWrap(shown.split(' ').filter { it.isNotBlank() }, titleRows, text, decoration)
                 if (showTime) Text(entry.timeText(day), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false,
                     overflow = TextOverflow.Ellipsis)
                 if (showSubtitle) Text(entry.subtitle.orEmpty(), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,
@@ -433,17 +443,24 @@ internal fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, o
     val tint = entry.tint()
     val invited = entry.occurrence?.myResponse == "needsAction"
     val shape = RoundedCornerShape(4.dp)
-    Box(modifier.clip(shape).background(if (invited) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+    BoxWithConstraints(modifier.clip(shape).background(if (invited) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
         .then(if (invited) Modifier.border(1.dp, tint, shape) else Modifier)
         .clickable(onClick = onClick).clearAndSetSemantics { contentDescription = if (entry.overlay?.layer == "planning") "Einsatz, ${entry.title}" else entry.title }
         .padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+        // Voller Titel, wenn er passt; sonst ohne Bauakten-Nummer (die steht im Detail).
+        val full = CalendarSelection.title(entry)
+        val short = CalendarSelection.shortTitle(entry)
+        val room = constraints.maxWidth - if (entry.isOverlay) 12.dp.roundToPx() else 0
+        val label = if (short != full && measurer.measure(full, style, maxLines = 1, softWrap = false).size.width > room) short else full
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (entry.isOverlay) {
                 Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.PersonOff, null,
                     tint = if (invited) tint else entry.textOnTint(), modifier = Modifier.size(10.dp))
                 Spacer(Modifier.width(2.dp))
             }
-            Text(entry.title, color = if (invited) tint else entry.textOnTint(), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
+            Text(label, color = if (invited) tint else entry.textOnTint(), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         }
     }

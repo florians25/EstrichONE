@@ -122,4 +122,23 @@ object CalendarSelection {
 
     /** Titel zum Anzeigen: leer wird „Beschäftigt“ (privater Termin) bzw. „Termin“. */
     fun title(entry: CalendarEntry): String = entry.title.trim().ifEmpty { if (entry.occurrence?.masked == true) "Beschäftigt" else "Termin" }
+
+    private val leadingNumber = Regex("""^\d{2,4}-\d{1,5}(?=[\s:,|/-])""")
+
+    /**
+     * Kurztitel für schmale Spalten: Einsätze heißen „2026-090 Halle Gewerbering“, schmal bliebe nur die Nummer. Ohne führende
+     * Bauakten-Nummer bleibt die Bezeichnung des Bauvorhabens; die Nummer steht im Detail und bei genügend Breite im vollen Titel.
+     */
+    fun shortTitle(entry: CalendarEntry): String {
+        val full = title(entry)
+        val number = (entry.overlay?.bauakteNumber ?: entry.occurrence?.bauakteNumber)?.trim()
+        val rest = when {
+            !number.isNullOrEmpty() && full.startsWith(number) -> full.substring(number.length)
+            entry.overlay?.layer == "planning" -> leadingNumber.find(full)?.let { full.substring(it.range.last + 1) }
+            else -> null
+        } ?: return full
+        val trimmed = rest.trim { it.isWhitespace() || it in ":,|/-" }
+        if (trimmed.isNotEmpty()) return trimmed
+        return (entry.overlay?.bauakteTitle ?: entry.occurrence?.bauakteTitle)?.trim().orEmpty().ifEmpty { full }
+    }
 }

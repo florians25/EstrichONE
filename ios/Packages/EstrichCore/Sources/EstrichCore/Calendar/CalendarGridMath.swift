@@ -194,6 +194,27 @@ public enum CalendarSelection {
         return entry.occurrence?.masked == true ? "Beschäftigt" : "Termin"
     }
 
+    /// Kurztitel für schmale Spalten: Einsätze der Baustellenplanung heißen „2026-090 Halle Gewerbering“, in einer schmalen
+    /// Spalte bliebe davon nur die Nummer. Ohne führende Bauakten-Nummer bleibt die Bezeichnung des Bauvorhabens; die Nummer
+    /// steht im Detail und bei genügend Breite im vollen Titel.
+    public static func shortTitle(_ entry: CalendarEntry) -> String {
+        let full = title(entry)
+        let number = (entry.overlayItem?.bauakteNumber ?? entry.occurrence?.bauakteNumber)?.trimmingCharacters(in: .whitespaces)
+        let rest: String?
+        if let number, !number.isEmpty, full.hasPrefix(number) {
+            rest = String(full.dropFirst(number.count))
+        } else if entry.overlayItem?.layer == "planning", let range = full.range(of: #"^\d{2,4}-\d{1,5}(?=[\s:,|/-])"#, options: .regularExpression) {
+            rest = String(full[range.upperBound...])
+        } else {
+            rest = nil
+        }
+        guard let rest else { return full }
+        let trimmed = rest.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ":,|/-")))
+        if !trimmed.isEmpty { return trimmed }
+        let site = (entry.overlayItem?.bauakteTitle ?? entry.occurrence?.bauakteTitle)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return site.isEmpty ? full : site
+    }
+
     /// Anhänge ohne doppelte Kennungen (eine Liste mit doppelten Kennungen bringt die Darstellung zum Absturz), höchstens drei.
     public static func attachments(_ list: [CalendarAttachment]?) -> [CalendarAttachment] {
         var seen = Set<UUID>()

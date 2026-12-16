@@ -151,4 +151,21 @@ class CalendarGridMathTests {
         assertEquals(listOf("a", "b"), listOf(entry("a", "2026-12-16T09:00", "2026-12-16T10:00"), entry("a", "2026-12-17T09:00", "2026-12-17T10:00"),
             entry("b", "2026-12-16T09:00", "2026-12-16T10:00")).uniqueEntries().map { it.id })
     }
+
+    @Test
+    fun `Kurztitel für schmale Spalten ohne Bauakten-Nummer`() {
+        fun planning(title: String, number: String? = null, site: String? = null) = CalendarEntry.of(
+            CalendarOverlayItem(layer = "planning", id = "p1", title = title, day = "2026-12-16", start = "2026-12-16T00:00", end = "2026-12-17T00:00",
+                allDay = true, bauakteNumber = number, bauakteTitle = site))!!
+        assertEquals("Halle Gewerbering", CalendarSelection.shortTitle(planning("2026-090 Halle Gewerbering", "2026-090")))
+        assertEquals("Halle Gewerbering", CalendarSelection.shortTitle(planning("2026-090: Halle Gewerbering", "2026-090")))
+        assertEquals("Wohnanlage Am Bach", CalendarSelection.shortTitle(planning("2026-094 Wohnanlage Am Bach")))
+        assertEquals("Halle Gewerbering", CalendarSelection.shortTitle(planning("2026-090", "2026-090", "Halle Gewerbering")))
+        assertEquals("2026-090", CalendarSelection.shortTitle(planning("2026-090", "2026-090")))
+        assertEquals("Halle Gewerbering", CalendarSelection.shortTitle(planning("Halle Gewerbering", "2026-090")))
+        assertEquals("Termin", CalendarSelection.shortTitle(planning("  ", "2026-090")))
+        assertEquals("2026-12 Jahresabschluss", CalendarSelection.shortTitle(entry("2026-12 Jahresabschluss", "2026-12-16T09:00", "2026-12-16T10:00")))
+        val visit = CalendarEntry.of(occurrence("e1", "2026-12-16T09:00", "2026-12-16T10:00", "2026-041 Abnahme Estrich EG").copy(bauakteNumber = "2026-041"))!!
+        assertEquals("Abnahme Estrich EG", CalendarSelection.shortTitle(visit))
+    }
 }

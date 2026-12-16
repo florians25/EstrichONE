@@ -450,11 +450,12 @@ struct CalendarChip: View {
                 Image(systemName: entry.isAssignment ? "hammer.fill" : "sun.max")
                     .font(.system(size: 8, weight: .bold))
             }
-            Text(CalendarSelection.title(entry))
-                .font(compact ? Font.system(size: 10, weight: .semibold) : Font.caption2.weight(.semibold))
-                .lineLimit(1)
+            // Voller Titel, wenn er passt; sonst ohne Bauakten-Nummer (die steht im Detail).
+            ViewThatFits(in: .horizontal) {
+                label(CalendarSelection.title(entry))
+                label(CalendarSelection.shortTitle(entry))
+            }
         }
-            .fixedSize()
             .foregroundStyle(invited ? entry.tint : entry.textOnTint)
             .padding(.horizontal, compact ? 3 : 4)
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .leading)
@@ -466,6 +467,40 @@ struct CalendarChip: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(entry.isAssignment ? "Einsatz, \(CalendarSelection.title(entry))" : CalendarSelection.title(entry))
             .accessibilityAddTraits(.isButton)
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .font(compact ? Font.system(size: 10, weight: .semibold) : Font.caption2.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+    }
+}
+
+/// Wort im schmalen Terminblock: erst bis auf 80 % verkleinern, dann am Rand abschneiden (ohne „…“), damit das erste Wort
+/// möglichst vollständig lesbar bleibt.
+struct CalendarFittingText: View {
+    let text: String
+    var size: CGFloat = 10
+    var weight: Font.Weight = .semibold
+    var declined = false
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            word(size)
+            word(size * 0.9)
+            word(size * 0.8)
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .clipped()
+    }
+
+    private func word(_ points: CGFloat) -> some View {
+        Text(text)
+            .font(.system(size: points, weight: weight))
+            .lineLimit(1)
+            .fixedSize()
+            .strikethrough(declined)
     }
 }
 
@@ -1101,6 +1136,8 @@ struct CalendarMoreBlock: View {
 /// ist, seinen Anfang mit „…“.
 struct CalendarWordWrap: Layout {
     var spacing: CGFloat = 3
+    /// Höchstens so hoch (Zeilen für den Titel); die Höhe richtet sich sonst nach dem Inhalt.
+    var maxHeight: CGFloat = .infinity
 
     private struct Row {
         var items: [(index: Int, width: CGFloat)] = []
@@ -1139,14 +1176,14 @@ struct CalendarWordWrap: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
-        let maxHeight = proposal.height ?? .infinity
+        let maxHeight = min(proposal.height ?? .infinity, self.maxHeight)
         let found = rows(maxWidth: maxWidth, maxHeight: maxHeight, subviews: subviews)
         let height = found.reduce(0) { $0 + $1.height }
         return CGSize(width: proposal.width ?? (found.map(\.width).max() ?? 0), height: min(height, maxHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let found = rows(maxWidth: bounds.width, maxHeight: bounds.height, subviews: subviews)
+        let found = rows(maxWidth: bounds.width, maxHeight: min(bounds.height, maxHeight), subviews: subviews)
         var placed = Set<Int>()
         var y = bounds.minY
         for row in found {
@@ -1187,6 +1224,8 @@ struct CalendarEventBlock: View {
         let declined = entry.occurrence?.myResponse == "declined"
         let invited = entry.occurrence?.myResponse == "needsAction"
         let title = CalendarSelection.title(entry)
+        // Schmale Spalte: ohne führende Bauakten-Nummer, damit die Bezeichnung lesbar bleibt.
+        let shown = compact ? CalendarSelection.shortTitle(entry) : title
         let line = compact ? CGFloat(12.5) : lineHeight
         let rows = CalendarGridMath.textRows(height: Double(height), lineHeight: Double(line))
         let lines = CalendarDayLayout.textLines(minutes: minutes)
@@ -1197,6 +1236,8 @@ struct CalendarEventBlock: View {
         Group {
             if Double(width) < CalendarDayLayout.colorOnlyWidth {
                 Color.clear
+            } else if single, compact {
+                CalendarFittingText(text: shown, declined: declined)
             } else if single {
                 (Text(title).fontWeight(.semibold) + Text(width < 70 || compact ? "" : ", \(start)"))
                     .font(compact ? Font.system(size: 10) : Font.caption)
@@ -1208,28 +1249,21 @@ struct CalendarEventBlock: View {
                     .clipped()
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    CalendarWordWrap(spacing: compact ? 2 : 3) {
-                        ForEach(Array(title.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                    // Nur so hoch wie der Titel: die Uhrzeit steht direkt darunter, nicht am Ende eines langen Blocks.
+                    CalendarWordWrap(spacing: compact ? 2 : 3, maxHeight: CGFloat(titleRows) * line) {
+                        ForEach(Array(shown.split(separator: " ").enumerated()), id: \.offset) { _, word in
                             if compact {
-                                // Am Rand abschneiden statt „E…“: der Wortanfang bleibt lesbar.
-                                Text(word)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .lineLimit(1)
-                                    .fixedSize()
-                                    .strikethrough(declined)
-                                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                                    .clipped()
+                                CalendarFittingText(text: String(word), declined: declined)
                             } else {
                                 Text(word)
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(1)
                                     .truncationMode(.tail)
-                                    .minimumScaleFactor(0.9)
+                                    .minimumScaleFactor(0.8)
                                     .strikethrough(declined)
                             }
                         }
                     }
-                    .frame(maxHeight: CGFloat(titleRows) * line, alignment: .topLeading)
                     if showTime {
                         Text(compact ? start : CalendarGrid.timeText(entry, on: day, calendar: calendar))
                             .font(compact ? Font.system(size: 9).monospacedDigit() : Font.caption2.monospacedDigit())
