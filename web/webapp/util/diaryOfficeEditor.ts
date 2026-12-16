@@ -1,10 +1,10 @@
 /**
- * Tagesbericht im Web ergänzen (Büro und Bauleitung, auch der Verfasser): Personal und Stunden je Person, Leistungen und Tätigkeiten,
+ * Tagesbericht im Web ergänzen (Büro und Bauleitung, auch der Verfasser), als Bearbeitungsbereich im Fenster des Tages:
+ * Personal und Stunden je Person, Leistungen und Tätigkeiten,
  * Behinderungen, Bedenken und Mängel, Anordnungen und Besonderheiten, besondere Vorkommnisse und Bemerkungen. Materialeingang mit
  * Lieferscheinen und Wetter haben geringe Relevanz und stehen eingeklappt. Welche Bereiche erscheinen, legt die Verwaltung unter
  * Stammdaten › Tagesbericht fest. Gespeichert wird über den Sync (diary.update), die Apps zeigen die Angaben nicht an, verlieren sie aber nicht.
  */
-import Dialog from "sap/m/Dialog";
 import Button from "sap/m/Button";
 import CheckBox from "sap/m/CheckBox";
 import Column from "sap/m/Column";
@@ -25,9 +25,7 @@ import VBox from "sap/m/VBox";
 import Item from "sap/ui/core/Item";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
-import { largeDialogSize } from "./dialogSize";
-import { date, parseNumber, weatherNames } from "./format";
-import { problemMessage } from "./api";
+import { parseNumber, weatherNames } from "./format";
 import { precipitationNames, windNames, WEB_SECTIONS, workFromRoom, type DiaryDelivery, type DiaryStaff, type DiaryWork, type RoomLike } from "./diary";
 import type { DiaryEntry } from "./models";
 
@@ -39,7 +37,18 @@ export interface DiaryOfficeOptions {
 	rooms: RoomLike[];
 	/** Vorschläge für Personal (Mitarbeiter). */
 	people: string[];
-	save: (changes: Record<string, unknown>) => Promise<void>;
+}
+
+/** Bearbeitungsbereich „Tagesbericht ergänzen“: Inhalt, gesammelte Änderungen und Ungespeichert-Prüfung. */
+export interface DiaryOfficeEditor {
+	content: VBox;
+	/** Änderungen für diary.update; Fehlertext, wenn eine Angabe nicht passt (wird zugleich im Bereich angezeigt). */
+	collect(): { changes: Record<string, unknown> } | { error: string };
+	/** Zeigt einen Fehler (z. B. vom Speichern) oben im Bereich. */
+	showError(text: string): void;
+	/** Wurde seit dem Öffnen etwas geändert? */
+	dirty(): boolean;
+	destroy(): void;
 }
 
 interface Model {
@@ -88,8 +97,8 @@ export function rowTable(id: string, model: JSONModel, path: string, columns: { 
 		press: () => model.setProperty(path, [...(model.getProperty(path) as object[]), empty()]) })] });
 }
 
-/** Öffnet den Dialog „Tagesbericht ergänzen“; liefert true nach dem Speichern. */
-export function openDiaryOfficeDialog(o: DiaryOfficeOptions): Promise<boolean> {
+/** Baut den Bereich „Tagesbericht ergänzen“ für das Fenster des Tages (Speichern und Abbrechen liegen in dessen Fußleiste). */
+export function createDiaryOfficeEditor(o: DiaryOfficeOptions): DiaryOfficeEditor {
 	const e = o.entry;
 	const shown = new Set(o.sections);
 	const data: Model = {
@@ -102,16 +111,16 @@ export function openDiaryOfficeDialog(o: DiaryOfficeOptions): Promise<boolean> {
 	const model = new JSONModel(data);
 	model.setSizeLimit(500);
 	const strip = new MessageStrip({ type: "Error", showIcon: true, visible: false }).addStyleClass("sapUiSmallMarginBottom");
-	const content = new VBox({ renderType: "Bare", items: [strip] });
-	const dialog = new Dialog("diaryOfficeDialog", {
-		title: `Tagesbericht vom ${date(e.day)} ergänzen`, ...largeDialogSize(Math.min(window.innerWidth, 1100)), resizable: true, draggable: true,
-		content: [content],
-	});
-	dialog.setModel(model, "d");
-	dialog.addStyleClass("sapUiContentPadding eoDiaryOfficeDialog");
+	const content = new VBox("diaryOfficeEditor", { renderType: "Bare", items: [strip] }).addStyleClass("eoDiaryOfficeEditor");
+	content.setModel(model, "d");
+	const initial = JSON.stringify(data);
 	const label = (key: string) => WEB_SECTIONS.find((s) => s.key === key)?.label ?? key;
 	const block = (key: string, ...items: Control[]) => {
-		if (!shown.has(key)) return;
+		if (!shown.has(key)) {
+			// Nicht eingestellte Bereiche: Steuerelemente gleich wieder freigeben (feste IDs beim nächsten Öffnen).
+			for (const item of items) item.destroy();
+			return;
+		}
 		const collapsed = WEB_SECTIONS.find((s) => s.key === key)?.collapsed === true;
 		content.addItem(new Panel(`diaryOffice-${key}`, { headerText: label(key), expandable: collapsed, expanded: !collapsed, content: items, width: "100%" })
 			.addStyleClass("sapUiTinyMarginBottom"));
@@ -170,22 +179,23 @@ export function openDiaryOfficeDialog(o: DiaryOfficeOptions): Promise<boolean> {
 		content.addItem(new Title({ text: "Keine Zusatzangaben eingestellt. Bitte unter Verwaltung › Stammdaten › Tagesbericht wählen.", wrapping: true }));
 	}
 
-	return new Promise((resolve) => {
-		let saved = false;
-		dialog.attachAfterClose(() => {
-			dialog.destroy();
-			resolve(saved);
-		});
-		dialog.addButton(new Button("diaryOfficeSave", { text: "Speichern", type: "Emphasized", press: async () => {
+	const fail = (text: string) => {
+		strip.setText(text);
+		strip.setVisible(true);
+		return { error: text };
+	};
+	return {
+		content,
+		showError: (text) => void fail(text),
+		dirty: () => JSON.stringify(model.getData()) !== initial,
+		destroy: () => content.destroy(),
+		collect: () => {
+			strip.setVisible(false);
 			const d = model.getData() as Model;
 			const changes: Record<string, unknown> = {};
 			if (shown.has("staff")) {
 				const staff = d.staff.filter((s) => s.name?.trim()).map((s) => ({ ...s, name: s.name.trim(), role: s.role?.trim() || null }));
-				if (staff.some((s) => s.hours != null && (s.hours < 0 || s.hours > 24))) {
-					strip.setText("Die Stunden je Person müssen zwischen 0 und 24 liegen.");
-					strip.setVisible(true);
-					return;
-				}
+				if (staff.some((s) => s.hours != null && (s.hours < 0 || s.hours > 24))) return fail("Die Stunden je Person müssen zwischen 0 und 24 liegen.");
 				changes.staff = staff;
 			}
 			if (shown.has("work")) changes.work = d.work.filter((w) => w.room?.trim());
@@ -200,19 +210,7 @@ export function openDiaryOfficeDialog(o: DiaryOfficeOptions): Promise<boolean> {
 				Object.assign(changes, { weather: d.weather || null, temperatureCelsius: d.temperatureCelsius, temperatureNoonCelsius: d.temperatureNoonCelsius,
 					precipitation: d.precipitation || null, wind: d.wind || null });
 			}
-			dialog.setBusy(true);
-			try {
-				await o.save(changes);
-				saved = true;
-				dialog.close();
-			} catch (error) {
-				strip.setText(problemMessage(error));
-				strip.setVisible(true);
-			} finally {
-				dialog.setBusy(false);
-			}
-		} }));
-		dialog.addButton(new Button({ text: "Abbrechen", press: () => dialog.close() }));
-		dialog.open();
-	});
+			return { changes };
+		},
+	};
 }

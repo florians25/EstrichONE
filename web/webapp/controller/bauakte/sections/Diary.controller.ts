@@ -3,6 +3,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type Dialog from "sap/m/Dialog";
+import type VBox from "sap/m/VBox";
 import Button from "sap/m/Button";
 import MessageStrip from "sap/m/MessageStrip";
 import type MultiComboBox from "sap/m/MultiComboBox";
@@ -10,7 +11,7 @@ import ListItem from "sap/ui/core/ListItem";
 import { syncPush } from "../../../util/api";
 import { akte } from "../../../util/akteStore";
 import { addDays, isoDay } from "../../../util/days";
-import { date, dateTime, timeRange, weatherNames } from "../../../util/format";
+import { date, dateTime, longDay, timeRange, weatherNames } from "../../../util/format";
 import { openForm, type Option } from "../../../util/forms";
 import { diaryMediaOptions, diaryMediaProblem } from "../../../util/diaryMedia";
 import {
@@ -18,7 +19,7 @@ import {
 	REPORT_PARTS, REPORT_PRESETS, reportPath, shorten, staffNames, windNames, type DailyReportConfig, type ReportRequest,
 } from "../../../util/diary";
 import { openDiaryDialog } from "../../../util/diaryDialog";
-import { openDiaryOfficeDialog } from "../../../util/diaryOfficeDialog";
+import { createDiaryOfficeEditor, type DiaryOfficeEditor } from "../../../util/diaryOfficeEditor";
 import { formSchema, type FormSchema } from "../../../util/formSchema";
 import { guessType, kindOf, uploadFile, videoDuration } from "../../../util/upload";
 import { uuidv7 } from "../../../util/ids";
@@ -28,6 +29,8 @@ import { openPreview } from "../../../util/previewDialog";
 import { akteContextOf } from "../../../util/akteHeader";
 import type { DiaryEntry, FileResponse, RoomOverview } from "../../../util/models";
 import { session } from "../../../util/session";
+import { currentRoute } from "../../../util/navigation";
+import { problemMessage } from "../../../util/api";
 
 interface MediaRef { id: string; thumb: string; kind: string; alt: string }
 
@@ -41,8 +44,9 @@ const number = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits:
 
 /**
  * Bautagebuch der Bauakte (eigener Abschnitt im Web): Übersicht aller Tagesberichte als Tabelle mit Filtern nach Zeitraum, Person und Status,
- * daneben alle Angaben des gewählten Tages. Büro und Bauleitung (Recht „Alle Bauakten bearbeiten“) ergänzen Personal, Leistungen,
- * Behinderungen und weitere Angaben und vermerken Tage als geprüft. Die App bleibt bei der schnellen Erfassung. Bericht und
+ * ein Klick auf einen Tag öffnet alle Angaben im Fenster (Adresse &tag=JJJJ-MM-TT, mit Vor und Zurück zum benachbarten Tag). Büro und
+ * Bauleitung (Recht „Alle Bauakten bearbeiten“) ergänzen dort Personal, Leistungen, Behinderungen und weitere Angaben und vermerken Tage
+ * als geprüft. Die App bleibt bei der schnellen Erfassung. Bericht und
  * Behinderungsprotokoll als PDF im ERP-Formularstil.
  * @namespace estrichone.controller.bauakte.sections
  */
@@ -52,16 +56,34 @@ export default class Diary extends SectionBase {
 	private rooms: RoomOverview | null = null;
 	private schema: FormSchema | null = null;
 	private report: DailyReportConfig = dailyReportOf(null);
+	private editor: DiaryOfficeEditor | null = null;
 
 	protected init(): void {
 		const model = new JSONModel({ all: [], shown: [], query: "", from: "", to: "", person: "", status: "", hindrances: false, persons: [], shownText: "",
-			reviewCount: 0, detail: null, openTasks: null });
+			reviewCount: 0, detail: null, openTasks: null, title: "", editing: false, nav: { prev: null, next: null } });
 		model.setSizeLimit(5000);
 		this.v().setModel(model, "dy");
+		this.dayDialog().setEscapeHandler((handler: { resolve: () => void; reject: () => void }) => {
+			void this.leaveEditing().then((ok) => (ok ? handler.resolve() : handler.reject()));
+		});
 	}
 
 	private dy(): JSONModel {
 		return this.v().getModel("dy") as JSONModel;
+	}
+
+	async show(bauakteId: string): Promise<void> {
+		await super.show(bauakteId);
+		this.openFromAddress();
+	}
+
+	/** Adresse &tag=JJJJ-MM-TT öffnet den Tag im Fenster (Verweis aus E-Mail, Lesezeichen, Neu laden). */
+	private openFromAddress(): void {
+		const day = currentRoute()?.query.get("tag");
+		if (!day || this.dy().getProperty("/detail/day") === day) return;
+		const row = (this.dy().getProperty("/all") as Row[]).find((r) => r.day === day);
+		if (row) this.showDetail(row);
+		else this.setQuery({ tag: null });
 	}
 
 	/** Büro und Bauleitung: fremde Tagesberichte ergänzen und prüfen. */
@@ -106,8 +128,7 @@ export default class Diary extends SectionBase {
 		m.setProperty("/openTasks", open ? { text: open.openTasks, meta: `Aus dem Tagesbericht vom ${date(open.day)}, ${session.name(open.authorUserId)}` } : null);
 		this.refresh();
 		const current = m.getProperty("/detail/id") as string | undefined;
-		const again = current ? rows.find((r) => r.id === current) : null;
-		this.showDetail(again ?? null);
+		if (current) this.showDetail(rows.find((r) => r.id === current) ?? null, false);
 	}
 
 	refresh(): void {
@@ -123,6 +144,7 @@ export default class Diary extends SectionBase {
 			&& (!status || e.status === status) && (!onlyHindrances || e.hindrance));
 		m.setProperty("/shown", shown);
 		m.setProperty("/shownText", shown.length === all.length ? `${all.length === 1 ? "1 Tag" : `${all.length} Tage`}` : `${shown.length} von ${all.length} Tagen`);
+		this.updateNav();
 	}
 
 	onFilterReset(): void {
@@ -146,15 +168,66 @@ export default class Diary extends SectionBase {
 		this.showDetail(this.rowOf(event));
 	}
 
-	onCloseDetail(): void {
-		this.showDetail(null);
-		(this.byId("diaryTable") as unknown as { removeSelections(all: boolean): void }).removeSelections(true);
+	// Fenster des Tages
+
+	private dayDialog(): Dialog {
+		return this.byId("diaryDetail") as Dialog;
 	}
 
-	private showDetail(e: Row | null): void {
+	/** Schließen (Knopf, Escape über den escapeHandler aus init): beim Bearbeiten erst nach Rückfrage zu ungespeicherten Änderungen. */
+	async onCloseDetail(): Promise<void> {
+		if (await this.leaveEditing()) this.dayDialog().close();
+	}
+
+	onDetailClosed(): void {
+		this.stopEditing();
+		this.dy().setProperty("/detail", null);
+		this.setQuery({ tag: null });
+	}
+
+	/** Tage in der Reihenfolge der Tabelle (gefiltert; ist der Tag ausgefiltert, alle Tage). Neueste zuerst. */
+	private navList(): Row[] {
+		const m = this.dy();
+		const id = m.getProperty("/detail/id") as string | undefined;
+		const shown = m.getProperty("/shown") as Row[];
+		return shown.some((r) => r.id === id) ? shown : (m.getProperty("/all") as Row[]);
+	}
+
+	private updateNav(): void {
+		const m = this.dy();
+		const id = m.getProperty("/detail/id") as string | undefined;
+		const list = id ? this.navList() : [];
+		const index = list.findIndex((r) => r.id === id);
+		m.setProperty("/nav", { prev: index >= 0 ? list[index + 1]?.id ?? null : null, next: index > 0 ? list[index - 1].id : null });
+	}
+
+	/** Vorheriger Tag (älter). */
+	onPrevDay(): void {
+		this.stepDay("prev");
+	}
+
+	/** Nächster Tag (neuer). */
+	onNextDay(): void {
+		this.stepDay("next");
+	}
+
+	private stepDay(direction: "prev" | "next"): void {
+		const id = this.dy().getProperty(`/nav/${direction}`) as string | null;
+		const row = id ? this.navList().find((r) => r.id === id) : null;
+		if (!row) return;
+		this.showDetail(row);
+		// Am ersten bzw. letzten Tag ist der gedrückte Knopf gesperrt: Fokus bleibt im Fenster (Escape, Tastatur).
+		const same = this.byId(direction === "prev" ? "diaryDetailPrev" : "diaryDetailNext") as Button;
+		const other = this.byId(direction === "prev" ? "diaryDetailNext" : "diaryDetailPrev") as Button;
+		setTimeout(() => (same.getEnabled() ? same : other.getEnabled() ? other : this.dayDialog()).focus(), 0);
+	}
+
+	/** Zeigt den Tag im Fenster; `fresh` (Wechsel des Tages) scrollt nach oben. Ohne Tag schließt das Fenster. */
+	private showDetail(e: Row | null, fresh = true): void {
 		const m = this.dy();
 		if (!e) {
-			m.setProperty("/detail", null);
+			if (this.dayDialog().isOpen()) this.dayDialog().close();
+			else m.setProperty("/detail", null);
 			return;
 		}
 		const fields = (this.schema?.groups ?? []).flatMap((g) => g.fields).filter((f) => f.type !== "section");
@@ -199,6 +272,23 @@ export default class Diary extends SectionBase {
 			weatherText: weather,
 			signedText: e.hasSignature ? `Unterschrieben von ${e.signedByName ?? "unbekannt"}${e.signedAt ? ` am ${dateTime(e.signedAt)}` : ""}` : "",
 		});
+		this.updateTitle();
+		this.updateNav();
+		const dialog = this.dayDialog();
+		if (!dialog.isOpen()) {
+			// Großzügig auf großen Bildschirmen, auf Telefonbreite bildschirmfüllend.
+			dialog.setStretch(window.innerWidth < 600);
+			dialog.open();
+		} else if (fresh) {
+			dialog.getDomRef()?.querySelector(".sapMDialogSection")?.scrollTo({ top: 0 });
+		}
+		this.setQuery({ tag: e.day });
+	}
+
+	private updateTitle(): void {
+		const m = this.dy();
+		const day = longDay(m.getProperty("/detail/day") as string);
+		m.setProperty("/title", m.getProperty("/editing") ? `${day}: ergänzen` : day);
 	}
 
 	private detail(): Row {
@@ -295,17 +385,54 @@ export default class Diary extends SectionBase {
 		void this.diaryForm(this.detail());
 	}
 
+	/** Bearbeiten: Ergänzungen von Büro und Bauleitung im selben Fenster, Speichern und Abbrechen in der Fußleiste. */
 	async onComplete(): Promise<void> {
 		const entry = this.detail();
 		const people = (await session.people().catch(() => [])).filter((p) => p.isActive).map((p) => p.displayName);
-		const saved = await openDiaryOfficeDialog({
-			entry, sections: this.report.webSections, rooms: this.rooms?.rooms ?? [], people,
-			save: (changes) => syncPush("diary.update", entry.id, { changes, base: {} }, uuidv7()).then(() => undefined),
-		});
-		if (saved) {
-			this.toast("Tagesbericht ergänzt");
-			akte.invalidate(this.bauakteId, "diary");
+		this.stopEditing();
+		this.editor = createDiaryOfficeEditor({ entry, sections: this.report.webSections, rooms: this.rooms?.rooms ?? [], people });
+		(this.byId("diaryDetailEdit") as VBox).addItem(this.editor.content);
+		this.dy().setProperty("/editing", true);
+		this.updateTitle();
+	}
+
+	async onCompleteSave(): Promise<void> {
+		const editor = this.editor;
+		if (!editor) return;
+		const result = editor.collect();
+		if ("error" in result) return;
+		const entry = this.detail();
+		const dialog = this.dayDialog();
+		dialog.setBusy(true);
+		try {
+			await syncPush("diary.update", entry.id, { changes: result.changes, base: {} }, uuidv7());
+		} catch (error) {
+			editor.showError(problemMessage(error));
+			return;
+		} finally {
+			dialog.setBusy(false);
 		}
+		this.stopEditing();
+		this.toast("Tagesbericht ergänzt");
+		akte.invalidate(this.bauakteId, "diary");
+	}
+
+	async onCompleteCancel(): Promise<void> {
+		if (await this.leaveEditing()) this.stopEditing();
+	}
+
+	/** Darf der Bearbeitungsbereich verlassen werden? Bei Änderungen nur nach Rückfrage. */
+	private async leaveEditing(): Promise<boolean> {
+		if (!this.editor?.dirty()) return true;
+		return this.confirm("Die Änderungen an diesem Tagesbericht sind noch nicht gespeichert. Verwerfen?",
+			{ title: "Ungespeicherte Änderungen", action: "Verwerfen", danger: true });
+	}
+
+	private stopEditing(): void {
+		this.editor?.destroy();
+		this.editor = null;
+		this.dy().setProperty("/editing", false);
+		if (this.dy().getProperty("/detail")) this.updateTitle();
 	}
 
 	async onReview(): Promise<void> {

@@ -337,6 +337,8 @@ test('Baustellendokumentation: Tagesbericht mit Fotos und Noch zu tun, CM-Messun
   const detail = page.locator('[id$=diaryDetail]');
   await expect(detail.getByRole('button', { name: 'Randdämmung Bad OG' })).toBeVisible();
   await expect(detail.getByRole('button', { name: 'Bautagebuch' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
   await expect(page.locator('[id$=diaryOpenTasks]')).toContainText('Bad OG: Randstreifen kürzen');
 
   await openSection(page, 'Dokumentation');

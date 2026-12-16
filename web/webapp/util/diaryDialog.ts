@@ -34,7 +34,7 @@ import { dailyReportOf, hasLegacyDetails, quickQuestions, reportField, type Dail
 import { weatherNames } from "./format";
 import Panel from "sap/m/Panel";
 import HBox from "sap/m/HBox";
-import { numberInput as numberCell, rowTable } from "./diaryOfficeDialog";
+import { numberInput as numberCell, rowTable } from "./diaryOfficeEditor";
 
 export interface DiaryDialogOptions {
 	entry: DiaryEntry | null;
