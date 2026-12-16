@@ -286,7 +286,7 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun bauakte() = main("bauakte", Tab.Bauakten, listOf(Route.Bauakte(DemoData.EFH)))
 
-    /** Tablet quer: Bauakte vor Ort (Status, Tagesbericht, Abschluss; Information mit Kenndaten, Bearbeitung, Dokumentieren). */
+    /** Tablet quer: Bauakte vor Ort (Status im Kopf; Route, Anrufen, Tagesbericht; Information mit Kenndaten, Aufgaben und Mängel). */
     @Test
     fun bauakteVorOrt() {
         org.junit.Assume.assumeTrue(device == "tablet")

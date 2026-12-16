@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Tablet-Ansicht „Bauakte vor Ort“: große Knöpfe oben (Status, Tagesbericht, Erfassen), die Spalten „Zur Information“
+ * Tablet-Ansicht „Bauakte vor Ort“: Schnellaktionen oben (Route starten, Ansprechpartner anrufen, Tagesbericht), die Spalten „Zur Information“
  * und „Zur Bearbeitung“ (nur echte Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Hier steht nur die Zusammenstellung;
  * die Oberfläche öffnet dieselben Formulare und dasselbe Menü „Erfassen“ wie auf dem Telefon.
  * Gleiche Regeln wie auf iOS (`EstrichCore.OnSiteBoard`).
@@ -15,10 +15,10 @@ object OnSiteBoard {
     enum class State { Done, Open, Attention }
 
     /**
-     * Status der Bauakte (Antippen öffnet den Statuswechsel), Tagesbericht (einfaches Formular wie auf dem Telefon),
-     * Erfassen (dasselbe Menü wie in der Bauakte). Keine Zeiterfassung, kein eigener Ablauf.
+     * Route starten (Karten-App), Ansprechpartner anrufen (bei mehreren mit Auswahl), Tagesbericht (einfaches Formular
+     * wie auf dem Telefon). Der Status steht als Kennzeichen im Kopf; keine Zeiterfassung, kein Abschluss des Einsatzes.
      */
-    enum class StepKind { Status, Report, Capture }
+    enum class StepKind { Route, Call, Report }
 
     data class Step(val kind: StepKind, val title: String, val detail: String, val state: State)
 
@@ -28,8 +28,10 @@ object OnSiteBoard {
     data class Input(
         /** Heutiger Kalendertag `yyyy-MM-dd`. */
         val today: String,
-        /** Bezeichnung des aktuellen Status („In Ausführung“). */
-        val statusTitle: String = "",
+        /** Route möglich (Adresse oder Standort bekannt). */
+        val hasRoute: Boolean = false,
+        /** Namen der Ansprechpartner mit Telefonnummer (vor Ort, Kunde). */
+        val callNames: List<String> = emptyList(),
         /** Texte der heutigen Einträge im Bautagebuch (auch ältere Vermerke zu Ankunft und Abschluss). */
         val todayDiaryTexts: List<String> = emptyList(),
         val diaryOn: Boolean = true,
@@ -48,15 +50,21 @@ object OnSiteBoard {
     /** Ist heute schon ein Tagesbericht erfasst (ein Eintrag, der mehr ist als ein Vermerk zu Ankunft oder Abschluss)? */
     fun hasReport(input: Input): Boolean = input.todayDiaryTexts.any { it.isNotBlank() && !isVisitNote(it) }
 
-    /** Große Knöpfe oben: Status, Tagesbericht (nur mit Bautagebuch), Erfassen; nur ansehen: nur der Status. */
+    /**
+     * Schnellaktionen oben: Route starten (nur mit Adresse oder Standort), Ansprechpartner anrufen (nur mit Nummer),
+     * Tagesbericht (nur mit Bautagebuch, nicht beim reinen Ansehen). Was fehlt, wird ausgeblendet, nicht deaktiviert.
+     */
     fun steps(input: Input): List<Step> {
-        val list = mutableListOf(Step(StepKind.Status, "Status", input.statusTitle, State.Open))
-        if (input.viewOnly) return list
-        if (input.diaryOn) {
+        val list = mutableListOf<Step>()
+        if (input.hasRoute) list += Step(StepKind.Route, "Route starten", "Navigation zur Baustelle", State.Open)
+        input.callNames.firstOrNull()?.let { first ->
+            val detail = if (input.callNames.size == 1) first else "${input.callNames.size} Kontakte zur Auswahl"
+            list += Step(StepKind.Call, "Ansprechpartner anrufen", detail, State.Open)
+        }
+        if (input.diaryOn && !input.viewOnly) {
             val done = hasReport(input)
             list += Step(StepKind.Report, "Tagesbericht", if (done) "Heute erfasst" else "Noch offen", if (done) State.Done else State.Open)
         }
-        list += Step(StepKind.Capture, "Erfassen", "Foto, Notiz, Mangel und mehr", State.Open)
         return list
     }
 

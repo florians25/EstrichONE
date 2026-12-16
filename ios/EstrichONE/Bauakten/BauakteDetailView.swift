@@ -108,7 +108,7 @@ struct BauakteDetailView: View {
                     if proxy.size.width >= 780 {
                         Group {
                             if showsOnSite {
-                                // Tablet vor Ort: Arbeitsschritte, Information, Bearbeitung, Dokumentieren; „Alle Details“ führt zurück.
+                                // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
                                 BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte),
                                                   statusMenu: content.viewOnly ? nil : AnyView(statusMenuItems(content.bauakte)),
                                                   showsMaterial: material.canSee,
@@ -190,7 +190,7 @@ struct BauakteDetailView: View {
                     if isWide && !showsOnSite {
                         ToolbarItem(placement: .primaryAction) {
                             Button { prefersOnSite = true } label: { Label("Vor Ort", systemImage: "square.grid.3x1.below.line.grid.1x2") }
-                                .accessibilityHint("Große Knöpfe für Arbeitsschritte, offene Punkte und Dokumentieren")
+                                .accessibilityHint("Route, Anrufen, Tagesbericht und offene Punkte auf einen Blick")
                                 .accessibilityIdentifier("bauakteOnSiteToggle")
                         }
                     }
@@ -332,17 +332,16 @@ struct BauakteDetailView: View {
             let large = typeSize.isAccessibilitySize
             let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
                                : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s))
+            // Status als farbiges Kennzeichen direkt neben der Nummer (Antippen ändert ihn, falls berechtigt).
             layout {
-                HStack(spacing: Space.s) {
-                    Text(bauakte.number ?? "Neu, noch ohne Nummer")
-                        .font(Typo.subhead.monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
-                        .accessibilityIdentifier("bauakteNumber")
-                    SyncStateBadge(state: bauakte.syncState)
-                }
-                if !large { Spacer(minLength: Space.s) }
+                Text(bauakte.number ?? "Neu, noch ohne Nummer")
+                    .font(Typo.subhead.monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("bauakteNumber")
                 statusMenu(bauakte)
                     .disabled(content.viewOnly)
+                SyncStateBadge(state: bauakte.syncState)
+                if !large { Spacer(minLength: 0) }
             }
             Text(bauakte.title)
                 .font(Typo.title)
@@ -1204,7 +1203,7 @@ struct BauakteDetailView: View {
         .accessibilityIdentifier("statusMenu")
     }
 
-    /// Einträge des Statusmenüs; auch für den Knopf „Status“ der Ansicht „Vor Ort“.
+    /// Einträge des Statusmenüs; auch für das Statuskennzeichen im Kopf der Ansicht „Vor Ort“.
     @ViewBuilder
     private func statusMenuItems(_ bauakte: Bauakte) -> some View {
         Text("Viele Wechsel macht EstrichONE automatisch.")
@@ -1328,7 +1327,6 @@ struct BauakteDetailView: View {
     private func onSite(_ command: BauakteOnSiteCommand) {
         switch command {
         case .capture(let item): action = item
-        case .captureSheet: capturing = true
         case .area(let target): area = target
         case .preview(let file):
             if file.isVideo { playing = file } else { viewing = file }

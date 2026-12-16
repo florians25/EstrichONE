@@ -4,24 +4,30 @@ import Testing
 
 @Suite("Bauakte vor Ort: Knöpfe, Aufgaben und Mängel, Spalten")
 struct OnSiteBoardTests {
-    @Test("Knöpfe oben: Status, Tagesbericht, Erfassen; ohne Zeiterfassung und ohne Ablauf; alte Vermerke sind kein Tagesbericht")
+    @Test("Schnellaktionen: Route, Anrufen, Tagesbericht; fehlende ausgeblendet; ohne Zeiterfassung; alte Vermerke sind kein Tagesbericht")
     func steps() {
-        let open = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", statusTitle: "In Ausführung"))
-        #expect(open.map(\.kind) == [.status, .report, .capture])
-        #expect(open.map(\.title) == ["Status", "Tagesbericht", "Erfassen"])
-        #expect(open[0].detail == "In Ausführung")
-        #expect(open[1].state == .open)
-        #expect(open.allSatisfy { !$0.detail.contains("Uhr") })
+        let all = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", hasRoute: true, callNames: ["Max Muster"]))
+        #expect(all.map(\.kind) == [.route, .call, .report])
+        #expect(all.map(\.title) == ["Route starten", "Ansprechpartner anrufen", "Tagesbericht"])
+        #expect(all[1].detail == "Max Muster")
+        #expect(all[2].state == .open)
+        #expect(all.allSatisfy { !$0.detail.contains("Uhr") })
+
+        let several = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", hasRoute: true, callNames: ["Max Muster", "Erika Beispiel"]))
+        #expect(several[1].detail == "2 Kontakte zur Auswahl")
+
+        // Ohne Adresse und ohne Telefonnummer: nur der Tagesbericht.
+        #expect(OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15")).map(\.kind) == [.report])
 
         let visitOnly = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", todayDiaryTexts: ["Angekommen um 07:42 Uhr."]))
-        #expect(visitOnly[1].state == .open)
+        #expect(visitOnly[0].state == .open)
 
         let done = OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", todayDiaryTexts: ["Estrich im EG eingebracht."]))
-        #expect(done[1].state == .done)
-        #expect(done[1].detail == "Heute erfasst")
+        #expect(done[0].state == .done)
+        #expect(done[0].detail == "Heute erfasst")
 
-        #expect(OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", diaryOn: false)).map(\.kind) == [.status, .capture])
-        #expect(OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", statusTitle: "Geplant", viewOnly: true)).map(\.kind) == [.status])
+        #expect(OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", hasRoute: true, diaryOn: false)).map(\.kind) == [.route])
+        #expect(OnSiteBoard.steps(OnSiteBoard.Input(today: "2026-12-15", hasRoute: true, callNames: ["Max Muster"], viewOnly: true)).map(\.kind) == [.route, .call])
     }
 
     @Test("Zur Bearbeitung: nur Aufgaben und Mängel, Mängel zuerst nach Fälligkeit, keine Ablaufschritte")

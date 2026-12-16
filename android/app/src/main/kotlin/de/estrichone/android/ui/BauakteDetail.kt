@@ -249,7 +249,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     val fabExpanded by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     // Titelleiste nie leer: oben die Nummer, nach dem Scrollen das Bauvorhaben mit der Nummer darunter.
     ScreenScaffold(if (scrolled) b.title else b.numberText, showBack = showBack, subtitle = if (scrolled) b.numberText else null, floating = {
-        if (!viewOnly && !onSite) {
+        // Auch in der Ansicht „Vor Ort“: Erfassen über denselben Knopf (die Schnellaktionen oben sind Route, Anrufen, Tagesbericht).
+        if (!viewOnly) {
             ExtendedFloatingActionButton(onClick = { nav.captureOpenFor = id }, expanded = fabExpanded,
                 icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Erfassen") }, modifier = Modifier.testTag("bauakteCapture"))
         }

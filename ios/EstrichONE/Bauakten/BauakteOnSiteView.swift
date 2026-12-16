@@ -5,8 +5,6 @@ import SwiftUI
 enum BauakteOnSiteCommand {
     /// Kamera, Formular oder Editor öffnen (wie aus „Erfassen“).
     case capture(BauakteAction)
-    /// Blatt „Erfassen“ mit allen Erfassungen (Mangel, Aufgabe, Prüfungen, Material).
-    case captureSheet
     /// Bereich der Bauakte öffnen (Fotos und Dokumente, Bautagebuch, Kontakte …).
     case area(BauakteArea)
     case preview(FileItem)
@@ -14,8 +12,9 @@ enum BauakteOnSiteCommand {
     case allDetails
 }
 
-/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): oben große runde Knöpfe für Status, Tagesbericht
-/// (dasselbe einfache Formular wie auf dem Telefon) und Erfassen (dasselbe Menü wie oben in der Bauakte), darunter
+/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): im Kopf der Status als farbiges Kennzeichen (Antippen
+/// ändert ihn, falls berechtigt), darunter drei Schnellaktionen „Route starten“, „Ansprechpartner anrufen“ und „Tagesbericht“
+/// (dasselbe einfache Formular wie auf dem Telefon); Erfassen über „Erfassen“ oben in der Leiste. Darunter
 /// „Zur Information“ (nur lesen, Kenndaten direkt nach der Adresse) und „Zur Bearbeitung“ (nur Aufgaben und Mängel),
 /// unter der Information „Zusätzlich erfasst“. Für die Bedienung mit Handschuhen: große Trefferflächen.
 /// Alles aus der lokalen Ablage, also auch ohne Verbindung; Erfasstes läuft über die bestehende Übertragung.
@@ -39,11 +38,31 @@ struct BauakteOnSiteView: View {
     private var bauakte: Bauakte { content.bauakte }
     private var today: String { CalendarDay.string(.now) }
 
+    private struct CallTarget: Identifiable {
+        let name: String
+        let role: String
+        let url: URL
+        var id: URL { url }
+    }
+
+    /// Wen man von hier aus anrufen kann: Ansprechpartner vor Ort und Kunde (jede Nummer nur einmal).
+    private var callTargets: [CallTarget] {
+        var list: [CallTarget] = []
+        if let url = ContactLink.phone(bauakte.siteContactPhone) {
+            list.append(CallTarget(name: bauakte.siteContactName ?? bauakte.siteContactPhone ?? "", role: "Vor Ort", url: url))
+        }
+        if let customer = content.customer, let url = ContactLink.phone(customer.phone), !list.contains(where: { $0.url == url }) {
+            list.append(CallTarget(name: customer.name, role: "Kunde", url: url))
+        }
+        return list
+    }
+
     private var input: OnSiteBoard.Input {
         let todayDiary = content.diary.filter { $0.day == today }.map(\.text)
         return OnSiteBoard.Input(
             today: today,
-            statusTitle: bauakte.phase.title,
+            hasRoute: MapsLink.url(for: bauakte) != nil,
+            callNames: callTargets.map(\.name),
             todayDiaryTexts: todayDiary,
             diaryOn: modules.isOn(AppModules.diary),
             tasksOn: modules.anyOn(AppModules.tasks, AppModules.defects),
@@ -97,8 +116,7 @@ struct BauakteOnSiteView: View {
                             .font(Typo.subhead.monospacedDigit())
                             .foregroundStyle(Theme.textSecondary)
                     }
-                    BauaktePhaseBadge(phase: bauakte.phase)
-                        .accessibilityIdentifier("onSiteStatusBadge")
+                    statusBadge
                 }
                 Text(bauakte.title)
                     .font(Typo.title)
@@ -116,29 +134,78 @@ struct BauakteOnSiteView: View {
         }
     }
 
-    // MARK: Arbeitsschritte
+    /// Status als farbiges Kennzeichen neben der Nummer; Antippen öffnet das bestehende Statusmenü (nur mit Berechtigung).
+    @ViewBuilder
+    private var statusBadge: some View {
+        if let statusMenu {
+            Menu { statusMenu } label: {
+                HStack(spacing: Space.xxs) {
+                    BauaktePhaseBadge(phase: bauakte.phase)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(bauakte.phase.tint)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: Size.tile)
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Status: \(bauakte.phase.title). Ändern")
+            .accessibilityIdentifier("onSiteStatusBadge")
+        } else {
+            BauaktePhaseBadge(phase: bauakte.phase)
+                .accessibilityLabel("Status: \(bauakte.phase.title)")
+                .accessibilityIdentifier("onSiteStatusBadge")
+        }
+    }
 
+    // MARK: Schnellaktionen
+
+    @ViewBuilder
     private var stepsRow: some View {
         let steps = OnSiteBoard.steps(input)
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
                                                   : AnyLayout(HStackLayout(alignment: .top, spacing: Space.xl))
-        return layout {
-            ForEach(steps) { step in
-                if step.kind == .status {
-                    statusStep(step)
-                } else {
-                    Button { run(step.kind) } label: { stepLabel(step) }
-                        .buttonStyle(TileButtonStyle())
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(step.title), \(step.state == .done ? "erledigt" : "offen"), \(step.detail)")
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityIdentifier("onSiteStep-\(step.kind.rawValue)")
+        if !steps.isEmpty {
+            layout {
+                ForEach(steps) { step in
+                    if step.kind == .call, callTargets.count > 1 {
+                        // Mehrere Ansprechpartner: Auswahl mit Name und Rolle.
+                        Menu {
+                            ForEach(callTargets) { target in
+                                Button { openURL(target.url) } label: {
+                                    Label {
+                                        Text(target.name)
+                                        Text(target.role)
+                                    } icon: {
+                                        Image(systemName: "phone")
+                                    }
+                                }
+                            }
+                        } label: { stepLabel(step) }
+                            .menuStyle(.button)
+                            .buttonStyle(TileButtonStyle())
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(step.title), \(step.detail)")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("onSiteStep-call")
+                    } else {
+                        Button { run(step.kind) } label: { stepLabel(step) }
+                            .buttonStyle(TileButtonStyle())
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(step.kind == .report
+                                ? "\(step.title), \(step.state == .done ? "erledigt" : "offen"), \(step.detail)"
+                                : "\(step.title), \(step.detail)")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("onSiteStep-\(step.kind.rawValue)")
+                    }
                 }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(Space.l)
+            .card()
         }
-        .padding(Space.l)
-        .card()
     }
 
     private func stepLabel(_ step: OnSiteBoard.Step) -> some View {
@@ -159,75 +226,26 @@ struct BauakteOnSiteView: View {
                 Text(step.detail)
                     .font(Typo.subhead.monospacedDigit())
                     .foregroundStyle(done ? Theme.success : Theme.textSecondary)
+                    .lineLimit(2)
             }
         }
         .frame(minHeight: Size.row)
         .contentShape(Rectangle())
-    }
-
-    /// Status als großer farbiger Knopf; Antippen öffnet das bestehende Statusmenü (nur mit Berechtigung).
-    @ViewBuilder
-    private func statusStep(_ step: OnSiteBoard.Step) -> some View {
-        let phase = bauakte.phase
-        let label = HStack(spacing: Space.m) {
-            ZStack {
-                Circle().fill(phase.softTint)
-                Circle().strokeBorder(phase.tint, lineWidth: 2)
-                Image(systemName: phase.symbol)
-                    .font(.system(size: stepSize * 0.4, weight: .semibold))
-                    .foregroundStyle(phase.tint)
-            }
-            .frame(width: stepSize, height: stepSize)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Space.xs) {
-                    Text(step.title)
-                        .font(Typo.headline)
-                        .foregroundStyle(Theme.textPrimary)
-                    if statusMenu != nil {
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
-                            .accessibilityHidden(true)
-                    }
-                }
-                Text(step.detail)
-                    .font(Typo.subheadStrong)
-                    .foregroundStyle(phase.tint)
-                    .strikethrough(phase == .cancelled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(minHeight: Size.row)
-        .contentShape(Rectangle())
-        if let statusMenu {
-            Menu { statusMenu } label: { label }
-                .menuStyle(.button)
-                .buttonStyle(TileButtonStyle())
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Status: \(step.detail). Ändern")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("onSiteStep-status")
-        } else {
-            label
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Status: \(step.detail)")
-                .accessibilityIdentifier("onSiteStep-status")
-        }
     }
 
     private func symbol(_ kind: OnSiteBoard.StepKind) -> String {
         switch kind {
-        case .status: bauakte.phase.symbol
+        case .route: "arrow.triangle.turn.up.right.diamond.fill"
+        case .call: "phone.fill"
         case .report: "book.fill"
-        case .capture: "plus"
         }
     }
 
     private func run(_ kind: OnSiteBoard.StepKind) {
         switch kind {
-        case .status: break
+        case .route: if let url = MapsLink.url(for: bauakte) { openURL(url) }
+        case .call: if let only = callTargets.first { openURL(only.url) }
         case .report: perform(.capture(.diary))
-        case .capture: perform(.captureSheet)
         }
     }
 

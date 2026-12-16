@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tablet-Ansicht „Bauakte vor Ort“: große Knöpfe oben (Status, Tagesbericht, Erfassen), die Spalten „Zur Information“
+/// Tablet-Ansicht „Bauakte vor Ort“: Schnellaktionen oben (Route starten, Ansprechpartner anrufen, Tagesbericht), die Spalten „Zur Information“
 /// und „Zur Bearbeitung“ (nur echte Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Hier steht nur die Zusammenstellung;
 /// die Oberfläche öffnet dieselben Formulare und dasselbe Menü „Erfassen“ wie auf dem Telefon.
 /// Gleiche Regeln in Kotlin (`de.estrichone.core.OnSiteBoard`).
@@ -10,12 +10,12 @@ public enum OnSiteBoard {
         case done, open, attention
     }
 
-    // MARK: Knöpfe oben
+    // MARK: Schnellaktionen oben
 
-    /// Status der Bauakte (Antippen öffnet den Statuswechsel), Tagesbericht (einfaches Formular wie auf dem Telefon),
-    /// Erfassen (dasselbe Menü wie oben in der Bauakte). Keine Zeiterfassung, kein eigener Ablauf.
+    /// Route starten (Karten-App), Ansprechpartner anrufen (bei mehreren mit Auswahl), Tagesbericht (einfaches Formular
+    /// wie auf dem Telefon). Der Status steht als Kennzeichen im Kopf; keine Zeiterfassung, kein Abschluss des Einsatzes.
     public enum StepKind: String, CaseIterable, Sendable {
-        case status, report, capture
+        case route, call, report
     }
 
     public struct Step: Equatable, Sendable, Identifiable {
@@ -45,8 +45,10 @@ public enum OnSiteBoard {
     public struct Input: Sendable {
         /// Heutiger Kalendertag `yyyy-MM-dd`.
         public var today: String
-        /// Bezeichnung des aktuellen Status („In Ausführung“).
-        public var statusTitle: String
+        /// Route möglich (Adresse oder Standort bekannt).
+        public var hasRoute: Bool
+        /// Namen der Ansprechpartner mit Telefonnummer (vor Ort, Kunde).
+        public var callNames: [String]
         /// Texte der heutigen Einträge im Bautagebuch (auch ältere Vermerke zu Ankunft und Abschluss).
         public var todayDiaryTexts: [String]
         public var diaryOn: Bool
@@ -55,10 +57,11 @@ public enum OnSiteBoard {
         /// Nur ansehen (nicht zugeteilt): nichts zu bearbeiten.
         public var viewOnly: Bool
 
-        public init(today: String, statusTitle: String = "", todayDiaryTexts: [String] = [], diaryOn: Bool = true, tasksOn: Bool = true,
+        public init(today: String, hasRoute: Bool = false, callNames: [String] = [], todayDiaryTexts: [String] = [], diaryOn: Bool = true, tasksOn: Bool = true,
                     openWork: [WorkPoint] = [], viewOnly: Bool = false) {
             self.today = today
-            self.statusTitle = statusTitle
+            self.hasRoute = hasRoute
+            self.callNames = callNames
             self.todayDiaryTexts = todayDiaryTexts
             self.diaryOn = diaryOn
             self.tasksOn = tasksOn
@@ -78,15 +81,21 @@ public enum OnSiteBoard {
         input.todayDiaryTexts.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isVisitNote($0) }
     }
 
-    /// Große Knöpfe oben: Status, Tagesbericht (nur mit Bautagebuch), Erfassen; nur ansehen: nur der Status.
+    /// Schnellaktionen oben: Route starten (nur mit Adresse oder Standort), Ansprechpartner anrufen (nur mit Nummer),
+    /// Tagesbericht (nur mit Bautagebuch, nicht beim reinen Ansehen). Was fehlt, wird ausgeblendet, nicht deaktiviert.
     public static func steps(_ input: Input) -> [Step] {
-        var list: [Step] = [Step(kind: .status, title: "Status", detail: input.statusTitle, state: .open)]
-        guard !input.viewOnly else { return list }
-        if input.diaryOn {
+        var list: [Step] = []
+        if input.hasRoute {
+            list.append(Step(kind: .route, title: "Route starten", detail: "Navigation zur Baustelle", state: .open))
+        }
+        if let first = input.callNames.first {
+            let detail = input.callNames.count == 1 ? first : "\(input.callNames.count) Kontakte zur Auswahl"
+            list.append(Step(kind: .call, title: "Ansprechpartner anrufen", detail: detail, state: .open))
+        }
+        if input.diaryOn, !input.viewOnly {
             let done = hasReport(input)
             list.append(Step(kind: .report, title: "Tagesbericht", detail: done ? "Heute erfasst" : "Noch offen", state: done ? .done : .open))
         }
-        list.append(Step(kind: .capture, title: "Erfassen", detail: "Foto, Notiz, Mangel und mehr", state: .open))
         return list
     }
 

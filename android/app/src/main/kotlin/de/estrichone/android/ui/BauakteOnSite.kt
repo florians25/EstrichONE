@@ -1,7 +1,6 @@
 package de.estrichone.android.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,16 +25,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Inventory2
@@ -45,6 +42,8 @@ import androidx.compose.material.icons.outlined.PersonPin
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -110,9 +109,10 @@ fun rememberOnSitePreference(session: Session): Pair<Boolean, (Boolean) -> Unit>
 }
 
 /**
- * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): oben große runde Knöpfe für Status (öffnet den
- * Statuswechsel), Tagesbericht (dasselbe einfache Formular wie auf dem Telefon) und Erfassen (dasselbe Menü wie in der
- * Bauakte), darunter „Zur Information“ (nur lesen) und „Zur Bearbeitung“ (nur Aufgaben und Mängel), unter der Information
+ * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): im Kopf der Status als farbiges Kennzeichen (Antippen
+ * öffnet den Statuswechsel, falls berechtigt), darunter große Schnellaktionen „Route starten“, „Ansprechpartner anrufen“
+ * (bei mehreren mit Auswahl) und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon); Erfassen über den Knopf
+ * „Erfassen“ unten. Darunter „Zur Information“ (nur lesen) und „Zur Bearbeitung“ (nur Aufgaben und Mängel), unter der Information
  * „Zusätzlich erfasst“. Große Trefferflächen für die Bedienung mit Handschuhen. Alles aus der lokalen Ablage (offline),
  * Erfasstes über die bestehende Übertragung. Zusammenstellung und Reihenfolge: [OnSiteBoard] (Kern, getestet). Die
  * vollständige Bauakte über „Alle Details“.
@@ -135,10 +135,17 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
             .filter { it.day == day && it.bauakteId.equals(b.id, ignoreCase = true) }
             .sortedBy { it.startTime ?: "99" }
     }
-    var statusMenu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    // Anrufen: Ansprechpartner vor Ort und Kunde (jede Nummer nur einmal).
+    val callTargets = buildList {
+        b.siteContactPhone?.takeIf { it.isNotBlank() }?.let { add(Triple(b.siteContactName ?: it, "Vor Ort", it)) }
+        customer?.phone?.takeIf { it.isNotBlank() && none { t -> t.third == it } }?.let { add(Triple(customer?.name ?: it, "Kunde", it)) }
+    }
+    var choosingCall by remember { mutableStateOf(false) }
     val input = OnSiteBoard.Input(
         today = day,
-        statusTitle = b.phase.label,
+        hasRoute = b.addressLine != null || b.hasLocation,
+        callNames = callTargets.map { it.first },
         todayDiaryTexts = diary.filter { it.day == today }.map { it.text.ifBlank { "Tagesbericht" } },
         diaryOn = modules.isOn(AppModules.DIARY),
         tasksOn = modules.anyOn(AppModules.TASKS, AppModules.DEFECTS),
@@ -149,13 +156,13 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
     val material = MaterialAccess.of(modules, permissions, cancelled = b.status == BauakteStatus.Cancelled)
     val area: (AreaKind) -> Unit = { kind -> nav.push(Route.Area(b.id, kind)) }
 
-    // Knöpfe oben: Status öffnet den bestehenden Statuswechsel, Tagesbericht dasselbe einfache Formular wie auf dem
-    // Telefon, Erfassen dasselbe Menü „Erfassen“ wie in der Bauakte. Keine Zeiterfassung, kein eigener Ablauf.
+    // Schnellaktionen oben: Route in der Karten-App, Anrufen (bei mehreren mit Auswahl), Tagesbericht mit demselben
+    // einfachen Formular wie auf dem Telefon. Keine Zeiterfassung, kein Abschluss des Einsatzes.
     val runStep: (OnSiteBoard.StepKind) -> Unit = { kind ->
         when (kind) {
-            OnSiteBoard.StepKind.Status -> if (!viewOnly) statusMenu = true
+            OnSiteBoard.StepKind.Route -> Links.route(context, b.addressLine, b.latitude, b.longitude)
+            OnSiteBoard.StepKind.Call -> if (callTargets.size == 1) Links.call(context, callTargets.first().third) else choosingCall = true
             OnSiteBoard.StepKind.Report -> nav.captureTask = CaptureRequest(SiteTask.Diary, b.id)
-            OnSiteBoard.StepKind.Capture -> nav.captureOpenFor = b.id
         }
         Unit
     }
@@ -163,11 +170,20 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
     val openTodo: (OnSiteBoard.Todo) -> Unit = { area(AreaKind.Tasks) }
 
     val stacked = LocalDensity.current.fontScale >= 1.5f
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.content(extraBottom = 24)).testTag("bauakteOnSite"),
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(padding.content()).testTag("bauakteOnSite"),
         verticalArrangement = Arrangement.spacedBy(Space.l)) {
-        OnSiteHeader(b, onAllDetails)
-        OnSiteSteps(OnSiteBoard.steps(input), b, stacked, canChangeStatus = !viewOnly, runStep) {
-            PhaseMenu(statusMenu, { statusMenu = false }, b, session)
+        OnSiteHeader(b, session, canChangeStatus = !viewOnly, onAllDetails)
+        OnSiteSteps(OnSiteBoard.steps(input), stacked, runStep) {
+            DropdownMenu(choosingCall, { choosingCall = false }) {
+                callTargets.forEach { (name, role, phone) ->
+                    DropdownMenuItem(text = {
+                        Column {
+                            Text(name)
+                            Text("$role, $phone", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                        }
+                    }, leadingIcon = { Icon(Icons.Filled.Phone, null) }, onClick = { choosingCall = false; Links.call(context, phone) })
+                }
+            }
         }
         val info: @Composable () -> Unit = {
             InfoColumn(b, session, customer?.name, customer?.phone, notes.filter { it.isPinned }.mapNotNull { it.text.ifBlank { null } }, jobs, diary, split = !stacked)
@@ -222,13 +238,22 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
 }
 
 @Composable
-private fun OnSiteHeader(b: Bauakte, onAllDetails: () -> Unit) {
+private fun OnSiteHeader(b: Bauakte, session: Session, canChangeStatus: Boolean, onAllDetails: () -> Unit) {
+    var statusMenu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.numberText, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
                 Spacer(Modifier.width(Space.s))
-                PhaseChip(b.phase, Modifier.testTag("onSiteStatusBadge"))
+                // Status als farbiges Kennzeichen neben der Nummer; Antippen öffnet den Statuswechsel (nur mit Berechtigung).
+                Box {
+                    PhaseChip(b.phase, Modifier.clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = canChangeStatus, onClickLabel = "Status ändern") { statusMenu = true }
+                        .heightIn(min = 48.dp)
+                        .testTag("onSiteStatusBadge"),
+                        dropDown = canChangeStatus)
+                    PhaseMenu(statusMenu, { statusMenu = false }, b, session)
+                }
             }
             Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         }
@@ -236,64 +261,38 @@ private fun OnSiteHeader(b: Bauakte, onAllDetails: () -> Unit) {
     }
 }
 
+/** Schnellaktionen als große Knöpfe mit Text; was fehlt (Route, Telefon), steht gar nicht erst da. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OnSiteSteps(steps: List<OnSiteBoard.Step>, b: Bauakte, stacked: Boolean, canChangeStatus: Boolean, onStep: (OnSiteBoard.StepKind) -> Unit,
-                        statusMenu: @Composable () -> Unit) {
+private fun OnSiteSteps(steps: List<OnSiteBoard.Step>, stacked: Boolean, onStep: (OnSiteBoard.StepKind) -> Unit,
+                        callChoice: @Composable () -> Unit) {
+    if (steps.isEmpty()) return
     SectionCard(padding = PaddingValues(Space.l)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.xl), verticalArrangement = Arrangement.spacedBy(Space.m)) {
             steps.forEach { step ->
-                if (step.kind == OnSiteBoard.StepKind.Status) {
-                    // Status farbig mit Bezeichnung; Antippen öffnet den Statuswechsel (nur mit Berechtigung).
-                    val color = phaseColor(b.phase)
-                    Box {
-                        Row(
-                            Modifier.clip(RoundedCornerShape(16.dp))
-                                .then(if (canChangeStatus) Modifier.clickable(role = Role.Button, onClickLabel = "Status ändern") { onStep(step.kind) } else Modifier)
-                                .padding(Space.s)
-                                .then(if (stacked) Modifier.fillMaxWidth() else Modifier)
-                                .clearAndSetSemantics {
-                                    contentDescription = if (canChangeStatus) "Status: ${step.detail}. Ändern" else "Status: ${step.detail}"
-                                    if (canChangeStatus) role = Role.Button
-                                }
-                                .testTag("onSiteStep-Status"),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.size(64.dp).background(phaseSoft(b.phase), CircleShape).border(2.dp, color, CircleShape),
-                                contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(22.dp).background(color, CircleShape))
-                            }
-                            Spacer(Modifier.width(Space.m))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(step.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    if (canChangeStatus) Icon(Icons.Filled.ArrowDropDown, null, tint = tones.textSecondary)
-                                }
-                                Text(step.detail, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = color)
-                            }
-                        }
-                        statusMenu()
-                    }
-                    return@forEach
-                }
                 val done = step.state == OnSiteBoard.State.Done
-                val state = if (done) "erledigt" else "offen"
-                Row(
-                    Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onStep(step.kind) }.padding(Space.s)
-                        .then(if (stacked) Modifier.fillMaxWidth() else Modifier)
-                        .clearAndSetSemantics { contentDescription = "${step.title}, $state, ${step.detail}"; role = Role.Button }
-                        .testTag("onSiteStep-${step.kind.name}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(64.dp).background(if (done) tones.success else MaterialTheme.colorScheme.primary, CircleShape),
-                        contentAlignment = Alignment.Center) {
-                        Icon(if (done) Icons.Filled.Check else stepIcon(step.kind), null, tint = Color.White, modifier = Modifier.size(30.dp))
+                val description = if (step.kind == OnSiteBoard.StepKind.Report) "${step.title}, ${if (done) "erledigt" else "offen"}, ${step.detail}"
+                    else "${step.title}, ${step.detail}"
+                Box {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onStep(step.kind) }.padding(Space.s)
+                            .then(if (stacked) Modifier.fillMaxWidth() else Modifier)
+                            .clearAndSetSemantics { contentDescription = description; role = Role.Button }
+                            .testTag("onSiteStep-${step.kind.name}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(64.dp).background(if (done) tones.success else MaterialTheme.colorScheme.primary, CircleShape),
+                            contentAlignment = Alignment.Center) {
+                            Icon(if (done) Icons.Filled.Check else stepIcon(step.kind), null, tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                        Spacer(Modifier.width(Space.m))
+                        Column {
+                            Text(step.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(step.detail, style = MaterialTheme.typography.bodyMedium, color = if (done) tones.success else tones.textSecondary,
+                                maxLines = 2)
+                        }
                     }
-                    Spacer(Modifier.width(Space.m))
-                    Column {
-                        Text(step.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(step.detail, style = MaterialTheme.typography.bodyMedium, color = if (done) tones.success else tones.textSecondary)
-                    }
+                    if (step.kind == OnSiteBoard.StepKind.Call) callChoice()
                 }
             }
         }
@@ -301,9 +300,9 @@ private fun OnSiteSteps(steps: List<OnSiteBoard.Step>, b: Bauakte, stacked: Bool
 }
 
 private fun stepIcon(kind: OnSiteBoard.StepKind): ImageVector = when (kind) {
-    OnSiteBoard.StepKind.Status -> Icons.Filled.Flag
+    OnSiteBoard.StepKind.Route -> Icons.Filled.Directions
+    OnSiteBoard.StepKind.Call -> Icons.Filled.Phone
     OnSiteBoard.StepKind.Report -> Icons.AutoMirrored.Outlined.MenuBook
-    OnSiteBoard.StepKind.Capture -> Icons.Outlined.AddCircleOutline
 }
 
 @Composable

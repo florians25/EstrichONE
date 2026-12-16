@@ -12,25 +12,31 @@ class OnSiteBoardTests {
     private val today = "2026-12-15"
 
     @Test
-    @DisplayName("Knöpfe oben: Status, Tagesbericht, Erfassen; ohne Zeiterfassung und ohne Ablauf; alte Vermerke sind kein Tagesbericht")
+    @DisplayName("Schnellaktionen: Route, Anrufen, Tagesbericht; fehlende ausgeblendet; ohne Zeiterfassung; alte Vermerke sind kein Tagesbericht")
     fun steps() {
-        val open = OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "In Ausführung"))
-        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Report, OnSiteBoard.StepKind.Capture), open.map { it.kind })
-        assertEquals(listOf("Status", "Tagesbericht", "Erfassen"), open.map { it.title })
-        assertEquals("In Ausführung", open[0].detail)
-        assertEquals(OnSiteBoard.State.Open, open[1].state)
-        assertTrue(open.none { it.detail.contains("Uhr") })
+        val all = OnSiteBoard.steps(OnSiteBoard.Input(today, hasRoute = true, callNames = listOf("Max Muster")))
+        assertEquals(listOf(OnSiteBoard.StepKind.Route, OnSiteBoard.StepKind.Call, OnSiteBoard.StepKind.Report), all.map { it.kind })
+        assertEquals(listOf("Route starten", "Ansprechpartner anrufen", "Tagesbericht"), all.map { it.title })
+        assertEquals("Max Muster", all[1].detail)
+        assertEquals(OnSiteBoard.State.Open, all[2].state)
+        assertTrue(all.none { it.detail.contains("Uhr") })
+
+        val several = OnSiteBoard.steps(OnSiteBoard.Input(today, hasRoute = true, callNames = listOf("Max Muster", "Erika Beispiel")))
+        assertEquals("2 Kontakte zur Auswahl", several[1].detail)
+
+        // Ohne Adresse und ohne Telefonnummer: nur der Tagesbericht.
+        assertEquals(listOf(OnSiteBoard.StepKind.Report), OnSiteBoard.steps(OnSiteBoard.Input(today)).map { it.kind })
 
         assertEquals(OnSiteBoard.State.Open,
-            OnSiteBoard.steps(OnSiteBoard.Input(today, todayDiaryTexts = listOf("Angekommen um 07:42 Uhr.")))[1].state)
+            OnSiteBoard.steps(OnSiteBoard.Input(today, todayDiaryTexts = listOf("Angekommen um 07:42 Uhr.")))[0].state)
         val done = OnSiteBoard.steps(OnSiteBoard.Input(today, todayDiaryTexts = listOf("Estrich im EG eingebracht.")))
-        assertEquals(OnSiteBoard.State.Done, done[1].state)
-        assertEquals("Heute erfasst", done[1].detail)
+        assertEquals(OnSiteBoard.State.Done, done[0].state)
+        assertEquals("Heute erfasst", done[0].detail)
 
-        assertEquals(listOf(OnSiteBoard.StepKind.Status, OnSiteBoard.StepKind.Capture),
-            OnSiteBoard.steps(OnSiteBoard.Input(today, diaryOn = false)).map { it.kind })
-        assertEquals(listOf(OnSiteBoard.StepKind.Status),
-            OnSiteBoard.steps(OnSiteBoard.Input(today, statusTitle = "Geplant", viewOnly = true)).map { it.kind })
+        assertEquals(listOf(OnSiteBoard.StepKind.Route),
+            OnSiteBoard.steps(OnSiteBoard.Input(today, hasRoute = true, diaryOn = false)).map { it.kind })
+        assertEquals(listOf(OnSiteBoard.StepKind.Route, OnSiteBoard.StepKind.Call),
+            OnSiteBoard.steps(OnSiteBoard.Input(today, hasRoute = true, callNames = listOf("Max Muster"), viewOnly = true)).map { it.kind })
     }
 
     @Test
