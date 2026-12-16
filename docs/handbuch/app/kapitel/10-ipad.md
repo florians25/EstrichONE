@@ -55,6 +55,15 @@ Bautagebuch, Mangel und weitere Einträge. So gibt es oben nur ein **+**.
 
 ![Bauakte quer](bilder/ipad-bauakte-quer.jpg "Querformat: Liste, Übersicht der Bauakte und Bereich nebeneinander"){ipad}
 
+**Bauakte vor Ort (Querformat).** Im Querformat öffnet die Bauakte die Ansicht **Vor Ort**: oben Nummer, Status und
+Bauvorhaben, darunter die großen Knöpfe **Route starten**, **Ansprechpartner anrufen** und **Tagesbericht**. Darunter
+stehen oben die **Kenndaten** (Bezeichnung links, Wert rechts) und daneben der **Standort** (Adresse und kleine Karte,
+antippen startet die Route), darunter die **Baustellenbedingungen** als Hinweisblock mit Punkten und die
+**Bemerkungen**, danach Ansprechpartner und weitere Hinweise. Rechts oben zeigt **Fotos und Videos** die neuesten Aufnahmen als Leiste (antippen öffnet die
+Vorschau, **Alle anzeigen** den Bereich, **Foto aufnehmen** die Kamera), darunter **Zur Bearbeitung** mit den offenen
+Aufgaben und Mängeln. So ist das Wichtige ohne Blättern zu sehen. **Alle Details** zeigt die vollständige Bauakte,
+**Vor Ort** führt zurück. Auf Android-Tablets ist die Ansicht gleich aufgebaut.
+
 > **Hinweis:** Mit angeschlossener Tastatur legt **⌘ N** in der Baustellenliste eine neue Bauakte an.
 
 ## Wer fährt wohin

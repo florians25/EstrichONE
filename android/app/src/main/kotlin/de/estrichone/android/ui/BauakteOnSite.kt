@@ -112,8 +112,9 @@ fun rememberOnSitePreference(session: Session): Pair<Boolean, (Boolean) -> Unit>
  * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): im Kopf der Status als farbiges Kennzeichen (Antippen
  * öffnet den Statuswechsel, falls berechtigt), darunter große Schnellaktionen „Route starten“, „Ansprechpartner anrufen“
  * (bei mehreren mit Auswahl) und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon); Erfassen über den Knopf
- * „Erfassen“ unten. Darunter „Zur Information“ (nur lesen) und „Zur Bearbeitung“ (nur Aufgaben und Mängel), unter der Information
- * „Zusätzlich erfasst“. Große Trefferflächen für die Bedienung mit Handschuhen. Alles aus der lokalen Ablage (offline),
+ * „Erfassen“ unten. Darunter „Zur Information“ (nur lesen; oben Kenndaten und Standort, darunter Baustellenbedingungen und
+ * Bemerkungen, danach Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“
+ * (nur Aufgaben und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Große Trefferflächen für die Bedienung mit Handschuhen. Alles aus der lokalen Ablage (offline),
  * Erfasstes über die bestehende Übertragung. Zusammenstellung und Reihenfolge: [OnSiteBoard] (Kern, getestet). Die
  * vollständige Bauakte über „Alle Details“.
  */
@@ -188,6 +189,16 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
         val info: @Composable () -> Unit = {
             InfoColumn(b, session, customer?.name, customer?.phone, notes.filter { it.isPinned }.mapNotNull { it.text.ifBlank { null } }, jobs, diary, split = !stacked)
         }
+        // Fotos und Videos weit oben: neueste Aufnahmen aller Tage als Vorschauleiste.
+        val media: @Composable () -> Unit = {
+            val strip = OnSiteBoard.mediaStrip(files.filter { it.isPhoto || it.isVideo }.map { file ->
+                OnSiteBoard.Captured(file.id, if (file.isVideo) OnSiteBoard.CapturedKind.Video else OnSiteBoard.CapturedKind.Photo, file.displayName,
+                    file.time ?: java.time.Instant.EPOCH)
+            })
+            val byId = files.associateBy { it.id }
+            MediaSection(strip.mapNotNull { byId[it.id] }, session, canCapture = !viewOnly, onOpen = { nav.push(Route.Photo(it.id)) },
+                onAll = { area(AreaKind.Photos) }, onCapture = { nav.push(Route.Camera(b.id)) })
+        }
         val work: @Composable () -> Unit = {
             WorkColumn(OnSiteBoard.todos(input), material.canSee, openTodo, onAllDetails) { nav.push(Route.Material(b.id, focus = false)) }
         }
@@ -219,6 +230,7 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
             }
         }
         if (stacked) {
+            media()
             info()
             work()
             captured()
@@ -229,7 +241,9 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
                     info()
                     captured()
                 }
+                // Rechts oben die Fotos und Videos, darunter Aufgaben und Mängel.
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.l)) {
+                    media()
                     work()
                 }
             }
@@ -327,7 +341,10 @@ private fun InfoCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** Spalte „Zur Information“ (nur lesen): Adresse mit Karte, Ansprechpartner mit Anrufen, Hinweise, Kennwerte, Einsatz, Noch zu tun. */
+/**
+ * Spalte „Zur Information“ (nur lesen): Kenndaten, Standort, Baustellenbedingungen als Hinweisblock, Bemerkungen, Ansprechpartner
+ * mit Anrufen, weitere Hinweise, Einsatz, Noch zu tun.
+ */
 @Composable
 private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, customerPhone: String?, pinned: List<String>, jobs: List<PlannedJob>,
                        diary: List<de.estrichone.core.DiaryEntry>, split: Boolean) {
@@ -336,24 +353,42 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
     val largeText = LocalDensity.current.fontScale >= 1.5f
     val dispo = jobs.mapNotNull { it.notes?.trim()?.ifBlank { null } }.distinct()
     val openTasks = remember(diary) { DiaryJournal.latestOpenTasks(diary) }
+    val lists = remember(b.id) { session.service.valueLists() }
+    val conditions = OnSiteBoard.conditionPoints(b.siteNotesAndAccess, de.estrichone.core.SiteConditionLines.lines(b.project, lists))
+    val remarks = b.description?.trim()?.ifBlank { null }
     val blocks = OnSiteBoard.infoBlocks(
         hasSiteContact = b.siteContactName != null || b.siteContactPhone != null || customerName != null,
-        hasHints = b.siteNotesAndAccess != null || pinned.isNotEmpty() || dispo.isNotEmpty(),
+        hasHints = pinned.isNotEmpty() || dispo.isNotEmpty(),
         hasKeyFacts = facts.isNotEmpty(),
         hasToday = jobs.isNotEmpty(),
         hasOpenTasks = openTasks != null,
+        hasConditions = conditions.isNotEmpty(),
+        hasRemarks = remarks != null,
     )
     val render: @Composable (OnSiteBoard.InfoBlock) -> Unit = { block ->
             when (block) {
+                // Standort: Adresse, mit Koordinaten „Auf der Karte zeigen“ („Route starten“ steht oben als Schnellaktion).
                 OnSiteBoard.InfoBlock.Address -> InfoCard {
-                    BlockTitle("Adresse", Icons.Outlined.Place)
+                    BlockTitle("Standort", Icons.Outlined.Place)
                     Text(b.addressLine ?: "Adresse fehlt", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         color = if (b.addressLine == null) tones.warning else Color.Unspecified)
-                    if (b.addressLine != null || b.hasLocation) {
-                        OutlinedButton(onClick = { Links.route(context, b.addressLine, b.latitude, b.longitude) },
+                    val lat = b.latitude
+                    val lon = b.longitude
+                    if (lat != null && lon != null) {
+                        OutlinedButton(onClick = { Links.showOnMap(context, lat, lon, b.title) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("onSiteMap")) {
                             Icon(Icons.Outlined.Map, null, Modifier.size(18.dp))
-                            Text("Route und Karte", Modifier.padding(start = Space.s))
+                            Text("Auf der Karte zeigen", Modifier.padding(start = Space.s))
+                        }
+                    }
+                }
+                OnSiteBoard.InfoBlock.Conditions -> ConditionPointsBlock(conditions, Modifier.padding(bottom = Space.m).testTag("onSiteConditions"),
+                    title = "Baustellenbedingungen")
+                OnSiteBoard.InfoBlock.Remarks -> remarks?.let { text ->
+                    Box(Modifier.testTag("onSiteRemarks")) {
+                        InfoCard {
+                            BlockTitle(de.estrichone.core.FreeText.REMARKS_LABEL, Icons.AutoMirrored.Outlined.StickyNote2)
+                            Text(text, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -365,11 +400,10 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                     if (customerName != null) ContactLine(customerName, "Kunde", customerPhone)
                 }
                 OnSiteBoard.InfoBlock.Hints -> Column(Modifier.padding(bottom = Space.m), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    HintPoints("Hinweise und Zugang", b.siteNotesAndAccess, Icons.Filled.Error)
                     pinned.forEach { HintPoints("Angeheftete Notiz", it, Icons.Outlined.PushPin) }
                     dispo.forEach { HintPoints("Hinweis der Disposition für heute", it, Icons.Outlined.ChatBubbleOutline) }
                 }
-                // Kenndaten kompakt zweispaltig (Bezeichnung, Wert), direkt nach der Adresse; bei großer Schrift untereinander.
+                // Kenndaten kompakt zweispaltig (Bezeichnung, Wert); bei großer Schrift untereinander.
                 OnSiteBoard.InfoBlock.KeyFacts -> Box(Modifier.testTag("onSiteKeyFacts")) {
                     InfoCard {
                         BlockTitle("Kenndaten", Icons.Outlined.Layers)
@@ -413,7 +447,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
     Column(Modifier.testTag("onSiteInfo")) {
         ColumnTitle("Zur Information")
         if (split) {
-            // Breit: links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die Baustelle (Kenndaten, Hinweise, Noch zu tun).
+            // Breit: oben Kenndaten (links) und Standort (rechts), darunter Baustellenbedingungen (links) und Bemerkungen (rechts).
             val (place, site) = OnSiteBoard.infoColumns(blocks)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) { place.forEach { render(it) } }
@@ -486,14 +520,40 @@ private fun WorkColumn(todos: List<OnSiteBoard.Todo>, showsMaterial: Boolean, on
     }
 }
 
-/** „Zusätzlich erfasst“: heute Erfasstes, neueste zuerst; Fotos mit Vorschaubild. */
+/**
+ * „Fotos und Videos“: Vorschauleiste der neuesten Aufnahmen (Tippen öffnet die Vorschau), „Alle anzeigen“ öffnet den Bereich,
+ * „Foto aufnehmen“ die Kamera. Ohne Fotos und Videos entfällt der Abschnitt (Foto über „Erfassen“).
+ */
+@Composable
+private fun MediaSection(files: List<de.estrichone.core.FileItem>, session: Session, canCapture: Boolean, onOpen: (de.estrichone.core.FileItem) -> Unit,
+                         onAll: () -> Unit, onCapture: () -> Unit) {
+    if (files.isEmpty()) return
+    Column(Modifier.testTag("onSiteMedia")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { ColumnTitle("Fotos und Videos") }
+            androidx.compose.material3.TextButton(onClick = onAll, modifier = Modifier.heightIn(min = 48.dp).testTag("onSiteMediaAll")) { Text("Alle anzeigen") }
+        }
+        SectionCard {
+            androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                items(files.size, key = { files[it].id }) { index -> Thumbnail(files[index], session, 88.dp) { onOpen(files[index]) } }
+            }
+            if (canCapture) {
+                RowDivider(16.dp)
+                RowItem("Foto aufnehmen", icon = Icons.Filled.PhotoCamera, titleColor = MaterialTheme.colorScheme.primary, onClick = onCapture,
+                    modifier = Modifier.testTag("onSiteTakePhoto"))
+            }
+        }
+    }
+}
+
+/** „Zusätzlich erfasst“: heute Erfasstes ohne Fotos und Videos (die stehen in der Vorschauleiste); ohne Einträge entfällt der Abschnitt. */
 @Composable
 private fun CapturedSection(items: List<OnSiteBoard.Captured>, files: Map<String, de.estrichone.core.FileItem>, session: Session,
                             onOpen: (OnSiteBoard.Captured) -> Unit) {
+    if (items.isEmpty()) return
     Column(Modifier.testTag("onSiteCaptured")) {
         ColumnTitle("Zusätzlich erfasst")
         SectionCard {
-            if (items.isEmpty()) Secondary("Heute noch nichts erfasst.", Modifier.padding(Space.l))
             items.forEachIndexed { index, item ->
                 if (index > 0) RowDivider(80.dp)
                 Row(

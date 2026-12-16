@@ -6,7 +6,8 @@ import java.time.ZoneId
 
 /**
  * Tablet-Ansicht „Bauakte vor Ort“: Schnellaktionen oben (Route starten, Ansprechpartner anrufen, Tagesbericht), die Spalten „Zur Information“
- * und „Zur Bearbeitung“ (nur echte Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Hier steht nur die Zusammenstellung;
+ * (zuerst Kenndaten, Standort, Baustellenbedingungen und Bemerkungen), „Fotos und Videos“ als Vorschauleiste über „Zur Bearbeitung“ (nur echte
+ * Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Die Telefonansicht der Bauakte nutzt dieselben Punkte der Baustellenbedingungen. Hier steht nur die Zusammenstellung;
  * die Oberfläche öffnet dieselben Formulare und dasselbe Menü „Erfassen“ wie auf dem Telefon.
  * Gleiche Regeln wie auf iOS (`EstrichCore.OnSiteBoard`).
  */
@@ -94,36 +95,67 @@ object OnSiteBoard {
         return if (parts.size == 3) "${parts[2]}.${parts[1]}." else day
     }
 
-    enum class InfoBlock { Address, SiteContact, Hints, KeyFacts, Today, OpenTasks }
-
-    /** Blöcke der Spalte „Zur Information“ in fester Reihenfolge; die Adresse steht immer da (sonst „Adresse fehlt“). */
-    fun infoBlocks(hasSiteContact: Boolean, hasHints: Boolean, hasKeyFacts: Boolean, hasToday: Boolean, hasOpenTasks: Boolean): List<InfoBlock> =
-        buildList {
-            add(InfoBlock.Address)
-            // Kenndaten direkt nach der Adresse, damit sie ohne Blättern sichtbar sind.
-            if (hasKeyFacts) add(InfoBlock.KeyFacts)
-            if (hasSiteContact) add(InfoBlock.SiteContact)
-            if (hasHints) add(InfoBlock.Hints)
-            if (hasToday) add(InfoBlock.Today)
-            if (hasOpenTasks) add(InfoBlock.OpenTasks)
-        }
+    enum class InfoBlock { KeyFacts, Address, Conditions, Remarks, SiteContact, Hints, Today, OpenTasks }
 
     /**
-     * Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist.
-     * Links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die Baustelle (Kenndaten, Hinweise, Noch zu tun).
+     * Blöcke der Spalte „Zur Information“ in fester Reihenfolge: zuerst die Kenndaten, dann der Standort (steht immer da,
+     * sonst „Adresse fehlt“), die Baustellenbedingungen und die Bemerkungen, danach Ansprechpartner, weitere Hinweise,
+     * heutiger Einsatz und Noch zu tun. Leere Blöcke entfallen.
+     */
+    fun infoBlocks(
+        hasSiteContact: Boolean, hasHints: Boolean, hasKeyFacts: Boolean, hasToday: Boolean, hasOpenTasks: Boolean,
+        hasConditions: Boolean = false, hasRemarks: Boolean = false,
+    ): List<InfoBlock> = buildList {
+        if (hasKeyFacts) add(InfoBlock.KeyFacts)
+        add(InfoBlock.Address)
+        if (hasConditions) add(InfoBlock.Conditions)
+        if (hasRemarks) add(InfoBlock.Remarks)
+        if (hasSiteContact) add(InfoBlock.SiteContact)
+        if (hasHints) add(InfoBlock.Hints)
+        if (hasToday) add(InfoBlock.Today)
+        if (hasOpenTasks) add(InfoBlock.OpenTasks)
+    }
+
+    /**
+     * Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist. Zeilenweise
+     * gelesen: oben Kenndaten (links) und Standort (rechts), darunter Baustellenbedingungen (links) und Bemerkungen (rechts),
+     * rechts danach Ansprechpartner, weitere Hinweise, heutiger Einsatz und Noch zu tun.
      */
     fun infoColumns(blocks: List<InfoBlock>): Pair<List<InfoBlock>, List<InfoBlock>> {
-        val place = setOf(InfoBlock.Address, InfoBlock.SiteContact, InfoBlock.Today)
-        return blocks.partition { it in place }
+        val left = setOf(InfoBlock.KeyFacts, InfoBlock.Conditions)
+        return blocks.partition { it in left }
+    }
+
+    /**
+     * Punkt im Hinweisblock „Baustellenbedingungen“: aus „Hinweise und Zugang“ ohne Bezeichnung, sonst mit Bezeichnung
+     * („Wasser vor Ort“: „Ja, Außenhahn an der Garage“); [missing] bei „Nicht erfasst“ (zurückhaltend darstellen).
+     */
+    data class ConditionPoint(val id: String, val label: String?, val text: String, val missing: Boolean = false)
+
+    /**
+     * Baustellenbedingungen als ein gut lesbarer Hinweisblock (Telefon und Tablet): zuerst „Hinweise und Zugang“ Punkt für
+     * Punkt, danach Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom und Restsand. Nichts doppelt.
+     */
+    fun conditionPoints(siteNotes: String?, lines: List<SiteCondition>): List<ConditionPoint> {
+        val seen = mutableSetOf<String>()
+        val notes = FreeText.points(siteNotes).withIndex().filter { seen.add(it.value.lowercase()) }
+            .map { ConditionPoint("note-${it.index}", null, it.value) }
+        return notes + lines.map { ConditionPoint(it.key, it.label, it.value, it.value == SiteConditionLines.NOT_RECORDED) }
     }
 
     enum class CapturedKind { Photo, Video, Document, Note, Diary }
 
     data class Captured(val id: String, val kind: CapturedKind, val title: String, val at: Instant)
 
-    /** Heute Erfasstes, neueste zuerst, höchstens [limit] Einträge. */
+    /** Vorschauleiste „Fotos und Videos“: die neuesten Aufnahmen (unabhängig vom Tag), höchstens [limit]. */
+    fun mediaStrip(items: List<Captured>, limit: Int = 12): List<Captured> =
+        items.filter { it.kind == CapturedKind.Photo || it.kind == CapturedKind.Video }
+            .sortedWith(compareByDescending<Captured> { it.at }.thenBy { it.id })
+            .take(limit)
+
+    /** Heute Erfasstes ohne Fotos und Videos (die stehen schon in der Vorschauleiste), neueste zuerst, höchstens [limit] Einträge. */
     fun capturedToday(items: List<Captured>, today: LocalDate, zone: ZoneId, limit: Int = 12): List<Captured> =
-        items.filter { it.at.atZone(zone).toLocalDate() == today }
+        items.filter { it.kind != CapturedKind.Photo && it.kind != CapturedKind.Video && it.at.atZone(zone).toLocalDate() == today }
             .sortedWith(compareByDescending<Captured> { it.at }.thenBy { it.id })
             .take(limit)
 }

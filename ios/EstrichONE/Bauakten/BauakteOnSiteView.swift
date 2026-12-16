@@ -1,4 +1,5 @@
 import EstrichCore
+import MapKit
 import SwiftUI
 
 /// Was die Ansicht „Bauakte vor Ort“ auslöst; ausgeführt von `BauakteDetailView` mit den bestehenden Editoren und Bereichen.
@@ -15,8 +16,10 @@ enum BauakteOnSiteCommand {
 /// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): im Kopf der Status als farbiges Kennzeichen (Antippen
 /// ändert ihn, falls berechtigt), darunter drei Schnellaktionen „Route starten“, „Ansprechpartner anrufen“ und „Tagesbericht“
 /// (dasselbe einfache Formular wie auf dem Telefon); Erfassen über „Erfassen“ oben in der Leiste. Darunter
-/// „Zur Information“ (nur lesen, Kenndaten direkt nach der Adresse) und „Zur Bearbeitung“ (nur Aufgaben und Mängel),
-/// unter der Information „Zusätzlich erfasst“. Für die Bedienung mit Handschuhen: große Trefferflächen.
+/// „Zur Information“ (nur lesen; oben Kenndaten und Standort, darunter Baustellenbedingungen und Bemerkungen, danach
+/// Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“ (nur Aufgaben
+/// und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Für die Bedienung mit
+/// Handschuhen: große Trefferflächen.
 /// Alles aus der lokalen Ablage, also auch ohne Verbindung; Erfasstes läuft über die bestehende Übertragung.
 /// Zusammenstellung und Reihenfolge: `OnSiteBoard` (EstrichCore).
 struct BauakteOnSiteView: View {
@@ -24,6 +27,8 @@ struct BauakteOnSiteView: View {
     let modules: AppModules
     /// Kenndaten (Wichtigste Angaben der Bauakte wie im Steckbrief).
     let keyFacts: [InfoItem]
+    /// Wertelisten des Betriebs (Restsand usw. für die Baustellenbedingungen).
+    var lists = ValueLists([])
     /// Inhalt des bestehenden Statusmenüs; `nil`: Status nur anzeigen (nicht berechtigt bzw. nur ansehen).
     let statusMenu: AnyView?
     /// Materialbedarf sichtbar (Modul „Bestellungen“ und Recht).
@@ -90,10 +95,15 @@ struct BauakteOnSiteView: View {
                             capturedSection
                         }
                         .frame(width: column * 2 + Space.l, alignment: .topLeading)
-                        workColumn
-                            .frame(width: column, alignment: .topLeading)
+                        // Rechts oben die Fotos und Videos, darunter Aufgaben und Mängel.
+                        VStack(alignment: .leading, spacing: Space.xl) {
+                            mediaSection
+                            workColumn
+                        }
+                        .frame(width: column, alignment: .topLeading)
                     }
                 } else {
+                    mediaSection
                     infoColumn
                     workColumn
                     capturedSection
@@ -251,7 +261,14 @@ struct BauakteOnSiteView: View {
 
     // MARK: Zur Information
 
-    private var siteNotes: String? { FreeText.clean(bauakte.siteNotesAndAccess) }
+    /// Baustellenbedingungen als Punkte (Hinweise und Zugang zuerst), wie am Telefon.
+    private var conditionPoints: [OnSiteBoard.ConditionPoint] {
+        OnSiteBoard.conditionPoints(siteNotes: bauakte.siteNotesAndAccess, lines: SiteConditions.lines(bauakte.project, lists: lists))
+    }
+    private var mixingPhotos: [FileItem] {
+        bauakte.project.mixingSitePhotoIds.compactMap { id in content.photos.first { $0.id == id && $0.isPhoto } }
+    }
+    private var remarks: String? { FreeText.clean(bauakte.description) }
     private var dispositionNotes: [String] {
         var seen = Set<String>()
         return content.todayAssignments.compactMap { FreeText.clean($0.notes) }.filter { seen.insert($0).inserted }
@@ -268,14 +285,16 @@ struct BauakteOnSiteView: View {
     private var infoBlocks: [OnSiteBoard.InfoBlock] {
         OnSiteBoard.infoBlocks(
             hasSiteContact: bauakte.siteContactName != nil || bauakte.siteContactPhone != nil || content.customer != nil,
-            hasHints: siteNotes != nil || !content.pinnedNotes.isEmpty || !dispositionNotes.isEmpty,
+            hasHints: !content.pinnedNotes.isEmpty || !dispositionNotes.isEmpty,
             hasKeyFacts: !shownFacts.isEmpty || bauakte.project.keyFactsText != nil,
             hasToday: !content.todayAssignments.isEmpty,
-            hasOpenTasks: openTasksEntry != nil)
+            hasOpenTasks: openTasksEntry != nil,
+            hasConditions: !conditionPoints.isEmpty || !mixingPhotos.isEmpty,
+            hasRemarks: remarks != nil)
     }
 
-    /// Breit: „Zur Information“ in zwei Spalten, links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die
-    /// Baustelle (Kenndaten, Hinweise und Zugang, Noch zu tun).
+    /// Breit: „Zur Information“ in zwei Spalten, oben Kenndaten (links) und Standort (rechts), darunter Baustellenbedingungen
+    /// (links) und Bemerkungen (rechts), rechts danach Ansprechpartner, weitere Hinweise, heutiger Einsatz und Noch zu tun.
     private func infoSection(column: CGFloat) -> some View {
         let split = OnSiteBoard.infoColumns(infoBlocks)
         return VStack(alignment: .leading, spacing: Space.m) {
@@ -311,17 +330,64 @@ struct BauakteOnSiteView: View {
     private func infoBlock(_ block: OnSiteBoard.InfoBlock) -> some View {
         switch block {
         case .address:
+            // Standort: Adresse und daneben eine kleine Karte (Tippen startet die Route; „Route starten“ steht oben als Schnellaktion).
             Card(spacing: Space.s) {
-                blockTitle("Adresse", symbol: "mappin.and.ellipse")
-                Text(bauakte.addressLine ?? "Adresse fehlt")
-                    .font(Typo.headline)
-                    .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let route = MapsLink.url(for: bauakte) {
-                    Button { openURL(route) } label: { Label("Route und Karte", systemImage: "map") }
-                        .estrichButton(.secondary, size: .regular, fullWidth: true)
+                blockTitle("Standort", symbol: "mappin.and.ellipse")
+                HStack(alignment: .top, spacing: Space.m) {
+                    Text(bauakte.addressLine ?? "Adresse fehlt")
+                        .font(Typo.headline)
+                        .foregroundStyle(bauakte.addressLine == nil ? Theme.warning : Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let latitude = bauakte.latitude, let longitude = bauakte.longitude {
+                        let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+                        Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 500, longitudinalMeters: 500)),
+                            interactionModes: []) {
+                            Marker(bauakte.title, coordinate: coordinate)
+                        }
+                        .id("\(latitude),\(longitude)")
+                        .frame(width: typeSize.isAccessibilitySize ? 120 : 150, height: 88)
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                        .accessibilityLabel("Karte der Baustelle")
+                        .accessibilityHint("Startet die Route in Karten")
+                        .accessibilityAddTraits(.isButton)
+                        .onTapGesture { if let url = MapsLink.url(for: bauakte) { openURL(url) } }
                         .accessibilityIdentifier("onSiteMap")
+                    }
                 }
+            }
+        case .conditions:
+            VStack(alignment: .leading, spacing: Space.s) {
+                if !conditionPoints.isEmpty {
+                    ConditionPointsBlock(points: conditionPoints, title: "Baustellenbedingungen")
+                }
+                if !mixingPhotos.isEmpty {
+                    HStack(spacing: Space.s) {
+                        ForEach(mixingPhotos.prefix(4), id: \.id) { file in
+                            Button { perform(.preview(file)) } label: {
+                                PhotoThumbnail(file: file, radius: Radius.s, showsCaption: false)
+                                    .frame(width: 64, height: 64)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(file.caption ?? "Foto zum Mischplatz")
+                        }
+                    }
+                }
+            }
+            .accessibilityIdentifier("onSiteConditions")
+        case .remarks:
+            if let remarks {
+                Card(spacing: Space.s) {
+                    blockTitle("Bemerkungen", symbol: "text.bubble")
+                    Text(FreeTextLinks.attributed(remarks))
+                        .font(Typo.body)
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .tint(Theme.accent)
+                }
+                .accessibilityIdentifier("onSiteRemarks")
             }
         case .siteContact:
             Card(spacing: Space.s) {
@@ -335,9 +401,6 @@ struct BauakteOnSiteView: View {
             }
         case .hints:
             VStack(alignment: .leading, spacing: Space.s) {
-                if let siteNotes {
-                    HintPointsBlock(title: "Hinweise und Zugang", text: siteNotes, symbol: "exclamationmark.triangle", tint: Theme.warning)
-                }
                 ForEach(content.pinnedNotes, id: \.id) { note in
                     HintPointsBlock(title: "Angeheftete Notiz", text: note.text, symbol: "pin.fill")
                 }
@@ -346,7 +409,7 @@ struct BauakteOnSiteView: View {
                 }
             }
         case .keyFacts:
-            // Kenndaten kompakt zweispaltig (Bezeichnung, Wert), direkt nach der Adresse.
+            // Kenndaten kompakt zweispaltig (Bezeichnung, Wert).
             Card(spacing: Space.s) {
                 blockTitle("Kenndaten", symbol: "square.stack.3d.up")
                 if shownFacts.isEmpty, let facts = bauakte.project.keyFactsText {
@@ -572,27 +635,84 @@ struct BauakteOnSiteView: View {
         return OnSiteBoard.capturedToday(items, now: .now)
     }
 
+    /// Heute Erfasstes ohne Fotos und Videos (die stehen in der Vorschauleiste); ohne Einträge entfällt der Abschnitt.
+    @ViewBuilder
     private var capturedSection: some View {
         let list = captured
         let files = Dictionary((content.photos + content.documents).map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
-        return VStack(alignment: .leading, spacing: Space.m) {
-            columnTitle("Zusätzlich erfasst")
-            VStack(spacing: 0) {
-                if list.isEmpty {
-                    Text("Heute noch nichts erfasst.")
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
-                        .padding(.horizontal, Space.l)
+        if !list.isEmpty {
+            VStack(alignment: .leading, spacing: Space.m) {
+                columnTitle("Zusätzlich erfasst")
+                VStack(spacing: 0) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
+                        if index > 0 { InsetDivider() }
+                        capturedRow(item, file: files[String(item.id.split(separator: "-", maxSplits: 1).last ?? "")])
+                    }
                 }
-                ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { InsetDivider() }
-                    capturedRow(item, file: files[String(item.id.split(separator: "-", maxSplits: 1).last ?? "")])
-                }
+                .card()
             }
-            .card()
+            .accessibilityIdentifier("onSiteCaptured")
         }
-        .accessibilityIdentifier("onSiteCaptured")
+    }
+
+    // MARK: Fotos und Videos
+
+    /// Neueste Fotos und Videos (alle Tage) für die Vorschauleiste.
+    private var stripFiles: [FileItem] {
+        let items = content.photos.map { file in
+            OnSiteBoard.Captured(id: file.id.uuidString, kind: file.isVideo ? .video : .photo, title: file.caption ?? "",
+                                 date: file.capturedAt ?? file.createdAt ?? .distantPast)
+        }
+        let byId = Dictionary(content.photos.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
+        return OnSiteBoard.mediaStrip(items).compactMap { byId[$0.id] }
+    }
+
+    /// „Fotos und Videos“ weit oben: Vorschauleiste (Tippen öffnet die Vorschau), „Alle anzeigen“ öffnet den Bereich,
+    /// „Foto aufnehmen“ die Kamera. Ohne Fotos und Videos entfällt der Abschnitt (Foto über „Erfassen“).
+    @ViewBuilder
+    private var mediaSection: some View {
+        let files = stripFiles
+        if !files.isEmpty {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(alignment: .firstTextBaseline) {
+                    columnTitle("Fotos und Videos")
+                    Spacer(minLength: Space.s)
+                    Button("Alle anzeigen") { perform(.area(.media)) }
+                        .font(Typo.subheadStrong)
+                        .frame(minHeight: Size.minTap)
+                        .accessibilityLabel("Alle Fotos, Videos und Dokumente anzeigen")
+                        .accessibilityIdentifier("onSiteMediaAll")
+                }
+                VStack(alignment: .leading, spacing: Space.s) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Space.s) {
+                            ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+                                Button { perform(.preview(file)) } label: {
+                                    PhotoThumbnail(file: file, radius: Radius.s, showsCaption: false)
+                                        .frame(width: 88, height: 88)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(file.caption ?? (file.isVideo ? "Video" : "Foto"))
+                                .accessibilityIdentifier("onSiteMedia-\(index)")
+                            }
+                        }
+                        .padding(.horizontal, Space.m)
+                    }
+                    if !content.viewOnly {
+                        Button { perform(.capture(.photo)) } label: {
+                            Label("Foto aufnehmen", systemImage: "camera")
+                        }
+                        .estrichButton(.secondary, size: .regular, fullWidth: true)
+                        .padding(.horizontal, Space.m)
+                        .accessibilityIdentifier("onSiteTakePhoto")
+                    }
+                }
+                .padding(.vertical, Space.m)
+                .card()
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("onSiteMedia")
+        }
     }
 
     private func capturedRow(_ item: OnSiteBoard.Captured, file: FileItem?) -> some View {

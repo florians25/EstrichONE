@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.ui.text.withLink
 import de.estrichone.core.chatBauakteGroup
@@ -77,6 +78,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PersonPin
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Tune
@@ -164,9 +166,10 @@ enum class AreaKind(val title: String, val icon: ImageVector) {
 }
 
 /**
- * Bauakte (gleiches Konzept wie iOS): 1. Kopf mit Aktionsleiste, 2. heute bzw. nächster Termin,
- * 3. Basisdaten, 4. Beschreibung, Hinweise und Zugang (angeheftete Notiz), 5. Fotos, Videos und Dokumente, 6. Kontakte,
- * 7. offene Aufgaben und Mängel, 8. Verlauf, 9. Lexware Office ganz am Ende (eine Zeile, Details im Blatt). Oben rechts das Symbol zur Offline-Verfügbarkeit und
+ * Bauakte (gleiches Konzept wie iOS): 1. Kopf mit Adresse und Aktionsleiste, 2. Wichtigste Angaben kompakt, 3. Standort (Karte),
+ * 4. Baustellenbedingungen als Hinweisblock, 5. Bemerkungen, 6. Fotos und Videos (Vorschauleiste), danach weitere Hinweise,
+ * Kontakte, heute bzw. nächster Termin, offene Aufgaben und Mängel, Dokumente und Bereiche, Materialbedarf, Verlauf, Lexware Office ganz
+ * am Ende (eine Zeile, Details im Blatt). Leere Abschnitte entfallen. Oben rechts das Symbol zur Offline-Verfügbarkeit und
  * das Menü. Planer planen die Baustelle über „Einplanen“ direkt ein. Erfassen als „Erfassen“ unten rechts (klappt beim
  * Scrollen ein und verdeckt keinen Inhalt).
  */
@@ -194,6 +197,8 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
     var menu by remember { mutableStateOf(false) }
     var cancelling by remember { mutableStateOf(false) }
     var editingAddress by remember { mutableStateOf(false) }
+    // Leere Abschnitte (Bemerkungen, Baustellenbedingungen) sind ausgeblendet und lassen sich über das Menü erfassen.
+    var editingSection by remember { mutableStateOf<BauakteSection?>(null) }
     // Blatt „Per E-Mail senden“ (nur online, Recht „E-Mails an Kunden senden“).
     var mailing by remember { mutableStateOf(false) }
     // „Mitarbeiter einplanen“ (Planer): Personen in wenigen Tipps auf diese Baustelle planen.
@@ -280,6 +285,16 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             if (!viewOnly) {
                 DropdownMenuItem(text = { Text("Basisdaten erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                     onClick = { menu = false; nav.push(Route.Basics(id)) })
+                if (b.description.isNullOrBlank()) {
+                    DropdownMenuItem(text = { Text("Bemerkungen hinzufügen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        onClick = { menu = false; editingSection = BauakteSection.Remarks }, modifier = Modifier.testTag("addRemarksMenuItem"))
+                }
+                if (b.siteNotesAndAccess == null && de.estrichone.core.SiteConditionLines.lines(b.project).isEmpty()) {
+                    DropdownMenuItem(text = { Text("Baustellenbedingungen erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        onClick = { menu = false; editingSection = BauakteSection.Conditions }, modifier = Modifier.testTag("addConditionsMenuItem"))
+                    DropdownMenuItem(text = { Text("Hinweise und Zugang erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        onClick = { menu = false; editingSection = BauakteSection.SiteNotes })
+                }
             }
             if (canEditAddress) {
                 DropdownMenuItem(text = { Text("Baustellenadresse bearbeiten") }, leadingIcon = { Icon(Icons.Outlined.Place, null) },
@@ -334,40 +349,42 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                 Header(b, session, viewOnly, onEditAddress = if (canEditAddress) ({ editingAddress = true }) else null)
                 ActionBar(b, session, teamsLink, onPlan = if (planner) plan else null)
             }
-            // Vor Ort ohne Suchen: heutiger Einsatz, Kenndaten, Hinweise und Zugang, Ansprechpartner direkt unter dem Kopf.
-            // 2. Heute bzw. nächster Termin
+            // 2. Direkt unter dem Kopf die Kennwerte: Wichtigste Angaben kompakt (Bezeichnung links, Wert rechts), „Alle Basisdaten“
+            item(key = "keyData") { KeyData(session, b) }
+            // Danach vor Ort: Standort, was auf der Baustelle gilt, Bemerkungen, Bilder.
+            // 3. Standort: Karte und Herkunft des Standorts
+            item(key = "location") { SiteLocationCard(b, session, viewOnly) }
+            // 4. Baustellenbedingungen als Hinweisblock (Hinweise und Zugang, Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
+            item(key = "conditions") { SiteConditionsCard(session, b) }
+            // 5. Bemerkungen (nur mit Text)
+            item(key = "remarks") { Remarks(b, viewOnly) }
+            // 6. Fotos und Videos: Vorschauleiste, „Alle anzeigen“, „Foto aufnehmen“
+            item(key = "media") { MediaStrip(session, b, viewOnly) }
+            // 7. Weitere Hinweise (Freitexte des Büros, angeheftete Notiz, fehlende Erstbegehung) und „Noch zu tun“ aus dem Tagesbericht
+            item(key = "texts") { DescriptionAndHints(session, b, viewOnly) }
+            item(key = "openTasks") { OpenTasksFromDiary(session, b) }
+            // 8. Kontakte mit Anrufen
+            item(key = "contacts") { ContactSection(b, session) }
+            // 9. Heute bzw. nächster Termin
             if (modules.isOn(AppModules.PLANNING)) {
                 item(key = "next") { NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onMove = move) }
             }
-            // 3. Wichtigste Angaben (Verwaltung › Stammdaten), darunter aufklappbar „Alle Basisdaten“
-            item(key = "keyData") { KeyData(session, b) }
-            // 4. Hinweise und Zugang, angeheftete Notiz, fehlende Erstbegehung
-            item(key = "texts") { DescriptionAndHints(session, b, viewOnly) }
-            // 5. Kontakte mit Anrufen
-            item(key = "contacts") { ContactSection(b, session) }
-            // 6. „Noch zu tun“ aus dem neuesten Tagesbericht: Übergabe an den nächsten Tag oder Einsatz
-            item(key = "openTasks") { OpenTasksFromDiary(session, b) }
-            // 7. Standort mit Karte
-            item(key = "location") { SiteLocationCard(b, session, viewOnly) }
-            // 8. Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
-            item(key = "conditions") { SiteConditionsCard(session, b) }
-            // 9. Bemerkungen: immer sichtbar, auch leer
-            item(key = "remarks") { Remarks(b, viewOnly) }
-            // 10. Fotos, Videos und Dokumente
-            item(key = "docs") { Documentation(session, b) }
-            // 7. Offene Aufgaben und Mängel
+            // 10. Offene Aufgaben und Mängel
             if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) item(key = "tasks") { OpenPoints(session, id) }
-            // 8. Materialbedarf: offene Zeilen kompakt, „Material anfordern“ öffnet die Vollbild-Ansicht (Modul „Bestellungen“, mit Recht)
+            // 11. Dokumente und weitere Bereiche (Bautagebuch, Notizen, Protokolle, Erstbegehung, Räume)
+            item(key = "docs") { Documentation(session, b) }
+            // 12. Materialbedarf: offene Zeilen kompakt, „Material anfordern“ öffnet die Vollbild-Ansicht (Modul „Bestellungen“, mit Recht)
             item(key = "material") { ShoppingListSection(session, b) }
-            // 9. Verlauf
+            // 13. Verlauf
             item(key = "history") { History(session, b) }
-            // 10. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
+            // 14. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
             item(key = "lexware") { LexwareEntry(session, b, lexware, onChanged = { lexwareReloads++ }) }
-            // 11. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
+            // 15. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
             item(key = "purchases") { PurchaseUploadSection(session, b) }
         }
         }
     }
+    editingSection?.let { section -> SectionEditSheet(id, section) { editingSection = null } }
     if (cancelling) CancelDialog(onDismiss = { cancelling = false }) { reason -> session.service.setStatus(id, BauakteStatus.Cancelled, reason) }
     if (editingAddress) SiteAddressSheet(id) { editingAddress = false }
     if (mailing) CustomerMailSheet(id, attachment = null) { mailing = false }
@@ -471,7 +488,7 @@ private fun siteContacts(b: Bauakte, session: Session): List<SiteContact> {
 }
 
 /**
- * Standort der Baustelle: Herkunft (von Hand oder aus der Baustellenadresse ermittelt), Hinweise zur automatischen Ermittlung
+ * Standort der Baustelle unter den Wichtigsten Angaben: Herkunft (von Hand oder aus der Baustellenadresse ermittelt), Hinweise zur automatischen Ermittlung
  * und „Standort aus Adresse übernehmen“ (online, danach Abgleich). Tippen zeigt den Standort in der Karten-App.
  */
 @Composable
@@ -482,7 +499,8 @@ private fun SiteLocationCard(b: Bauakte, session: Session, viewOnly: Boolean) {
     var working by remember { mutableStateOf(false) }
     var message by remember(b.id) { mutableStateOf<String?>(null) }
     if (!b.hasLocation && status.text == null && status.hint == null) return
-    SectionCard(Modifier.padding(top = Space.s).testTag("siteLocation")) {
+    SectionHeader("Standort")
+    SectionCard(Modifier.testTag("siteLocation")) {
         val lat = b.latitude
         val lon = b.longitude
         RowItem("Standort", icon = Icons.Outlined.Place,
@@ -631,40 +649,30 @@ private fun NextAppointment(b: Bauakte, session: Session, planned: SiteAppointme
 /** Reihenfolge im Block „Hinweise“: Hinweise und Zugang zuerst, danach weitere Freitexte des Büros. */
 private fun textRank(block: de.estrichone.core.FreeText.Block): Int = if (block.important) 0 else 1
 
-/** Bemerkungen (description der Bauakte): immer sichtbar, auch leer („Keine Bemerkungen“), und direkt bearbeitbar. */
+/** Bemerkungen (description der Bauakte) direkt unter den Baustellenbedingungen; ohne Text entfällt der Abschnitt (Menü „Bemerkungen hinzufügen“). */
 @Composable
 private fun Remarks(b: Bauakte, viewOnly: Boolean) {
-    val text = b.description?.trim()?.takeIf { it.isNotEmpty() }
+    val text = b.description?.trim()?.takeIf { it.isNotEmpty() } ?: return
     // Nur die Bemerkungen bearbeiten (Blatt), nicht die gesamten Basisdaten.
     var editing by remember(b.id) { mutableStateOf(false) }
     if (editing) SectionEditSheet(b.id, BauakteSection.Remarks) { editing = false }
     val edit = if (viewOnly) null else ({ editing = true })
-    SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (viewOnly) null else if (text == null) "Hinzufügen" else "Bearbeiten",
-        onAction = { edit?.invoke() })
-    if (text != null) {
-        FreeTextCard(de.estrichone.core.FreeText.Block("description", de.estrichone.core.FreeText.REMARKS_LABEL, text), onEdit = edit)
-    } else {
-        SectionCard(Modifier.testTag("remarksEmpty")) {
-            Text(de.estrichone.core.FreeText.REMARKS_EMPTY, style = MaterialTheme.typography.bodyLarge, color = tones.textSecondary,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
-        }
-    }
+    SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (viewOnly) null else "Bearbeiten", onAction = { edit?.invoke() })
+    FreeTextCard(de.estrichone.core.FreeText.Block("description", de.estrichone.core.FreeText.REMARKS_LABEL, text), onEdit = edit)
 }
 
 /**
- * Hinweise als zusammenhängender Block nach den Bemerkungen: Hinweise und Zugang (ein Block), weitere Freitexte des
- * Büros, angeheftete Notizen; darunter bei Bedarf der Hinweis auf die fehlende Erstbegehung.
+ * Weitere Hinweise nach Fotos und Videos: Freitexte des Büros und angeheftete Notizen; darunter bei Bedarf der Hinweis auf die
+ * fehlende Erstbegehung. „Hinweise und Zugang“ steht bei den Baustellenbedingungen.
  */
 @Composable
 private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean) {
     val nav = LocalNav.current
     val schema = remember(b.id) { session.service.schema("bauakte") }
-    val blocks = remember(b) { de.estrichone.core.FreeText.blocks(b, schema).sortedBy { textRank(it) } }
+    val blocks = remember(b) { de.estrichone.core.FreeText.blocks(b, schema).filter { it.key != "siteNotes" }.sortedBy { textRank(it) } }
     val pinned by session.local(b.id) { session.service.notes(b.id).filter { it.isPinned } }
-    // Hinweise und Zugang als eigenes Blatt, weitere Freitexte des Büros wie ein einzelnes Feld der Wichtigsten Angaben.
-    var editingNotes by remember(b.id) { mutableStateOf(false) }
+    // Weitere Freitexte des Büros wie ein einzelnes Feld der Wichtigsten Angaben.
     var editingField by remember(b.id) { mutableStateOf<de.estrichone.core.FormField?>(null) }
-    if (editingNotes) SectionEditSheet(b.id, BauakteSection.SiteNotes) { editingNotes = false }
     editingField?.let { field -> QuickFieldDialog(b.id, field) { editingField = null } }
     if (blocks.isNotEmpty() || pinned.isNotEmpty()) {
         SectionHeader("Hinweise")
@@ -672,7 +680,7 @@ private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean)
             blocks.forEach { block ->
                 val field = schema?.fields?.firstOrNull { it.key == block.key && block.fromSchema }
                 FreeTextCard(block, onEdit = if (viewOnly) null else ({
-                    if (field != null) editingField = field else if (block.key == "siteNotes") editingNotes = true else nav.push(Route.Basics(b.id, "texts"))
+                    if (field != null) editingField = field else nav.push(Route.Basics(b.id, "texts"))
                 }))
             }
             pinned.forEach { note ->
@@ -761,8 +769,6 @@ private fun KeyData(session: Session, b: Bauakte) {
         .mapNotNull { field -> value(field)?.let { Triple(field.key, field.label, it) } }
     val facts: List<Pair<String, String?>> = if (schema != null) keyFields.map { it.label to value(it) }
         else keyDataFirst(all.map { it.second to it.third }).take(de.estrichone.core.FormSchema.MAX_KEY_FIELDS)
-    // Schlüssel je Bezeichnung für das Symbol der Zeile.
-    val keyOf = all.associate { it.second to it.first }
     // Wunschtermin steht im Kopf, Baustellenbedingungen im eigenen Abschnitt.
     val rest = all.filter { it.first !in keyKeys && it.first !in de.estrichone.core.FormSchema.SITE_CONDITION_KEYS && it.first != "desiredDate" }
     val roomsText = if (rooms.isEmpty()) null else {
@@ -780,15 +786,11 @@ private fun KeyData(session: Session, b: Bauakte) {
             RowItem("Basisdaten erfassen", titleColor = MaterialTheme.colorScheme.primary, onClick = { nav.push(Route.Basics(b.id)) })
         }
         facts.forEachIndexed { index, (label, value) ->
-            if (index > 0) RowDivider(56.dp)
+            if (index > 0) RowDivider(16.dp)
             // Antippen ändert genau diese Angabe (wie auf iOS); alles andere über „Bearbeiten“ Schritt für Schritt.
             val field = if (schema != null && !viewOnlyFacts) keyFields.getOrNull(index) else null
-            val key = if (schema != null) keyFields.getOrNull(index)?.key else keyOf[label]
-            // Bezeichnung über Wert wie in allen Detailansichten (ValueRow); antippbar mit Stift.
-            ValueRow(label, value, icon = valueIcon(key), onClick = field?.let { { quickField = it } }, onClickLabel = "$label ändern",
-                trailing = {
-                    if (field != null) Icon(Icons.Filled.Edit, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 8.dp).size(16.dp))
-                })
+            // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander); antippbar mit Stift.
+            KeyFactRow(label, value, onClick = field?.let { { quickField = it } }, editable = field != null)
         }
         roomsText?.let {
             if (facts.isNotEmpty()) RowDivider(56.dp)
@@ -819,39 +821,70 @@ private fun KeyData(session: Session, b: Bauakte) {
     }
 }
 
+/** Kennwert kompakt: Bezeichnung links, Wert rechts groß; bei sehr großer Schrift untereinander. */
+@Composable
+private fun KeyFactRow(label: String, value: String?, onClick: (() -> Unit)?, editable: Boolean) {
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val shown = value?.takeIf { it.isNotBlank() }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .then(if (onClick != null) Modifier.clickable(onClickLabel = "$label ändern", onClick = onClick) else Modifier)
+        .padding(horizontal = 16.dp, vertical = 10.dp)
+        .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        val valueText: @Composable (Modifier) -> Unit = { modifier ->
+            Text(shown ?: "Keine Angabe", style = MaterialTheme.typography.bodyLarge, fontWeight = if (shown != null) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (shown != null) MaterialTheme.colorScheme.onSurface else tones.textTertiary, modifier = modifier)
+        }
+        if (large) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+                valueText(Modifier)
+            }
+        } else {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.42f))
+            Spacer(Modifier.width(12.dp))
+            valueText(Modifier.weight(0.58f))
+        }
+        if (editable) Icon(Icons.Filled.Edit, null, tint = tones.textTertiary, modifier = Modifier.padding(start = 8.dp).size(16.dp))
+    }
+}
+
 /**
- * Baustellenbedingungen (core: SiteConditionLines) als eigener Abschnitt, ohne Bearbeiten sichtbar; Fotos zum Mischplatz als Vorschaubilder.
- * Ohne Angaben nur für Bearbeiter ein Eintrag zum Erfassen.
+ * Baustellenbedingungen direkt unter dem Standort als Hinweisblock mit Punkten ([de.estrichone.core.OnSiteBoard.conditionPoints]):
+ * Hinweise und Zugang, Zugang zum Gebäude, Anlieferung, Mischplatz (Fotos als Vorschaubilder), Wasser, Strom, Restsand. Ohne
+ * Angaben entfällt der Abschnitt (Menü „Baustellenbedingungen erfassen“). „Bearbeiten“ fragt, ob Hinweise und Zugang oder die
+ * Baustellenbedingungen.
  */
 @Composable
 private fun SiteConditionsCard(session: Session, b: Bauakte) {
     val nav = LocalNav.current
     val schema = remember(b.id) { session.service.schema("bauakte") }
     val lists = remember(b.id) { session.service.valueLists() }
-    val lines = de.estrichone.core.SiteConditionLines.lines(b.project, lists)
+    val points = de.estrichone.core.OnSiteBoard.conditionPoints(b.siteNotesAndAccess, de.estrichone.core.SiteConditionLines.lines(b.project, lists))
     val mixing = schema?.fields.orEmpty().firstOrNull { it.key == "mixingSite" && it.photoKey != null }
     val ids = mixing?.photoKey?.let { key -> (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.orEmpty()
     val viewOnly = LocalViewOnly.current
-    if (lines.isEmpty() && ids.isEmpty() && viewOnly) return
-    // Nur die Baustellenbedingungen bearbeiten (Blatt); ohne Formular die Basisdaten im Schritt Bedingungen.
-    var editing by remember(b.id) { mutableStateOf(false) }
-    if (editing) SectionEditSheet(b.id, BauakteSection.Conditions) { editing = false }
-    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten",
-        onAction = { if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions")) })
-    SectionCard(Modifier.testTag("siteConditions")) {
-        if (lines.isEmpty() && ids.isEmpty()) {
-            RowItem("Baustellenbedingungen erfassen", titleColor = MaterialTheme.colorScheme.primary,
-                onClick = { if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions")) })
+    if (points.isEmpty() && ids.isEmpty()) return
+    var editing by remember(b.id) { mutableStateOf<BauakteSection?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    editing?.let { section -> SectionEditSheet(b.id, section) { editing = null } }
+    Box {
+        SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = { choosing = true })
+        Box(Modifier.align(Alignment.BottomEnd)) {
+            DropdownMenu(choosing, { choosing = false }) {
+                DropdownMenuItem(text = { Text(de.estrichone.core.FreeText.SITE_NOTES_LABEL) }, onClick = { choosing = false; editing = BauakteSection.SiteNotes })
+                DropdownMenuItem(text = { Text("Baustellenbedingungen") }, onClick = {
+                    choosing = false
+                    if (schema != null) editing = BauakteSection.Conditions else nav.push(Route.Basics(b.id, "conditions"))
+                }, modifier = Modifier.testTag("editConditionsMenuItem"))
+            }
         }
-        // Bezeichnung über Wert, linksbündig und vollständig umbrochen, auch bei langen Hinweisen (ValueRow).
-        lines.forEachIndexed { index, line ->
-            if (index > 0) RowDivider(56.dp)
-            ValueRow(line.label, line.value, Modifier.testTag("siteCondition-${line.key}"), icon = valueIcon(line.key),
-                valueColor = if (line.value == de.estrichone.core.SiteConditionLines.NOT_RECORDED) tones.textTertiary else androidx.compose.ui.graphics.Color.Unspecified)
-        }
+    }
+    Column(Modifier.testTag("siteConditions"), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        ConditionPointsBlock(points)
         if (mixing != null && ids.isNotEmpty()) {
-            if (lines.isNotEmpty()) RowDivider(16.dp)
-            Box(Modifier.padding(16.dp)) { FieldPhotosRow(session, b.id, mixing, ids, editable = false) {} }
+            SectionCard(padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+                FieldPhotosRow(session, b.id, mixing, ids, editable = false) {}
+            }
         }
     }
 }
@@ -954,15 +987,36 @@ internal fun keyDataRank(label: String): Int {
 }
 
 
-/** Fotos, Videos und Dokumente: neueste Fotos als Streifen, darunter die Bereiche mit Zähler. */
+/**
+ * Fotos und Videos weit oben: Vorschauleiste der neuesten zwölf (Tippen öffnet die Vorschau), „Alle anzeigen“ öffnet den
+ * Bereich, „Foto aufnehmen“ die Kamera. Ohne Fotos und Videos entfällt der Abschnitt (Foto über „Erfassen“).
+ */
+@Composable
+private fun MediaStrip(session: Session, b: Bauakte, viewOnly: Boolean) {
+    val nav = LocalNav.current
+    val photos by session.local(b.id) { session.service.photos(b.id) }
+    if (photos.isEmpty()) return
+    SectionHeader("Fotos und Videos (${photos.size})", action = "Alle anzeigen", onAction = { nav.push(Route.Area(b.id, AreaKind.Photos)) })
+    SectionCard(Modifier.testTag("mediaStrip")) {
+        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(photos.take(12), key = { it.id }) { file -> Thumbnail(file, session, 88.dp) { nav.push(Route.Photo(file.id)) } }
+        }
+        if (!viewOnly) {
+            RowDivider(16.dp)
+            RowItem("Foto aufnehmen", icon = Icons.Filled.PhotoCamera, titleColor = MaterialTheme.colorScheme.primary,
+                onClick = { nav.push(Route.Camera(b.id)) }, modifier = Modifier.testTag("mediaTakePhoto"))
+        }
+    }
+}
+
+/** Dokumente und weitere Bereiche der Bauakte mit Zähler (die Fotos stehen oben in der Vorschauleiste). */
 @Composable
 private fun Documentation(session: Session, b: Bauakte) {
     val nav = LocalNav.current
-    val photos by session.local(b.id) { session.service.photos(b.id) }
     val counts by session.local(b.id) {
         val s = session.service
         mapOf(
-            AreaKind.Notes to s.notes(b.id).size, AreaKind.Photos to s.photos(b.id).size, AreaKind.Documents to s.documents(b.id).size,
+            AreaKind.Notes to s.notes(b.id).size, AreaKind.Documents to s.documents(b.id).size,
             AreaKind.Tasks to s.tasks(b.id).count { it.isOpen }, AreaKind.Diary to s.diary(b.id).size,
             AreaKind.InitialInspection to s.inspections(b.id).count { it.isInitial },
             AreaKind.Protocols to s.inspections(b.id).count { it.isCmMeasurement } + s.acceptances(b.id).size, AreaKind.Rooms to s.rooms(b.id).size,
@@ -970,16 +1024,9 @@ private fun Documentation(session: Session, b: Bauakte) {
         )
     }
     val modules by session.modules.collectAsState()
-    SectionHeader("Fotos, Videos und Dokumente", action = if (photos.isEmpty()) null else "Alle Fotos (${photos.size})",
-        onAction = { nav.push(Route.Area(b.id, AreaKind.Photos)) })
+    SectionHeader("Dokumente und Bereiche")
     SectionCard {
-        if (photos.isNotEmpty()) {
-            LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(photos.take(12), key = { it.id }) { file -> Thumbnail(file, session, 88.dp) { nav.push(Route.Photo(file.id)) } }
-            }
-            RowDivider(16.dp)
-        }
-        val areas = listOf(AreaKind.Photos, AreaKind.Documents, AreaKind.Diary, AreaKind.Notes, AreaKind.Protocols, AreaKind.InitialInspection, AreaKind.Rooms)
+        val areas = listOf(AreaKind.Documents, AreaKind.Diary, AreaKind.Notes, AreaKind.Protocols, AreaKind.InitialInspection, AreaKind.Rooms)
             .filter { it.isAvailable(modules) }
         areas.forEachIndexed { index, area ->
             if (index > 0) RowDivider()
