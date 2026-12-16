@@ -1,7 +1,8 @@
 import Foundation
 
 /// Tablet-Ansicht „Bauakte vor Ort“: Schnellaktionen oben (Route starten, Ansprechpartner anrufen, Tagesbericht), die Spalten „Zur Information“
-/// und „Zur Bearbeitung“ (nur echte Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Hier steht nur die Zusammenstellung;
+/// (zuerst Kenndaten, Standort, Baustellenbedingungen und Bemerkungen), „Fotos und Videos“ als Vorschauleiste über „Zur Bearbeitung“ (nur echte
+/// Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Die Telefonansicht der Bauakte nutzt dieselben Punkte der Baustellenbedingungen. Hier steht nur die Zusammenstellung;
 /// die Oberfläche öffnet dieselben Formulare und dasselbe Menü „Erfassen“ wie auf dem Telefon.
 /// Gleiche Regeln in Kotlin (`de.estrichone.core.OnSiteBoard`).
 public enum OnSiteBoard {
@@ -137,14 +138,19 @@ public enum OnSiteBoard {
     // MARK: Zur Information
 
     public enum InfoBlock: String, CaseIterable, Sendable {
-        case address, siteContact, hints, keyFacts, today, openTasks
+        case keyFacts, address, conditions, remarks, siteContact, hints, today, openTasks
     }
 
-    /// Blöcke der Spalte „Zur Information“ in fester Reihenfolge; die Adresse steht immer da (sonst „Adresse fehlt“),
-    /// die Kenndaten direkt danach, damit sie ohne Blättern sichtbar sind.
-    public static func infoBlocks(hasSiteContact: Bool, hasHints: Bool, hasKeyFacts: Bool, hasToday: Bool, hasOpenTasks: Bool) -> [InfoBlock] {
-        var list: [InfoBlock] = [.address]
+    /// Blöcke der Spalte „Zur Information“ in fester Reihenfolge: zuerst die Kenndaten, dann der Standort (steht immer da,
+    /// sonst „Adresse fehlt“), die Baustellenbedingungen und die Bemerkungen, danach Ansprechpartner, weitere Hinweise,
+    /// heutiger Einsatz und Noch zu tun. Leere Blöcke entfallen.
+    public static func infoBlocks(hasSiteContact: Bool, hasHints: Bool, hasKeyFacts: Bool, hasToday: Bool, hasOpenTasks: Bool,
+                                  hasConditions: Bool = false, hasRemarks: Bool = false) -> [InfoBlock] {
+        var list: [InfoBlock] = []
         if hasKeyFacts { list.append(.keyFacts) }
+        list.append(.address)
+        if hasConditions { list.append(.conditions) }
+        if hasRemarks { list.append(.remarks) }
         if hasSiteContact { list.append(.siteContact) }
         if hasHints { list.append(.hints) }
         if hasToday { list.append(.today) }
@@ -152,11 +158,45 @@ public enum OnSiteBoard {
         return list
     }
 
-    /// Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist.
-    /// Links der Ort (Adresse, Ansprechpartner, heutiger Einsatz), rechts die Baustelle (Kenndaten, Hinweise, Noch zu tun).
+    /// Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist. Zeilenweise
+    /// gelesen: oben Kenndaten (links) und Standort (rechts), darunter Baustellenbedingungen (links) und Bemerkungen (rechts),
+    /// rechts danach Ansprechpartner, weitere Hinweise, heutiger Einsatz und Noch zu tun.
     public static func infoColumns(_ blocks: [InfoBlock]) -> (place: [InfoBlock], site: [InfoBlock]) {
-        let place: Set<InfoBlock> = [.address, .siteContact, .today]
-        return (blocks.filter { place.contains($0) }, blocks.filter { !place.contains($0) })
+        let left: Set<InfoBlock> = [.keyFacts, .conditions]
+        return (blocks.filter { left.contains($0) }, blocks.filter { !left.contains($0) })
+    }
+
+    // MARK: Baustellenbedingungen
+
+    /// Punkt im Hinweisblock „Baustellenbedingungen“: aus „Hinweise und Zugang“ ohne Bezeichnung, sonst mit Bezeichnung
+    /// („Wasser vor Ort“: „Ja, Außenhahn an der Garage“).
+    public struct ConditionPoint: Equatable, Sendable, Identifiable {
+        public let id: String
+        public let label: String?
+        public let text: String
+        /// „Nicht erfasst“: zurückhaltend darstellen.
+        public let missing: Bool
+
+        public init(id: String, label: String?, text: String, missing: Bool = false) {
+            self.id = id
+            self.label = label
+            self.text = text
+            self.missing = missing
+        }
+    }
+
+    /// Baustellenbedingungen als ein gut lesbarer Hinweisblock (Telefon und Tablet): zuerst „Hinweise und Zugang“ Punkt für
+    /// Punkt, danach Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom und Restsand. Nichts doppelt.
+    public static func conditionPoints(siteNotes: String?, lines: [SiteCondition]) -> [ConditionPoint] {
+        var seen = Set<String>()
+        var list: [ConditionPoint] = []
+        for (index, point) in FreeText.points(siteNotes).enumerated() where seen.insert(point.lowercased()).inserted {
+            list.append(ConditionPoint(id: "note-\(index)", label: nil, text: point))
+        }
+        for line in lines {
+            list.append(ConditionPoint(id: line.key.rawValue, label: line.label, text: line.value, missing: line.value == SiteConditions.notRecorded))
+        }
+        return list
     }
 
     // MARK: Zusätzlich erfasst
@@ -179,9 +219,16 @@ public enum OnSiteBoard {
         }
     }
 
-    /// Heute Erfasstes, neueste zuerst, höchstens `limit` Einträge.
+    /// Vorschauleiste „Fotos und Videos“: die neuesten Aufnahmen (unabhängig vom Tag), höchstens `limit`.
+    public static func mediaStrip(_ items: [Captured], limit: Int = 12) -> [Captured] {
+        Array(items.filter { $0.kind == .photo || $0.kind == .video }
+            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
+            .prefix(limit))
+    }
+
+    /// Heute Erfasstes ohne Fotos und Videos (die stehen schon in der Vorschauleiste), neueste zuerst, höchstens `limit` Einträge.
     public static func capturedToday(_ items: [Captured], now: Date, calendar: Calendar = .current, limit: Int = 12) -> [Captured] {
-        Array(items.filter { calendar.isDate($0.date, inSameDayAs: now) }
+        Array(items.filter { $0.kind != .photo && $0.kind != .video && calendar.isDate($0.date, inSameDayAs: now) }
             .sorted { $0.date != $1.date ? $0.date > $1.date : $0.id < $1.id }
             .prefix(limit))
     }

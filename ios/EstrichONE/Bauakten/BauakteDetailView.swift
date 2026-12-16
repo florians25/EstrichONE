@@ -2,9 +2,10 @@ import EstrichCore
 import QuickLook
 import SwiftUI
 
-/// Bauakte, das Herzstück: Kopf (Nummer, Titel, Phase, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Material, Teams),
-/// danach nach Vorrang: Wichtigste Angaben (mit „Alle Basisdaten“), Bemerkungen (immer), Hinweise, Fotos und Videos, Dokumente aus Lexware
-/// Office, dann der Rest (Termin, Bautagebuch und Prüfungen, Kontakte, offene Aufgaben und Mängel, Verlauf). Erfasst wird
+/// Bauakte, das Herzstück: Kopf (Nummer, Status, Titel, Adresse) mit Aktionsleiste (Route, Anrufen, Chat, Foto, Material, Teams),
+/// danach nach Vorrang: Wichtigste Angaben (kompakt), Standort (kleine Karte), Baustellenbedingungen, Bemerkungen, Fotos und Videos,
+/// weitere Hinweise, Kontakte, dann der Rest (Termin, Lexware Office, Bautagebuch und Prüfungen, offene Aufgaben und Mängel,
+/// Verlauf). Leere Abschnitte entfallen. Erfasst wird
 /// über „+“ oben rechts (alle Erfassungen an einer Stelle); daneben zeigt ein Symbol den Stand auf dem Gerät. Nichts
 /// verdeckt Inhalt. Breite Darstellung (iPad quer): Übersicht links, gewählter Bereich rechts. Alles offline aus der
 /// lokalen Ablage.
@@ -109,7 +110,7 @@ struct BauakteDetailView: View {
                         Group {
                             if showsOnSite {
                                 // Tablet vor Ort: Schnellaktionen, Information, Aufgaben und Mängel; „Alle Details“ führt zurück.
-                                BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte),
+                                BauakteOnSiteView(content: content, modules: modules, keyFacts: keyFacts(content.bauakte), lists: lists,
                                                   statusMenu: content.viewOnly ? nil : AnyView(statusMenuItems(content.bauakte)),
                                                   showsMaterial: material.canSee,
                                                   width: proxy.size.width) { onSite($0) }
@@ -268,10 +269,10 @@ struct BauakteDetailView: View {
 
     // MARK: Übersicht
 
-    /// Reihenfolge nach Vorrang: 1. Kopf mit Aktionsleiste, Hinweise (Storno, Prüfung, Warnungen), 2. Wichtigste Angaben
-    /// mit „Alle Basisdaten“, 3. Bemerkungen (immer) und Hinweise, 4. Fotos und Videos, 5. Dokumente aus Lexware Office, danach der Rest:
-    /// heute bzw. nächster Termin, Bautagebuch und Prüfungen, Kontakte, offene Aufgaben und Mängel, Verlauf, Eingangsbelege.
-    /// Erfasst wird über „+“.
+    /// Reihenfolge nach Vorrang: 1. Kopf mit Adresse und Aktionsleiste, 2. Wichtigste Angaben (Bezeichnung links, Wert rechts),
+    /// Hinweise (Storno, Prüfung, Warnungen), 3. Standort (kleine Karte), 4. Baustellenbedingungen als Hinweisblock,
+    /// 5. Bemerkungen, 6. Fotos und Videos (Vorschauleiste), danach weitere Hinweise, Kontakte und der Rest: heute bzw. nächster Termin, Lexware Office, Bautagebuch und
+    /// Prüfungen, offene Aufgaben und Mängel, Materialbedarf, Verlauf, Eingangsbelege. Leere Abschnitte entfallen. Erfasst wird über „+“.
     private func overview(_ content: BauakteContent, wide: Bool) -> some View {
         ScrollViewReader { proxy in
             List {
@@ -280,18 +281,16 @@ struct BauakteDetailView: View {
                     actionBar(content)
                         .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.m, trailing: Space.l))
                 }
-                highlights(content)
-                // Vor Ort ohne Suchen: Kenndaten, Hinweise und Zugang, Ansprechpartner und Termin direkt unter dem Kopf.
+                // Direkt unter dem Kopf die Kennwerte, dann vor Ort: Standort, was auf der Baustelle gilt, Bemerkungen, Bilder.
                 keyData(content, wide: wide)
+                highlights(content)
+                BauakteLocationSection(bauakte: content.bauakte, canEdit: !content.viewOnly) { await locationFromAddress() }
+                conditions(content)
+                remarks(content)
+                media(content, wide: wide)
                 siteNotes(content)
                 contacts(content, wide: wide)
                 appointment(content)
-                BauakteLocationSection(bauakte: content.bauakte, canEdit: !content.viewOnly) { await locationFromAddress() }
-                remarks(content)
-                // Baustellenbedingungen ohne Bearbeiten sichtbar (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand).
-                SiteConditionsSection(bauakte: content.bauakte, lists: lists, photos: content.photos.filter(\.isPhoto),
-                                      canEdit: !content.viewOnly, onPhoto: { viewing = $0 }) { action = .sectionConditions }
-                media(content, wide: wide)
                 // Lexware Office nur als Zeile; die Angaben stehen in einem eigenen Blatt.
                 if let lexware, lexware.contact != nil || lexware.canAssign == true {
                     LexwareBauakteEntry(bauakteId: bauakteId, data: lexware, plan: salesPlan, reload: { await loadLexware() },
@@ -313,13 +312,13 @@ struct BauakteDetailView: View {
             .scrolledPastHeader($showsNavigationTitle)
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
             .task(id: loaded) {
-                // Screenshot-Modus: Mitte (Fotos und Videos, Lexware Office), Baustellenbedingungen bzw. unten (Kontakte, Aufgaben, Verlauf).
+                // Screenshot-Modus: Mitte (Fotos und Videos), Baustellenbedingungen bzw. unten (Kontakte, Aufgaben, Verlauf).
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
                     : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
                 // Baustellenbedingungen mit Überschrift im Bild (nicht unter der Navigationsleiste).
-                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : .top)
+                proxy.scrollTo(target, anchor: target == "siteConditions" || target == "media" ? UnitPoint(x: 0.5, y: 0.2) : .top)
             }
         }
     }
@@ -699,9 +698,9 @@ struct BauakteDetailView: View {
         var tint: Color = Theme.accent
     }
 
-    /// Hinweise direkt nach den Bemerkungen: Hinweise und Zugang (ein Block, auch wenn ein älterer Server
-    /// den Zugang noch getrennt liefert), weitere mehrzeilige Felder des Büros, angeheftete Notizen, Hinweise der
-    /// Disposition für heute. Die Beschreibung steht bei den Basisdaten.
+    /// Weitere Hinweise nach Fotos und Videos: Noch zu tun laut Tagesbericht, weitere mehrzeilige Felder des Büros,
+    /// angeheftete Notizen, Hinweise der Disposition für heute. „Hinweise und Zugang“ steht bei den Baustellenbedingungen,
+    /// die Bemerkungen stehen im eigenen Abschnitt.
     private func siteNoteItems(_ content: BauakteContent) -> [SiteNote] {
         var list: [SiteNote] = []
         let description = FreeText.clean(content.bauakte.description)
@@ -711,9 +710,6 @@ struct BauakteDetailView: View {
             let author = entry.authorUserId.flatMap { content.names[$0] }
             list.append(SiteNote(id: "diaryOpenTasks", title: (["Noch zu tun laut Tagesbericht vom \(date)", author].compactMap { $0 }).joined(separator: ", "),
                                  text: open, symbol: "checklist", tint: Theme.warning))
-        }
-        if let notes = content.bauakte.siteNotesAndAccess {
-            list.append(SiteNote(id: "siteNotesAndAccess", title: "Hinweise und Zugang", text: notes, symbol: "exclamationmark.triangle", tint: Theme.warning))
         }
         list += ProjectSection.freeTexts(content.bauakte, schema: schema).filter { $0.text != description }.map {
             SiteNote(id: "field-\($0.id)", title: $0.title, text: $0.text, symbol: $0.symbol)
@@ -740,18 +736,58 @@ struct BauakteDetailView: View {
                         .id(note.id)
                 }
             } header: {
+                Text("Hinweise")
+            }
+            .accessibilityIdentifier("siteNotesSection")
+        }
+    }
+
+    // MARK: Baustellenbedingungen
+
+    /// Baustellenbedingungen als Hinweisblock mit Punkten direkt unter dem Standort: Hinweise und Zugang, Zugang zum Gebäude,
+    /// Anlieferung, Mischplatz (mit Fotos), Wasser, Strom, Restsand. Ohne Angaben entfällt der Abschnitt (erfassen über
+    /// „Weitere Aktionen“). „Bearbeiten“ öffnet Hinweise und Zugang oder die Baustellenbedingungen.
+    @ViewBuilder
+    private func conditions(_ content: BauakteContent) -> some View {
+        let points = OnSiteBoard.conditionPoints(siteNotes: content.bauakte.siteNotesAndAccess,
+                                                 lines: SiteConditions.lines(content.bauakte.project, lists: lists))
+        let mixing = content.bauakte.project.mixingSitePhotoIds.compactMap { id in content.photos.first { $0.id == id && $0.isPhoto } }
+        if !points.isEmpty || !mixing.isEmpty {
+            Section {
+                if !points.isEmpty {
+                    ConditionPointsBlock(points: points, filled: false)
+                        .padding(.vertical, Space.xs)
+                        .listRowBackground(Theme.warningSoft)
+                        .id("siteConditions")
+                }
+                if !mixing.isEmpty {
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Label("Fotos zum Mischplatz", systemImage: "photo.on.rectangle")
+                            .font(Typo.subhead.weight(.semibold))
+                            .foregroundStyle(Theme.textSecondary)
+                        PhotoGrid(photos: mixing, minimum: 72) { viewing = $0 }
+                    }
+                    .accessibilityIdentifier("fieldPhotos")
+                    .id(points.isEmpty ? "siteConditions" : "mixingPhotos")
+                }
+            } header: {
                 sectionTitleLayout {
-                    Text("Hinweise")
+                    Text("Baustellenbedingungen")
                     if !typeSize.isAccessibilitySize { Spacer() }
                     if !content.viewOnly {
-                        Button("Bearbeiten") { action = .sectionSiteNotes }
-                            .font(Typo.subhead)
-                            .textCase(nil)
-                            .accessibilityIdentifier("editSiteNotesButton")
+                        Menu {
+                            Button("Hinweise und Zugang", systemImage: "exclamationmark.triangle") { action = .sectionSiteNotes }
+                            Button("Baustellenbedingungen", systemImage: "list.bullet") { action = .sectionConditions }
+                        } label: {
+                            Text("Bearbeiten")
+                        }
+                        .font(Typo.subhead)
+                        .textCase(nil)
+                        .accessibilityIdentifier("editConditionsButton")
                     }
                 }
             }
-            .accessibilityIdentifier("siteNotesSection")
+            .accessibilityIdentifier("siteConditionsSection")
         }
     }
 
@@ -865,9 +901,22 @@ struct BauakteDetailView: View {
                     Button {
                         quickField = field
                     } label: {
-                        // Bezeichnung über Wert wie in allen Detailansichten (`ValueRow`), Stift rechts.
-                        ValueRow(item.label, value: item.value.isEmpty ? "Keine Angabe" : item.value, symbol: item.symbol ?? "list.bullet",
-                                 valueColor: item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary, copyable: !item.value.isEmpty) {
+                        // Kompakt: Bezeichnung links, Wert rechts (bei sehr großer Schrift untereinander), Stift ganz rechts.
+                        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                                                                  : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
+                        HStack(spacing: Space.s) {
+                            layout {
+                                Text(item.label)
+                                    .font(Typo.subhead)
+                                    .foregroundStyle(Theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(width: typeSize.isAccessibilitySize ? nil : 128, alignment: .leading)
+                                Text(item.value.isEmpty ? "Keine Angabe" : item.value)
+                                    .font(Typo.body.weight(item.value.isEmpty ? .regular : .semibold))
+                                    .foregroundStyle(item.value.isEmpty ? Theme.textTertiary : Theme.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                             if field != nil {
                                 Image(systemName: "pencil")
                                     .font(.footnote.weight(.semibold))
@@ -875,6 +924,9 @@ struct BauakteDetailView: View {
                                     .accessibilityHidden(true)
                             }
                         }
+                        .frame(minHeight: Size.minTap)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.plain)
                     .disabled(field == nil)
@@ -903,32 +955,28 @@ struct BauakteDetailView: View {
         .accessibilityIdentifier("keyFactsSection")
     }
 
-    /// Bemerkungen (Freitext der Bauakte): immer sichtbar, auch leer, und direkt bearbeitbar.
+    /// Bemerkungen (Freitext der Bauakte) direkt unter den Baustellenbedingungen; ohne Text entfällt der Abschnitt
+    /// (hinzufügen über „Weitere Aktionen“).
+    @ViewBuilder
     private func remarks(_ content: BauakteContent) -> some View {
-        let text = FreeText.clean(content.bauakte.description)
-        return Section {
-            if let text {
+        if let text = FreeText.clean(content.bauakte.description) {
+            Section {
                 FreeTextBlock(title: "Bemerkungen", text: text, symbol: "text.bubble", tint: Theme.textSecondary)
                     .id("description")
-            } else {
-                Text("Keine Bemerkungen")
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(minHeight: Size.minTap, alignment: .leading)
-                    .id("description")
-            }
-        } header: {
-            sectionTitleLayout {
-                Text("Bemerkungen")
-                if !typeSize.isAccessibilitySize { Spacer() }
-                if !content.viewOnly {
-                    Button(text == nil ? "Hinzufügen" : "Bearbeiten") { action = .sectionRemarks }
-                        .font(Typo.subhead)
-                        .textCase(nil)
-                        .accessibilityIdentifier("editRemarksButton")
+            } header: {
+                sectionTitleLayout {
+                    Text("Bemerkungen")
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    if !content.viewOnly {
+                        Button("Bearbeiten") { action = .sectionRemarks }
+                            .font(Typo.subhead)
+                            .textCase(nil)
+                            .accessibilityIdentifier("editRemarksButton")
+                    }
                 }
             }
+            .accessibilityIdentifier("remarksSection")
         }
-        .accessibilityIdentifier("remarksSection")
     }
 
     // MARK: Offene Aufgaben und Mängel
@@ -988,41 +1036,56 @@ struct BauakteDetailView: View {
 
     // MARK: Fotos und Videos
 
-    /// Vorschaubilder (die letzten zwölf) und der Bereich mit allen Fotos, Videos und Dokumenten.
+    /// Fotos und Videos: Vorschauleiste der neuesten zwölf (Tippen öffnet die Vorschau), „Alle anzeigen“ öffnet den Bereich
+    /// mit allen Fotos, Videos und Dokumenten, darunter „Foto aufnehmen“. Ohne Fotos und Dokumente entfällt der Abschnitt
+    /// (Foto über die Aktionsleiste).
+    @ViewBuilder
     private func media(_ content: BauakteContent, wide: Bool) -> some View {
-        Section {
-            if !content.photos.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Space.s) {
-                        ForEach(Array(content.photos.prefix(12).enumerated()), id: \.element.id) { index, file in
-                            Button {
-                                if file.isVideo { playing = file } else { viewing = file }
-                            } label: {
-                                PhotoThumbnail(file: file, radius: Radius.s, showsCaption: false)
-                                    .frame(width: 80, height: 80)
+        if !content.photos.isEmpty || !content.documents.isEmpty {
+            Section {
+                if !content.photos.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Space.s) {
+                            ForEach(Array(content.photos.prefix(12).enumerated()), id: \.element.id) { index, file in
+                                Button {
+                                    if file.isVideo { playing = file } else { viewing = file }
+                                } label: {
+                                    PhotoThumbnail(file: file, radius: Radius.s, showsCaption: false)
+                                        .frame(width: 88, height: 88)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(file.caption ?? (file.isVideo ? "Video" : "Foto"))
+                                .accessibilityIdentifier("photoThumb-\(index)")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(file.caption ?? (file.isVideo ? "Video" : "Foto"))
-                            .accessibilityIdentifier("photoThumb-\(index)")
                         }
+                        .padding(.horizontal, Space.l)
+                        .padding(.vertical, Space.s)
                     }
-                    .padding(.horizontal, Space.l)
-                    .padding(.vertical, Space.s)
+                    .listRowInsets(EdgeInsets())
+                    .id("media")
+                } else {
+                    // Nur Dokumente: der Bereich mit Kurzinfo.
+                    areaRow(.media, content: content, wide: wide)
+                        .id("media")
                 }
-                .listRowInsets(EdgeInsets())
-                .id("photos")
-            } else if !content.viewOnly {
-                // Leerzustand mit dem nächsten Schritt statt einer leeren Fläche.
-                Button { action = .photo } label: {
-                    Label("Erstes Foto aufnehmen", systemImage: "camera")
-                        .frame(minHeight: Size.minTap)
+                if !content.viewOnly {
+                    Button { action = .photo } label: {
+                        Label("Foto aufnehmen", systemImage: "camera")
+                            .frame(minHeight: Size.minTap)
+                    }
+                    .accessibilityIdentifier("mediaTakePhotoButton")
                 }
-                .accessibilityIdentifier("firstPhotoButton")
+            } header: {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(content.photos.isEmpty ? "Fotos und Videos" : "Fotos und Videos (\(content.photos.count))")
+                    Spacer()
+                    Button("Alle anzeigen") { select(.media, wide: wide) }
+                        .font(Typo.subhead)
+                        .textCase(nil)
+                        .accessibilityLabel("Alle Fotos, Videos und Dokumente anzeigen")
+                        .accessibilityIdentifier("mediaShowAll")
+                }
             }
-            areaRow(.media, content: content, wide: wide)
-                .id("media")
-        } header: {
-            Text("Fotos und Videos")
         }
     }
 
@@ -1264,6 +1327,16 @@ struct BauakteDetailView: View {
                     Button("Route starten", systemImage: "arrow.triangle.turn.up.right.diamond") { openURL(url) }
                 }
                 Button("Basisdaten bearbeiten", systemImage: "pencil") { action = .project }
+                // Leere Abschnitte sind ausgeblendet: hier lassen sie sich zuerst erfassen.
+                if FreeText.clean(bauakte.description) == nil {
+                    Button("Bemerkungen hinzufügen", systemImage: "text.bubble") { action = .sectionRemarks }
+                        .accessibilityIdentifier("addRemarksMenuItem")
+                }
+                if bauakte.siteNotesAndAccess == nil, SiteConditions.lines(bauakte.project).isEmpty {
+                    Button("Baustellenbedingungen erfassen", systemImage: "exclamationmark.triangle") { action = .sectionConditions }
+                        .accessibilityIdentifier("addConditionsMenuItem")
+                    Button("Hinweise und Zugang erfassen", systemImage: "exclamationmark.bubble") { action = .sectionSiteNotes }
+                }
                 if content?.canEditBauakte == true {
                     Button("Baustellenadresse bearbeiten", systemImage: "mappin.and.ellipse") { action = .siteAddress }
                         .accessibilityIdentifier("editSiteAddressMenuItem")

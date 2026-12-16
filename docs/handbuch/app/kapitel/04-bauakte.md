@@ -82,53 +82,57 @@ es an derselben Adresse schon eine Bauakte, weist die App darauf hin und bietet 
 
 ## Die Bauakte im Überblick
 
-![Bauakte oben](bilder/iphone-bauakte.jpg "Kopf mit Status und Adresse, Aktionsleiste, Wichtigste Angaben und Bemerkungen")
-![Bauakte Mitte](bilder/iphone-bauakte-mitte.jpg "Fotos und Videos, Dokumente aus Lexware Office")
+![Bauakte oben](bilder/iphone-bauakte.jpg "Kopf mit Status und Adresse, Aktionsleiste, Wichtigste Angaben und Standort")
+![Bauakte Mitte](bilder/iphone-bauakte-mitte.jpg "Baustellenbedingungen, Bemerkungen, Fotos und Videos")
 ![Bauakte unten](bilder/iphone-bauakte-unten.jpg "Kontakte, offene Aufgaben und Mängel, Verlauf")
 
-Die Bauakte zeigt das Wichtigste zuerst. Ganz oben in der Leiste zeigt ein kleines **Wolkensymbol** den Stand auf dem
-Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. Von oben nach unten:
+Die Bauakte zeigt das Wichtigste für die Baustelle zuerst: die Kennwerte, wo sie liegt, was vor Ort gilt, was das Büro
+anmerkt und die neuesten Bilder. Abschnitte ohne Inhalt blendet die App aus. Ganz oben in der Leiste zeigt ein kleines
+**Wolkensymbol** den Stand auf dem Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. Von oben
+nach unten:
 
 1. **Kopf**: Nummer, **Status** als farbige Kennzeichnung mit Symbol (antippen zum Ändern, Abschnitt 4.16),
-   Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute im Einsatz** und eine hohe Priorität. Darunter die
-   **Aktionsleiste**: **Route**, **Anrufen** (bei mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort,
-   Bauleiter und weitere), **Chat** (Chat der Baustelle im Tab **Chat**), **Foto**, **Material** (Material anfordern,
-   Abschnitt „Materialbedarf“) und, wenn verknüpft, **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne
-   Standort zur Adresse.
-   Darunter **Standort**: eine kleine Karte mit der Baustelle (antippen startet die Route). Den Standort ermittelt der
-   Server automatisch aus der Baustellenadresse; solange steht dort **Standort wird aus der Adresse ermittelt.** Ein von
-   Hand gesetzter Standort (z. B. beim Anlegen vor Ort mit **Aktuellen Standort übernehmen**) bleibt bei
-   Adressänderungen erhalten; dann bietet die App **Standort aus Adresse übernehmen** an (nur mit Verbindung).
-   Hinweise erscheinen, wenn der Kartendienst die Adresse nicht findet oder gerade nicht erreichbar ist (der Server
-   versucht es dann später erneut, **Erneut versuchen** fragt sofort).
-2. Hinweise nur bei Bedarf: Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
-3. **Wichtigste Angaben**: die bis zu fünf Felder, die Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**,
-   **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und **Wunschtermin**), auch ohne Eintrag („Keine Angabe“).
-   Darunter **Räume und Flächen** mit Fortschritt und **Alle Basisdaten** mit allen Feldern. Ein Tipp auf eine Zeile
-   ändert genau diese Angabe (siehe **Basisdaten**), **Bearbeiten** öffnet ein Blatt nur mit den Wichtigsten Angaben.
-   Ist ein **Wunschtermin** gesetzt, steht er zusätzlich im Kopf.
-   Der Block **Baustellenbedingungen** zeigt ohne Bearbeiten: **Zugang zum Gebäude**, **Anlieferung** (Sattelzug),
-   **Mischplatz** mit den Fotos als Vorschaubilder (antippen zum Vergrößern), **Wasser vor Ort** und **Strom vor Ort**
-   mit Ort sowie **Restsand**. Leere Angaben entfallen. **Bearbeiten** öffnet ein Blatt nur mit den
-   Baustellenbedingungen (siehe **Einen Abschnitt bearbeiten**).
-4. **Bemerkungen**: immer sichtbar, ohne Eintrag mit dem Hinweis „Keine Bemerkungen“. **Hinzufügen** bzw.
-   **Bearbeiten** öffnet ein Blatt nur mit dem Feld **Bemerkungen**. Danach folgen die **Hinweise**: gut lesbare
-   Textblöcke mit Überschrift: **Hinweise und Zugang** (ein Feld für
-   Zufahrt, Schlüssel, Strom, Wasser, Pumpenstandort und Behinderungen), weitere mehrzeilige Felder Ihres Betriebs,
-   angeheftete Notizen und der Hinweis der Disposition für heute. Zeilenumbrüche bleiben erhalten, Telefonnummern,
-   E-Mail-Adressen und Links lassen sich antippen, lange Texte öffnet **Mehr anzeigen**.
-5. **Fotos und Videos**: die neuesten Aufnahmen, darunter **Fotos, Videos und Dokumente** mit allen Dateien der Bauakte.
-6. **Lexware Office**: Kontakt, Abgleich und die zugeordneten Belege (nur mit Verbindung und verknüpftem Kunden).
-7. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit mit Leistung, Kolonne mit
+   Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute
+   im Einsatz**, Wunschtermin und eine hohe Priorität. Darunter die **Aktionsleiste**: **Route**, **Anrufen** (bei
+   mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere), **Chat** (Chat der Baustelle
+   im Tab **Chat**), **Foto**, **Material** (Material anfordern, Abschnitt „Materialbedarf“) und, wenn verknüpft,
+   **Teams**. **Route** führt zu den Koordinaten der Baustelle, ohne Standort zur Adresse.
+2. **Wichtigste Angaben**: die Kennwerte kompakt, Bezeichnung links und Wert rechts. Es sind die bis zu fünf Felder, die
+   Ihr Büro in der Verwaltung festlegt (ab Werk **Estrichart**, **Nenndicke**, **Gesamtfläche**, **Fußbodenheizung** und
+   **Wunschtermin**), auch ohne Eintrag („Keine Angabe“). Darunter **Räume und Flächen** mit Fortschritt und **Alle
+   Basisdaten** mit allen Feldern. Ein Tipp auf eine Zeile ändert genau diese Angabe (siehe **Basisdaten**),
+   **Bearbeiten** öffnet ein Blatt nur mit den Wichtigsten Angaben. Hinweise erscheinen darunter nur bei Bedarf:
+   Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
+3. **Standort**: eine kleine Karte mit der Baustelle (antippen startet die Route). Den Standort ermittelt der Server
+   automatisch aus der Baustellenadresse; solange steht dort **Standort wird aus der Adresse ermittelt.** Ein von Hand
+   gesetzter Standort (z. B. beim Anlegen vor Ort mit **Aktuellen Standort übernehmen**) bleibt bei Adressänderungen
+   erhalten; dann bietet die App **Standort aus Adresse übernehmen** an (nur mit Verbindung). Hinweise erscheinen, wenn
+   der Kartendienst die Adresse nicht findet oder gerade nicht erreichbar ist.
+4. **Baustellenbedingungen**: ein gut lesbarer Hinweisblock mit Punkten. Zuerst **Hinweise und Zugang** (Zufahrt,
+   Schlüssel, Pumpenstandort, Behinderungen), danach **Zugang zum Gebäude**, **Anlieferung** (Sattelzug), **Mischplatz**,
+   **Wasser vor Ort** und **Strom vor Ort** mit Ort sowie **Restsand**. Die Fotos zum Mischplatz stehen als
+   Vorschaubilder darunter (antippen zum Vergrößern). **Bearbeiten** fragt, ob Sie **Hinweise und Zugang** oder die
+   **Baustellenbedingungen** ändern möchten (siehe **Einen Abschnitt bearbeiten**).
+5. **Bemerkungen** des Büros. **Bearbeiten** öffnet ein Blatt nur mit dem Feld **Bemerkungen**.
+6. **Fotos und Videos**: die neuesten Aufnahmen als Leiste zum Wischen; ein Tipp öffnet die Vorschau, **Alle anzeigen**
+   den Bereich **Fotos, Videos und Dokumente**, **Foto aufnehmen** die Kamera.
+7. **Hinweise**: weitere mehrzeilige Felder Ihres Betriebs, **Noch zu tun** aus dem letzten Tagesbericht, angeheftete
+   Notizen und der Hinweis der Disposition für heute. Telefonnummern, E-Mail-Adressen und Links lassen sich antippen,
+   lange Texte öffnet **Mehr anzeigen**.
+8. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
+   Telefonsymbol rechts ruft an. **Alle Kontakte** öffnet den Bereich.
+9. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit mit Leistung, Kolonne mit
    Besetzung, Fahrzeuge und Geräte. Ohne Einsatz der geplante Ausführungszeitraum. Wer planen darf, findet hier
    **Einplanen** und **Verschieben** (Abschnitt „Aus der Bauakte einplanen“).
-8. **Bautagebuch und Prüfungen**: **Bautagebuch**, **Erstbegehung** und **Abnahme und Messungen** mit Kurzinfo.
-9. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
-   Telefonsymbol rechts ruft an. **Alle Kontakte** öffnet den Bereich.
-10. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
-11. **Materialbedarf**: Stand („2 offen, 1 erledigt“) und die offenen Zeilen; **Material anfordern** bzw. **Alle
+10. **Lexware Office**: Kontakt, Abgleich und die zugeordneten Belege (nur mit Verbindung und verknüpftem Kunden).
+11. **Bautagebuch und Prüfungen**: **Bautagebuch**, **Erstbegehung** und **Abnahme und Messungen** mit Kurzinfo.
+12. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
+13. **Materialbedarf**: Stand („2 offen, 1 erledigt“) und die offenen Zeilen; **Material anfordern** bzw. **Alle
     anzeigen** öffnet den Materialbedarf im Vollbild.
-12. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
+14. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
+
+Fehlen Bemerkungen oder Baustellenbedingungen noch, erfassen Sie sie über **Weitere Aktionen** (Kreis mit drei Punkten)
+mit **Bemerkungen hinzufügen** bzw. **Baustellenbedingungen erfassen**.
 
 Erstbegehung, CM-Messung und Abnahme erfassen Sie über **„+“** oder in den Bereichen unter **Bautagebuch und
 Prüfungen**; den Fortschritt der Räume zeigt **Räume und Flächen**.

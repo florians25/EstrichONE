@@ -99,6 +99,57 @@ struct HintPointsBlock: View {
     }
 }
 
+/// Baustellenbedingungen als Hinweisblock mit Punkten (Telefon und Tablet, `OnSiteBoard.conditionPoints`): Hinweise und Zugang
+/// ohne Bezeichnung, die Angaben mit Bezeichnung („Wasser vor Ort: Ja, Außenhahn“), „Nicht erfasst“ zurückhaltend. Mit `filled`
+/// eigener Hintergrund; in Listen übernimmt die Zeile den Hintergrund.
+struct ConditionPointsBlock: View {
+    let points: [OnSiteBoard.ConditionPoint]
+    var title: String?
+    var filled = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            if let title {
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warning)
+                }
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            }
+            ForEach(points) { point in
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Circle().fill(Theme.warning).frame(width: 6, height: 6)
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+                        .accessibilityHidden(true)
+                    pointText(point)
+                        .font(Typo.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .tint(Theme.accent)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("conditionPoint-\(point.id)")
+            }
+        }
+        .padding(filled ? Space.m : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(filled ? Theme.warningSoft : Color.clear, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("conditionPoints")
+    }
+
+    private func pointText(_ point: OnSiteBoard.ConditionPoint) -> Text {
+        let value = Text(FreeTextLinks.attributed(point.text)).foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
+        guard let label = point.label else { return value }
+        let name = Text(label + ": ").fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
+        return Text("\(name)\(value)")
+    }
+}
+
 /// Mehrzeiliger Editor für Freitexte: Überschrift über dem Feld, ausreichend hoch (mindestens vier Zeilen), wächst mit
 /// dem Text, Beispiel als Platzhalter. Für Formulare (`Form`/`List`).
 struct FreeTextEditor: View {
