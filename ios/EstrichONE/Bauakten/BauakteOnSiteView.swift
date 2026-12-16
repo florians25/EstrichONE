@@ -502,6 +502,8 @@ struct BauakteOnSiteView: View {
                 .layoutPriority(1)
                 Chevron()
             }
+            // Zeile so hoch wie ihr Inhalt bei der tatsächlichen Spaltenbreite (nicht abschneiden, nicht überlappen).
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)
@@ -538,6 +540,7 @@ struct BauakteOnSiteView: View {
                     .layoutPriority(1)
                 Chevron()
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Space.l)
             .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, minHeight: Size.row, alignment: .leading)

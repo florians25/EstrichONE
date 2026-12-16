@@ -444,9 +444,9 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                                 }
                             } else {
                                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
-                                    Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.45f))
+                                    Text(label, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary, modifier = Modifier.weight(0.38f))
                                     Spacer(Modifier.width(Space.m))
-                                    Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.55f))
+                                    Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(0.62f))
                                 }
                             }
                         }
