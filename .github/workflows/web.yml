@@ -55,7 +55,7 @@ jobs:
     name: Ende zu Ende (Playwright gegen Web-Image und echte API)
     runs-on: ubuntu-24.04
     # Rund 25 Minuten Tests plus Image-Bau (Caddy wird teils neu übersetzt): 30 Minuten reichten nicht immer.
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
