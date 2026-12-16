@@ -40,6 +40,8 @@ export interface FormSchema {
 	id: string; key: string; version: number; groups: SchemaGroup[]; lists: Record<string, ListOption[]>;
 	/** Nur „bauakte“: Wichtigste Angaben in Anzeigereihenfolge (Verwaltung › Stammdaten); fehlt bei älteren Servern. */
 	keyFields?: string[] | null;
+	/** Nur „bautagebuch“: Tagesbericht-Einstellungen (Stammdaten › Tagesbericht); fehlt bei älteren Servern. */
+	dailyReport?: import("./diary").DailyReportConfig | null;
 }
 
 /** Höchstzahl der Wichtigsten Angaben. */

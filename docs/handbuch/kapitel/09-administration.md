@@ -182,6 +182,15 @@ lässt sich dort nur ein inaktiver Eintrag.
   Wunsch **Nur für Objektarten** und **Nur bei Ja**: Ein Feld mit „Nur bei Ja“ erscheint im Tagesbericht nur, wenn die
   gewählte Ja/Nein-Frage mit Ja beantwortet ist (z. B. „Welche Behinderung?“ nach „Behinderungen?“). Ausgeblendete
   Felder werden nicht mehr abgefragt, erfasste Werte bleiben erhalten.
+- **Tagesbericht** (wenn das Modul Bautagebuch eingeschaltet ist): wie die Kolonnen den Tagesbericht in der App und im
+  Web unter **Tagesbericht erfassen** ausfüllen. Je Feld (**Was wurde gemacht?**, **Fotos und Videos**, **Was ist noch zu
+  tun?**, **Sonstige Anmerkungen**, **Personal und Stunden**, **Behinderungen**, **Wetter**) legen Sie fest, ob es
+  **angezeigt** wird und **Pflicht** ist, und ändern **Bezeichnung** und **Platzhalter**. „Was wurde gemacht?“ ist immer
+  dabei; Personal, Behinderungen und Wetter sind ab Werk aus. Die **Textbausteine** (Schnellknöpfe unter „Was wurde
+  gemacht?“) legen Sie an, benennen sie um, sortieren sie mit Pfeilen oder durch Ziehen und löschen sie. Unter
+  **Zusatzangaben im Web-Bautagebuch** wählen Sie, was Büro und Bauleitung beim **Ergänzen** eines Tages sehen.
+  **Vorgabe wiederherstellen** kehrt zum Auslieferungsstand zurück. Die Apps übernehmen die Einstellung beim nächsten
+  Abgleich; ohne Einstellung gilt die Vorgabe.
 - **Kurzfragen im Tagesbericht**: höchstens drei Felder aus dem Formular Bautagebuch, die der Tagesbericht unter den
   drei Texten abfragt, in Web und Apps in der hier festgelegten Reihenfolge. Wählbar sind eigene Felder der Typen
   Ja/Nein, Zahl, Auswahl und kurzer Text; Felder mit „Nur bei Ja“ erscheinen automatisch mit ihrer Frage. Ab Werk

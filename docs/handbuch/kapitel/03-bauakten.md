@@ -493,12 +493,13 @@ Fotos und Videos der Baustelle kommen meist aus der App, mit Aufnahmezeit und St
 
 ## Bautagebuch
 
-Im Abschnitt **Dokumentation** → **Bautagebuch** steht die **Tageschronik** der Baustelle. Der Tagesbericht ist
-bewusst kurz gehalten, damit die Kolonne ihn auf der Baustelle in unter einer Minute auf einem Bildschirm ausfüllt:
-drei Texte, Fotos und Videos und höchstens drei Kurzfragen. Die Reihenfolge ist im Web, auf dem iPhone und unter
-Android gleich. Die Kolonnen erfassen ihre Tagesberichte meist in der App; im Web ergänzen oder korrigieren Sie sie.
+Das **Bautagebuch** hat in der Bauakte einen eigenen Abschnitt (Adresse `?abschnitt=bautagebuch`, aus der Übersicht
+über den Eintrag **Bautagebuch**). Der Tagesbericht ist bewusst kurz gehalten, damit die Kolonne ihn auf der Baustelle
+in unter einer Minute auf einem Bildschirm ausfüllt: drei Texte, Fotos und Videos und höchstens drei Kurzfragen. Welche
+Felder die Erfassung zeigt, legt die Verwaltung unter **Stammdaten** → **Tagesbericht** fest (Kapitel 9). Die Kolonnen
+erfassen ihre Tagesberichte meist in der App; im Web sehen Büro und Bauleitung alle Tage im Überblick und ergänzen sie.
 
-![Bautagebuch](bilder/bauakte-dokumentation.png "Die Tageschronik im Bautagebuch")
+![Bautagebuch](bilder/bautagebuch-web.png "Abschnitt Bautagebuch mit Tagesberichten und Filtern")
 
 1. Klicken Sie auf **Tagesbericht erfassen** und wählen Sie bei Bedarf den **Tag**.
 2. **Was wurde gemacht?** (Pflicht): kurz in eigenen Worten, z. B. „Estrich im EG eingebracht, 65 mm“. Direkt
@@ -517,8 +518,8 @@ Android gleich. Die Kolonnen erfassen ihre Tagesberichte meist in der App; im We
 
 ![Tagesbericht erfassen](bilder/bautagebuch-dialog.png "Dialog Tagesbericht erfassen")
 
-**Noch zu tun gut sichtbar.** Das „Noch zu tun“ des neuesten Tagesberichts steht im Abschnitt Dokumentation über der
-Chronik in einem farbig abgesetzten Kasten, mit Datum und Verfasser. Die Apps zeigen es zusätzlich in der Bauakte und
+**Noch zu tun gut sichtbar.** Das „Noch zu tun“ des neuesten Tagesberichts steht im Abschnitt Bautagebuch über der
+Tabelle in einem farbig abgesetzten Kasten, mit Datum und Verfasser. Die Apps zeigen es zusätzlich in der Bauakte und
 auf **Heute** am nächsten Einsatz dieser Baustelle, damit die Kolonne am Folgetag sofort weiß, wo es weitergeht. Steht
 im neuesten Bericht nichts unter „Noch zu tun“, entfällt der Kasten.
 
@@ -526,25 +527,40 @@ im neuesten Bericht nichts unter „Noch zu tun“, entfällt der Kasten.
 Tagesbericht nicht mehr ab. Bereits erfasste Angaben bleiben vollständig erhalten, stehen weiter in der Chronik und im
 PDF und gehen beim Bearbeiten eines älteren Eintrags nicht verloren; der Dialog weist in diesem Fall darauf hin.
 
-In der Chronik stehen je Tag der Text, „Noch zu tun“, die Anmerkungen und die beantworteten Kurzfragen, die Fotos als
-Miniaturen und die Videos mit Länge. Über der Chronik grenzen **Von** und **Bis** den Zeitraum ein, **Nur
-Behinderungen** zeigt nur Tage mit Behinderungen oder Bedenken. Mit dem Stift bearbeiten, mit dem Papierkorb löschen
-Sie einen Bericht. Die Suche findet Texte, „Noch zu tun“, Anmerkungen, Kolonnen und Daten.
+**Übersicht.** Die Tabelle **Tagesberichte** zeigt alle Tage, den neuesten zuerst, mit Datum, **Erfasst von**,
+**Kolonne und Personal**, **Was wurde gemacht** (gekürzt), **Noch zu tun**, Anzahl der Fotos und Videos und dem
+**Status**: **Übertragen**, **Unterschrieben**, **Geprüft** oder **Bitte prüfen** (Tage mit Behinderungen oder besonderen
+Vorkommnissen, die noch niemand geprüft hat). Darüber grenzen **Suche**, **Von** und **Bis**, **Alle Personen**, **Alle
+Status** und **Nur Behinderungen** die Liste ein; **Zurücksetzen** hebt alle Filter auf.
+
+**Tag im Detail.** Ein Klick auf eine Zeile öffnet rechts daneben alle Angaben des Tages: Erfassung, Texte, Kurzfragen,
+Personal und Stunden, Leistungen, Fotos und Videos als Miniaturen, Anhänge und die Unterschrift; Materialeingang und
+Wetter stehen eingeklappt darunter. Von hier aus:
+
+- **Ergänzen** (Büro und Bauleitung, Recht „Alle Bauakten bearbeiten“): Personal mit Stunden je Person, Leistungen und
+  Tätigkeiten, Behinderungen, Bedenken und Mängel, Anordnungen und Besonderheiten, besondere Vorkommnisse und
+  Bemerkungen nachtragen, auch bei Berichten anderer. Wetter und Materialeingang sind optional und eingeklappt. Welche
+  Zusatzangaben erscheinen, legt **Stammdaten** → **Tagesbericht** fest. Der Tag zeigt danach „Ergänzt von“.
+- **Texte bearbeiten** (eigene Berichte) und **Löschen** (nur durch den Verfasser).
+- **Als geprüft markieren** bzw. **Prüfvermerk aufheben** (Büro und Bauleitung). Der Vermerk steht mit Name und Datum im
+  Tag und im PDF.
+- **PDF** erstellt den Bericht dieses Tages.
 
 ### Bautagebuch drucken
 
-**Drucken** über der Chronik (oder **Berichte** → **Bautagebuch** in der Übersicht der Dokumentation) erstellt ein PDF
+**Drucken** über der Tabelle erstellt ein PDF
 im ERP-Formularstil wie das Bauakte-PDF (Belegkopf mit Logo, Bauvorhaben-Nr. und Zeitraum, je Tag ein Kasten mit grauer
 Titelleiste, Personal und Leistungen als Tabellen mit Summenzeile, Fotos im Kasten mit Bildunterschrift):
 
 - **Bericht**: **Bautagebuch** (Tagesberichte) oder **Behinderungsprotokoll** (alle Tage mit Behinderungen oder
-  Bedenken als Tabelle, mit Hinweis auf § 6 VOB/B und Feldern für die Unterschriften).
+  Bedenken als Tabelle, mit Hinweis auf § 6 VOB/B und Feldern für die Unterschriften). Die Schaltfläche
+  **Behinderungsprotokoll** neben **Drucken** erstellt es direkt für den gefilterten Zeitraum.
 - **Umfang**: ein Tag, ein Zeitraum oder die ganze Bauakte. Mehrere Tage beginnen mit einer Übersicht und Summen
   (Personenstunden, Fläche).
 - **Elemente**: Je Tag stehen zuerst die drei Texte „Was wurde gemacht?“, „Was ist noch zu tun?“ und „Sonstige
-  Anmerkungen“, darunter die beantworteten **Kurzfragen** und die Fotos. Angaben älterer Einträge (Arbeitszeit, Personal,
-  Geräte, Leistungen, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Unterschrift, Materialeingang und Wetter)
-  folgen danach und sind ebenfalls einzeln wählbar; die Schnellwahl **Alles**, **Nur Texte und Kurzfragen**, **Nur
+  Anmerkungen“, darunter die beantworteten **Kurzfragen** und die Fotos. Die übrigen Angaben (Arbeitszeit, Personal,
+  Geräte, Leistungen, Behinderungen, Vorkommnisse, Anordnungen, Besucher, Unterschrift, Materialeingang und Wetter) sowie
+  „Ergänzt von“ und „Geprüft“ folgen danach und sind ebenfalls einzeln wählbar; die Schnellwahl **Alles**, **Nur Texte und Kurzfragen**, **Nur
   Personal und Leistungen** oder **Ohne Fotos** setzt mehrere auf einmal.
   Materialeingang und Wetter stehen kompakt in je einer Zeile am Ende jedes Tages (z. B. „Materialeingang: 2,50 t
   Zement CEM II 32,5, Baustoff Brandl, Lieferschein LS 44817“; das Wetter bei Zeiträumen zusätzlich als letzte Spalte

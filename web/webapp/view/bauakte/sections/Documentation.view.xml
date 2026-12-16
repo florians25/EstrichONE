@@ -1,76 +1,9 @@
 <mvc:View controllerName="estrichone.controller.bauakte.sections.Documentation" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m"
 	xmlns:f="sap.f" xmlns:card="sap.f.cards" xmlns:form="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:l="sap.ui.layout" xmlns:grid="sap.ui.layout.cssgrid" xmlns:eo="estrichone.control"
 	core:require="{fmt: 'estrichone/model/formatter'}">
-	<!-- „Noch zu tun“ aus dem neuesten Tagesbericht: für die nächste Kolonne gut sichtbar über allen Reitern -->
-	<VBox id="diaryOpenTasks" class="eoOpenTasks sapUiSmallMarginBottom" renderType="Bare"
-		visible="{= ${session>/modules/diary} !== false &amp;&amp; !!${dc>/openTasks} }">
-		<HBox alignItems="Center" renderType="Bare">
-			<core:Icon src="sap-icon://task" class="sapUiTinyMarginEnd" size="1.25rem"/>
-			<Title text="Noch zu tun" level="H4"/>
-		</HBox>
-		<Text id="diaryOpenTasksText" text="{dc>/openTasks/text}" class="eoPre sapUiTinyMarginTop"/>
-		<Text text="{dc>/openTasks/meta}" class="eoMuted sapUiTinyMarginTop"/>
-	</VBox>
 	<IconTabBar id="docuTabs" selectedKey="{dc>/tab}" expandable="false" headerMode="Inline" stretchContentHeight="false" applyContentPadding="false"
 		backgroundDesign="Transparent">
 		<items>
-			<!-- Bautagebuch -->
-			<IconTabFilter key="tagebuch" text="{i18n>diary.title}" icon="sap-icon://notes" count="{dc>/diaryCount}" visible="{= ${session>/modules/diary} !== false }">
-				<OverflowToolbar style="Clear">
-					<Title text="{i18n>diary.chronicle}" level="H3"/>
-					<ToolbarSpacer/>
-					<SearchField width="14rem" placeholder="{i18n>diary.search}" value="{dc>/diaryQuery}" liveChange=".refreshDiary"/>
-					<Button id="diaryPrintButton" text="Drucken" icon="sap-icon://print" press=".onDiaryPrint" tooltip="Bautagebuch-Bericht oder Behinderungsprotokoll als PDF"/>
-					<Button id="diaryAddButton" text="{i18n>diary.add}" icon="sap-icon://add" type="Emphasized" press=".onAddDiary" visible="{= (${session>/permissions/diary.write} === true &amp;&amp; ${akte>/writable} !== false) }"/>
-				</OverflowToolbar>
-				<!-- Filter: Zeitraum, nur Tage mit Behinderungen oder Bedenken -->
-				<OverflowToolbar style="Clear" class="eoDiaryFilter">
-					<Label text="Von" labelFor="diaryFrom"/>
-					<DatePicker id="diaryFrom" value="{dc>/diaryFrom}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" width="9.5rem" change=".refreshDiary"/>
-					<Label text="bis" labelFor="diaryTo"/>
-					<DatePicker id="diaryTo" value="{dc>/diaryTo}" valueFormat="yyyy-MM-dd" displayFormat="dd.MM.yyyy" width="9.5rem" change=".refreshDiary"/>
-					<ToggleButton id="diaryHindranceFilter" text="Nur Behinderungen" icon="sap-icon://warning2" pressed="{dc>/diaryHindrances}" press=".refreshDiary"/>
-					<Button text="Zurücksetzen" type="Transparent" press=".onDiaryFilterReset"
-						visible="{= !!${dc>/diaryFrom} || !!${dc>/diaryTo} || ${dc>/diaryHindrances} === true }"/>
-					<ToolbarSpacer/>
-					<Text text="{dc>/diaryShownText}" class="eoMuted"/>
-				</OverflowToolbar>
-				<List id="diaryList" items="{dc>/diaryShown}" noDataText="{i18n>diary.none}" showSeparators="All" growing="true" growingThreshold="50">
-					<CustomListItem>
-						<VBox class="sapUiSmallMargin">
-							<HBox alignItems="Center" wrap="Wrap" justifyContent="SpaceBetween">
-								<HBox alignItems="Center" wrap="Wrap">
-									<core:Icon src="sap-icon://calendar" class="sapUiTinyMarginEnd"/>
-									<Title text="{path: 'dc>day', formatter: 'fmt.longDay'}" level="H4" class="sapUiSmallMarginEnd"/>
-									<ObjectStatus text="{dc>timeText}" icon="sap-icon://time-entry-request" visible="{= !!${dc>timeText} }" class="sapUiSmallMarginEnd"/>
-									<ObjectStatus text="{dc>crew}" icon="sap-icon://group" visible="{= !!${dc>crew} }" class="sapUiSmallMarginEnd"/>
-									<ObjectStatus text="{dc>hindranceText}" icon="sap-icon://warning2" state="Warning" inverted="true" visible="{= !!${dc>hindranceText} }"/>
-								</HBox>
-								<HBox visible="{dc>own}">
-									<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>common.edit}" press=".onEditDiary"/>
-									<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>common.delete}" press=".onDeleteDiary"/>
-								</HBox>
-							</HBox>
-							<Text text="{dc>text}" class="eoPre sapUiTinyMarginTop" visible="{= !!${dc>text} }"/>
-							<VBox renderType="Bare" class="sapUiTinyMarginTop" visible="{= !!${dc>openTasks} }">
-								<Label text="Noch zu tun" design="Bold"/>
-								<Text text="{dc>openTasks}" class="eoPre"/>
-							</VBox>
-							<VBox renderType="Bare" class="sapUiTinyMarginTop" visible="{= !!${dc>remarks} }">
-								<Label text="Sonstige Anmerkungen" design="Bold"/>
-								<Text text="{dc>remarks}" class="eoPre"/>
-							</VBox>
-							<Text text="{dc>answers}" class="eoPre sapUiTinyMarginTop" visible="{= !!${dc>answers} }"/>
-							<Text text="{dc>factsText}" class="sapUiTinyMarginTop" visible="{= !!${dc>factsText} }"/>
-							<Text text="{dc>details}" class="eoPre eoMuted sapUiTinyMarginTop" visible="{= !!${dc>details} }"/>
-							<HBox items="{path: 'dc>photos', templateShareable: false}" wrap="Wrap" renderType="Bare" class="sapUiTinyMarginTop eoMediaGrid" visible="{= ${dc>photos}.length > 0 }">
-								<eo:MediaThumb src="{dc>thumb}" kind="{dc>kind}" alt="{dc>alt}" press=".onDiaryPhoto"/>
-							</HBox>
-							<Text text="{= ${dc>meta} + (${dc>signedText} ? ', ' + ${dc>signedText} : '') }" class="eoMuted sapUiTinyMarginTop"/>
-						</VBox>
-					</CustomListItem>
-				</List>
-			</IconTabFilter>
 			<!-- Erstbegehung: Status, Termin, Protokolle, Fotos und Dokumente -->
 			<IconTabFilter id="erstbegehungTab" key="erstbegehung" text="Erstbegehung" icon="sap-icon://inspection" count="{dc>/initialCount}"
 				visible="{= ${session>/modules/inspections} !== false }">
@@ -277,15 +210,6 @@
 							<VBox class="sapUiSmallMargin">
 								<Text text="{i18n>reports.sheetHelp}"/>
 								<Button text="{i18n>reports.open}" icon="sap-icon://print" press=".onSheet" class="sapUiSmallMarginTop"/>
-							</VBox>
-						</f:content>
-					</f:Card>
-					<f:Card visible="{= ${session>/modules/diary} !== false }">
-						<f:header><card:Header title="Bautagebuch-Bericht" subtitle="Tag, Zeitraum oder ganze Bauakte, Elemente wählbar" iconSrc="sap-icon://notes"/></f:header>
-						<f:content>
-							<VBox class="sapUiSmallMargin">
-								<Text text="Personal, Leistungen, Baustellenwerte, Fotos und Unterschrift nach Wahl, Materialeingang und Wetter kompakt am Ende; Behinderungen auch als eigenes Behinderungsprotokoll."/>
-								<Button id="diaryReportButton" text="{i18n>reports.open}" type="Emphasized" icon="sap-icon://print" press=".onDiaryPrint" class="sapUiSmallMarginTop"/>
 							</VBox>
 						</f:content>
 					</f:Card>

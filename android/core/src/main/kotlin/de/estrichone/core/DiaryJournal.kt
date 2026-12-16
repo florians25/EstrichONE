@@ -196,7 +196,7 @@ enum class DiarySection(val key: String, val title: String) {
 }
 
 /** Formular „Bautagebuch“ (Verwaltung › Stammdaten): Reihenfolge, Gruppen, ausgeblendete Abschnitte, eigene Felder. */
-data class DiaryForm(val groups: List<Group>, val quickKeys: List<String> = emptyList()) {
+data class DiaryForm(val groups: List<Group>, val quickKeys: List<String> = emptyList(), val dailyReport: DailyReport = DailyReport.STANDARD) {
     /** Eintrag einer Gruppe: Standardabschnitt (`section` gesetzt) oder eigenes Feld. */
     data class Item(val key: String, val label: String, val type: String, val section: DiarySection?, val required: Boolean = false,
                     val unit: String? = null, val help: String? = null, val list: String? = null, val showIf: String? = null)
@@ -273,7 +273,7 @@ data class DiaryForm(val groups: List<Group>, val quickKeys: List<String> = empt
                 } ?: emptyList()
                 if (items.isEmpty()) null else Group(g.str("key") ?: "", g.str("label") ?: "", items)
             } ?: emptyList()
-            return DiaryForm(groups, data.strings("keyFields"))
+            return DiaryForm(groups, data.strings("keyFields"), DailyReport.from(data.obj("dailyReport")))
         }
 
         /** Anzeige eines eigenen Werts („12,5 °C“, „ja“). */
@@ -284,6 +284,76 @@ data class DiaryForm(val groups: List<Group>, val quickKeys: List<String> = empt
             value is JsonPrimitive && !value.isString -> value.doubleOrNull?.let { listOfNotNull(formatNumber(it), item.unit).joinToString(" ") }
             value is JsonPrimitive -> value.contentOrNull?.takeIf { it.isNotBlank() }?.let { listOfNotNull(it, item.unit).joinToString(" ") }
             else -> null
+        }
+    }
+}
+
+/**
+ * Kurze Erfassung des Tagesberichts nach Stammdaten › Tagesbericht: welche Felder erscheinen, welche Pflicht sind, ihre
+ * Beschriftungen und Platzhalter sowie die Textbausteine. Ohne oder mit unbekannter Einstellung gilt die Vorgabe (bisheriges Verhalten).
+ */
+data class DailyReport(val fields: Map<Key, Field>, val phrases: List<String>) {
+    enum class Key(val raw: String) { Text("text"), Media("media"), OpenTasks("openTasks"), Remarks("remarks"), Staff("staff"), Hindrances("hindrances"), Weather("weather") }
+
+    data class Field(val key: Key, val visible: Boolean, val required: Boolean, val label: String, val placeholder: String? = null)
+
+    fun field(key: Key): Field = fields[key] ?: DEFAULT_FIELDS.first { it.key == key }
+    fun visible(key: Key): Boolean = field(key).visible
+
+    /** Überschrift, bei Pflicht mit Stern. */
+    fun header(key: Key): String = field(key).let { if (it.required) "${it.label} *" else it.label }
+
+    /** Fehlende Pflichtangaben der kurzen Erfassung (Beschriftungen in Anzeigereihenfolge). */
+    fun missingRequired(text: String, mediaCount: Int, journal: DiaryJournal, weather: DiaryWeather?): List<String> {
+        val c = journal.cleaned()
+        return Key.entries.map(::field).filter { it.visible && it.required }.filter { f ->
+            when (f.key) {
+                Key.Text -> text.isBlank()
+                Key.Media -> mediaCount == 0
+                Key.OpenTasks -> c.openTasks.cleanText() == null
+                Key.Remarks -> c.remarks.cleanText() == null
+                Key.Staff -> c.staff.isEmpty()
+                Key.Hindrances -> c.hindrances.cleanText() == null
+                Key.Weather -> weather == null
+            }
+        }.map { it.label }
+    }
+
+    companion object {
+        val DEFAULT_FIELDS = listOf(
+            Field(Key.Text, true, true, "Was wurde gemacht?", "Zum Beispiel Estrich im EG eingebracht, 65 mm"),
+            Field(Key.Media, true, false, "Fotos und Videos"),
+            Field(Key.OpenTasks, true, false, "Was ist noch zu tun?", "Für den nächsten Tag oder Einsatz"),
+            Field(Key.Remarks, true, false, "Sonstige Anmerkungen", "Optional"),
+            Field(Key.Staff, false, false, "Personal und Stunden"),
+            Field(Key.Hindrances, false, false, "Behinderungen", "Zum Beispiel Zufahrt gesperrt, Vorgewerk nicht fertig"),
+            Field(Key.Weather, false, false, "Wetter"),
+        )
+
+        val DEFAULT_PHRASES = listOf(
+            "Estrich eingebracht", "Randdämmstreifen gesetzt", "Folie verlegt", "Aufheizen begonnen",
+            "CM-Messung durchgeführt", "Baustelle nicht frei", "Wartezeit wegen Vorgewerk", "Material angeliefert",
+        )
+
+        val STANDARD = DailyReport(DEFAULT_FIELDS.associateBy { it.key }, DEFAULT_PHRASES)
+
+        /**
+         * Aus `dailyReport` des Formulars „bautagebuch“; fehlende oder unbekannte Angaben behalten die Vorgabe. „Was wurde gemacht?“
+         * ist immer sichtbar und Pflicht, ein ausgeblendetes Feld nie Pflicht.
+         */
+        fun from(data: JsonObject?): DailyReport {
+            if (data == null) return STANDARD
+            val stored = data.arr("fields")?.mapNotNull { it as? JsonObject } ?: emptyList()
+            val fields = DEFAULT_FIELDS.associate { d ->
+                val f = stored.firstOrNull { it.str("key") == d.key.raw } ?: return@associate d.key to d
+                val visible = d.key == Key.Text || (f.bool("visible") ?: d.visible)
+                val required = d.key == Key.Text || (visible && (f.bool("required") ?: d.required))
+                d.key to Field(d.key, visible, required, f.str("label").cleanText() ?: d.label, f.str("placeholder").cleanText())
+            }
+            val seen = mutableSetOf<String>()
+            val phrases = if (data.arr("phrases") == null) DEFAULT_PHRASES
+            else data.strings("phrases").mapNotNull { it.cleanText() }.filter { seen.add(it.lowercase()) }
+            return DailyReport(fields, phrases)
         }
     }
 }

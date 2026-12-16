@@ -4,7 +4,7 @@
  * und Bearbeiten in Tabellen. Ohne UI5-Abhängigkeit (mit Vitest geprüft).
  */
 
-export type MasterDataKind = "valueList" | "form" | "keyFields" | "catalog" | "link";
+export type MasterDataKind = "valueList" | "form" | "keyFields" | "dailyReport" | "catalog" | "link";
 
 export interface MasterDataGroup { key: string; title: string }
 
@@ -87,6 +87,9 @@ export function masterDataEntries(options: MasterDataOptions): MasterDataEntry[]
 			description: "Prüfpunkte und Angaben der Erstbegehung", keywords: "formular prüfpunkte begehung protokoll" });
 	}
 	if (options.diary) {
+		entries.push({ key: "tagesbericht", group: "forms", kind: "dailyReport", form: "bautagebuch", title: "Tagesbericht", icon: "sap-icon://activity-items",
+			description: "Felder der App-Erfassung, Textbausteine und Zusatzangaben im Web-Bautagebuch",
+			keywords: "tagesbericht app erfassung pflicht platzhalter bezeichnung textbaustein schnellknopf personal stunden behinderung wetter bautagebuch" });
 		entries.push({ key: "formular-bautagebuch", group: "forms", kind: "form", form: "bautagebuch", title: "Bautagebuch", icon: "sap-icon://notes",
 			description: "Eigene Felder der Tagesdoku (Baustellenwerte und Kurzfragen)", keywords: "formular tagesdoku tagesbericht baustellenwerte eigene felder nachfrage" });
 		entries.push({ key: "kurzfragen-tagesbericht", group: "forms", kind: "keyFields", form: "bautagebuch", title: "Kurzfragen im Tagesbericht",

@@ -20,14 +20,16 @@ public sealed record DiaryEntryDto(
     IReadOnlyList<DiaryStaff>? Staff = null, IReadOnlyList<string>? Equipment = null, IReadOnlyList<DiaryWork>? Work = null,
     IReadOnlyList<DiaryDelivery>? Deliveries = null, string? Hindrances = null, bool HindranceNotice = false, string? Concerns = null,
     string? Incidents = null, string? Instructions = null, string? Visitors = null, bool HasSignature = false, string? SignedByName = null,
-    DateTimeOffset? SignedAt = null, IReadOnlyDictionary<string, JsonElement>? Values = null, string? OpenTasks = null, string? Remarks = null)
+    DateTimeOffset? SignedAt = null, IReadOnlyDictionary<string, JsonElement>? Values = null, string? OpenTasks = null, string? Remarks = null,
+    Guid? EditedByUserId = null, DateTimeOffset? ReviewedAt = null, Guid? ReviewedByUserId = null)
 {
     public static DiaryEntryDto From(DiaryEntry entry) => new(entry.Id, entry.BauakteId, entry.AuthorUserId, entry.Day, entry.Text,
         entry.Weather, entry.TemperatureCelsius, entry.WorkersPresent, entry.CreatedAt, entry.EditedAt, entry.Version, entry.StartTime,
         entry.EndTime, entry.Crew, entry.PhotoFileIds, entry.VideoFileIds, entry.TemperatureNoonCelsius, entry.Precipitation, entry.Wind,
         entry.Staff, entry.Equipment, entry.Work, entry.Deliveries, entry.Hindrances,
         entry.HindranceNotice, entry.Concerns, entry.Incidents, entry.Instructions, entry.Visitors, entry.SignaturePng is not null,
-        entry.SignedByName, entry.SignedAt, entry.Values, entry.OpenTasks, entry.Remarks);
+        entry.SignedByName, entry.SignedAt, entry.Values, entry.OpenTasks, entry.Remarks, entry.EditedByUserId, entry.ReviewedAt,
+        entry.ReviewedByUserId);
 }
 
 /// <summary>Angaben des Bautagebuchs nach VOB/B-Praxis aus dem Sync lesen (fehlende Felder behalten den bisherigen Wert).</summary>
@@ -192,7 +194,9 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
             return SyncOperationResult.NotAssigned(op.OpId);
         }
 
-        if (entry.AuthorUserId != currentUser.UserId)
+        // Büro und Bauleitung (Recht „Alle Bauakten bearbeiten“) ergänzen fremde Tagesberichte im Web und vermerken sie als geprüft.
+        var office = await permissions.HasAsync(Permissions.BauaktenEditAll, cancellationToken);
+        if (entry.AuthorUserId != currentUser.UserId && !office)
         {
             return SyncOperationResult.Rejected(op.OpId, "NOT_AUTHOR", "Nur der Verfasser kann den Eintrag ändern.");
         }
@@ -200,32 +204,48 @@ internal sealed class SiteRecordSync(EstrichOneDbContext db, IBauakteAccess acce
         var changes = op.Payload["changes"] as JsonObject ?? new JsonObject();
         var allowed = new HashSet<string> { "text", "weather", "temperatureCelsius", "workersPresent", "startTime", "endTime", "crew", "photoFileIds", "videoFileIds", "signature", "values" };
         allowed.UnionWith(DiaryPayload.JournalFields);
+        if (office)
+        {
+            allowed.Add("reviewed");
+        }
+
         if (changes.Select(pair => pair.Key).FirstOrDefault(field => !allowed.Contains(field)) is { } invalid)
         {
             throw new SyncValidationException($"Das Feld „{invalid}“ kann nicht geändert werden.");
         }
 
-        entry.Edit(
-            changes.ContainsKey("text") ? SyncPayload.Read<string>(changes, "text") ?? string.Empty : entry.Text,
-            changes.ContainsKey("weather") ? SyncPayload.Read<DiaryWeather?>(changes, "weather") : entry.Weather,
-            changes.ContainsKey("temperatureCelsius") ? SyncPayload.Read<int?>(changes, "temperatureCelsius") : entry.TemperatureCelsius,
-            changes.ContainsKey("workersPresent") ? SyncPayload.Read<int?>(changes, "workersPresent") : entry.WorkersPresent,
-            clock.GetUtcNow());
-        entry.SetWorkDetails(
-            changes.ContainsKey("startTime") ? SyncPayload.Read<TimeOnly?>(changes, "startTime") : entry.StartTime,
-            changes.ContainsKey("endTime") ? SyncPayload.Read<TimeOnly?>(changes, "endTime") : entry.EndTime,
-            changes.ContainsKey("crew") ? SyncPayload.Read<string>(changes, "crew") : entry.Crew,
-            changes.ContainsKey("photoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "photoFileIds") ?? [] : entry.PhotoFileIds,
-            changes.ContainsKey("videoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "videoFileIds") ?? [] : null);
-        if (changes.ContainsKey("values"))
+        // Nur „geprüft“: Inhalt und Bearbeitungsvermerk bleiben unverändert.
+        if (changes.Any(pair => pair.Key != "reviewed"))
         {
-            entry.SetValues(SyncPayload.Read<Dictionary<string, JsonElement>>(changes, "values"));
+            entry.Edit(
+                changes.ContainsKey("text") ? SyncPayload.Read<string>(changes, "text") ?? string.Empty : entry.Text,
+                changes.ContainsKey("weather") ? SyncPayload.Read<DiaryWeather?>(changes, "weather") : entry.Weather,
+                changes.ContainsKey("temperatureCelsius") ? SyncPayload.Read<int?>(changes, "temperatureCelsius") : entry.TemperatureCelsius,
+                changes.ContainsKey("workersPresent") ? SyncPayload.Read<int?>(changes, "workersPresent") : entry.WorkersPresent,
+                clock.GetUtcNow());
+            entry.SetWorkDetails(
+                changes.ContainsKey("startTime") ? SyncPayload.Read<TimeOnly?>(changes, "startTime") : entry.StartTime,
+                changes.ContainsKey("endTime") ? SyncPayload.Read<TimeOnly?>(changes, "endTime") : entry.EndTime,
+                changes.ContainsKey("crew") ? SyncPayload.Read<string>(changes, "crew") : entry.Crew,
+                changes.ContainsKey("photoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "photoFileIds") ?? [] : entry.PhotoFileIds,
+                changes.ContainsKey("videoFileIds") ? SyncPayload.Read<List<Guid>>(changes, "videoFileIds") ?? [] : null);
+            if (changes.ContainsKey("values"))
+            {
+                entry.SetValues(SyncPayload.Read<Dictionary<string, JsonElement>>(changes, "values"));
+            }
+
+            entry.SetJournal(DiaryPayload.Read(changes, entry.Journal));
+            if (DiaryPayload.Signature(changes, clock.GetUtcNow()) is (true, var signature))
+            {
+                entry.Sign(signature);
+            }
+
+            entry.MarkEditedBy(currentUser.UserId);
         }
 
-        entry.SetJournal(DiaryPayload.Read(changes, entry.Journal));
-        if (DiaryPayload.Signature(changes, clock.GetUtcNow()) is (true, var signature))
+        if (changes.ContainsKey("reviewed"))
         {
-            entry.Sign(signature);
+            entry.Review(SyncPayload.Read<bool?>(changes, "reviewed") == true ? currentUser.UserId : null, clock.GetUtcNow());
         }
 
         await db.SaveChangesAsync(cancellationToken);

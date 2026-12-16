@@ -115,7 +115,7 @@
 				</FlexBox>
 				<FlexBox class="eoFactRow" renderType="Bare">
 					<Label text="{i18n>overview.diary}" wrapping="true"/>
-					<Text text="{= (${ov>/diaryCount} || '0') + (${ov>/diaryFooter} ? ', ' + ${ov>/diaryFooter} : '') }"/>
+					<Link text="{= (${ov>/diaryCount} || '0') + (${ov>/diaryFooter} ? ', ' + ${ov>/diaryFooter} : '') }" press=".onToDiary"/>
 				</FlexBox>
 			</VBox>
 		</grid:CSSGrid>

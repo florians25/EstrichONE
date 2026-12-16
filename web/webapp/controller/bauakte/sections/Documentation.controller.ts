@@ -5,25 +5,14 @@ import type Control from "sap/ui/core/Control";
 import { get, syncPush } from "../../../util/api";
 import { akte } from "../../../util/akteStore";
 import { addDays, isoDay } from "../../../util/days";
-import { area, date, dateTime, timeRange } from "../../../util/format";
+import { area, dateTime } from "../../../util/format";
 import { openInitialInspectionWizard } from "../../../util/inspectionWizard";
-import { openForm, type Option } from "../../../util/forms";
-import { diaryMediaOptions, diaryMediaProblem } from "../../../util/diaryMedia";
-import { customValueText, diaryFacts, diarySearchText, hasHindrance, latestOpenTasks, REPORT_PARTS, REPORT_PRESETS,
-	reportPath, type ReportRequest } from "../../../util/diary";
-import { openDiaryDialog } from "../../../util/diaryDialog";
-import { formSchema, type FormSchema } from "../../../util/formSchema";
-import { guessType, kindOf, uploadFile, videoDuration } from "../../../util/upload";
-import Button from "sap/m/Button";
-import MessageStrip from "sap/m/MessageStrip";
-import MultiComboBox from "sap/m/MultiComboBox";
-import ListItem from "sap/ui/core/ListItem";
-import type Dialog from "sap/m/Dialog";
+import { openForm } from "../../../util/forms";
 import { uuidv7 } from "../../../util/ids";
 import { binderNames, checkTitles, inspectionResult } from "../../../util/labels";
 import { openLightbox } from "../../../util/lightbox";
 import { fileMedia } from "../../../util/media";
-import type { DiaryEntry, FileResponse, Inspection, RoomOverview } from "../../../util/models";
+import type { FileResponse, Inspection, RoomOverview } from "../../../util/models";
 import { session } from "../../../util/session";
 import { acceptanceResults, type AcceptanceResult } from "../../../util/acceptanceWizard";
 import { runAcceptance, showAcceptanceLink } from "../../../util/acceptanceFlow";
@@ -73,27 +62,22 @@ interface PhotoRef {
 }
 
 /**
- * Baustellendokumentation: Bautagebuch (je Tag mit Wetter, Arbeitszeit, Kolonne, Fotos), Erstbegehung (Status, Termin,
- * Protokolle, Fotos und Dokumente), CM-Messungen mit Belegreife, Abnahmen und Berichte zum Drucken. Erfassen läuft wie
- * in den Apps über den Sync.
+ * Baustellendokumentation: Erstbegehung (Status, Termin, Protokolle, Fotos und Dokumente), CM-Messungen mit Belegreife, Abnahmen und
+ * Berichte zum Drucken. Das Bautagebuch hat einen eigenen Abschnitt (Diary). Erfassen läuft wie in den Apps über den Sync.
  * @namespace estrichone.controller.bauakte.sections
  */
 export default class Documentation extends SectionBase {
-	protected watches = ["diary", "inspections", "files", "rooms", "planning"];
+	protected watches = ["inspections", "files", "rooms", "planning"];
 	private photos: FileResponse[] = [];
-	/** Videos der Bauakte (Bautagebuch). */
-	private videos: FileResponse[] = [];
 	private rooms: RoomOverview | null = null;
 	private appointment: InitialAppointment | null = null;
-	private diarySchema: FormSchema | null = null;
 
 	protected init(): void {
 		const today = isoDay(new Date());
-		const model = new JSONModel({ tab: "tagebuch", diary: [], diaryShown: [], diaryQuery: "", cm: [], initial: [], latest: null,
+		const model = new JSONModel({ tab: "erstbegehung", cm: [], initial: [], latest: null,
 			checks: [], latestPhotos: [], initialDocs: [], initialAll: [], initialCount: "", cmCount: "",
 			ib: { status: "open", statusText: "", statusState: "None", statusIcon: "", appointment: null, appointmentText: "", doneText: "", canPlan: false },
-			reportFrom: addDays(today, -90), reportTo: today, reportPhotos: true, reportWork: true, diaryCount: "",
-			diaryFrom: "", diaryTo: "", diaryHindrances: false, diaryShownText: "" });
+			reportFrom: addDays(today, -90), reportTo: today, reportPhotos: true, reportWork: true });
 		model.setSizeLimit(5000);
 		this.v().setModel(model, "dc");
 		// Einsatz oder Termin gespeichert (auch aus Planung/Kalender): Termin der Erstbegehung neu ermitteln.
@@ -169,58 +153,24 @@ export default class Documentation extends SectionBase {
 
 	protected async load(): Promise<void> {
 		const id = this.bauakteId;
-		// Einstellungen › Module: abgeschaltete Teile (Bautagebuch, Prüfungen, Abnahmen) nicht abfragen; erster sichtbarer Reiter vorn.
-		const on = { tagebuch: session.moduleOn("diary"), erstbegehung: session.moduleOn("inspections"), pruefungen: session.moduleOn("inspections"),
-			abnahmen: session.moduleOn("acceptance") };
+		// Einstellungen › Module: abgeschaltete Teile (Prüfungen, Abnahmen) nicht abfragen; erster sichtbarer Reiter vorn.
+		const on = { erstbegehung: session.moduleOn("inspections"), pruefungen: session.moduleOn("inspections"), abnahmen: session.moduleOn("acceptance") };
 		const tab = this.dc().getProperty("/tab") as keyof typeof on;
 		if (on[tab] === false) this.dc().setProperty("/tab", (Object.keys(on) as (keyof typeof on)[]).find((k) => on[k]) ?? "berichte");
 		const today = isoDay(new Date());
-		const canSeePlan = (on.erstbegehung || on.tagebuch) && session.has("planning.read");
-		const [diary, inspections, files, rooms, acceptances, planning, events, diarySchema] = await Promise.all([
-			on.tagebuch ? akte.diary(id) : Promise.resolve([] as Awaited<ReturnType<typeof akte.diary>>),
+		const canSeePlan = on.erstbegehung && session.has("planning.read");
+		const [inspections, files, rooms, acceptances, planning, events] = await Promise.all([
 			on.pruefungen ? akte.inspections(id) : Promise.resolve([] as Awaited<ReturnType<typeof akte.inspections>>),
 			akte.files(id), akte.rooms(id).catch(() => null),
 			on.abnahmen ? get<AcceptanceDto[]>(`bauakten/${id}/acceptances`).catch(() => [] as AcceptanceDto[]) : Promise.resolve([] as AcceptanceDto[]),
 			canSeePlan ? akte.planning(id).catch(() => null) : Promise.resolve(null),
 			canSeePlan ? get<CalendarOccurrence[]>("calendar/events", { from: addDays(today, -120), to: addDays(today, 270) }).catch(() => [] as CalendarOccurrence[])
 				: Promise.resolve([] as CalendarOccurrence[]),
-			on.tagebuch ? formSchema("bautagebuch") : Promise.resolve(null),
 		]);
-		this.diarySchema = diarySchema;
 		this.showAcceptances(acceptances);
 		this.photos = files.filter((f) => f.kind === "photo");
-		this.videos = files.filter((f) => f.kind === "video");
 		this.rooms = rooms;
 		const m = this.dc();
-		const own = session.userId;
-		const customFields = (diarySchema?.groups ?? []).flatMap((g) => g.fields).filter((f) => f.type !== "section");
-		const entries = [...diary].sort((a, b) => b.day.localeCompare(a.day) || b.createdAt.localeCompare(a.createdAt)).map((e) => ({
-			...e,
-			factsText: diaryFacts(e).join(", "),
-			hindrance: hasHindrance(e),
-			hindranceText: e.hindranceNotice ? "Behinderungsanzeige" : e.hindrances ? "Behinderung" : e.concerns ? "Bedenken" : "",
-			answers: customFields.filter((f) => !f.showIf || e.values?.[f.showIf] === true).map((f) => {
-				const v = customValueText(f, e.values?.[f.key], diarySchema?.lists);
-				return v ? `${f.label}${f.label.trim().endsWith("?") ? "" : ":"} ${v}` : "";
-			}).filter(Boolean).join("\n"),
-			details: [
-				e.hindrances ? `Behinderung: ${e.hindrances}` : "", e.concerns ? `Bedenken: ${e.concerns}` : "", e.incidents ? `Vorkommnisse: ${e.incidents}` : "",
-				e.instructions ? `Anordnung des Auftraggebers: ${e.instructions}` : "", e.visitors ? `Besucher: ${e.visitors}` : "",
-			].filter(Boolean).join("\n"),
-			signedText: e.hasSignature ? `Unterschrieben von ${e.signedByName ?? "?"}` : "",
-			search: `${diarySearchText(e)} ${date(e.day)}`,
-			timeText: timeRange(e.startTime, e.endTime),
-			photos: [...this.photoRefs(e.photoFileIds), ...this.photoRefs(e.videoFileIds, this.videos)],
-			own: e.authorUserId === own && session.has("diary.write") && this.writable(),
-			meta: `${session.name(e.authorUserId)}, ${dateTime(e.createdAt)}${e.editedAt ? ", bearbeitet" : ""}`,
-		}));
-		m.setProperty("/diary", entries);
-		m.setProperty("/diaryCount", String(entries.length));
-		// „Noch zu tun“ des neuesten Tagesberichts: gut sichtbar für die nächste Kolonne.
-		const open = latestOpenTasks(diary);
-		m.setProperty("/openTasks", open ? { text: open.openTasks, meta: `Aus dem Tagesbericht vom ${date(open.day)}, ${session.name(open.authorUserId)}` } : null);
-		this.refreshDiary();
-
 		const all = [...inspections].sort((a, b) => b.performedAt.localeCompare(a.performedAt));
 		const initial = all.filter((i) => i.kind === "initialInspection");
 		const latest = initial[0] ?? null;
@@ -248,125 +198,10 @@ export default class Documentation extends SectionBase {
 		m.setProperty("/heatingText", rooms?.rooms.length ? (rooms.rooms.some((r) => r.underfloorHeating) ? "ja" : "nein") : "unbekannt");
 	}
 
-	refreshDiary(): void {
-		const m = this.dc();
-		const q = String(m.getProperty("/diaryQuery") ?? "").trim().toLowerCase();
-		const from = String(m.getProperty("/diaryFrom") ?? "");
-		const to = String(m.getProperty("/diaryTo") ?? "");
-		const onlyHindrances = m.getProperty("/diaryHindrances") === true;
-		const all = m.getProperty("/diary") as (DiaryEntry & { meta: string; search: string; hindrance: boolean })[];
-		const shown = all.filter((e) => (!q || e.search.includes(q) || e.crew?.toLowerCase().includes(q) || e.meta.toLowerCase().includes(q))
-			&& (!from || e.day >= from) && (!to || e.day <= to) && (!onlyHindrances || e.hindrance));
-		m.setProperty("/diaryShown", shown);
-		m.setProperty("/diaryShownText", shown.length === all.length ? "" : `${shown.length} von ${all.length} Tagen`);
-	}
-
-	private mediaOptions(): Option[] {
-		return diaryMediaOptions([...this.photos, ...this.videos]);
-	}
-
-	/**
-	 * „Foto oder Video hinzufügen“ im Tagesbericht: Dateien wählen (am Tablet auch Kamera), hochladen und im Feld „Fotos und
-	 * Videos“ gleich auswählen. Videos über der Größengrenze werden abgelehnt (die Apps verkleinern Videos vor dem Upload).
-	 */
-	private diaryUpload(dialog: Dialog, field: MultiComboBox): Control[] {
-		const strip = new MessageStrip({ type: "Error", showIcon: true, visible: false }).addStyleClass("sapUiTinyMarginTop");
-		const input = document.createElement("input");
-		input.type = "file";
-		input.accept = "image/*,video/mp4,video/quicktime";
-		input.multiple = true;
-		input.addEventListener("change", async () => {
-			const files = [...(input.files ?? [])];
-			input.value = "";
-			if (!files.length) return;
-			strip.setVisible(false);
-			dialog.setBusy(true);
-			const problems: string[] = [];
-			try {
-				for (const file of files) {
-					const problem = diaryMediaProblem(file);
-					if (problem) {
-						problems.push(problem);
-						continue;
-					}
-					const durationSeconds = kindOf(file.type || guessType(file.name)) === "video" ? await videoDuration(file) : null;
-					const uploaded = await uploadFile(file, { bauakteId: this.bauakteId, caption: "Bautagebuch", durationSeconds });
-					(uploaded.kind === "video" ? this.videos : this.photos).push(uploaded);
-					if (field) {
-						const [option] = diaryMediaOptions([uploaded]);
-						field.addItem(new ListItem({ key: option.key, text: option.text, additionalText: option.additionalText }));
-						field.setSelectedKeys([...field.getSelectedKeys(), uploaded.id]);
-					}
-				}
-			} catch (error) {
-				problems.push(error instanceof Error ? error.message : String(error));
-			} finally {
-				dialog.setBusy(false);
-				akte.invalidate(this.bauakteId, "files");
-			}
-			if (problems.length) {
-				strip.setText(problems.join(" "));
-				strip.setVisible(true);
-			}
-		});
-		return [
-			new Button({ text: "Foto oder Video hinzufügen", icon: "sap-icon://add-photo", press: () => input.click() }).addStyleClass("sapUiSmallMarginBegin sapUiTinyMarginTop"),
-			strip,
-		];
-	}
-
-	/** Tagesbericht: drei Texte mit Fotos und Videos, darunter die Kurzfragen aus dem Formular „Bautagebuch“ der Stammdaten. */
-	private async diaryForm(entry: DiaryEntry | null): Promise<void> {
-		const b = this.bauakte();
-		const saved = await openDiaryDialog({
-			entry, schema: this.diarySchema, objectType: (b?.project as { objectType?: string | null } | null | undefined)?.objectType ?? null,
-			day: isoDay(new Date()), media: this.mediaOptions(),
-			upload: (dialog, field) => this.diaryUpload(dialog, field),
-			isVideo: (id) => this.videos.some((v) => v.id === id),
-			save: async (values, day) => {
-				if (entry) await syncPush("diary.update", entry.id, { changes: values, base: {} }, uuidv7());
-				else await syncPush("diary.create", uuidv7(), { bauakteId: this.bauakteId, day, ...values }, uuidv7());
-			},
-		});
-		if (saved) {
-			this.toast(entry ? "Tagesbericht gespeichert" : "Tagesbericht erfasst");
-			akte.invalidate(this.bauakteId, "diary");
-		}
-	}
-
-	onAddDiary(): void {
-		void this.diaryForm(null);
-	}
-
-	private entryOf(event: Event): DiaryEntry {
-		let control = event.getSource() as Control | null;
-		while (control && !(control.getBindingContext("dc")?.getObject() as { day?: string } | undefined)?.day) {
-			control = control.getParent() as Control | null;
-		}
-		return control?.getBindingContext("dc")?.getObject() as DiaryEntry;
-	}
-
-	onEditDiary(event: Event): void {
-		void this.diaryForm(this.entryOf(event));
-	}
-
-	async onDeleteDiary(event: Event): Promise<void> {
-		const entry = this.entryOf(event);
-		if (!(await this.confirm(`Tagesbericht vom ${date(entry.day)} löschen?`, { action: "Löschen", danger: true }))) return;
-		await this.run(() => syncPush("diary.delete", entry.id, {}, uuidv7()), "Tagesbericht gelöscht");
-		akte.invalidate(this.bauakteId, "diary");
-	}
-
 	private openPhoto(event: Event, list: PhotoRef[]): void {
 		const ref = (event.getSource() as Control).getBindingContext("dc")?.getObject() as PhotoRef;
 		const files = list.map((r) => this.photos.find((p) => p.id === r.id)).filter((p): p is FileResponse => !!p);
 		openLightbox(files, files.findIndex((f) => f.id === ref.id));
-	}
-
-	onDiaryPhoto(event: Event): void {
-		const control = event.getSource() as Control;
-		const entry = control.getParent()?.getBindingContext("dc")?.getObject() as { photos: PhotoRef[] };
-		this.openPhoto(event, entry.photos);
 	}
 
 	onInspectionPhoto(event: Event): void {
@@ -526,65 +361,6 @@ export default class Documentation extends SectionBase {
 		if (m.getProperty("/reportFrom")) query.set("from", m.getProperty("/reportFrom") as string);
 		if (m.getProperty("/reportTo")) query.set("to", m.getProperty("/reportTo") as string);
 		this.download(`bauakten/${this.bauakteId}/report.pdf?${query.toString()}`, true);
-	}
-
-	/** Filter der Bautagebuch-Liste zurücksetzen. */
-	onDiaryFilterReset(): void {
-		const m = this.dc();
-		m.setProperty("/diaryFrom", "");
-		m.setProperty("/diaryTo", "");
-		m.setProperty("/diaryHindrances", false);
-		m.setProperty("/diaryQuery", "");
-		this.refreshDiary();
-	}
-
-	/**
-	 * Druckdialog „Bautagebuch-Bericht“: Art (Bautagebuch oder Behinderungsprotokoll), Zeitraum (Tag, Zeitraum, ganze Bauakte), Elemente mit
-	 * Schnellauswahl, jeder Tag auf neuer Seite, in der Bauakte ablegen. Vorbelegt mit dem gefilterten Zeitraum der Liste.
-	 */
-	async onDiaryPrint(): Promise<void> {
-		const m = this.dc();
-		const today = isoDay(new Date());
-		const days = (m.getProperty("/diaryShown") as DiaryEntry[]).map((e) => e.day).sort();
-		const from = String(m.getProperty("/diaryFrom") || "") || (days[0] ?? today);
-		const to = String(m.getProperty("/diaryTo") || "") || (days[days.length - 1] ?? today);
-		const partFields = REPORT_PARTS.map((p) => ({ key: `part_${p.key}`, label: p.label, type: "checkbox" as const }));
-		const request = await openForm<ReportRequest>({
-			title: "Bautagebuch drucken", width: "40rem", submitText: "PDF erstellen",
-			initial: { kind: m.getProperty("/diaryHindrances") ? "behinderungen" : "tagebuch", scope: from === to ? "day" : "range", from, to, preset: "all",
-				pagePerDay: false, store: true, ...Object.fromEntries(REPORT_PARTS.map((p) => [`part_${p.key}`, true])) },
-			fields: [
-				{ key: "kind", label: "Bericht", type: "segmented", options: [{ key: "tagebuch", text: "Bautagebuch" }, { key: "behinderungen", text: "Behinderungsprotokoll" }] },
-				{ key: "scope", label: "Umfang", type: "segmented", options: [{ key: "day", text: "Ein Tag" }, { key: "range", text: "Zeitraum" }, { key: "all", text: "Ganze Bauakte" }],
-					onChange: (v, form) => {
-						if (v === "all") { form.set("from", null); form.set("to", null); }
-						if (v === "day") form.set("to", form.get("from") || today);
-						if (v !== "all" && !form.get("from")) form.set("from", today);
-						if (v === "range" && !form.get("to")) form.set("to", today);
-					} },
-				{ key: "from", label: "Von bzw. Tag", type: "date", onChange: (v, form) => { if (form.get("scope") === "day") form.set("to", v); } },
-				{ key: "to", label: "Bis", type: "date" },
-				{ key: "preset", label: "Auswahl", type: "segmented", options: Object.entries(REPORT_PRESETS).map(([key, p]) => ({ key, text: p.label })),
-					onChange: (v, form) => {
-						const parts = REPORT_PRESETS[String(v)]?.parts ?? [];
-						for (const p of REPORT_PARTS) form.set(`part_${p.key}`, parts.includes(p.key));
-					} },
-				{ key: "elements", label: "Elemente", type: "section" },
-				...partFields,
-				{ key: "options", label: "Optionen", type: "section" },
-				{ key: "pagePerDay", label: "Jeden Tag auf neuer Seite", type: "switch" },
-				{ key: "store", label: "In der Bauakte ablegen", type: "switch", help: "Unter Protokolle / Bautagebuch, je Druck eine neue Fassung." },
-			],
-			submit: async (v) => {
-				const parts = REPORT_PARTS.map((p) => p.key).filter((k) => v[`part_${k}`]);
-				if (v.kind === "tagebuch" && !parts.length) throw new Error("Bitte mindestens ein Element wählen.");
-				const all = v.scope === "all";
-				return { kind: v.kind as ReportRequest["kind"], from: all ? null : (v.from as string) || null, to: all ? null : (v.scope === "day" ? v.from : v.to) as string || null,
-					parts, pagePerDay: !!v.pagePerDay, store: !!v.store };
-			},
-		});
-		if (!request) return;
-		this.download(reportPath(this.bauakteId, request), !!request.store, "Protokolle / Bautagebuch");
 	}
 
 	onAcceptance(): void {

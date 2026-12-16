@@ -19,7 +19,7 @@ import { documentCategories, options } from "../../util/labels";
 import { valueLists, type ValueListItem } from "../../util/valueLists";
 import { bauakteSchema, formSchema, fieldsOf, KEY_FIELDS_MAX, type FormSchema, type SchemaField, type SchemaFieldType } from "../../util/formSchema";
 import { keyFieldRows, moveKeyField, type KeyFieldOption, type KeyFieldSettings } from "../../util/keyFields";
-import { DIARY_SECTIONS } from "../../util/diary";
+import { DAILY_REPORT_DEFAULT, DIARY_SECTIONS, WEB_SECTIONS, dailyReportOf, type DailyReportConfig, type DailyReportField } from "../../util/diary";
 import { invalidateCatalog, roomsToText, textToRooms, type CatalogEntry, type CatalogKind, type TemplateRoom } from "../../util/catalog";
 import {
 	dropIndex, hitText, keyOf, listTitle, masterDataEntries, masterDataGroups, moveTo, renumber, searchMasterData, uniqueKey,
@@ -90,6 +90,7 @@ export default class MasterData extends BaseController {
 			layout: "OneColumn", query: "", filter: "", entry: null, addText: "", canManage: false, dirty: false, status: null, rows: [], rowsInfo: "",
 			formRows: [], formHint: "", catalogRows: [], catalogEmpty: "",
 			keyFields: [], keyFieldChoices: [], keyFieldsMax: KEY_FIELDS_MAX, keyFieldsDefault: true,
+			daily: { fields: [], phrases: [], web: [], isDefault: true },
 		});
 		window.addEventListener("beforeunload", (event) => {
 			if (this.model().getProperty("/dirty")) event.preventDefault();
@@ -213,6 +214,7 @@ export default class MasterData extends BaseController {
 		if (entry.kind === "valueList") this.showValues();
 		else if (entry.kind === "form") await this.loadForm();
 		else if (entry.kind === "keyFields") await this.loadKeyFields();
+		else if (entry.kind === "dailyReport") await this.loadDailyReport();
 		else if (entry.kind === "catalog") this.showCatalog();
 		this.applyFilter();
 	}
@@ -252,6 +254,7 @@ export default class MasterData extends BaseController {
 		if (kind === "valueList") await this.saveValues();
 		else if (kind === "form") await this.saveForm();
 		else if (kind === "keyFields") await this.saveKeyFields(this.keyFieldKeys);
+		else if (kind === "dailyReport") await this.saveDailyReport(false);
 	}
 
 	async onDiscard(): Promise<void> {
@@ -260,6 +263,7 @@ export default class MasterData extends BaseController {
 		if (kind === "valueList") this.showValues();
 		else if (kind === "form") await this.loadForm();
 		else if (kind === "keyFields") await this.loadKeyFields();
+		else if (kind === "dailyReport") await this.loadDailyReport();
 		this.toast("Änderungen verworfen");
 	}
 
@@ -762,6 +766,99 @@ export default class MasterData extends BaseController {
 		this.model().setProperty("/keyFieldsDefault", saved.isDefault);
 		this.model().setProperty("/dirty", false);
 		this.showKeyFields();
+	}
+
+	// ---- Tagesbericht (Felder der App-Erfassung, Textbausteine, Zusatzangaben im Web) ------------------------------------
+
+	private showDailyReport(config: DailyReportConfig): void {
+		const names: Record<string, string> = { text: "Was wurde gemacht?", media: "Fotos und Videos", openTasks: "Noch zu tun", remarks: "Sonstige Anmerkungen",
+			staff: "Personal und Stunden", hindrances: "Behinderungen", weather: "Wetter" };
+		this.model().setProperty("/daily", {
+			isDefault: config.isDefault === true,
+			fields: config.fields.map((f) => ({ ...f, name: names[f.key] ?? f.key, placeholder: f.placeholder ?? "",
+				defaultLabel: DAILY_REPORT_DEFAULT.fields.find((d) => d.key === f.key)?.label ?? "", hasPlaceholder: f.key !== "media" && f.key !== "weather" && f.key !== "staff" })),
+			phrases: config.phrases.map((text, i) => ({ text, position: i + 1 })),
+			web: WEB_SECTIONS.map((w) => ({ ...w, selected: config.webSections.includes(w.key) })),
+		});
+	}
+
+	private async loadDailyReport(): Promise<void> {
+		const config = await get<DailyReportConfig>("forms/bautagebuch/daily-report").catch(() => null);
+		this.showDailyReport(dailyReportOf(config));
+		this.model().setProperty("/dirty", false);
+	}
+
+	/** Eingaben der Seite als Einstellung (Reihenfolge der Textbausteine wie angezeigt). */
+	private dailyReportInput(): DailyReportConfig {
+		const d = this.model().getProperty("/daily") as { fields: (DailyReportField & { placeholder: string })[]; phrases: { text: string }[]; web: { key: string; selected: boolean }[] };
+		return {
+			fields: d.fields.map((f) => ({ key: f.key, visible: f.visible, required: f.visible && f.required, label: f.label, placeholder: f.placeholder || null })),
+			phrases: d.phrases.map((p) => p.text.trim()).filter(Boolean),
+			webSections: d.web.filter((w) => w.selected).map((w) => w.key),
+		};
+	}
+
+	onDailyChange(): void {
+		this.dirty();
+	}
+
+	private setPhrases(texts: string[]): void {
+		this.model().setProperty("/daily/phrases", texts.map((text, i) => ({ text, position: i + 1 })));
+		this.dirty();
+	}
+
+	private phrases(): string[] {
+		return (this.model().getProperty("/daily/phrases") as { text: string }[]).map((p) => p.text);
+	}
+
+	async onAddPhrase(): Promise<void> {
+		const v = await openForm<Record<string, unknown>>({
+			title: "Textbaustein hinzufügen", width: "28rem", submitText: "Hinzufügen", initial: { text: "" },
+			fields: [{ key: "text", label: "Text", type: "text", required: true, maxLength: 60, placeholder: "z. B. Fugen geschnitten" }],
+			submit: async (x) => {
+				if (this.phrases().some((p) => p.trim().toLowerCase() === String(x.text).trim().toLowerCase())) throw new Error("Diesen Textbaustein gibt es schon.");
+				return x;
+			},
+		});
+		if (!v) return;
+		this.setPhrases([...this.phrases(), String(v.text).trim()]);
+	}
+
+	onMovePhrase(e: Event): void {
+		const src = e.getSource() as Control;
+		const row = src.getBindingContext("view")?.getObject() as { position: number };
+		const list = this.phrases();
+		const i = row.position - 1;
+		const j = i + Number(src.data("dir"));
+		if (j < 0 || j >= list.length) return;
+		[list[i], list[j]] = [list[j], list[i]];
+		this.setPhrases(list);
+	}
+
+	onDropPhrase(e: Event): void {
+		const info = this.dropInfo(e, "/daily/phrases");
+		if (!info || info.from === info.to) return;
+		this.setPhrases(moveTo(this.phrases(), info.from, info.to));
+	}
+
+	onRemovePhrase(e: Event): void {
+		const row = (e.getSource() as Control).getBindingContext("view")?.getObject() as { position: number };
+		this.setPhrases(this.phrases().filter((_, i) => i !== row.position - 1));
+	}
+
+	async onResetDailyReport(): Promise<void> {
+		if (!(await this.confirm("Den Tagesbericht auf die Vorgabe zurücksetzen (drei Texte mit Fotos und Videos, Textbausteine ab Werk)?", { action: "Zurücksetzen" }))) return;
+		await this.saveDailyReport(true);
+	}
+
+	private async saveDailyReport(reset: boolean): Promise<void> {
+		const body = reset ? {} : this.dailyReportInput();
+		const saved = await this.run(() => put<DailyReportConfig>("forms/bautagebuch/daily-report", body));
+		if (!saved) return;
+		this.toast("Tagesbericht gespeichert");
+		void formSchema("bautagebuch", true);
+		this.showDailyReport(dailyReportOf(saved));
+		this.model().setProperty("/dirty", false);
 	}
 
 	// ---- Textbausteine und Vorlagen (Dialog, Änderungen gelten sofort) ---------------------------------------------------

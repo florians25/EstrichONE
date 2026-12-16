@@ -121,7 +121,7 @@ internal sealed class DiaryReportBuilder(
             entries = [.. entries.Where(e => e.Hindrances is not null || e.Concerns is not null || e.HindranceNotice)];
         }
 
-        var authorIds = entries.Select(e => e.AuthorUserId).Distinct().ToList();
+        var authorIds = entries.SelectMany(e => new[] { e.AuthorUserId, e.EditedByUserId, e.ReviewedByUserId }).OfType<Guid>().Distinct().ToList();
         var names = await db.Set<User>().AsNoTracking().Where(u => authorIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
         var company = await branding.GetAsync(cancellationToken);
         var title = options.Hindrances ? "Behinderungsprotokoll" : "Bautagebuch";
@@ -195,8 +195,8 @@ internal sealed class DiaryReportBuilder(
                         sheet.Sub($"Bericht von {names.GetValueOrDefault(entry.AuthorUserId) ?? "unbekannt"}");
                     }
 
-                    await RenderEntryAsync(sheet, entry, options.Parts, fields, questions, lists, media, perRow, several ? null : names.GetValueOrDefault(entry.AuthorUserId),
-                        cancellationToken);
+                    await RenderEntryAsync(sheet, entry, options.Parts, fields, questions, lists, media, perRow,
+                        several ? null : names.GetValueOrDefault(entry.AuthorUserId), names, cancellationToken);
                 }
             }
         }
@@ -248,7 +248,7 @@ internal sealed class DiaryReportBuilder(
 
     private async Task RenderEntryAsync(PdfErpSheet sheet, DiaryEntry entry, IReadOnlySet<string> parts, IReadOnlyList<FormFieldInfo> fields,
         IReadOnlyList<FormFieldInfo> questions, IReadOnlyDictionary<string, IReadOnlyList<ValueListEntry>> lists, IReadOnlyDictionary<Guid, FileRecord> media,
-        int perRow, string? author, CancellationToken cancellationToken)
+        int perRow, string? author, IReadOnlyDictionary<Guid, string> names, CancellationToken cancellationToken)
     {
         // Eckdaten des Tages im Feldraster (Arbeitszeit und Kolonne nur bei früheren Einträgen, die sie erfasst haben).
         var facts = new List<Field>();
@@ -263,6 +263,16 @@ internal sealed class DiaryReportBuilder(
         }
 
         facts.Add(new("Verfasser", author));
+        if (entry.EditedByUserId is { } editor)
+        {
+            facts.Add(new("Ergänzt von", names.GetValueOrDefault(editor) ?? "unbekannt"));
+        }
+
+        if (entry.ReviewedByUserId is { } reviewer)
+        {
+            facts.Add(new("Geprüft", $"{names.GetValueOrDefault(reviewer) ?? "unbekannt"}, {PdfReport.DateTime(entry.ReviewedAt)}"));
+        }
+
         sheet.Fields(facts);
 
         // Die drei Texte des Tagesberichts: gemacht, noch zu tun, sonstige Anmerkungen.

@@ -359,14 +359,17 @@ public struct DiaryForm: Equatable, Sendable {
     public let groups: [Group]
     /// Kurzfragen aus den Stammdaten (Schlüssel, höchstens drei).
     public let quickKeys: [String]
+    /// Felder und Textbausteine der kurzen Erfassung (Stammdaten › Tagesbericht).
+    public let dailyReport: DailyReport
 
     /// Höchstzahl der Kurzfragen (wie der Server).
     public static let maxQuestions = 3
     private static let quickTypes: Set<FieldType> = [.boolean, .number, .integer, .select, .text]
 
-    public init(groups: [Group], quickKeys: [String] = []) {
+    public init(groups: [Group], quickKeys: [String] = [], dailyReport: DailyReport = .standard) {
         self.groups = groups
         self.quickKeys = quickKeys
+        self.dailyReport = dailyReport
     }
 
     /// Kurzfragen in der Reihenfolge der Stammdaten: aktive eigene Felder kompakter Typen, höchstens drei, mit Nachfragen.
@@ -417,6 +420,7 @@ public struct DiaryForm: Equatable, Sendable {
             return items.isEmpty ? nil : Group(key: key, label: group["label"]?.string ?? key, items: items)
         }
         self.quickKeys = (data["keyFields"]?.array ?? []).compactMap(\.string)
+        self.dailyReport = DailyReport(data["dailyReport"])
     }
 
     public var items: [Item] { groups.flatMap(\.items) }
@@ -460,6 +464,101 @@ public struct DiaryForm: Equatable, Sendable {
                 guard field.required else { return nil }
                 return c.values[field.key] == nil ? field.label : nil
             }
+        }
+    }
+}
+
+/// Kurze Erfassung des Tagesberichts in den Apps nach Stammdaten › Tagesbericht: welche Felder erscheinen, welche Pflicht sind,
+/// ihre Beschriftungen und Platzhalter sowie die Textbausteine. Ohne oder mit unbekannter Einstellung gilt die Vorgabe (bisheriges Verhalten).
+public struct DailyReport: Equatable, Sendable {
+    public enum Key: String, CaseIterable, Sendable {
+        case text, media, openTasks, remarks, staff, hindrances, weather
+    }
+
+    public struct Field: Equatable, Sendable {
+        public let key: Key
+        public let visible: Bool
+        public let required: Bool
+        public let label: String
+        public let placeholder: String?
+
+        public init(key: Key, visible: Bool, required: Bool, label: String, placeholder: String? = nil) {
+            self.key = key
+            self.visible = visible
+            self.required = required
+            self.label = label
+            self.placeholder = placeholder
+        }
+    }
+
+    public let fields: [Key: Field]
+    public let phrases: [String]
+
+    public static let defaultFields: [Field] = [
+        Field(key: .text, visible: true, required: true, label: "Was wurde gemacht?", placeholder: "Zum Beispiel Estrich im EG eingebracht, 65 mm"),
+        Field(key: .media, visible: true, required: false, label: "Fotos und Videos"),
+        Field(key: .openTasks, visible: true, required: false, label: "Was ist noch zu tun?", placeholder: "Für den nächsten Tag oder Einsatz"),
+        Field(key: .remarks, visible: true, required: false, label: "Sonstige Anmerkungen", placeholder: "Optional"),
+        Field(key: .staff, visible: false, required: false, label: "Personal und Stunden"),
+        Field(key: .hindrances, visible: false, required: false, label: "Behinderungen", placeholder: "Zum Beispiel Zufahrt gesperrt, Vorgewerk nicht fertig"),
+        Field(key: .weather, visible: false, required: false, label: "Wetter"),
+    ]
+
+    public static let defaultPhrases = [
+        "Estrich eingebracht", "Randdämmstreifen gesetzt", "Folie verlegt", "Aufheizen begonnen",
+        "CM-Messung durchgeführt", "Baustelle nicht frei", "Wartezeit wegen Vorgewerk", "Material angeliefert",
+    ]
+
+    public static let standard = DailyReport(nil)
+
+    /// Aus `dailyReport` des Formulars „bautagebuch“; fehlende oder unbekannte Angaben behalten die Vorgabe.
+    /// „Was wurde gemacht?“ ist immer sichtbar und Pflicht, ein ausgeblendetes Feld nie Pflicht.
+    public init(_ data: JSONValue?) {
+        let stored = data?["fields"]?.array ?? []
+        var fields: [Key: Field] = [:]
+        for fallback in Self.defaultFields {
+            guard let item = stored.first(where: { $0["key"]?.string == fallback.key.rawValue }) else {
+                fields[fallback.key] = fallback
+                continue
+            }
+            let visible = fallback.key == .text || (item["visible"]?.bool ?? fallback.visible)
+            let required = fallback.key == .text || (visible && (item["required"]?.bool ?? fallback.required))
+            let label = DiaryJournal.clean(item["label"]?.string) ?? fallback.label
+            let placeholder = DiaryJournal.clean(item["placeholder"]?.string)
+            fields[fallback.key] = Field(key: fallback.key, visible: visible, required: required, label: label, placeholder: placeholder)
+        }
+        self.fields = fields
+        if let phrases = data?["phrases"]?.array {
+            var seen = Set<String>()
+            self.phrases = phrases.compactMap { DiaryJournal.clean($0.string) }.filter { seen.insert($0.lowercased()).inserted }
+        } else {
+            self.phrases = Self.defaultPhrases
+        }
+    }
+
+    public func field(_ key: Key) -> Field {
+        fields[key] ?? Self.defaultFields.first(where: { $0.key == key })!
+    }
+
+    public func isVisible(_ key: Key) -> Bool { field(key).visible }
+
+    /// Fehlende Pflichtangaben der kurzen Erfassung (Beschriftungen in Anzeigereihenfolge).
+    public func missingRequired(text: String, mediaCount: Int, journal: DiaryJournal, weather: DiaryWeather?) -> [String] {
+        let c = journal.cleaned
+        return Key.allCases.compactMap { key -> String? in
+            let f = field(key)
+            guard f.visible, f.required else { return nil }
+            let empty: Bool
+            switch key {
+            case .text: empty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .media: empty = mediaCount == 0
+            case .openTasks: empty = DiaryJournal.clean(c.openTasks) == nil
+            case .remarks: empty = DiaryJournal.clean(c.remarks) == nil
+            case .staff: empty = c.staff.isEmpty
+            case .hindrances: empty = DiaryJournal.clean(c.hindrances) == nil
+            case .weather: empty = weather == nil
+            }
+            return empty ? f.label : nil
         }
     }
 }

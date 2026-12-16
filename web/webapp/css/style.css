@@ -1364,7 +1364,7 @@ li[data-dot] { display: flex; align-items: center; }
 .eoFieldPhotoItem { align-items: center; }
 .eoFieldPhoto img, img.eoFieldPhoto { object-fit: cover; border-radius: 0.25rem; border: 1px solid var(--sapList_BorderColor); }
 
-/* „Noch zu tun“ aus dem neuesten Tagesbericht (Bauakte, Dokumentation): gut sichtbar für die nächste Kolonne. */
+/* „Noch zu tun“ aus dem neuesten Tagesbericht (Bauakte, Bautagebuch): gut sichtbar für die nächste Kolonne. */
 .eoOpenTasks {
 	padding: 0.75rem 1rem;
 	border-left: 0.25rem solid var(--sapCriticalColor);
@@ -1375,3 +1375,20 @@ li[data-dot] { display: flex; align-items: center; }
 
 /* Tagesbericht: Fragen als Beschriftung ohne zusätzlichen Doppelpunkt („Behinderungen?“ statt „Behinderungen?:“). */
 .eoNoColon .sapMLabelColonAndRequired::before { content: none !important; }
+
+/* Bautagebuch (eigener Abschnitt der Bauakte): Übersicht links, Angaben des gewählten Tages daneben, schmal untereinander. */
+.eoDiarySplit { gap: 1rem; width: 100%; }
+.eoDiaryDetail {
+	padding: 0.5rem 1rem 1rem;
+	border: 1px solid var(--sapList_BorderColor);
+	border-radius: var(--sapElement_BorderCornerRadius, 0.5rem);
+	background: var(--sapList_Background);
+	position: sticky;
+	top: 0.5rem;
+}
+@media (max-width: 599px) {
+	.eoDiaryDetail { position: static; padding: 0.5rem; }
+}
+.eoDiaryPhrases { gap: 0.25rem; margin-top: 0.25rem; }
+.eoWrapToolbar.sapMTB { flex-wrap: wrap; height: auto; gap: 0.25rem 0.5rem; padding: 0.25rem 0; }
+.eoWrapBar { gap: 0.25rem 0.5rem; margin: 0.25rem 0; }

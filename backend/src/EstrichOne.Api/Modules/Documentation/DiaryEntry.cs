@@ -229,6 +229,13 @@ public sealed class DiaryEntry : IVersionedEntity, ISoftDeletable
     public string? SignedByName { get; private set; }
     public DateTimeOffset? SignedAt { get; private set; }
 
+    /// <summary>Zuletzt von einer anderen Person als dem Verfasser ergänzt (Büro oder Bauleitung im Web); <c>null</c>: nur vom Verfasser.</summary>
+    public Guid? EditedByUserId { get; private set; }
+
+    /// <summary>Vom Büro bzw. der Bauleitung geprüft (Zeitpunkt und Person); <c>null</c>: noch nicht geprüft.</summary>
+    public DateTimeOffset? ReviewedAt { get; private set; }
+    public Guid? ReviewedByUserId { get; private set; }
+
     /// <summary>Angaben des Tages über Text, Wetter und Arbeitszeit hinaus.</summary>
     public DiaryJournal Journal => new()
     {
@@ -261,6 +268,16 @@ public sealed class DiaryEntry : IVersionedEntity, ISoftDeletable
     }
 
     public void Delete(DateTimeOffset at) => DeletedAt ??= at;
+
+    /// <summary>Ergänzung durch eine andere Person als den Verfasser vermerken (Büro oder Bauleitung).</summary>
+    public void MarkEditedBy(Guid userId) => EditedByUserId = userId == AuthorUserId ? EditedByUserId : userId;
+
+    /// <summary>Als geprüft vermerken bzw. (mit <c>null</c>) den Vermerk aufheben.</summary>
+    public void Review(Guid? userId, DateTimeOffset at)
+    {
+        ReviewedByUserId = userId;
+        ReviewedAt = userId is null ? null : at;
+    }
 
     /// <summary>Angaben nach VOB/B-Praxis setzen (geprüft); ein Tag braucht Text oder mindestens eine solche Angabe.</summary>
     public void SetJournal(DiaryJournal journal)

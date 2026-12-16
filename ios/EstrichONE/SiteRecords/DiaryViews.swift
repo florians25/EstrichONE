@@ -3,15 +3,10 @@ import SwiftUI
 
 /// Tagesbericht in unter einer Minute auf einem Bildschirm (wie Web und Android): „Was wurde gemacht?“ (Pflicht) mit Fotos und
 /// Videos, „Was ist noch zu tun?“ für den nächsten Tag oder Einsatz, „Sonstige Anmerkungen“ und darunter höchstens drei
-/// Kurzfragen aus den Stammdaten (Formular „Bautagebuch“). Wetter, Personal, Lieferungen und Stunden fragt die Erfassung nicht
-/// mehr ab; ältere Einträge behalten diese Angaben. Textbausteine und Diktat beschleunigen die Eingabe, alles wird laufend als
-/// Entwurf gesichert und nach einem Abbruch oder Neustart wieder angeboten.
+/// Kurzfragen aus den Stammdaten (Formular „Bautagebuch“). Welche Felder erscheinen, ihre Beschriftungen und die Textbausteine
+/// legt Stammdaten › Tagesbericht fest; Personal mit Stunden, Behinderungen und Wetter sind dort zuschaltbar. Textbausteine und
+/// Diktat beschleunigen die Eingabe, alles wird laufend als Entwurf gesichert und nach einem Abbruch oder Neustart wieder angeboten.
 struct NewDiaryEntryView: View {
-    static let phrases = [
-        "Estrich eingebracht", "Randdämmstreifen gesetzt", "Folie verlegt", "Aufheizen begonnen",
-        "CM-Messung durchgeführt", "Baustelle nicht frei", "Wartezeit wegen Vorgewerk", "Material angeliefert",
-    ]
-
     let bauakteId: UUID
     /// Vorschlag für den Text (z. B. „Angekommen um 07:42 Uhr.“); ein gespeicherter Entwurf hat Vorrang.
     var suggestedText = ""
@@ -26,6 +21,9 @@ struct NewDiaryEntryView: View {
     @State private var text = ""
     @State private var openTasks = ""
     @State private var remarks = ""
+    @State private var hindrances = ""
+    @State private var staff: [DiaryStaff] = []
+    @State private var weather: DiaryWeather?
     /// Antworten auf die Kurzfragen (Schlüssel aus dem Formular).
     @State private var values: [String: JSONValue] = [:]
     /// Formular aus den Stammdaten (ohne Abgleich: keine Kurzfragen).
@@ -37,6 +35,13 @@ struct NewDiaryEntryView: View {
     @FocusState private var focused: Bool
 
     private var canSave: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Felder und Textbausteine aus Stammdaten › Tagesbericht.
+    private var report: DailyReport { form.dailyReport }
+
+    private func header(_ key: DailyReport.Key) -> String {
+        let field = report.field(key)
+        return field.required ? "\(field.label) *" : field.label
+    }
 
     var body: some View {
         NavigationStack {
@@ -46,42 +51,94 @@ struct NewDiaryEntryView: View {
                         DraftRestoredNotice(savedAt: restoredAt) { discardDraft() }
                     }
                     Section {
-                        TextField("Zum Beispiel Estrich im EG eingebracht, 65 mm", text: $text, axis: .vertical)
+                        TextField(report.field(.text).placeholder ?? "", text: $text, axis: .vertical)
                             .lineLimit(4...12)
                             .focused($focused)
-                            .accessibilityLabel("Was wurde gemacht?")
+                            .accessibilityLabel(report.field(.text).label)
                             .accessibilityIdentifier("diaryTextField")
                         DictationRow(text: $text)
                         // Alle Textbausteine auf einen Blick (umbrechend statt seitlich zu wischen), groß genug für Handschuhe.
-                        ChipFlow(spacing: Space.s) {
-                            ForEach(Self.phrases, id: \.self) { phrase in
-                                Button { append(phrase) } label: {
-                                    SelectableChipLabel(title: phrase, symbol: "plus", isSelected: false)
+                        if !report.phrases.isEmpty {
+                            ChipFlow(spacing: Space.s) {
+                                ForEach(report.phrases, id: \.self) { phrase in
+                                    Button { append(phrase) } label: {
+                                        SelectableChipLabel(title: phrase, symbol: "plus", isSelected: false)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
                             }
+                            .padding(.vertical, Space.xs)
+                            .accessibilityIdentifier("diaryPhrases")
                         }
-                        .padding(.vertical, Space.xs)
-                        .accessibilityIdentifier("diaryPhrases")
                     } header: {
-                        Text("Was wurde gemacht? *").id("section-text")
+                        Text(header(.text)).id("section-text")
                     }
-                    DiaryMediaSection(bauakteId: bauakteId, attached: $media, error: $error)
-                        .id("diaryMedia")
-                    Section {
-                        TextField("Für den nächsten Tag oder Einsatz", text: $openTasks, axis: .vertical)
-                            .lineLimit(3...10)
-                            .accessibilityLabel("Was ist noch zu tun?")
-                            .accessibilityIdentifier("diaryOpenTasks")
-                        DictationRow(text: $openTasks, identifier: "dictateOpenTasks")
-                    } header: {
-                        Text("Was ist noch zu tun?")
+                    if report.isVisible(.media) {
+                        DiaryMediaSection(bauakteId: bauakteId, attached: $media, error: $error, title: header(.media))
+                            .id("diaryMedia")
                     }
-                    Section("Sonstige Anmerkungen") {
-                        TextField("Optional", text: $remarks, axis: .vertical)
-                            .lineLimit(2...8)
-                            .accessibilityLabel("Sonstige Anmerkungen")
-                            .accessibilityIdentifier("diaryRemarks")
+                    if report.isVisible(.openTasks) {
+                        Section {
+                            TextField(report.field(.openTasks).placeholder ?? "", text: $openTasks, axis: .vertical)
+                                .lineLimit(3...10)
+                                .accessibilityLabel(report.field(.openTasks).label)
+                                .accessibilityIdentifier("diaryOpenTasks")
+                            DictationRow(text: $openTasks, identifier: "dictateOpenTasks")
+                        } header: {
+                            Text(header(.openTasks))
+                        }
+                    }
+                    if report.isVisible(.remarks) {
+                        Section {
+                            TextField(report.field(.remarks).placeholder ?? "", text: $remarks, axis: .vertical)
+                                .lineLimit(2...8)
+                                .accessibilityLabel(report.field(.remarks).label)
+                                .accessibilityIdentifier("diaryRemarks")
+                        } header: {
+                            Text(header(.remarks))
+                        }
+                    }
+                    if report.isVisible(.staff) {
+                        Section {
+                            ForEach($staff) { $person in
+                                HStack(spacing: Space.s) {
+                                    TextField("Name", text: $person.name)
+                                    TextField("Std.", value: $person.hours, format: FloatingPointFormatStyle<Double>.number)
+                                        .keyboardType(.decimalPad)
+                                        .multilineTextAlignment(.trailing)
+                                        .frame(width: 72)
+                                        .accessibilityLabel("Stunden")
+                                }
+                            }
+                            .onDelete { staff.remove(atOffsets: $0) }
+                            Button { staff.append(DiaryStaff(name: "")) } label: { Label("Person hinzufügen", systemImage: "plus") }
+                                .accessibilityIdentifier("diaryAddStaff")
+                        } header: {
+                            Text(header(.staff))
+                        }
+                    }
+                    if report.isVisible(.hindrances) {
+                        Section {
+                            TextField(report.field(.hindrances).placeholder ?? "", text: $hindrances, axis: .vertical)
+                                .lineLimit(2...8)
+                                .accessibilityLabel(report.field(.hindrances).label)
+                                .accessibilityIdentifier("diaryHindrances")
+                        } header: {
+                            Text(header(.hindrances))
+                        }
+                    }
+                    if report.isVisible(.weather) {
+                        Section {
+                            Picker(report.field(.weather).label, selection: $weather) {
+                                Text("Keine Angabe").tag(DiaryWeather?.none)
+                                ForEach(DiaryWeather.allCases) { item in
+                                    Label(item.title, systemImage: item.symbol).tag(DiaryWeather?.some(item))
+                                }
+                            }
+                            .accessibilityIdentifier("diaryWeather")
+                        } header: {
+                            Text(header(.weather))
+                        }
                     }
                     if !form.questions.isEmpty {
                         Section {
@@ -193,8 +250,10 @@ struct NewDiaryEntryView: View {
 
     private var currentJournal: DiaryJournal {
         var result = DiaryJournal()
-        result.openTasks = openTasks
-        result.remarks = remarks
+        if report.isVisible(.openTasks) { result.openTasks = openTasks }
+        if report.isVisible(.remarks) { result.remarks = remarks }
+        if report.isVisible(.staff) { result.staff = staff }
+        if report.isVisible(.hindrances) { result.hindrances = hindrances }
         result.values = answers
         return result
     }
@@ -244,6 +303,8 @@ struct NewDiaryEntryView: View {
         if let saved = stored.value.journal {
             openTasks = saved.openTasks ?? ""
             remarks = saved.remarks ?? ""
+            hindrances = saved.hindrances ?? ""
+            staff = saved.staff
             values = saved.values
         }
         restoredAt = stored.savedAt
@@ -253,6 +314,9 @@ struct NewDiaryEntryView: View {
         text = suggestedText
         openTasks = ""
         remarks = ""
+        hindrances = ""
+        staff = []
+        weather = nil
         values = [:]
         media = []
         day = .now
@@ -273,14 +337,14 @@ struct NewDiaryEntryView: View {
             values[q.field.key]?.bool == true ? [q.field] + q.followUps : [q.field]
         }
         let answered = entryJournal.cleaned.values
-        let missing: [String] = (canSave ? [] : ["Was wurde gemacht?"]) + asked.filter { $0.required && answered[$0.key] == nil }.map(\.label)
+        let missing: [String] = report.missingRequired(text: text, mediaCount: media.count, journal: entryJournal, weather: weather) + asked.filter { $0.required && answered[$0.key] == nil }.map(\.label)
         if !missing.isEmpty {
             error = "Bitte noch angeben: \(missing.joined(separator: ", "))."
             return
         }
         do throws(SiteRecordError) {
             let videos = Set((try? await service.files(of: bauakteId))?.filter(\.isVideo).map(\.id) ?? [])
-            var input = NewDiaryEntry(day: CalendarDay.string(day), text: text, weather: nil, temperatureCelsius: nil, workersPresent: nil,
+            var input = NewDiaryEntry(day: CalendarDay.string(day), text: text, weather: report.isVisible(.weather) ? weather : nil, temperatureCelsius: nil, workersPresent: nil,
                                       photoFileIds: media.filter { !videos.contains($0) },
                                       videoFileIds: media.filter { videos.contains($0) })
             input.journal = entryJournal

@@ -32,6 +32,9 @@ public sealed class FormSchema : IVersionedEntity
     /// (höchstens drei, geordnet, <see cref="DiaryQuickQuestions"/>).
     /// </summary>
     public string? KeyFields { get; private set; }
+
+    /// <summary>Formular „bautagebuch“: Tagesbericht-Einstellungen als JSON (<see cref="DailyReportSettings"/>); <c>null</c>: Vorgabe.</summary>
+    public string? DailyReport { get; private set; }
     public long Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -45,6 +48,8 @@ public sealed class FormSchema : IVersionedEntity
     public void Change(string definition) => Definition = definition;
 
     public void ChangeKeyFields(string? keyFields) => KeyFields = keyFields;
+
+    public void ChangeDailyReport(string? dailyReport) => DailyReport = dailyReport;
 }
 
 internal sealed class FormSchemaConfiguration : IEntityTypeConfiguration<FormSchema>
@@ -57,6 +62,7 @@ internal sealed class FormSchemaConfiguration : IEntityTypeConfiguration<FormSch
         builder.Property(e => e.Key).HasMaxLength(40);
         builder.Property(e => e.Definition).HasColumnType("jsonb");
         builder.Property(e => e.KeyFields).HasColumnType("jsonb");
+        builder.Property(e => e.DailyReport).HasColumnType("jsonb");
         builder.HasIndex(e => e.Key).IsUnique();
     }
 }
@@ -97,8 +103,10 @@ public sealed record ValueListOption(string Key, string Label, string? ShortLabe
 /// gewählt in der Verwaltung oder die Vorgabe. Alle übrigen Felder stehen unter „Alle Basisdaten“. Formular „bautagebuch“: Kurzfragen
 /// des Tagesberichts (höchstens drei); Felder mit „nur bei Ja“ (ShowIf) auf eine Kurzfrage erscheinen dazu. Fehlt bei älteren Servern.
 /// </param>
+/// <param name="DailyReport">Nur „bautagebuch“: Tagesbericht-Einstellungen (Felder, Textbausteine, Zusatzangaben im Web). Fehlt bei älteren Servern.</param>
 public sealed record FormSchemaResponse(Guid Id, string Key, long Version, IReadOnlyList<FormSchemaGroup> Groups,
-    IReadOnlyDictionary<string, IReadOnlyList<ValueListOption>>? Lists = null, IReadOnlyList<string>? KeyFields = null);
+    IReadOnlyDictionary<string, IReadOnlyList<ValueListOption>>? Lists = null, IReadOnlyList<string>? KeyFields = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DailyReportConfig? DailyReport = null);
 
 /// <summary>Wählbares Feld für die „Wichtigsten Angaben“.</summary>
 public sealed record BauakteKeyFieldOption(string Key, string Label, string Type, string Group);
@@ -518,7 +526,8 @@ internal static partial class FormSchemaEndpoints
                 FormSchemaKeys.Bauakte => BauakteKeyFields.Effective(schema, groups),
                 FormSchemaKeys.Bautagebuch => DiaryQuickQuestions.Effective(schema, groups),
                 _ => null,
-            });
+            },
+            schema.Key == FormSchemaKeys.Bautagebuch ? DailyReportSettings.Effective(schema.DailyReport) : null);
     }
 
     private static async Task<Results<Ok<FormSchemaResponse>, ProblemHttpResult>> GetAsync(
@@ -652,7 +661,7 @@ internal static partial class FormSchemaEndpoints
         return TypedResults.Ok(ToResponse(schema));
     }
 
-    private static async Task<FormSchema> SchemaAsync(EstrichOneDbContext db, string key, CancellationToken cancellationToken)
+    internal static async Task<FormSchema> SchemaAsync(EstrichOneDbContext db, string key, CancellationToken cancellationToken)
     {
         var schema = await db.Set<FormSchema>().SingleOrDefaultAsync(s => s.Key == key, cancellationToken);
         if (schema is null)

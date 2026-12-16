@@ -37,9 +37,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
+import de.estrichone.core.DailyReport
 import de.estrichone.core.Dates
 import de.estrichone.core.DiaryForm
 import de.estrichone.core.DiaryJournal
+import de.estrichone.core.DiaryStaff
+import de.estrichone.core.DiaryWeather
 import de.estrichone.core.Drafts
 import de.estrichone.core.EstrichOneApi
 import de.estrichone.core.formatNumber
@@ -55,9 +58,11 @@ import java.time.LocalDate
 /**
  * Tagesbericht für heute (wie NewDiaryEntryView auf iOS und der Dialog im Web), in unter einer Minute auf einer Seite: „Was wurde
  * gemacht?“ (Pflicht) mit Fotos und Videos (Kamera, Galerie, Video mit Ton), „Was ist noch zu tun?“ für den nächsten Tag oder Einsatz,
- * „Sonstige Anmerkungen“ und darunter höchstens drei Kurzfragen aus den Stammdaten (Formular „Bautagebuch“). Wetter, Personal,
- * Lieferungen und Stunden fragt die Erfassung nicht mehr ab. Entwurf bei jeder Eingabe gesichert, offline gespeichert und abgeglichen.
+ * „Sonstige Anmerkungen“ und darunter höchstens drei Kurzfragen aus den Stammdaten (Formular „Bautagebuch“). Welche Felder erscheinen,
+ * ihre Beschriftungen und die Textbausteine legt Stammdaten › Tagesbericht fest; Personal mit Stunden, Behinderungen und Wetter sind
+ * dort zuschaltbar. Entwurf bei jeder Eingabe gesichert, offline gespeichert und abgeglichen.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onDismiss: () -> Unit) {
     val session = LocalSession.current
@@ -68,6 +73,7 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
     fun projectText(key: String) = (project?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content
     val form = remember { session.service.diaryForm(projectText("objectType")) }
     val questions = remember(form) { form.questions }
+    val report = form.dailyReport
     val lists = remember { session.service.valueLists() }
 
     var generation by remember { mutableIntStateOf(0) }
@@ -77,37 +83,59 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
     var openTasks by remember(generation) { mutableStateOf(initial("openTasks")) }
     var remarks by remember(generation) { mutableStateOf(initial("remarks")) }
     var media by remember(generation) { mutableStateOf(initial("media").split(',').filter { it.isNotBlank() }) }
-    var values by remember(generation) {
-        mutableStateOf(draft?.get("journal")?.let { raw ->
-            runCatching { DiaryJournal.from(EstrichOneApi.json.parseToJsonElement(raw) as JsonObject).values }.getOrNull()
-        } ?: emptyMap())
+    val saved = remember(generation) {
+        draft?.get("journal")?.let { raw -> runCatching { DiaryJournal.from(EstrichOneApi.json.parseToJsonElement(raw) as JsonObject) }.getOrNull() }
     }
-    val entered = text.isNotBlank() || openTasks.isNotBlank() || remarks.isNotBlank() || media.isNotEmpty() || values.isNotEmpty()
+    var values by remember(generation) { mutableStateOf(saved?.values ?: emptyMap()) }
+    var hindrances by remember(generation) { mutableStateOf(saved?.hindrances ?: "") }
+    // Personal als Name und Stunden (Text, damit das Komma beim Tippen erhalten bleibt).
+    var staff by remember(generation) { mutableStateOf(saved?.staff?.map { it.name to (it.hours?.let { h -> formatNumber(h) } ?: "") } ?: emptyList()) }
+    var weather by remember(generation) { mutableStateOf(DiaryWeather.entries.firstOrNull { it.raw == draft?.get("weather") }) }
+    fun journal(v: Map<String, JsonElement>) = DiaryJournal(
+        values = v,
+        openTasks = openTasks.takeIf { report.visible(DailyReport.Key.OpenTasks) },
+        remarks = remarks.takeIf { report.visible(DailyReport.Key.Remarks) },
+        hindrances = hindrances.takeIf { report.visible(DailyReport.Key.Hindrances) },
+        staff = if (report.visible(DailyReport.Key.Staff)) staff.map { (name, hours) -> DiaryStaff(name, hours.toDecimal()) } else emptyList(),
+    )
+    val entered = text.isNotBlank() || openTasks.isNotBlank() || remarks.isNotBlank() || media.isNotEmpty() || values.isNotEmpty() ||
+        hindrances.isNotBlank() || staff.any { it.first.isNotBlank() } || weather != null
     DraftAutosave(Drafts.DIARY, bauakteId, if (!entered) emptyMap() else mapOf(
-        "text" to text, "openTasks" to openTasks, "remarks" to remarks, "media" to media.joinToString(","),
-        "journal" to DiaryJournal(values = values).toJson().toString()))
+        "text" to text, "openTasks" to openTasks, "remarks" to remarks, "media" to media.joinToString(","), "weather" to (weather?.raw ?: ""),
+        "journal" to journal(values).toJson().toString()))
     val todaysPhotos = remember { session.service.photos(bauakteId).filter { it.time?.atZone(Dates.zone)?.toLocalDate() == day && it.isPhoto } }
     var attachPhotos by remember { mutableStateOf(true) }
     // Nachfragen gelten nur bei „Ja“ auf ihre Frage.
     val answers = values.filterKeys { key -> questions.none { q -> q.followUps.any { it.key == key } && (values[q.item.key] as? JsonPrimitive)?.booleanOrNull != true } }
-    val missing = listOfNotNull("Was wurde gemacht?".takeIf { text.isBlank() }) +
+    val visibleMedia = if (report.visible(DailyReport.Key.Media)) media else emptyList()
+    val missing = report.missingRequired(text, visibleMedia.size, journal(values), weather) +
         questions.flatMap { q -> listOf(q.item) + if ((values[q.item.key] as? JsonPrimitive)?.booleanOrNull == true) q.followUps else emptyList() }
             .filter { it.required && answers[it.key] == null }.map { it.label }
 
     FormSheet("Tagesbericht: ${Dates.relativeDay(day)}", bauakteId, onDismiss, canSave = missing.isEmpty(), onSave = {
-        val attached = media.mapNotNull { session.service.file(it) }
-        session.service.addDiary(bauakteId, day, text.trim(), null, null, null,
+        val attached = visibleMedia.mapNotNull { session.service.file(it) }
+        session.service.addDiary(bauakteId, day, text.trim(), weather.takeIf { report.visible(DailyReport.Key.Weather) }, null, null,
             photoFileIds = ((if (attachPhotos) todaysPhotos.map { it.id } else emptyList()) + attached.filter { it.isPhoto }.map { it.id }).distinct(),
             videoFileIds = attached.filter { it.isVideo }.map { it.id },
-            journal = DiaryJournal(values = answers, openTasks = openTasks, remarks = remarks))
+            journal = journal(answers))
         session.drafts.clear(Drafts.DIARY, bauakteId)
         model.message("Tagesbericht gespeichert.")
     }) {
         if (draft != null) DraftNotice { session.drafts.clear(Drafts.DIARY, bauakteId); generation++ }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().testTag("diaryItem-text")) {
-            DictationField(text, { text = it }, "Was wurde gemacht? *", minLines = 4, modifier = Modifier.testTag("diaryText"))
-            DiaryMediaSection(bauakteId, media) { media = it.distinct() }
-            if (todaysPhotos.any { it.id !in media }) {
+            DictationField(text, { text = it }, report.header(DailyReport.Key.Text), minLines = 4, placeholder = report.field(DailyReport.Key.Text).placeholder,
+                modifier = Modifier.testTag("diaryText"))
+            if (report.phrases.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("diaryPhrases")) {
+                report.phrases.forEach { phrase ->
+                    FilterChip(selected = false, onClick = { text = text.trim().let { if (it.isEmpty()) phrase else "$it\n$phrase" } },
+                        label = { Text(phrase) }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) }, modifier = Modifier.heightIn(min = 48.dp))
+                }
+            }
+            if (report.visible(DailyReport.Key.Media)) {
+                Text(report.header(DailyReport.Key.Media), style = MaterialTheme.typography.titleSmall)
+                DiaryMediaSection(bauakteId, media) { media = it.distinct() }
+            }
+            if (report.visible(DailyReport.Key.Media) && todaysPhotos.any { it.id !in media }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Fotos von heute anhängen")
@@ -117,9 +145,35 @@ fun DiarySheet(bauakteId: String, prefill: Map<String, String> = emptyMap(), onD
                 }
             }
         }
-        DictationField(openTasks, { openTasks = it }, "Was ist noch zu tun?", minLines = 3, placeholder = "Für den nächsten Tag oder Einsatz",
-            modifier = Modifier.testTag("diaryOpenTasks"))
-        DictationField(remarks, { remarks = it }, "Sonstige Anmerkungen", minLines = 2, modifier = Modifier.testTag("diaryRemarks"))
+        if (report.visible(DailyReport.Key.OpenTasks)) DictationField(openTasks, { openTasks = it }, report.header(DailyReport.Key.OpenTasks), minLines = 3,
+            placeholder = report.field(DailyReport.Key.OpenTasks).placeholder, modifier = Modifier.testTag("diaryOpenTasks"))
+        if (report.visible(DailyReport.Key.Remarks)) DictationField(remarks, { remarks = it }, report.header(DailyReport.Key.Remarks), minLines = 2,
+            placeholder = report.field(DailyReport.Key.Remarks).placeholder, modifier = Modifier.testTag("diaryRemarks"))
+        if (report.visible(DailyReport.Key.Staff)) {
+            Text(report.header(DailyReport.Key.Staff), style = SectionTitle, modifier = Modifier.padding(top = 4.dp))
+            staff.forEachIndexed { index, (name, hours) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { v -> staff = staff.toMutableList().also { it[index] = v to hours } }, label = { Text("Name") }, singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("diaryStaffName-$index"))
+                    NumberField(hours, { v -> staff = staff.toMutableList().also { it[index] = name to v } }, "Stunden", modifier = Modifier.weight(0.5f), decimal = true)
+                    OutlinedButton(onClick = { staff = staff.filterIndexed { i, _ -> i != index } }, modifier = Modifier.heightIn(min = 52.dp)) {
+                        Icon(Icons.Filled.Remove, "Person entfernen")
+                    }
+                }
+            }
+            OutlinedButton(onClick = { staff = staff + ("" to "") }, modifier = Modifier.heightIn(min = 48.dp).testTag("diaryAddStaff")) {
+                Icon(Icons.Filled.Add, null)
+                Text("Person hinzufügen", Modifier.padding(start = 8.dp))
+            }
+        }
+        if (report.visible(DailyReport.Key.Hindrances)) DictationField(hindrances, { hindrances = it }, report.header(DailyReport.Key.Hindrances), minLines = 2,
+            placeholder = report.field(DailyReport.Key.Hindrances).placeholder, modifier = Modifier.testTag("diaryHindrances"))
+        if (report.visible(DailyReport.Key.Weather)) {
+            Text(report.header(DailyReport.Key.Weather), style = SectionTitle, modifier = Modifier.padding(top = 4.dp))
+            ChoiceTiles(DiaryWeather.entries.map { it.raw to it.label }, weather?.raw) { raw ->
+                weather = if (raw == weather?.raw) null else DiaryWeather.entries.firstOrNull { it.raw == raw }
+            }
+        }
         if (questions.isNotEmpty()) {
             Text("Kurzfragen", style = SectionTitle, modifier = Modifier.padding(top = 4.dp))
             questions.forEach { q ->
@@ -210,10 +264,10 @@ fun diaryFacts(entry: de.estrichone.core.DiaryEntry, form: DiaryForm): List<Stri
 /** Elemente des Berichts wie beim Server (`parts`), im Web und auf iOS; Materialeingang und Wetter mit geringer Priorität zuletzt. */
 private val reportParts = listOf(
     "text" to "Was wurde gemacht, noch zu tun, Anmerkungen", "values" to "Kurzfragen und Baustellenwerte", "photos" to "Fotos und Videos",
-    "worktime" to "Arbeitszeit und Kolonne (frühere Einträge)", "staff" to "Personal vor Ort (frühere Einträge)",
-    "equipment" to "Geräte und Fahrzeuge (frühere Einträge)", "work" to "Ausgeführte Leistungen (frühere Einträge)",
-    "hindrances" to "Behinderungen und Bedenken (frühere Einträge)", "incidents" to "Besondere Vorkommnisse (frühere Einträge)",
-    "instructions" to "Anordnungen des Auftraggebers (frühere Einträge)", "visitors" to "Besucher (frühere Einträge)",
+    "worktime" to "Arbeitszeit und Kolonne", "staff" to "Personal vor Ort",
+    "equipment" to "Geräte und Fahrzeuge", "work" to "Ausgeführte Leistungen",
+    "hindrances" to "Behinderungen und Bedenken", "incidents" to "Besondere Vorkommnisse",
+    "instructions" to "Anordnungen des Auftraggebers", "visitors" to "Besucher",
     "signature" to "Unterschrift Bauleiter", "summary" to "Übersicht mit Summen",
     "deliveries" to "Materialeingang (kompakt)", "weather" to "Wetter (kompakt in einer Zeile)",
 )

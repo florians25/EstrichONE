@@ -62,7 +62,7 @@ describe('Wichtigste Angaben', () => {
   it('Verwaltung: Zeilen mit Platz, Verschieben am Rand ohne Wirkung', () => {
     const available = [{ key: 'a', label: 'A', type: 'text', group: 'G' }, { key: 'b', label: 'B', type: 'text', group: 'G' }];
     expect(keyFieldRows(['b', 'x', 'a'], available)).toEqual([
-      { key: 'b', position: 1, label: 'B', group: 'G' }, { key: 'a', position: 2, label: 'A', group: 'G' },
+      { key: 'b', position: 1, label: 'B', group: 'G', typeText: 'Text' }, { key: 'a', position: 2, label: 'A', group: 'G', typeText: 'Text' },
     ]);
     expect(moveKeyField(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
     expect(moveKeyField(['a', 'b'], 'a', -1)).toEqual(['a', 'b']);

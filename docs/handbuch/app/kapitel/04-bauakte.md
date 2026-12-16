@@ -270,8 +270,11 @@ Das Bautagebuch hält fest, was auf der Baustelle passiert ist. Tippen Sie auf *
   hinterlassen?“ und „Behinderungen?“. Bei „Ja“ auf eine Frage mit Nachfrage erscheint darunter eine Zeile, z. B.
   „Welche Behinderung?“.
 
-Wetter, Personal, Stunden, Geräte, Leistungen und Lieferscheine fragt der Tagesbericht nicht mehr ab. Was ältere
-Einträge dazu enthalten, bleibt erhalten und steht weiter in der Liste und im Bericht.
+Welche Felder erscheinen, ob sie Pflicht sind, ihre Bezeichnungen und die Textbausteine legt das Büro im Web unter
+**Stammdaten** → **Tagesbericht** fest; die App übernimmt das beim nächsten Abgleich. Dort lassen sich zusätzlich
+**Personal und Stunden**, **Behinderungen** und **Wetter** einschalten (ab Werk aus). Geräte, Leistungen und
+Lieferscheine trägt das Büro bei Bedarf im Web nach. Was ältere Einträge dazu enthalten, bleibt erhalten und steht weiter
+in der Liste und im Bericht.
 
 **Noch zu tun für den nächsten Einsatz:** Das „Noch zu tun“ des neuesten Tagesberichts steht oben in der Bauakte und
 auf **Heute** am Einsatz dieser Baustelle, mit dem Datum des Berichts. So sieht die Kolonne am nächsten Tag sofort,

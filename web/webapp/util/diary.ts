@@ -195,14 +195,14 @@ export const REPORT_PARTS: { key: string; label: string }[] = [
 	{ key: "text", label: "Was wurde gemacht, noch zu tun, Anmerkungen" },
 	{ key: "values", label: "Kurzfragen und Baustellenwerte" },
 	{ key: "photos", label: "Fotos und Videos" },
-	{ key: "worktime", label: "Arbeitszeit und Kolonne (frühere Einträge)" },
-	{ key: "staff", label: "Personal vor Ort (frühere Einträge)" },
-	{ key: "equipment", label: "Geräte und Fahrzeuge (frühere Einträge)" },
-	{ key: "work", label: "Ausgeführte Leistungen (frühere Einträge)" },
-	{ key: "hindrances", label: "Behinderungen und Bedenken (frühere Einträge)" },
-	{ key: "incidents", label: "Besondere Vorkommnisse (frühere Einträge)" },
-	{ key: "instructions", label: "Anordnungen des Auftraggebers (frühere Einträge)" },
-	{ key: "visitors", label: "Besucher (frühere Einträge)" },
+	{ key: "worktime", label: "Arbeitszeit und Kolonne" },
+	{ key: "staff", label: "Personal vor Ort" },
+	{ key: "equipment", label: "Geräte und Fahrzeuge" },
+	{ key: "work", label: "Ausgeführte Leistungen" },
+	{ key: "hindrances", label: "Behinderungen und Bedenken" },
+	{ key: "incidents", label: "Besondere Vorkommnisse" },
+	{ key: "instructions", label: "Anordnungen des Auftraggebers" },
+	{ key: "visitors", label: "Besucher" },
 	{ key: "signature", label: "Unterschrift Bauleiter" },
 	{ key: "summary", label: "Übersicht mit Summen (bei Zeiträumen)" },
 	{ key: "deliveries", label: "Materialeingang (kompakt)" },
@@ -260,4 +260,100 @@ export function missingRequired(layout: DiaryFormGroup[], entry: DiaryEntryLike 
 		if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) missing.push(f.label);
 	}
 	return missing;
+}
+
+/** Eintrag mit Status-Angaben (Unterschrift, Prüfvermerk). */
+export interface DiaryStatusSource extends DiaryEntryLike { reviewedAt?: string | null }
+
+export type DiaryStatusKey = "review" | "reviewed" | "signed" | "synced";
+
+/** Status je Tag in der Übersicht: Text und Farbe (UI5 ValueState). */
+export const diaryStatusView: Record<DiaryStatusKey, { text: string; state: "Warning" | "Success" | "Information" | "None"; icon: string }> = {
+	review: { text: "Bitte prüfen", state: "Warning", icon: "sap-icon://alert" },
+	reviewed: { text: "Geprüft", state: "Success", icon: "sap-icon://accept" },
+	signed: { text: "Unterschrieben", state: "Information", icon: "sap-icon://signature" },
+	synced: { text: "Übertragen", state: "None", icon: "sap-icon://upload-to-cloud" },
+};
+
+/**
+ * Prüfen lohnt sich, wenn der Tag Behinderungen, Bedenken oder besondere Vorkommnisse nennt oder eine Kurzfrage zur Behinderung mit „ja“
+ * beantwortet ist (Schlüssel mit „behinder“, mandantenneutral über den Feldschlüssel).
+ */
+export function needsReview(e: DiaryStatusSource): boolean {
+	const flagged = Object.entries(e.values ?? {}).some(([k, v]) => /behinder/i.test(k) && v === true);
+	return hasHindrance(e) || !!e.incidents || flagged;
+}
+
+/** Status: geprüft vor „bitte prüfen“ vor unterschrieben vor übertragen (alles am Server ist übertragen). */
+export function diaryStatus(e: DiaryStatusSource): DiaryStatusKey {
+	if (e.reviewedAt) return "reviewed";
+	if (needsReview(e)) return "review";
+	return e.hasSignature ? "signed" : "synced";
+}
+
+/** Personen des Tages (Personal, sonst leer) für Filter und Spalte. */
+export function staffNames(e: DiaryEntryLike): string[] {
+	return [...new Set((e.staff ?? []).map((s) => s.name.trim()).filter(Boolean))];
+}
+
+/** Gekürzter Text für Tabellenspalten (erste Zeilen, höchstens max Zeichen). */
+export function shorten(text: string | null | undefined, max = 120): string {
+	const t = (text ?? "").replace(/\s+/g, " ").trim();
+	return t.length > max ? `${t.slice(0, max - 1).trimEnd()} …` : t;
+}
+
+/** Felder der Tagesbericht-Erfassung (Verwaltung › Stammdaten › Tagesbericht). */
+export type DailyReportFieldKey = "text" | "media" | "openTasks" | "remarks" | "staff" | "hindrances" | "weather";
+
+export interface DailyReportField { key: DailyReportFieldKey; visible: boolean; required: boolean; label: string; placeholder?: string | null }
+
+export interface DailyReportConfig { fields: DailyReportField[]; phrases: string[]; webSections: string[]; isDefault?: boolean }
+
+/** Vorgabe wie der Server (bisheriges Verhalten): drei Texte mit Fotos und Videos; Personal, Behinderungen und Wetter aus. */
+export const DAILY_REPORT_DEFAULT: DailyReportConfig = {
+	fields: [
+		{ key: "text", visible: true, required: true, label: "Was wurde gemacht?", placeholder: "Zum Beispiel Estrich im EG eingebracht, 65 mm" },
+		{ key: "media", visible: true, required: false, label: "Fotos und Videos", placeholder: null },
+		{ key: "openTasks", visible: true, required: false, label: "Was ist noch zu tun?", placeholder: "Für den nächsten Tag oder Einsatz" },
+		{ key: "remarks", visible: true, required: false, label: "Sonstige Anmerkungen", placeholder: "Optional" },
+		{ key: "staff", visible: false, required: false, label: "Personal und Stunden", placeholder: null },
+		{ key: "hindrances", visible: false, required: false, label: "Behinderungen", placeholder: "Zum Beispiel Zufahrt gesperrt, Vorgewerk nicht fertig" },
+		{ key: "weather", visible: false, required: false, label: "Wetter", placeholder: null },
+	],
+	phrases: ["Estrich eingebracht", "Randdämmstreifen gesetzt", "Folie verlegt", "Aufheizen begonnen", "CM-Messung durchgeführt", "Baustelle nicht frei",
+		"Wartezeit wegen Vorgewerk", "Material angeliefert"],
+	webSections: ["staff", "work", "hindrances", "instructions", "incidents", "remarks", "deliveries", "weather"],
+	isDefault: true,
+};
+
+/** Zusatzangaben im Web-Bautagebuch mit Beschriftung; Wetter und Materialeingang stehen eingeklappt. */
+export const WEB_SECTIONS: { key: string; label: string; collapsed?: boolean }[] = [
+	{ key: "staff", label: "Personal und Stunden" },
+	{ key: "work", label: "Leistungen und Tätigkeiten" },
+	{ key: "hindrances", label: "Behinderungen, Bedenken und Mängel" },
+	{ key: "instructions", label: "Anordnungen und Besonderheiten" },
+	{ key: "incidents", label: "Besondere Vorkommnisse" },
+	{ key: "remarks", label: "Bemerkungen" },
+	{ key: "equipment", label: "Geräte und Fahrzeuge" },
+	{ key: "visitors", label: "Besucher" },
+	{ key: "deliveries", label: "Materialeingang und Lieferscheine", collapsed: true },
+	{ key: "weather", label: "Wetter", collapsed: true },
+];
+
+/** Wirksame Einstellung (fehlt beim älteren Server oder unvollständig: Vorgabe je Feld). */
+export function dailyReportOf(config: Partial<DailyReportConfig> | null | undefined): DailyReportConfig {
+	if (!config) return DAILY_REPORT_DEFAULT;
+	const fields = DAILY_REPORT_DEFAULT.fields.map((d) => {
+		const f = config.fields?.find((x) => x.key === d.key);
+		if (!f) return d;
+		const visible = d.key === "text" || f.visible;
+		return { key: d.key, visible, required: d.key === "text" || (visible && f.required), label: f.label?.trim() || d.label, placeholder: f.placeholder?.trim() || null };
+	});
+	return { fields, phrases: config.phrases ?? DAILY_REPORT_DEFAULT.phrases, webSections: config.webSections ?? DAILY_REPORT_DEFAULT.webSections,
+		isDefault: config.isDefault ?? false };
+}
+
+/** Feld der Erfassung (immer vorhanden). */
+export function reportField(config: DailyReportConfig, key: DailyReportFieldKey): DailyReportField {
+	return config.fields.find((f) => f.key === key) ?? DAILY_REPORT_DEFAULT.fields.find((f) => f.key === key)!;
 }

@@ -316,7 +316,7 @@ test('Fotos: Upload, Zeitstrahl, Großansicht mit Vor/Zurück, Beschriftung, Zuo
 test('Baustellendokumentation: Tagesbericht mit Fotos und Noch zu tun, CM-Messung, Baustellenbericht', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await openAkte(page);
-  await openSection(page, 'Dokumentation');
+  await openSection(page, 'Bautagebuch');
   await page.getByRole('button', { name: 'Tagesbericht erfassen' }).click();
   const diary = page.getByRole('dialog', { name: 'Tagesbericht erfassen' });
   await diary.locator('#diaryDlgText textarea').fill('Heizestrich im EG eingebracht, 65 mm');
@@ -331,11 +331,15 @@ test('Baustellendokumentation: Tagesbericht mit Fotos und Noch zu tun, CM-Messun
   await diary.locator('#diaryDlgOpenTasks textarea').fill('Bad OG: Randstreifen kürzen');
   await diary.getByRole('button', { name: 'Speichern' }).click();
   await expect(toast(page)).toContainText('Tagesbericht erfasst');
-  const entry = page.locator('#diaryList, [id$=diaryList]').getByRole('listitem').filter({ hasText: 'Heizestrich im EG eingebracht' });
+  const entry = page.locator('[id$=diaryTable]').getByRole('row').filter({ hasText: 'Heizestrich im EG eingebracht' });
   await expect(entry).toContainText('Bad OG: Randstreifen kürzen');
-  await expect(entry.getByRole('button', { name: 'Randdämmung Bad OG' })).toBeVisible();
-  await expect(entry.getByRole('button', { name: 'Bautagebuch' })).toBeVisible();
+  await entry.click();
+  const detail = page.locator('[id$=diaryDetail]');
+  await expect(detail.getByRole('button', { name: 'Randdämmung Bad OG' })).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Bautagebuch' })).toBeVisible();
   await expect(page.locator('[id$=diaryOpenTasks]')).toContainText('Bad OG: Randstreifen kürzen');
+
+  await openSection(page, 'Dokumentation');
 
   await page.getByRole('tab', { name: /CM-Messungen/ }).click();
   await page.getByRole('button', { name: 'CM-Messung erfassen' }).click();
@@ -409,11 +413,12 @@ test('Prüfungen und Bautagebuch aus der App erscheinen in der Bauakte', async (
   });
   expect(result.json.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied', 'applied']);
 
-  await page.goto(`/bauakten/${bauakte}?abschnitt=dokumentation`);
+  await page.goto(`/bauakten/${bauakte}?abschnitt=bautagebuch`);
   await expect(page.getByRole('heading', { name: 'EFH Prüfung E2E' })).toBeVisible();
-  await expect(page.getByText('Estrich im EG eingebracht')).toBeVisible();
-  // Wetter hat geringe Priorität und erscheint nicht in der Liste.
+  await expect(page.locator('[id$=diaryTable]')).toContainText('Estrich im EG eingebracht');
+  // Wetter hat geringe Priorität und erscheint nicht in der Übersicht.
   await expect(page.getByText('Regen, 9 °C')).toHaveCount(0);
+  await openSection(page, 'Dokumentation');
   await page.getByRole('tab', { name: /Erstbegehung/ }).click();
   await expect(page.getByText('Erstbegehungsprotokoll', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Mit Mängeln, Klärung erforderlich').first()).toBeVisible();

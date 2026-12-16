@@ -229,6 +229,10 @@ export default class Overview extends SectionBase {
 		navTo(`/bauakten/${this.bauakteId}?abschnitt=${key}`);
 	}
 
+	onToDiary(): void {
+		this.section("bautagebuch");
+	}
+
 	onToPhotos(): void {
 		this.section("fotos");
 	}

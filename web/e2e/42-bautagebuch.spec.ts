@@ -4,7 +4,7 @@ import { fetchPdfText } from './pdfText';
 
 // Tagesbericht für die Baustelle: drei Texte (gemacht, noch zu tun, Anmerkungen) mit Fotos, darunter höchstens drei Kurzfragen aus den
 // Stammdaten. Frühere ausführliche Einträge (Personal, Leistungen, Wetter …) bleiben lesbar und stehen im Bericht. „Noch zu tun“ steht
-// gut sichtbar in der Bauakte. Druckdialog mit Auswahl der Elemente und Behinderungsprotokoll.
+// gut sichtbar im Abschnitt Bautagebuch. Druckdialog mit Auswahl der Elemente und Behinderungsprotokoll.
 test.describe.configure({ mode: 'serial' });
 
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -64,11 +64,17 @@ test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun 
 
   await page.goto(`/bauakten/${ids.akte}`);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  await openSection(page, 'Dokumentation');
-  const old = page.locator('[id$=diaryList]').getByRole('listitem').filter({ hasText: 'Dämmung und Folie im EG verlegt' });
-  await expect(old).toContainText('1 Person, 8,5 Std.');
+  await openSection(page, 'Bautagebuch');
+  // Übersicht als Tabelle, Angaben des Tages im Seitenbereich.
+  const rows = page.locator('[id$=diaryTable]').getByRole('row');
+  const old = rows.filter({ hasText: 'Dämmung und Folie im EG verlegt' });
+  await expect(old).toContainText('Bernd Tagebuch');
   await expect(old).toContainText('Behinderungsanzeige');
-  await expect(old).toContainText('Estrichtemperatur bei Einbau: 12 °C');
+  const detail = page.locator('[id$=diaryDetail]');
+  await old.click();
+  await expect(detail).toContainText('1 Person, zusammen 8,5 Std.');
+  await expect(detail).toContainText('Estrichtemperatur bei Einbau: 12 °C');
+  await detail.locator('[id$=diaryDetailClose]').click();
   await expect(page.locator('[id$=diaryOpenTasks]')).toBeHidden();
 
   const started = Date.now();
@@ -93,23 +99,24 @@ test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun 
   await diary.locator('#diaryDlgOpenTasks textarea').fill('OG: Randstreifen setzen, Fenster schließen lassen.');
   await diary.locator('#diaryDlgRemarks textarea').fill('Bauherr war vor Ort.');
   await diary.locator('.eoDiaryValue-besenrein').getByRole('option', { name: 'Ja', exact: true }).click();
-  const detail = diary.locator('.eoDiaryValue-behinderungText input');
-  await expect(detail).toBeHidden();
+  const followUp = diary.locator('.eoDiaryValue-behinderungText input');
+  await expect(followUp).toBeHidden();
   await diary.locator('.eoDiaryValue-behinderung').getByRole('option', { name: 'Ja', exact: true }).click();
-  await expect(detail).toBeVisible();
-  await detail.fill('Zufahrt bis 9 Uhr gesperrt');
+  await expect(followUp).toBeVisible();
+  await followUp.fill('Zufahrt bis 9 Uhr gesperrt');
   await shot(page, 'bautagebuch-tagesbericht');
   await diary.locator('#diaryDlgSave').click();
   await expect(toast(page)).toContainText('Tagesbericht erfasst');
   // Unter einer Minute: hier ohnehin, der Test prüft nur, dass nichts Zusätzliches gefragt wird.
   expect(Date.now() - started).toBeLessThan(60_000);
 
-  const entry = page.locator('[id$=diaryList]').getByRole('listitem').filter({ hasText: 'Zementestrich im EG eingebracht' });
+  const entry = rows.filter({ hasText: 'Zementestrich im EG eingebracht' });
   await expect(entry).toContainText('OG: Randstreifen setzen, Fenster schließen lassen.');
-  await expect(entry).toContainText('Bauherr war vor Ort.');
-  await expect(entry).toContainText('Baustelle besenrein hinterlassen? ja');
-  await expect(entry).toContainText('Behinderungen? ja');
-  await expect(entry).toContainText('Welche Behinderung? Zufahrt bis 9 Uhr gesperrt');
+  await entry.click();
+  await expect(detail).toContainText('Bauherr war vor Ort.');
+  await expect(detail).toContainText('Baustelle besenrein hinterlassen? ja');
+  await expect(detail).toContainText('Behinderungen? ja');
+  await expect(detail).toContainText('Welche Behinderung? Zufahrt bis 9 Uhr gesperrt');
   // „Noch zu tun“ des neuesten Berichts steht für die nächste Kolonne über den Reitern.
   const open = page.locator('[id$=diaryOpenTasks]');
   await expect(open).toBeVisible();
@@ -120,23 +127,24 @@ test('Tagesbericht: schnell erfasst mit drei Texten und Kurzfragen, Noch zu tun 
   // Früherer Eintrag bearbeiten: Hinweis, dass die übrigen Angaben erhalten bleiben; danach ist alles noch da.
   await page.locator('[id$=diaryHindranceFilter]').click();
   await expect(old).toBeVisible();
-  await expect(entry).toBeHidden();
+  await expect(rows.filter({ hasText: 'Zementestrich im EG eingebracht' })).toHaveCount(0);
   await page.locator('[id$=diaryHindranceFilter]').click();
-  await old.getByRole('button', { name: 'Bearbeiten' }).click();
+  await old.click();
+  await detail.locator('[id$=diaryEditButton]').click();
   const edit = page.getByRole('dialog', { name: 'Tagesbericht bearbeiten' });
   await expect(edit.locator('#diaryDlgLegacy')).toContainText('bleiben unverändert erhalten');
   await edit.locator('#diaryDlgRemarks textarea').fill('Nachgetragen im Büro.');
   await edit.locator('#diaryDlgSave').click();
   await expect(toast(page)).toContainText('Tagesbericht gespeichert');
-  await expect(old).toContainText('Nachgetragen im Büro.');
-  await expect(old).toContainText('1 Person, 8,5 Std.');
-  await expect(old).toContainText('Estrichtemperatur bei Einbau: 12 °C');
+  await expect(detail).toContainText('Nachgetragen im Büro.');
+  await expect(detail).toContainText('1 Person, zusammen 8,5 Std.');
+  await expect(detail).toContainText('Estrichtemperatur bei Einbau: 12 °C');
 });
 
 test('Bautagebuch drucken: Elemente wählen, Behinderungsprotokoll, Ablage in der Bauakte', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await page.goto(`/bauakten/${ids.akte}`);
-  await openSection(page, 'Dokumentation');
+  await openSection(page, 'Bautagebuch');
   await page.locator('[id$=diaryPrintButton]').click();
   const dialog = page.getByRole('dialog', { name: 'Bautagebuch drucken' });
   await expect(dialog).toBeVisible();

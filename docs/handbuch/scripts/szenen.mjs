@@ -188,9 +188,14 @@ export default {
     await h.idle();
     await h.shot("bauakte-pruefungen");
   },
+  async bautagebuchWeb(h) {
+    await openAkte(h, "Sonnenhof");
+    await section(h, "Bautagebuch");
+    await h.shot("bautagebuch-web");
+  },
   async bautagebuchDialog(h) {
     await openAkte(h, "Sonnenhof");
-    await section(h, "Dokumentation");
+    await section(h, "Bautagebuch");
     await button(h.page, "Tagesbericht erfassen").click();
     await h.wait(1000);
     await h.shot("bautagebuch-dialog");

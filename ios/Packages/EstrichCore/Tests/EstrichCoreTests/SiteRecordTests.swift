@@ -127,6 +127,42 @@ struct SiteRecordTests {
         #expect(DiaryEntry.latestOpenTasks(try await service.diary(of: bauakte)) == nil)
     }
 
+    @Test("Tagesbericht: Felder, Beschriftungen und Textbausteine aus den Stammdaten, ohne Einstellung die Vorgabe")
+    func dailyReportConfig() throws {
+        // Ohne Einstellung (älterer Server): drei Texte mit Fotos und Videos, die bisherigen Textbausteine.
+        let standard = DailyReport.standard
+        #expect(DiaryForm.standard.dailyReport == standard)
+        #expect(DailyReport.Key.allCases.filter(standard.isVisible) == [.text, .media, .openTasks, .remarks])
+        #expect(standard.field(.text).label == "Was wurde gemacht?" && standard.field(.text).required)
+        #expect(standard.phrases == DailyReport.defaultPhrases)
+        #expect(DailyReport(.object([:])) == standard)
+
+        let schema: JSONValue = .object(["key": "bautagebuch", "groups": .array([]), "dailyReport": .object([
+            "fields": .array([
+                .object(["key": "text", "visible": false, "required": false, "label": "Tätigkeiten heute", "placeholder": "Kurz und knapp"]),
+                .object(["key": "media", "visible": true, "required": true, "label": "Fotos"]),
+                .object(["key": "remarks", "visible": false, "required": true, "label": "Sonstiges"]),
+                .object(["key": "hindrances", "visible": true, "required": true, "label": "  "]),
+                .object(["key": "unbekannt", "visible": true, "required": true, "label": "Neu"]),
+            ]),
+            "phrases": .array(["Folie verlegt", " ", "folie verlegt", "Heizestrich eingebracht"]),
+        ])])
+        let report = try #require(DiaryForm(schema, objectType: nil)).dailyReport
+        // „Was wurde gemacht?“ bleibt sichtbar und Pflicht, ausgeblendete Felder sind nie Pflicht, leere Beschriftung = Vorgabe.
+        #expect(report.field(.text) == DailyReport.Field(key: .text, visible: true, required: true, label: "Tätigkeiten heute", placeholder: "Kurz und knapp"))
+        #expect(report.field(.remarks).visible == false && report.field(.remarks).required == false)
+        #expect(report.field(.hindrances).label == "Behinderungen" && report.field(.hindrances).visible)
+        #expect(report.field(.openTasks) == standard.field(.openTasks))
+        #expect(report.phrases == ["Folie verlegt", "Heizestrich eingebracht"])
+        #expect(DailyReport(.object(["phrases": .array([])])).phrases.isEmpty)
+
+        var journal = DiaryJournal()
+        journal.hindrances = "  "
+        #expect(report.missingRequired(text: " ", mediaCount: 0, journal: journal, weather: nil) == ["Tätigkeiten heute", "Fotos", "Behinderungen"])
+        journal.hindrances = "Zufahrt gesperrt"
+        #expect(report.missingRequired(text: "Estrich EG", mediaCount: 2, journal: journal, weather: nil).isEmpty)
+    }
+
     @Test("Bautagebuch: Formular aus den Stammdaten (aktiv, Objektart), Vorbelegung aus der Planung, Stunden mit Pause")
     func diaryFormAndPrefill() throws {
         let schema: JSONValue = .object(["key": "bautagebuch", "groups": .array([

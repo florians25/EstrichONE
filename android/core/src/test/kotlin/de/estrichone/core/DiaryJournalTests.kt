@@ -93,4 +93,43 @@ class DiaryJournalTests {
         service.addDiary("b1", LocalDate.of(2026, 12, 10), "Estrich OG", null, null, null)
         assertEquals(null, DiaryJournal.latestOpenTasks(service.diary("b1")))
     }
+
+    @Test
+    @DisplayName("Tagesbericht: Felder, Beschriftungen und Textbausteine aus den Stammdaten, ohne Einstellung die Vorgabe")
+    fun dailyReport() {
+        val standard = DailyReport.STANDARD
+        assertEquals(standard, DiaryForm.STANDARD.dailyReport)
+        assertEquals(standard, DiaryForm.from(JsonObject(mapOf("groups" to JsonArray(emptyList()))), null).dailyReport)
+        assertEquals(standard, DailyReport.from(JsonObject(emptyMap())))
+        assertEquals(listOf(DailyReport.Key.Text, DailyReport.Key.Media, DailyReport.Key.OpenTasks, DailyReport.Key.Remarks),
+            DailyReport.Key.entries.filter(standard::visible))
+        assertEquals("Was wurde gemacht? *", standard.header(DailyReport.Key.Text))
+        assertEquals(DailyReport.DEFAULT_PHRASES, standard.phrases)
+
+        fun field(vararg pairs: Pair<String, Any>) = JsonObject(pairs.associate { (k, v) ->
+            k to when (v) { is Boolean -> JsonPrimitive(v); else -> JsonPrimitive(v.toString()) }
+        })
+        val schema = JsonObject(mapOf("groups" to JsonArray(emptyList()), "dailyReport" to JsonObject(mapOf(
+            "fields" to JsonArray(listOf(
+                field("key" to "text", "visible" to false, "required" to false, "label" to "Tätigkeiten heute", "placeholder" to "Kurz und knapp"),
+                field("key" to "media", "visible" to true, "required" to true, "label" to "Fotos"),
+                field("key" to "remarks", "visible" to false, "required" to true, "label" to "Sonstiges"),
+                field("key" to "hindrances", "visible" to true, "required" to true, "label" to "  "),
+                field("key" to "unbekannt", "visible" to true, "required" to true, "label" to "Neu"),
+            )),
+            "phrases" to JsonArray(listOf("Folie verlegt", " ", "folie verlegt", "Heizestrich eingebracht").map(::JsonPrimitive)),
+        ))))
+        val report = DiaryForm.from(schema, null).dailyReport
+        assertEquals(DailyReport.Field(DailyReport.Key.Text, true, true, "Tätigkeiten heute", "Kurz und knapp"), report.field(DailyReport.Key.Text))
+        assertEquals(false, report.visible(DailyReport.Key.Remarks))
+        assertEquals(false, report.field(DailyReport.Key.Remarks).required)
+        assertEquals("Behinderungen *", report.header(DailyReport.Key.Hindrances))
+        assertEquals(standard.field(DailyReport.Key.OpenTasks), report.field(DailyReport.Key.OpenTasks))
+        assertEquals(listOf("Folie verlegt", "Heizestrich eingebracht"), report.phrases)
+        assertTrue(DailyReport.from(JsonObject(mapOf("phrases" to JsonArray(emptyList())))).phrases.isEmpty())
+
+        assertEquals(listOf("Tätigkeiten heute", "Fotos", "Behinderungen"),
+            report.missingRequired(" ", 0, DiaryJournal(hindrances = "  "), null))
+        assertTrue(report.missingRequired("Estrich EG", 2, DiaryJournal(hindrances = "Zufahrt gesperrt"), null).isEmpty())
+    }
 }

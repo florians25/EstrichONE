@@ -59,14 +59,14 @@ import { lexwareVisible } from "../../util/lexware";
 
 /** Abschnitte der Objektseite: Schlüssel (Adresse ?abschnitt=…) → eingebettete View. */
 const sections: Record<string, string> = {
-	uebersicht: "secOverview", dokumente: "secDocuments", fotos: "secPhotos", dokumentation: "secDocumentation", raeume: "secRooms",
+	uebersicht: "secOverview", dokumente: "secDocuments", fotos: "secPhotos", dokumentation: "secDocumentation", bautagebuch: "secDiary", raeume: "secRooms",
 	aufgaben: "secWork", material: "secMaterial", einsaetze: "secAssignments", kontakte: "secContacts", notizen: "secNotes",
 	rechnungen: "secInvoices", subunternehmer: "secSubcontractors",
 };
 
 /** Reiter „Lexware Office“ (Adresse ?abschnitt=rechnungen, auch ?abschnitt=lexware). */
 const LEXWARE_KEY = "rechnungen";
-const sectionAliases: Record<string, string> = { lexware: LEXWARE_KEY };
+const sectionAliases: Record<string, string> = { lexware: LEXWARE_KEY, tagebuch: "bautagebuch" };
 
 export interface SectionController {
 	show(bauakteId: string): Promise<void> | void;

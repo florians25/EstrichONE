@@ -11,6 +11,8 @@ struct DiaryMediaSection: View {
     let bauakteId: UUID
     @Binding var attached: [UUID]
     @Binding var error: String?
+    /// Überschrift aus Stammdaten › Tagesbericht.
+    var title = "Fotos und Videos"
 
     @Environment(AppModel.self) private var model
     @State private var files: [UUID: FileItem] = [:]
@@ -68,7 +70,7 @@ struct DiaryMediaSection: View {
                 Task { await importPicked(items) }
             }
         } header: {
-            Text("Fotos und Videos")
+            Text(title)
         } footer: {
             Text("Videos höchstens 2 Minuten, sie werden vor dem Sichern verkleinert. Die Übertragung läuft im Hintergrund, auch ohne Verbindung.")
         }

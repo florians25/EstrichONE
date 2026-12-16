@@ -32,6 +32,7 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
     {
         using var site = await _factory.CreateClientAsAsync("baustelle", StandardRoles.SiteWorkerId);
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        using var colleague = await _factory.CreateClientAsAsync("kollege", StandardRoles.SiteWorkerId);
         var bauakte = await CreateBauakteAsync(site);
         var entry = Guid.CreateVersion7();
 
@@ -43,7 +44,11 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
         created.Status.ShouldBe(SyncOperationStatus.Applied);
         created.Entity.Text("weather").ShouldBe("rain");
 
-        var foreignEdit = Single(await office.PushAsync(SyncClient.Op("diary.update", entry, new { changes = new { text = "Anders" }, @base = new { } })));
+        // Kollege auf derselben Baustelle (zugeteilt, ohne „Alle Bauakten bearbeiten“): darf fremde Einträge nicht ändern.
+        var colleagueId = (await colleague.GetFromJsonAsync<UserSummaryDto>("/api/v1/auth/me", TestJson.Options, TestContext.Current.CancellationToken))!.Id;
+        (await office.PutAsJsonAsync($"/api/v1/bauakten/{bauakte}/members", new { userIds = new[] { colleagueId } }, TestContext.Current.CancellationToken))
+            .EnsureSuccessStatusCode();
+        var foreignEdit = Single(await colleague.PushAsync(SyncClient.Op("diary.update", entry, new { changes = new { text = "Anders" }, @base = new { } })));
         foreignEdit.Status.ShouldBe(SyncOperationStatus.Rejected);
         foreignEdit.Code.ShouldBe("NOT_AUTHOR");
 
@@ -240,4 +245,6 @@ public sealed class SiteRecordTests(PostgresFixture postgres) : IAsyncLifetime
         changes.Single(c => c.Id == entry).EntityType.ShouldBe("diaryEntry");
         changes.Single(c => c.Id == inspection).Data.Text("location").ShouldBe("Bad");
     }
+
+    private sealed record UserSummaryDto(Guid Id);
 }

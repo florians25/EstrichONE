@@ -243,6 +243,11 @@
 					<mvc:XMLView id="secDocumentation" viewName="estrichone.view.bauakte.sections.Documentation" async="true"/>
 				</uxap:ObjectPageSubSection></uxap:subSections>
 			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="bautagebuch" title="{i18n>akte.sec.diary}" titleUppercase="false" visible="{= ${session>/modules/diary} !== false }">
+				<uxap:subSections><uxap:ObjectPageSubSection>
+					<mvc:XMLView id="secDiary" viewName="estrichone.view.bauakte.sections.Diary" async="true"/>
+				</uxap:ObjectPageSubSection></uxap:subSections>
+			</uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="aufgaben" title="{i18n>akte.sec.work}" titleUppercase="false" visible="{= ${session>/permissions/work.read} === true }">
 				<uxap:subSections><uxap:ObjectPageSubSection>
 					<mvc:XMLView id="secWork" viewName="estrichone.view.bauakte.sections.Work" async="true"/>

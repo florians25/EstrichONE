@@ -171,6 +171,7 @@
 									<Column width="3rem"><Text text="Platz"/></Column>
 									<Column><Text text="Feld"/></Column>
 									<Column width="12rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Gruppe im Formular"/></Column>
+									<Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Typ"/></Column>
 									<Column width="9rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
 								</columns>
 								<items>
@@ -178,6 +179,7 @@
 										<Text text="{view>position}" class="eoTabular"/>
 										<Text text="{view>label}"/>
 										<Text text="{view>group}" class="eoMuted"/>
+										<Text text="{view>typeText}"/>
 										<HBox justifyContent="End" renderType="Bare">
 											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>label} nach oben" press=".onMoveKeyField" enabled="{= ${view>position} > 1 }">
 												<customData><core:CustomData key="dir" value="-1"/></customData>
@@ -188,6 +190,98 @@
 											</Button>
 											<Button icon="sap-icon://decline" type="Transparent" tooltip="{view>label} entfernen" press=".onRemoveKeyField"/>
 										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+						</VBox>
+
+						<!-- Tagesbericht: Felder der App-Erfassung, Textbausteine und Zusatzangaben im Web-Bautagebuch (je Mandant). -->
+						<VBox id="dailyReportPane" renderType="Bare" visible="{= ${view>/entry/kind} === 'dailyReport' }">
+							<MessageStrip type="Information" showIcon="true" class="sapUiTinyMarginBottom"
+								text="So erfassen die Kolonnen den Tagesbericht in der App (und im Web unter „Tagesbericht erfassen“). „Was wurde gemacht?“ ist immer dabei. Kurzfragen pflegen Sie unter „Kurzfragen im Tagesbericht“. Änderungen erreichen die Apps beim nächsten Abgleich."/>
+							<Table id="dailyReportFields" items="{path: 'view>/daily/fields', templateShareable: false}" popinLayout="GridSmall" class="eoDenseTable eoMdTable">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<Title text="Felder der Erfassung" level="H3"/>
+										<ObjectStatus text="Vorgabe" state="Information" visible="{= ${view>/daily/isDefault} &amp;&amp; !${view>/dirty} }"/>
+										<ToolbarSpacer/>
+										<Button id="dailyReportReset" text="Vorgabe wiederherstellen" icon="sap-icon://reset" press=".onResetDailyReport" visible="{view>/canManage}"
+											enabled="{= !${view>/daily/isDefault} || ${view>/dirty} }"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<columns>
+									<Column width="11rem"><Text text="Feld"/></Column>
+									<Column width="6rem" hAlign="Center"><Text text="Anzeigen"/></Column>
+									<Column width="6rem" hAlign="Center"><Text text="Pflicht"/></Column>
+									<Column><Text text="Bezeichnung"/></Column>
+									<Column minScreenWidth="Tablet" demandPopin="true"><Text text="Platzhalter"/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<Text text="{view>name}"/>
+										<CheckBox selected="{view>visible}" enabled="{= ${view>/canManage} &amp;&amp; ${view>key} !== 'text' }" select=".onDailyChange"
+											ariaLabelledBy="dailyReportFields"/>
+										<CheckBox selected="{view>required}" enabled="{= ${view>/canManage} &amp;&amp; ${view>key} !== 'text' &amp;&amp; ${view>visible} }" select=".onDailyChange"/>
+										<Input value="{view>label}" maxLength="60" editable="{view>/canManage}" liveChange=".onDailyChange" placeholder="{view>defaultLabel}"/>
+										<Input value="{view>placeholder}" maxLength="120" editable="{= ${view>/canManage} &amp;&amp; ${view>hasPlaceholder} }" liveChange=".onDailyChange"
+											visible="{view>hasPlaceholder}"/>
+									</ColumnListItem>
+								</items>
+							</Table>
+
+							<Table id="dailyReportPhrases" items="{path: 'view>/daily/phrases', templateShareable: false}" class="eoDenseTable eoMdTable sapUiMediumMarginTop"
+								noDataText="Keine Textbausteine. Die App zeigt dann keine Schnellknöpfe.">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<Title text="Textbausteine für „Was wurde gemacht?“" level="H3"/>
+										<Text text="{= ${view>/daily/phrases}.length + ' von 30' }" class="eoMuted"/>
+										<ToolbarSpacer/>
+										<Button id="dailyPhraseAdd" text="Textbaustein hinzufügen" icon="sap-icon://add" press=".onAddPhrase" visible="{view>/canManage}"
+											enabled="{= ${view>/daily/phrases}.length &lt; 30 }"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<dragDropConfig>
+									<dnd:DragDropInfo sourceAggregation="items" targetAggregation="items" dropPosition="Between" drop=".onDropPhrase" enabled="{view>/canManage}"/>
+								</dragDropConfig>
+								<columns>
+									<Column width="3rem"><Text text="Platz"/></Column>
+									<Column><Text text="Text"/></Column>
+									<Column width="9rem" hAlign="End" visible="{view>/canManage}"><Text text=""/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<Text text="{view>position}" class="eoTabular"/>
+										<Input value="{view>text}" maxLength="60" editable="{view>/canManage}" liveChange=".onDailyChange"/>
+										<HBox justifyContent="End" renderType="Bare">
+											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{view>text} nach oben" press=".onMovePhrase" enabled="{= ${view>position} > 1 }">
+												<customData><core:CustomData key="dir" value="-1"/></customData>
+											</Button>
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{view>text} nach unten" press=".onMovePhrase"
+												enabled="{= ${view>position} &lt; ${view>/daily/phrases}.length }">
+												<customData><core:CustomData key="dir" value="1"/></customData>
+											</Button>
+											<Button icon="sap-icon://delete" type="Transparent" tooltip="{view>text} löschen" press=".onRemovePhrase"/>
+										</HBox>
+									</ColumnListItem>
+								</items>
+							</Table>
+
+							<Table id="dailyReportWeb" items="{path: 'view>/daily/web', templateShareable: false}" class="eoDenseTable eoMdTable sapUiMediumMarginTop">
+								<headerToolbar>
+									<OverflowToolbar style="Clear">
+										<Title text="Zusatzangaben im Web-Bautagebuch" level="H3"/>
+										<ToolbarSpacer/>
+										<Text text="Büro und Bauleitung ergänzen diese Angaben in der Bauakte." class="eoMuted"/>
+									</OverflowToolbar>
+								</headerToolbar>
+								<columns>
+									<Column width="6rem" hAlign="Center"><Text text="Sichtbar"/></Column>
+									<Column><Text text="Angabe"/></Column>
+								</columns>
+								<items>
+									<ColumnListItem>
+										<CheckBox selected="{view>selected}" enabled="{view>/canManage}" select=".onDailyChange"/>
+										<Text text="{= ${view>label} + (${view>collapsed} ? ' (eingeklappt)' : '') }"/>
 									</ColumnListItem>
 								</items>
 							</Table>

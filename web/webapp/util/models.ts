@@ -313,6 +313,11 @@ export interface DiaryEntry {
   signedAt?: string | null;
   /** Werte der eigenen Felder (Formular „Bautagebuch“ in den Stammdaten). */
   values?: Record<string, unknown> | null;
+  /** Zuletzt von Büro oder Bauleitung ergänzt (nicht vom Verfasser). */
+  editedByUserId?: string | null;
+  /** Von Büro oder Bauleitung als geprüft vermerkt. */
+  reviewedAt?: string | null;
+  reviewedByUserId?: string | null;
 }
 
 export type CheckResult = "ok" | "notOk" | "notApplicable";

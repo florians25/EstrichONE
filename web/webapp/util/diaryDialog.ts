@@ -30,7 +30,11 @@ import type { FormSchema, SchemaField } from "./formSchema";
 import type { Option } from "./forms";
 import type { DiaryEntry } from "./models";
 import { problemMessage } from "./api";
-import { hasLegacyDetails, quickQuestions } from "./diary";
+import { dailyReportOf, hasLegacyDetails, quickQuestions, reportField, type DailyReportConfig, type DiaryStaff } from "./diary";
+import { weatherNames } from "./format";
+import Panel from "sap/m/Panel";
+import HBox from "sap/m/HBox";
+import { numberInput as numberCell, rowTable } from "./diaryOfficeDialog";
 
 export interface DiaryDialogOptions {
 	entry: DiaryEntry | null;
@@ -45,10 +49,13 @@ export interface DiaryDialogOptions {
 	/** Schaltfläche „Foto oder Video hinzufügen“ (lädt hoch und wählt im Feld aus). */
 	upload: (dialog: Dialog, field: MultiComboBox) => Control[];
 	save: (payload: Record<string, unknown>, day: string) => Promise<void>;
+	/** Tagesbericht-Einstellungen (Stammdaten › Tagesbericht); fehlt: Vorgabe. */
+	report?: DailyReportConfig | null;
 }
 
 interface Model {
 	day: string; text: string; openTasks: string; remarks: string; media: string[]; values: Record<string, unknown>;
+	staff: DiaryStaff[]; hindrances: string; weather: string; temperatureCelsius: number | null;
 }
 
 const isEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
@@ -57,9 +64,12 @@ const isEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Ar
 export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 	const e = o.entry;
 	const questions = quickQuestions(o.schema, o.objectType);
+	const report = dailyReportOf(o.report ?? o.schema?.dailyReport);
+	const cfg = (key: Parameters<typeof reportField>[1]) => reportField(report, key);
 	const data: Model = {
 		day: e?.day ?? o.day, text: e?.text ?? "", openTasks: e?.openTasks ?? "", remarks: e?.remarks ?? "",
 		media: [...(e?.photoFileIds ?? []), ...(e?.videoFileIds ?? [])], values: { ...(e?.values ?? {}) },
+		staff: (e?.staff ?? []).map((s) => ({ ...s })), hindrances: e?.hindrances ?? "", weather: e?.weather ?? "", temperatureCelsius: e?.temperatureCelsius ?? null,
 	};
 	const model = new JSONModel(data);
 	model.setSizeLimit(500);
@@ -85,24 +95,57 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 	add("Tag", new DatePicker("diaryDlgDay", { value: "{d>/day}", valueFormat: "yyyy-MM-dd", displayFormat: "EEEE, dd.MM.yyyy", editable: !e, required: true,
 		width: "16rem" }));
 
-	// 1. Was wurde gemacht? Mit Fotos und Videos direkt darunter.
+	// 1. Was wurde gemacht? Mit Textbausteinen und Fotos und Videos direkt darunter (Bezeichnungen aus den Stammdaten).
 	const text = new TextArea("diaryDlgText", { value: "{d>/text}", rows: 4, width: "100%", maxLength: 10000, growing: true, growingMaxLines: 12, required: true,
-		placeholder: "z. B. Estrich im EG eingebracht, Randstreifen im Bad nachgesetzt", valueLiveUpdate: true,
+		placeholder: cfg("text").placeholder ?? "", valueLiveUpdate: true,
 		liveChange: () => { if (text.getValueState() === "Error" && text.getValue().trim()) { text.setValueState("None"); strip.setVisible(false); } } });
-	const mediaField = new MultiComboBox("diaryDlgMedia", { selectedKeys: "{d>/media}", width: "100%", placeholder: "Fotos und Videos der Bauakte verknüpfen",
-		items: o.media.map((x) => new ListItem({ key: x.key, text: x.text, additionalText: x.additionalText })) });
-	// Fotos und Videos in eigener Zeile direkt unter dem Text.
 	const full = () => new GridData({ span: "XL12 L12 M12 S12" });
 	text.setLayoutData(full());
-	add("Was wurde gemacht?", text, new VBox({ renderType: "Bare", width: "100%", items: [mediaField, ...o.upload(dialog, mediaField)], layoutData: full() })
-		.addStyleClass("sapUiTinyMarginTop"));
+	const phrases = report.phrases.length ? [new HBox("diaryDlgPhrases", { wrap: "Wrap", renderType: "Bare", layoutData: full(),
+		items: report.phrases.map((p) => new Button({ text: p, icon: "sap-icon://add", type: "Transparent", press: () => {
+			const current = String(model.getProperty("/text") ?? "").trim();
+			model.setProperty("/text", current ? `${current}${/[.!?]$/.test(current) ? "" : ","} ${p}` : p);
+		} }).addStyleClass("sapUiTinyMarginEnd")) }).addStyleClass("eoDiaryPhrases")] : [];
+	const mediaField = new MultiComboBox("diaryDlgMedia", { selectedKeys: "{d>/media}", width: "100%", placeholder: cfg("media").placeholder || "Fotos und Videos der Bauakte verknüpfen",
+		items: o.media.map((x) => new ListItem({ key: x.key, text: x.text, additionalText: x.additionalText })) });
+	const mediaBox = cfg("media").visible
+		? [new VBox({ renderType: "Bare", width: "100%", items: [mediaField, ...o.upload(dialog, mediaField)], layoutData: full() }).addStyleClass("sapUiTinyMarginTop")]
+		: [];
+	add(cfg("text").label, text, ...phrases, ...mediaBox);
 
 	// 2. Was ist noch zu tun? Die nächste Kolonne sieht den Text in der Bauakte und in der App.
-	add("Was ist noch zu tun?", new TextArea("diaryDlgOpenTasks", { value: "{d>/openTasks}", rows: 3, width: "100%", maxLength: 4000, growing: true, growingMaxLines: 8,
-		placeholder: "Für den nächsten Tag oder Einsatz" }));
+	if (cfg("openTasks").visible) {
+		add(`${cfg("openTasks").label}${cfg("openTasks").required ? " *" : ""}`, new TextArea("diaryDlgOpenTasks", { value: "{d>/openTasks}", rows: 3, width: "100%", maxLength: 4000,
+			growing: true, growingMaxLines: 8, placeholder: cfg("openTasks").placeholder ?? "" }));
+	}
 
-	// 3. Sonstige Anmerkungen (optional).
-	add("Sonstige Anmerkungen", new TextArea("diaryDlgRemarks", { value: "{d>/remarks}", rows: 2, width: "100%", maxLength: 4000, growing: true, growingMaxLines: 8 }));
+	// 3. Sonstige Anmerkungen.
+	if (cfg("remarks").visible) {
+		add(`${cfg("remarks").label}${cfg("remarks").required ? " *" : ""}`, new TextArea("diaryDlgRemarks", { value: "{d>/remarks}", rows: 2, width: "100%", maxLength: 4000,
+			growing: true, growingMaxLines: 8, placeholder: cfg("remarks").placeholder === "Optional" ? "" : cfg("remarks").placeholder ?? "" }));
+	}
+
+	// Optional laut Stammdaten: Personal mit Stunden, Behinderungen, Wetter (ab Werk aus).
+	if (cfg("staff").visible) {
+		const staff = rowTable("diaryDlgStaff", model, "/staff", [{ title: "Name" }, { title: "Stunden", width: "7rem", hAlign: "End" }],
+			() => [new Input({ value: "{d>name}", width: "100%", maxLength: 120 }), numberCell(model, "hours")], () => ({ name: "", hours: null, role: null }), "Person hinzufügen");
+		staff.setLayoutData(full());
+		add(`${cfg("staff").label}${cfg("staff").required ? " *" : ""}`, staff);
+	}
+	if (cfg("hindrances").visible) {
+		add(`${cfg("hindrances").label}${cfg("hindrances").required ? " *" : ""}`, new TextArea("diaryDlgHindrances", { value: "{d>/hindrances}", rows: 2, width: "100%",
+			maxLength: 4000, growing: true, growingMaxLines: 8, placeholder: cfg("hindrances").placeholder ?? "" }));
+	}
+	if (cfg("weather").visible) {
+		const weather = new Panel("diaryDlgWeatherPanel", { expandable: false, backgroundDesign: "Transparent", width: "100%", layoutData: full(), content: [
+			new HBox({ wrap: "Wrap", alignItems: "Center", renderType: "Bare", items: [
+				new Select("diaryDlgWeather", { selectedKey: "{d>/weather}", forceSelection: false, width: "12rem",
+					items: [new Item({ key: "", text: "" }), ...Object.entries(weatherNames).map(([key, t]) => new Item({ key, text: t }))] }).addStyleClass("sapUiSmallMarginEnd"),
+				new Label({ text: "Temperatur °C" }).addStyleClass("sapUiTinyMarginEnd"), numberCell(model, "/temperatureCelsius", "6rem", true),
+			] }),
+		] });
+		add(`${cfg("weather").label}${cfg("weather").required ? " *" : ""}`, weather);
+	}
 
 	// 4. Höchstens drei Kurzfragen aus den Stammdaten.
 	const followUps = new Map<string, Control[]>();
@@ -208,7 +251,13 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 			}
 			const cleaned = Object.fromEntries(Object.entries(values).filter(([, v]) => !isEmpty(v)));
 			const missing = [
-				...(d.text.trim() ? [] : ["Was wurde gemacht?"]),
+				...(d.text.trim() ? [] : [cfg("text").label]),
+				...(cfg("openTasks").visible && cfg("openTasks").required && !d.openTasks.trim() ? [cfg("openTasks").label] : []),
+				...(cfg("remarks").visible && cfg("remarks").required && !d.remarks.trim() ? [cfg("remarks").label] : []),
+				...(cfg("media").visible && cfg("media").required && !d.media.length ? [cfg("media").label] : []),
+				...(cfg("staff").visible && cfg("staff").required && !d.staff.some((s) => s.name?.trim()) ? [cfg("staff").label] : []),
+				...(cfg("hindrances").visible && cfg("hindrances").required && !d.hindrances.trim() ? [cfg("hindrances").label] : []),
+				...(cfg("weather").visible && cfg("weather").required && !d.weather ? [cfg("weather").label] : []),
 				...questions.flatMap((q) => [q.field, ...(cleaned[q.field.key] === true ? q.followUps : [])])
 					.filter((f) => f.required && isEmpty(cleaned[f.key])).map((f) => f.label),
 			];
@@ -223,6 +272,10 @@ export function openDiaryDialog(o: DiaryDialogOptions): Promise<boolean> {
 				text: d.text.trim(), openTasks: d.openTasks.trim() || null, remarks: d.remarks.trim() || null, values: cleaned,
 				photoFileIds: d.media.filter((id) => !o.isVideo(id)), videoFileIds: d.media.filter((id) => o.isVideo(id)),
 			};
+			// Optionale Felder nur senden, wenn sie in der Erfassung stehen (sonst bleiben vorhandene Angaben unverändert).
+			if (cfg("staff").visible) payload.staff = d.staff.filter((s) => s.name?.trim()).map((s) => ({ ...s, name: s.name.trim() }));
+			if (cfg("hindrances").visible) payload.hindrances = d.hindrances.trim() || null;
+			if (cfg("weather").visible) Object.assign(payload, { weather: d.weather || null, temperatureCelsius: d.temperatureCelsius });
 			dialog.setBusy(true);
 			try {
 				await o.save(payload, d.day);

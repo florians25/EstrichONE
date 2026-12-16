@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	customValueText, DIARY_SECTIONS, diaryFacts, diaryLayout, hasHindrance, hasLegacyDetails, latestOpenTasks, missingRequired, prefillFromPlanning,
 	quickQuestions, reportPath, REPORT_PARTS, REPORT_PRESETS, visibleSections, workFromRoom, workHours,
+	dailyReportOf, diaryStatus, needsReview, reportField, shorten, staffNames, DAILY_REPORT_DEFAULT,
 } from "../webapp/util/diary";
 import type { FormSchema } from "../webapp/util/formSchema";
 
@@ -125,4 +126,35 @@ describe("Bautagebuch", () => {
 		expect(hasLegacyDetails({ text: "x", openTasks: "y" })).toBe(false);
 		expect(hasLegacyDetails({ text: "x", staff: [{ name: "A" }] })).toBe(true);
 	});
+});
+
+describe('Web-Bautagebuch: Status und Tagesbericht-Einstellungen', () => {
+  const base = { text: 'Estrich eingebracht' };
+
+  it('Status: geprüft vor bitte prüfen vor unterschrieben vor übertragen', () => {
+    expect(diaryStatus(base)).toBe('synced');
+    expect(diaryStatus({ ...base, hasSignature: true })).toBe('signed');
+    expect(diaryStatus({ ...base, hasSignature: true, hindrances: 'Zufahrt gesperrt' })).toBe('review');
+    expect(diaryStatus({ ...base, incidents: 'Schaden am Treppenhaus', reviewedAt: '2026-12-16T10:00:00Z' })).toBe('reviewed');
+    expect(needsReview({ ...base, values: { behinderung: true } })).toBe(true);
+    expect(needsReview({ ...base, values: { behinderung: false, besenrein: true } })).toBe(false);
+  });
+
+  it('Personal und gekürzte Texte für die Tabelle', () => {
+    expect(staffNames({ ...base, staff: [{ name: 'Max Huber', hours: 8 }, { name: ' Max Huber ' }, { name: 'Aushilfe' }] })).toEqual(['Max Huber', 'Aushilfe']);
+    expect(shorten('a'.repeat(200), 20)).toHaveLength(21);
+    expect(shorten('  Zeile 1\n\nZeile 2 ')).toBe('Zeile 1 Zeile 2');
+  });
+
+  it('Ohne Einstellung gilt die Vorgabe; Was wurde gemacht bleibt sichtbar und Pflicht', () => {
+    expect(dailyReportOf(null)).toBe(DAILY_REPORT_DEFAULT);
+    const config = dailyReportOf({ fields: [{ key: 'text', visible: false, required: false, label: ' ', placeholder: '' },
+      { key: 'staff', visible: true, required: true, label: 'Wer war da?' }, { key: 'remarks', visible: false, required: true, label: 'Notiz' }], phrases: ['Fugen geschnitten'] });
+    expect(reportField(config, 'text')).toMatchObject({ visible: true, required: true, label: 'Was wurde gemacht?' });
+    expect(reportField(config, 'staff')).toMatchObject({ visible: true, required: true, label: 'Wer war da?' });
+    expect(reportField(config, 'remarks').required).toBe(false);
+    expect(reportField(config, 'openTasks')).toMatchObject({ visible: true, label: 'Was ist noch zu tun?' });
+    expect(config.phrases).toEqual(['Fugen geschnitten']);
+    expect(config.webSections).toEqual(DAILY_REPORT_DEFAULT.webSections);
+  });
 });

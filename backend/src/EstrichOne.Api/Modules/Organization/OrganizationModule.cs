@@ -36,5 +36,6 @@ public sealed class OrganizationModule : IModule
         CompanyLogoEndpoints.Map(api);
         ValueListEndpoints.Map(api);
         FormSchemaEndpoints.Map(api);
+        DailyReportEndpoints.Map(api);
     }
 }

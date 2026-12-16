@@ -157,7 +157,7 @@ test('Formular-Überschriften in allen Fenstern', async ({ page }) => {
   await page.locator('.sapMListTbl tbody tr.sapMLIB').filter({ visible: true }).first().click();
   await settle(page);
   const akte = page.url();
-  for (const section of ['Übersicht', 'Dokumente', 'Fotos & Videos', 'Dokumentation', 'Räume & Flächen', 'Aufgaben & Mängel', 'Material', 'Einsätze', 'Kontakte', 'Notizen & Verlauf']) {
+  for (const section of ['Übersicht', 'Dokumente', 'Fotos & Videos', 'Dokumentation', 'Bautagebuch', 'Räume & Flächen', 'Aufgaben & Mängel', 'Material', 'Einsätze', 'Kontakte', 'Notizen & Verlauf']) {
     await page.goto(akte);
     await settle(page);
     await openSection(page, section).catch(() => undefined);
