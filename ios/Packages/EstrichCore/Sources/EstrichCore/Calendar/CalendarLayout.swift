@@ -133,7 +133,10 @@ public enum CalendarDayLayout {
     static let maximumIndent = 0.5
 
     /// Spalten, die in eine Tagesspalte der Breite `width` lesbar passen (mindestens 2: eine Kachel und „+N“).
-    public static func maxColumns(width: Double) -> Int { min(maximumColumns, max(2, Int(width / minimumTileWidth))) }
+    public static func maxColumns(width: Double) -> Int {
+        guard width.isFinite, width > 0 else { return 2 }
+        return min(maximumColumns, max(2, Int(min(Double(maximumColumns), width / minimumTileWidth))))
+    }
 
     /// Textzeilen einer Kachel nach Dauer: unter 45 Minuten eine Zeile („Titel, 9:00“), bis 90 Minuten Titel und Zeit, sonst auch der Ort.
     public static func textLines(minutes: Int) -> Int { minutes < 45 ? 1 : (minutes < 90 ? 2 : 3) }
@@ -172,10 +175,13 @@ public enum CalendarDayLayout {
     public static func layout(_ entries: [CalendarEntry], day: Date, maxColumns: Int = .max, indent: Double = cascadeIndent,
                               calendar: Calendar = .current) -> [Placement] {
         let dayStart = calendar.startOfDay(for: day)
-        let items: [Item] = entries.compactMap { entry in
+        let dayKey = Int(dayStart.timeIntervalSince1970)
+        // Minuten nach der Uhr (Zeitumstellung), Ende nie vor dem Beginn; Lage wie die Beschriftung.
+        let items: [Item] = CalendarEntry.unique(entries).compactMap { entry in
             guard entry.touches(day: day, calendar: calendar), !entry.inHeader(calendar: calendar) else { return nil }
-            let start = max(0, Int(entry.start.timeIntervalSince(dayStart) / 60))
-            let end = min(24 * 60, max(start, Int(entry.end.timeIntervalSince(dayStart) / 60)))
+            let span = CalendarGridMath.minutes(of: entry.start, entry.end, day: day, calendar: calendar)
+            let start = span.start
+            let end = span.end
             return Item(id: entry.id, start: start, end: end, visualEnd: min(24 * 60, max(end, start + minimumMinutes)))
         }.sorted { ($0.start, -$0.visualEnd, $0.id) < ($1.start, -$1.visualEnd, $1.id) }
 
@@ -199,13 +205,13 @@ public enum CalendarDayLayout {
         }
 
         var result: [Placement] = []
-        for group in groups {
+        for (groupIndex, group) in groups.enumerated() {
             let groupWidth = 1 - group.left
             let needed = group.columnEnds.count
-            let limit = maxColumns == .max ? Int.max : max(2, Int(Double(maxColumns) * groupWidth + 0.01))
+            let limit = maxColumns == .max ? Int.max : max(2, Int(Double(max(2, min(maxColumns, 64))) * groupWidth + 0.01))
             // Zu viele nebeneinander: die ersten Spalten bleiben lesbar, der Rest wird je Zeitabschnitt zu „+N“.
             let visibleColumns = needed > limit ? limit - 1 : needed
-            let columns = needed > limit ? limit : needed
+            let columns = max(1, needed > limit ? limit : needed)
             let shown = group.members.filter { $0.1 < visibleColumns }
             let hidden = group.members.filter { $0.1 >= visibleColumns }.map(\.0).sorted { $0.start < $1.start }
             var moreGroups: [[Item]] = []
@@ -233,7 +239,8 @@ public enum CalendarDayLayout {
                                         leadingFraction: group.left + Double(column) * unit, widthFraction: Double(span) * unit, depth: group.depth))
             }
             for (index, list) in moreGroups.enumerated() {
-                result.append(Placement(id: "more:\(dayStart.timeIntervalSince1970):\(ranges[index].0)", startMinute: ranges[index].0,
+                // Eindeutig je Tag, Gruppe und Abschnitt (zwei Kaskaden können zur selben Minute „+N“ zeigen).
+                result.append(Placement(id: "more:\(dayKey):\(groupIndex):\(index):\(ranges[index].0)", startMinute: ranges[index].0,
                                         endMinute: ranges[index].1, column: visibleColumns, columns: columns, span: 1,
                                         leadingFraction: group.left + Double(visibleColumns) * unit, widthFraction: unit, depth: group.depth,
                                         more: list.map(\.id)))

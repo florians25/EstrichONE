@@ -29,7 +29,7 @@ struct CalendarEntryDetailView: View {
                 HStack(alignment: .top, spacing: Space.m) {
                     RoundedRectangle(cornerRadius: 4, style: .continuous).fill(entry.tint).frame(width: 14, height: 14).padding(.top, 5)
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        Text(entry.title).font(Typo.title)
+                        Text(CalendarSelection.title(entry)).font(Typo.title)
                         Text(when).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                     }
                 }

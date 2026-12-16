@@ -132,7 +132,7 @@ public enum CalendarPaging {
         var holidays: [String: CalendarHoliday] = [:]
         for snapshot in snapshots.sorted(by: { $0.loadedAt < $1.loadedAt }) {
             for event in snapshot.events {
-                let key = "\(event.eventId.key)|\(event.occurrenceDate ?? event.start)"
+                let key = "\(event.eventId.key)|\(event.occurrenceDate ?? "")"
                 if events[key] == nil { order.append(key) }
                 events[key] = event
             }

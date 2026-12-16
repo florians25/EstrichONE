@@ -141,6 +141,7 @@ import androidx.compose.ui.unit.sp
 import de.estrichone.core.Bauakte
 import de.estrichone.core.CalendarAgenda
 import de.estrichone.core.CalendarDayLayout
+import de.estrichone.core.uniqueEntries
 import de.estrichone.core.CalendarDraftException
 import de.estrichone.core.CalendarEditScope
 import de.estrichone.core.CalendarEntry
@@ -653,7 +654,7 @@ internal fun CalendarSearchDialog(demo: Boolean, onClose: () -> Unit, search: su
                 val found = results
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Space.l, vertical = Space.s)) {
                     if (found != null && found.isEmpty()) item { Secondary("Keine Termine gefunden", modifier = Modifier.padding(Space.m)) }
-                    found.orEmpty().groupBy { it.start.toLocalDate() }.toSortedMap().forEach { (day, list) ->
+                    found.orEmpty().uniqueEntries().groupBy { it.start.toLocalDate() }.toSortedMap().forEach { (day, list) ->
                         item(key = "h-$day") {
                             Text(Dates.long(day), style = MaterialTheme.typography.titleSmall, color = tones.textSecondary,
                                 modifier = Modifier.padding(top = Space.m, bottom = Space.xs).semantics { heading() })
