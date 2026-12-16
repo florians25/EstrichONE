@@ -136,6 +136,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.estrichone.core.Bauakte
@@ -143,8 +144,6 @@ import de.estrichone.core.CalendarAgenda
 import de.estrichone.core.CalendarDayLayout
 import de.estrichone.core.CalendarGridMath
 import de.estrichone.core.CalendarSelection
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import de.estrichone.core.uniqueEntries
@@ -314,13 +313,12 @@ internal fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Mo
  * dann, wenn Platz ist, seinen Anfang mit „…“.
  */
 @Composable
-private fun CalendarWordWrap(words: List<String>, maxLines: Int, color: Color, decoration: TextDecoration?) {
+private fun CalendarWordWrap(words: List<String>, maxLines: Int, color: Color, decoration: TextDecoration?, fontSize: TextUnit = 12.sp) {
     Layout(content = {
-        // Erst bis auf 80 % verkleinern, dann am Rand abschneiden: das erste Wort bleibt möglichst vollständig lesbar.
+        // Einheitliche Größe im Block (siehe CalendarBlock), danach am Rand abschneiden statt „…“.
         words.forEach {
-            BasicText(it, style = TextStyle(color = color, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, textDecoration = decoration),
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                autoSize = TextAutoSize.StepBased(minFontSize = 9.6.sp, maxFontSize = 12.sp, stepSize = 0.4.sp))
+            Text(it, color = color, fontSize = fontSize, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                overflow = TextOverflow.Clip, textDecoration = decoration)
         }
     }) { measurables, constraints ->
         val maxWidth = constraints.maxWidth
@@ -380,6 +378,8 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, c
     val text = if (outlined) tint else entry.textOnTint()
     val decoration = if (declined) TextDecoration.LineThrough else null
     val lineHeight = with(LocalDensity.current) { 15.sp.toDp() }
+    val measurer = rememberTextMeasurer()
+    val wordStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(modifier.clip(shape)
         .background(if (outlined) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
         .then(when {
@@ -410,7 +410,11 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, c
                 val showTime = showsTime && width >= 44.dp
                 val showSubtitle = showTime && CalendarDayLayout.textLines(minutes) >= 3 && entry.subtitle != null && rows >= 4
                 val titleRows = (rows - (if (showTime) 1 else 0) - (if (showSubtitle) 1 else 0)).coerceAtLeast(1)
-                CalendarWordWrap(shown.split(' ').filter { it.isNotBlank() }, titleRows, text, decoration)
+                val words = shown.split(' ').filter { it.isNotBlank() }
+                // Ein Faktor für alle Wörter: das breiteste Wort passt möglichst ganz (bis 80 %), die Schrift bleibt einheitlich.
+                val widest = words.maxOfOrNull { measurer.measure(it, wordStyle, maxLines = 1, softWrap = false).size.width } ?: 0
+                val available = with(LocalDensity.current) { (width - padding * 2).toPx() }
+                CalendarWordWrap(words, titleRows, text, decoration, 12.sp * CalendarGridMath.fittedScale(widest.toFloat(), available))
                 if (showTime) Text(entry.timeText(day), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false,
                     overflow = TextOverflow.Ellipsis)
                 if (showSubtitle) Text(entry.subtitle.orEmpty(), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,

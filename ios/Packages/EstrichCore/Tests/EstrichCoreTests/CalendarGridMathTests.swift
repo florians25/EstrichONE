@@ -272,6 +272,16 @@ struct CalendarGridMathTests {
         #expect(CalendarSelection.attachments(nil).isEmpty)
     }
 
+    @Test("Gemeinsamer Schriftfaktor: passt, verkleinert bis 80 %, ungültige Werte")
+    func fittedScale() {
+        #expect(CalendarGridMath.fittedScale(widestWord: 40, available: 60) == 1)
+        #expect(CalendarGridMath.fittedScale(widestWord: 50, available: 45) == 0.9)
+        #expect(CalendarGridMath.fittedScale(widestWord: 100, available: 40) == 0.8)
+        #expect(CalendarGridMath.fittedScale(widestWord: 0, available: 40) == 1)
+        #expect(CalendarGridMath.fittedScale(widestWord: .nan, available: 40) == 1)
+        #expect(CalendarGridMath.fittedScale(widestWord: 50, available: 0) == 1)
+    }
+
     @Test("Uhrzeit in den Blöcken: nicht in der Woche auf dem Handy")
     func blockTimes() {
         #expect(!CalendarGridMath.showsTime(dayCount: 7, phone: true))

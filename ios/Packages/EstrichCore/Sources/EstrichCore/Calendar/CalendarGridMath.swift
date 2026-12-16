@@ -121,6 +121,13 @@ public enum CalendarGridMath {
     }
 
     /// Kompakte Darstellung (iPhone hochkant): schmale Tagesspalten.
+    /// Gemeinsamer Schriftfaktor für die Wörter eines Blocks: so weit verkleinern (höchstens bis `minimum`), dass das breiteste
+    /// Wort passt; alle Wörter bleiben gleich groß. Ungültige Werte ergeben 1.
+    public static func fittedScale(widestWord: Double, available: Double, minimum: Double = 0.8) -> Double {
+        guard widestWord.isFinite, available.isFinite, widestWord > 0, available > 0 else { return 1 }
+        return max(minimum, min(1, available / widestWord))
+    }
+
     /// Uhrzeit in den Terminblöcken: in der Woche auf dem Handy nur der Titel (die Uhrzeit steht im Detail, in Tag und
     /// 3 Tagen sowie auf dem Tablet).
     public static func showsTime(dayCount: Int, phone: Bool) -> Bool { !(phone && dayCount > 3) }
