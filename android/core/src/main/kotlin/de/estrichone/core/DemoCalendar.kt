@@ -39,8 +39,11 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         fun at(offset: Long, hour: Int, minute: Int = 0): LocalDateTime = base.plusDays(offset).atTime(hour, minute)
         // Heute: fünf Termine zur selben Zeit, dazu die Messe ganztägig über zwei Tage.
         add(1, "Baubesprechung Neubau Kindertagesstätte Sonnenhof mit Architekturbüro und Bauleitung", at(0, 8), at(0, 10), 2, location = "Baustelle Kita Sonnenhof")
-        add(2, "Aufmaß Hallenboden Gewerbering einschließlich Feuchtemessung", at(0, 8, 30), at(0, 10), 1, location = "Gewerbering 3, Ergolding")
-        add(3, "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau", at(0, 9), at(0, 10), 3, location = "Musterstraße 12, Landshut", response = "needsAction")
+        add(2, "Aufmaß Hallenboden Gewerbering einschließlich Feuchtemessung", at(0, 8, 30), at(0, 10), 1, location = "Gewerbering 3, Ergolding",
+            bauakte = Triple(DemoData.HALLE, "2026-090", "Halle Gewerbering"))
+        add(3, "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau", at(0, 9), at(0, 10), 3, location = "Musterstraße 12, Landshut",
+            response = "needsAction", participants = listOf("Max Huber", "Anna Berger"),
+            notes = "Muster für Fließestrich und Trittschalldämmung mitbringen. Bauherr wünscht Angebot bis Ende der Woche.")
         add(4, "Lieferung Fließestrich CA-F5 per Silozug für Bauabschnitt Nord", at(0, 9), at(0, 11), 5)
         add(5, "Telefonat Architekturbüro wegen Dehnungsfugen im Erdgeschoss", at(0, 9, 30), at(0, 10, 30), 1)
         add(10, "Rückruf Statiker zur Lastannahme im Dachgeschoss", at(0, 11, 30), at(0, 11, 45), 1)
@@ -67,7 +70,8 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
     }
 
     private fun add(number: Int, title: String, start: LocalDateTime, end: LocalDateTime, calendar: Int, location: String? = null, allDay: Boolean = false,
-                    response: String? = null, recurring: String? = null) {
+                    response: String? = null, recurring: String? = null, participants: List<String> = emptyList(), notes: String? = null,
+                    bauakte: Triple<String, String, String>? = null) {
         val info = calendars[calendar - 1]
         // Kategorie nach dem Titel, wie man sie im Büro vergeben würde.
         val category = when {
@@ -79,9 +83,11 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
         events += categoryFields(category?.id).apply {
             putAll(mapOf(
             "eventId" to id(1000 + number), "occurrenceDate" to recurring, "start" to LocalTimes.format(start), "end" to LocalTimes.format(end),
-            "allDay" to allDay, "title" to title, "location" to location, "description" to null, "kind" to "appointment", "color" to null,
+            "allDay" to allDay, "title" to title, "location" to location, "description" to notes, "kind" to "appointment", "color" to null,
             "calendarId" to info.id, "calendarName" to info.name, "calendarColor" to info.color, "isRecurring" to (recurring != null),
-            "canEdit" to info.canEdit, "participants" to emptyList<Any>(), "crews" to emptyList<Any>(), "people" to emptyList<Any>(), "bauakteId" to null,
+            "canEdit" to info.canEdit, "participants" to participants.mapIndexed { index, name -> mapOf("id" to id(700 + index), "name" to name) },
+            "crews" to emptyList<Any>(), "people" to emptyList<Any>(), "bauakteId" to bauakte?.first, "bauakteNumber" to bauakte?.second,
+            "bauakteTitle" to bauakte?.third,
             "version" to 1, "myResponse" to response, "externalAttendeeCount" to 0, "reminderMinutes" to listOf(15),
         )) }
     }

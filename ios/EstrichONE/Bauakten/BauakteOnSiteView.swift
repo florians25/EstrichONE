@@ -13,11 +13,11 @@ enum BauakteOnSiteCommand {
     case allDetails
 }
 
-/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): im Kopf der Status als farbiges Kennzeichen (Antippen
-/// ändert ihn, falls berechtigt), darunter drei Schnellaktionen „Route starten“, „Ansprechpartner anrufen“ und „Tagesbericht“
-/// (dasselbe einfache Formular wie auf dem Telefon); Erfassen über „Erfassen“ oben in der Leiste. Darunter
-/// „Zur Information“ (nur lesen; oben Kenndaten und Standort, darunter Baustellenbedingungen und Bemerkungen, danach
-/// Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“ (nur Aufgaben
+/// Tablet-Ansicht „Bauakte vor Ort“ (iPad quer und breite Fenster): im Kopf oben rechts der Status als farbiges Kennzeichen
+/// (Antippen ändert ihn, falls berechtigt) vor „Alle Details“, darunter drei Schnellaktionen „Route starten“, „Ansprechpartner
+/// anrufen“ und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon); Erfassen über „Erfassen“ oben in der Leiste.
+/// Darunter „Zur Information“ (nur lesen; links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts Standort,
+/// Bemerkungen, Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“ (nur Aufgaben
 /// und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Für die Bedienung mit
 /// Handschuhen: große Trefferflächen.
 /// Alles aus der lokalen Ablage, also auch ohne Verbindung; Erfasstes läuft über die bestehende Übertragung.
@@ -118,15 +118,15 @@ struct BauakteOnSiteView: View {
     // MARK: Kopf
 
     private var header: some View {
-        HStack(alignment: .top, spacing: Space.m) {
+        // Links Nummer und Bauvorhaben, oben rechts der Status vor „Alle Details“ (bei sehr großer Schrift untereinander).
+        let trailing = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Space.s))
+                                                    : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
+        return HStack(alignment: .top, spacing: Space.m) {
             VStack(alignment: .leading, spacing: Space.xxs) {
-                HStack(spacing: Space.s) {
-                    if let number = bauakte.number {
-                        Text(number)
-                            .font(Typo.subhead.monospacedDigit())
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                    statusBadge
+                if let number = bauakte.number {
+                    Text(number)
+                        .font(Typo.subhead.monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 Text(bauakte.title)
                     .font(Typo.title)
@@ -134,17 +134,21 @@ struct BauakteOnSiteView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            Spacer(minLength: Space.s)
-            Button { perform(.allDetails) } label: {
-                Label("Alle Details", systemImage: "list.bullet.rectangle")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing {
+                statusBadge
+                Button { perform(.allDetails) } label: {
+                    Label("Alle Details", systemImage: "list.bullet.rectangle")
+                }
+                .estrichButton(.secondary, size: .regular)
+                .accessibilityHint("Zeigt die vollständige Bauakte mit allen Bereichen")
+                .accessibilityIdentifier("onSiteAllDetails")
             }
-            .estrichButton(.secondary, size: .regular)
-            .accessibilityHint("Zeigt die vollständige Bauakte mit allen Bereichen")
-            .accessibilityIdentifier("onSiteAllDetails")
+            .fixedSize()
         }
     }
 
-    /// Status als farbiges Kennzeichen neben der Nummer; Antippen öffnet das bestehende Statusmenü (nur mit Berechtigung).
+    /// Status als farbiges Kennzeichen oben rechts; Antippen öffnet das bestehende Statusmenü (nur mit Berechtigung).
     @ViewBuilder
     private var statusBadge: some View {
         if let statusMenu {
@@ -261,9 +265,11 @@ struct BauakteOnSiteView: View {
 
     // MARK: Zur Information
 
-    /// Baustellenbedingungen als Punkte (Hinweise und Zugang zuerst), wie am Telefon.
+    /// Hinweise und Zugang als eigener Hinweisblock, wie am Telefon.
+    private var siteNotePoints: [OnSiteBoard.ConditionPoint] { OnSiteBoard.siteNotePoints(bauakte.siteNotesAndAccess) }
+    /// Baustellenbedingungen mit Bezeichnung (ohne das, was schon unter Hinweise und Zugang steht), wie am Telefon.
     private var conditionPoints: [OnSiteBoard.ConditionPoint] {
-        OnSiteBoard.conditionPoints(siteNotes: bauakte.siteNotesAndAccess, lines: SiteConditions.lines(bauakte.project, lists: lists))
+        OnSiteBoard.conditionPoints(lines: SiteConditions.lines(bauakte.project, lists: lists), siteNotes: bauakte.siteNotesAndAccess)
     }
     private var mixingPhotos: [FileItem] {
         bauakte.project.mixingSitePhotoIds.compactMap { id in content.photos.first { $0.id == id && $0.isPhoto } }
@@ -289,12 +295,13 @@ struct BauakteOnSiteView: View {
             hasKeyFacts: !shownFacts.isEmpty || bauakte.project.keyFactsText != nil,
             hasToday: !content.todayAssignments.isEmpty,
             hasOpenTasks: openTasksEntry != nil,
+            hasSiteNotes: !siteNotePoints.isEmpty,
             hasConditions: !conditionPoints.isEmpty || !mixingPhotos.isEmpty,
             hasRemarks: remarks != nil)
     }
 
-    /// Breit: „Zur Information“ in zwei Spalten, oben Kenndaten (links) und Standort (rechts), darunter Baustellenbedingungen
-    /// (links) und Bemerkungen (rechts), rechts danach Ansprechpartner, weitere Hinweise, heutiger Einsatz und Noch zu tun.
+    /// Breit: „Zur Information“ in zwei Spalten, links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts
+    /// Standort, Bemerkungen, Ansprechpartner, weitere Hinweise, heutiger Einsatz und Noch zu tun.
     private func infoSection(column: CGFloat) -> some View {
         let split = OnSiteBoard.infoColumns(infoBlocks)
         return VStack(alignment: .leading, spacing: Space.m) {
@@ -357,10 +364,35 @@ struct BauakteOnSiteView: View {
                     }
                 }
             }
+        case .siteNotes:
+            ConditionPointsBlock(points: siteNotePoints, title: "Hinweise und Zugang")
+                .accessibilityIdentifier("onSiteSiteNotes")
         case .conditions:
-            VStack(alignment: .leading, spacing: Space.s) {
-                if !conditionPoints.isEmpty {
-                    ConditionPointsBlock(points: conditionPoints, title: "Baustellenbedingungen")
+            // Ruhige Karte wie die Kenndaten: Bezeichnung links, Wert rechts; Fotos zum Mischplatz darunter.
+            Card(spacing: Space.s) {
+                blockTitle("Baustellenbedingungen", symbol: "list.bullet.rectangle")
+                if typeSize.isAccessibilitySize {
+                    ForEach(conditionPoints) { point in
+                        SiteConditionRow(point: point, labelWidth: nil)
+                    }
+                } else if !conditionPoints.isEmpty {
+                    Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
+                        ForEach(conditionPoints) { point in
+                            GridRow {
+                                Text(point.label ?? "Hinweis")
+                                    .font(Typo.subhead)
+                                    .foregroundStyle(Theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(FreeTextLinks.attributed(point.text))
+                                    .font(point.missing ? Typo.subhead : Typo.headline)
+                                    .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .textSelection(.enabled)
+                                    .tint(Theme.accent)
+                            }
+                        }
+                    }
                 }
                 if !mixingPhotos.isEmpty {
                     HStack(spacing: Space.s) {

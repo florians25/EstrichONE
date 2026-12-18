@@ -20,7 +20,7 @@ struct CalendarView: View {
 
         var title: String {
             switch self {
-            case .agenda: "Terminübersicht"
+            case .agenda: "Liste"
             case .day: "Tag"
             case .threeDays: "3 Tage"
             case .week: "Woche"
@@ -56,9 +56,9 @@ struct CalendarView: View {
     @State private var undo: CalendarUndo?
     @State private var chosenMode: Mode?
     /// Angezeigter Tag; beim Öffnen immer heute.
-    @State private var focus = CalendarGrid.calendar.startOfDay(for: .now)
+    @State private var focus = CalendarGrid.calendar.startOfDay(for: CalendarClock.now)
     /// Gewählter Tag in der Monatsansicht (dessen Termine stehen darunter).
-    @State private var selectedDay = CalendarGrid.calendar.startOfDay(for: .now)
+    @State private var selectedDay = CalendarGrid.calendar.startOfDay(for: CalendarClock.now)
 
     /// Geladene Monate (Monatserster) mit ihrem Stand.
     @State private var pages: [Date: CalendarAgenda.Snapshot] = [:]
@@ -100,7 +100,8 @@ struct CalendarView: View {
 
     private var calendar: Calendar { CalendarGrid.calendar }
     private var mode: Mode {
-        chosenMode ?? shotMode ?? (shotScene == nil ? Mode(rawValue: storedMode) : nil) ?? (sizeClass == .regular ? .week : .agenda)
+        // Zuletzt gewählte Ansicht, sonst Liste am Telefon und Woche auf dem iPad (`CalendarViewKind` im Kern).
+        chosenMode ?? shotMode ?? Mode(rawValue: CalendarViewKind.restore(shotScene == nil ? storedMode : nil, regular: sizeClass == .regular).rawValue) ?? .agenda
     }
     /// Screenshots: Ansicht sofort (nicht erst nach dem Laden).
     private var shotMode: Mode? {
@@ -108,7 +109,7 @@ struct CalendarView: View {
         case "kalender-woche": .week
         case "kalender-tag", "kalender-platzhalter": .day
         case "kalender-3tage": .threeDays
-        case "kalender-monat": .month
+        case "kalender-monat", "kalender-monat-leer": .month
         case "kalender-liste": .agenda
         default: nil
         }
@@ -300,7 +301,7 @@ struct CalendarView: View {
             ToolbarItem(placement: .topBarLeading) { titleButton(font: .headline) }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 searchButton
-                Button { goToday() } label: { Image(systemName: "\(calendar.component(.day, from: .now)).square") }
+                Button { goToday() } label: { Image(systemName: "\(calendar.component(.day, from: CalendarClock.now)).square") }
                     .accessibilityLabel("Heute")
                     .accessibilityIdentifier("calendarToday")
                 modeMenu
@@ -376,7 +377,7 @@ struct CalendarView: View {
             .accessibilityIdentifier("calendarSearchButton")
     }
 
-    /// Ansicht wählen (Terminübersicht, Tag, 3 Tage, Woche, Monat), ohne Seitenleiste auch Kalender und Kategorien.
+    /// Ansicht wählen (Liste, Tag, 3 Tage, Woche, Monat), ohne Seitenleiste auch die Auswahl der Kalender.
     private var modeMenu: some View {
         Menu {
             Picker("Ansicht", selection: Binding(get: { mode }, set: { setMode($0) })) {
@@ -387,7 +388,7 @@ struct CalendarView: View {
             if !showsSidebar {
                 Divider()
                 Button { showsFilter = true } label: {
-                    Label("Kalender und Kategorien", systemImage: "line.3.horizontal.decrease.circle")
+                    Label("Kalender auswählen", systemImage: "checklist")
                 }
                 .accessibilityIdentifier("calendarFilterButton")
             }
@@ -451,7 +452,7 @@ struct CalendarView: View {
                 break
             }
         }
-        return calendar.isDate(day, equalTo: .now, toGranularity: .year)
+        return calendar.isDate(day, equalTo: CalendarClock.now, toGranularity: .year)
             ? day.formatted(.dateTime.month(.wide)) : day.formatted(.dateTime.month(.wide).year())
     }
 
@@ -557,24 +558,35 @@ struct CalendarView: View {
         return occurrence.canEdit && !entry.isBanner(calendar: calendar) && !entry.pending
     }
 
-    /// Monat: Raster mit farbigen Einträgen (folgt beim Wischen dem Finger), darunter die Termine des gewählten Tages.
+    /// Monat: Raster (folgt beim Wischen dem Finger), darunter die Termine des gewählten Tages. Am Telefon zeigt das Raster je
+    /// Tag farbige Balken (höchstens zwei, dann „+n“), auf dem iPad die Termine als Chips.
     private var monthView: some View {
         GeometryReader { geometry in
+            let compact = sizeClass != .regular
+            let marksHeight = CalendarMonthMarks.headerHeight + 6 * CalendarMonthMarks.rowHeight
             VStack(spacing: 0) {
                 CalendarPager(offset: pagerOffset, width: geometry.size.width) { offset in
                     let month = CalendarPaging.shift(focus, by: offset, calendar: calendar)
-                    CalendarMonthGrid(month: month, entries: entries, snapshot: snapshot, calendar: calendar,
-                                      selectedDay: offset == 0 ? selectedDay : nil) { entry in
-                        open(entry)
-                    } openDay: { day in
-                        withAnimation(.snappy) { selectedDay = day }
+                    if compact {
+                        CalendarMonthMarks(month: month, entries: entries, calendar: calendar,
+                                           selectedDay: offset == 0 ? selectedDay : nil) { day in
+                            withAnimation(.snappy) { selectedDay = day }
+                        }
+                    } else {
+                        CalendarMonthGrid(month: month, entries: entries, snapshot: snapshot, calendar: calendar,
+                                          selectedDay: offset == 0 ? selectedDay : nil) { entry in
+                            open(entry)
+                        } openDay: { day in
+                            withAnimation(.snappy) { selectedDay = day }
+                        }
                     }
                 }
                 .modifier(CalendarSwipePaging(offset: $pagerOffset, width: geometry.size.width) { direction in commitMove(direction) })
-                .frame(height: max(300, geometry.size.height * (sizeClass == .regular ? 0.72 : 0.6)))
+                .frame(height: compact ? min(marksHeight, max(240, geometry.size.height * 0.62)) : max(300, geometry.size.height * 0.72))
+                .clipped()
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 Divider()
-                CalendarDayAgenda(day: selectedDay, entries: entries.filter { $0.touches(day: selectedDay, calendar: calendar) },
+                CalendarDayAgenda(day: selectedDay, entries: CalendarPhone.dayList(entries, day: selectedDay, calendar: calendar),
                                   snapshot: snapshot, calendar: calendar) { entry in
                     open(entry)
                 } openDay: {
@@ -588,7 +600,7 @@ struct CalendarView: View {
     private func setMode(_ item: Mode) {
         withAnimation(.snappy) { chosenMode = item }
         if shotScene == nil { storedMode = item.rawValue }
-        if item == .month { selectedDay = calendar.isDate(focus, equalTo: .now, toGranularity: .month) ? calendar.startOfDay(for: .now) : focus }
+        if item == .month { selectedDay = calendar.isDate(focus, equalTo: CalendarClock.now, toGranularity: .month) ? calendar.startOfDay(for: CalendarClock.now) : focus }
         if item == .agenda { Task { await showInAgenda(focus) } }
     }
 
@@ -614,14 +626,14 @@ struct CalendarView: View {
         let day = calendar.startOfDay(for: next)
         focus = day
         if mode == .month {
-            selectedDay = calendar.isDate(day, equalTo: .now, toGranularity: .month) ? calendar.startOfDay(for: .now) : day
+            selectedDay = calendar.isDate(day, equalTo: CalendarClock.now, toGranularity: .month) ? calendar.startOfDay(for: CalendarClock.now) : day
         }
         if mode == .agenda { Task { await showInAgenda(day) } }
     }
 
     /// Heute: in jeder Ansicht zurück zu heute.
     private func goToday() {
-        let today = calendar.startOfDay(for: .now)
+        let today = calendar.startOfDay(for: CalendarClock.now)
         swipeEdge = focus > today ? .leading : .trailing
         pick(today)
     }
@@ -676,7 +688,7 @@ struct CalendarView: View {
     private func start() async {
         // Zurück aus einer Folgeseite: Stand und Position bleiben.
         guard agendaPages == nil else { return }
-        let today = calendar.startOfDay(for: .now)
+        let today = calendar.startOfDay(for: CalendarClock.now)
         let initial = CalendarPaging.initialPages(today: today, calendar: calendar)
         if agendaPages == nil, let first = initial.min(), let last = initial.max() { agendaPages = first ... last }
         agendaJump = CalendarAgendaJump(day: today)
@@ -722,14 +734,13 @@ struct CalendarView: View {
         refreshing -= 1
         loaded = true
         await rebuild()
-        await applyShotScene()
     }
 
     /// Übersicht: angrenzenden Monat laden und anhängen (höchstens zwei Jahre in jede Richtung).
     private func extendAgenda(by direction: Int) async {
         guard let range = agendaPages else { return }
         let page = CalendarPaging.shift(direction < 0 ? range.lowerBound : range.upperBound, by: direction, calendar: calendar)
-        let today = CalendarPaging.page(containing: .now, calendar: calendar)
+        let today = CalendarPaging.page(containing: CalendarClock.now, calendar: calendar)
         guard !loadingPages.contains(page), abs(calendar.dateComponents([.month], from: today, to: page).month ?? 0) <= 24 else { return }
         loadingPages.insert(page)
         await loadInstant([page])
@@ -766,7 +777,7 @@ struct CalendarView: View {
         let planned = plannedOffline
         let calendar = calendar
         let span = agendaPages.flatMap { CalendarPaging.span(of: [$0.lowerBound, $0.upperBound], calendar: calendar) }
-        let today = Date.now
+        let today = CalendarClock.now
         let result = await Task.detached(priority: .userInitiated) { () -> CalendarBuild in
             guard let merged = CalendarPaging.merge(all) else { return CalendarBuild() }
             var list = merged.entries(calendar: calendar)
@@ -792,6 +803,8 @@ struct CalendarView: View {
         entries = result.entries
         feedRows = result.rows
         markedDays = result.marked
+        // Screenshots: Zustand herstellen, sobald der erste Stand da ist (auch aus dem Speicher), nicht erst nach dem Laden.
+        if snapshot != nil { Task { await applyShotScene() } }
     }
 
     /// Ausstehende Änderungen senden (Termine und vorgemerkte Einsätze), dann neu laden.
@@ -985,6 +998,14 @@ struct CalendarView: View {
         case "kalender-tag": chosenMode = .day
         case "kalender-3tage": chosenMode = .threeDays
         case "kalender-monat": chosenMode = .month
+        case "kalender-monat-leer":
+            // Gewählter Tag ohne Termine (erster freier Tag ab übermorgen): leere Tagesliste unter dem Monat.
+            chosenMode = .month
+            let today = calendar.startOfDay(for: CalendarClock.now)
+            if let empty = (2 ..< 40).lazy.compactMap({ calendar.date(byAdding: .day, value: $0, to: today) })
+                .first(where: { day in calendar.isDate(day, equalTo: today, toGranularity: .month) && !entries.contains { $0.touches(day: day, calendar: calendar) } }) {
+                selectedDay = empty
+            }
         case "kalender-liste": chosenMode = .agenda
         case "kalender-filter", "kalender-menue":
             try? await Task.sleep(for: .milliseconds(400))
@@ -994,7 +1015,7 @@ struct CalendarView: View {
         case "kalender-suche":
             try? await Task.sleep(for: .milliseconds(400))
             showsSearch = true
-        case "kalender-termin":
+        case "kalender-termin", "kalender-detail":
             try? await Task.sleep(for: .milliseconds(400))
             if selected == nil { selected = entries.first { $0.occurrence?.myResponse != nil } ?? entries.first { !$0.allDay } }
         case "kalender-neu":
@@ -1093,6 +1114,13 @@ struct CalendarEditorRequest: Identifiable {
     let isNew: Bool
 }
 
+/// Uhrzeit des Kalenders (Jetzt-Linie, erste sichtbare Stunde, nächster freier Termin). Im Screenshot-Modus fest auf
+/// heute 09:41, damit die Aufnahmen unabhängig von der Uhrzeit des Testrechners gleich aussehen.
+enum CalendarClock {
+    nonisolated(unsafe) static var fixed: Date?
+    static var now: Date { fixed ?? .now }
+}
+
 /// Raster der Ansichten: Wochen beginnen am Montag.
 enum CalendarGrid {
     static let calendar: Calendar = {
@@ -1127,8 +1155,8 @@ enum CalendarGrid {
 
     /// Nächste volle Stunde (heute) bzw. 9 Uhr an einem anderen Tag.
     static func nextSlot(on day: Date, calendar: Calendar) -> Date {
-        if calendar.isDateInToday(day) {
-            let next = calendar.date(byAdding: .hour, value: 1, to: .now) ?? .now
+        if calendar.isDate(day, inSameDayAs: CalendarClock.now) {
+            let next = calendar.date(byAdding: .hour, value: 1, to: CalendarClock.now) ?? CalendarClock.now
             return calendar.date(bySetting: .minute, value: 0, of: next) ?? next
         }
         return calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day

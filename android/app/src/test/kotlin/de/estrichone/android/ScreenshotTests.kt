@@ -948,8 +948,8 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun dispositionFreigabe() = main("dispo-freigabe", Tab.More, listOf(Route.Dispatch(scene = "freigabe")))
 
-    // Kalender: Telefon startet in der fortlaufenden Terminübersicht (heute oben, leere Tage zusammengefasst), Tablet in der
-    // Woche mit Seitenleiste (kleiner Monat, Kalender); Monat mit Tagesliste darunter, Kalender und Kategorien, Termin mit
+    // Kalender: Telefon startet in der Liste (heute oben, Uhrzeit links, leere Tage zusammengefasst), Tablet in der
+    // Woche mit Seitenleiste (kleiner Monat, Kalender); Monat mit Markierungen und Tagesliste darunter, Kalenderauswahl, Termin mit
     // Einladung, kurzes Anlegen; dazu Tag und 3 Tage mit überlappenden Terminen, aufgeklappte Monatsübersicht, Menü und Suche.
 
     @Test
@@ -969,6 +969,14 @@ abstract class ScreenshotBase(private val device: String, private val appearance
 
     @Test
     fun kalenderNeu() = main("kalender-neu", Tab.More, listOf(Route.Calendar("kalender-neu")))
+
+    // Termin als Blatt: Zeit, Ort mit Route, Teilnehmer, Notiz, Antwort; Bearbeiten und Löschen.
+    @Test
+    fun kalenderDetail() = main("kalender-detail", Tab.More, listOf(Route.Calendar("kalender-detail")))
+
+    // Monat mit einem gewählten Tag ohne Termine (leere Tagesliste unter dem Raster).
+    @Test
+    fun kalenderMonatLeer() = main("kalender-monat-leer", Tab.More, listOf(Route.Calendar("kalender-monat-leer")))
 
     @Test
     fun kalenderListe() = main("kalender-liste", Tab.More, listOf(Route.Calendar("kalender-liste")))

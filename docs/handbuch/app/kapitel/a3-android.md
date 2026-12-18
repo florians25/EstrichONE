@@ -32,7 +32,7 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
 
 **Aufbau der Bauakte.** Von oben nach unten:
 
-1. **Kopf**: Nummer, Bauvorhaben, Status (antippen ändert ihn) und Adresse, darunter die Aktionsleiste **Route**,
+1. **Kopf**: links die Nummer, rechts in derselben Zeile der Status (antippen ändert ihn), darunter Bauvorhaben und Adresse, darunter die Aktionsleiste **Route**,
    **Anrufen** (bei mehreren Kontakten mit Auswahl: Ansprechpartner vor Ort, Kunde, Bauleiter und weitere Beteiligte),
    **Chat** der Baustelle, für Planer **Einplanen** und **Teams**, wenn die Bauakte mit Microsoft Teams verknüpft ist.
    Neben der Adresse öffnet der Stift **Baustellenadresse** (Straße, PLZ und Ort, mit dem Recht **Bauakten bearbeiten**);
@@ -42,21 +42,22 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
    nur mit den Wichtigsten Angaben, ein Tipp auf eine Zeile ändert genau diese Angabe.
 3. **Standort**: Herkunft des Standorts, Antippen zeigt ihn in der Karten-App; Hinweise und **Standort aus Adresse
    übernehmen** wie unter iOS.
-4. **Baustellenbedingungen** als Hinweisblock mit Punkten: **Hinweise und Zugang**, Zugang zum Gebäude, Anlieferung,
-   Mischplatz (mit Fotos), Wasser, Strom und Restsand. **Bearbeiten** fragt, welcher Teil geändert wird.
-5. **Bemerkungen**; **Bearbeiten** öffnet ein Blatt nur mit den Bemerkungen.
-6. **Fotos und Videos**: die neuesten Aufnahmen als Leiste, **Alle anzeigen** und **Foto aufnehmen**.
-7. **Hinweise**: weitere mehrzeilige Felder, **angeheftete Notizen**, **Noch zu tun** aus dem letzten Tagesbericht, bei
+4. **Hinweise und Zugang** als eigener, farbig hinterlegter Hinweisblock mit Punkten; **Bearbeiten** öffnet nur dieses Feld.
+5. **Baustellenbedingungen** als eigene, ruhige Karte (Bezeichnung links, Wert rechts): Zugang zum Gebäude, Anlieferung,
+   Mischplatz (mit Fotos), Wasser, Strom und Restsand; **Bearbeiten** öffnet nur die Baustellenbedingungen.
+6. **Bemerkungen**; **Bearbeiten** öffnet ein Blatt nur mit den Bemerkungen.
+7. **Fotos und Videos**: die neuesten Aufnahmen als Leiste, **Alle anzeigen** und **Foto aufnehmen**.
+8. **Hinweise**: weitere mehrzeilige Felder, **angeheftete Notizen**, **Noch zu tun** aus dem letzten Tagesbericht, bei
    Bedarf der Hinweis auf eine fehlende Erstbegehung.
-8. **Kontakte**: eingeklappt eine Zeile mit allen Namen, aufgeklappt je Kontakt Rolle, Telefonnummer und Anruf.
-9. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit, Kolonne mit Besetzung, Fahrzeuge.
+9. **Kontakte**: eingeklappt eine Zeile mit allen Namen, aufgeklappt je Kontakt Rolle, Telefonnummer und Anruf.
+10. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit, Kolonne mit Besetzung, Fahrzeuge.
    Planer sehen den nächsten Einsatz jeder Kolonne und darunter **Einplanen** und **Verschieben**.
-10. **Offene Aufgaben und Mängel**, Mängel zuerst; der Kreis hakt einen Punkt ab.
-11. **Dokumente und Bereiche**: Dokumente, Bautagebuch, Notizen, Protokolle, Erstbegehung und Räume mit Anzahl.
-12. **Verlauf** (neueste Einträge im Bautagebuch).
+11. **Offene Aufgaben und Mängel**, Mängel zuerst; der Kreis hakt einen Punkt ab.
+12. **Dokumente und Bereiche**: Dokumente, Bautagebuch, Notizen, Protokolle, Erstbegehung und Räume mit Anzahl.
+13. **Verlauf** (neueste Einträge im Bautagebuch).
 
-Abschnitte ohne Inhalt entfallen; fehlende Bemerkungen oder Baustellenbedingungen erfassen Sie über **⋮** mit
-**Bemerkungen hinzufügen** bzw. **Baustellenbedingungen erfassen**.
+Abschnitte ohne Inhalt entfallen; fehlende Bemerkungen, Hinweise und Zugang oder Baustellenbedingungen erfassen Sie über
+**⋮** mit **Bemerkungen hinzufügen**, **Hinweise und Zugang erfassen** bzw. **Baustellenbedingungen erfassen**.
 
 Einen eigenen Abschnitt zum Ablauf gibt es nicht mehr. Erstbegehung, CM-Messung und Abnahme erfassen Sie über
 **Erfassen** unten rechts oder unter **Dokumente und Bereiche**.

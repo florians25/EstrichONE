@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Map
@@ -109,11 +110,11 @@ fun rememberOnSitePreference(session: Session): Pair<Boolean, (Boolean) -> Unit>
 }
 
 /**
- * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): im Kopf der Status als farbiges Kennzeichen (Antippen
- * öffnet den Statuswechsel, falls berechtigt), darunter große Schnellaktionen „Route starten“, „Ansprechpartner anrufen“
- * (bei mehreren mit Auswahl) und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon); Erfassen über den Knopf
- * „Erfassen“ unten. Darunter „Zur Information“ (nur lesen; oben Kenndaten und Standort, darunter Baustellenbedingungen und
- * Bemerkungen, danach Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“
+ * Tablet-Ansicht „Bauakte vor Ort“ (Querformat, breite Fenster): im Kopf oben rechts der Status als farbiges Kennzeichen vor
+ * „Alle Details“ (Antippen öffnet den Statuswechsel, falls berechtigt), darunter große Schnellaktionen „Route starten“,
+ * „Ansprechpartner anrufen“ (bei mehreren mit Auswahl) und „Tagesbericht“ (dasselbe einfache Formular wie auf dem Telefon);
+ * Erfassen über den Knopf „Erfassen“ unten. Darunter „Zur Information“ (nur lesen; links Kenndaten, Hinweise und Zugang sowie
+ * Baustellenbedingungen, rechts Standort, Bemerkungen, Ansprechpartner und weitere Hinweise), rechts daneben oben „Fotos und Videos“ als Vorschauleiste und „Zur Bearbeitung“
  * (nur Aufgaben und Mängel), unter der Information „Zusätzlich erfasst“ (nur wenn heute etwas dazukam). Große Trefferflächen für die Bedienung mit Handschuhen. Alles aus der lokalen Ablage (offline),
  * Erfasstes über die bestehende Übertragung. Zusammenstellung und Reihenfolge: [OnSiteBoard] (Kern, getestet). Die
  * vollständige Bauakte über „Alle Details“.
@@ -254,24 +255,25 @@ fun BauakteOnSite(b: Bauakte, session: Session, viewOnly: Boolean, padding: Padd
 @Composable
 private fun OnSiteHeader(b: Bauakte, session: Session, canChangeStatus: Boolean, onAllDetails: () -> Unit) {
     var statusMenu by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Links Nummer und Bauvorhaben, oben rechts der Status vor „Alle Details“.
+    Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.numberText, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-                Spacer(Modifier.width(Space.s))
-                // Status als farbiges Kennzeichen neben der Nummer; Antippen öffnet den Statuswechsel (nur mit Berechtigung).
-                Box {
-                    PhaseChip(b.phase, Modifier.clip(RoundedCornerShape(8.dp))
-                        .clickable(enabled = canChangeStatus, onClickLabel = "Status ändern") { statusMenu = true }
-                        .heightIn(min = 48.dp)
-                        .testTag("onSiteStatusBadge"),
-                        dropDown = canChangeStatus)
-                    PhaseMenu(statusMenu, { statusMenu = false }, b, session)
-                }
-            }
+            Text(b.numberText, style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
             Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         }
-        OutlinedButton(onClick = onAllDetails, modifier = Modifier.heightIn(min = 48.dp).testTag("onSiteAllDetails")) { Text("Alle Details") }
+        Spacer(Modifier.width(Space.m))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+            // Status als farbiges Kennzeichen; Antippen öffnet den Statuswechsel (nur mit Berechtigung).
+            Box {
+                PhaseChip(b.phase, Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = canChangeStatus, onClickLabel = "Status ändern") { statusMenu = true }
+                    .heightIn(min = 48.dp)
+                    .testTag("onSiteStatusBadge"),
+                    dropDown = canChangeStatus)
+                PhaseMenu(statusMenu, { statusMenu = false }, b, session)
+            }
+            OutlinedButton(onClick = onAllDetails, modifier = Modifier.heightIn(min = 48.dp).testTag("onSiteAllDetails")) { Text("Alle Details") }
+        }
     }
 }
 
@@ -342,7 +344,8 @@ private fun InfoCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /**
- * Spalte „Zur Information“ (nur lesen): Kenndaten, Standort, Baustellenbedingungen als Hinweisblock, Bemerkungen, Ansprechpartner
+ * Spalte „Zur Information“ (nur lesen): Kenndaten, Standort, Hinweise und Zugang als Hinweisblock, Baustellenbedingungen als
+ * ruhige Karte (Bezeichnung links, Wert rechts), Bemerkungen, Ansprechpartner
  * mit Anrufen, weitere Hinweise, Einsatz, Noch zu tun.
  */
 @Composable
@@ -354,7 +357,8 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
     val dispo = jobs.mapNotNull { it.notes?.trim()?.ifBlank { null } }.distinct()
     val openTasks = remember(diary) { DiaryJournal.latestOpenTasks(diary) }
     val lists = remember(b.id) { session.service.valueLists() }
-    val conditions = OnSiteBoard.conditionPoints(b.siteNotesAndAccess, de.estrichone.core.SiteConditionLines.lines(b.project, lists))
+    val siteNotes = remember(b.siteNotesAndAccess) { OnSiteBoard.siteNotePoints(b.siteNotesAndAccess) }
+    val conditions = OnSiteBoard.conditionPoints(de.estrichone.core.SiteConditionLines.lines(b.project, lists), b.siteNotesAndAccess)
     val remarks = b.description?.trim()?.ifBlank { null }
     val blocks = OnSiteBoard.infoBlocks(
         hasSiteContact = b.siteContactName != null || b.siteContactPhone != null || customerName != null,
@@ -362,6 +366,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
         hasKeyFacts = facts.isNotEmpty(),
         hasToday = jobs.isNotEmpty(),
         hasOpenTasks = openTasks != null,
+        hasSiteNotes = siteNotes.isNotEmpty(),
         hasConditions = conditions.isNotEmpty(),
         hasRemarks = remarks != null,
     )
@@ -382,8 +387,32 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                         }
                     }
                 }
-                OnSiteBoard.InfoBlock.Conditions -> ConditionPointsBlock(conditions, Modifier.padding(bottom = Space.m).testTag("onSiteConditions"),
-                    title = "Baustellenbedingungen")
+                OnSiteBoard.InfoBlock.SiteNotes -> ConditionPointsBlock(siteNotes, Modifier.padding(bottom = Space.m).testTag("onSiteSiteNotes"),
+                    title = de.estrichone.core.FreeText.SITE_NOTES_LABEL)
+                // Ruhige Karte wie die Kenndaten: Bezeichnung links, Wert rechts; bei großer Schrift untereinander.
+                OnSiteBoard.InfoBlock.Conditions -> Box(Modifier.testTag("onSiteConditions")) {
+                    InfoCard {
+                        BlockTitle("Baustellenbedingungen", Icons.Outlined.Info)
+                        conditions.forEach { point ->
+                            val color = if (point.missing) tones.textTertiary else Color.Unspecified
+                            val weight = if (point.missing) FontWeight.Normal else FontWeight.SemiBold
+                            if (largeText) {
+                                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                                    Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
+                                    Text(point.text, style = MaterialTheme.typography.bodyLarge, fontWeight = weight, color = color)
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
+                                    Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
+                                        modifier = Modifier.weight(0.38f))
+                                    Spacer(Modifier.width(Space.m))
+                                    Text(point.text, style = MaterialTheme.typography.bodyLarge, fontWeight = weight, color = color,
+                                        modifier = Modifier.weight(0.62f))
+                                }
+                            }
+                        }
+                    }
+                }
                 OnSiteBoard.InfoBlock.Remarks -> remarks?.let { text ->
                     Box(Modifier.testTag("onSiteRemarks")) {
                         InfoCard {
@@ -447,7 +476,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
     Column(Modifier.testTag("onSiteInfo")) {
         ColumnTitle("Zur Information")
         if (split) {
-            // Breit: oben Kenndaten (links) und Standort (rechts), darunter Baustellenbedingungen (links) und Bemerkungen (rechts).
+            // Breit: links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts Standort, Bemerkungen und der Rest.
             val (place, site) = OnSiteBoard.infoColumns(blocks)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.l), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) { place.forEach { render(it) } }

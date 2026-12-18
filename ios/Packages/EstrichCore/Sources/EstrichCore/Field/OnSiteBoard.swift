@@ -1,8 +1,9 @@
 import Foundation
 
 /// Tablet-Ansicht „Bauakte vor Ort“: Schnellaktionen oben (Route starten, Ansprechpartner anrufen, Tagesbericht), die Spalten „Zur Information“
-/// (zuerst Kenndaten, Standort, Baustellenbedingungen und Bemerkungen), „Fotos und Videos“ als Vorschauleiste über „Zur Bearbeitung“ (nur echte
-/// Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Die Telefonansicht der Bauakte nutzt dieselben Punkte der Baustellenbedingungen. Hier steht nur die Zusammenstellung;
+/// (zuerst Kenndaten, Standort, Hinweise und Zugang, Baustellenbedingungen und Bemerkungen), „Fotos und Videos“ als Vorschauleiste über
+/// „Zur Bearbeitung“ (nur echte Aufgaben und Mängel) sowie „Zusätzlich erfasst“. Die Telefonansicht der Bauakte nutzt dieselben Punkte für
+/// „Hinweise und Zugang“ und dieselben Zeilen der Baustellenbedingungen. Hier steht nur die Zusammenstellung;
 /// die Oberfläche öffnet dieselben Formulare und dasselbe Menü „Erfassen“ wie auf dem Telefon.
 /// Gleiche Regeln in Kotlin (`de.estrichone.core.OnSiteBoard`).
 public enum OnSiteBoard {
@@ -138,17 +139,18 @@ public enum OnSiteBoard {
     // MARK: Zur Information
 
     public enum InfoBlock: String, CaseIterable, Sendable {
-        case keyFacts, address, conditions, remarks, siteContact, hints, today, openTasks
+        case keyFacts, address, siteNotes, conditions, remarks, siteContact, hints, today, openTasks
     }
 
     /// Blöcke der Spalte „Zur Information“ in fester Reihenfolge: zuerst die Kenndaten, dann der Standort (steht immer da,
-    /// sonst „Adresse fehlt“), die Baustellenbedingungen und die Bemerkungen, danach Ansprechpartner, weitere Hinweise,
-    /// heutiger Einsatz und Noch zu tun. Leere Blöcke entfallen.
+    /// sonst „Adresse fehlt“), Hinweise und Zugang, die Baustellenbedingungen und die Bemerkungen, danach Ansprechpartner,
+    /// weitere Hinweise, heutiger Einsatz und Noch zu tun. Leere Blöcke entfallen.
     public static func infoBlocks(hasSiteContact: Bool, hasHints: Bool, hasKeyFacts: Bool, hasToday: Bool, hasOpenTasks: Bool,
-                                  hasConditions: Bool = false, hasRemarks: Bool = false) -> [InfoBlock] {
+                                  hasSiteNotes: Bool = false, hasConditions: Bool = false, hasRemarks: Bool = false) -> [InfoBlock] {
         var list: [InfoBlock] = []
         if hasKeyFacts { list.append(.keyFacts) }
         list.append(.address)
+        if hasSiteNotes { list.append(.siteNotes) }
         if hasConditions { list.append(.conditions) }
         if hasRemarks { list.append(.remarks) }
         if hasSiteContact { list.append(.siteContact) }
@@ -159,16 +161,16 @@ public enum OnSiteBoard {
     }
 
     /// Breite Darstellung: „Zur Information“ in zwei Spalten, damit alles Wichtige ohne Blättern zu sehen ist. Zeilenweise
-    /// gelesen: oben Kenndaten (links) und Standort (rechts), darunter Baustellenbedingungen (links) und Bemerkungen (rechts),
-    /// rechts danach Ansprechpartner, weitere Hinweise, heutiger Einsatz und Noch zu tun.
+    /// gelesen: links Kenndaten, Hinweise und Zugang sowie Baustellenbedingungen, rechts Standort, Bemerkungen, Ansprechpartner,
+    /// weitere Hinweise, heutiger Einsatz und Noch zu tun.
     public static func infoColumns(_ blocks: [InfoBlock]) -> (place: [InfoBlock], site: [InfoBlock]) {
-        let left: Set<InfoBlock> = [.keyFacts, .conditions]
+        let left: Set<InfoBlock> = [.keyFacts, .siteNotes, .conditions]
         return (blocks.filter { left.contains($0) }, blocks.filter { !left.contains($0) })
     }
 
-    // MARK: Baustellenbedingungen
+    // MARK: Hinweise und Zugang, Baustellenbedingungen
 
-    /// Punkt im Hinweisblock „Baustellenbedingungen“: aus „Hinweise und Zugang“ ohne Bezeichnung, sonst mit Bezeichnung
+    /// Punkt im Block „Hinweise und Zugang“ (ohne Bezeichnung) oder Zeile der Baustellenbedingungen mit Bezeichnung
     /// („Wasser vor Ort“: „Ja, Außenhahn an der Garage“).
     public struct ConditionPoint: Equatable, Sendable, Identifiable {
         public let id: String
@@ -185,18 +187,23 @@ public enum OnSiteBoard {
         }
     }
 
-    /// Baustellenbedingungen als ein gut lesbarer Hinweisblock (Telefon und Tablet): zuerst „Hinweise und Zugang“ Punkt für
-    /// Punkt, danach Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom und Restsand. Nichts doppelt.
-    public static func conditionPoints(siteNotes: String?, lines: [SiteCondition]) -> [ConditionPoint] {
+    /// „Hinweise und Zugang“ als eigener Hinweisblock (Warnfarbe, Punkt für Punkt). Gleiche Punkte nur einmal.
+    public static func siteNotePoints(_ siteNotes: String?) -> [ConditionPoint] {
         var seen = Set<String>()
         var list: [ConditionPoint] = []
         for (index, point) in FreeText.points(siteNotes).enumerated() where seen.insert(point.lowercased()).inserted {
             list.append(ConditionPoint(id: "note-\(index)", label: nil, text: point))
         }
-        for line in lines {
-            list.append(ConditionPoint(id: line.key.rawValue, label: line.label, text: line.value, missing: line.value == SiteConditions.notRecorded))
-        }
         return list
+    }
+
+    /// Baustellenbedingungen als eigene, ruhige Karte (Bezeichnung links, Wert rechts): Zugang zum Gebäude, Anlieferung,
+    /// Mischplatz, Wasser, Strom und Restsand. Was wörtlich schon unter „Hinweise und Zugang“ steht, entfällt hier.
+    public static func conditionPoints(lines: [SiteCondition], siteNotes: String? = nil) -> [ConditionPoint] {
+        let notes = Set(siteNotePoints(siteNotes).map { $0.text.lowercased() })
+        return lines.filter { !notes.contains($0.value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) }.map { line in
+            ConditionPoint(id: line.key.rawValue, label: line.label, text: line.value, missing: line.value == SiteConditions.notRecorded)
+        }
     }
 
     // MARK: Zusätzlich erfasst

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +67,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -849,9 +851,8 @@ internal fun HintPoints(title: String, text: String?, icon: androidx.compose.ui.
 }
 
 /**
- * Baustellenbedingungen als Hinweisblock mit Punkten (Telefon und Tablet, [de.estrichone.core.OnSiteBoard.conditionPoints]):
- * Hinweise und Zugang ohne Bezeichnung, die Angaben mit Bezeichnung („Wasser vor Ort: Ja, Außenhahn“), „Nicht erfasst“
- * zurückhaltend. Gleich wie `ConditionPointsBlock` auf iOS.
+ * „Hinweise und Zugang“ als Hinweisblock in Warnfarbe mit Punkten (Telefon und Tablet, [de.estrichone.core.OnSiteBoard.siteNotePoints]).
+ * Punkte mit Bezeichnung zeigen sie fett vorweg, „Nicht erfasst“ zurückhaltend. Gleich wie `ConditionPointsBlock` auf iOS.
  */
 @Composable
 internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.ConditionPoint>, modifier: Modifier = Modifier, title: String? = null) {
@@ -859,7 +860,7 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
     val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
     val muted = tones.textTertiary
-    Column(modifier.fillMaxWidth().background(tones.warningSoft, RoundedCornerShape(16.dp)).padding(16.dp).testTag("conditionPoints"),
+    Column(modifier.fillMaxWidth().background(tones.warningSoft, RoundedCornerShape(16.dp)).padding(16.dp).testTag("siteNotePoints"),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { heading() }) {
@@ -889,6 +890,69 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
                 Box(Modifier.padding(top = 9.dp, end = 12.dp).size(6.dp).background(tones.warning, CircleShape))
                 Text(line, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             }
+        }
+    }
+}
+
+/**
+ * Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als ruhige Karte:
+ * Bezeichnung links, Wert rechts, bei sehr großer Schrift untereinander; „Nicht erfasst“ zurückhaltend
+ * ([de.estrichone.core.OnSiteBoard.conditionPoints]). Gleich wie `SiteConditionRow` auf iOS.
+ */
+@Composable
+internal fun SiteConditionRows(
+    points: List<de.estrichone.core.OnSiteBoard.ConditionPoint>,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    showsFooter: Boolean = false,
+    footer: @Composable () -> Unit = {},
+) {
+    if (points.isEmpty() && !showsFooter) return
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
+    SectionCard(modifier.testTag("siteConditionRows")) {
+        if (title != null) {
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
+            }
+        }
+        points.forEachIndexed { index, point ->
+            if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = tones.separator)
+            val value = remember(point, linkStyle) {
+                androidx.compose.ui.text.buildAnnotatedString {
+                    de.estrichone.core.FreeText.segments(point.text).forEach { part ->
+                        val target = part.target
+                        if (target == null || point.missing) append(part.text)
+                        else withLink(androidx.compose.ui.text.LinkAnnotation.Url(target, linkStyle)) { append(part.text) }
+                    }
+                }
+            }
+            val valueText: @Composable (Modifier) -> Unit = { m ->
+                Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = if (point.missing) FontWeight.Normal else FontWeight.SemiBold,
+                    color = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = m)
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+                .semantics(mergeDescendants = true) {}.testTag("conditionPoint-${point.id}"), verticalAlignment = Alignment.Top) {
+                if (large) {
+                    Column(Modifier.weight(1f)) {
+                        Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
+                        valueText(Modifier)
+                    }
+                } else {
+                    Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
+                        modifier = Modifier.weight(0.42f).padding(top = 2.dp))
+                    Spacer(Modifier.width(12.dp))
+                    valueText(Modifier.weight(0.58f))
+                }
+            }
+        }
+        if (showsFooter) {
+            if (points.isNotEmpty()) HorizontalDivider(Modifier.padding(start = 16.dp), color = tones.separator)
+            Box(Modifier.padding(16.dp)) { footer() }
         }
     }
 }

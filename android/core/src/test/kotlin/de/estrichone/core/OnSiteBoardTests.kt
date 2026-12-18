@@ -64,34 +64,46 @@ class OnSiteBoardTests {
     }
 
     @Test
-    @DisplayName("Spalte Zur Information: Kenndaten, Standort, Baustellenbedingungen und Bemerkungen zuerst, Aufteilung in zwei Spalten")
+    @DisplayName("Spalte Zur Information: Kenndaten, Standort, Hinweise und Zugang, Baustellenbedingungen und Bemerkungen zuerst, zwei Spalten")
     fun columns() {
         assertEquals(listOf(OnSiteBoard.InfoBlock.Address), OnSiteBoard.infoBlocks(false, false, false, false, false))
-        val all = OnSiteBoard.infoBlocks(true, true, true, true, true, hasConditions = true, hasRemarks = true)
+        val all = OnSiteBoard.infoBlocks(true, true, true, true, true, hasSiteNotes = true, hasConditions = true, hasRemarks = true)
         assertEquals(
-            listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.Conditions, OnSiteBoard.InfoBlock.Remarks,
-                OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints, OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks), all)
+            listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.SiteNotes, OnSiteBoard.InfoBlock.Conditions,
+                OnSiteBoard.InfoBlock.Remarks, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints, OnSiteBoard.InfoBlock.Today,
+                OnSiteBoard.InfoBlock.OpenTasks), all)
         val (place, site) = OnSiteBoard.infoColumns(all)
-        assertEquals(listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.Conditions), place)
+        assertEquals(listOf(OnSiteBoard.InfoBlock.KeyFacts, OnSiteBoard.InfoBlock.SiteNotes, OnSiteBoard.InfoBlock.Conditions), place)
         assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.Remarks, OnSiteBoard.InfoBlock.SiteContact, OnSiteBoard.InfoBlock.Hints,
             OnSiteBoard.InfoBlock.Today, OnSiteBoard.InfoBlock.OpenTasks), site)
         assertTrue(OnSiteBoard.infoColumns(listOf(OnSiteBoard.InfoBlock.Address)).first.isEmpty())
-        // Leere Bemerkungen entfallen, die Bedingungen bleiben direkt unter dem Standort.
+        // Leere Blöcke entfallen; Hinweise und Zugang stehen vor den Baustellenbedingungen.
         assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.Conditions, OnSiteBoard.InfoBlock.SiteContact),
             OnSiteBoard.infoBlocks(true, false, false, false, false, hasConditions = true))
+        assertEquals(listOf(OnSiteBoard.InfoBlock.Address, OnSiteBoard.InfoBlock.SiteNotes),
+            OnSiteBoard.infoBlocks(false, false, false, false, false, hasSiteNotes = true))
     }
 
     @Test
-    @DisplayName("Baustellenbedingungen als Punkte: Hinweise und Zugang zuerst, dann die Angaben mit Bezeichnung, nichts doppelt")
+    @DisplayName("Hinweise und Zugang getrennt von den Baustellenbedingungen, nichts doppelt")
     fun conditionPoints() {
+        val notes = "- Schlüssel beim Nachbarn\n\nSchlüssel beim Nachbarn\n• Pumpe vor der Garage"
+        val notePoints = OnSiteBoard.siteNotePoints(notes)
+        assertEquals(listOf("Schlüssel beim Nachbarn", "Pumpe vor der Garage"), notePoints.map { it.text })
+        assertTrue(notePoints.all { it.label == null && !it.missing })
+        assertTrue(OnSiteBoard.siteNotePoints(null).isEmpty())
+
         val lines = listOf(SiteCondition("buildingAccess", "Zugang zum Gebäude", "Über den Hof"),
+            SiteCondition("delivery", "Anlieferung", "Pumpe vor der Garage"),
             SiteCondition("water", "Wasser vor Ort", SiteConditionLines.NOT_RECORDED))
-        val points = OnSiteBoard.conditionPoints("- Schlüssel beim Nachbarn\n\nSchlüssel beim Nachbarn\n• Pumpe vor der Garage", lines)
-        assertEquals(listOf("Schlüssel beim Nachbarn", "Pumpe vor der Garage", "Über den Hof", "Nicht erfasst"), points.map { it.text })
-        assertEquals(listOf(null, null, "Zugang zum Gebäude", "Wasser vor Ort"), points.map { it.label })
-        assertEquals(listOf(false, false, false, true), points.map { it.missing })
-        assertEquals(points.size, points.map { it.id }.toSet().size)
-        assertTrue(OnSiteBoard.conditionPoints(null, emptyList()).isEmpty())
+        val points = OnSiteBoard.conditionPoints(lines, notes)
+        // Die Anlieferung steht wörtlich schon unter Hinweise und Zugang und entfällt hier.
+        assertEquals(listOf("Über den Hof", "Nicht erfasst"), points.map { it.text })
+        assertEquals(listOf("Zugang zum Gebäude", "Wasser vor Ort"), points.map { it.label })
+        assertEquals(listOf(false, true), points.map { it.missing })
+        assertEquals(3, OnSiteBoard.conditionPoints(lines).size)
+        assertEquals(notePoints.size + points.size, (notePoints + points).map { it.id }.toSet().size)
+        assertTrue(OnSiteBoard.conditionPoints(emptyList()).isEmpty())
     }
 
     @Test

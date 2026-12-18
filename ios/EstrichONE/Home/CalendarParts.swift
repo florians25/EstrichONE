@@ -125,7 +125,7 @@ struct CalendarLoadingBar: View {
 
 // MARK: Termine eines Tages (Monatsansicht)
 
-/// Unter dem Monatsraster: Termine des gewählten Tages als Karten, „Tag öffnen“ wechselt in die Tagesansicht.
+/// Unter dem Monatsraster: Termine des gewählten Tages als Liste, „Tag öffnen“ wechselt in die Tagesansicht.
 struct CalendarDayAgenda: View {
     let day: Date
     let entries: [CalendarEntry]
@@ -154,20 +154,8 @@ struct CalendarDayAgenda: View {
                         .accessibilityIdentifier("calendarOpenDay")
                 }
                 .padding(.bottom, Space.xs)
-                if entries.isEmpty {
-                    Text("Keine Termine")
-                        .font(Typo.subhead)
-                        .foregroundStyle(Theme.textTertiary)
-                        .padding(.vertical, Space.s)
-                }
-                ForEach(CalendarDayLayout.sortedForDay(entries)) { entry in
-                    Button { select(entry) } label: {
-                        CalendarAgendaCard(entry: entry, day: day, calendar: calendar,
-                                           isPrivate: entry.occurrence.map { privateCalendars.contains($0.calendarId) } ?? false)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("calendarAgendaRow")
-                }
+                CalendarAgendaDayCard(day: day, entries: CalendarDayLayout.sortedForDay(entries), privateCalendars: privateCalendars,
+                                      calendar: calendar, select: select, emptyText: "Keine Termine")
             }
             .padding(.horizontal, Space.l)
             .padding(.top, Space.m)
@@ -189,6 +177,9 @@ struct CalendarQuickCreateView: View {
     let moreOptions: (CalendarEventDraft) -> Void
     @Binding var draft: CalendarEventDraft
     @State private var error: String?
+    @State private var picksBauakte = false
+    /// Gewählte Bauakte (Nummer und Bauvorhaben) für die Anzeige im Formular.
+    @State private var bauakteText: String?
     @FocusState private var titleFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.shotScene) private var shotScene
@@ -242,6 +233,32 @@ struct CalendarQuickCreateView: View {
                     .accessibilityIdentifier("calendarQuickCalendar")
                 }
             }
+            Section {
+                TextField("Ort", text: $draft.location)
+                    .textContentType(.fullStreetAddress)
+                    .accessibilityIdentifier("calendarQuickLocation")
+                HStack {
+                    Button { picksBauakte = true } label: {
+                        Label(bauakteText ?? "Bauakte verknüpfen", systemImage: "folder")
+                            .foregroundStyle(bauakteText == nil ? Theme.accent : Theme.textPrimary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    if bauakteText != nil {
+                        Button {
+                            draft.bauakteId = nil
+                            bauakteText = nil
+                        } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary) }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Bauakte entfernen")
+                    }
+                }
+                .accessibilityIdentifier("calendarQuickBauakte")
+            } footer: {
+                Text("Optional. Mit Bauakte steht der Termin auch dort.")
+            }
             if let error {
                 Section { Text(error).foregroundStyle(Theme.danger) }
             }
@@ -251,7 +268,7 @@ struct CalendarQuickCreateView: View {
                 }
                 .accessibilityIdentifier("calendarQuickMore")
             } footer: {
-                Text("Ort, Erinnerung, Wiederholung, Teilnehmer und Kategorie")
+                Text("Erinnerung, Wiederholung, Teilnehmer, Kategorie und Notizen")
             }
         }
         .navigationTitle("Neuer Termin")
@@ -262,6 +279,16 @@ struct CalendarQuickCreateView: View {
                 Button("Sichern", action: submit)
                     .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("calendarQuickSave")
+            }
+        }
+        .sheet(isPresented: $picksBauakte) {
+            BauakteQuickPicker(title: "Bauakte verknüpfen", todayIds: []) { bauakte in
+                if let bauakte {
+                    draft.bauakteId = bauakte.id
+                    bauakteText = [bauakte.number, bauakte.title].compactMap { $0 }.joined(separator: " ")
+                    if draft.location.trimmingCharacters(in: .whitespaces).isEmpty, let address = bauakte.addressLine { draft.location = address }
+                }
+                picksBauakte = false
             }
         }
         .onAppear {

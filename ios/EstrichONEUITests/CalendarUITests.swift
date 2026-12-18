@@ -32,7 +32,7 @@ final class CalendarUITests: XCTestCase {
         return app
     }
 
-    /// Ansicht über das Menü wählen (Terminübersicht, Tag, 3 Tage, Woche, Monat).
+    /// Ansicht über das Menü wählen (Liste, Tag, 3 Tage, Woche, Monat).
     @MainActor
     private func choose(_ mode: String, in app: XCUIApplication) {
         app.tap("calendarModeMenu")
@@ -54,7 +54,7 @@ final class CalendarUITests: XCTestCase {
     @MainActor
     func testOpensAtTodayInAgenda() {
         let app = launchCalendar()
-        choose("Terminübersicht", in: app)
+        choose("Liste", in: app)
         XCTAssertTrue(app.element("calendarTodayRow").waitForExistence(timeout: 15), app.debugDescription)
         // „Heute“ springt zurück, auch nach dem Blättern in der Übersicht.
         app.element("calendarAgendaList").swipeUp()
