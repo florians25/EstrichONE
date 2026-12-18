@@ -110,7 +110,7 @@ nach unten:
    der Kartendienst die Adresse nicht findet oder gerade nicht erreichbar ist.
 4. **Hinweise und Zugang**: ein eigener, farbig hinterlegter Hinweisblock mit Punkten (Zufahrt, Schlüssel,
    Pumpenstandort, Behinderungen). **Bearbeiten** öffnet nur dieses Feld.
-5. **Baustellenbedingungen**: eine eigene, ruhige Karte mit Bezeichnung links und Wert rechts: **Zugang zum Gebäude**,
+5. **Baustellenbedingungen**: eine eigene, ruhige Karte, je Zeile die Bezeichnung über der Angabe: **Zugang zum Gebäude**,
    **Anlieferung** (Sattelzug), **Mischplatz**, **Wasser vor Ort** und **Strom vor Ort** mit Ort sowie **Restsand**. Die
    Fotos zum Mischplatz stehen als Vorschaubilder darunter (antippen zum Vergrößern). Was wörtlich schon unter
    **Hinweise und Zugang** steht, erscheint hier nicht noch einmal. **Bearbeiten** öffnet nur die Baustellenbedingungen

@@ -38,28 +38,131 @@
 	.eoDispatchCard { break-inside: avoid; box-shadow: none; }
 }
 
-/* Terminkalender */
-.eoCalendarLayout { height: 100%; }
-.eoCalendarSide { flex: 0 0 18rem; box-sizing: border-box; padding: 0.75rem 0.5rem; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--sapGroup_TitleBorderColor);
-	background: var(--sapGroup_ContentBackground); }
-/* Hauptbereich scrollt selbst (Seite hat keinen Bildlauf): sonst waren die späten Stunden bei 720 px Höhe mit 125/150 % unerreichbar. */
-.eoCalendarMain { min-width: 0; min-height: 0; box-sizing: border-box; padding: 0.5rem 0.75rem 0; overflow-y: auto; }
-.eoMiniCalendar { max-width: 100%; }
-.eoCalendarList .sapMLIB { padding: 0 0.25rem; min-height: 2.25rem; }
-.eoSpc { height: 100%; }
-.eoAgendaItem { gap: 0.75rem; }
-.eoAgendaTime { min-width: 6.5rem; color: var(--sapContent_LabelColor); }
-.eoDateTimePair { gap: 0.5rem; }
-.eoCalendarLayers { gap: 0.25rem; padding-bottom: 0.25rem; }
-/* Kalender verfeinert: Anlegen oben, runde Farbpunkte, Legende der Einsatzfarben. */
-.eoCalendarCreate { gap: 0.5rem; }
-.eoCalendarCreate .sapMBtn { min-width: 0; }
-.eoCalendarSide .sapMTB { padding: 0 0.25rem; }
-.eoCalendarSide .sapMTitle { font-size: var(--sapFontHeader6Size); }
-.eoCalendarList .eoSwatch, .eoCalendarLayers .eoSwatch, .eoCalendarSide > .sapMFlexBox .eoSwatch { width: 0.75rem; height: 0.75rem; border-radius: 50%; }
-.eoCalendarLegend { gap: 0.125rem; padding: 0.25rem 0 0 1.75rem; font-size: var(--sapFontSmallSize); }
+/* Terminkalender: ein Kopf für alle Ansichten, Seitenleiste 16rem (einklappbar, auf schmalen Bildschirmen als Overlay). */
+.eoCal { height: 100%; position: relative; }
+.eoCalHead.sapMTB { flex: 0 0 auto; height: 3rem; padding: 0 0.75rem 0 0.5rem; border-bottom: 0; }
+.eoCalHead.sapMTB > .sapMBarChild { margin-left: 0.25rem; }
+.eoCalTitle .sapMBtnContent { font-size: var(--sapFontHeader4Size); font-weight: 600; }
+.eoCalTitle .sapMBtnInner { max-width: 100%; }
+.eoCalTitle .sapMBtnContent > bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eoCalStrip { margin: 0 0.75rem 0.5rem; flex: 0 0 auto; }
+.eoCalBody { display: flex; flex: 1 1 auto; min-height: 0; position: relative; }
+.eoCalendarSide { flex: 0 0 16rem; width: 16rem !important; box-sizing: border-box; padding: 0.25rem 0.25rem 1rem 0.75rem; overflow-x: hidden; }
+.eoCalendarMain { flex: 1 1 auto; min-width: 0; min-height: 0; box-sizing: border-box; padding: 0 0.75rem 0.5rem; overflow-y: auto; }
+.eoCalNew.sapMBtn { height: auto; margin: 0.25rem 0 0.75rem; }
+.eoCalNew .sapMBtnInner { height: 3rem; min-width: 9rem; padding: 0 1.25rem 0 0.75rem; border-radius: 1rem; box-shadow: var(--sapContent_Shadow1); }
+.eoCalNew .sapMBtnContent { font-size: var(--sapFontLargeSize); line-height: 3rem; }
+.eoCalNew .sapMBtnIcon { font-size: 1.25rem; line-height: 3rem; }
+/* Kleiner Monat: 8 Spalten (KW und 7 Tage) in 15rem, ruhige Wochenenden, heute als Kreis, Tage mit Terminen mit Punkt. */
+.eoMiniCalendar.sapUiCal { width: 100% !important; min-width: 0 !important; max-width: 15rem; background: transparent; box-shadow: none; border: 0; padding: 0; }
+.eoMiniCalendar .sapUiCalContent, .eoMiniCalendar .sapUiCalMonthView, .eoMiniCalendar .sapUiCalMonthView > div { width: 100% !important; min-width: 0 !important; background: transparent; }
+.eoMiniCalendar .sapUiCalMonthView > div { display: flex; }
+.eoMiniCalendar .sapUiCalContent, .eoMiniCalendar .sapUiCalMonthView { height: auto !important; min-height: 0 !important; }
+.eoMiniCalendar .sapUiCalMonthView > div > div { width: 12.5% !important; flex: 0 0 12.5%; box-sizing: border-box; }
+.eoMiniCalendar .sapUiCalHead { height: 2rem; padding: 0; width: 100% !important; display: flex; align-items: center; background: transparent; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadB1 { margin-left: 0.25rem; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadB2 { margin-right: auto; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadB { width: auto !important; padding: 0 0.25rem; background: transparent; border: 0; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadPrev, .eoMiniCalendar .sapUiCalHead .sapUiCalHeadNext { position: static; flex: 0 0 auto; background: transparent; border: 0; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadPrev { order: 3; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadNext { order: 4; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadB1 { order: 1; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadB2 { order: 2; }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadB { height: 2rem; line-height: 2rem; font-size: var(--sapFontSize); font-weight: 600; color: var(--sapTextColor); }
+.eoMiniCalendar .sapUiCalHead .sapUiCalHeadPrev, .eoMiniCalendar .sapUiCalHead .sapUiCalHeadNext { width: 2rem; height: 2rem; line-height: 2rem; }
+.eoMiniCalendar .sapUiCalMonthView, .eoMiniCalendar .sapUiCalContent { padding: 0; }
+.eoMiniCalendar .sapUiCalItem, .eoMiniCalendar .sapUiCalWH, .eoMiniCalendar .sapUiCalWeekNum, .eoMiniCalendar .sapUiCalDummy { height: 1.75rem; line-height: 1.75rem; font-size: var(--sapFontSmallSize); }
+.eoMiniCalendar .sapUiCalItem { position: relative; background: transparent !important; border: 0; margin: 0; padding: 0; }
+.eoMiniCalendar .sapUiCalItemText { width: 1.625rem; height: 1.625rem; line-height: 1.625rem; margin: 0 auto; border-radius: 50% !important; display: block; text-align: center;
+	outline: 0 !important; border: 0 !important; }
+.eoMiniCalendar .sapUiCalWH, .eoMiniCalendar .sapUiCalWeekNum, .eoMiniCalendar .sapUiCalItem { border: 0 !important; }
+.eoMiniCalendar .sapUiCalItem:hover .sapUiCalItemText { background: var(--sapList_Hover_Background); }
+.eoMiniCalendar .sapUiCalWeekNum, .eoMiniCalendar .sapUiCalWH { color: var(--sapContent_LabelColor); font-size: 0.6875rem; }
+.eoMiniCalendar .sapUiCalItemOtherMonth .sapUiCalItemText { color: var(--sapContent_DisabledTextColor); }
+.eoMiniCalendar .sapUiCalItemNow { border: 0 !important; }
+.eoMiniCalendar .sapUiCalItemNow .sapUiCalItemText { background: var(--sapButton_Emphasized_Background); color: var(--sapButton_Emphasized_TextColor); font-weight: 700; }
+.eoMiniCalendar .sapUiCalItemSel:not(.sapUiCalItemNow) .sapUiCalItemText { background: var(--sapList_SelectionBackgroundColor); color: var(--sapTextColor); font-weight: 600; }
+.eoMiniCalendar .sapUiCalItemSel, .eoMiniCalendar .sapUiCalItemNow { outline: 0; border: 0 !important; box-shadow: none !important; }
+.eoMiniCalendar .sapUiCalItemSel .sapUiCalItemText { border: 0; box-shadow: none; }
+.eoMiniCalendar .sapUiCalItem::after, .eoMiniCalendar .sapUiCalItem:focus::after { border: 0 !important; }
+.eoMiniCalendar .sapUiCalItem:focus { outline: 0; }
+.eoMiniCalendar .sapUiCalItem:focus-visible .sapUiCalItemText { outline: 2px solid var(--sapContent_FocusColor) !important; outline-offset: 1px; }
+.eoMiniCalendar .sapUiCalSpecialDate { position: absolute; left: 50%; bottom: 1px; width: 0.25rem !important; height: 0.25rem !important; margin-left: -0.125rem;
+	border-radius: 50%; background: var(--sapContent_LabelColor) !important; border: 0 !important; top: auto !important; right: auto !important; }
+.eoMiniCalendar .sapUiCalItemNow .sapUiCalSpecialDate { bottom: -1px; }
+/* Abschnitte: kleine Überschrift, Liste ohne Rahmen; Zeile mit farbigem Kontrollkästchen, Menü erst beim Zeigen. */
+.eoCalSection { display: flex; align-items: center; justify-content: space-between; min-height: 2rem; margin-top: 0.75rem; padding-left: 0.25rem; }
+.eoCalSectionTitle.sapMTitle { font-size: var(--sapFontSize); font-weight: 600; color: var(--sapTextColor); }
+.eoCalSection .sapMBtn { height: 2rem; padding: 0; }
+.eoCalSection .sapMBtnInner { height: 1.75rem; min-width: 1.75rem; }
+.eoCalendarList, .eoCalendarList .sapMListUl, .eoCalendarList .sapMLIB { background: transparent; }
+.eoCalendarList .sapMLIB { padding: 0; min-height: 2rem; height: 2rem; border: 0; border-radius: 0.375rem; }
+.eoCalendarList .sapMLIB:hover { background: var(--sapList_Hover_Background); }
+.eoCalendarList .sapMLIBContent, .eoCalendarList .sapMLIBContentMargin { width: 100%; min-width: 0; }
+.eoCalendarList .sapMLIB.sapMLIBFocusable:focus { outline-offset: -2px; }
+.eoCalRowInner { display: flex; align-items: center; gap: 0.25rem; width: 100%; min-width: 0; padding: 0 0 0 0.25rem; box-sizing: border-box; }
+.eoCalToggle { display: flex; align-items: center; gap: 0.625rem; flex: 1 1 auto; min-width: 0; height: 2rem; cursor: pointer; color: var(--sapTextColor);
+	font-family: var(--sapFontFamily); font-size: var(--sapFontSize); }
+.eoCalToggleBox { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 1.125rem; height: 1.125rem; margin: 0; box-sizing: border-box; cursor: pointer;
+	border: 2px solid var(--eoToggleColor, var(--sapContent_LabelColor)); border-radius: 0.25rem; background: transparent center / 0.75rem no-repeat; }
+.eoCalToggleBox:checked { background-color: var(--eoToggleColor, var(--sapContent_LabelColor));
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.2l2.6 2.6L10 3.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.eoCalToggleDark .eoCalToggleBox:checked {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.2l2.6 2.6L10 3.4' fill='none' stroke='%231d1d1f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.eoCalToggleBox:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; }
+.eoCalToggleText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eoCalRowIcon { flex: 0 0 auto; font-size: 0.75rem; color: var(--sapContent_LabelColor); }
+.eoCalRowMenu.sapMBtn { flex: 0 0 auto; height: 2rem; padding: 0; }
+.eoCalRowMenu .sapMBtnInner { height: 1.75rem; min-width: 1.75rem; }
+@media (hover: hover) {
+	.eoCalRow .eoCalRowMenu { opacity: 0; }
+	.eoCalRow:hover .eoCalRowMenu, .eoCalRow:focus-within .eoCalRowMenu { opacity: 1; }
+}
+/* Planung: Schalter je Ebene, Optionen der Baustellenplanung eingerückt darunter. */
+.eoCalSwitchRow { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.25rem; padding-left: 0.25rem; }
+.eoCalSwitchRow .sapMLabel { color: var(--sapTextColor); font-size: var(--sapFontSize); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.eoCalSwitchRow .sapMSwt { margin: 0; }
+.eoCalendarLayers { display: flex; flex-direction: column; }
+.eoCalLayerOptions { display: flex; flex-direction: column; gap: 0.375rem; padding: 0 0 0.5rem 0.25rem; }
+.eoCalendarLegend { gap: 0.125rem; padding: 0.125rem 0 0 0.25rem; font-size: var(--sapFontSmallSize); }
+.eoCalendarLegend .sapMFlexBox { gap: 0.5rem; }
 .eoCalendarLegend .sapMText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); max-width: 13rem; }
 .eoCalendarLegend .eoSwatch { width: 0.625rem; height: 0.625rem; border-radius: 50%; }
+.eoCalKindLegend .sapMText { color: var(--sapTextColor); }
+/* Overlay der Seitenleiste (Telefon, Tablet hochkant) mit abgedunkeltem Hintergrund. */
+.eoCalDrawer .eoCalendarSide { position: absolute; top: 0; bottom: 0; left: 0; z-index: 20; width: min(18rem, 85%) !important; padding-top: 0.5rem;
+	background: var(--sapGroup_ContentBackground); box-shadow: var(--sapContent_Shadow3); }
+.eoCalScrim { position: absolute; inset: 0; z-index: 19; background: rgba(0, 0, 0, 0.32); }
+/* Monat: eigener Kopf ersetzt den des SinglePlanningCalendar. */
+.eoSpc { height: 100%; }
+.eoSpc > .sapMSPCHeader, .eoSpc .sapMPCHead { display: none; }
+/* Terminübersicht: Zeit (Beginn über Ende), Farbe, Titel und Ort; nichts mitten im Wort umbrochen. */
+.eoAgendaItem { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-width: 0; box-sizing: border-box; padding: 0.5rem 1rem; }
+.eoAgendaTime { flex: 0 0 4rem; display: flex; flex-direction: column; color: var(--sapTextColor); font-size: var(--sapFontSmallSize); }
+.eoAgendaTime .sapMText { font-size: var(--sapFontSmallSize); }
+.eoAgendaItem .eoSwatch { flex: 0 0 auto; width: 0.625rem; height: 0.625rem; border-radius: 50%; }
+.eoAgendaText { display: flex; flex-direction: column; min-width: 0; }
+.eoAgendaText .sapMText { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.eoAgendaIcon { flex: 0 0 auto; color: var(--sapContent_IconColor); }
+.eoDateTimePair { gap: 0.5rem; }
+/* Telefon: zwei kompakte Kopfzeilen, Knopf „+“ unten rechts, Einzelheiten im Vollbild. */
+.eoCalPhone .eoCalHead.sapMTB { height: 2.75rem; padding: 0 0.5rem 0 0.25rem; }
+.eoCalPhone .eoCalTitle .sapMBtnContent { font-size: var(--sapFontHeader5Size); }
+.eoCalPhone .eoCalSearch { flex: 1 1 auto; width: auto !important; min-width: 0; }
+.eoCalPhone .eoCalendarMain { padding: 0 0.5rem 0.5rem; }
+.eoCalPhone .eoAgendaItem { padding: 0.625rem 0.75rem; }
+.eoCalPhone .eoAgendaList { padding-bottom: 5rem; }
+.eoCalFab.sapMBtn { position: absolute; right: 1rem; bottom: 1rem; z-index: 15; height: auto; padding: 0; }
+.eoCalFab .sapMBtnInner { width: 3.5rem; height: 3.5rem; border-radius: 1rem; box-shadow: var(--sapContent_Shadow2); }
+.eoCalFab .sapMBtnIcon { font-size: 1.375rem; line-height: 3.5rem; width: 100%; margin: 0; }
+.eoEventSheet.sapMDialog, .eoCalPhoneDialog.sapMDialog { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
+	max-width: none !important; max-height: none !important; border-radius: 0; }
+.eoCalPhone .eoTgGutter, .eoCalPhone .eoTgHours { flex-basis: 2.5rem; }
+.eoCalPhone .eoTgBand { margin-left: 2.5rem; }
+.eoCalPhone .eoTgHour { padding-right: 0.25rem; font-size: 0.625rem; }
+.eoEventSheet .eoEventPopoverHead { position: sticky; top: 0; z-index: 1; background: var(--sapGroup_ContentBackground); padding: 0.5rem; }
+.eoEventSheet .eoEventPopoverBody { padding: 0 1.25rem 1.5rem; font-size: var(--sapFontLargeSize); }
+.eoEventSheet .eoEventPopoverTitle .sapMTitle { font-size: var(--sapFontHeader3Size); }
 .eoColorDots { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.25rem 0; }
 .eoColorDot { box-sizing: border-box; width: 1.75rem; height: 1.75rem; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--sapTextColor) 20%, transparent);
 	background: var(--sapNeutralBorderColor); cursor: pointer; position: relative; }
@@ -81,9 +184,6 @@
 .eoSpc .sapMSinglePCAppointment .sapUiCalendarAppTitle, .eoSpc .sapMSPCMonthDay .sapUiCalendarAppTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; hyphens: manual; }
 .eoSpc .sapMSinglePCAppointment .sapUiCalendarAppText { font-size: 0.75rem; }
 .eoDateTimePair > * { flex: 1 1 50%; }
-@media (max-width: 40rem) {
-	.eoCalendarSide { position: absolute; z-index: 10; height: 100%; box-shadow: var(--sapContent_Shadow2); }
-}
 
 /* Personal */
 .eoStaffHeaderFacts { gap: 2rem; }
@@ -571,7 +671,6 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 /* ---- Zeitraster (TimeGrid): Tag, 3 Tage, Woche wie im Google Kalender ---- */
 .eoTgWrap { min-height: 0; }
 .eoTgWrap > .eoTg { flex: 1 1 auto; min-height: 0; }
-.eoTgTitleButton .sapMBtnContent { font-size: var(--sapFontHeader4Size); font-weight: 600; }
 .eoTg { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--sapList_Background); border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; overflow: hidden; }
 .eoTgHead { display: flex; flex: 0 0 auto; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
 .eoTgGutter { flex: 0 0 3.25rem; }

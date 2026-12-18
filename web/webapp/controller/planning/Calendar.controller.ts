@@ -14,6 +14,9 @@ import type CalendarAppointment from "sap/ui/unified/CalendarAppointment";
 import UnifiedCalendar from "sap/ui/unified/Calendar";
 import DateRange from "sap/ui/unified/DateRange";
 import ResponsivePopover from "sap/m/ResponsivePopover";
+import Dialog from "sap/m/Dialog";
+import ResizeHandler from "sap/ui/core/ResizeHandler";
+import DateTypeRange from "sap/ui/unified/DateTypeRange";
 import List from "sap/m/List";
 import StandardListItem from "sap/m/StandardListItem";
 import VBox from "sap/m/VBox";
@@ -50,6 +53,13 @@ import type { CrewResponse, PlanningRange, ResourceResponse } from "../../util/m
 type Mode = "tag" | "dreitage" | "woche" | "arbeitswoche" | "monat" | "agenda";
 const modes: Mode[] = ["tag", "dreitage", "woche", "arbeitswoche", "monat", "agenda"];
 const PREFS_KEY = "eo.calendar.prefs";
+const SIDEBAR_KEY = "eo.calendar.sidebar";
+/** Breite des Kalenderbereichs: darunter Telefon (Kopf in zwei Zeilen, Knopf „+“), Seitenleiste als Overlay, Ansicht als Auswahl. */
+const PHONE_WIDTH = 600;
+const DRAWER_WIDTH = 900;
+const SEGMENTED_WIDTH = 1100;
+/** Telefonbreite des Fensters (vor dem ersten Rendern, z. B. für die Startansicht). */
+const phoneWindow = (): boolean => Device.system.phone || (typeof window !== "undefined" && window.innerWidth < PHONE_WIDTH);
 
 function readJson<T>(key: string, fallback: T): T {
 	try {
@@ -99,15 +109,25 @@ export default class Calendar extends BaseController {
 			void this.load();
 		}
 	};
-	private popover: ResponsivePopover | null = null;
+	private popover: ResponsivePopover | Dialog | null = null;
 	private menu: Menu | null = null;
+	private resizeId: string | null = null;
+	/** Termine des Monats im kleinen Kalender (Punkte an Tagen mit Terminen). */
+	private miniOccurrences: CalendarOccurrence[] = [];
+	private miniMonth = "";
+	private miniSeq = 0;
 
 	onInit(): void {
-		const prefs = readJson<{ colorMode?: string; fullDay?: boolean }>(PREFS_KEY, {});
+		const prefs = readJson<{ colorMode?: string }>(PREFS_KEY, {});
+		const phone = phoneWindow();
+		const drawer = phone || window.innerWidth < DRAWER_WIDTH;
 		this.local({
-			mode: "woche", startDate: new Date(), title: "", gridTitle: "", gridDays: [], gridItems: [], busy: false, error: "", notice: "", appointments: [], agenda: [], calendars: [],
-			colorMode: prefs.colorMode === "kind" ? "kind" : "calendar", fullDay: prefs.fullDay === true,
-			sidebar: !Device.system.phone, query: "", searching: false, agendaEmpty: "",
+			mode: "woche", startDate: new Date(), title: "", headTitle: "", gridDays: [], gridItems: [], busy: false, error: "", notice: "", appointments: [], agenda: [],
+			calendars: [], ownCalendars: [], otherCalendars: [],
+			colorMode: prefs.colorMode === "kind" ? "kind" : "calendar",
+			// Seitenleiste: am Desktop wie zuletzt gewählt (Vorgabe offen), auf schmalen Bildschirmen eingeklappt (Overlay).
+			sidebar: !drawer && readJson<boolean>(SIDEBAR_KEY, true) !== false, phone, drawer, compactHead: phone || window.innerWidth < SEGMENTED_WIDTH,
+			searchOpen: false, query: "", searching: false, agendaEmpty: "",
 			colorModes: planningColorModes, categories: [], canManageCategories: session.has("calendar.admin"),
 			legend: Object.values(calendarEventKinds).map((k) => ({ color: k.color, text: k.text })),
 			layers: {
@@ -125,6 +145,7 @@ export default class Calendar extends BaseController {
 			monat: new SinglePlanningCalendarMonthView(`${id}vMonth`, { key: "monat", title: "Monat" }),
 		};
 		spc.addView(this.views.woche);
+		this.getView()?.addEventDelegate({ onAfterRendering: () => this.watchSize() });
 		EventBus.getInstance().subscribe("estrichone", "calendarChanged", this.changed, this);
 		EventBus.getInstance().subscribe("estrichone", "planningChanged", this.changed, this);
 		document.addEventListener("visibilitychange", this.onVisibility);
@@ -134,6 +155,7 @@ export default class Calendar extends BaseController {
 		EventBus.getInstance().unsubscribe("estrichone", "calendarChanged", this.changed, this);
 		EventBus.getInstance().unsubscribe("estrichone", "planningChanged", this.changed, this);
 		document.removeEventListener("visibilitychange", this.onVisibility);
+		if (this.resizeId) ResizeHandler.deregister(this.resizeId);
 		this.disconnect();
 		this.popover?.destroy();
 		this.menu?.destroy();
@@ -142,11 +164,68 @@ export default class Calendar extends BaseController {
 
 	private changed(): void { void this.load(); }
 
+	// ---- Aufteilung nach Breite: Seitenleiste, Kopf, Telefon --------------------------------------------------
+
+	private watchSize(): void {
+		const root = this.byId("calendarRoot") as Control | undefined;
+		if (!root || this.resizeId) return;
+		this.resizeId = ResizeHandler.register(root, () => this.applyWidth());
+		this.applyWidth();
+	}
+
+	/** Breite des Kalenderbereichs (ohne Navigation der App): Telefon, Overlay der Seitenleiste, Ansicht als Auswahl. */
+	private applyWidth(): void {
+		const root = this.byId("calendarRoot") as Control | undefined;
+		const width = (root?.getDomRef() as HTMLElement | null)?.clientWidth ?? 0;
+		if (!width) return;
+		const m = this.model();
+		const phone = width < PHONE_WIDTH;
+		const drawer = width < DRAWER_WIDTH;
+		const wasDrawer = m.getProperty("/drawer") === true;
+		const wasPhone = m.getProperty("/phone") === true;
+		m.setProperty("/phone", phone);
+		m.setProperty("/compactHead", width < SEGMENTED_WIDTH);
+		if (phone !== wasPhone) this.render();
+		if (drawer !== wasDrawer) {
+			m.setProperty("/drawer", drawer);
+			// Wechsel zwischen Overlay und fester Seitenleiste: Overlay startet eingeklappt, am Desktop gilt die gemerkte Einstellung.
+			m.setProperty("/sidebar", drawer ? false : readJson<boolean>(SIDEBAR_KEY, true) !== false);
+		}
+		root?.toggleStyleClass("eoCalPhone", phone);
+		root?.toggleStyleClass("eoCalDrawer", drawer);
+	}
+
+	onSidebarToggle(): void {
+		const m = this.model();
+		m.setProperty("/sidebar", m.getProperty("/sidebar") !== true);
+		if (!m.getProperty("/drawer")) writeJson(SIDEBAR_KEY, m.getProperty("/sidebar") === true);
+	}
+
+	/** Overlay der Seitenleiste nach einer Auswahl schließen (Telefon, Tablet hochkant). */
+	private closeDrawer(): void {
+		if (this.model().getProperty("/drawer")) this.model().setProperty("/sidebar", false);
+	}
+
+	onScrimRendered(e: Event): void {
+		const html = e.getSource() as Control;
+		const el = html.getDomRef() as HTMLElement | null;
+		if (el && !el.dataset["bound"]) {
+			el.dataset["bound"] = "1";
+			el.addEventListener("click", () => this.closeDrawer());
+		}
+	}
+
+	onSearchOpen(): void {
+		this.model().setProperty("/searchOpen", true);
+		setTimeout(() => (this.byId("search") as Control | undefined)?.focus(), 0);
+	}
+
 	onRouteMatched(match: RouteMatch): void {
 		const m = this.model();
 		const mode = match.query.get("ansicht") as Mode | null;
 		const date = match.query.get("datum") ?? "";
-		const next: Mode = mode && modes.includes(mode) ? mode : Device.system.phone ? "agenda" : "woche";
+		// Telefon: Terminübersicht (Woche mit sieben Spalten nur, wenn ausdrücklich gewählt).
+		const next: Mode = mode && modes.includes(mode) ? mode : phoneWindow() ? "agenda" : "woche";
 		m.setProperty("/mode", next);
 		m.setProperty("/startDate", parseDay(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : isoDay(new Date())));
 		this.applyView(next);
@@ -283,20 +362,33 @@ export default class Calendar extends BaseController {
 	onMiniSelect(e: Event): void {
 		const cal = e.getSource() as UnifiedCalendar;
 		const date = cal.getSelectedDates()[0]?.getStartDate();
+		this.closeDrawer();
 		if (date) this.go({ datum: isoDay(date as Date) });
 	}
 
-	onToday(): void { this.go({ datum: isoDay(new Date()) }); }
-	onAgendaPrev(): void { this.go({ datum: addDays(this.anchor(), -30) }); }
-	onAgendaNext(): void { this.go({ datum: addDays(this.anchor(), 30) }); }
-
-	private gridStep(): number {
-		const mode = this.model().getProperty("/mode") as Mode;
-		return mode === "tag" ? 1 : mode === "dreitage" ? 3 : 7;
+	/** Kleiner Kalender auf einen anderen Monat geblättert: Punkte für diesen Monat laden. */
+	onMiniMonth(e: Event): void {
+		const start = (e.getSource() as UnifiedCalendar).getStartDate() as Date | undefined;
+		if (start) void this.loadMini(isoDay(start).slice(0, 7));
 	}
 
-	onGridPrev(): void { this.go({ datum: addDays(this.anchor(), -this.gridStep()) }); }
-	onGridNext(): void { this.go({ datum: addDays(this.anchor(), this.gridStep()) }); }
+	onToday(): void { this.go({ datum: isoDay(new Date()) }); }
+
+	/** Ein Zeitraum zurück bzw. weiter: Tag, 3 Tage, Woche, Monat; die Terminübersicht um 30 Tage. */
+	private step(direction: 1 | -1): void {
+		const mode = this.model().getProperty("/mode") as Mode;
+		const a = this.anchor();
+		if (mode === "monat") {
+			const d = parseDay(a);
+			this.go({ datum: isoDay(new Date(d.getFullYear(), d.getMonth() + direction, 1)) });
+			return;
+		}
+		const days = mode === "tag" ? 1 : mode === "dreitage" ? 3 : mode === "agenda" ? 30 : 7;
+		this.go({ datum: addDays(a, direction * days) });
+	}
+
+	onPrev(): void { this.step(-1); }
+	onNext(): void { this.step(1); }
 
 	/** Monat und Jahr mit Pfeil: kleiner Kalender zur Auswahl des Datums (wie im Google Kalender). */
 	onPickDate(e: Event): void {
@@ -357,12 +449,38 @@ export default class Calendar extends BaseController {
 
 	private savePrefs(): void {
 		const m = this.model();
-		writeJson(PREFS_KEY, { colorMode: m.getProperty("/colorMode"), fullDay: m.getProperty("/fullDay") });
+		writeJson(PREFS_KEY, { colorMode: m.getProperty("/colorMode") });
 	}
 
-	onColorMode(): void {
-		this.savePrefs();
-		this.render();
+	/** Darstellung: Farben der Termine nach Kalender oder nach Terminart. */
+	onViewSettings(e: Event): void {
+		const button = e.getSource() as Control;
+		const current = this.model().getProperty("/colorMode") as string;
+		const choose = (mode: string) => {
+			this.model().setProperty("/colorMode", mode);
+			this.savePrefs();
+			this.render();
+		};
+		this.openMenu("Darstellung", [
+			new MenuItem({ text: "Farben nach Kalender", icon: current === "calendar" ? "sap-icon://accept" : "", press: () => choose("calendar") }),
+			new MenuItem({ text: "Farben nach Terminart", icon: current === "kind" ? "sap-icon://accept" : "", press: () => choose("kind") }),
+		], button);
+	}
+
+	/** „+“ bei den Kalendern: neuen Kalender anlegen, Termine importieren oder Kalender abonnieren. */
+	onAddMenu(e: Event): void {
+		this.openMenu("Kalender hinzufügen", [
+			new MenuItem({ text: "Neuer Kalender", icon: "sap-icon://add", press: () => void this.editCalendar(null) }),
+			new MenuItem({ text: "Termine importieren", icon: "sap-icon://upload", press: () => this.onImport() }),
+			new MenuItem({ text: "Kalender abonnieren", icon: "sap-icon://chain-link", press: () => this.onFeeds() }),
+		], e.getSource() as Control);
+	}
+
+	private openMenu(title: string, items: MenuItem[], anchor: Control): void {
+		this.menu?.destroy();
+		this.menu = new Menu({ title, items });
+		this.getView()?.addDependent(this.menu);
+		this.menu.openBy(anchor, false);
 	}
 
 	/** Kalender ein- oder ausblenden: gilt für den Benutzer auf allen Geräten. */
@@ -457,10 +575,16 @@ export default class Calendar extends BaseController {
 			this.overlay = overlay?.items ?? [];
 			this.crews = lookups.crews;
 			this.resources = lookups.resources;
-			m.setProperty("/calendars", all.filter((c) => c.isActive).map((c) => ({
+			const list = all.filter((c) => c.isActive).map((c) => ({
 				...c, visible: !c.hidden, displayColor: c.displayColor ?? c.color, kindText: calendarKindText(c),
 				tooltip: `${c.name} (${calendarKindText(c)})${c.isPrivate ? ", nur für Sie sichtbar" : ""}`,
-			})));
+			}));
+			// „Meine Kalender“: eigene Kalender; „Weitere Kalender“: Firma, Team, Kolonnen, Fahrzeuge und Kalender anderer.
+			const me = session.userId;
+			const own = (c: CalendarResponse) => !!me && c.ownerUserId === me;
+			m.setProperty("/calendars", list);
+			m.setProperty("/ownCalendars", list.filter(own));
+			m.setProperty("/otherCalendars", list.filter((c) => !own(c)));
 			m.setProperty("/categories", categoryList.map((c) => ({ ...c, visible: !(this.pendingCategories.get(c.id) ?? c.hidden) })));
 			const filters = [
 				...(planning?.canSeeAll ? [{ key: "all", text: "Alle Einsätze" }] : []),
@@ -484,8 +608,54 @@ export default class Calendar extends BaseController {
 		if (mini) {
 			mini.removeAllSelectedDates();
 			mini.addSelectedDate(new DateRange({ startDate: parseDay(this.anchor()) }));
-			mini.focusDate(parseDay(this.anchor()));
+			mini.displayDate(parseDay(this.anchor()));
 		}
+		await this.loadMini(this.anchor().slice(0, 7), true);
+	}
+
+	/** Termine eines Monats für die Punkte im kleinen Kalender (Monat inkl. angrenzender Wochen). */
+	private async loadMini(month: string, force = false): Promise<void> {
+		if (!force && month === this.miniMonth) return;
+		const seq = ++this.miniSeq;
+		const first = parseDay(`${month}-01`);
+		const last = isoDay(new Date(first.getFullYear(), first.getMonth() + 1, 0));
+		const from = mondayOf(`${month}-01`);
+		const to = addDays(mondayOf(last), 6);
+		const loaded = this.range();
+		const inLoaded = loaded.from <= from && loaded.to >= to;
+		const list = inLoaded ? this.occurrences : await get<CalendarOccurrence[]>("calendar/events", { from, to }).catch(() => null);
+		if (seq !== this.miniSeq || !list) return;
+		this.miniMonth = month;
+		this.miniOccurrences = list;
+		this.renderMiniDots();
+	}
+
+	private renderMiniDots(): void {
+		const mini = this.byId("mini") as UnifiedCalendar | undefined;
+		if (!mini) return;
+		const shown = this.shownFilter();
+		const days = new Set<string>();
+		for (const o of this.miniOccurrences.filter(shown)) {
+			const start = parseLocal(o.start);
+			const end = parseLocal(o.end);
+			// Ganztägige und mehrtägige Termine: jeder Tag bis vor dem Ende; höchstens sechs Wochen.
+			for (let d = isoDay(start), i = 0; i < 42; d = addDays(d, 1), i++) {
+				days.add(d);
+				if (parseDay(addDays(d, 1)).getTime() >= end.getTime()) break;
+			}
+		}
+		mini.destroySpecialDates();
+		for (const d of days) mini.addSpecialDate(new DateTypeRange({ startDate: parseDay(d), type: "Type10", tooltip: "Termine an diesem Tag" }));
+	}
+
+	/** Sichtbare Termine: Kalender eingeblendet und Kategorie nicht ausgeblendet. */
+	private shownFilter(): (o: CalendarOccurrence) => boolean {
+		const m = this.model();
+		const list = (m.getProperty("/calendars") ?? []) as (CalendarResponse & { visible: boolean })[];
+		const visible = new Set(list.filter((c) => c.visible).map((c) => c.id));
+		const hiddenCategories = new Set(((m.getProperty("/categories") ?? []) as (CalendarCategory & { visible: boolean })[])
+			.filter((c) => !c.visible).map((c) => c.id));
+		return (o: CalendarOccurrence) => visible.has(o.calendarId) && categoryVisible(o, hiddenCategories);
 	}
 
 	private colorOf(o: CalendarOccurrence, calendarColor: string): string {
@@ -522,11 +692,9 @@ export default class Calendar extends BaseController {
 	private render(): void {
 		const m = this.model();
 		const list = m.getProperty("/calendars") as (CalendarResponse & { visible: boolean; displayColor: string })[];
-		const visible = new Set(list.filter((c) => c.visible).map((c) => c.id));
 		const colors = new Map(list.map((c) => [c.id, c.displayColor]));
-		const hiddenCategories = new Set(((m.getProperty("/categories") ?? []) as (CalendarCategory & { visible: boolean })[])
-			.filter((c) => !c.visible).map((c) => c.id));
-		const shown = (o: CalendarOccurrence) => visible.has(o.calendarId) && categoryVisible(o, hiddenCategories);
+		const shown = this.shownFilter();
+		this.renderMiniDots();
 		const appointments = [
 			...this.occurrences.filter(shown).map((o) => this.appointmentOf(o, colors)),
 			...this.overlay.map((i) => this.overlayAppointment(i)),
@@ -551,18 +719,25 @@ export default class Calendar extends BaseController {
 						tooltip: x.tooltip, editable: i.layer === "planning" && i.editable === true };
 				}),
 			];
-			const first = days[0];
-			const last = days[days.length - 1];
-			const month = (d: Date, year: boolean) => d.toLocaleDateString("de-DE", year ? { month: "long", year: "numeric" } : { month: "long" });
-			m.setProperty("/gridTitle", first.getMonth() === last.getMonth() ? month(first, true)
-				: `${month(first, first.getFullYear() !== last.getFullYear())} bis ${month(last, true)}`);
 			m.setProperty("/gridDays", days);
 			m.setProperty("/gridItems", items);
 		}
 		m.setProperty("/title", mode === "monat" ? a.toLocaleDateString("de-DE", { month: "long", year: "numeric" })
 			: mode === "agenda" ? `Termine ab ${a.toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric" })}` : "Kalender");
+		m.setProperty("/headTitle", this.headTitle(mode, a, m.getProperty("/phone") === true));
 		m.setProperty("/agendaEmpty", "Keine Termine in den nächsten 30 Tagen.");
 		m.setProperty("/agenda", this.agendaRows(appointments));
+	}
+
+	/** Überschrift im Kopf: Monat und Jahr des sichtbaren Zeitraums (über zwei Monate „Dezember bis Januar 2027“). */
+	private headTitle(mode: Mode, anchor: Date, phone: boolean): string {
+		const month = (d: Date, year: boolean) => d.toLocaleDateString("de-DE", year ? { month: phone ? "short" : "long", year: "numeric" } : { month: phone ? "short" : "long" });
+		if (mode === "monat" || mode === "agenda") return month(anchor, true);
+		const days = this.model().getProperty("/gridDays") as Date[];
+		const first = days[0] ?? anchor;
+		const last = days[days.length - 1] ?? anchor;
+		return first.getMonth() === last.getMonth() ? month(first, true)
+			: `${month(first, first.getFullYear() !== last.getFullYear())} bis ${month(last, true)}`;
 	}
 
 	private agendaRows(appointments: Appointment[]): object[] {
@@ -570,7 +745,7 @@ export default class Calendar extends BaseController {
 			const allDay = x.start.getHours() === 0 && x.start.getMinutes() === 0 && x.end.getHours() === 0 && x.end.getMinutes() === 0;
 			return {
 				key: x.key, title: x.title, meta: x.text, color: x.color, icon: x.icon || "sap-icon://appointment", kindText: x.tooltip.split("\n")[1] ?? "",
-				dayKey: isoDay(x.start), time: allDay ? "ganztags" : `${hm(x.start)} bis ${hm(x.end)}`,
+				dayKey: isoDay(x.start), timeFrom: allDay ? "ganztags" : hm(x.start), timeTo: allDay ? "" : hm(x.end),
 			};
 		});
 	}
@@ -602,6 +777,7 @@ export default class Calendar extends BaseController {
 	onEndSearch(): void {
 		const m = this.model();
 		m.setProperty("/searching", false);
+		m.setProperty("/searchOpen", false);
 		m.setProperty("/query", "");
 		this.render();
 	}
@@ -663,6 +839,17 @@ export default class Calendar extends BaseController {
 
 	private showPopover(title: string, content: Control[], anchor?: Control | HTMLElement): void {
 		this.popover?.destroy();
+		if (this.model().getProperty("/phone")) {
+			// Telefon: Vollbild mit Titel und Schließen, gut lesbar statt eines schmalen Popovers.
+			const dialog: Dialog = new Dialog({
+				title, stretch: true, content: [new VBox({ items: content }).addStyleClass("sapUiSmallMargin")],
+				endButton: new Button({ text: "Schließen", press: () => dialog.close() }),
+			}).addStyleClass("eoCalPhoneDialog");
+			this.popover = dialog;
+			this.getView()?.addDependent(dialog);
+			dialog.open();
+			return;
+		}
 		this.popover = new ResponsivePopover({
 			title, contentWidth: "22rem", placement: "Auto", showHeader: true,
 			content: [new VBox({ items: content }).addStyleClass("sapUiSmallMargin")],
@@ -670,7 +857,7 @@ export default class Calendar extends BaseController {
 		});
 		this.getView()?.addDependent(this.popover);
 		const target = anchor ?? (this.byId("spc") as Control);
-		this.popover.openBy(target);
+		(this.popover as ResponsivePopover).openBy(target);
 	}
 
 	onSelect(e: Event): void {
@@ -777,26 +964,19 @@ export default class Calendar extends BaseController {
 
 	onAddCalendar(): void { void this.editCalendar(null); }
 
+	/** Menü eines Kalenders: nur diesen anzeigen, eigene Farbe, Einstellungen und Freigabe (mit Verwaltungsrecht). */
 	onCalendarMenu(e: Event): void {
 		const button = e.getSource() as Control;
 		const c = button.getBindingContext("view")?.getObject() as CalendarResponse;
 		const manage = c.access === "manage" || (c.access === undefined && c.canEdit);
-		this.menu?.destroy();
-		this.menu = new Menu({
-			title: c.name,
-			items: [
-				new MenuItem({ text: "Nur diesen Kalender anzeigen", icon: "sap-icon://show", press: () => void this.onlyThis(c) }),
-				new MenuItem({ text: "Eigene Farbe", icon: "sap-icon://palette", press: () => this.ownColor(c, button) }),
-				...(manage ? [
-					new MenuItem({ text: "Bearbeiten", icon: "sap-icon://edit", press: () => void this.editCalendar(c) }),
-					new MenuItem({ text: "Freigeben", icon: "sap-icon://share-2", press: () => void openSharesDialog(c) }),
-				] : []),
-				...(c.canEdit ? [new MenuItem({ text: "Termine importieren", icon: "sap-icon://upload", press: () => void openImportDialog(this.allCalendars(), c.id) })] : []),
-				new MenuItem({ text: "Abonnieren", icon: "sap-icon://chain-link", press: () => void openFeedsDialog(this.allCalendars(), c.id) }),
-			],
-		});
-		this.getView()?.addDependent(this.menu);
-		this.menu.openBy(button, false);
+		this.openMenu(c.name, [
+			new MenuItem({ text: "Nur diesen anzeigen", icon: "sap-icon://show", press: () => void this.onlyThis(c) }),
+			new MenuItem({ text: "Farbe", icon: "sap-icon://palette", press: () => this.ownColor(c, button) }),
+			...(manage ? [
+				new MenuItem({ text: "Einstellungen", icon: "sap-icon://action-settings", press: () => void this.editCalendar(c) }),
+				...(c.isPrivate ? [] : [new MenuItem({ text: "Freigeben", icon: "sap-icon://share-2", press: () => void openSharesDialog(c) })]),
+			] : []),
+		], button);
 	}
 
 	private allCalendars(): CalendarResponse[] { return this.model().getProperty("/calendars") as CalendarResponse[]; }

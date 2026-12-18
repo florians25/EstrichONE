@@ -73,6 +73,11 @@
 /* Programmrahmen */
 .eoMain { height: 100%; }
 .eoStatusBar { border-top: 1px solid var(--sapGroup_TitleBorderColor); font-size: var(--sapFontSmallSize); }
+/* Statuszeile einzeilig; auf Telefonbreite nur Verbindung und Benutzer. */
+.eoStatusBar .sapMText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+@media (max-width: 599px) {
+	.eoStatusBar > .sapMTBSeparator, .eoStatusBar > .sapMTBSeparator + .sapMText { display: none; }
+}
 .eoContent > .sapMNavItem { height: 100%; }
 /* Abstand zwischen dem Ende des Seiteninhalts und der Fußzeile (Verbindung, Version): Inhalt klebt sonst an der Fußzeile.
    Seiten mit „fitContent“ (Tabellen bis zum Rand) bleiben unverändert. */

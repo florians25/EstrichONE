@@ -197,7 +197,7 @@ public enum OnSiteBoard {
         return list
     }
 
-    /// Baustellenbedingungen als eigene, ruhige Karte (Bezeichnung links, Wert rechts): Zugang zum Gebäude, Anlieferung,
+    /// Baustellenbedingungen als eigene, ruhige Karte (Bezeichnung über der Angabe): Zugang zum Gebäude, Anlieferung,
     /// Mischplatz, Wasser, Strom und Restsand. Was wörtlich schon unter „Hinweise und Zugang“ steht, entfällt hier.
     public static func conditionPoints(lines: [SiteCondition], siteNotes: String? = nil) -> [ConditionPoint] {
         let notes = Set(siteNotePoints(siteNotes).map { $0.text.lowercased() })
