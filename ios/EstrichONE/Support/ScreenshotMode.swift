@@ -86,6 +86,8 @@ final class ScreenshotDirector {
     func run(model: @escaping @MainActor () -> AppModel?) async {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: nextURL)
+        // Kalender: feste Uhrzeit wie in der Statusleiste (09:41), sonst hinge der Ausschnitt von der Uhrzeit des Testrechners ab.
+        CalendarClock.fixed = Calendar.current.date(bySettingHour: 9, minute: 41, second: 0, of: .now)
         write("starting")
         var waited = 0
         while waited < 600, model()?.active?.sync?.lastOutcome == nil {
@@ -215,7 +217,11 @@ final class ScreenshotDirector {
     /// Blätter und Seitenwechsel brauchen etwas länger, bis alles steht.
     private static func settleMilliseconds(_ scene: String) -> Int {
         // Filtermenü der Listen öffnet sich nach dem Laden (ListFilter.swift, `ShotMenuOpener`).
-        if scene.hasPrefix("kalender") { return scene == "kalender" || scene.hasSuffix("woche") || scene.hasSuffix("monat") ? 3600 : 4200 }
+        // Kalender: Blätter (Termin, Neu, Auswahl, Suche) erscheinen nach dem ersten Stand und brauchen ihre Animation.
+        if scene.hasPrefix("kalender") {
+            let views = ["kalender", "kalender-liste", "kalender-tag", "kalender-3tage", "kalender-woche", "kalender-monat", "kalender-monat-leer", "kalender-monate"]
+            return views.contains(scene) ? 3600 : 5200
+        }
         if scene.hasSuffix("-filter") { return 3200 }
         if scene.hasPrefix("postfach") { return scene.hasSuffix("detail") ? 3600 : 3200 }
         // Übertragungszeile erscheint erst nach einem Moment (kurze Übertragungen blenden sie nicht ein).
