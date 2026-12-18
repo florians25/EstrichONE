@@ -21,7 +21,9 @@ bearbeiten** zusätzlich **Gemeinsame Termine bearbeiten** und **Kalender verwal
 
 ## Ansichten
 
-**Kalender** in der Navigation öffnet die Woche. Oben wählen Sie die Ansicht:
+**Kalender** in der Navigation öffnet die Woche. Der Kopf über dem Kalender gilt für alle Ansichten: links der Knopf
+für die Seitenleiste, **Heute**, die Pfeile und Monat und Jahr (ein Klick öffnet die Datumswahl), rechts **Termine
+suchen**, die Ansicht und **Darstellung** (Farben nach Kalender oder nach Terminart). Oben wählen Sie die Ansicht:
 
 - **Tag**, **3 Tage**, **Woche** und **Mo bis Fr**: Zeitraster von 0 bis 24 Uhr, beim Öffnen auf den Morgen gerollt,
   mit einer roten Linie für die aktuelle Uhrzeit. Darüber stehen ganztägige und mehrtägige Termine als durchgehende
@@ -31,7 +33,7 @@ bearbeiten** zusätzlich **Gemeinsame Termine bearbeiten** und **Kalender verwal
   einer Liste; **Tagesansicht öffnen** springt in den Tag.
 - **Terminübersicht**: die nächsten 30 Tage als Liste, nach Tagen gruppiert. Auf dem Smartphone ist sie die Startansicht.
 
-![Woche mit Farben](bilder/kalender-woche-farben.png "Woche mit Einsätzen je Bauakte in eigener Farbe, links Mini-Monat, Kalender und Ebenen mit Farbpunkten")
+![Woche mit Farben](bilder/kalender-woche-farben.png "Woche mit Einsätzen je Bauakte in eigener Farbe, links kleiner Monat, Kalender, Kategorien und Planung")
 
 ### Gleichzeitige Termine lesbar halten
 
@@ -63,6 +65,27 @@ Auch an Tagen mit vier oder fünf gleichzeitigen Terminen bleibt der Kalender ü
 **Heute**, die Pfeile und der kleine Monatskalender links wechseln den Zeitraum. Die Adresse der Seite enthält Ansicht
 und Datum, Sie können sie also als Lesezeichen speichern oder weitergeben.
 
+### Seitenleiste
+
+Die Seitenleiste links ist schlicht aufgebaut:
+
+- **Neuer Termin** oben.
+- Der **kleine Monat** mit Kalenderwochen; heute ist als Kreis markiert, Tage mit Terminen tragen einen Punkt. Ein Klick
+  springt zum Tag.
+- **Meine Kalender** (eigene Kalender) und **Weitere Kalender** (Firma, Team, Kolonnen, Fahrzeuge und Kalender anderer):
+  je Kalender ein Kontrollkästchen in der Kalenderfarbe. Das Menü (drei Punkte) erscheint, wenn Sie auf die Zeile zeigen.
+- **Kategorien** mit Kontrollkästchen in der Farbe der Kategorie.
+- **Planung** mit Schaltern für **Baustellenplanung** und **Abwesenheiten**.
+
+Der Knopf links im Kopf klappt die Seitenleiste ein und aus; der Browser merkt sich die Einstellung.
+
+### Im Browser auf dem Telefon und Tablet
+
+Bei schmalem Fenster (Telefon, Tablet hochkant) ist die Seitenleiste eingeklappt und öffnet sich über den Knopf links
+im Kopf über dem Kalender; ein Tippen daneben schließt sie wieder. Auf dem Telefon startet die **Terminübersicht**, der
+Kopf steht in zwei kurzen Zeilen, die Ansicht wählen Sie aus einer Liste. Ein Tippen auf einen Termin zeigt die
+Einzelheiten im Vollbild, **+** unten rechts legt einen Termin an.
+
 ## Termine
 
 ### Schnell anlegen
@@ -79,7 +102,7 @@ ein kleines Fenster:
 - **Weitere Optionen** öffnet den vollständigen Termin; alles bereits Eingegebene bleibt erhalten.
 
 Escape oder ein Klick daneben verwirft den Platzhalter. In der Monatsansicht öffnet ein Klick auf einen Tag dasselbe
-Fenster für einen ganztägigen Termin. **Neuer Termin** oben links öffnet direkt den vollständigen Termin.
+Fenster für einen ganztägigen Termin. **Neuer Termin** oben in der Seitenleiste öffnet direkt den vollständigen Termin.
 
 ### Termin ansehen
 
@@ -156,7 +179,7 @@ Anhänge gehen nie in das Kalenderabo und nie in Importe.
   über dessen Änderung hinweg. Schließen Sie den Termin und öffnen Sie ihn neu.
 - Jede Änderung steht im **Protokoll** (wer, wann, was). Im Termin sehen Sie, wer ihn zuletzt geändert hat.
 
-**Termine suchen** (links oben) findet Termine nach Titel, Ort und Beschreibung in allen Kalendern, die Sie sehen,
+**Termine suchen** (im Kopf, auf dem Telefon über die Lupe) findet Termine nach Titel, Ort und Beschreibung in allen Kalendern, die Sie sehen,
 sechs Monate zurück und zwölf Monate voraus.
 
 ### Farben
@@ -195,7 +218,7 @@ Wer das Recht **Planung bearbeiten** hat, plant Einsätze direkt im Kalender. Da
 Baustellenplanung, keine Kopie: Er steht sofort in der Bauakte (Abschnitt **Einsätze**), im Planungs-Cockpit, in der
 Kolonnenplanung, im Wochenplan der Mitarbeitenden und im Kalender.
 
-1. **Einsatz planen** (links oben) oder **Neuer Termin** und dort bei **Art** die erste Auswahl **Einsatz (Baustelle)**.
+1. **Einsatz planen** (**+** neben **Planung** in der Seitenleiste) oder **Neuer Termin** und dort bei **Art** die erste Auswahl **Einsatz (Baustelle)**.
 2. **Bauakte (BV)**: Nummer oder Bauvorhaben eingeben und aus der Liste wählen.
 3. **Einsatzart**, **Ganztägig** oder **Beginn** und **Ende** (Uhrzeit), **Tätigkeit** (z. B. „Estrich einbringen EG“).
 4. **Mitarbeiter (wer)**: Personen der Tagesbesetzung; die Liste zeigt je Person, ob sie an dem Tag frei, schon
@@ -213,17 +236,18 @@ schließen.
 
 ## Kalender
 
-Links stehen unter **Meine Kalender** alle Kalender, die Sie sehen. Das Häkchen blendet einen Kalender ein oder aus; die
-Einstellung gilt für Sie auf allen Geräten. Über das Menü (drei Punkte) neben einem Kalender:
+Links stehen unter **Meine Kalender** Ihre eigenen Kalender, unter **Weitere Kalender** alle übrigen, die Sie sehen.
+Das Häkchen blendet einen Kalender ein oder aus; die Einstellung gilt für Sie auf allen Geräten. Über das Menü (drei
+Punkte) neben einem Kalender:
 
-- **Nur diesen Kalender anzeigen**
-- **Eigene Farbe**: Farbpunkte direkt im Menü, nur für Sie; die anderen sehen weiterhin die Farbe des Kalenders. Der
+- **Nur diesen anzeigen**
+- **Farbe**: Farbpunkte direkt im Menü, nur für Sie; die anderen sehen weiterhin die Farbe des Kalenders. Der
   erste Punkt stellt die Farbe des Kalenders wieder her.
-- **Bearbeiten**: Name, Farbe, Beschreibung, Reihenfolge; **Löschen** entfernt den Kalender mit allen Terminen.
-- **Freigeben**: siehe unten.
-- **Termine importieren** und **Abonnieren**: siehe unten.
+- **Einstellungen** (mit Verwaltungsrecht): Name, Farbe, Beschreibung, Reihenfolge; **Löschen** entfernt den Kalender mit
+  allen Terminen.
+- **Freigeben** (mit Verwaltungsrecht): siehe unten.
 
-Mit **+** legen Sie einen Kalender an. Arten:
+**+** neben **Meine Kalender** bietet **Neuer Kalender**, **Termine importieren** und **Kalender abonnieren**. Arten:
 
 | Art | Sichtbar für |
 |---|---|
@@ -261,10 +285,10 @@ Termine eintragen.
 
 ## Baustellenplanung und Abwesenheiten
 
-Unter **Ebenen** blenden Sie zusätzlich ein:
+Unter **Planung** blenden Sie mit Schaltern zusätzlich ein:
 
 - **Baustellenplanung**: die geplanten Einsätze je Tag mit Bauakte, Tätigkeit, Kolonne, Personen, Geräten und Zeit.
-  Darunter wählen Sie **Alle Einsätze**, **Meine Einsätze** oder eine **Kolonne** und die Farbe der Einsätze:
+  Bei eingeschalteter Ebene wählen Sie darunter **Alle Einsätze**, **Meine Einsätze** oder eine **Kolonne** und die Farbe der Einsätze:
   **Farbe: Je Bauakte** (Vorgabe; jede Baustelle hat immer dieselbe Farbe aus der Palette), **Farbe: Je Kolonne**
   (Farbe der Kolonne) oder **Farbe: Eine Farbe** (Farbpunkte zur Wahl). Bei Bauakte und Kolonne steht darunter eine
   kleine Legende der sichtbaren Baustellen bzw. Kolonnen. Ein Klick auf einen Einsatz zeigt die Einzelheiten mit
@@ -286,7 +310,7 @@ Termine in EstrichONE, spätere Änderungen in der Quelle kommen nicht automatis
 1. In der bisherigen Kalender-App den Kalender als iCalendar-Datei (`.ics`) exportieren, z. B. in Outlook **Datei** →
    **Kalender speichern** oder in Apple Kalender **Ablage** → **Exportieren**. Liefert die App eine ZIP-Datei, entpacken
    Sie sie.
-2. In EstrichONE: **Kalender** → **Termine importieren** (links unten) oder im Menü eines Kalenders.
+2. In EstrichONE: **Kalender** → **+** neben **Meine Kalender** → **Termine importieren**.
 3. **In Kalender**: den Zielkalender wählen. Angeboten werden nur Kalender, in die Sie Termine eintragen dürfen.
 4. **Datei wählen** oder, falls die Quelle eine Adresse für ihren Kalender anbietet (`https://…` oder `webcal://…`,
    endet meist auf `.ics`), die Adresse eintragen und **Einmal abrufen**. EstrichONE ruft sie genau einmal ab und
@@ -319,7 +343,7 @@ erhalten.
 Umgekehrt können Sie Ihre Termine aus EstrichONE in einer anderen Kalender-App anzeigen, z. B. in Outlook, Apple
 Kalender oder dem Kalender auf dem Handy. Dafür erzeugt jeder Benutzer eine geheime **Abo-Adresse**:
 
-1. **Kalender** → **Kalender abonnieren** (links unten) oder **Abonnieren** im Menü eines Kalenders.
+1. **Kalender** → **+** neben **Meine Kalender** → **Kalender abonnieren**.
 2. Unter **Kalender** einen oder mehrere Kalender wählen, die Sie sehen, und auf Wunsch **Meine Einsätze
    (Baustellenplanung)** ankreuzen. Eine **Bezeichnung** (z. B. „Handy“) hilft, mehrere Adressen auseinanderzuhalten.
 3. **Adresse erzeugen**. Die Adresse erscheint einmal und wird in die Zwischenablage kopiert. **In Kalender-App öffnen**

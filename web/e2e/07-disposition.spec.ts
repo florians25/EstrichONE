@@ -176,7 +176,7 @@ test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kale
   await expect(items).toHaveCount(before - 1);
 
   // Monat und Kalender ausblenden.
-  await page.locator('.eoAgenda').getByRole('option', { name: 'Monat', exact: true }).click();
+  await page.locator('.eoCalHead').getByRole('option', { name: 'Monat', exact: true }).click();
   await expect(page).toHaveURL(/ansicht=monat/);
   await page.locator('.eoCalendarList').getByRole('checkbox', { name: 'Firmenkalender' }).click();
   await expect(page.locator('.sapMSinglePCAppointment, .sapUiCalendarApp').filter({ hasText: 'Baubesprechung Büro' })).toHaveCount(0);

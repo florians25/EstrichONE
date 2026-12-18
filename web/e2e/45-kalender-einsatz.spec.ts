@@ -165,7 +165,7 @@ test('Kalender: Farbe der Einsätze je Kolonne oder eine Farbe, eigene Kalenderf
   // Eigene Farbe eines Kalenders: Farbpunkte im Popover, gilt nur für den Benutzer.
   const firstCalendar = page.locator('[id$="calendarList"] .sapMLIB').first();
   await firstCalendar.getByRole('button', { name: /Optionen für/ }).click();
-  await page.getByRole('menuitem', { name: 'Eigene Farbe' }).click();
+  await page.getByRole('menuitem', { name: 'Farbe', exact: true }).click();
   const popover = page.locator('.sapMPopover, .sapMDialog').filter({ hasText: 'Gilt nur für Sie' }).filter({ visible: true });
   await expect(popover.getByRole('radio')).toHaveCount(13);
   await popover.getByRole('radio', { name: 'Magenta' }).click();

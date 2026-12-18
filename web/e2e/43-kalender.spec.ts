@@ -144,16 +144,17 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   await shot(page, 'web-kalender-monat-weitere');
   await page.keyboard.press('Escape');
 
-  // Ebenen: Baustellenplanung ein- und ausblenden (gilt auf allen Geräten).
+  // Planung: Baustellenplanung per Schalter ein- und ausblenden (gilt auf allen Geräten), Optionen nur bei eingeschalteter Ebene.
   await page.goto(`/kalender?ansicht=woche&datum=${day}`);
-  const layer = page.getByRole('checkbox', { name: 'Baustellenplanung' });
+  const layer = page.getByRole('switch', { name: 'Baustellenplanung' });
   await expect(layer).toBeVisible();
-  await expect(page.getByRole('combobox', { name: /Welche Einsätze/ }).or(page.locator('.eoCalendarLayers .sapMSlt')).first()).toBeVisible();
   if (!(await layer.isChecked())) await layer.click();
+  await expect(page.getByRole('combobox', { name: /Welche Einsätze/ }).or(page.locator('.eoCalendarLayers .sapMSlt')).first()).toBeVisible();
   await shot(page, 'web-kalender-ebenen');
   await layer.click();
   await expect.poll(async () => (await apiCall<{ key: string; hidden: boolean }[]>(page, 'GET', '/api/v1/calendar/layers')).json
     .find((l) => l.key === 'planning')?.hidden).toBe(true);
+  await expect(page.locator('.eoCalendarLayers .sapMSlt')).toHaveCount(0);
   await layer.click();
   await expect.poll(async () => (await apiCall<{ key: string; hidden: boolean }[]>(page, 'GET', '/api/v1/calendar/layers')).json
     .find((l) => l.key === 'planning')?.hidden).toBe(false);
@@ -233,4 +234,88 @@ test('Kalender: gleichzeitige Termine überlappen wie bei Google, rechte Kachel 
   await expect(tiles[2]).toBeVisible({ timeout: 30_000 });
   const wide = await Promise.all(tiles.map((t) => t.boundingBox()));
   expect(wide[0]!.x + wide[0]!.width).toBeGreaterThan(wide[1]!.x + 8);
+});
+
+test('Kalender: Seitenleiste einklappen (bleibt gemerkt), Telefonbreite mit Terminübersicht, Overlay, Knopf „+“ und Vollbild', async ({ page }) => {
+  await signIn(page, 'admin', adminPassword);
+  const calendars = await apiCall<{ id: string; name: string }[]>(page, 'GET', '/api/v1/calendar/calendars');
+  const firm = calendars.json.find((c) => c.name === 'Firmenkalender')!;
+  expect((await apiCall(page, 'PUT', `/api/v1/calendar/preferences/${firm.id}`, { hidden: false })).status).toBe(204);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const title = `Aufmaß Telefon ${Date.now().toString(36).slice(-4)}`;
+  expect((await apiCall(page, 'PUT', `/api/v1/calendar/events/${crypto.randomUUID()}`, {
+    calendarId: firm.id, title, location: 'Musterweg 3, Landshut', description: null, kind: 'appointment', color: null, allDay: false,
+    start: `${iso(tomorrow)}T10:00:00`, end: `${iso(tomorrow)}T11:00:00`, participantUserIds: [], crewIds: [], reminderMinutes: [],
+  })).status).toBe(200);
+
+  // Desktop: Seitenleiste mit großem Knopf, kleinem Monat (KW, heute markiert) und schlichten Abschnitten, etwa 256 px breit.
+  await page.goto('/kalender?ansicht=woche');
+  const side = page.locator('.eoCalendarSide');
+  await expect(side).toBeVisible({ timeout: 30_000 });
+  await expect(side.getByRole('button', { name: 'Neuer Termin' })).toBeVisible();
+  await expect(side.locator('.eoMiniCalendar .sapUiCalWeekNum').first()).toBeVisible();
+  await expect(side.locator('.eoMiniCalendar .sapUiCalItemNow')).toBeVisible();
+  for (const name of ['Meine Kalender', 'Weitere Kalender', 'Kategorien', 'Planung']) await expect(side.getByRole('heading', { name, exact: true })).toHaveCount(1);
+  const width = (await side.boundingBox())!.width;
+  expect(width).toBeGreaterThanOrEqual(248);
+  expect(width).toBeLessThanOrEqual(264);
+  await shot(page, 'web-kalender-seitenleiste');
+
+  // Einklappen über den Knopf im Kopf; der Zustand bleibt nach dem Neuladen erhalten.
+  await page.getByRole('button', { name: 'Seitenleiste einklappen' }).click();
+  await expect(side).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.eoTg')).toBeVisible({ timeout: 30_000 });
+  await expect(side).toBeHidden();
+  await page.getByRole('button', { name: 'Seitenleiste ausklappen' }).click();
+  await expect(side).toBeVisible();
+  await page.reload();
+  await expect(side).toBeVisible({ timeout: 30_000 });
+
+  // Telefon: Terminübersicht als Start, Seitenleiste eingeklappt, kein waagerechter Bildlauf, Knopf „+“.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/kalender');
+  const agenda = page.locator('.eoAgenda');
+  await expect(agenda.getByText(title, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(side).toBeHidden();
+  await expect(page.locator('.eoTg')).toBeHidden();
+  await expect(page.locator('[id$="modeSelectPhone"]')).toBeVisible();
+  await expect(page.locator('[id$="modeButtons"]')).toBeHidden();
+  const fab = page.locator('.eoCalFab');
+  await expect(fab).toBeVisible();
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(390);
+  await shot(page, 'web-kalender-telefon');
+
+  // Seitenleiste als Overlay: Tippen daneben schließt sie.
+  await page.getByRole('button', { name: 'Seitenleiste ausklappen' }).click();
+  await expect(side).toBeVisible();
+  const scrim = page.locator('.eoCalScrim');
+  await expect(scrim).toBeVisible();
+  const area = (await scrim.boundingBox())!;
+  await page.mouse.click(area.x + area.width - 8, area.y + area.height / 2);
+  await expect(side).toBeHidden();
+
+  // Termin antippen: Einzelheiten im Vollbild.
+  await agenda.getByText(title, { exact: true }).click();
+  const sheet = page.locator('.eoEventSheet');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText('Musterweg 3, Landshut')).toBeVisible();
+  expect(Math.round((await sheet.boundingBox())!.width)).toBe(390);
+  await shot(page, 'web-kalender-telefon-termin');
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
+  await expect(sheet).toBeHidden();
+
+  // „+“ öffnet den neuen Termin.
+  await fab.click();
+  const form = await dialog(page, 'Neuer Termin');
+  await form.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(form).toBeHidden();
+
+  // Woche nur, wenn ausdrücklich gewählt (Auswahl im Kopf).
+  await page.locator('[id$="modeSelectPhone"]').click();
+  await page.getByRole('option', { name: 'Woche', exact: true }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/ansicht=woche/);
+  await expect(page.locator('.eoTg')).toBeVisible();
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth)).toBeLessThanOrEqual(390);
 });
