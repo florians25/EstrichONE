@@ -189,7 +189,7 @@ private class CalendarUndo(val text: String, val action: () -> Unit)
 
 /**
  * Kalender (wie CalendarView auf iOS): eine kompakte Kopfzeile (Monat mit aufklappbarer Monatsübersicht, Suche, Heute,
- * Ansicht), darunter Terminübersicht, Tag, 3 Tage, Woche oder Monat. Beim Öffnen immer heute, sofort mit dem gespeicherten
+ * Ansicht), darunter Liste, Tag, 3 Tage, Woche oder Monat. Beim Öffnen immer heute, sofort mit dem gespeicherten
  * Stand; der aktuelle kommt still im Hintergrund nach (dünner Balken). Die zuletzt gewählte Ansicht bleibt erhalten.
  *
  * Wischen folgt dem Finger und rastet auf den nächsten Zeitraum ein (Nachbarzeiträume sind schon gezeichnet). Antippen eines
@@ -1127,7 +1127,8 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
     val density = LocalDensity.current
     LaunchedEffect(Unit) {
         val startHour = CalendarGridMath.startHour(daysOf(grid.currentPage), today.atTime(Live.clock()))
-        scroll.scrollTo(with(density) { (hour * startHour).roundToPx() })
+        // Etwas Luft über der ersten Stunde: die Beschriftung steht halb über der Linie und wäre sonst angeschnitten.
+        scroll.scrollTo(with(density) { (hour * startHour - 12.dp).roundToPx() }.coerceAtLeast(0))
     }
     var lifted by remember { mutableStateOf<String?>(null) }
     val headerLanes = (-1..1).maxOf { offset -> bannerLanes(daysOf(grid.currentPage + offset), entries) }

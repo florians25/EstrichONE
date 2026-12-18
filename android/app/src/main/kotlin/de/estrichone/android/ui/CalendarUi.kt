@@ -553,7 +553,7 @@ internal fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode,
                         CalendarMode.Month -> Icons.Filled.CalendarViewMonth
                     }, null, tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else tones.textSecondary)
                     Spacer(Modifier.width(Space.l))
-                    Text(if (option == CalendarMode.Agenda) "Terminübersicht" else option.title, style = MaterialTheme.typography.bodyLarge,
+                    Text(option.title, style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
                 }
