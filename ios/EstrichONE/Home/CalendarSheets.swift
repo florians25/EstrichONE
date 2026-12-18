@@ -116,7 +116,15 @@ struct CalendarEntryDetailView: View {
                 }
             }
             if let location = occurrence.location, !location.isEmpty {
-                LabeledContent("Ort", value: location)
+                LabeledContent("Ort") {
+                    Text(location).multilineTextAlignment(.trailing)
+                }
+                if let url = MapsLink.url(address: location) {
+                    Link(destination: url) {
+                        Label("Route", systemImage: "car.fill")
+                    }
+                    .accessibilityIdentifier("calendarRouteButton")
+                }
             }
             if occurrence.isRecurring {
                 LabeledContent("Wiederholung", value: "Serientermin")
@@ -125,7 +133,9 @@ struct CalendarEntryDetailView: View {
                 LabeledContent("Erinnerung", value: reminders.sorted().map(CalendarReminderOption.text).joined(separator: ", "))
             }
             if !occurrence.participants.isEmpty {
-                LabeledContent("Teilnehmer", value: occurrence.participants.map(\.name).joined(separator: ", "))
+                LabeledContent("Teilnehmer") {
+                    Text(occurrence.participants.map(\.name).joined(separator: ", ")).multilineTextAlignment(.trailing)
+                }
             }
             if let count = occurrence.externalAttendeeCount, count > 0 {
                 LabeledContent("Externe Teilnehmer", value: "\(count)")
@@ -140,12 +150,6 @@ struct CalendarEntryDetailView: View {
                 Label("Noch nicht übertragen", systemImage: "arrow.up.circle").foregroundStyle(Theme.textSecondary)
             }
         }
-        if let description = occurrence.description, !description.isEmpty {
-            Section("Notizen") { Text(description).font(Typo.body) }
-        }
-        if let count = occurrence.attachmentCount, count > 0 {
-            CalendarAttachmentsSection(eventId: occurrence.eventId)
-        }
         if let bauakteId = occurrence.bauakteId {
             Section {
                 Button {
@@ -157,6 +161,12 @@ struct CalendarEntryDetailView: View {
             } header: {
                 Text("Bauakte")
             }
+        }
+        if let description = occurrence.description, !description.isEmpty {
+            Section("Notizen") { Text(description).font(Typo.body) }
+        }
+        if let count = occurrence.attachmentCount, count > 0 {
+            CalendarAttachmentsSection(eventId: occurrence.eventId)
         }
         if occurrence.canEdit {
             Section {
@@ -175,7 +185,12 @@ struct CalendarEntryDetailView: View {
             if let crew = item.crewName { LabeledContent("Kolonne", value: crew) }
             if !item.people.isEmpty { LabeledContent("Personen", value: item.people.map(\.name).joined(separator: ", ")) }
             if !item.resources.isEmpty { LabeledContent("Fahrzeuge und Geräte", value: item.resources.joined(separator: ", ")) }
-            if let address = item.address { LabeledContent("Adresse", value: address) }
+            if let address = item.address {
+                LabeledContent("Adresse") { Text(address).multilineTextAlignment(.trailing) }
+                if let url = MapsLink.url(address: address) {
+                    Link(destination: url) { Label("Route", systemImage: "car.fill") }
+                }
+            }
             if let notes = item.notes, !notes.isEmpty { LabeledContent("Hinweis", value: notes) }
             ForEach(item.warnings, id: \.self) { warning in
                 Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.warning)

@@ -90,10 +90,11 @@ test('Kalender: Kategorien mit Farbe pflegen, Termin mit Kategorie, Filter in de
 test('Kalender: neuer Kalender ist für alle sichtbar, nur „Privat“ sieht allein der Besitzer', async ({ page }) => {
   await signIn(page, 'admin', adminPassword);
   await page.goto(`/kalender?ansicht=woche&datum=${day}`);
-  await expect(page.getByRole('button', { name: 'Kalender hinzufügen' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Kalender hinzufügen' }).first()).toBeVisible({ timeout: 30_000 });
 
   const name = `Privat Anna ${run}`;
-  await page.getByRole('button', { name: 'Kalender hinzufügen' }).click();
+  await page.getByRole('button', { name: 'Kalender hinzufügen' }).first().click();
+  await page.getByRole('menuitem', { name: 'Neuer Kalender' }).click();
   const form = page.locator('.sapMDialog').filter({ hasText: 'Kalender hinzufügen' }).filter({ visible: true }).last();
   await dialogReady(form);
   await form.getByLabel('Name', { exact: true }).fill(name);

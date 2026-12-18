@@ -50,8 +50,11 @@ final class DemoCalendar {
         }
         // Heute: fünf Termine zur selben Zeit (wie im Büro üblich), dazu Messe ganztägig über zwei Tage.
         add(1, "Baubesprechung Neubau Kindertagesstätte Sonnenhof mit Architekturbüro und Bauleitung", at(0, 8), at(0, 10), calendar: 2, location: "Baustelle Kita Sonnenhof")
-        add(2, "Aufmaß Hallenboden Gewerbering einschließlich Feuchtemessung", at(0, 8, 30), at(0, 10), calendar: 1, location: "Gewerbering 3, Ergolding")
-        add(3, "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau", at(0, 9), at(0, 10), calendar: 3, location: "Musterstraße 12, Landshut", response: "needsAction")
+        add(2, "Aufmaß Hallenboden Gewerbering einschließlich Feuchtemessung", at(0, 8, 30), at(0, 10), calendar: 1, location: "Gewerbering 3, Ergolding",
+            bauakte: ("0193a1b2-0000-7000-8000-0000000b0001", "2026-090", "Halle Gewerbering"))
+        add(3, "Kundentermin Musterhaus Familie Beispiel, Bemusterung Bodenaufbau", at(0, 9), at(0, 10), calendar: 3, location: "Musterstraße 12, Landshut",
+            response: "needsAction", participants: ["Max Huber", "Anna Berger"],
+            notes: "Muster für Fließestrich und Trittschalldämmung mitbringen. Bauherr wünscht Angebot bis Ende der Woche.")
         add(4, "Lieferung Fließestrich CA-F5 per Silozug für Bauabschnitt Nord", at(0, 9), at(0, 11), calendar: 5)
         add(5, "Telefonat Architekturbüro wegen Dehnungsfugen im Erdgeschoss", at(0, 9, 30), at(0, 10, 30), calendar: 1)
         add(10, "Rückruf Statiker zur Lastannahme im Dachgeschoss", at(0, 11, 30), at(0, 11, 45), calendar: 1)
@@ -85,17 +88,21 @@ final class DemoCalendar {
     }
 
     private func add(_ number: Int, _ title: String, _ start: Date, _ end: Date, calendar: Int, location: String? = nil, allDay: Bool = false,
-                     response: String? = nil, recurring: String? = nil) {
+                     response: String? = nil, recurring: String? = nil, participants: [String] = [], notes: String? = nil,
+                     bauakte: (id: String, number: String, title: String)? = nil) {
         let info = calendars[calendar - 1]
         // Kategorie nach dem Titel, wie man sie im Büro vergeben würde.
         let category: Int? = title.hasPrefix("Kundentermin") ? 3 : title.hasPrefix("Baubesprechung") || title.hasPrefix("Teambesprechung") ? 1
             : title.hasPrefix("Zahnarzt") ? 5 : nil
         events.append(categoryFields(category.map { categories[$0].id }).merging([
             "eventId": Self.id(1000 + number), "occurrenceDate": Self.value(recurring), "start": LocalDateTime.string(start),
-            "end": LocalDateTime.string(end), "allDay": allDay, "title": title, "location": Self.value(location), "description": NSNull(),
+            "end": LocalDateTime.string(end), "allDay": allDay, "title": title, "location": Self.value(location), "description": Self.value(notes),
             "kind": "appointment", "color": NSNull(), "calendarId": info.id, "calendarName": info.name, "calendarColor": info.color,
-            "isRecurring": recurring != nil, "canEdit": info.canEdit, "participants": [] as [Any], "crews": [] as [Any], "people": [] as [Any],
-            "bauakteId": NSNull(), "bauakteNumber": NSNull(), "bauakteTitle": NSNull(), "version": 1, "myResponse": Self.value(response),
+            "isRecurring": recurring != nil, "canEdit": info.canEdit,
+            "participants": participants.enumerated().map { index, name in ["id": Self.id(700 + index), "name": name] } as [Any],
+            "crews": [] as [Any], "people": [] as [Any],
+            "bauakteId": Self.value(bauakte?.id), "bauakteNumber": Self.value(bauakte?.number), "bauakteTitle": Self.value(bauakte?.title),
+            "version": 1, "myResponse": Self.value(response),
             "externalAttendeeCount": 0, "reminderMinutes": [15],
         ]) { _, new in new })
     }

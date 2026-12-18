@@ -61,7 +61,13 @@ test.afterAll(async () => {
 async function openCalendar(page: Page) {
   await signIn(page, 'admin', adminPassword);
   await page.goto('/kalender?ansicht=woche');
-  await expect(page.getByRole('button', { name: 'Termine importieren' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Kalender hinzufügen' }).first()).toBeVisible({ timeout: 30_000 });
+}
+
+/** „+“ bei den Kalendern: Neuer Kalender, Termine importieren, Kalender abonnieren. */
+async function addMenu(page: Page, item: string) {
+  await page.getByRole('button', { name: 'Kalender hinzufügen' }).first().click();
+  await page.getByRole('menuitem', { name: item }).click();
 }
 
 test('Kalender: .ics-Datei einmalig importieren, Dubletten erkennen, Adresse einmalig abrufen', async ({ page }) => {
@@ -71,7 +77,7 @@ test('Kalender: .ics-Datei einmalig importieren, Dubletten erkennen, Adresse ein
 
   const file = { name: 'export.ics', mimeType: 'text/calendar', buffer: Buffer.from(ics(`datei-${run}`, `Aufmaß Musterhaus ${run}`)) };
   const importOnce = async () => {
-    await page.getByRole('button', { name: 'Termine importieren' }).click();
+    await addMenu(page, 'Termine importieren');
     const dialog = page.getByRole('dialog', { name: 'Termine importieren' });
     await expect(dialog).toBeVisible();
     const chooser = page.waitForEvent('filechooser');
@@ -106,7 +112,7 @@ test('Kalender: .ics-Datei einmalig importieren, Dubletten erkennen, Adresse ein
 
 test('Kalender: Abo-Adresse erzeugen, abrufen, neu erzeugen und widerrufen', async ({ page }) => {
   await openCalendar(page);
-  await page.getByRole('button', { name: 'Kalender abonnieren' }).click();
+  await addMenu(page, 'Kalender abonnieren');
   const dialog = page.getByRole('dialog', { name: 'Kalender abonnieren' });
   await expect(dialog).toBeVisible();
   // Vorauswahl: der eigene Kalender (als Token in der Auswahl).

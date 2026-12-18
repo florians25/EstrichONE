@@ -3,6 +3,7 @@
  * und Kontextmenü (Rechtsklick) mit Löschen und Farbe. Der große Editor bleibt in `calendarDialog`.
  */
 import ResponsivePopover from "sap/m/ResponsivePopover";
+import Dialog from "sap/m/Dialog";
 import Button from "sap/m/Button";
 import Input from "sap/m/Input";
 import TextArea from "sap/m/TextArea";
@@ -48,16 +49,22 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const clockOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
 
-let current: ResponsivePopover | null = null;
+let current: ResponsivePopover | Dialog | null = null;
 
-function show(popover: ResponsivePopover, anchor: Anchor): void {
+/** Telefonbreite: Einzelheiten als Vollbild statt als schmales Popover neben der Kachel. */
+const narrow = (): boolean => typeof window !== "undefined" && window.innerWidth < 600;
+
+function show(popover: ResponsivePopover | Dialog, anchor: Anchor): void {
 	current?.close();
 	current = popover;
-	popover.attachAfterClose(() => {
+	const done = () => {
 		if (current === popover) current = null;
 		popover.destroy();
-	});
-	popover.openBy(anchor as Control);
+	};
+	if (popover instanceof Dialog) popover.attachAfterClose(done);
+	else popover.attachAfterClose(done);
+	if (popover instanceof Dialog) popover.open();
+	else popover.openBy(anchor as Control);
 }
 
 /** Termin löschen (bei Serien mit Rückfrage, sonst mit Bestätigung). Liefert true, wenn gelöscht. */
@@ -191,11 +198,14 @@ export async function openEventDetails(options: { eventId: string; occurrenceDat
 		});
 		body.addItem(new VBox({ items: [new Label({ text: "Ihre Antwort", labelFor: answer }), answer] }));
 	}
-	const popover: ResponsivePopover = new ResponsivePopover({
-		showHeader: false, contentWidth: "26rem", placement: "Auto", title: detail.title,
-		content: [head, body],
-		afterClose: () => moreMenu.destroy(),
-	}).addStyleClass("eoEventPopover");
+	const popover: ResponsivePopover | Dialog = narrow()
+		? new Dialog({ showHeader: false, stretch: true, title: detail.title, content: [head, body], afterClose: () => moreMenu.destroy() })
+			.addStyleClass("eoEventPopover eoEventSheet")
+		: new ResponsivePopover({
+			showHeader: false, contentWidth: "26rem", placement: "Auto", title: detail.title,
+			content: [head, body],
+			afterClose: () => moreMenu.destroy(),
+		}).addStyleClass("eoEventPopover");
 	show(popover, options.anchor);
 }
 
