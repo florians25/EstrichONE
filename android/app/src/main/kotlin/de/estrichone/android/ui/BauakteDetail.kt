@@ -167,7 +167,8 @@ enum class AreaKind(val title: String, val icon: ImageVector) {
 
 /**
  * Bauakte (gleiches Konzept wie iOS): 1. Kopf mit Adresse und Aktionsleiste, 2. Wichtigste Angaben kompakt, 3. Standort (Karte),
- * 4. Baustellenbedingungen als Hinweisblock, 5. Bemerkungen, 6. Fotos und Videos (Vorschauleiste), danach weitere Hinweise,
+ * 4. Hinweise und Zugang (Hinweisblock in Warnfarbe), 5. Baustellenbedingungen (Bezeichnung links, Wert rechts), 6. Bemerkungen,
+ * 7. Fotos und Videos (Vorschauleiste), danach weitere Hinweise,
  * Kontakte, heute bzw. nächster Termin, offene Aufgaben und Mängel, Dokumente und Bereiche, Materialbedarf, Verlauf, Lexware Office ganz
  * am Ende (eine Zeile, Details im Blatt). Leere Abschnitte entfallen. Oben rechts das Symbol zur Offline-Verfügbarkeit und
  * das Menü. Planer planen die Baustelle über „Einplanen“ direkt ein. Erfassen als „Erfassen“ unten rechts (klappt beim
@@ -289,11 +290,13 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
                     DropdownMenuItem(text = { Text("Bemerkungen hinzufügen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                         onClick = { menu = false; editingSection = BauakteSection.Remarks }, modifier = Modifier.testTag("addRemarksMenuItem"))
                 }
-                if (b.siteNotesAndAccess == null && de.estrichone.core.SiteConditionLines.lines(b.project).isEmpty()) {
+                if (de.estrichone.core.OnSiteBoard.siteNotePoints(b.siteNotesAndAccess).isEmpty()) {
+                    DropdownMenuItem(text = { Text("Hinweise und Zugang erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        onClick = { menu = false; editingSection = BauakteSection.SiteNotes }, modifier = Modifier.testTag("addSiteNotesMenuItem"))
+                }
+                if (de.estrichone.core.SiteConditionLines.lines(b.project).isEmpty()) {
                     DropdownMenuItem(text = { Text("Baustellenbedingungen erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                         onClick = { menu = false; editingSection = BauakteSection.Conditions }, modifier = Modifier.testTag("addConditionsMenuItem"))
-                    DropdownMenuItem(text = { Text("Hinweise und Zugang erfassen") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
-                        onClick = { menu = false; editingSection = BauakteSection.SiteNotes })
                 }
             }
             if (canEditAddress) {
@@ -354,32 +357,34 @@ fun BauakteScreen(id: String, showBack: Boolean = true) {
             // Danach vor Ort: Standort, was auf der Baustelle gilt, Bemerkungen, Bilder.
             // 3. Standort: Karte und Herkunft des Standorts
             item(key = "location") { SiteLocationCard(b, session, viewOnly) }
-            // 4. Baustellenbedingungen als Hinweisblock (Hinweise und Zugang, Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
+            // 4. Hinweise und Zugang als eigener Hinweisblock (Warnfarbe, Punkte)
+            item(key = "siteNotes") { SiteNotesCard(b, viewOnly) }
+            // 5. Baustellenbedingungen als ruhige Karte (Zugang, Anlieferung, Mischplatz mit Fotos, Wasser, Strom, Restsand)
             item(key = "conditions") { SiteConditionsCard(session, b) }
-            // 5. Bemerkungen (nur mit Text)
+            // 6. Bemerkungen (nur mit Text)
             item(key = "remarks") { Remarks(b, viewOnly) }
-            // 6. Fotos und Videos: Vorschauleiste, „Alle anzeigen“, „Foto aufnehmen“
+            // 7. Fotos und Videos: Vorschauleiste, „Alle anzeigen“, „Foto aufnehmen“
             item(key = "media") { MediaStrip(session, b, viewOnly) }
-            // 7. Weitere Hinweise (Freitexte des Büros, angeheftete Notiz, fehlende Erstbegehung) und „Noch zu tun“ aus dem Tagesbericht
+            // 8. Weitere Hinweise (Freitexte des Büros, angeheftete Notiz, fehlende Erstbegehung) und „Noch zu tun“ aus dem Tagesbericht
             item(key = "texts") { DescriptionAndHints(session, b, viewOnly) }
             item(key = "openTasks") { OpenTasksFromDiary(session, b) }
-            // 8. Kontakte mit Anrufen
+            // 9. Kontakte mit Anrufen
             item(key = "contacts") { ContactSection(b, session) }
-            // 9. Heute bzw. nächster Termin
+            // 10. Heute bzw. nächster Termin
             if (modules.isOn(AppModules.PLANNING)) {
                 item(key = "next") { NextAppointment(b, session, appointment, planChanged, onPlan = if (planner) plan else null, onMove = move) }
             }
-            // 10. Offene Aufgaben und Mängel
+            // 11. Offene Aufgaben und Mängel
             if (modules.anyOn(AppModules.TASKS, AppModules.DEFECTS)) item(key = "tasks") { OpenPoints(session, id) }
-            // 11. Dokumente und weitere Bereiche (Bautagebuch, Notizen, Protokolle, Erstbegehung, Räume)
+            // 12. Dokumente und weitere Bereiche (Bautagebuch, Notizen, Protokolle, Erstbegehung, Räume)
             item(key = "docs") { Documentation(session, b) }
-            // 12. Materialbedarf: offene Zeilen kompakt, „Material anfordern“ öffnet die Vollbild-Ansicht (Modul „Bestellungen“, mit Recht)
+            // 13. Materialbedarf: offene Zeilen kompakt, „Material anfordern“ öffnet die Vollbild-Ansicht (Modul „Bestellungen“, mit Recht)
             item(key = "material") { ShoppingListSection(session, b) }
-            // 13. Verlauf
+            // 14. Verlauf
             item(key = "history") { History(session, b) }
-            // 14. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
+            // 15. Lexware Office ganz am Ende als eine Zeile; Kontakt, Abgleichstand und Belege stehen in einem eigenen Blatt.
             item(key = "lexware") { LexwareEntry(session, b, lexware, onChanged = { lexwareReloads++ }) }
-            // 15. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
+            // 16. Eingangsbeleg hochladen (Modul „Eingangsbelege“, mit Recht)
             item(key = "purchases") { PurchaseUploadSection(session, b) }
         }
         }
@@ -422,25 +427,25 @@ internal fun PhaseMenu(expanded: Boolean, onDismiss: () -> Unit, b: Bauakte, ses
     }
 }
 
-/** Kopf: Nummer, Bauvorhaben, Status (antippen ändert ihn) und Adresse. */
+/** Kopf: Nummer links und Status rechtsbündig in derselben Zeile (antippen ändert ihn), darunter Bauvorhaben und Adresse. */
 @Composable
 private fun Header(b: Bauakte, session: Session, viewOnly: Boolean = false, onEditAddress: (() -> Unit)? = null) {
     var statusMenu by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
+            Text(b.number ?: "Neu, noch ohne Nummer", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
+                modifier = Modifier.weight(1f).testTag("bauakteNumber"))
             SyncMark(b.syncState)
-        }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(8.dp))
             Box {
-                PhaseChip(b.phase, modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                PhaseChip(b.phase, modifier = Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp))
                     .clickable(enabled = !viewOnly, onClickLabel = "Status ändern") { statusMenu = true }
                     .testTag("phaseChip"),
                     dropDown = !viewOnly)
                 PhaseMenu(statusMenu, { statusMenu = false }, b, session)
             }
         }
+        Text(b.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 6.dp))
         if (onEditAddress == null) {
             b.addressLine?.let { Secondary(it, Modifier.padding(top = 8.dp)) }
         } else {
@@ -660,7 +665,8 @@ private fun Remarks(b: Bauakte, viewOnly: Boolean) {
     if (editing) SectionEditSheet(b.id, BauakteSection.Remarks) { editing = false }
     val edit = if (viewOnly) null else ({ editing = true })
     SectionHeader(de.estrichone.core.FreeText.REMARKS_LABEL, action = if (viewOnly) null else "Bearbeiten", onAction = { edit?.invoke() })
-    FreeTextCard(de.estrichone.core.FreeText.Block("description", de.estrichone.core.FreeText.REMARKS_LABEL, text), onEdit = edit)
+    // Die Überschrift steht schon über der Karte, in der Karte nur der Text („Bearbeiten“ steht an der Überschrift).
+    FreeTextCard(de.estrichone.core.FreeText.Block("description", de.estrichone.core.FreeText.REMARKS_LABEL, text), onEdit = null, showsLabel = false)
 }
 
 /**
@@ -702,7 +708,7 @@ private fun DescriptionAndHints(session: Session, b: Bauakte, viewOnly: Boolean)
 }
 
 @Composable
-private fun FreeTextCard(block: de.estrichone.core.FreeText.Block, onEdit: (() -> Unit)?) {
+private fun FreeTextCard(block: de.estrichone.core.FreeText.Block, onEdit: (() -> Unit)?, showsLabel: Boolean = true) {
     var expanded by remember(block.key, block.text) { mutableStateOf(false) }
     val accent = if (block.important) tones.warning else MaterialTheme.colorScheme.primary
     val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
@@ -719,8 +725,8 @@ private fun FreeTextCard(block: de.estrichone.core.FreeText.Block, onEdit: (() -
     SectionCard(Modifier.testTag("freeText-${block.key}")) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             if (block.important) Box(Modifier.width(4.dp).fillMaxHeight().background(accent))
-            Column(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(start = 16.dp, end = if (showsLabel) 4.dp else 16.dp, top = if (showsLabel) 4.dp else 14.dp, bottom = 12.dp)) {
+                if (showsLabel) Row(verticalAlignment = Alignment.CenterVertically) {
                     if (block.important) {
                         Icon(Icons.Filled.Warning, null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -851,43 +857,41 @@ private fun KeyFactRow(label: String, value: String?, onClick: (() -> Unit)?, ed
 }
 
 /**
- * Baustellenbedingungen direkt unter dem Standort als Hinweisblock mit Punkten ([de.estrichone.core.OnSiteBoard.conditionPoints]):
- * Hinweise und Zugang, Zugang zum Gebäude, Anlieferung, Mischplatz (Fotos als Vorschaubilder), Wasser, Strom, Restsand. Ohne
- * Angaben entfällt der Abschnitt (Menü „Baustellenbedingungen erfassen“). „Bearbeiten“ fragt, ob Hinweise und Zugang oder die
- * Baustellenbedingungen.
+ * „Hinweise und Zugang“ direkt unter dem Standort als eigener Hinweisblock in Warnfarbe mit Punkten
+ * ([de.estrichone.core.OnSiteBoard.siteNotePoints]). Ohne Text entfällt der Abschnitt (Menü „Hinweise und Zugang erfassen“).
+ */
+@Composable
+private fun SiteNotesCard(b: Bauakte, viewOnly: Boolean) {
+    val points = remember(b.siteNotesAndAccess) { de.estrichone.core.OnSiteBoard.siteNotePoints(b.siteNotesAndAccess) }
+    if (points.isEmpty()) return
+    var editing by remember(b.id) { mutableStateOf(false) }
+    if (editing) SectionEditSheet(b.id, BauakteSection.SiteNotes) { editing = false }
+    SectionHeader(de.estrichone.core.FreeText.SITE_NOTES_LABEL, action = if (viewOnly) null else "Bearbeiten", onAction = { editing = true })
+    ConditionPointsBlock(points, Modifier.testTag("siteNotesAccess"))
+}
+
+/**
+ * Baustellenbedingungen unter „Hinweise und Zugang“ als ruhige Karte ([de.estrichone.core.OnSiteBoard.conditionPoints]):
+ * Zugang zum Gebäude, Anlieferung, Mischplatz (Fotos als Vorschaubilder), Wasser, Strom, Restsand; Bezeichnung links, Wert
+ * rechts. Ohne Angaben entfällt der Abschnitt (Menü „Baustellenbedingungen erfassen“). „Bearbeiten“ öffnet nur diesen Abschnitt.
  */
 @Composable
 private fun SiteConditionsCard(session: Session, b: Bauakte) {
     val nav = LocalNav.current
     val schema = remember(b.id) { session.service.schema("bauakte") }
     val lists = remember(b.id) { session.service.valueLists() }
-    val points = de.estrichone.core.OnSiteBoard.conditionPoints(b.siteNotesAndAccess, de.estrichone.core.SiteConditionLines.lines(b.project, lists))
+    val points = de.estrichone.core.OnSiteBoard.conditionPoints(de.estrichone.core.SiteConditionLines.lines(b.project, lists), b.siteNotesAndAccess)
     val mixing = schema?.fields.orEmpty().firstOrNull { it.key == "mixingSite" && it.photoKey != null }
     val ids = mixing?.photoKey?.let { key -> (b.project[key] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } }.orEmpty()
     val viewOnly = LocalViewOnly.current
     if (points.isEmpty() && ids.isEmpty()) return
-    var editing by remember(b.id) { mutableStateOf<BauakteSection?>(null) }
-    var choosing by remember { mutableStateOf(false) }
-    editing?.let { section -> SectionEditSheet(b.id, section) { editing = null } }
-    Box {
-        SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = { choosing = true })
-        Box(Modifier.align(Alignment.BottomEnd)) {
-            DropdownMenu(choosing, { choosing = false }) {
-                DropdownMenuItem(text = { Text(de.estrichone.core.FreeText.SITE_NOTES_LABEL) }, onClick = { choosing = false; editing = BauakteSection.SiteNotes })
-                DropdownMenuItem(text = { Text("Baustellenbedingungen") }, onClick = {
-                    choosing = false
-                    if (schema != null) editing = BauakteSection.Conditions else nav.push(Route.Basics(b.id, "conditions"))
-                }, modifier = Modifier.testTag("editConditionsMenuItem"))
-            }
-        }
-    }
-    Column(Modifier.testTag("siteConditions"), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        ConditionPointsBlock(points)
-        if (mixing != null && ids.isNotEmpty()) {
-            SectionCard(padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-                FieldPhotosRow(session, b.id, mixing, ids, editable = false) {}
-            }
-        }
+    var editing by remember(b.id) { mutableStateOf(false) }
+    if (editing) SectionEditSheet(b.id, BauakteSection.Conditions) { editing = false }
+    SectionHeader("Baustellenbedingungen", action = if (viewOnly) null else "Bearbeiten", onAction = {
+        if (schema != null) editing = true else nav.push(Route.Basics(b.id, "conditions"))
+    })
+    SiteConditionRows(points, Modifier.testTag("siteConditions"), showsFooter = mixing != null && ids.isNotEmpty()) {
+        if (mixing != null) FieldPhotosRow(session, b.id, mixing, ids, editable = false) {}
     }
 }
 
