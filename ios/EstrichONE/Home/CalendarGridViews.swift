@@ -19,6 +19,8 @@ struct CalendarAgendaList: View {
     let topDay: (Date) -> Void
 
     @State private var visible: Set<String> = []
+    /// Geladen, aber schon oben aus dem Bild gescrollt (die Liste lädt Zeilen vor): zählt nicht als oberster Tag.
+    @State private var above: Set<String> = []
     @State private var ready = false
     @State private var topId: String?
 
@@ -106,10 +108,15 @@ struct CalendarAgendaList: View {
                 visible.remove(row.id)
                 updateTop()
             }
+            .onGeometryChange(for: Bool.self, of: { $0.frame(in: .scrollView).maxY <= 4 }) { gone in
+                if gone { above.insert(row.id) } else { above.remove(row.id) }
+                updateTop()
+            }
     }
 
     private func updateTop() {
-        guard let row = rows.first(where: { visible.contains($0.id) }) else { return }
+        guard let row = rows.first(where: { visible.contains($0.id) && !above.contains($0.id) })
+            ?? rows.first(where: { visible.contains($0.id) }) else { return }
         topId = row.id
         topDay(row.day)
     }
@@ -139,6 +146,7 @@ struct CalendarAgendaDayHeader: View {
     let day: Date
     let holiday: String?
     let calendar: Calendar
+    @ScaledMetric(relativeTo: .title3) private var circle: CGFloat = 38
 
     var body: some View {
         let today = calendar.isDateInToday(day)
@@ -147,7 +155,8 @@ struct CalendarAgendaDayHeader: View {
             Text(day.formatted(.dateTime.day()))
                 .font(.title3.weight(.semibold).monospacedDigit())
                 .foregroundStyle(today ? Theme.onAccent : Theme.textPrimary)
-                .frame(minWidth: 38, minHeight: 38)
+                .lineLimit(1)
+                .frame(minWidth: circle, minHeight: circle)
                 .background { Circle().fill(today ? Theme.accentFill : Color.clear) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(today ? "Heute" : tomorrow ? "Morgen" : day.formatted(.dateTime.weekday(.wide)))
@@ -239,30 +248,42 @@ struct CalendarAgendaRow: View {
     /// Termin aus einem privaten Kalender (Schloss).
     var isPrivate = false
     @ScaledMetric(relativeTo: .subheadline) private var timeWidth: CGFloat = 52
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let time = CalendarPhone.timeColumn(entry, day: day, calendar: calendar)
         let invited = entry.occurrence?.myResponse == "needsAction"
         let declined = entry.occurrence?.myResponse == "declined"
+        // Sehr große Schrift: die Uhrzeit steht über dem Titel, damit der Titel die volle Breite behält.
+        let stacked = typeSize.isAccessibilitySize
         HStack(alignment: .top, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(time.primary)
-                    .font(Typo.subheadStrong.monospacedDigit())
-                    .foregroundStyle(Theme.textPrimary)
-                if let secondary = time.secondary {
-                    Text(secondary)
-                        .font(Typo.meta.monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
+            if !stacked {
+                VStack(alignment: .leading, spacing: 1) {
+                    // „ganztägig“, „ab 07:00“: kleiner, damit es ungekürzt in die Zeitspalte passt.
+                    Text(time.primary)
+                        .font(time.primary.first?.isNumber == true ? Typo.subheadStrong.monospacedDigit()
+                              : Typo.metaStrong.monospacedDigit())
+                        .foregroundStyle(Theme.textPrimary)
+                    if let secondary = time.secondary {
+                        Text(secondary)
+                            .font(Typo.meta.monospacedDigit())
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: timeWidth, alignment: .leading)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .frame(width: timeWidth, alignment: .leading)
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(entry.tint.opacity(entry.pending ? 0.5 : 1))
                 .frame(width: 4)
                 .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 2) {
+                if stacked {
+                    Text([time.primary, time.secondary].compactMap { $0 }.joined(separator: " bis "))
+                        .font(Typo.metaStrong.monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
+                }
                 HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                     if entry.isOverlay {
                         Image(systemName: entry.overlayItem?.layer == "absences" ? "person.crop.circle.badge.xmark" : "hammer.fill")
@@ -274,7 +295,7 @@ struct CalendarAgendaRow: View {
                         .font(Typo.bodyStrong)
                         .foregroundStyle(declined ? Theme.textTertiary : Theme.textPrimary)
                         .strikethrough(declined)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     if isPrivate { Image(systemName: "lock.fill").font(Typo.meta).foregroundStyle(Theme.textSecondary).accessibilityLabel("Privat") }
@@ -283,7 +304,7 @@ struct CalendarAgendaRow: View {
                     Text(subtitle)
                         .font(Typo.meta)
                         .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 }
                 if invited {
                     Label("Einladung offen", systemImage: "envelope.badge")
@@ -759,10 +780,10 @@ struct CalendarTimeGrid: View {
                     }
                     .accessibilityIdentifier("calendarTimeGrid")
                     // Heute sichtbar: eine Stunde vor jetzt, sonst ab 7 Uhr. Erst nach dem ersten Layout, sonst bleibt es bei 0 Uhr.
-                    .onAppear { proxy.scrollTo(startHour(geometry.size.height - headerHeight(metrics)), anchor: .top) }
+                    .onAppear { scrollToStart(proxy, visible: geometry.size.height - headerHeight(metrics)) }
                     .task {
                         try? await Task.sleep(for: .milliseconds(50))
-                        proxy.scrollTo(startHour(geometry.size.height - headerHeight(metrics)), anchor: .top)
+                        scrollToStart(proxy, visible: geometry.size.height - headerHeight(metrics))
                     }
                 }
                 .simultaneousGesture(zoom)
@@ -778,6 +799,13 @@ struct CalendarTimeGrid: View {
     private func daysFor(_ offset: Int) -> [Date] {
         guard offset != 0 else { return days }
         return days.compactMap { calendar.date(byAdding: .day, value: offset * step, to: $0) }
+    }
+
+    /// Erste sichtbare Stunde oben, mit etwas Luft darüber: die Beschriftung steht halb über der Linie und wäre sonst
+    /// angeschnitten.
+    private func scrollToStart(_ proxy: ScrollViewProxy, visible: CGFloat) {
+        let free = max(1, visible - hour)
+        proxy.scrollTo(startHour(visible), anchor: UnitPoint(x: 0, y: min(1, 12 / free)))
     }
 
     private func startHour(_ height: CGFloat) -> Int {
@@ -1017,7 +1045,7 @@ struct CalendarTimeGrid: View {
                 Group {
                     if placement.isMore {
                         let hidden = placement.more.compactMap { byId[$0] }
-                        CalendarMoreBlock(count: hidden.count)
+                        CalendarMoreBlock(count: hidden.count, tints: hidden.map(\.tint))
                             .onTapGesture { showMore(day) }
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(hidden.count) weitere Termine: \(hidden.map(\.title).joined(separator: ", "))")
@@ -1242,19 +1270,29 @@ struct CalendarSwipePaging: ViewModifier {
 /// Sammelkachel „+N“ für Termine, die nicht mehr lesbar nebeneinander passen.
 struct CalendarMoreBlock: View {
     let count: Int
+    /// Farben der verdeckten Termine (höchstens vier als Punkte), damit die Kachel zeigt, was dahinter liegt.
+    var tints: [Color] = []
 
     var body: some View {
-        Text("+\(count)")
-            .font(.caption.weight(.semibold).monospacedDigit())
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.top, 3)
-            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.fillStrong) }
-            .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1) }
-            .contentShape(Rectangle())
+        VStack(spacing: 4) {
+            Text("+\(count)")
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(Theme.textPrimary)
+            VStack(spacing: 3) {
+                ForEach(Array(tints.prefix(4).enumerated()), id: \.offset) { _, tint in
+                    Circle().fill(tint).frame(width: 6, height: 6)
+                }
+            }
+        }
+        .padding(.horizontal, 2)
+        .padding(.top, 3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipped()
+        .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.fillStrong) }
+        .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1) }
+        .contentShape(Rectangle())
     }
 }
 
@@ -1346,6 +1384,7 @@ struct CalendarEventBlock: View {
     var showsTime = true
     let calendar: Calendar
     @ScaledMetric(relativeTo: .caption) private var lineHeight: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 12
 
     private var start: String { entry.start.formatted(date: .omitted, time: .shortened) }
 
@@ -1363,8 +1402,9 @@ struct CalendarEventBlock: View {
         let shown = compact ? CalendarSelection.shortTitle(entry) : title
         let words = shown.split(separator: " ").map(String.init)
         // Ein Faktor für alle Wörter: das breiteste Wort passt möglichst ganz, die Schrift bleibt im Block einheitlich.
-        let wordSize = compact ? 10 * CGFloat(CalendarGridMath.fittedScale(widestWord: Self.widestWord(words, size: 10),
-                                                                           available: Double(width) - 6)) : 10
+        let baseSize = compact ? 10 : captionSize
+        let wordSize = baseSize * CGFloat(CalendarGridMath.fittedScale(widestWord: Self.widestWord(words, size: baseSize),
+                                                                       available: Double(width) - (compact || width < 50 ? 6 : 10)))
         let line = compact ? CGFloat(12.5) : lineHeight
         let rows = CalendarGridMath.textRows(height: Double(height), lineHeight: Double(line))
         let lines = CalendarDayLayout.textLines(minutes: minutes)
@@ -1391,23 +1431,15 @@ struct CalendarEventBlock: View {
                     // Nur so hoch wie der Titel: die Uhrzeit steht direkt darunter, nicht am Ende eines langen Blocks.
                     CalendarWordWrap(spacing: compact ? 2 : 3, maxHeight: CGFloat(titleRows) * line) {
                         ForEach(Array(words.enumerated()), id: \.offset) { _, word in
-                            if compact {
-                                // Am Rand abschneiden statt „E…“: der Wortanfang bleibt lesbar.
-                                Text(word)
-                                    .font(.system(size: wordSize, weight: .semibold))
-                                    .lineLimit(1)
-                                    .fixedSize()
-                                    .strikethrough(declined)
-                                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                                    .clipped()
-                            } else {
-                                Text(word)
-                                    .font(.caption.weight(.semibold))
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .minimumScaleFactor(0.8)
-                                    .strikethrough(declined)
-                            }
+                            // Eine Schriftgröße für alle Wörter des Blocks; ein zu langes Wort endet am Rand statt „E…“,
+                            // der Wortanfang bleibt lesbar.
+                            Text(word)
+                                .font(.system(size: wordSize, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .strikethrough(declined)
+                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                                .clipped()
                         }
                     }
                     if showTime {

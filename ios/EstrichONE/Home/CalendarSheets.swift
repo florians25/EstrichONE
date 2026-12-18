@@ -34,6 +34,25 @@ struct CalendarEntryDetailView: View {
                     }
                 }
                 .padding(.vertical, Space.xs)
+                // Ort gleich unter der Zeit: das Wichtigste für unterwegs, ohne das Blatt aufzuziehen.
+                if let location = entry.occurrence?.location, !location.isEmpty {
+                    HStack(spacing: Space.m) {
+                        Label {
+                            Text(location).font(Typo.body).foregroundStyle(Theme.textPrimary)
+                        } icon: {
+                            Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.textSecondary)
+                        }
+                        .accessibilityLabel("Ort, \(location)")
+                        Spacer(minLength: Space.s)
+                        if let url = MapsLink.url(address: location) {
+                            Link(destination: url) {
+                                Label("Route", systemImage: "car.fill").font(Typo.subheadStrong)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("calendarRouteButton")
+                        }
+                    }
+                }
             }
             if let occurrence = entry.occurrence {
                 eventSections(occurrence)
@@ -113,17 +132,6 @@ struct CalendarEntryDetailView: View {
                         Circle().fill(Color(hexString: occurrence.categoryColor ?? "") ?? Theme.accent).frame(width: 10, height: 10)
                         Text(name)
                     }
-                }
-            }
-            if let location = occurrence.location, !location.isEmpty {
-                LabeledContent("Ort") {
-                    Text(location).multilineTextAlignment(.trailing)
-                }
-                if let url = MapsLink.url(address: location) {
-                    Link(destination: url) {
-                        Label("Route", systemImage: "car.fill")
-                    }
-                    .accessibilityIdentifier("calendarRouteButton")
                 }
             }
             if occurrence.isRecurring {
@@ -323,7 +331,7 @@ struct CalendarEditorView: View {
                                 Label {
                                     Text(info.name)
                                 } icon: {
-                                    Image(systemName: "circle.fill").foregroundStyle(Color(hexString: info.shownColor) ?? Theme.accent)
+                                    Image(uiImage: CalendarQuickCreateView.dot("circle.fill", color: Color(hexString: info.shownColor) ?? Theme.accent))
                                 }
                                 .tag(Optional(info.id))
                             }

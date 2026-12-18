@@ -133,6 +133,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Funktion | iOS | Android | Bemerkung |
 |---|---|---|---|
 | Meine Woche | ✅ | ✅ | |
+| Kalender auf dem Handy: Kopfzeile mit Monat (öffnet Monatsübersicht), Suche, Heute und Ansicht (Liste, Tag, 3 Tage, Woche, Monat), Kalender auswählen als Blatt; Liste als Vorgabe (Tageskarten, Uhrzeit links, Farbstreifen, Titel, Ort); zuletzt gewählte Ansicht bleibt; Monat mit bis zu zwei Markierungen je Tag und „+n“, Termine des gewählten Tages darunter; Wischen blättert; „+“ und Tippen in freie Zeit legen an (Titel, ganztägig, Beginn und Ende, Kalender, Ort, Bauakte); Termin als Blatt mit Route und Bauakte | ✅ | ✅ | Logik in `CalendarPhone` und `CalendarViewKind` (Kern beider Apps, unit-getestet); iPad und Android-Tablet behalten Woche und Seitenleiste |
 | Wer fährt wohin (lesend, Kolonnen mit Einsätzen in Fahrtreihenfolge, Freigabestand) | ✅ | ✅ | beide `GET /planning/day/{day}`; offline der zuletzt geladene Stand |
 | Disposition für Planer: zuweisen mit Suche und Tätigkeit, verschieben (Morgen, Übermorgen, +1 Woche, Datum, Kolonne), Uhrzeit, nächster freier Tag, aus dem Plan nehmen, Reihenfolge ziehen, Mitarbeiter/Fahrzeug/Kolonnen tauschen, Freigabe, Konfliktprüfung, offline vormerken | ✅ | ✅ | iOS CrewPlanView/PlanningSheets, Android ui/Dispatch.kt mit Logik in core/DayPlan.kt; Rechte vom Server (`canPlan`, Recht `planning.manage`) |
 | Einstieg Disposition: „Disposition heute“ auf Heute unter den Mitteilungen (Planer), Abschnitt „Planung“ in Mehr | ✅ | ✅ | ab 1.0.36 |

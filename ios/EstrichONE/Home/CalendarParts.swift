@@ -1,5 +1,6 @@
 import EstrichCore
 import SwiftUI
+import UIKit
 
 // MARK: Monatsübersicht
 
@@ -173,6 +174,11 @@ struct CalendarDayAgenda: View {
 /// Formular (Ort, Erinnerung, Wiederholung, Teilnehmer, Kategorie).
 struct CalendarQuickCreateView: View {
     let calendars: [CalendarInfo]
+
+    static func dot(_ symbol: String, color: Color) -> UIImage {
+        let image = UIImage(systemName: symbol) ?? UIImage()
+        return image.withTintColor(UIColor(color), renderingMode: .alwaysOriginal)
+    }
     let save: (CalendarEventDraft) -> Void
     let moreOptions: (CalendarEventDraft) -> Void
     @Binding var draft: CalendarEventDraft
@@ -224,8 +230,9 @@ struct CalendarQuickCreateView: View {
                             Label {
                                 Text(info.name)
                             } icon: {
-                                Image(systemName: info.isPrivateCalendar ? "lock.circle.fill" : "circle.fill")
-                                    .foregroundStyle(Color(hexString: info.shownColor) ?? Theme.accent)
+                                // Menüs zeichnen Symbole einfarbig; als fest eingefärbtes Bild bleibt die Kalenderfarbe sichtbar.
+                                Image(uiImage: Self.dot(info.isPrivateCalendar ? "lock.circle.fill" : "circle.fill",
+                                                        color: Color(hexString: info.shownColor) ?? Theme.accent))
                             }
                             .tag(Optional(info.id))
                         }
