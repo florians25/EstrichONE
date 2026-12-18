@@ -155,30 +155,30 @@ struct ConditionPointsBlock: View {
 }
 
 /// Eine Zeile der Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand;
-/// `OnSiteBoard.conditionPoints`) als ruhige Zeile: Bezeichnung links, Wert rechts, ohne `labelWidth` untereinander
-/// (sehr große Schrift). „Nicht erfasst“ zurückhaltend.
+/// `OnSiteBoard.conditionPoints`) als ruhige Zeile: Bezeichnung klein über dem Wert, damit auch längere Angaben in
+/// ganzen Zeilen gut lesbar bleiben; mit `labelWidth` Bezeichnung links und Wert rechts. „Nicht erfasst“ zurückhaltend.
 struct SiteConditionRow: View {
     let point: OnSiteBoard.ConditionPoint
-    var labelWidth: CGFloat? = 128
+    var labelWidth: CGFloat?
 
     var body: some View {
         let layout = labelWidth == nil ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         layout {
             Text(point.label ?? "Hinweis")
-                .font(Typo.subhead)
+                .font(labelWidth == nil ? Typo.metaStrong : Typo.subhead)
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: labelWidth, alignment: .leading)
             Text(FreeTextLinks.attributed(point.text))
-                .font(Typo.body.weight(point.missing ? .regular : .semibold))
+                .font(Typo.body)
                 .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
                 .tint(Theme.accent)
         }
-        .frame(minHeight: 28, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("conditionPoint-\(point.id)")
     }

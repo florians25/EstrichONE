@@ -148,30 +148,45 @@ struct BauakteOnSiteView: View {
         }
     }
 
-    /// Status als farbiges Kennzeichen oben rechts; Antippen öffnet das bestehende Statusmenü (nur mit Berechtigung).
+    /// Status als farbiges Kennzeichen oben rechts, so hoch wie „Alle Details“; Antippen öffnet das bestehende Statusmenü
+    /// (nur mit Berechtigung).
     @ViewBuilder
     private var statusBadge: some View {
         if let statusMenu {
-            Menu { statusMenu } label: {
-                HStack(spacing: Space.xxs) {
-                    BauaktePhaseBadge(phase: bauakte.phase)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(bauakte.phase.tint)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: Size.tile)
-                .contentShape(Rectangle())
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .accessibilityLabel("Status: \(bauakte.phase.title). Ändern")
-            .accessibilityIdentifier("onSiteStatusBadge")
+            Menu { statusMenu } label: { statusLabel(changeable: true) }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Status: \(bauakte.phase.title). Ändern")
+                .accessibilityIdentifier("onSiteStatusBadge")
         } else {
-            BauaktePhaseBadge(phase: bauakte.phase)
+            statusLabel(changeable: false)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Status: \(bauakte.phase.title)")
                 .accessibilityIdentifier("onSiteStatusBadge")
         }
+    }
+
+    private func statusLabel(changeable: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: bauakte.phase.symbol)
+                .font(.subheadline.weight(.semibold))
+                .accessibilityHidden(true)
+            Text(bauakte.phase.title)
+                .font(Typo.subheadStrong)
+                .strikethrough(bauakte.phase == .cancelled)
+                .lineLimit(1)
+            if changeable {
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(bauakte.phase.tint)
+        .padding(.horizontal, Space.m)
+        .frame(minHeight: Size.minTap)
+        .background(bauakte.phase.softTint, in: Capsule())
+        .fixedSize()
+        .contentShape(Capsule())
     }
 
     // MARK: Schnellaktionen
@@ -368,31 +383,12 @@ struct BauakteOnSiteView: View {
             ConditionPointsBlock(points: siteNotePoints, title: "Hinweise und Zugang")
                 .accessibilityIdentifier("onSiteSiteNotes")
         case .conditions:
-            // Ruhige Karte wie die Kenndaten: Bezeichnung links, Wert rechts; Fotos zum Mischplatz darunter.
+            // Ruhige Karte: je Zeile die Bezeichnung klein über dem Wert (in der schmalen Spalte gut lesbar), Fotos zum Mischplatz darunter.
             Card(spacing: Space.s) {
                 blockTitle("Baustellenbedingungen", symbol: "list.bullet.rectangle")
-                if typeSize.isAccessibilitySize {
-                    ForEach(conditionPoints) { point in
-                        SiteConditionRow(point: point, labelWidth: nil)
-                    }
-                } else if !conditionPoints.isEmpty {
-                    Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
-                        ForEach(conditionPoints) { point in
-                            GridRow {
-                                Text(point.label ?? "Hinweis")
-                                    .font(Typo.subhead)
-                                    .foregroundStyle(Theme.textSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text(FreeTextLinks.attributed(point.text))
-                                    .font(point.missing ? Typo.subhead : Typo.headline)
-                                    .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .textSelection(.enabled)
-                                    .tint(Theme.accent)
-                            }
-                        }
-                    }
+                ForEach(Array(conditionPoints.enumerated()), id: \.element.id) { index, point in
+                    if index > 0 { Divider() }
+                    SiteConditionRow(point: point)
                 }
                 if !mixingPhotos.isEmpty {
                     HStack(spacing: Space.s) {
