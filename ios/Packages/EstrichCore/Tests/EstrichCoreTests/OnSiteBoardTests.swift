@@ -54,31 +54,42 @@ struct OnSiteBoardTests {
         #expect(OnSiteBoard.todos(OnSiteBoard.Input(today: "2026-12-15", openWork: input.openWork, viewOnly: true)).isEmpty)
     }
 
-    @Test("Spalte Zur Information: Kenndaten, Standort, Baustellenbedingungen und Bemerkungen zuerst, Aufteilung in zwei Spalten")
+    @Test("Spalte Zur Information: Kenndaten, Standort, Hinweise und Zugang, Baustellenbedingungen und Bemerkungen zuerst, zwei Spalten")
     func columns() {
         #expect(OnSiteBoard.infoBlocks(hasSiteContact: false, hasHints: false, hasKeyFacts: false, hasToday: false, hasOpenTasks: false) == [.address])
         let all = OnSiteBoard.infoBlocks(hasSiteContact: true, hasHints: true, hasKeyFacts: true, hasToday: true, hasOpenTasks: true,
-                                         hasConditions: true, hasRemarks: true)
-        #expect(all == [.keyFacts, .address, .conditions, .remarks, .siteContact, .hints, .today, .openTasks])
+                                         hasSiteNotes: true, hasConditions: true, hasRemarks: true)
+        #expect(all == [.keyFacts, .address, .siteNotes, .conditions, .remarks, .siteContact, .hints, .today, .openTasks])
         let split = OnSiteBoard.infoColumns(all)
-        #expect(split.place == [.keyFacts, .conditions])
+        #expect(split.place == [.keyFacts, .siteNotes, .conditions])
         #expect(split.site == [.address, .remarks, .siteContact, .hints, .today, .openTasks])
         #expect(OnSiteBoard.infoColumns([.address]).place.isEmpty)
-        // Leere Bemerkungen entfallen, die Bedingungen bleiben direkt unter dem Standort.
+        // Leere Blöcke entfallen; Hinweise und Zugang stehen vor den Baustellenbedingungen.
         #expect(OnSiteBoard.infoBlocks(hasSiteContact: true, hasHints: false, hasKeyFacts: false, hasToday: false, hasOpenTasks: false,
                                        hasConditions: true) == [.address, .conditions, .siteContact])
+        #expect(OnSiteBoard.infoBlocks(hasSiteContact: false, hasHints: false, hasKeyFacts: false, hasToday: false, hasOpenTasks: false,
+                                       hasSiteNotes: true) == [.address, .siteNotes])
     }
 
-    @Test("Baustellenbedingungen als Punkte: Hinweise und Zugang zuerst, dann die Angaben mit Bezeichnung, nichts doppelt")
+    @Test("Hinweise und Zugang getrennt von den Baustellenbedingungen, nichts doppelt")
     func conditionPoints() {
+        let notes = "- Schlüssel beim Nachbarn\n\nSchlüssel beim Nachbarn\n• Pumpe vor der Garage"
+        let notePoints = OnSiteBoard.siteNotePoints(notes)
+        #expect(notePoints.map(\.text) == ["Schlüssel beim Nachbarn", "Pumpe vor der Garage"])
+        #expect(notePoints.allSatisfy { $0.label == nil && !$0.missing })
+        #expect(OnSiteBoard.siteNotePoints(nil).isEmpty)
+
         let lines = [SiteCondition(key: .buildingAccess, label: "Zugang zum Gebäude", value: "Über den Hof"),
+                     SiteCondition(key: .delivery, label: "Anlieferung", value: "Pumpe vor der Garage"),
                      SiteCondition(key: .water, label: "Wasser vor Ort", value: SiteConditions.notRecorded)]
-        let points = OnSiteBoard.conditionPoints(siteNotes: "- Schlüssel beim Nachbarn\n\nSchlüssel beim Nachbarn\n• Pumpe vor der Garage", lines: lines)
-        #expect(points.map(\.text) == ["Schlüssel beim Nachbarn", "Pumpe vor der Garage", "Über den Hof", "Nicht erfasst"])
-        #expect(points.map(\.label) == [nil, nil, "Zugang zum Gebäude", "Wasser vor Ort"])
-        #expect(points.map(\.missing) == [false, false, false, true])
-        #expect(Set(points.map(\.id)).count == points.count)
-        #expect(OnSiteBoard.conditionPoints(siteNotes: nil, lines: []).isEmpty)
+        let points = OnSiteBoard.conditionPoints(lines: lines, siteNotes: notes)
+        // Die Anlieferung steht wörtlich schon unter Hinweise und Zugang und entfällt hier.
+        #expect(points.map(\.text) == ["Über den Hof", "Nicht erfasst"])
+        #expect(points.map(\.label) == ["Zugang zum Gebäude", "Wasser vor Ort"])
+        #expect(points.map(\.missing) == [false, true])
+        #expect(OnSiteBoard.conditionPoints(lines: lines).count == 3)
+        #expect(Set((notePoints + points).map(\.id)).count == notePoints.count + points.count)
+        #expect(OnSiteBoard.conditionPoints(lines: []).isEmpty)
     }
 
     @Test("Fotos und Videos: neueste zuerst über alle Tage; Zusätzlich erfasst nur heute und ohne Fotos und Videos")

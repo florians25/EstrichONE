@@ -11,6 +11,8 @@ struct FreeTextBlock: View {
     /// Zeilen, die gekürzt sichtbar sind.
     var collapsedLines = 6
     var tint: Color = Theme.accent
+    /// Ohne Überschrift, wenn sie schon als Abschnittsüberschrift darübersteht (Bemerkungen).
+    var showsTitle = true
 
     @State private var expanded = false
 
@@ -18,14 +20,16 @@ struct FreeTextBlock: View {
         let shown = FreeText.clean(text) ?? ""
         let long = FreeText.isLong(shown, lines: collapsedLines)
         VStack(alignment: .leading, spacing: Space.s) {
-            Label {
-                Text(title)
-            } icon: {
-                Image(systemName: symbol).foregroundStyle(tint)
+            if showsTitle {
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: symbol).foregroundStyle(tint)
+                }
+                .font(Typo.subheadStrong)
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityAddTraits(.isHeader)
             }
-            .font(Typo.subheadStrong)
-            .foregroundStyle(Theme.textSecondary)
-            .accessibilityAddTraits(.isHeader)
             Text(FreeTextLinks.attributed(shown))
                 .font(Typo.body)
                 .foregroundStyle(Theme.textPrimary)
@@ -99,9 +103,9 @@ struct HintPointsBlock: View {
     }
 }
 
-/// Baustellenbedingungen als Hinweisblock mit Punkten (Telefon und Tablet, `OnSiteBoard.conditionPoints`): Hinweise und Zugang
-/// ohne Bezeichnung, die Angaben mit Bezeichnung („Wasser vor Ort: Ja, Außenhahn“), „Nicht erfasst“ zurückhaltend. Mit `filled`
-/// eigener Hintergrund; in Listen übernimmt die Zeile den Hintergrund.
+/// „Hinweise und Zugang“ als Hinweisblock in Warnfarbe mit Punkten (Telefon und Tablet, `OnSiteBoard.siteNotePoints`). Punkte
+/// mit Bezeichnung zeigen sie fett vorweg, „Nicht erfasst“ zurückhaltend. Mit `filled` eigener Hintergrund; in Listen übernimmt
+/// die Zeile den Hintergrund.
 struct ConditionPointsBlock: View {
     let points: [OnSiteBoard.ConditionPoint]
     var title: String?
@@ -139,7 +143,7 @@ struct ConditionPointsBlock: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(filled ? Theme.warningSoft : Color.clear, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("conditionPoints")
+        .accessibilityIdentifier("siteNotePoints")
     }
 
     private func pointText(_ point: OnSiteBoard.ConditionPoint) -> Text {
@@ -147,6 +151,36 @@ struct ConditionPointsBlock: View {
         guard let label = point.label else { return value }
         let name = Text(label + ": ").fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
         return Text("\(name)\(value)")
+    }
+}
+
+/// Eine Zeile der Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand;
+/// `OnSiteBoard.conditionPoints`) als ruhige Zeile: Bezeichnung links, Wert rechts, ohne `labelWidth` untereinander
+/// (sehr große Schrift). „Nicht erfasst“ zurückhaltend.
+struct SiteConditionRow: View {
+    let point: OnSiteBoard.ConditionPoint
+    var labelWidth: CGFloat? = 128
+
+    var body: some View {
+        let layout = labelWidth == nil ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                                       : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
+        layout {
+            Text(point.label ?? "Hinweis")
+                .font(Typo.subhead)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: labelWidth, alignment: .leading)
+            Text(FreeTextLinks.attributed(point.text))
+                .font(Typo.body.weight(point.missing ? .regular : .semibold))
+                .foregroundStyle(point.missing ? Theme.textTertiary : Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+                .tint(Theme.accent)
+        }
+        .frame(minHeight: 28, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("conditionPoint-\(point.id)")
     }
 }
 

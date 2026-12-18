@@ -83,7 +83,7 @@ es an derselben Adresse schon eine Bauakte, weist die App darauf hin und bietet 
 ## Die Bauakte im Überblick
 
 ![Bauakte oben](bilder/iphone-bauakte.jpg "Kopf mit Status und Adresse, Aktionsleiste, Wichtigste Angaben und Standort")
-![Bauakte Mitte](bilder/iphone-bauakte-mitte.jpg "Baustellenbedingungen, Bemerkungen, Fotos und Videos")
+![Bauakte Mitte](bilder/iphone-bauakte-mitte.jpg "Hinweise und Zugang, Baustellenbedingungen, Bemerkungen, Fotos und Videos")
 ![Bauakte unten](bilder/iphone-bauakte-unten.jpg "Kontakte, offene Aufgaben und Mängel, Verlauf")
 
 Die Bauakte zeigt das Wichtigste für die Baustelle zuerst: die Kennwerte, wo sie liegt, was vor Ort gilt, was das Büro
@@ -91,8 +91,8 @@ anmerkt und die neuesten Bilder. Abschnitte ohne Inhalt blendet die App aus. Gan
 **Wolkensymbol** den Stand auf dem Gerät (verfügbar, wird geladen, nur Daten); Antippen zeigt die Einzelheiten. Von oben
 nach unten:
 
-1. **Kopf**: Nummer, **Status** als farbige Kennzeichnung mit Symbol (antippen zum Ändern, Abschnitt 4.16),
-   Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute
+1. **Kopf**: links die Nummer, rechts in derselben Zeile der **Status** als farbige Kennzeichnung mit Symbol (antippen
+   zum Ändern, Abschnitt 4.16), darunter Bauvorhaben und **Adresse** (mit **Bearbeiten** daneben, siehe **Baustellenadresse bearbeiten**), bei Bedarf **Heute
    im Einsatz**, eine hohe Priorität und der Wunschtermin, sofern er nicht bei den Wichtigsten Angaben steht. Darunter die **Aktionsleiste**: **Route**, **Anrufen** (bei
    mehreren Kontakten mit Auswahl: Kunde, Ansprechpartner vor Ort, Bauleiter und weitere), **Chat** (Chat der Baustelle
    im Tab **Chat**), **Foto**, **Material** (Material anfordern, Abschnitt „Materialbedarf“) und, wenn verknüpft,
@@ -108,31 +108,34 @@ nach unten:
    gesetzter Standort (z. B. beim Anlegen vor Ort mit **Aktuellen Standort übernehmen**) bleibt bei Adressänderungen
    erhalten; dann bietet die App **Standort aus Adresse übernehmen** an (nur mit Verbindung). Hinweise erscheinen, wenn
    der Kartendienst die Adresse nicht findet oder gerade nicht erreichbar ist.
-4. **Baustellenbedingungen**: ein gut lesbarer Hinweisblock mit Punkten. Zuerst **Hinweise und Zugang** (Zufahrt,
-   Schlüssel, Pumpenstandort, Behinderungen), danach **Zugang zum Gebäude**, **Anlieferung** (Sattelzug), **Mischplatz**,
-   **Wasser vor Ort** und **Strom vor Ort** mit Ort sowie **Restsand**. Die Fotos zum Mischplatz stehen als
-   Vorschaubilder darunter (antippen zum Vergrößern). **Bearbeiten** fragt, ob Sie **Hinweise und Zugang** oder die
-   **Baustellenbedingungen** ändern möchten (siehe **Einen Abschnitt bearbeiten**).
-5. **Bemerkungen** des Büros. **Bearbeiten** öffnet ein Blatt nur mit dem Feld **Bemerkungen**.
-6. **Fotos und Videos**: die neuesten Aufnahmen als Leiste zum Wischen; ein Tipp öffnet die Vorschau, **Alle anzeigen**
+4. **Hinweise und Zugang**: ein eigener, farbig hinterlegter Hinweisblock mit Punkten (Zufahrt, Schlüssel,
+   Pumpenstandort, Behinderungen). **Bearbeiten** öffnet nur dieses Feld.
+5. **Baustellenbedingungen**: eine eigene, ruhige Karte mit Bezeichnung links und Wert rechts: **Zugang zum Gebäude**,
+   **Anlieferung** (Sattelzug), **Mischplatz**, **Wasser vor Ort** und **Strom vor Ort** mit Ort sowie **Restsand**. Die
+   Fotos zum Mischplatz stehen als Vorschaubilder darunter (antippen zum Vergrößern). Was wörtlich schon unter
+   **Hinweise und Zugang** steht, erscheint hier nicht noch einmal. **Bearbeiten** öffnet nur die Baustellenbedingungen
+   (siehe **Einen Abschnitt bearbeiten**).
+6. **Bemerkungen** des Büros. **Bearbeiten** öffnet ein Blatt nur mit dem Feld **Bemerkungen**.
+7. **Fotos und Videos**: die neuesten Aufnahmen als Leiste zum Wischen; ein Tipp öffnet die Vorschau, **Alle anzeigen**
    den Bereich **Fotos, Videos und Dokumente**, **Foto aufnehmen** die Kamera.
-7. **Hinweise**: weitere mehrzeilige Felder Ihres Betriebs, **Noch zu tun** aus dem letzten Tagesbericht, angeheftete
+8. **Hinweise**: weitere mehrzeilige Felder Ihres Betriebs, **Noch zu tun** aus dem letzten Tagesbericht, angeheftete
    Notizen und der Hinweis der Disposition für heute. Telefonnummern, E-Mail-Adressen und Links lassen sich antippen,
    lange Texte öffnet **Mehr anzeigen**.
-8. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
+9. **Kontakte**: Kunde, Ansprechpartner vor Ort, Bauleiter und Zuständige im Betrieb als kompakte Zeilen; das
    Telefonsymbol rechts ruft an. **Alle Kontakte** öffnet den Bereich.
-9. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit mit Leistung, Kolonne mit
+10. **Heute auf der Baustelle** bzw. **Nächster Termin**: Tag und Uhrzeit, Tätigkeit mit Leistung, Kolonne mit
    Besetzung, Fahrzeuge und Geräte. Ohne Einsatz der geplante Ausführungszeitraum. Wer planen darf, findet hier
    **Einplanen** und **Verschieben** (Abschnitt „Aus der Bauakte einplanen“).
-10. **Lexware Office**: Kontakt, Abgleich und die zugeordneten Belege (nur mit Verbindung und verknüpftem Kunden).
-11. **Bautagebuch und Prüfungen**: **Bautagebuch**, **Erstbegehung** und **Abnahme und Messungen** mit Kurzinfo.
-12. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
-13. **Materialbedarf**: Stand („2 offen, 1 erledigt“) und die offenen Zeilen; **Material anfordern** bzw. **Alle
+11. **Lexware Office**: Kontakt, Abgleich und die zugeordneten Belege (nur mit Verbindung und verknüpftem Kunden).
+12. **Bautagebuch und Prüfungen**: **Bautagebuch**, **Erstbegehung** und **Abnahme und Messungen** mit Kurzinfo.
+13. **Offene Aufgaben und Mängel**: die drei wichtigsten, Mängel zuerst; **Alle anzeigen** öffnet den Bereich.
+14. **Materialbedarf**: Stand („2 offen, 1 erledigt“) und die offenen Zeilen; **Material anfordern** bzw. **Alle
     anzeigen** öffnet den Materialbedarf im Vollbild.
-14. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
+15. **Verlauf**: **Notizen und Verlauf** (letzte Aktivität).
 
-Fehlen Bemerkungen oder Baustellenbedingungen noch, erfassen Sie sie über **Weitere Aktionen** (Kreis mit drei Punkten)
-mit **Bemerkungen hinzufügen** bzw. **Baustellenbedingungen erfassen**.
+Fehlen Bemerkungen, Hinweise und Zugang oder Baustellenbedingungen noch, erfassen Sie sie über **Weitere Aktionen**
+(Kreis mit drei Punkten) mit **Bemerkungen hinzufügen**, **Hinweise und Zugang erfassen** bzw. **Baustellenbedingungen
+erfassen**.
 
 Erstbegehung, CM-Messung und Abnahme erfassen Sie über **„+“** oder in den Bereichen unter **Bautagebuch und
 Prüfungen**; den Fortschritt der Räume zeigt **Räume und Flächen**.
