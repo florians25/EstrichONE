@@ -58,7 +58,7 @@ public enum CalendarEditScope
 /// <param name="ExternalAttendees">Externe Teilnehmer (E-Mail-Adressen).</param>
 /// <param name="ReminderMinutes">Erinnerungen in Minuten vor Beginn (Push an die Apps), höchstens fünf. Leer (null) = unverändert bzw. keine.</param>
 /// <param name="ExpectedVersion">Bekannte Version beim Ändern: weicht sie ab, antwortet der Server mit 409 VERSION_CONFLICT (parallel geändert).</param>
-/// <param name="SendInvitations">Einladung mit iCalendar-Anhang an die externen Teilnehmer senden (ausdrücklich, über das E-Mail-Konto der Firma).</param>
+/// <param name="SendInvitations">Einladung mit iCalendar-Anhang an die externen Teilnehmer senden (ausdrücklich, über das E-Mail-Konto der Firma; nur mit eingeschalteten Einladungen und Zusagen).</param>
 /// <param name="CategoryId">Kategorie mit Farbe (leer: keine).</param>
 /// <param name="DescriptionHtml">Beschreibung mit einfacher Formatierung (wird bereinigt); ersetzt dann <paramref name="Description"/>.
 /// Leer (null): <paramref name="Description"/> gilt als reiner Text; ist er unverändert, bleibt die Formatierung erhalten.</param>
@@ -177,8 +177,9 @@ internal static partial class CalendarEndpoints
     internal static RecurrenceRule RuleOf(CalendarEvent e) => new(e.Frequency, e.Interval, e.WeekdayList, e.Until, e.Count);
 
     private static async Task<CalendarEventDetail> DetailAsync(CalendarEvent e, Calendar calendar, CalendarAccess access, EstrichOneDbContext db,
-        Guid userId, CancellationToken cancellationToken, string? notice = null)
+        CalendarService service, CancellationToken cancellationToken, string? notice = null)
     {
+        var userId = service.UserId;
         if (IsMasked(e, access, userId))
         {
             // Privater Termin: nur Zeit und „Beschäftigt“, keine Inhalte, Teilnehmer oder Anhänge.
@@ -200,7 +201,14 @@ internal static partial class CalendarEndpoints
         var bauakte = e.BauakteId is { } bid
             ? await db.Set<Bauakte>().AsNoTracking().Where(b => b.Id == bid).Select(b => new { b.Number, b.Title }).SingleOrDefaultAsync(cancellationToken)
             : null;
-        AttendeeResponse? mine = e.ParticipantUserIds.Contains(userId) ? responses.GetValueOrDefault(userId)?.Status ?? AttendeeResponse.NeedsAction : null;
+        // Ohne Einladungen und Zusagen: Teilnehmer ohne Antwortstatus (gespeicherte Antworten bleiben erhalten).
+        var invitations = await service.InvitationsEnabledAsync(cancellationToken);
+        if (!invitations)
+        {
+            attendees = attendees.Select(a => a with { Response = AttendeeResponse.NeedsAction, RespondedAt = null }).ToList();
+        }
+
+        AttendeeResponse? mine = invitations && e.ParticipantUserIds.Contains(userId) ? responses.GetValueOrDefault(userId)?.Status ?? AttendeeResponse.NeedsAction : null;
         PersonRef? Person(Guid? id) => id is { } x ? new PersonRef(x, names.GetValueOrDefault(x) ?? "Unbekannt") : null;
         return new CalendarEventDetail(e.Id, e.CalendarId, e.Title, e.Location, e.Description, e.Kind, e.Color, e.AllDay, e.Start, e.End,
             e.ParticipantUserIds, e.CrewIds, e.BauakteId, RuleOf(e), e.ExceptionDates.Order().ToList(), e.SeriesId, access >= CalendarAccess.Edit,
@@ -461,7 +469,7 @@ internal static partial class CalendarEndpoints
         CancellationToken cancellationToken)
     {
         var found = await service.FindReadableAsync(id, false, cancellationToken);
-        return found is { } f ? TypedResults.Ok(await DetailAsync(f.Event, f.Calendar, f.Access, db, service.UserId, cancellationToken)) : NotFound("Termin nicht gefunden");
+        return found is { } f ? TypedResults.Ok(await DetailAsync(f.Event, f.Calendar, f.Access, db, service, cancellationToken)) : NotFound("Termin nicht gefunden");
     }
 
     internal static async Task<Results<Ok<CalendarEventDetail>, ProblemHttpResult>> SaveEventAsync(
@@ -587,7 +595,7 @@ internal static partial class CalendarEndpoints
             notifications.Audit(created ? "calendar.event.created" : "calendar.event.updated", item);
             await db.SaveChangesAsync(cancellationToken);
             var notice = await notifications.AfterSaveAsync(item, before, target, request.SendInvitations, cancellationToken);
-            return TypedResults.Ok(await DetailAsync(item, target, targetAccess, db, service.UserId, cancellationToken, notice));
+            return TypedResults.Ok(await DetailAsync(item, target, targetAccess, db, service, cancellationToken, notice));
         }
         catch (ArgumentException exception)
         {
@@ -697,7 +705,7 @@ internal static partial class CalendarEndpoints
                 notifications.Audit("calendar.event.moved", item);
                 await db.SaveChangesAsync(cancellationToken);
                 await notifications.AfterSaveAsync(item, before, f.Calendar, false, cancellationToken);
-                return TypedResults.Ok(await DetailAsync(item, f.Calendar, f.Access, db, service.UserId, cancellationToken));
+                return TypedResults.Ok(await DetailAsync(item, f.Calendar, f.Access, db, service, cancellationToken));
             }
 
             var occurrence = request.OccurrenceDate.Value;
@@ -731,7 +739,7 @@ internal static partial class CalendarEndpoints
             notifications.Audit("calendar.event.moved", copy);
             await db.SaveChangesAsync(cancellationToken);
             await notifications.AfterSaveAsync(copy, before, f.Calendar, false, cancellationToken);
-            return TypedResults.Ok(await DetailAsync(copy, f.Calendar, f.Access, db, service.UserId, cancellationToken));
+            return TypedResults.Ok(await DetailAsync(copy, f.Calendar, f.Access, db, service, cancellationToken));
         }
         catch (ArgumentException exception)
         {
@@ -813,6 +821,13 @@ internal static partial class CalendarEndpoints
             return NotFound("Einladung nicht gefunden");
         }
 
+        if (!await service.InvitationsEnabledAsync(cancellationToken))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Einladungen ausgeschaltet",
+                detail: "Einladungen und Zusagen sind in den Einstellungen ausgeschaltet. Eine Antwort ist nicht nötig.",
+                extensions: new Dictionary<string, object?> { ["code"] = "INVITATIONS_DISABLED" });
+        }
+
         var row = await db.Set<CalendarEventResponse>().SingleOrDefaultAsync(r => r.EventId == id && r.UserId == service.UserId, cancellationToken);
         if (row is null)
         {
@@ -830,7 +845,7 @@ internal static partial class CalendarEndpoints
             await notifications.RespondedAsync(f.Event, f.Calendar, request.Response, cancellationToken);
         }
 
-        return TypedResults.Ok(await DetailAsync(f.Event, f.Calendar, f.Access, db, service.UserId, cancellationToken));
+        return TypedResults.Ok(await DetailAsync(f.Event, f.Calendar, f.Access, db, service, cancellationToken));
     }
 
     private static Task StreamAsync(HttpContext http, CalendarHub hub, ICurrentUser user, TimeProvider clock) =>

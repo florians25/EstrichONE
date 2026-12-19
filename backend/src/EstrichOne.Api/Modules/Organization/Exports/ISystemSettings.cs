@@ -21,6 +21,7 @@ public sealed record SystemSettings
     public AppUpdateSettings AppUpdates { get; init; } = new();
     public MonitoringSettings Monitoring { get; init; } = new();
     public MaterialSettings Materials { get; init; } = new();
+    public CalendarSettings Calendar { get; init; } = new();
 
     /// <summary>Werte auf erlaubte Bereiche begrenzen (auch für alte oder von Hand geänderte Daten).</summary>
     public SystemSettings Normalize() => this with
@@ -38,6 +39,7 @@ public sealed record SystemSettings
         AppUpdates = (AppUpdates ?? new()).Normalize(),
         Monitoring = (Monitoring ?? new()).Normalize(),
         Materials = Materials ?? new(),
+        Calendar = Calendar ?? new(),
     };
 
     internal static string? Text(string? value, int max) =>
@@ -440,6 +442,17 @@ public sealed record AutoPhaseSettings
 /// Materialstamm neben Lexware Office: Ist Lexware Office mit Artikelabgleich oder Verkauf aktiv, sind „Artikel und
 /// Leistungen“ der Katalog und der Eintrag „Materialstamm“ ist in Web, Apps und Desktop ausgeblendet (Daten bleiben).
 /// </summary>
+/// <summary>Kalender der Installation.</summary>
+public sealed record CalendarSettings
+{
+    /// <summary>
+    /// Einladungen und Zusagen verwenden: Teilnehmer erhalten eine Einladung, antworten mit Zusage, Vielleicht oder Absage, und externe
+    /// Teilnehmer können per E-Mail eingeladen werden. Standard aus: Teilnehmer sind dann zugeordnete Personen, die den Termin in ihrem
+    /// Kalender sehen, ohne Antwortstatus und ohne Einladungs-E-Mails. Gespeicherte Antworten bleiben erhalten.
+    /// </summary>
+    public bool InvitationsEnabled { get; init; }
+}
+
 public sealed record MaterialSettings
 {
     /// <summary>Materialstamm trotz Lexware Office in der Navigation zeigen.</summary>

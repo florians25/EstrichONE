@@ -44,10 +44,14 @@ internal sealed class CalendarReminderJob(IServiceScopeFactory scopes, IOptions<
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        if (!(await services.GetRequiredService<ISystemSettings>().GetAsync(cancellationToken)).Modules.IsEnabled(AppModules.Calendar))
+        var system = await services.GetRequiredService<ISystemSettings>().GetAsync(cancellationToken);
+        if (!system.Modules.IsEnabled(AppModules.Calendar))
         {
             return 0;
         }
+
+        // Absagen zählen nur mit Einladungen und Zusagen; sonst erhalten alle Beteiligten die Erinnerung.
+        var invitations = system.Calendar.InvitationsEnabled;
 
         var db = services.GetRequiredService<EstrichOneDbContext>();
         var notifier = services.GetRequiredService<INotifier>();
@@ -89,7 +93,7 @@ internal sealed class CalendarReminderJob(IServiceScopeFactory scopes, IOptions<
                         continue;
                     }
 
-                    var declined = await db.Set<CalendarEventResponse>().AsNoTracking()
+                    List<Guid> declined = !invitations ? [] : await db.Set<CalendarEventResponse>().AsNoTracking()
                         .Where(r => r.EventId == e.Id && r.Status == AttendeeResponse.Declined).Select(r => r.UserId).ToListAsync(cancellationToken);
                     var recipients = e.ParticipantUserIds.Concat(e.CrewIds.SelectMany(c => crews.GetValueOrDefault(c) ?? [])).ToList();
                     if (calendar.Kind == CalendarKind.Personal && calendar.OwnerUserId is { } owner)

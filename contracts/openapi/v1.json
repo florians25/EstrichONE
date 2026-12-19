@@ -44155,6 +44155,14 @@
           }
         }
       },
+      "CalendarSettings": {
+        "type": "object",
+        "properties": {
+          "invitationsEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "CalendarShareEntry": {
         "required": [
           "principalType",
@@ -71620,6 +71628,9 @@
           },
           "materials": {
             "$ref": "#/components/schemas/MaterialSettings"
+          },
+          "calendar": {
+            "$ref": "#/components/schemas/CalendarSettings"
           }
         }
       },
