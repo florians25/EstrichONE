@@ -93,7 +93,7 @@ internal static class PickingListForm
         var right = Columns.Skip(2).Sum(c => c.Width) - 0.3;
         var first = InfoRow(table);
         first.Cells[0].MergeRight = 1;
-        MaterialForm.Field(first.Cells[0], "BAUAKTE / BAUVORHABEN", block.Project, left);
+        MaterialForm.Field(first.Cells[0], "BAUAKTE / BAUVORHABEN", block.Project, left, prominent: true);
         first.Cells[2].MergeRight = Columns.Length - 3;
         MaterialForm.Field(first.Cells[2], "LIEFERTERMIN", block.DeliveryDate, right);
         var second = InfoRow(table);

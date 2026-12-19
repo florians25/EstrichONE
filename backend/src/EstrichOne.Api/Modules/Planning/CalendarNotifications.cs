@@ -5,6 +5,7 @@ using EstrichOne.Api.Modules.Audit.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
 using EstrichOne.Api.Modules.Mail.Exports;
 using EstrichOne.Api.Modules.Notifications.Exports;
+using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Planning;
@@ -15,7 +16,7 @@ namespace EstrichOne.Api.Modules.Planning;
 /// Wunsch und nur über den zentralen Versand (<see cref="ICustomerMailSender"/>).
 /// </summary>
 public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser currentUser, IAuditLog audit, INotifier notifier, CalendarHub hub,
-    IServiceProvider services, TimeProvider clock, ILogger<CalendarNotifications> logger)
+    IServiceProvider services, TimeProvider clock, ILogger<CalendarNotifications> logger, ISystemSettings settings)
 {
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
@@ -102,13 +103,16 @@ public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser c
         CancellationToken cancellationToken)
     {
         hub.Publish(new CalendarChange("event", calendar.Id, item.Id), await AudienceAsync(calendar, item, cancellationToken));
+        // Ohne Einladungen und Zusagen (Standard): Teilnehmer sind zugeordnete Personen, keine Einladung und keine E-Mail an externe.
+        var invitations = (await settings.GetAsync(cancellationToken)).Calendar.InvitationsEnabled;
         var now = await PeopleAsync(item.ParticipantUserIds, item.CrewIds, cancellationToken);
         var earlier = before is null ? [] : await PeopleAsync(before.ParticipantUserIds, before.CrewIds, cancellationToken);
         var invited = now.Except(earlier).ToList();
         var when = When(item.Start, item.End, item.AllDay);
         if (invited.Count > 0)
         {
-            await notifier.NotifyAsync(invited, new NotificationRequest(NotificationCategory.Calendar, $"Einladung: {item.Title}", when, Link(item),
+            await notifier.NotifyAsync(invited, new NotificationRequest(NotificationCategory.Calendar,
+                invitations ? $"Einladung: {item.Title}" : $"Neuer Termin: {item.Title}", when, Link(item),
                 "calendarEvent", item.Id, Event: NotificationEvents.CalendarInvitation), cancellationToken);
         }
 
@@ -130,11 +134,12 @@ public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser c
 
         if (earlier.Except(now).ToList() is { Count: > 0 } removed)
         {
-            await notifier.NotifyAsync(removed, new NotificationRequest(NotificationCategory.Calendar, $"Ausgeladen: {item.Title}", when, null,
+            await notifier.NotifyAsync(removed, new NotificationRequest(NotificationCategory.Calendar,
+                invitations ? $"Ausgeladen: {item.Title}" : $"Nicht mehr beteiligt: {item.Title}", when, null,
                 "calendarEvent", item.Id, Event: NotificationEvents.CalendarInvitation), cancellationToken);
         }
 
-        return sendInvitations && item.ExternalAttendees.Count > 0 ? await InviteExternalAsync(item, calendar, cancellationToken) : null;
+        return invitations && sendInvitations && item.ExternalAttendees.Count > 0 ? await InviteExternalAsync(item, calendar, cancellationToken) : null;
     }
 
     /// <summary>Einladung als iCalendar (METHOD:REQUEST) an externe Teilnehmer, ausgelöst durch den Benutzer (manueller Versand).</summary>

@@ -666,7 +666,9 @@ export default class Calendar extends BaseController {
 
 	private appointmentOf(o: CalendarOccurrence, colors: Map<string, string>): Appointment {
 		const kind = calendarEventKinds[o.kind];
-		const response = o.myResponse && o.myResponse !== "accepted" ? attendeeResponses[o.myResponse]?.text : null;
+		// Einladungen und Zusagen nur, wenn eingeschaltet (Einstellungen › Kalender): sonst keine gestrichelten Kacheln.
+		const invited = session.calendarInvitations ? o.myResponse : null;
+		const response = invited && invited !== "accepted" ? attendeeResponses[invited]?.text : null;
 		return {
 			key: `e:${o.eventId}:${o.occurrenceDate ?? ""}:${o.start}`, title: o.title,
 			text: [o.location, o.people.length ? o.people.map((p) => p.name).join(", ") : null, o.bauakteTitle].filter(Boolean).join(", "),
@@ -674,7 +676,7 @@ export default class Calendar extends BaseController {
 			icon: o.isRecurring ? "sap-icon://repost" : kind?.icon ?? "",
 			tooltip: [o.title, o.calendarName, o.categoryName ? `Kategorie: ${o.categoryName}` : null, kind?.text, o.location,
 				response ? `Ihre Antwort: ${response}` : null, o.description].filter(Boolean).join("\n"),
-			tentative: o.myResponse === "needsAction" || o.myResponse === "tentative",
+			tentative: invited === "needsAction" || invited === "tentative",
 		};
 	}
 

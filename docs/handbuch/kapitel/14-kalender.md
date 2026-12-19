@@ -11,7 +11,7 @@ Ist es aus, bleiben die Termine erhalten, der Eintrag **Kalender** verschwindet 
 
 | Recht | Wofür |
 |---|---|
-| **Kalender nutzen** | Kalender sehen, eigene Termine anlegen, Einladungen beantworten, eigene Kalender anlegen und freigeben |
+| **Kalender nutzen** | Kalender sehen, eigene Termine anlegen, Einladungen beantworten (wenn eingeschaltet), eigene Kalender anlegen und freigeben |
 | **Gemeinsame Termine bearbeiten** | Termine in gemeinsamen Kalendern (Firma, Team, Kolonne, Fahrzeuge) anlegen und ändern |
 | **Kalender verwalten** | gemeinsame Kalender anlegen, umbenennen, freigeben und löschen; Kategorien pflegen |
 
@@ -97,7 +97,7 @@ ein kleines Fenster:
 - **Titel** (der Cursor steht schon darin), darunter **Termin** oder **Einsatz** (Einsatz nur mit dem Recht
   **Planung bearbeiten**, siehe unten).
 - Datum, **von** und **bis**, **Ganztägig**.
-- **Ort**, **Beschreibung**, **Kalender** und **Farbe**.
+- **Ort**, **Bemerkung**, **Kalender** und **Farbe**.
 - **Speichern** legt den Termin an; die Meldung **Termin gespeichert** bietet **Rückgängig**.
 - **Weitere Optionen** öffnet den vollständigen Termin; alles bereits Eingegebene bleibt erhalten.
 
@@ -106,45 +106,65 @@ Fenster für einen ganztägigen Termin. **Neuer Termin** oben in der Seitenleist
 
 ### Termin ansehen
 
-Ein Klick auf einen Termin zeigt die Einzelheiten in einem Fenster neben dem Termin. Oben stehen **Bearbeiten**,
-**Löschen**, **Weitere Aktionen** (Öffnen, Drucken) und **Schließen** (immer sichtbar). Darunter Farbe und Titel,
-Datum und Uhrzeit, die Wiederholung, Ort, Erinnerungen, Kalender, Kategorie, Bauakte, Teilnehmer mit ihrer Antwort,
-die Beschreibung mit Formatierung und die Anhänge als Links. Eingeladene antworten direkt dort mit **Zusagen**,
-**Vielleicht** oder **Absagen**.
+Ein Klick auf einen Termin zeigt die Einzelheiten in einem Fenster neben dem Termin. Oben stehen Farbe und Titel groß,
+darunter Datum und Uhrzeit und direkt darunter die Wiederholung als Text (z. B. **Alle 2 Wochen am Montag und
+Mittwoch, bis 31.03.2027**). Es folgen Ort mit **Route** (öffnet die Route im Kartendienst), Kalender mit Farbpunkt,
+Kategorie, Bauakte, Teilnehmer in einer Zeile, die Bemerkung mit Formatierung, die Anhänge als Links und die
+Erinnerungen. Unten stehen **Bearbeiten**, **Löschen** (mit Rückfrage), **Weitere Aktionen** (Öffnen, Drucken) und
+**Schließen** (immer sichtbar). Auf dem Telefon füllt das Fenster den Bildschirm, die Knöpfe bleiben unten.
+
+Mit eingeschalteten Einladungen und Zusagen (siehe unten) steht hinter jedem Teilnehmer seine Antwort, und Eingeladene
+antworten klein am Ende mit **Zugesagt**, **Vielleicht** oder **Abgesagt**.
 
 Ein **Rechtsklick** auf einen Termin öffnet ein kurzes Menü mit **Löschen** und den zwölf Farben sowie **Standard**
 (Farbe der Kategorie bzw. des Kalenders). Bei Serien gilt die Farbe für die ganze Serie.
 
 ### Termin bearbeiten
 
-Der vollständige Termin öffnet sich als großes Fenster. Oben stehen Titel, Bauakte, **Ganztägig**, Beginn und Ende
-sowie die **Wiederholung** als Auswahl:
+Der vollständige Termin öffnet sich als Fenster mittlerer Breite (auf dem Telefon im Vollbild). Alle Beschriftungen
+stehen über den Feldern. Von oben nach unten:
+
+1. **Titel** (groß) und **Art** (Termin, Besprechung, Kundentermin und weitere; mit dem Recht **Einsätze planen** auch
+   **Einsatz (Baustelle)**).
+2. **Beginn** und **Ende** mit Datum und Uhrzeit, darunter **Ganztägig** und **Wiederholen**.
+3. **Ort**, **Kalender** mit Farbpunkt, **Kategorie**, **Farbe**, **Bauakte** und **Teilnehmer** (Mehrfachauswahl).
+4. **Bemerkung** in voller Breite, mehrzeilig und mit Formatierung.
+5. **Anhänge**.
+6. **Weitere Optionen** (eingeklappt): **Erinnerungen (Push)** (mehrere, **Erinnerung hinzufügen** bzw. das Kreuz
+   entfernt eine), **Anzeigen als** (**Beschäftigt** oder **Frei**), **Sichtbarkeit** und **Kolonnen**. Mit
+   eingeschalteten Einladungen zusätzlich externe Teilnehmer per E-Mail und die Antworten.
+
+Unten stehen **Speichern**, **Abbrechen** und **Weitere Aktionen**.
+
+#### Wiederholung
+
+**Wiederholen** steht direkt unter der Zeit. Die Vorschläge richten sich nach dem gewählten Beginn:
 
 | Auswahl | Bedeutung (Beispiel für einen Termin am Dienstag, 15. Dezember) |
 |---|---|
-| Einmalig | keine Wiederholung |
+| Nie | keine Wiederholung |
 | Täglich | jeden Tag |
+| Werktags (Mo bis Fr) | Montag bis Freitag |
 | Wöchentlich am Dienstag | jede Woche am Wochentag des Beginns |
 | Monatlich am 15. | jeden Monat am selben Tag |
 | Jährlich am 15. Dezember | jedes Jahr am selben Datum |
-| Jeden Werktag (Mo bis Fr) | Montag bis Freitag |
-| Benutzerdefiniert | Häufigkeit, Abstand (alle n Tage, Wochen, Monate oder Jahre), Wochentage und Ende (nie, bis zu einem Datum oder nach einer Anzahl) |
+| Benutzerdefiniert | klappt direkt darunter auf, ohne weiteres Fenster |
 
-Darunter links **Details**: Ort, **Erinnerungen (Push)** (mehrere, **Erinnerung hinzufügen** bzw. das Kreuz entfernt
-eine), Kalender und Farbe, Kategorie, **Anzeigen als** (**Beschäftigt** oder **Frei**), **Sichtbarkeit**, die
-**Beschreibung** und die **Anhänge**. Rechts **Teilnehmer**: Mitarbeiter, Kolonnen, externe Teilnehmer per E-Mail und
-die Antworten.
+**Benutzerdefiniert** bietet **Wiederholen alle** n **Tage**, **Wochen**, **Monate** oder **Jahre**, bei Wochen die
+Wochentage als Umschaltknöpfe (**Mo** bis **So**, vorgeschlagen ist der Wochentag des Beginns) und **Endet**: **Nie**,
+**Am** (letzter Tag, vorgeschlagen drei Monate nach Beginn) oder **Nach** einer Anzahl Terminen. Darunter steht die
+Wiederholung als Satz, z. B. **Alle 2 Wochen am Montag und Mittwoch, bis 31.03.2027.**
 
-- **Beschreibung mit Formatierung:** fett, kursiv, unterstrichen, Aufzählung, Nummerierung und Links über die Leiste
+- **Bemerkung mit Formatierung:** fett, kursiv, unterstrichen, Aufzählung, Nummerierung und Links über die Leiste
   über dem Textfeld; **Formatierung entfernen** macht daraus wieder einfachen Text. Eingefügter Text kommt ohne fremde
   Formatierung an. Der Server lässt nur diese Formatierungen zu und entfernt alles andere (z. B. Skripte, Bilder,
-  fremde Stile). Die Apps zeigen die Beschreibung als einfachen Text.
+  fremde Stile). Die Apps zeigen die Bemerkung als einfachen Text.
 - **Anzeigen als Frei:** Der Termin steht im Kalender, zählt aber in der Planung nicht als belegt (z. B. eine
   Erinnerung an einen Rückruf).
-- **Sichtbarkeit Privat:** Wer den Kalender nur lesen darf und nicht eingeladen ist, sieht zur selben Zeit nur
-  **Beschäftigt**, ohne Titel, Ort, Beschreibung, Teilnehmer und Anhänge. Das gilt auch in der Suche, in den Apps und
+- **Sichtbarkeit Privat:** Wer den Kalender nur lesen darf und nicht Teilnehmer ist, sieht zur selben Zeit nur
+  **Beschäftigt**, ohne Titel, Ort, Bemerkung, Teilnehmer und Anhänge. Das gilt auch in der Suche, in den Apps und
   im Kalenderabo. Wer den Kalender bearbeiten darf und die Teilnehmer sehen den Termin vollständig.
-- **Weitere Aktionen** unten: **Drucken** (Termin als Seite mit allen Angaben), **Duplizieren** (neuer Termin mit
+- **Weitere Aktionen**: **Drucken** (Termin als Seite mit allen Angaben), **Duplizieren** (neuer Termin mit
   denselben Angaben) und **Löschen**.
 - Nach dem Speichern erscheint **Termin gespeichert** mit **Rückgängig**. Rückgängig löscht einen neuen Termin wieder
   bzw. stellt bei einer Änderung den vorherigen Stand her.
@@ -168,18 +188,23 @@ Anhänge gehen nie in das Kalenderabo und nie in Importe.
   ganze Serie gemeint ist.
 - **Verschieben**: Termin mit der Maus ziehen, die Dauer am unteren Rand ändern.
 - **Erinnerung (Push)**: bis zu fünf Erinnerungen, z. B. 15 Minuten oder einen Tag vorher. Sie erscheinen als
-  Pushnachricht in den Apps und im Posteingang, für alle Teilnehmer, die nicht abgesagt haben.
-- **Teilnehmer** erhalten eine Einladung (Pushnachricht und Posteingang) und antworten im Termin mit **Zugesagt**,
-  **Vielleicht** oder **Abgesagt**. Die Person, die den Termin angelegt hat, wird über die Antwort informiert. Wird der
-  Termin verschoben oder gelöscht, erfahren es alle Teilnehmer.
-- **Externe Teilnehmer**: E-Mail-Adressen, durch Komma getrennt. Sie stehen nur im Termin. Eine Einladung per E-Mail
-  (mit Kalenderdatei zum Übernehmen) geht nur, wenn Sie **Einladung per E-Mail senden** ankreuzen und der E-Mail-Versand
-  der Firma eingerichtet und für solche Nachrichten freigegeben ist. Andernfalls weist EstrichONE beim Speichern darauf hin.
+  Pushnachricht in den Apps und im Posteingang, für alle Teilnehmer (mit Einladungen: alle, die nicht abgesagt haben).
+- **Teilnehmer** (Standard): Zugeordnete Mitarbeiter und Mitglieder zugeordneter Kolonnen sehen den Termin in ihrem
+  Kalender und erhalten eine Pushnachricht **Neuer Termin**. Es gibt keine Zusage oder Absage, keine gestrichelten
+  Kacheln für offene Einladungen und keine Einladungs-E-Mails. Wird der Termin verschoben oder gelöscht, erfahren es
+  alle Teilnehmer.
+- **Einladungen und Zusagen** (nur wenn unter **Systemeinstellungen › Kalender** eingeschaltet): Teilnehmer erhalten
+  eine Einladung (Pushnachricht und Posteingang) und antworten mit **Zugesagt**, **Vielleicht** oder **Abgesagt**; die
+  Person, die den Termin angelegt hat, wird über die Antwort informiert. Offene Einladungen erscheinen im Raster
+  gestrichelt. **Externe Teilnehmer** (E-Mail-Adressen, durch Komma getrennt) erhalten eine Einladung per E-Mail mit
+  Kalenderdatei nur, wenn Sie **Einladung per E-Mail senden** ankreuzen und der E-Mail-Versand der Firma eingerichtet
+  und für solche Nachrichten freigegeben ist. Beim Ausschalten bleiben gespeicherte Antworten und externe Teilnehmer
+  erhalten.
 - **Gleichzeitig bearbeitet**: Hat jemand den Termin geändert, während Sie ihn offen hatten, speichert EstrichONE nicht
   über dessen Änderung hinweg. Schließen Sie den Termin und öffnen Sie ihn neu.
 - Jede Änderung steht im **Protokoll** (wer, wann, was). Im Termin sehen Sie, wer ihn zuletzt geändert hat.
 
-**Termine suchen** (im Kopf, auf dem Telefon über die Lupe) findet Termine nach Titel, Ort und Beschreibung in allen Kalendern, die Sie sehen,
+**Termine suchen** (im Kopf, auf dem Telefon über die Lupe) findet Termine nach Titel, Ort und Bemerkung in allen Kalendern, die Sie sehen,
 sechs Monate zurück und zwölf Monate voraus.
 
 ### Farben

@@ -297,6 +297,7 @@ Speicher, Module und Pushnachrichten haben zusätzlich eine eigene Karte auf der
 | **Status und Statuswechsel** | Welche Status Bauakten haben können, dazu die automatischen Statuswechsel, jede Regel einzeln mit Schalter und Erklärung (siehe unten) |
 | **Nummernkreise** | Nummern aller Datensätze in einer Tabelle (Datensatz, Muster, nächste Nummer, Bereich, Vorschau, verbleibend mit Warnung): Bauakten `{JJJJ}-{NNN}`, Kunden `60{NNNN}`, Lieferanten `70{NNNN}`, Personal `10{NNN}`, Maschinen und Fahrzeuge `20{NNN}`, Kolonnen `K{NN}`, Material `50{NNNN}`, Bestellungen `B-{JJJJ}-{NNNN}`, Anfragen `A-{JJJJ}-{NNNN}`, Aufgaben `AU-{JJJJ}-{NNNN}`, Mängel `M-{JJJJ}-{NNNN}`, Helpdesk-Tickets `T-{JJJJ}-{NNNN}`, Fehler und Wünsche `F-{JJJJ}-{NNNN}`, Tankbelege `TB-{JJJJ}-{NNNN}`. Muster mit Jahr zählen jedes Jahr neu. Die Nummer vergibt der Server beim Anlegen (Web, App, Import); vergebene Nummern werden übersprungen, vorhandene nie geändert. Von Hand lassen sich Nummern nicht eingeben oder ändern, auch nicht von Administratoren; Nummernfelder in den Formularen sind schreibgeschützt („wird automatisch vergeben“). Nur der **Kunden-Import** übernimmt vorhandene Kundennummern aus der Datei. Änderungen stehen im Protokoll. |
 | **Dokumente und Freigaben** | Vorgeschlagene Frist und Rolle für Freigaben, Kommentar beim Freigeben verlangen, Verweis auf Ordner- und Bauakten-Vorlagen und Aufbewahrungsfristen |
+| **Kalender** | **Einladungen und Zusagen verwenden** (ab Werk aus, siehe unten) |
 | **Anmeldung** | Sitzungen im Browser (Abmelden nach Leerlauf, Dauer von „Angemeldet bleiben“), Zwei-Faktor-Pflicht für Administratoren, wie lange Apps auf Smartphones und Tablets ohne Nutzung angemeldet bleiben |
 | **Benachrichtigungen** | Welche E-Mails verschickt werden, nach wie vielen Minuten ein Ausfall von Archivserver bzw. Backup-Ziel gemeldet wird, Web Push, Inhalt in Pushnachrichten, Apple Push (APNs) für die iOS-App |
 | **Darstellung und Karte** | Farbschema und Dichte als Vorgabe für neue Benutzer (ab Werk **Systemeinstellung folgen** mit Quartz hell oder dunkel; Horizon und alle übrigen Themes wählbar, eigene Auswahl der Benutzer bleibt erhalten), Kachelserver und Quellenangabe der Karte, Standort aus der Baustellenadresse (siehe unten) |
@@ -366,6 +367,17 @@ Katalog für Angebote und Rechnungen. Der Eintrag **Materialstamm** verschwindet
 (im Desktop zeigt das Menüband **Artikel und Leistungen**). Die Materialien bleiben erhalten; Bestellungen und das Material
 der Bauakte lesen und wählen sie weiter. Unter **Module** blendet **Materialstamm trotz Lexware Office zeigen** den Eintrag
 wieder ein (nach dem Speichern).
+
+### Kalender: Einladungen und Zusagen
+
+Ab Werk arbeitet der Kalender ohne Einladungen: Teilnehmer eines Termins sind zugeordnete Personen. Sie sehen den Termin
+in ihrem Kalender und erhalten eine Pushnachricht, antworten aber nicht mit Zusage oder Absage, und EstrichONE verschickt
+keine Einladungs-E-Mails. Wer mit Einladungen arbeiten möchte, schaltet unter **Kalender** den Schalter **Einladungen und
+Zusagen verwenden** ein (Recht **Einstellungen verwalten**). Dann erhalten Teilnehmer eine Einladung, antworten mit
+**Zugesagt**, **Vielleicht** oder **Abgesagt**, offene Einladungen erscheinen im Kalender gestrichelt und externe
+Teilnehmer lassen sich per E-Mail einladen. Beim Ausschalten bleiben gespeicherte Antworten erhalten; sie erscheinen nach
+dem erneuten Einschalten wieder. Die Einstellung gilt nach dem nächsten Laden der Seite bzw. der App. Einzelheiten im
+[Kapitel Kalender](14-kalender.md).
 
 ### Anmeldung
 

@@ -3,6 +3,7 @@ using EstrichOne.Api.Infrastructure.Persistence;
 using EstrichOne.Api.Modules.Access.Exports;
 using EstrichOne.Api.Modules.Bauakten.Exports;
 using EstrichOne.Api.Modules.Identity.Exports;
+using EstrichOne.Api.Modules.Organization.Exports;
 using Microsoft.EntityFrameworkCore;
 
 namespace EstrichOne.Api.Modules.Planning;
@@ -36,8 +37,14 @@ public sealed record CalendarRights(Guid UserId, bool Read, bool Edit, bool Admi
 
 /// <summary>Kalender und Termine lesen: Sichtbarkeit, Freigaben, Rechte, Wiederholungen auflösen.</summary>
 public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser currentUser, IUserPermissions permissions, IBauakteAccess bauakten,
-    IRoleAssignments roles)
+    IRoleAssignments roles, ISystemSettings settings)
 {
+    private bool? _invitations;
+
+    /// <summary>Einladungen und Zusagen verwenden (Einstellungen › Kalender); aus: Teilnehmer ohne Antwortstatus.</summary>
+    public async Task<bool> InvitationsEnabledAsync(CancellationToken cancellationToken) =>
+        _invitations ??= (await settings.GetAsync(cancellationToken)).Calendar.InvitationsEnabled;
+
     public const string DefaultPersonalColor = "#188918";
 
     private CalendarRights? _rights;
@@ -246,7 +253,9 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
             ? new Dictionary<Guid, (string? Number, string Title)>()
             : (await (await bauakten.VisibleAsync(db.Set<Bauakte>().AsNoTracking(), cancellationToken)).Where(b => bauakteIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Number, b.Title }).ToListAsync(cancellationToken)).ToDictionary(b => b.Id, b => (b.Number, b.Title));
-        var invited = events.Where(e => e.ParticipantUserIds.Contains(userId)).Select(e => e.Id).ToList();
+        // Ohne Einladungen und Zusagen: keine eigene Antwort (Teilnehmer sind nur zugeordnet).
+        var invitations = await InvitationsEnabledAsync(cancellationToken);
+        var invited = invitations ? events.Where(e => e.ParticipantUserIds.Contains(userId)).Select(e => e.Id).ToList() : [];
         var responses = invited.Count == 0 ? new Dictionary<Guid, AttendeeResponse>()
             : await db.Set<CalendarEventResponse>().AsNoTracking().Where(r => r.UserId == userId && invited.Contains(r.EventId))
                 .ToDictionaryAsync(r => r.EventId, r => r.Status, cancellationToken);
@@ -266,7 +275,7 @@ public sealed class CalendarService(EstrichOneDbContext db, ICurrentUser current
             var crewRefs = e.CrewIds.Where(crews.ContainsKey).Select(id => new CrewRef(id, crews[id].Name, crews[id].Color)).ToList();
             var people = PeopleOf(e).Select(Person).OrderBy(p => p.Name, StringComparer.CurrentCulture).ToList();
             (string? Number, string Title)? bauakte = e.BauakteId is { } bid && visible.TryGetValue(bid, out var b) ? b : null;
-            AttendeeResponse? mine = e.ParticipantUserIds.Contains(userId) ? responses.GetValueOrDefault(e.Id, AttendeeResponse.NeedsAction) : null;
+            AttendeeResponse? mine = invitations && e.ParticipantUserIds.Contains(userId) ? responses.GetValueOrDefault(e.Id, AttendeeResponse.NeedsAction) : null;
             var color = colors.GetValueOrDefault(calendar.Id.ToString()) ?? calendar.Color;
             var category = e.CategoryId is { } cid ? categories.GetValueOrDefault(cid) : null;
             // Nur für die Konfliktprüfung (all): Termine aus Kalendern, die der Benutzer nicht sieht (z. B. privat), ohne Inhalte.

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { adminPassword, apiCall, nav, onWeekday, signIn, toast } from './helpers';
+import { adminPassword, apiCall, nav, onWeekday, setCalendarInvitations, signIn, toast } from './helpers';
 
 async function dialog(page: Page, name: string | RegExp) {
   const d = page.getByRole('dialog', { name });
@@ -166,7 +166,8 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
   await expect(page.locator('.eoAgenda').getByText('Kundentermin Musterhaus', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Suche beenden' }).click();
 
-  // Einladung: zusagen.
+  // Einladung: zusagen (nur mit eingeschalteten Einladungen und Zusagen; ab Werk aus).
+  await setCalendarInvitations(page, true);
   await page.goto(`/kalender?ansicht=agenda&datum=${day}`);
   await page.locator('.eoAgenda').getByText('Baubesprechung Rohbau', { exact: true }).click();
   await page.locator('.eoEventPopover').getByRole('button', { name: 'Bearbeiten' }).click();
@@ -177,6 +178,7 @@ test('Kalender: fünf gleichzeitige Termine nebeneinander, Monat mit „weitere�
     await expect(toast(page)).toContainText('Antwort gespeichert');
   }
   await edit.getByRole('button', { name: 'Abbrechen' }).click();
+  await setCalendarInvitations(page, false);
 });
 
 test('Kalender: gleichzeitige Termine überlappen wie bei Google, rechte Kachel oben, Zeigen holt nach vorn, Klick trifft die sichtbare', async ({ page }) => {

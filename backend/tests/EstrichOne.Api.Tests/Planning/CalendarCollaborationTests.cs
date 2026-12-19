@@ -52,6 +52,17 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
     private static Task<List<CalendarOccurrence>> EventsAsync(HttpClient client, string from, string to) =>
         client.GetFromJsonAsync<List<CalendarOccurrence>>($"/api/v1/calendar/events?from={from}&to={to}", TestJson.Options, Ct)!;
 
+    /// <summary>Einladungen und Zusagen ein- oder ausschalten (Einstellungen › Kalender, Standard aus).</summary>
+    private static async Task SetInvitationsAsync(HttpClient admin, bool on)
+    {
+        var current = (await admin.GetFromJsonAsync<JsonObject>("/api/v1/settings", Ct))!;
+        var settings = current["settings"]!.AsObject();
+        settings["calendar"] = new JsonObject { ["invitationsEnabled"] = on };
+        using var saved = await admin.PutAsJsonAsync("/api/v1/settings",
+            new JsonObject { ["settings"] = settings.DeepClone(), ["version"] = current["version"]!.DeepClone() }, Ct);
+        saved.StatusCode.ShouldBe(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+    }
+
     private async Task<HttpClient> LoginAsync(string userName)
     {
         var client = _factory.CreateClient();
@@ -187,9 +198,43 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
     }
 
     [Fact]
+    public async Task WithoutInvitations_Default_ParticipantsAssigned_NoResponseStatus_ResponseRejected()
+    {
+        using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        var settings = (await office.GetFromJsonAsync<JsonObject>("/api/v1/settings", Ct))!;
+        settings["settings"]!["calendar"]!["invitationsEnabled"]!.GetValue<bool>().ShouldBeFalse("Vorgabe: ohne Einladungen und Zusagen");
+        var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
+        using var worker = await LoginAsync("lukas");
+        var firm = (await CalendarsAsync(office)).First(c => c.Name == "Firmenkalender");
+        var id = Guid.CreateVersion7();
+        var start = TimeZoneInfo.ConvertTime(_factory.Clock.GetUtcNow(), ICalendarFormat.Berlin).Date.AddDays(3).AddHours(9);
+        var created = await SendAsync<CalendarEventDetail>(office, HttpMethod.Put, $"/api/v1/calendar/events/{id}", new
+        {
+            calendarId = firm.Id, title = "Baubesprechung Ausbau", kind = "meeting", allDay = false, start, end = start.AddHours(1),
+            participantUserIds = new[] { lukas.Id }, externalAttendees = Planner, sendInvitations = true,
+        });
+        created.Attendees.ShouldNotBeNull().ShouldHaveSingleItem().Name.ShouldNotBeNullOrEmpty();
+        created.Notice.ShouldBeNull("Ohne Einladungen wird keine E-Mail verschickt.");
+
+        var inbox = (await worker.GetFromJsonAsync<NotificationInbox>("/api/v1/notifications", TestJson.Options, Ct))!;
+        inbox.Items.ShouldContain(n => n.Title == "Neuer Termin: Baubesprechung Ausbau");
+        inbox.Items.ShouldNotContain(n => n.Title.StartsWith("Einladung", StringComparison.Ordinal));
+        var day = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var seen = (await EventsAsync(worker, day, day)).Single(o => o.EventId == id);
+        seen.MyResponse.ShouldBeNull();
+        (await worker.GetFromJsonAsync<CalendarEventDetail>($"/api/v1/calendar/events/{id}", TestJson.Options, Ct))!.MyResponse.ShouldBeNull();
+        (await StatusAsync(worker, HttpMethod.Post, $"/api/v1/calendar/events/{id}/response", new { response = "accepted" })).ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
     public async Task Invitation_NotifiesAttendee_ResponseNotifiesOrganizer_StaleVersionConflicts_Search()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        using (var admin = await _factory.CreateClientAsAsync("chef", StandardRoles.AdministratorId))
+        {
+            await SetInvitationsAsync(admin, true);
+        }
+
         var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
         using var worker = await LoginAsync("lukas");
         var firm = (await CalendarsAsync(office)).First(c => c.Name == "Firmenkalender");
@@ -325,6 +370,11 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
     public async Task Reminder_SentOnceToParticipants_NotToDeclined()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        using (var admin = await _factory.CreateClientAsAsync("chef", StandardRoles.AdministratorId))
+        {
+            await SetInvitationsAsync(admin, true);
+        }
+
         var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
         var max = await _factory.CreateUserAsync("max", roleIds: StandardRoles.SiteWorkerId);
         using var worker = await LoginAsync("lukas");
@@ -354,6 +404,11 @@ public sealed class CalendarCollaborationTests(PostgresFixture postgres) : IAsyn
     public async Task SyncOperations_SaveRespondDelete_LikeRest()
     {
         using var office = await _factory.CreateClientAsAsync("buero", StandardRoles.OfficeId);
+        using (var admin = await _factory.CreateClientAsAsync("chef", StandardRoles.AdministratorId))
+        {
+            await SetInvitationsAsync(admin, true);
+        }
+
         var lukas = await _factory.CreateUserAsync("lukas", roleIds: StandardRoles.SiteWorkerId);
         using var worker = await LoginAsync("lukas");
         var own = (await CalendarsAsync(worker)).Single(c => c.Kind == CalendarKind.Personal && c.Access == CalendarAccess.Manage);

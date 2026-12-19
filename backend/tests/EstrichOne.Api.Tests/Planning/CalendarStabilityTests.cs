@@ -167,7 +167,7 @@ public sealed class CalendarStabilityTests(PostgresFixture postgres) : IAsyncLif
             calendarId = firm, title = "Wochenplanung", kind = "meeting", allDay = false, start = "2027-01-04T06:30:00", end = "2027-01-04T07:00:00",
             participantUserIds = new[] { lukas.Id }, crewIds = new[] { crewId }, recurrence = new { frequency = "weekly", count = 4 },
         });
-        (await InboxAsync(crewMember)).ShouldContain(n => n.Title == "Einladung: Wochenplanung", "Kolonnenmitglieder sind Betroffene.");
+        (await InboxAsync(crewMember)).ShouldContain(n => n.Title == "Neuer Termin: Wochenplanung", "Kolonnenmitglieder sind Betroffene (Standard ohne Einladungen).");
         (await InboxAsync(office)).ShouldBeEmpty("Wer ändert, erhält selbst keine Nachricht.");
 
         // Nur ein Vorkommen umbenennen: keine erneute Einladung, sondern „geändert“.
@@ -178,7 +178,7 @@ public sealed class CalendarStabilityTests(PostgresFixture postgres) : IAsyncLif
             scope = "occurrence",
         });
         var inbox = await InboxAsync(participant);
-        inbox.Count(n => n.Title.StartsWith("Einladung:", StringComparison.Ordinal)).ShouldBe(1);
+        inbox.Count(n => n.Title.StartsWith("Neuer Termin:", StringComparison.Ordinal)).ShouldBe(1);
         inbox.ShouldContain(n => n.Title == "Termin geändert: Wochenplanung mit Bauleitung");
 
         // Ein Vorkommen löschen: die Betroffenen erfahren den Tag; der Link führt nicht ins Leere.

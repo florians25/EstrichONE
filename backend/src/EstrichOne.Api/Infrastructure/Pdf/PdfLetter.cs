@@ -9,8 +9,8 @@ namespace EstrichOne.Api.Infrastructure.Pdf;
 public static class PdfLetter
 {
     public static (Document Document, Section Section) Create(string title, PdfCompany company, IReadOnlyList<string> recipient,
-        IReadOnlyList<(string Label, string? Value)> info, string subject) =>
-        PdfFormLetter.Create(title, null, company, recipient, null, info, subject);
+        IReadOnlyList<(string Label, string? Value)> info, string subject, string? project = null) =>
+        PdfFormLetter.Create(title, null, company, recipient, null, info, subject, project);
 
     public static string Today(TimeProvider clock)
     {

@@ -8,7 +8,7 @@ const rule = (patch: object = {}) => ({ frequency: "none" as const, interval: 1,
 describe("Kalender: Wiederholung als Vorlage", () => {
 	it("bietet die üblichen Vorlagen passend zum ersten Termin", () => {
 		expect(recurrencePresets(start).map((p) => p.text)).toEqual([
-			"Einmalig", "Täglich", "Wöchentlich am Dienstag", "Monatlich am 15.", "Jährlich am 15. Dezember", "Jeden Werktag (Mo bis Fr)", "Benutzerdefiniert",
+			"Nie", "Täglich", "Werktags (Mo bis Fr)", "Wöchentlich am Dienstag", "Monatlich am 15.", "Jährlich am 15. Dezember", "Benutzerdefiniert",
 		]);
 		expect(recurrencePresets(start).find((p) => p.key === "workdays")?.rule?.weekdays).toEqual(["monday", "tuesday", "wednesday", "thursday", "friday"]);
 	});
@@ -29,7 +29,7 @@ describe("Kalender: Wiederholung als Vorlage", () => {
 		expect(recurrenceText(rule({ frequency: "weekly", interval: 2, weekdays: ["wednesday", "monday"], until: "2027-03-31" }), start))
 			.toBe("Alle 2 Wochen am Montag und Mittwoch, bis 31.03.2027");
 		expect(recurrenceText(rule({ frequency: "daily", interval: 3, count: 10 }), start)).toBe("Alle 3 Tage, 10 Mal");
-		expect(recurrenceText(rule({ frequency: "weekly", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"] }), start)).toBe("Jeden Werktag (Mo bis Fr)");
+		expect(recurrenceText(rule({ frequency: "weekly", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"] }), start)).toBe("Werktags (Mo bis Fr)");
 	});
 });
 
