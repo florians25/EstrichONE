@@ -463,7 +463,7 @@ struct CalendarEditorView: View {
             // Bildschirmfoto „Benutzerdefiniert“: bis zur Zusammenfassung blättern.
             guard shotScene == "kalender-neu-benutzerdefiniert" else { return }
             try? await Task.sleep(for: .milliseconds(900))
-            withAnimation { proxy.scrollTo(CalendarRepeatRows.summaryId, anchor: .center) }
+            withAnimation { proxy.scrollTo(CalendarRepeatRows.summaryId, anchor: .bottom) }
         }
         }
         .navigationTitle(request.isNew ? "Neuer Termin" : "Termin bearbeiten")
