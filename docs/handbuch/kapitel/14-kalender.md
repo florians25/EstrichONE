@@ -437,6 +437,9 @@ dieselben Kalender, Ebenen und Einstellungen wie die Weboberfläche.
 - **Ohne Netz:** Der zuletzt geladene Monat bleibt auf dem Gerät. Neue und geänderte Termine erscheinen sofort mit dem
   Hinweis **wird übertragen** und gehen an den Server, sobald wieder Verbindung besteht.
 - **Erinnerungen** kommen als Pushnachricht auf alle Geräte der Teilnehmer.
+- **Pushnachricht zu einem Termin antippen:** Der Kalender öffnet sich am Tag des Termins und zeigt ihn. Wurde der
+  Termin inzwischen gelöscht, erscheint ein Hinweis. Beim Zurückkehren in die App lädt der Kalender still den neuesten
+  Stand; fehlt die Verbindung, steht oben **Erneut versuchen**.
 - **Kalender abonnieren:** im Menü unten unter **In anderen Kalender-Apps**. Kalender und auf Wunsch **Meine Einsätze**
   wählen, **Adresse erzeugen**; die Abo-Adresse erscheint einmal und lässt sich **Teilen**, **Kopieren** oder direkt **In
   der Kalender-App abonnieren**. Darunter stehen Ihre Abo-Adressen mit **Neue Adresse** und **Widerrufen** (iPhone:

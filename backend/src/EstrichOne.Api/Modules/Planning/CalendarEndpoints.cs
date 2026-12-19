@@ -530,9 +530,17 @@ internal static partial class CalendarEndpoints
                     return VersionConflict(series.Event.Version);
                 }
 
+                // Stand des bearbeiteten Vorkommens (für Benachrichtigungen: nur echte Änderungen melden, keine neue Einladung).
+                before = OccurrenceSnapshot(series.Event, occurrence);
                 if (request.Scope == CalendarEditScope.Occurrence)
                 {
                     series.Event.Skip(occurrence);
+                }
+                else if (series.Event.FirstStart() is not { } first || occurrence <= DateOnly.FromDateTime(first))
+                {
+                    // „Dieses und alle folgenden“ ab dem ersten Vorkommen: die neue Serie ersetzt die alte ganz (sonst bliebe eine
+                    // leere Serie, die Abonnements trotzdem mit dem ersten Termin zeigen).
+                    db.Remove(series.Event);
                 }
                 else
                 {
@@ -605,6 +613,23 @@ internal static partial class CalendarEndpoints
         {
             return VersionConflict(null);
         }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            // Derselbe neue Termin zweimal gleichzeitig gesendet (doppeltes Tippen, Wiederholung nach Zeitüberschreitung).
+            return VersionConflict(null);
+        }
+    }
+
+    internal static bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
+
+    /// <summary>Ein Vorkommen einer Serie als einzelner Termin (Stand vor dem Herauslösen, für Benachrichtigungen).</summary>
+    private static CalendarEvent OccurrenceSnapshot(CalendarEvent series, DateOnly occurrence)
+    {
+        var copy = Snapshot(series);
+        var start = occurrence.ToDateTime(TimeOnly.FromTimeSpan(series.Start.TimeOfDay));
+        copy.Reschedule(series.AllDay, start, start + series.Duration);
+        return copy;
     }
 
     /// <summary>Stand vor der Änderung (für Benachrichtigungen: verschoben, neu eingeladen, ausgeladen).</summary>
@@ -687,14 +712,19 @@ internal static partial class CalendarEndpoints
         var before = Snapshot(item);
         try
         {
-            if (!item.IsRecurring || request.Scope == CalendarEditScope.Series || request.OccurrenceDate is null)
+            // „Dieses und alle folgenden“ ab dem ersten Vorkommen ist die ganze Serie (keine leere Restserie).
+            var fromFirst = request.Scope == CalendarEditScope.Following && request.OccurrenceDate is { } picked
+                && (item.FirstStart() is not { } first || picked <= DateOnly.FromDateTime(first));
+            if (!item.IsRecurring || request.Scope == CalendarEditScope.Series || request.OccurrenceDate is null || fromFirst)
             {
                 if (item.IsRecurring && request.OccurrenceDate is { } day)
                 {
-                    // Ganze Serie um die Verschiebung des gezogenen Vorkommens verschieben.
+                    // Ganze Serie um die Verschiebung des gezogenen Vorkommens verschieben; ausgelassene Tage wandern mit.
                     var occurrenceStart = day.ToDateTime(TimeOnly.FromTimeSpan(item.Start.TimeOfDay));
                     var shift = request.Start - occurrenceStart;
+                    var oldDay = item.Start.Date;
                     item.Reschedule(request.AllDay, item.Start + shift, item.Start + shift + (request.End - request.Start));
+                    item.ShiftExceptions((item.Start.Date - oldDay).Days);
                 }
                 else
                 {
@@ -709,6 +739,7 @@ internal static partial class CalendarEndpoints
             }
 
             var occurrence = request.OccurrenceDate.Value;
+            before = OccurrenceSnapshot(item, occurrence);
             var copy = CalendarEvent.Create(Guid.CreateVersion7(), item.CalendarId, service.UserId);
             copy.Update(item.CalendarId, item.Title, item.Location, item.Description, item.Kind, item.Color, request.AllDay, request.Start, request.End,
                 item.ParticipantUserIds, item.CrewIds, item.BauakteId);
@@ -772,20 +803,23 @@ internal static partial class CalendarEndpoints
         }
 
         var removed = false;
+        DateOnly? cancelledFrom = null;
         if (f.Event.IsRecurring && editScope != CalendarEditScope.Series
             && DateOnly.TryParseExact(occurrence, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
         {
             if (editScope == CalendarEditScope.Occurrence)
             {
                 f.Event.Skip(day);
+                cancelledFrom = day;
             }
-            else if (day <= DateOnly.FromDateTime(f.Event.Start))
+            else if (f.Event.FirstStart() is not { } first || day <= DateOnly.FromDateTime(first))
             {
                 removed = true;
             }
             else
             {
                 f.Event.EndBefore(day);
+                cancelledFrom = day;
             }
 
             f.Event.UpdatedByUserId = service.UserId;
@@ -806,6 +840,10 @@ internal static partial class CalendarEndpoints
         if (removed)
         {
             await notifications.CancelledAsync(f.Event, cancellationToken);
+        }
+        else if (cancelledFrom is { } cancelledDay)
+        {
+            await notifications.OccurrenceCancelledAsync(f.Event, cancelledDay, editScope == CalendarEditScope.Following, cancellationToken);
         }
 
         return TypedResults.NoContent();
@@ -839,7 +877,15 @@ internal static partial class CalendarEndpoints
         row.Status = request.Response;
         row.Comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
         row.RespondedAt = clock.GetUtcNow();
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            // Zwei Antworten gleichzeitig (z. B. App und Web): die andere ist schon gespeichert.
+            return VersionConflict(null);
+        }
         if (changed)
         {
             await notifications.RespondedAsync(f.Event, f.Calendar, request.Response, cancellationToken);

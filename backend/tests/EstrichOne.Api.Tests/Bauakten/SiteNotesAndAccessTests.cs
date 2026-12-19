@@ -198,12 +198,14 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
             "ALTER TABLE bauakten ADD COLUMN review_requested_at timestamptz, ADD COLUMN review_reason varchar(300), ADD COLUMN review_stamp varchar(1000), "
             + "ADD COLUMN phase varchar(30) NOT NULL DEFAULT 'Ordered', ADD COLUMN auto_phase_rules varchar(500), "
             + "ADD COLUMN location_source varchar(20) NOT NULL DEFAULT 'None', ADD COLUMN geocode_state varchar(20) NOT NULL DEFAULT 'None', "
-            + "ADD COLUMN geocode_attempts integer NOT NULL DEFAULT 0, ADD COLUMN geocode_retry_at timestamptz; "
+            + "ADD COLUMN geocode_attempts integer NOT NULL DEFAULT 0, ADD COLUMN geocode_retry_at timestamptz, "
+            + "ADD COLUMN created_by_name varchar(200), ADD COLUMN updated_by_user_id uuid, ADD COLUMN updated_by_name varchar(200); "
             + "ALTER TABLE users ADD COLUMN is_portal_user boolean NOT NULL DEFAULT false; ALTER TABLE form_schemas ADD COLUMN key_fields jsonb, ADD COLUMN daily_report jsonb", Ct);
         var cursor = (await office.PullUntilAsync(null, changes => changes.Any(c => c.Id == longTexts.Id))).Cursor;
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE bauakten DROP COLUMN review_requested_at, DROP COLUMN review_reason, DROP COLUMN review_stamp, DROP COLUMN phase, DROP COLUMN auto_phase_rules, "
-            + "DROP COLUMN location_source, DROP COLUMN geocode_state, DROP COLUMN geocode_attempts, DROP COLUMN geocode_retry_at; "
+            + "DROP COLUMN location_source, DROP COLUMN geocode_state, DROP COLUMN geocode_attempts, DROP COLUMN geocode_retry_at, "
+            + "DROP COLUMN created_by_name, DROP COLUMN updated_by_user_id, DROP COLUMN updated_by_name; "
             + "ALTER TABLE users DROP COLUMN is_portal_user; ALTER TABLE form_schemas DROP COLUMN key_fields, DROP COLUMN daily_report", Ct);
 
         await migrator.MigrateAsync(cancellationToken: Ct);
@@ -216,7 +218,9 @@ public sealed class SiteNotesAndAccessTests(PostgresFixture postgres) : IAsyncLi
         var pulled = (await office.PullUntilAsync(cursor, changes => changes.Any(c => c.Id == both.Id) && changes.Any(c => c.EntityType == "formSchema"))).Changes;
         pulled.ShouldContain(c => c.EntityType == "bauakte" && c.Id == both.Id);
         pulled.ShouldContain(c => c.EntityType == "formSchema");
-        pulled.ShouldNotContain(c => c.Id == onlyNotes.Id);
+        // „Nur Hinweise“ bleibt inhaltlich unverändert (Version oben); im Änderungsfeed steht sie trotzdem, weil eine spätere
+        // Migration (BauakteBearbeiter) bei allen Bauakten den Namen des Anlegenden nachträgt.
+        pulled.Single(c => c.Id == onlyNotes.Id).Data!["version"]!.GetValue<long>().ShouldBe(versionsBefore[onlyNotes.Id]);
 
         // Wiederholbar: Ein zweiter Lauf ändert nichts mehr.
         (await db.Database.ExecuteSqlRawAsync(SiteNotesAccessMerge.Bauakten, Ct)).ShouldBe(0);

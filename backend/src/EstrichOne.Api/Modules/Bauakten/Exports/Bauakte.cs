@@ -172,6 +172,18 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
     public Guid? ResponsibleUserId { get; private set; }
     public Guid CreatedByUserId { get; private set; }
 
+    /// <summary>
+    /// Anzeigename des Anlegenden zum Zeitpunkt der Anlage (für die Anzeige auch offline in den Apps; nur der Name, keine
+    /// Kontaktdaten). Setzt <see cref="BauakteEditorInterceptor"/>.
+    /// </summary>
+    public string? CreatedByName { get; private set; }
+
+    /// <summary>Wer die Bauakte zuletzt geändert hat (nur bei Änderungen durch angemeldete Benutzer, nicht durch Hintergrundaufträge).</summary>
+    public Guid? UpdatedByUserId { get; private set; }
+
+    /// <summary>Anzeigename zu <see cref="UpdatedByUserId"/> zum Zeitpunkt der Änderung.</summary>
+    public string? UpdatedByName { get; private set; }
+
     /// <summary>Geplanter Beginn und geplantes Ende der Ausführung.</summary>
     public DateOnly? PlannedStart { get; private set; }
     public DateOnly? PlannedEnd { get; private set; }
@@ -229,6 +241,19 @@ public sealed class Bauakte : IVersionedEntity, ISoftDeletable
         bauakte.Rename(title);
         bauakte.Members.Add(new BauakteMember(id, createdByUserId, BauakteMemberRole.Responsible));
         return bauakte;
+    }
+
+    internal void StampCreator(string? name)
+    {
+        CreatedByName = name;
+        UpdatedByUserId = CreatedByUserId;
+        UpdatedByName = name;
+    }
+
+    internal void StampEditor(Guid userId, string? name)
+    {
+        UpdatedByUserId = userId;
+        UpdatedByName = name;
     }
 
     public void Rename(string title)

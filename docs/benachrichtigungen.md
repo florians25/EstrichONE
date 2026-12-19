@@ -27,6 +27,9 @@ die Pushnachricht lässt sich abschalten.
 | `absence.warning` | Neue Abwesenheitsmeldung oder „Personalhinweis“ (AU-Nachweis, Entgeltfortzahlung, BEM, Urlaubsüberschneidung). Ohne Gesundheitsdaten, einmal je Warnung | Recht `hr.manage` (Einstellung) | `absence` |
 | `ticket.updated` | Antwort/Statusänderung an einem Helpdesk-Ticket | Melder bzw. zuständige Person | `ticket` |
 | `chat.message` | Neue Chatnachricht (siehe docs/chat.md; je Nachricht, im Postfach nur der neueste je Unterhaltung; APNs `thread-id` je Unterhaltung, aps.category `chat` mit Antwort-Aktion) | Mitglieder (außer stumm geschaltet; @Erwähnte immer) | `chat` |
+| `calendar.invitation` | Termin neu, geändert (Zeit, Titel, Ort), verschoben oder abgesagt, auch ein einzelner Termin einer Serie. Ein einzelner geänderter Termin einer Serie lädt nicht erneut ein | Teilnehmer und Mitglieder zugeordneter Kolonnen (mit Kolonnenführer) | `calendar` |
+| `calendar.response` | Zu- oder Absage eines Teilnehmers | Organisator | `calendar` |
+| `calendar.reminder` | Terminerinnerung (Zeitpunkt je Termin, in Ortszeit Europe/Berlin, auch über die Sommerzeitumstellung); je Termin, Vorkommen und Vorlauf genau einmal, auch bei mehreren Serverinstanzen; nach einem Neustart werden Erinnerungen der letzten 30 Minuten nachgeholt | Teilnehmer und Kolonnenmitglieder, die nicht abgesagt haben | `calendar` |
 | `office.message` | Nachricht aus dem Büro (**Pflicht**) | ausgewählte Personen, Rollen, Kolonnen oder alle | `message` |
 | `system.maintenance` | Wartung angekündigt (**Pflicht**) | alle aktiven Benutzer | `system` (dringend) |
 | `backup.succeeded` | Backup erfolgreich (nur Administratoren) | Recht `backup.manage` | `system` |
@@ -195,6 +198,21 @@ die Kategorie. `apns-collapse-id` ist je Benachrichtigung eindeutig. Chat-Hinwei
 Chat je Unterhaltung einmal. Web Push enthält dieselbe Gruppierung als `tag`.
 
 Die App öffnet beim Tippen `link` (Deep Link) und markiert `notificationId` per `POST /notifications/{id}/read`.
+Termine tragen `/kalender?datum=JJJJ-MM-TT&termin=<id>`: Die Apps öffnen den Kalender an diesem Tag und zeigen den
+Termin. Ist er inzwischen gelöscht oder nicht mehr sichtbar, erscheint ein Hinweis statt eines Fehlers.
+
+### Zustellung, Wiederholung und Bündelung
+
+- **Wiederholen:** Antwortet ein Push-Dienst mit 429, 408 oder 5xx, bricht die Verbindung ab oder läuft die Anfrage
+  in die Zeitüberschreitung (10 Sekunden), versucht der Server es bis zu dreimal (Abstand nach `Retry-After`, sonst 1
+  und 3 Sekunden, höchstens 10 Sekunden). Danach bleibt die Nachricht wartend und wird beim nächsten Durchlauf erneut
+  versucht (bis 24 Stunden, dann `expired`).
+- **Abgemeldete Geräte:** Web Push 404/410 sowie APNs `BadDeviceToken`, `Unregistered`, `DeviceTokenNotForTopic` und
+  410 entfernen das Gerät sofort. Ein Gerät, das 25-mal in Folge scheitert und seit 30 Tagen nichts mehr angenommen
+  hat, wird ebenfalls entfernt. Abgelaufene APNs-Anmeldetoken (`ExpiredProviderToken`) erneuert der Server selbst.
+- **Bündeln:** Kommen für eine Person innerhalb von zwei Sekunden vier oder mehr Hinweise derselben Kategorie (z. B.
+  viele Kalenderänderungen auf einmal), geht nur eine Pushnachricht („5 Änderungen im Kalender“). Im Postfach stehen
+  alle Einträge einzeln. Chatnachrichten werden nie gebündelt.
 
 ## Datenschutz und Sicherheit
 

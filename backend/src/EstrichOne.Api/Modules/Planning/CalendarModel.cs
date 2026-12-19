@@ -247,7 +247,9 @@ public sealed class CalendarEvent : IVersionedEntity
         Description = PlanningText.Optional(description, 4000);
         Kind = kind;
         Color = PlanningText.Color(color);
-        Reschedule(allDay, start, end);
+        // Das Ende der Wiederholung prüft Repeat (danach aufgerufen): sonst schlüge ein gleichzeitig verlegter Beginn und ein
+        // verlängertes Ende der Serie gegen das alte Ende fehl.
+        Reschedule(allDay, start, end, validateUntil: false);
         var participants = participantUserIds.Distinct().ToList();
         if (participants.Count > MaxParticipants || crewIds.Count > 50)
         {
@@ -333,7 +335,7 @@ public sealed class CalendarEvent : IVersionedEntity
         ReminderMinutes = reminders;
     }
 
-    public void Reschedule(bool allDay, DateTime start, DateTime end)
+    public void Reschedule(bool allDay, DateTime start, DateTime end, bool validateUntil = true)
     {
         start = DateTime.SpecifyKind(start, DateTimeKind.Unspecified);
         end = DateTime.SpecifyKind(end, DateTimeKind.Unspecified);
@@ -360,9 +362,37 @@ public sealed class CalendarEvent : IVersionedEntity
         AllDay = allDay;
         Start = start;
         End = end;
-        if (IsRecurring && Until is { } until && until < DateOnly.FromDateTime(start))
+        if (validateUntil && IsRecurring && Until is { } until && until < DateOnly.FromDateTime(start))
         {
             throw new ArgumentException("Das Ende der Wiederholung liegt vor dem ersten Termin.", nameof(start));
+        }
+    }
+
+    /// <summary>
+    /// Beginn des ersten Vorkommens (bei Serien der erste Tag der Regel, ausgelassene Tage mitgezählt); <c>null</c>, wenn die Serie
+    /// kein Vorkommen mehr hat (z. B. Ende der Wiederholung vor dem Beginn).
+    /// </summary>
+    public DateTime? FirstStart()
+    {
+        if (!IsRecurring)
+        {
+            return Start;
+        }
+
+        foreach (var start in Series())
+        {
+            return (Until is { } until && DateOnly.FromDateTime(start) > until) || Count is < 1 ? null : start;
+        }
+
+        return null;
+    }
+
+    /// <summary>Ausgelassene Vorkommen mitverschieben, wenn die ganze Serie um ganze Tage verschoben wird.</summary>
+    public void ShiftExceptions(int days)
+    {
+        if (days != 0 && ExceptionDates.Count > 0)
+        {
+            ExceptionDates = ExceptionDates.Select(d => d.AddDays(days)).Distinct().ToList();
         }
     }
 

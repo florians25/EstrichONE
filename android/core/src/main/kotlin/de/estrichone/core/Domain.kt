@@ -83,6 +83,24 @@ data class Bauakte(val entity: LocalEntity) {
     val plannedEnd: LocalDate? = ApiDate.day(d.str("plannedEnd"))
     val updatedAt: Instant? = ApiDate.parse(d.str("updatedAt"))
 
+    /** Angelegt am (Server) und von wem (Anzeigename zum Zeitpunkt der Anlage; ältere Server und Bauakten ohne Namen). */
+    val createdAt: Instant? = ApiDate.parse(d.str("createdAt"))
+    val createdByName: String? = d.str("createdByName")?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** Zuletzt geändert von (nur Änderungen durch Benutzer; Zeitpunkt ist [updatedAt]). */
+    val updatedByName: String? = d.str("updatedByName")?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** „Angelegt am 18.12.2026 um 09:41 von Anna Admin“; ohne bekannten Anlegenden ohne „von“, ohne Zeitpunkt `null`. */
+    val createdText: String? get() = createdAt?.let { stampText("Angelegt", it, createdByName) }
+
+    /** „Zuletzt geändert am 19.12.2026 um 08:12 von Max Huber“; `null`, solange seit der Anlage nichts geändert wurde. */
+    val updatedText: String?
+        get() {
+            val at = updatedAt ?: return null
+            if (createdAt != null && kotlin.math.abs(java.time.Duration.between(createdAt, at).seconds) < 60) return null
+            return stampText("Zuletzt geändert", at, updatedByName)
+        }
+
     /** „Erstbegehung nicht erforderlich“ (Sync-Felder; wer und wann setzt der Server). */
     val initialInspectionWaived: Boolean = d.bool("initialInspectionWaived") ?: false
     val initialInspectionWaivedReason: String? = d.str("initialInspectionWaivedReason")
@@ -689,4 +707,10 @@ fun videoLength(seconds: Int?): String? = when {
     seconds == null || seconds <= 0 -> null
     seconds >= 3600 -> "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60)
     else -> "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
+private fun stampText(prefix: String, at: Instant, name: String?): String {
+    val zoned = at.atZone(Dates.zone)
+    val text = "$prefix am ${Dates.date(zoned.toLocalDate())} um ${Dates.time(at)}"
+    return if (name != null) "$text von $name" else text
 }

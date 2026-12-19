@@ -1,6 +1,7 @@
 package de.estrichone.core
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
@@ -132,6 +133,9 @@ object CalendarPaging {
     /**
      * Geladene Seiten zu einem Stand zusammenführen: Termine, Einträge der Ebenen und Feiertage ohne Doppelte, Kalender,
      * Ebenen und Kategorien aus dem neuesten Stand. Offline, sobald eine Seite nur gespeichert ist.
+     *
+     * Der neuere Stand gewinnt: ein Termin aus einem älteren Stand bleibt nur, wenn kein neuerer Stand seinen Zeitraum abdeckt.
+     * Sonst stünden gelöschte oder verschobene Termine (Überlappung benachbarter Monate) weiter im Kalender.
      */
     fun merge(snapshots: List<CalendarSnapshot>): CalendarSnapshot? {
         val newest = snapshots.maxByOrNull { it.loadedAt } ?: return null
@@ -139,14 +143,37 @@ object CalendarPaging {
         val events = LinkedHashMap<String, CalendarOccurrence>()
         val items = LinkedHashMap<String, CalendarOverlayItem>()
         val holidays = sortedMapOf<String, CalendarHoliday>()
-        for (snapshot in snapshots.sortedBy { it.loadedAt }) {
-            snapshot.events.forEach { events["${it.eventId.lowercase()}|${it.occurrenceDate.orEmpty()}"] = it }
-            snapshot.overlay?.items?.forEach { items["${it.layer}|${it.id.lowercase()}|${it.day}"] = it }
-            snapshot.overlay?.holidays?.forEach { holidays[it.date] = it }
+        val covered = mutableListOf<Pair<LocalDate, LocalDate>>()
+        for (snapshot in snapshots.sortedByDescending { it.loadedAt }) {
+            for (event in snapshot.events) {
+                val key = "${event.eventId.lowercase()}|${event.occurrenceDate.orEmpty()}"
+                if (key !in events && covered.none { touches(event.start, event.end, it) }) events[key] = event
+            }
+            snapshot.overlay?.items?.forEach { item ->
+                val key = "${item.layer}|${item.id.lowercase()}|${item.day}"
+                val day = runCatching { LocalDate.parse(item.day.take(10)) }.getOrNull()
+                if (key !in items && covered.none { day != null && !day.isBefore(it.first) && !day.isAfter(it.second) }) items[key] = item
+            }
+            snapshot.overlay?.holidays?.forEach { holidays.putIfAbsent(it.date, it) }
+            range(snapshot)?.let { covered.add(it) }
         }
+        val ordered = events.values.sortedBy { it.start }
         val overlay = (newest.overlay ?: snapshots.firstNotNullOfOrNull { it.overlay })
             ?.copy(items = items.values.toList(), holidays = holidays.values.toList())
-        return newest.copy(events = events.values.toList(), overlay = overlay, from = snapshots.minOf { it.from }, to = snapshots.maxOf { it.to },
+        return newest.copy(events = ordered, overlay = overlay, from = snapshots.minOf { it.from }, to = snapshots.maxOf { it.to },
             isCurrent = snapshots.all { it.isCurrent })
+    }
+
+    private fun range(snapshot: CalendarSnapshot): Pair<LocalDate, LocalDate>? {
+        val from = runCatching { LocalDate.parse(snapshot.from.take(10)) }.getOrNull() ?: return null
+        val to = runCatching { LocalDate.parse(snapshot.to.take(10)) }.getOrNull() ?: return null
+        return from to to
+    }
+
+    /** Termin [start, end) berührt die Tage [range] (einschließlich); unlesbare Zeiten gelten als nicht abgedeckt. */
+    private fun touches(start: String, end: String, range: Pair<LocalDate, LocalDate>): Boolean {
+        val begin = runCatching { LocalDateTime.parse(start) }.getOrNull() ?: return false
+        val finish = runCatching { LocalDateTime.parse(end) }.getOrNull() ?: return false
+        return begin.isBefore(range.second.plusDays(1).atStartOfDay()) && (finish.isAfter(range.first.atStartOfDay()) || finish == begin && !begin.isBefore(range.first.atStartOfDay()))
     }
 }

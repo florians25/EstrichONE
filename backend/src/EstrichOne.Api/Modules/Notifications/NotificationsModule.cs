@@ -13,7 +13,7 @@ public sealed class NotificationsModule : IModule
         services.AddScoped<INotifier, Notifier>();
         services.AddScoped<PushKeys>();
         services.AddScoped<PushGateway>();
-        services.AddHttpClient(PushGateway.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient(PushGateway.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddHostedService<NotificationDispatcher>();
         services.AddHostedService<DeadlineScanner>();
 
