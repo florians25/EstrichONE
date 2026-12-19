@@ -1015,10 +1015,11 @@ struct CalendarView: View {
         case "kalender-3tage": chosenMode = .threeDays
         case "kalender-monat": chosenMode = .month
         case "kalender-monat-leer":
-            // Gewählter Tag ohne Termine (erster freier Tag ab übermorgen): leere Tagesliste unter dem Monat.
+            // Gewählter Tag ohne Termine (erster freier Tag des Monats außer heute): leere Tagesliste unter dem Monat.
             chosenMode = .month
             let today = calendar.startOfDay(for: CalendarClock.now)
-            if let empty = (2 ..< 40).lazy.compactMap({ calendar.date(byAdding: .day, value: $0, to: today) })
+            let first = calendar.dateInterval(of: .month, for: today)?.start ?? today
+            if let empty = (0 ..< 31).lazy.compactMap({ calendar.date(byAdding: .day, value: $0, to: first) }).filter({ $0 != today })
                 .first(where: { day in calendar.isDate(day, equalTo: today, toGranularity: .month) && !entries.contains { $0.touches(day: day, calendar: calendar) } }) {
                 selectedDay = empty
             }
@@ -1036,7 +1037,7 @@ struct CalendarView: View {
             if selected == nil { selected = entries.first { $0.occurrence?.myResponse != nil } ?? entries.first { !$0.allDay } }
         case "kalender-neu":
             try? await Task.sleep(for: .milliseconds(400))
-            if quickDraft == nil { newEvent(at: CalendarGrid.nextSlot(on: focus, calendar: calendar)) }
+            if quickDraft == nil { newEvent(at: CalendarGrid.nextSlot(on: CalendarClock.now, calendar: calendar)) }
         case "kalender-platzhalter":
             chosenMode = .day
             try? await Task.sleep(for: .milliseconds(400))

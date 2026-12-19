@@ -19,6 +19,9 @@ public enum CalendarColumns {
         public let width: Double
         /// Liegt teilweise über einer anderen Kachel (gestaffelt): mit Rand in Hintergrundfarbe zeichnen.
         public let stacked: Bool
+        /// Sichtbare Breite für den Text: gestaffelt bis zur nächsten darüberliegenden Kachel, sonst die volle Breite. So
+        /// steht kein Text unter einer anderen Kachel und wird dort abgeschnitten.
+        public let textWidth: Double
     }
 
     /// Mindestbreite einer Kachel: 64 (Platz für ein Wort), in schmalen Spalten (Woche am Telefon) 60 % der Spalte,
@@ -90,8 +93,11 @@ public enum CalendarColumns {
                 }
                 let leading = Double(column) * step
                 let width = fits ? Double(span) * unit : min(total - leading, tileWidth + Double(span - 1) * step)
+                let covered = !fits && column + span < count
+                let visible = covered ? min(width, Double(span) * step) : width
                 result.append(Tile(id: item.id, startMinute: item.start, endMinute: item.end, column: column, columns: count,
-                                   leading: max(0, leading), width: max(0, width), stacked: !fits && column > 0))
+                                   leading: max(0, leading), width: max(0, width), stacked: !fits && column > 0,
+                                   textWidth: max(0, visible)))
             }
         }
         return result.sorted { ($0.column, $0.startMinute, $0.id) < ($1.column, $1.startMinute, $1.id) }

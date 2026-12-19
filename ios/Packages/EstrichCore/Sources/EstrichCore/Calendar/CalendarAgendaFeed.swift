@@ -102,9 +102,8 @@ public enum CalendarAgendaFeed {
     public static func weekText(from: Date, to: Date, calendar: Calendar = .current) -> String {
         let locale = Locale(identifier: "de_DE")
         let full = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.wide)
-        let day = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day()
         if calendar.isDate(from, inSameDayAs: to) { return to.formatted(full) }
-        if calendar.isDate(from, equalTo: to, toGranularity: .month) { return "\(from.formatted(day)) bis \(to.formatted(full))" }
+        if calendar.isDate(from, equalTo: to, toGranularity: .month) { return "\(calendar.component(.day, from: from)). bis \(to.formatted(full))" }
         return "\(from.formatted(full)) bis \(to.formatted(full))"
     }
 

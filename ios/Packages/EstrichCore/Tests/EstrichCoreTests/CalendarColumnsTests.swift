@@ -65,9 +65,11 @@ struct CalendarColumnsTests {
         #expect(tiles.allSatisfy { $0.width == 30 })
         #expect(tiles.map(\.leading) == [0, 5, 10, 15, 20])
         #expect(tiles.filter(\.stacked).count == 4)
+        // Text nur im sichtbaren Teil: unten liegende bis zur nächsten Kachel, die oberste ganz.
+        #expect(tiles.map(\.textWidth) == [5, 5, 5, 5, 30])
         // Tag: genug Platz, alle nebeneinander.
         let wide = CalendarColumns.layout(entries, day: day, width: 345, minimumWidth: CalendarColumns.minimumWidth(columnWidth: 345), calendar: berlin)
-        #expect(wide.allSatisfy { !$0.stacked && abs($0.width - 69) < 0.001 })
+        #expect(wide.allSatisfy { !$0.stacked && abs($0.width - 69) < 0.001 && $0.textWidth == $0.width })
         #expect(CalendarColumns.minimumWidth(columnWidth: 345) == 64)
         #expect(CalendarColumns.minimumWidth(columnWidth: 20) == 20)
         #expect(CalendarColumns.minimumWidth(columnWidth: .nan) == 0)

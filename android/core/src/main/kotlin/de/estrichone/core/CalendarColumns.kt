@@ -25,6 +25,8 @@ object CalendarColumns {
         val width: Float,
         /** Liegt teilweise über einer anderen Kachel (gestaffelt): mit Rand in Hintergrundfarbe zeichnen. */
         val stacked: Boolean,
+        /** Sichtbare Breite für den Text: gestaffelt bis zur nächsten darüberliegenden Kachel, sonst die volle Breite. */
+        val textWidth: Float,
     )
 
     /** Mindestbreite: 64 (Platz für ein Wort), in schmalen Spalten 60 % der Spalte, mindestens 28, nie breiter als die Spalte. */
@@ -88,7 +90,9 @@ object CalendarColumns {
                 }
                 val leading = column * step
                 val tile = if (fits) span * unit else minOf(total - leading, tileWidth + (span - 1) * step)
-                result += Tile(item.id, item.start, item.end, column, count, maxOf(0f, leading), maxOf(0f, tile), !fits && column > 0)
+                val covered = !fits && column + span < count
+                val visible = if (covered) minOf(tile, span * step) else tile
+                result += Tile(item.id, item.start, item.end, column, count, maxOf(0f, leading), maxOf(0f, tile), !fits && column > 0, maxOf(0f, visible))
             }
         }
         return result.sortedWith(compareBy<Tile>({ it.column }, { it.startMinute }, { it.id }))

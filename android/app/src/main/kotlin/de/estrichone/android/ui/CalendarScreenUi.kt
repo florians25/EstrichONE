@@ -531,7 +531,7 @@ fun CalendarScreen(scene: String? = null) {
                 newEvent(CalendarGrid.nextSlot(today))
                 quickDraft = quickDraft?.copy(title = "Aufmaß Wohnanlage")
             }
-            "kalender-monat-leer" -> (2L until 40L).map { today.plusDays(it) }
+            "kalender-monat-leer" -> (0L until 31L).map { today.withDayOfMonth(1).plusDays(it) }.filter { it != today }
                 .firstOrNull { day -> day.month == today.month && snapshot.entries().none { it.touches(day) } }?.let { selectedDay = it }
             "kalender-platzhalter" -> {
                 newEvent(today.atTime(16, 30))
@@ -1144,6 +1144,11 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
         scroll.scrollTo(with(density) { (hour * startHour - 12.dp).roundToPx() }.coerceAtLeast(0))
     }
     var lifted by remember { mutableStateOf<String?>(null) }
+    // Neuer Entwurf: in den oberen Bereich holen, damit er über dem kurzen Anlegen sichtbar bleibt.
+    LaunchedEffect(placeholder == null) {
+        val start = placeholder?.first ?: return@LaunchedEffect
+        scroll.animateScrollTo(with(density) { (hour * maxOf(0, start.hour - 1)).roundToPx() })
+    }
     val page = grid.currentPage
     val lanes = remember(index, page, step) { (-1..1).maxOf { offset -> bannerLanes(daysOf(page + offset), index) } }
     val hasHoliday = remember(snapshot, page, step) { (-1..1).any { offset -> daysOf(page + offset).any { snapshot.holiday(it) != null } } }
@@ -1444,7 +1449,8 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                                     )
                                 }
                                 .testTag("calendarEventBlock")) {
-                                CalendarBlock(entry, day, Modifier.fillMaxSize(), stacked = tile.stacked, compact = compact, showsTime = showsTime) {
+                                CalendarBlock(entry, day, Modifier.fillMaxSize(), stacked = tile.stacked, compact = compact, showsTime = showsTime,
+                                    textWidth = if (isLifted || isActive) null else maxOf(4.dp, (tile.textWidth - 1f).dp)) {
                                     if (active != null && active != entry.id) active = null
                                     onOpen(entry)
                                 }

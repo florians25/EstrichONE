@@ -762,6 +762,12 @@ struct CalendarTimeGrid: View {
                         try? await Task.sleep(for: .milliseconds(50))
                         scrollToStart(proxy, visible: geometry.size.height - header)
                     }
+                    // Neuer Entwurf: in den oberen Bereich holen, damit er über dem kurzen Anlegen sichtbar bleibt.
+                    .onChange(of: placeholder?.start) { old, new in
+                        guard old == nil, let new else { return }
+                        let hourOfDay = calendar.component(.hour, from: new)
+                        withAnimation(.snappy) { proxy.scrollTo(max(0, hourOfDay - 1), anchor: .top) }
+                    }
                 }
                 .simultaneousGesture(zoom)
             }
@@ -1048,6 +1054,7 @@ struct CalendarTimeGrid: View {
                     let width = CGFloat(CalendarGridMath.length(tile.width - 1, minimum: 4))
                     let top = CGFloat(CalendarGridMath.points(minutes: Double(tile.startMinute), hourHeight: Double(hour)))
                     AnyView(eventBlock(entry, day: day, position: position, days: days, column: column, height: height, width: width,
+                                       textWidth: CGFloat(CalendarGridMath.length(tile.textWidth - 1, minimum: 4)),
                                        stacked: tile.stacked, interactive: interactive, compact: compact))
                         .frame(width: width, height: height, alignment: .top)
                         .offset(x: CGFloat(CalendarGridMath.length(tile.leading)) + 1, y: top)
@@ -1088,7 +1095,7 @@ struct CalendarTimeGrid: View {
     /// Termin mit Antippen (Detail) und, wenn änderbar, Anheben, Ziehen und Griff für die Dauer.
     @ViewBuilder
     private func eventBlock(_ entry: CalendarEntry, day: Date, position: Int, days: [Date], column: CGFloat, height: CGFloat,
-                            width: CGFloat, stacked: Bool, interactive: Bool, compact: Bool) -> some View {
+                            width: CGFloat, textWidth: CGFloat, stacked: Bool, interactive: Bool, compact: Bool) -> some View {
         let isLifted = lift?.id == entry.id
         let isActive = active == entry.id
         let movable = interactive && canMove(entry)
@@ -1100,7 +1107,7 @@ struct CalendarTimeGrid: View {
                                                                 hourHeight: Double(hour))) : 0
         let shown = max(16, height + extra)
         let shiftY = CGFloat(CalendarGridMath.points(minutes: Double(minuteShift), hourHeight: Double(hour)))
-        let block = CalendarEventBlock(entry: entry, day: day, height: shown, width: width, stacked: stacked, compact: compact,
+        let block = CalendarEventBlock(entry: entry, day: day, height: shown, width: isLifted || isActive ? width : textWidth, stacked: stacked, compact: compact,
                                        showsTime: CalendarGridMath.showsTime(dayCount: days.count, phone: isPhone), calendar: calendar)
             .frame(height: shown, alignment: .top)
             .overlay(alignment: .bottom) {
@@ -1425,9 +1432,12 @@ struct CalendarEventBlock: View {
                     .lineLimit(1)
                     .opacity(0.9)
                 }
-                if case let .lines(subtitle, _) = subtitleFit {
-                    Text(subtitle.joined(separator: " ")).font(.system(size: size - 1)).lineLimit(1).opacity(0.9)
+                if case let .lines(subtitle, scale) = subtitleFit {
+                    Text(subtitle.joined(separator: " ")).font(.system(size: (size - 1) * CGFloat(scale))).lineLimit(1).opacity(0.9)
                 }
+            } else if showsTime, !compact, measure(start) <= available {
+                // Kein Wort passt: wenigstens der Beginn (nicht in der Woche am Telefon).
+                Text(start).font(.system(size: size - 1, weight: .semibold).monospacedDigit()).lineLimit(1)
             }
         }
         .padding(.horizontal, horizontal)

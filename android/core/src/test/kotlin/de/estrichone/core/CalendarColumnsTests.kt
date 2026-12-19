@@ -53,8 +53,10 @@ class CalendarColumnsTests {
         assertTrue(tiles.all { it.width == 30f })
         assertEquals(listOf(0f, 5f, 10f, 15f, 20f), tiles.map { it.leading })
         assertEquals(4, tiles.count { it.stacked })
+        // Text nur im sichtbaren Teil: unten liegende bis zur nächsten Kachel, die oberste ganz.
+        assertEquals(listOf(5f, 5f, 5f, 5f, 30f), tiles.map { it.textWidth })
         val wide = CalendarColumns.layout(entries, day, 345f, CalendarColumns.minimumWidth(345f))
-        assertTrue(wide.all { !it.stacked && kotlin.math.abs(it.width - 69f) < 0.001f })
+        assertTrue(wide.all { !it.stacked && kotlin.math.abs(it.width - 69f) < 0.001f && it.textWidth == it.width })
         assertEquals(64f, CalendarColumns.minimumWidth(345f))
         assertEquals(20f, CalendarColumns.minimumWidth(20f))
         assertEquals(0f, CalendarColumns.minimumWidth(Float.NaN))

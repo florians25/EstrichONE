@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material.icons.filled.ViewDay
 import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -363,8 +364,10 @@ internal fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Mo
 internal fun rememberCalendarMeasure(fontSize: TextUnit, weight: FontWeight = FontWeight.SemiBold): (String) -> Float {
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val density = LocalDensity.current
-    return remember(measurer, density, fontSize, weight) {
-        val style = TextStyle(fontSize = fontSize, fontWeight = weight)
+    // Wie `Text`: aktuelle Textvorgabe (Schriftart, Laufweite) mit Größe und Stärke der Kachel.
+    val base = LocalTextStyle.current
+    return remember(measurer, density, fontSize, weight, base) {
+        val style = base.merge(TextStyle(fontSize = fontSize, fontWeight = weight))
         val measure: (String) -> Float = { text ->
             measurer.measure(text, style, maxLines = 1, softWrap = false, density = density).size.width / density.density
         }
@@ -392,7 +395,7 @@ internal fun CalendarFittedLines(lines: List<String>, fontSize: TextUnit, color:
  */
 @Composable
 internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modifier, stacked: Boolean = false, compact: Boolean = false,
-                           showsTime: Boolean = true, onClick: () -> Unit) {
+                           showsTime: Boolean = true, textWidth: Dp? = null, onClick: () -> Unit) {
     val tint = entry.tint()
     val invited = entry.occurrence?.myResponse == "needsAction"
     val declined = entry.occurrence?.myResponse == "declined"
@@ -413,7 +416,8 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modif
         })
         .clickable(onClick = onClick)
         .clearAndSetSemantics { contentDescription = listOfNotNull(CalendarSelection.title(entry), entry.timeText(day), entry.subtitle).joinToString(", ") }) {
-        val width = maxWidth.value
+        // Gestaffelt: Text nur im sichtbaren Teil (bis zur nächsten darüberliegenden Kachel).
+        val width = minOf(maxWidth.value, textWidth?.value ?: maxWidth.value)
         val horizontal = if (width < 50f) 3f else 5f
         val vertical = if (compact) 2f else 3f
         val rows = ((maxHeight.value - 2 * vertical) / line.value).toInt().coerceAtLeast(1)
@@ -460,6 +464,10 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modif
                     }
                 }
             }
+        } else if (showsTime && !compact && measure(start) <= available) {
+            // Kein Wort passt: wenigstens der Beginn (nicht in der Woche am Telefon).
+            Text(start, color = color, fontSize = size * 0.92f, lineHeight = size * 1.24f, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                softWrap = false, modifier = Modifier.padding(horizontal = horizontal.dp, vertical = vertical.dp))
         }
     }
 }
