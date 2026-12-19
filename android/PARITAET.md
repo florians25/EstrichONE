@@ -97,7 +97,7 @@ Legende: ✅ umgesetzt · 🟡 teilweise (siehe Bemerkung) · ❌ fehlt noch
 | Bautagebuch (Wetter, Temperatur, Personen, Zeiten, Text, Diktat) | ✅ | ✅ | Fotos des Tages werden angehängt |
 | Erstbegehung nach Schema (Prüfpunkte, Bemerkungen, Messwerte) | ✅ | ✅ | Zusammenfassung und Pflichtprüfung vor dem Abschluss, Fotos des Tages am Protokoll, PDF ansehen und teilen; Fotos je Prüfpunkt fehlen noch |
 | Erstbegehung nicht erforderlich (Hinweiskarte, Protokolle, Rückgängig, offline) | ✅ | ✅ | |
-| Angelegt und zuletzt geändert („Angelegt am … um … von …“, „Zuletzt geändert am … von …“) klein unter Wichtigste Angaben bzw. unter „Zur Information“ in Vor Ort, auch offline | ✅ | ✅ | Felder `createdAt`, `createdByName`, `updatedAt`, `updatedByName` aus der Synchronisation; Text im Kern (`createdText`, `updatedText`, beide Plattformen getestet) |
+| Angelegt und zuletzt geändert („Angelegt am … um … von …“, „Zuletzt geändert am … von …“) klein unter Wichtigste Angaben bzw. in Vor Ort unter den Kenndaten (ohne Kenndaten am Ende von „Zur Information“), auch offline | ✅ | ✅ | Felder `createdAt`, `createdByName`, `updatedAt`, `updatedByName` aus der Synchronisation; Text im Kern (`createdText`, `updatedText`, beide Plattformen getestet) |
 | CM-Messung mit Belegreife | ✅ | ✅ | |
 | Abnahme mit Unterschriften Kunde/Auftragnehmer | ✅ | ✅ | geführt in drei Schritten mit Zusammenfassung; Kunde unterschreibt in der Kundenansicht; PDF ansehen, teilen, per E-Mail senden; Freigabelink an den Kunden (`acceptances/{id}/customer-link`) |
 | Räume und Flächen (Summen, Stand, bearbeiten) | ✅ | ✅ | |

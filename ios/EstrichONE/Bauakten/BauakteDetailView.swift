@@ -313,16 +313,18 @@ struct BauakteDetailView: View {
             .scrolledPastHeader($showsNavigationTitle)
             .offlineAvailabilityDetail(availability, isPresented: $showsAvailability)
             .task(id: loaded) {
-                // Screenshot-Modus: Mitte (Fotos und Videos), Baustellenbedingungen bzw. unten (Kontakte, Aufgaben, Verlauf).
+                // Screenshot-Modus: Mitte (Fotos und Videos), Baustellenbedingungen, Angelegt und geändert (unter Wichtigste Angaben)
+                // bzw. unten (Kontakte, Aufgaben, Verlauf).
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
-                    : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions" : nil else { return }
+                    : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions"
+                    : shotScene == "bauakte-angelegt" ? "keyData" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
                 // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
                 proxy.scrollTo(target, anchor: .top)
-                guard target == "siteConditions" || target == "media" else { return }
+                guard target == "siteConditions" || target == "media" || target == "keyData" else { return }
                 try? await Task.sleep(for: .milliseconds(500))
-                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : .center)
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "keyData" ? UnitPoint(x: 0.5, y: 0.25) : .center)
             }
         }
     }

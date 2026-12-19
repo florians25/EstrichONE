@@ -440,6 +440,8 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                                 }
                             }
                         }
+                        // Wer hat die Bauakte wann angelegt und zuletzt geändert (klein, unter den Kenndaten).
+                        BauakteStamp(b, Modifier.padding(top = Space.xs))
                     }
                 }
                 OnSiteBoard.InfoBlock.Today -> InfoCard {
@@ -475,7 +477,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
         } else {
             blocks.forEach { render(it) }
         }
-        BauakteStamp(b, Modifier.padding(horizontal = Space.xs))
+        if (OnSiteBoard.InfoBlock.KeyFacts !in blocks) BauakteStamp(b, Modifier.padding(horizontal = Space.xs))
     }
 }
 

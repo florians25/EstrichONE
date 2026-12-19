@@ -331,7 +331,7 @@ struct BauakteOnSiteView: View {
                 }
                 .frame(width: column, alignment: .topLeading)
             }
-            BauakteStampText(bauakte: bauakte)
+            if !infoBlocks.contains(.keyFacts) { BauakteStampText(bauakte: bauakte) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onSiteInfo")
@@ -344,7 +344,7 @@ struct BauakteOnSiteView: View {
             ForEach(blocks, id: \.self) { block in
                 infoBlock(block)
             }
-            BauakteStampText(bauakte: bauakte)
+            if !blocks.contains(.keyFacts) { BauakteStampText(bauakte: bauakte) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onSiteInfo")
@@ -472,6 +472,9 @@ struct BauakteOnSiteView: View {
                         }
                     }
                 }
+                // Wer hat die Bauakte wann angelegt und zuletzt geändert (klein, unter den Kenndaten).
+                BauakteStampText(bauakte: bauakte)
+                    .padding(.top, Space.xs)
             }
             .accessibilityIdentifier("onSiteKeyFacts")
         case .today:
