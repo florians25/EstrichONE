@@ -682,7 +682,7 @@ body.eoCkDragActive .eoCk [data-drop] { transition: background-color 80ms, box-s
 .eoTgToday .eoTgNum { background: var(--sapButton_Emphasized_Background); color: var(--sapButton_Emphasized_TextColor); }
 .eoTgBand { position: relative; flex: 0 0 auto; margin-left: 3.25rem; border-bottom: 1px solid var(--sapList_BorderColor); }
 .eoTgBar, .eoTgBandMore { position: absolute; height: 20px; box-sizing: border-box; border-radius: 4px; padding: 0 0.375rem; font-size: 0.75rem; line-height: 20px; font-weight: 600;
-	white-space: nowrap; overflow: hidden; text-overflow: clip; cursor: pointer; border: 1px solid transparent; }
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; border: 1px solid transparent; }
 .eoTgBandMore { background: var(--sapButton_Lite_Background); color: var(--sapContent_LabelColor); border: 0; font-family: inherit; text-align: left; }
 .eoTgScroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; }
 .eoTgBody { position: relative; display: flex; height: 1152px; }
