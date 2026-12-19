@@ -51,6 +51,8 @@ export interface SystemSettings {
 	media: { photoQuality: number; photoMaxEdge: number; keepOriginalPhotos: boolean; optimizePdfs: boolean };
 	/** App-Updates (Verwaltung › App-Updates). */
 	appUpdates?: AppUpdateSettings;
+	/** Kalender: Einladungen und Zusagen verwenden (Standard aus: Teilnehmer sind nur zugeordnet); ältere Server liefern es nicht. */
+	calendar?: { invitationsEnabled: boolean };
 	/** Archivserver/Backup-Ziele: Ausfall erst nach so vielen Minuten ohne Verbindung melden (0–60, Standard 3). */
 	monitoring?: { outageGraceMinutes: number };
 }

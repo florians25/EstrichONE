@@ -63,6 +63,11 @@ class Session {
 		return this.data.user?.isPortalUser === true;
 	}
 
+	/** Kalender mit Einladungen und Zusagen (Einstellungen › Kalender); sonst sind Teilnehmer nur zugeordnet. */
+	get calendarInvitations(): boolean {
+		return this.model.getProperty("/calendarInvitations") === true;
+	}
+
 	get userId(): string | null {
 		return this.data.user?.id ?? null;
 	}
@@ -100,6 +105,8 @@ class Session {
 		// Statuskonfiguration: nur aktivierte Status in Auswahl, Statusfluss, Reitern und Filtern.
 		setEnabledPhases(settings?.settings.bauakte?.enabledPhases);
 		this.model.setProperty("/phases", Object.fromEntries(allPhases.map((p) => [p, phaseEnabled(p)])));
+		// Kalender: Einladungen und Zusagen (Standard aus).
+		this.model.setProperty("/calendarInvitations", settings?.settings.calendar?.invitationsEnabled === true);
 		this.model.setProperty("/materialMasterHidden", materialMasterHidden(modules, settings?.settings.materials?.showMaterialMasterWithLexware, settings?.settings.materials?.ordersFromLexwareOnly));
 		this.model.setProperty("/permissions", Object.fromEntries(filterPermissions(modules, list).map((p) => [p, true])));
 	}

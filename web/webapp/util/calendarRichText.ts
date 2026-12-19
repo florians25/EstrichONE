@@ -22,7 +22,8 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 /** Bisherigen reinen Text als HTML übernehmen (Zeilenumbrüche bleiben). */
 export const textAsHtml = (text: string | null | undefined): string => escape(text ?? "").replace(/\r?\n/g, "<br>");
 
-export function richTextField(id: string, html: string | null | undefined, plain: string | null | undefined, placeholder = "Beschreibung hinzufügen"): RichTextField {
+export function richTextField(id: string, html: string | null | undefined, plain: string | null | undefined, placeholder = "Beschreibung hinzufügen",
+	label = "Beschreibung"): RichTextField {
 	const initial = html || textAsHtml(plain);
 	let editor: HTMLDivElement | null = null;
 	let saved: Range | null = null;
@@ -30,7 +31,7 @@ export function richTextField(id: string, html: string | null | undefined, plain
 	let pending = initial;
 	const area = new HTML(`${id}-area`, {
 		preferDOM: true, sanitizeContent: false,
-		content: `<div id="${id}-editor" class="eoRichText" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Beschreibung" data-placeholder="${escape(placeholder)}"></div>`,
+		content: `<div id="${id}-editor" class="eoRichText" contenteditable="true" role="textbox" aria-multiline="true" aria-label="${escape(label)}" data-placeholder="${escape(placeholder)}"></div>`,
 		afterRendering: () => {
 			const element = document.getElementById(`${id}-editor`) as HTMLDivElement | null;
 			if (!element || element === editor) return;

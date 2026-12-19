@@ -92,6 +92,7 @@ const tabInfo: Record<string, { title: string; text: string }> = {
 	statuswechsel: { title: "Status und Statuswechsel", text: "Welche Status Bauakten haben können und welche Ereignisse den Status automatisch weiterschalten." },
 	nummernkreise: { title: "Nummernkreise", text: "Nummern aller Datensätze: Kunden, Lieferanten, Personal, Maschinen, Material, Bauakten, Bestellungen, Anfragen, Aufgaben, Mängel." },
 	dokumente: { title: "Dokumente und Freigaben", text: "Vorschläge für Frist und Rolle bei Freigaben; Ordner und Aufbewahrung." },
+	kalender: { title: "Kalender", text: "Wie Teilnehmer an Terminen beteiligt werden: einfach zugeordnet oder mit Einladung und Zusage." },
 	module: { title: "Module", text: "Funktionen der Suite für alle Benutzer ein- oder ausschalten. Daten bleiben beim Ausschalten erhalten." },
 	sitzungen: { title: "Anmeldung", text: "Wie lange Browser und Apps angemeldet bleiben, Zwei-Faktor-Pflicht für Administratoren." },
 	benachrichtigungen: { title: "Benachrichtigungen", text: "Welche E-Mails verschickt werden, Web Push im Browser und Apple Push für die iOS-App." },
@@ -620,7 +621,7 @@ export default class Company extends BaseController {
 
 	/** Für die Auswahlfelder: „Keine Vorlage“/„Keine“ ist der Eintrag mit leerem Schlüssel (gespeichert wird null). */
 	private editable(settings: SystemSettings | null): SystemSettings | null {
-		return settings ? { ...settings, bauakte: { ...settings.bauakte, defaultTemplateId: settings.bauakte.defaultTemplateId ?? "" },
+		return settings ? { ...settings, calendar: { invitationsEnabled: settings.calendar?.invitationsEnabled === true }, bauakte: { ...settings.bauakte, defaultTemplateId: settings.bauakte.defaultTemplateId ?? "" },
 			approvals: { ...settings.approvals, defaultRoleId: settings.approvals.defaultRoleId ?? "" } } : null;
 	}
 }

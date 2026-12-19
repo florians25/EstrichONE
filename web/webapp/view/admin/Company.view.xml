@@ -25,6 +25,7 @@
 						<StandardListItem title="Status und Statuswechsel" icon="sap-icon://process"><customData><core:CustomData key="tab" value="statuswechsel"/></customData></StandardListItem>
 						<StandardListItem title="Nummernkreise" icon="sap-icon://number-sign"><customData><core:CustomData key="tab" value="nummernkreise"/></customData></StandardListItem>
 						<StandardListItem title="Dokumente und Freigaben" icon="sap-icon://approvals"><customData><core:CustomData key="tab" value="dokumente"/></customData></StandardListItem>
+						<StandardListItem title="Kalender" icon="sap-icon://appointment-2"><customData><core:CustomData key="tab" value="kalender"/></customData></StandardListItem>
 						<StandardListItem title="Module" icon="sap-icon://puzzle"><customData><core:CustomData key="tab" value="module"/></customData></StandardListItem>
 						<GroupHeaderListItem title="Zugang &amp; Meldungen"/>
 						<StandardListItem title="Anmeldung" icon="sap-icon://shield"><customData><core:CustomData key="tab" value="sitzungen"/></customData></StandardListItem>
@@ -182,6 +183,16 @@
 							<core:Title text="Ordner und Dokumentarten"/>
 							<Label text=""/><Link text="Ordnervorlagen und Bauakten-Vorlagen in den Stammdaten pflegen" href="/verwaltung/stammdaten"/>
 							<Label text=""/><Link text="Aufbewahrung im Archiv (Fristen je Dokumentart)" href="/system/archiv"/>
+						</form:SimpleForm>
+					</IconTabFilter>
+					<IconTabFilter key="kalender" text="Kalender">
+						<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" maxContainerCols="1" width="56rem">
+							<core:Title text="Teilnehmer"/>
+							<Label text="Einladungen und Zusagen verwenden" labelFor="setCalendarInvitations"/>
+							<VBox>
+								<Switch id="setCalendarInvitations" state="{view>/s/calendar/invitationsEnabled}" customTextOn=" " customTextOff=" "/>
+								<Text text="Aus (Standard): Teilnehmer sind zugeordnete Personen und sehen den Termin in ihrem Kalender, ohne Zusage oder Absage und ohne Einladungs-E-Mails. An: Teilnehmer erhalten eine Einladung, antworten mit Zusage, Vielleicht oder Absage, externe Teilnehmer können per E-Mail eingeladen werden. Gespeicherte Antworten bleiben beim Ausschalten erhalten." class="eoMuted sapUiTinyMarginTop"/>
+							</VBox>
 						</form:SimpleForm>
 					</IconTabFilter>
 					<IconTabFilter key="sitzungen" text="Anmeldung">

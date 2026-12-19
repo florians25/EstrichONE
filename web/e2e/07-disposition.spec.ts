@@ -151,7 +151,7 @@ test('Terminkalender: wiederkehrender Termin mit Teilnehmer, Agenda, Monat, Kale
   await page.getByRole('button', { name: 'Neuer Termin' }).click();
   const form = await dialog(page, 'Neuer Termin');
   await form.getByLabel('Titel').fill('Baubesprechung Büro');
-  await choose(page, form.getByLabel('Wiederholung'), 'Wöchentlich');
+  await choose(page, form.getByLabel('Wiederholen', { exact: true }), 'Wöchentlich');
   await choose(page, form.getByRole('combobox', { name: 'Teilnehmer', exact: true }), 'Anna Admin');
   await form.getByRole('heading', { name: 'Neuer Termin' }).click();
   await form.getByLabel('Ort').fill('Besprechungsraum');

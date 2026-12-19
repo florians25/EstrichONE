@@ -15,16 +15,16 @@ export type RecurrencePreset = "none" | "daily" | "weekly" | "monthly" | "yearly
 
 const none: RecurrenceRule = { frequency: "none", interval: 1, weekdays: null, until: null, count: null };
 
-/** Vorlagen der Wiederholung passend zum ersten Termin (wie im Kalender üblich). */
+/** Vorlagen der Wiederholung passend zum ersten Termin (wie im Kalender üblich); „Nie“ heißt ohne Wiederholung. */
 export function recurrencePresets(start: Date): { key: RecurrencePreset; text: string; rule: RecurrenceRule | null }[] {
 	const weekday = weekdayKeys[start.getDay()];
 	return [
-		{ key: "none", text: "Einmalig", rule: none },
+		{ key: "none", text: "Nie", rule: none },
 		{ key: "daily", text: "Täglich", rule: { ...none, frequency: "daily" } },
+		{ key: "workdays", text: "Werktags (Mo bis Fr)", rule: { ...none, frequency: "weekly", weekdays: [...workdays] } },
 		{ key: "weekly", text: `Wöchentlich am ${weekdayNames[weekday]}`, rule: { ...none, frequency: "weekly", weekdays: [weekday] } },
 		{ key: "monthly", text: `Monatlich am ${start.getDate()}.`, rule: { ...none, frequency: "monthly" } },
 		{ key: "yearly", text: `Jährlich am ${start.getDate()}. ${months[start.getMonth()]}`, rule: { ...none, frequency: "yearly" } },
-		{ key: "workdays", text: "Jeden Werktag (Mo bis Fr)", rule: { ...none, frequency: "weekly", weekdays: [...workdays] } },
 		{ key: "custom", text: "Benutzerdefiniert", rule: null },
 	];
 }

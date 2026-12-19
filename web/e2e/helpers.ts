@@ -400,3 +400,12 @@ export async function onWeekday(page: Page) {
 export async function dialogReady(dialog: Locator) {
   await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement)), { timeout: 15_000 }).toBe(true);
 }
+
+/** Kalender: Einladungen und Zusagen ein- oder ausschalten (Einstellungen › Kalender, ab Werk aus). Wirkt nach dem nächsten Laden. */
+export async function setCalendarInvitations(page: Page, on: boolean) {
+  const current = await apiCall<{ settings: Record<string, unknown>; version: number }>(page, 'GET', '/api/v1/settings');
+  const saved = await apiCall(page, 'PUT', '/api/v1/settings', {
+    settings: { ...current.json.settings, calendar: { invitationsEnabled: on } }, version: current.json.version,
+  });
+  expect(saved.status).toBe(200);
+}
