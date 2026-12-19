@@ -187,7 +187,9 @@ internal class DemoCalendar(private val userId: String, private val today: () ->
     private fun detail(id: String): Map<String, Any?>? {
         val event = events.firstOrNull { it["eventId"] == id.lowercase() } ?: return null
         return event + mapOf("id" to id.lowercase(), "participantUserIds" to emptyList<String>(), "crewIds" to emptyList<String>(),
-            "recurrence" to mapOf("frequency" to if (event["isRecurring"] == true) "weekly" else "none", "interval" to 1),
+            // Frühbesprechung als Serie an Werktagen (Montag bis Freitag).
+            "recurrence" to if (event["isRecurring"] == true) mapOf("frequency" to "weekly", "interval" to 1, "weekdays" to CalendarRepeat.workdays)
+            else mapOf("frequency" to "none", "interval" to 1),
             "exceptionDates" to emptyList<String>(), "seriesId" to null, "externalAttendees" to emptyList<String>())
     }
 

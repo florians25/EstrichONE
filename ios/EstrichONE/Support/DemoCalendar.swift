@@ -211,7 +211,10 @@ final class DemoCalendar {
         detail["id"] = id
         detail["participantUserIds"] = [] as [Any]
         detail["crewIds"] = [] as [Any]
-        detail["recurrence"] = ["frequency": (event["isRecurring"] as? Bool) == true ? "weekly" : "none", "interval": 1]
+        // Frühbesprechung als Serie an Werktagen (Montag bis Freitag).
+        detail["recurrence"] = (event["isRecurring"] as? Bool) == true
+            ? ["frequency": "weekly", "interval": 1, "weekdays": ["monday", "tuesday", "wednesday", "thursday", "friday"]] as [String: Any]
+            : ["frequency": "none", "interval": 1] as [String: Any]
         detail["exceptionDates"] = [] as [Any]
         detail["seriesId"] = NSNull()
         detail["attendees"] = [] as [Any]

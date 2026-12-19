@@ -157,6 +157,14 @@ class CalendarTests {
 
         val loaded = agenda.load(from, to)!!
         assertTrue(loaded.isCurrent)
+        // Einladungen wie ab Werk aus: keine eigene Antwort, auch wenn der Stand eine enthielte.
+        assertFalse(loaded.invitationsEnabled)
+        assertTrue(loaded.events.all { it.myResponse == null })
+        store.backend.setMeta(CalendarAgenda.INVITATIONS, "true")
+        assertTrue(agenda.withLocalChanges(loaded.copy(events = loaded.events.take(1).map { it.copy(myResponse = "needsAction") })).let {
+            it.invitationsEnabled && it.events.single().myResponse == "needsAction"
+        })
+        store.backend.setMeta(CalendarAgenda.INVITATIONS, "false")
         assertEquals("Mein Kalender", loaded.writableCalendars.first().name)
         val todays = loaded.entries().filter { it.touches(today) }
         val titles = todays.map { it.title }

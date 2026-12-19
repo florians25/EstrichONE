@@ -225,6 +225,14 @@ public struct CalendarRecurrence: Codable, Equatable, Sendable {
     public var until: String? = nil
     public var count: Int? = nil
 
+    public init(frequency: String, interval: Int? = nil, weekdays: [String]? = nil, until: String? = nil, count: Int? = nil) {
+        self.frequency = frequency
+        self.interval = interval
+        self.weekdays = weekdays
+        self.until = until
+        self.count = count
+    }
+
     public static let none = CalendarRecurrence(frequency: "none")
 }
 

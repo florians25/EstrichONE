@@ -395,7 +395,8 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
                                                  : planning.swap(crewId: parts[4].lowercased(), day: parts[6], body: body))
         case "/api/v1/settings" where demo != nil:
             // Einstellungen wie der Server (nur der Teil, den die App liest).
-            return json(200, ["settings": ["bauakte": ["warnMissingInspection": true]], "version": 1])
+            // Einladungen und Zusagen wie ab Werk aus: Teilnehmer sind zugeordnete Personen.
+            return json(200, ["settings": ["bauakte": ["warnMissingInspection": true], "calendar": ["invitationsEnabled": false]], "version": 1])
         case "/api/v1/access/me/permissions" where demo != nil:
             // Demo als Bauleiter mit Planung und IT-Bearbeitung, damit alle Funktionen sichtbar sind.
             return json(200, ["bauakten.read", "bauakten.edit", "bauakten.create", "contacts.read", "contacts.edit", "planning.read", "planning.manage",

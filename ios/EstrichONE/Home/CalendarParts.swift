@@ -222,6 +222,7 @@ struct CalendarQuickCreateView: View {
                     .accessibilityIdentifier("calendarQuickAllDay")
                 DatePicker("Beginn", selection: start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
                 DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                CalendarRepeatRows(draft: $draft)
             }
             if !calendars.isEmpty {
                 Section {
@@ -275,7 +276,7 @@ struct CalendarQuickCreateView: View {
                 }
                 .accessibilityIdentifier("calendarQuickMore")
             } footer: {
-                Text("Erinnerung, Wiederholung, Teilnehmer, Kategorie und Notizen")
+                Text("Erinnerung, Teilnehmer, Kategorie und Notizen")
             }
         }
         .navigationTitle("Neuer Termin")

@@ -24,6 +24,9 @@ public struct CalendarAgenda: Sendable {
         public var isCurrent: Bool
         /// Kategorien der Termine (aktive, mit dem Filter des Benutzers).
         public var categories: [CalendarCategory] = []
+        /// Einladungen und Zusagen eingeschaltet (`settings.calendar.invitationsEnabled`, Standard aus). Aus: keine eigene
+        /// Antwort (`myResponse` ist leer), Teilnehmer sind zugeordnete Personen.
+        public var invitationsEnabled = false
 
         public func layer(_ key: String) -> CalendarLayer? { layers.first { $0.key == key } }
 
@@ -69,6 +72,7 @@ public struct CalendarAgenda: Sendable {
         if let client {
             do throws(APIError) {
                 await sendPendingPreferences(using: client)
+                await refreshInvitationSetting(using: client)
                 let calendars = try await client.calendars()
                 let layers = (try? await client.calendarLayers()) ?? []
                 let events = try await client.calendarEvents(from: fromText, to: toText)
@@ -196,7 +200,8 @@ public struct CalendarAgenda: Sendable {
     @discardableResult
     public func save(_ draft: CalendarEventDraft) async throws(CalendarDraftError) -> UUID {
         if let error = draft.validate() { throw error }
-        let id = draft.scope == .occurrence && draft.seriesId != nil ? UUID.v7(now: now()) : draft.id
+        // Ein Vorkommen bzw. „dieser und alle folgenden“ wird ein eigener Termin mit Bezug zur Serie (neue Kennung).
+        let id = draft.scope != .series && draft.seriesId != nil ? UUID.v7(now: now()) : draft.id
         do {
             try await store.save(.calendarEvent, id: id, payload: draft.payload())
         } catch {
@@ -212,6 +217,44 @@ public struct CalendarAgenda: Sendable {
                                     payload: ["occurrence": .string(occurrence), "scope": .string(scope.rawValue)])
         } else {
             try await store.delete(.calendarEvent, id: eventId)
+        }
+    }
+
+    // MARK: Einstellung Einladungen
+
+    static let invitationsKey = "calendar_invitations_enabled"
+
+    private struct SettingsResponse: Decodable, Sendable {
+        struct Settings: Decodable, Sendable {
+            struct Calendar: Decodable, Sendable { let invitationsEnabled: Bool? }
+            let calendar: Calendar?
+        }
+        let settings: Settings?
+    }
+
+    /// Einladungen und Zusagen eingeschaltet? Zuletzt geladener Stand, ohne Angabe aus (wie auf dem Server).
+    public func invitationsEnabled() async -> Bool {
+        ((try? await store.meta(Self.invitationsKey)) ?? nil) == "true"
+    }
+
+    /// Einstellung vom Server holen (`GET settings`) und zwischenspeichern; ohne Verbindung bleibt der gespeicherte Stand.
+    @discardableResult
+    public func refreshInvitationSetting(using client: AuthorizedClient?) async -> Bool {
+        if let client, let response: SettingsResponse = try? await client.get("settings") {
+            let enabled = response.settings?.calendar?.invitationsEnabled ?? false
+            try? await store.setMeta(Self.invitationsKey, enabled ? "true" : "false")
+            return enabled
+        }
+        return await invitationsEnabled()
+    }
+
+    /// Ohne Einladungen keine eigene Antwort (auch nicht aus älteren gespeicherten Ständen).
+    static func applyingInvitations(_ events: [CalendarOccurrence], enabled: Bool) -> [CalendarOccurrence] {
+        guard !enabled else { return events }
+        return events.map { event in
+            var event = event
+            event.myResponse = nil
+            return event
         }
     }
 
@@ -237,8 +280,13 @@ public struct CalendarAgenda: Sendable {
     func withLocalChanges(_ snapshot: Snapshot, calendar: Calendar) async -> Snapshot {
         let preferences = await localPreferences()
         var result = snapshot.applyingPreferences(preferences)
+        let invitations = await invitationsEnabled()
+        result.invitationsEnabled = invitations
         let operations = ((try? await store.operations()) ?? []).filter { $0.entityType == .calendarEvent && $0.state != .rejected }
-        guard !operations.isEmpty else { return result }
+        guard !operations.isEmpty else {
+            result.events = Self.applyingInvitations(result.events, enabled: invitations)
+            return result
+        }
         let names = Dictionary(result.calendars.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let categories = Dictionary(result.categories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for operation in operations {
@@ -249,7 +297,11 @@ public struct CalendarAgenda: Sendable {
                 let occurrenceDate = payload["occurrenceDate"]?.string
                 result.events.removeAll { $0.eventId == operation.entityId }
                 if let seriesId, let occurrenceDate {
-                    result.events.removeAll { $0.eventId == seriesId && $0.occurrenceDate == occurrenceDate }
+                    // „Dieser und alle folgenden“: die alte Serie endet davor.
+                    let following = payload["scope"]?.string == CalendarEditScope.following.rawValue
+                    result.events.removeAll {
+                        $0.eventId == seriesId && (following ? ($0.occurrenceDate ?? "") >= occurrenceDate : $0.occurrenceDate == occurrenceDate)
+                    }
                 }
                 guard let calendarId = payload["calendarId"]?.string.flatMap(UUID.init(uuidString:)),
                       let start = payload["start"]?.string, let end = payload["end"]?.string else { continue }
@@ -284,6 +336,7 @@ public struct CalendarAgenda: Sendable {
                 break
             }
         }
+        result.events = Self.applyingInvitations(result.events, enabled: invitations)
         return result
     }
 
@@ -417,6 +470,10 @@ public struct CalendarEventDraft: Equatable, Sendable {
     public var seriesId: UUID?
     public var occurrenceDate: String?
     public var scope: CalendarEditScope = .series
+    /// Ganze Serie aus einem späteren Vorkommen bearbeitet: Beginn dieses Vorkommens und erster Termin der Serie. Gespeichert
+    /// wird der erste Termin, um dieselbe Änderung verschoben (wie im Web), damit frühere Termine der Serie erhalten bleiben.
+    public var occurrenceStart: Date?
+    public var seriesStart: Date?
     public var calendar: Calendar = .current
 
     public init(id: UUID = UUID.v7(), calendarId: UUID?, start: Date, end: Date, allDay: Bool = false, calendar: Calendar = .current) {
@@ -452,8 +509,27 @@ public struct CalendarEventDraft: Equatable, Sendable {
             seriesId = detail.id
             occurrenceDate = occurrence.occurrenceDate
             self.scope = scope
-            recurrence = nil
+            // Nur dieser Termin wiederholt sich nicht; „dieser und alle folgenden“ behält die Regel (änderbar).
+            if scope == .occurrence { recurrence = nil }
+        } else if let occurrence, occurrence.isRecurring, let first = LocalDateTime.date(detail.start, calendar: calendar), first != start {
+            occurrenceStart = start
+            seriesStart = first
         }
+    }
+
+    /// Beginn und Ende zum Speichern: bei der ganzen Serie aus einem späteren Vorkommen der erste Termin, um die Änderung
+    /// verschoben (Tage und Uhrzeit), sonst unverändert.
+    func seriesShifted() -> (start: Date, end: Date) {
+        guard scope == .series, let occurrenceStart, let seriesStart else { return (start, end) }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: occurrenceStart), to: calendar.startOfDay(for: start)).day ?? 0
+        let firstDay = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: seriesStart)) ?? seriesStart
+        let time = calendar.dateComponents([.hour, .minute], from: start)
+        let shiftedStart = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: firstDay) ?? firstDay
+        if allDay {
+            let length = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: end)).day ?? 0
+            return (shiftedStart, calendar.date(byAdding: .day, value: length, to: shiftedStart) ?? shiftedStart)
+        }
+        return (shiftedStart, shiftedStart.addingTimeInterval(end.timeIntervalSince(start)))
     }
 
     public func validate() -> CalendarDraftError? {
@@ -467,6 +543,7 @@ public struct CalendarEventDraft: Equatable, Sendable {
     public func payload() -> [String: JSONValue] {
         let startText: String
         let endText: String
+        let (start, end) = seriesShifted()
         if allDay {
             let first = calendar.startOfDay(for: start)
             let last = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: end)) ?? first
@@ -488,11 +565,15 @@ public struct CalendarEventDraft: Equatable, Sendable {
             "bauakteId": JSONValue(bauakteId), "externalAttendees": .array(externalAttendees.map(JSONValue.string)),
             "reminderMinutes": .array(reminderMinutes.sorted().map { .number(Double($0)) }), "scope": .string(scope.rawValue),
         ]
-        if let recurrence, recurrence.frequency != "none", scope == .series {
+        if scope != .occurrence {
+            // Immer mitsenden (auch „Nie“): sonst behielte „dieser und alle folgenden“ die alte Regel.
+            let recurrence = recurrence ?? .none
             var rule: [String: JSONValue] = ["frequency": .string(recurrence.frequency), "interval": .number(Double(recurrence.interval ?? 1))]
-            if let weekdays = recurrence.weekdays { rule["weekdays"] = .array(weekdays.map(JSONValue.string)) }
-            if let until = recurrence.until { rule["until"] = .string(until) }
-            if let count = recurrence.count { rule["count"] = .number(Double(count)) }
+            if recurrence.frequency != "none" {
+                if let weekdays = recurrence.weekdays { rule["weekdays"] = .array(weekdays.map(JSONValue.string)) }
+                if let until = recurrence.until { rule["until"] = .string(until) }
+                if let count = recurrence.count { rule["count"] = .number(Double(count)) }
+            }
             payload["recurrence"] = .object(rule)
         }
         if let expectedVersion, scope == .series { payload["expectedVersion"] = .number(Double(expectedVersion)) }

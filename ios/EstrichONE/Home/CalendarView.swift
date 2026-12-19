@@ -234,7 +234,8 @@ struct CalendarView: View {
                                         onMove: entry.overlayItem?.editable == true && canPlan
                                             ? { item in afterSheet = { moving = item }; selected = nil } : nil,
                                         onStaffing: entry.overlayItem?.editable == true && canPlan
-                                            ? { day in afterSheet = { openStaffing = day }; selected = nil } : nil)
+                                            ? { day in afterSheet = { openStaffing = day }; selected = nil } : nil,
+                                        loadRepeatText: { await repeatText(entry) })
             }
             .presentationDetents([.medium, .large])
         }
@@ -274,7 +275,8 @@ struct CalendarView: View {
                                    planAssignment: canPlan && request.isNew ? { start in
                                        afterSheet = { planAssignment(at: start) }
                                        editor = nil
-                                   } : nil) { draft in
+                                   } : nil,
+                                   invitationsEnabled: snapshot?.invitationsEnabled ?? false) { draft in
                     Task { await save(draft) }
                 }
             }
@@ -983,6 +985,15 @@ struct CalendarView: View {
         }
     }
 
+    /// Wiederholung eines Serientermins als Satz (Regel und erster Termin aus dem Termin mit allen Angaben).
+    private func repeatText(_ entry: CalendarEntry) async -> String? {
+        guard let occurrence = entry.occurrence, let agenda,
+              let detail = await agenda.detail(occurrence.eventId, using: model.active?.client),
+              let first = LocalDateTime.date(detail.start, calendar: calendar) else { return nil }
+        let text = CalendarRepeat.text(detail.recurrence, start: first, calendar: calendar)
+        return text.isEmpty ? nil : text
+    }
+
     private func edit(_ entry: CalendarEntry, scope: CalendarEditScope) async {
         guard let occurrence = entry.occurrence, let agenda else { return }
         var detail = await agenda.detail(occurrence.eventId, using: model.active?.client)
@@ -1102,10 +1113,36 @@ struct CalendarView: View {
             showsSearch = true
         case "kalender-termin", "kalender-detail":
             try? await Task.sleep(for: .milliseconds(400))
-            if selected == nil { selected = entries.first { $0.occurrence?.myResponse != nil } ?? entries.first { !$0.allDay } }
+            // Nächster Serientermin ab heute (Wiederholung unter der Zeit), sonst ein Termin mit Einladung bzw. der erste.
+            let today = calendar.startOfDay(for: CalendarClock.now)
+            if selected == nil {
+                selected = entries.filter { $0.occurrence?.isRecurring == true && $0.start >= today }.min { $0.start < $1.start }
+                    ?? entries.first { $0.occurrence?.myResponse != nil } ?? entries.first { !$0.allDay }
+            }
         case "kalender-neu":
             try? await Task.sleep(for: .milliseconds(400))
-            if quickDraft == nil { newEvent(at: CalendarGrid.nextSlot(on: CalendarClock.now, calendar: calendar)) }
+            if quickDraft == nil {
+                newEvent(at: CalendarGrid.nextSlot(on: CalendarClock.now, calendar: calendar))
+                if let start = quickDraft?.start { quickDraft?.recurrence = CalendarRepeat.rule(of: .weekly, start: start, calendar: calendar) }
+            }
+        case "kalender-neu-wiederholung", "kalender-neu-benutzerdefiniert":
+            // Volles Formular: Wiederholung direkt unter Beginn und Ende (Vorlage bzw. benutzerdefiniert mit Zusammenfassung).
+            try? await Task.sleep(for: .milliseconds(400))
+            if editor == nil, let calendarId = snapshot?.writableCalendars.first?.id {
+                let start = CalendarGrid.nextSlot(on: CalendarClock.now, calendar: calendar)
+                var draft = CalendarEventDraft(calendarId: calendarId, start: start, end: start.addingTimeInterval(3600), calendar: calendar)
+                draft.reminderMinutes = [30]
+                if shotScene == "kalender-neu-wiederholung" {
+                    draft.title = "Baustellenrunde Kolonne Nord"
+                    draft.recurrence = CalendarRepeat.rule(of: .workdays, start: start, calendar: calendar)
+                } else {
+                    draft.title = "Feuchtemessung Wohnanlage"
+                    let until = calendar.date(byAdding: .month, value: 4, to: start) ?? start
+                    draft.recurrence = CalendarRecurrence(frequency: "weekly", interval: 2, weekdays: ["monday", "wednesday"],
+                                                          until: CalendarDay.string(until, calendar: calendar))
+                }
+                editor = CalendarEditorRequest(draft: draft, isNew: true)
+            }
         case "kalender-platzhalter":
             chosenMode = .day
             try? await Task.sleep(for: .milliseconds(400))

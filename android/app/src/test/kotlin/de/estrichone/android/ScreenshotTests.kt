@@ -970,7 +970,14 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun kalenderNeu() = main("kalender-neu", Tab.More, listOf(Route.Calendar("kalender-neu")))
 
-    // Termin als Blatt: Zeit, Ort mit Route, Teilnehmer, Notiz, Antwort; Bearbeiten und Löschen.
+    // Volles Formular: Wiederholung direkt unter Beginn und Ende, als Vorlage (Werktags) bzw. benutzerdefiniert mit Zusammenfassung.
+    @Test
+    fun kalenderNeuWiederholung() = main("kalender-neu-wiederholung", Tab.More, listOf(Route.Calendar("kalender-neu-wiederholung")))
+
+    @Test
+    fun kalenderNeuBenutzerdefiniert() = main("kalender-neu-benutzerdefiniert", Tab.More, listOf(Route.Calendar("kalender-neu-benutzerdefiniert")))
+
+    // Serientermin als Blatt: Zeit, darunter die Wiederholung, Ort mit Route, Teilnehmer, Notiz; Bearbeiten und Löschen.
     @Test
     fun kalenderDetail() = main("kalender-detail", Tab.More, listOf(Route.Calendar("kalender-detail")))
 

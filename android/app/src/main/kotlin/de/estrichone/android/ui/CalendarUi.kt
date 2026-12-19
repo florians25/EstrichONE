@@ -161,7 +161,6 @@ import de.estrichone.core.CalendarEntry
 import de.estrichone.core.CalendarEventDetail
 import de.estrichone.core.CalendarEventDraft
 import de.estrichone.core.CalendarOverlayItem
-import de.estrichone.core.CalendarRecurrence
 import de.estrichone.core.CalendarReminders
 import de.estrichone.core.CalendarResponseChoice
 import de.estrichone.core.CalendarSnapshot
@@ -635,6 +634,8 @@ internal fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode,
 internal fun CalendarDetailSheet(
     entry: CalendarEntry, onBauakte: (String) -> Unit, onRespond: (CalendarResponseChoice) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
     onMove: ((CalendarOverlayItem) -> Unit)? = null, onStaffing: ((String) -> Unit)? = null,
+    /** Wiederholung als Satz („Werktags (Mo bis Fr)“), steht unter der Zeit; ohne Angabe bei Serien „Serientermin“. */
+    repeatText: String? = null,
 ) {
     val tint = entry.tint()
     val occurrence = entry.occurrence
@@ -650,6 +651,10 @@ internal fun CalendarDetailSheet(
         val day = entry.start.toLocalDate()
         DetailLine(Icons.Filled.Schedule, "${Dates.long(day)}, ${entry.timeText(if (entry.isBanner) null else day)}" +
             if (entry.isBanner && !entry.allDay) " (${Dates.dayMonth(day)} bis ${Dates.dayMonth(entry.end.toLocalDate())})" else "")
+        // Wiederholung direkt unter der Zeit (wie im Web).
+        if (occurrence?.isRecurring == true) {
+            Box(Modifier.testTag("calendarRepeatText")) { DetailLine(Icons.Filled.Repeat, repeatText ?: "Serientermin") }
+        }
         // Ort gleich unter der Zeit: das Wichtigste für unterwegs.
         occurrence?.location?.takeIf { it.isNotBlank() }?.let { location ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -661,7 +666,6 @@ internal fun CalendarDetailSheet(
         }
         occurrence?.let { DetailLine(Icons.Filled.Event, it.calendarName) }
         occurrence?.categoryName?.let { DetailLine(Icons.AutoMirrored.Filled.Label, "Kategorie: $it") }
-        if (occurrence?.isRecurring == true) DetailLine(Icons.Filled.Repeat, "Serientermin")
         occurrence?.reminderMinutes?.takeIf { it.isNotEmpty() }?.let { list ->
             DetailLine(Icons.Filled.Notifications, list.sorted().joinToString(", ") { CalendarReminders.text(it) })
         }
@@ -771,7 +775,8 @@ internal fun CalendarSearchDialog(demo: Boolean, onClose: () -> Unit, search: su
 
 /**
  * Neuer Termin bzw. Termin bearbeiten wie im Google Kalender: X links, „Speichern“ rechts, großes Titelfeld (sofort
- * fokussiert), Art als Chips, Ganztägig, Beginn und Ende mit Datum links und Uhrzeit rechts, „Weitere Optionen“, darunter
+ * fokussiert), Art als Chips, Ganztägig, Beginn und Ende mit Datum links und Uhrzeit rechts, Wiederholung direkt darunter
+ * (Vorlagen, Benutzerdefiniert klappt auf), „Weitere Optionen“ (Kalender, Privat), darunter
  * Zeilen mit Symbol für Teilnehmer, Ort, Erinnerungen (Standard 30 Minuten vorher), Farbe und Beschreibung.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -782,7 +787,6 @@ internal fun CalendarEditorSheet(
 ) {
     var draft by remember(initial) { mutableStateOf(initial) }
     var choosingCalendar by remember { mutableStateOf(false) }
-    var choosingRepeat by remember { mutableStateOf(false) }
     var choosingReminder by remember { mutableStateOf(false) }
     var choosingCategory by remember { mutableStateOf(false) }
     var showsMore by remember { mutableStateOf(editing) }
@@ -790,7 +794,7 @@ internal fun CalendarEditorSheet(
     var pickingTime by remember { mutableStateOf<Boolean?>(null) }
     val calendars = snapshot?.writableCalendars.orEmpty()
     val calendar = calendars.firstOrNull { it.id.equals(draft.calendarId, ignoreCase = true) }
-    val singleOfSeries = draft.seriesId != null
+    val singleOfSeries = draft.scope == CalendarEditScope.Occurrence
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (!editing) runCatching { titleFocus.requestFocus() } }
     val kinds = listOf("appointment" to "Termin", "siteVisit" to "Baustelle", "vacation" to "Abwesenheit")
@@ -833,6 +837,12 @@ internal fun CalendarEditorSheet(
                         .semantics { contentDescription = (if (isStart) "Beginn um " else "Ende um ") + value.toLocalTime() })
             }
         }
+        // Wiederholung direkt bei der Zeit (nicht bei einem einzelnen Termin einer Serie).
+        if (!singleOfSeries) CalendarRepeatRows(draft, onChange = { draft = it })
+        if (draft.scope != CalendarEditScope.Series) {
+            Secondary(if (singleOfSeries) "Änderungen gelten nur für diesen Termin der Serie." else "Änderungen gelten für diesen und alle folgenden Termine der Serie.",
+                modifier = Modifier.padding(start = 40.dp))
+        }
         if (!showsMore) {
             TextButton(onClick = { showsMore = true }, modifier = Modifier.padding(start = 32.dp)) { Text("Weitere Optionen", color = tones.textSecondary) }
         } else {
@@ -851,20 +861,6 @@ internal fun CalendarEditorSheet(
                     }
                 }
             }
-            if (!singleOfSeries) EditorLine(Icons.Filled.Repeat) {
-                Box(Modifier.weight(1f)) {
-                    Text(repeatText(draft.recurrence?.frequency ?: "none"), style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.clickable { choosingRepeat = true }.padding(vertical = Space.s))
-                    DropdownMenu(choosingRepeat, onDismissRequest = { choosingRepeat = false }) {
-                        listOf("none", "daily", "weekly", "monthly", "yearly").forEach { option ->
-                            DropdownMenuItem(text = { Text(repeatText(option)) }, onClick = {
-                                draft = draft.copy(recurrence = if (option == "none") null else CalendarRecurrence(option))
-                                choosingRepeat = false
-                            })
-                        }
-                    }
-                }
-            }
             EditorLine(Icons.Filled.Lock) {
                 Text("Privat", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(draft.kind == "private", { draft = draft.copy(kind = if (it) "private" else "appointment") })
@@ -872,8 +868,13 @@ internal fun CalendarEditorSheet(
         }
         HorizontalDivider(color = tones.separator)
         EditorLine(Icons.Filled.Groups) {
-            Secondary(if (draft.participantUserIds.isEmpty() && draft.externalAttendees.isEmpty()) "Teilnehmer und Einladungen per E-Mail in der Weboberfläche"
-                else "${draft.participantUserIds.size + draft.externalAttendees.size} Teilnehmer, Pflege in der Weboberfläche")
+            // Teilnehmer werden in der Weboberfläche gepflegt; Einladungen per E-Mail nur, wenn eingeschaltet.
+            val count = draft.participantUserIds.size + draft.externalAttendees.size
+            Secondary(when {
+                count > 0 -> "$count Teilnehmer, Pflege in der Weboberfläche"
+                snapshot?.invitationsEnabled == true -> "Teilnehmer und Einladungen per E-Mail in der Weboberfläche"
+                else -> "Teilnehmer in der Weboberfläche zuordnen"
+            })
         }
         EditorLine(Icons.Filled.LocationOn) {
             TextField(draft.location, { draft = draft.copy(location = it) }, placeholder = { Text("Ort hinzufügen") }, singleLine = true,
@@ -990,13 +991,7 @@ private fun EditorLine(icon: androidx.compose.ui.graphics.vector.ImageVector?, c
     }
 }
 
-private fun repeatText(frequency: String): String = when (frequency) {
-    "daily" -> "Täglich"
-    "weekly" -> "Wöchentlich"
-    "monthly" -> "Monatlich"
-    "yearly" -> "Jährlich"
-    else -> "Keine Wiederholung"
-}
+
 
 /** Ohne Verbindung geplanter Einsatz als Eintrag der Ebene Baustellenplanung (bis der Server ihn bestätigt). */
 internal object CalendarPlanned {

@@ -194,6 +194,7 @@ struct CalendarTests {
         }
         transport.on("PUT", "/api/v1/calendar/preferences/\(personal.key)", reply: .noContent)
         transport.on("PUT", "/api/v1/calendar/preferences/layer:planning", reply: .noContent)
+        transport.on("GET", "/api/v1/settings", reply: .json(#"{"settings":{"calendar":{"invitationsEnabled":true}},"version":1}"#))
         let agenda = CalendarAgenda(store: store)
         let from = LocalDateTime.date("2026-11-01T00:00:00", calendar: berlin)!
         let to = LocalDateTime.date("2026-11-30T00:00:00", calendar: berlin)!
@@ -201,6 +202,9 @@ struct CalendarTests {
 
         let online = try #require(await agenda.load(from: from, to: to, using: makeClient(transport), calendar: berlin))
         #expect(online.isCurrent)
+        // Einladungen eingeschaltet (Einstellung zwischengespeichert): eigene Antwort bleibt.
+        #expect(online.invitationsEnabled)
+        #expect(online.events.first { $0.title == "Baubesprechung" }?.myResponse == "needsAction")
         // Eigene Farbe des Kalenders, eigene Einsätze („Meine“), Abwesenheiten ausgeblendet.
         #expect(online.entries(on: day, calendar: berlin).map(\.title) == ["2026-090 Halle", "Baubesprechung", "Arzt"])
         #expect(online.entries(calendar: berlin).first { $0.title == "Arzt" }?.color == "#AA0000")
@@ -301,7 +305,13 @@ struct CalendarTests {
         #expect(payload["calendarId"]?.string == company.key)
         #expect(operations[2].payload["scope"]?.string == "occurrence")
 
+        // Ohne Einladungen (Standard) keine eigene Antwort, eingeschaltet die vorgemerkte.
+        let plain = await agenda.withLocalChanges(base, calendar: berlin)
+        #expect(!plain.invitationsEnabled)
+        #expect(plain.events.allSatisfy { $0.myResponse == nil })
+        try await store.setMeta(CalendarAgenda.invitationsKey, "true")
         let shown = await agenda.withLocalChanges(base, calendar: berlin)
+        #expect(shown.invitationsEnabled)
         #expect(shown.events.map(\.title).sorted() == ["Aufmaß Musterstraße", "Frühbesprechung"])
         #expect(shown.events.first { $0.title == "Frühbesprechung" }?.myResponse == "accepted")
         #expect(await agenda.pendingEventIds() == [id, personal])

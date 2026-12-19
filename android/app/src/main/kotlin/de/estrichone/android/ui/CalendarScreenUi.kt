@@ -160,6 +160,8 @@ import de.estrichone.core.FeedbackKind
 import de.estrichone.core.CalendarFocus
 import de.estrichone.core.CalendarLookup
 import de.estrichone.core.LocalTimes
+import de.estrichone.core.CalendarRepeat
+import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.estrichone.core.PlanChange
 import de.estrichone.core.PlanOutcome
@@ -587,11 +589,22 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
         when (scene) {
             "kalender-filter", "kalender-menue" -> sheet = CalendarSheet.Filter
             "kalender-suche" -> sheet = CalendarSheet.Search
-            "kalender-termin", "kalender-detail" -> snapshot.entries().firstOrNull { it.touches(today) && it.occurrence?.myResponse == "needsAction" }
+            // Nächster Serientermin ab heute (Wiederholung unter der Zeit), sonst ein Termin mit Einladung.
+            "kalender-termin", "kalender-detail" -> (snapshot.entries().filter { it.occurrence?.isRecurring == true && !it.start.toLocalDate().isBefore(today) }
+                .minByOrNull { it.start } ?: snapshot.entries().firstOrNull { it.touches(today) && it.occurrence?.myResponse == "needsAction" })
                 ?.let { sheet = CalendarSheet.Detail(it) }
             "kalender-neu" -> {
                 newEvent(CalendarGrid.nextSlot(today))
-                quickDraft = quickDraft?.copy(title = "Aufmaß Wohnanlage")
+                quickDraft = quickDraft?.let { it.copy(title = "Aufmaß Wohnanlage", recurrence = CalendarRepeat.rule(CalendarRepeat.Preset.Weekly, it.start.toLocalDate())) }
+            }
+            // Volles Formular: Wiederholung direkt unter Beginn und Ende (Vorlage bzw. benutzerdefiniert mit Zusammenfassung).
+            "kalender-neu-wiederholung", "kalender-neu-benutzerdefiniert" -> snapshot.writableCalendars.firstOrNull()?.let { info ->
+                val start = CalendarGrid.nextSlot(today)
+                val custom = scene == "kalender-neu-benutzerdefiniert"
+                sheet = CalendarSheet.Editor(CalendarEventDraft(calendarId = info.id, start = start, end = start.plusHours(1), reminderMinutes = listOf(30),
+                    title = if (custom) "Feuchtemessung Wohnanlage" else "Baustellenrunde Kolonne Nord",
+                    recurrence = if (custom) de.estrichone.core.CalendarRecurrence("weekly", 2, listOf("monday", "wednesday"), start.toLocalDate().plusMonths(4).toString())
+                    else CalendarRepeat.rule(CalendarRepeat.Preset.Workdays, start.toLocalDate())), editing = false)
             }
             "kalender-monat-leer" -> (0L until 31L).map { today.withDayOfMonth(1).plusDays(it) }.filter { it != today }
                 .firstOrNull { day -> day.month == today.month && snapshot.entries().none { it.touches(day) } }?.let { selectedDay = it }
@@ -780,7 +793,14 @@ fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: 
         }
         is CalendarSheet.Detail -> ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState()) {
             val editable = canPlan && open.entry.overlay?.editable == true && !open.entry.pending
-            CalendarDetailSheet(open.entry,
+            // Wiederholung als Satz aus dem Termin mit allen Angaben (offline der zuletzt geladene).
+            val repeatText by produceState<String?>(null, open.entry.id) {
+                val occurrence = open.entry.occurrence?.takeIf { it.isRecurring } ?: return@produceState
+                val detail = withContext(Dispatchers.IO) { agenda.detail(occurrence.eventId) } ?: return@produceState
+                val first = LocalTimes.parse(detail.start)?.toLocalDate() ?: return@produceState
+                value = CalendarRepeat.text(detail.recurrence, first).ifBlank { null }
+            }
+            CalendarDetailSheet(open.entry, repeatText = repeatText,
                 onMove = if (editable) ({ item: CalendarOverlayItem -> sheet = CalendarSheet.Move(item) }) else null,
                 onStaffing = if (editable) ({ day: String -> sheet = null; nav.push(Route.Staffing(day)) }) else null,
                 onBauakte = { id -> sheet = null; nav.push(Route.Bauakte(id)) },
@@ -1700,7 +1720,8 @@ private fun CalendarQuickCreatePanel(draft: CalendarEventDraft, snapshot: Calend
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Surface(Modifier.fillMaxWidth().widthIn(max = 640.dp).padding(bottom = bottom).testTag("calendarQuickCreate"),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = tones.card, shadowElevation = 12.dp, tonalElevation = 2.dp) {
-        Column(Modifier.padding(horizontal = Space.l, vertical = Space.m).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l, vertical = Space.m).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(Space.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Neuer Termin", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, "Abbrechen") }
@@ -1717,6 +1738,8 @@ private fun CalendarQuickCreatePanel(draft: CalendarEventDraft, snapshot: Calend
                 Switch(draft.allDay, { onChange(draft.copy(allDay = it)) })
             }
             if (!draft.allDay) Secondary("Zeit ändern: Entwurf im Raster ziehen, der Griff unten ändert die Länge.")
+            // Wiederholung direkt bei der Zeit (wie im vollen Formular).
+            CalendarRepeatRows(draft, onChange = onChange, indent = false)
             OutlinedTextField(draft.location, { onChange(draft.copy(location = it)) }, Modifier.fillMaxWidth().testTag("calendarQuickLocation"),
                 label = { Text("Ort") }, singleLine = true)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -129,7 +129,9 @@ class DemoServer(private val content: (String) -> ByteArray? = { null }) : Inter
             // Module: alles an wie ohne Antwort; Lexware Office ist im Demomodus eingeschaltet (Block in der Bauakte, Prüfung beim Anlegen).
             path == "settings/modules" -> 200 to json("version" to 1, "lexwareSyncDefault" to true,
                 "modules" to listOf(mapOf("key" to "lexware", "enabled" to true, "core" to false)))
-            path == "settings" -> 200 to json("settings" to json("bauakte" to json("warnMissingInspection" to true)), "version" to 1)
+            path == "settings" -> 200 to json("settings" to json("bauakte" to json("warnMissingInspection" to true),
+                // Einladungen und Zusagen wie ab Werk aus: Teilnehmer sind zugeordnete Personen.
+                "calendar" to json("invitationsEnabled" to false)), "version" to 1)
             path == "sync/push" -> 200 to push(body)
             path == "sync/pull" -> 200 to json("changes" to entities.values.map { EstrichOneApi.json.encodeToJsonElement(SyncChange.serializer(), it) },
                 "cursor" to "demo-$version", "hasMore" to false,

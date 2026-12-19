@@ -181,16 +181,29 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   bei mehr Terminen **+1**, **+2** usw. Ein Tippen wählt den Tag und zeigt seine Termine unter dem Monat, ein zweites
   Tippen öffnet den Tag.
 - **Wischen** nach links oder rechts blättert in jeder Ansicht zum nächsten bzw. vorigen Zeitraum.
-- **+** unten rechts legt einen Termin an: Titel, ganztägig, Beginn und Ende, Kalender, **Ort** und auf Wunsch
-  **Bauakte verknüpfen** (dann steht der Termin auch in der Bauakte, der Ort wird aus der Baustelle übernommen).
-  Erinnerung, Wiederholung, Teilnehmer, Kategorie und Notizen stehen unter **Weitere Optionen**.
-- Ein Tippen auf einen Termin öffnet ihn als Blatt mit Zeit, Ort mit **Route**, Bauakte, Teilnehmern, Notiz und
-  Anhängen; von dort bearbeiten oder löschen Sie ihn.
+- **+** unten rechts legt einen Termin an: Titel, ganztägig, Beginn und Ende, darunter **Wiederholen**, Kalender,
+  **Ort** und auf Wunsch **Bauakte verknüpfen** (dann steht der Termin auch in der Bauakte, der Ort wird aus der
+  Baustelle übernommen). Erinnerung, Teilnehmer, Kategorie und Notizen stehen unter **Weitere Optionen**.
+- **Wiederholen** steht direkt unter Beginn und Ende, beim kurzen Anlegen wie im vollen Formular. Zur Wahl stehen
+  **Nie**, **Täglich**, **Werktags (Mo bis Fr)**, **Wöchentlich am** Wochentag des Beginns, **Monatlich am** Tag,
+  **Jährlich** und **Benutzerdefiniert**. Benutzerdefiniert klappt darunter auf: **Wiederholen alle** n Tage, Wochen,
+  Monate oder Jahre, bei Wochen die **Wochentage**, dann **Endet** nie, am gewählten letzten Tag oder nach einer
+  Anzahl von Terminen. Darunter steht die Wiederholung als Satz, etwa „Wöchentlich am Mittwoch, bis 28.04.2027.“
+- Ein Tippen auf einen Termin öffnet ihn als Blatt mit Zeit, bei Serien direkt darunter die Wiederholung (z. B.
+  „Werktags (Mo bis Fr)“), Ort mit **Route**, Bauakte, Teilnehmern, Notiz und Anhängen; von dort bearbeiten oder
+  löschen Sie ihn. Bei einem Serientermin fragt die App, was gelten soll: **Nur diesen Termin**, **Diesen und alle
+  folgenden** oder **Alle Termine der Serie**. Ändern Sie die ganze Serie aus einem späteren Termin heraus, behält sie
+  ihren ersten Tag; nur die Änderung (z. B. eine andere Uhrzeit) gilt für alle Termine.
+- **Teilnehmer** sind die Personen, die dem Termin zugeordnet sind; sie sehen ihn in ihrem Kalender. Zusagen, Absagen
+  und offene Einladungen gibt es nur, wenn das Büro unter Systemeinstellungen, Kalender die Einladungen eingeschaltet
+  hat (ab Werk aus). Dann steht im Termin **Ihre Antwort** mit Zusagen, Vielleicht und Absagen, und offene Einladungen
+  erscheinen im Kalender umrandet.
 
 ![Woche](bilder/iphone-kalender-woche.jpg "Woche: jeder Termin mit Titel; was nebeneinander nicht passt, steht in einer Kachel wie +3")
 ![Monat](bilder/iphone-kalender-monat.jpg "Monat: Titel je Tag, darunter die Termine des gewählten Tages")
 ![Entwurf](bilder/iphone-kalender-platzhalter.jpg "Neuer Termin: Entwurf im Raster, darunter das kurze Anlegen")
-![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit, Ort mit Route, Bauakte, Teilnehmer und Notiz")
+![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit mit Wiederholung darunter, Ort mit Route, Bauakte, Teilnehmer und Notiz")
+![Wiederholen](bilder/iphone-kalender-neu-benutzerdefiniert.jpg "Neuer Termin: Wiederholen direkt unter Beginn und Ende, Benutzerdefiniert mit Zusammenfassung")
 
 ## Kalender: Einsatz planen und verschieben
 
@@ -207,7 +220,7 @@ Ein Tippen auf einen Einsatz im Kalender zeigt **Verschieben** (anderer Tag, and
 Tätigkeit bleiben) und **Tagesbesetzung bearbeiten**. Ohne Verbindung werden Einsatz und Verschieben vorgemerkt, im
 Kalender als **wird übertragen** angezeigt und beim nächsten Laden gesendet, wie in der Disposition.
 
-**Termin ansehen.** Ein Tippen auf einen Termin zeigt Kalender, Kategorie, Ort, Wiederholung, Erinnerungen,
+**Termin ansehen.** Ein Tippen auf einen Termin zeigt Zeit und Wiederholung, Kalender, Kategorie, Ort, Erinnerungen,
 Teilnehmer und Beschreibung. Ist der Termin als **Frei** oder **Privat** markiert, steht das dabei. Hat er **Anhänge**
 (höchstens drei, z. B. ein Plan), stehen sie darunter: ein Tippen lädt die Datei und öffnet sie, dort lässt sie sich
 sichern oder teilen. Anhänge brauchen eine Verbindung; hinzufügen und entfernen geschieht in der Weboberfläche.

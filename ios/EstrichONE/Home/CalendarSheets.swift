@@ -17,7 +17,10 @@ struct CalendarEntryDetailView: View {
     var onMove: ((CalendarOverlayItem) -> Void)? = nil
     /// Tagesbesetzung des Tages öffnen (nur mit Planungsrecht).
     var onStaffing: ((String) -> Void)? = nil
+    /// Wiederholung als Satz („Werktags (Mo bis Fr)“), aus dem Termin mit allen Angaben (auch offline zuletzt geladen).
+    var loadRepeatText: (() async -> String?)? = nil
     @Environment(\.dismiss) private var dismiss
+    @State private var repeatText: String?
     @State private var askEditScope = false
     @State private var askDeleteScope = false
     @State private var confirmDelete = false
@@ -31,6 +34,13 @@ struct CalendarEntryDetailView: View {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text(CalendarSelection.title(entry)).font(Typo.title)
                         Text(when).font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                        if entry.occurrence?.isRecurring == true, let repeatText {
+                            Label(repeatText, systemImage: "repeat")
+                                .font(Typo.subhead)
+                                .foregroundStyle(Theme.textSecondary)
+                                .accessibilityLabel("Wiederholung, \(repeatText)")
+                                .accessibilityIdentifier("calendarRepeatText")
+                        }
                     }
                 }
                 .padding(.vertical, Space.xs)
@@ -76,6 +86,7 @@ struct CalendarEntryDetailView: View {
         }
         .confirmationDialog("Serientermin bearbeiten", isPresented: $askEditScope, titleVisibility: .visible) {
             Button("Nur diesen Termin") { onEdit(.occurrence) }
+            Button("Diesen und alle folgenden") { onEdit(.following) }
             Button("Alle Termine der Serie") { onEdit(.series) }
         }
         .confirmationDialog("Serientermin löschen", isPresented: $askDeleteScope, titleVisibility: .visible) {
@@ -89,6 +100,10 @@ struct CalendarEntryDetailView: View {
             Text("Der Termin wird für alle Teilnehmer gelöscht.")
         }
         .onAppear { response = entry.occurrence?.myResponse }
+        .task(id: entry.id) {
+            guard entry.occurrence?.isRecurring == true else { return }
+            repeatText = await loadRepeatText?() ?? "Serientermin"
+        }
     }
 
     private var when: String {
@@ -133,9 +148,6 @@ struct CalendarEntryDetailView: View {
                         Text(name)
                     }
                 }
-            }
-            if occurrence.isRecurring {
-                LabeledContent("Wiederholung", value: "Serientermin")
             }
             if let reminders = occurrence.reminderMinutes, !reminders.isEmpty {
                 LabeledContent("Erinnerung", value: reminders.sorted().map(CalendarReminderOption.text).joined(separator: ", "))
@@ -242,18 +254,22 @@ struct CalendarEditorView: View {
     var categories: [CalendarCategory] = []
     /// „Einsatz (Baustelle)“ (nur neu und mit Planungsrecht): wechselt zur Einsatzplanung mit dem gewählten Beginn.
     var planAssignment: ((Date) -> Void)? = nil
+    /// Einladungen und Zusagen eingeschaltet (Einstellung des Büros); sonst sind Teilnehmer zugeordnete Personen.
+    var invitationsEnabled = false
     let save: (CalendarEventDraft) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var draft: CalendarEventDraft
     @State private var error: String?
     @FocusState private var titleFocused: Bool
+    @Environment(\.shotScene) private var shotScene
 
     init(request: CalendarEditorRequest, calendars: [CalendarInfo], categories: [CalendarCategory] = [], planAssignment: ((Date) -> Void)? = nil,
-         save: @escaping (CalendarEventDraft) -> Void) {
+         invitationsEnabled: Bool = false, save: @escaping (CalendarEventDraft) -> Void) {
         self.request = request
         self.calendars = calendars
         self.categories = categories
         self.planAssignment = planAssignment
+        self.invitationsEnabled = invitationsEnabled
         self.save = save
         _draft = State(initialValue: request.draft)
     }
@@ -267,6 +283,13 @@ struct CalendarEditorView: View {
         ("#AA0808", "Rot"), ("#E57373", "Koralle"), ("#E76500", "Orange"), ("#F2C230", "Gelb"), ("#8D6E00", "Ocker"), ("#188918", "Grün"),
         ("#00838F", "Petrol"), ("#0064D9", "Blau"), ("#1B3B6F", "Dunkelblau"), ("#7800A4", "Violett"), ("#C0399F", "Magenta"), ("#5D6D7E", "Graphit"),
     ]
+
+    /// Teilnehmer werden in der Weboberfläche gepflegt; Einladungen per E-Mail nur, wenn eingeschaltet.
+    private var participantsText: String {
+        let count = draft.participantUserIds.count + draft.externalAttendees.count
+        if count > 0 { return "\(count) Teilnehmer, Pflege in der Weboberfläche" }
+        return invitationsEnabled ? "Teilnehmer und Einladungen per E-Mail in der Weboberfläche" : "Teilnehmer in der Weboberfläche zuordnen"
+    }
 
     /// Farbe der gewählten Kategorie (gilt ohne eigene Farbe).
     private var categoryColor: String? {
@@ -318,6 +341,10 @@ struct CalendarEditorView: View {
                 Toggle(isOn: $draft.allDay) { Label("Ganztägig", systemImage: "clock") }
                 DatePicker("Beginn", selection: $draft.start, displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
                 DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.allDay ? [.date] : [.date, .hourAndMinute])
+                // Wiederholung direkt bei der Zeit (nicht bei einem einzelnen Termin einer Serie).
+                if draft.scope != .occurrence {
+                    CalendarRepeatRows(draft: $draft)
+                }
                 if !showsMore {
                     Button("Weitere Optionen") { withAnimation { showsMore = true } }
                         .foregroundStyle(Theme.textSecondary)
@@ -346,9 +373,7 @@ struct CalendarEditorView: View {
             }
             Section {
                 Label {
-                    Text(draft.participantUserIds.isEmpty && draft.externalAttendees.isEmpty
-                         ? "Teilnehmer und Einladungen per E-Mail in der Weboberfläche"
-                         : "\(draft.participantUserIds.count + draft.externalAttendees.count) Teilnehmer, Pflege in der Weboberfläche")
+                    Text(participantsText)
                         .foregroundStyle(Theme.textSecondary)
                 } icon: { Image(systemName: "person.2") }
                 Label {
@@ -425,9 +450,11 @@ struct CalendarEditorView: View {
                     TextField("Beschreibung hinzufügen", text: $draft.notes, axis: .vertical).lineLimit(2 ... 8)
                 } icon: { Image(systemName: "text.alignleft") }
             }
-            if !request.isNew, draft.scope == .occurrence {
+            if !request.isNew, draft.scope != .series {
                 Section {
-                    Text("Änderungen gelten nur für diesen Termin der Serie.").font(Typo.subhead).foregroundStyle(Theme.textSecondary)
+                    Text(draft.scope == .occurrence ? "Änderungen gelten nur für diesen Termin der Serie."
+                         : "Änderungen gelten für diesen und alle folgenden Termine der Serie.")
+                        .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                 }
             }
         }
@@ -461,7 +488,7 @@ struct CalendarEditorView: View {
         } message: {
             Text(error ?? "")
         }
-        .onAppear { if request.isNew { titleFocused = true } }
+        .onAppear { if request.isNew, shotScene == nil { titleFocused = true } }
     }
 }
 

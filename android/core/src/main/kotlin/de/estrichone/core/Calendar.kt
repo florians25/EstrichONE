@@ -571,6 +571,11 @@ data class CalendarSnapshot(
     val isCurrent: Boolean,
     /** Kategorien der Termine (aktive, mit dem Filter des Benutzers). */
     val categories: List<CalendarCategory> = emptyList(),
+    /**
+     * Einladungen und Zusagen eingeschaltet (`settings.calendar.invitationsEnabled`, Standard aus). Aus: keine eigene Antwort
+     * (`myResponse` ist leer), Teilnehmer sind zugeordnete Personen.
+     */
+    val invitationsEnabled: Boolean = false,
 ) {
     fun layer(key: String): CalendarLayer? = layers.firstOrNull { it.key == key }
 
@@ -625,7 +630,23 @@ data class CalendarEventDraft(
     val seriesId: String? = null,
     val occurrenceDate: String? = null,
     val scope: CalendarEditScope = CalendarEditScope.Series,
+    /**
+     * Ganze Serie aus einem späteren Vorkommen bearbeitet: Beginn dieses Vorkommens und erster Termin der Serie. Gespeichert
+     * wird der erste Termin, um dieselbe Änderung verschoben (wie im Web), damit frühere Termine der Serie erhalten bleiben.
+     */
+    val occurrenceStart: LocalDateTime? = null,
+    val seriesStart: LocalDateTime? = null,
 ) {
+    /** Beginn und Ende zum Speichern: bei der ganzen Serie aus einem späteren Vorkommen der erste Termin, um die Änderung verschoben. */
+    internal fun seriesShifted(): Pair<LocalDateTime, LocalDateTime> {
+        val occurrence = occurrenceStart
+        val first = seriesStart
+        if (scope != CalendarEditScope.Series || occurrence == null || first == null) return start to end
+        val days = ChronoUnit.DAYS.between(occurrence.toLocalDate(), start.toLocalDate())
+        val shifted = first.toLocalDate().plusDays(days).atTime(start.toLocalTime())
+        return shifted to shifted.plusMinutes(ChronoUnit.MINUTES.between(start, end))
+    }
+
     fun validate(): String? = when {
         title.isBlank() -> "Bitte einen Titel eingeben."
         calendarId == null -> "Bitte einen Kalender wählen."
@@ -635,7 +656,8 @@ data class CalendarEventDraft(
 
     /** Nutzdaten der Operation. Ganztägig: Ende exklusiv am Folgetag 00:00. */
     fun payload(): JsonObject {
-        val (from, to) = if (allDay) start.toLocalDate().atStartOfDay() to end.toLocalDate().plusDays(1).atStartOfDay() else start to end
+        val (first, last) = seriesShifted()
+        val (from, to) = if (allDay) first.toLocalDate().atStartOfDay() to last.toLocalDate().plusDays(1).atStartOfDay() else first to last
         val values = mutableMapOf<String, JsonElement>(
             "calendarId" to toJson(calendarId), "title" to JsonPrimitive(title.trim()), "location" to toJson(location.trim().ifBlank { null }),
             "description" to toJson(notes.trim().ifBlank { null }), "kind" to JsonPrimitive(kind), "color" to toJson(color),
@@ -645,10 +667,11 @@ data class CalendarEventDraft(
             "bauakteId" to toJson(bauakteId), "externalAttendees" to JsonArray(externalAttendees.map { JsonPrimitive(it) }),
             "reminderMinutes" to JsonArray(reminderMinutes.sorted().map { JsonPrimitive(it) }), "scope" to JsonPrimitive(scope.raw),
         )
-        val rule = recurrence
-        if (rule != null && rule.frequency != "none" && scope == CalendarEditScope.Series) {
-            values["recurrence"] = json("frequency" to rule.frequency, "interval" to rule.interval, "weekdays" to rule.weekdays, "until" to rule.until,
-                "count" to rule.count)
+        // Immer mitsenden (auch „Nie“), außer bei nur diesem Termin: sonst behielte „dieser und alle folgenden“ die alte Regel.
+        if (scope != CalendarEditScope.Occurrence) {
+            val rule = recurrence?.takeIf { it.frequency != "none" }
+            values["recurrence"] = if (rule == null) json("frequency" to "none", "interval" to 1)
+            else json("frequency" to rule.frequency, "interval" to rule.interval, "weekdays" to rule.weekdays, "until" to rule.until, "count" to rule.count)
         }
         if (expectedVersion != null && scope == CalendarEditScope.Series) values["expectedVersion"] = JsonPrimitive(expectedVersion)
         if (seriesId != null) values["seriesId"] = JsonPrimitive(seriesId)
@@ -662,13 +685,19 @@ data class CalendarEventDraft(
             val start = LocalTimes.parse(occurrence?.start ?: detail.start) ?: LocalDateTime.now()
             val end = LocalTimes.parse(occurrence?.end ?: detail.end) ?: start
             val single = occurrence != null && occurrence.isRecurring && scope != CalendarEditScope.Series
+            // Ganze Serie aus einem späteren Termin: Verschiebung beim Speichern auf den ersten Termin übertragen.
+            val first = LocalTimes.parse(detail.start)
+            val shift = occurrence != null && occurrence.isRecurring && !single && first != null && first != start
             return CalendarEventDraft(
                 id = detail.id, calendarId = detail.calendarId, title = detail.title, location = detail.location.orEmpty(), notes = detail.description.orEmpty(),
                 allDay = detail.allDay, start = start, end = if (detail.allDay) end.minusDays(1) else end, kind = detail.kind, color = detail.color,
                 categoryId = detail.categoryId, reminderMinutes = detail.reminderMinutes.orEmpty(), bauakteId = detail.bauakteId, participantUserIds = detail.participantUserIds,
-                crewIds = detail.crewIds, externalAttendees = detail.externalAttendees.orEmpty(), recurrence = if (single) null else detail.recurrence,
+                crewIds = detail.crewIds, externalAttendees = detail.externalAttendees.orEmpty(),
+                // Nur dieser Termin wiederholt sich nicht; „dieser und alle folgenden“ behält die Regel (änderbar).
+                recurrence = if (single && scope == CalendarEditScope.Occurrence) null else detail.recurrence,
                 expectedVersion = detail.version, seriesId = if (single) detail.id else null, occurrenceDate = if (single) occurrence?.occurrenceDate else null,
                 scope = if (single) scope else CalendarEditScope.Series,
+                occurrenceStart = if (shift) start else null, seriesStart = if (shift) first else null,
             )
         }
     }
@@ -693,6 +722,10 @@ suspend fun EstrichOneApi.calendarOverlay(from: String, to: String, planningFilt
     send("GET", "calendar/overlay", null, query = mapOf("from" to from, "to" to to, "planning" to planningFilter, "absences" to "true"))
 
 suspend fun EstrichOneApi.calendarEvent(id: String): CalendarEventDetail = send("GET", "calendar/events/$id", null)
+
+/** Einladungen und Zusagen eingeschaltet (`settings.calendar.invitationsEnabled`, für alle Angemeldeten lesbar); ohne Angabe aus. */
+suspend fun EstrichOneApi.calendarInvitationsEnabled(): Boolean =
+    (send<JsonElement>("GET", "settings", null) as? JsonObject)?.obj("settings")?.obj("calendar")?.bool("invitationsEnabled") ?: false
 
 suspend fun EstrichOneApi.saveCalendarPreference(key: String, hidden: Boolean? = null, filter: String? = null) =
     send<Unit>("PUT", "calendar/preferences/$key", json("hidden" to hidden, "filter" to filter))
@@ -734,6 +767,7 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
         if (api != null) {
             try {
                 sendPendingPreferences()
+                refreshInvitationSetting()
                 val calendars = api.calendars()
                 val layers = runCatching { api.calendarLayers() }.getOrDefault(emptyList())
                 val events = api.calendarEvents(fromText, toText)
@@ -819,10 +853,29 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
 
     // Termine bearbeiten (Outbox)
 
-    /** Anlegen oder ändern; bei Serien mit `occurrence` als eigener Termin mit Bezug zur Serie. Liefert die ID. */
+    // Einstellung Einladungen
+
+    /** Einladungen und Zusagen eingeschaltet? Zuletzt geladener Stand, ohne Angabe aus (wie auf dem Server). */
+    fun invitationsEnabled(): Boolean = backend.meta(INVITATIONS) == "true"
+
+    /** Einstellung vom Server holen (`GET settings`) und zwischenspeichern; ohne Verbindung bleibt der gespeicherte Stand. */
+    suspend fun refreshInvitationSetting(): Boolean {
+        val api = api ?: return invitationsEnabled()
+        val enabled = runCatching { api.calendarInvitationsEnabled() }.getOrElse { e ->
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            return invitationsEnabled()
+        }
+        backend.transaction { backend.setMeta(INVITATIONS, if (enabled) "true" else "false") }
+        return enabled
+    }
+
+    /**
+     * Anlegen oder ändern; bei Serien mit `occurrence` bzw. „dieser und alle folgenden“ als eigener Termin mit Bezug zur Serie
+     * (neue Kennung). Liefert die ID.
+     */
     fun save(draft: CalendarEventDraft): String {
         draft.validate()?.let { throw CalendarDraftException(it) }
-        val id = if (draft.scope == CalendarEditScope.Occurrence && draft.seriesId != null) Ids.v7() else draft.id
+        val id = if (draft.scope != CalendarEditScope.Series && draft.seriesId != null) Ids.v7() else draft.id
         store.operation(EntityTypes.CALENDAR_EVENT, id, "calendarEvent.save", draft.payload())
         return id
     }
@@ -896,7 +949,11 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
                     events.removeAll { it.eventId.lowercase() == id }
                     val series = payload.str("seriesId")?.lowercase()
                     val occurrenceDate = payload.str("occurrenceDate")
-                    if (series != null && occurrenceDate != null) events.removeAll { it.eventId.lowercase() == series && it.occurrenceDate == occurrenceDate }
+                    // „Dieser und alle folgenden“: die alte Serie endet davor.
+                    val following = payload.str("scope") == CalendarEditScope.Following.raw
+                    if (series != null && occurrenceDate != null) events.removeAll {
+                        it.eventId.lowercase() == series && if (following) (it.occurrenceDate ?: "") >= occurrenceDate else it.occurrenceDate == occurrenceDate
+                    }
                     val calendarId = payload.str("calendarId") ?: continue
                     val start = payload.str("start") ?: continue
                     val end = payload.str("end") ?: continue
@@ -925,7 +982,10 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
                 }
             }
         }
-        return snapshot.copy(calendars = calendars, layers = layers, events = events, categories = categories)
+        // Ohne Einladungen keine eigene Antwort (auch nicht aus älteren gespeicherten Ständen).
+        val invitations = invitationsEnabled()
+        val shown = if (invitations) events else events.map { if (it.myResponse == null) it else it.copy(myResponse = null) }
+        return snapshot.copy(calendars = calendars, layers = layers, events = shown, categories = categories, invitationsEnabled = invitations)
     }
 
     private fun storedRanges(): List<Stored> = backend.meta(SNAPSHOTS)
@@ -943,6 +1003,7 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
     companion object {
         const val SNAPSHOTS = "calendar_snapshots"
         const val PREFERENCES = "calendar_preferences"
+        const val INVITATIONS = "calendar_invitations_enabled"
         const val KEPT_RANGES = 12
     }
 }
