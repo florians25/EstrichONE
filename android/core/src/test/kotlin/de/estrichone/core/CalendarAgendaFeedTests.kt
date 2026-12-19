@@ -20,6 +20,7 @@ class CalendarAgendaFeedTests {
             is CalendarAgendaFeed.Row.Month -> "M${row.day.monthValue}"
             is CalendarAgendaFeed.Row.Day -> "D${row.day.dayOfMonth}:${row.entries.joinToString("+") { it.id }}"
             is CalendarAgendaFeed.Row.Gap -> "G${row.day.dayOfMonth}-${row.to.dayOfMonth}"
+            is CalendarAgendaFeed.Row.Week -> "W${row.day.dayOfMonth}-${row.to.dayOfMonth}"
         }
     }
 
@@ -32,11 +33,13 @@ class CalendarAgendaFeedTests {
             entry("über Neujahr", "2026-12-31T00:00", "2027-01-02T00:00", allDay = true),
         )
         val rows = CalendarAgendaFeed.rows(entries, LocalDate.of(2026, 12, 14), LocalDate.of(2027, 1, 4), LocalDate.of(2026, 12, 15))
-        assertEquals(listOf("M12", "G14-14", "D15:ganztägig+heute früh", "G16-17", "D18:Freitag", "G19-30", "D31:über Neujahr", "M1", "D1:über Neujahr", "G2-4"),
-            describe(rows))
+        assertEquals(listOf("M12", "W14-20", "G14-14", "D15:ganztägig+heute früh", "G16-17", "D18:Freitag", "G19-20", "W21-27", "G21-27",
+            "W28-31", "G28-30", "D31:über Neujahr", "M1", "W1-3", "D1:über Neujahr", "G2-3", "W4-4", "G4-4"), describe(rows))
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
         val empty = CalendarAgendaFeed.rows(emptyList(), LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 15))
-        assertEquals(listOf("M12", "G14-14", "D15:", "G16-20"), describe(empty))
+        assertEquals(listOf("M12", "W14-20", "G14-14", "D15:", "G16-20"), describe(empty))
+        assertEquals("14. bis 20. Dezember", CalendarAgendaFeed.weekText(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 20)))
+        assertEquals("31. Dezember", CalendarAgendaFeed.weekText(LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 31)))
         assertTrue(CalendarAgendaFeed.gapText(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 18)).startsWith("Keine Termine bis 18. Dez"))
         assertTrue(CalendarAgendaFeed.gapText(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 16)).startsWith("Keine Termine am 16. Dez"))
     }

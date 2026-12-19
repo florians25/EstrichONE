@@ -1,21 +1,25 @@
 import Foundation
 
-/// Fortlaufende Terminübersicht: Zeilen nach Tagen gruppiert, Monatsüberschriften, leere Tage zusammengefasst
-/// („Keine Termine bis 18. Dez.“). Heute steht immer als eigener Tag da, auch ohne Termine.
+/// Fortlaufende Terminübersicht (Terminplan): Zeilen nach Tagen gruppiert, Monatsüberschriften, Wochentrenner
+/// („14. bis 20. Dezember“), leere Tage zusammengefasst („Keine Termine bis 18. Dez.“). Heute steht immer als eigener Tag
+/// da, auch ohne Termine. Lücken enden am Wochen- bzw. Monatsende, damit jeder Trenner an seiner Stelle steht.
 public enum CalendarAgendaFeed {
     public enum Row: Equatable, Identifiable, Sendable {
         /// Überschrift eines Monats (Monatserster).
         case month(Date)
         /// Tag mit seinen Einträgen (sortiert wie in der Tagesliste); leer nur für heute.
         case day(Date, [CalendarEntry])
-        /// Aufeinanderfolgende leere Tage `from` bis `to` (je einschließlich, im selben Monat).
+        /// Aufeinanderfolgende leere Tage `from` bis `to` (je einschließlich, in derselben Woche und im selben Monat).
         case gap(from: Date, to: Date)
+        /// Trenner einer Woche (innerhalb des Monats): erster und letzter Tag.
+        case week(from: Date, to: Date)
 
         public var id: String {
             switch self {
             case let .month(date): "m:\(Int(date.timeIntervalSince1970))"
             case let .day(date, _): "d:\(Int(date.timeIntervalSince1970))"
             case let .gap(from, _): "g:\(Int(from.timeIntervalSince1970))"
+            case let .week(from, _): "w:\(Int(from.timeIntervalSince1970))"
             }
         }
 
@@ -25,6 +29,7 @@ public enum CalendarAgendaFeed {
             case let .month(date): date
             case let .day(date, _): date
             case let .gap(from, _): from
+            case let .week(from, _): from
             }
         }
     }
@@ -57,10 +62,15 @@ public enum CalendarAgendaFeed {
         var day = first
         while day <= last {
             let month = calendar.date(from: calendar.dateComponents([.year, .month], from: day)) ?? day
-            if month != currentMonth {
+            let newMonth = month != currentMonth
+            if newMonth {
                 closeGap()
                 result.append(.month(month))
                 currentMonth = month
+            }
+            if newMonth || calendar.component(.weekday, from: day) == calendar.firstWeekday {
+                closeGap()
+                result.append(.week(from: day, to: weekEnd(day, month: month, last: last, calendar: calendar)))
             }
             let items = byDay[day] ?? []
             if items.isEmpty, day != todayStart {
@@ -75,6 +85,27 @@ public enum CalendarAgendaFeed {
         }
         closeGap()
         return result
+    }
+
+    /// Letzter Tag der Woche ab `day`, höchstens bis Monatsende bzw. `last`.
+    static func weekEnd(_ day: Date, month: Date, last: Date, calendar: Calendar) -> Date {
+        var end = day
+        while true {
+            guard let next = calendar.date(byAdding: .day, value: 1, to: end), next <= last,
+                  calendar.component(.weekday, from: next) != calendar.firstWeekday,
+                  calendar.isDate(next, equalTo: month, toGranularity: .month) else { return end }
+            end = next
+        }
+    }
+
+    /// Text eines Wochentrenners: „14. bis 20. Dezember“, „1. bis 3. Januar“, ein einzelner Tag „31. Dezember“.
+    public static func weekText(from: Date, to: Date, calendar: Calendar = .current) -> String {
+        let locale = Locale(identifier: "de_DE")
+        let full = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.wide)
+        let day = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day()
+        if calendar.isDate(from, inSameDayAs: to) { return to.formatted(full) }
+        if calendar.isDate(from, equalTo: to, toGranularity: .month) { return "\(from.formatted(day)) bis \(to.formatted(full))" }
+        return "\(from.formatted(full)) bis \(to.formatted(full))"
     }
 
     /// Text einer Lücke: „Keine Termine am 16. Dez.“ bzw. „Keine Termine bis 18. Dez.“

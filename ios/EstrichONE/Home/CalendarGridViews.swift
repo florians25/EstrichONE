@@ -2,11 +2,12 @@ import EstrichCore
 import SwiftUI
 import UIKit
 
-// MARK: Terminübersicht
+// MARK: Terminplan
 
-/// Terminübersicht: fortlaufende Liste nach Tagen, die Tagesüberschrift bleibt beim Scrollen oben stehen. Heute ist
-/// hervorgehoben (mit Linie für die aktuelle Uhrzeit), leere Tage sind zusammengefasst („Keine Termine bis 18. Dez.“).
-/// Oben und unten lädt die Liste beim Scrollen den angrenzenden Monat nach; ein leerer Zeitraum ist kein Fehlerzustand.
+/// Terminplan: fortlaufende Liste in beide Richtungen. Links das Datum (Wochentag klein, Tageszahl groß, heute im
+/// gefüllten Kreis), rechts die Termine als volle Karten in Kalenderfarbe mit Titel, Zeit und Ort. Monatsüberschriften,
+/// Wochentrenner („14. bis 20. Dezember“), leere Tage zusammengefasst; heute mit Linie für die aktuelle Uhrzeit. Oben und
+/// unten lädt die Liste beim Scrollen den angrenzenden Monat nach; vorn angefügte Zeilen verschieben nichts.
 struct CalendarAgendaList: View {
     let rows: [CalendarAgendaFeed.Row]
     let snapshot: CalendarAgenda.Snapshot?
@@ -23,12 +24,13 @@ struct CalendarAgendaList: View {
     @State private var above: Set<String> = []
     @State private var ready = false
     @State private var topId: String?
+    @ScaledMetric(relativeTo: .title2) private var dateWidth: CGFloat = 46
 
     var body: some View {
         let privateCalendars = Set((snapshot?.calendars ?? []).filter(\.isPrivateCalendar).map(\.id))
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     Color.clear
                         .frame(height: 1)
                         .onAppear { if ready { reachedStart() } }
@@ -62,6 +64,9 @@ struct CalendarAgendaList: View {
         }
     }
 
+    /// Einzug der Zeilen rechts der Datumsspalte (Wochentrenner, Lücken).
+    private var contentInset: CGFloat { Space.l + dateWidth + Space.s }
+
     @ViewBuilder
     private func rowView(_ row: CalendarAgendaFeed.Row, privateCalendars: Set<UUID>) -> some View {
         switch row {
@@ -72,27 +77,37 @@ struct CalendarAgendaList: View {
                     .foregroundStyle(Theme.textPrimary)
                     .padding(.horizontal, Space.l)
                     .padding(.top, Space.xl)
-                    .padding(.bottom, Space.s)
+                    .padding(.bottom, Space.xs)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
+            }
+        case let .week(from, to):
+            tracked(row) {
+                Text(CalendarAgendaFeed.weekText(from: from, to: to, calendar: calendar))
+                    .font(Typo.metaStrong)
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.leading, contentInset)
+                    .padding(.trailing, Space.l)
+                    .padding(.top, Space.m)
+                    .padding(.bottom, Space.xs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("calendarAgendaWeek")
             }
         case let .gap(from, to):
             tracked(row) {
                 Text(CalendarAgendaFeed.gapText(from: from, to: to, calendar: calendar))
                     .font(Typo.subhead)
                     .foregroundStyle(Theme.textTertiary)
-                    .padding(.horizontal, Space.l)
+                    .padding(.leading, contentInset)
+                    .padding(.trailing, Space.l)
                     .padding(.vertical, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("calendarAgendaGap")
             }
         case let .day(day, items):
-            Section {
-                dayEntries(day, items, privateCalendars: privateCalendars)
-            } header: {
-                tracked(row) {
-                    CalendarAgendaDayHeader(day: day, holiday: snapshot?.holiday(on: day, calendar: calendar), calendar: calendar)
-                }
+            tracked(row) {
+                CalendarScheduleDay(day: day, entries: items, holiday: snapshot?.holiday(on: day, calendar: calendar),
+                                    privateCalendars: privateCalendars, dateWidth: dateWidth, calendar: calendar, select: select)
             }
         }
     }
@@ -133,54 +148,184 @@ struct CalendarAgendaList: View {
         }
         return rows.last { $0.day <= start }?.id ?? rows.first?.id
     }
+}
 
-    private func dayEntries(_ day: Date, _ list: [CalendarEntry], privateCalendars: Set<UUID>) -> some View {
-        CalendarAgendaDayCard(day: day, entries: list, privateCalendars: privateCalendars, calendar: calendar, select: select)
-            .padding(.horizontal, Space.l)
-            .padding(.bottom, Space.m)
+/// Ein Tag im Terminplan: links Wochentag und Tageszahl (heute im gefüllten Kreis), rechts die Karten. Heute steht die
+/// Linie für die aktuelle Uhrzeit zwischen den Karten; ohne Termine ein ruhiger Hinweis.
+struct CalendarScheduleDay: View {
+    let day: Date
+    let entries: [CalendarEntry]
+    let holiday: String?
+    var privateCalendars: Set<UUID> = []
+    let dateWidth: CGFloat
+    let calendar: Calendar
+    let select: (CalendarEntry) -> Void
+    @ScaledMetric(relativeTo: .title2) private var circle: CGFloat = 38
+
+    var body: some View {
+        let today = calendar.isDate(day, inSameDayAs: CalendarClock.now)
+        let weekend = calendar.isDateInWeekend(day)
+        HStack(alignment: .top, spacing: Space.s) {
+            VStack(spacing: 0) {
+                Text(day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: ""))
+                    .font(Typo.labelStrong)
+                    .foregroundStyle(today ? Theme.accent : weekend ? Theme.textTertiary : Theme.textSecondary)
+                    .lineLimit(1)
+                Text(day.formatted(.dateTime.day()))
+                    .font(.title2.weight(today ? .bold : .regular).monospacedDigit())
+                    .foregroundStyle(today ? Theme.onAccent : Theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: circle, height: circle)
+                    .background { if today { Circle().fill(Theme.accentFill) } }
+            }
+            .frame(width: dateWidth)
+            .padding(.top, 2)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(CalendarDayTitle.text(day, calendar: calendar) + (holiday.map { ", \($0)" } ?? ""))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(today ? "calendarTodayRow" : "calendarDayHeader")
+            CalendarScheduleCards(day: day, entries: entries, holiday: holiday, privateCalendars: privateCalendars, calendar: calendar,
+                                  emptyText: today ? "Heute keine Termine" : "Keine Termine", select: select)
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, 6)
     }
 }
 
-/// Tagesüberschrift der Übersicht (bleibt beim Scrollen oben): Tageszahl, heute im gefüllten Kreis, Wochentag und Datum.
-struct CalendarAgendaDayHeader: View {
+/// Karten eines Tages (Terminplan und Tagesliste unter dem Monat), heute mit Linie für die aktuelle Uhrzeit.
+struct CalendarScheduleCards: View {
     let day: Date
-    let holiday: String?
+    let entries: [CalendarEntry]
+    var holiday: String?
+    var privateCalendars: Set<UUID> = []
     let calendar: Calendar
-    @ScaledMetric(relativeTo: .title3) private var circle: CGFloat = 38
+    var emptyText = "Keine Termine"
+    let select: (CalendarEntry) -> Void
 
     var body: some View {
-        let today = calendar.isDateInToday(day)
-        let tomorrow = calendar.isDateInTomorrow(day)
-        HStack(spacing: Space.m) {
-            Text(day.formatted(.dateTime.day()))
-                .font(.title3.weight(.semibold).monospacedDigit())
-                .foregroundStyle(today ? Theme.onAccent : Theme.textPrimary)
-                .lineLimit(1)
-                .frame(minWidth: circle, minHeight: circle)
-                .background { Circle().fill(today ? Theme.accentFill : Color.clear) }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(today ? "Heute" : tomorrow ? "Morgen" : day.formatted(.dateTime.weekday(.wide)))
-                    .font(Typo.subheadStrong)
-                    .foregroundStyle(today ? Theme.accent : Theme.textPrimary)
-                Text(today || tomorrow ? day.formatted(.dateTime.weekday(.wide).day().month(.wide)) : day.formatted(.dateTime.day().month(.wide)))
-                    .font(Typo.meta)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            Spacer(minLength: Space.s)
+        // Doppelte Kennungen in einer verzögert geladenen Liste bringen SwiftUI zum Absturz.
+        let items = CalendarEntry.unique(entries)
+        let now = CalendarClock.now
+        let nowIndex: Int? = calendar.isDate(day, inSameDayAs: now)
+            ? items.firstIndex { !$0.allDay && !$0.isBanner(calendar: calendar) && $0.start > now } ?? items.count : nil
+        VStack(alignment: .leading, spacing: 6) {
             if let holiday {
                 Text(holiday)
-                    .font(Typo.label)
+                    .font(Typo.labelStrong)
                     .foregroundStyle(Theme.danger)
-                    .multilineTextAlignment(.trailing)
+                    .padding(.top, 2)
+            }
+            if items.isEmpty {
+                Text(emptyText)
+                    .font(Typo.subhead)
+                    .foregroundStyle(Theme.textTertiary)
+                    .padding(.horizontal, Space.m)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surface))
+            }
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, entry in
+                if index == nowIndex { CalendarNowLine() }
+                Button { select(entry) } label: {
+                    CalendarScheduleCard(entry: entry, day: day, calendar: calendar,
+                                         isPrivate: entry.occurrence.map { privateCalendars.contains($0.calendarId) } ?? false)
+                }
+                .buttonStyle(CalendarPressStyle())
+                .accessibilityIdentifier("calendarAgendaRow")
+            }
+            if nowIndex == items.count, !items.isEmpty { CalendarNowLine() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Leichtes Nachgeben beim Antippen einer Karte.
+struct CalendarPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// Karte eines Termins im Terminplan: volle Kalenderfarbe, Titel (bis zwei Zeilen), darunter Zeit und Ort. Offene
+/// Einladungen und abgesagte Termine als Umriss in Kalenderfarbe (abgesagt durchgestrichen), noch nicht übertragene
+/// blasser mit Hinweis. Einsätze und Abwesenheiten mit Symbol.
+struct CalendarScheduleCard: View {
+    let entry: CalendarEntry
+    let day: Date
+    let calendar: Calendar
+    var isPrivate = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let invited = entry.occurrence?.myResponse == "needsAction"
+        let declined = entry.occurrence?.myResponse == "declined"
+        let outlined = invited || declined
+        let primary: Color = outlined ? (declined ? Theme.textTertiary : Theme.textPrimary) : entry.textOnTint
+        let secondary: Color = outlined ? Theme.textSecondary : entry.textOnTint.opacity(0.88)
+        HStack(alignment: .top, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if entry.isOverlay {
+                        Image(systemName: entry.overlayItem?.layer == "absences" ? "person.crop.circle.badge.xmark" : "hammer.fill")
+                            .font(Typo.meta)
+                            .accessibilityLabel(entry.isAssignment ? "Einsatz" : "Abwesenheit")
+                    }
+                    Text(CalendarSelection.title(entry))
+                        .font(Typo.subheadStrong)
+                        .strikethrough(declined)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                        .multilineTextAlignment(.leading)
+                }
+                .foregroundStyle(primary)
+                Text(detail)
+                    .font(Typo.meta.monospacedDigit())
+                    .foregroundStyle(secondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                if invited {
+                    Label("Einladung offen", systemImage: "envelope.badge")
+                        .font(Typo.labelStrong)
+                        .foregroundStyle(Theme.warning)
+                } else if declined, let response = CalendarResponseChoice.text(entry.occurrence?.myResponse) {
+                    Text(response).font(Typo.label).foregroundStyle(Theme.textTertiary)
+                }
+                if entry.pending {
+                    Label("wird übertragen", systemImage: "arrow.up.circle")
+                        .font(Typo.label)
+                        .foregroundStyle(secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if isPrivate {
+                Image(systemName: "lock.fill").font(Typo.meta).foregroundStyle(secondary).accessibilityLabel("Privat")
             }
         }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.xs)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.canvas)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(outlined ? Theme.surface : entry.tint.opacity(entry.pending ? 0.6 : 1))
+        }
+        .overlay {
+            if outlined {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(entry.tint, lineWidth: 1.5)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier(today ? "calendarTodayRow" : "calendarDayHeader")
+    }
+
+    /// „08:00 bis 10:00, Musterstraße 12“, „Ganztägig“, „ab 18:00“.
+    private var detail: String {
+        let time = CalendarPhone.timeColumn(entry, day: day, calendar: calendar)
+        var text = time.secondary.map { "\(time.primary) bis \($0)" } ?? time.primary
+        if let first = text.first { text = first.uppercased() + text.dropFirst() }
+        if let subtitle = entry.subtitle, !subtitle.isEmpty { text += ", \(subtitle)" }
+        return text
     }
 }
 
@@ -193,140 +338,6 @@ struct CalendarNowLine: View {
         }
         .padding(.leading, -4)
         .accessibilityLabel("Jetzt, \(CalendarClock.now.formatted(date: .omitted, time: .shortened))")
-    }
-}
-
-/// Termine eines Tages als Karte mit Zeilen (Liste und Tagesliste unter dem Monat): links die Uhrzeit, daneben ein Farbbalken,
-/// Titel und Ort bzw. Bauvorhaben. Heute steht die Linie für die aktuelle Uhrzeit zwischen den Zeilen.
-struct CalendarAgendaDayCard: View {
-    let day: Date
-    let entries: [CalendarEntry]
-    var privateCalendars: Set<UUID> = []
-    let calendar: Calendar
-    let select: (CalendarEntry) -> Void
-    /// Text ohne Termine (heute bzw. gewählter Tag im Monat).
-    var emptyText = "Heute keine Termine"
-
-    var body: some View {
-        // Doppelte Kennungen in einer verzögert geladenen Liste bringen SwiftUI zum Absturz.
-        let items = CalendarEntry.unique(entries)
-        let now = CalendarClock.now
-        let nowIndex: Int? = calendar.isDate(day, inSameDayAs: now)
-            ? items.firstIndex { !$0.allDay && !$0.isBanner(calendar: calendar) && $0.start > now } ?? items.count : nil
-        VStack(alignment: .leading, spacing: 0) {
-            if items.isEmpty {
-                Text(emptyText)
-                    .font(Typo.subhead)
-                    .foregroundStyle(Theme.textTertiary)
-                    .padding(.horizontal, Space.m)
-                    .padding(.vertical, Space.m)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, entry in
-                if index == nowIndex { CalendarNowLine().padding(.horizontal, Space.s) }
-                else if index > 0 { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, Space.m) }
-                Button { select(entry) } label: {
-                    CalendarAgendaRow(entry: entry, day: day, calendar: calendar,
-                                      isPrivate: entry.occurrence.map { privateCalendars.contains($0.calendarId) } ?? false)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("calendarAgendaRow")
-            }
-            if nowIndex == items.count, !items.isEmpty { CalendarNowLine().padding(.horizontal, Space.s).padding(.vertical, Space.xs) }
-        }
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
-/// Zeile der Liste: Uhrzeit links (Beginn und Ende untereinander bzw. „ganztägig“), Farbbalken, Titel, darunter Ort bzw.
-/// Bauvorhaben, Einladung und Übertragung. Abgesagte Termine durchgestrichen.
-struct CalendarAgendaRow: View {
-    let entry: CalendarEntry
-    let day: Date
-    let calendar: Calendar
-    /// Termin aus einem privaten Kalender (Schloss).
-    var isPrivate = false
-    @ScaledMetric(relativeTo: .subheadline) private var timeWidth: CGFloat = 52
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let time = CalendarPhone.timeColumn(entry, day: day, calendar: calendar)
-        let invited = entry.occurrence?.myResponse == "needsAction"
-        let declined = entry.occurrence?.myResponse == "declined"
-        // Sehr große Schrift: die Uhrzeit steht über dem Titel, damit der Titel die volle Breite behält.
-        let stacked = typeSize.isAccessibilitySize
-        HStack(alignment: .top, spacing: Space.s) {
-            if !stacked {
-                VStack(alignment: .leading, spacing: 1) {
-                    // „ganztägig“, „ab 07:00“: kleiner, damit es ungekürzt in die Zeitspalte passt.
-                    Text(time.primary)
-                        .font(time.primary.first?.isNumber == true ? Typo.subheadStrong.monospacedDigit()
-                              : Typo.metaStrong.monospacedDigit())
-                        .foregroundStyle(Theme.textPrimary)
-                    if let secondary = time.secondary {
-                        Text(secondary)
-                            .font(Typo.meta.monospacedDigit())
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(width: timeWidth, alignment: .leading)
-            }
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(entry.tint.opacity(entry.pending ? 0.5 : 1))
-                .frame(width: 4)
-                .frame(maxHeight: .infinity)
-            VStack(alignment: .leading, spacing: 2) {
-                if stacked {
-                    Text([time.primary, time.secondary].compactMap { $0 }.joined(separator: " bis "))
-                        .font(Typo.metaStrong.monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                    if entry.isOverlay {
-                        Image(systemName: entry.overlayItem?.layer == "absences" ? "person.crop.circle.badge.xmark" : "hammer.fill")
-                            .font(Typo.meta)
-                            .foregroundStyle(entry.tint)
-                            .accessibilityLabel(entry.isAssignment ? "Einsatz" : "Abwesenheit")
-                    }
-                    Text(CalendarSelection.title(entry))
-                        .font(Typo.bodyStrong)
-                        .foregroundStyle(declined ? Theme.textTertiary : Theme.textPrimary)
-                        .strikethrough(declined)
-                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                    if isPrivate { Image(systemName: "lock.fill").font(Typo.meta).foregroundStyle(Theme.textSecondary).accessibilityLabel("Privat") }
-                }
-                if let subtitle = entry.subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(Typo.meta)
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                }
-                if invited {
-                    Label("Einladung offen", systemImage: "envelope.badge")
-                        .font(Typo.labelStrong)
-                        .foregroundStyle(Theme.warning)
-                } else if declined, let response = CalendarResponseChoice.text(entry.occurrence?.myResponse) {
-                    Text(response).font(Typo.label).foregroundStyle(Theme.textTertiary)
-                }
-                if entry.pending {
-                    Label("wird übertragen", systemImage: "arrow.up.circle")
-                        .font(Typo.label)
-                        .foregroundStyle(Theme.textSecondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, 10)
-        .frame(minHeight: 52)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -392,44 +403,79 @@ struct CalendarEntryRow: View {
     }
 }
 
-// MARK: Monat
+// MARK: Text in Kacheln
 
-/// Monatsraster wie im Google Kalender: mehrtägige Einträge als durchgehende Balken je Woche, Einzeltermine als einzeilige
-/// farbige Chips (am Rand abgeschnitten, nie umbrochen), bei Überlauf „+N“. Heute als gefüllter Kreis.
-struct CalendarMonthGrid: View {
-    let month: Date
-    let entries: [CalendarEntry]
-    let snapshot: CalendarAgenda.Snapshot?
-    let calendar: Calendar
-    /// Gewählter Tag (dessen Termine stehen unter dem Raster).
-    var selectedDay: Date? = nil
-    let select: (CalendarEntry) -> Void
-    let openDay: (Date) -> Void
+/// Misst Text für `CalendarTextFit` (Systemschrift wie in den Kacheln).
+enum CalendarTextMeasure {
+    static func measure(size: CGFloat, weight: UIFont.Weight) -> (String) -> Double {
+        let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: weight)]
+        return { text in Double(ceil((text as NSString).size(withAttributes: attributes).width)) }
+    }
+}
 
-    private let weekdays = ["M", "D", "M", "D", "F", "S", "S"]
-    private let laneHeight: CGFloat = 18
-    private let dayHeader: CGFloat = 26
+/// Zeilen aus ganzen Wörtern (Ergebnis von `CalendarTextFit`), jede einzeilig; nie mitten im Wort getrennt.
+struct CalendarFittedLines: View {
+    let lines: [String]
+    let size: CGFloat
+    var weight: Font.Weight = .semibold
+    var declined = false
 
     var body: some View {
-        let days = CalendarGrid.monthDays(month, calendar: calendar)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .font(.system(size: size, weight: weight))
+                    .strikethrough(declined)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+    }
+}
+
+// MARK: Monat
+
+/// Monatsraster wie in gewohnten Kalender-Apps: so viele Wochen wie der Monat braucht, je Tag die Termine als kleine
+/// farbige Zeilen mit Titel (nur ganze Wörter), mehrtägige als durchgehende Balken, bei Überlauf „+n“. Heute als gefüllter
+/// Kreis, der gewählte Tag hinterlegt. Am Telefon wählt ein Tippen den Tag (seine Termine stehen darunter), ein zweites
+/// Tippen öffnet ihn; auf dem iPad öffnet ein Tippen auf einen Termin diesen direkt.
+struct CalendarMonthGrid: View {
+    let month: Date
+    let index: CalendarDayIndex
+    let snapshot: CalendarAgenda.Snapshot?
+    let calendar: Calendar
+    var selectedDay: Date? = nil
+    /// Telefon: kleinere Zeilen, Termine nicht einzeln antippbar (die Zelle wählt den Tag).
+    var compact = false
+    let select: (CalendarEntry) -> Void
+    let pickDay: (Date) -> Void
+
+    private var laneHeight: CGFloat { compact ? 16 : 19 }
+    private var numberHeight: CGFloat { compact ? 26 : 28 }
+    private let weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+    var body: some View {
+        let days = CalendarMonthLayout.days(month, calendar: calendar)
+        let weeks = max(1, days.count / 7)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, day in
+                ForEach(Array(weekdays.enumerated()), id: \.offset) { position, day in
                     Text(day)
                         .font(Typo.labelStrong)
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(position >= 5 ? Theme.textTertiary : Theme.textSecondary)
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.vertical, Space.xs)
+            .frame(height: 24)
             .accessibilityHidden(true)
             GeometryReader { geometry in
-                let rowHeight = geometry.size.height / 6
-                let capacity = CalendarGridMath.textRows(height: Double(rowHeight - dayHeader), lineHeight: Double(laneHeight), padding: 0)
+                let rowHeight = geometry.size.height / CGFloat(weeks)
+                let capacity = CalendarMonthLayout.lanes(cellHeight: Double(rowHeight), numberHeight: Double(numberHeight) + 2,
+                                                         laneHeight: Double(laneHeight))
+                let column = CGFloat(CalendarGridMath.columnWidth(total: Double(geometry.size.width), count: 7))
                 VStack(spacing: 0) {
-                    // Sechs Wochen; fehlt ein Tag (Datumsberechnung), fällt die Woche weg statt außerhalb des Bereichs zu lesen.
-                    ForEach(0 ..< min(6, days.count / 7), id: \.self) { row in
-                        week(Array(days[row * 7 ..< row * 7 + 7]), capacity: capacity, width: geometry.size.width / 7)
+                    ForEach(0 ..< weeks, id: \.self) { row in
+                        AnyView(week(Array(days[row * 7 ..< min(days.count, row * 7 + 7)]), capacity: capacity, column: column))
                             .frame(height: rowHeight)
                             .overlay(alignment: .top) { Rectangle().fill(Theme.separator).frame(height: 0.5) }
                     }
@@ -437,145 +483,77 @@ struct CalendarMonthGrid: View {
             }
         }
         .background(Theme.surface)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityIdentifier("calendarMonthGrid")
     }
 
-    private func week(_ days: [Date], capacity: Int, width: CGFloat) -> some View {
-        let weekEntries = entries.filter { entry in days.contains { entry.touches(day: $0, calendar: calendar) } }
+    private func week(_ days: [Date], capacity: Int, column: CGFloat) -> some View {
+        let weekEntries = index.entries(touching: days)
         let bars = CalendarDayLayout.bars(weekEntries, days: days, calendar: calendar)
         let byId = Dictionary(weekEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // Je Tag: Anzahl der Einträge, die nicht in die Zelle passen.
         let shown = CalendarDayLayout.visibleBars(bars, dayCount: days.count, capacity: capacity)
-        let visible = shown.visible
-        let hiddenCount = days.indices.map { $0 < shown.hidden.count ? shown.hidden[$0] : 0 }
         return ZStack(alignment: .topLeading) {
             HStack(spacing: 0) {
-                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                    dayCell(day)
-                        .frame(width: width)
+                ForEach(Array(days.enumerated()), id: \.offset) { position, day in
+                    dayCell(day, count: index.entries(on: day).count)
+                        .frame(width: column)
                         .frame(maxHeight: .infinity, alignment: .top)
-                        .overlay(alignment: .trailing) { if index < 6 { Rectangle().fill(Theme.separator).frame(width: 0.5) } }
+                        .overlay(alignment: .trailing) { if position < 6 { Rectangle().fill(Theme.separator).frame(width: 0.5) } }
                 }
             }
-            ForEach(visible, id: \.id) { bar in
+            ForEach(shown.visible, id: \.id) { bar in
                 if let entry = byId[bar.id] {
-                    Button { select(entry) } label: { CalendarChip(entry: entry) }
-                        .buttonStyle(.plain)
-                        .frame(width: width * CGFloat(bar.last - bar.first + 1) - 3, height: laneHeight - 2)
-                        .offset(x: width * CGFloat(bar.first) + 1.5, y: dayHeader + CGFloat(bar.lane) * laneHeight)
+                    let width = max(0, column * CGFloat(bar.last - bar.first + 1) - 3)
+                    let chip = CalendarChip(entry: entry, width: width, compact: compact)
+                        .frame(width: width, height: laneHeight - 2)
+                        .offset(x: column * CGFloat(bar.first) + 1.5, y: numberHeight + CGFloat(bar.lane) * laneHeight)
+                    if compact {
+                        chip.allowsHitTesting(false).accessibilityHidden(true)
+                    } else {
+                        Button { select(entry) } label: { chip }.buttonStyle(.plain)
+                    }
                 }
             }
-            ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                if hiddenCount[index] > 0 {
-                    Button { openDay(day) } label: {
-                        Text("+\(hiddenCount[index])")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(width: width - 3, height: laneHeight - 2)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(hiddenCount[index]) weitere Termine")
-                    .accessibilityIdentifier("calendarMoreButton")
-                    .offset(x: width * CGFloat(index) + 1.5, y: dayHeader + CGFloat(capacity - 1) * laneHeight)
+            ForEach(Array(days.enumerated()), id: \.offset) { position, day in
+                let hidden = position < shown.hidden.count ? shown.hidden[position] : 0
+                if hidden > 0 {
+                    Text("+\(hidden)")
+                        .font(.system(size: compact ? 10 : 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(.leading, 4)
+                        .frame(width: max(0, column - 3), height: laneHeight - 2, alignment: .leading)
+                        .offset(x: column * CGFloat(position) + 1.5, y: numberHeight + CGFloat(capacity - 1) * laneHeight)
+                        .allowsHitTesting(!compact)
+                        .onTapGesture { pickDay(day) }
+                        .accessibilityLabel("\(hidden) weitere Termine")
+                        .accessibilityIdentifier("calendarMoreButton")
                 }
             }
         }
         .clipped()
     }
 
-    private func dayCell(_ day: Date) -> some View {
-        let inMonth = calendar.isDate(day, equalTo: month, toGranularity: .month)
-        let today = calendar.isDateInToday(day)
-        let chosen = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
-        return Text(day.formatted(.dateTime.day()))
-            .font(Typo.labelStrong.monospacedDigit())
-            .foregroundStyle(today ? Theme.onAccent : inMonth ? Theme.textPrimary : Theme.textTertiary)
-            .frame(width: 22, height: 22)
-            .background { if today { Circle().fill(Theme.accentFill) } }
-            .padding(.top, 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background { if chosen { Rectangle().fill(Theme.accentSoft) } }
-            .overlay { if chosen { Rectangle().strokeBorder(Theme.accent, lineWidth: 1.5) } }
-            .contentShape(Rectangle())
-            .onTapGesture { openDay(day) }
-            .accessibilityLabel(CalendarDayTitle.text(day, calendar: calendar))
-            .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
-/// Monatsraster am Telefon: je Tag die Tageszahl, darunter höchstens zwei farbige Balken und „+n“ (`CalendarPhone.dayMarks`).
-/// Ohne Text in den Zellen bleibt das Raster ruhig und lesbar; die Termine des gewählten Tages stehen darunter als Liste.
-struct CalendarMonthMarks: View {
-    let month: Date
-    let entries: [CalendarEntry]
-    let calendar: Calendar
-    var selectedDay: Date? = nil
-    let openDay: (Date) -> Void
-
-    static let rowHeight: CGFloat = 52
-    static let headerHeight: CGFloat = 26
-    private let weekdays = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-
-    var body: some View {
-        let days = CalendarGrid.monthDays(month, calendar: calendar)
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(Array(weekdays.enumerated()), id: \.offset) { index, day in
-                    Text(day)
-                        .font(Typo.labelStrong)
-                        .foregroundStyle(index >= 5 ? Theme.textTertiary : Theme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(height: Self.headerHeight)
-            .accessibilityHidden(true)
-            ForEach(0 ..< min(6, days.count / 7), id: \.self) { row in
-                HStack(spacing: 0) {
-                    ForEach(days[row * 7 ..< row * 7 + 7], id: \.self) { day in
-                        cell(day)
-                    }
-                }
-                .frame(height: Self.rowHeight)
-                .overlay(alignment: .top) { Rectangle().fill(Theme.separator).frame(height: 0.5) }
-            }
-        }
-        .background(Theme.surface)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }
-
-    private func cell(_ day: Date) -> some View {
+    private func dayCell(_ day: Date, count: Int) -> some View {
         let inMonth = calendar.isDate(day, equalTo: month, toGranularity: .month)
         let today = calendar.isDate(day, inSameDayAs: CalendarClock.now)
         let chosen = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
-        let marks = CalendarPhone.dayMarks(entries, day: day, calendar: calendar)
-        return VStack(spacing: 3) {
-            Text(day.formatted(.dateTime.day()))
-                .font(.system(size: 15, weight: today || chosen ? .bold : .regular).monospacedDigit())
-                .foregroundStyle(today ? Theme.onAccent : chosen ? Theme.accent : inMonth ? Theme.textPrimary : Theme.textTertiary)
-                .frame(width: 28, height: 28)
-                .background {
-                    if today { Circle().fill(Theme.accentFill) } else if chosen { Circle().fill(Theme.accentSoft) }
-                }
-                .overlay { if chosen, today { Circle().strokeBorder(Theme.accent.opacity(0.35), lineWidth: 3).padding(-3) } }
-            HStack(spacing: 2) {
-                ForEach(marks.shown) { entry in
-                    Capsule().fill(entry.tint.opacity(inMonth ? 1 : 0.45)).frame(height: 4)
-                }
-            }
-            .frame(height: 4)
-            .padding(.horizontal, 7)
-            Text(marks.more > 0 ? "+\(marks.more)" : " ")
-                .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                .foregroundStyle(Theme.textSecondary)
-                .frame(height: 11)
-        }
-        .padding(.top, 3)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .contentShape(Rectangle())
-        .onTapGesture { openDay(day) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText(day, count: marks.shown.count + marks.more))
-        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("calendarMonthDay")
+        let holiday = snapshot?.holiday(on: day, calendar: calendar) != nil
+        return Text(day.formatted(.dateTime.day()))
+            .font(.system(size: compact ? 13 : 14, weight: today || chosen ? .bold : .medium).monospacedDigit())
+            .foregroundStyle(today ? Theme.onAccent : holiday ? Theme.danger : inMonth ? Theme.textPrimary : Theme.textTertiary)
+            .frame(width: 24, height: 24)
+            .background { if today { Circle().fill(Theme.accentFill) } }
+            .padding(.top, 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background { if chosen { Rectangle().fill(Theme.accentSoft) } else if !inMonth { Rectangle().fill(Theme.fill.opacity(0.5)) } }
+            .overlay { if chosen { Rectangle().strokeBorder(Theme.accent, lineWidth: 1.5) } }
+            .contentShape(Rectangle())
+            .onTapGesture { pickDay(day) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityText(day, count: count))
+            .accessibilityHint(compact && chosen ? "Zweimal tippen öffnet den Tag" : "")
+            .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("calendarMonthDay")
     }
 
     private func accessibilityText(_ day: Date, count: Int) -> String {
@@ -584,70 +562,44 @@ struct CalendarMonthMarks: View {
     }
 }
 
-/// Einzeiliger Chip bzw. Balken (Monat, Kopfzeile): volle Kalenderfarbe, Text am Rand abgeschnitten statt umbrochen.
+/// Einzeilige Terminzeile bzw. Balken (Monat, ganztägige Leiste): volle Kalenderfarbe, Titel aus ganzen Wörtern
+/// (`CalendarTextFit`); passt kein Wort, nur die Farbe. Offene Einladungen als Umriss.
 struct CalendarChip: View {
     let entry: CalendarEntry
-    /// Schmale Spalte (Woche auf dem iPhone): kleinere Schrift, ohne Symbol.
+    /// Verfügbare Breite (für die Wortwahl).
+    let width: CGFloat
+    /// Schmal (Telefon): kleinere Schrift, ohne Symbol.
     var compact = false
 
     var body: some View {
         let invited = entry.occurrence?.myResponse == "needsAction"
-        HStack(spacing: 2) {
-            if entry.isOverlay, !compact {
+        let size: CGFloat = compact ? 10 : 11
+        let icon = entry.isOverlay && !compact && width > 60
+        let available = Double(width) - (compact ? 6 : 8) - (icon ? 12 : 0)
+        let measure = CalendarTextMeasure.measure(size: size, weight: .semibold)
+        let full = CalendarTextFit.fit(CalendarSelection.title(entry), available: available, maxLines: 1, measure: measure)
+        let fit = full.lines.joined(separator: " ").split(separator: " ").count == CalendarSelection.title(entry).split(separator: " ").count
+            ? full : CalendarTextFit.fit(CalendarSelection.shortTitle(entry), available: available, maxLines: 1, measure: measure)
+        HStack(spacing: 3) {
+            if icon {
                 Image(systemName: entry.isAssignment ? "hammer.fill" : "sun.max")
                     .font(.system(size: 8, weight: .bold))
             }
-            // Voller Titel, wenn er passt; sonst ohne Bauakten-Nummer (die steht im Detail).
-            ViewThatFits(in: .horizontal) {
-                label(CalendarSelection.title(entry))
-                label(CalendarSelection.shortTitle(entry))
+            if case let .lines(lines, scale) = fit {
+                CalendarFittedLines(lines: Array(lines.prefix(1)), size: size * CGFloat(scale))
             }
         }
-            .foregroundStyle(invited ? entry.tint : entry.textOnTint)
-            .padding(.horizontal, compact ? 3 : 4)
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(invited ? Theme.surface : entry.tint.opacity(entry.isOverlay ? 0.85 : 1))
-            }
-            .overlay { if invited { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(entry.tint, lineWidth: 1) } }
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(entry.isAssignment ? "Einsatz, \(CalendarSelection.title(entry))" : CalendarSelection.title(entry))
-            .accessibilityAddTraits(.isButton)
-    }
-
-    private func label(_ text: String) -> some View {
-        Text(text)
-            .font(compact ? Font.system(size: 10, weight: .semibold) : Font.caption2.weight(.semibold))
-            .lineLimit(1)
-            .fixedSize()
-    }
-}
-
-/// Wort im schmalen Terminblock: erst bis auf 80 % verkleinern, dann am Rand abschneiden (ohne „…“), damit das erste Wort
-/// möglichst vollständig lesbar bleibt.
-struct CalendarFittingText: View {
-    let text: String
-    var size: CGFloat = 10
-    var weight: Font.Weight = .semibold
-    var declined = false
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            word(size)
-            word(size * 0.9)
-            word(size * 0.8)
+        .foregroundStyle(invited ? entry.tint : entry.textOnTint)
+        .padding(.horizontal, compact ? 3 : 4)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(invited ? Theme.surface : entry.tint.opacity(entry.isOverlay ? 0.88 : 1))
         }
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .clipped()
-    }
-
-    private func word(_ points: CGFloat) -> some View {
-        Text(text)
-            .font(.system(size: points, weight: weight))
-            .lineLimit(1)
-            .fixedSize()
-            .strikethrough(declined)
+        .overlay { if invited { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(entry.tint, lineWidth: 1) } }
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(entry.isAssignment ? "Einsatz, \(CalendarSelection.title(entry))" : CalendarSelection.title(entry))
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -679,41 +631,44 @@ struct CalendarDayListView: View {
 
 // MARK: Tag, 3 Tage, Woche
 
-/// Zeitraster: oben Wochentag und Tageszahl, darunter ganztägige und mehrtägige Einträge als durchgehende Balken (bleiben
-/// beim senkrechten Scrollen oben stehen), darunter die Stunden. Die Zeitspalte bleibt beim Blättern stehen, die Tage
-/// folgen dem Finger und rasten auf den nächsten Zeitraum ein; die Nachbarzeiträume sind schon gezeichnet.
+/// Zeitraster: oben Wochentag und Tageszahl, darunter die ganztägige Leiste (ganztägige und mehrtägige Einträge sowie
+/// Einsätze als durchgehende Balken, ab drei Zeilen auf- und zuklappbar, bleibt beim senkrechten Scrollen stehen), darunter
+/// die Stunden. Die Zeitspalte bleibt beim Blättern stehen, die Tage folgen dem Finger und rasten auf den nächsten Zeitraum
+/// ein; die Nachbarzeiträume sind schon gezeichnet (nur diese drei, nichts darüber hinaus).
 ///
-/// Antippen eines freien Felds legt einen Platzhalter (eine Stunde) an, der sich vor dem Sichern verschieben lässt. Langes
-/// Drücken auf einen Termin hebt ihn an (mit Haptik): Ziehen verschiebt ihn in 15-Minuten-Schritten, in der Woche auch
-/// auf andere Tage; der Griff am unteren Rand ändert die Dauer. Zwei Finger ändern die Stundenhöhe.
-/// Überschneidende Termine: fast gleichzeitige nebeneinander, spätere eingerückt darüber, zu viele als „+N“.
+/// Gleichzeitige Termine stehen in Spalten mit Mindestbreite (`CalendarColumns`): reicht der Platz nicht, liegen sie
+/// gestaffelt übereinander statt als dünne Streifen. Text nur aus ganzen Wörtern (`CalendarTextFit`), sonst nur die Farbe.
 ///
-/// Schmale Spalten (Woche auf dem iPhone hochkant): kompakte Kopfzeile „Mo“ über der Tageszahl, schmale Zeitspalte, kleinere
-/// Schrift in den Kacheln (am Rand abgeschnitten statt Buchstaben einzeln umbrochen), ganztägige Einträge in höchstens zwei Zeilen.
+/// Antippen einer freien Zeit legt einen Entwurf an (eine Stunde ab der Viertelstunde); langes Drücken und Ziehen zeichnet
+/// den Entwurf mit der gewünschten Länge. Der Entwurf lässt sich verschieben (auch auf andere Tage) und am Griff in der
+/// Länge ziehen, beides in 15-Minuten-Schritten. Langes Drücken auf einen Termin hebt ihn an (Haptik je Schritt): Ziehen
+/// verschiebt ihn, der Griff ändert die Dauer. Zwei Finger ändern die Stundenhöhe (bleibt gespeichert).
 /// Alle Rechenwerte kommen begrenzt aus `CalendarGridMath` (keine Division durch null, kein NaN in Lage oder Größe).
 struct CalendarTimeGrid: View {
     let days: [Date]
     /// Tage je Zeitraum (1, 3 oder 7): Nachbarzeiträume liegen so weit davor bzw. danach.
     let step: Int
-    let entries: [CalendarEntry]
+    let index: CalendarDayIndex
     let snapshot: CalendarAgenda.Snapshot?
     let calendar: Calendar
     @Binding var hourHeight: Double
     @Binding var pagerOffset: CGFloat
-    /// Platzhalter eines neuen Termins (Beginn, Ende).
+    /// Ganztägige Leiste aufgeklappt (bleibt gespeichert).
+    @Binding var allDayExpanded: Bool
+    /// Entwurf eines neuen Termins (Beginn, Ende).
     var placeholder: (start: Date, end: Date)?
     let canMove: (CalendarEntry) -> Bool
     let select: (CalendarEntry) -> Void
-    let create: (Date) -> Void
+    let create: (Date, Date?) -> Void
     let openDay: (Date) -> Void
-    /// „+N“: alle Termine des Tages zeigen.
+    /// „+n“ in der ganztägigen Leiste: alle Termine des Tages zeigen.
     let showMore: (Date) -> Void
     /// Nach dem Wischen: einen Zeitraum vor (1) oder zurück (-1).
     let page: (Int) -> Void
     /// Termin verschoben oder in der Dauer geändert (neuer Beginn, neues Ende).
     let move: (CalendarEntry, Date, Date) -> Void
-    /// Platzhalter verschoben (neuer Beginn).
-    let movePlaceholder: (Date) -> Void
+    /// Entwurf verschoben bzw. in der Länge geändert (neuer Beginn, neues Ende).
+    let movePlaceholder: (Date, Date) -> Void
 
     /// Angehobener Termin beim Ziehen. Als Gestenzustand setzt er sich von selbst zurück, auch wenn das System die Geste
     /// abbricht (Scrollen, Anruf, Blatt): kein Termin bleibt angehoben hängen.
@@ -722,51 +677,72 @@ struct CalendarTimeGrid: View {
         var delta: CGSize
     }
 
+    /// Langes Drücken in freie Zeit: Beginn und aktuelle Fingerlage (Punkte im Tag).
+    private struct Sketch: Equatable {
+        let day: Date
+        let startY: CGFloat
+        var currentY: CGFloat
+    }
+
     @GestureState private var lift: Lift? = nil
+    @GestureState private var sketch: Sketch? = nil
     /// Termin mit Griff für die Dauer (nach dem Anheben).
     @State private var active: String?
     @State private var resizeDelta: CGFloat = 0
-    @State private var placeholderDelta: CGFloat = 0
+    @State private var draftDelta: CGSize = .zero
+    @State private var draftResize: CGFloat = 0
     /// Stundenhöhe während der Zwei-Finger-Geste (gespeichert wird erst am Ende).
     @State private var liveHour: Double?
     @State private var zoomBase: Double?
 
     private var hour: CGFloat { CGFloat(liveHour ?? CalendarGridMath.clampedHourHeight(hourHeight)) }
     private var lifted: String? { lift?.id }
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     /// Maße je nach Breite: auf dem iPhone hochkant ist die Woche kompakt.
     private struct Metrics {
         let gutter: CGFloat
         let compact: Bool
         let laneHeight: CGFloat
-        let laneLimit: Int
         let dayHeader: CGFloat
     }
 
     private func layoutMetrics(width: CGFloat) -> Metrics {
         let narrowScreen = width < 500
-        let gutter: CGFloat = narrowScreen ? 38 : 50
+        let compactGuess = days.count > 3 && narrowScreen
+        let gutter: CGFloat = compactGuess ? 30 : (narrowScreen ? 42 : 52)
         let column = CalendarGridMath.columnWidth(total: Double(width - gutter), count: days.count)
         let compact = days.count > 1 && CalendarGridMath.isCompact(columnWidth: column)
-        return Metrics(gutter: gutter, compact: compact, laneHeight: compact ? 19 : 22, laneLimit: compact ? 2 : 3, dayHeader: compact ? 48 : 62)
+        return Metrics(gutter: gutter, compact: compact, laneHeight: compact ? 19 : 22, dayHeader: compact ? 50 : 62)
+    }
+
+    /// Schritt beim Ziehen (für die Haptik je Viertelstunde bzw. Tag).
+    private var dragStep: Int {
+        if let lift { return CalendarGridMath.snapped(points: Double(lift.delta.height), hourHeight: Double(hour)) * 10 + Int(lift.delta.width / 40) }
+        if let sketch { return CalendarGridMath.snapped(points: Double(sketch.currentY - sketch.startY), hourHeight: Double(hour)) }
+        return CalendarGridMath.snapped(points: Double(draftDelta.height + draftResize), hourHeight: Double(hour)) * 10 + Int(draftDelta.width / 40)
     }
 
     var body: some View {
         GeometryReader { geometry in
             let metrics = layoutMetrics(width: geometry.size.width)
             let width = max(1, geometry.size.width - metrics.gutter)
+            let lanes = (-1 ... 1).map { bannerLanes(daysFor($0)) }.max() ?? 0
+            let rows = CalendarGridMath.bannerRows(lanes: lanes, expanded: allDayExpanded, collapsed: metrics.compact ? 2 : 3)
+            let header = metrics.dayHeader + holidayExtra(metrics) + (rows.rows > 0 ? CGFloat(rows.rows) * metrics.laneHeight + Space.xs : 0)
             VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    Color.clear.frame(width: metrics.gutter, height: 1)
+                HStack(alignment: .bottom, spacing: 0) {
+                    allDayToggle(rows.toggle, metrics: metrics)
+                        .frame(width: metrics.gutter, height: max(0, header - metrics.dayHeader - holidayExtra(metrics)), alignment: .center)
                     CalendarPager(offset: pagerOffset, width: width) { offset in
                         VStack(spacing: 0) {
                             dayHeader(daysFor(offset), metrics: metrics)
-                            banners(daysFor(offset), metrics: metrics)
+                            banners(daysFor(offset), metrics: metrics, capacity: rows.rows)
                         }
                         .frame(maxHeight: .infinity, alignment: .top)
                     }
                 }
-                .frame(height: headerHeight(metrics))
+                .frame(height: header)
                 Divider()
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -778,27 +754,35 @@ struct CalendarTimeGrid: View {
                         }
                         .frame(height: hour * 24)
                     }
+                    .scrollDisabled(lift != nil || sketch != nil)
                     .accessibilityIdentifier("calendarTimeGrid")
                     // Heute sichtbar: eine Stunde vor jetzt, sonst ab 7 Uhr. Erst nach dem ersten Layout, sonst bleibt es bei 0 Uhr.
-                    .onAppear { scrollToStart(proxy, visible: geometry.size.height - headerHeight(metrics)) }
+                    .onAppear { scrollToStart(proxy, visible: geometry.size.height - header) }
                     .task {
                         try? await Task.sleep(for: .milliseconds(50))
-                        scrollToStart(proxy, visible: geometry.size.height - headerHeight(metrics))
+                        scrollToStart(proxy, visible: geometry.size.height - header)
                     }
                 }
                 .simultaneousGesture(zoom)
             }
-            .modifier(CalendarSwipePaging(offset: $pagerOffset, width: width, enabled: lift == nil && active == nil, onPage: page))
+            .modifier(CalendarSwipePaging(offset: $pagerOffset, width: width, enabled: lift == nil && active == nil && sketch == nil, onPage: page))
         }
         .background(Theme.surface)
-        // Große Schrift: Raster bleibt lesbar (Text wird gekürzt, nicht mitten im Wort umbrochen); voller Text im Detail und für VoiceOver.
+        // Große Schrift: Raster bleibt lesbar (nur ganze Wörter); voller Text im Detail und für VoiceOver.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .sensoryFeedback(.impact(weight: .medium), trigger: lifted) { _, new in new != nil }
+        .sensoryFeedback(.impact(weight: .medium), trigger: sketch?.day) { _, new in new != nil }
+        .sensoryFeedback(.selection, trigger: dragStep)
     }
 
     private func daysFor(_ offset: Int) -> [Date] {
         guard offset != 0 else { return days }
         return days.compactMap { calendar.date(byAdding: .day, value: offset * step, to: $0) }
+    }
+
+    private func holidayExtra(_ metrics: Metrics) -> CGFloat {
+        let holiday = (-1 ... 1).contains { offset in daysFor(offset).contains { snapshot?.holiday(on: $0, calendar: calendar) != nil } }
+        return holiday ? 13 : 0
     }
 
     /// Erste sichtbare Stunde oben, mit etwas Luft darüber: die Beschriftung steht halb über der Linie und wäre sonst
@@ -811,13 +795,6 @@ struct CalendarTimeGrid: View {
     private func startHour(_ height: CGFloat) -> Int {
         let visible = Int(max(1, min(24, Double(height) / Double(max(1, hour)))))
         return CalendarGridMath.startHour(days: days, now: CalendarClock.now, calendar: calendar, visibleHours: visible)
-    }
-
-    /// Kopfhöhe: höchste der drei gezeichneten Zeiträume, damit beim Wischen nichts springt.
-    private func headerHeight(_ metrics: Metrics) -> CGFloat {
-        let lanes = (-1 ... 1).map { bannerLanes(daysFor($0), metrics: metrics) }.max() ?? 0
-        let holiday = (-1 ... 1).contains { offset in daysFor(offset).contains { snapshot?.holiday(on: $0, calendar: calendar) != nil } }
-        return metrics.dayHeader + (holiday ? 13 : 0) + (lanes > 0 ? CGFloat(lanes) * metrics.laneHeight + Space.xs : 0)
     }
 
     private var zoom: some Gesture {
@@ -834,15 +811,36 @@ struct CalendarTimeGrid: View {
             }
     }
 
-    /// Wochentag und Tageszahl; heute als gefüllter Kreis. Kompakt „Mo“ über „14“ (zwei Zeilen), sonst größer.
+    /// Auf- und Zuklappen der ganztägigen Leiste (links in der Zeitspalte).
+    @ViewBuilder
+    private func allDayToggle(_ visible: Bool, metrics: Metrics) -> some View {
+        if visible {
+            Button {
+                withAnimation(.snappy) { allDayExpanded.toggle() }
+            } label: {
+                Image(systemName: allDayExpanded ? "chevron.up" : "chevron.down")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: max(28, metrics.gutter), height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(allDayExpanded ? "Ganztägige Termine zuklappen" : "Ganztägige Termine aufklappen")
+            .accessibilityIdentifier("calendarAllDayToggle")
+        } else {
+            Color.clear
+        }
+    }
+
+    /// Wochentag und Tageszahl; heute als gefüllter Kreis. Kompakt „Mo“ über „14“.
     private func dayHeader(_ days: [Date], metrics: Metrics) -> some View {
         HStack(spacing: 0) {
             ForEach(days, id: \.self) { day in
-                let today = calendar.isDateInToday(day)
+                let today = calendar.isDate(day, inSameDayAs: CalendarClock.now)
                 let weekend = calendar.isDateInWeekend(day)
                 Button { openDay(day) } label: {
                     VStack(spacing: metrics.compact ? 1 : 2) {
-                        Text(weekdayText(day, days: days, compact: metrics.compact))
+                        Text(day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: ""))
                             .font(metrics.compact ? Font.system(size: 11, weight: .semibold) : Typo.label)
                             .foregroundStyle(today ? Theme.accent : weekend ? Theme.textTertiary : Theme.textSecondary)
                             .lineLimit(1)
@@ -874,47 +872,39 @@ struct CalendarTimeGrid: View {
         .padding(.vertical, metrics.compact ? 4 : Space.xs)
     }
 
-    private func weekdayText(_ day: Date, days: [Date], compact: Bool) -> String {
-        if compact || days.count > 3 {
-            // „Mo“ statt „Mo.“ bzw. nur „M“: in schmalen Spalten eindeutig und lesbar.
-            return day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")
-        }
-        return day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "").uppercased()
-    }
-
     private func headerEntries(_ days: [Date]) -> [CalendarEntry] {
-        entries.filter { entry in entry.inHeader(calendar: calendar) && days.contains { entry.touches(day: $0, calendar: calendar) } }
+        index.entries(touching: days).filter { $0.inHeader(calendar: calendar) }
     }
 
-    private func bannerLanes(_ days: [Date], metrics: Metrics) -> Int {
+    private func bannerLanes(_ days: [Date]) -> Int {
         let header = headerEntries(days)
         guard !header.isEmpty else { return 0 }
-        return CalendarDayLayout.laneCount(CalendarDayLayout.bars(header, days: days, calendar: calendar), limit: metrics.laneLimit)
+        return CalendarDayLayout.laneCount(CalendarDayLayout.bars(header, days: days, calendar: calendar), limit: 40)
     }
 
-    /// Ganztägige, mehrtägige und Einträge der Ebenen: durchgehende Balken, höchstens zwei bzw. drei Zeilen, sonst „+n“ je Tag.
+    /// Ganztägige, mehrtägige und Einträge der Ebenen: durchgehende Balken in `capacity` Zeilen, sonst „+n“ je Tag.
     @ViewBuilder
-    private func banners(_ days: [Date], metrics: Metrics) -> some View {
+    private func banners(_ days: [Date], metrics: Metrics, capacity: Int) -> some View {
         let header = headerEntries(days)
-        if !header.isEmpty, !days.isEmpty {
+        if !header.isEmpty, !days.isEmpty, capacity > 0 {
             let bars = CalendarDayLayout.bars(header, days: days, calendar: calendar)
             let byId = Dictionary(header.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let shown = CalendarDayLayout.visibleBars(bars, dayCount: days.count, capacity: metrics.laneLimit)
-            let lanes = CalendarDayLayout.laneCount(bars, limit: metrics.laneLimit)
+            let shown = CalendarDayLayout.visibleBars(bars, dayCount: days.count, capacity: capacity)
             let laneHeight = metrics.laneHeight
             GeometryReader { geometry in
                 let width = CGFloat(CalendarGridMath.columnWidth(total: Double(geometry.size.width), count: days.count))
                 ZStack(alignment: .topLeading) {
                     ForEach(shown.visible, id: \.id) { bar in
                         if let entry = byId[bar.id] {
-                            Button { select(entry) } label: { CalendarChip(entry: entry, compact: metrics.compact) }
+                            let chipWidth = max(0, width * CGFloat(bar.last - bar.first + 1) - 3)
+                            Button { select(entry) } label: { CalendarChip(entry: entry, width: chipWidth, compact: metrics.compact) }
                                 .buttonStyle(.plain)
-                                .frame(width: max(0, width * CGFloat(bar.last - bar.first + 1) - 3), height: max(0, laneHeight - 3))
+                                .frame(width: chipWidth, height: max(0, laneHeight - 3))
                                 .offset(x: width * CGFloat(bar.first) + 1.5, y: CGFloat(bar.lane) * laneHeight)
                         }
                     }
-                    ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                        let hidden = index < shown.hidden.count ? shown.hidden[index] : 0
+                    ForEach(Array(days.enumerated()), id: \.offset) { position, day in
+                        let hidden = position < shown.hidden.count ? shown.hidden[position] : 0
                         if hidden > 0 {
                             Button { showMore(day) } label: {
                                 Text("+\(hidden)")
@@ -926,22 +916,22 @@ struct CalendarTimeGrid: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(hidden) weitere ganztägige Einträge")
                             .accessibilityIdentifier("calendarBannerMore")
-                            .offset(x: width * CGFloat(index) + 1.5, y: CGFloat(metrics.laneLimit - 1) * laneHeight)
+                            .offset(x: width * CGFloat(position) + 1.5, y: CGFloat(capacity - 1) * laneHeight)
                         }
                     }
                 }
             }
-            .frame(height: CGFloat(lanes) * laneHeight)
+            .frame(height: CGFloat(min(capacity, CalendarDayLayout.laneCount(bars, limit: capacity))) * laneHeight)
             .padding(.bottom, Space.xs)
             .dynamicTypeSize(...DynamicTypeSize.large)
         }
     }
 
-    /// Zeitspalte: bleibt beim Blättern stehen. Kompakt mit kleiner Schrift.
+    /// Zeitspalte: bleibt beim Blättern stehen. Schmal nur die Stunde („07“).
     private func hourLabels(_ metrics: Metrics) -> some View {
         VStack(spacing: 0) {
             ForEach(0 ..< 24, id: \.self) { hour in
-                Text(hour == 0 ? "" : String(format: "%02d:00", hour))
+                Text(hour == 0 ? "" : CalendarGridMath.hourLabel(hour, compact: metrics.gutter < 36))
                     .font(.system(size: metrics.compact ? 10 : 11).monospacedDigit())
                     .foregroundStyle(Theme.textTertiary)
                     .lineLimit(1)
@@ -967,11 +957,11 @@ struct CalendarTimeGrid: View {
                 }
                 if column > 0 {
                     HStack(spacing: 0) {
-                        ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                            AnyView(dayColumn(day, index: index, days: days, column: column, interactive: interactive, compact: metrics.compact))
+                        ForEach(Array(days.enumerated()), id: \.offset) { position, day in
+                            AnyView(dayColumn(day, position: position, days: days, column: column, interactive: interactive, compact: metrics.compact))
                                 .frame(width: column)
                                 .overlay(alignment: .leading) { Rectangle().fill(Theme.separator).frame(width: 0.5) }
-                                .zIndex(holdsLifted(day) ? 10 : 0)
+                                .zIndex(holdsActive(day) ? 10 : 0)
                         }
                     }
                     nowLine(days, column: column, total: geometry.size.width)
@@ -980,15 +970,16 @@ struct CalendarTimeGrid: View {
         }
     }
 
-    private func holdsLifted(_ day: Date) -> Bool {
+    private func holdsActive(_ day: Date) -> Bool {
+        if let placeholder, calendar.isDate(placeholder.start, inSameDayAs: day) { return true }
         guard let id = lifted ?? active else { return false }
-        return entries.contains { $0.id == id && $0.touches(day: day, calendar: calendar) }
+        return index.entries(on: day).contains { $0.id == id }
     }
 
     /// Jetzt-Linie: dünn über alle Tage, kräftig mit Punkt am heutigen Tag.
     @ViewBuilder
     private func nowLine(_ days: [Date], column: CGFloat, total: CGFloat) -> some View {
-        if let today = days.firstIndex(where: { calendar.isDateInToday($0) }) {
+        if let today = days.firstIndex(where: { calendar.isDate($0, inSameDayAs: CalendarClock.now) }) {
             let now = CalendarClock.now
             let offset = CGFloat(CalendarGridMath.points(minutes: Double(CalendarGridMath.minuteOfDay(now, day: now, calendar: calendar)),
                                                          hourHeight: Double(hour)))
@@ -1010,81 +1001,107 @@ struct CalendarTimeGrid: View {
         }
     }
 
-    private func createAt(_ day: Date, slot: Int) {
+    /// Beginn in freier Zeit an der Stelle `y` (auf die Viertelstunde abgerundet).
+    private func start(on day: Date, y: CGFloat) -> Date? {
+        let minute = CalendarGridMath.tapStart(minute: CalendarGridMath.minutes(points: Double(y), hourHeight: Double(hour)))
+        return calendar.date(byAdding: .minute, value: minute, to: calendar.startOfDay(for: day))
+    }
+
+    private func tapFree(_ day: Date, y: CGFloat) {
         // Erst den angehobenen Termin loslassen.
         if active != nil {
             withAnimation(.snappy) { active = nil }
             return
         }
-        let slot = max(0, min(47, slot))
-        if let start = calendar.date(bySettingHour: slot / 2, minute: (slot % 2) * 30, second: 0, of: calendar.startOfDay(for: day)) { create(start) }
+        if let begin = start(on: day, y: y) { create(begin, nil) }
     }
 
-    private func dayColumn(_ day: Date, index: Int, days: [Date], column: CGFloat, interactive: Bool, compact: Bool) -> some View {
-        let width = column
-        let placements = CalendarDayLayout.layout(entries, day: day, maxColumns: CalendarDayLayout.maxColumns(width: Double(width)),
-                                                  indent: min(0.2, 14 / max(1, Double(width))), calendar: calendar)
-        let byId = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    /// Langes Drücken und Ziehen in freier Zeit: Entwurf von der Druckstelle bis zum Finger (mindestens 15 Minuten).
+    private func sketchRange(_ sketch: Sketch) -> (start: Date, end: Date)? {
+        let top = min(sketch.startY, sketch.currentY)
+        let bottom = max(sketch.startY, sketch.currentY)
+        guard let begin = start(on: sketch.day, y: top) else { return nil }
+        let minutes = max(CalendarGridMath.snapMinutes,
+                          CalendarGridMath.snapped(points: Double(bottom - top), hourHeight: Double(hour)))
+        let length = Double(bottom - top) < 8 ? 60 : minutes
+        guard let end = calendar.date(byAdding: .minute, value: length, to: begin) else { return nil }
+        return (begin, end)
+    }
+
+    private func dayColumn(_ day: Date, position: Int, days: [Date], column: CGFloat, interactive: Bool, compact: Bool) -> some View {
+        let dayEntries = index.entries(on: day)
+        let usable = max(0, Double(column) - 3)
+        let tiles = CalendarColumns.layout(dayEntries, day: day, width: usable, minimumWidth: CalendarColumns.minimumWidth(columnWidth: usable),
+                                           calendar: calendar)
+        let byId = Dictionary(dayEntries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ZStack(alignment: .topLeading) {
-            // Halbstündige Felder: Antippen oder lange Drücken legt dort einen Termin an.
-            VStack(spacing: 0) {
-                ForEach(0 ..< 48, id: \.self) { slot in
-                    Color.clear
-                        .frame(height: hour / 2)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if interactive { createAt(day, slot: slot) } }
-                        .onLongPressGesture(minimumDuration: 0.35) { if interactive { createAt(day, slot: slot) } }
-                        .accessibilityHidden(true)
+            // Freie Zeit: Antippen legt einen Entwurf an, langes Drücken und Ziehen zeichnet ihn.
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .local) { location in if interactive { tapFree(day, y: location.y) } }
+                .gesture(interactive ? sketchGesture(day) : nil)
+                .accessibilityHidden(true)
+            ForEach(Array(tiles.enumerated()), id: \.element.id) { order, tile in
+                if let entry = byId[tile.id] {
+                    let minutes = max(0, tile.endMinute - tile.startMinute)
+                    let height = CGFloat(CalendarGridMath.length(CalendarGridMath.points(minutes: Double(minutes), hourHeight: Double(hour)) - 1, minimum: 16))
+                    let width = CGFloat(CalendarGridMath.length(tile.width - 1, minimum: 4))
+                    let top = CGFloat(CalendarGridMath.points(minutes: Double(tile.startMinute), hourHeight: Double(hour)))
+                    AnyView(eventBlock(entry, day: day, position: position, days: days, column: column, height: height, width: width,
+                                       stacked: tile.stacked, interactive: interactive, compact: compact))
+                        .frame(width: width, height: height, alignment: .top)
+                        .offset(x: CGFloat(CalendarGridMath.length(tile.leading)) + 1, y: top)
+                        .zIndex(tile.id == lifted || tile.id == active ? 200 : Double(order))
                 }
             }
-            ForEach(placements, id: \.id) { placement in
-                let minutes = max(0, placement.endMinute - placement.startMinute)
-                let height = CGFloat(CalendarGridMath.length(CalendarGridMath.points(minutes: Double(minutes), hourHeight: Double(hour)) - 1, minimum: 18))
-                let tileWidth = CGFloat(CalendarGridMath.length(placement.widthFraction * Double(width) - 1, minimum: 6))
-                let top = CGFloat(CalendarGridMath.points(minutes: Double(placement.startMinute), hourHeight: Double(hour)))
-                Group {
-                    if placement.isMore {
-                        let hidden = placement.more.compactMap { byId[$0] }
-                        CalendarMoreBlock(count: hidden.count, tints: hidden.map(\.tint))
-                            .onTapGesture { showMore(day) }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("\(hidden.count) weitere Termine: \(hidden.map(\.title).joined(separator: ", "))")
-                            .accessibilityAddTraits(.isButton)
-                    } else if let entry = byId[placement.id] {
-                        AnyView(eventBlock(entry, day: day, index: index, days: days, column: column, minutes: minutes,
-                                           height: height, width: tileWidth, cascaded: placement.depth > 0, interactive: interactive, compact: compact))
-                    }
-                }
-                .frame(width: tileWidth, height: height, alignment: .top)
-                .offset(x: CGFloat(CalendarGridMath.length(placement.leadingFraction * Double(width))) + 1, y: top)
-                // „+N“ bleibt über eingerückten Terminen erreichbar; der angehobene Termin liegt über allem.
-                .zIndex(placement.id == lifted || placement.id == active ? 200 : placement.isMore ? 100 : Double(placement.depth))
+            if let sketch, calendar.isDate(sketch.day, inSameDayAs: day), let range = sketchRange(sketch) {
+                draftShape(range, width: column, compact: compact, live: true)
+                    .allowsHitTesting(false)
             }
             if let placeholder, calendar.isDate(placeholder.start, inSameDayAs: day) {
-                placeholderBlock(placeholder, width: width, compact: compact)
+                placeholderBlock(placeholder, position: position, days: days, column: column, compact: compact)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    private func sketchGesture(_ day: Date) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+            .updating($sketch) { value, state, _ in
+                guard case let .second(true, drag) = value, let drag else { return }
+                if state == nil {
+                    state = Sketch(day: day, startY: drag.startLocation.y, currentY: drag.location.y)
+                } else {
+                    state?.currentY = drag.location.y
+                }
+            }
+            .onEnded { value in
+                guard case let .second(true, drag) = value, let drag else { return }
+                if active != nil { active = nil }
+                if let range = sketchRange(Sketch(day: day, startY: drag.startLocation.y, currentY: drag.location.y)) {
+                    create(range.start, range.end)
+                }
+            }
+    }
+
     /// Termin mit Antippen (Detail) und, wenn änderbar, Anheben, Ziehen und Griff für die Dauer.
     @ViewBuilder
-    private func eventBlock(_ entry: CalendarEntry, day: Date, index: Int, days: [Date], column: CGFloat, minutes: Int, height: CGFloat,
-                            width: CGFloat, cascaded: Bool, interactive: Bool, compact: Bool) -> some View {
+    private func eventBlock(_ entry: CalendarEntry, day: Date, position: Int, days: [Date], column: CGFloat, height: CGFloat,
+                            width: CGFloat, stacked: Bool, interactive: Bool, compact: Bool) -> some View {
         let isLifted = lift?.id == entry.id
         let isActive = active == entry.id
         let movable = interactive && canMove(entry)
         let delta = isLifted ? (lift?.delta ?? .zero) : .zero
         // Verschiebung in Rasterschritten: Minuten senkrecht, Tage waagrecht (nur innerhalb des Zeitraums).
         let minuteShift = isLifted ? CalendarGridMath.snapped(points: Double(delta.height), hourHeight: Double(hour)) : 0
-        let dayShift = isLifted ? CalendarGridMath.dayShift(translation: Double(delta.width), column: Double(column), index: index, count: days.count) : 0
+        let dayShift = isLifted ? CalendarGridMath.dayShift(translation: Double(delta.width), column: Double(column), index: position, count: days.count) : 0
         let extra = isActive ? CGFloat(CalendarGridMath.points(minutes: Double(CalendarGridMath.snapped(points: Double(resizeDelta), hourHeight: Double(hour))),
                                                                 hourHeight: Double(hour))) : 0
-        let shown = max(18, height + extra)
+        let shown = max(16, height + extra)
         let shiftY = CGFloat(CalendarGridMath.points(minutes: Double(minuteShift), hourHeight: Double(hour)))
-        let block = CalendarEventBlock(entry: entry, day: day, minutes: minutes, height: shown, width: width, cascaded: cascaded, compact: compact,
-                                       showsTime: CalendarGridMath.showsTime(dayCount: days.count, phone: UIDevice.current.userInterfaceIdiom == .phone),
-                                       calendar: calendar)
+        let block = CalendarEventBlock(entry: entry, day: day, height: shown, width: width, stacked: stacked, compact: compact,
+                                       showsTime: CalendarGridMath.showsTime(dayCount: days.count, phone: isPhone), calendar: calendar)
             .frame(height: shown, alignment: .top)
             .overlay(alignment: .bottom) {
                 if isActive, movable { resizeHandle(entry) }
@@ -1094,7 +1111,7 @@ struct CalendarTimeGrid: View {
             .offset(x: CGFloat(dayShift) * column, y: shiftY)
             .overlay(alignment: .topLeading) {
                 if isLifted, let start = calendar.date(byAdding: .minute, value: minuteShift, to: entry.start) {
-                    Text(start.formatted(date: .omitted, time: .shortened))
+                    Text(CalendarPhone.clock(start, calendar: calendar))
                         .font(.caption2.weight(.bold).monospacedDigit())
                         .fixedSize()
                         .padding(.horizontal, 5)
@@ -1122,7 +1139,7 @@ struct CalendarTimeGrid: View {
                         guard case let .second(true, drag) = value else { return }
                         let translation = drag?.translation ?? .zero
                         let minuteChange = CalendarGridMath.snapped(points: Double(translation.height), hourHeight: Double(hour))
-                        let dayChange = CalendarGridMath.dayShift(translation: Double(translation.width), column: Double(column), index: index, count: days.count)
+                        let dayChange = CalendarGridMath.dayShift(translation: Double(translation.width), column: Double(column), index: position, count: days.count)
                         withAnimation(.snappy) { active = entry.id }
                         guard let moved = CalendarGridMath.shifted(start: entry.start, end: entry.end, days: dayChange, minutes: minuteChange,
                                                                     calendar: calendar) else { return }
@@ -1164,38 +1181,94 @@ struct CalendarTimeGrid: View {
             .accessibilityIdentifier("calendarResizeHandle")
     }
 
-    /// Platzhalter „Neuer Termin“: sofort sichtbar, senkrecht ziehbar (15-Minuten-Schritte), solange das Blatt offen ist.
-    private func placeholderBlock(_ placeholder: (start: Date, end: Date), width: CGFloat, compact: Bool) -> some View {
-        let span = CalendarGridMath.minutes(of: placeholder.start, placeholder.end, day: placeholder.start, calendar: calendar)
-        let length = max(30, span.end - span.start)
-        let shift = CalendarGridMath.snapped(points: Double(placeholderDelta), hourHeight: Double(hour))
-        let shown = calendar.date(byAdding: .minute, value: shift, to: placeholder.start) ?? placeholder.start
+    /// Aussehen des Entwurfs: Akzentfarbe, „Neuer Termin“ und die Zeit.
+    private func draftShape(_ range: (start: Date, end: Date), width: CGFloat, compact: Bool, live: Bool) -> some View {
+        let span = CalendarGridMath.minutes(of: range.start, range.end, day: range.start, calendar: calendar)
+        let length = max(15, span.end - span.start)
+        let height = CGFloat(CalendarGridMath.length(CalendarGridMath.points(minutes: Double(length), hourHeight: Double(hour)) - 1, minimum: 14))
+        let time = "\(CalendarPhone.clock(range.start, calendar: calendar)) bis \(CalendarPhone.clock(range.end, calendar: calendar))"
         return VStack(alignment: .leading, spacing: 0) {
-            Text("Neuer Termin").font(.system(size: compact ? 10 : 12, weight: .semibold)).lineLimit(compact ? 2 : 1)
-            Text(shown.formatted(date: .omitted, time: .shortened)).font(.system(size: compact ? 9 : 11).monospacedDigit()).lineLimit(1)
+            Text("Neuer Termin").font(.system(size: compact ? 10 : 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            if height > 26 {
+                ViewThatFits(in: .horizontal) {
+                    Text(time)
+                    Text(CalendarPhone.clock(range.start, calendar: calendar))
+                }
+                .font(.system(size: compact ? 9 : 11).monospacedDigit())
+                .lineLimit(1)
+            }
         }
         .foregroundStyle(Theme.onAccent)
         .padding(.horizontal, compact ? 3 : 5)
-        .padding(.vertical, 3)
-        .frame(width: max(0, width - 2), height: CGFloat(CalendarGridMath.length(CalendarGridMath.points(minutes: Double(length), hourHeight: Double(hour)) - 1)),
-               alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accentFill))
+        .padding(.vertical, 2)
+        .frame(width: max(0, width - 3), height: height, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accentFill.opacity(live ? 0.85 : 1)))
+        .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.surface, lineWidth: 1) }
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
-        .offset(x: 1, y: CGFloat(CalendarGridMath.points(minutes: Double(span.start + shift), hourHeight: Double(hour))))
-        .gesture(DragGesture(minimumDistance: 1)
-            .onChanged { placeholderDelta = $0.translation.height }
-            .onEnded { value in
-                let change = CalendarGridMath.snapped(points: Double(value.translation.height), hourHeight: Double(hour))
-                placeholderDelta = 0
-                if change != 0, let start = calendar.date(byAdding: .minute, value: change, to: placeholder.start),
-                   calendar.isDate(start, inSameDayAs: placeholder.start) {
-                    movePlaceholder(start)
-                }
-            })
+        .offset(x: 1.5, y: CGFloat(CalendarGridMath.points(minutes: Double(span.start), hourHeight: Double(hour))))
+    }
+
+    /// Entwurf eines neuen Termins: sofort sichtbar; Ziehen verschiebt ihn (auch auf andere Tage des Zeitraums), der Griff
+    /// unten ändert die Länge, beides in 15-Minuten-Schritten, solange das Blatt offen ist.
+    private func placeholderBlock(_ placeholder: (start: Date, end: Date), position: Int, days: [Date], column: CGFloat, compact: Bool) -> some View {
+        let minuteShift = CalendarGridMath.snapped(points: Double(draftDelta.height), hourHeight: Double(hour))
+        let dayShift = CalendarGridMath.dayShift(translation: Double(draftDelta.width), column: Double(column), index: position, count: days.count)
+        let resize = CalendarGridMath.snapped(points: Double(draftResize), hourHeight: Double(hour))
+        let moved = CalendarGridMath.shifted(start: placeholder.start, end: placeholder.end, days: dayShift, minutes: minuteShift, calendar: calendar)
+            ?? (placeholder.start, placeholder.end)
+        let end = CalendarGridMath.resizedEnd(start: moved.start, end: moved.end, minutes: resize) ?? moved.end
+        // Gezeichnet in der Spalte des ursprünglichen Tages, waagrecht um die Tage verschoben.
+        let shownStart = calendar.date(byAdding: .day, value: -dayShift, to: moved.start) ?? moved.start
+        let shownEnd = calendar.date(byAdding: .day, value: -dayShift, to: end) ?? end
+        let span = CalendarGridMath.minutes(of: shownStart, shownEnd, day: shownStart, calendar: calendar)
+        let bottom = CGFloat(CalendarGridMath.points(minutes: Double(span.end), hourHeight: Double(hour)))
+        return ZStack(alignment: .topLeading) {
+            draftShape((shownStart, shownEnd), width: column, compact: compact, live: false)
+                .gesture(DragGesture(minimumDistance: 1)
+                    .onChanged { draftDelta = $0.translation }
+                    .onEnded { value in
+                        let minutes = CalendarGridMath.snapped(points: Double(value.translation.height), hourHeight: Double(hour))
+                        let dayChange = CalendarGridMath.dayShift(translation: Double(value.translation.width), column: Double(column), index: position,
+                                                                  count: days.count)
+                        draftDelta = .zero
+                        guard let result = CalendarGridMath.shifted(start: placeholder.start, end: placeholder.end, days: dayChange, minutes: minutes,
+                                                                    calendar: calendar),
+                              calendar.isDate(result.start, inSameDayAs: calendar.date(byAdding: .day, value: dayChange, to: placeholder.start) ?? result.start)
+                        else { return }
+                        movePlaceholder(result.start, result.end)
+                    })
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("calendarPlaceholder")
+            Capsule()
+                .fill(Theme.surface)
+                .overlay { Capsule().strokeBorder(Theme.accentFill, lineWidth: 2) }
+                .frame(width: 26, height: 10)
+                .frame(width: 44, height: 24)
+                .contentShape(Rectangle())
+                .offset(x: max(0, column / 2 - 22), y: bottom - 12)
+                .gesture(DragGesture(minimumDistance: 1)
+                    .onChanged { draftResize = $0.translation.height }
+                    .onEnded { value in
+                        let change = CalendarGridMath.snapped(points: Double(value.translation.height), hourHeight: Double(hour))
+                        draftResize = 0
+                        if let newEnd = CalendarGridMath.resizedEnd(start: placeholder.start, end: placeholder.end, minutes: change) {
+                            movePlaceholder(placeholder.start, newEnd)
+                        }
+                    })
+                .accessibilityLabel("Länge des neuen Termins ändern")
+                .accessibilityIdentifier("calendarPlaceholderHandle")
+        }
+        .offset(x: CGFloat(dayShift) * column)
         .zIndex(300)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("calendarPlaceholder")
+        .accessibilityAction(named: "Eine Viertelstunde später") {
+            if let result = CalendarGridMath.shifted(start: placeholder.start, end: placeholder.end, days: 0, minutes: 15, calendar: calendar) {
+                movePlaceholder(result.start, result.end)
+            }
+        }
+        .accessibilityAction(named: "Eine Viertelstunde länger") {
+            if let newEnd = CalendarGridMath.resizedEnd(start: placeholder.start, end: placeholder.end, minutes: 15) { movePlaceholder(placeholder.start, newEnd) }
+        }
     }
 }
 
@@ -1221,8 +1294,8 @@ struct CalendarPager<Page: View>: View {
     }
 }
 
-/// Waagrechtes Wischen blättert: der Inhalt folgt dem Finger 1:1 und rastet auf den nächsten Zeitraum ein (oder zurück).
-/// Senkrechtes Scrollen bleibt davon unberührt.
+/// Waagrechtes Wischen blättert: der Inhalt folgt dem Finger 1:1 und rastet auf den nächsten Zeitraum ein (oder zurück,
+/// `CalendarGridMath.pageDirection`). Senkrechtes Scrollen bleibt davon unberührt.
 struct CalendarSwipePaging: ViewModifier {
     @Binding var offset: CGFloat
     let width: CGFloat
@@ -1242,9 +1315,8 @@ struct CalendarSwipePaging: ViewModifier {
                     let wasHorizontal = horizontal == true
                     horizontal = nil
                     guard wasHorizontal, width > 0 else { return }
-                    let moved = value.translation.width
-                    let predicted = value.predictedEndTranslation.width
-                    let direction = moved < -width * 0.2 || predicted < -width * 0.45 ? 1 : (moved > width * 0.2 || predicted > width * 0.45 ? -1 : 0)
+                    let direction = CalendarGridMath.pageDirection(translation: Double(value.translation.width),
+                                                                   predicted: Double(value.predictedEndTranslation.width), width: Double(width))
                     CalendarSwipePaging.settle(offset: $offset, width: width, direction: direction, onPage: onPage)
                 }
         )
@@ -1267,218 +1339,99 @@ struct CalendarSwipePaging: ViewModifier {
     }
 }
 
-/// Sammelkachel „+N“ für Termine, die nicht mehr lesbar nebeneinander passen.
-struct CalendarMoreBlock: View {
-    let count: Int
-    /// Farben der verdeckten Termine (höchstens vier als Punkte), damit die Kachel zeigt, was dahinter liegt.
-    var tints: [Color] = []
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Text("+\(count)")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(Theme.textPrimary)
-            VStack(spacing: 3) {
-                ForEach(Array(tints.prefix(4).enumerated()), id: \.offset) { _, tint in
-                    Circle().fill(tint).frame(width: 6, height: 6)
-                }
-            }
-        }
-        .padding(.horizontal, 2)
-        .padding(.top, 3)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .clipped()
-        .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.fillStrong) }
-        .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1) }
-        .contentShape(Rectangle())
-    }
-}
-
-/// Bricht nur an Wortgrenzen um, nie mitten im Wort. Passt ein einzelnes Wort nicht in die Breite, wird es leicht verkleinert
-/// und sonst mit „…“ gekürzt. Zeilen, die nicht mehr in die Höhe passen, entfallen; das nächste Wort zeigt dann, wenn Platz
-/// ist, seinen Anfang mit „…“.
-struct CalendarWordWrap: Layout {
-    var spacing: CGFloat = 3
-    /// Höchstens so hoch (Zeilen für den Titel); die Höhe richtet sich sonst nach dem Inhalt.
-    var maxHeight: CGFloat = .infinity
-
-    private struct Row {
-        var items: [(index: Int, width: CGFloat)] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func rows(maxWidth: CGFloat, maxHeight: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = []
-        var current = Row()
-        var used: CGFloat = 0
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            if !current.items.isEmpty, current.width + spacing + size.width > maxWidth {
-                if used + current.height + size.height > maxHeight + 0.5 {
-                    let rest = maxWidth - current.width - spacing
-                    if rest >= 18 {
-                        current.items.append((index, rest))
-                        current.width = maxWidth
-                    }
-                    rows.append(current)
-                    return rows
-                }
-                used += current.height
-                rows.append(current)
-                current = Row()
-            }
-            let width = min(size.width, maxWidth)
-            current.width = current.items.isEmpty ? width : current.width + spacing + width
-            current.items.append((index, width))
-            current.height = max(current.height, size.height)
-        }
-        if !current.items.isEmpty { rows.append(current) }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        let maxHeight = min(proposal.height ?? .infinity, self.maxHeight)
-        let found = rows(maxWidth: maxWidth, maxHeight: maxHeight, subviews: subviews)
-        let height = found.reduce(0) { $0 + $1.height }
-        return CGSize(width: proposal.width ?? (found.map(\.width).max() ?? 0), height: min(height, maxHeight))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let found = rows(maxWidth: bounds.width, maxHeight: min(bounds.height, maxHeight), subviews: subviews)
-        var placed = Set<Int>()
-        var y = bounds.minY
-        for row in found {
-            var x = bounds.minX
-            for item in row.items {
-                subviews[item.index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: item.width, height: row.height))
-                x += item.width + spacing
-                placed.insert(item.index)
-            }
-            y += row.height
-        }
-        for index in subviews.indices where !placed.contains(index) {
-            subviews[index].place(at: CGPoint(x: bounds.minX, y: bounds.maxY + 10000), proposal: ProposedViewSize(width: 0, height: 0))
-        }
-    }
-}
-
-/// Termin im Zeitraster: volle Kalenderfarbe, Titel fett oben links in Kontrastschrift. Kurze Termine als eine Zeile
-/// „Titel, 9:00“; längere mit Titel (Umbruch nur an Wortgrenzen), darunter „9:00 bis 10:30“ und, wenn Platz ist, der Ort.
-/// Unter 24 pt Breite nur die Farbe. Eingerückt darübergelegte Termine haben einen dünnen Rand in Hintergrundfarbe.
-/// Kompakt (Woche auf dem iPhone): kleinere Schrift, Wörter am Rand abgeschnitten statt mit „…“ zerstückelt, so viele
-/// Zeilen wie Platz ist (mindestens zwei, wenn die Höhe reicht), Uhrzeit nur bei genug Höhe.
-/// Der vollständige Text steht im Detail und für VoiceOver.
+/// Termin im Zeitraster: volle Kalenderfarbe, Titel fett oben links in Kontrastschrift, nur ganze Wörter in Zeilen
+/// (`CalendarTextFit`); passt kein Wort, nur die Farbe. Darunter, wenn Platz ist, „9:00 bis 10:30“ (nicht in der Woche am
+/// Telefon) und der Ort. Gestaffelt liegende Termine haben einen Rand in Hintergrundfarbe. Offene Einladungen und
+/// abgesagte Termine als Umriss. Der vollständige Text steht im Detail und für VoiceOver.
 struct CalendarEventBlock: View {
     let entry: CalendarEntry
     let day: Date
-    let minutes: Int
     let height: CGFloat
     let width: CGFloat
-    var cascaded = false
+    var stacked = false
     var compact = false
     /// Woche auf dem Handy: nur der Titel, die Uhrzeit steht im Detail.
     var showsTime = true
     let calendar: Calendar
-    @ScaledMetric(relativeTo: .caption) private var lineHeight: CGFloat = 15
     @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 12
-
-    private var start: String { entry.start.formatted(date: .omitted, time: .shortened) }
-
-    /// Breite des breitesten Worts in Punkten (halbfett).
-    private static func widestWord(_ words: [String], size: CGFloat) -> Double {
-        let font = UIFont.systemFont(ofSize: size, weight: .semibold)
-        return words.map { Double(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
-    }
 
     var body: some View {
         let declined = entry.occurrence?.myResponse == "declined"
         let invited = entry.occurrence?.myResponse == "needsAction"
-        let title = CalendarSelection.title(entry)
-        // Schmale Spalte: ohne führende Bauakten-Nummer, damit die Bezeichnung lesbar bleibt.
-        let shown = compact ? CalendarSelection.shortTitle(entry) : title
-        let words = shown.split(separator: " ").map(String.init)
-        // Ein Faktor für alle Wörter: das breiteste Wort passt möglichst ganz, die Schrift bleibt im Block einheitlich.
-        let baseSize = compact ? 10 : captionSize
-        let wordSize = baseSize * CGFloat(CalendarGridMath.fittedScale(widestWord: Self.widestWord(words, size: baseSize),
-                                                                       available: Double(width) - (compact || width < 50 ? 6 : 10)))
-        let line = compact ? CGFloat(12.5) : lineHeight
-        let rows = CalendarGridMath.textRows(height: Double(height), lineHeight: Double(line))
-        let lines = CalendarDayLayout.textLines(minutes: minutes)
-        let single = rows < 2 || (!compact && lines == 1)
-        let showTime = showsTime && !single && (compact ? rows >= 4 && width >= 40 : width >= 44)
-        let showSubtitle = !compact && showTime && lines >= 3 && entry.subtitle != nil && rows >= 4
-        let titleRows = max(1, rows - (showTime ? 1 : 0) - (showSubtitle ? 1 : 0))
-        Group {
-            if Double(width) < CalendarDayLayout.colorOnlyWidth {
-                Color.clear
-            } else if single, compact {
-                CalendarFittingText(text: shown, declined: declined)
-            } else if single {
-                (Text(title).fontWeight(.semibold) + Text(width < 70 || compact || !showsTime ? "" : ", \(start)"))
-                    .font(compact ? Font.system(size: 10) : Font.caption)
+        let radius: CGFloat = compact ? 4 : 6
+        AnyView(content(declined: declined))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([CalendarSelection.title(entry), CalendarGrid.timeText(entry, on: day, calendar: calendar), entry.subtitle]
+                .compactMap { $0 }.joined(separator: ", "))
+            .accessibilityAddTraits(.isButton)
+            .foregroundStyle(invited || declined ? entry.tint : entry.textOnTint)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(invited || declined ? Theme.surface : entry.tint.opacity(entry.isOverlay ? 0.85 : entry.pending ? 0.7 : 1))
+            }
+            .overlay {
+                if invited || declined {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(entry.tint, lineWidth: 1.5)
+                } else if stacked {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.surface, lineWidth: 1.5)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if entry.pending, width >= 60 {
+                    Image(systemName: "arrow.up.circle.fill").font(.caption2).foregroundStyle(entry.textOnTint).padding(2)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .contentShape(Rectangle())
+    }
+
+    private func content(declined: Bool) -> some View {
+        let size: CGFloat = compact ? 11 : min(captionSize, 16)
+        let horizontal: CGFloat = width < 50 ? 3 : 5
+        let vertical: CGFloat = compact ? 2 : 3
+        let line = ceil(size * 1.24)
+        let rows = CalendarGridMath.textRows(height: Double(height - 2 * vertical), lineHeight: Double(line), padding: 0)
+        let available = Double(width - 2 * horizontal) - 1
+        let start = CalendarPhone.clock(entry.start, calendar: calendar)
+        let measure = CalendarTextMeasure.measure(size: size, weight: .semibold)
+        let title = compact ? CalendarSelection.shortTitle(entry) : CalendarSelection.title(entry)
+        // Kurz (eine Zeile): Titel, im breiten Raster mit Beginn dahinter.
+        let inlineTime = rows < 2 && showsTime && !compact && width >= 110
+        let timeRows = showsTime && rows >= 2 && width >= 44 ? 1 : 0
+        let subtitleRows = !compact && entry.subtitle?.isEmpty == false && rows >= timeRows + 3 ? 1 : 0
+        let titleRows = max(1, rows - timeRows - subtitleRows)
+        let titleFit = Double(width) < CalendarDayLayout.colorOnlyWidth ? CalendarTextFit.Result.colorOnly
+            : CalendarTextFit.fit(title, available: available - (inlineTime ? measure(" " + start) + 4 : 0), maxLines: titleRows, measure: measure)
+        let subtitleFit = subtitleRows > 0
+            ? CalendarTextFit.fit(entry.subtitle ?? "", available: available, maxLines: 1,
+                                  measure: CalendarTextMeasure.measure(size: size - 1, weight: .regular)) : .colorOnly
+        return VStack(alignment: .leading, spacing: 0) {
+            if case let .lines(lines, scale) = titleFit {
+                if inlineTime {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        CalendarFittedLines(lines: lines, size: size * CGFloat(scale), declined: declined)
+                        Text(start).font(.system(size: size - 1).monospacedDigit()).lineLimit(1).opacity(0.9)
+                    }
+                } else {
+                    CalendarFittedLines(lines: lines, size: size * CGFloat(scale), declined: declined)
+                }
+                if timeRows > 0 {
+                    ViewThatFits(in: .horizontal) {
+                        Text(CalendarGrid.timeText(entry, on: day, calendar: calendar))
+                        Text(start)
+                    }
+                    .font(.system(size: size - 1).monospacedDigit())
                     .lineLimit(1)
-                    .truncationMode(.tail)
-                    .strikethrough(declined)
-                    .fixedSize(horizontal: compact, vertical: false)
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    .clipped()
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Nur so hoch wie der Titel: die Uhrzeit steht direkt darunter, nicht am Ende eines langen Blocks.
-                    CalendarWordWrap(spacing: compact ? 2 : 3, maxHeight: CGFloat(titleRows) * line) {
-                        ForEach(Array(words.enumerated()), id: \.offset) { _, word in
-                            // Eine Schriftgröße für alle Wörter des Blocks; ein zu langes Wort endet am Rand statt „E…“,
-                            // der Wortanfang bleibt lesbar.
-                            Text(word)
-                                .font(.system(size: wordSize, weight: .semibold))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .strikethrough(declined)
-                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                                .clipped()
-                        }
-                    }
-                    if showTime {
-                        Text(compact ? start : CalendarGrid.timeText(entry, on: day, calendar: calendar))
-                            .font(compact ? Font.system(size: 9).monospacedDigit() : Font.caption2.monospacedDigit())
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .opacity(0.9)
-                    }
-                    if showSubtitle, let subtitle = entry.subtitle {
-                        Text(subtitle).font(.caption2).lineLimit(1).truncationMode(.tail).opacity(0.9)
-                    }
+                    .opacity(0.9)
+                }
+                if case let .lines(subtitle, _) = subtitleFit {
+                    Text(subtitle.joined(separator: " ")).font(.system(size: size - 1)).lineLimit(1).opacity(0.9)
                 }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([title, CalendarGrid.timeText(entry, on: day, calendar: calendar), entry.subtitle].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityAddTraits(.isButton)
-        .foregroundStyle(invited || declined ? entry.tint : entry.textOnTint)
-        .padding(.horizontal, compact || width < 50 ? 3 : 5)
-        .padding(.vertical, compact ? 1.5 : 2)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: compact ? 4 : 6, style: .continuous)
-                .fill(invited || declined ? Theme.surface : entry.tint.opacity(entry.isOverlay ? 0.85 : 1))
-        }
-        .overlay {
-            if invited || declined {
-                RoundedRectangle(cornerRadius: compact ? 4 : 6, style: .continuous).strokeBorder(entry.tint, lineWidth: 1.5)
-            } else if cascaded {
-                RoundedRectangle(cornerRadius: compact ? 4 : 6, style: .continuous).strokeBorder(Theme.surface, lineWidth: 1)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if entry.pending, !compact {
-                Image(systemName: "arrow.up.circle.fill").font(.caption2).foregroundStyle(entry.textOnTint).padding(2)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: compact ? 4 : 6, style: .continuous))
-        .contentShape(Rectangle())
+        .padding(.horizontal, horizontal)
+        .padding(.vertical, vertical)
     }
 }
+

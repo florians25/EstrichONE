@@ -948,8 +948,8 @@ abstract class ScreenshotBase(private val device: String, private val appearance
     @Test
     fun dispositionFreigabe() = main("dispo-freigabe", Tab.More, listOf(Route.Dispatch(scene = "freigabe")))
 
-    // Kalender: Telefon startet in der Liste (heute oben, Uhrzeit links, leere Tage zusammengefasst), Tablet in der
-    // Woche mit Seitenleiste (kleiner Monat, Kalender); Monat mit Markierungen und Tagesliste darunter, Kalenderauswahl, Termin mit
+    // Kalender: Telefon startet im Terminplan (Datum links, Karten in Kalenderfarbe, leere Tage zusammengefasst), Tablet in der
+    // Woche mit Seitenleiste (kleiner Monat, Kalender); Monat mit Titeln je Tag und Tagesliste darunter, Kalenderauswahl, Termin mit
     // Einladung, kurzes Anlegen; dazu Tag und 3 Tage mit überlappenden Terminen, aufgeklappte Monatsübersicht, Menü und Suche.
 
     @Test

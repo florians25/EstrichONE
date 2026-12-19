@@ -41,16 +41,17 @@ struct CalendarAgendaFeedTests {
             case let .month(month): "M\(berlin.component(.month, from: month))"
             case let .day(day, items): "D\(berlin.component(.day, from: day)):\(items.map(\.id).joined(separator: "+"))"
             case let .gap(from, to): "G\(berlin.component(.day, from: from))-\(berlin.component(.day, from: to))"
+            case let .week(from, to): "W\(berlin.component(.day, from: from))-\(berlin.component(.day, from: to))"
             }
         }
         #expect(kinds == [
-            "M12", "G14-14", "D15:ganztägig+heute früh", "G16-17", "D18:Freitag", "G19-30", "D31:über Neujahr",
-            "M1", "D1:über Neujahr", "G2-4",
+            "M12", "W14-20", "G14-14", "D15:ganztägig+heute früh", "G16-17", "D18:Freitag", "G19-20", "W21-27", "G21-27",
+            "W28-31", "G28-30", "D31:über Neujahr", "M1", "W1-3", "D1:über Neujahr", "G2-3", "W4-4", "G4-4",
         ])
         // Heute ohne Termine bleibt sichtbar (leerer Tag), sonst fallen leere Tage in die Lücke.
         let empty = CalendarAgendaFeed.rows([], from: date("2026-12-14T00:00:00"), to: date("2026-12-20T00:00:00"), today: date("2026-12-15T09:00:00"), calendar: berlin)
-        #expect(empty.count == 4)
-        if case let .day(day, items) = empty[2] {
+        #expect(empty.count == 5)
+        if case let .day(day, items) = empty[3] {
             #expect(berlin.component(.day, from: day) == 15)
             #expect(items.isEmpty)
         } else {
@@ -60,6 +61,8 @@ struct CalendarAgendaFeedTests {
         #expect(Set(rows.map(\.id)).count == rows.count)
         #expect(CalendarAgendaFeed.gapText(from: date("2026-12-16T00:00:00"), to: date("2026-12-18T00:00:00"), calendar: berlin).hasPrefix("Keine Termine bis 18."))
         #expect(CalendarAgendaFeed.gapText(from: date("2026-12-16T00:00:00"), to: date("2026-12-16T00:00:00"), calendar: berlin).hasPrefix("Keine Termine am 16."))
+        #expect(CalendarAgendaFeed.weekText(from: date("2026-12-14T00:00:00"), to: date("2026-12-20T00:00:00"), calendar: berlin) == "14. bis 20. Dezember")
+        #expect(CalendarAgendaFeed.weekText(from: date("2026-12-31T00:00:00"), to: date("2026-12-31T00:00:00"), calendar: berlin) == "31. Dezember")
     }
 
     @Test("Übersicht: Hunderte Termine bleiben schnell und stehen an jedem berührten Tag")

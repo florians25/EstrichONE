@@ -50,6 +50,8 @@ struct CalendarView: View {
     @SwiftUI.AppStorage("calendar.sidebar") private var sidebarOn = true
     /// Stundenhöhe im Zeitraster (mit zwei Fingern änderbar, bleibt erhalten).
     @SwiftUI.AppStorage("calendar.hourHeight") private var hourHeight = 56.0
+    /// Ganztägige Leiste im Zeitraster aufgeklappt (bleibt erhalten).
+    @SwiftUI.AppStorage("calendar.allDayExpanded") private var allDayExpanded = false
     /// Verschiebung beim Wischen (Zeitraster und Monat folgen dem Finger).
     @State private var pagerOffset: CGFloat = 0
     /// Rückgängig nach dem Verschieben eines Termins.
@@ -66,6 +68,8 @@ struct CalendarView: View {
     /// Zusammengeführter Stand aller geladenen Monate und daraus die sichtbaren Einträge (abseits des Hauptthreads berechnet).
     @State private var snapshot: CalendarAgenda.Snapshot?
     @State private var entries: [CalendarEntry] = []
+    /// Einträge je Tag (Monat und Raster lesen nur die sichtbaren Tage).
+    @State private var dayIndex = CalendarDayIndex([], calendar: CalendarGrid.calendar)
     @State private var markedDays: Set<Date> = []
     /// Monate der Terminübersicht (zusammenhängend) und ihre Zeilen.
     @State private var agendaPages: ClosedRange<Date>?
@@ -496,12 +500,12 @@ struct CalendarView: View {
             case .month:
                 monthView
             case .day, .threeDays, .week:
-                CalendarTimeGrid(days: visibleDays, step: mode == .week ? 7 : visibleDays.count, entries: entries, snapshot: snapshot,
-                                 calendar: calendar, hourHeight: $hourHeight, pagerOffset: $pagerOffset, placeholder: placeholder,
-                                 canMove: canMove) { entry in
+                CalendarTimeGrid(days: visibleDays, step: mode == .week ? 7 : visibleDays.count, index: dayIndex, snapshot: snapshot,
+                                 calendar: calendar, hourHeight: $hourHeight, pagerOffset: $pagerOffset, allDayExpanded: $allDayExpanded,
+                                 placeholder: placeholder, canMove: canMove) { entry in
                     open(entry)
-                } create: { start in
-                    newEvent(at: start)
+                } create: { start, end in
+                    newEvent(at: start, end: end)
                 } openDay: { day in
                     focus = day
                     setMode(.day)
@@ -511,11 +515,10 @@ struct CalendarView: View {
                     commitMove(direction)
                 } move: { entry, start, end in
                     moveEntry(entry, start: start, end: end)
-                } movePlaceholder: { start in
+                } movePlaceholder: { start, end in
                     guard var draft = quickDraft else { return }
-                    let duration = draft.end.timeIntervalSince(draft.start)
                     draft.start = start
-                    draft.end = start.addingTimeInterval(duration)
+                    draft.end = max(end, start.addingTimeInterval(15 * 60))
                     quickDraft = draft
                 }
             }
@@ -558,42 +561,47 @@ struct CalendarView: View {
         return occurrence.canEdit && !entry.isBanner(calendar: calendar) && !entry.pending
     }
 
-    /// Monat: Raster (folgt beim Wischen dem Finger), darunter die Termine des gewählten Tages. Am Telefon zeigt das Raster je
-    /// Tag farbige Balken (höchstens zwei, dann „+n“), auf dem iPad die Termine als Chips.
+    /// Monat: Raster mit Terminzeilen (folgt beim Wischen dem Finger), darunter die Termine des gewählten Tages. Am Telefon
+    /// wählt ein Tippen den Tag, ein zweites Tippen öffnet ihn; auf dem iPad öffnet ein Tippen auf einen Termin diesen.
     private var monthView: some View {
         GeometryReader { geometry in
             let compact = sizeClass != .regular
-            let marksHeight = CalendarMonthMarks.headerHeight + 6 * CalendarMonthMarks.rowHeight
             VStack(spacing: 0) {
                 CalendarPager(offset: pagerOffset, width: geometry.size.width) { offset in
                     let month = CalendarPaging.shift(focus, by: offset, calendar: calendar)
-                    if compact {
-                        CalendarMonthMarks(month: month, entries: entries, calendar: calendar,
-                                           selectedDay: offset == 0 ? selectedDay : nil) { day in
-                            withAnimation(.snappy) { selectedDay = day }
-                        }
-                    } else {
-                        CalendarMonthGrid(month: month, entries: entries, snapshot: snapshot, calendar: calendar,
-                                          selectedDay: offset == 0 ? selectedDay : nil) { entry in
-                            open(entry)
-                        } openDay: { day in
-                            withAnimation(.snappy) { selectedDay = day }
-                        }
+                    CalendarMonthGrid(month: month, index: dayIndex, snapshot: snapshot, calendar: calendar,
+                                      selectedDay: offset == 0 ? selectedDay : nil, compact: compact) { entry in
+                        open(entry)
+                    } pickDay: { day in
+                        pickMonthDay(day)
                     }
                 }
                 .modifier(CalendarSwipePaging(offset: $pagerOffset, width: geometry.size.width) { direction in commitMove(direction) })
-                .frame(height: compact ? min(marksHeight, max(240, geometry.size.height * 0.62)) : max(300, geometry.size.height * 0.72))
+                .frame(height: compact ? max(300, geometry.size.height * 0.6) : max(300, geometry.size.height * 0.72))
                 .clipped()
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 Divider()
-                CalendarDayAgenda(day: selectedDay, entries: CalendarPhone.dayList(entries, day: selectedDay, calendar: calendar),
-                                  snapshot: snapshot, calendar: calendar) { entry in
+                CalendarDayAgenda(day: selectedDay, entries: dayIndex.entries(on: selectedDay), snapshot: snapshot, calendar: calendar) { entry in
                     open(entry)
                 } openDay: {
                     focus = selectedDay
                     setMode(.day)
                 }
             }
+        }
+    }
+
+    /// Tag im Monat angetippt: wählen (Termine darunter); ist er schon gewählt, öffnet er sich in der Tagesansicht. Ein Tag
+    /// des Nachbarmonats blättert dorthin.
+    private func pickMonthDay(_ day: Date) {
+        let start = calendar.startOfDay(for: day)
+        if calendar.isDate(start, inSameDayAs: selectedDay) {
+            focus = start
+            setMode(.day)
+            return
+        }
+        withAnimation(.snappy) {
+            selectedDay = start
+            if !calendar.isDate(start, equalTo: focus, toGranularity: .month) { focus = start }
         }
     }
 
@@ -796,11 +804,12 @@ struct CalendarView: View {
             list = CalendarEntry.unique(list)
             let rows = span.map { CalendarAgendaFeed.rows(list, from: $0.from, to: $0.to, today: today, calendar: calendar) } ?? []
             let marked = Set(list.map { calendar.startOfDay(for: $0.start) })
-            return CalendarBuild(snapshot: merged, entries: list, rows: rows, marked: marked)
+            return CalendarBuild(snapshot: merged, entries: list, index: CalendarDayIndex(list, calendar: calendar), rows: rows, marked: marked)
         }.value
         guard generation == rebuildGeneration else { return }
         snapshot = result.snapshot
         entries = result.entries
+        dayIndex = result.index
         feedRows = result.rows
         markedDays = result.marked
         // Screenshots: Zustand herstellen, sobald der erste Stand da ist (auch aus dem Speicher), nicht erst nach dem Laden.
@@ -837,11 +846,12 @@ struct CalendarView: View {
         await sync()
     }
 
-    /// Neuer Termin: kurzes Blatt mit Titel, Zeit und Kalender; „Weitere Optionen“ öffnet das volle Formular.
-    private func newEvent(at start: Date?) {
+    /// Neuer Termin: Entwurf im Raster und kurzes Blatt mit Titel, Zeit und Kalender; „Weitere Optionen“ öffnet das volle
+    /// Formular. Ohne Ende eine Stunde.
+    private func newEvent(at start: Date?, end chosenEnd: Date? = nil) {
         guard let calendarId = snapshot?.writableCalendars.first?.id else { return }
         let begin = start ?? CalendarGrid.nextSlot(on: mode == .month ? selectedDay : focus, calendar: calendar)
-        let end = calendar.date(byAdding: .hour, value: 1, to: begin) ?? begin
+        let end = chosenEnd.flatMap { $0 > begin ? $0 : nil } ?? calendar.date(byAdding: .hour, value: 1, to: begin) ?? begin
         // Blatt schon offen: anderes Feld angetippt, Platzhalter springt dorthin (Eingaben bleiben).
         if var draft = quickDraft {
             draft.start = begin
@@ -862,7 +872,10 @@ struct CalendarView: View {
         let original = entry
         let moved = CalendarEntry(id: entry.id, title: entry.title, subtitle: entry.subtitle, start: start, end: end, allDay: entry.allDay,
                                   color: entry.color, source: entry.source)
-        if let index = entries.firstIndex(where: { $0.id == entry.id }) { entries[index] = moved }
+        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[index] = moved
+            dayIndex = CalendarDayIndex(entries, calendar: calendar)
+        }
         Task {
             var detail = await agenda.detail(occurrence.eventId, using: model.active?.client)
             if detail == nil, pendingIds.contains(occurrence.eventId) { detail = CalendarEventDetail(occurrence: occurrence) }
@@ -895,7 +908,10 @@ struct CalendarView: View {
 
     private func rollback(_ entry: CalendarEntry) {
         if let index = entries.firstIndex(where: { $0.id == entry.id }) {
-            withAnimation(.snappy) { entries[index] = entry }
+            withAnimation(.snappy) {
+                entries[index] = entry
+                dayIndex = CalendarDayIndex(entries, calendar: calendar)
+            }
         }
     }
 
@@ -1037,6 +1053,7 @@ struct CalendarView: View {
 private struct CalendarBuild: Sendable {
     var snapshot: CalendarAgenda.Snapshot?
     var entries: [CalendarEntry] = []
+    var index = CalendarDayIndex([], calendar: CalendarGrid.calendar)
     var rows: [CalendarAgendaFeed.Row] = []
     var marked: Set<Date> = []
 }

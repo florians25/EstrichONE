@@ -155,8 +155,8 @@ struct CalendarDayAgenda: View {
                         .accessibilityIdentifier("calendarOpenDay")
                 }
                 .padding(.bottom, Space.xs)
-                CalendarAgendaDayCard(day: day, entries: CalendarDayLayout.sortedForDay(entries), privateCalendars: privateCalendars,
-                                      calendar: calendar, select: select, emptyText: "Keine Termine")
+                CalendarScheduleCards(day: day, entries: CalendarDayLayout.sortedForDay(entries), privateCalendars: privateCalendars,
+                                      calendar: calendar, emptyText: "Keine Termine", select: select)
             }
             .padding(.horizontal, Space.l)
             .padding(.top, Space.m)

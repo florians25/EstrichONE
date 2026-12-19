@@ -152,22 +152,33 @@ Einsatz (Kapitel 10).
 
 ## Kalender auf dem Handy
 
-![Kalender als Liste](bilder/iphone-kalender-liste.jpg "Liste: Tage als Überschrift, links die Uhrzeit, rechts Titel und Ort"){rechts}
+![Terminplan](bilder/iphone-kalender-liste.jpg "Terminplan: links Wochentag und Tageszahl, rechts die Termine als farbige Karten"){rechts}
 
-Auf iPhone und Android ist der Kalender für eine Hand gebaut; beide Apps verhalten sich gleich.
+Auf iPhone und Android ist der Kalender für eine Hand gebaut; beide Apps verhalten sich gleich. Er öffnet sofort mit dem
+zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünner Balken oben).
 
 - **Kopfzeile.** Links steht der Monat; ein Tippen klappt die Monatsübersicht auf. Rechts stehen **Suche**, **Heute**
   (das Symbol zeigt den heutigen Tag) und das Menü **Ansicht** mit **Liste**, **Tag**, **3 Tage**, **Woche** und
   **Monat**. Darunter steht **Kalender auswählen**: ein Blatt mit allen Kalendern und ihren Farben, ein Tippen blendet
-  einen Kalender ein oder aus.
-- **Liste** ist die Vorgabe auf dem Handy: je Tag eine Karte, heute zuerst. Jede Zeile zeigt links Beginn und Ende
-  (ganztägig bzw. **ab** und **bis** bei mehrtägigen Terminen), daneben den Farbstreifen des Kalenders, den Titel und
-  darunter Ort oder Bauvorhaben. Die zuletzt gewählte Ansicht bleibt beim nächsten Öffnen erhalten.
-- **Tag**, **3 Tage** und **Woche** zeigen das Zeitraster. Gleichzeitige Termine stehen nebeneinander; in der Woche
-  stehen nur Kurztitel ohne Uhrzeit, die Uhrzeit zeigt der Termin selbst. Ein Tippen in eine freie Zeit legt dort
-  einen Termin an.
-- **Monat** zeigt je Tag bis zu zwei farbige Striche und bei mehr Terminen **+1**, **+2** usw. Ein Tippen auf einen
-  Tag zeigt dessen Termine direkt unter dem Monat.
+  einen Kalender ein oder aus. Die zuletzt gewählte Ansicht bleibt beim nächsten Öffnen erhalten.
+- **Liste (Terminplan)** ist die Vorgabe auf dem Handy: links Wochentag und Tageszahl (heute im gefüllten Kreis),
+  rechts jeder Termin als Karte in der Farbe seines Kalenders mit Titel, darunter Zeit und Ort. Über jeder Woche steht
+  ihr Zeitraum, über jedem Monat sein Name; Tage ohne Termine sind zu einer Zeile zusammengefasst. Die Liste lässt sich
+  in beide Richtungen endlos scrollen.
+- **Tag**, **3 Tage** und **Woche** zeigen das Zeitraster mit einer roten Linie für jetzt. Gleichzeitige Termine stehen
+  in Spalten nebeneinander; wird es dafür zu eng, liegen sie leicht versetzt übereinander, jeder bleibt antippbar.
+  Titel werden nur an Wortgrenzen umbrochen, nie mitten im Wort; passt kein Wort, zeigt der Termin nur seine Farbe.
+  In der Woche auf dem Handy steht keine Uhrzeit im Termin. Mit zwei Fingern ändern Sie die Stundenhöhe, sie bleibt
+  gespeichert. Ganztägige Einträge stehen oben in einer Leiste; bei vielen Einträgen klappt der Pfeil links sie auf.
+- **Anlegen im Raster.** Ein Tippen in freie Zeit setzt einen Entwurf auf die Viertelstunde; langes Drücken und Ziehen
+  zeichnet ihn gleich in der gewünschten Länge. Den Entwurf verschieben Sie mit dem Finger (auch auf einen anderen Tag),
+  der Griff unten ändert die Länge, jeweils in 15-Minuten-Schritten mit spürbarer Rückmeldung. Darunter erscheint das
+  kurze Anlegen mit Titel, Zeit und Kalender.
+- **Verschieben.** Langes Drücken auf einen Termin hebt ihn an; ziehen Sie ihn auf eine andere Zeit oder in der Woche
+  auf einen anderen Tag. Danach ändert der Griff unten die Dauer. **Rückgängig** steht einige Sekunden unten bereit.
+- **Monat** zeigt so viele Wochen, wie der Monat braucht, und je Tag die Termine als kleine farbige Zeilen mit Titel,
+  bei mehr Terminen **+1**, **+2** usw. Ein Tippen wählt den Tag und zeigt seine Termine unter dem Monat, ein zweites
+  Tippen öffnet den Tag.
 - **Wischen** nach links oder rechts blättert in jeder Ansicht zum nächsten bzw. vorigen Zeitraum.
 - **+** unten rechts legt einen Termin an: Titel, ganztägig, Beginn und Ende, Kalender, **Ort** und auf Wunsch
   **Bauakte verknüpfen** (dann steht der Termin auch in der Bauakte, der Ort wird aus der Baustelle übernommen).
@@ -175,7 +186,9 @@ Auf iPhone und Android ist der Kalender für eine Hand gebaut; beide Apps verhal
 - Ein Tippen auf einen Termin öffnet ihn als Blatt mit Zeit, Ort mit **Route**, Bauakte, Teilnehmern, Notiz und
   Anhängen; von dort bearbeiten oder löschen Sie ihn.
 
-![Monat](bilder/iphone-kalender-monat.jpg "Monat: farbige Striche je Tag, darunter die Termine des gewählten Tages")
+![Woche](bilder/iphone-kalender-woche.jpg "Woche: Titel nur an Wortgrenzen, gleichzeitige Termine in Spalten")
+![Monat](bilder/iphone-kalender-monat.jpg "Monat: Titel je Tag, darunter die Termine des gewählten Tages")
+![Entwurf](bilder/iphone-kalender-platzhalter.jpg "Neuer Termin: Entwurf im Raster, darunter das kurze Anlegen")
 ![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit, Ort mit Route, Bauakte, Teilnehmer und Notiz")
 
 ## Kalender: Einsatz planen und verschieben

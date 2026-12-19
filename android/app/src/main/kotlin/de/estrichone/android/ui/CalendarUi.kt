@@ -150,6 +150,7 @@ import de.estrichone.core.CalendarAgenda
 import de.estrichone.core.CalendarDayLayout
 import de.estrichone.core.CalendarGridMath
 import de.estrichone.core.CalendarSelection
+import de.estrichone.core.CalendarTextFit
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import de.estrichone.core.uniqueEntries
@@ -253,74 +254,70 @@ internal fun CalendarNowLine() {
 }
 
 /**
- * Termine eines Tages als Karte mit Zeilen (Liste und Tagesliste unter dem Monat), wie `CalendarAgendaDayCard` auf iOS: links
- * die Uhrzeit, daneben ein Farbbalken, Titel und Ort bzw. Bauvorhaben. Heute steht die Linie für die Uhrzeit zwischen den Zeilen.
+ * Karten eines Tages (Terminplan und Tagesliste unter dem Monat), wie `CalendarScheduleCards` auf iOS: je Termin eine Karte
+ * in voller Kalenderfarbe. Heute steht die Linie für die aktuelle Uhrzeit zwischen den Karten; ohne Termine ein ruhiger Hinweis.
  */
 @Composable
-internal fun CalendarAgendaDayCard(day: LocalDate, entries: List<CalendarEntry>, today: LocalDate, privateCalendars: Set<String>,
-                                   emptyText: String = "Heute keine Termine", onOpen: (CalendarEntry) -> Unit) {
+internal fun CalendarScheduleCards(day: LocalDate, entries: List<CalendarEntry>, today: LocalDate, privateCalendars: Set<String>,
+                                   emptyText: String = "Keine Termine", onOpen: (CalendarEntry) -> Unit) {
+    // Doppelte Kennungen würden die Liste durcheinanderbringen.
     val list = entries.uniqueEntries()
-    val now = Live.clock()
-    val nowIndex = if (day == today) list.indexOfFirst { !it.inHeader && it.start.toLocalTime().isAfter(now) }.let { if (it < 0) list.size else it } else -1
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tones.card)) {
+    val now = day.atTime(Live.clock())
+    val nowIndex = if (day == today) list.indexOfFirst { !it.inHeader && it.start.isAfter(now) }.let { if (it < 0) list.size else it } else -1
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (list.isEmpty()) {
             Text(emptyText, style = MaterialTheme.typography.bodyMedium, color = tones.textTertiary,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.m))
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(tones.card).padding(horizontal = Space.m, vertical = 12.dp))
         }
         list.forEachIndexed { index, entry ->
-            if (index == nowIndex) Box(Modifier.padding(horizontal = Space.s)) { CalendarNowLine() }
-            else if (index > 0) HorizontalDivider(Modifier.padding(start = Space.m), thickness = 0.5.dp, color = tones.separator)
-            CalendarAgendaRow(entry, day, isPrivate = entry.occurrence?.calendarId?.lowercase() in privateCalendars) { onOpen(entry) }
+            if (index == nowIndex) CalendarNowLine()
+            CalendarScheduleCard(entry, day, isPrivate = entry.occurrence?.calendarId?.lowercase() in privateCalendars) { onOpen(entry) }
         }
-        if (nowIndex == list.size && list.isNotEmpty()) Box(Modifier.padding(horizontal = Space.s, vertical = Space.xs)) { CalendarNowLine() }
+        if (nowIndex == list.size && list.isNotEmpty()) CalendarNowLine()
     }
 }
 
-/** Zeile der Liste: Uhrzeit links (`CalendarPhone.timeColumn`), Farbbalken, Titel, Ort bzw. Bauvorhaben, Einladung, Übertragung. */
+/**
+ * Karte eines Termins im Terminplan: volle Kalenderfarbe, Titel (bis zwei Zeilen), darunter Zeit und Ort. Offene
+ * Einladungen und abgesagte Termine als Umriss in Kalenderfarbe (abgesagt durchgestrichen), noch nicht übertragene blasser
+ * mit Hinweis. Einsätze und Abwesenheiten mit Symbol.
+ */
 @Composable
-internal fun CalendarAgendaRow(entry: CalendarEntry, day: LocalDate, isPrivate: Boolean = false, onClick: () -> Unit) {
+internal fun CalendarScheduleCard(entry: CalendarEntry, day: LocalDate, isPrivate: Boolean = false, onClick: () -> Unit) {
     val tint = entry.tint()
     val invited = entry.occurrence?.myResponse == "needsAction"
     val declined = entry.occurrence?.myResponse == "declined"
-    val (primary, secondary) = CalendarPhone.timeColumn(entry, day)
-    // Sehr große Schrift: die Uhrzeit steht über dem Titel, damit der Titel die volle Breite behält (wie auf dem iPhone).
-    val fontScale = LocalDensity.current.fontScale
-    val stacked = fontScale >= 1.5f
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).height(IntrinsicSize.Min).clickable(onClick = onClick)
-        .padding(horizontal = Space.m, vertical = 10.dp).semantics(mergeDescendants = true) {}.testTag("calendarAgendaRow")) {
-        if (!stacked) {
-            Column(Modifier.width((56 * fontScale.coerceAtMost(1.3f)).dp)) {
-                // „ganztägig“, „ab 07:00“: kleiner, damit es ungekürzt in die Zeitspalte passt.
-                Text(primary, style = if (primary.first().isDigit()) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-                secondary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 1) }
-            }
-            Spacer(Modifier.width(Space.s))
-        }
-        Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(if (entry.pending) tint.copy(alpha = 0.5f) else tint))
-        Spacer(Modifier.width(Space.s))
+    val outlined = invited || declined
+    val primary = if (outlined) (if (declined) tones.textTertiary else MaterialTheme.colorScheme.onSurface) else entry.textOnTint()
+    val secondary = if (outlined) tones.textSecondary else entry.textOnTint().copy(alpha = 0.88f)
+    val large = LocalDensity.current.fontScale >= 1.5f
+    val shape = RoundedCornerShape(10.dp)
+    val (first, second) = CalendarPhone.timeColumn(entry, day)
+    val detail = (second?.let { "$first bis $it" } ?: first).replaceFirstChar { it.uppercase() } +
+        (entry.subtitle?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: "")
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape)
+        .background(if (outlined) tones.card else tint.copy(alpha = if (entry.pending) 0.6f else 1f))
+        .then(if (outlined) Modifier.border(1.5.dp, tint, shape) else Modifier)
+        .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp)
+        .semantics(mergeDescendants = true) {}.testTag("calendarAgendaRow"), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (stacked) {
-                Text(listOfNotNull(primary, secondary).joinToString(" bis "), style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
-            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (entry.isOverlay) {
                     Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.PersonOff,
-                        if (entry.overlay?.layer == "planning") "Einsatz" else "Abwesenheit", tint = tint, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(Space.xs))
+                        if (entry.overlay?.layer == "planning") "Einsatz" else "Abwesenheit", tint = primary, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(5.dp))
                 }
-                Text(CalendarSelection.title(entry), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
-                    color = if (declined) tones.textTertiary else MaterialTheme.colorScheme.onSurface, maxLines = if (stacked) 4 else 2, overflow = TextOverflow.Ellipsis,
-                    textDecoration = if (declined) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
-                if (isPrivate) Icon(Icons.Filled.Lock, "Privat", tint = tones.textSecondary, modifier = Modifier.size(14.dp))
+                Text(CalendarSelection.title(entry), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = primary,
+                    maxLines = if (large) 4 else 2, overflow = TextOverflow.Ellipsis, textDecoration = if (declined) TextDecoration.LineThrough else null)
             }
-            entry.subtitle?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = if (stacked) 2 else 1, overflow = TextOverflow.Ellipsis)
-            }
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = secondary, maxLines = if (large) 3 else 1, overflow = TextOverflow.Ellipsis)
             if (invited) Text("Einladung offen", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tones.warning)
             else if (declined) Text("Abgesagt", style = MaterialTheme.typography.labelMedium, color = tones.textTertiary)
-            if (entry.pending) Text("wird übertragen", style = MaterialTheme.typography.labelMedium, color = tones.textSecondary)
+            if (entry.pending) Text("wird übertragen", style = MaterialTheme.typography.labelMedium, color = secondary)
+        }
+        if (isPrivate) {
+            Spacer(Modifier.width(Space.xs))
+            Icon(Icons.Filled.Lock, "Privat", tint = secondary, modifier = Modifier.size(14.dp))
         }
     }
 }
@@ -361,135 +358,108 @@ internal fun CalendarEntryRow(entry: CalendarEntry, day: LocalDate, modifier: Mo
 
 // Tag, 3 Tage, Woche
 
-/**
- * Bricht nur an Wortgrenzen um, nie mitten im Wort: jedes Wort ist ein eigener, nicht umbrechender Text. Passt ein Wort
- * allein nicht in die Breite, endet es mit „…“. Zeilen, die nicht in [maxLines] passen, entfallen; das nächste Wort zeigt
- * dann, wenn Platz ist, seinen Anfang mit „…“.
- */
+/** Misst Text in dp für `CalendarTextFit`, in derselben Schrift wie in den Kacheln. */
 @Composable
-private fun CalendarWordWrap(words: List<String>, maxLines: Int, color: Color, decoration: TextDecoration?, fontSize: TextUnit = 12.sp) {
-    Layout(content = {
-        // Einheitliche Größe im Block (siehe CalendarBlock), danach am Rand abschneiden statt „…“.
-        words.forEach {
-            Text(it, color = color, fontSize = fontSize, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+internal fun rememberCalendarMeasure(fontSize: TextUnit, weight: FontWeight = FontWeight.SemiBold): (String) -> Float {
+    val measurer = rememberTextMeasurer(cacheSize = 64)
+    val density = LocalDensity.current
+    return remember(measurer, density, fontSize, weight) {
+        val style = TextStyle(fontSize = fontSize, fontWeight = weight)
+        val measure: (String) -> Float = { text ->
+            measurer.measure(text, style, maxLines = 1, softWrap = false, density = density).size.width / density.density
+        }
+        measure
+    }
+}
+
+/** Zeilen aus ganzen Wörtern (Ergebnis von `CalendarTextFit`), jede einzeilig; nie mitten im Wort getrennt. */
+@Composable
+internal fun CalendarFittedLines(lines: List<String>, fontSize: TextUnit, color: Color, decoration: TextDecoration? = null,
+                                 weight: FontWeight = FontWeight.SemiBold) {
+    Column {
+        lines.forEach { line ->
+            Text(line, color = color, fontSize = fontSize, lineHeight = fontSize * 1.24f, fontWeight = weight, maxLines = 1, softWrap = false,
                 overflow = TextOverflow.Clip, textDecoration = decoration)
-        }
-    }) { measurables, constraints ->
-        val maxWidth = constraints.maxWidth
-        val space = 3.dp.roundToPx()
-        val minRest = 18.dp.roundToPx()
-        val rows = mutableListOf<MutableList<Pair<Int, Int>>>()
-        var current = mutableListOf<Pair<Int, Int>>()
-        var used = 0
-        var done = false
-        measurables.forEachIndexed { index, measurable ->
-            if (done) return@forEachIndexed
-            val width = measurable.maxIntrinsicWidth(Constraints.Infinity)
-            if (current.isNotEmpty() && used + space + width > maxWidth) {
-                if (rows.size + 1 >= maxLines) {
-                    val rest = maxWidth - used - space
-                    if (rest >= minRest) current.add(index to rest)
-                    done = true
-                    return@forEachIndexed
-                }
-                rows += current
-                current = mutableListOf()
-                used = 0
-            }
-            val fitted = minOf(width, maxWidth)
-            used = if (current.isEmpty()) fitted else used + space + fitted
-            current.add(index to fitted)
-        }
-        if (current.isNotEmpty()) rows += current
-        val placed = rows.map { row -> row.map { (index, width) -> measurables[index].measure(Constraints(maxWidth = width.coerceAtLeast(0))) } }
-        val lineHeight = placed.firstOrNull()?.firstOrNull()?.height ?: 0
-        layout(maxWidth, lineHeight * placed.size) {
-            placed.forEachIndexed { row, items ->
-                var x = 0
-                items.forEach { placeable ->
-                    placeable.placeRelative(x, row * lineHeight)
-                    x += placeable.width + space
-                }
-            }
         }
     }
 }
 
 /**
- * Termin im Raster: volle Kalenderfarbe, Titel fett oben links in Kontrastschrift. Kurze Termine als eine Zeile
- * „Titel, 9:00“; längere mit Titel (Umbruch nur an Wortgrenzen), darunter „9:00 bis 10:30“ und, wenn Platz ist, der Ort.
- * Unter 24 dp Breite nur die Farbe. Eingerückt darübergelegte Termine haben einen dünnen Rand in Hintergrundfarbe.
- * Der vollständige Text steht im Detail und für TalkBack.
+ * Termin im Raster (wie `CalendarEventBlock` auf iOS): volle Kalenderfarbe, Titel fett oben links in Kontrastschrift, nur
+ * ganze Wörter in Zeilen (`CalendarTextFit`, Schrift bis 85 %); passt kein Wort, nur die Farbe. Darunter, wenn Platz ist,
+ * „9:00 bis 10:30“ (nicht in der Woche am Telefon) und der Ort. Gestaffelt liegende Termine haben einen Rand in
+ * Hintergrundfarbe; offene Einladungen und Absagen als Umriss. Der vollständige Text steht im Detail und für TalkBack.
  */
 @Composable
-internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, minutes: Int, cascaded: Boolean, modifier: Modifier, showsTime: Boolean = true,
-                           onClick: () -> Unit) {
+internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modifier, stacked: Boolean = false, compact: Boolean = false,
+                           showsTime: Boolean = true, onClick: () -> Unit) {
     val tint = entry.tint()
     val invited = entry.occurrence?.myResponse == "needsAction"
     val declined = entry.occurrence?.myResponse == "declined"
     val outlined = invited || declined
-    val shape = RoundedCornerShape(6.dp)
-    val text = if (outlined) tint else entry.textOnTint()
+    val shape = RoundedCornerShape(if (compact) 4.dp else 6.dp)
+    val color = if (outlined) tint else entry.textOnTint()
     val decoration = if (declined) TextDecoration.LineThrough else null
-    val lineHeight = with(LocalDensity.current) { 15.sp.toDp() }
-    val measurer = rememberTextMeasurer()
-    val wordStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    val size = if (compact) 11.sp else 12.sp
+    val measure = rememberCalendarMeasure(size)
+    val timeMeasure = rememberCalendarMeasure(size * 0.92f, FontWeight.Normal)
+    val line = with(LocalDensity.current) { (size * 1.24f).toDp() }
     BoxWithConstraints(modifier.clip(shape)
-        .background(if (outlined) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
+        .background(if (outlined) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.85f else if (entry.pending) 0.7f else 1f))
         .then(when {
             outlined -> Modifier.border(BorderStroke(1.5.dp, tint), shape)
-            cascaded -> Modifier.border(BorderStroke(1.dp, tones.card), shape)
+            stacked -> Modifier.border(BorderStroke(1.5.dp, tones.card), shape)
             else -> Modifier
         })
         .clickable(onClick = onClick)
-        .clearAndSetSemantics { contentDescription = listOfNotNull(entry.title, entry.timeText(day), entry.subtitle).joinToString(", ") }) {
-        val width = maxWidth
-        val rows = ((maxHeight - 4.dp) / lineHeight).toInt().coerceAtLeast(1)
-        val single = CalendarDayLayout.textLines(minutes) == 1 || rows < 2
-        // Schmale Spalte: ohne führende Bauakten-Nummer, damit die Bezeichnung lesbar bleibt.
-        val shown = if (CalendarGridMath.isCompact(width.value)) CalendarSelection.shortTitle(entry) else CalendarSelection.title(entry)
-        val padding = if (width < 50.dp) 3.dp else 5.dp
-        when {
-            width < CalendarDayLayout.COLOR_ONLY_WIDTH.dp -> Unit
-            single -> Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(shown) }
-                    if (showsTime && width >= 70.dp) append(", ${entry.start.toLocalTime()}")
-                },
-                color = text, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                textDecoration = decoration, modifier = Modifier.padding(horizontal = padding, vertical = 1.dp),
-            )
-            else -> Column(Modifier.padding(horizontal = padding, vertical = 2.dp)) {
-                // Woche auf dem Handy: nur der Titel, die Uhrzeit steht im Detail.
-                val showTime = showsTime && width >= 44.dp
-                val showSubtitle = showTime && CalendarDayLayout.textLines(minutes) >= 3 && entry.subtitle != null && rows >= 4
-                val titleRows = (rows - (if (showTime) 1 else 0) - (if (showSubtitle) 1 else 0)).coerceAtLeast(1)
-                val words = shown.split(' ').filter { it.isNotBlank() }
-                // Ein Faktor für alle Wörter: das breiteste Wort passt möglichst ganz (bis 80 %), die Schrift bleibt einheitlich.
-                val widest = words.maxOfOrNull { measurer.measure(it, wordStyle, maxLines = 1, softWrap = false).size.width } ?: 0
-                val available = with(LocalDensity.current) { (width - padding * 2).toPx() }
-                CalendarWordWrap(words, titleRows, text, decoration, 12.sp * CalendarGridMath.fittedScale(widest.toFloat(), available))
-                if (showTime) Text(entry.timeText(day), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1, softWrap = false,
-                    overflow = TextOverflow.Ellipsis)
-                if (showSubtitle) Text(entry.subtitle.orEmpty(), color = text.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,
-                    softWrap = false, overflow = TextOverflow.Ellipsis)
-            }
+        .clearAndSetSemantics { contentDescription = listOfNotNull(CalendarSelection.title(entry), entry.timeText(day), entry.subtitle).joinToString(", ") }) {
+        val width = maxWidth.value
+        val horizontal = if (width < 50f) 3f else 5f
+        val vertical = if (compact) 2f else 3f
+        val rows = ((maxHeight.value - 2 * vertical) / line.value).toInt().coerceAtLeast(1)
+        val available = width - 2 * horizontal - 1f
+        val start = CalendarPhone.clock(entry.start)
+        val title = if (compact) CalendarSelection.shortTitle(entry) else CalendarSelection.title(entry)
+        // Kurz (eine Zeile): Titel, im breiten Raster mit Beginn dahinter.
+        val inlineTime = rows < 2 && showsTime && !compact && width >= 110f
+        val timeRows = if (showsTime && rows >= 2 && width >= 44f) 1 else 0
+        val subtitleRows = if (!compact && !entry.subtitle.isNullOrBlank() && rows >= timeRows + 3) 1 else 0
+        val titleRows = maxOf(1, rows - timeRows - subtitleRows)
+        val fit = remember(title, available, titleRows, inlineTime, measure) {
+            if (width < CalendarDayLayout.COLOR_ONLY_WIDTH) CalendarTextFit.Result.ColorOnly
+            else CalendarTextFit.fit(title, available - (if (inlineTime) measure(" $start") + 4f else 0f), titleRows, measure)
         }
-    }
-}
-
-/** Sammelkachel „+N“ für Termine, die nicht mehr lesbar nebeneinander passen; Tippen zeigt alle Termine des Tages. */
-@Composable
-internal fun CalendarMoreBlock(hidden: List<CalendarEntry>, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
-    Box(modifier.clip(shape).background(tones.fillStrong).border(1.dp, tones.separator, shape).clickable(onClick = onClick)
-        .clearAndSetSemantics { contentDescription = "${hidden.size} weitere Termine: ${hidden.joinToString(", ") { it.title }}" }
-        .padding(top = 3.dp), contentAlignment = Alignment.TopCenter) {
-        // Darunter die Farben der verdeckten Termine (höchstens vier), damit die Kachel zeigt, was dahinter liegt.
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("+${hidden.size}", fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                color = MaterialTheme.colorScheme.onSurface)
-            hidden.take(4).forEach { Box(Modifier.size(6.dp).clip(CircleShape).background(it.tint())) }
+        if (fit is CalendarTextFit.Result.Lines) {
+            Column(Modifier.padding(horizontal = horizontal.dp, vertical = vertical.dp)) {
+                if (inlineTime) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        CalendarFittedLines(fit.lines, size * fit.scale, color, decoration)
+                        Spacer(Modifier.width(4.dp))
+                        Text(start, color = color.copy(alpha = 0.9f), fontSize = size * 0.92f, lineHeight = size * 1.24f, maxLines = 1, softWrap = false)
+                    }
+                } else {
+                    CalendarFittedLines(fit.lines, size * fit.scale, color, decoration)
+                }
+                if (timeRows > 0) {
+                    val full = entry.timeText(day)
+                    val label = when {
+                        timeMeasure(full) <= available -> full
+                        timeMeasure(start) <= available -> start
+                        else -> null
+                    }
+                    label?.let {
+                        Text(it, color = color.copy(alpha = 0.9f), fontSize = size * 0.92f, lineHeight = size * 1.24f, maxLines = 1, softWrap = false,
+                            overflow = TextOverflow.Clip)
+                    }
+                }
+                if (subtitleRows > 0) {
+                    val subtitle = CalendarTextFit.fit(entry.subtitle.orEmpty(), available, 1, timeMeasure)
+                    if (subtitle is CalendarTextFit.Result.Lines) {
+                        Text(subtitle.lines.joinToString(" "), color = color.copy(alpha = 0.9f), fontSize = size * 0.92f * subtitle.scale,
+                            lineHeight = size * 1.24f, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    }
+                }
+            }
         }
     }
 }
@@ -501,31 +471,44 @@ internal fun LimitedFontScale(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)), content = content)
 }
 
-/** Einzeiliger Chip bzw. Balken (Monat, Kopfzeile): volle Kalenderfarbe, Text am Rand abgeschnitten statt umbrochen. */
+/**
+ * Einzeilige Terminzeile bzw. Balken (Monat, ganztägige Leiste): volle Kalenderfarbe, Titel aus ganzen Wörtern
+ * (`CalendarTextFit`), sonst ohne Bauakten-Nummer; passt kein Wort, nur die Farbe. Offene Einladungen als Umriss.
+ * Ohne [onClick] (Monat am Telefon) wählt die Zelle darunter den Tag.
+ */
 @Composable
-internal fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun CalendarChip(entry: CalendarEntry, modifier: Modifier = Modifier, compact: Boolean = false, onClick: (() -> Unit)? = null) {
     val tint = entry.tint()
     val invited = entry.occurrence?.myResponse == "needsAction"
     val shape = RoundedCornerShape(4.dp)
-    val measurer = rememberTextMeasurer()
-    val style = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+    val size = if (compact) 10.sp else 11.sp
+    val measure = rememberCalendarMeasure(size)
+    val description = if (entry.overlay?.layer == "planning") "Einsatz, ${entry.title}" else entry.title
     BoxWithConstraints(modifier.clip(shape).background(if (invited) tones.card else tint.copy(alpha = if (entry.isOverlay) 0.88f else 1f))
         .then(if (invited) Modifier.border(1.dp, tint, shape) else Modifier)
-        .clickable(onClick = onClick).clearAndSetSemantics { contentDescription = if (entry.overlay?.layer == "planning") "Einsatz, ${entry.title}" else entry.title }
-        .padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-        // Voller Titel, wenn er passt; sonst ohne Bauakten-Nummer (die steht im Detail).
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick).clearAndSetSemantics { contentDescription = description }
+        else Modifier.clearAndSetSemantics {})
+        .padding(horizontal = if (compact) 3.dp else 4.dp), contentAlignment = Alignment.CenterStart) {
+        val icon = entry.isOverlay && !compact && maxWidth > 60.dp
+        val available = maxWidth.value - (if (icon) 12f else 0f)
         val full = CalendarSelection.title(entry)
-        val short = CalendarSelection.shortTitle(entry)
-        val room = constraints.maxWidth - if (entry.isOverlay) with(LocalDensity.current) { 12.dp.roundToPx() } else 0
-        val label = if (short != full && measurer.measure(full, style, maxLines = 1, softWrap = false).size.width > room) short else full
+        val fit = remember(full, available, measure) {
+            val whole = CalendarTextFit.fit(full, available, 1, measure)
+            val words = full.split(' ').count { it.isNotEmpty() }
+            val shown = whole.lines.joinToString(" ").split(' ').count { it.isNotEmpty() }
+            if (shown == words) whole
+            else CalendarTextFit.fit(CalendarSelection.shortTitle(entry), available, 1, measure).takeIf { it is CalendarTextFit.Result.Lines } ?: whole
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (entry.isOverlay) {
+            if (icon) {
                 Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.PersonOff, null,
                     tint = if (invited) tint else entry.textOnTint(), modifier = Modifier.size(10.dp))
                 Spacer(Modifier.width(2.dp))
             }
-            Text(label, color = if (invited) tint else entry.textOnTint(), fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            if (fit is CalendarTextFit.Result.Lines) {
+                Text(fit.lines.first(), color = if (invited) tint else entry.textOnTint(), fontSize = size * fit.scale, lineHeight = 14.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            }
         }
     }
 }

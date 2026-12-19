@@ -4,8 +4,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Fortlaufende Terminübersicht (wie EstrichCore CalendarAgendaFeed): Zeilen nach Tagen gruppiert, Monatsüberschriften, leere Tage
- * zusammengefasst („Keine Termine bis 18. Dez.“). Heute steht immer als eigener Tag da, auch ohne Termine.
+ * Fortlaufende Terminübersicht (Terminplan, wie EstrichCore CalendarAgendaFeed): Zeilen nach Tagen gruppiert,
+ * Monatsüberschriften, Wochentrenner („14. bis 20. Dezember“), leere Tage zusammengefasst („Keine Termine bis 18. Dez.“).
+ * Heute steht immer als eigener Tag da, auch ohne Termine. Lücken enden am Wochen- bzw. Monatsende.
  */
 object CalendarAgendaFeed {
     sealed interface Row {
@@ -22,9 +23,33 @@ object CalendarAgendaFeed {
             override val key: String get() = "d:$day"
         }
 
-        /** Aufeinanderfolgende leere Tage [day] bis [to] (je einschließlich, im selben Monat). */
+        /** Aufeinanderfolgende leere Tage [day] bis [to] (je einschließlich, in derselben Woche und im selben Monat). */
         data class Gap(override val day: LocalDate, val to: LocalDate) : Row {
             override val key: String get() = "g:$day"
+        }
+
+        /** Trenner einer Woche (innerhalb des Monats): erster und letzter Tag. */
+        data class Week(override val day: LocalDate, val to: LocalDate) : Row {
+            override val key: String get() = "w:$day"
+        }
+    }
+
+    private val dayMonth = DateTimeFormatter.ofPattern("d. MMMM", Dates.german)
+    private val dayOnly = DateTimeFormatter.ofPattern("d.", Dates.german)
+
+    /** „14. bis 20. Dezember“, „1. bis 3. Januar“, ein einzelner Tag „31. Dezember“. */
+    fun weekText(from: LocalDate, to: LocalDate): String = when {
+        from == to -> to.format(dayMonth)
+        from.month == to.month && from.year == to.year -> "${from.format(dayOnly)} bis ${to.format(dayMonth)}"
+        else -> "${from.format(dayMonth)} bis ${to.format(dayMonth)}"
+    }
+
+    private fun weekEnd(day: LocalDate, last: LocalDate): LocalDate {
+        var end = day
+        while (true) {
+            val next = end.plusDays(1)
+            if (next.isAfter(last) || next.dayOfWeek.value == 1 || next.month != day.month) return end
+            end = next
         }
     }
 
@@ -56,10 +81,15 @@ object CalendarAgendaFeed {
         var day = from
         while (!day.isAfter(to)) {
             val first = day.withDayOfMonth(1)
-            if (first != month) {
+            val newMonth = first != month
+            if (newMonth) {
                 closeGap()
                 result += Row.Month(first)
                 month = first
+            }
+            if (newMonth || day.dayOfWeek.value == 1) {
+                closeGap()
+                result += Row.Week(day, weekEnd(day, to))
             }
             val items = byDay[day].orEmpty()
             if (items.isEmpty() && day != today) {
