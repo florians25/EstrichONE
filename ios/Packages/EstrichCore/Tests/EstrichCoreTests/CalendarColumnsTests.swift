@@ -49,30 +49,76 @@ struct CalendarColumnsTests {
         #expect(byId["lang"]?.width == 150)
         #expect(byId["kurz"]?.leading == 150)
         #expect(byId["später"]?.leading == 150)
-        #expect(tiles.allSatisfy { !$0.stacked })
+        #expect(tiles.allSatisfy { !$0.isMore })
     }
 
-    @Test("Spalten: fünf gleichzeitige in schmaler Spalte gestaffelt mit Mindestbreite, keine Sammelkachel")
-    func columnsStacked() {
+    @Test("Spalten: fünf gleichzeitige in schmaler Spalte als Spalten mit Text und Sammelkachel statt Streifen")
+    func columnsCollector() {
         let day = date("2026-12-18T00:00:00")
         let entries = (0 ..< 5).map { entry("t\($0)", "2026-12-18T09:00:00", "2026-12-18T10:00:00") }
-        // Woche am Telefon: Spalte 50 breit, Mindestbreite 30.
-        let minimum = CalendarColumns.minimumWidth(columnWidth: 50)
-        #expect(minimum == 30)
-        let tiles = CalendarColumns.layout(entries, day: day, width: 50, minimumWidth: minimum, calendar: berlin)
-        check(tiles, width: 50)
-        #expect(tiles.count == 5)
-        #expect(tiles.allSatisfy { $0.width == 30 })
-        #expect(tiles.map(\.leading) == [0, 5, 10, 15, 20])
-        #expect(tiles.filter(\.stacked).count == 4)
-        // Text nur im sichtbaren Teil: unten liegende bis zur nächsten Kachel, die oberste ganz.
-        #expect(tiles.map(\.textWidth) == [5, 5, 5, 5, 30])
+        // Woche am Telefon: Spalte 50 breit, Platz für eine Kachel mit Text; alle fünf in einer Sammelkachel „+5“.
+        let narrow = CalendarColumns.layout(entries, day: day, width: 50, minimumWidth: CalendarColumns.minimumWidth(columnWidth: 50), calendar: berlin)
+        check(narrow, width: 50)
+        #expect(narrow.count == 1)
+        #expect(narrow.first?.hidden == ["t0", "t1", "t2", "t3", "t4"])
+        #expect(narrow.first?.width == 50)
+        // Drei Tage: Spalte 115, zwei Plätze: ein Termin und „+4“.
+        let three = CalendarColumns.layout(entries, day: day, width: 115, minimumWidth: CalendarColumns.minimumWidth(columnWidth: 115), calendar: berlin)
+        check(three, width: 115)
+        #expect(three.map(\.id) == ["t0", "more:t1"])
+        #expect(three.last?.hidden == ["t1", "t2", "t3", "t4"])
+        #expect(three.allSatisfy { abs($0.width - 57.5) < 0.001 })
         // Tag: genug Platz, alle nebeneinander.
         let wide = CalendarColumns.layout(entries, day: day, width: 345, minimumWidth: CalendarColumns.minimumWidth(columnWidth: 345), calendar: berlin)
-        #expect(wide.allSatisfy { !$0.stacked && abs($0.width - 69) < 0.001 && $0.textWidth == $0.width })
-        #expect(CalendarColumns.minimumWidth(columnWidth: 345) == 64)
+        #expect(wide.allSatisfy { !$0.isMore && abs($0.width - 69) < 0.001 })
+        #expect(CalendarColumns.minimumWidth(columnWidth: 345) == 56)
+        #expect(CalendarColumns.minimumWidth(columnWidth: 115) == 40)
         #expect(CalendarColumns.minimumWidth(columnWidth: 20) == 20)
         #expect(CalendarColumns.minimumWidth(columnWidth: .nan) == 0)
+        #expect(CalendarColumns.moreText(3, long: true) == "+3 Termine")
+        #expect(CalendarColumns.moreText(1, long: true) == "+1 Termin")
+        #expect(CalendarColumns.moreText(3, long: false) == "+3")
+    }
+
+    @Test("Spalten: Sammelkachel nur über die verdeckten Termine, getrennt nach Zeit")
+    func columnsCollectorClusters() {
+        let spans: [(id: String, start: Int, end: Int)] = [("lang", 8 * 60, 17 * 60), ("früh", 9 * 60, 10 * 60), ("spät", 15 * 60, 16 * 60)]
+        let one = CalendarColumns.layout(spans: spans, width: 51, minimumWidth: CalendarColumns.minimumWidth(columnWidth: 51))
+        check(one, width: 51)
+        #expect(one.count == 1)
+        #expect(one.first?.hidden.sorted() == ["früh", "lang", "spät"])
+        let two = CalendarColumns.layout(spans: spans + [("dazu", 9 * 60, 10 * 60)], width: 100, minimumWidth: 40)
+        check(two, width: 100)
+        let more = two.filter(\.isMore)
+        #expect(more.count == 2)
+        #expect(more.map(\.startMinute) == [9 * 60, 15 * 60])
+        #expect(more.map(\.endMinute) == [10 * 60, 16 * 60])
+    }
+
+    @Test("Regel: keine Kachel schmaler oder kürzer als das Textminimum, jeder Termin erreichbar, keine Überdeckung")
+    func columnsTextMinimum() {
+        for width in stride(from: 40.0, through: 400, by: 3) {
+            for parallel in 1 ... 8 {
+                let spans: [(id: String, start: Int, end: Int)] = (0 ..< parallel).map {
+                    (id: "p\($0)", start: 9 * 60 + $0 * 5, end: 9 * 60 + $0 * 5 + ($0 % 2 == 0 ? 10 : 90))
+                } + [("kurz", 13 * 60, 13 * 60), ("nacht", 23 * 60 + 55, 24 * 60)]
+                let tiles = CalendarColumns.layout(spans: spans, width: width, minimumWidth: CalendarColumns.minimumWidth(columnWidth: width))
+                check(tiles, width: width)
+                let ids = tiles.flatMap { $0.isMore ? $0.hidden : [$0.id] }
+                #expect(Set(ids) == Set(spans.map(\.id)))
+                #expect(ids.count == Set(ids).count)
+                for tile in tiles {
+                    #expect(tile.width >= CalendarColumns.textMinimumWidth - 0.001, "Breite \(tile.width) bei \(width)/\(parallel)")
+                    let height = Double(tile.endMinute - tile.startMinute) / 60 * CalendarGridMath.minimumHourHeight
+                    #expect(height >= CalendarColumns.textMinimumHeight - 0.001)
+                }
+                for a in tiles {
+                    for b in tiles where a.id != b.id && a.startMinute < b.endMinute && b.startMinute < a.endMinute {
+                        #expect(a.leading + a.width <= b.leading + 0.001 || b.leading + b.width <= a.leading + 0.001)
+                    }
+                }
+            }
+        }
     }
 
     @Test("Spalten: Randfälle ohne Absturz (Breite 0 oder NaN, doppelte Kennungen, 0 Minuten, kurz vor Mitternacht)")
@@ -93,11 +139,19 @@ struct CalendarColumnsTests {
         #expect(late?.endMinute == 24 * 60)
     }
 
-    @Test("Text: ganze Wörter in Zeilen, nie mitten im Wort, sonst nur Farbe")
+    @Test("Text: ganze Wörter in Zeilen, im Notfall gekürzt, nie nur Farbe")
     func textFit() {
         let measure: (String) -> Double = { Double($0.count) * 6 }
-        // „Baubesprechung“ (14 Zeichen = 84) passt nicht in 50: nur Farbe statt „Bauk“.
-        #expect(CalendarTextFit.fit("Baubesprechung Neubau Kita", available: 50, maxLines: 4, measure: measure) == .colorOnly)
+        // „Baubesprechung“ (14 Zeichen = 84) passt nicht in 50: gekürzt mit „…“, nie nur Farbe.
+        #expect(CalendarTextFit.fit("Baubesprechung Neubau Kita", available: 50, maxLines: 4, measure: measure).lines == ["Baubespr…"])
+        #expect(CalendarTextFit.fit("Baubesprechung Neubau Kita", available: 50, maxLines: 4, shorten: false, measure: measure) == .colorOnly)
+        #expect(CalendarTextFit.fit("Baubesprechung", available: 3, maxLines: 1, measure: measure).lines == ["B"])
+        // Titel: voll, sonst Kurztitel, sonst passende Wörter, zuletzt gekürzt.
+        #expect(CalendarTextFit.title("Abnahme EG", short: "Abnahme", available: 70, maxLines: 1, measure: measure).lines == ["Abnahme EG"])
+        #expect(CalendarTextFit.title("Abnahme Halle Nord", short: "Abnahme", available: 50, maxLines: 1, measure: measure).lines == ["Abnahme"])
+        #expect(CalendarTextFit.title("Kita Sonnenschein", short: "Baubesprechung", available: 40, maxLines: 1, measure: measure).lines == ["Kita"])
+        #expect(CalendarTextFit.title("Baubesprechung Kita", short: "Baubesprechung", available: 26, maxLines: 1, measure: measure).lines == ["Baub…"])
+        #expect(!CalendarTextFit.title("Text", short: "", available: 1, maxLines: 1, measure: measure).lines.isEmpty)
         // Wörter einzeln umbrochen.
         #expect(CalendarTextFit.fit("Wartung Estrichpumpe", available: 72, maxLines: 3, measure: measure).lines == ["Wartung", "Estrichpumpe"])
         // Zeilen begrenzt: Text endet vor dem Wort, das keine Zeile mehr hat.
@@ -118,11 +172,13 @@ struct CalendarColumnsTests {
         #expect(CalendarTextFit.fit("", available: 100, maxLines: 2, measure: measure) == .colorOnly)
         #expect(CalendarTextFit.fit("Text", available: .nan, maxLines: 2, measure: measure) == .colorOnly)
         #expect(CalendarTextFit.fit("Text", available: 100, maxLines: 0, measure: measure) == .colorOnly)
-        // Kein Ergebnis enthält Wortstücke.
+        // Immer Text; ungekürzte Zeilen enthalten nur ganze Wörter.
         let title = "Estrichabnahme Bürogebäude Nordring mit Bauherr"
         let words = Set(title.split(separator: " ").map(String.init))
         for width in stride(from: 10.0, through: 200, by: 7) {
-            for line in CalendarTextFit.fit(title, available: width, maxLines: 3, measure: measure).lines {
+            let lines = CalendarTextFit.fit(title, available: width, maxLines: 3, measure: measure).lines
+            #expect(!lines.isEmpty)
+            for line in lines where !line.hasSuffix("…") && line.count > 1 {
                 #expect(line.split(separator: " ").allSatisfy { words.contains(String($0)) })
                 #expect(measure(line) * 0.85 <= width)
             }

@@ -166,8 +166,9 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
   ihr Zeitraum, über jedem Monat sein Name; Tage ohne Termine sind zu einer Zeile zusammengefasst. Die Liste lässt sich
   in beide Richtungen endlos scrollen.
 - **Tag**, **3 Tage** und **Woche** zeigen das Zeitraster mit einer roten Linie für jetzt. Gleichzeitige Termine stehen
-  in Spalten nebeneinander; wird es dafür zu eng, liegen sie leicht versetzt übereinander, jeder bleibt antippbar.
-  Titel werden nur an Wortgrenzen umbrochen, nie mitten im Wort; passt kein Wort, zeigt der Termin nur seine Farbe.
+  in Spalten nebeneinander, jede breit genug für einen Titel. Wird es dafür zu eng, fasst eine graue Kachel die übrigen
+  zusammen, etwa **+3 Termine**; ein Tippen darauf zeigt alle Termine des Tages. Jeder Termin trägt seinen Titel,
+  umbrochen an Wortgrenzen; ist er zu lang, steht der Kurztitel da. Auch kurze Termine sind mindestens eine Zeile hoch.
   In der Woche auf dem Handy steht keine Uhrzeit im Termin. Mit zwei Fingern ändern Sie die Stundenhöhe, sie bleibt
   gespeichert. Ganztägige Einträge stehen oben in einer Leiste; bei vielen Einträgen klappt der Pfeil links sie auf.
 - **Anlegen im Raster.** Ein Tippen in freie Zeit setzt einen Entwurf auf die Viertelstunde; langes Drücken und Ziehen
@@ -186,7 +187,7 @@ zuletzt geladenen Stand und holt den aktuellen still im Hintergrund nach (dünne
 - Ein Tippen auf einen Termin öffnet ihn als Blatt mit Zeit, Ort mit **Route**, Bauakte, Teilnehmern, Notiz und
   Anhängen; von dort bearbeiten oder löschen Sie ihn.
 
-![Woche](bilder/iphone-kalender-woche.jpg "Woche: Titel nur an Wortgrenzen, sonst nur die Farbe; gleichzeitige Termine gestaffelt")
+![Woche](bilder/iphone-kalender-woche.jpg "Woche: jeder Termin mit Titel; was nebeneinander nicht passt, steht in einer Kachel wie +2")
 ![Monat](bilder/iphone-kalender-monat.jpg "Monat: Titel je Tag, darunter die Termine des gewählten Tages")
 ![Entwurf](bilder/iphone-kalender-platzhalter.jpg "Neuer Termin: Entwurf im Raster, darunter das kurze Anlegen")
 ![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit, Ort mit Route, Bauakte, Teilnehmer und Notiz")

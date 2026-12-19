@@ -1229,7 +1229,7 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
                     modifier = Modifier.weight(1f).height(hour * 24).testTag("calendarGridPager")) { shown ->
                     CalendarGridPage(daysOf(shown), index, today, hour, placeholder, interactive = shown == grid.currentPage, compact = compact,
                         showsTime = CalendarGridMath.showsTime(step.toInt(), phone = !isTabletLayout()),
-                        onLift = { lifted = it }, onOpen = onOpen, onCreate = onCreate, onMove = onMove, onMovePlaceholder = onMovePlaceholder)
+                        onLift = { lifted = it }, onOpen = onOpen, onMore = onMore, onCreate = onCreate, onMove = onMove, onMovePlaceholder = onMovePlaceholder)
                 }
             }
         }
@@ -1314,7 +1314,8 @@ private fun Modifier.consumeDowns(): Modifier = pointerInput(Unit) {
 @Composable
 private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, today: LocalDate, hour: Dp,
                              placeholder: Pair<LocalDateTime, LocalDateTime>?, interactive: Boolean, compact: Boolean, showsTime: Boolean,
-                             onLift: (String?) -> Unit, onOpen: (CalendarEntry) -> Unit, onCreate: (LocalDateTime, LocalDateTime?) -> Unit,
+                             onLift: (String?) -> Unit, onOpen: (CalendarEntry) -> Unit, onMore: (LocalDate) -> Unit,
+                             onCreate: (LocalDateTime, LocalDateTime?) -> Unit,
                              onMove: (CalendarEntry, LocalDateTime, LocalDateTime) -> Unit,
                              onMovePlaceholder: (LocalDateTime, LocalDateTime) -> Unit) {
     val haptics = LocalHapticFeedback.current
@@ -1402,10 +1403,20 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                     val tiles = remember(dayEntries, usable) { CalendarColumns.layout(dayEntries, day, usable, CalendarColumns.minimumWidth(usable)) }
                     val byId = remember(dayEntries) { dayEntries.associateBy { it.id } }
                     tiles.forEachIndexed { order, tile ->
+                        if (tile.isMore) {
+                            androidx.compose.runtime.key(tile.id) {
+                                CalendarMoreTile(tile.hidden.size, compact,
+                                    Modifier.offset(x = (tile.leading + 1f).dp, y = hour * (tile.startMinute / 60f))
+                                        .width(maxOf(4.dp, (tile.width - 1f).dp))
+                                        .height(maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, hour * ((tile.endMinute - tile.startMinute) / 60f) - 1.dp))
+                                        .zIndex(order.toFloat())) { if (interactive) onMore(day) }
+                            }
+                            return@forEachIndexed
+                        }
                         val entry = byId[tile.id] ?: return@forEachIndexed
                         androidx.compose.runtime.key(tile.id) {
                             val top = hour * (tile.startMinute / 60f)
-                            val baseHeight = maxOf(16.dp, hour * ((tile.endMinute - tile.startMinute) / 60f) - 1.dp)
+                            val baseHeight = maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, hour * ((tile.endMinute - tile.startMinute) / 60f) - 1.dp)
                             val width = maxOf(4.dp, (tile.width - 1f).dp)
                             val movable = interactive && entry.occurrence?.canEdit == true && !entry.isBanner && !entry.pending
                             val isLifted = lifted == entry.id
@@ -1413,7 +1424,7 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                             val minuteShift = if (isLifted) snapped(delta.y) else 0
                             val dayShift = if (isLifted) CalendarGridMath.dayShift(delta.x, columnPx, position, days.size) else 0
                             val extra = if (isActive) hour * (snapped(resize) / 60f) else 0.dp
-                            val height = maxOf(16.dp, baseHeight + extra)
+                            val height = maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, baseHeight + extra)
                             Box(Modifier.offset(x = (tile.leading + 1f).dp + columnWidth * dayShift, y = top + hour * (minuteShift / 60f))
                                 .width(width).height(height)
                                 .zIndex(if (isLifted || isActive) 200f else order.toFloat())
@@ -1454,8 +1465,7 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                                     )
                                 }
                                 .testTag("calendarEventBlock")) {
-                                CalendarBlock(entry, day, Modifier.fillMaxSize(), stacked = tile.stacked, compact = compact, showsTime = showsTime,
-                                    textWidth = if (isLifted || isActive) null else maxOf(4.dp, (tile.textWidth - 1f).dp)) {
+                                CalendarBlock(entry, day, Modifier.fillMaxSize(), compact = compact, showsTime = showsTime) {
                                     if (active != null && active != entry.id) active = null
                                     onOpen(entry)
                                 }
@@ -1495,7 +1505,7 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                         val length = ChronoUnit.MINUTES.between(start, end).coerceAtLeast(15)
                         CalendarDraftShape(start, end, compact, live = true,
                             modifier = Modifier.offset(x = 1.5.dp, y = hour * (minutes / 60f)).zIndex(300f).width(columnWidth - 3.dp)
-                                .height(maxOf(14.dp, hour * (length / 60f) - 1.dp)))
+                                .height(maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, hour * (length / 60f) - 1.dp)))
                     }
                     placeholder?.takeIf { it.first.toLocalDate() == day }?.let { (start, end) ->
                         val minuteShift = snapped(draftDelta.y)
@@ -1503,7 +1513,7 @@ private fun CalendarGridPage(days: List<LocalDate>, index: CalendarDayIndex, tod
                         val shownStart = start.plusMinutes(minuteShift.toLong())
                         val length = (ChronoUnit.MINUTES.between(start, end) + snapped(draftResize)).coerceAtLeast(SnapMinutes.toLong())
                         val minutes = ChronoUnit.MINUTES.between(day.atStartOfDay(), shownStart)
-                        val blockHeight = maxOf(14.dp, hour * (length / 60f) - 1.dp)
+                        val blockHeight = maxOf(CalendarColumns.TEXT_MINIMUM_HEIGHT.dp, hour * (length / 60f) - 1.dp)
                         Box(Modifier.offset(x = 1.5.dp + columnWidth * dayChange, y = hour * (minutes / 60f)).zIndex(300f)
                             .semantics {
                                 customActions = listOf(
@@ -1576,7 +1586,7 @@ private fun CalendarDraftShape(start: LocalDateTime, end: LocalDateTime, compact
     val timeMeasure = rememberCalendarMeasure(if (compact) 9.sp else 11.sp, FontWeight.Normal)
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     BoxWithConstraints(modifier.shadow(6.dp, shape).clip(shape).background(MaterialTheme.colorScheme.primary.copy(alpha = if (live) 0.85f else 1f))
-        .border(1.dp, tones.card, shape).padding(horizontal = if (compact) 3.dp else 5.dp, vertical = 2.dp)) {
+        .border(1.dp, tones.card, shape).padding(horizontal = if (compact) 3.dp else 5.dp, vertical = 1.dp)) {
         val available = maxWidth.value - 1f
         val line = with(LocalDensity.current) { (size * 1.24f).toDp() }
         val rows = ((maxHeight - 2.dp) / line).toInt().coerceAtLeast(1)

@@ -89,7 +89,7 @@ public enum LocalDateTime {
     }
 }
 
-/// Anordnung im Zeitraster wie im Google Kalender: Fast gleichzeitig beginnende Termine stehen nebeneinander, deutlich
+/// Anordnung im Zeitraster: Fast gleichzeitig beginnende Termine stehen nebeneinander, deutlich
 /// später beginnende werden eingerückt darübergelegt (Kaskade), zu viele parallele werden zu „+N“ zusammengefasst.
 public enum CalendarDayLayout {
     public struct Placement: Equatable, Sendable {
@@ -118,10 +118,7 @@ public enum CalendarDayLayout {
     /// Mindestbreite einer Kachel in Punkten; schmaler wird nicht geteilt, sondern zu „+N“ zusammengefasst.
     public static let minimumTileWidth: Double = 48
 
-    /// Unter dieser Breite (Punkte) zeigt eine Kachel nur noch die Farbe, der Text steht im Detail.
-    public static let colorOnlyWidth: Double = 24
-
-    /// Höchstens so viele Spalten nebeneinander (auch auf breiten Bildschirmen), danach „+N“ wie im Google Kalender.
+    /// Höchstens so viele Spalten nebeneinander (auch auf breiten Bildschirmen), danach „+N“.
     public static let maximumColumns = 4
 
     /// Beginnt ein Termin mindestens so viele Minuten nach den Terminen, mit denen er sich überschneidet, wird er leicht

@@ -365,7 +365,7 @@ data class CalendarEntry(
     }
 }
 
-/** Anordnung wie im Google Kalender: überschneidende Termine nebeneinander, jeder so breit wie möglich. */
+/** Anordnung: überschneidende Termine nebeneinander, jeder so breit wie möglich. */
 object CalendarDayLayout {
     /**
      * Platz eines Termins im Zeitraster. [leadingFraction] und [widthFraction] beziehen sich auf die Tagesspalte, [depth]
@@ -386,15 +386,12 @@ object CalendarDayLayout {
     /** Mindestbreite einer Kachel (dp bzw. pt); schmaler wird nicht geteilt, sondern zu „+N“ zusammengefasst. */
     const val MINIMUM_TILE_WIDTH = 48
 
-    /** Unter dieser Breite (dp bzw. pt) zeigt eine Kachel nur noch die Farbe, der Text steht im Detail. */
-    const val COLOR_ONLY_WIDTH = 24
-
-    /** Höchstens so viele Spalten nebeneinander (auch auf breiten Bildschirmen), danach „+N“ wie im Google Kalender. */
+    /** Höchstens so viele Spalten nebeneinander (auch auf breiten Bildschirmen), danach „+N“. */
     const val MAXIMUM_COLUMNS = 4
 
     /**
      * Beginnt ein Termin mindestens so viele Minuten nach den Terminen, mit denen er sich überschneidet, wird er nicht
-     * daneben gestellt, sondern leicht eingerückt darübergelegt (Kaskade wie im Google Kalender): Der Titel des unteren
+     * daneben gestellt, sondern leicht eingerückt darübergelegt (Kaskade): Der Titel des unteren
      * Termins bleibt oben sichtbar, der spätere Termin bleibt breit und lesbar.
      */
     const val CASCADE_MINUTES = 45
@@ -432,7 +429,7 @@ object CalendarDayLayout {
     }
 
     /**
-     * Ordnet die Termine eines Tages wie im Google Kalender an: Termine, die fast gleichzeitig beginnen, stehen in Spalten
+     * Ordnet die Termine eines Tages an: Termine, die fast gleichzeitig beginnen, stehen in Spalten
      * nebeneinander; ein deutlich später beginnender, überlappender Termin wird eingerückt über den früheren gelegt.
      * Mehr als [maxColumns] Spalten werden zu „+N“ zusammengefasst. Reihenfolge des Ergebnisses = Zeichenreihenfolge.
      */
@@ -699,7 +696,7 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
     internal data class Preference(val hidden: Boolean? = null, val filter: String? = null)
 
     /** Zeitraum laden (höchstens 62 Tage); ohne Verbindung der gespeicherte Stand. */
-    /** Suche wie im Google Kalender: mit Verbindung über den Server, sonst im gespeicherten Zeitraum [current]. */
+    /** Suche: mit Verbindung über den Server, sonst im gespeicherten Zeitraum [current]. */
     suspend fun search(query: String, current: CalendarSnapshot?): List<CalendarEntry> {
         val text = query.trim()
         if (text.length < 2) return emptyList()
