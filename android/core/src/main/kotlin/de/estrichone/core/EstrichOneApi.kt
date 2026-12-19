@@ -32,6 +32,8 @@ class ApiException(val status: Int, val code: String?, message: String, val requ
 
     companion object {
         const val TIMEOUT_CODE = "TIMEOUT"
+        const val INVALID_RESPONSE_CODE = "INVALID_RESPONSE"
+        const val INVALID_RESPONSE = "Die Antwort des Servers ist unvollständig oder unerwartet. Bitte erneut versuchen."
     }
 
     /** Wartung des Servers (503 `MAINTENANCE`). */
@@ -274,7 +276,14 @@ class EstrichOneApi(
             return Unit as T
         }
 
-        return json.decodeFromString(result, text)
+        return try {
+            json.decodeFromString(result, text)
+        } catch (e: kotlinx.serialization.SerializationException) {
+            // Unerwartete Antwort (z. B. Anmeldeseite eines WLANs, abgeschnittene Übertragung): Fehler statt Absturz.
+            throw ApiException(response.status, ApiException.INVALID_RESPONSE_CODE, ApiException.INVALID_RESPONSE)
+        } catch (e: IllegalArgumentException) {
+            throw ApiException(response.status, ApiException.INVALID_RESPONSE_CODE, ApiException.INVALID_RESPONSE)
+        }
     }
 
     /** Zeitpunkt der letzten erfolgreichen Antwort des Servers (für „Nur Ansicht“ bei längerem Ausfall). */

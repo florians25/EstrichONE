@@ -66,6 +66,11 @@ internal sealed class CalendarReminderJob(IServiceScopeFactory scopes, IOptions<
 
         var calendars = await db.Set<Calendar>().AsNoTracking().ToDictionaryAsync(c => c.Id, cancellationToken);
         var crews = await db.Set<Crew>().AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.MemberUserIds, cancellationToken);
+        var eventIds = events.Select(e => e.Id).ToList();
+        var declined = (await db.Set<CalendarEventResponse>().AsNoTracking()
+                .Where(r => eventIds.Contains(r.EventId) && r.Status == AttendeeResponse.Declined).Select(r => new { r.EventId, r.UserId })
+                .ToListAsync(cancellationToken))
+            .ToLookup(r => r.EventId, r => r.UserId);
         var sent = 0;
         foreach (var e in events)
         {
@@ -84,13 +89,13 @@ internal sealed class CalendarReminderJob(IServiceScopeFactory scopes, IOptions<
                         continue;
                     }
 
-                    if (await db.Set<CalendarReminderSent>().AnyAsync(r => r.EventId == e.Id && r.OccurrenceStart == start && r.Minutes == minutes, cancellationToken))
+                    // Erst beanspruchen, dann senden: jede Erinnerung genau einmal, auch wenn zwei Server gleichzeitig prüfen oder der
+                    // Dienst nach einem Neustart dieselbe Minute erneut prüft.
+                    if (!await ClaimAsync(db, e.Id, start, minutes, now, cancellationToken))
                     {
                         continue;
                     }
 
-                    var declined = await db.Set<CalendarEventResponse>().AsNoTracking()
-                        .Where(r => r.EventId == e.Id && r.Status == AttendeeResponse.Declined).Select(r => r.UserId).ToListAsync(cancellationToken);
                     var recipients = e.ParticipantUserIds.Concat(e.CrewIds.SelectMany(c => crews.GetValueOrDefault(c) ?? [])).ToList();
                     if (calendar.Kind == CalendarKind.Personal && calendar.OwnerUserId is { } owner)
                     {
@@ -101,9 +106,7 @@ internal sealed class CalendarReminderJob(IServiceScopeFactory scopes, IOptions<
                         recipients.Add(e.CreatedByUserId);
                     }
 
-                    recipients = recipients.Distinct().Except(declined).ToList();
-                    db.Add(CalendarReminderSent.Create(e.Id, start, minutes, now));
-                    await db.SaveChangesAsync(cancellationToken);
+                    recipients = recipients.Distinct().Except(declined[e.Id]).ToList();
                     var lead = minutes switch
                     {
                         0 => "Jetzt",
@@ -113,9 +116,8 @@ internal sealed class CalendarReminderJob(IServiceScopeFactory scopes, IOptions<
                         1440 => "Morgen",
                         _ => "Demnächst",
                     };
-                    var item = e;
                     await notifier.NotifyAsync(recipients, new NotificationRequest(NotificationCategory.Calendar, $"Erinnerung: {e.Title}",
-                        $"{lead}: {CalendarNotifications.When(start, start + e.Duration, e.AllDay)}", $"/kalender?datum={start:yyyy-MM-dd}&termin={item.Id}",
+                        $"{lead}: {CalendarNotifications.When(start, start + e.Duration, e.AllDay)}", $"/kalender?datum={start:yyyy-MM-dd}&termin={e.Id}",
                         "calendarEvent", e.Id, NotificationUrgency.High, $"calendar-reminder:{e.Id:N}:{start:yyyyMMddHHmm}:{minutes}",
                         NotificationEvents.CalendarReminder), cancellationToken);
                     sent++;
@@ -126,5 +128,23 @@ internal sealed class CalendarReminderJob(IServiceScopeFactory scopes, IOptions<
         // Alte Einträge aufräumen.
         await db.Set<CalendarReminderSent>().Where(r => r.SentAt < now.AddDays(-60)).ExecuteDeleteAsync(cancellationToken);
         return sent;
+    }
+
+    /// <summary>Erinnerung als gesendet vermerken; <c>false</c>, wenn sie schon vermerkt ist oder der Termin inzwischen gelöscht wurde.</summary>
+    private static async Task<bool> ClaimAsync(EstrichOneDbContext db, Guid eventId, DateTime occurrenceStart, int minutes, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO calendar_reminders_sent (event_id, occurrence_start, minutes, sent_at)
+                VALUES ({eventId}, {new Npgsql.NpgsqlParameter("start", NpgsqlTypes.NpgsqlDbType.Timestamp) { Value = DateTime.SpecifyKind(occurrenceStart, DateTimeKind.Unspecified) }}, {minutes}, {now})
+                ON CONFLICT DO NOTHING
+                """, cancellationToken) == 1;
+        }
+        catch (Npgsql.PostgresException exception) when (exception.SqlState == Npgsql.PostgresErrorCodes.ForeignKeyViolation)
+        {
+            return false;
+        }
     }
 }

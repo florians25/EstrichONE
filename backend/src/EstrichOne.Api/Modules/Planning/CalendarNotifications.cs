@@ -76,12 +76,35 @@ public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser c
             calendar.IsPrivate ? item.ParticipantUserIds.Append(calendar.OwnerUserId ?? Guid.Empty).Distinct().ToList() : null);
     }
 
-    /// <summary>Nach dem Speichern: Echtzeit, Einladungen und Verschiebungen; liefert einen Hinweis zum E-Mail-Versand.</summary>
+    /// <summary>
+    /// Betroffene Personen eines Termins: eingeladene Teilnehmer und Mitglieder bzw. Leiter eingeladener Kolonnen (ohne Doppelte).
+    /// </summary>
+    private async Task<List<Guid>> PeopleAsync(IEnumerable<Guid> participants, List<Guid> crewIds, CancellationToken cancellationToken)
+    {
+        var result = participants.ToList();
+        if (crewIds.Count > 0)
+        {
+            var crews = await db.Set<Crew>().AsNoTracking().Where(c => crewIds.Contains(c.Id)).Select(c => new { c.MemberUserIds, c.LeaderUserId })
+                .ToListAsync(cancellationToken);
+            result.AddRange(crews.SelectMany(c => c.MemberUserIds));
+            result.AddRange(crews.Select(c => c.LeaderUserId).OfType<Guid>());
+        }
+
+        return result.Distinct().ToList();
+    }
+
+    /// <summary>
+    /// Nach dem Speichern: Echtzeit und Benachrichtigung der betroffenen Personen (Teilnehmer und eingeladene Kolonnen): neu
+    /// zugeordnet, verschoben, geändert (Titel, Ort) oder entfernt; liefert einen Hinweis zum E-Mail-Versand. Wer ändert, erhält
+    /// selbst keine Nachricht (<see cref="INotifier"/>).
+    /// </summary>
     public async Task<string?> AfterSaveAsync(CalendarEvent item, CalendarEvent? before, Calendar calendar, bool sendInvitations,
         CancellationToken cancellationToken)
     {
         hub.Publish(new CalendarChange("event", calendar.Id, item.Id), await AudienceAsync(calendar, item, cancellationToken));
-        var invited = before is null ? item.ParticipantUserIds.ToList() : item.ParticipantUserIds.Except(before.ParticipantUserIds).ToList();
+        var now = await PeopleAsync(item.ParticipantUserIds, item.CrewIds, cancellationToken);
+        var earlier = before is null ? [] : await PeopleAsync(before.ParticipantUserIds, before.CrewIds, cancellationToken);
+        var invited = now.Except(earlier).ToList();
         var when = When(item.Start, item.End, item.AllDay);
         if (invited.Count > 0)
         {
@@ -89,17 +112,23 @@ public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser c
                 "calendarEvent", item.Id, Event: NotificationEvents.CalendarInvitation), cancellationToken);
         }
 
-        if (before is not null && (before.Start != item.Start || before.End != item.End || before.AllDay != item.AllDay))
+        var stay = now.Intersect(earlier).ToList();
+        if (before is not null && stay.Count > 0)
         {
-            var stay = item.ParticipantUserIds.Intersect(before.ParticipantUserIds).ToList();
-            if (stay.Count > 0)
+            if (before.Start != item.Start || before.End != item.End || before.AllDay != item.AllDay)
             {
                 await notifier.NotifyAsync(stay, new NotificationRequest(NotificationCategory.Calendar, $"Termin verschoben: {item.Title}", $"Neu: {when}",
                     Link(item), "calendarEvent", item.Id, Event: NotificationEvents.CalendarInvitation), cancellationToken);
             }
+            else if (before.Title != item.Title || !string.Equals(before.Location ?? string.Empty, item.Location ?? string.Empty, StringComparison.Ordinal))
+            {
+                var place = string.IsNullOrWhiteSpace(item.Location) ? string.Empty : $", {item.Location}";
+                await notifier.NotifyAsync(stay, new NotificationRequest(NotificationCategory.Calendar, $"Termin geändert: {item.Title}", $"{when}{place}",
+                    Link(item), "calendarEvent", item.Id, Event: NotificationEvents.CalendarInvitation), cancellationToken);
+            }
         }
 
-        if (before is not null && before.ParticipantUserIds.Except(item.ParticipantUserIds).ToList() is { Count: > 0 } removed)
+        if (earlier.Except(now).ToList() is { Count: > 0 } removed)
         {
             await notifier.NotifyAsync(removed, new NotificationRequest(NotificationCategory.Calendar, $"Ausgeladen: {item.Title}", when, null,
                 "calendarEvent", item.Id, Event: NotificationEvents.CalendarInvitation), cancellationToken);
@@ -159,11 +188,30 @@ public sealed class CalendarNotifications(EstrichOneDbContext db, ICurrentUser c
 
     public async Task CancelledAsync(CalendarEvent item, CancellationToken cancellationToken)
     {
-        if (item.ParticipantUserIds.Count > 0)
+        var people = await PeopleAsync(item.ParticipantUserIds, item.CrewIds, cancellationToken);
+        if (people.Count > 0)
         {
-            await notifier.NotifyAsync(item.ParticipantUserIds, new NotificationRequest(NotificationCategory.Calendar, $"Abgesagt: {item.Title}",
+            await notifier.NotifyAsync(people, new NotificationRequest(NotificationCategory.Calendar, $"Abgesagt: {item.Title}",
                 When(item.Start, item.End, item.AllDay), null, "calendarEvent", item.Id, Event: NotificationEvents.CalendarInvitation), cancellationToken);
         }
+    }
+
+    /// <summary>Ein Vorkommen einer Serie gelöscht (bzw. alle ab diesem Tag): die Betroffenen erfahren den Tag.</summary>
+    public async Task OccurrenceCancelledAsync(CalendarEvent series, DateOnly day, bool following, CancellationToken cancellationToken)
+    {
+        var people = await PeopleAsync(series.ParticipantUserIds, series.CrewIds, cancellationToken);
+        if (people.Count == 0)
+        {
+            return;
+        }
+
+        var start = day.ToDateTime(TimeOnly.FromTimeSpan(series.Start.TimeOfDay));
+        var body = following
+            ? $"Alle Termine ab {day.ToDateTime(TimeOnly.MinValue).ToString("dddd, dd.MM.yyyy", German)} entfallen."
+            : When(start, start + series.Duration, series.AllDay);
+        await notifier.NotifyAsync(people, new NotificationRequest(NotificationCategory.Calendar, $"Abgesagt: {series.Title}", body, null,
+            "calendarEvent", series.Id, DedupKey: $"calendar-cancelled:{series.Id:N}:{day:yyyyMMdd}", Event: NotificationEvents.CalendarInvitation),
+            cancellationToken);
     }
 
     public async Task RespondedAsync(CalendarEvent item, Calendar calendar, AttendeeResponse response, CancellationToken cancellationToken)

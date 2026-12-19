@@ -28,7 +28,7 @@ internal sealed class PushSignal : IDisposable
         }
     }
 
-    public Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) => _signal.WaitAsync(timeout, cancellationToken);
+    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) => _signal.WaitAsync(timeout, cancellationToken);
 }
 
 internal sealed partial class Notifier(
@@ -145,10 +145,23 @@ internal sealed partial class Notifier(
     private static partial void LogFailed(ILogger logger, Exception exception, string category);
 }
 
-/// <summary>Stellt neue Benachrichtigungen als Push zu (Web Push, APNs) und vermerkt den Zustellstatus.</summary>
+/// <summary>
+/// Stellt neue Benachrichtigungen als Push zu (Web Push, APNs) und vermerkt den Zustellstatus. Vorübergehende Fehler wiederholt
+/// das <see cref="PushGateway"/> mit wachsendem Abstand; ungültige Geräte (APNs 410, abgelaufene Web-Push-Abos) werden entfernt.
+/// Viele Hinweise derselben Art für eine Person in kurzer Zeit (z. B. Massenänderung im Kalender) gehen als eine Sammelnachricht.
+/// </summary>
 internal sealed partial class NotificationDispatcher(IServiceScopeFactory scopes, PushSignal signal, TimeProvider clock, ILogger<NotificationDispatcher> logger)
     : BackgroundService
 {
+    /// <summary>Ab so vielen wartenden Hinweisen derselben Art je Person: eine Sammelnachricht statt einzelner Pushnachrichten.</summary>
+    public const int BundleThreshold = 4;
+
+    /// <summary>Nach dem Wecken kurz sammeln, damit Massenänderungen in einem Durchlauf gebündelt werden.</summary>
+    public static readonly TimeSpan BundleWindow = TimeSpan.FromSeconds(2);
+
+    /// <summary>Geräte, die so oft hintereinander scheitern und seit 30 Tagen nichts erhalten haben, werden entfernt.</summary>
+    public const int MaxDeviceFailures = 25;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -166,7 +179,10 @@ internal sealed partial class NotificationDispatcher(IServiceScopeFactory scopes
 
             try
             {
-                await signal.WaitAsync(TimeSpan.FromSeconds(30), stoppingToken);
+                if (await signal.WaitAsync(TimeSpan.FromSeconds(30), stoppingToken))
+                {
+                    await Task.Delay(BundleWindow, TimeProvider.System, stoppingToken);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -201,32 +217,35 @@ internal sealed partial class NotificationDispatcher(IServiceScopeFactory scopes
         var now = clock.GetUtcNow();
         var users = pending.Select(n => n.UserId).Distinct().ToList();
         var devices = await db.Set<PushDevice>().Where(d => users.Contains(d.UserId)).ToListAsync(cancellationToken);
+        var removed = new HashSet<Guid>();
         // Badge: ungelesene Hinweise, Chat zählt je Unterhaltung einmal (= ungelesene Chats).
         var unreadRows = await db.Set<Notification>().AsNoTracking().Where(n => users.Contains(n.UserId) && n.ReadAt == null)
             .Select(n => new { n.UserId, n.Id, n.Category, n.ObjectId }).ToListAsync(cancellationToken);
         var unread = unreadRows.GroupBy(n => n.UserId).ToDictionary(g => g.Key,
             g => g.Select(n => n.Category == NotificationCategory.Chat && n.ObjectId is { } chat ? "c" + chat.ToString("N") : n.Id.ToString("N")).Distinct().Count());
 
-        foreach (var notification in pending)
+        foreach (var expired in pending.Where(n => now - n.CreatedAt > TimeSpan.FromHours(24)))
         {
-            if (now - notification.CreatedAt > TimeSpan.FromHours(24))
-            {
-                notification.SetPush(PushState.Expired, now);
-                continue;
-            }
+            expired.SetPush(PushState.Expired, now);
+        }
 
-            var targets = devices.Where(d => d.UserId == notification.UserId && db.Entry(d).State != EntityState.Deleted).ToList();
+        // Je Person und Art: einzeln oder (ab BundleThreshold, nicht Chat) als eine Sammelnachricht.
+        var groups = pending.Where(n => n.PushState == PushState.Pending)
+            .GroupBy(n => (n.UserId, n.Category))
+            .SelectMany(g => g.Key.Category != NotificationCategory.Chat && g.Count() >= BundleThreshold ? [g.ToList()] : g.Select(n => new List<Notification> { n }))
+            .OrderBy(g => g[0].CreatedAt)
+            .ToList();
+        foreach (var group in groups)
+        {
+            var first = group[0];
+            var targets = devices.Where(d => d.UserId == first.UserId && !removed.Contains(d.Id)).ToList();
             if (targets.Count == 0)
             {
-                notification.SetPush(PushState.NoDevice, now);
+                group.ForEach(n => n.SetPush(PushState.NoDevice, now));
                 continue;
             }
 
-            var message = new PushMessage(notification.Id,
-                config.ShowContent ? notification.Title : "Neue Benachrichtigung",
-                config.ShowContent ? Short(notification.Body) : "In EstrichONE öffnen",
-                notification.Link, notification.Category.ToString().ToLowerInvariant(), notification.Urgency.ToString().ToLowerInvariant(),
-                unread.GetValueOrDefault(notification.UserId), notification.ObjectType, notification.ObjectId);
+            var message = group.Count == 1 ? Single(first, config, unread.GetValueOrDefault(first.UserId)) : Bundle(group, config, unread.GetValueOrDefault(first.UserId));
             var delivered = 0;
             var notConfigured = 0;
             string? lastError = null;
@@ -241,6 +260,7 @@ internal sealed partial class NotificationDispatcher(IServiceScopeFactory scopes
                         break;
                     case PushResult.Gone:
                         db.Remove(device);
+                        removed.Add(device.Id);
                         lastError = error;
                         break;
                     case PushResult.NotConfigured:
@@ -249,17 +269,47 @@ internal sealed partial class NotificationDispatcher(IServiceScopeFactory scopes
                         break;
                     default:
                         device.Failed(error ?? "Fehler");
+                        if (device.FailureCount >= MaxDeviceFailures && (device.LastSuccessAt is null || now - device.LastSuccessAt > TimeSpan.FromDays(30)))
+                        {
+                            db.Remove(device);
+                            removed.Add(device.Id);
+                        }
+
                         lastError = error;
                         break;
                 }
             }
 
-            notification.SetPush(delivered > 0 ? PushState.Sent : notConfigured == targets.Count ? PushState.InAppOnly : PushState.Failed, now,
-                delivered > 0 ? null : lastError);
+            var state = delivered > 0 ? PushState.Sent : notConfigured == targets.Count ? PushState.InAppOnly : PushState.Failed;
+            group.ForEach(n => n.SetPush(state, now, delivered > 0 ? null : lastError));
+            // Nach jeder Zustellung speichern: nach einem Absturz oder Neustart geht nichts doppelt hinaus.
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
         return pending.Count;
+    }
+
+    private static PushMessage Single(Notification notification, PushConfig config, int badge) =>
+        new(notification.Id,
+            config.ShowContent ? notification.Title : "Neue Benachrichtigung",
+            config.ShowContent ? Short(notification.Body) : "In EstrichONE öffnen",
+            notification.Link, notification.Category.ToString().ToLowerInvariant(), notification.Urgency.ToString().ToLowerInvariant(),
+            badge, notification.ObjectType, notification.ObjectId);
+
+    /// <summary>Sammelnachricht: Anzahl und Titel der einzelnen Hinweise; Tippen öffnet den Bereich bzw. das Postfach.</summary>
+    internal static PushMessage Bundle(IReadOnlyList<Notification> group, PushConfig config, int badge)
+    {
+        var newest = group.MaxBy(n => n.CreatedAt)!;
+        var category = newest.Category;
+        var title = category == NotificationCategory.Calendar ? $"{group.Count} Änderungen im Kalender" : $"{group.Count} neue Benachrichtigungen";
+        var body = string.Join("; ", group.OrderBy(n => n.CreatedAt).Select(n => n.Title));
+        var urgency = group.Any(n => n.Urgency == NotificationUrgency.High) ? NotificationUrgency.High : newest.Urgency;
+        return new PushMessage(newest.Id,
+            config.ShowContent ? title : "Neue Benachrichtigungen",
+            config.ShowContent ? Short(body) : "In EstrichONE öffnen",
+            category == NotificationCategory.Calendar ? "/kalender" : "/benachrichtigungen",
+            category.ToString().ToLowerInvariant(), urgency.ToString().ToLowerInvariant(), badge);
     }
 
     /// <summary>Text der Pushnachricht kurz halten (Sperrbildschirm); vollständig im Postfach.</summary>

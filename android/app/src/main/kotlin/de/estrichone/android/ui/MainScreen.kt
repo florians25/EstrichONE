@@ -95,8 +95,11 @@ sealed interface Route {
     data class Dispatch(val day: String? = null, val scene: String? = null) : Route
     /** Tagesbesetzung planen (Recht `planning.manage`); [day] JJJJ-MM-TT (leer = heute), [scene] nur für Screenshots. */
     data class Staffing(val day: String? = null, val scene: String? = null) : Route
-    /** Kalender mit Terminen und den Ebenen Baustellenplanung und Abwesenheiten; [scene] nur für Screenshots. */
-    data class Calendar(val scene: String? = null) : Route
+    /**
+     * Kalender mit Terminen und den Ebenen Baustellenplanung und Abwesenheiten; [scene] nur für Screenshots. Aus einer
+     * Benachrichtigung: [day] (JJJJ-MM-TT) zeigen und den Termin [eventId] öffnen.
+     */
+    data class Calendar(val scene: String? = null, val eventId: String? = null, val day: String? = null) : Route
     data object Helpdesk : Route
     data object ReportProblem : Route
     /** IT: Meldung im Namen eines Melders aufnehmen (Anruf, E-Mail, vor Ort). */
@@ -186,6 +189,7 @@ class Nav(initialTab: Tab) {
             is NotificationRoute.Planning -> { tab = Tab.More; stacks[tab] = listOf(Route.Dispatch(route.day)) }
             NotificationRoute.Tasks -> { tab = Tab.More; stacks[tab] = listOf(Route.Tasks) }
             is NotificationRoute.Chat -> openChat(route.conversationId)
+            is NotificationRoute.Calendar -> { tab = Tab.Today; stacks[tab] = listOf(Route.Calendar(eventId = route.eventId, day = route.day)) }
             NotificationRoute.Inbox -> { tab = Tab.Today; stacks[tab] = listOf(Route.Inbox) }
         }
     }
@@ -376,7 +380,7 @@ private fun RouteScreen(route: Route, twoPane: Boolean) {
         Route.FuelReceiptNew -> FuelReceiptNewScreen()
         is Route.Dispatch -> DispatchScreen(route.day, route.scene)
         is Route.Staffing -> StaffingScreen(route.day, route.scene)
-        is Route.Calendar -> CalendarScreen(route.scene)
+        is Route.Calendar -> CalendarScreen(route.scene, route.eventId, route.day)
         Route.Helpdesk -> HelpdeskScreen()
         Route.ReportProblem -> ReportProblemScreen()
         Route.RecordTicket -> RecordTicketScreen()

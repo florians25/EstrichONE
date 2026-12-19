@@ -119,4 +119,37 @@ struct CalendarAgendaFeedTests {
         #expect(merged?.overlay?.holidays.map(\.date) == ["2026-11-30", "2026-12-28"])
         #expect(CalendarPaging.merge([]) == nil)
     }
+
+    @Test("Gelöschte Termine verschwinden auch aus überlappenden älteren Seiten")
+    func mergeDropsDeletedFromOlderPages() {
+        func occurrence(_ id: UUID, _ start: String, title: String) -> CalendarOccurrence {
+            CalendarOccurrence(eventId: id, start: start, end: start, allDay: false, title: title, calendarId: UUID(), calendarName: "Kalender",
+                               calendarColor: "#0A6ED1", canEdit: true)
+        }
+        let deleted = UUID()
+        let moved = UUID()
+        let older = snapshot([occurrence(deleted, "2026-12-30T09:00:00", title: "geloescht"), occurrence(moved, "2027-01-05T09:00:00", title: "alt"),
+                              occurrence(UUID(), "2026-12-02T09:00:00", title: "bleibt")],
+                             from: "2026-11-30", to: "2027-01-10", loadedAt: Date(timeIntervalSince1970: 100))
+        let newer = snapshot([occurrence(moved, "2027-01-12T09:00:00", title: "neu")],
+                             from: "2026-12-28", to: "2027-02-07", loadedAt: Date(timeIntervalSince1970: 200))
+        for order in [[older, newer], [newer, older]] {
+            #expect(CalendarPaging.merge(order)?.events.map(\.title) == ["bleibt", "neu"])
+        }
+    }
+
+    @Test("Termin aus Benachrichtigung finden")
+    func focusEntry() {
+        let id = UUID()
+        func item(_ start: String) -> CalendarEntry {
+            CalendarEntry(id: "\(id.key)|\(start)", title: "Serie", subtitle: nil, start: date(start), end: date(start), allDay: false, color: "#0A6ED1",
+                          source: .event(CalendarOccurrence(eventId: id, start: start, end: start, allDay: false, title: "Serie", calendarId: UUID(),
+                                                            calendarName: "Firmenkalender", calendarColor: "#0A6ED1", canEdit: true)))
+        }
+        let entries = [entry("andere", "2026-12-16T08:00:00", "2026-12-16T09:00:00"), item("2026-12-14T09:00:00"), item("2026-12-21T09:00:00")]
+        #expect(CalendarFocus.entry(in: entries, eventId: id, day: date("2026-12-21T00:00:00"), calendar: berlin)?.start == date("2026-12-21T09:00:00"))
+        #expect(CalendarFocus.entry(in: entries, eventId: id, day: date("2026-12-20T00:00:00"), calendar: berlin)?.start == date("2026-12-21T09:00:00"))
+        #expect(CalendarFocus.entry(in: entries, eventId: id, day: nil, calendar: berlin)?.start == date("2026-12-14T09:00:00"))
+        #expect(CalendarFocus.entry(in: entries, eventId: UUID(), day: nil, calendar: berlin) == nil)
+    }
 }

@@ -157,6 +157,10 @@ import de.estrichone.core.CalendarSnapshot
 import de.estrichone.core.Dates
 import de.estrichone.core.DispatchDesk
 import de.estrichone.core.FeedbackKind
+import de.estrichone.core.CalendarFocus
+import de.estrichone.core.CalendarLookup
+import de.estrichone.core.LocalTimes
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.estrichone.core.PlanChange
 import de.estrichone.core.PlanOutcome
 import de.estrichone.core.PlanningOutbox
@@ -213,7 +217,7 @@ private class CalendarUndo(val text: String, val action: () -> Unit)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CalendarScreen(scene: String? = null) {
+fun CalendarScreen(scene: String? = null, focusEvent: String? = null, focusDay: String? = null) {
     val session = LocalSession.current
     val model = LocalModel.current
     val nav = LocalNav.current
@@ -245,8 +249,10 @@ fun CalendarScreen(scene: String? = null) {
     var hourHeight by remember { mutableFloatStateOf(CalendarGridMath.clampedHourHeight(prefs.getFloat("hourHeight", CalendarGridMath.DEFAULT_HOUR_HEIGHT))) }
     var allDayExpanded by remember { mutableStateOf(prefs.getBoolean("allDayExpanded", false)) }
 
-    var anchor by remember { mutableStateOf(today) }
-    var selectedDay by remember { mutableStateOf(today) }
+    // Aus einer Benachrichtigung: diesen Tag zeigen (sonst heute).
+    val startDay = remember { focusDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today }
+    var anchor by remember { mutableStateOf(startDay) }
+    var selectedDay by remember { mutableStateOf(startDay) }
     val pages = remember { mutableStateMapOf<LocalDate, CalendarSnapshot>() }
     val loadingPages = remember { HashSet<LocalDate>() }
     var pagesVersion by remember { mutableIntStateOf(0) }
@@ -254,9 +260,14 @@ fun CalendarScreen(scene: String? = null) {
     var loaded by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(emptySet<String>()) }
     var plannedOffline by remember { mutableStateOf(emptyList<PlanningOutbox.Entry>()) }
-    var agendaFirst by remember { mutableStateOf(CalendarPaging.page(today).minusMonths(1)) }
-    var agendaLast by remember { mutableStateOf(CalendarPaging.page(today).plusMonths(1)) }
-    var agendaJump by remember { mutableStateOf<Pair<LocalDate, Long>?>(today to 0L) }
+    var agendaFirst by remember { mutableStateOf(CalendarPaging.page(startDay).minusMonths(1)) }
+    var agendaLast by remember { mutableStateOf(CalendarPaging.page(startDay).plusMonths(1)) }
+    var agendaJump by remember { mutableStateOf<Pair<LocalDate, Long>?>(startDay to 0L) }
+    /** Letzter Abruf vom Server gescheitert (Banner mit „Erneut versuchen“). */
+    var loadFailed by remember { mutableStateOf(false) }
+    /** Termin aus einer Benachrichtigung, der noch geöffnet werden soll; [focusTries]: schon nachgeschlagen. */
+    var focus by remember { mutableStateOf(focusEvent) }
+    var focusTries by remember { mutableIntStateOf(0) }
     var built by remember { mutableStateOf(CalendarBuilt()) }
     /** Optimistisch verschobene Termine (bis der gespeicherte Stand nachzieht). */
     val moved = remember { mutableStateMapOf<String, Pair<LocalDateTime, LocalDateTime>>() }
@@ -276,12 +287,17 @@ fun CalendarScreen(scene: String? = null) {
     suspend fun refresh(list: List<LocalDate>) {
         refreshing++
         try {
-            plannedOffline = withContext(Dispatchers.IO) { runCatching { desk.flush() }; desk.outbox.entries() }
+            plannedOffline = withContext(Dispatchers.IO) { runCatching { desk.flush() }; runCatching { desk.outbox.entries() }.getOrDefault(plannedOffline) }
+            var failed = false
             for (page in list) {
                 val (from, to) = CalendarPaging.range(page)
-                withContext(Dispatchers.IO) { agenda.load(from, to) }?.let { pages[page] = it }
+                val fresh = withContext(Dispatchers.IO) { agenda.load(from, to) }
+                // Nur ersetzen, wenn etwas da ist; ein älterer Stand überschreibt keinen aktuellen.
+                if (fresh != null && (fresh.isCurrent || pages[page]?.isCurrent != true)) pages[page] = fresh
+                if (fresh?.isCurrent != true) failed = true
             }
-            pending = withContext(Dispatchers.IO) { agenda.pendingEventIds() }
+            loadFailed = failed
+            pending = withContext(Dispatchers.IO) { runCatching { agenda.pendingEventIds() }.getOrDefault(pending) }
             pagesVersion++
         } finally {
             refreshing--
@@ -334,7 +350,14 @@ fun CalendarScreen(scene: String? = null) {
 
     fun relevantPages() = if (mode == CalendarMode.Agenda) agendaPages() else needed
 
-    LaunchedEffect(Unit) { ensure(CalendarPaging.initialPages(today)) }
+    LaunchedEffect(Unit) { ensure(CalendarPaging.initialPages(startDay)) }
+    // Zurück in den Vordergrund: still den aktuellen Stand holen (Änderungen anderer, Pushnachrichten).
+    var resumed by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        if (resumed) reload++
+        resumed = true
+        onPauseOrDispose { }
+    }
     LaunchedEffect(needed) { ensure(needed) }
     LaunchedEffect(reload) { if (reload > 0) refresh(relevantPages()) }
 
@@ -516,6 +539,45 @@ fun CalendarScreen(scene: String? = null) {
         }
     }
 
+    // Benachrichtigung angetippt: den Termin öffnen, sobald er geladen ist. Liegt er an einem anderen Tag, dorthin springen;
+    // gelöscht oder nicht mehr sichtbar: freundlicher Hinweis statt eines leeren Blatts.
+    LaunchedEffect(built, loaded, refreshing, focus) {
+        val id = focus ?: return@LaunchedEffect
+        if (!loaded || refreshing > 0 || loadingPages.isNotEmpty() || built.snapshot == null) return@LaunchedEffect
+        val day = if (focusTries == 0) startDay.takeIf { focusDay != null } else anchor
+        CalendarFocus.entry(built.entries, id, day)?.let {
+            focus = null
+            sheet = CalendarSheet.Detail(it)
+            return@LaunchedEffect
+        }
+        if (focusTries > 0) {
+            focus = null
+            model.message("Der Termin ist im Kalender nicht zu sehen. Vielleicht ist der Kalender ausgeblendet.", FeedbackKind.Info)
+            return@LaunchedEffect
+        }
+        focusTries = 1
+        when (val found = withContext(Dispatchers.IO) { agenda.lookup(id) }) {
+            is CalendarLookup.Found -> {
+                val target = LocalTimes.parse(found.detail.start)?.toLocalDate()
+                if (target == null || target == anchor) {
+                    focus = null
+                    model.message("Der Termin ist im Kalender nicht zu sehen. Vielleicht ist der Kalender ausgeblendet.", FeedbackKind.Info)
+                } else {
+                    pick(target)
+                    ensure(listOf(CalendarPaging.page(target)))
+                }
+            }
+            CalendarLookup.Gone -> {
+                focus = null
+                model.message("Dieser Termin wurde gelöscht oder ist für Sie nicht mehr sichtbar.", FeedbackKind.Info)
+            }
+            CalendarLookup.Unavailable -> {
+                focus = null
+                model.message("Der Termin kann ohne Verbindung nicht geöffnet werden.", FeedbackKind.Info)
+            }
+        }
+    }
+
     // Screenshots: Zustand herstellen, sobald der Kalender geladen ist.
     LaunchedEffect(current) {
         val snapshot = current ?: return@LaunchedEffect
@@ -624,16 +686,19 @@ fun CalendarScreen(scene: String? = null) {
                             HorizontalDivider(color = tones.separator)
                         }
                     }
-                    if (current != null && !current.isCurrent) {
+                    if (current != null && !current.isCurrent && refreshing == 0) {
                         Banner("Keine Verbindung, gespeicherter Stand", Icons.Filled.CloudOff, tones.textSecondary, tones.fill,
-                            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs))
+                            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
+                            action = if (loadFailed) "Erneut versuchen" else null, onAction = { reload++ })
                     }
                     Box(Modifier.fillMaxSize()) {
                         when {
                             current == null && !loaded -> Column(Modifier.fillMaxSize().padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                                 repeat(6) { Box(Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp)).background(tones.fill)) }
                             }
-                            current == null -> EmptyState(Icons.Filled.CloudOff, "Kalender nicht verfügbar", "Ohne Verbindung liegt noch kein Stand auf dem Gerät.")
+                            current == null -> EmptyState(Icons.Filled.CloudOff, "Kalender nicht verfügbar", "Ohne Verbindung liegt noch kein Stand auf dem Gerät.") {
+                                TextButton(onClick = { reload++ }) { Text("Erneut versuchen") }
+                            }
                             else -> PullToRefreshBox(isRefreshing = false, onRefresh = { reload++ }, modifier = Modifier.fillMaxSize()) {
                                 val open: (CalendarEntry) -> Unit = { sheet = CalendarSheet.Detail(it) }
                                 when (mode) {
