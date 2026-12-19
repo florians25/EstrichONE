@@ -65,6 +65,11 @@ sealed interface NotificationRoute {
     data class Chat(val conversationId: String?) : NotificationRoute
     /** Urlaub und Abwesenheit; [approvals]: Anträge zur Genehmigung (Hinweis an Genehmiger). */
     data class Absences(val approvals: Boolean = false) : NotificationRoute
+    /**
+     * Kalender an einem Tag ([day] JJJJ-MM-TT, leer = heute), optional gleich mit dem Termin [eventId] (Einladung, Erinnerung,
+     * Änderung). Ist der Termin inzwischen gelöscht, zeigt der Kalender einen Hinweis statt der Details.
+     */
+    data class Calendar(val eventId: String? = null, val day: String? = null) : NotificationRoute
     data object Inbox : NotificationRoute
 
     enum class BauakteSection { Tasks, Documents }
@@ -76,6 +81,10 @@ sealed interface NotificationRoute {
             // Meldungen im IT-Center (Fehler, Wünsche) haben in der App keine eigene Seite – nicht als Helpdesk-Ticket öffnen.
             if (objectType.equals("feedback", ignoreCase = true)) return Inbox
             val type = objectType?.lowercase()
+            if (type == "calendarevent") {
+                val linked = link?.let { parse(it) } as? Calendar
+                return Calendar(objectId?.takeIf { uuid.matches(it) }?.lowercase() ?: linked?.eventId, linked?.day)
+            }
             link?.let { parse(it) }?.let { route ->
                 // Aufgabe, Mangel oder Freigabe in einer Bauakte: gleich den passenden Bereich zeigen.
                 if (route is Bauakte && route.section == null) {
@@ -99,6 +108,8 @@ sealed interface NotificationRoute {
             } ?: if (link != null) Inbox else null
         }
 
+        private fun validDay(text: String): Boolean = runCatching { java.time.LocalDate.parse(text) }.isSuccess
+
         private fun parse(link: String): NotificationRoute? {
             val uri = runCatching { URI(link.trim()) }.getOrNull() ?: return null
             val parts = (uri.path ?: "").split('/').filter { it.isNotEmpty() }.toMutableList()
@@ -109,6 +120,9 @@ sealed interface NotificationRoute {
             val query = uri.query?.split('&')?.map { it.split('=', limit = 2) }.orEmpty()
             val day = query.firstOrNull { it[0] == "day" || it[0] == "tag" }?.getOrNull(1)
             return when (head) {
+                "kalender", "calendar" -> Calendar(
+                    query.firstOrNull { it[0] == "termin" || it[0] == "event" }?.getOrNull(1)?.takeIf { uuid.matches(it) }?.lowercase() ?: id,
+                    (query.firstOrNull { it[0] == "datum" || it[0] == "date" }?.getOrNull(1) ?: day)?.takeIf { validDay(it) })
                 "bauakte", "bauakten" -> id?.let {
                     Bauakte(it, when (parts.getOrNull(2)?.lowercase()) {
                         "maengel", "aufgaben", "tasks", "work-items" -> BauakteSection.Tasks

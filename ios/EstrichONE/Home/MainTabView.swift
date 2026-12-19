@@ -121,7 +121,8 @@ struct MainTabView: View {
         }
         .task { push.refreshPermission() }
         // Neues APNs-Token (oder nach der Anmeldung) beim Server registrieren.
-        .task(id: push.token) { await push.upload(model: model) }
+        // Je Token und angemeldeter Person: nach Anmeldung oder Benutzerwechsel erneut beim Server melden.
+        .task(id: "\(push.token ?? "")|\(model.active?.user.id.uuidString ?? "")") { await push.upload(model: model) }
         .task(id: push.pendingReadId) {
             guard let id = push.pendingReadId, let client = model.active?.client else { return }
             try? await client.markNotificationRead(id)

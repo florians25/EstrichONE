@@ -259,6 +259,24 @@ data class CalendarEventDetail(
     }
 }
 
+/** Ergebnis von [CalendarAgenda.lookup]. */
+sealed interface CalendarLookup {
+    data class Found(val detail: CalendarEventDetail) : CalendarLookup
+    data object Gone : CalendarLookup
+    data object Unavailable : CalendarLookup
+}
+
+/** Termin aus einer Benachrichtigung im geladenen Stand finden: bevorzugt das Vorkommen am genannten Tag, sonst das nächste. */
+object CalendarFocus {
+    fun entry(entries: List<CalendarEntry>, eventId: String, day: LocalDate?): CalendarEntry? {
+        val id = eventId.lowercase()
+        val matching = entries.filter { it.occurrence?.eventId?.lowercase() == id }
+        return day?.let { d -> matching.firstOrNull { it.touches(d) } } ?: matching.minByOrNull { entry ->
+            day?.let { kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(it, entry.start.toLocalDate())) } ?: 0L
+        }
+    }
+}
+
 /** Antwort auf eine Einladung. */
 enum class CalendarResponseChoice(val raw: String, val title: String) {
     Accepted("accepted", "Zusagen"), Tentative("tentative", "Vielleicht"), Declined("declined", "Absagen");
@@ -727,8 +745,10 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
                 val snapshot = CalendarSnapshot(calendars, layers, events, overlay, fromText, toText, now(), isCurrent = true, categories = categories)
                 save(snapshot)
                 return withLocalChanges(snapshot)
-            } catch (e: ApiException) {
-                // Offline oder Recht fehlt: gespeicherten Stand zeigen.
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline, Recht fehlt oder unerwartete Antwort: gespeicherten Stand zeigen statt abzustürzen.
             }
         }
         return cached(fromText, toText)?.let { withLocalChanges(it) }
@@ -744,17 +764,14 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
         val stored = storedRanges().ifEmpty { return null }
         val matching = stored.filter { it.from <= to && it.to >= from }
         val base = matching.firstOrNull() ?: stored.first()
-        val events = LinkedHashMap<String, CalendarOccurrence>()
-        val items = LinkedHashMap<String, CalendarOverlayItem>()
-        val holidays = LinkedHashMap<String, CalendarHoliday>()
-        for (entry in matching) {
-            // Schlüssel wie die Kennung des Eintrags: ein verschobener Termin steht nur einmal da (nicht alte und neue Zeit).
-            entry.events.forEach { events["${it.eventId.lowercase()}|${it.occurrenceDate.orEmpty()}"] = it }
-            entry.overlay?.items?.forEach { items["${it.layer}|${it.id}|${it.day}"] = it }
-            entry.overlay?.holidays?.forEach { holidays[it.date] = it }
+        // Neuester gespeicherter Stand gewinnt (gelöschte oder verschobene Termine aus älteren, überlappenden Zeiträumen fallen weg).
+        val parts = matching.map {
+            CalendarSnapshot(base.calendars, base.layers, it.events, it.overlay, it.from, it.to, ApiDate.parse(it.loadedAt) ?: Instant.EPOCH,
+                isCurrent = false, categories = base.categories)
         }
-        return CalendarSnapshot(base.calendars, base.layers, events.values.toList(),
-            base.overlay?.copy(items = items.values.toList(), holidays = holidays.values.toList()), from, to,
+        val merged = CalendarPaging.merge(parts)
+        return CalendarSnapshot(base.calendars, base.layers, merged?.events.orEmpty(),
+            if (merged == null) base.overlay?.copy(items = emptyList(), holidays = emptyList()) else merged.overlay ?: base.overlay?.copy(items = emptyList(), holidays = emptyList()), from, to,
             ApiDate.parse(base.loadedAt) ?: now(), isCurrent = false, categories = base.categories)
     }
 
@@ -833,6 +850,25 @@ class CalendarAgenda(private val store: LocalStore, private val api: EstrichOneA
             }
         }
         return backend.meta(key)?.let { runCatching { EstrichOneApi.json.decodeFromString(CalendarEventDetail.serializer(), it) }.getOrNull() }
+    }
+
+    /**
+     * Termin aus einer Benachrichtigung nachschlagen: [CalendarLookup.Found] mit Details, [CalendarLookup.Gone] wenn er gelöscht
+     * oder nicht mehr sichtbar ist (404, 403; der gespeicherte Stand wird verworfen), sonst [CalendarLookup.Unavailable] (offline).
+     */
+    suspend fun lookup(id: String): CalendarLookup {
+        val api = api ?: return CalendarLookup.Unavailable
+        val key = "calendar_event_${id.lowercase()}"
+        return try {
+            CalendarLookup.Found(api.calendarEvent(id))
+        } catch (e: ApiException) {
+            if (e.status == 404 || e.status == 403) {
+                backend.transaction { backend.setMeta(key, null) }
+                CalendarLookup.Gone
+            } else {
+                CalendarLookup.Unavailable
+            }
+        }
     }
 
     /** Noch nicht übertragene Termine. */

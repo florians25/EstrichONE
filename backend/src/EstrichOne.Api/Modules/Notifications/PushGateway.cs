@@ -157,6 +157,9 @@ internal enum PushResult
 
     /// <summary>Kanal nicht eingerichtet (APNs ohne Schlüssel, Android ohne FCM).</summary>
     NotConfigured,
+
+    /// <summary>Vorübergehend (429, 5xx, Zeitüberschreitung, Netz): später erneut versuchen.</summary>
+    Retry,
 }
 
 /// <summary>Inhalt einer Pushnachricht. Bewusst knapp: Titel, kurzer Text, Link, IDs – nie Anhänge oder Kommentare.</summary>
@@ -180,7 +183,39 @@ internal sealed class PushGateway(IHttpClientFactory http, TimeProvider clock)
     private static readonly Lock ApnsLock = new();
     private static (string Key, string Token, DateTimeOffset At)? _apnsToken;
 
+    /// <summary>Versuche je Gerät bei vorübergehenden Fehlern (429, 5xx, Zeitüberschreitung, Netz).</summary>
+    public const int MaxAttempts = 3;
+
+    /// <summary>Längste Wartezeit zwischen zwei Versuchen (auch wenn der Dienst mit Retry-After länger verlangt).</summary>
+    public static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Zustellen mit Wiederholung: vorübergehende Fehler bis zu <see cref="MaxAttempts"/> Mal mit wachsendem Abstand (Retry-After
+    /// wird beachtet, höchstens <see cref="MaxRetryDelay"/>); danach <see cref="PushResult.Failed"/>. Dieselbe Nachricht trägt bei
+    /// APNs dieselbe Collapse-ID, ein doppelt angenommener Versuch erscheint auf dem Gerät nur einmal.
+    /// </summary>
     public async Task<(PushResult Result, string? Error)> SendAsync(PushDevice device, PushMessage message, PushConfig config, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var (result, error, retryAfter) = await SendOnceAsync(device, message, config, cancellationToken);
+            if (result != PushResult.Retry)
+            {
+                return (result, error);
+            }
+
+            if (attempt >= MaxAttempts)
+            {
+                return (PushResult.Failed, error);
+            }
+
+            var delay = retryAfter is { } wanted && wanted > TimeSpan.Zero ? wanted : TimeSpan.FromSeconds(attempt == 1 ? 1 : 3);
+            await Task.Delay(delay > MaxRetryDelay ? MaxRetryDelay : delay, clock, cancellationToken);
+        }
+    }
+
+    private async Task<(PushResult Result, string? Error, TimeSpan? RetryAfter)> SendOnceAsync(PushDevice device, PushMessage message, PushConfig config,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -188,21 +223,40 @@ internal sealed class PushGateway(IHttpClientFactory http, TimeProvider clock)
             {
                 PushPlatform.Web => await SendWebAsync(device, message, config, cancellationToken),
                 PushPlatform.Ios => await SendApnsAsync(device, message, config, cancellationToken),
-                _ => (PushResult.NotConfigured, "Android-Push (FCM) ist nicht eingerichtet. Zustellung nur ins Postfach."),
+                _ => (PushResult.NotConfigured, "Android-Push (FCM) ist nicht eingerichtet. Zustellung nur ins Postfach.", null),
             };
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Security.Cryptography.CryptographicException
-            or FormatException or ArgumentException)
+        catch (Exception exception) when (exception is HttpRequestException || (exception is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return (PushResult.Failed, exception.Message);
+            // Netz oder Zeitüberschreitung des Push-Dienstes: vorübergehend.
+            return (PushResult.Retry, exception is TaskCanceledException ? "Zeitüberschreitung beim Push-Dienst" : exception.Message, null);
+        }
+        catch (Exception exception) when (exception is System.Security.Cryptography.CryptographicException or FormatException or ArgumentException)
+        {
+            return (PushResult.Failed, exception.Message, null);
         }
     }
 
-    private async Task<(PushResult, string?)> SendWebAsync(PushDevice device, PushMessage message, PushConfig config, CancellationToken cancellationToken)
+    /// <summary>Vorübergehende Antwort eines Push-Dienstes (später erneut versuchen).</summary>
+    internal static bool IsTransient(HttpStatusCode status) =>
+        status is HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway
+            or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout or HttpStatusCode.RequestTimeout;
+
+    private TimeSpan? RetryAfter(HttpResponseMessage response)
+    {
+        if (response.Headers.RetryAfter is not { } header)
+        {
+            return null;
+        }
+
+        return header.Delta ?? (header.Date is { } date ? date - clock.GetUtcNow() : null);
+    }
+
+    private async Task<(PushResult, string?, TimeSpan?)> SendWebAsync(PushDevice device, PushMessage message, PushConfig config, CancellationToken cancellationToken)
     {
         if (!config.WebPushEnabled || config.VapidPrivateKey is null || device.P256dh is null || device.AuthSecret is null)
         {
-            return (PushResult.NotConfigured, "Web-Push ist ausgeschaltet.");
+            return (PushResult.NotConfigured, "Web-Push ist ausgeschaltet.", null);
         }
 
         var endpoint = new Uri(device.Token);
@@ -226,17 +280,18 @@ internal sealed class PushGateway(IHttpClientFactory http, TimeProvider clock)
         using var response = await http.CreateClient(HttpClientName).SendAsync(request, cancellationToken);
         return response.StatusCode switch
         {
-            HttpStatusCode.Created or HttpStatusCode.OK or HttpStatusCode.Accepted => (PushResult.Delivered, null),
-            HttpStatusCode.NotFound or HttpStatusCode.Gone => (PushResult.Gone, "Abo abgelaufen"),
-            _ => (PushResult.Failed, $"Push-Dienst antwortet {(int)response.StatusCode}"),
+            HttpStatusCode.Created or HttpStatusCode.OK or HttpStatusCode.Accepted => (PushResult.Delivered, null, null),
+            HttpStatusCode.NotFound or HttpStatusCode.Gone => (PushResult.Gone, "Abo abgelaufen", null),
+            var status when IsTransient(status) => (PushResult.Retry, $"Push-Dienst antwortet {(int)status}", RetryAfter(response)),
+            _ => (PushResult.Failed, $"Push-Dienst antwortet {(int)response.StatusCode}", null),
         };
     }
 
-    private async Task<(PushResult, string?)> SendApnsAsync(PushDevice device, PushMessage message, PushConfig config, CancellationToken cancellationToken)
+    private async Task<(PushResult, string?, TimeSpan?)> SendApnsAsync(PushDevice device, PushMessage message, PushConfig config, CancellationToken cancellationToken)
     {
         if (!config.ApnsReady)
         {
-            return (PushResult.NotConfigured, "APNs ist nicht eingerichtet. Zustellung nur ins Postfach.");
+            return (PushResult.NotConfigured, "APNs ist nicht eingerichtet. Zustellung nur ins Postfach.", null);
         }
 
         var sandbox = device.Sandbox || !config.ApnsProduction;
@@ -281,13 +336,33 @@ internal sealed class PushGateway(IHttpClientFactory http, TimeProvider clock)
         using var response = await http.CreateClient(HttpClientName).SendAsync(request, cancellationToken);
         if (response.IsSuccessStatusCode)
         {
-            return (PushResult.Delivered, null);
+            return (PushResult.Delivered, null, null);
         }
 
         var reason = await ReasonAsync(response, cancellationToken);
-        return response.StatusCode == HttpStatusCode.Gone || reason is "BadDeviceToken" or "Unregistered" or "DeviceTokenNotForTopic"
-            ? (PushResult.Gone, reason)
-            : (PushResult.Failed, $"APNs {(int)response.StatusCode} {reason}".Trim());
+        if (response.StatusCode == HttpStatusCode.Gone || reason is "BadDeviceToken" or "Unregistered" or "DeviceTokenNotForTopic")
+        {
+            return (PushResult.Gone, reason, null);
+        }
+
+        if (reason is "ExpiredProviderToken" or "InvalidProviderToken")
+        {
+            // Anmeldetoken bei Apple abgelaufen bzw. verworfen: neu erzeugen und erneut versuchen.
+            ForgetApnsToken();
+            return (PushResult.Retry, $"APNs {(int)response.StatusCode} {reason}", null);
+        }
+
+        return IsTransient(response.StatusCode) || reason is "TooManyRequests" or "InternalServerError" or "ServiceUnavailable" or "Shutdown"
+            ? (PushResult.Retry, $"APNs {(int)response.StatusCode} {reason}".Trim(), RetryAfter(response))
+            : (PushResult.Failed, $"APNs {(int)response.StatusCode} {reason}".Trim(), null);
+    }
+
+    private static void ForgetApnsToken()
+    {
+        lock (ApnsLock)
+        {
+            _apnsToken = null;
+        }
     }
 
     private string ApnsToken(PushConfig config)

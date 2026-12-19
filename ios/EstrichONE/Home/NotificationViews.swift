@@ -578,12 +578,14 @@ struct NotificationDetailView: View {
         case .absences(_, approvals: true): "Anträge öffnen"
         case .absences: "Abwesenheiten öffnen"
         case .chat: "Chat öffnen"
+        case .calendar(eventId: .some(_), _): "Termin öffnen"
+        case .calendar(eventId: nil, _): "Kalender öffnen"
         case .inbox: "Postfach öffnen"
         }
     }
 }
 
-/// Ziel einer Benachrichtigung: Bauakte, Meldung, Planung des Tages, Aufgaben oder Postfach.
+/// Ziel einer Benachrichtigung: Bauakte, Meldung, Planung des Tages, Aufgaben, Termin im Kalender oder Postfach.
 struct NotificationTargetView: View {
     let route: NotificationRoute
 
@@ -599,6 +601,7 @@ struct NotificationTargetView: View {
         case let .absences(request, approvals): AbsenceOverviewView(focusRequestId: request, opensApprovals: approvals)
         case let .chat(id?): ChatConversationView(conversationId: id)
         case .chat(nil): ChatListView()
+        case let .calendar(eventId, day): CalendarView(openEventId: eventId, openDay: day.flatMap { CalendarDay.date($0) })
         case .inbox: NotificationInboxView()
         }
     }

@@ -19,6 +19,9 @@ struct NotificationTests {
         #expect(NotificationRoute(link: "/planung/wer-faehrt-wohin?tag=2026-11-03") == .planning(day: "2026-11-03"))
         #expect(NotificationRoute(link: "/planung/cockpit?day=2026-11-04") == .planning(day: "2026-11-04"))
         #expect(NotificationRoute(link: nil, objectType: "Bauakte", objectId: id) == .bauakte(id))
+        #expect(NotificationRoute(link: "/kalender?datum=2026-12-21&termin=\(id.uuidString.lowercased())") == .calendar(eventId: id, day: "2026-12-21"))
+        #expect(NotificationRoute(link: "/kalender?datum=kaputt") == .calendar(eventId: nil, day: nil))
+        #expect(NotificationRoute(link: "/kalender?datum=2026-12-21", objectType: "CalendarEvent", objectId: id) == .calendar(eventId: id, day: "2026-12-21"))
         #expect(NotificationRoute(link: "/irgendwo") == .inbox)
         #expect(NotificationRoute(link: nil) == nil)
     }

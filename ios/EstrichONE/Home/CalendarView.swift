@@ -44,6 +44,7 @@ struct CalendarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.shotScene) private var shotScene
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
     /// Zuletzt gewählte Ansicht (bleibt beim nächsten Öffnen).
     @SwiftUI.AppStorage("calendar.mode") private var storedMode = ""
     /// Seitenleiste auf dem iPad.
@@ -101,6 +102,18 @@ struct CalendarView: View {
     /// Vorgemerkte Einsätze (ohne Verbindung geplant), im Kalender als ausstehend.
     @State private var plannedOffline: [PlanningOutbox.Entry] = []
     @State private var openStaffing: String?
+    /// Termin aus einer Benachrichtigung: öffnen, sobald der Stand geladen ist.
+    @State private var openRequest: CalendarOpenRequest?
+    /// Monate, deren Laden abgebrochen wurde (z. B. beim schnellen Wischen): beim nächsten Bedarf erneut holen.
+    @State private var interruptedPages: Set<Date> = []
+
+    /// `openEventId`: Termin aus einer Benachrichtigung öffnen (an `openDay`, sonst am nächstgelegenen Tag).
+    init(openEventId: UUID? = nil, openDay: Date? = nil) {
+        let day = CalendarGrid.calendar.startOfDay(for: openDay ?? CalendarClock.now)
+        _focus = State(initialValue: day)
+        _selectedDay = State(initialValue: day)
+        _openRequest = State(initialValue: openEventId.map { CalendarOpenRequest(eventId: $0, day: openDay.map { CalendarGrid.calendar.startOfDay(for: $0) }) })
+    }
 
     private var calendar: Calendar { CalendarGrid.calendar }
     private var mode: Mode {
@@ -150,12 +163,17 @@ struct CalendarView: View {
                     Divider()
                 }
                 if let snapshot, !snapshot.isCurrent, refreshing == 0, loadingPages.isEmpty {
-                    Label("Keine Verbindung, Stand \(snapshot.loadedAt.shortStamp)", systemImage: "icloud.slash")
-                        .font(Typo.meta)
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Space.xs)
-                        .background(Theme.fill)
+                    HStack(spacing: Space.s) {
+                        Label("Keine Verbindung, Stand \(snapshot.loadedAt.shortStamp)", systemImage: "icloud.slash")
+                            .font(Typo.meta)
+                            .foregroundStyle(Theme.textSecondary)
+                        Button("Erneut versuchen") { Task { await sync() } }
+                            .font(Typo.meta)
+                            .accessibilityIdentifier("calendarRetry")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Space.xs)
+                    .background(Theme.fill)
                 }
                 AnyView(content)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -197,6 +215,11 @@ struct CalendarView: View {
         .task(id: neededKey) { await ensurePages(neededPages) }
         .task(id: model.active?.sync?.revision ?? 0) {
             if loaded { await refresh(relevantPages) }
+        }
+        .task(id: "\(loaded)|\(refreshing)|\(rebuildGeneration)|\(openRequest?.attempt ?? -1)") { await openRequested() }
+        .onChange(of: scenePhase) { _, phase in
+            // Zurück im Vordergrund: still aktualisieren (andere Geräte oder das Büro haben inzwischen geändert).
+            if phase == .active, loaded, refreshing == 0 { Task { await refresh(relevantPages) } }
         }
         .refreshable { await sync() }
         .sheet(item: $selected, onDismiss: runAfterSheet) { chosen in
@@ -696,7 +719,8 @@ struct CalendarView: View {
     private func start() async {
         // Zurück aus einer Folgeseite: Stand und Position bleiben.
         guard agendaPages == nil else { return }
-        let today = calendar.startOfDay(for: CalendarClock.now)
+        // Aus einer Benachrichtigung: der Tag des Termins statt heute.
+        let today = calendar.startOfDay(for: focus)
         let initial = CalendarPaging.initialPages(today: today, calendar: calendar)
         if agendaPages == nil, let first = initial.min(), let last = initial.max() { agendaPages = first ... last }
         agendaJump = CalendarAgendaJump(day: today)
@@ -705,8 +729,9 @@ struct CalendarView: View {
 
     /// Fehlende Monate: sofort aus dem Speicher, dann still vom Server.
     private func ensurePages(_ wanted: [Date]) async {
-        let missing = wanted.filter { pages[$0] == nil && !loadingPages.contains($0) }
+        let missing = wanted.filter { (pages[$0] == nil || interruptedPages.contains($0)) && !loadingPages.contains($0) }
         guard !missing.isEmpty else { return }
+        interruptedPages.subtract(missing)
         loadingPages.formUnion(missing)
         await loadInstant(missing)
         await rebuild()
@@ -731,8 +756,18 @@ struct CalendarView: View {
         refreshing += 1
         plannedOffline = await planningOutbox?.entries() ?? []
         for (index, page) in list.enumerated() {
+            // Abgebrochen (Ansicht gewechselt, weitergewischt): nicht als „keine Verbindung“ werten, später erneut laden.
+            if Task.isCancelled {
+                interruptedPages.formUnion(list[index...])
+                break
+            }
             let range = CalendarPaging.range(of: page, calendar: calendar)
             if let fresh = await agenda.load(from: range.from, to: range.to, using: model.active?.client, calendar: calendar) {
+                if Task.isCancelled, !fresh.isCurrent {
+                    interruptedPages.insert(page)
+                    if pages[page] == nil { pages[page] = fresh }
+                    continue
+                }
                 pages[page] = fresh
                 // Erster Monat da: gleich zeigen, die übrigen kommen dazu.
                 if index == 0, list.count > 1 { await rebuild() }
@@ -814,6 +849,39 @@ struct CalendarView: View {
         markedDays = result.marked
         // Screenshots: Zustand herstellen, sobald der erste Stand da ist (auch aus dem Speicher), nicht erst nach dem Laden.
         if snapshot != nil { Task { await applyShotScene() } }
+    }
+
+    /// Termin aus einer Benachrichtigung öffnen: im geladenen Stand suchen, sonst beim Server nachfragen (gelöscht, nicht
+    /// mehr sichtbar oder an einem anderen Tag).
+    private func openRequested() async {
+        guard let request = openRequest, loaded, refreshing == 0, loadingPages.isEmpty else { return }
+        if let entry = CalendarFocus.entry(in: entries, eventId: request.eventId, day: request.day, calendar: calendar) {
+            openRequest = nil
+            pick(entry.start)
+            selected = entry
+            return
+        }
+        guard request.attempt == 0, let agenda else {
+            openRequest = nil
+            toast = .info("Der Termin ist im Kalender nicht zu sehen. Vielleicht ist der Kalender ausgeblendet.")
+            return
+        }
+        let result = await agenda.lookup(request.eventId, using: model.active?.client)
+        // Abgebrochen (neuer Stand kam dazwischen): der nächste Durchlauf fragt erneut.
+        guard !Task.isCancelled, openRequest == request else { return }
+        switch result {
+        case let .found(detail):
+            let day = request.day ?? LocalDateTime.date(detail.start, calendar: calendar).map { calendar.startOfDay(for: $0) } ?? focus
+            openRequest = CalendarOpenRequest(eventId: request.eventId, day: day, attempt: 1)
+            pick(day)
+            await ensurePages(neededPages)
+        case .gone:
+            openRequest = nil
+            toast = .info("Dieser Termin wurde gelöscht oder ist für Sie nicht mehr sichtbar.")
+        case .unavailable:
+            openRequest = nil
+            toast = .info("Der Termin kann ohne Verbindung nicht geöffnet werden.")
+        }
     }
 
     /// Ausstehende Änderungen senden (Termine und vorgemerkte Einsätze), dann neu laden.
@@ -1199,4 +1267,11 @@ extension CalendarEntry {
     var textOnTint: Color { CalendarContrast.prefersDarkText(color) ? Color(hex: 0x1D1D1F) : .white }
     /// Einsatz der Baustellenplanung.
     var isAssignment: Bool { overlayItem?.layer == "planning" }
+}
+
+/// Termin, der aus einer Benachrichtigung geöffnet werden soll.
+struct CalendarOpenRequest: Equatable {
+    let eventId: UUID
+    let day: Date?
+    var attempt = 0
 }

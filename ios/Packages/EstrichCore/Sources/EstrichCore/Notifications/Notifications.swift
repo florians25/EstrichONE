@@ -114,6 +114,9 @@ public enum NotificationRoute: Equatable, Sendable, Hashable, Identifiable {
     case absences(request: UUID?, approvals: Bool)
     /// Chat: Unterhaltung (`nil` = Liste der Unterhaltungen).
     case chat(UUID?)
+    /// Kalender an einem Tag (`JJJJ-MM-TT`, `nil` = heute), optional gleich mit dem Termin (Einladung, Erinnerung, Änderung).
+    /// Ist der Termin inzwischen gelöscht, zeigt der Kalender einen Hinweis statt der Details.
+    case calendar(eventId: UUID?, day: String?)
     case inbox
 
     public var id: Self { self }
@@ -125,6 +128,14 @@ public enum NotificationRoute: Equatable, Sendable, Hashable, Identifiable {
             return
         }
         let linked = link.flatMap(Self.parse)
+        if objectType?.lowercased() == "calendarevent" {
+            var day: String?
+            if case let .calendar(_, linkedDay)? = linked { day = linkedDay }
+            var linkedEvent: UUID?
+            if case let .calendar(event, _)? = linked { linkedEvent = event }
+            self = .calendar(eventId: objectId ?? linkedEvent, day: day)
+            return
+        }
         var linkedBauakte: UUID?
         if case let .bauakte(id)? = linked { linkedBauakte = id }
         switch (objectType?.lowercased(), objectId) {
@@ -172,6 +183,10 @@ public enum NotificationRoute: Equatable, Sendable, Hashable, Identifiable {
         let id = parts.dropFirst().first.flatMap { UUID(uuidString: $0) }
         let day = components.queryItems?.first { $0.name == "day" || $0.name == "tag" }?.value
         switch head {
+        case "kalender", "calendar":
+            let event = components.queryItems?.first { $0.name == "termin" || $0.name == "event" }?.value.flatMap { UUID(uuidString: $0) } ?? id
+            let date = components.queryItems?.first { $0.name == "datum" || $0.name == "date" }?.value ?? day
+            return .calendar(eventId: event, day: date.flatMap { CalendarDay.date($0) == nil ? nil : $0 })
         case "bauakte", "bauakten": return id.map { .bauakte($0) }
         // Subunternehmerportal: /portal/baustellen/{id} öffnet die Baustelle im Portal (gleiche ID wie die Bauakte).
         case "portal": return parts.count > 2 && parts[1] == "baustellen" ? UUID(uuidString: parts[2]).map { .bauakte($0) } : nil

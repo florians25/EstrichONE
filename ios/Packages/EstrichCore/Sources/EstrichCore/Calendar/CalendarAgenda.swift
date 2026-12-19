@@ -101,27 +101,45 @@ public struct CalendarAgenda: Sendable {
         return await withLocalChanges(cached, calendar: calendar)
     }
 
-    /// Gespeicherter Stand, der den Zeitraum abdeckt (oder der zuletzt geladene, gefiltert).
+    /// Gespeicherter Stand, der den Zeitraum abdeckt (oder der zuletzt geladene, gefiltert). Überlappende Zeiträume werden
+    /// zusammengeführt; der neueste gewinnt, damit gelöschte oder verschobene Termine nicht aus älteren Monaten zurückkehren.
     public func cached(from: String, to: String) async -> Snapshot? {
         guard let text = (try? await store.meta(Self.metaKey)) ?? nil, let data = text.data(using: .utf8),
-              let stored = try? JSONCoding.decoder.decode([Stored].self, from: data), !stored.isEmpty else { return nil }
+              let stored = try? JSONCoding.decoder.decode([Stored].self, from: data), let base = stored.first else { return nil }
         let matching = stored.filter { $0.from <= to && $0.to >= from }
-        guard let base = (matching.first ?? stored.first) else { return nil }
-        var events: [String: CalendarOccurrence] = [:]
-        var items: [String: CalendarOverlayItem] = [:]
-        var holidays: [String: CalendarHoliday] = [:]
-        for entry in matching {
-            for event in entry.events { events["\(event.eventId.key)|\(event.occurrenceDate ?? "")"] = event }
-            for item in entry.overlay?.items ?? [] { items["\(item.layer)|\(item.id.key)|\(item.day)"] = item }
-            for holiday in entry.overlay?.holidays ?? [] { holidays[holiday.date] = holiday }
+        let snapshots = matching.map {
+            Snapshot(calendars: base.calendars, layers: base.layers, events: $0.events, overlay: $0.overlay, from: $0.from, to: $0.to,
+                     loadedAt: $0.loadedAt, isCurrent: false, categories: base.categories ?? [])
         }
-        var overlay = base.overlay
-        overlay?.items = Array(items.values)
-        overlay?.holidays = Array(holidays.values)
-        let preferences = await localPreferences()
-        return Snapshot(calendars: base.calendars, layers: base.layers, events: Array(events.values), overlay: overlay,
-                        from: from, to: to, loadedAt: base.loadedAt, isCurrent: false, categories: base.categories ?? [])
-            .applyingPreferences(preferences)
+        var result: Snapshot
+        if let merged = CalendarPaging.merge(snapshots) {
+            result = merged
+        } else {
+            var overlay = base.overlay
+            overlay?.items = []
+            overlay?.holidays = []
+            result = Snapshot(calendars: base.calendars, layers: base.layers, events: [], overlay: overlay, from: from, to: to,
+                              loadedAt: base.loadedAt, isCurrent: false, categories: base.categories ?? [])
+        }
+        result.from = from
+        result.to = to
+        result.isCurrent = false
+        return result.applyingPreferences(await localPreferences())
+    }
+
+    /// Termin aus einer Benachrichtigung nachschlagen: gefunden, gelöscht bzw. nicht mehr sichtbar, oder ohne Verbindung nicht prüfbar.
+    public func lookup(_ id: UUID, using client: AuthorizedClient?) async -> CalendarLookup {
+        guard let client else { return .unavailable }
+        let key = "calendar_event_\(id.key)"
+        do throws(APIError) {
+            let detail = try await client.calendarEvent(id)
+            if let data = try? JSONCoding.encoder.encode(detail) { try? await store.setMeta(key, String(decoding: data, as: UTF8.self)) }
+            return .found(detail)
+        } catch {
+            guard error.status == 404 || error.status == 403 else { return .unavailable }
+            try? await store.setMeta(key, "")
+            return .gone
+        }
     }
 
     // MARK: Ein- und Ausblenden
@@ -308,6 +326,25 @@ public struct CalendarAgenda: Sendable {
         if let data = try? JSONCoding.encoder.encode(stored) {
             try? await store.setMeta(Self.metaKey, String(decoding: data, as: UTF8.self))
         }
+    }
+}
+
+/// Ergebnis von `CalendarAgenda.lookup`.
+public enum CalendarLookup: Sendable {
+    case found(CalendarEventDetail)
+    /// Gelöscht oder für den Benutzer nicht mehr sichtbar.
+    case gone
+    /// Ohne Verbindung oder Serverfehler: nicht entscheidbar.
+    case unavailable
+}
+
+/// Termin aus einer Benachrichtigung im Kalender finden (am angegebenen Tag, sonst das nächstgelegene Vorkommen).
+public enum CalendarFocus {
+    public static func entry(in entries: [CalendarEntry], eventId: UUID, day: Date?, calendar: Calendar = .current) -> CalendarEntry? {
+        let matching = entries.filter { $0.occurrence?.eventId == eventId }
+        if let day, let hit = matching.first(where: { $0.touches(day: day, calendar: calendar) }) { return hit }
+        guard let day else { return matching.min { $0.start < $1.start } }
+        return matching.min { abs($0.start.timeIntervalSince(day)) < abs($1.start.timeIntervalSince(day)) }
     }
 }
 

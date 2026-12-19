@@ -75,7 +75,8 @@ struct PortalRootView: View {
             .task { await load() }
             .task { push.refreshPermission() }
             // APNs-Token beim Server anmelden (Pushnachrichten bei neuer Freigabe, neuen Dokumenten und Antworten).
-            .task(id: push.token) { await push.upload(model: model) }
+            // Je Token und angemeldeter Person: nach Anmeldung oder Benutzerwechsel erneut beim Server melden.
+            .task(id: "\(push.token ?? "")|\(model.active?.user.id.uuidString ?? "")") { await push.upload(model: model) }
             // Pushnachricht angetippt: Baustelle öffnen.
             .task(id: push.pendingRoute) { openPending() }
             .onChange(of: sites) { _, _ in openPending() }

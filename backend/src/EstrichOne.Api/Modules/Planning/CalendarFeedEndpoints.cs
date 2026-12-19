@@ -70,12 +70,19 @@ internal static class CalendarFeedEndpoints
     /// <summary>Neuer Schlüssel: 32 Byte (256 Bit) aus dem Zufallsgenerator, Base64url ohne Auffüllung (43 Zeichen).</summary>
     public static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    /// <summary>Termin für iCalendar: UID bleibt stabil (übernommene UID aus dem Import, sonst ID).</summary>
-    public static IcsOutputEvent ToIcs(CalendarEvent e, string? url) =>
-        new(e.ICalUid is { Length: > 0 } uid && !uid.Contains('#', StringComparison.Ordinal) ? uid : $"{e.Id:N}@estrichone", e.Title, e.Description, e.Location,
-            e.Start, e.End, e.AllDay,
+    /// <summary>
+    /// Termin für iCalendar: UID bleibt stabil (übernommene UID aus dem Import, sonst ID). Bei Serien steht als DTSTART das erste
+    /// echte Vorkommen: nach RFC 5545 zählt DTSTART immer als Termin, auch wenn sein Wochentag nicht in BYDAY steht (sonst zeigten
+    /// abonnierende Kalender einen zusätzlichen Termin am ersten Tag).
+    /// </summary>
+    public static IcsOutputEvent ToIcs(CalendarEvent e, string? url)
+    {
+        var start = e.FirstStart() ?? e.Start;
+        return new(e.ICalUid is { Length: > 0 } uid && !uid.Contains('#', StringComparison.Ordinal) ? uid : $"{e.Id:N}@estrichone", e.Title, e.Description, e.Location,
+            start, start + e.Duration, e.AllDay,
             e.IsRecurring ? new IcsRecurrence(e.Frequency, e.Interval, e.WeekdayList, e.Until, e.Count) : null, e.ExceptionDates, e.UpdatedAt, url,
             e.ReminderMinutes, e.ExternalAttendees);
+    }
 
     private static string Address(IOptions<EstrichOneOptions> options, HttpRequest request, string token) =>
         $"{PublicAddress.Resolve(options.Value, request)}/api/v1/public/calendar-feeds/{token}.ics";
@@ -241,6 +248,11 @@ internal static class CalendarFeedEndpoints
         var output = new List<IcsOutputEvent>(events.Count);
         foreach (var e in events)
         {
+            if (e.FirstStart() is null)
+            {
+                continue; // Serie ohne Vorkommen (Ende vor dem Beginn): nichts ausgeben.
+            }
+
             var item = ToIcs(e, null);
             if (CalendarEndpoints.IsMasked(e, access[e.CalendarId], feed.UserId))
             {
