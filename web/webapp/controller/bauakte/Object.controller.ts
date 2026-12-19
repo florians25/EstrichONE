@@ -1,3 +1,4 @@
+import { bauakteStamp } from "../../util/bauakteStamp";
 import BaseController from "../BaseController";
 import type View from "sap/ui/core/mvc/View";
 import type Event from "sap/ui/base/Event";
@@ -351,7 +352,10 @@ export default class ObjectController extends BaseController {
 		const responsible = session.name(b?.responsibleUserId);
 		m.setProperty("/responsibleName", responsible);
 		m.setProperty("/createdDate", b ? new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date(b.createdAt)) : "");
-		m.setProperty("/createdText", b ? `${session.name(b.createdByUserId)}, ${new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date(b.createdAt))}` : "");
+		const stamp = b ? bauakteStamp(b, (id) => session.name(id)) : null;
+		m.setProperty("/stamp", stamp);
+		m.setProperty("/createdText", stamp?.createdText.replace(/^Angelegt am /, "") ?? "");
+		m.setProperty("/updatedText", stamp?.updatedText.replace(/^Zuletzt geändert am /, "") ?? "");
 		m.setProperty("/assignedText", members.length === 0 ? responsible : members.length === 1 ? members[0].displayName : `${responsible} +${members.length - 1}`);
 		this.applyAccess();
 	}

@@ -41626,6 +41626,25 @@
           },
           "geocodeState": {
             "$ref": "#/components/schemas/BauakteGeocodeState"
+          },
+          "createdByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "updatedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

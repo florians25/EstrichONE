@@ -331,6 +331,7 @@ struct BauakteOnSiteView: View {
                 }
                 .frame(width: column, alignment: .topLeading)
             }
+            BauakteStampText(bauakte: bauakte)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onSiteInfo")
@@ -343,6 +344,7 @@ struct BauakteOnSiteView: View {
             ForEach(blocks, id: \.self) { block in
                 infoBlock(block)
             }
+            BauakteStampText(bauakte: bauakte)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onSiteInfo")

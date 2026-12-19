@@ -989,6 +989,8 @@ struct BauakteDetailView: View {
                         .accessibilityIdentifier("editProjectButton")
                 }
             }
+        } footer: {
+            BauakteStampText(bauakte: content.bauakte)
         }
         // Kompakte Zeilen: die Kennwerte stehen ohne Blättern direkt unter dem Kopf.
         .environment(\.defaultMinListRowHeight, 36)
@@ -1808,6 +1810,26 @@ struct MissingBauakteView: View {
             message = error == .offline
                 ? "Ohne Verbindung nicht möglich. Bitte später erneut versuchen."
                 : error.message
+        }
+    }
+}
+
+/// „Angelegt am … von …“ und „Zuletzt geändert am … von …“ klein und gedämpft (unter „Wichtigste Angaben“ bzw. „Kenndaten“).
+struct BauakteStampText: View {
+    let bauakte: Bauakte
+
+    var body: some View {
+        let lines = [bauakte.createdText(), bauakte.updatedText()].compactMap { $0 }
+        if !lines.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(lines, id: \.self) { Text($0) }
+            }
+            .font(Typo.meta)
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("bauakteStamp")
         }
     }
 }

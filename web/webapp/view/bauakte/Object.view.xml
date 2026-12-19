@@ -21,6 +21,12 @@
 								icon="{parts: ['akte>/bauakte/phase', 'akte>/bauakte/status'], formatter: 'fmt.phaseIcon'}"/>
 						</HBox>
 						<Text text="{akte>/subtitle}" class="eoMuted" visible="{= !!${akte>/subtitle} }"/>
+						<!-- Wer hat die Akte wann angelegt und zuletzt geändert: Datum und Uhrzeit, relative Angabe als Tooltip -->
+						<HBox id="akteStamp" wrap="Wrap" renderType="Bare" class="eoAkteStamp" visible="{= !!${akte>/stamp} }">
+							<Text id="akteCreated" text="{akte>/stamp/createdText}" tooltip="{akte>/stamp/createdTooltip}" class="eoMuted" wrapping="true"/>
+							<Text id="akteUpdated" text="{akte>/stamp/updatedText}" tooltip="{akte>/stamp/updatedTooltip}" class="eoMuted" wrapping="true"
+								visible="{= !!${akte>/stamp/updatedText} }"/>
+						</HBox>
 					</VBox>
 				</uxap:expandedHeading>
 				<uxap:snappedHeading>

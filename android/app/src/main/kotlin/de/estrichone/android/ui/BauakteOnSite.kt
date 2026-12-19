@@ -475,6 +475,7 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
         } else {
             blocks.forEach { render(it) }
         }
+        BauakteStamp(b, Modifier.padding(horizontal = Space.xs))
     }
 }
 

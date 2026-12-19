@@ -819,6 +819,7 @@ private fun KeyData(session: Session, b: Bauakte) {
             }
         }
     }
+    BauakteStamp(b, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp))
     // Fotos zu weiteren Feldern der Basisdaten (die Fotos zum Mischplatz stehen bei den Baustellenbedingungen).
     schema?.fields.orEmpty().filter { it.key != "mixingSite" }.forEach { field ->
         val key = field.photoKey ?: return@forEach
@@ -826,6 +827,16 @@ private fun KeyData(session: Session, b: Bauakte) {
         if (ids.isNotEmpty()) SectionCard(Modifier.padding(top = 8.dp), padding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
             FieldPhotosRow(session, b.id, field, ids, editable = false) {}
         }
+    }
+}
+
+/** „Angelegt am … von …“ und „Zuletzt geändert am … von …“ klein und gedämpft (unter „Wichtigste Angaben“ bzw. „Kenndaten“). */
+@Composable
+internal fun BauakteStamp(b: Bauakte, modifier: Modifier = Modifier) {
+    val lines = listOfNotNull(b.createdText, b.updatedText)
+    if (lines.isEmpty()) return
+    Column(modifier.fillMaxWidth().testTag("bauakteStamp").semantics(mergeDescendants = true) {}) {
+        lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary) }
     }
 }
 

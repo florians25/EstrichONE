@@ -11,6 +11,7 @@ public sealed class BauaktenModule : IModule
 {
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor, BauakteEditorInterceptor>();
         services.AddScoped<BauakteNumberGenerator>();
         services.AddScoped<IBauakteAccess, BauakteAccess>();
         services.AddScoped<IDataInitializer, ScreedTypeSeed>();

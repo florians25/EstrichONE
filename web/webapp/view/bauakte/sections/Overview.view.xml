@@ -83,11 +83,11 @@
 				</FlexBox>
 				<FlexBox class="eoFactRow" renderType="Bare">
 					<Label text="Angelegt" wrapping="true"/>
-					<Text text="{akte>/createdText}"/>
+					<Text text="{akte>/createdText}" tooltip="{akte>/stamp/createdTooltip}"/>
 				</FlexBox>
 				<FlexBox class="eoFactRow" renderType="Bare">
 					<Label text="Geändert" wrapping="true"/>
-					<Text text="{path: 'akte>/bauakte/updatedAt', formatter: 'fmt.dateTime'}"/>
+					<Text text="{= ${akte>/updatedText} || 'noch nicht' }" tooltip="{akte>/stamp/updatedTooltip}"/>
 				</FlexBox>
 			</VBox>
 			<VBox id="coreDocumentation" class="eoPanel" renderType="Bare">
