@@ -26,7 +26,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
     private static readonly string[] ChosenKeyFields = ["priority", "objectType"];
 
     /// <summary>Schriftgrößen des ERP-Formularstils in Punkt.</summary>
-    private static readonly double[] FormSizes = [6.5, 8.0, 9.0, 9.5, 10.0, 11.0, 12.0, 14.0];
+    private static readonly double[] FormSizes = [6.5, 8.0, 9.0, 9.5, 10.0, 11.0, 12.0, 13.0, 14.0];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -73,9 +73,10 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         var day = (int offset) => today.AddDays(offset).ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
         string[] expected =
         [
-            // Belegkopf im Formularstil: Erstellung, Dokumenttitel, Seite x von y, Nummer (hervorgehoben), Datum, Bauvorhaben über die volle Breite
+            // Belegkopf im Formularstil: Erstellung, Dokumenttitel, Seite x von y, Datum, darunter das Bauvorhaben groß über die volle Breite
+            // (Nummer und Bezeichnung) mit „Angelegt am … von …“
             $"Erstellt am {day(0)}", "Umfang vollständig",
-            $"Bauakte Seite 1 von {document.NumberOfPages} Bauvorhaben-Nr. {bauakte.Number} Datum {day(0)} Bauvorhaben MFH Am Sonnenhang Steckbrief",
+            $"Bauakte Seite 1 von {document.NumberOfPages} Datum {day(0)} Bauvorhaben {bauakte.Number} MFH Am Sonnenhang Angelegt am {day(0)} von Max Huber Steckbrief",
             // Steckbrief (zweispaltig: Bezeichnung, Wert)
             // Steckbrief: zuerst die Wichtigsten Angaben (Vorgabe: Estrichart, Nenndicke, Gesamtfläche, Fußbodenheizung, Ausführung)
             "Steckbrief Estrichart Zementestrich (CT)", "Nenndicke 65 mm", "Gesamtfläche 412,5 m²",
@@ -132,7 +133,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         }
 
         // ERP-Formularstil: durchgehend die Formularschrift Liberation Sans in den Größen der Formulare (Fußzeile 6,5 pt, Bezeichnungen 8 pt,
-        // Text 9 pt, Spaltenköpfe 9,5 pt, Kopf und Titelleisten 10 pt, Firmenname ohne Logo 11 pt, Überschrift 12 pt, Belegtitel 14 pt).
+        // Text 9 pt, Spaltenköpfe 9,5 pt, Kopf und Titelleisten 10 pt, Firmenname ohne Logo 11 pt, Überschrift 12 pt, Bauvorhaben 13 pt, Belegtitel 14 pt).
         var sizes = document.GetPages().SelectMany(p => p.Letters).Select(l => Math.Round(l.PointSize, 1)).Distinct().Order().ToList();
         sizes.ShouldBeSubsetOf(FormSizes, string.Join(", ", sizes));
         document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation Sans", StringComparison.Ordinal));
@@ -189,7 +190,7 @@ public sealed class BauakteBaseDataReportTests(PostgresFixture postgres) : IAsyn
         var text = Text(pdf, "bauakte-basisdaten-leer");
         foreach (var value in new[]
                  {
-                     "Bauvorhaben-Nr.", "Anfrage Garage", "Status", "Baustelle nicht erfasst", "Ansprechpartner vor Ort nicht erfasst",
+                     "Bauvorhaben", "Anfrage Garage Angelegt am", "Anfrage Garage", "Status", "Baustelle nicht erfasst", "Ansprechpartner vor Ort nicht erfasst",
                      "Kunde nicht erfasst", "Nächster Einsatz nicht eingeplant", "Offene Punkte nichts offen", "Zuständig",
                      "Erstbegehung erforderlich, noch offen", "Angelegt", "Inhalt", "Dokumentation der Bauakte",
                      // Bemerkungen stehen immer als eigener Block, auch leer

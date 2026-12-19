@@ -43,7 +43,7 @@ public sealed class FormLetterLayoutTests
     {
         var (document, section) = PdfFormLetter.Create("Bestellung B-2026-0001", "Bestellung", company, Recipient, "Tel. 0800 123456\nE-Mail bestellung@baustoffe.example",
             [("Bestell-Nr.", "B-2026-0001"), ("Datum", "14.12.2026"), ("Ansprechpartner", "Max Beispiel"), ("Versand", "Lieferung frei Baustelle")],
-            "Bestellung B-2026-0001 / Bauvorhaben 2026-001 Musterhaus");
+            "Bestellung B-2026-0001", "2026-001 Musterhaus");
         PdfFormLetter.AddOpening(section, "Guten Tag Frau Beispiel,", "hiermit bestellen wir die nachstehend aufgeführten Positionen.");
         var table = PdfErp.Box(section, $"Positionen ({positions})", new PdfErp.Column("Pos.", 1.2), new PdfErp.Column("Bezeichnung", 9.3),
             new PdfErp.Column("Artikelnummer", 3.4), new PdfErp.Column("Menge", 2.6, ParagraphAlignment.Right));
@@ -138,6 +138,13 @@ public sealed class FormLetterLayoutTests
         // Betreff ab 98,46 mm.
         var subject = words.First(w => w.Text == "Bestellung" && Top(page, w.BoundingBox.Top) > 90);
         Top(page, subject.BoundingBox.Top).ShouldBe(98.46, 1.5);
+
+        // Bauvorhaben unter dem Betreff groß und fett (13 pt), unterhalb des Anschriftfelds und links bündig mit dem Betreff.
+        var project = words.First(w => w.Text == "Musterhaus");
+        Top(page, project.BoundingBox.Top).ShouldBeGreaterThan(Top(page, subject.BoundingBox.Bottom));
+        project.Letters[0].PointSize.ShouldBe(PdfErp.ProjectSize, 0.5);
+        (project.Letters[0].FontName ?? string.Empty).ShouldContain("Bold");
+        words.First(w => w.Text == "2026-001" && Top(page, w.BoundingBox.Top) > 98).BoundingBox.Left.ShouldBe(subject.BoundingBox.Left, 1);
     }
 
     [Fact]

@@ -130,11 +130,8 @@ internal sealed class DiaryReportBuilder(
         var (document, section) = PdfErp.Create($"{title} {info.Number ?? string.Empty}: {info.Title}", title, company, printedAt: printed);
         PdfErp.Head(section, company, title,
         [new("Erstellt am", PdfReport.DateTime(printed))],
-        [
-            new("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer", Highlight: true),
-            new(from is not null && from == to ? "Tag" : "Zeitraum", period),
-        ],
-        [new("Bauvorhaben", info.Title)]);
+        [new(from is not null && from == to ? "Tag" : "Zeitraum", period, Highlight: true)],
+        project: new(info.Number ?? "ohne Nummer", info.Title));
         var sheet = new PdfErpSheet(section);
 
         var hours = entries.SelectMany(e => e.Staff).Sum(s => s.Hours ?? 0);

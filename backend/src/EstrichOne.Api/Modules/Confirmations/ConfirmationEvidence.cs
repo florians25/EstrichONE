@@ -27,9 +27,10 @@ internal static class ConfirmationEvidence
         var stamp = request.DecidedAt ?? request.RequestedAt;
         var (document, section) = PdfErp.Create(title, $"{request.DocumentName}, {site}", company, printedAt: stamp);
         PdfErp.Head(section, company, title,
-        [new("Bauvorhaben", site), new("Dokument", request.DocumentName)],
+        [new("Dokument", request.DocumentName)],
         [new("Ergebnis", confirmed ? "Bestätigt" : "Abgelehnt", Highlight: true)],
-        [new("Verfahren", "Einfache elektronische Signatur per E-Mail-Link")]);
+        [new("Verfahren", "Einfache elektronische Signatur per E-Mail-Link")],
+        project: info is null ? new(null, "unbekannt") : new(info.Number ?? "ohne Nummer", info.Title));
         var sheet = new PdfErpSheet(section);
 
         sheet.Block("Bestätigtes Dokument");

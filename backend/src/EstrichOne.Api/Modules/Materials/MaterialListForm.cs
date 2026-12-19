@@ -71,7 +71,7 @@ internal static class MaterialListForm
         MaterialForm.Head(section, sheet.Company, Title, Subtitle, [new("Datum", sheet.Date, Highlight: true)]);
         MaterialForm.Fields(section,
         [
-            ("BETRIEB", sheet.Company.Name), ("BAUVORHABEN", sheet.Project), ("LISTEN-NR.", sheet.ListNumber),
+            ("BETRIEB", sheet.Company.Name), (MaterialForm.ProjectLabel, sheet.Project), ("LISTEN-NR.", sheet.ListNumber),
             ("GEWERK / ABSCHNITT", sheet.Section), ("DATUM", sheet.Date), ("ERSTELLT VON", sheet.CreatedBy),
         ]);
         MaterialForm.WideField(section, "ANLIEFERUNG UND BAUSTELLE", sheet.Conditions);
