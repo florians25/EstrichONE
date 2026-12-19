@@ -1149,6 +1149,7 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
         val start = placeholder?.first ?: return@LaunchedEffect
         // Eine halbe Stunde Luft darüber: das kurze Anlegen deckt die untere Hälfte ab.
         val minutes = maxOf(0, start.hour * 60 + start.minute - 30)
+        delay(60)
         scroll.animateScrollTo(with(density) { (hour * (minutes / 60f)).roundToPx() })
     }
     val page = grid.currentPage
@@ -1212,7 +1213,9 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
                             }
                         } while (event.changes.any { it.pressed })
                     }
-                }) {
+                }
+                // Mit Entwurf Platz unter 24 Uhr: auch ein später Entwurf lässt sich über das kurze Anlegen holen.
+                .padding(bottom = if (placeholder != null) 320.dp else 0.dp)) {
                 Column(Modifier.width(gutter)) {
                     (0 until 24).forEach { h ->
                         Box(Modifier.height(hour).fillMaxWidth(), contentAlignment = Alignment.TopEnd) {

@@ -753,6 +753,8 @@ struct CalendarTimeGrid: View {
                             }
                         }
                         .frame(height: hour * 24)
+                        // Mit Entwurf Platz unter 24 Uhr: auch ein später Entwurf lässt sich über das kurze Anlegen holen.
+                        .padding(.bottom, placeholder == nil ? 0 : 320)
                     }
                     .scrollDisabled(lift != nil || sketch != nil)
                     .accessibilityIdentifier("calendarTimeGrid")
