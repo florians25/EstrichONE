@@ -383,7 +383,8 @@ export async function dialogFitIssues(page: Page): Promise<string[]> {
  * nicht sichtbar. Für datumsabhängige Tests den Browser auf den nächsten Werktag, 10:00 Uhr, stellen.
  */
 export async function onWeekday(page: Page) {
-  const now = new Date();
+  // Wochentag in deutscher Zeit (wie im Browser): der Runner läuft in UTC, kurz nach Mitternacht ist dort noch Freitag.
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Berlin' }));
   const day = now.getDay();
   if (day !== 0 && day !== 6) return;
   const target = new Date(now);
