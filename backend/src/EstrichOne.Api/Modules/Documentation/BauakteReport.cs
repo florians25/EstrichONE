@@ -425,7 +425,7 @@ internal sealed class BauakteReportBuilder(
     internal static string CreatedNote(BauakteReportInfo info)
     {
         var day = Date(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(info.CreatedAt, Berlin).DateTime));
-        return string.IsNullOrWhiteSpace(info.CreatedByName) ? $"Angelegt am {day}" : $"Angelegt am {day} von {info.CreatedByName.Trim()}";
+        return string.IsNullOrWhiteSpace(info.CreatedByName) || info.CreatedByName.Trim() == "?" ? $"Angelegt am {day}" : $"Angelegt am {day} von {info.CreatedByName.Trim()}";
     }
 
     /// <summary>Höchstens so viele Fotos je Tagesbericht als Miniatur; die übrigen stehen als Hinweis darunter.</summary>

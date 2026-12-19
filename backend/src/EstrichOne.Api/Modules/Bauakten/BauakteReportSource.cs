@@ -107,7 +107,7 @@ internal sealed class BauakteReportSource(EstrichOneDbContext db) : IBauakteRepo
             .ToList();
         return new BauakteReportInfo(bauakte.Id, bauakte.Number, bauakte.Title, bauakte.Status, bauakte.Street, bauakte.PostalCode, bauakte.City,
             bauakte.Description, bauakte.PlannedStart, bauakte.PlannedEnd, bauakte.SiteContactName, bauakte.SiteContactPhone, bauakte.SiteNotes,
-            customer, names.GetValueOrDefault(bauakte.CreatedByUserId) ?? "?", bauakte.CreatedAt,
+            customer, (string.IsNullOrWhiteSpace(bauakte.CreatedByName) ? null : bauakte.CreatedByName) ?? names.GetValueOrDefault(bauakte.CreatedByUserId) ?? "?", bauakte.CreatedAt,
             bauakte.ResponsibleUserId is { } r ? names.GetValueOrDefault(r) : null,
             bauakte.Members.Select(m => names.GetValueOrDefault(m.UserId)).OfType<string>().Order(StringComparer.CurrentCulture).ToList(), rooms,
             bauakte.InitialInspectionWaived
