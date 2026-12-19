@@ -317,14 +317,14 @@ struct BauakteDetailView: View {
                 // bzw. unten (Kontakte, Aufgaben, Verlauf).
                 guard loaded, let target = shotScene == "bauakte-unten" ? "contactsSection" : shotScene == "bauakte-mitte" ? "media"
                     : shotScene == "bauakte-material" ? "materialSection" : shotScene == "bauakte-bedingungen" ? "siteConditions"
-                    : shotScene == "bauakte-angelegt" ? "keyData" : nil else { return }
+                    : shotScene == "bauakte-angelegt" ? "roomsRow" : nil else { return }
                 // Der Materialbedarf erscheint erst nach dem Laden der Rechte.
                 try? await Task.sleep(for: .milliseconds(target == "materialSection" ? 1500 : 300))
                 // Erst bis zum Ziel blättern (die Zeilen entstehen erst dabei), dann mit Überschrift im Bild ausrichten.
                 proxy.scrollTo(target, anchor: .top)
-                guard target == "siteConditions" || target == "media" || target == "keyData" else { return }
+                guard target == "siteConditions" || target == "media" || target == "roomsRow" else { return }
                 try? await Task.sleep(for: .milliseconds(500))
-                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "keyData" ? UnitPoint(x: 0.5, y: 0.25) : .center)
+                proxy.scrollTo(target, anchor: target == "siteConditions" ? UnitPoint(x: 0.5, y: 0.2) : target == "roomsRow" ? UnitPoint(x: 0.5, y: 0.3) : .center)
             }
         }
     }
@@ -976,6 +976,7 @@ struct BauakteDetailView: View {
                 }
             }
             areaRow(.rooms, content: content, wide: wide)
+                .id("roomsRow")
             if !items.isEmpty {
                 areaRow(.project, content: content, wide: wide, title: "Alle Basisdaten (\(items.count))")
                     .accessibilityIdentifier("allKeyDataButton")
