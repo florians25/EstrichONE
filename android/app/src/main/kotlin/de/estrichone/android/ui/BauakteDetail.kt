@@ -167,7 +167,7 @@ enum class AreaKind(val title: String, val icon: ImageVector) {
 
 /**
  * Bauakte (gleiches Konzept wie iOS): 1. Kopf mit Adresse und Aktionsleiste, 2. Wichtigste Angaben kompakt, 3. Standort (Karte),
- * 4. Hinweise und Zugang (Hinweisblock in Warnfarbe), 5. Baustellenbedingungen (Bezeichnung links, Wert rechts), 6. Bemerkungen,
+ * 4. Hinweise und Zugang (Hinweisblock in Warnfarbe), 5. Baustellenbedingungen (Bezeichnung über der Angabe), 6. Bemerkungen,
  * 7. Fotos und Videos (Vorschauleiste), danach weitere Hinweise,
  * Kontakte, heute bzw. nächster Termin, offene Aufgaben und Mängel, Dokumente und Bereiche, Materialbedarf, Verlauf, Lexware Office ganz
  * am Ende (eine Zeile, Details im Blatt). Leere Abschnitte entfallen. Oben rechts das Symbol zur Offline-Verfügbarkeit und
@@ -872,8 +872,8 @@ private fun SiteNotesCard(b: Bauakte, viewOnly: Boolean) {
 
 /**
  * Baustellenbedingungen unter „Hinweise und Zugang“ als ruhige Karte ([de.estrichone.core.OnSiteBoard.conditionPoints]):
- * Zugang zum Gebäude, Anlieferung, Mischplatz (Fotos als Vorschaubilder), Wasser, Strom, Restsand; Bezeichnung links, Wert
- * rechts. Ohne Angaben entfällt der Abschnitt (Menü „Baustellenbedingungen erfassen“). „Bearbeiten“ öffnet nur diesen Abschnitt.
+ * Zugang zum Gebäude, Anlieferung, Mischplatz (Fotos als Vorschaubilder), Wasser, Strom, Restsand; Bezeichnung über der
+ * Angabe. Ohne Angaben entfällt der Abschnitt (Menü „Baustellenbedingungen erfassen“). „Bearbeiten“ öffnet nur diesen Abschnitt.
  */
 @Composable
 private fun SiteConditionsCard(session: Session, b: Bauakte) {

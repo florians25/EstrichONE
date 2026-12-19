@@ -389,26 +389,16 @@ private fun InfoColumn(b: Bauakte, session: Session, customerName: String?, cust
                 }
                 OnSiteBoard.InfoBlock.SiteNotes -> ConditionPointsBlock(siteNotes, Modifier.padding(bottom = Space.m).testTag("onSiteSiteNotes"),
                     title = de.estrichone.core.FreeText.SITE_NOTES_LABEL)
-                // Ruhige Karte wie die Kenndaten: Bezeichnung links, Wert rechts; bei großer Schrift untereinander.
+                // Ruhige Karte: je Zeile die Bezeichnung klein über dem Wert (in der schmalen Spalte gut lesbar).
                 OnSiteBoard.InfoBlock.Conditions -> Box(Modifier.testTag("onSiteConditions")) {
                     InfoCard {
                         BlockTitle("Baustellenbedingungen", Icons.Outlined.Info)
                         conditions.forEach { point ->
-                            val color = if (point.missing) tones.textTertiary else Color.Unspecified
-                            val weight = if (point.missing) FontWeight.Normal else FontWeight.SemiBold
-                            if (largeText) {
-                                Column(Modifier.semantics(mergeDescendants = true) {}) {
-                                    Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodySmall, color = tones.textSecondary)
-                                    Text(point.text, style = MaterialTheme.typography.bodyLarge, fontWeight = weight, color = color)
-                                }
-                            } else {
-                                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
-                                    Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
-                                        modifier = Modifier.weight(0.38f))
-                                    Spacer(Modifier.width(Space.m))
-                                    Text(point.text, style = MaterialTheme.typography.bodyLarge, fontWeight = weight, color = color,
-                                        modifier = Modifier.weight(0.62f))
-                                }
+                            Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                                Text(point.label ?: "Hinweis", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                                    color = tones.textSecondary)
+                                Text(point.text, style = MaterialTheme.typography.bodyLarge,
+                                    color = if (point.missing) tones.textTertiary else Color.Unspecified)
                             }
                         }
                     }

@@ -283,17 +283,27 @@ internal fun CalendarAgendaRow(entry: CalendarEntry, day: LocalDate, isPrivate: 
     val invited = entry.occurrence?.myResponse == "needsAction"
     val declined = entry.occurrence?.myResponse == "declined"
     val (primary, secondary) = CalendarPhone.timeColumn(entry, day)
+    // Sehr große Schrift: die Uhrzeit steht über dem Titel, damit der Titel die volle Breite behält (wie auf dem iPhone).
+    val fontScale = LocalDensity.current.fontScale
+    val stacked = fontScale >= 1.5f
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).height(IntrinsicSize.Min).clickable(onClick = onClick)
         .padding(horizontal = Space.m, vertical = 10.dp).semantics(mergeDescendants = true) {}.testTag("calendarAgendaRow")) {
-        Column(Modifier.width(56.dp)) {
-            Text(primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                overflow = TextOverflow.Clip)
-            secondary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 1) }
+        if (!stacked) {
+            Column(Modifier.width((56 * fontScale.coerceAtMost(1.3f)).dp)) {
+                // „ganztägig“, „ab 07:00“: kleiner, damit es ungekürzt in die Zeitspalte passt.
+                Text(primary, style = if (primary.first().isDigit()) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                secondary?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 1) }
+            }
+            Spacer(Modifier.width(Space.s))
         }
-        Spacer(Modifier.width(Space.s))
         Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(if (entry.pending) tint.copy(alpha = 0.5f) else tint))
         Spacer(Modifier.width(Space.s))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (stacked) {
+                Text(listOfNotNull(primary, secondary).joinToString(" bis "), style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (entry.isOverlay) {
                     Icon(if (entry.overlay?.layer == "planning") Icons.Filled.Construction else Icons.Filled.PersonOff,
@@ -301,12 +311,12 @@ internal fun CalendarAgendaRow(entry: CalendarEntry, day: LocalDate, isPrivate: 
                     Spacer(Modifier.width(Space.xs))
                 }
                 Text(CalendarSelection.title(entry), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
-                    color = if (declined) tones.textTertiary else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = if (declined) tones.textTertiary else MaterialTheme.colorScheme.onSurface, maxLines = if (stacked) 4 else 2, overflow = TextOverflow.Ellipsis,
                     textDecoration = if (declined) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
                 if (isPrivate) Icon(Icons.Filled.Lock, "Privat", tint = tones.textSecondary, modifier = Modifier.size(14.dp))
             }
             entry.subtitle?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = tones.textSecondary, maxLines = if (stacked) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
             if (invited) Text("Einladung offen", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tones.warning)
             else if (declined) Text("Abgesagt", style = MaterialTheme.typography.labelMedium, color = tones.textTertiary)
@@ -475,8 +485,12 @@ internal fun CalendarMoreBlock(hidden: List<CalendarEntry>, modifier: Modifier, 
     Box(modifier.clip(shape).background(tones.fillStrong).border(1.dp, tones.separator, shape).clickable(onClick = onClick)
         .clearAndSetSemantics { contentDescription = "${hidden.size} weitere Termine: ${hidden.joinToString(", ") { it.title }}" }
         .padding(top = 3.dp), contentAlignment = Alignment.TopCenter) {
-        Text("+${hidden.size}", fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-            color = MaterialTheme.colorScheme.onSurface)
+        // Darunter die Farben der verdeckten Termine (höchstens vier), damit die Kachel zeigt, was dahinter liegt.
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("+${hidden.size}", fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                color = MaterialTheme.colorScheme.onSurface)
+            hidden.take(4).forEach { Box(Modifier.size(6.dp).clip(CircleShape).background(it.tint())) }
+        }
     }
 }
 
@@ -539,7 +553,7 @@ internal fun CalendarFilterSheet(snapshot: CalendarSnapshot, mode: CalendarMode,
                         CalendarMode.Month -> Icons.Filled.CalendarViewMonth
                     }, null, tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else tones.textSecondary)
                     Spacer(Modifier.width(Space.l))
-                    Text(if (option == CalendarMode.Agenda) "Terminübersicht" else option.title, style = MaterialTheme.typography.bodyLarge,
+                    Text(option.title, style = MaterialTheme.typography.bodyLarge,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface)
                 }
@@ -631,8 +645,7 @@ internal fun CalendarDetailSheet(
         val day = entry.start.toLocalDate()
         DetailLine(Icons.Filled.Schedule, "${Dates.long(day)}, ${entry.timeText(if (entry.isBanner) null else day)}" +
             if (entry.isBanner && !entry.allDay) " (${Dates.dayMonth(day)} bis ${Dates.dayMonth(entry.end.toLocalDate())})" else "")
-        occurrence?.let { DetailLine(Icons.Filled.Event, it.calendarName) }
-        occurrence?.categoryName?.let { DetailLine(Icons.AutoMirrored.Filled.Label, "Kategorie: $it") }
+        // Ort gleich unter der Zeit: das Wichtigste für unterwegs.
         occurrence?.location?.takeIf { it.isNotBlank() }?.let { location ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { DetailLine(Icons.Filled.LocationOn, location) }
@@ -641,6 +654,8 @@ internal fun CalendarDetailSheet(
                 }
             }
         }
+        occurrence?.let { DetailLine(Icons.Filled.Event, it.calendarName) }
+        occurrence?.categoryName?.let { DetailLine(Icons.AutoMirrored.Filled.Label, "Kategorie: $it") }
         if (occurrence?.isRecurring == true) DetailLine(Icons.Filled.Repeat, "Serientermin")
         occurrence?.reminderMinutes?.takeIf { it.isNotEmpty() }?.let { list ->
             DetailLine(Icons.Filled.Notifications, list.sorted().joinToString(", ") { CalendarReminders.text(it) })

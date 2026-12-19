@@ -271,7 +271,7 @@ struct BauakteDetailView: View {
 
     /// Reihenfolge nach Vorrang: 1. Kopf mit Adresse und Aktionsleiste, 2. Wichtigste Angaben (Bezeichnung links, Wert rechts),
     /// Hinweise (Storno, Prüfung, Warnungen), 3. Standort (kleine Karte), 4. Hinweise und Zugang (Hinweisblock in Warnfarbe),
-    /// 5. Baustellenbedingungen (Bezeichnung links, Wert rechts), 6. Bemerkungen, 7. Fotos und Videos (Vorschauleiste), danach weitere Hinweise, Kontakte und der Rest: heute bzw. nächster Termin, Lexware Office, Bautagebuch und
+    /// 5. Baustellenbedingungen (Bezeichnung über der Angabe), 6. Bemerkungen, 7. Fotos und Videos (Vorschauleiste), danach weitere Hinweise, Kontakte und der Rest: heute bzw. nächster Termin, Lexware Office, Bautagebuch und
     /// Prüfungen, offene Aufgaben und Mängel, Materialbedarf, Verlauf, Eingangsbelege. Leere Abschnitte entfallen. Erfasst wird über „+“.
     private func overview(_ content: BauakteContent, wide: Bool) -> some View {
         ScrollViewReader { proxy in
@@ -782,7 +782,7 @@ struct BauakteDetailView: View {
     }
 
     /// Baustellenbedingungen als ruhige Karte unter „Hinweise und Zugang“: Zugang zum Gebäude, Anlieferung, Mischplatz (mit
-    /// Fotos), Wasser, Strom, Restsand; Bezeichnung links, Wert rechts. Ohne Angaben entfällt der Abschnitt (erfassen über
+    /// Fotos), Wasser, Strom, Restsand; je Zeile die Bezeichnung klein über dem Wert. Ohne Angaben entfällt der Abschnitt (erfassen über
     /// „Weitere Aktionen“). „Bearbeiten“ öffnet nur die Baustellenbedingungen.
     @ViewBuilder
     private func conditions(_ content: BauakteContent) -> some View {
@@ -793,8 +793,9 @@ struct BauakteDetailView: View {
         if !points.isEmpty || !mixing.isEmpty {
             Section {
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                    SiteConditionRow(point: point, labelWidth: typeSize.isAccessibilitySize ? nil : 128)
-                        .frame(minHeight: 36)
+                    // Bezeichnung klein über dem Wert: längere Angaben bleiben in ganzen Zeilen gut lesbar.
+                    SiteConditionRow(point: point)
+                        .padding(.vertical, 2)
                         .listRowInsets(EdgeInsets(top: Space.xs, leading: Space.l, bottom: Space.xs, trailing: Space.l))
                         .id(index == 0 && !hasNotes ? "siteConditions" : "condition-\(point.id)")
                 }

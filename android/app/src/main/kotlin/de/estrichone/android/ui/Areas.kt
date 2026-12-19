@@ -895,8 +895,8 @@ internal fun ConditionPointsBlock(points: List<de.estrichone.core.OnSiteBoard.Co
 }
 
 /**
- * Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als ruhige Karte:
- * Bezeichnung links, Wert rechts, bei sehr großer Schrift untereinander; „Nicht erfasst“ zurückhaltend
+ * Baustellenbedingungen (Zugang zum Gebäude, Anlieferung, Mischplatz, Wasser, Strom, Restsand) als ruhige Karte: je Zeile
+ * die Bezeichnung klein über dem Wert, damit auch längere Angaben in ganzen Zeilen gut lesbar bleiben; „Nicht erfasst“ zurückhaltend
  * ([de.estrichone.core.OnSiteBoard.conditionPoints]). Gleich wie `SiteConditionRow` auf iOS.
  */
 @Composable
@@ -908,7 +908,6 @@ internal fun SiteConditionRows(
     footer: @Composable () -> Unit = {},
 ) {
     if (points.isEmpty() && !showsFooter) return
-    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
     val linkStyle = androidx.compose.ui.text.TextLinkStyles(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary,
         textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
     SectionCard(modifier.testTag("siteConditionRows")) {
@@ -931,23 +930,11 @@ internal fun SiteConditionRows(
                     }
                 }
             }
-            val valueText: @Composable (Modifier) -> Unit = { m ->
-                Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = if (point.missing) FontWeight.Normal else FontWeight.SemiBold,
-                    color = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = m)
-            }
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 10.dp)
-                .semantics(mergeDescendants = true) {}.testTag("conditionPoint-${point.id}"), verticalAlignment = Alignment.Top) {
-                if (large) {
-                    Column(Modifier.weight(1f)) {
-                        Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary)
-                        valueText(Modifier)
-                    }
-                } else {
-                    Text(point.label ?: "Hinweis", style = MaterialTheme.typography.bodyMedium, color = tones.textSecondary,
-                        modifier = Modifier.weight(0.42f).padding(top = 2.dp))
-                    Spacer(Modifier.width(12.dp))
-                    valueText(Modifier.weight(0.58f))
-                }
+            Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+                .semantics(mergeDescendants = true) {}.testTag("conditionPoint-${point.id}")) {
+                Text(point.label ?: "Hinweis", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = tones.textSecondary)
+                Text(value, style = MaterialTheme.typography.bodyLarge,
+                    color = if (point.missing) tones.textTertiary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 2.dp))
             }
         }
         if (showsFooter) {

@@ -142,7 +142,7 @@ object OnSiteBoard {
     }
 
     /**
-     * Baustellenbedingungen als eigene, ruhige Karte (Bezeichnung links, Wert rechts): Zugang zum Gebäude, Anlieferung,
+     * Baustellenbedingungen als eigene, ruhige Karte (Bezeichnung über der Angabe): Zugang zum Gebäude, Anlieferung,
      * Mischplatz, Wasser, Strom und Restsand. Was wörtlich schon unter „Hinweise und Zugang“ steht, entfällt hier.
      */
     fun conditionPoints(lines: List<SiteCondition>, siteNotes: String? = null): List<ConditionPoint> {

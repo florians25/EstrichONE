@@ -150,6 +150,34 @@ Kolonne zuweisen können. Ohne Verbindung merkt die App die Änderungen vor und 
 Tagesbesetzung bzw. Disposition. Auf dem iPad ziehen Sie Personen in der Tagesbesetzung außerdem direkt auf einen
 Einsatz (Kapitel 10).
 
+## Kalender auf dem Handy
+
+![Kalender als Liste](bilder/iphone-kalender-liste.jpg "Liste: Tage als Überschrift, links die Uhrzeit, rechts Titel und Ort"){rechts}
+
+Auf iPhone und Android ist der Kalender für eine Hand gebaut; beide Apps verhalten sich gleich.
+
+- **Kopfzeile.** Links steht der Monat; ein Tippen klappt die Monatsübersicht auf. Rechts stehen **Suche**, **Heute**
+  (das Symbol zeigt den heutigen Tag) und das Menü **Ansicht** mit **Liste**, **Tag**, **3 Tage**, **Woche** und
+  **Monat**. Darunter steht **Kalender auswählen**: ein Blatt mit allen Kalendern und ihren Farben, ein Tippen blendet
+  einen Kalender ein oder aus.
+- **Liste** ist die Vorgabe auf dem Handy: je Tag eine Karte, heute zuerst. Jede Zeile zeigt links Beginn und Ende
+  (ganztägig bzw. **ab** und **bis** bei mehrtägigen Terminen), daneben den Farbstreifen des Kalenders, den Titel und
+  darunter Ort oder Bauvorhaben. Die zuletzt gewählte Ansicht bleibt beim nächsten Öffnen erhalten.
+- **Tag**, **3 Tage** und **Woche** zeigen das Zeitraster. Gleichzeitige Termine stehen nebeneinander; in der Woche
+  stehen nur Kurztitel ohne Uhrzeit, die Uhrzeit zeigt der Termin selbst. Ein Tippen in eine freie Zeit legt dort
+  einen Termin an.
+- **Monat** zeigt je Tag bis zu zwei farbige Striche und bei mehr Terminen **+1**, **+2** usw. Ein Tippen auf einen
+  Tag zeigt dessen Termine direkt unter dem Monat.
+- **Wischen** nach links oder rechts blättert in jeder Ansicht zum nächsten bzw. vorigen Zeitraum.
+- **+** unten rechts legt einen Termin an: Titel, ganztägig, Beginn und Ende, Kalender, **Ort** und auf Wunsch
+  **Bauakte verknüpfen** (dann steht der Termin auch in der Bauakte, der Ort wird aus der Baustelle übernommen).
+  Erinnerung, Wiederholung, Teilnehmer, Kategorie und Notizen stehen unter **Weitere Optionen**.
+- Ein Tippen auf einen Termin öffnet ihn als Blatt mit Zeit, Ort mit **Route**, Bauakte, Teilnehmern, Notiz und
+  Anhängen; von dort bearbeiten oder löschen Sie ihn.
+
+![Monat](bilder/iphone-kalender-monat.jpg "Monat: farbige Striche je Tag, darunter die Termine des gewählten Tages")
+![Termin](bilder/iphone-kalender-detail.jpg "Termin: Zeit, Ort mit Route, Bauakte, Teilnehmer und Notiz")
+
 ## Kalender: Einsatz planen und verschieben
 
 Den **Kalender** öffnen Sie mit dem Kalendersymbol oben rechts auf **Heute**. Er erscheint sofort mit dem zuletzt

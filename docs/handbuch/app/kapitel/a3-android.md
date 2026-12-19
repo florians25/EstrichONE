@@ -43,7 +43,7 @@ Listen auf **Heute**, **Baustellen**, **Chat** und **Kunden** aktualisieren Sie,
 3. **Standort**: Herkunft des Standorts, Antippen zeigt ihn in der Karten-App; Hinweise und **Standort aus Adresse
    übernehmen** wie unter iOS.
 4. **Hinweise und Zugang** als eigener, farbig hinterlegter Hinweisblock mit Punkten; **Bearbeiten** öffnet nur dieses Feld.
-5. **Baustellenbedingungen** als eigene, ruhige Karte (Bezeichnung links, Wert rechts): Zugang zum Gebäude, Anlieferung,
+5. **Baustellenbedingungen** als eigene, ruhige Karte (je Zeile die Bezeichnung über der Angabe): Zugang zum Gebäude, Anlieferung,
    Mischplatz (mit Fotos), Wasser, Strom und Restsand; **Bearbeiten** öffnet nur die Baustellenbedingungen.
 6. **Bemerkungen**; **Bearbeiten** öffnet ein Blatt nur mit den Bemerkungen.
 7. **Fotos und Videos**: die neuesten Aufnahmen als Leiste, **Alle anzeigen** und **Foto aufnehmen**.
