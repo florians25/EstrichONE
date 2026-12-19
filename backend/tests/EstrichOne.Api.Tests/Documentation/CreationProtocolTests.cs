@@ -256,9 +256,11 @@ public sealed class CreationProtocolTests(PostgresFixture postgres) : IAsyncLife
         text.ShouldNotContain("Erfassung");
         Images(pdf).ShouldBeGreaterThan(0);
 
-        // ERP-Formularstil wie das Bauakte-PDF: Belegkopf mit Titel, Seitenzahl und hervorgehobener Nummer, durchgehend Liberation Sans.
+        // ERP-Formularstil wie das Bauakte-PDF: Belegkopf mit Titel und Seitenzahl, darunter Nummer und Bezeichnung groß mit
+        // „Angelegt am … von …“, durchgehend Liberation Sans.
         text.ShouldContain("Anlageprotokoll Seite 1 von");
-        text.ShouldContain("Bauvorhaben EFH Beispiel, Neubau mit Garage Angaben, die bei der Anlage der Bauakte erfasst wurden.");
+        text.ShouldContain("EFH Beispiel, Neubau mit Garage Angelegt am ");
+        text.ShouldContain(" von Max Huber Angaben, die bei der Anlage der Bauakte erfasst wurden.");
         document.GetPages().SelectMany(p => p.Letters).ShouldAllBe(l => (l.FontName ?? string.Empty).Contains("Liberation Sans", StringComparison.Ordinal));
     }
 

@@ -56,6 +56,15 @@ public static class PdfErp
     /// <summary>Angabe im Belegkopf oder Feldraster; <paramref name="Highlight"/> hinterlegt die Zeile grau und setzt sie fett (Stichtag).</summary>
     public readonly record struct Meta(string Label, string? Value, bool Highlight = false);
 
+    /// <summary>
+    /// Bauvorhaben im Belegkopf (<see cref="Head"/>): Nummer und Bezeichnung groß und fett (<see cref="ProjectSize"/>) über die volle Breite, lange
+    /// Bezeichnungen brechen um; darunter optional ein Hinweis in Textgröße (z. B. wer die Bauakte wann angelegt hat).
+    /// </summary>
+    public readonly record struct Project(string? Number, string? Title, string? Note = null);
+
+    /// <summary>Schriftgröße von Nummer und Bezeichnung des Bauvorhabens im Belegkopf (Punkt).</summary>
+    public const double ProjectSize = 13;
+
     /// <summary>Spalte eines Kastens: Überschrift, Breite in cm, rechtsbündig (Zahlen) oder zentriert.</summary>
     public readonly record struct Column(string Title, double Width, ParagraphAlignment Align = ParagraphAlignment.Left);
 
@@ -345,10 +354,11 @@ public static class PdfErp
     /// Belegkopf als gerahmtes Raster in drei Spalten: links der Firmenname fett mit Anschrift und Telefon (ohne Logo, E-Mail und Website), Mitte die Angaben
     /// zur Erstellung (<paramref name="middle"/>, Bezeichnung links, Wert rechtsbündig), rechts der Belegtitel 14 pt fett rechtsbündig, darunter
     /// „Seite: x von y“ und die übrigen Angaben (<paramref name="right"/>; hervorgehoben grau hinterlegt und fett, z. B. Stichtag). Darunter
-    /// optional eine Zeile über die volle Breite (<paramref name="line"/>, z. B. Betrieb, KW, Jahr, Bereich).
+    /// optional das Bauvorhaben über die volle Breite (<paramref name="project"/>: Nummer und Bezeichnung 13 pt fett, umbrechend, nie gekürzt) und eine
+    /// Zeile über die volle Breite (<paramref name="line"/>, z. B. Betrieb, KW, Jahr, Bereich).
     /// </summary>
     public static void Head(Section section, PdfCompany company, string title, IReadOnlyList<Meta> middle, IReadOnlyList<Meta> right,
-        IReadOnlyList<Meta>? line = null, string pageWord = "Seite")
+        IReadOnlyList<Meta>? line = null, string pageWord = "Seite", Project? project = null)
     {
         var usable = PdfReport.Usable(section);
         var widths = new[] { usable * 0.345, usable * 0.33, usable * 0.325 };
@@ -412,6 +422,11 @@ public static class PdfErp
             MetaLine(row.Cells[2], meta, widths[2]);
         }
 
+        if (project is { } bv && (!string.IsNullOrWhiteSpace(bv.Number) || !string.IsNullOrWhiteSpace(bv.Title)))
+        {
+            ProjectRow(table, bv, usable);
+        }
+
         var shown = (line ?? []).Where(m => !string.IsNullOrWhiteSpace(m.Value)).ToList();
         if (shown.Count > 0)
         {
@@ -444,6 +459,73 @@ public static class PdfErp
         last.Borders.Bottom.Color = Ink;
         table.Rows[0].KeepWith = table.Rows.Count - 1;
         Space(section, 10);
+    }
+
+    /// <summary>
+    /// Zeile „Bauvorhaben“ im Belegkopf: kleine Bezeichnung, darunter Nummer und Bezeichnung groß und fett. Die Bezeichnung steht neben der Nummer und
+    /// bricht bündig unter sich selbst um (hängender Einzug), damit die Nummer frei steht; darunter optional der Hinweis.
+    /// </summary>
+    private static void ProjectRow(Table table, Project project, double usable)
+    {
+        var row = table.AddRow();
+        row.TopPadding = Unit.FromPoint(2.5);
+        row.BottomPadding = Unit.FromPoint(4);
+        row.Cells[0].MergeRight = 2;
+        FrameRow(row, 3);
+        row.Borders.Top.Width = Frame;
+        row.Borders.Top.Color = Ink;
+        var cell = row.Cells[0];
+        var caption = cell.AddParagraph("Bauvorhaben");
+        caption.Format.Font.Size = 8;
+        caption.Format.Font.Bold = true;
+        caption.Format.SpaceAfter = Unit.FromPoint(1);
+
+        var text = cell.AddParagraph();
+        text.Format.Font.Size = ProjectSize;
+        text.Format.Font.Bold = true;
+        text.Format.SpaceAfter = 0;
+        text.Format.KeepTogether = true;
+        // Breite in cm für die Trennhilfe, die mit 9,5 pt misst: auf die größere Schrift umgerechnet.
+        var inner = usable - 0.2;
+        var scale = 9.5 / ProjectSize;
+        var number = project.Number?.Trim();
+        var name = project.Title?.Trim();
+        if (string.IsNullOrEmpty(number))
+        {
+            text.AddText(PdfReport.Breakable(name ?? string.Empty, inner * scale));
+        }
+        else if (string.IsNullOrEmpty(name))
+        {
+            text.AddText(PdfReport.Breakable(number, inner * scale));
+        }
+        else
+        {
+            var indent = PdfReport.Measure(number, Font, ProjectSize, bold: true) + 14;
+            // Sehr lange Nummern (über ein Drittel der Breite): Bezeichnung in die nächste Zeile statt in eine schmale Spalte.
+            if (indent > Unit.FromCentimeter(inner / 3).Point)
+            {
+                text.AddText(PdfReport.Breakable(number, inner * scale));
+                text.AddLineBreak();
+                text.AddText(PdfReport.Breakable(name, inner * scale));
+            }
+            else
+            {
+                text.Format.LeftIndent = Unit.FromPoint(indent);
+                text.Format.FirstLineIndent = Unit.FromPoint(-indent);
+                text.Format.TabStops.AddTabStop(Unit.FromPoint(indent));
+                text.AddText(number);
+                text.AddTab();
+                text.AddText(PdfReport.Breakable(name, (inner - Unit.FromPoint(indent).Centimeter) * scale));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(project.Note))
+        {
+            var note = cell.AddParagraph(PdfReport.Breakable(project.Note, inner));
+            note.Format.Font.Size = Body;
+            note.Format.SpaceBefore = Unit.FromPoint(2.5);
+            note.Format.SpaceAfter = 0;
+        }
     }
 
     /// <summary>Angabe im Belegkopf: „Bezeichnung:“ links, Wert rechtsbündig; hervorgehoben grau hinterlegt und fett. Ohne Bezeichnung Text über die Spalte.</summary>

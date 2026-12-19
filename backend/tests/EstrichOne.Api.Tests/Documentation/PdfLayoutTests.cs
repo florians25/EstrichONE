@@ -25,6 +25,39 @@ public sealed class PdfLayoutTests
     }
 
     [Fact]
+    public void ErpHead_ShowsTheProjectLarge_Bold_AndWrapsLongTitlesWithoutCuttingOrOverlapping()
+    {
+        const string title = "Neubau Wohnanlage Beispielpark mit Tiefgarage, Haus A bis D, zweiter Bauabschnitt einschließlich Außenanlagen und Nebengebäuden";
+        var (document, section) = PdfErp.Create("Bauakte", "Test", Company);
+        PdfErp.Head(section, Company, "Bauakte", [new("Erstellt am", "19.12.2026, 08:00")], [new("Datum", "19.12.2026")],
+            project: new("2026-014", title, "Angelegt am 02.12.2026 von Max Beispiel"));
+        section.AddParagraph("Inhalt");
+        PdfReport.EnsureFonts();
+        var pdf = PdfReport.Render(document);
+        Support.PdfText.Of(pdf, "erp-kopf-bauvorhaben-lang");
+        using var doc = PdfDocument.Open(pdf);
+        var page = doc.GetPage(1);
+        var words = page.GetWords().ToList();
+        var text = string.Join(' ', words.Select(w => w.Text));
+        // Nichts gekürzt: die ganze Bezeichnung steht im PDF, kein Auslassungszeichen.
+        text.Replace("­", "", StringComparison.Ordinal).ShouldContain($"Bauvorhaben 2026-014 {title} Angelegt am 02.12.2026 von Max Beispiel Inhalt");
+        text.ShouldNotContain("…");
+        var number = words.First(w => w.Text == "2026-014");
+        number.Letters[0].PointSize.ShouldBe(PdfErp.ProjectSize, 0.5);
+        (number.Letters[0].FontName ?? string.Empty).ShouldContain("Bold");
+        // Lange Bezeichnung bricht um; Folgezeilen bündig unter der Bezeichnung, nicht unter der Nummer.
+        var first = words.First(w => w.Text == "Neubau");
+        var last = words.First(w => w.Text.StartsWith("Nebengeb", StringComparison.Ordinal));
+        last.BoundingBox.Bottom.ShouldBeLessThan(first.BoundingBox.Bottom - 10);
+        last.BoundingBox.Left.ShouldBeGreaterThan(number.BoundingBox.Right);
+        // Innerhalb der Seite und unterhalb von Firmenname und Titel.
+        var right = page.Width - (PdfErp.Margin / 2.54 * 72);
+        words.Where(w => w.Letters[0].PointSize > 12).ShouldAllBe(w => w.BoundingBox.Right <= right + 1);
+        var company = words.Where(w => w.Text == "Estrichbau").MaxBy(w => w.BoundingBox.Top)!;
+        number.BoundingBox.Top.ShouldBeLessThan(company.BoundingBox.Bottom - 20);
+    }
+
+    [Fact]
     public void Report_UsesOrderStyle_HeaderFooterPageNumbers_AndKeepsLongWordsInsideTheTable()
     {
         var (document, section) = PdfReport.Create("Beispielliste", "Test", Company);

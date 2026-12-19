@@ -47,7 +47,7 @@ internal sealed class OrderPdf(EstrichOneDbContext db, IPdfBranding branding, IB
                 ("Ansprechpartner", creator?.DisplayName), ("Durchwahl", creator?.Phone ?? company.Phone), ("E-Mail", creator?.Email ?? company.Email),
                 ("Versand", order.ShippingMethod),
             ],
-            $"Bestellung {order.Number}{(project is null ? "" : $" / Bauvorhaben {project}")}");
+            $"Bestellung {order.Number}", project);
         PdfFormLetter.AddOpening(section, supplier.ContactName is null ? "Sehr geehrte Damen und Herren," : $"Guten Tag {supplier.ContactName},",
             "hiermit bestellen wir die nachstehend aufgeführten Positionen.");
 

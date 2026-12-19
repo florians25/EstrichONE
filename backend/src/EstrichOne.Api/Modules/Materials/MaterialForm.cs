@@ -94,7 +94,7 @@ internal static class MaterialForm
         return bar;
     }
 
-    /// <summary>Kopffelder: drei Spalten, je Feld kleine fette Bezeichnung über dem Wert, jede Zelle rundum gerahmt.</summary>
+    /// <summary>Kopffelder: drei Spalten, je Feld kleine fette Bezeichnung über dem Wert, jede Zelle rundum gerahmt; das Bauvorhaben groß und fett.</summary>
     public static void Fields(Section section, IReadOnlyList<(string Label, string? Value)> fields)
     {
         var table = section.AddTable();
@@ -112,7 +112,8 @@ internal static class MaterialForm
             var row = FieldRow(table);
             for (var i = 0; i < 3 && start + i < fields.Count; i++)
             {
-                Field(row.Cells[i], fields[start + i].Label, fields[start + i].Value, FieldWidth - 0.3);
+                var (label, value) = fields[start + i];
+                Field(row.Cells[i], label, value, FieldWidth - 0.3, prominent: label == ProjectLabel);
             }
         }
     }
@@ -157,18 +158,45 @@ internal static class MaterialForm
         }
     }
 
-    /// <summary>Feld: Bezeichnung klein und fett, darunter der Wert (mehrzeilig mit „\n“); ohne Wert bleibt das Feld zum Ausfüllen frei.</summary>
-    public static void Field(Cell cell, string label, string? value, double width)
+    /// <summary>
+    /// Feld: Bezeichnung klein und fett, darunter der Wert (mehrzeilig mit „\n“); ohne Wert bleibt das Feld zum Ausfüllen frei. Mit
+    /// <paramref name="prominent"/> (Bauvorhaben) steht die erste Zeile groß und fett (<see cref="ProminentSize"/>), weitere Zeilen (Anschrift) normal.
+    /// </summary>
+    public static void Field(Cell cell, string label, string? value, double width, bool prominent = false)
     {
         Heading(cell.AddParagraph(label), 7);
-        if (!string.IsNullOrWhiteSpace(value))
+        if (string.IsNullOrWhiteSpace(value))
         {
-            var text = cell.AddParagraph();
-            text.Format.SpaceBefore = Unit.FromPoint(3);
-            text.Format.Font.Size = 9;
+            return;
+        }
+
+        var text = cell.AddParagraph();
+        text.Format.SpaceBefore = Unit.FromPoint(3);
+        text.Format.Font.Size = 9;
+        if (!prominent)
+        {
             Lines(text, value, width);
+            return;
+        }
+
+        var lines = value.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n', 2);
+        // Die Trennhilfe misst mit 9,5 pt: Breite auf die größere Schrift umrechnen.
+        var head = text.AddFormattedText(PdfReport.Breakable(lines[0], width * 9.5 / ProminentSize), TextFormat.Bold);
+        head.Font.Size = ProminentSize;
+        if (lines.Length > 1 && !string.IsNullOrWhiteSpace(lines[1]))
+        {
+            var rest = cell.AddParagraph();
+            rest.Format.SpaceBefore = Unit.FromPoint(1.5);
+            rest.Format.Font.Size = 9;
+            Lines(rest, lines[1], width);
         }
     }
+
+    /// <summary>Bezeichnung des Kopffelds mit dem Bauvorhaben (wird groß und fett gesetzt).</summary>
+    public const string ProjectLabel = "BAUVORHABEN";
+
+    /// <summary>Schriftgröße des Bauvorhabens in den Kopffeldern (Punkt).</summary>
+    public const double ProminentSize = 12;
 
     /// <summary>Formulartabelle: Spalten anlegen und den Tabellenkopf (fett, gerahmt, auf Folgeseiten wiederholt) setzen.</summary>
     public static Table Table(Section section, IReadOnlyList<FormColumn> columns)

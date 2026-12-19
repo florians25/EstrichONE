@@ -105,8 +105,8 @@ internal sealed class BauakteReportBuilder(
             new("Erstellt am", PdfReport.DateTime(printed)),
             new("Umfang", inspectionId is not null ? null : parts.SetEquals(AllParts) && from is null && to is null ? "vollständig" : "Auszug"),
         ],
-        [new("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer", Highlight: true), new("Datum", Date(Today(clock)))],
-        [new("Bauvorhaben", info.Title)]);
+        [new("Datum", Date(Today(clock)))],
+        project: new(info.Number ?? "ohne Nummer", info.Title, inspectionId is null ? CreatedNote(info) : null));
         var sheet = new PdfErpSheet(section);
 
         var diary = parts.Contains("tagebuch")
@@ -405,9 +405,9 @@ internal sealed class BauakteReportBuilder(
         var printed = clock.GetUtcNow();
         var (document, section) = PdfErp.Create($"{title} {info.Number ?? string.Empty}: {info.Title}", title, pdfCompany, printedAt: printed);
         PdfErp.Head(section, pdfCompany, title,
-        [new("Erstellt am", PdfReport.DateTime(printed)), new("Angelegt von", info.CreatedByName)],
-        [new("Bauvorhaben-Nr.", info.Number ?? "ohne Nummer", Highlight: true), new("Angelegt am", Date(DateOnly.FromDateTime(created.DateTime)))],
-        [new("Bauvorhaben", info.Title)]);
+        [new("Erstellt am", PdfReport.DateTime(printed))],
+        [],
+        project: new(info.Number ?? "ohne Nummer", info.Title, CreatedNote(info)));
         var note = section.AddParagraph($"Angaben, die bei der Anlage der Bauakte erfasst wurden. Protokoll erstellt am {PdfReport.DateTime(printed)} Uhr.");
         note.Format.SpaceAfter = Unit.FromPoint(8);
         var sheet = new PdfErpSheet(section);
@@ -420,6 +420,13 @@ internal sealed class BauakteReportBuilder(
     }
 
     private static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+
+    /// <summary>„Angelegt am TT.MM.JJJJ von Name“ für den Belegkopf (Tag in deutscher Zeit); ohne bekannten Namen nur das Datum.</summary>
+    internal static string CreatedNote(BauakteReportInfo info)
+    {
+        var day = Date(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(info.CreatedAt, Berlin).DateTime));
+        return string.IsNullOrWhiteSpace(info.CreatedByName) ? $"Angelegt am {day}" : $"Angelegt am {day} von {info.CreatedByName.Trim()}";
+    }
 
     /// <summary>Höchstens so viele Fotos je Tagesbericht als Miniatur; die übrigen stehen als Hinweis darunter.</summary>
     internal const int DiaryThumbnails = 8;

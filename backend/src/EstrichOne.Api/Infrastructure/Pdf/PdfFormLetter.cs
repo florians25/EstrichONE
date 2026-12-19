@@ -39,7 +39,7 @@ public static class PdfFormLetter
     public static readonly Color Text = PdfReport.Text;
 
     public static (Document Document, Section Section) Create(string title, string? documentTitle, PdfCompany company, IReadOnlyList<string> recipient,
-        string? recipientContact, IReadOnlyList<(string Label, string? Value)> info, string subject)
+        string? recipientContact, IReadOnlyList<(string Label, string? Value)> info, string subject, string? project = null)
     {
         PdfReport.EnsureFonts();
         var (document, section) = PdfReport.Create(title, title, company);
@@ -81,7 +81,32 @@ public static class PdfFormLetter
         var subjectLine = section.AddParagraph(subject);
         PdfReport.Subject(subjectLine);
         subjectLine.Format.SpaceBefore = 0;
+        if (!string.IsNullOrWhiteSpace(project))
+        {
+            Project(section, subjectLine, project.Trim(), usable);
+        }
+
         return (document, section);
+    }
+
+    /// <summary>
+    /// Bauvorhaben unter dem Betreff: kleine Bezeichnung „Bauvorhaben“, darunter Nummer und Bezeichnung groß und fett
+    /// (<see cref="PdfErp.ProjectSize"/>), lange Bezeichnungen brechen um. Steht im Textbereich unter dem Betreff, Anschriftfeld und
+    /// Informationsblock bleiben unverändert.
+    /// </summary>
+    private static void Project(Section section, Paragraph subjectLine, string project, double usableCm)
+    {
+        subjectLine.Format.SpaceAfter = Unit.FromPoint(3);
+        var caption = section.AddParagraph("Bauvorhaben");
+        caption.Format.Font.Size = 8;
+        caption.Format.Font.Bold = true;
+        caption.Format.SpaceAfter = Unit.FromPoint(1);
+        caption.Format.KeepWithNext = true;
+        var text = section.AddParagraph(PdfReport.Breakable(project, usableCm * 9.5 / PdfErp.ProjectSize));
+        text.Format.Font.Size = PdfErp.ProjectSize;
+        text.Format.Font.Bold = true;
+        text.Format.SpaceAfter = Unit.FromMillimeter(5);
+        text.Format.KeepWithNext = true;
     }
 
     /// <summary>Briefkopf links: Firmenname fett, darunter Anschrift und Telefon (ohne Logo, E-Mail und Website).</summary>

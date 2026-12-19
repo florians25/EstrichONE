@@ -180,9 +180,8 @@ public sealed class AcceptanceService(
         ],
         [
             new("Abnahme am", blankForm ? "__________________" : PdfReport.DateTime(p.PerformedAt), Highlight: true),
-            new("Bauakte", info.Number ?? "ohne Nummer"),
         ],
-        [new("Bauvorhaben", project), new("Auftraggeber", info.Customer?.Name)]);
+        [new("Auftraggeber", info.Customer?.Name)], project: new(info.Number ?? "ohne Nummer", info.Title));
 
         PdfErp.Fields(section, "Angaben zur Abnahme",
         [
