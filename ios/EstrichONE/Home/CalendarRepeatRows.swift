@@ -6,6 +6,8 @@ import SwiftUI
 /// Wochentage, Ende (nie, am Datum, nach n Terminen) und eine Zusammenfassung als Satz. Texte und Regeln aus
 /// `CalendarRepeat` (EstrichCore, unit-getestet). Schreibt die Regel in `draft.recurrence`.
 struct CalendarRepeatRows: View {
+    /// Kennung der Zusammenfassung (zum Hinblättern).
+    static let summaryId = "calendarRepeatSummary"
     @Binding var draft: CalendarEventDraft
     @State private var choice: CalendarRepeatChoice
 
@@ -95,7 +97,8 @@ struct CalendarRepeatRows: View {
                 Text(summary)
                     .font(Typo.subhead)
                     .foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("calendarRepeatSummary")
+                    .accessibilityIdentifier(Self.summaryId)
+                    .id(Self.summaryId)
             }
         }
     }

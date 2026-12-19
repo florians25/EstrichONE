@@ -297,6 +297,7 @@ struct CalendarEditorView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
         Form {
             Section {
                 TextField("Titel hinzufügen", text: $draft.title, axis: .vertical)
@@ -457,6 +458,13 @@ struct CalendarEditorView: View {
                         .font(Typo.subhead).foregroundStyle(Theme.textSecondary)
                 }
             }
+        }
+        .task {
+            // Bildschirmfoto „Benutzerdefiniert“: bis zur Zusammenfassung blättern.
+            guard shotScene == "kalender-neu-benutzerdefiniert" else { return }
+            try? await Task.sleep(for: .milliseconds(900))
+            withAnimation { proxy.scrollTo(CalendarRepeatRows.summaryId, anchor: .center) }
+        }
         }
         .navigationTitle(request.isNew ? "Neuer Termin" : "Termin bearbeiten")
         .navigationBarTitleDisplayMode(.inline)
