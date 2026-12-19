@@ -176,6 +176,12 @@ Der **Kopf** der Bauakte ist bewusst ruhig gehalten und hat drei Ebenen:
    **Belegreife** (letzte CM-Messung), ausstehende **Freigaben** und **Hinweise** (z. B. Storno mit Grund, fehlende
    Adresse, Lieferungen; ein Klick zeigt alle). Leere Angaben entfallen, große Kennzahlen gibt es im Kopf nicht.
 
+Unter dem Titel steht, **wer die Bauakte wann angelegt** hat, z. B. „Angelegt am 18.12.2026 um 09:41 von Anna Admin“,
+daneben „Zuletzt geändert am … von …“. Fährt man mit der Maus darüber, erscheint die relative Angabe (z. B. „vor 2
+Tagen“). Bei älteren Bauakten ohne bekannten Ersteller steht nur das Datum. Als letzte Änderung zählen Änderungen an den
+Angaben der Bauakte durch einen Benutzer (im Büro oder in der App); automatische Abläufe wie die Standortermittlung
+ändern den genannten Bearbeiter nicht. Die Übersicht zeigt dieselben Angaben unter **Angelegt** und **Geändert**.
+
 Die Kennwerte des Bauvorhabens wie Objektart, Estrichart, Nenndicke und Fußbodenheizung stehen nicht im Kopf, sondern in
 der Übersicht unter **Wichtigste Angaben** und **Alle Basisdaten**. Welche Felder dort oben stehen, legt die Administration
 unter **Verwaltung** → **Stammdaten** fest.

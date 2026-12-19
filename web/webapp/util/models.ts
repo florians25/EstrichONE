@@ -102,6 +102,11 @@ export interface BauakteDetail extends BauakteListItem {
   responsibleUserId: string | null;
   createdByUserId: string;
   createdAt: string;
+  /** Anzeigename des Anlegenden zum Zeitpunkt der Anlage; ältere Bauakten und Server ohne Namen. */
+  createdByName?: string | null;
+  /** Wer zuletzt geändert hat (nur Änderungen durch Benutzer; Zeitpunkt ist `updatedAt`). */
+  updatedByUserId?: string | null;
+  updatedByName?: string | null;
   plannedStart: string | null;
   plannedEnd: string | null;
   siteContactName: string | null;

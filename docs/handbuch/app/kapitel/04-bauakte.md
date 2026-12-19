@@ -102,7 +102,10 @@ nach unten:
    **Wunschtermin**), auch ohne Eintrag („Keine Angabe“). Darunter **Räume und Flächen** mit Fortschritt und **Alle
    Basisdaten** mit allen Feldern. Ein Tipp auf eine Zeile ändert genau diese Angabe (siehe **Basisdaten**),
    **Bearbeiten** öffnet ein Blatt nur mit den Wichtigsten Angaben. Hinweise erscheinen darunter nur bei Bedarf:
-   Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen.
+   Erstbegehung fehlt, Warnungen aus der Planung, storniert, zur Abschlussprüfung, nur ansehen. Klein darunter steht,
+   wer die Bauakte wann angelegt und zuletzt geändert hat („Angelegt am 18.12.2026 um 09:41 von Anna Admin“,
+   „Zuletzt geändert am … von …“), auch ohne Verbindung. In der Ansicht **Vor Ort** auf dem iPad und dem Android-Tablet
+   steht dieselbe Angabe am Ende von **Zur Information**.
 3. **Standort**: eine kleine Karte mit der Baustelle (antippen startet die Route). Den Standort ermittelt der Server
    automatisch aus der Baustellenadresse; solange steht dort **Standort wird aus der Adresse ermittelt.** Ein von Hand
    gesetzter Standort (z. B. beim Anlegen vor Ort mit **Aktuellen Standort übernehmen**) bleibt bei Adressänderungen

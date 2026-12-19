@@ -149,6 +149,11 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     public let plannedStart: String?
     public let plannedEnd: String?
     public let updatedAt: Date?
+    /// Angelegt am (Server) und von wem (Anzeigename zum Zeitpunkt der Anlage; ältere Server und ältere Bauakten ohne Namen).
+    public let createdAt: Date?
+    public let createdByName: String?
+    /// Zuletzt geändert von (nur Änderungen durch Benutzer; Zeitpunkt ist `updatedAt`).
+    public let updatedByName: String?
     /// „Erstbegehung nicht erforderlich“ (Sync-Felder `initialInspectionWaived`, `initialInspectionWaivedReason`;
     /// wer und wann setzt der Server).
     public let initialInspectionWaived: Bool
@@ -187,6 +192,9 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
         plannedStart = data["plannedStart"]?.string
         plannedEnd = data["plannedEnd"]?.string
         updatedAt = data["updatedAt"]?.string.flatMap(APIDate.parse)
+        createdAt = data["createdAt"]?.string.flatMap(APIDate.parse)
+        createdByName = FreeText.clean(data["createdByName"]?.string)
+        updatedByName = FreeText.clean(data["updatedByName"]?.string)
         initialInspectionWaived = data["initialInspectionWaived"]?.bool ?? false
         initialInspectionWaivedReason = data["initialInspectionWaivedReason"]?.string
         initialInspectionWaivedByName = data["initialInspectionWaivedByName"]?.string
@@ -214,6 +222,28 @@ public struct Bauakte: Identifiable, Equatable, Sendable {
     /// Text des einen Blocks „Hinweise und Zugang“. Ältere Server liefern „Zugang / Besonderheiten“ noch getrennt
     /// (`project.siteAccess`); dann stehen beide Texte zusammen, ohne Doppelung.
     public var siteNotesAndAccess: String? { FreeText.merged(siteNotes, project.siteAccess) }
+
+    /// „Angelegt am 18.12.2026 um 09:41 von Anna Admin“; ohne bekannten Anlegenden ohne „von“, ohne Zeitpunkt `nil`.
+    public func createdText(timeZone: TimeZone = .current) -> String? {
+        guard let createdAt else { return nil }
+        return Self.stampText("Angelegt", createdAt, createdByName, timeZone)
+    }
+
+    /// „Zuletzt geändert am 19.12.2026 um 08:12 von Max Huber“; `nil`, solange seit der Anlage nichts geändert wurde.
+    public func updatedText(timeZone: TimeZone = .current) -> String? {
+        guard let updatedAt else { return nil }
+        if let createdAt, abs(updatedAt.timeIntervalSince(createdAt)) < 60 { return nil }
+        return Self.stampText("Zuletzt geändert", updatedAt, updatedByName, timeZone)
+    }
+
+    static func stampText(_ prefix: String, _ date: Date, _ name: String?, _ timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "dd.MM.yyyy 'um' HH:mm"
+        let text = "\(prefix) am \(formatter.string(from: date))"
+        return name.map { "\(text) von \($0)" } ?? text
+    }
 
     /// „Keine Erstbegehung erforderlich (Max Huber, 10.11.2026, Bestandsgebäude)“ – leere Angaben entfallen; `nil` ohne Vermerk.
     public var initialInspectionWaiverText: String? {

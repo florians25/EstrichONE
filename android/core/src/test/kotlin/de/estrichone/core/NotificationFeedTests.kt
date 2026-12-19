@@ -120,6 +120,13 @@ class NotificationFeedTests {
         assertEquals(NotificationRoute.Absences(), NotificationRoute.from(null, "absenceRequest", id))
         assertEquals(NotificationRoute.Inbox, NotificationRoute.from("/personal/mitarbeiter"))
         assertEquals(NotificationRoute.Inbox, NotificationRoute.from("/system/backup-ziele"))
+        // Kalender: Einladung, Erinnerung, Änderung öffnen den Termin am Tag; abgesagt (ohne Link) den Termin, Sammelnachricht den Kalender.
+        assertEquals(NotificationRoute.Calendar(id, "2027-01-11"), NotificationRoute.from("/kalender?datum=2027-01-11&termin=$id", "calendarEvent", id))
+        assertEquals(NotificationRoute.Calendar(id, "2027-01-11"), NotificationRoute.from("/kalender?datum=2027-01-11&termin=$id"))
+        assertEquals(NotificationRoute.Calendar(id, null), NotificationRoute.from(null, "calendarEvent", id))
+        assertEquals(NotificationRoute.Calendar(null, null), NotificationRoute.from("/kalender"))
+        assertEquals(NotificationRoute.Calendar(null, null), NotificationRoute.from("/kalender?datum=kaputt&termin=kein-guid"))
+        assertEquals("Termin öffnen", NotificationFeed.openTitle(NotificationRoute.Calendar(id, null)))
 
         val system = item(9, "system", "Sicherung fehlgeschlagen", link = "/system/backup-ziele", hoursAgo = 1.0)
         assertFalse(system.hasTarget)

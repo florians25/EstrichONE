@@ -83,4 +83,30 @@ class CalendarAgendaFeedTests {
         assertEquals(listOf("2026-11-30", "2026-12-28"), merged.overlay?.holidays?.map { it.date })
         assertNull(CalendarPaging.merge(emptyList()))
     }
+
+    @Test
+    fun `Gelöschte Termine verschwinden auch aus überlappenden älteren Seiten`() {
+        fun occurrence(id: String, start: String, end: String) = CalendarOccurrence(eventId = id, start = start, end = end, title = id, calendarId = "k1")
+        fun snapshot(events: List<CalendarOccurrence>, from: String, to: String, at: Long) =
+            CalendarSnapshot(emptyList(), emptyList(), events, null, from, to, Instant.ofEpochSecond(at), true)
+        // Dezember (älter) reicht bis 10.01., Januar (neuer) beginnt am 28.12.: dort wurde „weg“ gelöscht.
+        val december = snapshot(listOf(occurrence("weg", "2026-12-30T09:00:00", "2026-12-30T10:00:00"),
+            occurrence("bleibt", "2026-12-10T09:00:00", "2026-12-10T10:00:00"),
+            occurrence("vorher", "2026-12-27T09:00:00", "2026-12-28T00:00:00")), "2026-11-30", "2027-01-10", 100)
+        val january = snapshot(listOf(occurrence("neu", "2027-01-05T09:00:00", "2027-01-05T10:00:00")), "2026-12-28", "2027-02-07", 200)
+        val merged = CalendarPaging.merge(listOf(december, january))!!
+        assertEquals(listOf("bleibt", "vorher", "neu"), merged.events.map { it.eventId })
+    }
+
+    @Test
+    fun `Termin aus Benachrichtigung finden`() {
+        val id = "0b0e3c7a-0000-4000-8000-0000000000aa"
+        fun entry(day: Int) = CalendarEntry.of(CalendarOccurrence(eventId = id, occurrenceDate = "2027-01-%02d".format(day),
+            start = "2027-01-%02dT09:00:00".format(day), end = "2027-01-%02dT10:00:00".format(day), title = "Runde", calendarId = "k1"))!!
+        val entries = listOf(entry(4), entry(11), entry(18))
+        assertEquals(entries[1], CalendarFocus.entry(entries, id.uppercase(), LocalDate.of(2027, 1, 11)))
+        assertEquals(entries[2], CalendarFocus.entry(entries, id, LocalDate.of(2027, 1, 17)))
+        assertEquals(entries[0], CalendarFocus.entry(entries, id, null))
+        assertNull(CalendarFocus.entry(entries, "unbekannt", null))
+    }
 }

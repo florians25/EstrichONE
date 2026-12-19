@@ -39,6 +39,8 @@ internal sealed class BauakteConfiguration : IEntityTypeConfiguration<Bauakte>
         builder.Property(bauakte => bauakte.ReviewStamp).HasMaxLength(1000);
         builder.Property(bauakte => bauakte.InitialInspectionWaivedReason).HasMaxLength(Bauakte.MaxWaiverReasonLength);
         builder.Property(bauakte => bauakte.InitialInspectionWaivedByName).HasMaxLength(200);
+        builder.Property(bauakte => bauakte.CreatedByName).HasMaxLength(200);
+        builder.Property(bauakte => bauakte.UpdatedByName).HasMaxLength(200);
         builder.Property(bauakte => bauakte.Project).HasColumnType("jsonb").HasConversion(
             project => JsonSerializer.Serialize(project, ProjectJson),
             json => JsonSerializer.Deserialize<BauakteProject>(json, ProjectJson) ?? BauakteProject.Empty);
@@ -58,6 +60,7 @@ internal sealed class BauakteConfiguration : IEntityTypeConfiguration<Bauakte>
         builder.HasOne<Contact>().WithMany().HasForeignKey(bauakte => bauakte.CustomerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(bauakte => bauakte.ResponsibleUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(bauakte => bauakte.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(bauakte => bauakte.UpdatedByUserId).OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(bauakte => bauakte.Sections).WithOne().HasForeignKey(section => section.BauakteId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(bauakte => bauakte.Members).WithOne().HasForeignKey(member => member.BauakteId).OnDelete(DeleteBehavior.Cascade);

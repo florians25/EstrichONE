@@ -136,6 +136,7 @@ object NotificationFeed {
         NotificationRoute.Tasks -> "Aufgaben öffnen"
         is NotificationRoute.Chat -> "Chat öffnen"
         is NotificationRoute.Absences -> if (route.approvals) "Anträge öffnen" else "Urlaub öffnen"
+        is NotificationRoute.Calendar -> if (route.eventId != null) "Termin öffnen" else "Kalender öffnen"
         NotificationRoute.Inbox -> "Postfach öffnen"
     }
 }
