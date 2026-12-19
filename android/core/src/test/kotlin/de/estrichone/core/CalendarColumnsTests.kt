@@ -142,6 +142,8 @@ class CalendarColumnsTests {
         assertEquals(listOf("Kita"), CalendarTextFit.title("Kita Sonnenschein", "Baubesprechung", 40f, 1, measure).lines)
         assertEquals(listOf("Baub…"), CalendarTextFit.title("Baubesprechung Kita", "Baubesprechung", 26f, 1, measure).lines)
         assertTrue(CalendarTextFit.title("Text", "", 1f, 1, measure).lines.isNotEmpty())
+        // Bauakten-Nummer vorn: lieber der Kurztitel ohne Nummer als nur die Nummer.
+        assertEquals(listOf("Halle"), CalendarTextFit.title("2026-090 Halle Gewerbering", "Halle Gewerbering", 50f, 1, measure).lines)
         assertEquals(listOf("Wartung", "Estrichpumpe"), CalendarTextFit.fit("Wartung Estrichpumpe", 72f, 3, measure).lines)
         assertEquals(listOf("Angebot", "Wohnanlage"), CalendarTextFit.fit("Angebot Wohnanlage besprechen", 66f, 2, measure).lines)
         assertEquals(listOf("Halle"), CalendarTextFit.fit("Halle Gewerbering", 40f, 3, measure).lines)

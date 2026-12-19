@@ -181,18 +181,22 @@ public enum CalendarTextFit {
         return .lines([shortened(words[0], limit: available / scale, measure: measure)], scale: scale)
     }
 
-    /// Titel für eine Kachel: der volle Titel, wenn er ganz passt; sonst der Kurztitel, wenn er ganz passt; sonst die Wörter
-    /// des vollen bzw. kurzen Titels, die passen; erst zuletzt der gekürzte Kurztitel. Ergibt immer Text, wenn es einen gibt.
+    /// Titel für eine Kachel: der volle Titel, wenn er ganz passt; sonst der Kurztitel (ganz oder seine ersten Wörter);
+    /// sonst die passenden Wörter des vollen Titels; erst zuletzt der gekürzte Kurztitel. Ergibt immer Text, wenn es einen gibt.
     public static func title(_ full: String, short: String, available: Double, maxLines: Int, measure: (String) -> Double) -> Result {
+        func count(_ text: String) -> Int {
+            text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).count
+        }
         func complete(_ result: Result, _ text: String) -> Bool {
-            !result.lines.isEmpty && result.lines.joined(separator: " ").split(separator: " ").count == text.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).count
+            let lines = result.lines
+            return !lines.isEmpty && count(lines.joined(separator: " ")) == count(text)
         }
         let whole = fit(full, available: available, maxLines: maxLines, shorten: false, measure: measure)
         if complete(whole, full) { return whole }
         let brief = fit(short, available: available, maxLines: maxLines, shorten: false, measure: measure)
         if complete(brief, short) { return brief }
-        if !whole.lines.isEmpty { return whole }
         if !brief.lines.isEmpty { return brief }
+        if !whole.lines.isEmpty { return whole }
         let shortest = short.split(separator: " ").isEmpty ? full : short
         return fit(shortest, available: available, maxLines: maxLines, measure: measure)
     }

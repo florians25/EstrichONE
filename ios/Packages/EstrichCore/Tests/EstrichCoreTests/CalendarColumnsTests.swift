@@ -82,26 +82,33 @@ struct CalendarColumnsTests {
 
     @Test("Spalten: Sammelkachel nur über die verdeckten Termine, getrennt nach Zeit")
     func columnsCollectorClusters() {
-        let spans: [(id: String, start: Int, end: Int)] = [("lang", 8 * 60, 17 * 60), ("früh", 9 * 60, 10 * 60), ("spät", 15 * 60, 16 * 60)]
+        var spans: [(id: String, start: Int, end: Int)] = [(id: "lang", start: 480, end: 1020), (id: "früh", start: 540, end: 600),
+                                                           (id: "spät", start: 900, end: 960)]
         let one = CalendarColumns.layout(spans: spans, width: 51, minimumWidth: CalendarColumns.minimumWidth(columnWidth: 51))
         check(one, width: 51)
         #expect(one.count == 1)
         #expect(one.first?.hidden.sorted() == ["früh", "lang", "spät"])
-        let two = CalendarColumns.layout(spans: spans + [("dazu", 9 * 60, 10 * 60)], width: 100, minimumWidth: 40)
+        spans.append((id: "dazu", start: 540, end: 600))
+        let two = CalendarColumns.layout(spans: spans, width: 100, minimumWidth: 40)
         check(two, width: 100)
         let more = two.filter(\.isMore)
         #expect(more.count == 2)
-        #expect(more.map(\.startMinute) == [9 * 60, 15 * 60])
-        #expect(more.map(\.endMinute) == [10 * 60, 16 * 60])
+        #expect(more.map(\.startMinute) == [540, 900])
+        #expect(more.map(\.endMinute) == [600, 960])
     }
 
     @Test("Regel: keine Kachel schmaler oder kürzer als das Textminimum, jeder Termin erreichbar, keine Überdeckung")
     func columnsTextMinimum() {
         for width in stride(from: 40.0, through: 400, by: 3) {
             for parallel in 1 ... 8 {
-                let spans: [(id: String, start: Int, end: Int)] = (0 ..< parallel).map {
-                    (id: "p\($0)", start: 9 * 60 + $0 * 5, end: 9 * 60 + $0 * 5 + ($0 % 2 == 0 ? 10 : 90))
-                } + [("kurz", 13 * 60, 13 * 60), ("nacht", 23 * 60 + 55, 24 * 60)]
+                var spans: [(id: String, start: Int, end: Int)] = []
+                for index in 0 ..< parallel {
+                    let start: Int = 540 + index * 5
+                    let length: Int = index % 2 == 0 ? 10 : 90
+                    spans.append((id: "p\(index)", start: start, end: start + length))
+                }
+                spans.append((id: "kurz", start: 780, end: 780))
+                spans.append((id: "nacht", start: 1435, end: 1440))
                 let tiles = CalendarColumns.layout(spans: spans, width: width, minimumWidth: CalendarColumns.minimumWidth(columnWidth: width))
                 check(tiles, width: width)
                 let ids = tiles.flatMap { $0.isMore ? $0.hidden : [$0.id] }
@@ -152,6 +159,8 @@ struct CalendarColumnsTests {
         #expect(CalendarTextFit.title("Kita Sonnenschein", short: "Baubesprechung", available: 40, maxLines: 1, measure: measure).lines == ["Kita"])
         #expect(CalendarTextFit.title("Baubesprechung Kita", short: "Baubesprechung", available: 26, maxLines: 1, measure: measure).lines == ["Baub…"])
         #expect(!CalendarTextFit.title("Text", short: "", available: 1, maxLines: 1, measure: measure).lines.isEmpty)
+        // Bauakten-Nummer vorn: lieber der Kurztitel ohne Nummer als nur die Nummer.
+        #expect(CalendarTextFit.title("2026-090 Halle Gewerbering", short: "Halle Gewerbering", available: 50, maxLines: 1, measure: measure).lines == ["Halle"])
         // Wörter einzeln umbrochen.
         #expect(CalendarTextFit.fit("Wartung Estrichpumpe", available: 72, maxLines: 3, measure: measure).lines == ["Wartung", "Estrichpumpe"])
         // Zeilen begrenzt: Text endet vor dem Wort, das keine Zeile mehr hat.

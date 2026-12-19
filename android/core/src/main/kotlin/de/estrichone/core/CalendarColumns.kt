@@ -180,7 +180,7 @@ object CalendarTextFit {
 
     /**
      * Titel für eine Kachel wie `CalendarTextFit.title` in EstrichCore: der volle Titel, wenn er ganz passt; sonst der
-     * Kurztitel, wenn er ganz passt; sonst die passenden Wörter des vollen bzw. kurzen Titels; zuletzt der gekürzte Kurztitel.
+     * Kurztitel (ganz oder seine ersten Wörter); sonst die passenden Wörter des vollen Titels; zuletzt der gekürzte Kurztitel.
      */
     fun title(full: String, short: String, available: Float, maxLines: Int, measure: (String) -> Float): Result {
         fun words(text: String) = text.split(' ', '\n', '\t').count { it.isNotEmpty() }
@@ -189,8 +189,8 @@ object CalendarTextFit {
         if (complete(whole, full)) return whole
         val brief = fit(short, available, maxLines, measure, shorten = false)
         if (complete(brief, short)) return brief
-        if (whole.lines.isNotEmpty()) return whole
         if (brief.lines.isNotEmpty()) return brief
+        if (whole.lines.isNotEmpty()) return whole
         return fit(if (words(short) == 0) full else short, available, maxLines, measure)
     }
 
