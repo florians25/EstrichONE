@@ -464,7 +464,7 @@ internal fun CalendarBlock(entry: CalendarEntry, day: LocalDate, modifier: Modif
                     }
                 }
             }
-        } else if (showsTime && !compact && measure(start) <= available) {
+        } else if (showsTime && measure(start) <= available) {
             // Kein Wort passt: wenigstens der Beginn (nicht in der Woche am Telefon).
             Text(start, color = color, fontSize = size * 0.92f, lineHeight = size * 1.24f, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 softWrap = false, modifier = Modifier.padding(horizontal = horizontal.dp, vertical = vertical.dp))

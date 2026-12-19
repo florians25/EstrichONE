@@ -1435,7 +1435,7 @@ struct CalendarEventBlock: View {
                 if case let .lines(subtitle, scale) = subtitleFit {
                     Text(subtitle.joined(separator: " ")).font(.system(size: (size - 1) * CGFloat(scale))).lineLimit(1).opacity(0.9)
                 }
-            } else if showsTime, !compact, measure(start) <= available {
+            } else if showsTime, measure(start) <= available {
                 // Kein Wort passt: wenigstens der Beginn (nicht in der Woche am Telefon).
                 Text(start).font(.system(size: size - 1, weight: .semibold).monospacedDigit()).lineLimit(1)
             }

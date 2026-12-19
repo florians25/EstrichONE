@@ -1147,7 +1147,9 @@ private fun CalendarTimePager(mode: CalendarMode, anchor: LocalDate, step: Long,
     // Neuer Entwurf: in den oberen Bereich holen, damit er über dem kurzen Anlegen sichtbar bleibt.
     LaunchedEffect(placeholder == null) {
         val start = placeholder?.first ?: return@LaunchedEffect
-        scroll.animateScrollTo(with(density) { (hour * maxOf(0, start.hour - 1)).roundToPx() })
+        // Eine halbe Stunde Luft darüber: das kurze Anlegen deckt die untere Hälfte ab.
+        val minutes = maxOf(0, start.hour * 60 + start.minute - 30)
+        scroll.animateScrollTo(with(density) { (hour * (minutes / 60f)).roundToPx() })
     }
     val page = grid.currentPage
     val lanes = remember(index, page, step) { (-1..1).maxOf { offset -> bannerLanes(daysOf(page + offset), index) } }
@@ -1631,11 +1633,12 @@ private fun CalendarQuickCreatePanel(draft: CalendarEventDraft, snapshot: Calend
                 Text(if (draft.allDay) "${Dates.long(draft.start.toLocalDate())}, ganztägig"
                 else "${Dates.long(draft.start.toLocalDate())}, ${draft.start.format(clock)} bis ${draft.end.format(clock)}",
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(Space.s))
                 Text("Ganztägig", style = MaterialTheme.typography.labelLarge, color = tones.textSecondary)
                 Spacer(Modifier.width(Space.xs))
                 Switch(draft.allDay, { onChange(draft.copy(allDay = it)) })
             }
-            if (!draft.allDay) Secondary("Zeit ändern: Platzhalter im Raster ziehen oder ein anderes Feld antippen.")
+            if (!draft.allDay) Secondary("Zeit ändern: Entwurf im Raster ziehen, der Griff unten ändert die Länge.")
             OutlinedTextField(draft.location, { onChange(draft.copy(location = it)) }, Modifier.fillMaxWidth().testTag("calendarQuickLocation"),
                 label = { Text("Ort") }, singleLine = true)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
